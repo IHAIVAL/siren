@@ -1044,6 +1044,14 @@ public class PrismUiTest {
             View shBtn = (View) shF.get(wa.np);
             assertTrue("Fold8 16:10 A-style bottom active button not clipped (bottom=" + shBtn.getBottom() + " H=" + wa.np.getHeight() + ")",
                     shBtn.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            // (player redesign: the portrait phone's bottom strip holds add / lyrics / output; shuffle is not on it)
+            for (String f : new String[]{"lyricsBtn", "outBtn", "addBtn"}) {
+                java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
+                bf.setAccessible(true);
+                View sb = (View) bf.get(wa.np);
+                assertTrue("Fold8 16:10 A-style strip " + f + " shown and not clipped (bottom=" + sb.getBottom() + " H=" + wa.np.getHeight() + ")",
+                        sb.isShown() && sb.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            }
         } catch (Exception e) { throw new RuntimeException(e); }
         // Also check G-style active circle non-clipping on Fold8 16:10 cover!
         Ui.gStyle = true;

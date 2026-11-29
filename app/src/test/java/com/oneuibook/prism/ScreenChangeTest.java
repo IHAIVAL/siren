@@ -1456,4 +1456,188 @@ public class ScreenChangeTest {
         assertTrue("always: also in battery saver", reflectionOn("always", true, 640, 1179, true));
         assertTrue("never", !reflectionOn("never", false, 2000, 1179, true));
     }
+
+    /** A Spotify song (like / more shown) with a seeded cover, playing. */
+    static Player.Track playSpotifySong(MainActivity a, String name) throws Exception {
+        Player.Track t = new Player.Track();
+        t.id = "sp:" + name; t.uri = "spotify:track:" + name.replace(' ', '_'); t.name = name; t.artist = "Prism Band";
+        t.album = "Fixture Album"; t.art = "test:art/" + name; t.artSmall = "test:art/small/" + name; t.duration = 201_000L;
+        seedArt(t);
+        Player.track = t;
+        Player.playing = true;
+        Player.progress = 61_000L;
+        Player.stamp = android.os.SystemClock.elapsedRealtime();
+        Player.notifyAll0();
+        for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+        idle(300);
+        return t;
+    }
+
+    /**
+     * The portrait phone player of the default style: the cover fills the top edge to edge (behind the status bar), the
+     * controls below it, the "playing from" strip at the bottom; everything inside the window and nothing on top of
+     * anything else.
+     */
+    static void assertBleedLayout(String where, MainActivity a) throws Exception {
+        int W = a.np.getWidth(), H = a.np.getHeight();
+        assertTrue(where + ": full-bleed layout", (boolean) field(a.np, "fullBleed"));
+        android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+        assertTrue(where + ": cover slot from the top left corner across the width " + slot, slot.left == 0 && slot.top == 0 && slot.right == W);
+        drawFrame(a);
+        android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+        assertTrue(where + ": cover drawn from the very top " + art, art.top <= 0.5f);
+        String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
+                "lyricsBtn", "outBtn", "addBtn", "fromName"};
+        List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
+        for (String f : names) {
+            View v = (View) field(a.np, f);
+            if (f.equals("star") && Player.local()) {
+                // (likes are Spotify's: no star for device music, as before)
+                boxes.add(new android.graphics.RectF());
+                continue;
+            }
+            assertTrue(where + ": " + f + " shown", v.isShown() && v.getAlpha() > 0.99f);
+            android.graphics.RectF r = boxOf(v);
+            assertTrue(where + ": " + f + " inside the window " + r, r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H);
+            for (int k = 0; k < boxes.size(); k++) {
+                assertTrue(where + ": " + f + " " + r + " does not cover " + names[k] + " " + boxes.get(k), !android.graphics.RectF.intersects(r, boxes.get(k)));
+            }
+            boxes.add(r);
+        }
+        View pill = (View) field(a.np, "actionPill");
+        for (String f : new String[]{"lyricsBtn", "outBtn", "addBtn"}) {
+            View b = (View) field(a.np, f);
+            assertTrue(where + ": the strip lies behind " + f, pill.getTop() < b.getTop());
+            assertTrue(where + ": " + f + " clear of the gesture bar (bottom " + b.getBottom() + ")", b.getBottom() <= H - Ui.navInset - Ui.dp(6));
+        }
+        assertTrue(where + ": the strip is as wide as the window", pill.getWidth() >= W && pill.isShown());
+        for (String f : new String[]{"prev", "play", "next"}) assertNotNull(f, field(a.np, f));
+        for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has no round background", ((View) field(a.np, f)).getBackground() == null);
+        assertTrue(where + ": a large play button", ((View) field(a.np, "play")).getWidth() >= Ui.dp(56));
+        for (String f : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
+        int icon = ((Icons.IconView) field(a.np, "star")).icon;
+        assertTrue(where + ": a star for like", icon == Icons.STAR || icon == Icons.STAR_FILL);
+    }
+
+    @Test public void phonePlayerCoverFillsTheTop() throws Exception {
+        for (String q : new String[]{FOLDED, "w393dp-h852dp-xxhdpi", "w412dp-h659dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                playSpotifySong(a, "Glass Rain");
+                a.np.open(); idle(1000);
+                assertBleedLayout(n, a);
+                shot(a, "redesign_phone_" + n);
+                if (n.equals("w393dp")) {
+                    int st = Ui.statusInset, nav = Ui.navInset;
+                    Ui.statusInset = Ui.dp(32); Ui.navInset = Ui.dp(24);
+                    try {
+                        ((View) field(a.np, "content")).requestLayout(); idle(300);
+                        assertBleedLayout(n + " with system bars", a);
+                        shot(a, "redesign_phone_insets_" + n);
+                    } finally {
+                        Ui.statusInset = st; Ui.navInset = nav;
+                        ((View) field(a.np, "content")).requestLayout(); idle(300);
+                    }
+                }
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    private static boolean capsuleOn(MainActivity a, int i) throws Exception {
+        Object pill = field(a.np, "actionPill");
+        Field sf = pill.getClass().getDeclaredField("actSprings");
+        sf.setAccessible(true);
+        Ui.Spring sp = ((Ui.Spring[]) sf.get(pill))[i];
+        return sp.value > 0.5f;
+    }
+
+    /** An upward swipe on the player from (x, y). */
+    private static void flingUp(MainActivity a, float x, float y) {
+        long t = android.os.SystemClock.uptimeMillis();
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        for (int i = 1; i <= 6; i++) {
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 12, android.view.MotionEvent.ACTION_MOVE, x, y - i * Ui.dpf(18), 0));
+        }
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 90, android.view.MotionEvent.ACTION_UP, x, y - 6 * Ui.dpf(18), 0));
+        idle(900);
+    }
+
+    /**
+     * The strip at the bottom of the phone player says where the song plays from (the album / playlist and its song count
+     * when known) and holds add, lyrics and output buttons. Tapping where it plays from, or swiping the strip up, shows the
+     * queue.
+     */
+    @Test public void bottomStripShowsWhereItPlaysFrom() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            List<Player.Track> ten = new java.util.ArrayList<>(LocalMusic.songs.subList(0, 10));
+            try { LocalMusic.play(ten, 0, "lalbum:5", "Fixture Album"); } catch (Throwable ignored) {}
+            if (Player.track == null) playFirstSong(a);
+            // (no real playback here: say it plays, so the cover is not shrunk for "paused")
+            Player.playing = true;
+            Player.stamp = android.os.SystemClock.elapsedRealtime();
+            Player.notifyAll0();
+            idle(300);
+            a.np.open(); idle(1000);
+            TextView label = (TextView) field(a.np, "fromLabel"), name = (TextView) field(a.np, "fromName"), count = (TextView) field(a.np, "fromCount");
+            assertEquals(a.getString(R.string.np_playing_from), label.getText().toString());
+            assertEquals("Fixture Album", name.getText().toString());
+            assertTrue("count shown", count.isShown());
+            assertEquals("10", count.getText().toString());
+            assertEquals(a.getResources().getString(R.string.n_tracks, 10), String.valueOf(count.getContentDescription()));
+            assertBleedLayout("strip", a);
+            shot(a, "redesign_phone_strip_w393dp");
+
+            // no source title and no album size: the album's name, no count
+            Player.playingSourceTitle = null;
+            Player.notifyAll0(); idle(300);
+            assertEquals(Player.track.album, name.getText().toString());
+            assertTrue("no count", count.getVisibility() == View.GONE);
+
+            name.performClick(); idle(900);
+            assertEquals("where it plays from shows the queue", 2, panel(a));
+            assertPanelShown("queue", a);
+            shot(a, "redesign_phone_queue_w393dp");
+            name.performClick(); idle(900);
+            assertEquals("and hides it again", 0, panel(a));
+
+            View lyricsBtn = (View) field(a.np, "lyricsBtn");
+            lyricsBtn.performClick(); idle(900);
+            assertEquals("lyrics button", 1, panel(a));
+            assertTrue("lyrics button highlighted in the strip", capsuleOn(a, 0));
+            lyricsBtn.performClick(); idle(900);
+            assertEquals(0, panel(a));
+
+            ((View) field(a.np, "addBtn")).performClick(); idle(600);
+            GlassMenu menu = glassMenu(a);
+            assertNotNull("add opens a menu", menu);
+            assertNotNull("add to the shared playlist", findText(menu, a.getString(R.string.upl_add_track)));
+            menu.dismiss(); idle(600);
+
+            ((View) field(a.np, "outBtn")).performClick(); idle(600);
+            assertTrue("output button with device music: still open, no crash", a.np.isOpen());
+            GlassMenu m2 = glassMenu(a);
+            if (m2 != null) { m2.dismiss(); idle(600); }
+
+            // swipe the strip up: the queue (from a blank part of the strip and from the cover thumbnail)
+            View art = (View) field(a.np, "fromArt");
+            float y = (art.getTop() + art.getBottom()) / 2f;
+            flingUp(a, a.np.getWidth() / 2f, y);
+            assertEquals("strip swiped up: queue", 2, panel(a));
+            name.performClick(); idle(900);
+            assertEquals(0, panel(a));
+            flingUp(a, (art.getLeft() + art.getRight()) / 2f, y);
+            assertEquals("swiped up from the thumbnail: queue", 2, panel(a));
+            assertTrue("still open", a.np.isOpen());
+        } finally {
+            Player.playingSourceTitle = null; Player.playingSourceUri = null; Player.playingSourceCount = -1;
+            c.pause().stop().destroy();
+        }
+    }
 }
