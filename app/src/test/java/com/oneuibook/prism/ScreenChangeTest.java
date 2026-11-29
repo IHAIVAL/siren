@@ -194,7 +194,7 @@ public class ScreenChangeTest {
     /**
      * PLAN M3 completion criterion: with a detail page open and scrolled, going from the folded to the unfolded size keeps
      * the stack depth and the top page, and the item that was at the top is still on screen. Also the full player with its
-     * lyrics panel, and the way back to the folded size.
+     * lyrics panel, the way back to the folded size, and turning the folded phone sideways and back.
      */
     @Test public void foldUnfoldKeepsStackScrollAndPlayer() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
@@ -225,13 +225,16 @@ public class ScreenChangeTest {
             assertEquals("lyrics panel", 1, panel(a));
             shot(a, "m3_fold_0_player_lyrics");
 
-            String[][] steps = {{UNFOLDED_SIZE, "unfolded"}, {FOLDED_SIZE, "folded again"}};
+            // size, name, tablet UI / two-pane player, at least 600dp wide ("this device")
+            String[][] steps = {{UNFOLDED_SIZE, "1_unfolded", "tablet", "wide"}, {FOLDED_SIZE, "2_folded", "", ""},
+                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide"}, {"+w369dp-h905dp-port", "4_folded_upright", "", ""}};
             for (String[] s : steps) {
                 resize(c, s[0]);
                 String w = s[1];
+                boolean tablet = !s[2].isEmpty();
                 assertSame(w + ": the activity is not re-created", a, c.get());
-                assertEquals(w + ": tablet UI", "unfolded".equals(w), a.tabletUi());
-                assertEquals(w + ": the dock follows", "unfolded".equals(w), a.dock.tablet);
+                assertEquals(w + ": tablet UI", tablet, a.tabletUi());
+                assertEquals(w + ": the dock follows", tablet, a.dock.tablet);
                 assertEquals(w + ": stack depth", depth, stack(a, 2).size());
                 assertSame(w + ": same top page", list, a.currentPage());
                 assertSame(w + ": same top page in the stack", list, stack(a, 2).get(depth - 1));
@@ -239,14 +242,14 @@ public class ScreenChangeTest {
                 assertRowVisible(w, list, top);
                 assertEquals(w + ": the same row is the topmost visible one (title " + list.bigTitle.getHeight() + "px)", top, topmostSong(list));
                 assertTrue(w + ": player still open", a.np.isOpen());
-                assertEquals(w + ": two-pane player", "unfolded".equals(w), a.np.wide);
+                assertEquals(w + ": two-pane player", tablet, a.np.wide);
                 assertEquals(w + ": lyrics panel still shown", 1, panel(a));
                 assertPanelShown(w, a);
-                String out = a.getString("unfolded".equals(w) ? R.string.this_device : R.string.this_phone);
+                String out = a.getString(s[3].isEmpty() ? R.string.this_phone : R.string.this_device);
                 assertTrue(w + ": output named " + out, rowsText(a.np).contains(out));
-                shot(a, "m3_fold_" + (w.startsWith("un") ? "1_unfolded" : "2_folded") + "_player");
+                shot(a, "m3_fold_" + w + "_player");
                 a.np.close(); idle(700);
-                shot(a, "m3_fold_" + (w.startsWith("un") ? "1_unfolded" : "2_folded") + "_list");
+                shot(a, "m3_fold_" + w + "_list");
                 assertRowVisible(w + " (player closed)", list, top);
                 // (closing the player resets its panel, as before: open it on the lyrics again for the next step)
                 a.np.openPanel(1); idle(900);
