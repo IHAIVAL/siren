@@ -441,6 +441,13 @@
     <string name="bpa_categories">詳細設定</string>
     <string name="bpa_tuning_page">NPU プロファイルと詳細チューニング</string>
     <string name="bpa_active_count">%1$d件有効</string>
+    <string name="upl_title">共有プレイリスト</string>
+    <string name="upl_subtitle">Spotify・YouTube Music・ローカル曲をひとつに</string>
+    <string name="upl_create">新しい共有プレイリスト</string>
+    <string name="upl_add_track">共有プレイリストに追加</string>
+    <string name="upl_added">共有プレイリストに追加しました</string>
+    <string name="upl_delete">共有プレイリストを削除</string>
+    <string name="upl_empty">SpotifyとYouTube Musicの曲をまとめる共有プレイリストを作成しましょう。</string>
     <string name="ytm_top_result">トップ検索結果</string>
     <string name="ytm_vpn_group">YouTube Music 内蔵 VPN</string>
     <string name="ytm_vpn_off">オフ</string>
