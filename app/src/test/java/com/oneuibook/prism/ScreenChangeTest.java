@@ -1710,6 +1710,44 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * On the full-bleed phone player the output name under the progress bar is a quiet label (light text, no glass pill
+     * behind it: the strip has the output button); the One UI phone player keeps its pill.
+     */
+    @Test public void phoneOutputNameIsAPlainLabel() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            for (String style : new String[]{"prism", "oneui"}) {
+                MainActivity.prefs(a).edit().putString("player_style", style).commit();
+                a.np.applyStyle();
+                a.np.open(); idle(1200);
+                View chip = (View) field(a.np, "chip");
+                assertTrue(style + ": output name shown", chip.isShown() && rowsText(a.np).contains(a.getString(R.string.this_phone)));
+                android.graphics.RectF r = boxOf(chip);
+                android.graphics.Bitmap f = npFrame(a);
+                int y = (int) r.centerY();
+                int in = f.getPixel((int) r.left + Ui.dp(3), y), out = f.getPixel((int) r.left - Ui.dp(3), y);
+                f.recycle();
+                boolean plain = near(in, out, 10);
+                if (style.equals("prism")) {
+                    assertTrue("prism phone: no pill behind the output name (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", plain);
+                    int col = ((TextView) field(a.np, "chipText")).getCurrentTextColor();
+                    assertTrue("prism phone: light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0 && (col >>> 24) < 0xF0);
+                    shot(a, "redesign_phone_output_label");
+                } else {
+                    assertTrue("One UI phone: the pill is kept (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", !plain);
+                }
+                a.np.close(); idle(800);
+            }
+        } finally {
+            MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A Spotify song (like / more shown) with a seeded cover, playing. */
     static Player.Track playSpotifySong(MainActivity a, String name) throws Exception {
         Player.Track t = new Player.Track();

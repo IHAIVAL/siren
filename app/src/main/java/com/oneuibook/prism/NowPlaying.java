@@ -982,6 +982,11 @@ final class NowPlaying extends FrameLayout {
         seek.thin = b;
         seek.invalidate();
         star.set(likeIcon(), false);
+        // the output name under the progress bar: a quiet label, no glass pill (the strip holds the output button)
+        chip.flat = b;
+        chipIcon.setColor(chipFg());
+        chipText.setTextColor(chipFg());
+        chip.invalidate();
     }
 
     /** Like: a star on the full-bleed phone player, a heart elsewhere. */
@@ -2289,6 +2294,7 @@ final class NowPlaying extends FrameLayout {
 
     /** Foreground colour on the liquid-glass device chip, keeping contrast across light/dark and glassT. */
     private int chipFg() {
+        if (fullBleed) return 0xCCFFFFFF;   // a plain label on the phone player (no pill)
         if (Ui.dark) return 0xF2FFFFFF;
         return (Ui.gStyle || Ui.glassT < 0.72f) ? 0xFF1C1C1E : 0xF2FFFFFF;
     }
@@ -3419,6 +3425,8 @@ final class NowPlaying extends FrameLayout {
         boolean card;
         /** Phone strip (full-bleed layout): a dark sheet with round top corners and a grabber, past the window's bottom. */
         boolean sheet;
+        /** No glass behind it: only its icon and text (the output name on the full-bleed phone player). */
+        boolean flat;
 
         // Critically-damped (dampingRatio = 1.0f -> ZERO bounce!) fluid Liquid Glass springs
         private final Ui.Spring[] actSprings = {
@@ -3486,6 +3494,7 @@ final class NowPlaying extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
+            if (flat && !isActionPill && !card) return;
             bounds.set(0, 0, w, h);
             boolean sh = sheet && isActionPill;
             float r = card ? Ui.dpf(22) : sh ? Ui.dpf(28) : h / 2f;
