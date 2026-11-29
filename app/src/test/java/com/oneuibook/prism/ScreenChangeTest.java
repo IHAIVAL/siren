@@ -1455,6 +1455,138 @@ public class ScreenChangeTest {
         assertTrue("always", reflectionOn("always", false, 120, 1179, false));
         assertTrue("always: also in battery saver", reflectionOn("always", true, 640, 1179, true));
         assertTrue("never", !reflectionOn("never", false, 2000, 1179, true));
+
+        // the open phone player follows battery saver as it changes (a 640px cover on the 393dp phone: 1179px)
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        android.os.PowerManager pm = (android.os.PowerManager) a.getSystemService(android.content.Context.POWER_SERVICE);
+        try {
+            seedBitmap(LocalMusic.songs.get(0), banded(640, 0xFFB0207F, 0xFF16C60C));
+            for (String pref : new String[]{"auto", "always"}) {
+                MainActivity.prefs(a).edit().putString("reflection", pref).commit();
+                Shadows.shadowOf(pm).setIsPowerSaveMode(false);
+                a.np.reflectionChanged();
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                assertEquals(pref + ": reflection shown", 1f, (float) field(a.np, "reflA"), 0.001f);
+                Shadows.shadowOf(pm).setIsPowerSaveMode(true);
+                a.sendBroadcast(new Intent(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
+                idle(600);
+                assertEquals(pref + ": battery saver on", pref.equals("auto") ? 0f : 1f, (float) field(a.np, "reflA"), 0.001f);
+                if (pref.equals("auto")) shot(a, "redesign_phone_reflection_powersave");
+                a.np.close(); idle(800);
+            }
+        } finally {
+            Shadows.shadowOf(pm).setIsPowerSaveMode(false);
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** A {@code px}-square cover in {@code top} with a band of {@code bottom} across its lowest fifth. */
+    static android.graphics.Bitmap banded(int px, int top, int bottom) {
+        android.graphics.Bitmap b = solid(px, px, top);
+        new android.graphics.Canvas(b).drawRect(0, px * 0.8f, px, px, paint(bottom));
+        return b;
+    }
+
+    static boolean animatesBackground(MainActivity a) throws Exception {
+        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("animatesBackground");
+        m.setAccessible(true);
+        return (boolean) m.invoke(a.np);
+    }
+
+    /**
+     * The reflection under the phone cover is built once per cover (not every frame), is a small bitmap, shows the
+     * cover's bottom mirrored right under it, and is gone with "Never". The next song builds it once again. At rest the
+     * phone player does not keep redrawing its moving background; the side panel and the centred stage still do.
+     * Android 12 (no AGSL shaders) draws the same.
+     */
+    @Test public void reflectionIsBuiltOnceAndDrawnBelowTheCover() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        boolean shaders = Glass.shadersOk;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), banded(640, 0xFFB0207F, 0xFF16C60C));
+            seedBitmap(LocalMusic.songs.get(1), banded(640, 0xFF1E3A8A, 0xFFF97316));
+            playFirstSong(a);
+            Player.playing = true;
+            Player.stamp = android.os.SystemClock.elapsedRealtime();
+            Player.notifyAll0();
+            a.np.open(); idle(1000);
+            for (int i = 0; i < 30; i++) npFrame(a).recycle();
+            idle(2000);
+            assertEquals("built once for the cover", 1, (int) field(a.np, "reflBuilds"));
+            android.graphics.Bitmap refl = (android.graphics.Bitmap) field(a.np, "reflBmp");
+            assertTrue("a small bitmap (" + refl.getWidth() + "px wide)", refl.getWidth() <= 200);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int x = a.np.getWidth() / 2, y = (int) (art.bottom + Ui.dp(12));
+            int px = f.getPixel(x, y);
+            f.recycle();
+            assertTrue("the cover's green bottom mirrored right under it (" + Integer.toHexString(px) + ")", greenDominant(px));
+            assertTrue("the phone player does not keep redrawing its background at rest", !animatesBackground(a));
+            shot(a, "redesign_phone_reflection_always");
+
+            // Android 12: no runtime shaders, the same cheap bitmap
+            Glass.shadersOk = false;
+            a.np.invalidate();
+            android.graphics.Bitmap f12 = npFrame(a);
+            int px12 = f12.getPixel(x, y);
+            f12.recycle();
+            assertEquals("the same reflection without shaders", Integer.toHexString(px), Integer.toHexString(px12));
+            shot(a, "redesign_phone_android12");
+            Glass.shadersOk = shaders;
+
+            MainActivity.prefs(a).edit().putString("reflection", "never").commit();
+            a.np.reflectionChanged(); idle(600);
+            android.graphics.Bitmap fn = npFrame(a);
+            int pn = fn.getPixel(x, y);
+            fn.recycle();
+            assertTrue("Never: no reflection (" + Integer.toHexString(pn) + ")", !greenDominant(pn));
+            shot(a, "redesign_phone_reflection_never");
+
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            Player.track = LocalMusic.songs.get(1);
+            Player.notifyAll0();
+            for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+            idle(1000);
+            for (int i = 0; i < 10; i++) npFrame(a).recycle();
+            assertEquals("built once more for the next cover", 2, (int) field(a.np, "reflBuilds"));
+
+            // Automatic with a tiny device-music cover: none
+            MainActivity.prefs(a).edit().putString("reflection", "auto").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(2), banded(120, 0xFFB0207F, 0xFF16C60C));
+            Player.track = LocalMusic.songs.get(2);
+            Player.notifyAll0();
+            for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+            idle(1000);
+            assertEquals("Automatic: no reflection for a 120px cover", 0f, (float) field(a.np, "reflA"), 0.001f);
+            shot(a, "redesign_phone_reflection_lowres");
+            a.np.close(); idle(800);
+        } finally {
+            Glass.shadersOk = shaders;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            c.pause().stop().destroy();
+        }
+        // the side panel and the centred stage keep their moving background
+        ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
+        MainActivity b = t.get();
+        try {
+            playFirstSong(b);
+            b.onMini(); idle(1000);
+            assertTrue("side panel", b.np.isSide());
+            assertTrue("side panel: moving background", animatesBackground(b));
+            b.np.expand(); idle(1000);
+            assertTrue("stage 2", b.np.wide && panel(b) == 0);
+            assertTrue("stage 2: moving background", animatesBackground(b));
+        } finally {
+            t.pause().stop().destroy();
+        }
     }
 
     /** A Spotify song (like / more shown) with a seeded cover, playing. */

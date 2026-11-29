@@ -371,6 +371,154 @@ final class NowPlaying extends FrameLayout {
         invalidate();
     }
     private float reflTarget = -1f;
+    private float reflSlotW = -1f;
+
+    /** Blurred, mirrored, fading copy of the cover's bottom, built once per cover and cover shape ({@link #reflect}). */
+    Bitmap reflBmp;
+    /** The previous song's reflection, cross-faded out with the cover ({@link #swap}). */
+    private Bitmap prevRefl;
+    private Bitmap reflFor;
+    private int reflKey;
+    /** Share of {@link #reflBmp}'s height above the mirror line (a soft band that blends into the cover's bottom edge). */
+    private float reflSeam, prevSeam;
+    /** Reflections built so far (tests: never per frame). */
+    int reflBuilds;
+    private final Paint reflPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final android.graphics.Rect reflSrc = new android.graphics.Rect();
+    private final RectF reflDst = new RectF();
+    /** Readability scrims of the full-bleed phone player, rebuilt only when the cover's bottom or the height changes. */
+    private LinearGradient bottomScrim, topScrim;
+    private float bottomScrimKey = -1, bottomScrimH = -1, topScrimKey = -1;
+    private final Paint scrimPaint = new Paint();
+
+    /**
+     * The reflection for the cover on screen: the bottom 60% of the cover (centre-cropped to the slot's shape), blurred
+     * by shrinking and growing it with filtering (like {@link #soft()}), flipped, faded out downwards and darkened a
+     * little, plus a short unflipped band on top that melts into the cover's bottom edge. About 160x110px. Built only
+     * when the cover or the slot's shape changes, never per frame.
+     */
+    private Bitmap reflect() {
+        Bitmap src = artBmp;
+        if (src == null || src.isRecycled() || artBig.width() <= 0 || artBig.height() <= 0) return null;
+        int key = Math.round(artBig.height() / artBig.width() * 100f);
+        if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
+        float aspect = artBig.width() / artBig.height();
+        int bw = src.getWidth(), bh = src.getHeight();
+        int cw = bw, ch = Math.round(bw / aspect);
+        if (ch > bh) { ch = bh; cw = Math.max(1, Math.round(bh * aspect)); }
+        int x0 = (bw - cw) / 2, y0 = (bh - ch) / 2;
+        int sh = Math.max(1, Math.round(ch * 0.6f));
+        Bitmap slice = Bitmap.createBitmap(src, x0, y0 + ch - sh, cw, sh);
+        float ar = sh / (float) cw;
+        Bitmap a1 = Bitmap.createScaledBitmap(slice, 32, Math.max(1, Math.round(32 * ar)), true);
+        Bitmap a2 = Bitmap.createScaledBitmap(a1, 128, Math.max(1, Math.round(128 * ar)), true);
+        Bitmap a3 = Bitmap.createScaledBitmap(a2, 48, Math.max(1, Math.round(48 * ar)), true);
+        Bitmap blur = Bitmap.createScaledBitmap(a3, 160, Math.max(2, Math.round(160 * ar)), true);
+        int mh = blur.getHeight(), seam = Math.max(2, Math.round(mh * 0.16f));
+        Bitmap out = Bitmap.createBitmap(160, seam + mh, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        // the seam: the blurred bottom rows as they are, right above the mirror line
+        c.save();
+        c.clipRect(0, 0, 160, seam);
+        c.drawBitmap(blur, 0, seam - mh, p);
+        c.restore();
+        // the mirror: flipped about the cover's bottom edge
+        c.save();
+        c.translate(0, seam + mh);
+        c.scale(1f, -1f);
+        c.drawBitmap(blur, 0, 0, p);
+        c.restore();
+        // alpha: the seam fades in (smoothstep), the mirror fades out ((1 - t)^1.6), baked in once
+        int n = 10;
+        int[] cols = new int[n + 3];
+        float[] pos = new float[n + 3];
+        float total = seam + mh;
+        cols[0] = 0x00000000; pos[0] = 0f;
+        cols[1] = Ui.alpha(0xFF000000, 0.45f); pos[1] = seam * 0.5f / total;
+        cols[2] = Ui.alpha(0xFF000000, 0.9f); pos[2] = seam / total;
+        for (int i = 1; i <= n; i++) {
+            float t = i / (float) n;
+            cols[2 + i] = Ui.alpha(0xFF000000, (float) Math.pow(1f - t, 1.6f) * 0.9f);
+            pos[2 + i] = (seam + mh * t) / total;
+        }
+        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        p.setShader(new LinearGradient(0, 0, 0, total, cols, pos, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, 160, total, p);
+        // a little darker than the cover, so it reads as a reflection and the controls over it stay legible
+        p.setShader(null);
+        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        p.setColor(0x33000000);
+        c.drawRect(0, 0, 160, total, p);
+        // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
+        boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
+        prevRefl = songSwap ? reflBmp : null;
+        prevSeam = reflSeam;
+        reflBmp = out;
+        reflSeam = seam / total;
+        reflFor = src;
+        reflKey = key;
+        reflBuilds++;
+        return out;
+    }
+
+    /** Full-bleed phone cover: its reflection under it, and the scrims that keep the status bar and controls legible. */
+    private void drawReflection(Canvas c, float bgMix) {
+        float k = (1f - mode) * bgMix;
+        if (k <= 0.01f) return;
+        int H = getHeight();
+        if (reflA > 0.01f) {
+            // build only while it is wanted; a fading-out one keeps the bitmap it has
+            Bitmap rb = reflTarget > 0.5f ? reflect() : reflBmp;
+            float mirrorH = Math.min(H - art.bottom, art.height() * 0.75f);
+            if (rb != null && mirrorH > 1f) {
+                float a = reflA * k;
+                if (prevRefl != null && swap < 1f) {
+                    drawReflBitmap(c, prevRefl, prevSeam, mirrorH, a * (1f - swap));
+                    drawReflBitmap(c, rb, reflSeam, mirrorH, a * swap);
+                } else {
+                    drawReflBitmap(c, rb, reflSeam, mirrorH, a);
+                }
+            }
+        }
+        // scrims: darker towards the bottom (controls over the reflection) and under the status bar
+        float bTop = art.bottom - art.height() * 0.2f;
+        if (bottomScrim == null || bottomScrimKey != bTop || bottomScrimH != H) {
+            bottomScrimKey = bTop; bottomScrimH = H;
+            bottomScrim = new LinearGradient(0, bTop, 0, H, 0x00000000, 0x80000000, Shader.TileMode.CLAMP);
+        }
+        scrimPaint.setShader(bottomScrim);
+        scrimPaint.setAlpha((int) (255 * k));
+        c.drawRect(rect.left, bTop, rect.right, H, scrimPaint);
+        float th = Ui.statusInset + Ui.dpf(32);
+        if (topScrim == null || topScrimKey != th) {
+            topScrimKey = th;
+            topScrim = new LinearGradient(0, 0, 0, th, 0x40000000, 0x00000000, Shader.TileMode.CLAMP);
+        }
+        scrimPaint.setShader(topScrim);
+        c.drawRect(rect.left, rect.top, rect.right, rect.top + th, scrimPaint);
+        scrimPaint.setShader(null);
+    }
+
+    private void drawReflBitmap(Canvas c, Bitmap b, float seam, float mirrorH, float alpha) {
+        if (alpha <= 0.004f) return;
+        float mirrorShare = 1f - seam;
+        float total = mirrorH / Math.max(0.01f, mirrorShare);
+        reflDst.set(art.left, art.bottom - total * seam, art.right, art.bottom + mirrorH);
+        reflSrc.set(0, 0, b.getWidth(), b.getHeight());
+        reflPaint.setAlpha((int) (255 * Ui.clamp(alpha, 0f, 1f)));
+        c.drawBitmap(b, reflSrc, reflDst, reflPaint);
+    }
+
+    /**
+     * The moving background needs redrawing (~15 fps): not behind the full-bleed phone cover, and not in stage 3 at rest
+     * (its background is a flat colour). Otherwise its clock stands still ({@link #bgClockMs()}).
+     */
+    private boolean animatesBackground() {
+        return !fullBleed && !(wide && sideK >= 0.999f && (sideAnim == null || !sideAnim.isRunning()));
+    }
+    /** {@link #bgClockMs()} stood still since then (-1: running), and the total time it stood still before. */
+    private long bgFreezeAt = -1, bgPaused;
 
     private final BroadcastReceiver powerRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent intent) {
@@ -403,14 +551,28 @@ final class NowPlaying extends FrameLayout {
 
     /** Freezes the moving background in place and fades live controls out while full-screen AOD is active. */
     void setAodFreeze(boolean freeze, float hideControls) {
-        if (freeze && !aodFrozen) aodFrozenMs = SystemClock.uptimeMillis();
+        if (freeze && !aodFrozen) aodFrozenMs = bgClockMs();
         aodFrozen = freeze;
         aodHideControls = Ui.clamp(hideControls, 0f, 1f);
         content.setAlpha(1f - aodHideControls);
         invalidate();
     }
 
-    private long bgClockMs() { return aodFrozen ? aodFrozenMs : SystemClock.uptimeMillis(); }
+    /**
+     * Clock of the moving background. It stands still while the background is not animated ({@link #animatesBackground}),
+     * so a redraw for another reason (a button, the lyric line) draws it exactly where it was, and it carries on from
+     * there afterwards (no jump).
+     */
+    private long bgClockMs() {
+        if (aodFrozen) return aodFrozenMs;
+        long now = SystemClock.uptimeMillis();
+        if (!animatesBackground()) {
+            if (bgFreezeAt < 0) bgFreezeAt = now;
+            return bgFreezeAt - bgPaused;
+        }
+        if (bgFreezeAt >= 0) { bgPaused += now - bgFreezeAt; bgFreezeAt = -1; }
+        return now - bgPaused;
+    }
 
     // ---------------------------------------------------------------- open / close
     /** The full player: the whole window (on a tablet-sized window cover and controls centred until a pane opens). */
@@ -922,6 +1084,8 @@ final class NowPlaying extends FrameLayout {
         @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
             int W = r - l, H = b - t;
             computeSlots(W, H);
+            // Automatic judges the cover's pixels against the size it is shown at
+            if (artBig.width() != reflSlotW) { reflSlotW = artBig.width(); post(NowPlaying.this::updateReflection); }
             // the phone strip (full-bleed layout) holds where it plays from, add, lyrics and output; elsewhere the
             // shuffle / repeat / queue buttons and the volume bar are used as before
             boolean fb = fullBleed;
@@ -1450,7 +1614,7 @@ final class NowPlaying extends FrameLayout {
         super.dispatchDraw(c);
         // morphing: every frame; fully open: freeze when AOD is open, else gentle ~15 fps drift
         if (p > 0 && p < 1 || dragY > 0) postInvalidateOnAnimation();
-        else if (bgMix > 0 && !aodFrozen) postInvalidateDelayed(66);
+        else if (bgMix > 0 && !aodFrozen && animatesBackground()) postInvalidateDelayed(66);
     }
 
     private final Paint artBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -1566,6 +1730,7 @@ final class NowPlaying extends FrameLayout {
         }
         int fadeLayer = bleed > 0.01f ? c.saveLayer(art, null) : -1;
         drawCoverImage(c, radius);
+        if (fullBleed) drawReflection(c, bgMix);
         if (fadeLayer >= 0) {
             float fw = art.width() * 0.38f * bleed;
             fadePaint.setShader(new LinearGradient(art.right - fw, 0, art.right, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
