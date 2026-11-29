@@ -93,6 +93,8 @@ final class NowPlaying extends FrameLayout {
     private final Icons.IconView star, more, aodBtn, prev, play, next, lyricsBtn, shuffleBtn, repeatBtn, queueBtn;
     private final Seek seek;
     private final Icons.IconView outBtn;
+    /** Tablet UI: side panel → whole window (top right of the panel) and back (top left of the full player). */
+    private final Icons.IconView expandBtn, collapseBtn;
     private final VolumeBar vol;
     /** Player style setting: false = Prism (default), true = One UI (media player card look). */
     private boolean oneui;
@@ -131,6 +133,8 @@ final class NowPlaying extends FrameLayout {
         main = m;
         this.dock = dock;
         setWillNotDraw(false);
+        // the controls may be drawn outside the side panel's frame while it grows into the whole window and back
+        setClipChildren(false);
         setVisibility(GONE);
         glass.blurDp = 16;
         glass.refractDp = 10;
@@ -214,6 +218,11 @@ final class NowPlaying extends FrameLayout {
         // One UI style: output-device button at the end of the device row
         outBtn = icon(Icons.OUTPUT, 24, 0xE6FFFFFF, v -> deviceMenu(chip));
         outBtn.setVisibility(GONE);
+        expandBtn = icon(Icons.EXPAND, 20, 0xE6FFFFFF, v -> expand());
+        collapseBtn = icon(Icons.COLLAPSE, 20, 0xE6FFFFFF, v -> collapse());
+        expandBtn.setVisibility(GONE);
+        collapseBtn.setVisibility(GONE);
+        for (View v : new View[]{expandBtn, collapseBtn}) Ui.press(v, 0.86f);
         vol = new VolumeBar(m);
         content.addView(vol);
 
@@ -274,21 +283,35 @@ final class NowPlaying extends FrameLayout {
     private long bgClockMs() { return aodFrozen ? aodFrozenMs : SystemClock.uptimeMillis(); }
 
     // ---------------------------------------------------------------- open / close
-    void open() {
+    /** The full player: the whole window (on a tablet-sized window cover and controls centred until a pane opens). */
+    void open() { openAs(false); }
+
+    /** Tablet UI music bar: the player opens as a panel on the right; the pages beside it stay in use. */
+    void openSide() { openAs(true); }
+
+    private void openAs(boolean asSide) {
         if (Player.track == null) { Player.toast(R.string.nothing_playing); return; }
+        // where it grows out of: the music bar at rest (before the side panel moves the chrome over)
+        miniR.set(dock.miniRect());
+        miniArt.set(dock.miniArtRect());
         if (getVisibility() != VISIBLE) {
+            side = asSide && tabletWindow();
+            sideOnWide = false;
+            if (stageAnim != null) stageAnim.cancel();
+            stageT = 1f;
+            fullK = side ? 0f : 1f;
+            // a pane open from before (fold / unfold) keeps the two-pane column on the left, otherwise it is centred
+            if (sideAnim != null) sideAnim.cancel();
+            sideK = panel == 0 ? 0f : 1f;
             setVisibility(VISIBLE);
             dragY = 0;
             onTrack();
             onPlayer();
+            if (side) main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
+            requestLayout();
         }
-        miniR.set(dock.miniRect());
-        miniArt.set(dock.miniArtRect());
         dock.setMiniHidden(true);
         Player.setFast(true);
-        // tablet / unfolded: the right pane is part of the layout and opens on the queue
-        View host = (View) getParent();   // this view is still GONE (0×0) on the first open
-        if (host != null && ScreenClass.twoPanePlayer(host.getWidth(), host.getHeight()) && panel == 0) post(() -> setPanel(2));
         animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
@@ -301,8 +324,94 @@ final class NowPlaying extends FrameLayout {
         open();
         if (Player.track == null) return;
         if (wasOpen) { setPanel(p); return; }
-        // open() may post the default queue pane; this runs after it
+        // after the layout pass of the newly shown player (the two-pane column then starts on the left)
         post(() -> post(() -> setPanel(p)));
+    }
+
+    // ---------------------------------------------------------------- side panel / full window (tablet UI)
+    /** The player is the panel on the right of the window (tablet UI) rather than filling it. */
+    private boolean side;
+    /** Became the full-screen phone player only because the window got narrow: a side panel again when it is wide. */
+    private boolean sideOnWide;
+    /** Where the open player sits: 0 = the side panel's place, 1 = the whole window. */
+    private float fullK = 1f;
+    /** Side panel ↔ whole window change in progress (1 = none): the card morphs, the controls fade in at their new place. */
+    private float stageT = 1f;
+    private ValueAnimator stageAnim;
+    private final RectF fromArt = new RectF(), base = new RectF();
+
+    boolean isSide() { return side; }
+
+    /** Still moving (opening, closing, dragged, side panel ↔ whole window): the glass behind it must keep re-sampling. */
+    boolean morphing() { return openP < 1f || dragY > 0f || stageT < 1f; }
+
+    private boolean tabletWindow() {
+        View host = (View) getParent();
+        return host != null && host.getWidth() > 0 && ScreenClass.tablet(host.getWidth(), host.getHeight());
+    }
+
+    /** Width of the side panel: about half the window, wide enough for the one-column player. */
+    static int panelWidth(int W) { return Math.round(Ui.clamp(W * 0.5f, Ui.dpf(360), Ui.dpf(560))); }
+
+    /** Side panel → the whole window, with cover and controls centred (or beside the open lyrics / queue). */
+    void expand() {
+        if (!side || getVisibility() != VISIBLE) return;
+        side = false;
+        sideOnWide = false;
+        main.setPlayerInset(0);
+        if (sideAnim != null) sideAnim.cancel();
+        sideK = panel == 0 ? 0f : 1f;
+        animateStage(1f);
+        requestLayout();
+    }
+
+    /** Whole window → back to the side panel, the page beside it usable again. */
+    void collapse() {
+        if (side || getVisibility() != VISIBLE || !tabletWindow()) return;
+        side = true;
+        main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
+        animateStage(0f);
+        requestLayout();
+    }
+
+    private void animateStage(float to) {
+        fromArt.set(art);
+        float from = fullK;
+        if (stageAnim != null) stageAnim.cancel();
+        stageT = 0f;
+        stageAnim = Ui.animate(0f, 1f, 520, Ui.EMPHASIZED, a -> {
+            stageT = (float) a.getAnimatedValue();
+            fullK = Ui.lerp(from, to, stageT);
+            main.onPlayerProgress(openP * fullK);
+            invalidate();
+            content.invalidate();
+        });
+    }
+
+    /** Ends a running side panel ↔ whole window change at once (the window size changed under it). */
+    private void finishStage() {
+        if (stageAnim != null) stageAnim.cancel();
+        stageT = 1f;
+        fullK = side ? 0f : 1f;
+    }
+
+    @Override protected void onMeasure(int ws, int hs) {
+        int W = MeasureSpec.getSize(ws), H = MeasureSpec.getSize(hs);
+        setMeasuredDimension(W, H);
+        // the controls are laid out for the place the player is in: the side panel, or the whole window
+        int fw = side ? Math.min(W, panelWidth(W)) : W;
+        content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
+    }
+
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        int W = r - l, H = b - t;
+        content.layout(W - content.getMeasuredWidth(), 0, W, H);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        // side panel: touches beside it go to the pages, tabs and sidebar underneath
+        if (side && e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getX() < content.getLeft()) return false;
+        return super.dispatchTouchEvent(e);
     }
 
     /** Tablet bar's "more": the song's actions in a glass menu growing out of the button. */
@@ -324,6 +433,8 @@ final class NowPlaying extends FrameLayout {
 
     void close() {
         if (getVisibility() != VISIBLE) return;
+        // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
+        if (side) main.setPlayerInset(0);
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
@@ -344,6 +455,9 @@ final class NowPlaying extends FrameLayout {
                     dock.setMiniHidden(false);
                     dragY = 0;
                     if (panel != 0) { panel = 0; mode = 0; updatePanelVisibility(); }
+                    side = false;
+                    sideOnWide = false;
+                    finishStage();
                 }
             }
         });
@@ -351,7 +465,8 @@ final class NowPlaying extends FrameLayout {
 
     private void setOpenP(float v) {
         openP = v;
-        main.onPlayerProgress(v);
+        // the side panel leaves the header and tabs on screen beside it
+        main.onPlayerProgress(v * fullK);
         invalidate();
         content.invalidate();
     }
@@ -360,12 +475,19 @@ final class NowPlaying extends FrameLayout {
     /** Unfolded foldable / tablet: artwork + controls on the left, lyrics or queue always on the right. */
     boolean wide;
     private float colX, colW;
+    /**
+     * Full-window player on a wide window: 0 = cover + controls centred (no lyrics / queue open), 1 = moved to the left
+     * with the lyrics / queue pane beside them. Animated when a pane opens or closes.
+     */
+    private float sideK = 1f;
+    private ValueAnimator sideAnim;
     private int baseTitleW;
 
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
-        wide = ScreenClass.twoPanePlayer(W, H);
+        // (the side panel is narrower than the two-pane threshold anyway: it always gets the one-column layout)
+        wide = !side && ScreenClass.twoPanePlayer(W, H);
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
         if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wide) {
@@ -374,7 +496,8 @@ final class NowPlaying extends FrameLayout {
             float extraH = Ui.dpf(oneui ? 302 : 280);
             // leave room for the grabber above the cover
             colW = Math.max(Ui.dpf(160), Math.min(colW, H - Ui.navInset - Ui.dpf(8) - (top + Ui.dpf(32)) - extraH));
-            colX = Math.max(Ui.dpf(32), W * 0.045f);
+            float leftX = Math.max(Ui.dpf(32), W * 0.045f);
+            colX = Ui.lerp((W - colW) / 2f, leftX, sideK);
             float block = colW + extraH;
             float y0 = Math.max(top + Ui.dpf(32), (H - block) / 2f);
             artBig.set(colX, y0, colX + colW, y0 + colW);
@@ -394,7 +517,7 @@ final class NowPlaying extends FrameLayout {
                 // Keep comfortable breathing room between the output device pill (timesY..timesY+30) and play controls
                 ctrlY = timesY + Ui.dpf(74);
             }
-            float px = colX + colW + Math.max(Ui.dpf(28), W * 0.04f);
+            float px = leftX + colW + Math.max(Ui.dpf(28), W * 0.04f);
             panelRect.set(px, top + Ui.dpf(30), W - Ui.dpf(28), bottomY - Ui.dpf(34));
             return;
         }
@@ -479,6 +602,8 @@ final class NowPlaying extends FrameLayout {
                 exact(next, btnS, btnS);
             }
             exact(outBtn, Ui.dp(40), Ui.dp(40));
+            exact(expandBtn, Ui.dp(36), Ui.dp(36));
+            exact(collapseBtn, Ui.dp(36), Ui.dp(36));
             exact(vol, colWi, Ui.dp(36));
             int smallBtn = wide ? Math.min(Ui.dp(44), Math.max(Ui.dp(36), (int) (colWi * 0.16f))) : Ui.dp(oneui ? 44 : 42);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, smallBtn, smallBtn);
@@ -501,6 +626,11 @@ final class NowPlaying extends FrameLayout {
             computeSlots(W, H);
             outBtn.setVisibility(GONE);
             aodBtn.setVisibility(oneui ? VISIBLE : GONE);
+            // tablet UI: "expand" at the top right of the side panel, "back to the panel" at the top left of the full player
+            expandBtn.setVisibility(side ? VISIBLE : GONE);
+            collapseBtn.setVisibility(wide ? VISIBLE : GONE);
+            place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset);
+            place(collapseBtn, Ui.dp(12), Ui.statusInset);
             if (wide) { layoutWide(W); applyMode(); return; }
             if (oneui) { layoutOneUi(W); applyMode(); return; }
             int side = Ui.dp(28);
@@ -652,13 +782,16 @@ final class NowPlaying extends FrameLayout {
         }
 
         @Override protected void dispatchDraw(Canvas c) {
-            // follow the container: uniform scale + translation (only visible when content alpha > 0)
-            float W = getWidth();
-            float s = W > 0 ? rect.width() / W : 1f;
-            float a = Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f);
+            // follow the container: uniform scale + translation (only visible when content alpha > 0), centred in the
+            // place the player is heading to (side panel or whole window)
+            float s = base.width() > 0 ? rect.width() / base.width() : 1f;
+            float offX = base.centerX() - getWidth() / 2f - base.left;
+            float a = Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             if (a <= 0.01f) return;
-            int sc = c.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * a));
-            c.translate(rect.left, rect.top + (1f - a) * Ui.dpf(26));
+            View np = NowPlaying.this;
+            int sc = c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
+            if (stageT < 1f) c.clipRect(rect.left - getLeft(), rect.top - getTop(), rect.right - getLeft(), rect.bottom - getTop());
+            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - a) * Ui.dpf(26));
             c.scale(s, s);
             super.dispatchDraw(c);
             c.restoreToCount(sc);
@@ -696,7 +829,14 @@ final class NowPlaying extends FrameLayout {
             if (!GlassMenu.isSourceHidden(chip)) { chip.setAlpha(1f); chip.setVisibility(VISIBLE); }
             if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(1f);
             panelHost.setTranslationY(0);
-            panelHost.setAlpha(panel == 0 ? 0f : 1f);
+            if (sideAnim != null && sideAnim.isRunning()) {
+                // the pane comes in from the right as the column glides over to the left (and back)
+                panelHost.setAlpha(Ui.clamp((sideK - 0.35f) / 0.65f, 0f, 1f));
+                panelHost.setTranslationX(Ui.dpf(56) * (1f - sideK));
+            } else {
+                panelHost.setAlpha(panel == 0 ? 0f : 1f);
+                panelHost.setTranslationX(0f);
+            }
             invalidate();
             return;
         }
@@ -722,7 +862,7 @@ final class NowPlaying extends FrameLayout {
         float tx = Ui.lerp(0, artSmall.right + Ui.dpf(14) - Ui.dpf(28), k);
         float ty = Ui.lerp(0, titleSmallY - titleBigY, k);
         float s = Ui.lerp(1f, oneui ? 0.84f : 0.82f, k);
-        int W = getWidth();
+        int W = content.getWidth();
         if (baseTitleW > 0 && W > 0) {
             int targetW = baseTitleW;
             if (!oneui) {
@@ -782,10 +922,13 @@ final class NowPlaying extends FrameLayout {
         int W = getWidth(), H = getHeight();
         if (W == 0) return;
         float p = openP;
-        // dragged full-screen rect
+        // where it sits when open: the side panel's place, the whole window, or on its way between the two
+        base.set(Ui.lerp(W - panelWidth(W), 0f, fullK), 0, W, H);
+        float fw = content.getWidth() > 0 ? content.getWidth() : W;
+        // dragged rect
         float dragK = Ui.clamp(dragY / H, 0f, 1f);
         float s = 1f - 0.12f * dragK;
-        full.set(W * (1 - s) / 2f, dragY, W - W * (1 - s) / 2f, dragY + H * s);
+        full.set(base.centerX() - base.width() * s / 2f, base.top + dragY, base.centerX() + base.width() * s / 2f, base.top + dragY + base.height() * s);
         rect.set(Ui.lerp(miniR.left, full.left, p), Ui.lerp(miniR.top, full.top, p),
                 Ui.lerp(miniR.right, full.right, p), Ui.lerp(miniR.bottom, full.bottom, p));
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
@@ -793,16 +936,20 @@ final class NowPlaying extends FrameLayout {
         if (p >= 0.999f) radius = endRadius;
 
         // artwork target in full-screen coordinates, then mapped into the (possibly dragged) container
-        float sc = W > 0 ? rect.width() / W : 1f;
+        float sc = base.width() > 0 ? rect.width() / base.width() : 1f;
+        float offX = base.centerX() - fw / 2f - base.left;
         tmp.set(Ui.lerp(artBig.left, artSmall.left, mode), Ui.lerp(artBig.top, artSmall.top, mode),
                 Ui.lerp(artBig.right, artSmall.right, mode), Ui.lerp(artBig.bottom, artSmall.bottom, mode));
         float ps = Ui.lerp(artScale.value, 1f, mode);
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
-        RectF mapped = new RectF(rect.left + tmp.left * sc, rect.top + tmp.top * sc, rect.left + tmp.right * sc, rect.top + tmp.bottom * sc);
+        RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
         float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
+        // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
+        if (stageT < 1f) art.set(Ui.lerp(fromArt.left, art.left, stageT), Ui.lerp(fromArt.top, art.top, stageT),
+                Ui.lerp(fromArt.right, art.right, stageT), Ui.lerp(fromArt.bottom, art.bottom, stageT));
         float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (oneui && !wide ? 30 : 12)), ap);
 
         // soft shadow of the whole card while it is morphing
@@ -1476,8 +1623,33 @@ final class NowPlaying extends FrameLayout {
         if (p == 2) loadQueue();
         if (p != 0) updatePanelVisibility();
         if (wide) {
-            // two-pane: the right pane just cross-fades between lyrics and the queue
             mode = 0f;
+            boolean slide = (old == 0) != (p == 0);
+            if (slide && isOpen() && openP > 0.95f) {
+                // the centred cover + controls glide to the left as the pane comes in (and back to the centre)
+                float to = p == 0 ? 0f : 1f;
+                if (sideAnim != null) sideAnim.cancel();
+                sideAnim = Ui.animate(sideK, to, 520, Ui.EMPHASIZED, a -> {
+                    sideK = (float) a.getAnimatedValue();
+                    applyMode();
+                    content.requestLayout();
+                });
+                sideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                    boolean canceled;
+                    @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
+                    @Override public void onAnimationEnd(android.animation.Animator a) {
+                        if (canceled) return;
+                        updatePanelVisibility();   // (kept on screen while it slid away)
+                        applyMode();
+                    }
+                });
+                applyMode();
+                return;
+            }
+            // opening onto a pane, or switching panes: no slide, the right pane cross-fades between lyrics and the queue
+            if (sideAnim != null) sideAnim.cancel();
+            sideK = p == 0 ? 0f : 1f;
+            content.requestLayout();
             updatePanelVisibility();
             panelHost.setAlpha(0f);
             panelHost.animate().alpha(p == 0 ? 0f : 1f).setDuration(260).start();
@@ -1500,6 +1672,21 @@ final class NowPlaying extends FrameLayout {
     /** The window size changed: lay out again, and "this phone" / "this device" follows the new width. */
     void screenChanged() {
         chipText.setText(Player.outputName(getContext()));
+        if (getVisibility() == VISIBLE) {
+            boolean tablet = tabletWindow();
+            if (side && !tablet) {
+                // folded: the full-screen phone player; unfolded again it goes back to being the side panel
+                side = false;
+                sideOnWide = true;
+                main.setPlayerInset(0);
+            } else if (!side && tablet && sideOnWide) {
+                side = true;
+                sideOnWide = false;
+            }
+            if (side) main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
+            finishStage();
+            main.onPlayerProgress(openP * fullK);
+        }
         requestLayout();
     }
 
@@ -1508,11 +1695,12 @@ final class NowPlaying extends FrameLayout {
      * layout shows it in the right pane (mode 0), the one-column layout in its panel mode (mode 1).
      */
     private void keepPanelAcrossLayouts() {
-        // unfolded with the player open but no panel: fill the right pane with the queue, as opening the player on a
-        // tablet does, instead of leaving cover and controls beside an empty half
-        if (wide && panel == 0 && isOpen()) post(() -> { if (wide && panel == 0 && isOpen()) setPanel(2); });
         if (modeAnim != null) modeAnim.cancel();
         mode = !wide && panel != 0 ? 1f : 0f;
+        // two-pane: with no pane open the cover and controls sit centred (not beside an empty half), else on the left
+        if (sideAnim != null) sideAnim.cancel();
+        sideK = panel == 0 ? 0f : 1f;
+        panelHost.setTranslationX(0f);
         panelHost.animate().cancel();
         updatePanelVisibility();
         if (wide) panelHost.setAlpha(panel == 0 ? 0f : 1f);
@@ -1985,7 +2173,7 @@ final class NowPlaying extends FrameLayout {
                 if (dragging) {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
-                    main.onPlayerProgress(openP * (1f - Ui.clamp(dragY / getHeight(), 0f, 1f) * 0.6f));
+                    main.onPlayerProgress(openP * fullK * (1f - Ui.clamp(dragY / getHeight(), 0f, 1f) * 0.6f));
                     invalidate();
                     content.invalidate();
                 }
@@ -1999,15 +2187,14 @@ final class NowPlaying extends FrameLayout {
                     if (dragY > getHeight() * 0.16f || vy > 1400) {
                         close();
                     } else {
-                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP); invalidate(); content.invalidate(); });
+                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
                         && art.contains(downX, downY) && art.contains(e.getX(), e.getY())) {
-                    // Tap album cover: open lyrics (or queue if lyrics are disabled); tap again to return, or toggle on wide screens
-                    if (wide) {
-                        setPanel(panel == 1 ? 2 : 1);
-                    } else if (panel == 0) {
+                    // Tap album cover: open lyrics (or queue if lyrics are disabled); tap again to return (on a wide window
+                    // the pane comes in beside the cover and controls, and they glide back to the centre)
+                    if (panel == 0) {
                         setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2);
                     } else {
                         setPanel(0);

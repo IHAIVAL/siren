@@ -58,8 +58,48 @@ final class Dock extends FrameLayout {
     }
 
     private float contentLeft() { return tablet ? sideW * sideP : 0f; }
+
+    // ---- player side panel (tablet): it takes the right-hand part, the chrome stays in the rest ----
+    /** Width of the player's side panel and its 0..1 progress (content area = [left, W - playerW·playerP]). */
+    private float playerW, playerP, playerTarget;
+    private ValueAnimator playerAnim;
+    /**
+     * Content area narrower than the tablet top row needs (tab pill beside the header's buttons): the tab pill moves
+     * down into the music bar's place, which the side panel leaves empty.
+     */
+    static final float TOP_ROW_MIN_DP = 560f;
+
+    /** The player opened (px > 0) or closed (0) its side panel: the chrome slides over to the area left beside it. */
+    void setPlayerInset(int px) {
+        float to = px > 0 ? 1f : 0f;
+        if (px > 0) playerW = px;
+        if (to == playerTarget && (px == 0 || playerP == to)) { requestLayout(); invalidate(); return; }
+        playerTarget = to;
+        if (playerAnim != null) playerAnim.cancel();
+        playerAnim = Ui.animate(playerP, to, 460, Ui.EMPHASIZED, a -> {
+            playerP = (float) a.getAnimatedValue();
+            layoutGeometry();
+            if (!lensX.running && lift.value < 0.01f) lensX.snap(slotCenter(selected));
+            invalidate();
+        });
+        requestLayout();   // the search field's width follows the area
+    }
+
+    private float contentRight() { return tablet ? playerW * playerP : 0f; }
+
+    /**
+     * How far the tablet tab pill has moved down to the bottom row (0 = top row, 1 = bottom). Down there it also drops
+     * its sidebar button: there is no room for the sidebar beside the side panel.
+     */
+    private float lowP() {
+        if (!tablet || playerW <= 0) return 0f;
+        return getWidth() - sideW * sideP - playerW < Ui.dpf(TOP_ROW_MIN_DP) ? playerP : 0f;
+    }
+
+    /** The tablet tab pill is in the header's row (not moved down beside the player's side panel). */
+    boolean tabsInTopRow() { return tablet && lowP() < 0.5f; }
     /** Tablet tab pill: room for the sidebar button before the four tabs (folds away in search mode). */
-    private float lead() { return tablet ? Ui.dpf(46) * (1f - search) : 0f; }
+    private float lead() { return tablet ? Ui.dpf(46) * (1f - search) * (1f - lowP()) : 0f; }
 
     static final int[] TAB_ICONS = {Icons.HOME, Icons.EXPLORE, Icons.LIBRARY, Icons.SETTINGS};
 
@@ -217,7 +257,7 @@ final class Dock extends FrameLayout {
     boolean animating() {
         return (morphAnim != null && morphAnim.isRunning()) || lensX.running || lift.running || miniPress.running || searchPress.running || barPress.running
                 || (collapseAnim != null && collapseAnim.isRunning()) || (searchAnim != null && searchAnim.isRunning())
-                || (miniShowAnim != null && miniShowAnim.isRunning()) || artPop < 1f;
+                || (miniShowAnim != null && miniShowAnim.isRunning()) || (playerAnim != null && playerAnim.isRunning()) || artPop < 1f;
     }
 
     private boolean unifiedG() { return Ui.gStyle && !tablet; }
@@ -357,19 +397,21 @@ final class Dock extends FrameLayout {
         float gap = Ui.dpf(8);
         if (tablet) {
             // everything centres on the content area, which starts right of the sidebar while it is open
-            float cl = contentLeft(), cw = W - cl;
+            float cl = contentLeft(), cr = contentRight(), cw = W - cl - cr;
             float h = Ui.dpf(46);
+            float low = lowP(), bottom0 = bottomY();
             // keep safe clearance from the top-right header pill on narrower unfolded foldables (e.g. 690dp)
-            float maxPw = Math.max(Ui.dpf(220), cw - Ui.dpf(260));
+            // (moved down beside the player's side panel: no header buttons in that row, so it may take the whole area)
+            float maxPw = Ui.lerp(Math.max(Ui.dpf(220), cw - Ui.dpf(260)), cw - Ui.dpf(32) - gap - h, low);
             float pw = Math.min(Math.min(W * 0.42f, Ui.dpf(440)) + lead(), maxPw);
-            float left = cl + (cw - pw - gap - h) / 2f, top = Ui.statusInset + Ui.dpf(14);
-            float maxRight = W - Ui.dpf(130);
+            float left = cl + (cw - pw - gap - h) / 2f, top = Ui.lerp(Ui.statusInset + Ui.dpf(14), bottom0 - h, low);
+            float maxRight = W - cr - Ui.lerp(Ui.dpf(130), Ui.dpf(16), low);
             if (left + pw + gap + h > maxRight) left = Math.max(cl + Ui.dpf(16), maxRight - (pw + gap + h));
             // search: the tab pill and the search bubble melt into one field spanning both
             float fr = left + pw + gap + h;
             pill.set(left, top, Ui.lerp(left + pw, fr, search), top + h);
             circle.set(Ui.lerp(left + pw + gap, left, search), top, fr, top + h);
-            float mw = Math.min(cw - Ui.dpf(40), Ui.dpf(860)), bottom = bottomY();
+            float mw = Math.min(cw - Ui.dpf(40), Ui.dpf(860)), bottom = bottom0;
             mini.set(cl + (cw - mw) / 2f, bottom - Ui.dpf(56), cl + (cw + mw) / 2f, bottom);
             return;
         }
@@ -457,6 +499,12 @@ final class Dock extends FrameLayout {
     /** Search field geometry for the fully-morphed search bubble. */
     private int sideMargin(int W, int H) { return Math.max(Ui.dp(20), (W - Ui.dp(560)) / 2); }
     private static int tabletFieldSpan(int W) { return (int) (Math.min(W * 0.42f, Ui.dpf(440)) + Ui.dpf(8 + 46)); }
+    /** Tablet search field span within the content area beside the sidebar / the player's side panel (as layoutGeometry0). */
+    private int tabletFieldSpan(int W, int H) {
+        if (playerTarget <= 0f) return tabletFieldSpan(W);
+        float cw = W - sideW * sideP - playerW;
+        return (int) Math.min(tabletFieldSpan(W), Math.max(Ui.dpf(220), cw - Ui.dpf(260)) + Ui.dpf(8 + 46));
+    }
     private int fieldLeft(int W, int H) {
         if (tabletFor(W, H)) return (W - tabletFieldSpan(W)) / 2 + Ui.dp(46);
         if (Ui.gStyle) {
@@ -466,7 +514,7 @@ final class Dock extends FrameLayout {
         return sideMargin(W, H) + Ui.dp(48 + 8 + 44);
     }
     private int fieldWidth(int W, int H) {
-        if (tabletFor(W, H)) return Math.max(1, tabletFieldSpan(W) - Ui.dp(46 + 18));
+        if (tabletFor(W, H)) return Math.max(1, tabletFieldSpan(W, H) - Ui.dp(46 + 18));
         if (Ui.gStyle) {
             int barW = Math.min(W - Ui.dp(32), Ui.dp(420));
             return Math.max(1, barW - Ui.dp(46 + 44));
@@ -628,6 +676,7 @@ final class Dock extends FrameLayout {
             if (tablet) {
                 a *= Ui.clamp(1f - search * 2.2f, 0f, 1f);
                 if (a <= 0.01f) continue;
+                fitTabLabels();
                 tabLabel.setColor(Ui.alpha(color, a));
                 tabLabel.setTypeface(accentPass ? Ui.bold : Ui.medium);
                 c.drawText(labels[i], cx, cy + tabLabel.getTextSize() * 0.36f, tabLabel);
@@ -648,6 +697,18 @@ final class Dock extends FrameLayout {
 
     private final android.text.TextPaint tabLabel = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
     { tabLabel.setTextSize(Ui.sp(15)); tabLabel.setTextAlign(Paint.Align.CENTER); }
+
+    /** Text tabs at 15sp, smaller only when the pill is too narrow for them (beside the player's side panel). */
+    private void fitTabLabels() {
+        float size = Ui.sp(15);
+        tabLabel.setTextSize(size);
+        if (lowP() <= 0f) return;
+        tabLabel.setTypeface(Ui.bold);
+        float widest = 0;
+        for (String l : labels) widest = Math.max(widest, tabLabel.measureText(l));
+        float room = slotW() - Ui.dpf(6);
+        if (widest > room && widest > 0) tabLabel.setTextSize(Math.max(Ui.sp(11), size * room / widest));
+    }
 
     /** Tablet bar: shuffle, previous, play, next, repeat on the left. Centres in px. */
     private float tabletBtn(int i) { return mini.left + Ui.dpf(30) + Ui.dpf(44) * i; }
@@ -904,12 +965,20 @@ final class Dock extends FrameLayout {
         Player.listeners.remove(playerListener);
     }
 
-    RectF miniRect() { layoutGeometry(); return new RectF(mini); }
-    RectF miniArtRect() {
-        RectF m = miniRect();
+    /** The music bar where it comes to rest (after a side-panel slide that is still running). */
+    RectF miniRect() { return miniRects()[0]; }
+    RectF miniArtRect() { return miniRects()[1]; }
+
+    private RectF[] miniRects() {
+        float keep = playerP;
+        playerP = playerTarget;
+        layoutGeometry();
+        RectF m = new RectF(mini);
         float s = m.height() - Ui.dpf(20);
         float ax = miniArtX(), ay = m.centerY() - s / 2f;
-        return new RectF(ax, ay, ax + s, ay + s);
+        playerP = keep;
+        layoutGeometry();
+        return new RectF[]{m, new RectF(ax, ay, ax + s, ay + s)};
     }
 
     void setMiniHidden(boolean hidden) {

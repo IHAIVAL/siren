@@ -221,8 +221,11 @@ final class Header extends View {
             int rw = getRootView().getWidth() > 0 ? getRootView().getWidth() : Ui.screenW;
             int rh = getRootView().getHeight() > 0 ? getRootView().getHeight() : Ui.screenH;
             boolean onTablet = Dock.tabletFor(rw, rh);
+            // beside the player's side panel the tab pill may have moved down, out of this row
+            boolean tabsHere = onTablet && !(getContext() instanceof MainActivity && ((MainActivity) getContext()).dock != null
+                    && !((MainActivity) getContext()).dock.tabsInTopRow());
             float rightBound = pill.isEmpty() ? w - Ui.dpf(16) : pill.left - Ui.dpf(12);
-            if (onTablet) {
+            if (tabsHere) {
                 // Keep header title cleanly to the left of the centred tablet top tab pill (zero overlap!)
                 float maxTabLeft = Math.max(titleX + Ui.dpf(80), (w - Math.min(rw * 0.42f, Ui.dpf(440)) - Ui.dpf(92)) / 2f - Ui.dpf(10));
                 rightBound = Math.min(rightBound, maxTabLeft);

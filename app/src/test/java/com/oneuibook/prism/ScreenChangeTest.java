@@ -268,10 +268,10 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Player open without lyrics / queue on the folded screen, then unfolded: the right pane must not stay empty
-     * (cover and controls pushed left beside a blank half). It shows the queue, as when the player opens on a tablet.
+     * Player open without lyrics / queue on the folded screen, then unfolded: cover and controls must not sit on the left
+     * beside an empty half. They are centred in the full-window player (stage 2 of the M3 three-stage player).
      */
-    @Test public void unfoldingWithPlayerOpenFillsTheRightPane() throws Exception {
+    @Test public void unfoldingWithPlayerOpenCentresIt() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
         try {
@@ -283,8 +283,230 @@ public class ScreenChangeTest {
             idle(900);
             assertSame("not re-created", a, c.get());
             assertTrue("unfolded: player still open", a.np.isOpen());
-            assertEquals("unfolded: queue fills the right pane", 2, panel(a));
-            assertPanelShown("unfolded", a);
+            assertEquals("unfolded: no pane opened by itself", 0, panel(a));
+            assertTrue("unfolded: the full-window two-pane player, not the side panel", a.np.wide && !a.np.isSide());
+            assertEquals("unfolded: cover centred in the window", a.root.getWidth() / 2f, artBig(a).centerX(), Ui.dpf(4));
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    // ---------------------------------------------------------------- three-stage player (tablet UI)
+
+    private static Object field(Object o, String name) throws Exception {
+        Field f = NowPlaying.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
+    /** Cover slot of the current layout, in window coordinates. */
+    private static android.graphics.RectF artBig(MainActivity a) throws Exception {
+        android.graphics.RectF r = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
+        r.offset(((View) field(a.np, "content")).getLeft(), 0);
+        return r;
+    }
+
+    /** Left edge of the player's controls: the side panel's left edge, or 0 when it fills the window. */
+    private static int playerLeft(MainActivity a) throws Exception { return ((View) field(a.np, "content")).getLeft(); }
+
+    private static int rightEdgeInWindow(View v) {
+        int[] loc = new int[2];
+        v.getLocationInWindow(loc);
+        return loc[0] + v.getWidth();
+    }
+
+    private static int leftEdgeInWindow(View v) {
+        int[] loc = new int[2];
+        v.getLocationInWindow(loc);
+        return loc[0];
+    }
+
+    private static void tap(View target, float x, float y) {
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0);
+        target.dispatchTouchEvent(d);
+        target.dispatchTouchEvent(u);
+        d.recycle(); u.recycle();
+        idle(900);
+    }
+
+    /** Taps the middle of the cover where the player draws it (window coordinates). */
+    private static void tapCover(MainActivity a) throws Exception {
+        // the player places the cover while drawing: draw a frame first (Robolectric draws only on request)
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(a.np.getWidth(), a.np.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        a.np.draw(new android.graphics.Canvas(b));
+        b.recycle();
+        android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+        tap(a.np, art.centerX(), art.centerY());
+    }
+
+    /** A vertical drag on the window at {@code x}: the page there scrolls. */
+    private static void dragUp(MainActivity a, float x) {
+        float y0 = a.root.getHeight() * 0.7f;
+        long t = android.os.SystemClock.uptimeMillis();
+        a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y0, 0));
+        for (int i = 1; i <= 10; i++) {
+            a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 16, android.view.MotionEvent.ACTION_MOVE, x, y0 - i * Ui.dpf(30), 0));
+            idle(16);
+        }
+        a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 200, android.view.MotionEvent.ACTION_UP, x, y0 - 10 * Ui.dpf(30), 0));
+        idle(600);
+    }
+
+    /** No side panel: pages and header have the whole width (beside the sidebar, if it is open). */
+    private static void assertNoPlayerInset(String where, MainActivity a) {
+        assertEquals(where + ": page reaches the right edge", a.root.getWidth(), rightEdgeInWindow(a.currentPage()));
+        assertEquals(where + ": content inset only for the sidebar", 0, a.contentInsetPx() - (sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE ? sidebar(a).getLayoutParams().width : 0));
+    }
+
+    /**
+     * Tablet UI (Galaxy Z Fold6 inner screen, Galaxy Tab S10+ landscape): the music bar opens the player as a side panel on
+     * the right with the pages still usable beside it; "expand" makes it the full-window player with cover and controls
+     * centred; the cover shows the queue (lyrics are off here) beside them and hides it again; back to the side panel; close.
+     */
+    @Test public void threeStagePlayerOnTabletWindows() throws Exception {
+        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            try {
+                assertTrue(n + ": tablet UI", a.tabletUi());
+                a.onTab(2, false); idle(500);
+                Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+                a.push(new Pages.LocalListPage(a, album)); idle(900);
+                Page list = a.currentPage();
+                playFirstSong(a);
+                a.openSidebar(false); idle(500);
+                int W = a.root.getWidth();
+                int sideW = (int) Sidebar.widthFor(W);
+                boolean roomForBoth = W - sideW - NowPlaying.panelWidth(W) >= Ui.dpf(360);
+
+                // stage 1: the music bar opens the side panel
+                a.onMini(); idle(1000);
+                assertTrue(n + ": player open", a.np.isOpen());
+                assertTrue(n + ": as the side panel", a.np.isSide() && !a.np.wide);
+                assertEquals(n + ": no pane", 0, panel(a));
+                int pl = playerLeft(a);
+                assertEquals(n + ": panel on the right, about half the window", W - NowPlaying.panelWidth(W), pl);
+                assertTrue(n + ": panel at least 360dp", W - pl >= Ui.dp(360) - 1);
+                assertTrue(n + ": page not under the panel (" + rightEdgeInWindow(list) + " <= " + pl + ")", rightEdgeInWindow(list) <= pl);
+                assertTrue(n + ": header not under the panel", rightEdgeInWindow(a.header) <= pl);
+                assertTrue(n + ": music bar hidden", a.dock.miniHidden);
+                assertTrue(n + ": header and tabs stay", a.header.getVisibility() == View.VISIBLE && a.dock.getVisibility() == View.VISIBLE && a.dock.getAlpha() > 0.99f);
+                assertEquals(n + ": cover centred in the panel", pl + (W - pl) / 2f, artBig(a).centerX(), Ui.dpf(4));
+                View expand = (View) field(a.np, "expandBtn");
+                assertTrue(n + ": expand button shown", expand.getVisibility() == View.VISIBLE);
+                if (roomForBoth) {
+                    assertTrue(n + ": sidebar kept beside the panel", sidebar(a).getVisibility() == View.VISIBLE);
+                    assertTrue(n + ": page beside the sidebar", leftEdgeInWindow(list) >= sideW);
+                } else {
+                    assertTrue(n + ": sidebar parked (too little room)", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
+                    assertTrue(n + ": tabs moved down beside the panel", !a.dock.tabsInTopRow());
+                }
+                // the page beside the panel takes touches and scrolls
+                int before = list.scroll.getScrollY();
+                dragUp(a, (leftEdgeInWindow(list) + pl) / 2f);
+                assertTrue(n + ": page scrolls beside the panel (" + before + " -> " + list.scroll.getScrollY() + ")", list.scroll.getScrollY() > before);
+                assertTrue(n + ": still open", a.np.isOpen() && a.np.isSide());
+                shot(a, "m3_stage_1_side_" + n);
+
+                // stage 2: full window, centred
+                expand.performClick(); idle(1000);
+                assertTrue(n + ": full window", !a.np.isSide() && a.np.wide && a.np.isOpen());
+                assertEquals(n + ": controls fill the window", 0, playerLeft(a));
+                assertEquals(n + ": cover centred in the window", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+                assertNoPlayerInset(n + " full", a);
+                assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
+                shot(a, "m3_stage_2_full_" + n);
+
+                // stage 3: the cover shows the queue (lyrics are off) on the right, the cover moves to the left half
+                tapCover(a);
+                assertEquals(n + ": queue shown", 2, panel(a));
+                assertPanelShown(n + " info", a);
+                assertTrue(n + ": cover in the left half", artBig(a).centerX() < W / 2f);
+                shot(a, "m3_stage_3_info_" + n);
+                tapCover(a);
+                assertEquals(n + ": pane closed again", 0, panel(a));
+                assertEquals(n + ": cover centred again", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+
+                // back to the side panel, then close
+                a.np.collapse(); idle(1000);
+                assertTrue(n + ": side panel again", a.np.isSide() && a.np.isOpen());
+                assertTrue(n + ": page beside it again", rightEdgeInWindow(list) <= playerLeft(a));
+                a.np.close(); idle(900);
+                assertTrue(n + ": closed", a.np.getVisibility() != View.VISIBLE);
+                assertTrue(n + ": music bar back", !a.dock.miniHidden);
+                assertNoPlayerInset(n + " closed", a);
+                assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+                assertTrue(n + ": tabs in the top row again", a.dock.tabsInTopRow() || sidebar(a).getVisibility() == View.VISIBLE);
+            } finally {
+                a.closeSidebar(); idle(500);
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
+     * Folding and unfolding with the player open in each stage keeps the activity, the stage (a side panel becomes the
+     * phone's full-screen player and comes back as a side panel) and the lyrics / queue pane. A phone-sized window opens the
+     * full-screen player from the music bar as before.
+     */
+    @Test public void foldUnfoldKeepsPlayerStage() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.onMini(); idle(900);
+            assertTrue("folded: full-screen player", a.np.isOpen() && !a.np.isSide() && !a.np.wide && playerLeft(a) == 0);
+            assertTrue("folded: no header / tabs over it", a.dock.getVisibility() != View.VISIBLE);
+            a.np.close(); idle(800);
+
+            resize(c, UNFOLDED_SIZE);
+            // side panel ↔ folded
+            a.onMini(); idle(900);
+            assertTrue("unfolded: side panel", a.np.isSide());
+            resize(c, FOLDED_SIZE);
+            assertTrue("folded: phone player", a.np.isOpen() && !a.np.isSide() && !a.np.wide && playerLeft(a) == 0);
+            assertEquals("folded: page has the whole width", a.root.getWidth(), rightEdgeInWindow(a.currentPage()));
+            assertTrue("folded: no header / tabs over it", a.dock.getVisibility() != View.VISIBLE);
+            resize(c, UNFOLDED_SIZE);
+            assertTrue("unfolded again: the side panel again", a.np.isOpen() && a.np.isSide());
+            assertTrue("unfolded again: page beside it", rightEdgeInWindow(a.currentPage()) <= playerLeft(a));
+            assertTrue("unfolded again: tabs shown beside it", a.dock.getVisibility() == View.VISIBLE);
+
+            // side panel with the queue inside it
+            ((View) field(a.np, "queueBtn")).performClick(); idle(900);
+            assertEquals("queue in the side panel", 2, panel(a));
+            assertPanelShown("side panel", a);
+            resize(c, FOLDED_SIZE);
+            assertEquals("folded: queue kept", 2, panel(a));
+            assertPanelShown("folded", a);
+            resize(c, UNFOLDED_SIZE);
+            assertTrue("unfolded: side panel with the queue", a.np.isSide() && panel(a) == 2);
+            assertPanelShown("unfolded side", a);
+
+            // full window with the queue (stage 3) ↔ folded
+            a.np.expand(); idle(1000);
+            assertTrue("stage 3", a.np.wide && panel(a) == 2);
+            assertPanelShown("stage 3", a);
+            resize(c, FOLDED_SIZE);
+            assertEquals("folded: queue kept", 2, panel(a));
+            assertPanelShown("folded from stage 3", a);
+            resize(c, UNFOLDED_SIZE);
+            assertTrue("unfolded: stage 3 again", !a.np.isSide() && a.np.wide && panel(a) == 2);
+            assertPanelShown("stage 3 again", a);
+
+            // centred full window (stage 2) ↔ folded
+            tapCover(a);
+            assertEquals("stage 2", 0, panel(a));
+            resize(c, FOLDED_SIZE);
+            assertTrue("folded: phone player, no pane", !a.np.wide && panel(a) == 0 && a.np.isOpen());
+            resize(c, UNFOLDED_SIZE);
+            assertTrue("unfolded: stage 2 again, not a side panel", a.np.wide && !a.np.isSide() && panel(a) == 0);
+            assertEquals("unfolded: centred", a.root.getWidth() / 2f, artBig(a).centerX(), Ui.dpf(4));
+            a.np.close(); idle(800);
+            assertNoPlayerInset("closed", a);
         } finally {
             c.pause().stop().destroy();
         }

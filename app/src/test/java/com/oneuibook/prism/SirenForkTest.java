@@ -233,7 +233,8 @@ public class SirenForkTest {
 
     /**
      * The foldable tab rail was dropped (docs/PLAN.md section 7): an unfolded Galaxy Z Fold6 and near-square split windows
-     * get the tablet UI with no setting involved, the player opens two-pane on the queue, and Settings has no unfold option.
+     * get the tablet UI with no setting involved, the full player is two-pane (opening centred with no pane, M3 three-stage
+     * player), and Settings has no unfold option.
      */
     @Test public void unfoldedFoldableUsesTabletUi() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
@@ -256,7 +257,7 @@ public class SirenForkTest {
                 idle(300);
                 a.np.open(); idle(900);
                 assertTrue(q + ": two-pane player", a.np.wide);
-                assertEquals(q + ": the player opens on the queue", 2, panelF.getInt(a.np));
+                assertEquals(q + ": the full player opens with no pane, centred", 0, panelF.getInt(a.np));
                 a.np.close(); idle(600);
             } finally {
                 Player.track = null;

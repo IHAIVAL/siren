@@ -732,13 +732,6 @@ public class PrismUiTest {
             android.graphics.RectF artR = (android.graphics.RectF) artF.get(a.np);
             java.lang.reflect.Field panelF = NowPlaying.class.getDeclaredField("panel");
             panelF.setAccessible(true);
-            // The foldable launch above changed the shared Robolectric qualifiers, so this phone activity is laid out at
-            // 690dp here. Since M3, a player that becomes two-pane while open fills its right pane with the queue; start
-            // the cover-tap toggle check from no panel, as before.
-            java.lang.reflect.Method setPanelM = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
-            setPanelM.setAccessible(true);
-            setPanelM.invoke(a.np, 0);
-            idle(600);
             assertEquals("panel starts closed", 0, panelF.getInt(a.np));
             long downT = android.os.SystemClock.uptimeMillis();
             android.view.MotionEvent dEv = android.view.MotionEvent.obtain(downT, downT, android.view.MotionEvent.ACTION_DOWN, artR.centerX(), artR.centerY(), 0);
@@ -1783,7 +1776,8 @@ public class PrismUiTest {
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
         assertTrue("two-pane player", a.np.wide);
-        assertEquals("the right pane opens on the queue, as on a tablet", 2, pf.getInt(a.np));
+        assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
+        assertEquals("cover centred in the window", a.np.getWidth() / 2f, ab.centerX(), Ui.dpf(4));
         shot(a, "9531h_wide_fold_player");
         a.np.close(); idle(400);
         Player.repeat = "off";
@@ -1804,7 +1798,10 @@ public class PrismUiTest {
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
         assertTrue("two-pane player", a.np.wide);
-        assertEquals("the right pane opens on the queue, as on a tablet", 2, pf.getInt(a.np));
+        assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
+        java.lang.reflect.Field af = NowPlaying.class.getDeclaredField("artBig");
+        af.setAccessible(true);
+        assertEquals("cover centred in the window", a.np.getWidth() / 2f, ((android.graphics.RectF) af.get(a.np)).centerX(), Ui.dpf(4));
         shot(a, "9531n_fold_portrait_player");
         a.np.close(); idle(400);
     }

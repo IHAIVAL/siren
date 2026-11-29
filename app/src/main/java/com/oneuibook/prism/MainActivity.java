@@ -147,7 +147,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     View c = root.getChildAt(i);
                     if (c instanceof GlassMenu) c.invalidate();
                 }
-                if (np.getVisibility() == View.VISIBLE && playerP < 1f) np.invalidate();
+                if (np.getVisibility() == View.VISIBLE && np.morphing()) np.invalidate();
                 return true;
             }
         });
@@ -194,7 +194,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             final Bundle st0 = state;
             root.post(() -> {
                 screenChangeTransition(st0);
-                if (st0.getBoolean("np_open") && Player.track != null) root.postDelayed(np::open, 180);
+                if (st0.getBoolean("np_open") && Player.track != null) root.postDelayed(st0.getBoolean("np_side") ? np::openSide : np::open, 180);
             });
         }
     }
@@ -294,6 +294,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // a re-creation (density, theme or language change; fold / unfold no longer re-creates): remember where the chrome was
         if (dock != null && dock.getWidth() > 0) out.putFloatArray("dock_geo", dock.snapshot());
         if (np != null) out.putBoolean("np_open", np.isOpen());
+        if (np != null) out.putBoolean("np_side", np.isOpen() && np.isSide());
         if (header != null) { float[] hg = header.snapshot(); if (hg != null) out.putFloatArray("hdr_geo", hg); }
         // the last frame of this screen, faded out over the new one if the re-created window has another size
         lastFrame = isChangingConfigurations() ? captureFrame() : null;
@@ -609,7 +610,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         switchTab(index);
     }
 
-    @Override public void onMini() { np.open(); }
+    /** Phone-sized window: the full-screen player. Tablet UI: the player opens as a panel on the right. */
+    @Override public void onMini() { if (tabletUi()) np.openSide(); else np.open(); }
 
     @Override public void onMiniAction(int which, RectF anchor) {
         if (which == Dock.MINI_MORE) np.trackMenuAt(anchor);
@@ -625,10 +627,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     boolean tabletUi() { return Dock.tabletFor(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
 
-    @Override public void onSidebar() { if (sideP > 0.5f) closeSidebar(); else openSidebar(true); }
+    @Override public void onSidebar() {
+        if (sideP > 0.5f) { closeSidebar(); return; }
+        // no room for the sidebar beside the player's side panel: the sidebar asked for wins, the panel closes
+        sidebarParked = false;
+        if (playerInset > 0 && !roomForSidebar()) np.close();
+        openSidebar(true);
+    }
 
     void openSidebar(boolean animate) {
         if (!tabletUi()) return;
+        if (playerInset > 0 && !roomForSidebar()) { sidebarWanted = true; parkSidebar(); return; }
         if (searching) onExitSearch();
         sidebarWanted = true;
         int W = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
@@ -698,7 +707,54 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         for (NavStack s : tabs) for (Page p : s.stack) if (p instanceof Pages.ExplorePage) p.rebuild();
     }
 
-    int contentInsetPx() { return Math.max(0, contentInset); }
+    /** Width the content area gives up: the sidebar on the left plus the player's side panel on the right. */
+    int contentInsetPx() { return Math.max(0, contentInset) + playerInset; }
+
+    // ------------------------------------------------------------------ player side panel (tablet UI)
+    /** Width of the player's side panel on the right (0 = none): pages, header and tabs stay in the area beside it. */
+    private int playerInset;
+    /** The sidebar is still wanted but hidden while the side panel leaves too little room beside it. */
+    private boolean sidebarParked;
+
+    void setPlayerInset(int px) {
+        if (px != playerInset) {
+            playerInset = px;
+            ((FrameLayout.LayoutParams) pageHost.getLayoutParams()).rightMargin = px;
+            pageHost.requestLayout();
+            ((FrameLayout.LayoutParams) header.getLayoutParams()).rightMargin = px;
+            header.requestLayout();
+            // pages that size their grids from the content width lay out again for the new width (as for the sidebar)
+            for (NavStack s : tabs) for (Page p : s.stack) if (p instanceof Pages.ExplorePage) p.rebuild();
+        }
+        dock.setPlayerInset(px);
+        fitSidebarBesidePlayer();
+    }
+
+    /** Room for the sidebar and a usable page between it and the player's side panel. */
+    private boolean roomForSidebar() {
+        int W = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
+        return W - Sidebar.widthFor(W) - playerInset >= Ui.dpf(360);
+    }
+
+    /** Hides the sidebar without forgetting that it is wanted. */
+    private void parkSidebar() {
+        sidebarParked = true;
+        if (sidebar != null && sidebar.getVisibility() == View.VISIBLE) {
+            if (sideAnim != null) sideAnim.cancel();
+            applySidebar(0f);
+            finishClose();
+        }
+    }
+
+    /** Side panel opened: park the sidebar if it leaves too little room. Closed (or room again): bring it back. */
+    private void fitSidebarBesidePlayer() {
+        if (playerInset > 0 && !roomForSidebar()) {
+            if (sidebarWanted && (sidebarParked || (sidebar != null && sidebar.getVisibility() == View.VISIBLE))) parkSidebar();
+        } else if (sidebarParked) {
+            sidebarParked = false;
+            if (sidebarWanted && tabletUi() && !searching) openSidebar(true);
+        }
+    }
 
     void sidebarSearch() {
         closeSidebar();
@@ -917,7 +973,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override public void onBackPressed() {
         if (aod != null && aod.isOpen()) { aod.close(); return; }
         if (GlassMenu.dismissAny(root)) return;
-        if (np.getVisibility() == View.VISIBLE && playerP > 0.5f) { np.close(); return; }
+        if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f) { np.close(); return; }
         if (searching) { onExitSearch(); return; }
         if (tabs[tab].pop()) return;
         if (tab != 0) { dock.select(0, true); switchTab(0); return; }
