@@ -116,6 +116,11 @@ final class NowPlaying extends FrameLayout {
     private final Icons.IconView addBtn;
     /** {@link #fullBleed} slots: top of the strip, page dots (cover page / lyrics page) and the live lyric line. */
     private float stripTop, dotsY0, dotsY1, dotsY;
+    /** Full-bleed phone player: which page the cover area shows (cover / lyrics), tap a dot to turn to it. */
+    private final PageDots dots;
+    /** A sideways swipe is turning the cover / lyrics page; {@link #mode} where it started. */
+    private boolean paging;
+    private float pageFrom;
     private final RectF nowLineRect = new RectF();
     private final FrameLayout panelHost;
     private final LyricsView lyrics;
@@ -277,6 +282,9 @@ final class NowPlaying extends FrameLayout {
             v.setOnClickListener(x -> setPanel(panel == 2 ? 0 : 2));
             v.setVisibility(GONE);
         }
+        dots = new PageDots(m);
+        dots.setVisibility(GONE);
+        content.addView(dots);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
         addBtn.setVisibility(GONE);
@@ -1045,6 +1053,7 @@ final class NowPlaying extends FrameLayout {
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(60), W / 2 - Ui.dp(64)), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             exact(actionPill, W + 2, Ui.dp(64 + 28) + Ui.navInset);
             exact(fromArt, Ui.dp(40), Ui.dp(40));
+            exact(dots, Ui.dp(44), Ui.dp(20));
             for (View v : new View[]{addBtn, lyricsBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
             int textW = Math.max(Ui.dp(40), W - Ui.dp(16 + 44 + 56 + 56 + 8) - Ui.dp(72));
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
@@ -1093,6 +1102,7 @@ final class NowPlaying extends FrameLayout {
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn, queueBtn}) v.setVisibility(fb ? GONE : VISIBLE);
             if (fb) vol.setVisibility(GONE);
+            dots.setVisibility(fb && panel != 2 ? VISIBLE : GONE);
             actionPill.sheet = fb;
             aodBtn.setVisibility(oneui ? VISIBLE : GONE);
             // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
@@ -1179,6 +1189,8 @@ final class NowPlaying extends FrameLayout {
             place(fromLabel, tx, t0);
             place(fromName, tx, t0 + lh);
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+            // (on the lyrics page they move down above the progress bar: applyMode)
+            place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(panelHost, 0, (int) panelRect.top);
         }
 
@@ -1512,7 +1524,15 @@ final class NowPlaying extends FrameLayout {
             more.setTranslationY(0);
         }
         panelHost.setAlpha(Ui.clamp((k - 0.35f) / 0.65f, 0f, 1f));
-        panelHost.setTranslationY((1f - k) * Ui.dpf(30));
+        if (fullBleed) {
+            // cover ↔ lyrics pages: the pane comes in from the right, the dots follow the page
+            panelHost.setTranslationY(0f);
+            panelHost.setTranslationX((1f - k) * content.getWidth() * 0.35f);
+            dots.setProgress(k);
+            dots.setTranslationY((dotsY1 - dotsY0) * k);
+        } else {
+            panelHost.setTranslationY((1f - k) * Ui.dpf(30));
+        }
         invalidate();
     }
 
@@ -2362,7 +2382,7 @@ final class NowPlaying extends FrameLayout {
         }
         float to = p == 0 ? 0f : 1f;
         if (modeAnim != null) modeAnim.cancel();
-        if (old != 0 && p != 0) {
+        if (old != 0 && p != 0 && old != p) {
             panelHost.setAlpha(0f);
             panelHost.animate().alpha(1f).setDuration(220).start();
             return;
@@ -2401,6 +2421,7 @@ final class NowPlaying extends FrameLayout {
      */
     private void keepPanelAcrossLayouts() {
         if (modeAnim != null) modeAnim.cancel();
+        paging = false;
         mode = !wide && panel != 0 ? 1f : 0f;
         // two-pane: with no pane open the cover and controls sit centred (not beside an empty half), else on the left
         if (sideAnim != null) sideAnim.cancel();
@@ -2414,6 +2435,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     private void updatePanelVisibility() {
+        dots.setVisibility(fullBleed && panel != 2 ? VISIBLE : GONE);
         panelHost.setVisibility(panel == 0 ? INVISIBLE : VISIBLE);
         lyrics.setVisibility(panel == 1 ? VISIBLE : GONE);
         queueScroll.setVisibility(panel == 2 ? VISIBLE : GONE);
@@ -2839,6 +2861,32 @@ final class NowPlaying extends FrameLayout {
     private VelocityTracker vt;
     private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
 
+    /**
+     * A sideways swipe on the full-bleed phone player's cover (or on its lyrics page) starts turning the page. Not on the
+     * queue, while scrubbing, or from the controls under the cover.
+     */
+    private boolean startPaging(MotionEvent e, float dx, float dy) {
+        if (paging) return true;
+        if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || stripFlung) return false;
+        boolean inPager = panel == 0 ? downY < dotsY0 + Ui.dpf(12) + content.getTop() : downY < panelRect.bottom + content.getTop();
+        if (!inPager || Math.abs(dx) <= slop * 1.5f || Math.abs(dx) <= Math.abs(dy) * 1.3f) return false;
+        paging = true;
+        pageFrom = mode;
+        downX = e.getX();
+        if (panel == 0) beginLyricsPage();
+        return true;
+    }
+
+    /** The swipe towards the lyrics page has begun: the lyrics pane is put in place under the finger. */
+    private void beginLyricsPage() {
+        if (modeAnim != null) modeAnim.cancel();
+        panel = 1;
+        syncActionButtons(true);
+        loadLyrics();
+        updatePanelVisibility();
+        panelHost.setAlpha(1f);
+    }
+
     /** The phone strip was swiped up in this gesture (the queue is shown; nothing else happens until it ends). */
     private boolean stripFlung;
 
@@ -2866,6 +2914,7 @@ final class NowPlaying extends FrameLayout {
                 if (vt != null) vt.addMovement(e);
                 float dy = e.getY() - downY, dx = e.getX() - downX;
                 if (stripFling(dx, dy)) return true;
+                if (startPaging(e, dx, dy)) return true;
                 boolean inPanel = panel != 0 && downY > panelRect.top && downY < panelRect.bottom && (!land || downX < panelRect.right);
                 if (!dragging && !seek.scrubbing && !inPanel && dy > slop * 1.5f && dy > Math.abs(dx) * 1.3f && openP > 0.95f) {
                     dragging = true;
@@ -2886,7 +2935,14 @@ final class NowPlaying extends FrameLayout {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (stripFlung || stripFling(e.getX() - downX, e.getY() - downY)) return true;
-                if (!dragging && e.getY() - downY > slop) { dragging = true; downY = e.getY(); }
+                if (paging || startPaging(e, e.getX() - downX, e.getY() - downY)) {
+                    float W = Math.max(1, content.getWidth());
+                    mode = Ui.clamp(pageFrom - (e.getX() - downX) / W * 1.15f, 0f, 1f);
+                    applyMode();
+                    invalidate();
+                    return true;
+                }
+                if (!dragging && !paging && e.getY() - downY > slop) { dragging = true; downY = e.getY(); }
                 if (dragging) {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
@@ -2897,7 +2953,13 @@ final class NowPlaying extends FrameLayout {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
-                if (dragging) {
+                if (paging) {
+                    float vx = 0;
+                    if (vt != null) { vt.computeCurrentVelocity(1000); vx = vt.getXVelocity(); }
+                    paging = false;
+                    int target = vx < -800 ? 1 : vx > 800 ? 0 : (mode > 0.5f ? 1 : 0);
+                    setPanel(target);
+                } else if (dragging) {
                     float vy = 0;
                     if (vt != null) { vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
                     dragging = false;
@@ -2906,7 +2968,7 @@ final class NowPlaying extends FrameLayout {
                     } else {
                         dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
                     }
-                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !stripFlung
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
                         && art.contains(downX, downY) && art.contains(e.getX(), e.getY())) {
                     // Tap album cover: open lyrics (or queue if lyrics are disabled); tap again to return (on a wide window
@@ -3261,6 +3323,51 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
+    // ================================================================ page dots
+    /** Two page dots in a dark pill (cover page, lyrics page); the white one follows the page as it turns. */
+    private final class PageDots extends View {
+        float k;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        PageDots(Context c) {
+            super(c);
+            setClickable(true);
+            setContentDescription(c.getString(R.string.np_page, 1, 2));
+        }
+
+        void setProgress(float v) {
+            v = Ui.clamp(v, 0f, 1f);
+            if (v == k) return;
+            k = v;
+            setContentDescription(getContext().getString(R.string.np_page, k > 0.5f ? 2 : 1, 2));
+            invalidate();
+        }
+
+        private float dotX(int i) { return getWidth() / 2f + (i == 0 ? -1 : 1) * Ui.dpf(7.5f); }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = getHeight();
+            r.set(0, 0, getWidth(), h);
+            p.setColor(0x59000000);
+            c.drawRoundRect(r, h / 2f, h / 2f, p);
+            float rad = Ui.dpf(3.5f), cy = h / 2f;
+            p.setColor(0x80FFFFFF);
+            c.drawCircle(dotX(0), cy, rad, p);
+            c.drawCircle(dotX(1), cy, rad, p);
+            p.setColor(0xFFFFFFFF);
+            c.drawCircle(Ui.lerp(dotX(0), dotX(1), k), cy, rad, p);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                int i = e.getX() > getWidth() / 2f ? 1 : 0;
+                setPanel(i == 1 ? 1 : 0);
+            }
+            return true;
+        }
+    }
+
     // ================================================================ seek bar
     private static final class Seek extends View {
         float frac;
@@ -3517,7 +3624,9 @@ final class NowPlaying extends FrameLayout {
         private final Ui.Spring offset = new Ui.Spring(160f, 0.9f, 0.5f);
         private float manual;
         private long manualUntil;
-        private float lastY, startY;
+        private float lastY, startY, startX, manualAtDown;
+        /** This gesture already scrolls the lyrics up / down, or was handed to the page swipe. */
+        private boolean vScroll, handedOver;
         private final Paint fade = new Paint();
         private final float gap = Ui.dpf(22);
         private final float transGap = Ui.dpf(4);
@@ -3764,16 +3873,31 @@ final class NowPlaying extends FrameLayout {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     lastY = startY = e.getY();
+                    startX = e.getX();
+                    manualAtDown = manual;
+                    vScroll = handedOver = false;
                     getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
-                case MotionEvent.ACTION_MOVE:
+                case MotionEvent.ACTION_MOVE: {
+                    if (handedOver) return true;
+                    float dx = e.getX() - startX, dy = e.getY() - startY;
+                    // full-bleed phone player: a sideways swipe turns back to the cover page (the player takes it over)
+                    if (fullBleed && !vScroll && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+                        manual = manualAtDown;
+                        handedOver = true;
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                        invalidate();
+                        return true;
+                    }
+                    if (Math.abs(dy) > slop) vScroll = true;
                     manual += lastY - e.getY();
                     lastY = e.getY();
                     manualUntil = SystemClock.uptimeMillis() + 3000;
                     invalidate();
                     return true;
+                }
                 case MotionEvent.ACTION_UP:
-                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
+                    if (!handedOver && Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
                         float y = -offset.value - manual + Ui.dpf(16);
                         for (int i = 0; i < layouts.size(); i++) {
                             float h = blockHeight(i);

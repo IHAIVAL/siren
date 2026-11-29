@@ -1619,7 +1619,7 @@ public class ScreenChangeTest {
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertTrue(where + ": cover drawn from the very top " + art, art.top <= 0.5f);
         String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
-                "lyricsBtn", "outBtn", "addBtn", "fromName"};
+                "lyricsBtn", "outBtn", "addBtn", "fromName", "dots"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
             View v = (View) field(a.np, f);
@@ -1770,6 +1770,137 @@ public class ScreenChangeTest {
         } finally {
             Player.playingSourceTitle = null; Player.playingSourceUri = null; Player.playingSourceCount = -1;
             c.pause().stop().destroy();
+        }
+    }
+
+    /** A finger drag on the player from (x0, y0) to (x1, y1) over {@code ms}, then lifted. */
+    static void drag(MainActivity a, float x0, float y0, float x1, float y1, long ms) {
+        long t = android.os.SystemClock.uptimeMillis();
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x0, y0, 0));
+        int n = 12;
+        for (int i = 1; i <= n; i++) {
+            float f = i / (float) n;
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + ms * i / n, android.view.MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 0));
+        }
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + ms + 8, android.view.MotionEvent.ACTION_UP, x1, y1, 0));
+        idle(900);
+    }
+
+    static float mode(MainActivity a) throws Exception { return (float) field(a.np, "mode"); }
+
+    static float dotsK(MainActivity a) throws Exception {
+        Object d = field(a.np, "dots");
+        Field kf = d.getClass().getDeclaredField("k");
+        kf.setAccessible(true);
+        return kf.getFloat(d);
+    }
+
+    static float lyricsManual(MainActivity a) throws Exception {
+        Object l = field(a.np, "lyrics");
+        Field mf = l.getClass().getDeclaredField("manual");
+        mf.setAccessible(true);
+        return mf.getFloat(l);
+    }
+
+    /**
+     * Phone player: swiping the cover sideways turns to the lyrics page and back, with page dots. A short slow drag
+     * springs back; a swipe down still closes the player; the lyrics still scroll up and down; the progress bar still
+     * scrubs; the queue does not page. The lyrics page survives an unfold (stage 3 with lyrics) and a fold.
+     */
+    @Test public void swipeCoverSwitchesBetweenCoverAndLyrics() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                drawFrame(a);
+                int W = a.np.getWidth();
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                float cy = art.centerY();
+                assertTrue(n + ": page dots shown", ((View) field(a.np, "dots")).isShown());
+
+                drag(a, W * 0.8f, cy, W * 0.2f, cy, 160);
+                assertEquals(n + ": swiped left: lyrics", 1, panel(a));
+                assertPanelShown(n + " lyrics page", a);
+                assertEquals(n + ": second dot", 1f, dotsK(a), 0.01f);
+                if (n.equals("w393dp")) shot(a, "redesign_phone_lyrics_page_" + n);
+
+                android.graphics.RectF pane = (android.graphics.RectF) field(a.np, "panelRect");
+                drag(a, W * 0.2f, pane.centerY(), W * 0.8f, pane.centerY(), 160);
+                assertEquals(n + ": swiped right on the lyrics: the cover", 0, panel(a));
+                assertEquals(n + ": cover page", 0f, mode(a), 0.001f);
+                assertEquals(n + ": first dot", 0f, dotsK(a), 0.01f);
+
+                drag(a, W * 0.6f, cy, W * 0.45f, cy, 1200);
+                assertEquals(n + ": a short slow drag springs back", 0, panel(a));
+                assertEquals(n + ": back on the cover page", 0f, mode(a), 0.001f);
+
+                // the seek bar scrubs, it does not page
+                View seek = (View) field(a.np, "seek");
+                float sy = seek.getTop() + seek.getHeight() / 2f;
+                drag(a, seek.getLeft() + seek.getWidth() * 0.8f, sy, seek.getLeft() + seek.getWidth() * 0.2f, sy, 160);
+                assertEquals(n + ": seek drag does not page", 0, panel(a));
+                assertEquals(n + ": seek drag does not page (mode)", 0f, mode(a), 0.001f);
+
+                // the lyrics scroll up and down
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(1, panel(a));
+                float m0 = lyricsManual(a);
+                drag(a, W * 0.5f, pane.centerY() + Ui.dp(80), W * 0.52f, pane.centerY() - Ui.dp(80), 300);
+                assertTrue(n + ": vertical drag scrolls the lyrics (" + m0 + " -> " + lyricsManual(a) + ")", lyricsManual(a) != m0);
+                assertEquals(n + ": and stays on them", 1, panel(a));
+                assertTrue(n + ": player not closed", a.np.isOpen());
+
+                // the queue does not page
+                ((View) field(a.np, "fromName")).performClick(); idle(900);
+                assertEquals(2, panel(a));
+                drag(a, W * 0.8f, pane.centerY(), W * 0.2f, pane.centerY(), 160);
+                assertEquals(n + ": no paging on the queue", 2, panel(a));
+                ((View) field(a.np, "fromName")).performClick(); idle(900);
+                assertEquals(0, panel(a));
+
+                // the second dot opens the lyrics
+                View dots = (View) field(a.np, "dots");
+                tap(a.np, dots.getRight() - dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f);
+                assertEquals(n + ": second dot: lyrics", 1, panel(a));
+                tap(a.np, dots.getLeft() + dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f + (dots.getTranslationY()));
+                assertEquals(n + ": first dot: cover", 0, panel(a));
+
+                if (n.equals("w393dp")) {
+                    // half way through a swipe
+                    long t = android.os.SystemClock.uptimeMillis();
+                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.8f, cy, 0));
+                    for (int i = 1; i <= 16 && mode(a) < 0.45f; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 40, android.view.MotionEvent.ACTION_MOVE, W * (0.8f - 0.03f * i), cy, 0));
+                    idle(50);
+                    assertEquals(n + ": half way", 0.5f, mode(a), 0.1f);
+                    shot(a, "redesign_phone_swipe_mid_" + n);
+                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 400, android.view.MotionEvent.ACTION_MOVE, W * 0.75f, cy, 0));
+                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 410, android.view.MotionEvent.ACTION_CANCEL, W * 0.75f, cy, 0));
+                    idle(900);
+                    assertEquals(n + ": let go near the start: the cover", 0, panel(a));
+                }
+
+                // swipe down on the cover still closes the player
+                drag(a, W * 0.5f, cy, W * 0.52f, cy + a.np.getHeight() * 0.35f, 200);
+                assertTrue(n + ": swipe down closes", !a.np.isOpen());
+
+                if (q.equals(FOLDED)) {
+                    a.np.open(); idle(1000);
+                    drag(a, W * 0.8f, cy, W * 0.2f, cy, 160);
+                    assertEquals(1, panel(a));
+                    resize(c, UNFOLDED_SIZE);
+                    assertTrue("unfolded: stage 3 with the lyrics", a.np.wide && panel(a) == 1);
+                    resize(c, FOLDED_SIZE);
+                    assertSame("folded: same activity", a, c.get());
+                    assertTrue("folded: the lyrics page of the full-bleed player", (boolean) field(a.np, "fullBleed") && panel(a) == 1);
+                    assertEquals("folded: lyrics layout", 1f, mode(a), 0.001f);
+                }
+            } finally {
+                c.pause().stop().destroy();
+            }
         }
     }
 }
