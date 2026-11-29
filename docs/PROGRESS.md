@@ -263,6 +263,13 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - M1: `Updater.isTrustedReleaseUrl`은 경로가 `/<REPO>/`로 시작하는지 소문자로 비교합니다. 테스트 1696·1698행의 URL을 새 저장소로 바꿉니다.
 - M1: `Settings.applyAppIcon`(Settings.java 437행)이 `getPackageName()`으로 별칭 이름을 만듭니다. 다른 `getPackageName()` 사용처(`Player` referrer, `Settings` 설정 안내 문구, `Updater` 패키지 검증·설정 화면 이동)는 실제 패키지명이 맞는 곳입니다.
 
+## 대기 중인 요청
+
+- 2026-11-30 사용자 요청: "여유가 날 때 디자인 언어 전체를 Material 3 + frosted glass 콘셉트로". 3단계 플레이어 뒤에 착수.
+  시작 전에 사용자에게 정할 것: ① Google Material 라이브러리 도입(3절 규칙상 승인 필요) 또는 Material 3 규칙(색 역할·글자 크기·모양·간격)을 기존 방식대로 직접 구현,
+  ② M4 폰트(Manrope)·3단계 플레이어와의 작업 순서. frosted glass는 기존 `Glass`(AGSL)를 Material 3 모양에 맞춰 쓰는 방향.
+- M3에서 발견한 원래 문제 3개(접은 화면 가로 플레이어 버튼 밖으로 나감, 2단 가사 칸 안내 문구 잘림, 독 축소 상태 탭 선택 표시): 고칠지 사용자 답 대기.
+
 ## 결정 필요
 
 - 원격 `main`이 `2cde1c7`로 바뀐 것이 사용자의 의도인지 확인. 의도가 맞다면 지시서 M0-2의 "포크 `main`을 `fork-base`로 맞출지"는 이미 결정된 것으로 봅니다.
