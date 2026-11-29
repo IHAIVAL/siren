@@ -19,7 +19,7 @@ final class Icons {
             DOWNLOAD = 31, STORAGE = 32, INFO = 33, LOGOUT = 34, ALBUM = 35, ARTIST = 36, CLOSE = 37,
             REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49, AOD = 50,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
-            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64;
+            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -440,6 +440,26 @@ final class Icons {
                 p.cubicTo(20f, 9f, 20f, 6.8f, 18.6f, 5.4f); p.cubicTo(17.2f, 4f, 15f, 4f, 13.6f, 5.4f); p.lineTo(12.4f, 6.6f);
                 p.moveTo(13.6f, 10.4f); p.cubicTo(12.4f, 9f, 10.2f, 8.8f, 8.8f, 10.2f); p.lineTo(5.4f, 13.6f);
                 p.cubicTo(4f, 15f, 4f, 17.2f, 5.4f, 18.6f); p.cubicTo(6.8f, 20f, 9f, 20f, 10.4f, 18.6f); p.lineTo(11.6f, 17.4f);
+                c.drawPath(p, P);
+                break;
+            }
+            case EXPAND: {
+                // two corner arrows pointing out: make the player fill the window
+                stroke(2f);
+                c.drawLine(13.6f, 10.4f, 19.4f, 4.6f, P);
+                c.drawLine(10.4f, 13.6f, 4.6f, 19.4f, P);
+                p.moveTo(13.4f, 4.6f); p.lineTo(19.4f, 4.6f); p.lineTo(19.4f, 10.6f);
+                p.moveTo(4.6f, 13.4f); p.lineTo(4.6f, 19.4f); p.lineTo(10.6f, 19.4f);
+                c.drawPath(p, P);
+                break;
+            }
+            case COLLAPSE: {
+                // two corner arrows pointing in: back to the side panel
+                stroke(2f);
+                c.drawLine(19.6f, 4.4f, 14f, 10f, P);
+                c.drawLine(4.4f, 19.6f, 10f, 14f, P);
+                p.moveTo(14f, 4.8f); p.lineTo(14f, 10f); p.lineTo(19.2f, 10f);
+                p.moveTo(4.8f, 14f); p.lineTo(10f, 14f); p.lineTo(10f, 19.2f);
                 c.drawPath(p, P);
                 break;
             }
