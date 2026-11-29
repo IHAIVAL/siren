@@ -5,6 +5,7 @@
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
 - 단계: **M3 진행 중.** M1까지 `main`에 병합(사용자 승인, 2026-11-29, fast-forward `4e1d8bd`).
+- 2026-11-30: 플레이어 디자인 변경(Cider 참고, 폰 꽉 찬 표지·반사·넘김·지금 가사 줄·아래 막대, ③ 표지 색 배경·작은 카드·큰 가사) 구현, [실기기] 확인 대기(M3 "플레이어 디자인 변경").
 - M1: 완료 기준 충족(실기기 포함).
 - M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
@@ -142,7 +143,7 @@
 - [ ] 확대 → 가운데 전체화면, 표지·배치 버튼 → 표지가 왼쪽 절반 + 카드 + 가사/대기열, 다시 가운데로, 옆 패널로. 각 전환 애니메이션이 매끄러운지
 - [ ] 탭 S10+ 가로에서 사이드바와 패널 동시 표시, 폴드6에서 사이드바가 잠시 숨었다 패널을 닫으면 돌아오는지
 - [ ] 각 단계에서 접기·펴기·회전(같은 단계·패널 유지), AOD 진입·해제, 수면 타이머, One UI 플레이어 스타일
-- [ ] 가사 칸 글자 크기(③ 오른쪽 절반은 기존 가사 보기 그대로, Cider처럼 크게 키우지 않음)
+- ~~[ ] 가사 칸 글자 크기(③ 오른쪽 절반은 기존 가사 보기 그대로, Cider처럼 크게 키우지 않음)~~ → 2026-11-30 "플레이어 디자인 변경"으로 대체(③에서 큰 가사). 아래 그 절의 [실기기] 항목으로 확인
 
 #### M3 리뷰에서 찾은 버그 수정 (2026-11-29)
 
@@ -158,6 +159,118 @@
 - G (`91b56d9`): 검색 중에 옆 패널이 닫히면 잠시 숨긴 사이드바 표시(`sidebarParked`)만 지우고 다시 열지 않아, 검색을 끝내도 사이드바가 돌아오지 않음 → 검색 중에는 표시를 남기고 `onExitSearch`에서 `fitSidebarBesidePlayer` 호출. 테스트 `parkedSidebarComesBackAfterSearch`.
 - H (`17085bc`): 항상 통과하던 테스트 단언 2개 → "tabs in the top row again"에서 바로 앞 단언과 겹치는 OR 제거, `sidebarFollowsTheWindow`는 707·823dp 모두 232dp로 같아 1100dp 단계를 추가. 일부러 망가뜨려(`dock.setPlayerInset(0)` 생략, `openSidebar`의 폭 갱신 생략) 둘 다 실패하는 것을 확인하고 되돌림. 옆 패널 페이지 폭 검사는 틀만 보던 것을 내용이 만들어진 폭(큰 제목 글자 크기·잘림)까지 보도록 A·B에서 보강.
 - 테스트: `PrismUiTest` 17, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 18 — **46개 모두 통과**. `assembleRelease` 통과.
+
+### 플레이어 디자인 변경 (2026-11-30 사용자 결정, Cider 참고 그림 배치·느낌만)
+
+사용자 결정(2026-11-30): 폰 플레이어는 표지가 상태 표시줄까지 위쪽을 꽉 채우고 그 아래로 흐린 반사, 표지↔가사 좌우 넘김(점 표시),
+가사를 열기 전 지금 줄, 제목·아티스트 + ☆·…, 가는 진행 막대, 배경 없는 큰 재생 버튼, 아래 "재생 중"(앨범·플레이리스트, 곡 수) + 추가·가사·기기 막대.
+설정 "반사"(자동 / 항상 / 사용 안 함, 자동 = 배터리 절약·저해상도 표지면 끔). ③(정보)은 표지가 왼쪽 절반 위아래 끝까지 선명하게, 오른쪽 가장자리만 배경색으로,
+오른쪽 배경은 표지에서 뽑은 색, 왼쪽 아래 작은 어두운 유리 카드(제목·아티스트·음질·…), **재생 버튼은 카드나 표지를 누르면 나타나고 몇 초 뒤 사라짐**,
+오른쪽 큰 가사 또는 대기열, 아래 전환 스위치. ①·② 동작, 접기·펴기 상태 유지(Activity 재생성 없음), 기존 테스트, AOD·기기 칩·One UI 스타일 유지.
+Cider의 코드·아이콘·이미지는 쓰지 않고 Siren의 `Icons`·`Glass`·`Ui`로 그림(새 아이콘 `Icons.PLUS`도 직접 그림).
+
+결정(빌드 지시서, Claude 판단 포함):
+- 새 폰 배치(`NowPlaying.fullBleed = !wide && !land && !side && !oneui`)는 **기본(Prism, A) 스타일의 세로 폰 크기 창에서만**. One UI 폰, 가로 폰(1e101c2), 옆 패널, ②는 그대로.
+  다른 스타일도 오류 없이 그려짐(테스트). 스타일을 바꾸면 다음 배치에서 `fullBleed`를 다시 정하고 열린 칸을 유지(`keepPanelAcrossLayouts`).
+- ③ 변경은 공통 코드(`wideSlots`·`layoutWide`·`applyMode`)라 **두 스타일 모두** 새 ③. One UI는 카드 안에서 둥근 버튼·물결 진행 막대를 그대로 씀.
+- **사용자가 보낸 "현재 Siren 폰 플레이어" 그림은 One UI 스타일**(달 모양 AOD 버튼, 둥근 재생 버튼 배경, 가운데 제목, 셔플·반복). 기본 스타일은 `prism`.
+  새 폰 플레이어를 보려면 설정 > 화면 > 스타일을 "A 스타일 (글래스)"로 바꿔야 합니다.
+- **수면 타이머는 앱에 없음**(코드 검색 결과 `Spotify.java`의 `Thread.sleep`뿐). "수면 타이머 유지"는 확인할 대상이 없음.
+- 폰 아래 막대에는 셔플·반복·대기열 버튼과 볼륨 막대가 없음(셔플·반복은 대기열 칸의 토글에 그대로 있음, 볼륨은 하드웨어 키).
+- 반사는 표지·표지 모양마다 한 번 만드는 작은 비트맵(약 160×110px, UI 스레드 약 1ms, `soft()`와 같은 방식). 매 프레임은 비트맵 한 장 + 캐시한 그라데이션 2개.
+  RenderEffect·AGSL을 쓰지 않아 Android 12·배터리 절약도 같은 경로. 배경 오로라의 66ms 다시 그리기는 폰 표지 화면과 ③ 정지 상태에서 멈추고 시계를 멈춰 둠(다시 그려도 튀지 않음).
+- 빼거나 미룬 것: 별도 스레드 반사 생성, 배터리 절약 때 유리 칩 단순화(M3E 5절 일), 가사 뷰 셰이더 정리, 옆 패널의 새 배치, 대기열 시트, 뒤로 키 변경.
+
+지시서와 다르게 한 것(코드·테스트 기준):
+- 폰 배치 수치: 제목 칸 34dp·아티스트는 제목 34dp 아래(24sp 제목이 30dp 칸에 맞지 않음), 짧은 16:10 표지 화면은 제목 줄 간격 72dp(지시서 64dp면 아티스트가 진행 막대와 겹침),
+  출력 칩 높이 28dp·시간 줄은 진행 막대 터치 영역(24dp) 바로 아래(지시서 "지금처럼 timesY-2dp"면 진행 막대와 겹침), 짧은 표지 화면의 재생 64dp·이전/다음 56dp(76/64면 칩과 겹침).
+  ☆·…는 제목·아티스트 두 줄의 가운데 높이.
+- `Widgets.Segmented`의 선택 알약은 `Ui.chip()` 대신 `Ui.placeholder()`(어두운 Prism 테마에서 `Ui.chip()`이 카드 색과 같아 보이지 않음).
+- 이전 반사 비트맵은 `recycle()`하지 않고 참조만 버림(하드웨어 표시 목록이 아직 잡고 있을 수 있음. 작아서 GC로 충분).
+- `up_next` 설명은 아래 막대의 작은 표지에만(이름·개수 글자는 자기 글자를 읽고, 개수는 `n_tracks` 설명).
+- 기존 `RectF fromArt`(①↔② 전환용)를 `stageFromArt`로 이름 변경(테스트에서 쓰지 않음 확인). 새 `Img.ArtView fromArt`와 이름이 겹쳐서.
+- `UnifiedPlaylist`에서 기기 음악 곡을 틀 때 `LocalMusic.play`가 곡 수를 1로 덮어써서 바로 뒤에 공용 플레이리스트 곡 수로 다시 설정.
+- 지금 줄은 `panel != 0` 대신 `panel == 2 || mode > 0.5`일 때 숨김(넘기는 동안 `1 - 2×mode`로 흐려지게).
+- ③ 안에서 가사↔대기열을 바꿀 때는 카드 상태를 유지(②에서 칸을 열 때만 작은 카드로).
+- 새 테스트는 지시서 4절대로 12개(C13 문구의 "13 new"와 다름). C2(lineAt)·C3(곡 수)·C4(아이콘)는 자체 테스트 없이 뒤 테스트(지금 줄, 아래 막대)에서 확인.
+  배터리 절약 브로드캐스트 검사(테스트 3의 뒷부분)는 C7에서 넣었고, C5·C6 코드로 이미 통과.
+
+커밋(각각 테스트 먼저 작성·옛 코드 실패 확인 → 구현 → 전체 테스트): `0c258ac` 비정사각 칸 가운데 자르기, `4446ebd` `Lyrics.lineAt`·가사 초기화 훅 하나,
+`91d6d6a` 재생 중 곡 수(`Player.playingSourceCount`, `Track.albumTotal`, `contextTitle/contextCount`), `c906f32` `Icons.PLUS`, `5d40026` 반사 설정,
+`a8bc62e` 폰 꽉 찬 표지 배치·아래 막대, `66fb037` 반사(표지마다 한 번), `de41867` 표지↔가사 넘김·점, `7ee635a` 지금 가사 줄, `9610454` ③ 위아래 꽉 찬 표지·표지 색 배경,
+`418c536` ③ 작은 카드·누르면 재생 버튼, `815eda9` ③ 큰 가사, `0589e89` 다른 스타일·배치 유지 테스트.
+
+바꾼 기존 테스트(사용자가 정한 동작 변경, C11 `418c536`):
+- `ScreenChangeTest.threeStagePlayerOnTabletWindows` — ③ 진입(`tapCover`), `assertPlaybackControls(n + " stage 3", a)`, "transport in the card"는 그대로
+  (표지를 눌러 들어가면 재생 버튼이 나타남). 그 뒤의
+  `tapCover(a);` / `assertEquals(n + ": pane closed again", 0, panel(a));` 사이를 다음으로 바꿈:
+  ```
+  // (player redesign 2026-11-30: in stage 3 the cover shows / hides the playback controls; "centred" goes back)
+  tapCover(a);
+  assertTrue(n + ": the cover hides the controls again", !((View) field(a.np, "play")).isShown());
+  assertEquals(n + ": still stage 3", 2, panel(a));
+  tapCover(a);
+  assertTrue(n + ": and shows them", ((View) field(a.np, "play")).isShown());
+  modeFull.performClick(); idle(900);
+  assertEquals(n + ": pane closed again", 0, panel(a));
+  ```
+  ("pane closed again", "cover centred again" 단언은 그대로.)
+- `ScreenChangeTest.foldUnfoldKeepsPlayerStage` — `a.np.expand(); idle(1000);` 뒤 `assertTrue("stage 3", ...)` 다음에 추가:
+  `assertTrue("stage 3: compact card, controls hidden", !((View) field(a.np, "play")).isShown());`
+  "stage 2" 단언 앞의 `tapCover(a);`를 `((View) field(a.np, "modeFull")).performClick(); idle(900);`로 바꿈("stage 2" 단언은 그대로).
+- `PrismUiTest.deviceMusicAndPlayerStyles`(16:10 표지 화면 블록, C6 `a8bc62e`) — 지운 것 없음. 셔플 버튼 검사 옆에 추가:
+  ```
+  // (player redesign: the portrait phone's bottom strip holds add / lyrics / output; shuffle is not on it)
+  for (String f : new String[]{"lyricsBtn", "outBtn", "addBtn"}) { ... assertTrue("Fold8 16:10 A-style strip " + f + " shown and not clipped ...",
+          sb.isShown() && sb.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6)); }
+  ```
+  **보고: 기존 셔플 버튼 검사("Fold8 16:10 A-style bottom active button not clipped")는 이제 Prism 스타일에서 항상 통과**(세로 폰에서 셔플이 GONE이라 배치되지 않은 위치를 봄).
+  그래서 같은 자리를 새 아래 막대 버튼으로 검사함. 같은 블록의 One UI(G) 검사는 셔플이 보이므로 그대로 의미 있음.
+- 그대로 통과(수정 없음): `PrismUiTest`의 기기 시트 동안 칩 숨김·복구(폰에서도 칩 유지), 표지 탭으로 칸 열기, 액션 알약 보임·폭(이제 아래 막대),
+  `pulseAt` GIF(보이지 않는 버튼이면 무시), 99a 긴 제목이 ☆와 겹치지 않음, 넓은·세로 폴더블 ② 검사. `SirenForkTest` 9, `KotlinInteropTest`, `ScreenClassTest`,
+  `ScreenChangeTest`의 나머지(출력 이름은 칩에서 읽음, 가로 폰, 가사 안내 문구 줄바꿈, 숨은 곡 정보 탭, 옆 패널·인셋·사이드바·탭 테스트).
+
+새 테스트(`ScreenChangeTest`, 12개): `nonSquareCoverIsCentreCropped`, `reflectionSettingInPlayerScreenGroup`(영·한·일), `reflectionFollowsSettingBatterySaverAndArtSize`,
+`phonePlayerCoverFillsTheTop`(369·393·412dp, 상태 표시줄 32dp·제스처 막대 24dp), `bottomStripShowsWhereItPlaysFrom`, `reflectionIsBuiltOnceAndDrawnBelowTheCover`,
+`swipeCoverSwitchesBetweenCoverAndLyrics`(393·369dp, 접기·펴기 포함), `currentLyricLineShowsBeforeOpeningLyrics`, `infoStageCoverAndColourBackground`(707·1280dp),
+`infoStageCompactCardShowsControlsWhenTapped`(707·1280dp × Prism·One UI, TalkBack, 접기·펴기), `infoStageLyricsAreLarge`, `otherStylesAndLayoutsKeepTheirPlayer`.
+마지막 것 외에는 모두 옛 코드에서 실패 확인. 마지막 것은 지키는 테스트라 일부러 규칙을 망가뜨려(`fullBleed`가 스타일·가로를 무시) 실패하는 것을 확인하고 되돌림.
+
+스크린샷(`app/build/outputs/ui-screens/`): `redesign_crop_stage3_1280`, `redesign_settings_reflection_en/_ko/_ja`, `redesign_phone_w369dp/_w393dp/_w412dp`,
+`redesign_phone_insets_w393dp`, `redesign_phone_strip_w393dp`, `redesign_phone_queue_w393dp`, `redesign_phone_reflection_always/_never/_powersave/_lowres`,
+`redesign_phone_android12`, `redesign_phone_lyrics_page_w393dp`, `redesign_phone_swipe_mid_w393dp`, `redesign_phone_now_line`, `redesign_stage3_colour_w707dp/_w1280dp`,
+`redesign_stage3_compact_707/_1280/_707_oneui/_1280_oneui`, `redesign_stage3_controls_707/_1280/_707_oneui/_1280_oneui`, `redesign_stage3_lyrics_big_707/_1280`,
+`redesign_oneui_phone_unchanged`, `redesign_side_panel_unchanged_707`. 참고 그림과 비교해 봄(배치·느낌 일치, Robolectric은 유리를 불투명 회색·흰색으로 그림).
+일부러 바뀐 기존 스크린샷: Prism 세로 폰(`78_player_a_style_badge`, `80_wide_cover_16_10`, `91`·`92`·`97`, `99a`, 폰 `m3_fold_*`, `fix_lyrics_notice_phone_*`),
+③(`m3_stage_3_info_*`, `fix_lyrics_notice_stage3_*`). `fix_landscape_player_*`, One UI 폰 스크린샷, ①·②는 배치가 이전과 같음(픽셀 비교: 차이는 진행 시간·배경 시계처럼
+테스트 사이에 남는 정적 상태와 시간에 따른 것뿐. 예: 이전 실행은 `Player.progress`가 1:01, 지금은 0:00).
+
+테스트: `PrismUiTest` 17, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 30(기존 18 + 새 12) — **58개 모두 통과, 실패 0**
+(환경 차이 0 / 원본에도 있던 실패 0 / 내 변경 0). `assembleRelease`(lint vital 포함) 통과.
+
+위험·남은 확인:
+- 사용자의 그림은 One UI 스타일이라, 새 폰 모양은 기본 스타일에서만 보임.
+- 16:10 표지 화면(412×659dp): 표지가 412×335dp로 가운데 잘리고 지금 줄·반사가 어두운 막(scrim) 위에 올라감. 실기기에서 확인 필요.
+- 밝은 표지 위 흰 상태 표시줄 아이콘은 위쪽 막(32dp + 상태 표시줄)에 기댐.
+- CPU 축소 흐림은 대비가 큰 표지에서 띠가 보일 수 있음(디더·160px로 완화, 보이면 240px로).
+- ③ 707dp의 큰 가사(30sp, 약 300dp 폭)는 줄바꿈이 많음.
+- Spotify는 재생 중인 목록의 곡 수를 모르는 경우가 많아 그때는 숫자를 숨김(앨범이면 `total_tracks`).
+- 설정 부제목은 "모든 커버"지만 반사는 기본 스타일 세로 폰 플레이어에만 그려짐.
+- Robolectric은 소프트웨어 그리기만 해서 하드웨어 `bgNode` 경로와 실제 프레임 간격은 실기기 gfxinfo로만 확인됨.
+
+#### [실기기] 플레이어 디자인 변경 체크리스트 (폴드6 접은·펼친 화면, 탭 S10+)
+
+- [ ] 설정 > 화면 > 스타일을 "A 스타일 (글래스)"로: 접은 화면에서 표지가 상태 표시줄 밑까지 꽉 차는지, 흰 표지 위 상태 표시줄 아이콘이 보이는지
+- [ ] 반사: 자동·항상·사용 안 함 전환이 열린 플레이어에 바로 반영되는지, 플레이어를 연 채 배터리 절약을 켜고 끄기(자동이면 꺼졌다 켜짐), 기기 음악의 작은 표지에서 자동이면 없음, 대비 큰 표지에서 띠
+- [ ] 표지 좌우 넘김 느낌(손가락을 따라오는지, 반쯤에서 놓기), 화면 가장자리 뒤로 가기 제스처와 겹치지 않는지, 아래로 밀어 닫기
+- [ ] 지금 가사 줄이 노래와 맞는지(곡별 싱크 보정 포함), 누르면 가사, 가사 없는 곡에서 숨김
+- [ ] 아래 막대: 재생 중 이름·곡 수, 누르기·위로 밀기 → 대기열, 추가(+) 메뉴, 가사 버튼 강조, 기기 버튼(Spotify 기기 목록)
+- [ ] 16:10 표지 화면(폴드 계열 412×659dp)에서 겹침·잘림
+- [ ] ③(펼친 화면, 탭 S10+ 가로·세로): 작은 카드, 카드·표지 누르면 재생 버튼, 4초 뒤 사라짐, 진행 막대 끌기·볼륨·메뉴 중에는 유지, TalkBack 켜면 항상 보임
+- [ ] ③ 배경색이 표지 오른쪽 가장자리 색이고 흰 글자가 읽히는지, 큰 가사, 출력 칩이 스위치 옆
+- [ ] 각 단계 접기·펴기(같은 단계·칸 유지, ③은 작은 카드로), AOD 진입·해제, One UI 스타일
+- [ ] 플레이어를 연 채 가만히 둔 상태에서 `adb shell dumpsys gfxinfo <패키지>`: 폰 표지 화면과 ③ 작은 카드에서 프레임 수가 계속 늘지 않는지
+- [ ] Android 12 기기가 있으면 같은 확인(셰이더 없는 경로)
 
 ## M1 작업 현황 (2026-11-29)
 
