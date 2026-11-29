@@ -40,6 +40,9 @@
 - 스크롤 위치: `Page.captureAnchor()`가 헤더 아래 맨 위에 보이는 행(세로 목록을 따라 내려간 자식 번호 경로, 행의 글자, 위쪽 거리)을 기억하고,
   다시 만든 뒤 글자로 같은 행을 찾아 그 자리로 스크롤. 늦게 채워지는 내용에 대비해 1.5초 동안 배치가 바뀔 때마다 다시 맞추고, 사용자가 스크롤하면 멈춤.
 - 플레이어: 열린 채 2단 기준을 넘으면 같은 패널을 유지(2단은 오른쪽 칸, 1단은 패널 모드). 전에는 1단이 아트워크 모드로 남고 2단이 작은 아트워크를 그렸음.
+  패널 없이 연 플레이어가 2단이 되면 오른쪽 칸에 대기열을 띄움(태블릿에서 플레이어를 열 때와 같음). 사용자가 보고한 "펼친 화면 플레이어가 왼쪽으로 쏠리고 오른쪽이 빔"의 남은 경우.
+  테스트 `ScreenChangeTest.unfoldingWithPlayerOpenFillsTheRightPane`(수정 전 실패 확인). 이에 따라 `PrismUiTest.deviceMusicAndPlayerStyles`의 표지 탭 검사 앞에
+  패널을 "없음"으로 되돌리는 줄을 추가(그 시점 폰 Activity가 앞선 폴더블 크기 실행 탓에 690dp로 배치돼 있어서. 단언은 그대로).
 - 테스트 `ScreenChangeTest`(폴드6 접은 크기 `w369dp-h905dp-420dpi`, 기기 음악 픽스처): 스크롤한 앨범 페이지 + 가사 패널을 연 플레이어로 펼침 → 접힘 → 접은 채 가로 → 세로,
   매번 같은 Activity, 스택 깊이·최상위 페이지, 맨 위 행, 플레이어·패널, 태블릿 UI 여부 확인. 검색어·결과 유지, 사이드바, 밀도 변경 재생성. 앞의 세 테스트는 옛 코드에서 실패 확인
   ("the activity is not re-created"). 맨 위 행 검사는 앵커 복원을 끄면 실패, 패널 모드 검사는 패널 유지를 끄면 실패하는 것도 확인.
@@ -59,7 +62,7 @@
   폰 가로 화면 전체의 문제로 배치 변경이 필요. ② 펼친 화면 2단 플레이어의 가사 칸 안내 문구("Online lyrics are turned off in Settings")가 오른쪽에서 잘림(새로 연 경우도 같음).
   ③ 독이 접힌(스크롤로 축소된) 상태에서 코드로 탭을 바꾸면 선택 표시가 이전 탭에 남음(393dp에서도 같음).
 
-테스트(5~7 뒤): `PrismUiTest` 17(새 `screensFold6Cover`), `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 4 — **32개 모두 통과**. `assembleRelease`(lint) 통과.
+테스트(5~7 뒤): `PrismUiTest` 17(새 `screensFold6Cover`), `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 5 — **33개 모두 통과**. `assembleRelease`(lint) 통과.
 기존 테스트 중 재생성에 기대던 것은 없었음(`spotifyCallbackIsNotReplayedOnRecreate`는 Robolectric `recreate()`로 직접 재생성하므로 그대로).
 
 레일 삭제로 바뀐 테스트: `wideFoldableAppleMusicLayout` → `wideFoldableUsesTabletLayout`, `portraitFoldableUsesSameLayout` → `portraitFoldableUsesTabletLayout`(레일 단언을 태블릿 UI·2단 플레이어 단언으로 교체). 레일 자체를 검사하던 단언·스크린샷 삭제: 눌린 알약 라벨(9531j), 키보드 때 검색창 위치(9531o), 패널 미끄러짐(9531k, 9531i), "패널 닫으면 가운데 정렬". `screensWide`의 레일 헤더 높이 검사 → 태블릿 UI 검사. `foldableAsTablet`은 설정 없이 태블릿 UI인지 검사. 새 테스트 `SirenForkTest.unfoldedFoldableUsesTabletUi`(옛 코드에서 실패 확인).
