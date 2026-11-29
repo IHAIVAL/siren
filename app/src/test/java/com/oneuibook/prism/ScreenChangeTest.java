@@ -1669,6 +1669,47 @@ public class ScreenChangeTest {
         return ((b.getPixel(b.getWidth() / 2, row) >>> 24) & 0xFF) / 255f;
     }
 
+    /**
+     * Paused, the full-bleed phone cover stays edge to edge with square corners (no inset rounded card), even with
+     * "shrink when paused" on (its default); the One UI phone player still shrinks its framed cover.
+     */
+    @Test public void pausedPhoneCoverStaysEdgeToEdge() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().remove("shrink_paused").commit();
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, 0xFF16C60C));
+            playTrack(LocalMusic.songs.get(0), 20_000);
+            assertTrue("paused", !Player.playing);
+            a.np.open(); idle(1500);
+            int W = a.np.getWidth();
+            android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            assertTrue("paused: the cover still fills the top edge to edge " + art + " (slot " + slot + ")",
+                    art.left <= 0.5f && art.top <= 0.5f && art.right >= W - 0.5f && Math.abs(art.bottom - slot.bottom) <= 1f);
+            for (int[] p : new int[][]{{1, (int) art.bottom - 2}, {W - 2, (int) art.bottom - 2}}) {
+                int px = f.getPixel(p[0], p[1]);
+                assertTrue("square bottom corner at " + p[0] + "," + p[1] + " (" + Integer.toHexString(px) + ")", greenDominant(px));
+            }
+            f.recycle();
+            shot(a, "redesign_phone_paused");
+            a.np.close(); idle(800);
+
+            MainActivity.prefs(a).edit().putString("player_style", "oneui").commit();
+            a.np.applyStyle();
+            a.np.open(); idle(1500);
+            npFrame(a).recycle();
+            android.graphics.RectF slotG = (android.graphics.RectF) field(a.np, "artBig");
+            android.graphics.RectF artG = (android.graphics.RectF) field(a.np, "art");
+            assertTrue("One UI: still shrinks when paused " + artG + " in " + slotG, artG.width() < slotG.width() - Ui.dp(20));
+            a.np.close(); idle(800);
+        } finally {
+            MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A Spotify song (like / more shown) with a seeded cover, playing. */
     static Player.Track playSpotifySong(MainActivity a, String name) throws Exception {
         Player.Track t = new Player.Track();

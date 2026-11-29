@@ -899,7 +899,7 @@ final class NowPlaying extends FrameLayout {
         if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wasBleed != fullBleed) {
             syncBleedLook();
-            post(() -> { if (wasWide == wide) keepPanelAcrossLayouts(); syncActionButtons(false); updateReflection(); });
+            post(() -> { if (wasWide == wide) keepPanelAcrossLayouts(); syncActionButtons(false); updateReflection(); syncArtScale(); });
         }
         if (fullBleed) {
             bleedSlots(W, H, top);
@@ -1731,8 +1731,8 @@ final class NowPlaying extends FrameLayout {
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
         float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (oneui && !wide ? 30 : 12)), ap);
         if (wide) artRadius *= 1f - sideK;
-        // full-bleed phone cover: square corners at the edges; rounded when paused (shrunk) or as the panel thumbnail
-        if (fullBleed) artRadius = Ui.lerp(Ui.dpf(7), Ui.lerp(0f, Ui.dpf(8), mode) + Ui.dpf(16) * Ui.clamp((1f - ps) / 0.14f, 0f, 1f), ap);
+        // full-bleed phone cover: square corners at the edges (also when paused); rounded only as the panel thumbnail
+        if (fullBleed) artRadius = Ui.lerp(Ui.dpf(7), Ui.lerp(0f, Ui.dpf(8), mode), ap);
 
         // soft shadow of the whole card while it is morphing
         clip.reset();
@@ -2429,13 +2429,21 @@ final class NowPlaying extends FrameLayout {
         chipText.setText(Player.outputName(getContext()));
         refreshAudioBadge();
         showTotal = Settings.pref(getContext(), "show_total", false);
-        boolean shrink = Settings.pref(getContext(), "shrink_paused", true);
-        artScale.to(Player.playing || !shrink ? 1f : 0.86f);
+        syncArtScale();
         lastElapsedSec = -1L;
         lastRemainSec = -1L;
         if (activeQueueWave != null) activeQueueWave.syncPlaying();
         tick();
         ensureTicker();
+    }
+
+    /**
+     * "Shrink when paused": the cover shrinks a little while paused. Not the full-bleed phone cover, which stays edge to
+     * edge with square corners (no inset card).
+     */
+    private void syncArtScale() {
+        boolean shrink = Settings.pref(getContext(), "shrink_paused", true);
+        artScale.to(Player.playing || !shrink || fullBleed ? 1f : 0.86f);
     }
 
     /** Bottom strip: where the song plays from and how many songs that has. */
