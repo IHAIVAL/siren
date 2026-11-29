@@ -1834,6 +1834,40 @@ public class ScreenChangeTest {
         for (String f : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
         int icon = ((Icons.IconView) field(a.np, "star")).icon;
         assertTrue(where + ": a star for like", icon == Icons.STAR || icon == Icons.STAR_FILL);
+
+        // the arrangement (requirements 1, 2, 6): the cover edge to edge with square corners, then from the top down
+        // the page dots, title over artist on the left with like and more on the right, the thin progress bar with the
+        // times, prev / play / next in a row, the strip
+        assertTrue(where + ": cover drawn edge to edge " + art, art.left <= 0.5f && art.right >= W - 0.5f);
+        android.graphics.Bitmap f = npFrame(a);
+        int corner = f.getPixel(1, (int) art.bottom - 2), inside = f.getPixel(W / 2, (int) art.bottom - 2);
+        f.recycle();
+        assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
+        View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");
+        View seek = (View) field(a.np, "seek"), elapsed = (View) field(a.np, "elapsed"), remain = (View) field(a.np, "remain");
+        View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next"), dots = (View) field(a.np, "dots");
+        assertTrue(where + ": the controls start below the cover", dots.getTop() >= slot.bottom && title.getTop() >= slot.bottom);
+        assertTrue(where + ": page dots above the title", dots.getBottom() <= title.getTop());
+        assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
+        assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
+        int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
+        for (View v : new View[]{star, more}) {
+            assertTrue(where + ": like / more on the right of the title", v.getLeft() >= title.getRight() && v.getRight() > W * 3 / 4);
+            assertTrue(where + ": like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+        }
+        assertTrue(where + ": like left of more", star.getRight() <= more.getLeft());
+        assertTrue(where + ": the progress bar under the artist", seek.getTop() >= artist.getBottom() - Ui.dp(2));
+        Field thin = seek.getClass().getDeclaredField("thin");
+        thin.setAccessible(true);
+        assertTrue(where + ": a thin progress bar", thin.getBoolean(seek));
+        assertTrue(where + ": the times under the bar, at its ends", elapsed.getTop() >= seek.getTop() + seek.getHeight() / 2
+                && remain.getTop() >= seek.getTop() + seek.getHeight() / 2 && elapsed.getLeft() < W / 4 && remain.getRight() > W * 3 / 4);
+        int cy = (play.getTop() + play.getBottom()) / 2;
+        assertTrue(where + ": the transport under the times", play.getTop() >= Math.max(elapsed.getBottom(), remain.getBottom()) - Ui.dp(4));
+        assertTrue(where + ": prev / play / next in a row", prev.getRight() <= play.getLeft() && play.getRight() <= next.getLeft()
+                && Math.abs((prev.getTop() + prev.getBottom()) / 2 - cy) <= 2 && Math.abs((next.getTop() + next.getBottom()) / 2 - cy) <= 2
+                && Math.abs(play.getLeft() + play.getRight() - W) <= Ui.dp(2));
+        assertTrue(where + ": the strip under the transport", pill.getTop() >= play.getBottom());
     }
 
     @Test public void phonePlayerCoverFillsTheTop() throws Exception {
