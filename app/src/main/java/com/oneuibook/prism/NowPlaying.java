@@ -264,6 +264,16 @@ final class NowPlaying extends FrameLayout {
         infoCard = new GlassChip(m);
         infoCard.card = true;
         infoCard.setClickable(true);   // taps on the card do not reach the cover under it
+        // stage 3: the card starts compact; a tap on it brings up the playback controls
+        infoCard.setOnClickListener(v -> showCardControls());
+        infoCard.setContentDescription(m.getString(R.string.np_show_controls));
+        infoCard.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, host.getContext().getString(R.string.np_show_controls)));
+            }
+        });
         infoCard.setVisibility(GONE);
         content.addView(infoCard, 0);  // behind the controls it holds
         vol = new VolumeBar(m);
@@ -574,6 +584,7 @@ final class NowPlaying extends FrameLayout {
     /** Freezes the moving background in place and fades live controls out while full-screen AOD is active. */
     void setAodFreeze(boolean freeze, float hideControls) {
         if (freeze && !aodFrozen) aodFrozenMs = bgClockMs();
+        if (freeze) resetCardCtl();
         aodFrozen = freeze;
         aodHideControls = Ui.clamp(hideControls, 0f, 1f);
         content.setAlpha(1f - aodHideControls);
@@ -676,6 +687,7 @@ final class NowPlaying extends FrameLayout {
         main.setPlayerInset(0);
         if (sideAnim != null) sideAnim.cancel();
         sideK = panel == 0 ? 0f : 1f;
+        resetCardCtl();
         animateStage(1f);
         requestLayout();
     }
@@ -726,6 +738,8 @@ final class NowPlaying extends FrameLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         // side panel: touches beside it go to the pages, tabs and sidebar underneath
         if (side && e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getX() < content.getLeft()) return false;
+        // stage 3 with the controls up: any touch keeps them up a while longer
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && wide && sideK > 0.999f && cardCtl > 0f) armHide();
         return super.dispatchTouchEvent(e);
     }
 
@@ -748,6 +762,7 @@ final class NowPlaying extends FrameLayout {
 
     void close() {
         if (getVisibility() != VISIBLE) return;
+        resetCardCtl();
         // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
         if (side) main.setPlayerInset(0);
         miniR.set(dock.miniRect());
@@ -833,9 +848,12 @@ final class NowPlaying extends FrameLayout {
         cardX = side;
         float b = audioBadge.hasText() ? Ui.dpf(28) : 0f;
         float g = Ui.dpf(oneui ? 10 : 0);   // One UI: the round play button needs more room under the output chip
-        cardH = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
+        // compact (song info only) ↔ with the controls (cardCtl): the top rises, the controls fade in at their places
+        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
+        float cardHc = Ui.dpf(14 + 24 + 22 + 14) + b;
+        cardH = Ui.lerp(cardHc, cardHf, cardCtl);
         cardY = bottomY - cardH;
-        seek3Y = cardY + Ui.dpf(62) + b + Ui.dpf(10);
+        seek3Y = bottomY - cardHf + Ui.dpf(62) + b + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
         panelRect.set(half + Ui.dpf(28), top + Ui.dpf(30), W - Ui.dpf(28), bottomY - Ui.dpf(72));
@@ -1377,7 +1395,13 @@ final class NowPlaying extends FrameLayout {
             place(seek, (int) sx - Ui.dp(8), (int) (oneui ? seekY - seek.getMeasuredHeight() + Ui.dpf(10) : seekY - seek.getMeasuredHeight() / 2f));
             place(elapsed, (int) sx, (int) timesY);
             place(remain, (int) sx + sw - remain.getMeasuredWidth(), (int) timesY);
-            place(chip, (int) (sx + (sw - chip.getMeasuredWidth()) / 2f), (int) timesY - Ui.dp(2));
+            // output chip: between the times (stage 2) → beside the lyrics / queue switch under the right half (stage 3)
+            int btnS0 = lyricsBtn.getMeasuredWidth();
+            float pw0 = oneui ? btnS0 * 2 + Ui.dpf(12) : actionPill.getMeasuredWidth();
+            int cw = chip.getMeasuredWidth(), chh = chip.getMeasuredHeight();
+            float rowL = W * 0.75f - (cw + Ui.dpf(12) + pw0) / 2f, rowCy = bottomY - Ui.dpf(28);
+            float c2x = (W - seekW2) / 2f + (seekW2 - cw) / 2f, c2y = seek2Y + Ui.dpf(14) - Ui.dpf(2);
+            place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
             int step = (int) Math.min(Ui.dpf(84), Math.max(Ui.dpf(44), (sw - prev.getMeasuredWidth()) / 4f));
@@ -1392,7 +1416,7 @@ final class NowPlaying extends FrameLayout {
             // lyrics · queue: left of the volume → switch under the right pane
             int btnS = lyricsBtn.getMeasuredWidth();
             float pw = oneui ? btnS * 2 + Ui.dpf(12) : actionPill.getMeasuredWidth();
-            float p2x = v2x - Ui.dpf(14) - pw, p3x = (W * 0.75f) - pw / 2f;
+            float p2x = v2x - Ui.dpf(14) - pw, p3x = rowL + cw + Ui.dpf(12);
             float pl = Ui.lerp(p2x, p3x, k), pcy = Ui.lerp(corner2Y, bottomY - Ui.dpf(28), k);
             if (!oneui) {
                 actionPill.setVisibility(VISIBLE);
@@ -1444,6 +1468,86 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
+    // ---------------------------------------------------------------- stage 3: compact card, controls on tap
+    /** Stage 3 card: 0 = compact (song info only), 1 = with the playback controls (shown by a tap, hidden after a while). */
+    float cardCtl;
+    private ValueAnimator cardCtlAnim;
+    /** How long the controls stay up in stage 3 without a touch. */
+    static long CARD_HIDE_MS = 4000;
+    private final Runnable hideCardCtl = () -> { if (!touchExploring()) hideCardControls(); };
+    /** Controls this card hid (INVISIBLE, so they take no taps); only these are shown again. */
+    private final java.util.Set<View> cardHidden = new java.util.HashSet<>();
+
+    private View[] cardControls() { return new View[]{seek, elapsed, remain, shuffleBtn, prev, play, next, repeatBtn, vol, star, aodBtn}; }
+
+    private boolean touchExploring() {
+        android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return am != null && am.isTouchExplorationEnabled();
+    }
+
+    /** Fades the stage 3 card's controls with {@link #cardCtl} (fully there in stage 2). */
+    private void applyCardControls() {
+        float a = Ui.lerp(1f, cardCtl, Ui.clamp(sideK, 0f, 1f));
+        for (View v : cardControls()) {
+            if (v == star && Player.local()) continue;   // (no like for device music)
+            if (v == aodBtn && !oneui) continue;
+            if (!GlassMenu.isSourceHidden(v)) v.setAlpha(a);
+            if (a < 0.02f) {
+                if (v.getVisibility() == VISIBLE) { v.setVisibility(INVISIBLE); cardHidden.add(v); }
+            } else if (cardHidden.remove(v)) {
+                v.setVisibility(VISIBLE);
+            }
+        }
+    }
+
+    /** Leaving the wide layout: give back what the compact card hid. */
+    private void showHiddenCardControls() {
+        if (cardHidden.isEmpty()) return;
+        for (View v : cardHidden) { v.setVisibility(VISIBLE); if (!GlassMenu.isSourceHidden(v)) v.setAlpha(1f); }
+        cardHidden.clear();
+    }
+
+    private void animateCardCtl(float to, long ms) {
+        if (cardCtlAnim != null) cardCtlAnim.cancel();
+        if (cardCtl == to) { content.requestLayout(); applyMode(); return; }
+        cardCtlAnim = Ui.animate(cardCtl, to, ms, Ui.EMPHASIZED, a -> {
+            cardCtl = (float) a.getAnimatedValue();
+            content.requestLayout();
+            applyMode();
+        });
+    }
+
+    /** Stage 3: bring up the playback controls in the card, and take them away again after a while without a touch. */
+    void showCardControls() {
+        if (!wide) return;
+        animateCardCtl(1f, 260);
+        armHide();
+    }
+
+    void hideCardControls() {
+        removeCallbacks(hideCardCtl);
+        if (!wide || touchExploring()) return;
+        animateCardCtl(0f, 220);
+    }
+
+    private void toggleCardControls() {
+        if (cardCtl > 0.5f && (cardCtlAnim == null || !cardCtlAnim.isRunning() || cardCtl > 0.99f)) hideCardControls();
+        else showCardControls();
+    }
+
+    private void armHide() {
+        removeCallbacks(hideCardCtl);
+        if (touchExploring()) return;
+        postDelayed(hideCardCtl, CARD_HIDE_MS);
+    }
+
+    /** Back to the compact card at once (or, with TalkBack exploring by touch, the controls always up). */
+    private void resetCardCtl() {
+        removeCallbacks(hideCardCtl);
+        if (cardCtlAnim != null) cardCtlAnim.cancel();
+        cardCtl = touchExploring() ? 1f : 0f;
+    }
+
     /** Positions that interpolate between the artwork layout and the panel layout. */
     private void applyMode() {
         if (wide) {
@@ -1468,6 +1572,7 @@ final class NowPlaying extends FrameLayout {
             }
             if (!GlassMenu.isSourceHidden(chip)) { chip.setAlpha(1f); chip.setVisibility(VISIBLE); }
             if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(1f);
+            applyCardControls();
             panelHost.setTranslationY(0);
             if (sideAnim != null && sideAnim.isRunning()) {
                 // the pane comes in from the right as the column glides over to the left (and back)
@@ -1482,6 +1587,7 @@ final class NowPlaying extends FrameLayout {
         }
         title.setVisibility(VISIBLE);
         artist.setVisibility(VISIBLE);
+        showHiddenCardControls();
         float k = mode;
         // G style: the device/action row under the cover steps aside while lyrics / the queue are open
         float rowA = oneui ? 1f - Ui.clamp(k * 1.6f, 0f, 1f) : 1f;
@@ -2291,7 +2397,9 @@ final class NowPlaying extends FrameLayout {
         syncStrip();
         repeatBtn.set("track".equals(Player.repeat) ? Icons.REPEAT_ONE : Icons.REPEAT, getVisibility() == VISIBLE);
         star.setVisibility(Player.local() ? INVISIBLE : VISIBLE);
+        cardHidden.remove(star);
         if (!wide && mode > 0.01f) applyMode();
+        else if (wide) applyCardControls();
         if (Player.track != null) {
             artist.setText(Player.track.artist);
             artist.setTextColor(0xB3FFFFFF);
@@ -2370,6 +2478,9 @@ final class NowPlaying extends FrameLayout {
         }
         if (panel == 1) lyrics.setPosition(pos);
         if (fullBleed && panel == 0) nowLine.setPosition(pos);
+        // stage 3: scrubbing, dragging the volume or a menu from the card keeps the controls up
+        if (wide && cardCtl > 0f && (seek.scrubbing || vol.dragging || GlassMenu.isSourceHidden(more) || GlassMenu.isSourceHidden(chip)
+                || GlassMenu.isSourceHidden(star) || GlassMenu.isSourceHidden(audioBadge))) armHide();
         if ((SystemClock.uptimeMillis() / 100) % 20 == 0) refreshAudioBadge();
     }
 
@@ -2480,6 +2591,8 @@ final class NowPlaying extends FrameLayout {
         if (p != 0) updatePanelVisibility();
         if (wide) {
             mode = 0f;
+            // into stage 3: the compact card first
+            if (old == 0 && p != 0) resetCardCtl();
             boolean slide = (old == 0) != (p == 0);
             if (slide && isOpen() && openP > 0.95f) {
                 // the centred cover + controls glide to the left as the pane comes in (and back to the centre)
@@ -2528,6 +2641,7 @@ final class NowPlaying extends FrameLayout {
     /** The window size changed: lay out again, and "this phone" / "this device" follows the new width. */
     void screenChanged() {
         chipText.setText(Player.outputName(getContext()));
+        resetCardCtl();
         // (still shown while closing: the inset close() took away stays away)
         if (isOpen()) {
             boolean tablet = tabletWindow();
@@ -2554,6 +2668,7 @@ final class NowPlaying extends FrameLayout {
     private void keepPanelAcrossLayouts() {
         if (modeAnim != null) modeAnim.cancel();
         paging = false;
+        resetCardCtl();
         mode = !wide && panel != 0 ? 1f : 0f;
         // two-pane: with no pane open the cover and controls sit centred (not beside an empty half), else on the left
         if (sideAnim != null) sideAnim.cancel();
@@ -3106,7 +3221,14 @@ final class NowPlaying extends FrameLayout {
                         && art.contains(downX, downY) && art.contains(e.getX(), e.getY())) {
                     // Tap album cover: open lyrics (or queue if lyrics are disabled); tap again to return (on a wide window
                     // the pane comes in beside the cover and controls, and they glide back to the centre)
-                    if (panel == 0) {
+                    if (wide && panel == 0) {
+                        // stage 2 → 3, with the controls up (the cover was tapped)
+                        setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2);
+                        showCardControls();
+                    } else if (wide) {
+                        // stage 3: the cover shows / hides the controls ("centred" goes back to stage 2)
+                        toggleCardControls();
+                    } else if (panel == 0) {
                         setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2);
                     } else {
                         setPanel(0);
@@ -3150,6 +3272,7 @@ final class NowPlaying extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        resetCardCtl();
         if (volumeRxRegistered) {
             try { getContext().unregisterReceiver(volumeRx); } catch (Throwable ignored) {}
             volumeRxRegistered = false;
@@ -3782,7 +3905,7 @@ final class NowPlaying extends FrameLayout {
      */
     private final class VolumeBar extends View {
         private float value = -1f;
-        private boolean dragging;
+        boolean dragging;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
 
