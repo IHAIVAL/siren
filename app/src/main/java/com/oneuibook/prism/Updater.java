@@ -58,7 +58,7 @@ final class Updater {
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
-                c.setRequestProperty("User-Agent", "Prism-Android-Updater");
+                c.setRequestProperty("User-Agent", "Siren-Android-Updater");
                 int code = c.getResponseCode();
                 if (code != 200) throw new Exception("HTTP " + code);
                 JSONObject o = new JSONObject(read(c.getInputStream()));
@@ -423,7 +423,7 @@ final class Updater {
         DownloadManager dm = a.getSystemService(DownloadManager.class);
         if (dm == null) { Toast.makeText(a, R.string.upd_failed, Toast.LENGTH_LONG).show(); return; }
         String safeVer = r.version == null ? "latest" : r.version.replace(' ', '-').replaceAll("[^A-Za-z0-9._-]", "");
-        String name = "Prism-" + safeVer + ".apk";
+        String name = "Siren-" + safeVer + ".apk";
         final java.io.File destFile = new java.io.File(a.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), name);
         if (destFile.exists()) destFile.delete();
         DownloadManager.Request q = new DownloadManager.Request(Uri.parse(r.apkUrl))

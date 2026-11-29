@@ -246,7 +246,7 @@ final class SpotifyWeb {
         web.loadDataWithBaseURL("https://prism.local/", buildHtml(playerDeviceName(a)), "text/html", "utf-8", null);
     }
 
-    /** Builds a distinct Spotify Connect device name ("Prism (<device>)") so multiple Prism devices are distinguishable. */
+    /** Builds a distinct Spotify Connect device name ("Siren (<device>)") so multiple Siren devices are distinguishable. */
     static String playerDeviceName(android.content.Context c) {
         String label = null;
         if (c != null) {
@@ -274,15 +274,15 @@ final class SpotifyWeb {
     }
 
     static String formatConnectName(String deviceLabel) {
-        if (deviceLabel == null) return "Prism";
+        if (deviceLabel == null) return "Siren";
         String clean = deviceLabel.replaceAll("[\\r\\n\\t]+", " ").trim();
-        if (clean.isEmpty() || "unknown".equalsIgnoreCase(clean)) return "Prism";
+        if (clean.isEmpty() || "unknown".equalsIgnoreCase(clean)) return "Siren";
         if (clean.length() > 36) clean = clean.substring(0, 36).trim();
-        return "Prism (" + clean + ")";
+        return "Siren (" + clean + ")";
     }
 
     static String buildHtml(String deviceName) {
-        String safe = (deviceName == null || deviceName.trim().isEmpty() ? "Prism" : deviceName.trim())
+        String safe = (deviceName == null || deviceName.trim().isEmpty() ? "Siren" : deviceName.trim())
                 .replace("\\", "\\\\")
                 .replace("'", "\\'")
                 .replace("\r", "")

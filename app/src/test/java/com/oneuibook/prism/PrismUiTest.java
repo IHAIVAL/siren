@@ -1185,10 +1185,10 @@ public class PrismUiTest {
         assertTrue("Bullet converted cleanly", fmtStr.contains("•  Bold item with code and Link"));
 
         // (8) Multi-device Spotify Connect naming
-        assertEquals("Prism (Galaxy S25 Ultra)", SpotifyWeb.formatConnectName("Galaxy S25 Ultra"));
-        assertEquals("Prism", SpotifyWeb.formatConnectName(""));
-        String builtHtml = SpotifyWeb.buildHtml("Prism (Galaxy Z Fold8)");
-        assertTrue("HTML carries device name", builtHtml.contains("name: 'Prism (Galaxy Z Fold8)'"));
+        assertEquals("Siren (Galaxy S25 Ultra)", SpotifyWeb.formatConnectName("Galaxy S25 Ultra"));
+        assertEquals("Siren", SpotifyWeb.formatConnectName(""));
+        String builtHtml = SpotifyWeb.buildHtml("Siren (Galaxy Z Fold8)");
+        assertTrue("HTML carries device name", builtHtml.contains("name: 'Siren (Galaxy Z Fold8)'"));
         assertTrue("HTML disables WebView MediaSession", builtHtml.contains("enableMediaSession: false"));
 
         // (9) Full-Screen AOD: timestamps GONE, auto-brightness option works, double-tap button controls playback WITHOUT closing AOD!

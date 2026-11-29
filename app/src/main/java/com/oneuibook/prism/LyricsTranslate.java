@@ -265,7 +265,7 @@ final class LyricsTranslate {
         h.setDoOutput(true);
         h.setRequestMethod("POST");
         h.setRequestProperty("Content-Type", type);
-        h.setRequestProperty("User-Agent", "Prism/9.5 (Android)");
+        h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + " (Android)");
         if (h1 != null) h.setRequestProperty(h1, v1);
         if (h2 != null) h.setRequestProperty(h2, v2);
         try {

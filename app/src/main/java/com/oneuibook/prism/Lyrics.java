@@ -1428,7 +1428,7 @@ final class Lyrics {
         h.setInstanceFollowRedirects(true);
         h.setConnectTimeout(4500);
         h.setReadTimeout(timeout);
-        h.setRequestProperty("User-Agent", "Prism/9.5 (Android)");
+        h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + " (Android)");
         if (hKey != null && hVal != null) h.setRequestProperty(hKey, hVal);
         try {
             if (h.getResponseCode() != 200) return null;
