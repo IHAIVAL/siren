@@ -3169,6 +3169,8 @@ final class NowPlaying extends FrameLayout {
         if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || stripFlung) return false;
         boolean inPager = panel == 0 ? downY < dotsY0 + Ui.dpf(12) + content.getTop() : downY < panelRect.bottom + content.getTop();
         if (!inPager || Math.abs(dx) <= slop * 1.5f || Math.abs(dx) <= Math.abs(dy) * 1.3f) return false;
+        // the cover page is the first page: a swipe to the right there has nowhere to go
+        if (panel == 0 && dx > 0) return false;
         paging = true;
         // a page turn still running (the lyrics button, a released swipe) stops: the finger has the page now
         if (modeAnim != null) modeAnim.cancel();

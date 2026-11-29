@@ -2098,6 +2098,38 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * A rightward swipe on the cover page (there is no page to its left) does nothing: no lyrics page, no lyrics-button
+     * highlight, even for the length of the gesture.
+     */
+    @Test public void rightwardSwipeOnTheCoverPageDoesNothing() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            drawFrame(a);
+            int W = a.np.getWidth();
+            long t;
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            float cy = art.centerY();
+            t = android.os.SystemClock.uptimeMillis();
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.2f, cy, 0));
+            for (int i = 1; i <= 8; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 12, android.view.MotionEvent.ACTION_MOVE, W * (0.2f + 0.06f * i), cy, 0));
+            idle(200);
+            assertEquals("a rightward swipe on the cover page does not switch to the lyrics", 0, panel(a));
+            assertTrue("and does not light the lyrics button", !capsuleOn(a, 0));
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 300, android.view.MotionEvent.ACTION_UP, W * 0.7f, cy, 0));
+            idle(900);
+            assertEquals(0, panel(a));
+            assertEquals(0f, mode(a), 0.001f);
+            assertTrue("player still open", a.np.isOpen());
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static void cacheLyrics(String trackId, Lyrics.Result r) throws Exception {
         Field cf = Lyrics.class.getDeclaredField("CACHE");
