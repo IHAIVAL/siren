@@ -1585,7 +1585,8 @@ final class NowPlaying extends FrameLayout {
         tmp.set(cx - art.width() / 2f * scale, cy - art.height() / 2f * scale, cx + art.width() / 2f * scale, cy + art.height() / 2f * scale);
         float s = Math.max(tmp.width() / bmp.getWidth(), tmp.height() / bmp.getHeight());
         artM.setScale(s, s);
-        artM.postTranslate(tmp.left, tmp.top);
+        // centre-crop: a slot that is not square shows the middle of the picture (square slots draw as before)
+        artM.postTranslate(tmp.left + (tmp.width() - bmp.getWidth() * s) / 2f, tmp.top + (tmp.height() - bmp.getHeight() * s) / 2f);
         paint.getShader().setLocalMatrix(artM);
         paint.setAlpha((int) (255 * alpha));
         c.drawRoundRect(tmp, radius * scale, radius * scale, paint);

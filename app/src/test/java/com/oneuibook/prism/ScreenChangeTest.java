@@ -1295,4 +1295,74 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    // ---------------------------------------------------------------- player redesign (2026-11-30)
+
+    /** Puts {@code b} into the image cache as the cover of {@code t} (full size and thumbnail). */
+    static void seedBitmap(Player.Track t, android.graphics.Bitmap b) throws Exception {
+        Field mf = Img.class.getDeclaredField("MEM");
+        mf.setAccessible(true);
+        @SuppressWarnings("unchecked") android.util.LruCache<String, android.graphics.Bitmap> mem = (android.util.LruCache<String, android.graphics.Bitmap>) mf.get(null);
+        if (t.art != null) mem.put(t.art, b);
+        if (t.artSmall != null) mem.put(t.artSmall, b);
+    }
+
+    /** A {@code w}x{@code h} cover filled with {@code color}. */
+    static android.graphics.Bitmap solid(int w, int h, int color) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(color);
+        return b;
+    }
+
+    /** The player drawn on its own (software canvas: background, cover and controls), in its own coordinates. */
+    static android.graphics.Bitmap npFrame(MainActivity a) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(a.np.getWidth(), a.np.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        a.np.draw(new android.graphics.Canvas(b));
+        return b;
+    }
+
+    static boolean greenDominant(int c) {
+        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+        return g > r + 40 && g > b + 40;
+    }
+
+    /** Tablet window: the music bar, "expand", then the "info" layout button: stage 3 with the queue (lyrics are off). */
+    static void enterStage3(MainActivity a) throws Exception {
+        a.onMini(); idle(1000);
+        a.np.expand(); idle(1000);
+        ((View) field(a.np, "modeInfo")).performClick(); idle(1000);
+        assertTrue("stage 3", a.np.wide && !a.np.isSide() && panel(a) != 0);
+    }
+
+    /**
+     * The cover is centre-cropped in a slot that is not square (stage 3: the left half, top to bottom, of a 16:10 window):
+     * the middle of the picture is drawn at the middle of the slot.
+     */
+    @Test public void nonSquareCoverIsCentreCropped() throws Exception {
+        ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            android.graphics.Bitmap b = solid(480, 480, 0xFFE11D2E);
+            new android.graphics.Canvas(b).drawRect(216, 0, 264, 480, paint(0xFF16C60C));
+            seedBitmap(LocalMusic.songs.get(0), b);
+            playFirstSong(a);
+            enterStage3(a);
+            android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+            assertTrue("stage 3: the slot is not square (" + slot + ")", Math.abs(slot.width() - slot.height()) > Ui.dp(40));
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int px = f.getPixel((int) art.centerX(), (int) art.centerY());
+            f.recycle();
+            assertTrue("the middle of the cover is drawn in the middle of the slot (" + Integer.toHexString(px) + ")", greenDominant(px));
+            shot(a, "redesign_crop_stage3_1280");
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    static android.graphics.Paint paint(int color) {
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setColor(color);
+        return p;
+    }
 }
