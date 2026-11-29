@@ -162,8 +162,10 @@ public class SirenForkTest {
             a.push(p); idle(600);
             String t = allText(a.currentPage());
             assertNoYtmText(p.getClass().getSimpleName(), t);
-            if (p instanceof Settings.AboutPage)
+            if (p instanceof Settings.AboutPage) {
                 assertTrue("About lists the music services:\n" + t, t.contains("Spotify · " + local));
+                assertTrue("About carries the Prism (MIT) notice:\n" + t, t.contains(a.getString(R.string.about_based_on)) && t.contains("MIT"));
+            }
             a.pop(); idle(400);
         }
         c.pause().stop().destroy();

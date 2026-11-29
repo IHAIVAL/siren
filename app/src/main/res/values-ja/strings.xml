@@ -121,6 +121,7 @@
     <string name="music_service">音楽サービス</string>
     <string name="lyrics_source">歌詞</string>
     <string name="about_note">Sirenは独立したアプリで、Spotifyとは提携していません。SpotifyはSpotify ABの商標です。</string>
+    <string name="about_based_on">Prism（MITライセンス、Prism (One UI Book) authors）をもとに作られています。</string>
 
     <string name="source_local">このデバイスの音楽</string>
     <string name="unknown_artist">不明なアーティスト</string>

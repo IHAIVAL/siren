@@ -1204,6 +1204,7 @@ final class Settings {
             content.addView(u, Widgets.MW);
             TextView t = (TextView) Widgets.caption(m, m.getString(R.string.about_note));
             content.addView(t);
+            content.addView(Widgets.caption(m, m.getString(R.string.about_based_on)));
         }
     }
 }

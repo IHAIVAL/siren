@@ -121,6 +121,7 @@
     <string name="music_service">Music service</string>
     <string name="lyrics_source">Lyrics</string>
     <string name="about_note">Siren is an independent app and isn\'t affiliated with Spotify. Spotify is a trademark of Spotify AB.</string>
+    <string name="about_based_on">Based on Prism (MIT License) by the Prism (One UI Book) authors.</string>
 
     <string name="source_local">On this device</string>
     <string name="unknown_artist">Unknown artist</string>
