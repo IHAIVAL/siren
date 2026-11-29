@@ -4,35 +4,39 @@
 
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
-- 단계: **M0 진행 중.** 빌드가 필요 없는 작업은 끝났고, 빌드·테스트·실기기 확인은 Windows 로컬 세션에서 해야 합니다.
+- 단계: **M0 — 빌드·테스트·매니페스트 비교 완료, [실기기] 확인과 사용자 확인 대기.**
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
-- 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 따라서 작업 브랜치는 `main`에서 바로 이어지고, M0 확인 뒤 일반 병합(fast-forward)하면 됩니다.
+- 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 작업 브랜치는 `main`에서 바로 이어지므로, M0 확인 뒤 fast-forward로 병합하면 됩니다.
 
 ## M0 작업 현황
 
 | # | 작업 | 상태 |
 | --- | --- | --- |
-| 1 | 포크, 클론, `upstream`, 태그 `fork-base` | 저장소 `IHAIVAL/Siren`은 이미 있음(GitHub 포크가 아닌 독립 저장소, 아래 참고). `upstream` 원격 추가(로컬), `fork-base` 태그는 로컬에만 생성. **클라우드에서 태그 push가 403으로 거부됨** → 로컬에서 `git tag fork-base 2cde1c7 && git push origin fork-base` |
+| 1 | 포크, 클론, `upstream`, 태그 `fork-base` | 저장소 `IHAIVAL/Siren`은 이미 있음(GitHub 포크가 아닌 독립 저장소, 아래 참고). `upstream`은 로컬 원격. **`fork-base` 태그 push는 클라우드에서 403으로 거부됨** → 로컬에서 `git tag fork-base 2cde1c7 && git push origin fork-base` |
 | 2 | `fork-base`에서 브랜치 | 완료. 원본 `main`은 `2cde1c7` 그대로(앞선 커밋 없음) |
-| 3 | 래퍼, `settings.gradle.kts`, `app/build.gradle.kts` | 작성 완료, **빌드 미검증** |
-| 4 | 매니페스트 → Gradle 이동 | 작성 완료, **빌드 미검증** |
-| 5 | 테스트 이동, JUnit·Robolectric, 시스템 속성, JVM 옵션 | 작성 완료, **실행 미검증**. 스크린샷 출력: `app/build/outputs/ui-screens/` |
-| 6 | Kotlin 켜기, Kotlin 파일 + 테스트 | `KotlinInterop.kt` + `KotlinInteropTest.java`(Java 테스트가 Kotlin `object`를 `@JvmStatic`으로 호출). **빌드 미검증** |
-| 7 | 일본어 `upl_*` 7개 | 완료. 세 언어 키 목록 일치 확인 |
+| 3 | 래퍼, `settings.gradle.kts`, `app/build.gradle.kts` | 완료. 래퍼 JAR SHA-256 = 공식 9.9.3 값 `621008af…cdaf8` |
+| 4 | 매니페스트 → Gradle 이동 | 완료. aapt2 비교 결과 아래 |
+| 5 | 테스트 이동, JUnit·Robolectric, 시스템 속성, JVM 옵션 | 완료. 스크린샷 출력: `app/build/outputs/ui-screens/` (116장) |
+| 6 | Kotlin 켜기, Kotlin 파일 + 테스트 | 완료. `KotlinInterop.kt` + `KotlinInteropTest.java` 통과 |
+| 7 | 일본어 `upl_*` 7개 | 완료. `assembleRelease`의 `lintVitalRelease` 통과 |
 | 8 | `.gitignore` | 완료 |
 | 9 | `CLAUDE.md`, `docs/PLAN.md` | 완료 |
 | 10 | README Gradle 안내, `build.ps1`·`run.ps1` 삭제 | 완료(옛 스크립트는 `git show fork-base:build.ps1`로 볼 수 있음) |
 
-### 로컬 세션에서 할 일 (M0 완료 기준)
+### 확인한 완료 기준 (클라우드, Linux)
 
-1. 클론: ASCII 경로에 `git clone https://github.com/IHAIVAL/Siren` 후 `git checkout ccr-910953c9-4exz79`. `upstream` 원격을 다시 추가하고 `git fetch upstream --tags`.
-2. `local.properties`에 `sdk.dir=C:\\...` (ASCII 경로). SDK에 platform 35, platform-tools 설치. build-tools 36.0.0은 AGP가 받습니다.
-3. `.\gradlew.bat wrapper --gradle-version 9.9.3 --distribution-type bin --gradle-distribution-sha256-sum 4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`
-   를 한 번 실행해 래퍼 JAR을 9.9.3 것으로 갱신합니다. 갱신 뒤 `gradle/wrapper/gradle-wrapper.jar`의 SHA-256이 공식값 `621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8`인지 확인하고 커밋(`M0: refresh wrapper jar`).
-4. `.\gradlew.bat assembleDebug` — 실패하면 설정을 고칩니다. 특히 확인할 곳: `testOptions.unitTests.all { }` (AGP 9 새 DSL), `buildscript` KGP 고정, `android.useAndroidX`.
-5. `.\gradlew.bat testDebugUnitTest` — 결과를 아래 "테스트 기준선"에 기록합니다.
-6. 원본 매니페스트와 비교: `aapt2 dump badging`, `aapt2 dump xmltree --file AndroidManifest.xml` (원본 APK는 `fork-base`에서 `build.ps1`로 만들거나 기존 Prism 설치본 사용).
-7. [실기기] 체크리스트(아래)를 사용자에게 요청합니다.
+- `./gradlew assembleDebug` 성공.
+- `./gradlew testDebugUnitTest` 19/19 통과(아래 기준선).
+- `./gradlew assembleRelease` 성공(서명 전 `app-release-unsigned.apk`, 서명은 M1). lint 통과.
+- 매니페스트 비교: `fork-base` 소스를 `build.ps1`과 같은 `aapt2 compile`/`aapt2 link`로 만든 원본 리소스 APK와, Gradle 디버그 APK를 비교.
+  - `aapt2 dump badging`: 패키지명·버전·minSdk·targetSdk·권한·컴포넌트 모두 같음. 다른 줄은 `application-debuggable`(디버그 빌드) 하나.
+  - `aapt2 dump xmltree`: 줄 번호, 컴포넌트 이름의 전체 표기(`.MainActivity` → `com.oneuibook.prism.MainActivity`, 같은 뜻), `debuggable=true`(디버그), `extractNativeLibs=false`(AGP 기본값, 네이티브 라이브러리 없음), 런처 별칭 3개의 나열 순서만 다름.
+
+### 남은 M0 일 (로컬 Windows 세션)
+
+1. `fork-base` 태그 push(위 1번).
+2. Windows에서 `.\gradlew.bat assembleDebug`가 되는지 한 번 확인(`local.properties`에 ASCII 경로 `sdk.dir`).
+3. [실기기] 체크리스트(아래)를 사용자에게 요청.
 
 ### [실기기] M0 체크리스트 (사용자 확인 전)
 
@@ -41,10 +45,27 @@
 - [ ] 폴드6: Spotify 로그인(Client ID 입력, Redirect URI `prismmusic://callback`)과 재생
 - [ ] 폴드6: 재생 중 접었다 펴기
 
-## 테스트 기준선
+## 테스트 기준선 (2026-11-29, 커밋 `M0: compile unit tests against the full JDK` 시점)
 
-아직 없음. 로컬에서 `testDebugUnitTest`를 처음 돌린 결과(통과/실패 메서드, 실패 원인 분류)를 여기에 적습니다.
-테스트 메서드: `PrismUiTest` 18개 + `KotlinInteropTest` 1개.
+`testDebugUnitTest`: **19개 모두 통과, 실패 0.** (JDK 21, Linux, Robolectric 4.18.1, `@Config(sdk = 34)`)
+
+- `PrismUiTest` 18개: shaderCompiles, screensKorean, screensLoggedIn, iconAndLocalMode, screensWide, foldableAsTablet, screensCover, screensEnglishDark, screensJapanese, deviceMusicAndPlayerStyles, ytmWebPlayerEngine, ytmAlbumOpensDetailInsteadOfPlayingTrack, prism9527RegressionsAndUnifiedPlaylist, securityHardeningChecks, prism9530FeaturesAndRegressions, prism9531Fixes, wideFoldableAppleMusicLayout, portraitFoldableUsesSameLayout
+- `KotlinInteropTest` 1개: javaCallsKotlinObject
+
+M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지우면 기준선은 17개가 됩니다.
+
+전환 중 고친 실패(전환 실수): AGP는 단위 테스트를 android.jar로 만든 `java.base` 전용 JDK 이미지로 컴파일하는데,
+`PrismUiTest`는 GIF 저장에 `javax.imageio`·`java.awt`(`java.desktop` 모듈)를 씁니다. 원래 `run.ps1`은 전체 JDK로 컴파일했으므로,
+`app/build.gradle.kts`에서 단위 테스트 컴파일에 한해 `--system` 인자를 빼서 같은 조건으로 맞췄습니다(테스트 코드는 그대로).
+
+## 클라우드 빌드 환경 메모
+
+- 이 세션은 사용자 승인으로 만든 개인 클라우드 환경 `siren`(허용 호스트: `dl.google.com`, `maven.google.com`, `downloads.gradle.org`)에서 돌았습니다.
+  새 클라우드 세션은 이 환경을 골라야 빌드할 수 있습니다. 설치 스크립트는 아직 없어서 Android SDK는 세션마다 새로 설치해야 합니다.
+- Android SDK: `/opt/android-sdk`에 cmdline-tools 23.0(SHA-1 확인), platform 35, platform-tools, build-tools 35.0.0·36.0.0.
+- **세션 프록시를 거친 Maven Central 요청이 존재하는 파일에도 자주 404를 돌려줍니다**(같은 URL 반복 요청에서 40~75%). Gradle은 404를 재시도하지 않아 빌드가 매번 다른 의존성에서 실패했습니다.
+  그래서 이 컨테이너에만 404를 재시도하는 로컬 중계기(scratchpad의 `mirror.py`, `127.0.0.1:18080`)와 `~/.gradle/init.d/relay.gradle`을 두었습니다. **저장소에는 넣지 않았고, 로컬 Windows 빌드에는 필요 없습니다.**
+- Robolectric의 `android-all-instrumented:14-robolectric-10818077-i7`(151MB)은 중계기로도 받지 못해 curl 재시도로 `~/.m2/repository`에 직접 받았습니다(SHA-1 확인).
 
 ## 고정한 버전 (2026-11-29 공식 자료에서 확인)
 
@@ -61,8 +82,9 @@
 2~5절의 사실은 대부분 코드와 일치했습니다(Java 31개·26,902줄, 외부 라이브러리 없음, 테스트 18개, YTM·VPN 단언이 6개 메서드, 리플렉션 40곳, 일본어 `upl_*` 7개 누락, 구간 판정 위치, `Ui.wideInner` 호출처 없음, `prismmusic` 세 곳 + README, User-Agent·APK 파일 이름, `.gitignore` 붙은 줄). 다른 점:
 
 1. **포크 저장소**: `IHAIVAL/Siren`은 GitHub 포크가 아니라 사용자가 만든 독립 저장소이고, 원본과 관계없는 `Initial commit`(README 2줄) 하나만 있습니다. 이름 표기는 `Siren`(대문자). GitHub는 대소문자를 구분하지 않으므로 `IHAIVAL/siren` 주소도 동작합니다. 독립 저장소라 PR 기본 대상이 원본으로 잡히지 않는 점은 오히려 3절 규칙에 유리합니다.
-2. **클라우드 네트워크**: 5절은 Maven Central과 Gradle 배포 서버도 거부된다고 적었지만, 이 세션에서는 Maven Central, `services.gradle.org`, `plugins.gradle.org`는 열려 있었고 `dl.google.com`(Google Maven)과 `downloads.gradle.org`(배포판 zip 실제 다운로드)가 거부됐습니다. 결론(클라우드에서 Gradle 빌드 불가)은 같습니다.
+2. **클라우드 네트워크**: 5절은 Maven Central과 Gradle 배포 서버도 거부된다고 적었지만, 기본 환경에서는 Maven Central, `services.gradle.org`, `plugins.gradle.org`는 열려 있었고 `dl.google.com`(Google Maven)과 `downloads.gradle.org`(배포판 zip 실제 다운로드)가 거부됐습니다. 두 호스트를 허용한 환경 `siren`에서는 클라우드 빌드와 Robolectric 테스트가 됩니다(위 "클라우드 빌드 환경 메모"). 실기기 확인은 여전히 로컬에서만 됩니다.
 3. **build-tools**: 5절은 build-tools 35라고 했지만 AGP 9.5는 build-tools 36.0.0을 씁니다(자동 설치).
+6. **테스트 컴파일 조건**: `PrismUiTest`가 `java.desktop` 모듈(`javax.imageio`, `java.awt`)을 씁니다. 4절에는 없던 사실로, Gradle 전환 때 설정이 필요했습니다(위 "테스트 기준선").
 4. `MainActivity.onSaveInstanceState`는 4절에 적힌 것 외에, 전환 때 이전 화면을 페이드하기 위한 마지막 프레임 비트맵을 static 필드로 넘깁니다(`lastFrame`). M3 상태 유지 작업 때 참고.
 5. README 제목의 버전 표기가 `9.5.2`로 오래돼 있습니다(코드는 9.5.31). M1의 README 정리 때 고칩니다.
 
@@ -77,5 +99,7 @@
 - 원격 `main`이 `2cde1c7`로 바뀐 것이 사용자의 의도인지 확인. 의도가 맞다면 지시서 M0-2의 "포크 `main`을 `fork-base`로 맞출지"는 이미 결정된 것으로 봅니다.
 
 ## 결정 기록
+
+- 2026-11-29: 클라우드 빌드용 개인 환경 `siren` 생성(사용자 승인).
 
 - 2026-11-29: 포크 저장소는 이미 있는 `IHAIVAL/Siren`을 그대로 씀(같은 이름으로 새 포크를 만들 수 없어서. Claude 판단, 사용자 확인 대기).
