@@ -130,6 +130,8 @@ final class UnifiedPlaylist {
             e.albumUri = o.optString("albumUri", "");
             e.durationMs = o.optLong("durationMs", 0L);
             if (e.uri.isEmpty()) return null;
+            // saved songs of the removed YouTube Music source can no longer play: leave them out
+            if ("ytm".equals(e.source) || e.uri.startsWith("ytm:")) return null;
             return e;
         }
     }
