@@ -4,7 +4,7 @@
 
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
-- 단계: **M1 — 코드 작업과 자동 검증 완료. 배포용 서명 키 생성(보관 위치 답변 대기)과 [실기기] 확인 대기.**
+- 단계: **M1 — 완료 기준 충족(실기기 포함, 2026-11-29). `main` 병합과 M3 시작에 대한 사용자 확인 대기.**
 - M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
 - 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 작업 브랜치는 `main`에서 바로 이어지므로, M0 확인 뒤 fast-forward로 병합하면 됩니다.
@@ -19,7 +19,7 @@
 | 4 | 리디렉션 스킴 `sirenmusic`, Gradle 한 곳에서 주입 | 완료(`manifestPlaceholders` + `BuildConfig.REDIRECT_SCHEME`). README 수정 |
 | 4+ | 접기·회전 뒤 "state mismatch" 토스트(M0 실기기 보고) | 완료. 새로 만든 Activity는 콜백을 다시 처리하지 않음. 테스트(옛 코드에서 실패 확인) |
 | 5 | 버전은 Gradle에서만, 1.0.0 / versionCode 1 | 완료. `MainActivity.VERSION = BuildConfig.VERSION_NAME` |
-| 6 | 배포용 서명 | 설정 완료(`keystore.properties`, 없으면 서명 없는 APK). 일회용 키로 `assembleRelease` + `apksigner verify` 통과 확인 후 키 삭제. **실제 키는 사용자 보관 위치 답변 대기** |
+| 6 | 배포용 서명 | 완료. 아래 "배포용 서명 키" 참고. `assembleRelease` → `app-release.apk`, `apksigner verify` 통과 |
 | 7 | `Updater.REPO` = `IHAIVAL/Siren`(BuildConfig) | 완료. 테스트 URL 수정 |
 | 8 | `YouTubeMusic.java`, `YtmVpn.java` 삭제 | 완료 |
 | 9 | 검색 추천 분리 | 완료: `SearchSuggest.kt`(Google Suggest만, 직접 연결). 테스트 |
@@ -45,14 +45,24 @@
 - `prism9530FeaturesAndRegressions`: YTM 검색 응답 파싱(2), VPN 분할 터널·차단 메시지·프록시 파서(3), 헤더 YTM 아이콘 단언과 스크린샷(5 일부), VPN 설정·한국 안내 스크린샷(6) 삭제.
 - 새 테스트(`SirenForkTest`): 콜백 재처리 없음, 아이콘 별칭, 리디렉션 URI, 검색 추천, 저장된 `ytm` 소스 → 기기 음악, 소스 메뉴·리캡·설정(정보 포함)·사이드바에 "YouTube Music"/"YT Music" 없음, 옛 `ytm` 데이터 건너뜀. YTM 화면 검사 4개는 삭제 전 코드에서 실패하는 것을 확인함.
 
-### [실기기] M1 체크리스트 (사용자 확인 전)
+### [실기기] M1 체크리스트 — 2026-11-29 사용자 확인 "전부 문제 없음" (폴드6, 디버그 APK)
 
-- [ ] Spotify 대시보드에 Redirect URI `sirenmusic://callback` 추가(기존 `prismmusic://callback`은 유지)
-- [ ] `io.github.ihaival.siren`으로 설치되고 런처에 `Siren`으로 보임
-- [ ] 기기 음악 재생, Spotify 재생
-- [ ] Spotify 로그인 뒤 Siren으로 돌아옴. 접기·회전 뒤 "로그인 실패" 토스트가 더 안 뜸
-- [ ] 설정 → 화면의 앱 아이콘 전환
-- [ ] 기존 시험용 Prism(M0 APK)과 나란히 설치돼 있는지
+- [x] Spotify 대시보드에 Redirect URI `sirenmusic://callback` 추가
+- [x] `io.github.ihaival.siren`으로 설치되고 런처에 `Siren`으로 보임
+- [x] 기기 음악 재생, Spotify 재생
+- [x] Spotify 로그인 뒤 Siren으로 돌아옴. 접기·회전 뒤 "로그인 실패" 토스트가 더 안 뜸
+- [x] 설정 → 화면의 앱 아이콘 전환
+- [x] 시험용 Prism(M0 APK)과 나란히 설치
+
+### 배포용 서명 키 (2026-11-29 생성)
+
+- 사용자 Google Drive 폴더 **"Siren 서명 키"**(비공개)에 `siren-release.jks`와 `siren-release-password.txt`(별칭·비밀번호)를 보관. 저장소·로그에는 비밀번호를 넣지 않음.
+- 업로드본을 다시 받아 SHA-256이 원본과 같음을 확인.
+- 키: PKCS12, RSA 4096, 별칭 `siren`, DN `CN=Siren, O=IHAIVAL`, 유효 10000일.
+- 인증서 SHA-256(공개 정보, 업데이트 APK 검증 때 대조용): `8e7d0edd755ce869b232ee52e0e39c57ee819327d60edec78e6cc6d4fca43065`
+- 배포 빌드 방법: Drive에서 두 파일을 받아 저장소 밖 ASCII 경로에 두고, 저장소 루트의 `keystore.properties`(git 무시)에
+  `storeFile=<jks 경로>`, `storePassword=…`, `keyAlias=siren`, `keyPassword=…`를 적은 뒤 `assembleRelease`.
+- 지금까지 폰에 깐 시험용 APK는 디버그 키로 서명돼 있어, 배포용 APK로 바꿔 깔 때 한 번 지워야 함(M4 첫 배포 때 안내).
 
 ## M0 작업 현황
 
