@@ -2065,6 +2065,39 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * A swipe that starts while the page is still turning (the lyrics button, or a released swipe, animates for 520 ms)
+     * takes over: the page follows the finger and the running animation no longer moves it.
+     */
+    @Test public void swipeTakesOverAPageTurn() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            drawFrame(a);
+            int W = a.np.getWidth();
+            android.graphics.RectF pane = new android.graphics.RectF((android.graphics.RectF) field(a.np, "panelRect"));
+            ((View) field(a.np, "lyricsBtn")).performClick();
+            // (Robolectric runs the whole 520 ms turn in its first frame: swipe before that frame comes)
+            assertTrue("the page is turning", ((android.animation.ValueAnimator) field(a.np, "modeAnim")).isRunning());
+            long t = android.os.SystemClock.uptimeMillis();
+            float y = pane.centerY();
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.3f, y, 0));
+            for (int i = 1; i <= 6; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 10, android.view.MotionEvent.ACTION_MOVE, W * (0.3f + 0.04f * i), y, 0));
+            float held = mode(a);
+            for (int i = 0; i < 4; i++) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+            assertEquals("held by the finger, the page stays where the finger put it", held, mode(a), 0.001f);
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 400, android.view.MotionEvent.ACTION_UP, W * 0.54f, y, 0));
+            idle(900);
+            assertTrue("player still open", a.np.isOpen());
+            assertEquals("settled on a page", mode(a), panel(a) == 0 ? 0f : 1f, 0.001f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static void cacheLyrics(String trackId, Lyrics.Result r) throws Exception {
         Field cf = Lyrics.class.getDeclaredField("CACHE");

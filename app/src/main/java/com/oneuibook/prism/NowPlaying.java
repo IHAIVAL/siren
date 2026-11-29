@@ -3170,6 +3170,8 @@ final class NowPlaying extends FrameLayout {
         boolean inPager = panel == 0 ? downY < dotsY0 + Ui.dpf(12) + content.getTop() : downY < panelRect.bottom + content.getTop();
         if (!inPager || Math.abs(dx) <= slop * 1.5f || Math.abs(dx) <= Math.abs(dy) * 1.3f) return false;
         paging = true;
+        // a page turn still running (the lyrics button, a released swipe) stops: the finger has the page now
+        if (modeAnim != null) modeAnim.cancel();
         pageFrom = mode;
         downX = e.getX();
         if (panel == 0) beginLyricsPage();
