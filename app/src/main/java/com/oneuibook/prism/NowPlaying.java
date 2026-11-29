@@ -367,7 +367,7 @@ final class NowPlaying extends FrameLayout {
         boolean wasWide = wide;
         wide = ScreenClass.twoPanePlayer(W, H);
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
-        if (wasWide != wide) post(() -> syncActionButtons(false));
+        if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wide) {
             bottomY = H - Ui.navInset - Ui.dpf(34);
             colW = Math.min(W * 0.42f, H * (oneui ? 0.39f : 0.45f));
@@ -1495,6 +1495,26 @@ final class NowPlaying extends FrameLayout {
         modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) { if (panel == 0) updatePanelVisibility(); }
         });
+    }
+
+    /** The window size changed: lay out again, and "this phone" / "this device" follows the new width. */
+    void screenChanged() {
+        chipText.setText(Player.outputName(getContext()));
+        requestLayout();
+    }
+
+    /**
+     * Fold / unfold while the player is open: the lyrics or queue panel stays up in the other layout. The two-pane
+     * layout shows it in the right pane (mode 0), the one-column layout in its panel mode (mode 1).
+     */
+    private void keepPanelAcrossLayouts() {
+        if (modeAnim != null) modeAnim.cancel();
+        mode = !wide && panel != 0 ? 1f : 0f;
+        panelHost.animate().cancel();
+        updatePanelVisibility();
+        if (wide) panelHost.setAlpha(panel == 0 ? 0f : 1f);
+        applyMode();
+        content.requestLayout();
     }
 
     private void updatePanelVisibility() {
