@@ -2448,6 +2448,36 @@ public class ScreenChangeTest {
         }
     }
 
+    /** TalkBack reads the current lyric line (a tappable view drawn on its canvas) and what tapping it does. */
+    @Test public void currentLyricLineReadsOutForTalkBack() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        Player.Track t1 = LocalMusic.songs.get(0);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playTrack(t1, 6000);
+            a.np.open(); idle(1000);
+            View line = (View) field(a.np, "nowLine");
+            assertEquals("Second line of the song", nowLineText(a));
+            assertEquals("read out", "Second line of the song", String.valueOf(line.getContentDescription()));
+            android.view.accessibility.AccessibilityNodeInfo info = line.createAccessibilityNodeInfo();
+            boolean labelled = false;
+            for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction act : info.getActionList()) {
+                if (act.getId() == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && act.getLabel() != null
+                        && act.getLabel().toString().equals(a.getString(R.string.set_lyrics))) labelled = true;
+            }
+            assertTrue("its double-tap says it opens the lyrics", labelled);
+            Player.progress = 11_000; Player.stamp = android.os.SystemClock.elapsedRealtime();
+            idle(600);
+            assertEquals("follows the line", "Third line of the song", String.valueOf(line.getContentDescription()));
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** WCAG contrast ratio of two opaque colours. */
     static double contrast(int a, int b) {
         double la = lum(a), lb = lum(b);

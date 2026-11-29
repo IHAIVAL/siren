@@ -3671,6 +3671,14 @@ final class NowPlaying extends FrameLayout {
             tp.setColor(0xFFFFFFFF);
             tp.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
             setVisibility(GONE);
+            // TalkBack: it reads the line (drawn on the canvas, see setPosition) and says a double-tap opens the lyrics
+            setAccessibilityDelegate(new AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, host.getContext().getString(R.string.set_lyrics)));
+                }
+            });
         }
 
         void set(Lyrics.Result r) {
@@ -3678,6 +3686,7 @@ final class NowPlaying extends FrameLayout {
             res = r != null && r.synced ? r : null;
             idx = -1;
             text = null;
+            setContentDescription(null);
             cur = old = null;
             if (swapAnim != null) swapAnim.cancel();
             swapK = 1f;
@@ -3695,6 +3704,7 @@ final class NowPlaying extends FrameLayout {
             idx = i;
             String s = i < 0 ? null : res.lines.get(i).text.trim();
             text = s == null || s.isEmpty() || "♪".equals(s) ? null : s;
+            setContentDescription(text);
             old = cur;
             cur = text == null ? null : layout(text);
             sync();
