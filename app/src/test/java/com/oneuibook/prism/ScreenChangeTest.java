@@ -2130,6 +2130,35 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * With TalkBack the page dots are the way to turn the page (its swipes are TalkBack's own): a double-tap
+     * (ACTION_CLICK) on them goes to the other page, and they say which page is shown.
+     */
+    @Test public void pageDotsTurnThePageForTalkBack() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            View dots = (View) field(a.np, "dots");
+            assertEquals(a.getString(R.string.np_page, 1, 2), String.valueOf(dots.getContentDescription()));
+            assertTrue("a double-tap turns to the lyrics page", dots.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+            idle(900);
+            assertEquals("lyrics page", 1, panel(a));
+            assertEquals(a.getString(R.string.np_page, 2, 2), String.valueOf(dots.getContentDescription()));
+            dots.performClick(); idle(900);
+            assertEquals("and back to the cover", 0, panel(a));
+            // a finger still turns to the dot it touches
+            tap(a.np, dots.getRight() - dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f);
+            assertEquals(1, panel(a));
+            tap(a.np, dots.getRight() - dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f + dots.getTranslationY());
+            assertEquals("tapping the dot of the page shown stays on it", 1, panel(a));
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static void cacheLyrics(String trackId, Lyrics.Result r) throws Exception {
         Field cf = Lyrics.class.getDeclaredField("CACHE");

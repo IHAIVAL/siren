@@ -3747,10 +3747,18 @@ final class NowPlaying extends FrameLayout {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
 
+        /** The dot a finger lifted on (-1: a click with no position, e.g. TalkBack's double-tap: the other page). */
+        private int tapped = -1;
+
         PageDots(Context c) {
             super(c);
             setClickable(true);
             setContentDescription(c.getString(R.string.np_page, 1, 2));
+            setOnClickListener(v -> {
+                int to = tapped >= 0 ? tapped : (panel == 1 ? 0 : 1);
+                tapped = -1;
+                setPanel(to == 1 ? 1 : 0);
+            });
         }
 
         void setProgress(float v) {
@@ -3778,8 +3786,8 @@ final class NowPlaying extends FrameLayout {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                int i = e.getX() > getWidth() / 2f ? 1 : 0;
-                setPanel(i == 1 ? 1 : 0);
+                tapped = e.getX() > getWidth() / 2f ? 1 : 0;
+                performClick();
             }
             return true;
         }
