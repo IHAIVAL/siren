@@ -23,7 +23,7 @@
 | 4 | 배치 기준은 그대로 | 그대로 둠(`Pages.wideArtist`, `Player` 기기 이름, 카드 열 수, `AodOverlay`) |
 | 레일 | 폴더블 레일·`unfold_ui` 설정 삭제 | 완료. 레일 전용 테스트 단언 정리(아래) |
 | 5~6 | 상태 유지 | 구현·테스트 완료, [실기기] 확인 대기(아래) |
-| 7 | 좁은 화면 잘림 점검 | 점검 완료(폴드6 접은 화면 369dp 스크린샷). 고친 잘림·겹침 없음, 발견 사항은 아래 |
+| 7 | 좁은 화면 잘림 점검 | 점검 완료(폴드6 접은 화면 369dp 스크린샷). 발견한 원래 문제 3개는 사용자 요청으로 고침(아래), [실기기] 확인 대기 |
 | 8 | 실측 크기 스크린샷 테스트 | 대기(1번 뒤) |
 
 ### 5~6 상태 유지 (방식 B: `configChanges`)
@@ -58,9 +58,43 @@
 
 - 369dp(한국어·영어)에서 홈, 보관함, 플레이리스트, 설정·화면 설정, 검색·결과, 플레이어·대기열에 잘림·겹침 없음. 고친 것 없음.
 - 말줄임(디자인상 의도된 처리, 고치지 않음): 영어 설정의 "Bit-Perfect Assist"가 오른쪽 값 "Unsupported SoC"에 밀려 "Bit-Perfect Ass…"(393dp에서는 다 보임). 리캡 카드 부제목.
-- 원래 있던 문제(좁은 폭과 무관, 고치지 않음): ① 접은 화면을 가로로 돌리면(905×369dp) 1단 플레이어의 재생 버튼이 화면 밖으로 나가고 아래 버튼 막대가 진행 막대와 겹침.
+- 원래 있던 문제(좁은 폭과 무관): ① 접은 화면을 가로로 돌리면(905×369dp) 1단 플레이어의 재생 버튼이 화면 밖으로 나가고 아래 버튼 막대가 진행 막대와 겹침.
   폰 가로 화면 전체의 문제로 배치 변경이 필요. ② 펼친 화면 2단 플레이어의 가사 칸 안내 문구("Online lyrics are turned off in Settings")가 오른쪽에서 잘림(새로 연 경우도 같음).
   ③ 독이 접힌(스크롤로 축소된) 상태에서 코드로 탭을 바꾸면 선택 표시가 이전 탭에 남음(393dp에서도 같음).
+  → **세 개 모두 고침(2026-11-30 사용자 요청, 아래 "7에서 발견한 원래 문제 수정").**
+
+#### 7에서 발견한 원래 문제 수정 (2026-11-30)
+
+각 수정 전에 문제를 재현하는 테스트를 먼저 쓰고 옛 코드에서 실패를 확인한 뒤 고침. 커밋은 수정마다 하나.
+
+- ③ 탭 선택 표시(`Dock`): 원인은 독이 접힌 동안 `select()`가 렌즈 목표를 접힌 알약 안의 칸 위치로 잡고, 펼쳐질 때 그 값이 그대로 남아
+  렌즈가 첫 칸(홈) 쪽에 붙던 것. 독이 접히거나 펴지는 동안(스크롤 축소, 검색 전환) 렌즈가 지금 모양의 선택된 탭 칸을 따라가게 함(`keepLensOnTab`).
+  손가락으로 렌즈를 끄는 중에는 건드리지 않음. 태블릿 독은 원래 접히지 않음(테스트에서 같이 확인).
+  테스트 `ScreenChangeTest.tabHighlightFollowsTheTabWhileTheDockIsFolded`(393×852, 369×905, 1280×800dp: 접힌 채 `onTab`, 접힌 채 `select` 뒤 펼침).
+  옛 코드에서 "렌즈가 탭 0 위치" 실패 확인. 기존 스크린샷 `32_explore_logged_in`, `70_fold6_cover_*_3_library`도 이제 현재 탭이 강조됨.
+- ② 가사 칸 안내 문구(`NowPlaying.LyricsView`): 한 줄 `drawText`라 칸보다 길면 잘림. 같은 위치·크기·색으로 칸 폭(좌우 28dp 여백)에 맞춰 줄바꿈(`StaticLayout`).
+  꺼짐·불러오는 중·가사 없음 문구가 모두 같은 경로. 테스트 `ScreenChangeTest.lyricsNoticeWrapsInsideThePane`(707dp 옆 패널·③, 1280dp 옆 패널·③,
+  폰 369·393dp). 옛 코드에서 707dp ③ "글자가 칸 끝까지" 실패 확인. 옆 패널과 세로 폰은 옛 코드에서도 잘리지 않았음(문구가 한 줄에 들어감).
+- ① 가로 폰 플레이어(`NowPlaying`, `ScreenClass.landscapePlayer`): 폭 ≥ 높이이고 높이 480dp 미만(태블릿 판정 창은 제외)이면 1단 플레이어를 두 칸으로:
+  왼쪽 표지(높이에 맞춤), 오른쪽 칸에 제목·아티스트·좋아요/더보기, 진행 막대·시간·출력 칩, 재생 버튼(조금 작게), 볼륨, 아래 버튼 막대.
+  One UI 스타일은 칩 줄·가운데 제목·물결·셔플/반복 포함 재생 줄·가사/볼륨/대기열 줄. 가사·대기열을 열면 표지 자리(왼쪽)에 칸이 열리고
+  표지는 제목 옆 작은 그림으로 줄어듦(표지를 누르면 닫힘). 음질 배지는 표지 아래쪽 가장자리 위. 세로 폰, 옆 패널, 태블릿 ②·③ 배치는 그대로
+  (기존 세로 플레이어 스크린샷이 수정 전과 같음을 비교로 확인). 테스트 `ScreenChangeTest.landscapePhonePlayerFitsTheWindow`
+  (`w905dp-h369dp-land-420dpi`, `w852dp-h393dp-land-xxhdpi`: 모든 조작부가 창 안, 서로 겹치지 않음, 표지·칸이 조작부 왼쪽,
+  상태 표시줄 32dp·제스처 막대 24dp를 가정한 경우, 대기열·가사 열기, One UI 스타일). 옛 코드에서 "재생 버튼이 창 밖" 실패 확인.
+- 스크린샷: `fix_landscape_player_w905dp-h369dp`(`_queue`, `_lyrics`, `_oneui`, `_oneui_queue`), `fix_landscape_player_w852dp-h393dp`(같은 5장),
+  `fix_lyrics_notice_side_w707dp-h823dp`, `fix_lyrics_notice_stage3_w707dp-h823dp`, `fix_lyrics_notice_side_w1280dp-h800dp`,
+  `fix_lyrics_notice_stage3_w1280dp-h800dp`, `fix_lyrics_notice_phone_w369dp-h905dp`, `fix_lyrics_notice_phone_w393dp-h852dp`,
+  `fix_tab_highlight_w393dp-h852dp`, `fix_tab_highlight_w369dp-h905dp`, `fix_tab_highlight_w1280dp-h800dp`.
+- 테스트: `PrismUiTest` 17, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 10 — **38개 모두 통과**. `assembleRelease`(lint) 통과.
+- 그대로 둔 것(원래 동작): 대기열이 빈 경우의 "Nothing queued" 글자가 칸 왼쪽 끝에 여백 없이 붙음(세로 폰에서도 같음).
+
+#### [실기기] 원래 문제 수정 체크리스트 (폴드6 접은 화면 가로, 일반 폰 가로)
+
+- [ ] 접은 화면·폰을 가로로 돌려 플레이어: 재생 버튼·버튼 막대·볼륨이 화면 안에 있고 겹치지 않는지(실제 상태 표시줄·내비게이션 막대 높이에서. 볼륨은 자리가 모자라면 숨겨짐)
+- [ ] 가로에서 가사·대기열 열고 닫기, 표지 누르기, 아래로 밀어 닫기(가사·대기열 칸 밖에서), 세로↔가로 회전 중 열린 상태
+- [ ] 펼친 화면 ③·옆 패널에서 가사 꺼짐 문구가 줄바꿈되어 다 보이는지
+- [ ] 페이지를 내려 독을 접은 뒤 탭 바꾸기(뒤로 키로 홈 탭 이동 포함): 펼쳐진 독에서 현재 탭이 강조되는지
 
 테스트(5~7 뒤): `PrismUiTest` 17(새 `screensFold6Cover`), `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 5 — **33개 모두 통과**. `assembleRelease`(lint) 통과.
 기존 테스트 중 재생성에 기대던 것은 없었음(`spotifyCallbackIsNotReplayedOnRecreate`는 Robolectric `recreate()`로 직접 재생성하므로 그대로).
@@ -268,7 +302,8 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 2026-11-30 사용자 요청: "여유가 날 때 디자인 언어 전체를 Material 3 + frosted glass 콘셉트로". 3단계 플레이어 뒤에 착수.
   시작 전에 사용자에게 정할 것: ① Google Material 라이브러리 도입(3절 규칙상 승인 필요) 또는 Material 3 규칙(색 역할·글자 크기·모양·간격)을 기존 방식대로 직접 구현,
   ② M4 폰트(Manrope)·3단계 플레이어와의 작업 순서. frosted glass는 기존 `Glass`(AGSL)를 Material 3 모양에 맞춰 쓰는 방향.
-- M3에서 발견한 원래 문제 3개(접은 화면 가로 플레이어 버튼 밖으로 나감, 2단 가사 칸 안내 문구 잘림, 독 축소 상태 탭 선택 표시): 고칠지 사용자 답 대기.
+- ~~M3에서 발견한 원래 문제 3개(접은 화면 가로 플레이어 버튼 밖으로 나감, 2단 가사 칸 안내 문구 잘림, 독 축소 상태 탭 선택 표시)~~:
+  사용자 요청으로 고침(2026-11-30, M3 "7에서 발견한 원래 문제 수정"). [실기기] 확인 대기.
 
 ## 결정 필요
 
