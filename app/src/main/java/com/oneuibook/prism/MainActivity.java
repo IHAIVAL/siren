@@ -728,6 +728,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             pageHost.requestLayout();
             ((FrameLayout.LayoutParams) header.getLayoutParams()).rightMargin = px;
             header.requestLayout();
+            // the reader's place, before parking / bringing back the sidebar rebuilds the explore pages for its inset
+            if (!resizing) {
+                for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
+                if (searchPage != null && !searchPage.hasQuery()) searchPage.keepAnchor();
+            }
         }
         dock.setPlayerInset(px);
         fitSidebarBesidePlayer();

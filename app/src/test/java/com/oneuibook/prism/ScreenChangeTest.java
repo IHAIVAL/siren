@@ -993,6 +993,93 @@ public class ScreenChangeTest {
         }
     }
 
+    /** The row of the explore page's album grid (a child of its body) that holds {@code text}. */
+    private static View gridRow(Page p, String text) {
+        TextView t = findText(p.content, text);
+        assertNotNull(text + " exists", t);
+        View row = t;
+        while (row.getParent() != null && ((View) row.getParent()).getParent() != p.content) row = (View) row.getParent();
+        assertNotNull(text + ": in a row of the page body", row.getParent());
+        return row;
+    }
+
+    /** Scrolls {@code p} so the grid row holding {@code text} is at the top, just under the header. */
+    private static void scrollToRow(Page p, String text) {
+        p.scroll.scrollTo(0, topIn(gridRow(p, text), p.content) + Ui.dp(8) - p.content.getPaddingTop());
+        idle(300);
+    }
+
+    /** The grid row holding {@code text} is the topmost visible row: it reaches below the header and starts at or above it. */
+    private static void assertRowAtTop(String where, Page p, String text) {
+        View row = gridRow(p, text);
+        int top = topIn(row, p.content), bottom = top + row.getHeight();
+        int viewTop = p.scroll.getScrollY() + p.content.getPaddingTop();
+        assertTrue(where + ": the row of " + text + " (" + top + ".." + bottom + ") is the one at the top (" + viewTop + ")",
+                top <= viewTop + Ui.dp(24) && bottom > viewTop);
+    }
+
+    /**
+     * Unfolded Fold6 with the sidebar open: opening the side panel parks the sidebar and closing it brings the sidebar
+     * back. Both change the width of the pages (and rebuild the explore page for the sidebar's inset on the way), but an
+     * explore page scrolled down to its album grid stays at the row that was at the top: in another tab when it is shown
+     * again, and in front.
+     */
+    @Test public void sidePanelWithTheSidebarKeepsTheExploreRow() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        // more albums, so the explore page has a long grid to scroll down to
+        for (int i = 1; i <= 30; i++) {
+            Player.Track t = new Player.Track();
+            t.id = "local:a" + i; t.uri = "content://media/external/audio/media/" + (100 + i);
+            t.name = String.format(java.util.Locale.ROOT, "Tune %02d", i); t.artist = "Prism Band";
+            t.album = String.format(java.util.Locale.ROOT, "Album %02d", i); t.albumId = 100 + i; t.albumUri = "lalbum:" + (100 + i);
+            t.artistUri = "lartist:Prism Band"; t.trackNo = 1; t.added = 300 + i; t.duration = 200_000L;
+            LocalMusic.setArt(t);
+            LocalMusic.songs.add(t);
+        }
+        String row = "Album 16";
+        try {
+            playFirstSong(a);
+            a.openSidebar(false); idle(500);
+            assertTrue("sidebar open", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+            a.onTab(1, false); idle(600);
+            Page explore = a.currentPage();
+            assertTrue(explore instanceof Pages.ExplorePage);
+            if (findText(explore.content, row) == null) { explore.rebuild(); idle(600); }
+            assertNotNull("album grid built", findText(explore.content, row));
+            scrollToRow(explore, row);
+            assertRowAtTop("scrolled", explore, row);
+            assertTrue("scrolled down", explore.scroll.getScrollY() > a.root.getHeight() / 2);
+
+            // side panel opened from another tab: the sidebar parks, explore waits to be rebuilt at its row
+            a.onTab(2, false); idle(500);
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
+            assertTrue("sidebar parked", sidebar(a).getVisibility() != View.VISIBLE);
+            a.onTab(1, false); idle(900);
+            assertSame(explore, a.currentPage());
+            assertRowAtTop("explore shown again beside the panel", explore, row);
+
+            // side panel closed in front of explore: the sidebar comes back, explore stays at its row
+            // (scrolled there again on this layout: each step on its own, not one step undoing the one before)
+            scrollToRow(explore, row);
+            a.np.close(); idle(900);
+            assertTrue("sidebar back", sidebar(a).getVisibility() == View.VISIBLE);
+            assertRowAtTop("panel closed, sidebar back", explore, row);
+
+            // and opened in front of explore: the sidebar parks again
+            scrollToRow(explore, row);
+            a.onMini(); idle(1000);
+            assertTrue("side panel again", a.np.isOpen() && a.np.isSide());
+            assertTrue("sidebar parked again", sidebar(a).getVisibility() != View.VISIBLE);
+            assertRowAtTop("panel opened in front of explore", explore, row);
+            a.np.close(); idle(900);
+        } finally {
+            a.closeSidebar(); idle(500);
+            c.pause().stop().destroy();
+        }
+    }
+
     private static GlassMenu glassMenu(MainActivity a) {
         for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof GlassMenu) return (GlassMenu) a.root.getChildAt(i);
         return null;
