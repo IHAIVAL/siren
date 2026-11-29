@@ -761,9 +761,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void fitSidebarBesidePlayer() {
         if (playerInset > 0 && !roomForSidebar()) {
             if (sidebarWanted && (sidebarParked || (sidebar != null && sidebar.getVisibility() == View.VISIBLE))) parkSidebar();
-        } else if (sidebarParked) {
+        } else if (sidebarParked && !searching) {
+            // (closed while searching: it comes back when search ends)
             sidebarParked = false;
-            if (sidebarWanted && tabletUi() && !searching) openSidebar(true);
+            if (sidebarWanted && tabletUi()) openSidebar(true);
         }
     }
 
@@ -818,6 +819,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Pages.SearchPage s = searchPage;
             s.animate().alpha(0f).setDuration(200).withEndAction(() -> s.setVisibility(View.GONE)).start();
         }
+        // a sidebar parked for a side panel that closed during the search
+        fitSidebarBesidePlayer();
         header.post(this::syncHeader);
     }
 

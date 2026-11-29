@@ -1155,6 +1155,32 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * The sidebar parked for the side panel (too little room for both on the unfolded Fold6) comes back once the panel
+     * has closed, also when the panel closed while search was open: then when search ends.
+     */
+    @Test public void parkedSidebarComesBackAfterSearch() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.openSidebar(false); idle(500);
+            assertTrue("sidebar open", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
+            assertTrue("sidebar parked", sidebar(a).getVisibility() != View.VISIBLE);
+            a.onSearch(); idle(600);
+            assertTrue("searching", a.dock.inSearch());
+            a.np.close(); idle(900);
+            assertTrue("closed", a.np.getVisibility() != View.VISIBLE);
+            a.onExitSearch(); idle(900);
+            assertTrue("sidebar back after search", sidebar(a).getVisibility() == View.VISIBLE);
+        } finally {
+            a.closeSidebar(); idle(500);
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
