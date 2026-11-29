@@ -106,6 +106,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         setContentView(root);
 
+        // fold / unfold, rotation and split-screen resizing reach this window without a re-creation (configChanges in the
+        // manifest): once it is laid out at its new size, the pages follow
+        densityDpi = getResources().getConfiguration().densityDpi;
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int rw = r - l, rh = b - t;
+            if (rw <= 0 || rh <= 0) return;
+            if (builtW == 0) { builtW = rw; builtH = rh; return; }
+            if ((rw != builtW || rh != builtH) && !resizePosted) { resizePosted = true; root.post(this::onWindowResized); }
+        });
+
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             int st = insets.getInsets(WindowInsets.Type.statusBars()).top;
             int nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
@@ -189,6 +199,81 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
     }
 
+    // ------------------------------------------------------------------ window size changes
+    /** Density every pixel size was made for. Not in configChanges: a new density still re-creates the activity. */
+    private int densityDpi;
+    /** Root size the pages were last built for. */
+    private int builtW, builtH;
+    private boolean resizePosted;
+    /** Dock and header shapes on the previous window size, for their morph into the new one. */
+    private float[] dockFrom, headerFrom;
+
+    @Override public void onConfigurationChanged(Configuration nc) {
+        super.onConfigurationChanged(nc);
+        if (nc.densityDpi != densityDpi) { recreate(); return; }
+        // the base context may carry a copied configuration (app language), so its resources can report an old size
+        android.graphics.Rect b = getWindowManager().getCurrentWindowMetrics().getBounds();
+        if (b.width() > 0 && b.height() > 0) { Ui.screenW = b.width(); Ui.screenH = b.height(); }
+        if (root == null || builtW == 0) return;
+        // still laid out at the old size: remember the chrome shapes and where every page was scrolled to
+        if (root.getWidth() == builtW && root.getHeight() == builtH) {
+            if (dock.getWidth() > 0) dockFrom = dock.snapshot();
+            headerFrom = header.snapshot();
+            for (NavStack s : tabs) for (Page p : s.stack) if (!p.stale) p.anchor = p.captureAnchor();
+            if (searchPage != null && !searchPage.stale) searchPage.anchor = searchPage.captureAnchor();
+        }
+        root.requestLayout();
+    }
+
+    /**
+     * The window has its new size: insets, sidebar and player follow; the page in front is rebuilt for the new size at
+     * the row that was at the top, the other pages when they are shown again. Search results stay as they are.
+     */
+    private void onWindowResized() {
+        resizePosted = false;
+        int w = root.getWidth(), h = root.getHeight();
+        if (w <= 0 || h <= 0 || (w == builtW && h == builtH)) return;
+        int ow = builtW, oh = builtH;
+        builtW = w;
+        builtH = h;
+        Ui.screenW = w;
+        Ui.screenH = h;
+        for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
+        if (searchPage != null) searchPage.keepAnchor();
+        // a glass menu points at a spot on the old layout
+        for (int i = root.getChildCount() - 1; i >= 0; i--) if (root.getChildAt(i) instanceof GlassMenu) ((GlassMenu) root.getChildAt(i)).dismiss();
+        fitHeader();
+        keepSidebar();
+        for (NavStack s : tabs) s.applyInsets();
+        if (searchPage != null) searchPage.applyInsets();
+        Page front = tabs[tab].top();
+        for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
+        if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
+        np.screenChanged();
+        syncHeader();
+        float[] g = dockFrom, hg = headerFrom;
+        dockFrom = headerFrom = null;
+        if (g != null && (Math.abs(w - ow) > ow * 0.08f || Math.abs(h - oh) > oh * 0.08f)) {
+            dock.morphFrom(g);
+            if (hg != null) header.morphFrom(hg);
+        }
+    }
+
+    /** Sidebar after a resize: hidden on a phone-sized window (still wanted), back at the new width on a tablet-sized one. */
+    private void keepSidebar() {
+        boolean wanted = sidebarWanted;
+        if (!tabletUi()) {
+            if (sidebar != null && sidebar.getVisibility() == View.VISIBLE) {
+                if (sideAnim != null) sideAnim.cancel();
+                applySidebar(0f);
+                finishClose();
+            }
+            sidebarWanted = wanted;
+        } else if (wanted && !searching) {
+            openSidebar(false);
+        }
+    }
+
     private int headerHeight() { return Ui.statusInset + Ui.dp(88); }
 
     private void fitHeader() {
@@ -206,15 +291,15 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
-        // fold / unfold re-creates the activity on the other screen: remember where the chrome was
+        // a re-creation (density, theme or language change; fold / unfold no longer re-creates): remember where the chrome was
         if (dock != null && dock.getWidth() > 0) out.putFloatArray("dock_geo", dock.snapshot());
         if (np != null) out.putBoolean("np_open", np.isOpen());
         if (header != null) { float[] hg = header.snapshot(); if (hg != null) out.putFloatArray("hdr_geo", hg); }
-        // the last frame of this screen, faded out over the new one so folding / rotating never cuts hard
+        // the last frame of this screen, faded out over the new one if the re-created window has another size
         lastFrame = isChangingConfigurations() ? captureFrame() : null;
     }
 
-    /** Last frame before a fold / rotation re-creation (same process, so a static hand-over is enough). */
+    /** Last frame before a re-creation (same process, so a static hand-over is enough). */
     private static android.graphics.Bitmap lastFrame;
 
     private android.graphics.Bitmap captureFrame() {
@@ -232,7 +317,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
     }
 
-    /** Fold ↔ unfold and rotation: old frame fades away, the page settles in, header and dock morph from their old shapes. */
+    /** Re-created at another size (a density change): old frame fades away, the page settles in, header and dock morph from their old shapes. */
     private void screenChangeTransition(Bundle state) {
         android.graphics.Bitmap frame = lastFrame;
         lastFrame = null;
@@ -372,6 +457,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             if (stack.size() <= 1) return false;
             Page p = stack.remove(stack.size() - 1);
             Page prev = top();
+            prev.show();
             int W = getWidth();
             android.animation.TimeInterpolator interp = Ui.gStyle ? Ui.ONEUI_SINE_80 : Ui.EMPHASIZED;
             p.animate().translationX(W).setDuration(Ui.gStyle ? 350 : 380).setInterpolator(interp).withEndAction(() -> removeView(p)).start();

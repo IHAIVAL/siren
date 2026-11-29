@@ -2794,6 +2794,9 @@ final class Pages {
             query(q, true);
         }
 
+        /** Something is typed: the page shows results (or suggestions), not the browse grid. */
+        boolean hasQuery() { return !pending.isEmpty(); }
+
         /** The text last submitted with Enter / a pick; suggestions stay closed until the text changes. */
         private String committed = null;
 
