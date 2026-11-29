@@ -28,13 +28,6 @@ final class Settings {
 
     static boolean pref(Context c, String k, boolean def) { return MainActivity.prefs(c).getBoolean(k, def); }
 
-    /** Has a hinge (Galaxy Z Fold…), or is showing a near-square unfolded screen right now. */
-    static boolean isFoldable(Context c) {
-        if (c.getPackageManager().hasSystemFeature("android.hardware.sensor.hinge_angle")) return true;
-        float wd = Ui.screenW / Ui.density, hd = Ui.screenH / Ui.density;
-        return Math.min(wd, hd) >= 600 && Math.max(wd, hd) / Math.max(1f, Math.min(wd, hd)) < 1.35f;
-    }
-
     static String glassLabel(Context c, float t) {
         if (t <= 0.005f) return c.getString(R.string.glass_opaque);
         if (Math.abs(t - 0.5f) < 0.005f) return c.getString(R.string.glass_default);
@@ -215,19 +208,6 @@ final class Settings {
             ig.card.addView(buildIconPicker(m), Widgets.MW);
             content.addView(ig, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.app_icon_note)));
-            if (isFoldable(m)) {
-                // unfolded inner screen: the foldable layout (right-hand tab rail) or the tablet one (top tabs + sidebar)
-                Widgets.Group uf = new Widgets.Group(m, m.getString(R.string.unfold_ui));
-                String curUf = MainActivity.prefs(m).getString("unfold_ui", "fold");
-                String[][] ufs = {{"fold", m.getString(R.string.unfold_fold)}, {"tablet", m.getString(R.string.unfold_tablet)}};
-                for (String[] o : ufs) uf.option(o[1], o[0].equals(curUf), v -> {
-                    if (o[0].equals(MainActivity.prefs(m).getString("unfold_ui", "fold"))) return;
-                    MainActivity.prefs(m).edit().putString("unfold_ui", o[0]).apply();
-                    m.recreate();
-                });
-                content.addView(uf, Widgets.MW);
-                content.addView(Widgets.caption(m, m.getString(R.string.unfold_note)));
-            }
             Widgets.Group ui = new Widgets.Group(m, m.getString(R.string.set_interface));
             toggleRow(ui, Icons.CONTENT, m.getString(R.string.keep_expanded), "keep_expanded", false, () -> m.dock.setCollapsed(false));
             int raise = MainActivity.prefs(m).getInt("raise_dp", Dock.RAISE_DEFAULT);

@@ -186,10 +186,6 @@
     <string name="bp_no_match">DACに%1$sのビットパーフェクトモードがありません</string>
     <string name="bp_active">ビットパーフェクト · %1$s / %2$s</string>
     <string name="bp_failed">Androidがビットパーフェクト形式を拒否しました</string>
-    <string name="unfold_ui">展開時の画面</string>
-    <string name="unfold_fold">フォルダブルUI（横の縦タブ）</string>
-    <string name="unfold_tablet">タブレットUI（上部タブ・サイドバー）</string>
-    <string name="unfold_note">フォルダブルを開いた内側の画面に適用されます。タブレットUIではタブバーにサイドバーボタンが表示されます。</string>
     <string name="sidebar">サイドバー</string>
     <string name="upd_group">アップデート</string>
     <string name="upd_check">アップデートを確認</string>

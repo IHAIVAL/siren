@@ -74,7 +74,6 @@ final class Ui {
         else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         glass = p.getBoolean("glass", true);
         glassT = readGlassT(p);
-        unfoldTablet = "tablet".equals(p.getString("unfold_ui", "fold"));
         gStyle = "oneui".equals(p.getString("player_style", "prism"));
         ACCENT = resolveAccent(c, accentKey(p));
         Typeface base = Typeface.SANS_SERIF;
@@ -131,8 +130,6 @@ final class Ui {
      * 0 = opaque. Piecewise blend opaque → medium → high.
      */
     static float glassT = 0.5f;
-    /** Unfolded foldables: true = the tablet UI (top tabs, sidebar) instead of the foldable right-hand rail. */
-    static boolean unfoldTablet;
     /**
      * App style. A (false) = the glass look; G (true) = frosted translucent pills: same shapes and springy motion,
      * no refraction / lens / rim. Stored as player_style ("prism" = A, "oneui" = G).

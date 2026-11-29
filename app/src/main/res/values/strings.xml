@@ -186,10 +186,6 @@
     <string name="bp_no_match">The DAC has no bit-perfect mode for %1$s</string>
     <string name="bp_active">Bit-perfect · %1$s / %2$s</string>
     <string name="bp_failed">Android refused the bit-perfect format</string>
-    <string name="unfold_ui">Unfolded screen</string>
-    <string name="unfold_fold">Foldable layout (side tab rail)</string>
-    <string name="unfold_tablet">Tablet layout (top tabs and sidebar)</string>
-    <string name="unfold_note">Applies on the inner screen of a foldable. The tablet layout adds the sidebar button to the tab bar.</string>
     <string name="sidebar">Sidebar</string>
     <string name="upd_group">Updates</string>
     <string name="upd_check">Check for updates</string>

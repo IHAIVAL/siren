@@ -399,12 +399,11 @@ public class PrismUiTest {
     }
 
     @Test public void foldableAsTablet() throws Exception {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putString("unfold_ui", "tablet").commit();
         fakeTrack();
         ActivityController<MainActivity> c = launch("ko-w690dp-h841dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack(); idle(700);
-        assertTrue("unfolded screen uses the tablet UI when chosen", a.tabletUi());
+        assertTrue("unfolded screen uses the tablet UI", a.tabletUi());
         // cover cards leave room for the rows below on this short-and-wide screen
         assertTrue("poster height within 41% of the screen", Widgets.posterW() * 1.33f <= Ui.screenH * 0.41f);
         // the in-app Spotify player WebView sits at index 0 of root: the sidebar must still land above the page
@@ -418,7 +417,7 @@ public class PrismUiTest {
         shot(a, "56_foldable_tablet_ui");
         a.onTab(3, false); idle(500);
         a.push(new Settings.AppearancePage(a)); idle(800);
-        shot(a, "57_unfold_setting");
+        shot(a, "57_appearance_settings");
         // equalizer screen: ten bands, presets; picking a preset turns it on and stores the curve
         a.push(new Settings.EqPage(a)); idle(800);
         Eq.setPreset(a, 1); idle(100);
@@ -427,8 +426,6 @@ public class PrismUiTest {
         a.push(new Settings.EqPage(a)); idle(800);
         shot(a, "58_equalizer");
         Eq.setPreset(a, 0);
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove("unfold_ui").commit();
-        Ui.unfoldTablet = false;
     }
 
     @Test public void screensCover() throws Exception {

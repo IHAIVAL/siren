@@ -186,10 +186,6 @@
     <string name="bp_no_match">DAC에 %1$s 비트퍼펙트 모드가 없어요</string>
     <string name="bp_active">비트퍼펙트 · %1$s / %2$s</string>
     <string name="bp_failed">Android가 비트퍼펙트 형식을 거부했어요</string>
-    <string name="unfold_ui">펼친 화면</string>
-    <string name="unfold_fold">폴더블 UI (옆 세로 탭)</string>
-    <string name="unfold_tablet">태블릿 UI (위쪽 탭·사이드바)</string>
-    <string name="unfold_note">폴더블을 펼친 안쪽 화면에 적용돼요. 태블릿 UI에서는 탭바에 사이드바 버튼이 생겨요.</string>
     <string name="sidebar">사이드바</string>
     <string name="upd_group">업데이트</string>
     <string name="upd_check">업데이트 확인</string>
