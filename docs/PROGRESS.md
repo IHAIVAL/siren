@@ -4,9 +4,55 @@
 
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
-- 단계: **M0 — 완료 기준 충족(실기기 포함). `main` 병합과 M1 시작에 대한 사용자 확인 대기.**
+- 단계: **M1 — 코드 작업과 자동 검증 완료. 배포용 서명 키 생성(보관 위치 답변 대기)과 [실기기] 확인 대기.**
+- M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
 - 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 작업 브랜치는 `main`에서 바로 이어지므로, M0 확인 뒤 fast-forward로 병합하면 됩니다.
+
+## M1 작업 현황 (2026-11-29)
+
+| # | 작업 | 상태 |
+| --- | --- | --- |
+| 1 | `applicationId` = `io.github.ihaival.siren` | 완료. `namespace`·소스 패키지는 `com.oneuibook.prism` |
+| 2 | 아이콘 전환 별칭 이름을 namespace 기준으로 | 완료 + 테스트(옛 코드에서 실패 확인). 패키지명으로 클래스 이름을 만드는 다른 코드 없음 |
+| 3 | 앱 이름·앱을 가리키는 문자열·Connect 이름·User-Agent·APK 파일 이름 → Siren | 완료. 아이콘·강조색 이름과 내부 식별자는 유지 |
+| 4 | 리디렉션 스킴 `sirenmusic`, Gradle 한 곳에서 주입 | 완료(`manifestPlaceholders` + `BuildConfig.REDIRECT_SCHEME`). README 수정 |
+| 4+ | 접기·회전 뒤 "state mismatch" 토스트(M0 실기기 보고) | 완료. 새로 만든 Activity는 콜백을 다시 처리하지 않음. 테스트(옛 코드에서 실패 확인) |
+| 5 | 버전은 Gradle에서만, 1.0.0 / versionCode 1 | 완료. `MainActivity.VERSION = BuildConfig.VERSION_NAME` |
+| 6 | 배포용 서명 | 설정 완료(`keystore.properties`, 없으면 서명 없는 APK). 일회용 키로 `assembleRelease` + `apksigner verify` 통과 확인 후 키 삭제. **실제 키는 사용자 보관 위치 답변 대기** |
+| 7 | `Updater.REPO` = `IHAIVAL/Siren`(BuildConfig) | 완료. 테스트 URL 수정 |
+| 8 | `YouTubeMusic.java`, `YtmVpn.java` 삭제 | 완료 |
+| 9 | 검색 추천 분리 | 완료: `SearchSuggest.kt`(Google Suggest만, 직접 연결). 테스트 |
+| 10 | 참조 코드·화면 정리 | 완료. 지시서 목록 외에 `Dock`(미니플레이어의 YTM 광고 표시)도 정리 |
+| 11 | 매니페스트 VPN 패키지, `ytm_*` 문자열 삭제, 저장된 `ytm` 소스 → 기기 음악 | 완료. 추가로 `source_ytm`, `recap_ytm`, `open_in_ytm`, `recap_official_playlists` 삭제, `upl_subtitle`·`upl_empty`·`mt_note` 문구에서 YouTube Music 제거. 공용 플레이리스트·리캡의 옛 `ytm:` 항목은 건너뜀 |
+| 12 | 테스트 정리 | 완료(아래 목록) |
+| 13 | Prism 기반(MIT) 고지 | 완료: 설정 → 정보 화면 문구(`about_based_on`, 세 언어) + 테스트, README, `LICENSE` 포크 저작권 줄 |
+
+### M1 완료 기준 확인
+
+- 금지어 검색: `app/src/` 전체에서 1건 남음 — `PrismUiTest.prism9531Fixes`의 `Lyrics.isJunkLine("https://www.youtube.com/watch?v=abc")`.
+  가사 스크래핑에서 링크 줄을 걸러내는 필터 테스트이고 YouTube Music 기능과 무관해 그대로 둠(YTM과 무관한 테스트를 고치지 않기 위해). `ytm_*` 문자열 0건.
+- 테스트: `PrismUiTest` 16, `KotlinInteropTest` 1, `SirenForkTest` 8 — **25개 모두 통과.** 새 실패 없음.
+- `assembleRelease` + lint 통과. 서명은 위 6번 참고.
+- 디버그 APK: `package io.github.ihaival.siren`, `versionName 1.0.0`, 라벨 `Siren`(en/ko/ja), 콜백 스킴 `sirenmusic`.
+
+### M1에서 정리한 테스트 (기준선에서 뺀 것)
+
+- 삭제한 메서드: `ytmWebPlayerEngine`(YTM 웹 플레이어·광고·큐·탐색), `ytmAlbumOpensDetailInsteadOfPlayingTrack`(YTM 앨범 파싱과 상세 화면).
+- `deviceMusicAndPlayerStyles`: YTM 홈 데이터와 `90_ytm_home` 스크린샷, 리캡 시드의 `ytm:` 곡 3개와 `93b_recap_ytm` 스크린샷 삭제. 이후 단계용 화면은 `source=local`로 실행.
+- `prism9527RegressionsAndUnifiedPlaylist`: YTM 선반 제목·앨범 커버·아티스트 ID 블록(1~3) 삭제. 4번 블록에서 YTM 항목과 그 단언 삭제(곡 수 기대값 2 → 1).
+- `securityHardeningChecks`: SecureVault 왕복 검사는 `ytm_cookie` 대신 `access_token` 키로 유지. YTM 호스트 허용 목록 블록 삭제.
+- `prism9530FeaturesAndRegressions`: YTM 검색 응답 파싱(2), VPN 분할 터널·차단 메시지·프록시 파서(3), 헤더 YTM 아이콘 단언과 스크린샷(5 일부), VPN 설정·한국 안내 스크린샷(6) 삭제.
+- 새 테스트(`SirenForkTest`): 콜백 재처리 없음, 아이콘 별칭, 리디렉션 URI, 검색 추천, 저장된 `ytm` 소스 → 기기 음악, 소스 메뉴·리캡·설정(정보 포함)·사이드바에 "YouTube Music"/"YT Music" 없음, 옛 `ytm` 데이터 건너뜀. YTM 화면 검사 4개는 삭제 전 코드에서 실패하는 것을 확인함.
+
+### [실기기] M1 체크리스트 (사용자 확인 전)
+
+- [ ] Spotify 대시보드에 Redirect URI `sirenmusic://callback` 추가(기존 `prismmusic://callback`은 유지)
+- [ ] `io.github.ihaival.siren`으로 설치되고 런처에 `Siren`으로 보임
+- [ ] 기기 음악 재생, Spotify 재생
+- [ ] Spotify 로그인 뒤 Siren으로 돌아옴. 접기·회전 뒤 "로그인 실패" 토스트가 더 안 뜸
+- [ ] 설정 → 화면의 앱 아이콘 전환
+- [ ] 기존 시험용 Prism(M0 APK)과 나란히 설치돼 있는지
 
 ## M0 작업 현황
 
@@ -111,6 +157,8 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 원격 `main`이 `2cde1c7`로 바뀐 것이 사용자의 의도인지 확인. 의도가 맞다면 지시서 M0-2의 "포크 `main`을 `fork-base`로 맞출지"는 이미 결정된 것으로 봅니다.
 
 ## 결정 기록
+
+- 2026-11-29: 업데이트 저장소 표기는 실제 이름 `IHAIVAL/Siren`(대소문자 무관). 검색 추천은 Google Suggest만 남김(YTM 자체 추천 제거). 금지어 검색의 가사 필터 테스트 1건은 예외로 둠(Claude 판단).
 
 - 2026-11-29: 클라우드 빌드용 개인 환경 `siren` 생성(사용자 승인).
 
