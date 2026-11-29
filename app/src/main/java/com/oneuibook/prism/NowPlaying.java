@@ -93,8 +93,14 @@ final class NowPlaying extends FrameLayout {
     private final Icons.IconView star, more, aodBtn, prev, play, next, lyricsBtn, shuffleBtn, repeatBtn, queueBtn;
     private final Seek seek;
     private final Icons.IconView outBtn;
-    /** Tablet UI: side panel → whole window (top right of the panel) and back (top left of the full player). */
-    private final Icons.IconView expandBtn, collapseBtn;
+    /** Tablet UI: side panel → whole window (top right of the panel). */
+    private final Icons.IconView expandBtn;
+    /** Full-window player (tablet UI), top left: side panel / centred / with lyrics or queue; the current one highlighted. */
+    private final Icons.IconView modeSide, modeFull, modeInfo;
+    /** Full-window player: small title and artist (bottom left, then in the info card beside lyrics / queue). */
+    private final TextView infoTitle, infoArtist;
+    /** Full window with lyrics / queue: floating card over the cover holding the song and every playback control. */
+    private final GlassChip infoCard;
     private final VolumeBar vol;
     /** Player style setting: false = Prism (default), true = One UI (media player card look). */
     private boolean oneui;
@@ -219,10 +225,26 @@ final class NowPlaying extends FrameLayout {
         outBtn = icon(Icons.OUTPUT, 24, 0xE6FFFFFF, v -> deviceMenu(chip));
         outBtn.setVisibility(GONE);
         expandBtn = icon(Icons.EXPAND, 20, 0xE6FFFFFF, v -> expand());
-        collapseBtn = icon(Icons.COLLAPSE, 20, 0xE6FFFFFF, v -> collapse());
         expandBtn.setVisibility(GONE);
-        collapseBtn.setVisibility(GONE);
-        for (View v : new View[]{expandBtn, collapseBtn}) Ui.press(v, 0.86f);
+        modeSide = icon(Icons.LAYOUT_SIDE, 21, 0xCCFFFFFF, v -> collapse());
+        modeFull = icon(Icons.LAYOUT_FULL, 21, 0xCCFFFFFF, v -> { if (panel != 0) setPanel(0); });
+        modeInfo = icon(Icons.LAYOUT_INFO, 21, 0xCCFFFFFF, v -> { if (panel == 0) setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2); });
+        for (View v : new View[]{expandBtn, modeSide, modeFull, modeInfo}) Ui.press(v, 0.86f);
+        for (View v : new View[]{modeSide, modeFull, modeInfo}) v.setVisibility(GONE);
+        infoTitle = Ui.text(m, "", 16, Ui.bold, 0xFFFFFFFF);
+        infoArtist = Ui.text(m, "", 14, Ui.regular, 0xB3FFFFFF);
+        for (TextView tv : new TextView[]{infoTitle, infoArtist}) {
+            tv.setSingleLine(true);
+            tv.setEllipsize(TextUtils.TruncateAt.END);
+            tv.setVisibility(GONE);
+            content.addView(tv);
+        }
+        infoArtist.setOnClickListener(v -> goArtist());
+        infoCard = new GlassChip(m);
+        infoCard.card = true;
+        infoCard.setClickable(true);   // taps on the card do not reach the cover under it
+        infoCard.setVisibility(GONE);
+        content.addView(infoCard, 0);  // behind the controls it holds
         vol = new VolumeBar(m);
         content.addView(vol);
 
@@ -483,6 +505,54 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator sideAnim;
     private int baseTitleW;
 
+    // full-window (wide) slots: stage 2 = centred, stage 3 = cover full-bleed on the left + info card + right pane
+    private final RectF art2 = new RectF(), art3 = new RectF();
+    private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
+    private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
+    /** Narrower full-window player: the corner controls get their own row under the transport. */
+    private boolean cornersBelow;
+
+    private void wideSlots(int W, int H, float top) {
+        float side = Ui.dpf(24);
+        bottomY = H - Ui.navInset - Ui.dpf(20);
+        cornersBelow = W < Ui.dpf(900);
+        // ---- stage 2: cover, title and transport centred; song info / like / more bottom left, lyrics · queue / volume right
+        seekW2 = Math.min(Ui.dpf(560), cornersBelow ? W - Ui.dpf(96) : W - 2 * (Ui.dpf(260) + side));
+        volW2 = Math.min(Ui.dpf(220), W * 0.25f);
+        float rowY = bottomY - Ui.dpf(24);
+        ctrl2Y = cornersBelow ? rowY - Ui.dpf(74) : bottomY - Ui.dpf(36);
+        corner2Y = cornersBelow ? rowY : ctrl2Y;
+        seek2Y = ctrl2Y - Ui.dpf(oneui ? 82 : 68);
+        title2Y = seek2Y - Ui.dpf(100);
+        float coverTop = top + Ui.dpf(64), coverBottom = title2Y - Ui.dpf(38);
+        float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
+        float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
+        art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
+        // ---- stage 3: the cover fills the left half (fading out at its edges), a card holds song + controls
+        float half = W / 2f;
+        art3.set(0, 0, half, Math.min(H, half * 1.5f));
+        cardW = Math.min(half - side * 2, Ui.dpf(420));
+        cardX = side;
+        float b = audioBadge.hasText() ? Ui.dpf(28) : 0f;
+        float g = Ui.dpf(oneui ? 10 : 0);   // One UI: the round play button needs more room under the output chip
+        cardH = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
+        cardY = bottomY - cardH;
+        seek3Y = cardY + Ui.dpf(62) + b + Ui.dpf(10);
+        ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
+        vol3Y = ctrl3Y + Ui.dpf(58);
+        panelRect.set(half + Ui.dpf(28), top + Ui.dpf(30), W - Ui.dpf(28), bottomY - Ui.dpf(72));
+        // the cover glides between its two places with the pane (sideK)
+        float k = sideK;
+        artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
+        artSmall.set(artBig);
+        colX = art2.left;
+        colW = seekW2;
+        titleBigY = titleSmallY = title2Y;
+        seekY = Ui.lerp(seek2Y, seek3Y, k);
+        ctrlY = Ui.lerp(ctrl2Y, ctrl3Y, k);
+        timesY = seekY + Ui.dpf(14);
+    }
+
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
@@ -491,34 +561,7 @@ final class NowPlaying extends FrameLayout {
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
         if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wide) {
-            bottomY = H - Ui.navInset - Ui.dpf(34);
-            colW = Math.min(W * 0.42f, H * (oneui ? 0.39f : 0.45f));
-            float extraH = Ui.dpf(oneui ? 302 : 280);
-            // leave room for the grabber above the cover
-            colW = Math.max(Ui.dpf(160), Math.min(colW, H - Ui.navInset - Ui.dpf(8) - (top + Ui.dpf(32)) - extraH));
-            float leftX = Math.max(Ui.dpf(32), W * 0.045f);
-            colX = Ui.lerp((W - colW) / 2f, leftX, sideK);
-            float block = colW + extraH;
-            float y0 = Math.max(top + Ui.dpf(32), (H - block) / 2f);
-            artBig.set(colX, y0, colX + colW, y0 + colW);
-            artSmall.set(artBig);
-            if (oneui) {
-                float devY = artBig.bottom + Ui.dpf(18);
-                titleBigY = devY + Ui.dpf(22);
-                titleSmallY = titleBigY;
-                seekY = titleBigY + Ui.dpf(78);
-                timesY = seekY + Ui.dpf(17);
-                ctrlY = timesY + Ui.dpf(50);
-            } else {
-                titleBigY = artBig.bottom + Ui.dpf(40);
-                titleSmallY = titleBigY;
-                seekY = titleBigY + Ui.dpf(74);
-                timesY = seekY + Ui.dpf(18);
-                // Keep comfortable breathing room between the output device pill (timesY..timesY+30) and play controls
-                ctrlY = timesY + Ui.dpf(74);
-            }
-            float px = leftX + colW + Math.max(Ui.dpf(28), W * 0.04f);
-            panelRect.set(px, top + Ui.dpf(30), W - Ui.dpf(28), bottomY - Ui.dpf(34));
+            wideSlots(W, H, top);
             return;
         }
         float side = Ui.dpf(28);
@@ -603,7 +646,6 @@ final class NowPlaying extends FrameLayout {
             }
             exact(outBtn, Ui.dp(40), Ui.dp(40));
             exact(expandBtn, Ui.dp(36), Ui.dp(36));
-            exact(collapseBtn, Ui.dp(36), Ui.dp(36));
             exact(vol, colWi, Ui.dp(36));
             int smallBtn = wide ? Math.min(Ui.dp(44), Math.max(Ui.dp(36), (int) (colWi * 0.16f))) : Ui.dp(oneui ? 44 : 42);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, smallBtn, smallBtn);
@@ -615,6 +657,32 @@ final class NowPlaying extends FrameLayout {
                 exact(actionPill, 0, 0);
             }
             exact(panelHost, wide ? (int) panelRect.width() : W, (int) panelRect.height());
+            for (View v : new View[]{modeSide, modeFull, modeInfo}) exact(v, Ui.dp(40), Ui.dp(40));
+            if (wide) measureWide(W);
+        }
+
+        /** Full window: sizes between the centred layout and the info card follow the pane slide (sideK). */
+        private void measureWide(int W) {
+            float k = sideK;
+            int titleW = (int) Math.min(W - Ui.dp(96), Ui.dp(640));
+            baseTitleW = titleW;
+            exact(title, titleW, Ui.dp(30));
+            exact(artist, titleW, Ui.dp(24));
+            int cin = (int) cardW - Ui.dp(32);
+            int infoW = (int) Ui.lerp(Ui.dp(200), cin - Ui.dp(oneui ? 124 : 84), k);
+            exact(infoTitle, Math.max(Ui.dp(60), infoW), Ui.dp(24));
+            exact(infoArtist, Math.max(Ui.dp(60), infoW), Ui.dp(20));
+            int sw = (int) Ui.lerp(seekW2, cin, k);
+            exact(seek, sw + Ui.dp(16), Ui.dp(oneui ? 40 : 26));
+            exact(vol, (int) Ui.lerp(volW2, cin, k), Ui.dp(36));
+            int btnS = Ui.dp(oneui ? 48 : 56), playS = Ui.dp(oneui ? 58 : 68);
+            exact(prev, btnS, btnS);
+            exact(play, playS, playS);
+            exact(next, btnS, btnS);
+            for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(40), Ui.dp(40));
+            if (!oneui) exact(actionPill, Ui.dp(40) * 2 + Ui.dp(28), Ui.dp(50));
+            exact(infoCard, (int) cardW, (int) cardH);
+            audioBadge.measure(MeasureSpec.makeMeasureSpec(cin, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
         }
 
         private void exact(View v, int w, int h) {
@@ -626,11 +694,11 @@ final class NowPlaying extends FrameLayout {
             computeSlots(W, H);
             outBtn.setVisibility(GONE);
             aodBtn.setVisibility(oneui ? VISIBLE : GONE);
-            // tablet UI: "expand" at the top right of the side panel, "back to the panel" at the top left of the full player
+            // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
             expandBtn.setVisibility(side ? VISIBLE : GONE);
-            collapseBtn.setVisibility(wide ? VISIBLE : GONE);
             place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset);
-            place(collapseBtn, Ui.dp(12), Ui.statusInset);
+            for (View v : new View[]{modeSide, modeFull, modeInfo, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
+            if (!wide) infoCard.setVisibility(GONE);
             if (wide) { layoutWide(W); applyMode(); return; }
             if (oneui) { layoutOneUi(W); applyMode(); return; }
             int side = Ui.dp(28);
@@ -721,63 +789,83 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
-        /** Unfolded foldable / tablet two-pane layout: cover + controls on left, lyrics/queue on right. */
+        /**
+         * Full-window player (tablet UI). Stage 2 (no pane): big cover, title and artist centred, the progress bar and the
+         * transport centred under them, song info / like / more at the bottom left, lyrics · queue and volume at the bottom
+         * right. Stage 3 (lyrics or queue): the cover fills the left half, a floating card at its bottom holds the song and
+         * every control, lyrics or the queue fill the right half with the lyrics · queue switch under them. Everything
+         * glides between the two with the pane (sideK).
+         */
         private void layoutWide(int W) {
-            int x = (int) colX, cw = (int) colW;
-            // the grabber always sits centred above the cover (it follows the cover as it slides)
+            float k = sideK;
+            int side = Ui.dp(24);
+            // layout buttons, top left
+            int my = Ui.statusInset + Ui.dp(8);
+            place(modeSide, Ui.dp(14), my);
+            place(modeFull, Ui.dp(14 + 44), my);
+            place(modeInfo, Ui.dp(14 + 88), my);
+            // the grabber follows the cover
             place(handle, (int) (artBig.centerX() - handle.getMeasuredWidth() / 2f), Ui.statusInset + Ui.dp(14));
-            if (oneui) {
-                int devY = (int) (artBig.bottom + Ui.dpf(22));
-                place(chip, x, devY - chip.getMeasuredHeight() / 2);
-                int rx = x + cw;
-                place(more, rx - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
-                rx -= more.getMeasuredWidth() + Ui.dp(2);
-                if (!Player.local()) {
-                    place(star, rx - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-                    rx -= star.getMeasuredWidth() + Ui.dp(2);
-                } else {
-                    place(star, rx - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-                }
-                place(aodBtn, rx - aodBtn.getMeasuredWidth(), devY - aodBtn.getMeasuredHeight() / 2);
-                place(title, x, (int) titleBigY);
-                place(artist, x, (int) titleBigY + Ui.dp(32));
-                place(seek, x - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
-            } else {
-                place(title, x, (int) titleBigY);
-                place(artist, x, (int) titleBigY + Ui.dp(30));
-                place(star, x + cw - Ui.dp(80), (int) titleBigY + Ui.dp(6));
-                place(more, x + cw - Ui.dp(38), (int) titleBigY + Ui.dp(6));
-                place(seek, x - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() / 2);
-                place(chip, x + (cw - chip.getMeasuredWidth()) / 2, (int) timesY - Ui.dp(2));
-            }
-            place(elapsed, x, (int) timesY);
-            place(remain, x + cw - remain.getMeasuredWidth(), (int) timesY);
-            if (oneui) place(audioBadge, x + (cw - audioBadge.getMeasuredWidth()) / 2, (int) timesY - Ui.dp(3));
-            else place(audioBadge, x + (cw - audioBadge.getMeasuredWidth()) / 2, (int) (artBig.bottom + Ui.dpf(7)));
-            int cy = (int) ctrlY, mid = x + cw / 2;
-            int step = Math.min(Ui.dp(88), Math.max(Ui.dp(46), (cw - Ui.dp(16)) / 4));
-            place(shuffleBtn, Math.max(x - Ui.dp(4), mid - step * 2 - shuffleBtn.getMeasuredWidth() / 2), cy - shuffleBtn.getMeasuredHeight() / 2);
+            // big title + artist centred under the cover (stage 2 only)
+            place(title, (W - title.getMeasuredWidth()) / 2, (int) title2Y);
+            place(artist, (W - artist.getMeasuredWidth()) / 2, (int) title2Y + Ui.dp(32));
+            // info card (stage 3)
+            place(infoCard, (int) cardX, (int) (cardY + (1f - k) * Ui.dpf(24)));
+            float cx0 = cardX + Ui.dpf(16), cin = cardW - Ui.dpf(32);
+            // song info: bottom left → top of the card
+            float it2x = side, it2y = corner2Y - Ui.dpf(23);
+            float it3x = cx0, it3y = cardY + Ui.dpf(14);
+            int itx = (int) Ui.lerp(it2x, it3x, k), ity = (int) Ui.lerp(it2y, it3y, k);
+            place(infoTitle, itx, ity);
+            place(infoArtist, itx, ity + Ui.dp(24));
+            // like / more (and AOD in One UI style): beside the song info → top right of the card
+            float bs = Ui.dpf(38);
+            float r2 = cornersBelow ? side + bs * (oneui ? 3 : 2) + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs * (oneui ? 3 : 2);
+            float r3 = cx0 + cin + Ui.dpf(4);
+            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(corner2Y, it3y + Ui.dpf(22), k);
+            place(more, (int) (rr - bs), (int) (ry - bs / 2f));
+            place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
+            place(aodBtn, (int) (rr - bs * 3), (int) (ry - bs / 2f));
+            // quality badge: under the cover → under the artist in the card
+            float b2x = (W - audioBadge.getMeasuredWidth()) / 2f, b2y = art2.bottom + Ui.dpf(8);
+            place(audioBadge, (int) Ui.lerp(b2x, cx0, k), (int) Ui.lerp(b2y, it3y + Ui.dpf(50), k));
+            // progress bar with the times under its ends and the output chip between them
+            int sw = seek.getMeasuredWidth() - Ui.dp(16);
+            float sx = Ui.lerp((W - seekW2) / 2f, cx0, k);
+            // (One UI: the wave rises above its line, which sits near the bottom of the view)
+            place(seek, (int) sx - Ui.dp(8), (int) (oneui ? seekY - seek.getMeasuredHeight() + Ui.dpf(10) : seekY - seek.getMeasuredHeight() / 2f));
+            place(elapsed, (int) sx, (int) timesY);
+            place(remain, (int) sx + sw - remain.getMeasuredWidth(), (int) timesY);
+            place(chip, (int) (sx + (sw - chip.getMeasuredWidth()) / 2f), (int) timesY - Ui.dp(2));
+            // transport, centred under the progress bar
+            int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
+            int step = (int) Math.min(Ui.dpf(84), Math.max(Ui.dpf(44), (sw - prev.getMeasuredWidth()) / 4f));
+            place(shuffleBtn, mid - step * 2 - shuffleBtn.getMeasuredWidth() / 2, cy - shuffleBtn.getMeasuredHeight() / 2);
             place(prev, mid - step - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, mid - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
             place(next, mid + step - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
-            place(repeatBtn, Math.min(x + cw - repeatBtn.getMeasuredWidth() + Ui.dp(4), mid + step * 2 - repeatBtn.getMeasuredWidth() / 2), cy - repeatBtn.getMeasuredHeight() / 2);
-            int btnS = lyricsBtn.getMeasuredHeight();
-            int by = (int) bottomY - btnS / 2;
+            place(repeatBtn, mid + step * 2 - repeatBtn.getMeasuredWidth() / 2, cy - repeatBtn.getMeasuredHeight() / 2);
+            // volume: bottom right → last row of the card
+            float v2x = W - side - volW2;
+            place(vol, (int) Ui.lerp(v2x, cx0, k), (int) (Ui.lerp(corner2Y, vol3Y, k) - vol.getMeasuredHeight() / 2f));
+            // lyrics · queue: left of the volume → switch under the right pane
+            int btnS = lyricsBtn.getMeasuredWidth();
+            float pw = oneui ? btnS * 2 + Ui.dpf(12) : actionPill.getMeasuredWidth();
+            float p2x = v2x - Ui.dpf(14) - pw, p3x = (W * 0.75f) - pw / 2f;
+            float pl = Ui.lerp(p2x, p3x, k), pcy = Ui.lerp(corner2Y, bottomY - Ui.dpf(28), k);
             if (!oneui) {
                 actionPill.setVisibility(VISIBLE);
-                int pillW = actionPill.getMeasuredWidth(), pillH = actionPill.getMeasuredHeight();
-                int pillL = W - Ui.dp(30) - pillW;
-                place(actionPill, pillL, (int) bottomY - pillH / 2);
-                int gap = Math.max(Ui.dp(6), pillW - btnS * 2 - Ui.dp(18));
-                int lx = pillL + (pillW - btnS * 2 - gap) / 2;
-                place(lyricsBtn, lx, by);
-                place(queueBtn, lx + btnS + gap, by);
+                place(actionPill, (int) pl, (int) (pcy - actionPill.getMeasuredHeight() / 2f));
+                float gap = pw - btnS * 2 - Ui.dpf(18);
+                int lx = (int) (pl + (pw - btnS * 2 - gap) / 2f);
+                place(lyricsBtn, lx, (int) (pcy - btnS / 2f));
+                place(queueBtn, (int) (lx + btnS + gap), (int) (pcy - btnS / 2f));
             } else {
                 actionPill.setVisibility(GONE);
-                place(lyricsBtn, W - Ui.dp(36) - lyricsBtn.getMeasuredWidth() * 2 - Ui.dp(10), by);
-                place(queueBtn, W - Ui.dp(36) - queueBtn.getMeasuredWidth(), by);
+                place(lyricsBtn, (int) pl, (int) (pcy - btnS / 2f));
+                place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
             }
-            placeVolume(x, cy + play.getMeasuredHeight() / 2 + Ui.dp(12), by);
+            vol.setVisibility(VISIBLE);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
         }
 
@@ -817,11 +905,19 @@ final class NowPlaying extends FrameLayout {
 
     /** Positions that interpolate between the artwork layout and the panel layout. */
     private void applyMode() {
-        int wantGrav = oneui ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (wide) {
             applyTitleBoundsWidth(baseTitleW);
-            title.setGravity(wantGrav);
-            artist.setGravity(wantGrav);
+            // centred under the cover; beside lyrics / queue the card's small title takes over
+            title.setGravity(Gravity.CENTER);
+            artist.setGravity(Gravity.CENTER);
+            title.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
+            artist.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
+            float infoA = Ui.lerp(cornersBelow ? 0f : 1f, 1f, Ui.clamp((sideK - 0.3f) / 0.7f, 0f, 1f));
+            infoTitle.setAlpha(infoA);
+            infoArtist.setAlpha(infoA);
+            infoCard.setAlpha(sideK);
+            infoCard.setVisibility(sideK > 0.02f ? VISIBLE : INVISIBLE);
+            syncModeButtons();
             for (View v : new View[]{title, artist, star, more, aodBtn}) {
                 v.setTranslationX(0); v.setTranslationY(0);
                 if (!GlassMenu.isSourceHidden(v)) { v.setScaleX(1f); v.setScaleY(1f); }
@@ -840,6 +936,8 @@ final class NowPlaying extends FrameLayout {
             invalidate();
             return;
         }
+        title.setVisibility(VISIBLE);
+        artist.setVisibility(VISIBLE);
         float k = mode;
         // G style: the device/action row under the cover steps aside while lyrics / the queue are open
         float rowA = oneui ? 1f - Ui.clamp(k * 1.6f, 0f, 1f) : 1f;
@@ -941,6 +1039,7 @@ final class NowPlaying extends FrameLayout {
         tmp.set(Ui.lerp(artBig.left, artSmall.left, mode), Ui.lerp(artBig.top, artSmall.top, mode),
                 Ui.lerp(artBig.right, artSmall.right, mode), Ui.lerp(artBig.bottom, artSmall.bottom, mode));
         float ps = Ui.lerp(artScale.value, 1f, mode);
+        if (wide) ps = Ui.lerp(ps, 1f, sideK);   // full-bleed beside lyrics / queue: no "paused" shrink
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
         RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
@@ -951,6 +1050,7 @@ final class NowPlaying extends FrameLayout {
         if (stageT < 1f) art.set(Ui.lerp(fromArt.left, art.left, stageT), Ui.lerp(fromArt.top, art.top, stageT),
                 Ui.lerp(fromArt.right, art.right, stageT), Ui.lerp(fromArt.bottom, art.bottom, stageT));
         float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (oneui && !wide ? 30 : 12)), ap);
+        if (wide) artRadius *= 1f - sideK;
 
         // soft shadow of the whole card while it is morphing
         clip.reset();
@@ -1091,17 +1191,39 @@ final class NowPlaying extends FrameLayout {
         if (palMix < 1f) palMix = Math.min(1f, palMix + 0.03f);
     }
 
+    private final Paint fadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    { fadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
+
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
         float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
-        if (bgMix > 0.01f && mode < 0.99f) {
+        // full window with lyrics / queue: the cover fills the left half and melts into the background at its edges
+        float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
+        if (bgMix > 0.01f && mode < 0.99f && bleed < 0.99f) {
             if (hiResTier > AudioInfo.TIER_NONE && NpuAudio.glowEnabled(getContext())) {
-                drawHiResAura(c, radius, bgMix * (1f - mode));
+                drawHiResAura(c, radius, bgMix * (1f - mode) * (1f - bleed));
             }
-            shadow.setShadowLayer(Ui.dpf(26), 0, Ui.dpf(12), Ui.alpha(0xFF000000, 0.35f * bgMix * (1f - mode)));
+            shadow.setShadowLayer(Ui.dpf(26), 0, Ui.dpf(12), Ui.alpha(0xFF000000, 0.35f * bgMix * (1f - mode) * (1f - bleed)));
             c.drawRoundRect(art, radius, radius, shadow);
             shadow.clearShadowLayer();
         }
+        int fadeLayer = bleed > 0.01f ? c.saveLayer(art, null) : -1;
+        drawCoverImage(c, radius);
+        if (fadeLayer >= 0) {
+            float fw = art.width() * 0.38f * bleed;
+            fadePaint.setShader(new LinearGradient(art.right - fw, 0, art.right, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
+            c.drawRect(art.right - fw, art.top, art.right, art.bottom, fadePaint);
+            if (art.bottom < getHeight() - 1) {
+                float fh = art.height() * 0.3f * bleed;
+                fadePaint.setShader(new LinearGradient(0, art.bottom - fh, 0, art.bottom, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
+                c.drawRect(art.left, art.bottom - fh, art.right, art.bottom, fadePaint);
+            }
+            fadePaint.setShader(null);
+            c.restoreToCount(fadeLayer);
+        }
+    }
+
+    private void drawCoverImage(Canvas c, float radius) {
         if (artBmp != null) {
             if (swap < 1f && prevBmp != null && prevPaint.getShader() != null) {
                 drawCover(c, prevBmp, prevPaint, Ui.lerp(1f, 0.88f, swap), 1f - swap, radius);
@@ -1113,7 +1235,7 @@ final class NowPlaying extends FrameLayout {
             bgPaint.setShader(null);
             bgPaint.setColor(0x33FFFFFF);
             c.drawRoundRect(art, radius, radius, bgPaint);
-            Icons.draw(c, Icons.NOTE, art.centerX(), art.centerY(), art.width() * 0.4f, 0x99FFFFFF);
+            Icons.draw(c, Icons.NOTE, art.centerX(), art.centerY(), Math.min(art.width(), art.height()) * 0.4f, 0x99FFFFFF);
         }
         // One UI card: a soft dark fade at the bottom of the cover so the title on it stays readable
         float sh = 0f;   // G style: the title sits below the cover now, no shade on the art
@@ -1295,6 +1417,8 @@ final class NowPlaying extends FrameLayout {
         if (Settings.pref(getContext(), "lyrics", true)) Lyrics.prefetch(t);
         crossfade(title, t.name);
         crossfade(artist, t.artist);
+        infoTitle.setText(t.name);
+        infoArtist.setText(t.artist);
         Bitmap small = Img.cached(t.artSmall);
         if (small != null && (artBmp == null || t.art == null || !t.art.equals(artUrl))) setArt(small);
         final String u = t.art;
@@ -1455,9 +1579,20 @@ final class NowPlaying extends FrameLayout {
             queueBtn.setBackground(panel == 2 ? Ui.round(bgActiveTint, 100) : null);
         }
 
+        syncModeButtons();
         if (actionPill != null) {
             actionPill.updateTargets(panel == 1, Player.shuffle && shufInPill, rep && shufInPill, panel == 2, animate);
         }
+    }
+
+    /** Full-window layout buttons: the one for the current layout is highlighted. */
+    private void syncModeButtons() {
+        boolean info = panel != 0;
+        modeFull.setBackground(info ? null : Ui.round(0x38FFFFFF, 100));
+        modeFull.setColor(info ? 0xB8FFFFFF : 0xFFFFFFFF);
+        modeInfo.setBackground(info ? Ui.round(0x38FFFFFF, 100) : null);
+        modeInfo.setColor(info ? 0xFFFFFFFF : 0xB8FFFFFF);
+        modeSide.setColor(0xB8FFFFFF);
     }
 
     /** Immediately refreshes the volume bar from AudioManager / Spotify without waiting for the 250ms ticker. */
@@ -1475,6 +1610,8 @@ final class NowPlaying extends FrameLayout {
         if (Player.track != null) {
             artist.setText(Player.track.artist);
             artist.setTextColor(0xB3FFFFFF);
+            infoTitle.setText(Player.track.name);
+            infoArtist.setText(Player.track.artist);
             title.setSelected(true);
             artist.setSelected(true);
         }
@@ -2340,6 +2477,8 @@ final class NowPlaying extends FrameLayout {
         private final Paint capStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RenderNode localBg = new android.graphics.RenderNode("chip-bg");
         boolean isActionPill;
+        /** Full-window info card: rounded card of darker frosted glass, so white text stays legible over the cover. */
+        boolean card;
 
         // Critically-damped (dampingRatio = 1.0f -> ZERO bounce!) fluid Liquid Glass springs
         private final Ui.Spring[] actSprings = {
@@ -2408,10 +2547,18 @@ final class NowPlaying extends FrameLayout {
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
             bounds.set(0, 0, w, h);
-            float r = h / 2f;
+            float r = card ? Ui.dpf(22) : h / 2f;
             float p = isActionPill ? Ui.clamp(pulse.value, 0f, 1f) : 0f;
             pill.shapes(bounds, r, null, 0, null, 0);
-            if (isActionPill) {
+            if (card) {
+                pill.tint = 0x52000000;
+                pill.blurDp = 18f;
+                pill.strokeColor = 0x30FFFFFF;
+                pill.refractDp = 12f;
+                pill.edgeDp = 18f;
+                pill.rim = 0.3f;
+                pill.shadowAlpha = 0.16f;
+            } else if (isActionPill) {
                 // Crystal-clear transparent Liquid Glass over the vivid blurred player backdrop
                 pill.tint = Ui.alpha(0xFFFFFFFF, Ui.dark ? 0.06f : 0.12f);
                 pill.blurDp = 5.5f;

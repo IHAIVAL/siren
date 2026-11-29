@@ -19,7 +19,8 @@ final class Icons {
             DOWNLOAD = 31, STORAGE = 32, INFO = 33, LOGOUT = 34, ALBUM = 35, ARTIST = 36, CLOSE = 37,
             REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49, AOD = 50,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
-            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66;
+            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66,
+            LAYOUT_SIDE = 67, LAYOUT_FULL = 68, LAYOUT_INFO = 69;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -461,6 +462,31 @@ final class Icons {
                 p.moveTo(14f, 4.8f); p.lineTo(14f, 10f); p.lineTo(19.2f, 10f);
                 p.moveTo(4.8f, 14f); p.lineTo(10f, 14f); p.lineTo(10f, 19.2f);
                 c.drawPath(p, P);
+                break;
+            }
+            case LAYOUT_SIDE:
+            case LAYOUT_FULL:
+            case LAYOUT_INFO: {
+                // player layouts as a little window: panel at the right / cover in the middle / cover beside lines of text
+                stroke(1.8f);
+                R.set(2.8f, 4.6f, 21.2f, 19.4f);
+                c.drawRoundRect(R, 3.2f, 3.2f, P);
+                fill();
+                if (id == LAYOUT_SIDE) {
+                    R.set(13.6f, 7.4f, 18.4f, 16.6f);
+                    c.drawRoundRect(R, 1.4f, 1.4f, P);
+                } else if (id == LAYOUT_FULL) {
+                    R.set(9.2f, 8.2f, 14.8f, 13.8f);
+                    c.drawRoundRect(R, 1.2f, 1.2f, P);
+                    R.set(9.2f, 15.2f, 14.8f, 16.4f);
+                    c.drawRoundRect(R, 0.6f, 0.6f, P);
+                } else {
+                    R.set(5.8f, 7.6f, 11.2f, 16.4f);
+                    c.drawRoundRect(R, 1.2f, 1.2f, P);
+                    stroke(1.6f);
+                    c.drawLine(13.8f, 10f, 18.2f, 10f, P);
+                    c.drawLine(13.8f, 14f, 17f, 14f, P);
+                }
                 break;
             }
             case CHEVRON_UP: {

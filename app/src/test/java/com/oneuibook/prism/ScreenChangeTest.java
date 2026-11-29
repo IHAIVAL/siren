@@ -354,6 +354,46 @@ public class ScreenChangeTest {
         idle(600);
     }
 
+    /** A cover for the screenshots: a soft two-colour picture drawn here (no image files). */
+    private static void seedArt(Player.Track t) throws Exception {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new android.graphics.LinearGradient(0, 0, 480, 480, 0xFF1E3A8A, 0xFFF97316, android.graphics.Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, 480, 480, p);
+        p.setShader(null);
+        p.setColor(0xCCFDE68A);
+        c.drawCircle(300, 170, 90, p);
+        p.setColor(0xFF0F172A);
+        c.drawRect(0, 360, 480, 480, p);
+        Field mf = Img.class.getDeclaredField("MEM");
+        mf.setAccessible(true);
+        @SuppressWarnings("unchecked") android.util.LruCache<String, android.graphics.Bitmap> mem = (android.util.LruCache<String, android.graphics.Bitmap>) mf.get(null);
+        if (t.art != null) mem.put(t.art, b);
+        if (t.artSmall != null) mem.put(t.artSmall, b);
+    }
+
+    /** The same screen in the One UI player style. */
+    private static void shotOneUi(MainActivity a, String name) throws Exception {
+        android.content.SharedPreferences p = MainActivity.prefs(a);
+        p.edit().putString("player_style", "oneui").commit();
+        a.np.applyStyle(); idle(600);
+        shot(a, name);
+        p.edit().putString("player_style", "prism").commit();
+        a.np.applyStyle(); idle(600);
+    }
+
+    /** Play / pause, previous, next, the progress bar and the time are on screen and inside the window. */
+    private static void assertPlaybackControls(String where, MainActivity a) throws Exception {
+        for (String f : new String[]{"play", "prev", "next", "seek", "elapsed", "remain", "shuffleBtn", "repeatBtn"}) {
+            View v = (View) field(a.np, f);
+            assertTrue(where + ": " + f + " shown", v.isShown() && v.getAlpha() > 0.99f);
+            int l = leftEdgeInWindow(v);
+            assertTrue(where + ": " + f + " inside the window (" + l + ".." + (l + v.getWidth()) + ")",
+                    l >= 0 && l + v.getWidth() <= a.root.getWidth() && v.getBottom() <= a.root.getHeight());
+        }
+    }
+
     /** No side panel: pages and header have the whole width (beside the sidebar, if it is open). */
     private static void assertNoPlayerInset(String where, MainActivity a) {
         assertEquals(where + ": page reaches the right edge", a.root.getWidth(), rightEdgeInWindow(a.currentPage()));
@@ -376,6 +416,7 @@ public class ScreenChangeTest {
                 Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
                 a.push(new Pages.LocalListPage(a, album)); idle(900);
                 Page list = a.currentPage();
+                seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
                 a.openSidebar(false); idle(500);
                 int W = a.root.getWidth();
@@ -418,20 +459,45 @@ public class ScreenChangeTest {
                 assertEquals(n + ": cover centred in the window", W / 2f, artBig(a).centerX(), Ui.dpf(4));
                 assertNoPlayerInset(n + " full", a);
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
+                View modeSide = (View) field(a.np, "modeSide"), modeFull = (View) field(a.np, "modeFull"), modeInfo = (View) field(a.np, "modeInfo");
+                assertTrue(n + ": layout buttons at the top left", modeSide.isShown() && modeFull.isShown() && modeInfo.isShown()
+                        && modeInfo.getRight() < W / 3 && modeSide.getTop() < Ui.dp(80));
+                assertTrue(n + ": 'centred' highlighted", modeFull.getBackground() != null && modeInfo.getBackground() == null);
+                assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
+                View title = (View) field(a.np, "title");
+                assertEquals(n + ": title centred under the cover", W / 2f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
+                assertTrue(n + ": title under the cover", title.getTop() >= artBig(a).bottom);
+                assertPlaybackControls(n + " stage 2", a);
                 shot(a, "m3_stage_2_full_" + n);
+                if (n.equals("1280")) shotOneUi(a, "m3_stage_2_full_1280_oneui");
 
                 // stage 3: the cover shows the queue (lyrics are off) on the right, the cover moves to the left half
                 tapCover(a);
                 assertEquals(n + ": queue shown", 2, panel(a));
                 assertPanelShown(n + " info", a);
-                assertTrue(n + ": cover in the left half", artBig(a).centerX() < W / 2f);
+                assertTrue(n + ": cover fills the left half", artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2);
+                View queuePane = (View) field(a.np, "panelHost");
+                assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
+                assertTrue(n + ": 'info' highlighted", modeInfo.getBackground() != null && modeFull.getBackground() == null);
+                View card = (View) field(a.np, "infoCard");
+                assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2);
+                assertPlaybackControls(n + " stage 3", a);
+                View play = (View) field(a.np, "play");
+                assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
+                        && play.getTop() >= card.getTop() && play.getBottom() <= card.getBottom());
                 shot(a, "m3_stage_3_info_" + n);
+                if (n.equals("1280")) shotOneUi(a, "m3_stage_3_info_1280_oneui");
                 tapCover(a);
                 assertEquals(n + ": pane closed again", 0, panel(a));
                 assertEquals(n + ": cover centred again", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+                // the layout buttons switch directly
+                modeInfo.performClick(); idle(900);
+                assertEquals(n + ": 'info' button shows the queue", 2, panel(a));
+                modeFull.performClick(); idle(900);
+                assertEquals(n + ": 'centred' button hides it", 0, panel(a));
 
                 // back to the side panel, then close
-                a.np.collapse(); idle(1000);
+                modeSide.performClick(); idle(1000);
                 assertTrue(n + ": side panel again", a.np.isSide() && a.np.isOpen());
                 assertTrue(n + ": page beside it again", rightEdgeInWindow(list) <= playerLeft(a));
                 a.np.close(); idle(900);
