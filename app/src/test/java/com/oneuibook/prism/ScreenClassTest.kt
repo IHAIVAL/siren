@@ -1,0 +1,59 @@
+package com.oneuibook.prism
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Pins how each window size is classified (docs/PLAN.md M3 step 2). Expected values were taken from the code
+ * before the classification was moved into one place, so the move must not change any of them.
+ * Sizes are in dp; Galaxy Tab S10+ is listed at two plausible densities until measured on the device.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ScreenClassTest {
+    private val savedDensity = Ui.density
+    private val savedW = Ui.screenW
+    private val savedH = Ui.screenH
+
+    @After fun restore() {
+        Ui.density = savedDensity; Ui.screenW = savedW; Ui.screenH = savedH
+    }
+
+    /** name, width dp, height dp, tablet UI, two-pane player, short cover screen */
+    private val cases = listOf(
+        Case("Fold6 cover", 369, 905, tablet = false, twoPane = false, cover = false),
+        Case("Fold6 inner", 707, 823, tablet = true, twoPane = true, cover = false),
+        Case("Fold6 inner, landscape", 823, 707, tablet = true, twoPane = true, cover = false),
+        Case("Tab S10+ landscape (2.125)", 1318, 824, tablet = true, twoPane = true, cover = false),
+        Case("Tab S10+ portrait (2.125)", 824, 1318, tablet = true, twoPane = true, cover = false),
+        Case("Tab S10+ landscape (2.0)", 1400, 876, tablet = true, twoPane = true, cover = false),
+        Case("Tab S10+ portrait (2.0)", 876, 1400, tablet = true, twoPane = true, cover = false),
+        Case("phone 393", 393, 852, tablet = false, twoPane = false, cover = false),
+        Case("16:10 cover phone", 412, 660, tablet = false, twoPane = false, cover = true),
+        Case("split: half of Fold6 inner", 353, 823, tablet = false, twoPane = false, cover = false),
+        Case("split: 700x880 window", 700, 880, tablet = true, twoPane = true, cover = false),
+        Case("split: half of Tab S10+ landscape", 659, 824, tablet = true, twoPane = true, cover = false),
+        Case("split: third of Tab S10+ landscape", 439, 824, tablet = false, twoPane = false, cover = false),
+        Case("split: Tab S10+ portrait top half", 824, 659, tablet = true, twoPane = true, cover = false),
+        Case("split: short wide window", 823, 470, tablet = false, twoPane = false, cover = false),
+        Case("edge: exactly 600x480", 600, 480, tablet = true, twoPane = true, cover = false),
+    )
+
+    data class Case(val name: String, val wDp: Int, val hDp: Int, val tablet: Boolean, val twoPane: Boolean, val cover: Boolean)
+
+    @Test fun classificationMatchesPinnedValues() {
+        Ui.density = 2.625f // 420 dpi
+        for (c in cases) {
+            val w = Math.round(c.wDp * Ui.density)
+            val h = Math.round(c.hDp * Ui.density)
+            Ui.screenW = w; Ui.screenH = h
+            assertEquals("${c.name}: tablet UI", c.tablet, Dock.tabletFor(w, h))
+            assertEquals("${c.name}: two-pane player", c.twoPane, w / Ui.density >= 600 && h / Ui.density >= 480)
+            assertEquals("${c.name}: short cover screen", c.cover, Ui.cover())
+        }
+    }
+}
