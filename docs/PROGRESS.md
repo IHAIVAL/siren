@@ -22,9 +22,45 @@
 | 3 | `ScreenClass`로 모으기 | 완료: `Dock.tabletFor`, NowPlaying 2곳, `Ui.cover`가 위임. `Ui.wideInner` 삭제. 레일 폐기로 `railFor`·`wideRailFor`·`isFoldable`은 삭제됨 |
 | 4 | 배치 기준은 그대로 | 그대로 둠(`Pages.wideArtist`, `Player` 기기 이름, 카드 열 수, `AodOverlay`) |
 | 레일 | 폴더블 레일·`unfold_ui` 설정 삭제 | 완료. 레일 전용 테스트 단언 정리(아래) |
-| 5~6 | 상태 유지 | 진행 중(방식 B 승인) |
-| 7 | 좁은 화면 잘림 점검 | 대기 |
+| 5~6 | 상태 유지 | 구현·테스트 완료, [실기기] 확인 대기(아래) |
+| 7 | 좁은 화면 잘림 점검 | 점검 완료(폴드6 접은 화면 369dp 스크린샷). 고친 잘림·겹침 없음, 발견 사항은 아래 |
 | 8 | 실측 크기 스크린샷 테스트 | 대기(1번 뒤) |
+
+### 5~6 상태 유지 (방식 B: `configChanges`)
+
+- `MainActivity`에 `configChanges="screenSize|smallestScreenSize|screenLayout|orientation"`. 접기·펴기·회전·분할화면 크기 조절에서
+  Activity를 다시 만들지 않음. 그래서 탭별 스택, 플레이어와 패널, 검색, Spotify 앱 내 플레이어(분리·`Player.stop/start`·`claimControl` 없음)가 그대로 남음.
+- `density`는 넣지 않음: 밀도가 바뀌면 예전처럼 재생성(픽셀 크기가 곳곳에 고정돼 있음). `onConfigurationChanged`가 밀도 변화를 보면 `recreate()`.
+  테마·언어 변경의 `recreate()`와 저장 필드(`tab`, `dock_geo`, `np_open`, `hdr_geo`, `lastFrame`)는 그대로.
+- 새 크기는 창 메트릭(`getCurrentWindowMetrics`)과 다시 배치된 루트 크기로 `Ui.screenW/H`에 반영(앱 언어를 정하면 기본 컨텍스트 설정이 복사돼 옛 크기를 볼 수 있음).
+- 루트가 새 크기로 배치되면: 헤더·인셋, 사이드바(폰 크기 창에서는 숨기되 "원함"은 유지, 태블릿 크기에서 새 폭으로 다시 열기, 검색 중에는 열지 않음),
+  열린 유리 메뉴 닫기, 앞 페이지는 바로 다시 만들고 맨 위 항목으로 스크롤, 나머지 페이지는 표시될 때 다시 만듦(`NavStack.pop`이 아래 페이지 `show()` 호출),
+  검색 결과는 그대로(입력이 없을 때만 장르 격자를 다시 만듦), 플레이어 재배치와 "이 휴대전화/이 기기" 표시 갱신. 독·헤더 모양 변환(morph)은 프로세스 안에서 그대로 씀.
+- 화면 사진 크로스페이드와 페이지 축소·페이드(`lastFrame`)는 크기 변화에서는 더 안 돎(재생성 때만). 같은 크기 재생성(테마·언어)에서 쓰지 않은 사진을 해제하도록 고침.
+- 스크롤 위치: `Page.captureAnchor()`가 헤더 아래 맨 위에 보이는 행(세로 목록을 따라 내려간 자식 번호 경로, 행의 글자, 위쪽 거리)을 기억하고,
+  다시 만든 뒤 글자로 같은 행을 찾아 그 자리로 스크롤. 늦게 채워지는 내용에 대비해 1.5초 동안 배치가 바뀔 때마다 다시 맞추고, 사용자가 스크롤하면 멈춤.
+- 플레이어: 열린 채 2단 기준을 넘으면 같은 패널을 유지(2단은 오른쪽 칸, 1단은 패널 모드). 전에는 1단이 아트워크 모드로 남고 2단이 작은 아트워크를 그렸음.
+- 테스트 `ScreenChangeTest`(폴드6 접은 크기 `w369dp-h905dp-420dpi`, 기기 음악 픽스처): 스크롤한 앨범 페이지 + 가사 패널을 연 플레이어로 펼침 → 접힘 → 접은 채 가로 → 세로,
+  매번 같은 Activity, 스택 깊이·최상위 페이지, 맨 위 행, 플레이어·패널, 태블릿 UI 여부 확인. 검색어·결과 유지, 사이드바, 밀도 변경 재생성. 앞의 세 테스트는 옛 코드에서 실패 확인
+  ("the activity is not re-created"). 맨 위 행 검사는 앵커 복원을 끄면 실패, 패널 모드 검사는 패널 유지를 끄면 실패하는 것도 확인.
+
+### [실기기] 5~6 체크리스트 (폴드6, 탭 S10+)
+
+- [ ] 접기·펴기·회전·분할화면 크기 조절을 홈, 탐색, 보관함, 상세(스크롤한 상태), 검색(결과 있는 상태), 설정, 플레이어(가사·대기열)에서: 같은 화면·스크롤·패널이 남는지
+- [ ] 전환 중 Spotify·기기 음악 재생이 끊기지 않는지, 화면 사진이 겹쳐 보이거나 페이지가 줄었다 커지는 효과가 없는지
+- [ ] 접힘↔펼침에서 Activity가 다시 만들어지지 않는지(다시 만들어지면 폴드의 접은·펼친 화면 밀도가 다르거나, `colorMode` 같은 다른 설정 변화가 함께 오는 것: 알려 주세요)
+- [ ] 태블릿에서 사이드바를 연 채 분할화면을 좁혔다 넓히기
+
+### 7 좁은 화면 점검 결과 (스크린샷 `70_fold6_cover_*`, `m3_fold_*`)
+
+- 369dp(한국어·영어)에서 홈, 보관함, 플레이리스트, 설정·화면 설정, 검색·결과, 플레이어·대기열에 잘림·겹침 없음. 고친 것 없음.
+- 말줄임(디자인상 의도된 처리, 고치지 않음): 영어 설정의 "Bit-Perfect Assist"가 오른쪽 값 "Unsupported SoC"에 밀려 "Bit-Perfect Ass…"(393dp에서는 다 보임). 리캡 카드 부제목.
+- 원래 있던 문제(좁은 폭과 무관, 고치지 않음): ① 접은 화면을 가로로 돌리면(905×369dp) 1단 플레이어의 재생 버튼이 화면 밖으로 나가고 아래 버튼 막대가 진행 막대와 겹침.
+  폰 가로 화면 전체의 문제로 배치 변경이 필요. ② 펼친 화면 2단 플레이어의 가사 칸 안내 문구("Online lyrics are turned off in Settings")가 오른쪽에서 잘림(새로 연 경우도 같음).
+  ③ 독이 접힌(스크롤로 축소된) 상태에서 코드로 탭을 바꾸면 선택 표시가 이전 탭에 남음(393dp에서도 같음).
+
+테스트(5~7 뒤): `PrismUiTest` 17(새 `screensFold6Cover`), `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 4 — **32개 모두 통과**. `assembleRelease`(lint) 통과.
+기존 테스트 중 재생성에 기대던 것은 없었음(`spotifyCallbackIsNotReplayedOnRecreate`는 Robolectric `recreate()`로 직접 재생성하므로 그대로).
 
 레일 삭제로 바뀐 테스트: `wideFoldableAppleMusicLayout` → `wideFoldableUsesTabletLayout`, `portraitFoldableUsesSameLayout` → `portraitFoldableUsesTabletLayout`(레일 단언을 태블릿 UI·2단 플레이어 단언으로 교체). 레일 자체를 검사하던 단언·스크린샷 삭제: 눌린 알약 라벨(9531j), 키보드 때 검색창 위치(9531o), 패널 미끄러짐(9531k, 9531i), "패널 닫으면 가운데 정렬". `screensWide`의 레일 헤더 높이 검사 → 태블릿 UI 검사. `foldableAsTablet`은 설정 없이 태블릿 UI인지 검사. 새 테스트 `SirenForkTest.unfoldedFoldableUsesTabletUi`(옛 코드에서 실패 확인).
 
