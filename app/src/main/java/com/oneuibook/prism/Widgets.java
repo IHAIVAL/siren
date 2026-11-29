@@ -125,8 +125,8 @@ final class Widgets {
     }
 
     /** Card sizes: poster ~58% of the width, squares ~38%. */
-    /** Width pages can actually use: the screen minus the foldable's right-hand rail. */
-    static int contentW(MainActivity m) { return Ui.screenW - (m == null ? 0 : m.sideInset() + m.contentInsetPx()); }
+    /** Width pages can actually use: the screen minus the tablet sidebar's inset. */
+    static int contentW(MainActivity m) { return Ui.screenW - (m == null ? 0 : m.contentInsetPx()); }
 
     /** Never taller than ~40% of the screen: on short-and-wide screens (unfolded foldable, landscape tablet) the rows below stay in view. */
     static int posterW() {

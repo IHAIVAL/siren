@@ -288,12 +288,7 @@ final class NowPlaying extends FrameLayout {
         Player.setFast(true);
         // tablet / unfolded: the right pane is part of the layout and opens on the queue
         View host = (View) getParent();   // this view is still GONE (0×0) on the first open
-        // (a wide foldable unfolded keeps the right pane closed until lyrics / queue is asked for, as in Apple Music,
-        //  with the cover and controls centred until then)
-        if (sideAnim != null) sideAnim.cancel();
-        sideK = panel == 0 ? 0f : 1f;
-        if (host != null && host.getWidth() / Ui.density >= 600 && host.getHeight() / Ui.density >= 480 && panel == 0
-                && !Dock.wideRailFor(host.getWidth(), host.getHeight())) post(() -> setPanel(2));
+        if (host != null && host.getWidth() / Ui.density >= 600 && host.getHeight() / Ui.density >= 480 && panel == 0) post(() -> setPanel(2));
         animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
@@ -365,13 +360,6 @@ final class NowPlaying extends FrameLayout {
     /** Unfolded foldable / tablet: artwork + controls on the left, lyrics or queue always on the right. */
     boolean wide;
     private float colX, colW;
-    /**
-     * Wide foldable unfolded (Apple Music-like): 0 = cover + controls centred (no lyrics / queue open),
-     * 1 = moved to the left with the lyrics / queue pane beside them. Animated when a pane opens or closes.
-     */
-    private float sideK = 1f;
-    private ValueAnimator sideAnim;
-    private boolean centreWhenClosed(int W, int H) { return Dock.wideRailFor(W, H); }
     private int baseTitleW;
 
     private void computeSlots(int W, int H) {
@@ -387,7 +375,6 @@ final class NowPlaying extends FrameLayout {
             // leave room for the grabber above the cover
             colW = Math.max(Ui.dpf(160), Math.min(colW, H - Ui.navInset - Ui.dpf(8) - (top + Ui.dpf(32)) - extraH));
             colX = Math.max(Ui.dpf(32), W * 0.045f);
-            if (centreWhenClosed(W, H)) colX = Ui.lerp((W - colW) / 2f, colX, sideK);
             float block = colW + extraH;
             float y0 = Math.max(top + Ui.dpf(32), (H - block) / 2f);
             artBig.set(colX, y0, colX + colW, y0 + colW);
@@ -1492,27 +1479,6 @@ final class NowPlaying extends FrameLayout {
             // two-pane: the right pane just cross-fades between lyrics and the queue
             mode = 0f;
             updatePanelVisibility();
-            boolean slide = centreWhenClosed(getWidth(), getHeight()) && ((old == 0) != (p == 0));
-            if (slide) {
-                // wide foldable: the centred cover + controls glide to the left as the pane comes in (and back)
-                if (p == 0) panelHost.setVisibility(VISIBLE);   // keep it on screen while it slides away
-                float from = sideK, to = p == 0 ? 0f : 1f;
-                if (sideAnim != null) sideAnim.cancel();
-                sideAnim = Ui.animate(from, to, 520, Ui.EMPHASIZED, a -> {
-                    sideK = (float) a.getAnimatedValue();
-                    panelHost.setAlpha(Ui.clamp((sideK - 0.35f) / 0.65f, 0f, 1f));
-                    panelHost.setTranslationX(Ui.dpf(56) * (1f - sideK));
-                    content.requestLayout();
-                    invalidate();
-                });
-                sideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
-                    @Override public void onAnimationEnd(android.animation.Animator a) { if (panel == 0) updatePanelVisibility(); }
-                });
-                applyMode();
-                return;
-            }
-            sideK = 1f;
-            panelHost.setTranslationX(0f);
             panelHost.setAlpha(0f);
             panelHost.animate().alpha(p == 0 ? 0f : 1f).setDuration(260).start();
             applyMode();

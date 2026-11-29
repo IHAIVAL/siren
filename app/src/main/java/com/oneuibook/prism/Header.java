@@ -135,7 +135,6 @@ final class Header extends View {
     boolean animating() { return morph.running || backP.running || press.running; }
 
     private boolean pillHidden;
-    boolean vertical;
     private float touchX, touchY;
 
     /** While a menu grows out of the pill, the menu *is* the pill: hide the original. */
@@ -154,15 +153,10 @@ final class Header extends View {
 
     private void layoutRects() {
         float top = Ui.statusInset + Ui.dpf(14);
-        // foldable inner screen: the pill stands upright, matching the vertical tab rail
-        boolean rail = Dock.railFor(getRootView().getWidth() > 0 ? getRootView().getWidth() : Ui.screenW, getRootView().getHeight() > 0 ? getRootView().getHeight() : Ui.screenH);
-        vertical = rail && icons.length > 1;
-        // on the foldable rail the buttons share the right-hand control column (60dp wide, 20dp margin)
-        float h = Ui.dpf(rail ? 60 : 46);
-        float len = icons.length <= 1 ? h : Ui.dpf(rail ? 112 : 100);
-        float right = getWidth() - Ui.dpf(rail ? 20 : 16);
-        if (vertical) pill.set(right - h, top, right, top + len);
-        else pill.set(right - len, top, right, top + h);
+        float h = Ui.dpf(46);
+        float len = icons.length <= 1 ? h : Ui.dpf(100);
+        float right = getWidth() - Ui.dpf(16);
+        pill.set(right - len, top, right, top + h);
         if (icons.length == 0) pill.setEmpty();
         // Align backRect vertically dead-centre with the 46dp header pill row
         backRect.set(Ui.dpf(16), top + Ui.dpf(1), Ui.dpf(16) + Ui.dpf(44), top + Ui.dpf(45));
@@ -234,7 +228,7 @@ final class Header extends View {
                 rightBound = Math.min(rightBound, maxTabLeft);
             }
             float avail = Math.max(Ui.dpf(40), rightBound - titleX);
-            float rowCy = vertical ? pill.top + Ui.dpf(23) : (pill.isEmpty() ? backRect.centerY() : pill.centerY());
+            float rowCy = pill.isEmpty() ? backRect.centerY() : pill.centerY();
             // long names get smaller before anything is cut off
             float ts = Ui.gStyle ? (onTablet ? 18f : 20f) : 17f;
             titlePaint.setTextSize(Ui.sp(ts));
@@ -310,7 +304,7 @@ final class Header extends View {
         if (back && x <= backRect.right + Ui.dpf(8) && y <= backRect.bottom + Ui.dpf(8) && y >= backRect.top - Ui.dpf(8)) return 99;
         if (!pill.isEmpty() && x >= pill.left - Ui.dpf(6) && y >= pill.top - Ui.dpf(6) && y <= pill.bottom + Ui.dpf(6)) {
             int n = icons.length;
-            int i = vertical ? (int) ((y - pill.top) / (pill.height() / n)) : (int) ((x - pill.left) / (pill.width() / n));
+            int i = (int) ((x - pill.left) / (pill.width() / n));
             return Math.max(0, Math.min(n - 1, i));
         }
         return -1;

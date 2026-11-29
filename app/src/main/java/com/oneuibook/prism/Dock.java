@@ -220,12 +220,12 @@ final class Dock extends FrameLayout {
                 || (miniShowAnim != null && miniShowAnim.isRunning()) || artPop < 1f;
     }
 
-    private boolean unifiedG() { return Ui.gStyle && !rail && !tablet; }
+    private boolean unifiedG() { return Ui.gStyle && !tablet; }
     private int slotCount() { return unifiedG() ? 5 : 4; }
 
     void setCollapsed(boolean c) {
         // G style keeps its unified floating bottom bar clean and steady like One UI 8.5/9.x
-        float target = (c && miniVisible && !rail && !tablet && !unifiedG() && !Settings.pref(getContext(), "keep_expanded", false)) ? 1f : 0f;
+        float target = (c && miniVisible && !tablet && !unifiedG() && !Settings.pref(getContext(), "keep_expanded", false)) ? 1f : 0f;
         // slow scrolls call this on every scroll event: never restart an animation already heading there
         if (target == collapseTarget && (collapseAnim != null && collapseAnim.isRunning() || Math.abs(collapse - target) < 0.001f)) return;
         collapseTarget = target;
@@ -292,28 +292,10 @@ final class Dock extends FrameLayout {
     int chromeHeight() { return Ui.navInset + (int) raise() + Ui.dp(64 + 7 + 50 + 16); }
 
     // ---- geometry (proportions tuned by hand) ----
-    /** Foldable inner screens: tabs + search stand vertically on the right; the music bar stays at the bottom. */
-    boolean rail;
     /** Tablet text tab pill at the top centre, wide player bar at the bottom centre. */
     boolean tablet;
 
-    static boolean tabletFor(int wPx, int hPx) { return !railFor(wPx, hPx) && wPx / Ui.density >= 600 && hPx / Ui.density >= 480; }
-
-    /**
-     * 9.5.31: wide foldables unfolded (landscape 4:3 inner screen), laid out like Apple Music on a wide foldable:
-     * a vertical pill at the bottom right holding the four tabs AND search (icon + label), a wide floating music
-     * bar with the transport controls to its left, small page titles at the top.
-     */
-    static boolean wideRailFor(int wPx, int hPx) { return railFor(wPx, hPx); }   // every unfolded foldable (9.5.31)
-    boolean wideRail;
-    /** Wide music bar with shuffle / previous / play / next / repeat … more / lyrics / queue. */
-    private boolean wideBar() { return tablet || wideRail; }
-
-    static boolean railFor(int wPx, int hPx) {
-        float wd = wPx / Ui.density, hd = hPx / Ui.density;
-        float aspect = Math.max(wd, hd) / Math.max(1f, Math.min(wd, hd));
-        return !Ui.unfoldTablet && wd >= 600 && aspect < 1.35f;
-    }
+    static boolean tabletFor(int wPx, int hPx) { return wPx / Ui.density >= 600 && hPx / Ui.density >= 480; }
 
     private static float ease(float t) { return Ui.EMPHASIZED.getInterpolation(Ui.clamp(t, 0f, 1f)); }
     /** Collapse is staggered: the tab pill folds first, the music bar follows. */
@@ -339,7 +321,7 @@ final class Dock extends FrameLayout {
                 mini.left / W, mini.top / H, mini.right / W, mini.bottom / H};
     }
 
-    /** Starts the bar → rail (or rail → bar, cover ↔ tablet…) morph from a {@link #snapshot()} of the other screen. */
+    /** Starts the bar → tablet (or tablet → bar, cover ↔ tablet…) morph from a {@link #snapshot()} of the other screen. */
     void morphFrom(float[] g) {
         if (g == null || g.length < 14) return;
         morphFrom = g;
@@ -371,9 +353,7 @@ final class Dock extends FrameLayout {
     private void layoutGeometry0() {
         float W = getWidth(), H = getHeight();
         if (W <= 0) return;
-        rail = railFor((int) W, (int) H);
         tablet = tabletFor((int) W, (int) H);
-        wideRail = wideRailFor((int) W, (int) H);
         float gap = Ui.dpf(8);
         if (tablet) {
             // everything centres on the content area, which starts right of the sidebar while it is open
@@ -394,32 +374,10 @@ final class Dock extends FrameLayout {
             return;
         }
         // tablets: keep the bar a comfortable width, centred
-        float m = rail ? Ui.dpf(20) : Math.max(Ui.dpf(20), (W - Ui.dpf(560)) / 2f);
+        float m = Math.max(Ui.dpf(20), (W - Ui.dpf(560)) / 2f);
         float cp = pillK(), cm = miniK();
         float bottom = bottomY();
         float mh = Ui.dpf(50);
-        if (rail) {
-            // icon-only vertical tab pill, centred on the screen's height — on a wide foldable (Apple Music-like)
-            // it sits at the bottom right instead, right above the round search button
-            float rw = Ui.dpf(60), len = Ui.dpf(SLOT_PAD * 2 + 4 * 54);
-            float cs = Ui.dpf(60);   // same 60dp column as the rail and the header pill
-            float right = W - Ui.dpf(20);
-            float top = wideRail ? Math.max(Ui.statusInset + Ui.dpf(90), bottom - cs - gap - len) : (H - len) / 2f;
-            pill.set(right - rw, top, right, top + len);
-            // search stays at the bottom right, beside the music bar; it widens into the field
-            RectF railCircle = tmp;
-            railCircle.set(W - m - cs, bottom - cs, W - m, bottom);
-            // with the keyboard up the field rises beside the tab pill: then it stops left of the pill's column
-            float beside = wideRail ? Ui.clamp((pill.bottom + gap - railCircle.top) / cs, 0f, 1f) : 0f;
-            float fieldR = Ui.lerp(railCircle.right, pill.left - gap, search * beside);
-            circle.set(Ui.lerp(railCircle.left, m, search), railCircle.top, fieldR, railCircle.bottom);
-            // In search mode, lift the mini player pill smoothly above the full-width search bar
-            // wide foldable: the tab pill sits right above the search button, so the lifted bar stops left of it
-            float miniR = wideRail ? W - m - cs - gap : Ui.lerp(W - m - cs - gap, W - m, search);
-            float liftY = (cs + gap) * search;
-            mini.set(m, bottom - Ui.dpf(56) - liftY, miniR, bottom - Ui.dpf(2) - liftY);
-            return;
-        }
         if (unifiedG()) {
             // One UI 8.5/9.x: one centred floating pill holding tabs + search; search morphs the pill itself into a search bar
             float barW = Math.min(W - Ui.dpf(32), Ui.dpf(420));
@@ -452,11 +410,10 @@ final class Dock extends FrameLayout {
 
     private static final float SLOT_PAD = 14f;
     private float slotPadPx() { return Ui.dpf(unifiedG() ? 5f : SLOT_PAD); }
-    private float axisStart() { return rail ? pill.top : pill.left + lead(); }
-    private float axisLen() { return rail ? pill.height() : pill.width() - lead(); }
+    private float axisStart() { return pill.left + lead(); }
+    private float axisLen() { return pill.width() - lead(); }
     private float slotW() { return (axisLen() - slotPadPx() * 2f) / (float) slotCount(); }
     private float slotCenter(int i) { return axisStart() + slotPadPx() + slotW() * (i + 0.5f); }
-    private float axisOf(float x, float y) { return rail ? y : x; }
 
     private int slotAt(float a) {
         int i = (int) ((a - axisStart() - slotPadPx()) / slotW());
@@ -464,10 +421,10 @@ final class Dock extends FrameLayout {
     }
 
     private void computeLens() {
-        float k = rail ? search : Math.max(pillK(), search);
+        float k = Math.max(pillK(), search);
         float sw = slotW();
         float l = lift.value;
-        float thick = rail ? pill.width() : pill.height();
+        float thick = pill.height();
         float stretch = Math.min(Math.abs(lensVel) / 5000f, 0.22f) * l;
         // G style unified bar: capsule matches one exact slot width so every tab sits dead-centre with symmetric margins
         float restLen = unifiedG() ? sw : Math.min(sw * 1.32f, sw + Ui.dpf(22));
@@ -476,12 +433,6 @@ final class Dock extends FrameLayout {
         float th = Ui.lerp(restThick, thick + Ui.dpf(16), l) * (1f - stretch * 0.35f);
         // the selection rides along with the morphing bar
         float a = morph < 1f && lift.value < 0.01f ? slotCenter(selected) : lensX.value;
-        if (rail) {
-            float cx = pill.centerX();
-            lens.set(cx - th / 2f, a - len / 2f, cx + th / 2f, a + len / 2f);
-            if (l < 0.5f) clampInside(lens, pill, Ui.dpf(5));
-            return;
-        }
         float cy = pill.centerY();
         if (k > 0) { a = Ui.lerp(a, pill.centerX(), k); len = Ui.lerp(len, pill.height() - Ui.dpf(8), k); }
         lens.set(a - len / 2f, cy - th / 2f, a + len / 2f, cy + th / 2f);
@@ -504,24 +455,23 @@ final class Dock extends FrameLayout {
     }
 
     /** Search field geometry for the fully-morphed search bubble. */
-    private int sideMargin(int W, int H) { return railFor(W, H) ? Ui.dp(20) : Math.max(Ui.dp(20), (W - Ui.dp(560)) / 2); }
+    private int sideMargin(int W, int H) { return Math.max(Ui.dp(20), (W - Ui.dp(560)) / 2); }
     private static int tabletFieldSpan(int W) { return (int) (Math.min(W * 0.42f, Ui.dpf(440)) + Ui.dpf(8 + 46)); }
     private int fieldLeft(int W, int H) {
         if (tabletFor(W, H)) return (W - tabletFieldSpan(W)) / 2 + Ui.dp(46);
-        if (Ui.gStyle && !railFor(W, H)) {
+        if (Ui.gStyle) {
             int barW = Math.min(W - Ui.dp(32), Ui.dp(420));
             return (W - barW) / 2 + Ui.dp(46);
         }
-        return sideMargin(W, H) + Ui.dp(railFor(W, H) ? 44 : 48 + 8 + 44);
+        return sideMargin(W, H) + Ui.dp(48 + 8 + 44);
     }
     private int fieldWidth(int W, int H) {
         if (tabletFor(W, H)) return Math.max(1, tabletFieldSpan(W) - Ui.dp(46 + 18));
-        if (Ui.gStyle && !railFor(W, H)) {
+        if (Ui.gStyle) {
             int barW = Math.min(W - Ui.dp(32), Ui.dp(420));
             return Math.max(1, barW - Ui.dp(46 + 44));
         }
         int w = W - sideMargin(W, H) - fieldLeft(W, H) - Ui.dp(18);
-        if (wideRailFor(W, H)) w -= Ui.dp(60 + 8);   // room for the tab pill column at the right
         return Math.max(1, w);
     }
 
@@ -544,7 +494,7 @@ final class Dock extends FrameLayout {
     @Override protected void dispatchDraw(Canvas canvas) {
         layoutGeometry();
         computeLens();
-        float k = rail ? search : Math.max(pillK(), search);
+        float k = Math.max(pillK(), search);
         // field follows the morphing bubble (or the unified pill in G style)
         if (field.getVisibility() == VISIBLE) {
             RectF host = unifiedG() ? pill : circle;
@@ -640,7 +590,7 @@ final class Dock extends FrameLayout {
             return;
         }
 
-        // search bubble glyph (A style / rail / tablet); the wide-foldable pill holds search itself, no bubble at rest
+        // search bubble glyph (A style / tablet)
         if (circle.isEmpty()) return;
         float sp = searchPress.value;
         float iconCx = Ui.lerp(circle.centerX(), circle.left + Ui.dpf(26), search);
@@ -659,13 +609,11 @@ final class Dock extends FrameLayout {
         float labelA = Ui.clamp(1f - k * 2.2f, 0f, 1f);
         for (int i = 0; i < count; i++) {
             float s = slotCenter(i);
-            float cx = rail ? pill.centerX() : s;
-            float cy = rail ? s : pill.centerY();
+            float cx = s;
+            float cy = pill.centerY();
             float a;
             if (ug) {
                 a = Ui.clamp(1f - search * 2.4f, 0f, 1f);
-            } else if (rail) {
-                a = 1f;
             } else if (i == selected) {
                 cx = Ui.lerp(cx, pill.centerX(), k);
                 a = 1f;
@@ -687,17 +635,10 @@ final class Dock extends FrameLayout {
             }
             int iconId = i < 4 ? TAB_ICONS[i] : Icons.SEARCH;
             String text = i < 4 ? labels[i] : getContext().getString(R.string.search);
-            float lab = wideRail ? Ui.clamp(lift.value, 0f, 1f) : 0f;   // labels show while pressed / dragged
-            float iy = wideRail ? cy - Ui.dpf(7f) * lab : rail ? cy : cy - Ui.dpf(ug ? 7.5f : 7f) * (1f - k);
+            float iy = cy - Ui.dpf(ug ? 7.5f : 7f) * (1f - k);
             int col = Ui.alpha(color, a);
-            Icons.draw(c, iconId, cx, iy, (wideRail ? Ui.lerp(iconSize, Ui.dpf(23), lab) : iconSize) * Ui.lerp(1f, 0.92f, k), col);
-            if (wideRail) {
-                if (lab > 0.01f) {
-                label.setColor(Ui.alpha(color, a * lab));
-                label.setTypeface(accentPass ? Ui.bold : Ui.medium);
-                c.drawText(text, cx, cy + Ui.dpf(16.5f), label);
-                }
-            } else if (labelA > 0.01f && !rail) {
+            Icons.draw(c, iconId, cx, iy, iconSize * Ui.lerp(1f, 0.92f, k), col);
+            if (labelA > 0.01f) {
                 label.setColor(Ui.alpha(color, a * labelA));
                 label.setTypeface(accentPass ? Ui.bold : Ui.medium);
                 c.drawText(text, cx, cy + Ui.dpf(ug ? 18.5f : 19.5f), label);
@@ -715,7 +656,7 @@ final class Dock extends FrameLayout {
     /** Right-hand buttons that fit: all three on a wide bar, only the queue when the bar is narrow (sidebar open on a small screen). */
     private int rCount() { return mini.width() >= Ui.dpf(600) ? 3 : 1; }
     /** Left edge of the cover in the music bar — the player opens out of / closes into exactly this square. */
-    private float miniArtX() { return wideBar() ? tabletBtn(4) + Ui.dpf(34) : mini.left + Ui.dpf(15); }
+    private float miniArtX() { return tablet ? tabletBtn(4) + Ui.dpf(34) : mini.left + Ui.dpf(15); }
 
     private void drawMini(Canvas c) {
         float show = miniShow;
@@ -733,7 +674,7 @@ final class Dock extends FrameLayout {
         float pad = Ui.dpf(13);
         float artS = mini.height() - Ui.dpf(20);
         float ax = mini.left + pad + Ui.dpf(2), ay = mini.centerY() - artS / 2f;
-        if (wideBar()) {
+        if (tablet) {
             int fg = Ui.alpha(Ui.text(), show), dim = Ui.alpha(Ui.text(), show * 0.55f);
             boolean pl = Player.playing;
             Icons.draw(c, Icons.SHUFFLE, tabletBtn(0), mini.centerY(), Ui.dpf(20), Player.shuffle ? Ui.alpha(Ui.ACCENT, show) : dim);
@@ -763,9 +704,9 @@ final class Dock extends FrameLayout {
             c.drawRoundRect(tmp, Ui.dpf(7), Ui.dpf(7), fill);
             Icons.draw(c, Icons.NOTE, tmp.centerX(), tmp.centerY(), artS * 0.5f, Ui.alpha(Ui.text3(), show));
         }
-        float nextA = rail || tablet ? 1f : 1f - miniK();
+        float nextA = tablet ? 1f : 1f - miniK();
         float btnW = Ui.dpf(40);
-        if (wideBar()) {
+        if (tablet) {
             // PC-like wide bottom bar: title + artist + compact elapsed/total time readout + hairline progress indicator
             float tx = ax + artS + Ui.dpf(10), rightLimit = tabletRBtn(rCount() - 1) - Ui.dpf(26);
             float avail = rightLimit - tx;
@@ -839,7 +780,7 @@ final class Dock extends FrameLayout {
                 vt.addMovement(e);
                 if (touch == T_TAB) {
                     lift.to(1f);
-                    lensX.to(clampLens(axisOf(x, y)));
+                    lensX.to(clampLens(x));
                 } else if (touch == T_MINI) {
                     miniPress.to(1f);
                 } else if (touch == T_SEARCH) {
@@ -852,9 +793,9 @@ final class Dock extends FrameLayout {
                 if (vt != null) vt.addMovement(e);
                 touchX = x; touchY = y;
                 if (touch == T_TAB) {
-                    dragging |= Math.abs(axisOf(x, y) - axisOf(downX, downY)) > Ui.dpf(6);
-                    lensX.to(clampLens(axisOf(x, y)));
-                    if (vt != null) { vt.computeCurrentVelocity(1000); lensVel = rail ? vt.getYVelocity() : vt.getXVelocity(); }
+                    dragging |= Math.abs(x - downX) > Ui.dpf(6);
+                    lensX.to(clampLens(x));
+                    if (vt != null) { vt.computeCurrentVelocity(1000); lensVel = vt.getXVelocity(); }
                     invalidate();
                 } else if (touch == T_MINI && downY - y > Ui.dpf(24)) {
                     miniPress.to(0f);
@@ -873,7 +814,7 @@ final class Dock extends FrameLayout {
                 lensVel = 0;
                 barPress.to(0f);
                 if (t == T_TAB) {
-                    int target = up ? slotAt(dragging ? lensX.value : axisOf(x, y)) : selected;
+                    int target = up ? slotAt(dragging ? lensX.value : x) : selected;
                     if (unifiedG() && target == 4) {
                         lensX.to(slotCenter(selected));
                         postDelayed(() -> lift.to(0f), 120);
@@ -928,7 +869,7 @@ final class Dock extends FrameLayout {
     private int hit(float x, float y) {
         float slop = Ui.dpf(4);
         if (miniShow > 0.5f && !miniHidden && x >= mini.left - slop && x <= mini.right + slop && y >= mini.top - slop && y <= mini.bottom + slop) {
-            if (wideBar()) {
+            if (tablet) {
                 int[] kinds = {T_MINI_SHUF, T_MINI_PREV, T_MINI_PLAY, T_MINI_NEXT, T_MINI_REP};
                 for (int i = 0; i < 5; i++) if (Math.abs(x - tabletBtn(i)) < Ui.dpf(22)) return kinds[i];
                 int[] right = {T_MINI_QUEUE, T_MINI_LYR, T_MINI_MORE};
@@ -936,7 +877,7 @@ final class Dock extends FrameLayout {
                 return T_MINI;
             }
             float btnW = Ui.dpf(40);
-            float nextA = rail ? 1f : 1f - miniK();
+            float nextA = 1f - miniK();
             float nextL = mini.right - Ui.dpf(14) - btnW;
             float playL = mini.right - Ui.dpf(14) - btnW * (1f + nextA);
             if (nextA > 0.5f && x >= nextL) return T_MINI_NEXT;
@@ -953,7 +894,7 @@ final class Dock extends FrameLayout {
         if (!circle.isEmpty() && circle.contains(x, y) && !inSearch()) return T_SEARCH;
         if (!circle.isEmpty() && inSearch() && circle.contains(x, y)) return T_NONE;
         if (pill.contains(x, y) || (y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x <= pill.right)) {
-            return (rail ? search : Math.max(pillK(), search)) > 0.5f ? T_HOME_CIRCLE : T_TAB;
+            return Math.max(pillK(), search) > 0.5f ? T_HOME_CIRCLE : T_TAB;
         }
         return T_NONE;
     }

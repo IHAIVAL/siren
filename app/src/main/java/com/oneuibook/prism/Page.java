@@ -139,19 +139,15 @@ abstract class Page extends FrameLayout {
 
     void applyInsets() {
         int top = Ui.statusInset + Ui.dp(largeTop() ? 64 : 60);
-        content.setPadding(0, top, main.sideInset(), main.bottomPadding());
+        content.setPadding(0, top, 0, main.bottomPadding());
     }
 
     boolean largeTop() { return true; }
 
-    /** Root pages on a wide foldable's unfolded screen: small title at the top instead of the large one. */
-    boolean compactRoot() { return !back && Dock.wideRailFor(Ui.screenW, Ui.screenH); }
-
     void addBigTitle() {
         // G style sub-pages (except long-title detail lists like LocalListPage) show their title cleanly in the top bar
         boolean gRoot = Ui.gStyle && !back;
-        // wide foldable unfolded (Apple Music-like): root pages keep their title small at the top
-        boolean gSubClean = (Ui.gStyle && back && !(this instanceof Pages.LocalListPage)) || compactRoot();
+        boolean gSubClean = Ui.gStyle && back && !(this instanceof Pages.LocalListPage);
         bigTitle = Ui.text(getContext(), title, gRoot ? 34 : 36, Ui.bold, Ui.text());
         bigTitle.setLetterSpacing(Ui.gStyle ? -0.02f : -0.01f);
         if (gSubClean) {
@@ -161,14 +157,14 @@ abstract class Page extends FrameLayout {
             return;
         }
         // long names (album titles…) shrink and wrap instead of being cut off: up to 3 lines, 36sp down to 24sp
-        int avail = Ui.screenW - main.sideInset() - main.contentInsetPx() - Ui.dp(Ui.gStyle ? 44 : 34);
+        int avail = Ui.screenW - main.contentInsetPx() - Ui.dp(Ui.gStyle ? 44 : 34);
         float size = Math.min(gRoot ? 34f : 36f, fitTitleSize(title, avail));
         bigTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, size);
         bigTitle.setSingleLine(false);
         bigTitle.setMaxLines(3);
         bigTitle.setLineSpacing(0, 1.05f);
         if (gRoot) {
-            boolean wideScreen = main.sideInset() > 0 || main.tabletUi();
+            boolean wideScreen = main.tabletUi();
             // One UI 8.5/9.x Expanding App Bar: comfortable breathing room in G style
             bigTitle.setGravity(wideScreen ? android.view.Gravity.START : android.view.Gravity.CENTER);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -240,7 +236,6 @@ abstract class Page extends FrameLayout {
     float titleProgress() {
         int y = scroll.getScrollY();
         if (Ui.gStyle && back && !(this instanceof Pages.LocalListPage)) return 1f;
-        if (compactRoot()) return 1f;
         if (bigTitle == null) return Ui.clamp((y - Ui.dp(140)) / (float) Ui.dp(24), 0f, 1f);
         float start = bigTitle.getTop() - Ui.statusInset - Ui.dp(Ui.gStyle ? 24 : 40);
         return Ui.clamp((y - start) / (float) Ui.dp(22), 0f, 1f);

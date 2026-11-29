@@ -92,9 +92,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         header = new Header(this, backdrop);
         header.setListener(this);
         root.addView(header, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, headerHeight()));
-        // the header's height depends on the screen shape (upright pill beside the foldable rail): keep it right
-        // whenever the window changes size, not only when the status bar inset changes
-        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> fitHeader());
 
         dock = new Dock(this, backdrop, new String[]{getString(R.string.tab_home), getString(R.string.tab_explore),
                 getString(R.string.tab_library), getString(R.string.tab_settings)});
@@ -118,7 +115,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Ui.navInset = nav;
             Ui.imeInset = ime;
             dock.setImeOffset(ime);
-            // after a fold / unfold re-creation the inset is often unchanged, but this new screen may need another height
             fitHeader();
             if (changed) {
                 for (NavStack s : tabs) if (s != null) s.applyInsets();
@@ -193,12 +189,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
     }
 
-    /** The foldable rail stands the header pill upright, so the header needs more height there. */
-    private int headerHeight() {
-        int W = root != null && root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
-        int H = root != null && root.getHeight() > 0 ? root.getHeight() : Ui.screenH;
-        return Ui.statusInset + Ui.dp(Dock.railFor(W, H) ? 172 : 88);
-    }
+    private int headerHeight() { return Ui.statusInset + Ui.dp(88); }
 
     private void fitHeader() {
         if (header == null) return;
@@ -451,9 +442,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     void pop() { tabs[tab].pop(); }
-
-    /** Foldable inner screens keep the tab rail on the right: leave room for it. */
-    int sideInset() { return Dock.railFor(Ui.screenW, Ui.screenH) ? Ui.dp(20 + 64 + 12) : 0; }
 
     int bottomPadding() { return dock == null ? Ui.dp(200) : dock.chromeHeight() + Ui.dp(12); }
 

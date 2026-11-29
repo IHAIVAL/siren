@@ -348,9 +348,9 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack(); idle(700);
         a.onTab(3, false); idle(700);
-        // the upright header pill beside the rail needs the tall header (it was cut off after a re-creation)
-        assertTrue("rail header tall enough", a.header.getHeight() >= Ui.dp(172));
-        shot(a, "50_foldable_rail");
+        // an unfolded foldable uses the tablet UI (the foldable tab rail was dropped, docs/PLAN.md section 7)
+        assertTrue("unfolded foldable uses the tablet UI", a.tabletUi() && a.dock.tablet);
+        shot(a, "50_foldable_tablet");
         a.onTab(1, false); idle(900);
         shot(a, "50b_foldable_explore");
         a.onTab(3, false); idle(700);
@@ -362,7 +362,7 @@ public class PrismUiTest {
         b.onSearch(); idle(900);
         shot(b, "51b_tablet_search");
         b.onExitSearch(); idle(900);
-        // unfold: the tablet chrome grows out of the foldable rail's geometry
+        // the tablet chrome grows out of the other screen's geometry (here the smaller unfolded foldable's)
         b.dock.morphFrom(a.dock.snapshot()); idle(200);
         shot(b, "53_morph_mid");
         idle(900);
@@ -622,7 +622,7 @@ public class PrismUiTest {
         a.np.close();
         captureAnim(a, "g_player_close", 28, 16);
 
-        // G style foldable (unfolded w690dp-h841dp) check: no overlap on rail or two-pane player
+        // G style foldable (unfolded w690dp-h841dp) check: no overlap on the tablet chrome or two-pane player
         ActivityController<MainActivity> fc = launch("ko-w690dp-h841dp-xhdpi");
         MainActivity fa = fc.get();
         fakeTrack();
@@ -630,7 +630,7 @@ public class PrismUiTest {
         Player.track.artist = "IVE, David Guetta";
         for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
         idle(700);
-        shot(fa, "71_g_foldable_rail");
+        shot(fa, "71_g_foldable_tablet");
         fa.np.applyStyle();
         fa.np.open(); idle(1400);
         shot(fa, "72_g_foldable_player");
@@ -1701,37 +1701,16 @@ public class PrismUiTest {
         a.onExitSearch(); idle(200);
     }
 
-    /** 9.5.31: wide foldable unfolded (4:3 landscape) laid out like Apple Music on a wide foldable. */
-    @Test public void wideFoldableAppleMusicLayout() throws Exception {
+    /** A wide foldable unfolded (4:3 landscape) uses the tablet UI: the Apple Music-like rail of 9.5.31 was dropped. */
+    @Test public void wideFoldableUsesTabletLayout() throws Exception {
         ActivityController<MainActivity> c = launch("ko-w800dp-h600dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        assertTrue("wide foldable rail", a.dock.wideRail);
+        assertTrue("wide foldable uses the tablet UI", a.tabletUi() && a.dock.tablet);
         shot(a, "9531f_wide_fold_home");
-        // pressing the tab pill shows the labels under the icons (hidden at rest)
-        java.lang.reflect.Field pillF = Dock.class.getDeclaredField("pill");
-        pillF.setAccessible(true);
-        android.graphics.RectF pr = (android.graphics.RectF) pillF.get(a.dock);
-        long t0 = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent dn = android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, pr.centerX(), pr.top + pr.height() * 0.3f, 0);
-        a.dock.dispatchTouchEvent(dn); idle(450);
-        shot(a, "9531j_wide_fold_pressed_labels");
-        android.view.MotionEvent cn = android.view.MotionEvent.obtain(t0, t0 + 500, android.view.MotionEvent.ACTION_CANCEL, pr.centerX(), pr.top + pr.height() * 0.3f, 0);
-        a.dock.dispatchTouchEvent(cn); idle(500);
         a.onSearch(); idle(700);
         shot(a, "9531g_wide_fold_search");
-        // keyboard up: the field rises beside the pill and must stop left of it
-        java.lang.reflect.Field imeF = Dock.class.getDeclaredField("imeOffset");
-        imeF.setAccessible(true);
-        imeF.set(a.dock, (int) (a.dock.getHeight() * 0.45f));
-        a.dock.requestLayout(); a.dock.invalidate(); idle(300);
-        shot(a, "9531o_wide_fold_search_ime");
-        java.lang.reflect.Field circF = Dock.class.getDeclaredField("circle");
-        circF.setAccessible(true);
-        android.graphics.RectF fr = (android.graphics.RectF) circF.get(a.dock);
-        assertTrue("search field stays left of the tab pill: " + fr + " pill " + pr, fr.right <= pr.left + 1);
-        imeF.set(a.dock, 0); a.dock.requestLayout(); idle(200);
         a.onExitSearch(); idle(500);
         Player.repeat = "track";
         a.np.open(); idle(900);
@@ -1745,30 +1724,29 @@ public class PrismUiTest {
         assertTrue("grabber above the cover", hv.getBottom() <= ab.top);
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
-        assertEquals("right pane starts closed", 0, pf.getInt(a.np));
+        assertTrue("two-pane player", a.np.wide);
+        assertEquals("the right pane opens on the queue, as on a tablet", 2, pf.getInt(a.np));
         shot(a, "9531h_wide_fold_player");
-        a.np.openPanel(2); idle(220);
-        shot(a, "9531k_wide_fold_player_sliding");
-        idle(600);
-        shot(a, "9531i_wide_fold_player_queue");
-        a.np.openPanel(0); idle(700);
-        assertEquals("closing the pane centres the player again", 0, pf.getInt(a.np));
         a.np.close(); idle(400);
         Player.repeat = "off";
     }
 
-    /** 9.5.31: the same layout on every unfolded foldable (squarish portrait inner screen too). */
-    @Test public void portraitFoldableUsesSameLayout() throws Exception {
+    /** A squarish portrait unfolded foldable uses the tablet UI too. */
+    @Test public void portraitFoldableUsesTabletLayout() throws Exception {
         ActivityController<MainActivity> c = launch("ko-w700dp-h820dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        assertTrue("portrait foldable uses the Apple Music-like rail", a.dock.wideRail);
+        assertTrue("portrait foldable uses the tablet UI", a.tabletUi() && a.dock.tablet);
         shot(a, "9531l_fold_portrait_home");
         a.onSearch(); idle(700);
         shot(a, "9531m_fold_portrait_search");
         a.onExitSearch(); idle(500);
         a.np.open(); idle(900);
+        java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
+        pf.setAccessible(true);
+        assertTrue("two-pane player", a.np.wide);
+        assertEquals("the right pane opens on the queue, as on a tablet", 2, pf.getInt(a.np));
         shot(a, "9531n_fold_portrait_player");
         a.np.close(); idle(400);
     }

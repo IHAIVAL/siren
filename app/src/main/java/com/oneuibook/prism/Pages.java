@@ -1447,7 +1447,7 @@ final class Pages {
             super.applyInsets();
             // the artist photo runs edge-to-edge under the status bar and header
             // (on wide screens the photo is a card in the left column, below the header)
-            if ("artist".equals(item == null ? null : item.type) && !wideArtist()) content.setPadding(0, 0, main.sideInset(), main.bottomPadding());
+            if ("artist".equals(item == null ? null : item.type) && !wideArtist()) content.setPadding(0, 0, 0, main.bottomPadding());
         }
 
         @Override void build() {
@@ -1735,7 +1735,7 @@ final class Pages {
         private TextView followLabel;
 
         /** Unfolded foldable / tablet: photo + name + buttons in a left column, songs and releases on the right. */
-        private boolean wideArtist() { return (Ui.screenW - main.sideInset() - main.contentInsetPx()) / Ui.density >= 600; }
+        private boolean wideArtist() { return (Ui.screenW - main.contentInsetPx()) / Ui.density >= 600; }
 
         private View makeFollowButton(MainActivity m) {
             followBtn = new LinearLayout(m);
@@ -1886,7 +1886,7 @@ final class Pages {
 
         private void buildArtistWide() {
             MainActivity m = main;
-            int W = Ui.screenW - m.sideInset() - m.contentInsetPx();
+            int W = Ui.screenW - m.contentInsetPx();
             int colW = (int) Math.min(W * 0.36f, Math.min(Ui.dp(400), Ui.screenH * 0.55f));
             LinearLayout split = new LinearLayout(m);
             split.setOrientation(LinearLayout.HORIZONTAL);
@@ -1935,7 +1935,7 @@ final class Pages {
         private void buildArtist() {
             if (wideArtist()) { buildArtistWide(); return; }
             MainActivity m = main;
-            int W = Ui.screenW - m.sideInset() - m.contentInsetPx();
+            int W = Ui.screenW - m.contentInsetPx();
             int H = Math.min((int) (W * 0.92f), Ui.dp(480));
             FrameLayout hero = new FrameLayout(m);
             Img.ArtView photo = new Img.ArtView(m, 0);
