@@ -1831,6 +1831,21 @@ public class ScreenChangeTest {
         for (String f : new String[]{"prev", "play", "next"}) assertNotNull(f, field(a.np, f));
         for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has no round background", ((View) field(a.np, f)).getBackground() == null);
         assertTrue(where + ": a large play button", ((View) field(a.np, "play")).getWidth() >= Ui.dp(56));
+        // (the check above held for the Prism style before the redesign too: also look at what is drawn) nothing is
+        // drawn around the glyphs: just inside each button's left and right edge (where a round background would be, off
+        // the glyph) it looks like just outside it; and the glyphs are large
+        android.graphics.Bitmap tf = npFrame(a);
+        for (String f : new String[]{"prev", "play", "next"}) {
+            View b = (View) field(a.np, f);
+            int in = Ui.dp(4), my = (b.getTop() + b.getBottom()) / 2;
+            int[][] pts = {{b.getLeft() + in, my, b.getLeft() - in, my}, {b.getRight() - in, my, b.getRight() + in, my}};
+            for (int[] pt : pts) {
+                int pIn = tf.getPixel(pt[0], pt[1]), pOut = tf.getPixel(pt[2], pt[3]);
+                assertTrue(where + ": nothing drawn behind " + f + " (" + Integer.toHexString(pIn) + " inside vs " + Integer.toHexString(pOut) + " outside)", near(pIn, pOut, 12));
+            }
+            assertTrue(where + ": a large " + f + " glyph", ((Icons.IconView) b).sizeDp >= (f.equals("play") ? 44 : 38));
+        }
+        tf.recycle();
         for (String f : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
         int icon = ((Icons.IconView) field(a.np, "star")).icon;
         assertTrue(where + ": a star for like", icon == Icons.STAR || icon == Icons.STAR_FILL);
