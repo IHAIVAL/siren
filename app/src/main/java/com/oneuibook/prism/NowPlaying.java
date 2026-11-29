@@ -1916,6 +1916,7 @@ final class NowPlaying extends FrameLayout {
     int stageColor = 0xFF202024;
     private int prevStageColor = 0xFF202024;
     private Bitmap stageFor;
+    private int stageKey;
     private final Paint stagePaint = new Paint();
 
     /**
@@ -1987,15 +1988,19 @@ final class NowPlaying extends FrameLayout {
         return p;
     }
 
-    /** {@link #stageColor} for the cover on screen, worked out once per cover. */
+    /** {@link #stageColor} for the cover on screen, worked out once per cover and shape of its slot. */
     private int stageColorNow() {
         Bitmap b = artBmp;
-        if (b != null && b != stageFor && !b.isRecycled()) {
+        float aspect = art3.height() > 0 ? art3.width() / art3.height() : 0.5f;
+        // per cover and per shape of the left half (a fold / unfold or rotation crops the cover differently)
+        int key = Math.round(aspect * 100f);
+        if (b != null && (b != stageFor || key != stageKey) && !b.isRecycled()) {
+            boolean sameCover = b == stageFor;
             prevStageColor = stageColor;
-            float aspect = art3.height() > 0 ? art3.width() / art3.height() : 0.5f;
             stageColor = stageColorFor(b, aspect);
-            if (stageFor == null) prevStageColor = stageColor;
+            if (stageFor == null || sameCover) prevStageColor = stageColor;
             stageFor = b;
+            stageKey = key;
         }
         return swap < 1f ? Ui.mix(prevStageColor, stageColor, swap) : stageColor;
     }

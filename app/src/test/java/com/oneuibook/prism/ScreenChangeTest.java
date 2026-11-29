@@ -2489,6 +2489,37 @@ public class ScreenChangeTest {
         return r > b + 20 && g > b + 20;
     }
 
+    /**
+     * The stage 3 background follows the cover's right edge as it is cropped now: after a window change that keeps the
+     * player (no re-creation) but gives the left half another shape, the colour is taken again for the new crop.
+     */
+    @Test public void stageColourFollowsTheCropAfterAWindowChange() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            // blue, a red band that is the right edge of a tall crop, green that is the right edge of a wider one
+            android.graphics.Bitmap b = solid(480, 480, 0xFF1D4ED8);
+            new android.graphics.Canvas(b).drawRect(300, 0, 343, 480, paint(0xFFDC2626));
+            new android.graphics.Canvas(b).drawRect(343, 0, 480, 480, paint(0xFF16A34A));
+            seedBitmap(LocalMusic.songs.get(0), b);
+            playFirstSong(a);
+            enterStage3(a);
+            npFrame(a).recycle();
+            int tall = (int) field(a.np, "stageColor");
+            assertTrue("707dp: the red right edge (" + Integer.toHexString(tall) + ")", ((tall >> 16) & 0xFF) > ((tall >> 8) & 0xFF) + 30);
+            resize(c, "+w900dp-h600dp");
+            assertTrue("still stage 3", a.np.wide && panel(a) != 0);
+            npFrame(a).recycle(); idle(600); npFrame(a).recycle();
+            android.graphics.RectF art3 = (android.graphics.RectF) field(a.np, "art3");
+            int want = stageColorFor(b, art3.width() / art3.height());
+            int now = (int) field(a.np, "stageColor");
+            assertEquals("900x600dp: taken again for the new crop", Integer.toHexString(want), Integer.toHexString(now));
+            assertTrue("900x600dp: the green right edge (" + Integer.toHexString(now) + ")", greenDominant(now) || ((now >> 8) & 0xFF) > ((now >> 16) & 0xFF) + 30);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     static boolean shown(MainActivity a, String f) throws Exception {
         View v = (View) field(a.np, f);
         return v.isShown() && v.getAlpha() > 0.99f;
