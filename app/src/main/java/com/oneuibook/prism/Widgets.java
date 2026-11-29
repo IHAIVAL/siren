@@ -441,6 +441,67 @@ final class Widgets {
         }
     }
 
+    /**
+     * Equal-width segmented choice inside a settings card (e.g. Automatic / Always / Never): the labels side by side, one
+     * pill behind the selected one that slides over when another is chosen.
+     */
+    static final class Segmented extends FrameLayout {
+        final List<TextView> cells = new ArrayList<>();
+        private final View pill;
+        private final LinearLayout row;
+        int selected;
+        private android.animation.ValueAnimator slide;
+
+        Segmented(Context c, String[] labels, int selected, java.util.function.IntConsumer pick) {
+            super(c);
+            setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(10));
+            pill = new View(c);
+            // (Ui.chip() is the card colour itself in the dark Prism theme: a placeholder grey stays visible on both)
+            pill.setBackground(chipBg(Ui.placeholder()));
+            addView(pill, new LayoutParams(0, Ui.dp(48)));
+            row = new LinearLayout(c);
+            addView(row, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(48)));
+            for (int i = 0; i < labels.length; i++) {
+                TextView t = Ui.text(c, labels[i], 15, Ui.medium, Ui.text());
+                t.setGravity(Gravity.CENTER);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setContentDescription(labels[i]);
+                final int idx = i;
+                t.setOnClickListener(v -> { if (idx == this.selected) return; set(idx, true); pick.accept(idx); });
+                Ui.press(t, 0.94f);
+                row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                cells.add(t);
+            }
+            set(selected, false);
+        }
+
+        private float cellW() { return cells.isEmpty() ? 0 : (getWidth() - getPaddingLeft() - getPaddingRight()) / (float) cells.size(); }
+
+        void set(int i, boolean animate) {
+            selected = i;
+            for (int k = 0; k < cells.size(); k++) {
+                TextView t = cells.get(k);
+                t.setSelected(k == i);
+                t.setTypeface(k == i ? Ui.semibold : Ui.medium);
+            }
+            if (slide != null) slide.cancel();
+            float to = i * cellW();
+            if (animate && isAttachedToWindow() && getWidth() > 0) {
+                slide = Ui.animate(pill.getTranslationX(), to, 220, Ui.STANDARD, a -> pill.setTranslationX((float) a.getAnimatedValue()));
+            } else {
+                pill.setTranslationX(to);
+            }
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            int cw = Math.round(cellW());
+            pill.layout(getPaddingLeft(), getPaddingTop(), getPaddingLeft() + cw, getPaddingTop() + Ui.dp(48));
+            if (slide == null || !slide.isRunning()) pill.setTranslationX(selected * cellW());
+        }
+    }
+
     /** Grouped (inset) list section like the settings screen. */
     static final class Group extends LinearLayout {
         final LinearLayout card;
@@ -467,6 +528,19 @@ final class Widgets {
             LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.leftMargin = lp.rightMargin = Ui.dp(Ui.gStyle ? 18 : 16);
             addView(card, lp);
+        }
+
+        /** Adds a block of its own (not a row) to the card, with a separator above it like the rows. */
+        void addBlock(View v) {
+            if (rows++ > 0) {
+                View sep = new View(getContext());
+                sep.setBackgroundColor(Ui.separator());
+                LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
+                sl.leftMargin = Ui.dp(Ui.gStyle ? 22 : 16);
+                if (Ui.gStyle) sl.rightMargin = Ui.dp(22);
+                card.addView(sep, sl);
+            }
+            card.addView(v, MW);
         }
 
         View row(int icon, int iconColor, String title, String value, boolean chevron, View.OnClickListener click) {

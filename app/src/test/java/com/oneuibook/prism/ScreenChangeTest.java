@@ -1365,4 +1365,95 @@ public class ScreenChangeTest {
         p.setColor(color);
         return p;
     }
+
+    /** {@code NowPlaying.reflectionOn(pref, powerSave, artMinPx, coverPx, fullArt)}. */
+    static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, int coverPx, boolean fullArt) throws Exception {
+        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("reflectionOn", String.class, boolean.class, int.class, int.class, boolean.class);
+        m.setAccessible(true);
+        return (boolean) m.invoke(null, pref, powerSave, artMinPx, coverPx, fullArt);
+    }
+
+    /** First view under {@code v} whose class has the simple name {@code name}. */
+    static View findByClass(View v, String name) {
+        if (v.getClass().getSimpleName().equals(name)) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View f = findByClass(g.getChildAt(i), name); if (f != null) return f; }
+        }
+        return null;
+    }
+
+    /** The view among the direct children of {@code card} that holds {@code v}, as an index (-1: not in it). */
+    static int rowIndex(ViewGroup card, View v) {
+        while (v != null && v.getParent() != card) v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        return v == null ? -1 : card.indexOfChild(v);
+    }
+
+    /**
+     * Settings > Playback > Player screen: a "Reflection" setting with its subtitle and a three-way segmented choice
+     * (Automatic / Always / Never), in English, Korean and Japanese, right after "Show full length". Automatic is chosen by
+     * default; choosing Never is stored and the open player follows it without the activity being re-created.
+     */
+    @Test public void reflectionSettingInPlayerScreenGroup() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "ko-w393dp-h852dp-xxhdpi", "ja-w393dp-h852dp-xxhdpi"}) {
+            String lang = q.startsWith("ko") ? "ko" : q.startsWith("ja") ? "ja" : "en";
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                MainActivity.prefs(a).edit().remove("reflection").commit();
+                playFirstSong(a);
+                a.np.open(); idle(900);
+                a.np.close(); idle(700);
+                a.onTab(3, false); idle(500);
+                a.push(new Settings.PlaybackPage(a)); idle(900);
+                Page page = a.currentPage();
+                TextView header = findText(page.content, a.getString(R.string.set_player_screen));
+                assertNotNull(lang + ": player screen group", header);
+                Widgets.Group g = (Widgets.Group) header.getParent();
+                TextView title = findText(g.card, a.getString(R.string.reflection));
+                assertNotNull(lang + ": '" + a.getString(R.string.reflection) + "' in the player screen card", title);
+                assertNotNull(lang + ": subtitle", findText(g.card, a.getString(R.string.reflection_sub)));
+                TextView total = findText(g.card, a.getString(R.string.show_total));
+                assertNotNull(total);
+                assertTrue(lang + ": right after the full-length row", rowIndex(g.card, title) > rowIndex(g.card, total));
+                TextView eq = findText(g.card, a.getString(R.string.eq_title));
+                assertTrue(lang + ": before the equalizer row", eq == null || rowIndex(g.card, title) < rowIndex(g.card, eq));
+                View seg = findByClass(g.card, "Segmented");
+                assertNotNull(lang + ": segmented choice", seg);
+                String[] labels = {a.getString(R.string.reflection_auto), a.getString(R.string.reflection_always), a.getString(R.string.reflection_never)};
+                for (int i = 0; i < 3; i++) {
+                    TextView cell = findText(seg, labels[i]);
+                    assertNotNull(lang + ": choice " + labels[i], cell);
+                    assertEquals(lang + ": " + labels[i] + " selected by default only for Automatic", i == 0, cell.isSelected());
+                }
+                shot(a, "redesign_settings_reflection_" + lang);
+                findText(seg, labels[2]).performClick(); idle(600);
+                assertEquals(lang + ": stored", "never", MainActivity.prefs(a).getString("reflection", "auto"));
+                assertTrue(lang + ": Never selected", findText(seg, labels[2]).isSelected() && !findText(seg, labels[0]).isSelected());
+                assertSame(lang + ": not re-created", a, c.get());
+                String pref = (String) field(a.np, "reflPref");
+                assertEquals(lang + ": the open player follows", "never", pref);
+                assertTrue(lang + ": no reflection for Never", !reflectionOn(pref, false, 1000, 1000, true));
+            } finally {
+                MainActivity.prefs(a).edit().remove("reflection").commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
+     * When the reflection is drawn. Automatic: only for the full-size artwork, not in battery saver, and only when the
+     * picture has enough pixels for the size it is shown at. Always: always (also in battery saver). Never: never.
+     */
+    @Test public void reflectionFollowsSettingBatterySaverAndArtSize() throws Exception {
+        assertTrue("auto: 640px art on a 1179px cover", reflectionOn("auto", false, 640, 1179, true));
+        assertTrue("auto: off in battery saver", !reflectionOn("auto", true, 640, 1179, true));
+        assertTrue("auto: off for 480px art (less than 0.45 of 1179px)", !reflectionOn("auto", false, 480, 1179, true));
+        assertTrue("auto: off for 120px art", !reflectionOn("auto", false, 120, 300, true));
+        assertTrue("auto: off for the thumbnail shown until the artwork loads", !reflectionOn("auto", false, 640, 1179, false));
+        assertTrue("auto: a small cover needs at least 300px", !reflectionOn("auto", false, 280, 400, true) && reflectionOn("auto", false, 300, 400, true));
+        assertTrue("always", reflectionOn("always", false, 120, 1179, false));
+        assertTrue("always: also in battery saver", reflectionOn("always", true, 640, 1179, true));
+        assertTrue("never", !reflectionOn("never", false, 2000, 1179, true));
+    }
 }

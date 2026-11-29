@@ -458,6 +458,35 @@ final class Settings {
     static final class PlaybackPage extends Sub {
         PlaybackPage(MainActivity m) { super(m, R.string.set_playback); }
 
+        /** Values of the "reflection" setting, in the order of its choices. */
+        static final String[] REFLECTION = {"auto", "always", "never"};
+
+        /** Player screen: "Reflection" with its subtitle over an Automatic / Always / Never choice. */
+        private static void reflectionBlock(MainActivity m, Widgets.Group g) {
+            LinearLayout block = new LinearLayout(m);
+            block.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout head = new LinearLayout(m);
+            head.setOrientation(LinearLayout.VERTICAL);
+            int side = Ui.dp(Ui.gStyle ? 20 : 16);
+            head.setPadding(side, Ui.dp(14), side, Ui.dp(2));
+            head.addView(Ui.text(m, m.getString(R.string.reflection), Ui.gStyle ? 16.5f : 17f, Ui.gStyle ? Ui.medium : Ui.regular, Ui.text()), Widgets.MW);
+            TextView sub = Ui.text(m, m.getString(R.string.reflection_sub), 13.5f, Ui.regular, Ui.text2());
+            sub.setSingleLine(false);
+            head.addView(sub, Widgets.MW);
+            block.addView(head, Widgets.MW);
+            String cur = MainActivity.prefs(m).getString("reflection", "auto");
+            int sel = Math.max(0, java.util.Arrays.asList(REFLECTION).indexOf(cur));
+            Widgets.Segmented seg = new Widgets.Segmented(m, new String[]{m.getString(R.string.reflection_auto),
+                    m.getString(R.string.reflection_always), m.getString(R.string.reflection_never)}, sel, i -> {
+                MainActivity.prefs(m).edit().putString("reflection", REFLECTION[i]).apply();
+                if (m.np != null) m.np.reflectionChanged();
+            });
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sl.topMargin = Ui.dp(10);
+            block.addView(seg, sl);
+            g.addBlock(block);
+        }
+
         @Override void build() {
             MainActivity m = main;
             Widgets.Group g = new Widgets.Group(m, m.getString(R.string.devices));
@@ -483,6 +512,7 @@ final class Settings {
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
+            reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             content.addView(fx, Widgets.MW);
             Widgets.Group aodG = new Widgets.Group(m, m.getString(R.string.aod_title));

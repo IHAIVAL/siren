@@ -18,6 +18,7 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -267,6 +268,7 @@ final class NowPlaying extends FrameLayout {
         artScale.value = artScale.target = 1f;
         artScale.onUpdate = this::invalidate;
 
+        reflPref = MainActivity.prefs(m).getString("reflection", "auto");
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
             if (!isAttachedToWindow()) return;
@@ -280,6 +282,68 @@ final class NowPlaying extends FrameLayout {
 
     /** Looks up the lyrics of the playing song again for the current line on the cover page. */
     private void reloadNowLine() {}
+
+    // ---------------------------------------------------------------- cover reflection (setting "reflection")
+    /** Smallest artwork (shorter side, px) Automatic mirrors, and the share of the cover's width on screen it must have. */
+    static final int REFLECT_MIN_PX = 300;
+    static final float REFLECT_MIN_FRACTION = 0.45f;
+    /** "auto" | "always" | "never" (Settings > Playback > Player screen > Reflection). */
+    String reflPref;
+    /** Battery saver is on (followed with {@link #powerRx}, never polled per frame). */
+    boolean powerSave;
+    /** Reflection shown: 0..1, faded in and out. */
+    float reflA;
+    private ValueAnimator reflAnim;
+    /** The cover on screen is the full-size artwork, not the thumbnail shown until it has loaded. */
+    private boolean artIsFull;
+
+    /**
+     * Whether the cover is mirrored under itself. Automatic: only for the full-size artwork, not in battery saver, and only
+     * when the picture has enough pixels for the size it is shown at (it is blurred, but a tiny picture still bands).
+     */
+    static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, int coverPx, boolean fullArt) {
+        if ("never".equals(pref)) return false;
+        if ("always".equals(pref)) return true;
+        return fullArt && !powerSave && artMinPx >= Math.max(REFLECT_MIN_PX, Math.round(REFLECT_MIN_FRACTION * coverPx));
+    }
+
+    /** Settings changed the "reflection" choice: follow it at once. */
+    void reflectionChanged() {
+        reflPref = MainActivity.prefs(getContext()).getString("reflection", "auto");
+        updateReflection();
+    }
+
+    private void readPowerSave() {
+        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        powerSave = pm != null && pm.isPowerSaveMode();
+    }
+
+    /** Fades the reflection in or out for the current setting, battery saver, cover and layout. */
+    void updateReflection() {
+        Bitmap b = artBmp;
+        boolean want = b != null && reflectionOn(reflPref, powerSave, Math.min(b.getWidth(), b.getHeight()), (int) artBig.width(), artIsFull);
+        float to = want ? 1f : 0f;
+        if (reflAnim != null && reflAnim.isRunning()) {
+            if (reflTarget == to) return;
+            reflAnim.cancel();
+        }
+        reflTarget = to;
+        if (reflA == to) return;
+        if (getVisibility() == VISIBLE && isAttachedToWindow()) {
+            reflAnim = Ui.animate(reflA, to, want ? 300 : 200, Ui.STANDARD, a -> { reflA = (float) a.getAnimatedValue(); invalidate(); });
+        } else {
+            reflA = to;
+        }
+        invalidate();
+    }
+    private float reflTarget = -1f;
+
+    private final BroadcastReceiver powerRx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent intent) {
+            readPowerSave();
+            updateReflection();
+        }
+    };
 
     private final Runnable playerL = this::onPlayer;
     private final Runnable trackL = this::onTrack;
@@ -326,6 +390,7 @@ final class NowPlaying extends FrameLayout {
         // where it grows out of: the music bar at rest (before the side panel moves the chrome over)
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        readPowerSave();
         if (getVisibility() != VISIBLE) {
             side = asSide && tabletWindow();
             sideOnWide = false;
@@ -1546,11 +1611,16 @@ final class NowPlaying extends FrameLayout {
         infoTitle.setText(t.name);
         infoArtist.setText(t.artist);
         Bitmap small = Img.cached(t.artSmall);
-        if (small != null && (artBmp == null || t.art == null || !t.art.equals(artUrl))) setArt(small);
+        if (small != null && (artBmp == null || t.art == null || !t.art.equals(artUrl))) {
+            // (device music uses the same picture for both)
+            artIsFull = t.art != null && t.art.equals(t.artSmall);
+            setArt(small);
+        }
         final String u = t.art;
         artUrl = u;
         Img.load(u, b -> {
             if (u == null || !u.equals(artUrl) || b == null) return;
+            artIsFull = true;
             setArt(b);
             palFrom = currentPalette();
             pal = Img.palette(b);
@@ -1588,6 +1658,7 @@ final class NowPlaying extends FrameLayout {
         artBmp = b;
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         invalidate();
+        updateReflection();
     }
 
     private void drawCover(Canvas c, Bitmap bmp, Paint paint, float scale, float alpha, float radius) {
@@ -2487,13 +2558,27 @@ final class NowPlaying extends FrameLayout {
                 volumeRxRegistered = true;
             } catch (Throwable ignored) {}
         }
+        readPowerSave();
+        if (!powerRxRegistered) {
+            try {
+                IntentFilter f = new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+                if (Build.VERSION.SDK_INT >= 33) getContext().registerReceiver(powerRx, f, Context.RECEIVER_NOT_EXPORTED);
+                else getContext().registerReceiver(powerRx, f);
+                powerRxRegistered = true;
+            } catch (Throwable ignored) {}
+        }
     }
+    private boolean powerRxRegistered;
 
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (volumeRxRegistered) {
             try { getContext().unregisterReceiver(volumeRx); } catch (Throwable ignored) {}
             volumeRxRegistered = false;
+        }
+        if (powerRxRegistered) {
+            try { getContext().unregisterReceiver(powerRx); } catch (Throwable ignored) {}
+            powerRxRegistered = false;
         }
         Player.listeners.remove(playerL);
         Player.trackListeners.remove(trackL);
