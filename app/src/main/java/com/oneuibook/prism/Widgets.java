@@ -216,7 +216,7 @@ final class Widgets {
         v.setOrientation(LinearLayout.VERTICAL);
         FrameLayout frame = new FrameLayout(c);
         Img.ArtView art = new Img.ArtView(c, rad);
-        art.circle = "artist".equals(it.type) || "lartist".equals(it.type) || "ytm_artist".equals(it.type);
+        art.circle = "artist".equals(it.type) || "lartist".equals(it.type);
         if (art.circle) art.placeholderIcon = Icons.ARTIST;
         art.setUrl(it.image);
         frame.addView(art, new FrameLayout.LayoutParams(s, s));

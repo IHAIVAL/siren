@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Unified Listening Recap engine for both Local / YouTube Music (persistent on-device play history)
+ * Unified Listening Recap engine for Local (persistent on-device play history)
  * and Spotify (Top Tracks / Top Artists across 4 weeks, 6 months, and All time).
  */
 final class Recap {
@@ -108,7 +108,7 @@ final class Recap {
         } catch (Exception ignored) {}
     }
 
-    /** Records a track play into the on-device Recap store (used for Local & YouTube Music). */
+    /** Records a track play into the on-device Recap store (used for Local). */
     static void recordPlay(Context c, Player.Track t) {
         if (t == null || t.id == null || t.name == null || t.name.isEmpty()) return;
         Context ctx = c != null ? c : Img.appContext;
@@ -154,12 +154,7 @@ final class Recap {
         return summaryForSource(c, period, "local");
     }
 
-    /** Computes YouTube Music Recap summary for period: "month", "year", or "all". */
-    static Summary ytmSummary(Context c, String period) {
-        return summaryForSource(c, period, "ytm");
-    }
-
-    /** Computes Recap summary filtered by source ("local", "ytm", or "all") and period ("month", "year", "all"). */
+    /** Computes Recap summary filtered by source ("local" or "all") and period ("month", "year", "all"). */
     static Summary summaryForSource(Context c, String period, String source) {
         Summary s = new Summary();
         String curYm = currentYm();
@@ -170,9 +165,8 @@ final class Recap {
         synchronized (LOCK) {
             List<Entry> list = loadLocked(c);
             for (Entry e : list) {
-                boolean isYtm = (e.uri != null && e.uri.startsWith("ytm:")) || (e.id != null && e.id.startsWith("ytm:"));
-                if ("ytm".equals(source) && !isYtm) continue;
-                if ("local".equals(source) && isYtm) continue;
+                // plays saved by the removed YouTube Music source ("ytm:" ids) are left out
+                if ((e.uri != null && e.uri.startsWith("ytm:")) || (e.id != null && e.id.startsWith("ytm:"))) continue;
                 if ("month".equals(period) && !curYm.equals(e.ym)) continue;
                 if ("year".equals(period) && (e.ym == null || !e.ym.startsWith(curY))) continue;
                 s.totalPlays += e.plays;

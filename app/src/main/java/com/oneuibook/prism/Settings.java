@@ -65,8 +65,6 @@ final class Settings {
             Widgets.Group acc = new Widgets.Group(m, m.getString(R.string.set_account));
             String who = Spotify.loggedIn() ? Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)) : m.getString(R.string.not_connected);
             acc.row(Icons.PROFILE, Ui.ACCENT, "Spotify", who, true, v -> m.push(new AccountPage(m)));
-            String ytmWho = YouTubeMusic.signedIn(m) ? YouTubeMusic.accountLabel(m) : m.getString(R.string.not_connected);
-            acc.row(Icons.YTM, 0xFFFF2D55, m.getString(R.string.source_ytm), ytmWho, true, v -> m.push(new YouTubeMusicAccountPage(m)));
             content.addView(acc, Widgets.MW);
 
             Widgets.Group app = new Widgets.Group(m, m.getString(R.string.set_application));
@@ -157,114 +155,6 @@ final class Settings {
                     .setPositiveButton(R.string.save, (d, w) -> {
                         String v = e.getText().toString().trim().replaceAll("[^A-Za-z0-9]", "");
                         MainActivity.prefs(m).edit().putString("client_id", v).apply();
-                        rebuild();
-                    })
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
-        }
-    }
-
-    // ------------------------------------------------------------------ YouTube Music Account & Built-in VPN
-    static final class YouTubeMusicAccountPage extends Sub {
-        private final Runnable vpnListener = () -> { if (isAttachedToWindow()) rebuild(); };
-
-        YouTubeMusicAccountPage(MainActivity m) { super(m, R.string.ytm_account); }
-
-        @Override protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            YtmVpn.listeners.add(vpnListener);
-            YtmVpn.checkEgressRegion(main, false, null);
-        }
-
-        @Override protected void onDetachedFromWindow() {
-            YtmVpn.listeners.remove(vpnListener);
-            super.onDetachedFromWindow();
-        }
-
-        @Override void build() {
-            MainActivity m = main;
-            Widgets.Group st = new Widgets.Group(m, m.getString(R.string.set_status));
-            if (YouTubeMusic.signedIn(m)) {
-                st.row(Icons.YTM, 0xFFFF2D55, YouTubeMusic.accountLabel(m), m.getString(R.string.connected), false, null);
-                st.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.logout), null, false, v -> {
-                    YouTubeMusic.signOut(m);
-                    rebuild();
-                });
-            } else {
-                st.row(Icons.YTM, 0xFFFF2D55, m.getString(R.string.not_connected), null, false, null);
-                st.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.ytm_sign_in), null, true, v ->
-                        YouTubeMusic.showSignInDialog(m, () -> { m.reloadAll(); rebuild(); }));
-            }
-            content.addView(st, Widgets.MW);
-
-            // Built-in YouTube Music Regional VPN (US / Japan) + Accurate IP Check
-            Widgets.Group vpn = new Widgets.Group(m, m.getString(R.string.ytm_vpn_group));
-            String curReg = YtmVpn.region(m);
-            vpn.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.ytm_vpn_status), YtmVpn.summaryText(m), false, null);
-            String[][] regOpts = {
-                    {YtmVpn.REGION_OFF, m.getString(R.string.ytm_vpn_off)},
-                    {YtmVpn.REGION_US, m.getString(R.string.ytm_vpn_us)},
-                    {YtmVpn.REGION_JP, m.getString(R.string.ytm_vpn_jp)}
-            };
-            for (String[] o : regOpts) {
-                final String target = o[0];
-                vpn.option(o[1], target.equals(curReg), v -> {
-                    if (target.equals(YtmVpn.region(m)) && (YtmVpn.REGION_OFF.equals(target) || YtmVpn.isBuiltInConnected())) return;
-                    YtmVpn.setRegion(m, target, ok -> {
-                        if (isAttachedToWindow()) rebuild();
-                        if (!YtmVpn.REGION_OFF.equals(target)) {
-                            Toast.makeText(m, ok
-                                    ? m.getString(R.string.ytm_vpn_connected, YtmVpn.regionLabel(m, target))
-                                    : m.getString(R.string.ytm_vpn_connect_failed, YtmVpn.regionLabel(m, target)), Toast.LENGTH_LONG).show();
-                            if (ok) m.reloadContent();
-                        } else {
-                            m.reloadContent();
-                        }
-                    });
-                    rebuild();
-                });
-            }
-            vpn.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.ytm_vpn_check_ip), null, false, v -> {
-                Toast.makeText(m, R.string.loading, Toast.LENGTH_SHORT).show();
-                YtmVpn.checkEgressRegion(m, true, ri -> {
-                    if (isAttachedToWindow()) rebuild();
-                    if (ri != null && !ri.country.isEmpty()) {
-                        Toast.makeText(m, m.getString(R.string.ytm_kr_block_loc, ri.country, ri.ip.isEmpty() ? "-" : ri.ip), Toast.LENGTH_SHORT).show();
-                    }
-                });
-            });
-            String customReg = YtmVpn.REGION_JP.equals(curReg) ? YtmVpn.REGION_JP : YtmVpn.REGION_US;
-            String curCustom = YtmVpn.customProxy(m, customReg);
-            vpn.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.ytm_vpn_custom_proxy) + " (" + customReg.toUpperCase(java.util.Locale.US) + ")",
-                    curCustom.isEmpty() ? m.getString(R.string.not_set) : curCustom, true, v -> editCustomProxy(customReg));
-            vpn.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.ytm_vpn_open_external), null, true, v ->
-                    YtmVpn.openExternalVpn(m, () -> { if (isAttachedToWindow()) rebuild(); m.reloadContent(); }));
-            content.addView(vpn, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.ytm_vpn_note)));
-
-            Widgets.Group pb = new Widgets.Group(m, m.getString(R.string.set_playback));
-            toggleRow(pb, Icons.YTM, m.getString(R.string.ytm_adblock), YouTubeMusic.PREF_ADBLOCK, true, YouTubeMusic::syncAdBlock);
-            content.addView(pb, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.ytm_adblock_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.ytm_guest_note)));
-        }
-
-        private void editCustomProxy(String reg) {
-            MainActivity m = main;
-            EditText e = new EditText(m);
-            e.setSingleLine(true);
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            e.setText(YtmVpn.customProxy(m, reg));
-            e.setHint(R.string.ytm_vpn_custom_hint);
-            FrameLayout f = new FrameLayout(m);
-            f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
-            f.addView(e);
-            new AlertDialog.Builder(m)
-                    .setTitle(m.getString(R.string.ytm_vpn_custom_proxy) + " (" + reg.toUpperCase(java.util.Locale.US) + ")")
-                    .setView(f)
-                    .setPositiveButton(R.string.save, (d, w) -> {
-                        YtmVpn.setCustomProxy(m, reg, e.getText().toString().trim());
-                        if (reg.equals(YtmVpn.region(m))) YtmVpn.setRegion(m, reg, ok -> { if (isAttachedToWindow()) rebuild(); });
                         rebuild();
                     })
                     .setNegativeButton(R.string.cancel, null)
@@ -611,7 +501,6 @@ final class Settings {
             a.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.open_spotify_app), null, true, v -> Player.openInSpotify("spotify:"));
             content.addView(a, Widgets.MW);
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
-            toggleRow(fx, Icons.YTM, m.getString(R.string.ytm_adblock), YouTubeMusic.PREF_ADBLOCK, true, YouTubeMusic::syncAdBlock);
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
@@ -725,7 +614,7 @@ final class Settings {
 
             String srcFmt = BitPerfect.sourceRate > 0
                     ? (BitPerfect.sourceBits + "-bit / " + String.format(java.util.Locale.US, "%.1f kHz", BitPerfect.sourceRate / 1000f))
-                    : (Player.local() ? m.getString(R.string.source_local) : (Player.ytm() ? "YouTube Music" : "Spotify"));
+                    : (Player.local() ? m.getString(R.string.source_local) : "Spotify");
             String procLabel = BitPerfect.isActive()
                     ? (BitPerfect.activeBitPerfect ? m.getString(R.string.bpa_proc_bp) : m.getString(R.string.bpa_proc_direct))
                     : (npuOn ? ("NPU DSP · " + BitPerfect.filter(m).toUpperCase(java.util.Locale.US)) : m.getString(R.string.bpa_proc_default));
@@ -912,7 +801,6 @@ final class Settings {
             Widgets.Group dspG = new Widgets.Group(m, m.getString(R.string.bpa_dsp_section));
             toggleRow(dspG, Icons.WAVE, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false, () -> {
                 LocalMusic.applyChannelBalance();
-                YouTubeMusic.applyChannelBalance();
             });
             toggleRow(dspG, Icons.HEADPHONES, m.getString(R.string.bpa_crossfeed), BitPerfect.PREF_CROSSFEED, false, () -> NpuAudio.apply(m, true));
             toggleRow(dspG, Icons.VOLUME, m.getString(R.string.bpa_mono), BitPerfect.PREF_MONO, false, () -> NpuAudio.apply(m, true));
@@ -926,7 +814,6 @@ final class Settings {
                 Object tv = balRow.getTag();
                 if (tv instanceof TextView) ((TextView) tv).setText(BitPerfectAssistPage.formatBalance(m, b));
                 LocalMusic.applyChannelBalance();
-                YouTubeMusic.applyChannelBalance();
             };
             dspG.card.addView(balSl, Widgets.MW);
             content.addView(dspG, Widgets.MW);
@@ -1296,7 +1183,7 @@ final class Settings {
             MainActivity m = main;
             Widgets.Group g = new Widgets.Group(m, null);
             g.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.version), MainActivity.VERSION, false, null);
-            g.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.music_service), "Spotify · YouTube Music · " + m.getString(R.string.source_local), false, null);
+            g.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.music_service), "Spotify · " + m.getString(R.string.source_local), false, null);
             g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_source), "LRCLIB · NetEase · QQ · Kugou · SimpMusic · lyrics.ovh", false, null);
             content.addView(g, Widgets.MW);
             // updates from the GitHub releases

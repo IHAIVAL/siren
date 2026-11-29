@@ -17,18 +17,16 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * Cross-platform Unified Playlists ("공용 플레이리스트") combining Spotify, YouTube Music, and Local tracks
- * in a single list, with seamless cross-backend playback handoff (Spotify <-> YouTube Music <-> Local).
+ * Cross-platform Unified Playlists ("공용 플레이리스트") combining Spotify and Local tracks
+ * in a single list, with seamless cross-backend playback handoff (Spotify <-> Local).
  */
 final class UnifiedPlaylist {
     private UnifiedPlaylist() {}
 
     static final String SRC_SPOTIFY = "spotify";
-    static final String SRC_YTM = "ytm";
     static final String SRC_LOCAL = "local";
 
     static final int COLOR_SPOTIFY = 0xFF1DB954;
-    static final int COLOR_YTM = 0xFFFF0033;
 
     static final class Entry {
         String source = SRC_SPOTIFY;
@@ -94,7 +92,7 @@ final class UnifiedPlaylist {
         Widgets.Item toItem() {
             Player.Track tr = toTrack();
             Widgets.Item it = new Widgets.Item();
-            it.type = SRC_YTM.equals(source) ? "ytm_track" : (SRC_LOCAL.equals(source) ? "ltrack" : "track");
+            it.type = SRC_LOCAL.equals(source) ? "ltrack" : "track";
             it.id = tr.id;
             it.uri = tr.uri;
             it.title = tr.name;
@@ -177,26 +175,22 @@ final class UnifiedPlaylist {
 
     static String sourceOf(Player.Track t) {
         if (t == null) return SRC_SPOTIFY;
-        if (YouTubeMusic.isYtm(t)) return SRC_YTM;
         if (LocalMusic.isLocal(t)) return SRC_LOCAL;
         return SRC_SPOTIFY;
     }
 
     static String sourceOfUri(String uri) {
         if (uri == null) return SRC_SPOTIFY;
-        if (uri.startsWith("ytm:")) return SRC_YTM;
         if (uri.startsWith("content://")) return SRC_LOCAL;
         return SRC_SPOTIFY;
     }
 
     static int sourceIcon(String source) {
-        if (SRC_YTM.equals(source)) return Icons.YTM;
         if (SRC_LOCAL.equals(source)) return Icons.NOTE;
         return Icons.SPOTIFY;
     }
 
     static int sourceColor(String source) {
-        if (SRC_YTM.equals(source)) return COLOR_YTM;
         if (SRC_LOCAL.equals(source)) return Ui.ACCENT;
         return COLOR_SPOTIFY;
     }
@@ -416,7 +410,7 @@ final class UnifiedPlaylist {
         playCurrent();
     }
 
-    /** Called by LocalMusic / YouTubeMusic / SpotifyWeb when the current track finishes naturally. */
+    /** Called by LocalMusic / SpotifyWeb when the current track finishes naturally. */
     static boolean onBackendTrackEnded() {
         if (!isActive()) return false;
         if ("track".equals(Player.repeat)) {
@@ -470,13 +464,7 @@ final class UnifiedPlaylist {
         try {
             Player.playingSourceUri = srcUri;
             Player.playingSourceTitle = srcTitle;
-            if (SRC_YTM.equals(src)) {
-                spotifyExpectedId = "";
-                spotifySawPlaying = false;
-                List<Player.Track> one = new ArrayList<>(1);
-                one.add(t);
-                YouTubeMusic.play(one, 0, srcUri, srcTitle);
-            } else if (SRC_LOCAL.equals(src)) {
+            if (SRC_LOCAL.equals(src)) {
                 spotifyExpectedId = "";
                 spotifySawPlaying = false;
                 List<Player.Track> one = new ArrayList<>(1);

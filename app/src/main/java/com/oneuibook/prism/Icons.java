@@ -19,7 +19,7 @@ final class Icons {
             DOWNLOAD = 31, STORAGE = 32, INFO = 33, LOGOUT = 34, ALBUM = 35, ARTIST = 36, CLOSE = 37,
             REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49, AOD = 50,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
-            VIDEO = 58, RECAP = 59, YTM = 60, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64;
+            VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -677,16 +677,6 @@ final class Icons {
                 R.set(4.0f, 12.6f, 7.2f, 19.6f); c.drawRoundRect(R, 1.4f, 1.4f, P);
                 R.set(10.4f, 7.8f, 13.6f, 19.6f); c.drawRoundRect(R, 1.4f, 1.4f, P);
                 R.set(16.8f, 4.4f, 20.0f, 19.6f); c.drawRoundRect(R, 1.4f, 1.4f, P);
-                break;
-            }
-            case YTM: {
-                // Concentric disc with play glyph (YouTube Music source icon)
-                stroke(1.8f);
-                c.drawCircle(12f, 12f, 9.2f, P);
-                c.drawCircle(12f, 12f, 5.6f, P);
-                fill();
-                p.moveTo(10.4f, 9.4f); p.lineTo(15.2f, 12f); p.lineTo(10.4f, 14.6f); p.close();
-                c.drawPath(p, P);
                 break;
             }
             case SLIDERS: {

@@ -176,14 +176,7 @@ final class NowPlaying extends FrameLayout {
         chip.setOnClickListener(v -> deviceMenu(v));
         content.addView(chip);
         audioBadge = new AudioBadge(m);
-        audioBadge.setOnClickListener(v -> {
-            if (Player.adPlaying && Player.ytm()) {
-                if (Player.adSkippable) YouTubeMusic.skipAd();
-                else Player.toast(R.string.ytm_ad_playing);
-                return;
-            }
-            audioInfoSheet(v);
-        });
+        audioBadge.setOnClickListener(v -> audioInfoSheet(v));
         audioBadge.setVisibility(GONE);
         content.addView(audioBadge);
 
@@ -325,7 +318,7 @@ final class NowPlaying extends FrameLayout {
         List<GlassMenu.Entry> e = new ArrayList<>();
         if (t.albumUri != null) e.add(new GlassMenu.Entry(c.getString(R.string.go_album), Icons.ALBUM, false, () -> main.openUri(t.albumUri, t.album)));
         if (t.artistUri != null) e.add(new GlassMenu.Entry(c.getString(R.string.go_artist), Icons.ARTIST, false, () -> main.openUri(t.artistUri, t.artist)));
-        if (!Player.local() && !Player.ytm()) {
+        if (!Player.local()) {
             e.add(new GlassMenu.Entry(c.getString(Player.liked ? R.string.unlike : R.string.like), Player.liked ? Icons.HEART_FILL : Icons.HEART, false, Player::toggleLike));
             e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         }
@@ -1346,9 +1339,8 @@ final class NowPlaying extends FrameLayout {
         star.setVisibility(Player.local() ? INVISIBLE : VISIBLE);
         if (!wide && mode > 0.01f) applyMode();
         if (Player.track != null) {
-            String adLbl = Player.adStatusText(getContext());
-            artist.setText(!adLbl.isEmpty() ? adLbl : Player.track.artist);
-            artist.setTextColor(!adLbl.isEmpty() ? 0xFFFFD56B : 0xB3FFFFFF);
+            artist.setText(Player.track.artist);
+            artist.setTextColor(0xB3FFFFFF);
             title.setSelected(true);
             artist.setSelected(true);
         }
@@ -1408,18 +1400,6 @@ final class NowPlaying extends FrameLayout {
             }
         }
         chipIcon.set(AudioInfo.deviceIcon(spec), false);
-        String adLbl = Player.adStatusText(getContext());
-        if (!adLbl.isEmpty()) {
-            boolean changed = !adLbl.equals(lastBadgeLabel) || lastBadgeTier != AudioInfo.TIER_GOLD;
-            lastBadgeLabel = adLbl;
-            lastBadgeTier = AudioInfo.TIER_GOLD;
-            if (changed) {
-                audioBadge.update(adLbl, AudioInfo.TIER_GOLD);
-                if (!GlassMenu.isSourceHidden(audioBadge)) audioBadge.setVisibility(VISIBLE);
-                content.requestLayout();
-            }
-            return;
-        }
         String fmt = spec.formatLine();
         String shortFmt = fmt.replace(" · ", " ").replace(" / ", "/").replace("USB Bit-Perfect", "USB BP");
         String label = "";
@@ -1803,25 +1783,6 @@ final class NowPlaying extends FrameLayout {
             }
             return;
         }
-        if (Player.ytm()) {
-            List<Player.Track> all = YouTubeMusic.fullQueue();
-            int curIdx = YouTubeMusic.currentIndex();
-            if (all.isEmpty()) {
-                queueList.addView(Ui.text(c, c.getString(R.string.queue_empty), 14, Ui.regular, 0x99FFFFFF));
-                return;
-            }
-            int from = Math.max(0, curIdx - 15);
-            int to = Math.min(all.size(), from + 60);
-            for (int i = from; i < to; i++) {
-                Player.Track tr = all.get(i);
-                final int absIdx = i;
-                boolean isCur = (i == curIdx);
-                View row = queueRow(c, tr.name, tr.artist, tr.artSmall != null ? tr.artSmall : tr.art, isCur);
-                tapToPlay(row, isCur, () -> { YouTubeMusic.jumpTo(absIdx); Spotify.MAIN.postDelayed(this::loadQueue, 80); });
-                queueList.addView(row);
-            }
-            return;
-        }
         // Spotify: render immediately from preserved Player.activeQueue if populated so upcoming tracks NEVER disappear on tap!
         if (!Player.activeQueue.isEmpty()) {
             boolean curInActive = false;
@@ -1918,17 +1879,15 @@ final class NowPlaying extends FrameLayout {
         if (t.albumUri != null) e.add(new GlassMenu.Entry(c.getString(R.string.go_album), Icons.ALBUM, false, () -> { close(); main.openUri(t.albumUri, t.album); }));
         if (t.artistUri != null && !t.artistUri.isEmpty()) {
             e.add(new GlassMenu.Entry(c.getString(R.string.go_artist), Icons.ARTIST, false, () -> { close(); main.openUri(t.artistUri, t.artist); }));
-        } else if (YouTubeMusic.isYtm(t) && t.artist != null && !t.artist.isEmpty() && !"YouTube Music".equals(t.artist)) {
-            e.add(new GlassMenu.Entry(c.getString(R.string.go_artist), Icons.ARTIST, false, () -> { close(); main.openYtmArtistByName(t.artist); }));
         }
-        if (!Player.local() && !Player.ytm()) {
+        if (!Player.local()) {
             e.add(new GlassMenu.Entry(c.getString(Player.liked ? R.string.unlike : R.string.like), Player.liked ? Icons.HEART_FILL : Icons.HEART, false, Player::toggleLike));
         }
-        if (!Player.local() && !Player.ytm() && t.uri != null && t.uri.startsWith("spotify:track:")) {
+        if (!Player.local() && t.uri != null && t.uri.startsWith("spotify:track:")) {
             e.add(new GlassMenu.Entry(c.getString(R.string.pl_add_track), Icons.QUEUE, false, () -> main.addToPlaylistDialog(t.uri)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.upl_add_track), Icons.LIST, false, () -> main.addToUnifiedPlaylistDialog(UnifiedPlaylist.Entry.fromTrack(t))));
-        if (!Player.local() && !Player.ytm()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
+        if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> setPanel(2)));
         e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
         if (panel == 1 && t.id != null) {
@@ -1953,17 +1912,12 @@ final class NowPlaying extends FrameLayout {
         if (t.artistUri != null && !t.artistUri.isEmpty()) {
             close();
             main.openUri(t.artistUri, t.artist);
-            return;
-        }
-        if (YouTubeMusic.isYtm(t) && t.artist != null && !t.artist.isEmpty() && !"YouTube Music".equals(t.artist)) {
-            close();
-            main.openYtmArtistByName(t.artist);
         }
     }
 
     /** Output-device chip opens the same glass sheet, growing out of the chip itself. */
     void deviceMenu(View v) {
-        if (Player.local() || Player.ytm()) { Player.toast(R.string.this_device); return; }
+        if (Player.local()) { Player.toast(R.string.this_device); return; }
         RectF a = anchorOf(v);
         Player.devices(new Spotify.Cb() {
             @Override public void ok(JSONObject o) {

@@ -334,9 +334,8 @@ final class LocalMusic {
     static void play(List<Player.Track> list, int idx, String sourceUri, String sourceTitle) {
         if (list.isEmpty()) return;
         UnifiedPlaylist.clearActive();
-        // switching from Spotify / YouTube Music: pause them so two engines never play together
-        if (!Player.local() && !Player.ytm() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
-        YouTubeMusic.stopForOther();
+        // switching from Spotify: pause it so two engines never play together
+        if (!Player.local() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
         Player.playingSourceUri = sourceUri;
         Player.playingSourceTitle = sourceTitle;
         Player.repeat = Spotify.prefs.getString("repeat", "off");
@@ -562,7 +561,7 @@ final class LocalMusic {
         private android.os.PowerManager.WakeLock wake;
 
         static void update(Context c) {
-            if (c == null || Player.track == null || !(isLocal(Player.track) || YouTubeMusic.isYtm(Player.track) || inApp())) return;
+            if (c == null || Player.track == null || !(isLocal(Player.track) || inApp())) return;
             Intent i = new Intent(c, PlaybackService.class);
             try {
                 if (running == null) c.startForegroundService(i); else running.post();
@@ -575,12 +574,12 @@ final class LocalMusic {
          * cannot hijack background media / hardware volume controls.
          */
         static void claimControl(Context c) {
-            if (c == null || Player.track == null || !(isLocal(Player.track) || YouTubeMusic.isYtm(Player.track) || inApp())) return;
+            if (c == null || Player.track == null || !(isLocal(Player.track) || inApp())) return;
             update(c);
             Spotify.MAIN.postDelayed(() -> {
                 PlaybackService s = running;
                 if (s == null || session == null || Player.track == null) return;
-                if (!(isLocal(Player.track) || YouTubeMusic.isYtm(Player.track) || inApp())) return;
+                if (!(isLocal(Player.track) || inApp())) return;
                 try {
                     session.setPlaybackToLocal(new AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -658,17 +657,15 @@ final class LocalMusic {
             if (t == null) return;
             Bitmap art = Img.cached(t.art);
             if (art == null && t.art != null) Img.load(t.art, b -> { if (b != null && Player.track == t) post(); });
-            holdWake(Player.playing && (inApp() || YouTubeMusic.isYtm(Player.track)));
+            holdWake(Player.playing && inApp());
             // keep local STREAM_MUSIC volume routing active when backgrounded during in-app Spotify playback
             session.setPlaybackToLocal(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
             if (!session.isActive()) session.setActive(true);
-            String adLbl = Player.adStatusText(this);
-            String artistLine = !adLbl.isEmpty() ? adLbl : t.artist;
             session.setMetadata(new MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, t.name)
-                    .putString(MediaMetadata.METADATA_KEY_ARTIST, artistLine)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, t.album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, t.duration)
                     .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build());
@@ -685,7 +682,7 @@ final class LocalMusic {
             Notification n = new Notification.Builder(this, CH)
                     .setSmallIcon(R.drawable.ic_stat_prism)
                     .setContentTitle(t.name)
-                    .setContentText(artistLine)
+                    .setContentText(t.artist)
                     .setLargeIcon(art)
                     .setContentIntent(open)
                     .setDeleteIntent(action("dismiss", 6))
@@ -739,9 +736,7 @@ final class LocalMusic {
         /** Stops the player sources too, so no control is left pointing at a dead player. */
         static void shutDown() {
             try { if (isLocal(Player.track)) { stopForOther(); Player.playing = false; } } catch (Exception ignored) {}
-            try { if (YouTubeMusic.isYtm(Player.track)) { YouTubeMusic.stopForOther(); Player.playing = false; } } catch (Exception ignored) {}
             if (SpotifyWeb.web != null && !uiOpen()) SpotifyWeb.stop();
-            if (YouTubeMusic.web != null && !uiOpen()) YouTubeMusic.stopWeb();
             stopNow();
         }
 

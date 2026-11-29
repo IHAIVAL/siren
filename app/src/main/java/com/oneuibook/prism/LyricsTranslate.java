@@ -36,7 +36,6 @@ import java.util.concurrent.TimeUnit;
  *  • device — Android's on-device translation (android.view.translation, Android 12+). Whether a phone has a
  *             translation service, and for which languages, depends on the phone; nothing leaves the device.
  *  • deepl / google / papago — the official APIs with the user's own key (stored encrypted, sent only to that service).
- * YouTube Music's in-app lyrics translation has no public API, so it isn't one of the engines.
  */
 final class LyricsTranslate {
     private LyricsTranslate() {}
