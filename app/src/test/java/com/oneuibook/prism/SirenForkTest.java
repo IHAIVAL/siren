@@ -19,6 +19,7 @@ import org.robolectric.shadows.ShadowToast;
 import java.time.Duration;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /** Siren fork changes (docs/PLAN.md, M1 onwards). */
 @RunWith(RobolectricTestRunner.class)
@@ -81,6 +82,151 @@ public class SirenForkTest {
         } finally {
             SearchSuggest.transport = old;
         }
+    }
+
+    private static ActivityController<MainActivity> launch(String qualifiers) {
+        RuntimeEnvironment.setQualifiers(qualifiers);
+        ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+        idle(600);
+        return c;
+    }
+
+    /** Every TextView text and content description under {@code v}, shown or not. */
+    private static String allText(android.view.View v) {
+        StringBuilder sb = new StringBuilder();
+        collectText(v, sb);
+        return sb.toString();
+    }
+
+    private static void collectText(android.view.View v, StringBuilder sb) {
+        if (v instanceof android.widget.TextView) sb.append(((android.widget.TextView) v).getText()).append('\n');
+        if (v.getContentDescription() != null) sb.append(v.getContentDescription()).append('\n');
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectText(g.getChildAt(i), sb);
+        }
+    }
+
+    private static void assertNoYtmText(String where, String text) {
+        assertTrue(where + " must not mention YouTube Music:\n" + text, !text.contains("YouTube Music"));
+        assertTrue(where + " must not mention YT Music:\n" + text, !text.contains("YT Music"));
+    }
+
+    /** YouTube Music was removed: a saved "ytm" source starts on on-device music. */
+    @Test public void savedYtmSourceStartsOnDeviceMusic() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        MainActivity.prefs(app).edit().putString("source", "ytm").commit();
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        assertEquals("local", MainActivity.prefs(app).getString("source", null));
+        assertEquals("local", MainActivity.source(a));
+        assertTrue(a.isLocalSource());
+        assertTrue(!a.isSpotifySource());
+        assertEquals(Icons.PRISM, a.sourceIcon());
+        c.pause().stop().destroy();
+    }
+
+    /** Source menu, Recap and Settings (with About) show no YouTube Music. */
+    @Test public void sourceMenuRecapAndSettingsHaveNoYtmText() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        MainActivity.prefs(app).edit().putString("source", "ytm").commit();
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        String local = a.getString(R.string.source_local);
+
+        a.onHeaderButton(Icons.QUEUE, a.header.pillInRoot()); idle(900);
+        GlassMenu gm = null;
+        for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof GlassMenu) gm = (GlassMenu) a.root.getChildAt(i);
+        assertTrue("source menu is shown", gm != null);
+        String menu = allText(gm);
+        assertTrue("source menu is open:\n" + menu, menu.contains("Spotify") && menu.contains(local));
+        assertNoYtmText("source menu", menu);
+        GlassMenu.dismissAny(a.root); idle(900);
+
+        a.push(new Pages.RecapPage(a, 0)); idle(600);
+        String recapSpotify = allText(a.currentPage());
+        assertTrue("Recap shows its source pills:\n" + recapSpotify,
+                recapSpotify.contains("Spotify") && recapSpotify.contains(a.getString(R.string.recap_local)));
+        assertNoYtmText("Recap (Spotify)", recapSpotify);
+        a.pop(); idle(400);
+        a.push(new Pages.RecapPage(a, true)); idle(600);
+        assertNoYtmText("Recap (on-device)", allText(a.currentPage()));
+        a.pop(); idle(400);
+
+        a.onTab(3, false); idle(700);
+        String settings = allText(a.currentPage());
+        assertTrue("Settings shows the account group:\n" + settings, settings.contains("Spotify"));
+        assertNoYtmText("Settings", settings);
+        Page[] subs = {new Settings.AccountPage(a), new Settings.PlaybackPage(a), new Settings.LyricsPage(a), new Settings.AboutPage(a)};
+        for (Page p : subs) {
+            a.push(p); idle(600);
+            String t = allText(a.currentPage());
+            assertNoYtmText(p.getClass().getSimpleName(), t);
+            if (p instanceof Settings.AboutPage)
+                assertTrue("About lists the music services:\n" + t, t.contains("Spotify · " + local));
+            a.pop(); idle(400);
+        }
+        c.pause().stop().destroy();
+    }
+
+    /** The tablet sidebar's library rows show no YouTube Music. */
+    @Test public void sidebarHasNoYtmText() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        MainActivity.prefs(app).edit().putString("source", "ytm").commit();
+        ActivityController<MainActivity> c = launch("w1280dp-h800dp-mdpi");
+        MainActivity a = c.get();
+        try {
+            a.openSidebar(false); idle(900);
+            Sidebar sb = null;
+            for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof Sidebar) sb = (Sidebar) a.root.getChildAt(i);
+            assertTrue("sidebar is open", sb != null && sb.getVisibility() == android.view.View.VISIBLE);
+            String t = allText(sb);
+            assertNoYtmText("sidebar", t);
+            assertTrue("sidebar lists the on-device library:\n" + t, t.contains(a.getString(R.string.recap_local)));
+        } finally {
+            a.closeSidebar(); idle(900);
+        }
+        c.pause().stop().destroy();
+    }
+
+    /** Shared playlists and Recap saved while YouTube Music existed load without its songs. */
+    @Test public void savedYtmDataIsSkipped() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        String json = "[{\"id\":\"upl_legacy\",\"name\":\"Mix\",\"desc\":\"\",\"tracks\":["
+                + "{\"source\":\"spotify\",\"id\":\"sp_1\",\"uri\":\"spotify:track:sp_1\",\"title\":\"Supernova\",\"artist\":\"aespa\"},"
+                + "{\"source\":\"ytm\",\"id\":\"ytm:dQw4w9WgXcQ\",\"uri\":\"ytm:track:dQw4w9WgXcQ\",\"title\":\"Old\",\"artist\":\"Someone\"},"
+                + "{\"source\":\"local\",\"id\":\"local:7\",\"uri\":\"content://media/external/audio/media/7\",\"title\":\"Ditto\",\"artist\":\"NewJeans\"}]}]";
+        java.nio.file.Files.write(new java.io.File(app.getFilesDir(), "unified_playlists_v1.json").toPath(),
+                json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        UnifiedPlaylist.resetCacheForTest();
+        UnifiedPlaylist.Playlist pl = UnifiedPlaylist.get(app, "upl_legacy");
+        org.junit.Assert.assertNotNull(pl);
+        assertEquals(2, pl.tracks.size());
+        assertEquals(UnifiedPlaylist.SRC_SPOTIFY, pl.tracks.get(0).source);
+        assertEquals(UnifiedPlaylist.SRC_LOCAL, pl.tracks.get(1).source);
+
+        java.util.List<Player.Track> plays = new java.util.ArrayList<>();
+        String[][] rows = {{"local:1", "content://media/external/audio/media/1", "Ditto"}, {"ytm:abc", "ytm:track:abc", "Old"}};
+        for (String[] r : rows) {
+            Player.Track t = new Player.Track();
+            t.id = r[0]; t.uri = r[1]; t.name = r[2]; t.artist = "A"; t.album = "B"; t.duration = 200_000L;
+            plays.add(t);
+        }
+        Recap.seedForTest(app, plays);
+        Recap.Summary s = Recap.localSummary(app, "all");
+        assertEquals(1, s.topTracks.size());
+        assertEquals("local:1", s.topTracks.get(0).id);
+
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        a.push(new Pages.UnifiedPlaylistDetailPage(a, "upl_legacy")); idle(600);
+        assertTrue(a.currentPage() instanceof Pages.UnifiedPlaylistDetailPage);
+        a.pop(); idle(400);
+        a.push(new Pages.RecapPage(a, true)); idle(600);
+        assertTrue(a.currentPage() instanceof Pages.RecapPage);
+        c.pause().stop().destroy();
+        UnifiedPlaylist.delete(app, "upl_legacy");
+        UnifiedPlaylist.resetCacheForTest();
     }
 
     @Test public void redirectUriUsesSirenScheme() {
