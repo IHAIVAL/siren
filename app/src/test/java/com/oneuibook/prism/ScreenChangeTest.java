@@ -515,7 +515,7 @@ public class ScreenChangeTest {
                 assertNoPlayerInset(n + " closed", a);
                 assertBuiltForPageWidth(n + " closed", list);
                 assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-                assertTrue(n + ": tabs in the top row again", a.dock.tabsInTopRow() || sidebar(a).getVisibility() == View.VISIBLE);
+                assertTrue(n + ": tabs in the top row again", a.dock.tabsInTopRow());
             } finally {
                 a.closeSidebar(); idle(500);
                 c.pause().stop().destroy();
@@ -647,6 +647,13 @@ public class ScreenChangeTest {
             assertTrue("unfolded landscape: sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
             assertEquals("at the new width", (int) Sidebar.widthFor(a.root.getWidth()), sidebar(a).getLayoutParams().width);
             shot(a, "m3_fold_sidebar_unfolded_land");
+            // (707dp and 823dp both give the narrowest sidebar, 232dp: a window whose sidebar is wider shows it follows)
+            int before = sidebar(a).getLayoutParams().width;
+            resize(c, "+w1100dp-h800dp");
+            int want = (int) Sidebar.widthFor(a.root.getWidth());
+            assertTrue("1100dp: a wider sidebar than before (" + want + " > " + before + ")", want > before);
+            assertTrue("1100dp: sidebar shown", sidebar(a).getVisibility() == View.VISIBLE);
+            assertEquals("1100dp: at the new width", want, sidebar(a).getLayoutParams().width);
         } finally {
             a.closeSidebar(); idle(700);
             c.pause().stop().destroy();
