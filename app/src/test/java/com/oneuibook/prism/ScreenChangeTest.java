@@ -1748,6 +1748,32 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * The phone player stops redrawing its moving background only on the cover page (the cover and its reflection cover
+     * it). On the lyrics and queue pages, where the cover is a thumbnail and the background shows, it keeps moving.
+     */
+    @Test public void phoneBackgroundMovesOnTheLyricsAndQueuePages() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            assertTrue("cover page: still", !animatesBackground(a));
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(1, panel(a));
+            assertTrue("lyrics page: moving background", animatesBackground(a));
+            ((View) field(a.np, "fromName")).performClick(); idle(900);
+            assertEquals(2, panel(a));
+            assertTrue("queue page: moving background", animatesBackground(a));
+            ((View) field(a.np, "fromName")).performClick(); idle(900);
+            assertEquals(0, panel(a));
+            assertTrue("back on the cover page: still again", !animatesBackground(a));
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A Spotify song (like / more shown) with a seeded cover, playing. */
     static Player.Track playSpotifySong(MainActivity a, String name) throws Exception {
         Player.Track t = new Player.Track();

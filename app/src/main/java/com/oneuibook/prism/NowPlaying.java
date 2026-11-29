@@ -565,11 +565,13 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * The moving background needs redrawing (~15 fps): not behind the full-bleed phone cover, and not in stage 3 at rest
-     * (its background is a flat colour). Otherwise its clock stands still ({@link #bgClockMs()}).
+     * The moving background needs redrawing (~15 fps): not behind the full-bleed phone cover on its cover page (the cover
+     * and its reflection fill it; the lyrics and queue pages show the background and keep it moving), and not in stage 3
+     * at rest (its background is a flat colour). Otherwise its clock stands still ({@link #bgClockMs()}).
      */
     private boolean animatesBackground() {
-        return !fullBleed && !stageAtRest();
+        if (fullBleed) return mode > 0.01f;
+        return !stageAtRest();
     }
     /** {@link #bgClockMs()} stood still since then (-1: running), and the total time it stood still before. */
     private long bgFreezeAt = -1, bgPaused;
