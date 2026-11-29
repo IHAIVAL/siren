@@ -118,6 +118,8 @@ final class NowPlaying extends FrameLayout {
     private float stripTop, dotsY0, dotsY1, dotsY;
     /** Full-bleed phone player: which page the cover area shows (cover / lyrics), tap a dot to turn to it. */
     private final PageDots dots;
+    /** Full-bleed phone player: the lyric line being sung, under the cover, before the lyrics page is opened. */
+    private final NowLine nowLine;
     /** A sideways swipe is turning the cover / lyrics page; {@link #mode} where it started. */
     private boolean paging;
     private float pageFrom;
@@ -285,6 +287,9 @@ final class NowPlaying extends FrameLayout {
         dots = new PageDots(m);
         dots.setVisibility(GONE);
         content.addView(dots);
+        nowLine = new NowLine(m);
+        nowLine.setOnClickListener(v -> setPanel(1));
+        content.addView(nowLine);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
         addBtn.setVisibility(GONE);
@@ -322,8 +327,17 @@ final class NowPlaying extends FrameLayout {
         Player.trackListeners.add(trackL);
     }
 
-    /** Looks up the lyrics of the playing song again for the current line on the cover page. */
-    private void reloadNowLine() {}
+    /** Looks up the lyrics of the playing song (again) for the current line on the cover page. */
+    private void reloadNowLine() {
+        Player.Track t = Player.track;
+        if (t == null || !Settings.pref(getContext(), "lyrics", true)) { nowLine.set(null); return; }
+        // (fetch shares the cache and the running lookups with prefetch: no extra request)
+        Lyrics.fetch(t, r -> {
+            Player.Track now = Player.track;
+            if (now == null || !java.util.Objects.equals(t.id, now.id)) return;
+            nowLine.set(r);
+        });
+    }
 
     // ---------------------------------------------------------------- cover reflection (setting "reflection")
     /** Smallest artwork (shorter side, px) Automatic mirrors, and the share of the cover's width on screen it must have. */
@@ -1054,6 +1068,7 @@ final class NowPlaying extends FrameLayout {
             exact(actionPill, W + 2, Ui.dp(64 + 28) + Ui.navInset);
             exact(fromArt, Ui.dp(40), Ui.dp(40));
             exact(dots, Ui.dp(44), Ui.dp(20));
+            exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
             int textW = Math.max(Ui.dp(40), W - Ui.dp(16 + 44 + 56 + 56 + 8) - Ui.dp(72));
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
@@ -1103,6 +1118,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : new View[]{shuffleBtn, repeatBtn, queueBtn}) v.setVisibility(fb ? GONE : VISIBLE);
             if (fb) vol.setVisibility(GONE);
             dots.setVisibility(fb && panel != 2 ? VISIBLE : GONE);
+            nowLine.sync();
             actionPill.sheet = fb;
             aodBtn.setVisibility(oneui ? VISIBLE : GONE);
             // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
@@ -1191,6 +1207,7 @@ final class NowPlaying extends FrameLayout {
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
             // (on the lyrics page they move down above the progress bar: applyMode)
             place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
+            place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             place(panelHost, 0, (int) panelRect.top);
         }
 
@@ -1530,6 +1547,8 @@ final class NowPlaying extends FrameLayout {
             panelHost.setTranslationX((1f - k) * content.getWidth() * 0.35f);
             dots.setProgress(k);
             dots.setTranslationY((dotsY1 - dotsY0) * k);
+            nowLine.setAlpha(Ui.clamp(1f - 2f * k, 0f, 1f));
+            nowLine.sync();
         } else {
             panelHost.setTranslationY((1f - k) * Ui.dpf(30));
         }
@@ -1956,7 +1975,7 @@ final class NowPlaying extends FrameLayout {
     private void onTrack() {
         Player.Track t = Player.track;
         if (t == null) return;
-        if (Settings.pref(getContext(), "lyrics", true)) Lyrics.prefetch(t);
+        reloadNowLine();
         crossfade(title, t.name);
         crossfade(artist, t.artist);
         infoTitle.setText(t.name);
@@ -2238,6 +2257,7 @@ final class NowPlaying extends FrameLayout {
             }
         }
         if (panel == 1) lyrics.setPosition(pos);
+        if (fullBleed && panel == 0) nowLine.setPosition(pos);
         if ((SystemClock.uptimeMillis() / 100) % 20 == 0) refreshAudioBadge();
     }
 
@@ -2436,6 +2456,7 @@ final class NowPlaying extends FrameLayout {
 
     private void updatePanelVisibility() {
         dots.setVisibility(fullBleed && panel != 2 ? VISIBLE : GONE);
+        nowLine.sync();
         panelHost.setVisibility(panel == 0 ? INVISIBLE : VISIBLE);
         lyrics.setVisibility(panel == 1 ? VISIBLE : GONE);
         queueScroll.setVisibility(panel == 2 ? VISIBLE : GONE);
@@ -3320,6 +3341,104 @@ final class NowPlaying extends FrameLayout {
                     }
                 }
             }
+        }
+    }
+
+    // ================================================================ live lyric line
+    /**
+     * The synced lyric line being sung, shown under the full-bleed phone cover until the lyrics page is opened. A new line
+     * rises in as the old one rises out and fades (240 ms); it redraws only then.
+     */
+    private final class NowLine extends View {
+        private Lyrics.Result res;
+        private int idx = -1;
+        /** The line shown now (null: none). */
+        String text;
+        private StaticLayout cur, old;
+        private float swapK = 1f;
+        private ValueAnimator swapAnim;
+        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private int laidW = -1;
+
+        NowLine(Context c) {
+            super(c);
+            tp.setTypeface(Ui.semibold);
+            tp.setTextSize(Ui.sp(17));
+            tp.setColor(0xFFFFFFFF);
+            tp.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
+            setVisibility(GONE);
+        }
+
+        void set(Lyrics.Result r) {
+            res = r != null && r.synced ? r : null;
+            idx = -1;
+            text = null;
+            cur = old = null;
+            if (swapAnim != null) swapAnim.cancel();
+            swapK = 1f;
+            if (res != null) setPosition(Player.position());
+            sync();
+            invalidate();
+        }
+
+        void setPosition(long rawPos) {
+            if (res == null) return;
+            Player.Track t = Player.track;
+            long off = t == null ? 0L : Lyrics.syncOffsetMs(getContext(), t.id);
+            int i = Lyrics.lineAt(res, Math.max(0L, rawPos + off));
+            if (i == idx) return;
+            idx = i;
+            String s = i < 0 ? null : res.lines.get(i).text.trim();
+            text = s == null || s.isEmpty() || "♪".equals(s) ? null : s;
+            old = cur;
+            cur = text == null ? null : layout(text);
+            sync();
+            if (swapAnim != null) swapAnim.cancel();
+            if (isShown() && old != null) {
+                swapK = 0f;
+                swapAnim = Ui.animate(0f, 1f, 240, Ui.EMPHASIZED, a -> { swapK = (float) a.getAnimatedValue(); invalidate(); });
+            } else {
+                swapK = 1f;
+            }
+            invalidate();
+        }
+
+        private StaticLayout layout(String s) {
+            int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
+            laidW = w;
+            return StaticLayout.Builder.obtain(s, 0, s.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
+        }
+
+        /** Shown on the cover page of the full-bleed phone player when there is a line to show. */
+        void sync() {
+            boolean show = fullBleed && text != null && panel != 2 && mode < 0.5f
+                    && Settings.pref(getContext(), "lyrics", true);
+            int v = show ? VISIBLE : GONE;
+            if (getVisibility() != v) setVisibility(v);
+        }
+
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            if (w != laidW && text != null) { cur = layout(text); old = null; }
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float h = getHeight(), rise = Ui.dpf(8);
+            if (old != null && swapK < 1f) {
+                c.save();
+                c.translate(0, h - old.getHeight() - rise * swapK);
+                tp.setAlpha((int) (255 * (1f - swapK)));
+                old.draw(c);
+                c.restore();
+            }
+            if (cur != null) {
+                c.save();
+                c.translate(0, h - cur.getHeight() + rise * (1f - swapK));
+                tp.setAlpha((int) (255 * swapK));
+                cur.draw(c);
+                c.restore();
+            }
+            tp.setAlpha(255);
         }
     }
 

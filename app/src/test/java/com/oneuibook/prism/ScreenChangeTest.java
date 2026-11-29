@@ -1903,4 +1903,107 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    @SuppressWarnings("unchecked")
+    static void cacheLyrics(String trackId, Lyrics.Result r) throws Exception {
+        Field cf = Lyrics.class.getDeclaredField("CACHE");
+        cf.setAccessible(true);
+        java.util.Map<String, Lyrics.Result> cache = (java.util.Map<String, Lyrics.Result>) cf.get(null);
+        synchronized (cache) { cache.put(trackId, r); }
+    }
+
+    @SuppressWarnings("unchecked")
+    static void noLyrics(String trackId) throws Exception {
+        Field mf = Lyrics.class.getDeclaredField("MISSING");
+        mf.setAccessible(true);
+        java.util.Map<String, Long> missing = (java.util.Map<String, Long>) mf.get(null);
+        synchronized (Lyrics.class) { missing.put(trackId, System.currentTimeMillis()); }
+    }
+
+    static Lyrics.Result lyricsOf(boolean synced, String... lines) {
+        Lyrics.Result r = new Lyrics.Result();
+        r.synced = synced;
+        for (int i = 0; i < lines.length; i++) r.lines.add(new Lyrics.Line(i * 5000L, lines[i]));
+        return r;
+    }
+
+    static void playTrack(Player.Track t, long progress) {
+        Player.track = t;
+        Player.playing = false;
+        Player.progress = progress;
+        Player.stamp = android.os.SystemClock.elapsedRealtime();
+        Player.notifyAll0();
+        for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+        idle(500);
+    }
+
+    static String nowLineText(MainActivity a) throws Exception {
+        View v = (View) field(a.np, "nowLine");
+        if (!v.isShown() || v.getAlpha() < 0.99f) return null;
+        Field tf = v.getClass().getDeclaredField("text");
+        tf.setAccessible(true);
+        return (String) tf.get(v);
+    }
+
+    /**
+     * Phone player, before the lyrics are opened: the line being sung shows under the cover, line by line with the song
+     * (and the song's own sync offset). Tapping it opens the lyrics. Nothing shows without synced lyrics, with online
+     * lyrics off, or on the lyrics page; a cleared lyrics cache reloads it.
+     */
+    @Test public void currentLyricLineShowsBeforeOpeningLyrics() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(1), t3 = LocalMusic.songs.get(2);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            cacheLyrics(t2.id, lyricsOf(false, "Plain words", "More plain words"));
+            noLyrics(t3.id);
+            playTrack(t1, 6000);
+            a.np.open(); idle(1000);
+            assertEquals("the line sung now", "Second line of the song", nowLineText(a));
+            shot(a, "redesign_phone_now_line");
+            Player.progress = 11_000; Player.stamp = android.os.SystemClock.elapsedRealtime();
+            idle(600);
+            assertEquals("the next line as the song goes on", "Third line of the song", nowLineText(a));
+            Lyrics.setSyncOffsetMs(a, t1.id, -2000);
+            Player.progress = 6_000; Player.stamp = android.os.SystemClock.elapsedRealtime();
+            idle(600);
+            assertEquals("the song's sync offset is honoured", "First line of the song", nowLineText(a));
+            Lyrics.setSyncOffsetMs(a, t1.id, 0);
+            idle(600);
+            assertEquals("Second line of the song", nowLineText(a));
+
+            ((View) field(a.np, "nowLine")).performClick(); idle(900);
+            assertEquals("tapping it opens the lyrics", 1, panel(a));
+            assertEquals("not on the lyrics page", null, nowLineText(a));
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(0, panel(a));
+            assertEquals("back on the cover page", "Second line of the song", nowLineText(a));
+
+            playTrack(t2, 6000);
+            assertEquals("unsynced lyrics: no line", null, nowLineText(a));
+            playTrack(t3, 6000);
+            assertEquals("no lyrics: no line", null, nowLineText(a));
+
+            playTrack(t1, 6000);
+            assertEquals("Second line of the song", nowLineText(a));
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            Lyrics.settingsChanged(); idle(400);
+            assertEquals("online lyrics off: no line", null, nowLineText(a));
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+
+            // Settings clears the lyrics cache: the line is looked up again (here it is back in the cache at once)
+            Lyrics.clearCache(a);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            idle(600);
+            assertEquals("reloaded after the cache was cleared", "Second line of the song", nowLineText(a));
+            assertTrue("still open", a.np.isOpen());
+        } finally {
+            Lyrics.setSyncOffsetMs(a, t1.id, 0);
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
 }
