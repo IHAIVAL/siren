@@ -2168,6 +2168,48 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * A new song whose lyrics are still being looked up shows no line: the previous song's lyrics are not read by the new
+     * song's clock (and cannot be tapped) until its own lookup answers.
+     */
+    @Test public void currentLyricLineClearsWhileTheNextSongsLyricsLoad() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(1);
+        Field pf = Lyrics.class.getDeclaredField("PENDING");
+        pf.setAccessible(true);
+        @SuppressWarnings("unchecked") java.util.Map<String, java.util.List<java.util.function.Consumer<Lyrics.Result>>> pending =
+                (java.util.Map<String, java.util.List<java.util.function.Consumer<Lyrics.Result>>>) pf.get(null);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playTrack(t1, 6000);
+            a.np.open(); idle(1000);
+            assertEquals("Second line of the song", nowLineText(a));
+            // the next song's lookup is still running (it never answers here)
+            pending.put(t2.id, new java.util.ArrayList<>());
+            playTrack(t2, 11_000);
+            idle(600);
+            assertEquals("no line from the previous song while the new one's lyrics load", null, nowLineText(a));
+            View line = (View) field(a.np, "nowLine");
+            Field tf = line.getClass().getDeclaredField("text");
+            tf.setAccessible(true);
+            assertEquals("nothing kept to show either", null, tf.get(line));
+            // its lookup answers: its own line
+            java.util.List<java.util.function.Consumer<Lyrics.Result>> cbs = pending.remove(t2.id);
+            Lyrics.Result r2 = lyricsOf(true, "Other song one", "Other song two", "Other song three");
+            cacheLyrics(t2.id, r2);
+            for (java.util.function.Consumer<Lyrics.Result> cb : cbs) cb.accept(r2);
+            idle(600);
+            assertEquals("the new song's own line", "Other song three", nowLineText(a));
+        } finally {
+            pending.remove(t2.id);
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** WCAG contrast ratio of two opaque colours. */
     static double contrast(int a, int b) {
         double la = lum(a), lb = lum(b);

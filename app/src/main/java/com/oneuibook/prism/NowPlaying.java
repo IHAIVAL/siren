@@ -341,11 +341,15 @@ final class NowPlaying extends FrameLayout {
     private void reloadNowLine() {
         Player.Track t = Player.track;
         if (t == null || !Settings.pref(getContext(), "lyrics", true)) { nowLine.set(null); return; }
+        // another song: drop the old one's lyrics now, not when the new lookup answers (it may take a while), so the old
+        // lines are never read by the new song's clock
+        if (!java.util.Objects.equals(t.id, nowLine.forId)) nowLine.set(null);
         // (fetch shares the cache and the running lookups with prefetch: no extra request)
         Lyrics.fetch(t, r -> {
             Player.Track now = Player.track;
             if (now == null || !java.util.Objects.equals(t.id, now.id)) return;
             nowLine.set(r);
+            nowLine.forId = t.id;
         });
     }
 
@@ -3636,6 +3640,8 @@ final class NowPlaying extends FrameLayout {
      */
     private final class NowLine extends View {
         private Lyrics.Result res;
+        /** The song {@link #res} belongs to (null: none yet). */
+        String forId;
         private int idx = -1;
         /** The line shown now (null: none). */
         String text;
@@ -3655,6 +3661,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         void set(Lyrics.Result r) {
+            forId = null;
             res = r != null && r.synced ? r : null;
             idx = -1;
             text = null;
