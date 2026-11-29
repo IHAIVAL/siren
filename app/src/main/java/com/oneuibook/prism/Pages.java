@@ -3556,7 +3556,7 @@ final class Pages {
                 if (instant.size() >= 5) break;
             }
             renderSuggestions(instant);
-            YouTubeMusic.fetchSuggestions(q, remote -> {
+            SearchSuggest.fetch(q, remote -> {
                 if (my != sugReq || !q.equals(pending) || q.equals(committed)) return;
                 List<String> merged = new ArrayList<>(instant);
                 for (String r : remote) {

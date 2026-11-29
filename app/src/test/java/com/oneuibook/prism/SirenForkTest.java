@@ -62,6 +62,27 @@ public class SirenForkTest {
         }
     }
 
+    /** Search suggestions no longer go through YouTube Music: own class, canned transport. */
+    @Test public void searchSuggestionsWork() {
+        assertEquals(java.util.Arrays.asList("vaundy", "vaundy tokyo flash"),
+                SearchSuggest.parse("[\"vau\",[\"vaundy\",\" \",\"vaundy\",\"vaundy tokyo flash\"]]"));
+        kotlin.jvm.functions.Function1<? super String, String> old = SearchSuggest.transport;
+        final String[] asked = new String[1];
+        SearchSuggest.transport = url -> { asked[0] = url; return "[\"zer\",[\"zero vaundy\",\"zero\"]]"; };
+        try {
+            final java.util.List<String> got = new java.util.ArrayList<>();
+            SearchSuggest.fetch(" zer ", got::addAll);
+            for (int i = 0; i < 200 && got.isEmpty(); i++) {
+                try { Thread.sleep(10); } catch (InterruptedException ignored) {}
+                idle(16);
+            }
+            assertEquals(java.util.Arrays.asList("zero vaundy", "zero"), got);
+            org.junit.Assert.assertTrue(asked[0], asked[0].startsWith("https://suggestqueries.google.com/") && asked[0].endsWith("&q=zer"));
+        } finally {
+            SearchSuggest.transport = old;
+        }
+    }
+
     @Test public void redirectUriUsesSirenScheme() {
         assertEquals("sirenmusic://callback", Spotify.REDIRECT);
     }
