@@ -272,6 +272,55 @@ Cider의 코드·아이콘·이미지는 쓰지 않고 Siren의 `Icons`·`Glass`
 - [ ] 플레이어를 연 채 가만히 둔 상태에서 `adb shell dumpsys gfxinfo <패키지>`: 폰 표지 화면과 ③ 작은 카드에서 프레임 수가 계속 늘지 않는지
 - [ ] Android 12 기기가 있으면 같은 확인(셰이더 없는 경로)
 
+#### 플레이어 디자인 변경 리뷰 수정 (2026-11-30)
+
+리뷰에서 확인된 문제를 고침. 테스트를 먼저 쓰고 옛 코드에서 실패를 확인한 뒤 고침(테스트만 바꾼 커밋은 일부러 망가뜨려 실패하는지 확인). 수정마다 커밋 하나.
+
+- `cae0c81` 반사 "자동" 기준: 표지의 짧은 변이 화면 표지 폭 px의 0.45배 이상이어야 해서, 393dp(3배) 폰의 480px 기기 음악 표지와
+  1440px 폭 폰의 640px Spotify 표지(전부)에 반사가 없었음 → 원본 그림 기준 300px 이상(반사는 32px로 줄여 흐리므로 화면 밀도와 무관).
+  `reflectionOn`에서 화면 폭 인자를 뺌. 이에 따라 같은 브랜치의 `reflectionFollowsSettingBatterySaverAndArtSize` 단언
+  "auto: off for 480px art (less than 0.45 of 1179px)"를 "auto: 480px art"(켜짐)로 바꾸고 393dp 480px·1440px 폭 640px 열린 플레이어 검사 추가.
+- `53d0c2f` 반사 길이: 표지 아래 약 90dp에서 사라져 점·제목·조작부가 그냥 배경 위에 있었음 → 진행 막대까지 그리고, 점 높이까지 진하게, 제목을 지나 smoothstep으로 사라짐.
+  점 위치가 비트맵 캐시 키에 들어감(여전히 표지·배치마다 한 번). 테스트 `reflectionReachesTheTitleRow`(393·369dp: 점 옆 불투명도 ≥ 0.6, 제목 옆 ≥ 0.3, 재생 버튼 0).
+- `bb46179` 일시정지: "일시정지 시 축소"(기본 켬)로 꽉 찬 표지가 둥근 카드로 돌아갔음 → 꽉 찬 폰 표지는 축소하지 않고 모서리도 각진 채. 다른 배치는 그대로 축소.
+  테스트 `pausedPhoneCoverStaysEdgeToEdge`(One UI 폰은 여전히 축소).
+- `f40ce2a` 출력 칩: 진행 막대 아래 흰 알약 → 꽉 찬 폰 플레이어에서는 아이콘·글자만(반투명 흰색, `GlassChip.flat`). 이름 표시·기기 메뉴는 그대로(기존 출력 이름 테스트 유지). 테스트 `phoneOutputNameIsAPlainLabel`.
+- `63ddbba` ③ 흐려짐 테스트가 실패할 수 없었음(오른쪽 빨강이 이미 대비 4.5:1이라 흐리지 않아도 통과) → 오른쪽을 연노랑으로, 왼쪽·위·아래 가장자리가 그대로인지도 검사.
+- `2f16600` ③ 707dp 이음매: 창 절반이 927.5px라 표지 마지막 열이 반만 지워져 세로 선이 보임 → 흐림이 가장자리 1px 앞에서 0이 되고 픽셀 단위로 넘어서 그림.
+- `b73a408` ③ 흐려짐 폭: 표지의 38%, 두 점 직선 그라데이션이라 시작선이 보임 → 마지막 25%만, smoothstep 9단계.
+- `897ef27` 곡이 바뀌면 지금 가사 줄을 바로 지움(새 곡 가사를 찾는 동안 이전 곡 가사를 새 곡 시간으로 읽던 문제). 테스트 `currentLyricLineClearsWhileTheNextSongsLyricsLoad`.
+- `0b0a613` 넘기는 애니메이션(520ms) 도중 시작한 스와이프가 애니메이션과 싸움 → 넘기기 시작 때 취소. 테스트 `swipeTakesOverAPageTurn`
+  (Robolectric은 520ms를 첫 프레임에 끝내므로 첫 프레임 전에 스와이프).
+- `53e6856` 표지 화면에서 오른쪽 스와이프(왼쪽에 페이지 없음)가 동작 내내 가사 칸으로 바꾸고 가사 버튼을 깜빡임 → 무시. 테스트 `rightwardSwipeOnTheCoverPageDoesNothing`.
+- `ac51e1c` 가사 화면에서 표지로 되돌아 넘길 때 예전 줄이 보임 → 가사 화면에서도 지금 줄을 따라감(줄이 바뀔 때만 배치). 테스트 `currentLyricLineIsCurrentWhenSwipingBack`.
+- `237272d` 페이지 점: TalkBack 두 번 탭(ACTION_CLICK)으로 아무 일도 없었음 → 클릭 리스너(손가락은 닿은 점, 위치 없는 클릭은 다른 페이지). 테스트 `pageDotsTurnThePageForTalkBack`.
+- `6cd8995` 배경 오로라가 가사·대기열 화면에서도 멈춰 있었음(위 설명은 "표지 화면"만이었음) → 표지 화면(mode 0)에서만 멈춤. 테스트 `phoneBackgroundMovesOnTheLyricsAndQueuePages`.
+- `60818c1` ③ 배경색 캐시가 그림만 키로 써서 접기·펴기·회전 뒤 다른 잘림 모양의 색이 남음 → 칸 모양도 키에. 테스트 `stageColourFollowsTheCropAfterAWindowChange`(707 → 900×600dp).
+- `5121357` "재생 중": Spotify 목록은 누른 곡 제목, 기기 음악은 누른 곡의 앨범 + 목록 길이, Spotify 앨범·플레이리스트 화면(`playContext`)은 이전 출처 이름이 남았음
+  → `MainActivity.playList(items, idx, ctx, ctxTitle, ctxCount)`와 `Player.setSource`. 앨범·아티스트·플레이리스트 화면과 좋아요 표시한 곡은 자기 이름(곡 수는
+  앨범 `total_tracks`·플레이리스트 `tracks.total`·기기 목록 길이, 좋아요는 모름), 이름 없는 목록(검색 결과, 곡 하나)은 곡의 앨범과 앨범 곡 수(기기 음악은 숫자 없음).
+  테스트 `playingFromNamesTheListNotTheSong`.
+- `82aa851` 지금 가사 줄을 TalkBack이 읽음(설명 = 그 줄, 클릭 동작 이름 "가사"). 테스트 `currentLyricLineReadsOutForTalkBack`.
+- `26f755e` ③ 카드: 접근성 이름이 항상 "재생 버튼 보기" → 상태에 따라 보기/숨기기(새 문자열 `np_hide_controls` 세 언어)와 그대로 동작, TalkBack 터치 탐색 중에는
+  카드 자체를 알리지 않음(안의 글자·버튼은 그대로), 4초 숨김은 접근성 "반응 시간" 설정(`getRecommendedTimeoutMillis`)을 따름. 테스트 `infoStageCardSpeaksItsState`.
+- `16e74ba` 폰 배치 테스트(`assertBleedLayout`)에 배치 순서 검사: 표지 가장자리까지·각진 모서리, 점 → 제목/아티스트 왼쪽·☆/… 오른쪽 → 가는 진행 막대·양끝 시간 → 가운데 재생 줄 → 아래 막대.
+- `292d5d9` ③ 작은 카드의 음질 배지 테스트 `infoStageCompactCardHoldsTheQualityBadge`(24bit/96kHz, 두 스타일·두 크기). 현재 코드로 통과(지키는 테스트).
+- `d7fe24b` "재생 버튼 둥근 배경 없음" 검사가 옛 코드에서도 늘 참이었음 → 버튼 안쪽 가장자리와 바깥 픽셀 비교, 글리프 크기 검사 추가.
+
+- `956dc04` 새 테스트 `currentLyricLineClearsWhileTheNextSongsLyricsLoad`가 전체 실행에서만 실패(앞 테스트가 두 번째 곡의 가사를 정적 캐시에 남김) → 다른 테스트가 쓰지 않는 곡으로.
+
+스크린샷(새로): `redesign_phone_reflection_reach`, `redesign_phone_paused`, `redesign_phone_output_label`, `redesign_stage3_badge_prism/_oneui`. 기존 `redesign_*`도 모두 다시 찍음.
+테스트: `PrismUiTest` 17, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 44(이전 30 + 새 14) — **72개 모두 통과, 실패 0**
+(환경 차이 0 / 원본에도 있던 실패 0 / 내 변경 0). `assembleRelease`(lint vital 포함) 통과.
+
+리뷰 지적 중 고치지 않은 것: 없음(전부 확인됨). 같은 지적의 중복(1440px 반사 2건, 페이지 점 TalkBack 2건, 배경 멈춤 2건)은 한 커밋으로 고침.
+남은 제안(지적 밖, 고치지 않음): 아래 막대의 가사 버튼(`lyricsBtn`)에 접근성 이름이 없음(추가·기기 버튼은 있음).
+
+[실기기] 추가 확인:
+- [ ] 반사가 점·제목 뒤까지 보이고 진행 막대에서 사라지는지, 밝은 표지에서 제목 글자가 읽히는지
+- [ ] 일시정지해도 폰 표지가 꽉 찬 채인지, ③ 707dp에서 표지 오른쪽 끝 세로 선이 없는지
+- [ ] Spotify 플레이리스트·앨범·검색 결과에서 틀었을 때 "재생 중" 이름과 곡 수
+
 ## M1 작업 현황 (2026-11-29)
 
 | # | 작업 | 상태 |
