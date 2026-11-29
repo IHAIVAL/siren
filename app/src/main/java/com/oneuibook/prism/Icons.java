@@ -20,7 +20,7 @@ final class Icons {
             REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49, AOD = 50,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
             VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66,
-            LAYOUT_SIDE = 67, LAYOUT_FULL = 68, LAYOUT_INFO = 69;
+            LAYOUT_SIDE = 67, LAYOUT_FULL = 68, LAYOUT_INFO = 69, PLUS = 70;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -414,6 +414,13 @@ final class Icons {
                 stroke(2.2f);
                 c.drawLine(6f, 6f, 18f, 18f, P);
                 c.drawLine(18f, 6f, 6f, 18f, P);
+                break;
+            }
+            case PLUS: {
+                // two round-capped strokes, like CLOSE without the turn
+                stroke(2.2f);
+                c.drawLine(12f, 4.5f, 12f, 19.5f, P);
+                c.drawLine(4.5f, 12f, 19.5f, 12f, P);
                 break;
             }
             case HEADPHONES: {
