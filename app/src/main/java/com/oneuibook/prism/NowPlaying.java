@@ -426,14 +426,16 @@ final class NowPlaying extends FrameLayout {
 
     /**
      * The reflection for the cover on screen: the bottom 60% of the cover (centre-cropped to the slot's shape), blurred
-     * by shrinking and growing it with filtering (like {@link #soft()}), flipped, faded out downwards and darkened a
-     * little, plus a short unflipped band on top that melts into the cover's bottom edge. About 160x110px. Built only
+     * by shrinking and growing it with filtering (like {@link #soft()}), flipped, faded out downwards (drawn down to the
+     * progress bar) and darkened a little, plus a short unflipped band on top that melts into the cover's bottom edge. About 160x110px. Built only
      * when the cover or the slot's shape changes, never per frame.
      */
     private Bitmap reflect() {
         Bitmap src = artBmp;
         if (src == null || src.isRecycled() || artBig.width() <= 0 || artBig.height() <= 0) return null;
-        int key = Math.round(artBig.height() / artBig.width() * 100f);
+        // the fade starts at the page dots, so the key holds where they are in the mirror as well as the slot's shape
+        float hold = mirrorHold();
+        int key = Math.round(artBig.height() / artBig.width() * 100f) * 100 + Math.round(hold * 50f);
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         float aspect = artBig.width() / artBig.height();
         int bw = src.getWidth(), bh = src.getHeight();
@@ -462,7 +464,8 @@ final class NowPlaying extends FrameLayout {
         c.scale(1f, -1f);
         c.drawBitmap(blur, 0, 0, p);
         c.restore();
-        // alpha: the seam fades in (smoothstep), the mirror fades out ((1 - t)^1.6), baked in once
+        // alpha: the seam fades in (smoothstep); the mirror stays strong down to the page dots, then fades out smoothly
+        // (smoothstep) past the title to nothing at the progress bar; baked in once
         int n = 10;
         int[] cols = new int[n + 3];
         float[] pos = new float[n + 3];
@@ -472,7 +475,8 @@ final class NowPlaying extends FrameLayout {
         cols[2] = Ui.alpha(0xFF000000, 0.9f); pos[2] = seam / total;
         for (int i = 1; i <= n; i++) {
             float t = i / (float) n;
-            cols[2 + i] = Ui.alpha(0xFF000000, (float) Math.pow(1f - t, 1.6f) * 0.9f);
+            float u = Ui.clamp((t - hold) / (1f - hold), 0f, 1f);
+            cols[2 + i] = Ui.alpha(0xFF000000, (1f - u * u * (3f - 2f * u)) * 0.9f);
             pos[2 + i] = (seam + mh * t) / total;
         }
         p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
@@ -481,7 +485,7 @@ final class NowPlaying extends FrameLayout {
         // a little darker than the cover, so it reads as a reflection and the controls over it stay legible
         p.setShader(null);
         p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-        p.setColor(0x33000000);
+        p.setColor(0x26000000);
         c.drawRect(0, 0, 160, total, p);
         // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
         boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
@@ -495,6 +499,17 @@ final class NowPlaying extends FrameLayout {
         return out;
     }
 
+    /** Height of the mirror under the cover in the layout's slots: from the cover's bottom down to the progress bar. */
+    private float mirrorSlotH() {
+        return Math.max(artBig.height() * 0.3f, seekY + Ui.dpf(8) - artBig.bottom);
+    }
+
+    /** Share of the mirror's height above the page dots: it stays at full strength down to there, then fades out. */
+    private float mirrorHold() {
+        float mh = mirrorSlotH();
+        return mh <= 0 ? 0.45f : Ui.clamp((dotsY0 - artBig.bottom) / mh, 0.2f, 0.8f);
+    }
+
     /** Full-bleed phone cover: its reflection under it, and the scrims that keep the status bar and controls legible. */
     private void drawReflection(Canvas c, float bgMix) {
         float k = (1f - mode) * bgMix;
@@ -503,7 +518,9 @@ final class NowPlaying extends FrameLayout {
         if (reflA > 0.01f) {
             // build only while it is wanted; a fading-out one keeps the bitmap it has
             Bitmap rb = reflTarget > 0.5f ? reflect() : reflBmp;
-            float mirrorH = Math.min(H - art.bottom, art.height() * 0.75f);
+            // down to the progress bar (in the layout's slots, scaled with the cover while it morphs)
+            float slotK = artBig.height() > 0 ? art.height() / artBig.height() : 1f;
+            float mirrorH = Math.min(H - art.bottom, mirrorSlotH() * slotK);
             if (rb != null && mirrorH > 1f) {
                 float a = reflA * k;
                 if (prevRefl != null && swap < 1f) {

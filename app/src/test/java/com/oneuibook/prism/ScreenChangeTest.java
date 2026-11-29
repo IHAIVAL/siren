@@ -1328,6 +1328,8 @@ public class ScreenChangeTest {
         return b;
     }
 
+    static int bright(int c) { return (((c >> 16) & 0xFF) + ((c >> 8) & 0xFF) + (c & 0xFF)) / 3; }
+
     static boolean greenDominant(int c) {
         int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
         return g > r + 40 && g > b + 40;
@@ -1616,6 +1618,55 @@ public class ScreenChangeTest {
         } finally {
             t.pause().stop().destroy();
         }
+    }
+
+    /**
+     * The phone reflection (like the reference) stays visible behind the page dots and the title row and fades out only
+     * towards the progress bar: the mirror is drawn down to the progress bar, and its opacity is at least 0.6 beside the
+     * page dots and 0.3 beside the title, and nothing by the transport.
+     */
+    @Test public void reflectionReachesTheTitleRow() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+                a.np.reflectionChanged();
+                seedBitmap(LocalMusic.songs.get(0), banded(640, 0xFFB0207F, 0xFF16C60C));
+                playFirstSong(a);
+                Player.playing = true;
+                Player.stamp = android.os.SystemClock.elapsedRealtime();
+                Player.notifyAll0();
+                a.np.open(); idle(1000);
+                npFrame(a).recycle();
+                android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp");
+                android.graphics.RectF dst = new android.graphics.RectF((android.graphics.RectF) field(a.np, "reflDst"));
+                View dots = (View) field(a.np, "dots"), title = (View) field(a.np, "title"), seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
+                float reflA = (float) field(a.np, "reflA");
+                assertEquals(n + ": shown", 1f, reflA, 0.001f);
+                assertTrue(n + ": drawn down to the progress bar (" + dst + ", bar at " + seek.getTop() + ")",
+                        dst.bottom >= seek.getTop() && dst.bottom <= seek.getBottom() + Ui.dp(24));
+                float atDots = mirrorAlpha(rb, dst, (dots.getTop() + dots.getBottom()) / 2f);
+                float atTitle = mirrorAlpha(rb, dst, (title.getTop() + title.getBottom()) / 2f);
+                float atPlay = mirrorAlpha(rb, dst, (play.getTop() + play.getBottom()) / 2f);
+                assertTrue(n + ": strong beside the page dots (" + atDots + ")", atDots >= 0.6f);
+                assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle >= 0.3f);
+                assertTrue(n + ": gone by the transport (" + atPlay + ")", atPlay <= 0.02f);
+                if (n.equals("w393dp")) shot(a, "redesign_phone_reflection_reach");
+                a.np.close(); idle(800);
+            } finally {
+                MainActivity.prefs(a).edit().remove("reflection").commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /** Opacity of the reflection bitmap {@code b}, drawn into {@code dst}, at height {@code y} (0 outside it). */
+    static float mirrorAlpha(android.graphics.Bitmap b, android.graphics.RectF dst, float y) {
+        if (y < dst.top || y >= dst.bottom) return 0f;
+        int row = Math.min(b.getHeight() - 1, (int) ((y - dst.top) / dst.height() * b.getHeight()));
+        return ((b.getPixel(b.getWidth() / 2, row) >>> 24) & 0xFF) / 255f;
     }
 
     /** A Spotify song (like / more shown) with a seeded cover, playing. */
