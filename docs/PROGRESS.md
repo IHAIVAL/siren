@@ -6,13 +6,13 @@
 
 - 단계: **M0 진행 중.** 빌드가 필요 없는 작업은 끝났고, 빌드·테스트·실기기 확인은 Windows 로컬 세션에서 해야 합니다.
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
-- `main` 병합: 아직 안 함(아래 "결정 필요" 참고).
+- 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 따라서 작업 브랜치는 `main`에서 바로 이어지고, M0 확인 뒤 일반 병합(fast-forward)하면 됩니다.
 
 ## M0 작업 현황
 
 | # | 작업 | 상태 |
 | --- | --- | --- |
-| 1 | 포크, 클론, `upstream`, 태그 `fork-base` | 저장소 `IHAIVAL/Siren`은 이미 있음(GitHub 포크가 아닌 독립 저장소, 아래 참고). `upstream` 원격 추가, `fork-base` 태그 생성·push |
+| 1 | 포크, 클론, `upstream`, 태그 `fork-base` | 저장소 `IHAIVAL/Siren`은 이미 있음(GitHub 포크가 아닌 독립 저장소, 아래 참고). `upstream` 원격 추가(로컬), `fork-base` 태그는 로컬에만 생성. **클라우드에서 태그 push가 403으로 거부됨** → 로컬에서 `git tag fork-base 2cde1c7 && git push origin fork-base` |
 | 2 | `fork-base`에서 브랜치 | 완료. 원본 `main`은 `2cde1c7` 그대로(앞선 커밋 없음) |
 | 3 | 래퍼, `settings.gradle.kts`, `app/build.gradle.kts` | 작성 완료, **빌드 미검증** |
 | 4 | 매니페스트 → Gradle 이동 | 작성 완료, **빌드 미검증** |
@@ -74,7 +74,7 @@
 
 ## 결정 필요
 
-- **포크 `main` 처리**: 지금 `main`에는 원본과 관계없는 `Initial commit`만 있습니다. M0 병합 때 (a) `main`을 `fork-base` 기반 이력으로 바꾸기(강제 push, 기존 README 2줄 커밋은 사라짐) 또는 (b) `--allow-unrelated-histories`로 병합해 두 이력을 모두 남기기 중에서 고릅니다. 추천은 (a)로, 원본 이력이 그대로 이어져 나중에 upstream 변경을 가져오기 쉽습니다.
+- 원격 `main`이 `2cde1c7`로 바뀐 것이 사용자의 의도인지 확인. 의도가 맞다면 지시서 M0-2의 "포크 `main`을 `fork-base`로 맞출지"는 이미 결정된 것으로 봅니다.
 
 ## 결정 기록
 
