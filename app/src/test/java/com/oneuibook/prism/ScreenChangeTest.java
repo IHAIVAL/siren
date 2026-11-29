@@ -2203,10 +2203,13 @@ public class ScreenChangeTest {
             assertTrue(Integer.toHexString(white) + " cover: white text on the stage colour " + Integer.toHexString(col) + " (" + contrast(0xFFFFFFFF, col) + ")",
                     contrast(0xFFFFFFFF, col) >= 4.5);
         }
+        // (a light yellow right edge: the stage colour is a darkened yellow, so an unfaded edge would not pass for it)
+        int yellow = 0xFFFDE047;
         android.graphics.Bitmap split = solid(480, 480, 0xFF1D4ED8);
-        new android.graphics.Canvas(split).drawRect(288, 0, 480, 480, paint(0xFFDC2626));
+        new android.graphics.Canvas(split).drawRect(288, 0, 480, 480, paint(yellow));
         int sc = stageColorFor(split, 0.8f);
-        assertTrue("taken from the cover's right edge: red (" + Integer.toHexString(sc) + ")", ((sc >> 16) & 0xFF) > (sc & 0xFF) + 30);
+        assertTrue("taken from the cover's right edge: yellow (" + Integer.toHexString(sc) + ")", isYellowish(sc));
+        assertTrue("darkened for white text (" + Integer.toHexString(sc) + ")", !near(sc, yellow, 60));
         for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
@@ -2232,11 +2235,18 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the right half is the stage colour " + Integer.toHexString(stage) + " (" + Integer.toHexString(p1) + ", " + Integer.toHexString(p2) + ")",
                         near(p1, stage, 6) && near(p2, stage, 6));
                 assertTrue(n + ": white text reads on it", contrast(0xFFFFFFFF, stage | 0xFF000000) >= 4.5);
-                assertTrue(n + ": red, from the cover's right edge", ((stage >> 16) & 0xFF) > (stage & 0xFF) + 30);
+                assertTrue(n + ": yellow, from the cover's right edge", isYellowish(stage));
                 int sharp = f1.getPixel(W / 4, H / 2);
                 assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
                 int edge = f1.getPixel(W / 2 - 2, H / 2);
-                assertTrue(n + ": the cover melts into the stage colour at its right edge (" + Integer.toHexString(edge) + ")", near(edge, stage, 40));
+                assertTrue(n + ": the cover melts into the stage colour at its right edge (" + Integer.toHexString(edge) + ")",
+                        near(edge, stage, 40) && !near(edge, yellow, 60));
+                // only the right edge fades: the left, top and bottom edges are the cover as it is
+                int[][] edges = {{1, H / 2}, {W / 4, Ui.statusInset + 1}, {W / 4, H - 2}};
+                for (int[] e : edges) {
+                    int px = f1.getPixel(e[0], e[1]);
+                    assertTrue(n + ": not faded at " + e[0] + "," + e[1] + " (" + Integer.toHexString(px) + ")", near(px, 0xFF1D4ED8, 16));
+                }
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
                 assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
@@ -2247,6 +2257,12 @@ public class ScreenChangeTest {
                 c.pause().stop().destroy();
             }
         }
+    }
+
+    /** Red and green well above blue (a yellow, light or dark). */
+    static boolean isYellowish(int c) {
+        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+        return r > b + 20 && g > b + 20;
     }
 
     static boolean shown(MainActivity a, String f) throws Exception {
