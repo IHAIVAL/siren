@@ -2421,7 +2421,7 @@ public class ScreenChangeTest {
     @Test public void currentLyricLineClearsWhileTheNextSongsLyricsLoad() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
-        Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(1);
+        Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(7);   // (a song no other test has lyrics for)
         Field pf = Lyrics.class.getDeclaredField("PENDING");
         pf.setAccessible(true);
         @SuppressWarnings("unchecked") java.util.Map<String, java.util.List<java.util.function.Consumer<Lyrics.Result>>> pending =
@@ -2434,6 +2434,10 @@ public class ScreenChangeTest {
             a.np.open(); idle(1000);
             assertEquals("Second line of the song", nowLineText(a));
             // the next song's lookup is still running (it never answers here)
+            Field cf = Lyrics.class.getDeclaredField("CACHE");
+            cf.setAccessible(true);
+            @SuppressWarnings("unchecked") java.util.Map<String, Lyrics.Result> cache = (java.util.Map<String, Lyrics.Result>) cf.get(null);
+            synchronized (cache) { cache.remove(t2.id); }
             pending.put(t2.id, new java.util.ArrayList<>());
             playTrack(t2, 11_000);
             idle(600);
@@ -2444,6 +2448,7 @@ public class ScreenChangeTest {
             assertEquals("nothing kept to show either", null, tf.get(line));
             // its lookup answers: its own line
             java.util.List<java.util.function.Consumer<Lyrics.Result>> cbs = pending.remove(t2.id);
+            assertTrue("the player waits for that lookup", cbs != null && !cbs.isEmpty());
             Lyrics.Result r2 = lyricsOf(true, "Other song one", "Other song two", "Other song three");
             cacheLyrics(t2.id, r2);
             for (java.util.function.Consumer<Lyrics.Result> cb : cbs) cb.accept(r2);
