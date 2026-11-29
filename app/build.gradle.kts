@@ -3,12 +3,12 @@ plugins {
 }
 
 android {
-    // Source package stays com.oneuibook.prism (see docs/PLAN.md, M1-1).
+    // Source package (namespace) stays com.oneuibook.prism so upstream changes merge easily; the app id is our own.
     namespace = "com.oneuibook.prism"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.oneuibook.prism"
+        applicationId = "io.github.ihaival.siren"
         minSdk = 31
         targetSdk = 35
         versionCode = 254
