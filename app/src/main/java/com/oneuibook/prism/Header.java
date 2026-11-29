@@ -225,20 +225,28 @@ final class Header extends View {
             boolean tabsHere = onTablet && !(getContext() instanceof MainActivity && ((MainActivity) getContext()).dock != null
                     && !((MainActivity) getContext()).dock.tabsInTopRow());
             float rightBound = pill.isEmpty() ? w - Ui.dpf(16) : pill.left - Ui.dpf(12);
-            if (tabsHere) {
+            Dock dock = getContext() instanceof MainActivity ? ((MainActivity) getContext()).dock : null;
+            boolean atTabs = tabsHere && dock != null && !dock.pill.isEmpty();
+            if (atTabs) {
+                // left of the tab pill where the dock put it (beside the player's side panel it is pushed to the left)
+                rightBound = Math.min(rightBound, dock.pill.left + dock.getX() - getX() - Ui.dpf(10));
+            } else if (tabsHere) {
                 // Keep header title cleanly to the left of the centred tablet top tab pill (zero overlap!)
                 float maxTabLeft = Math.max(titleX + Ui.dpf(80), (w - Math.min(rw * 0.42f, Ui.dpf(440)) - Ui.dpf(92)) / 2f - Ui.dpf(10));
                 rightBound = Math.min(rightBound, maxTabLeft);
             }
             float avail = Math.max(Ui.dpf(40), rightBound - titleX);
-            float rowCy = pill.isEmpty() ? backRect.centerY() : pill.centerY();
-            // long names get smaller before anything is cut off
-            float ts = Ui.gStyle ? (onTablet ? 18f : 20f) : 17f;
-            titlePaint.setTextSize(Ui.sp(ts));
-            while (ts > 13f && titlePaint.measureText(title) > avail) { ts -= 1f; titlePaint.setTextSize(Ui.sp(ts)); }
-            CharSequence t = TextUtils.ellipsize(title, titlePaint, avail, TextUtils.TruncateAt.END);
-            float baseline = rowCy + titlePaint.getTextSize() * 0.36f;
-            c.drawText(t, 0, t.length(), titleX, baseline - Ui.dpf(3) * (1f - titleAlpha), titlePaint);
+            // (no room left of the tabs: no title rather than one drawn over them)
+            if (!atTabs || rightBound - titleX >= Ui.dpf(40)) {
+                float rowCy = pill.isEmpty() ? backRect.centerY() : pill.centerY();
+                // long names get smaller before anything is cut off
+                float ts = Ui.gStyle ? (onTablet ? 18f : 20f) : 17f;
+                titlePaint.setTextSize(Ui.sp(ts));
+                while (ts > 13f && titlePaint.measureText(title) > avail) { ts -= 1f; titlePaint.setTextSize(Ui.sp(ts)); }
+                CharSequence t = TextUtils.ellipsize(title, titlePaint, avail, TextUtils.TruncateAt.END);
+                float baseline = rowCy + titlePaint.getTextSize() * 0.36f;
+                c.drawText(t, 0, t.length(), titleX, baseline - Ui.dpf(3) * (1f - titleAlpha), titlePaint);
+            }
         }
         // pill action buttons: in G style, keep a crisp frosted pill surface even at top so icons always pop cleanly
         float k = morph.value;

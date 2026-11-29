@@ -1077,6 +1077,61 @@ public class ScreenChangeTest {
         }
     }
 
+    /** Rightmost pixel of the header's small title, in window coordinates (the header drawn with and without it). */
+    private static int headerTitleRight(MainActivity a) throws Exception {
+        Field tf = Header.class.getDeclaredField("title");
+        tf.setAccessible(true);
+        Object t = tf.get(a.header);
+        int w = a.header.getWidth(), h = a.header.getHeight();
+        android.graphics.Bitmap with = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Bitmap without = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        a.header.draw(new android.graphics.Canvas(with));
+        tf.set(a.header, "");
+        try { a.header.draw(new android.graphics.Canvas(without)); } finally { tf.set(a.header, t); }
+        int right = -1;
+        int[] r1 = new int[w], r2 = new int[w];
+        for (int y = 0; y < h; y++) {
+            with.getPixels(r1, 0, w, 0, y, w, 1);
+            without.getPixels(r2, 0, w, 0, y, w, 1);
+            for (int x = w - 1; x > right; x--) if (r1[x] != r2[x]) { right = x; break; }
+        }
+        with.recycle(); without.recycle();
+        return right < 0 ? -1 : leftEdgeInWindow(a.header) + right;
+    }
+
+    /**
+     * Tablet window with the player as the side panel and the tabs still in the top row: the dock pushes the tab pill to
+     * the left beside the panel. The header's small title (here a long album name on a sub-page) ends before it, or is
+     * left out where there is no room for it.
+     */
+    @Test public void headerTitleStaysLeftOfTheTabsBesideTheSidePanel() throws Exception {
+        ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            Page list = a.currentPage();
+            playFirstSong(a);
+            for (boolean panel : new boolean[]{false, true}) {
+                String n = panel ? "beside the side panel" : "no panel";
+                if (panel) { a.onMini(); idle(1000); assertTrue(n + ": side panel", a.np.isOpen() && a.np.isSide()); }
+                assertTrue(n + ": tabs in the top row", a.dock.tabsInTopRow());
+                list.scroll.scrollTo(0, Ui.dp(400)); idle(600);
+                drawFrame(a); idle(300);
+                assertTrue(n + ": small title shown (" + a.header.titleAlpha + ")", a.header.titleAlpha > 0.9f);
+                int right = headerTitleRight(a);
+                // (with the panel the pill leaves less room than the back button takes: then no title is drawn at all)
+                if (!panel) assertTrue(n + ": title drawn", right > 0);
+                drawFrame(a);
+                assertTrue(n + ": title (up to x=" + right + ") left of the tab pill (from x=" + a.dock.pill.left + ")", right < a.dock.pill.left);
+                shot(a, "fix_header_title_tabs_" + (panel ? "side" : "full"));
+            }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
