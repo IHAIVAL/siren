@@ -144,6 +144,20 @@
 - [ ] 각 단계에서 접기·펴기·회전(같은 단계·패널 유지), AOD 진입·해제, 수면 타이머, One UI 플레이어 스타일
 - [ ] 가사 칸 글자 크기(③ 오른쪽 절반은 기존 가사 보기 그대로, Cider처럼 크게 키우지 않음)
 
+#### M3 리뷰에서 찾은 버그 수정 (2026-11-29)
+
+리뷰에서 확인된 버그 8개를 테스트를 먼저 쓰고(옛 코드에서 실패 확인) 고침. 버그마다 커밋 하나.
+
+- A (`9766f78`): 옆 패널이 열린 채 접고 펴면 `onWindowResized`가 플레이어의 여백이 바뀌기 전에 앞 페이지를 다시 만들어, 옛 여백 기준 폭(접으면 24px, 펴면 패널 밑까지)으로 만들어짐 → 플레이어(`np.screenChanged`)를 페이지보다 먼저 처리. 테스트 `foldUnfoldWithTheSidePanelBuildsThePageForItsWidth`.
+- B (`f98a069`): 옆 패널을 열고 닫을 때(`setPlayerInset`) `ExplorePage`만 다시 만들어 다른 페이지는 다른 폭에 맞춘 배치(한 줄 제목 칸에서 잘리는 제목, 좁아진 2단 배치)를 유지 → 사이드바 처리 뒤 창 크기 변경과 같은 방식으로 앞 페이지는 그 자리에서 다시 만들고 뒤 페이지는 `stale`로 표시(창 크기 변경 중에는 `onWindowResized`가 한 번만). 테스트 `sidePanelRebuildsThePagesForTheWidthBesideIt`, `threeStagePlayerOnTabletWindows`에 내용 폭 검사 추가.
+- C (`6a66d28`): 900dp 미만 창의 ② 배치에서 곡 정보는 투명하게만 숨겨져, 그 자리에 놓인 좋아요·더보기(One UI는 AOD도)의 아래쪽을 누르면 아티스트 줄이 눌려 아티스트 페이지가 열림 → 투명할 때 `INVISIBLE`. 테스트 `hiddenSongInfoTakesNoTapsFromLikeAndMore`.
+- D (`904cd45`): 옆 패널이 닫히는 460ms 동안 창 크기 변경(`screenChanged`)이나 옆 패널 버튼(`collapse`)이 보이는지만 보고 여백을 되돌려, 닫힌 뒤 오른쪽 빈 띠와 아래로 내려간 탭이 남음 → 둘 다 `isOpen()`으로 판단. 테스트 `closingPlayerKeepsNoInset`.
+- E (`871b063`): 헤더 작은 제목의 오른쪽 한계가 가운데 탭 막대를 어림한 값이라, 옆 패널 옆에서 독이 탭 막대를 왼쪽으로 민 경우(1280dp에서 76dp) 제목이 탭 위에 그려짐 → 독이 실제로 둔 탭 막대 왼쪽 10dp 앞까지, 40dp도 안 남으면 제목을 그리지 않음. 테스트 `headerTitleStaysLeftOfTheTabsBesideTheSidePanel`.
+- F (`69c93ee`): 아래 줄로 내려간 탭 막대에는 사이드바 버튼이 없는데 왼쪽 끝 6dp가 여전히 사이드바 버튼으로 눌려 플레이어가 닫히고 사이드바가 열림 → 탭이 위 줄일 때만. 테스트 `bottomRowTabsHaveNoHiddenSidebarButton`.
+- G (`91b56d9`): 검색 중에 옆 패널이 닫히면 잠시 숨긴 사이드바 표시(`sidebarParked`)만 지우고 다시 열지 않아, 검색을 끝내도 사이드바가 돌아오지 않음 → 검색 중에는 표시를 남기고 `onExitSearch`에서 `fitSidebarBesidePlayer` 호출. 테스트 `parkedSidebarComesBackAfterSearch`.
+- H (`17085bc`): 항상 통과하던 테스트 단언 2개 → "tabs in the top row again"에서 바로 앞 단언과 겹치는 OR 제거, `sidebarFollowsTheWindow`는 707·823dp 모두 232dp로 같아 1100dp 단계를 추가. 일부러 망가뜨려(`dock.setPlayerInset(0)` 생략, `openSidebar`의 폭 갱신 생략) 둘 다 실패하는 것을 확인하고 되돌림. 옆 패널 페이지 폭 검사는 틀만 보던 것을 내용이 만들어진 폭(큰 제목 글자 크기·잘림)까지 보도록 A·B에서 보강.
+- 테스트: `PrismUiTest` 17, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 17 — **45개 모두 통과**. `assembleRelease` 통과.
+
 ## M1 작업 현황 (2026-11-29)
 
 | # | 작업 | 상태 |
