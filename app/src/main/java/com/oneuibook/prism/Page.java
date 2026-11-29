@@ -204,8 +204,9 @@ abstract class Page extends FrameLayout {
         setBackgroundColor(g ? Ui.groupedBg() : Ui.bg());
     }
 
-    /** Called when the page becomes visible; builds content once. */
+    /** Called when the page becomes visible; builds content once (again after a window size change, see {@link #stale}). */
     void show() {
+        if (stale && started) { rebuildInPlace(); return; }
         if (!started) {
             started = true;
             if (Ui.gStyle && back && !(this instanceof Pages.LocalListPage) && bigTitle != null && bigTitle.getVisibility() == VISIBLE) {
@@ -222,6 +223,7 @@ abstract class Page extends FrameLayout {
 
     void rebuild() {
         started = false;
+        stale = false;
         slotHost = null;
         content.removeAllViews();
         if (bigTitle != null) addBigTitle();
@@ -229,6 +231,153 @@ abstract class Page extends FrameLayout {
     }
 
     abstract void build();
+
+    // ---- window size changes (fold / unfold, rotation, split-screen resizing; docs/PLAN.md M3 step 5) ----
+
+    /** Built for an older window size: rebuilt the next time it is shown, at {@link #anchor}. */
+    boolean stale;
+    /** Where the reader was when the window size changed (null: at the top, or not built yet). */
+    Anchor anchor;
+
+    /**
+     * The topmost visible row: its child-index path under {@link #content}, its text (to find it again after a
+     * rebuild that changed the layout) and how far its top was from the top of the visible area.
+     */
+    static final class Anchor {
+        final int[] path;
+        final String text;
+        final int offset;
+
+        Anchor(int[] path, String text, int offset) { this.path = path; this.text = text; this.offset = offset; }
+    }
+
+    /** Rows are found by going down through vertical lists (slots, groups, cards of rows) only. */
+    private static boolean opensUp(android.view.View v) {
+        return v instanceof LinearLayout && ((LinearLayout) v).getOrientation() == LinearLayout.VERTICAL
+                && ((LinearLayout) v).getChildCount() > 0;
+    }
+
+    private static String textOf(android.view.View v) {
+        StringBuilder sb = new StringBuilder();
+        textOf(v, sb);
+        return sb.length() > 400 ? sb.substring(0, 400) : sb.toString();
+    }
+
+    private static void textOf(android.view.View v, StringBuilder sb) {
+        if (sb.length() > 400 || v.getVisibility() == GONE) return;
+        if (v instanceof TextView) sb.append(((TextView) v).getText()).append('\n');
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) textOf(g.getChildAt(i), sb);
+        }
+    }
+
+    /** The row at the top of the visible area (below the header), or null at the very top / before the first layout. */
+    Anchor captureAnchor() {
+        if (!started || content.getHeight() <= 0 || scroll.getScrollY() <= 0) return null;
+        int viewTop = scroll.getScrollY() + content.getPaddingTop();
+        java.util.List<Integer> path = new java.util.ArrayList<>();
+        ViewGroup g = content;
+        int gy = 0;
+        android.view.View hit = null;
+        int hitTop = 0;
+        while (true) {
+            android.view.View found = null;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                android.view.View c = g.getChildAt(i);
+                if (c.getVisibility() != VISIBLE || c.getHeight() <= 0) continue;
+                if (gy + c.getBottom() > viewTop) { found = c; path.add(i); break; }
+            }
+            if (found == null) break;
+            hit = found;
+            hitTop = gy + found.getTop();
+            if (!opensUp(found)) break;
+            g = (ViewGroup) found;
+            gy = hitTop;
+        }
+        if (hit == null) return null;
+        int[] p = new int[path.size()];
+        for (int i = 0; i < p.length; i++) p[i] = path.get(i);
+        return new Anchor(p, textOf(hit), hitTop - viewTop);
+    }
+
+    /** Remembers the reader's place before the window size changes (before the views are laid out at the new size). */
+    void keepAnchor() {
+        if (anchor == null) anchor = captureAnchor();
+    }
+
+    /** The window size changed: rebuild now (the page in front) or the next time it is shown. */
+    void screenChanged(boolean now) {
+        if (!started) return;
+        keepAnchor();
+        if (now) rebuildInPlace(); else stale = true;
+    }
+
+    /** Rebuilds for the current window size and scrolls back to the row that was at the top. */
+    void rebuildInPlace() {
+        Anchor a = anchor != null ? anchor : captureAnchor();
+        anchor = null;
+        stale = false;
+        rebuild();
+        restoreAnchor(a);
+    }
+
+    /** Content top of the view at {@code path} if its text is {@code text} (or any text, if {@code text} is null). */
+    private int[] atPath(int[] path, String text) {
+        android.view.View v = content;
+        int y = 0;
+        for (int i : path) {
+            if (!(v instanceof ViewGroup) || i >= ((ViewGroup) v).getChildCount()) return null;
+            v = ((ViewGroup) v).getChildAt(i);
+            y += v.getTop();
+        }
+        if (v.getVisibility() != VISIBLE || v.getHeight() <= 0) return null;
+        if (text != null && !text.equals(textOf(v))) return null;
+        return new int[]{y, v.getHeight()};
+    }
+
+    /** First row (same walk as {@link #captureAnchor()}) with this text: its content top and height. */
+    private static int[] findText(ViewGroup g, int gy, String text) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View c = g.getChildAt(i);
+            if (c.getVisibility() != VISIBLE || c.getHeight() <= 0) continue;
+            int top = gy + c.getTop();
+            if (text.equals(textOf(c))) return new int[]{top, c.getHeight()};
+            if (opensUp(c)) {
+                int[] r = findText((ViewGroup) c, top, text);
+                if (r != null) return r;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Scrolls so the anchored row is back where it was. Content that loads later moves it, so this follows every
+     * layout for 1.5 s and stops as soon as the user scrolls.
+     */
+    void restoreAnchor(Anchor a) {
+        if (a == null) return;
+        final long until = android.os.SystemClock.uptimeMillis() + 1500;
+        content.addOnLayoutChangeListener(new OnLayoutChangeListener() {
+            int set = -1;
+            @Override public void onLayoutChange(android.view.View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (android.os.SystemClock.uptimeMillis() > until || (set >= 0 && scroll.getScrollY() != set)) {
+                    content.removeOnLayoutChangeListener(this);
+                    return;
+                }
+                boolean byText = !a.text.isEmpty();
+                int[] row = byText ? atPath(a.path, a.text) : null;
+                if (row == null && byText) row = findText(content, 0, a.text);
+                // not (yet) there by its text: the same place in the list for now
+                if (row == null) row = atPath(a.path, null);
+                if (row == null) return;
+                int offset = Math.max(-row[1] / 2, Math.min(a.offset, scroll.getHeight() / 2));
+                scroll.scrollTo(0, Math.max(0, row[0] - content.getPaddingTop() - offset));
+                set = scroll.getScrollY();
+            }
+        });
+        content.requestLayout();
+    }
 
     void onScrolled(int y) {}
 
