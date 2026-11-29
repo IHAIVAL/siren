@@ -2730,6 +2730,65 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * Stage 3's card for accessibility services: it says what a double-tap does now (show or hide the controls) and does
+     * it; the controls stay up as long as the user's accessibility timeout asks; with TalkBack exploring by touch (the
+     * controls are always up) the card itself is not announced, only what is in it.
+     */
+    @Test public void infoStageCardSpeaksItsState() throws Exception {
+        ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
+        MainActivity a = c.get();
+        android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
+        long hideMs = (long) NowPlaying.class.getDeclaredField("CARD_HIDE_MS").get(null);
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            enterStage3(a);
+            View card = (View) field(a.np, "infoCard");
+            int click = android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK;
+            assertTrue("compact", !shown(a, "play"));
+            assertEquals(a.getString(R.string.np_show_controls), String.valueOf(card.getContentDescription()));
+            assertEquals(a.getString(R.string.np_show_controls), clickLabel(card));
+            assertTrue(card.performAccessibilityAction(click, null)); idle(900);
+            assertTrue("shown", shown(a, "play"));
+            assertEquals("now it hides them", a.getString(R.string.np_hide_controls), String.valueOf(card.getContentDescription()));
+            assertEquals(a.getString(R.string.np_hide_controls), clickLabel(card));
+            assertTrue(card.performAccessibilityAction(click, null)); idle(900);
+            assertTrue("hidden by the double-tap", !shown(a, "play"));
+            assertEquals(a.getString(R.string.np_show_controls), String.valueOf(card.getContentDescription()));
+
+            // a longer accessibility timeout (Settings > Accessibility > Time to take action)
+            Shadows.shadowOf(am).setInteractiveUiTimeout((int) hideMs + 6000);
+            card.performClick(); idle(900);
+            idle(hideMs + 500);
+            assertTrue("kept up for the user's timeout", shown(a, "play"));
+            idle(7000);
+            assertTrue("then hidden", !shown(a, "play"));
+            Shadows.shadowOf(am).setInteractiveUiTimeout(0);
+
+            // TalkBack exploring by touch: the controls are always up, the card is not a "show controls" button
+            Shadows.shadowOf(am).setTouchExplorationEnabled(true);
+            ((View) field(a.np, "modeFull")).performClick(); idle(900);
+            ((View) field(a.np, "modeInfo")).performClick(); idle(900);
+            assertTrue("touch exploration: controls up", shown(a, "play"));
+            assertTrue("touch exploration: the card is not announced (" + card.getContentDescription() + ")",
+                    card.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        } finally {
+            Shadows.shadowOf(am).setTouchExplorationEnabled(false);
+            Shadows.shadowOf(am).setInteractiveUiTimeout(0);
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** The label of {@code v}'s click action for accessibility services (null: none). */
+    static String clickLabel(View v) {
+        android.view.accessibility.AccessibilityNodeInfo info = v.createAccessibilityNodeInfo();
+        for (android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction act : info.getActionList()) {
+            if (act.getId() == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) return act.getLabel() == null ? null : act.getLabel().toString();
+        }
+        return null;
+    }
+
     static float lyricsTextSize(MainActivity a) throws Exception {
         Object l = field(a.np, "lyrics");
         npFrame(a).recycle();   // (sizes are applied as it lays out and draws)

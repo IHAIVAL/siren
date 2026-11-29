@@ -267,11 +267,20 @@ final class NowPlaying extends FrameLayout {
         // stage 3: the card starts compact; a tap on it brings up the playback controls
         infoCard.setOnClickListener(v -> showCardControls());
         infoCard.setContentDescription(m.getString(R.string.np_show_controls));
+        // accessibility services: the card says what a double-tap does now (show / hide the controls) and does it
         infoCard.setAccessibilityDelegate(new AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
                 info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
-                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, host.getContext().getString(R.string.np_show_controls)));
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, host.getContext().getString(cardCtlUp() ? R.string.np_hide_controls : R.string.np_show_controls)));
+            }
+
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && cardCtlUp()) {
+                    hideCardControls();
+                    return true;
+                }
+                return super.performAccessibilityAction(host, action, args);
             }
         });
         infoCard.setVisibility(GONE);
@@ -1536,6 +1545,7 @@ final class NowPlaying extends FrameLayout {
 
     private void animateCardCtl(float to, long ms) {
         if (cardCtlAnim != null) cardCtlAnim.cancel();
+        cardCtlTo = to;
         if (cardCtl == to) { content.requestLayout(); applyMode(); return; }
         cardCtlAnim = Ui.animate(cardCtl, to, ms, Ui.EMPHASIZED, a -> {
             cardCtl = (float) a.getAnimatedValue();
@@ -1544,17 +1554,35 @@ final class NowPlaying extends FrameLayout {
         });
     }
 
+    /** The stage 3 card's controls are up, or on their way up. */
+    private boolean cardCtlUp() {
+        return cardCtlAnim != null && cardCtlAnim.isRunning() ? cardCtlTo > 0.5f : cardCtl > 0.5f;
+    }
+    private float cardCtlTo;
+
+    /**
+     * What the card says to accessibility services: "show" or "hide playback controls". With TalkBack exploring by touch
+     * the controls are always up, so the card is not announced at all (what is in it still is).
+     */
+    private void syncCardA11y() {
+        boolean exploring = touchExploring();
+        infoCard.setImportantForAccessibility(exploring ? IMPORTANT_FOR_ACCESSIBILITY_NO : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        infoCard.setContentDescription(exploring ? null : getContext().getString(cardCtlUp() ? R.string.np_hide_controls : R.string.np_show_controls));
+    }
+
     /** Stage 3: bring up the playback controls in the card, and take them away again after a while without a touch. */
     void showCardControls() {
         if (!wide) return;
         animateCardCtl(1f, 260);
         armHide();
+        syncCardA11y();
     }
 
     void hideCardControls() {
         removeCallbacks(hideCardCtl);
-        if (!wide || touchExploring()) return;
+        if (!wide || touchExploring()) { syncCardA11y(); return; }
         animateCardCtl(0f, 220);
+        syncCardA11y();
     }
 
     private void toggleCardControls() {
@@ -1565,7 +1593,15 @@ final class NowPlaying extends FrameLayout {
     private void armHide() {
         removeCallbacks(hideCardCtl);
         if (touchExploring()) return;
-        postDelayed(hideCardCtl, CARD_HIDE_MS);
+        postDelayed(hideCardCtl, hideDelayMs());
+    }
+
+    /** {@link #CARD_HIDE_MS}, or longer if the user's accessibility timeout ("Time to take action") asks for it. */
+    private long hideDelayMs() {
+        android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
+        if (am == null) return CARD_HIDE_MS;
+        return Math.max(CARD_HIDE_MS, am.getRecommendedTimeoutMillis((int) CARD_HIDE_MS,
+                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS | android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT));
     }
 
     /** Back to the compact card at once (or, with TalkBack exploring by touch, the controls always up). */
@@ -1573,6 +1609,7 @@ final class NowPlaying extends FrameLayout {
         removeCallbacks(hideCardCtl);
         if (cardCtlAnim != null) cardCtlAnim.cancel();
         cardCtl = touchExploring() ? 1f : 0f;
+        syncCardA11y();
     }
 
     /** Positions that interpolate between the artwork layout and the panel layout. */

@@ -451,5 +451,6 @@
     <string name="reflection_never">Never</string>
     <string name="np_playing_from">Playing from</string>
     <string name="np_show_controls">Show playback controls</string>
+    <string name="np_hide_controls">Hide playback controls</string>
     <string name="np_page">Page %1$d of %2$d</string>
 </resources>
