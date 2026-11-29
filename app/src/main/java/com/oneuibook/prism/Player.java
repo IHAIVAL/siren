@@ -26,6 +26,8 @@ final class Player {
         String albumGroup;
         long added;
         long albumId = -1;
+        /** Songs on the album, from the Web API's album.total_tracks (0 = unknown). */
+        int albumTotal;
 
         static Track from(JSONObject t) {
             if (t == null) return null;
@@ -38,6 +40,7 @@ final class Player {
             if (al == null && t.optJSONObject("show") != null) al = t.optJSONObject("show");
             r.album = al == null ? "" : al.optString("name");
             r.albumUri = al == null ? null : al.optString("uri", null);
+            r.albumTotal = al == null ? 0 : al.optInt("total_tracks", 0);
             JSONArray ar = t.optJSONArray("artists");
             r.artistUri = ar != null && ar.length() > 0 ? ar.optJSONObject(0).optString("uri", null) : null;
             r.art = Spotify.image(al != null ? al : t, 600);
@@ -101,6 +104,20 @@ final class Player {
 
     /** Tracks the active playlist/album URI & display title so Queue can jump straight back to it. */
     static String playingSourceUri, playingSourceTitle;
+    /** Songs in the playing source named by {@link #playingSourceTitle} (-1 = unknown). Set wherever the title is. */
+    static int playingSourceCount = -1;
+
+    /** What the player says it is playing from: the source's title, else the song's album. */
+    static String contextTitle() {
+        if (playingSourceTitle != null && !playingSourceTitle.isEmpty()) return playingSourceTitle;
+        return track == null || track.album == null ? "" : track.album;
+    }
+
+    /** Songs in {@link #contextTitle()}, or -1 when not known. */
+    static int contextCount() {
+        if (playingSourceTitle != null && !playingSourceTitle.isEmpty()) return playingSourceCount > 0 ? playingSourceCount : -1;
+        return track != null && track.albumTotal > 0 ? track.albumTotal : -1;
+    }
 
     private static long lastRefresh;
 

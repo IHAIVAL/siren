@@ -466,12 +466,14 @@ final class UnifiedPlaylist {
         try {
             Player.playingSourceUri = srcUri;
             Player.playingSourceTitle = srcTitle;
+            Player.playingSourceCount = queue.size();
             if (SRC_LOCAL.equals(src)) {
                 spotifyExpectedId = "";
                 spotifySawPlaying = false;
                 List<Player.Track> one = new ArrayList<>(1);
                 one.add(t);
                 LocalMusic.play(one, 0, srcUri, srcTitle);
+                Player.playingSourceCount = queue.size();   // (LocalMusic.play counted the one song it was given)
             } else {
                 // Spotify track inside unified playlist
                 spotifyStartStampMs = SystemClock.elapsedRealtime();
@@ -485,6 +487,7 @@ final class UnifiedPlaylist {
                 Player.playUris(oneUri, 0, t);
                 Player.playingSourceUri = srcUri;
                 Player.playingSourceTitle = srcTitle;
+                Player.playingSourceCount = queue.size();
             }
         } finally {
             dispatching = false;

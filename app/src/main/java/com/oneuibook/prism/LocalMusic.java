@@ -338,6 +338,7 @@ final class LocalMusic {
         if (!Player.local() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
         Player.playingSourceUri = sourceUri;
         Player.playingSourceTitle = sourceTitle;
+        Player.playingSourceCount = list.size();
         Player.repeat = Spotify.prefs.getString("repeat", "off");
         original.clear();
         original.addAll(list);

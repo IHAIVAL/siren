@@ -1180,6 +1180,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         Widgets.Item cur = items.get(idx);
         Player.playingSourceUri = ctx;
         Player.playingSourceTitle = cur != null ? cur.title : null;
+        Player.playingSourceCount = items.size();
         int from = Math.max(0, idx - 15), to = Math.min(items.size(), idx + 50);
         List<String> uris = new ArrayList<>();
         List<Player.Track> trackSnap = new ArrayList<>();
