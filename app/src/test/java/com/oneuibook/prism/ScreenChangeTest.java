@@ -1132,6 +1132,29 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * Side panel on the unfolded Fold6: the tab pill moves down beside it and draws no sidebar button. A tap on the pill's
+     * left end (where that button sits in the top row) is a tap on the tabs, not on a hidden sidebar button that would
+     * close the player and open the sidebar.
+     */
+    @Test public void bottomRowTabsHaveNoHiddenSidebarButton() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
+            assertTrue("tabs moved down beside the panel", !a.dock.tabsInTopRow());
+            drawFrame(a);
+            tap(a.dock, a.dock.pill.left + Ui.dpf(3), a.dock.pill.centerY());
+            assertTrue("player still open as the side panel", a.np.isOpen() && a.np.isSide());
+            assertTrue("no sidebar opened", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
+        } finally {
+            a.closeSidebar(); idle(500);
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

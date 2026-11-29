@@ -959,7 +959,8 @@ final class Dock extends FrameLayout {
         }
         // tablet with the sidebar open: the top pill is hidden, so it takes no touches
         if (tablet && sideP > 0.5f) return T_NONE;
-        if (tablet && !inSearch() && y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x < pill.left + lead() + Ui.dpf(6))
+        // (moved down beside the player's side panel the pill has no sidebar button)
+        if (tablet && !inSearch() && tabsInTopRow() && y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x < pill.left + lead() + Ui.dpf(6))
             return T_SIDE;
         if (unifiedG() && inSearch() && (pill.contains(x, y) || (y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x <= pill.right))) {
             return x >= pill.right - Ui.dpf(48) ? T_HOME_CIRCLE : T_NONE;
