@@ -4,10 +4,29 @@
 
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
-- 단계: **M1 — 완료 기준 충족(실기기 포함, 2026-11-29). `main` 병합과 M3 시작에 대한 사용자 확인 대기.**
+- 단계: **M3 진행 중.** M1까지 `main`에 병합(사용자 승인, 2026-11-29, fast-forward `4e1d8bd`).
+- M1: 완료 기준 충족(실기기 포함).
 - M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
 - 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 작업 브랜치는 `main`에서 바로 이어지므로, M0 확인 뒤 fast-forward로 병합하면 됩니다.
+
+## M3 작업 현황 (2026-11-29~)
+
+사용자 결정(2026-11-29): ① 폴더블 레일 폐기, 펼친 화면도 태블릿과 같은 PC형 배치(PLAN 7절 새 행). Cider식 추가 배치는 2차.
+② 접기·펴기·회전 때 화면 상태 유지 방식은 **Activity를 다시 만들지 않는 방식(`configChanges`)**. 이전 화면 사진을 덮어 흐리게 하던 전환 효과(`lastFrame` 크로스페이드, 페이지 축소)는 이 경우 없앰(사용자가 이상 동작으로 보고, 이 방식 선택으로 승인).
+
+| # | 작업 | 상태 |
+| --- | --- | --- |
+| 1 | 실기기 dp 실측 | 대기(USB·adb가 있는 로컬 세션 필요). 지금은 420dpi 가정과 탭 S10+ 후보 밀도 2개로 테스트 |
+| 2 | 판정 기대값 고정 테스트 | 완료: `ScreenClassTest`(폴드6 접힘·펼침, 탭 S10+ 가로·세로, 폰, 분할 7종, 경계값) |
+| 3 | `ScreenClass`로 모으기 | 완료: `Dock.tabletFor`, NowPlaying 2곳, `Ui.cover`가 위임. `Ui.wideInner` 삭제. 레일 폐기로 `railFor`·`wideRailFor`·`isFoldable`은 삭제됨 |
+| 4 | 배치 기준은 그대로 | 그대로 둠(`Pages.wideArtist`, `Player` 기기 이름, 카드 열 수, `AodOverlay`) |
+| 레일 | 폴더블 레일·`unfold_ui` 설정 삭제 | 완료. 레일 전용 테스트 단언 정리(아래) |
+| 5~6 | 상태 유지 | 진행 중(방식 B 승인) |
+| 7 | 좁은 화면 잘림 점검 | 대기 |
+| 8 | 실측 크기 스크린샷 테스트 | 대기(1번 뒤) |
+
+레일 삭제로 바뀐 테스트: `wideFoldableAppleMusicLayout` → `wideFoldableUsesTabletLayout`, `portraitFoldableUsesSameLayout` → `portraitFoldableUsesTabletLayout`(레일 단언을 태블릿 UI·2단 플레이어 단언으로 교체). 레일 자체를 검사하던 단언·스크린샷 삭제: 눌린 알약 라벨(9531j), 키보드 때 검색창 위치(9531o), 패널 미끄러짐(9531k, 9531i), "패널 닫으면 가운데 정렬". `screensWide`의 레일 헤더 높이 검사 → 태블릿 UI 검사. `foldableAsTablet`은 설정 없이 태블릿 UI인지 검사. 새 테스트 `SirenForkTest.unfoldedFoldableUsesTabletUi`(옛 코드에서 실패 확인).
 
 ## M1 작업 현황 (2026-11-29)
 
