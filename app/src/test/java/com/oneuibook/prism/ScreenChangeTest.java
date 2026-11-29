@@ -2006,4 +2006,85 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /** WCAG contrast ratio of two opaque colours. */
+    static double contrast(int a, int b) {
+        double la = lum(a), lb = lum(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    }
+
+    private static double lum(int c) {
+        double[] v = new double[3];
+        int[] ch = {(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF};
+        for (int i = 0; i < 3; i++) { double x = ch[i] / 255.0; v[i] = x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+
+    static boolean near(int a, int b, int tol) {
+        for (int sh = 0; sh <= 16; sh += 8) if (Math.abs(((a >> sh) & 0xFF) - ((b >> sh) & 0xFF)) > tol) return false;
+        return true;
+    }
+
+    static int stageColorFor(android.graphics.Bitmap b, float slotAspect) throws Exception {
+        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("stageColorFor", android.graphics.Bitmap.class, float.class);
+        m.setAccessible(true);
+        return (int) m.invoke(null, b, slotAspect);
+    }
+
+    /**
+     * Stage 3 (cover beside lyrics / queue): the cover fills the left half from top to bottom, sharp, fading only at its
+     * right edge; behind the right half a flat colour taken from the cover's right edge, dark enough for white text,
+     * instead of the moving background (which then is not redrawn).
+     */
+    @Test public void infoStageCoverAndColourBackground() throws Exception {
+        for (int white : new int[]{0xFFFFFFFF, 0xFF000000, 0xFFFFE600, 0xFFFF0000, 0xFF808080}) {
+            int col = stageColorFor(solid(480, 480, white), 0.8f);
+            assertTrue(Integer.toHexString(white) + " cover: white text on the stage colour " + Integer.toHexString(col) + " (" + contrast(0xFFFFFFFF, col) + ")",
+                    contrast(0xFFFFFFFF, col) >= 4.5);
+        }
+        android.graphics.Bitmap split = solid(480, 480, 0xFF1D4ED8);
+        new android.graphics.Canvas(split).drawRect(288, 0, 480, 480, paint(0xFFDC2626));
+        int sc = stageColorFor(split, 0.8f);
+        assertTrue("taken from the cover's right edge: red (" + Integer.toHexString(sc) + ")", ((sc >> 16) & 0xFF) > (sc & 0xFF) + 30);
+        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                seedBitmap(LocalMusic.songs.get(0), split);
+                playFirstSong(a);
+                a.onMini(); idle(1000);
+                a.np.expand(); idle(1000);
+                assertTrue(n + ": stage 2: moving background", animatesBackground(a));
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1); idle(1200);
+                assertTrue(n + ": stage 3", a.np.wide && panel(a) == 1);
+                assertTrue(n + ": stage 3 at rest: no moving background", !animatesBackground(a));
+                int W = a.np.getWidth(), H = a.np.getHeight();
+                android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+                assertTrue(n + ": the cover fills the left half top to bottom " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top) <= 2
+                        && Math.abs(slot.right - W / 2f) <= 2 && Math.abs(slot.bottom - H) <= 2);
+                android.graphics.Bitmap f1 = npFrame(a);
+                int stage = (int) field(a.np, "stageColor");
+                int p1 = f1.getPixel((int) (W * 0.8f), (int) (H * 0.15f)), p2 = f1.getPixel((int) (W * 0.9f), (int) (H * 0.6f));
+                assertTrue(n + ": the right half is the stage colour " + Integer.toHexString(stage) + " (" + Integer.toHexString(p1) + ", " + Integer.toHexString(p2) + ")",
+                        near(p1, stage, 6) && near(p2, stage, 6));
+                assertTrue(n + ": white text reads on it", contrast(0xFFFFFFFF, stage | 0xFF000000) >= 4.5);
+                assertTrue(n + ": red, from the cover's right edge", ((stage >> 16) & 0xFF) > (stage & 0xFF) + 30);
+                int sharp = f1.getPixel(W / 4, H / 2);
+                assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
+                int edge = f1.getPixel(W / 2 - 2, H / 2);
+                assertTrue(n + ": the cover melts into the stage colour at its right edge (" + Integer.toHexString(edge) + ")", near(edge, stage, 40));
+                idle(1000);
+                android.graphics.Bitmap f2 = npFrame(a);
+                assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
+                assertEquals(n + ": not moving", Integer.toHexString(p2), Integer.toHexString(f2.getPixel((int) (W * 0.9f), (int) (H * 0.6f))));
+                f1.recycle(); f2.recycle();
+                shot(a, "redesign_stage3_colour_" + n);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }

@@ -537,7 +537,7 @@ final class NowPlaying extends FrameLayout {
      * (its background is a flat colour). Otherwise its clock stands still ({@link #bgClockMs()}).
      */
     private boolean animatesBackground() {
-        return !fullBleed && !(wide && sideK >= 0.999f && (sideAnim == null || !sideAnim.isRunning()));
+        return !fullBleed && !stageAtRest();
     }
     /** {@link #bgClockMs()} stood still since then (-1: running), and the total time it stood still before. */
     private long bgFreezeAt = -1, bgPaused;
@@ -828,7 +828,7 @@ final class NowPlaying extends FrameLayout {
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
         // ---- stage 3: the cover fills the left half (fading out at its edges), a card holds song + controls
         float half = W / 2f;
-        art3.set(0, 0, half, Math.min(H, half * 1.5f));
+        art3.set(0, 0, half, H);
         cardW = Math.min(half - side * 2, Ui.dpf(420));
         cardX = side;
         float b = audioBadge.hasText() ? Ui.dpf(28) : 0f;
@@ -1721,6 +1721,19 @@ final class NowPlaying extends FrameLayout {
         return true;
     }
     private void drawBackground(Canvas c, float alpha) {
+        if (stageAtRest()) { drawStage(c, alpha); return; }
+        drawMovingBackground(c, alpha);
+        // stage 2 → 3: the stage colour comes in over the moving background as the cover slides to the left
+        if (wide && sideK > 0.001f) drawStage(c, alpha * sideK);
+    }
+
+    private void drawStage(Canvas c, float alpha) {
+        stagePaint.setColor(stageColorNow());
+        stagePaint.setAlpha((int) (255 * Ui.clamp(alpha, 0f, 1f)));
+        c.drawRect(rect, stagePaint);
+    }
+
+    private void drawMovingBackground(Canvas c, float alpha) {
         if (drawArtBackground(c, alpha)) return;
         long t = bgClockMs();
         int[] p = new int[4];
@@ -1750,6 +1763,100 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final Paint fadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient edgeFade;
+    private float edgeFadeR = -1, edgeFadeW = -1;
+
+    // ---- stage 3: the background behind the right half is one colour from the cover's right edge ----
+    /** Stage 3 background (opaque), and the previous song's, cross-faded with the cover ({@link #swap}). */
+    int stageColor = 0xFF202024;
+    private int prevStageColor = 0xFF202024;
+    private Bitmap stageFor;
+    private final Paint stagePaint = new Paint();
+
+    /**
+     * The colour of the cover's right edge (the rightmost 12% of a 32px copy of its centre crop for a slot of
+     * {@code slotAspect} = width / height), darkened in 4% lightness steps until white text on it has 4.5:1 contrast.
+     */
+    static int stageColorFor(Bitmap b, float slotAspect) {
+        int bw = b.getWidth(), bh = b.getHeight();
+        int cw = bw, ch = Math.round(bw / Math.max(0.05f, slotAspect));
+        if (ch > bh) { ch = bh; cw = Math.max(1, Math.round(bh * slotAspect)); }
+        Bitmap crop = Bitmap.createBitmap(b, (bw - cw) / 2, (bh - ch) / 2, cw, ch);
+        int sw = 32, sh = Math.max(1, Math.round(32f * ch / cw));
+        Bitmap small = Bitmap.createScaledBitmap(crop, sw, sh, true);
+        int cols = Math.max(1, Math.round(sw * 0.12f));
+        long r = 0, g = 0, bl = 0, n = 0;
+        for (int y = 0; y < sh; y++) for (int x = sw - cols; x < sw; x++) {
+            int p = small.getPixel(x, y);
+            r += (p >> 16) & 0xFF; g += (p >> 8) & 0xFF; bl += p & 0xFF; n++;
+        }
+        int c = 0xFF000000 | ((int) (r / n) << 16) | ((int) (g / n) << 8) | (int) (bl / n);
+        float[] hsl = toHsl(c);
+        while (contrastWithWhite(c) < 4.5 && hsl[2] > 0f) {
+            hsl[2] = Math.max(0f, hsl[2] - 0.04f);
+            c = fromHsl(hsl);
+        }
+        return c;
+    }
+
+    private static double luminance(int c) {
+        double[] v = new double[3];
+        int[] ch = {(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF};
+        for (int i = 0; i < 3; i++) { double x = ch[i] / 255.0; v[i] = x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+
+    static double contrastWithWhite(int c) { return 1.05 / (luminance(c) + 0.05); }
+
+    private static float[] toHsl(int c) {
+        float r = ((c >> 16) & 0xFF) / 255f, g = ((c >> 8) & 0xFF) / 255f, b = (c & 0xFF) / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), l = (max + min) / 2f, h = 0f, s = 0f;
+        if (max > min) {
+            float d = max - min;
+            s = l > 0.5f ? d / (2f - max - min) : d / (max + min);
+            if (max == r) h = (g - b) / d + (g < b ? 6f : 0f);
+            else if (max == g) h = (b - r) / d + 2f;
+            else h = (r - g) / d + 4f;
+            h /= 6f;
+        }
+        return new float[]{h, s, l};
+    }
+
+    private static int fromHsl(float[] hsl) {
+        float h = hsl[0], s = hsl[1], l = hsl[2];
+        float r, g, b;
+        if (s == 0f) { r = g = b = l; }
+        else {
+            float q = l < 0.5f ? l * (1f + s) : l + s - l * s, p = 2f * l - q;
+            r = hue(p, q, h + 1f / 3f); g = hue(p, q, h); b = hue(p, q, h - 1f / 3f);
+        }
+        return 0xFF000000 | (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+    }
+
+    private static float hue(float p, float q, float t) {
+        if (t < 0) t += 1f;
+        if (t > 1) t -= 1f;
+        if (t < 1f / 6f) return p + (q - p) * 6f * t;
+        if (t < 0.5f) return q;
+        if (t < 2f / 3f) return p + (q - p) * (2f / 3f - t) * 6f;
+        return p;
+    }
+
+    /** {@link #stageColor} for the cover on screen, worked out once per cover. */
+    private int stageColorNow() {
+        Bitmap b = artBmp;
+        if (b != null && b != stageFor && !b.isRecycled()) {
+            prevStageColor = stageColor;
+            float aspect = art3.height() > 0 ? art3.width() / art3.height() : 0.5f;
+            stageColor = stageColorFor(b, aspect);
+            if (stageFor == null) prevStageColor = stageColor;
+            stageFor = b;
+        }
+        return swap < 1f ? Ui.mix(prevStageColor, stageColor, swap) : stageColor;
+    }
+
+    /** Stage 3 is fully there and still: its background is only the stage colour. */
+    private boolean stageAtRest() { return wide && sideK >= 0.999f && (sideAnim == null || !sideAnim.isRunning()); }
     { fadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
 
     private void drawArt(Canvas c, float radius) {
@@ -1772,7 +1879,12 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) drawReflection(c, bgMix);
         if (fadeLayer >= 0) {
             float fw = art.width() * 0.38f * bleed;
-            fadePaint.setShader(new LinearGradient(art.right - fw, 0, art.right, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
+            // (cached: rebuilt only while the cover's right edge or the fade's width changes, i.e. while it moves)
+            if (edgeFade == null || edgeFadeR != art.right || edgeFadeW != fw) {
+                edgeFadeR = art.right; edgeFadeW = fw;
+                edgeFade = new LinearGradient(art.right - fw, 0, art.right, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+            }
+            fadePaint.setShader(edgeFade);
             c.drawRect(art.right - fw, art.top, art.right, art.bottom, fadePaint);
             if (art.bottom < getHeight() - 1) {
                 float fh = art.height() * 0.3f * bleed;
