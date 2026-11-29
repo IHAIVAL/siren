@@ -179,7 +179,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Context app = getApplicationContext();
             Player.listeners.add(() -> LocalMusic.PlaybackService.update(app));
         }
-        handleIntent(getIntent());
+        // A re-created window (fold / unfold / rotation) or a launch from Recents gets the original intent again.
+        // Only a fresh launch may handle the one-time Spotify callback: its PKCE state is already used up, so a
+        // second pass would only show "state mismatch".
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleIntent(getIntent());
         // new release on GitHub? (at most once a day, can be turned off in Settings → About)
         if (state == null) root.postDelayed(() -> Updater.autoCheck(this), 3000);
         // tablet: the sidebar stays open across rotation / fold re-creation (only where the tablet UI applies)
