@@ -31,7 +31,7 @@ android {
         buildConfigField("String", "REDIRECT_SCHEME", "\"$redirectScheme\"")
 
         // In-app updates come from this repository's GitHub Releases
-        buildConfigField("String", "UPDATE_REPO", "\"IHAIVAL/Siren\"")
+        buildConfigField("String", "UPDATE_REPO", "\"IHAIVAL/siren\"")
     }
 
     buildFeatures {

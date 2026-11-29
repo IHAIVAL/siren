@@ -1482,7 +1482,7 @@ public class PrismUiTest {
         assertTrue(sdkHtml.indexOf("onSpotifyWebPlaybackSDKReady") < sdkHtml.indexOf("spotify-player.js"));
 
         // 5. Updater GitHub Releases HTTPS allowlist
-        assertTrue(Updater.isTrustedReleaseUrl("https://github.com/IHAIVAL/Siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
+        assertTrue(Updater.isTrustedReleaseUrl("https://github.com/IHAIVAL/siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
         assertTrue(Updater.isTrustedReleaseUrl("https://objects.githubusercontent.com/release/PrismMusic_Android.apk"));
         assertTrue(!Updater.isTrustedReleaseUrl("http://github.com/IHAIVAL/Siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
         assertTrue(!Updater.isTrustedReleaseUrl("https://evil.example.com/PrismMusic_Android.apk"));
