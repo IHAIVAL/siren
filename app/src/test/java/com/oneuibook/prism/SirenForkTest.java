@@ -45,6 +45,23 @@ public class SirenForkTest {
         c.pause().stop().destroy();
     }
 
+    /** applicationId differs from the namespace: the icon switch must name the aliases by namespace. */
+    @Test public void appIconSwitchUsesNamespaceAliases() {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        android.content.pm.PackageManager pm = app.getPackageManager();
+        assertEquals("io.github.ihaival.siren", app.getPackageName());
+        assertEquals("com.oneuibook.prism", Settings.AppearancePage.launcherAliasPrefix());
+        for (String key : new String[]{"neon", "bloom", "classic"}) {
+            Settings.AppearancePage.applyAppIcon(app, key);
+            for (String[] a : new String[][]{{"classic", "LauncherClassic"}, {"neon", "LauncherNeon"}, {"bloom", "LauncherBloom"}}) {
+                int want = a[0].equals(key) ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+                assertEquals(key + " → " + a[1], want, pm.getComponentEnabledSetting(
+                        new android.content.ComponentName(app.getPackageName(), "com.oneuibook.prism." + a[1])));
+            }
+        }
+    }
+
     @Test public void redirectUriUsesSirenScheme() {
         assertEquals("sirenmusic://callback", Spotify.REDIRECT);
     }

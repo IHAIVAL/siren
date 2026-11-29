@@ -429,16 +429,25 @@ final class Settings {
             return row;
         }
 
+        /** Namespace the launcher aliases live in (the package of MainActivity). */
+        static String launcherAliasPrefix() {
+            String n = MainActivity.class.getName();
+            return n.substring(0, n.lastIndexOf('.'));
+        }
+
         static void applyAppIcon(Context c, String key) {
             if (!"neon".equals(key) && !"bloom".equals(key)) key = "classic";
             MainActivity.prefs(c).edit().putString("app_icon", key).apply();
             try {
                 android.content.pm.PackageManager pm = c.getPackageManager();
                 String pkg = c.getPackageName();
+                // The aliases are declared as ".Launcher…" in the manifest, so their class names follow the
+                // namespace (source package), not the applicationId (io.github.ihaival.siren).
+                String ns = launcherAliasPrefix();
                 String[][] map = {
-                        {"classic", pkg + ".LauncherClassic"},
-                        {"neon", pkg + ".LauncherNeon"},
-                        {"bloom", pkg + ".LauncherBloom"}
+                        {"classic", ns + ".LauncherClassic"},
+                        {"neon", ns + ".LauncherNeon"},
+                        {"bloom", ns + ".LauncherBloom"}
                 };
                 // Enable target alias FIRST before disabling the others so Android never sees 0 launcher activities
                 for (String[] m : map) {
