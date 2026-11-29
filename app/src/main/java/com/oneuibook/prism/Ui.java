@@ -91,13 +91,6 @@ final class Ui {
      * but much less height than a 19.5:9 phone, so cards are made shorter to keep content on screen.
      */
     static boolean cover() { return ScreenClass.shortCover(screenW, screenH); }
-
-    /** Wide foldable inner screen (4:3 aspect ratio, e.g. Galaxy Z Fold8 unfolded). */
-    static boolean wideInner() {
-        float wd = screenW / density, hd = screenH / density;
-        float minD = Math.min(wd, hd), maxD = Math.max(wd, hd);
-        return minD >= 600 && (maxD / Math.max(1f, minD)) <= 1.45f;
-    }
     static float dpf(float v) { return v * density; }
     static float sp(float v) { return v * density * fontScale; }
 
