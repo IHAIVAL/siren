@@ -205,6 +205,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Root size the pages were last built for. */
     private int builtW, builtH;
     private boolean resizePosted;
+    /** In {@link #onWindowResized}: the pages are rebuilt there, not by every inset change on the way. */
+    private boolean resizing;
     /** Dock and header shapes on the previous window size, for their morph into the new one. */
     private float[] dockFrom, headerFrom;
 
@@ -247,7 +249,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         for (NavStack s : tabs) s.applyInsets();
         if (searchPage != null) searchPage.applyInsets();
         // the player first: its stage (side panel or not) sets the width the pages are rebuilt for
-        np.screenChanged();
+        resizing = true;
+        try { np.screenChanged(); } finally { resizing = false; }
         Page front = tabs[tab].top();
         for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
         if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
@@ -718,17 +721,24 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private boolean sidebarParked;
 
     void setPlayerInset(int px) {
-        if (px != playerInset) {
+        boolean changed = px != playerInset;
+        if (changed) {
             playerInset = px;
             ((FrameLayout.LayoutParams) pageHost.getLayoutParams()).rightMargin = px;
             pageHost.requestLayout();
             ((FrameLayout.LayoutParams) header.getLayoutParams()).rightMargin = px;
             header.requestLayout();
-            // pages that size their grids from the content width lay out again for the new width (as for the sidebar)
-            for (NavStack s : tabs) for (Page p : s.stack) if (p instanceof Pages.ExplorePage) p.rebuild();
         }
         dock.setPlayerInset(px);
         fitSidebarBesidePlayer();
+        // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
+        // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again.
+        // (A window size change rebuilds them itself, after the player has set its inset.)
+        if (changed && !resizing) {
+            Page front = tabs[tab].top();
+            for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
+            if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
+        }
     }
 
     /** Room for the sidebar and a usable page between it and the player's side panel. */

@@ -432,6 +432,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": panel on the right, about half the window", W - NowPlaying.panelWidth(W), pl);
                 assertTrue(n + ": panel at least 360dp", W - pl >= Ui.dp(360) - 1);
                 assertTrue(n + ": page not under the panel (" + rightEdgeInWindow(list) + " <= " + pl + ")", rightEdgeInWindow(list) <= pl);
+                assertBuiltForPageWidth(n + " beside the panel", list);
                 assertTrue(n + ": header not under the panel", rightEdgeInWindow(a.header) <= pl);
                 assertTrue(n + ": music bar hidden", a.dock.miniHidden);
                 assertTrue(n + ": header and tabs stay", a.header.getVisibility() == View.VISIBLE && a.dock.getVisibility() == View.VISIBLE && a.dock.getAlpha() > 0.99f);
@@ -500,10 +501,12 @@ public class ScreenChangeTest {
                 modeSide.performClick(); idle(1000);
                 assertTrue(n + ": side panel again", a.np.isSide() && a.np.isOpen());
                 assertTrue(n + ": page beside it again", rightEdgeInWindow(list) <= playerLeft(a));
+                assertBuiltForPageWidth(n + " beside the panel again", list);
                 a.np.close(); idle(900);
                 assertTrue(n + ": closed", a.np.getVisibility() != View.VISIBLE);
                 assertTrue(n + ": music bar back", !a.dock.miniHidden);
                 assertNoPlayerInset(n + " closed", a);
+                assertBuiltForPageWidth(n + " closed", list);
                 assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
                 assertTrue(n + ": tabs in the top row again", a.dock.tabsInTopRow() || sidebar(a).getVisibility() == View.VISIBLE);
             } finally {
@@ -942,6 +945,35 @@ public class ScreenChangeTest {
             assertTrue("unfolded again: the explore page behind waits to be rebuilt", explore.stale);
             a.onTab(1, false); idle(600);
             assertTrue("explore rebuilt when shown", !explore.stale && explore.content.getChildCount() > 0);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * Opening and closing the side panel changes the width of the pages beside it: the page in front is rebuilt for its new
+     * width at once, a page behind it (here in another tab) when it is shown again.
+     */
+    @Test public void sidePanelRebuildsThePagesForTheWidthBesideIt() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            Page list = a.currentPage();
+            assertBuiltForPageWidth("whole width", list);
+            playFirstSong(a);
+            a.onTab(0, false); idle(500);
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
+            a.onTab(2, false); idle(900);
+            assertSame(list, a.currentPage());
+            assertTrue("page beside the panel", rightEdgeInWindow(list) <= playerLeft(a));
+            assertBuiltForPageWidth("shown again beside the panel", list);
+            a.np.close(); idle(900);
+            assertNoPlayerInset("closed", a);
+            assertBuiltForPageWidth("panel closed", list);
         } finally {
             c.pause().stop().destroy();
         }
