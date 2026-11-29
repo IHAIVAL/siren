@@ -1,4 +1,6 @@
-# 프리즘 (Prism) — 9.5.2
+# Siren
+
+[Prism](https://github.com/Bundelldebug/prism-music-android)(MIT 라이선스)을 바탕으로 만든 포크입니다. 원본 저작권 고지는 `LICENSE`에 있습니다.
 
 글래스 효과 UI를 가진 안드로이드 음악 앱. 음악 서비스는 Spotify와 기기 음악, 한국어/영어/일본어 지원.
 외부 라이브러리 없이 안드로이드 기본 API만으로 처음부터 작성했고, 아이콘·그래픽도 모두 직접 그렸습니다.
@@ -27,7 +29,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 비트퍼펙트: Android 14 이상 + USB DAC에서 기기 음악을 원본 샘플레이트·비트 깊이로 출력(설정 → 재생).
 
-Spotify 곡은 앱 안의 "Prism" 플레이어(Spotify 공식 Web Playback SDK, 숨김 WebView)에서 재생 — Spotify 앱 설치/실행 불필요.
+Spotify 곡은 앱 안의 "Siren" 플레이어(Spotify 공식 Web Playback SDK, 숨김 WebView)에서 재생 — Spotify 앱 설치/실행 불필요.
 앱을 최근 앱 목록에서 닫아도 재생 중이면 계속 재생되고, 알림·잠금 화면에서 제어할 수 있습니다.
 **Spotify Premium 필요**. 가사는 LRCLIB(설정에서 끌 수 있음).
 
