@@ -442,6 +442,60 @@ public class PrismUiTest {
         }
     }
 
+    /**
+     * docs/PLAN.md M3 step 7: the Galaxy Z Fold6 cover screen (about 369dp wide at the assumed 420dpi) is narrower than
+     * any screen tested before (393dp). Home, library, a list page, settings, search and the player, in Korean and English.
+     */
+    @Test public void screensFold6Cover() throws Exception {
+        for (String lang : new String[]{"ko", "en"}) {
+            MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putString("refresh_token", "test").putString("client_id", "abc")
+                    .putString("source", "spotify").commit();
+            Spotify.fixtures = PrismUiTest::fixture;
+            try {
+                ActivityController<MainActivity> c = launch(lang + "-w369dp-h905dp-420dpi");
+                MainActivity a = c.get();
+                String n = "70_fold6_cover_" + lang + "_";
+                assertTrue("phone UI on the cover screen", !a.tabletUi() && !a.dock.tablet);
+                fakeTrack();
+                for (int i = 0; i < 40; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "1_home");
+                a.currentPage().scroll.scrollTo(0, 1400);
+                for (int i = 0; i < 20; i++) { idle(50); Thread.sleep(10); }
+                shot(a, n + "2_home_scrolled");
+                a.onTab(2, false);
+                for (int i = 0; i < 40; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "3_library");
+                a.openItem(Widgets.Item.of(playlist(1)));
+                for (int i = 0; i < 40; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "4_list");
+                a.pop(); idle(600);
+                a.onTab(3, false); idle(700);
+                shot(a, n + "5_settings");
+                a.push(new Settings.AppearancePage(a)); idle(800);
+                shot(a, n + "6_settings_display");
+                a.pop(); idle(600);
+                a.onSearch(); idle(700);
+                shot(a, n + "7_search");
+                a.dock.field.setText("aespa");
+                a.onQuery("aespa", true);
+                for (int i = 0; i < 30; i++) { idle(50); Thread.sleep(20); }
+                shot(a, n + "8_search_results");
+                a.onExitSearch(); idle(600);
+                a.np.open(); idle(1000);
+                shot(a, n + "9_player");
+                a.np.openPanel(2); idle(900);
+                shot(a, n + "9b_player_queue");
+                a.np.close(); idle(700);
+                c.pause().stop().destroy();
+            } finally {
+                Spotify.fixtures = null;
+                Player.track = null;
+                Player.playing = false;
+                Player.notifyAll0();
+            }
+        }
+    }
+
     @Test public void screensEnglishDark() throws Exception {
         MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putString("theme", "dark").commit();
         ActivityController<MainActivity> c = launch("en-w393dp-h852dp-xxhdpi");
