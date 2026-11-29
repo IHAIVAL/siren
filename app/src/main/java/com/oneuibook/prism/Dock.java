@@ -271,7 +271,18 @@ final class Dock extends FrameLayout {
         collapseTarget = target;
         if (collapseAnim != null) collapseAnim.cancel();
         long ms = (long) (460 * Math.abs(collapse - target));
-        collapseAnim = Ui.animate(collapse, target, Math.max(120, ms), new android.view.animation.LinearInterpolator(), a -> { collapse = (float) a.getAnimatedValue(); invalidate(); });
+        collapseAnim = Ui.animate(collapse, target, Math.max(120, ms), new android.view.animation.LinearInterpolator(), a -> { collapse = (float) a.getAnimatedValue(); keepLensOnTab(); invalidate(); });
+    }
+
+    /**
+     * The tab pill folds or unfolds (scrolling, search): the selection follows the selected tab's slot of the pill as it is
+     * now, so a tab changed while the pill was folded is the one highlighted when it unfolds (not where the lens was aimed
+     * inside the folded pill).
+     */
+    private void keepLensOnTab() {
+        if (lift.value >= 0.01f || touch == T_TAB) return;
+        layoutGeometry();
+        lensX.snap(slotCenter(selected));
     }
 
     boolean isCollapsed() { return collapse > 0.5f; }
@@ -291,6 +302,7 @@ final class Dock extends FrameLayout {
             search = (float) a.getAnimatedValue();
             // only hide the field once the closing morph has finished (not on the opening's first frame)
             if (!on && search <= 0.001f) field.setVisibility(GONE);
+            keepLensOnTab();
             invalidate();
         });
     }

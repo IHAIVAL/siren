@@ -648,6 +648,66 @@ public class ScreenChangeTest {
         return null;
     }
 
+    // ---------------------------------------------------------------- M3 step 7 findings (problems from the original Prism)
+
+    /** Draws one frame of the window (Robolectric draws only on request; the dock places its selection while drawing). */
+    private static void drawFrame(MainActivity a) {
+        View d = a.getWindow().getDecorView();
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(d.getWidth(), d.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        d.draw(new android.graphics.Canvas(b));
+        b.recycle();
+    }
+
+    /** The dock's selection capsule / lens sits on tab {@code i}. */
+    private static void assertHighlightOn(String where, Dock d, int i) throws Exception {
+        java.lang.reflect.Method sc = Dock.class.getDeclaredMethod("slotCenter", int.class);
+        sc.setAccessible(true);
+        float want = (float) sc.invoke(d, i), other = (float) sc.invoke(d, i == 0 ? 1 : i - 1);
+        float tol = Math.abs(want - other) / 4f;
+        assertEquals(where + ": dock thinks tab " + i + " is selected", i, d.selected);
+        assertEquals(where + ": highlight on tab " + i + " (slot at " + want + ", lens at " + d.lens.centerX() + ")", want, d.lens.centerX(), tol);
+    }
+
+    /**
+     * After scrolling down a page the phone dock folds up. A tab changed from code meanwhile (here the way the app does it,
+     * {@code onTab}) must be the highlighted one when the dock unfolds again; also a selection changed while the dock stays
+     * folded, once it unfolds. The tablet dock does not fold: the highlight follows there as well.
+     */
+    @Test public void tabHighlightFollowsTheTabWhileTheDockIsFolded() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED, "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            Dock d = a.dock;
+            try {
+                playFirstSong(a);
+                idle(600);
+                drawFrame(a);
+                assertHighlightOn(q + " start", d, 0);
+                boolean phone = !d.tablet;
+
+                // the page scrolls down: the dock folds (phone), then the tab changes from code
+                d.setCollapsed(true); idle(700);
+                assertEquals(q + ": folded", phone, d.isCollapsed());
+                a.onTab(2, false); idle(900);
+                drawFrame(a);
+                assertTrue(q + ": unfolded again by the tab change", !d.isCollapsed());
+                assertHighlightOn(q + " after onTab while folded", d, 2);
+                shot(a, "fix_tab_highlight_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+
+                // a selection changed while the dock stays folded shows once it unfolds
+                d.setCollapsed(true); idle(700);
+                d.select(1, true); idle(700);
+                drawFrame(a);
+                if (phone) assertEquals(q + ": folded: the selection sits on the folded pill", d.pill.centerX(), d.lens.centerX(), Ui.dpf(2));
+                d.setCollapsed(false); idle(700);
+                drawFrame(a);
+                assertHighlightOn(q + " unfolded after select while folded", d, 1);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
