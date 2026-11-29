@@ -231,6 +231,51 @@ public class SirenForkTest {
         UnifiedPlaylist.resetCacheForTest();
     }
 
+    /**
+     * The foldable tab rail was dropped (docs/PLAN.md section 7): an unfolded Galaxy Z Fold6 and near-square split windows
+     * get the tablet UI with no setting involved, the player opens two-pane on the queue, and Settings has no unfold option.
+     */
+    @Test public void unfoldedFoldableUsesTabletUi() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        assertTrue("no unfold_ui preference is set", !MainActivity.prefs(app).contains("unfold_ui"));
+        // Fold6 inner screen portrait and landscape, then split windows that the rail used to take (aspect < 1.35)
+        String[] sizes = {"w707dp-h823dp-xxhdpi", "w823dp-h707dp-xxhdpi", "w700dp-h880dp-xhdpi", "w640dp-h780dp-xxhdpi", "w600dp-h560dp-xhdpi"};
+        java.lang.reflect.Field panelF = NowPlaying.class.getDeclaredField("panel");
+        panelF.setAccessible(true);
+        for (String q : sizes) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                assertTrue(q + ": tablet UI", a.tabletUi());
+                assertTrue(q + ": dock in tablet mode", a.dock.tablet);
+                Player.Track t = new Player.Track();
+                t.id = "x"; t.uri = "spotify:track:x"; t.name = "Supernova"; t.artist = "aespa"; t.album = "Armageddon"; t.duration = 180_000L;
+                Player.track = t;
+                Player.notifyAll0();
+                for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+                idle(300);
+                a.np.open(); idle(900);
+                assertTrue(q + ": two-pane player", a.np.wide);
+                assertEquals(q + ": the player opens on the queue", 2, panelF.getInt(a.np));
+                a.np.close(); idle(600);
+            } finally {
+                Player.track = null;
+                Player.notifyAll0();
+                c.pause().stop().destroy();
+            }
+        }
+        // the display settings page no longer offers the unfolded-screen layout choice
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-xxhdpi");
+        MainActivity a = c.get();
+        a.onTab(3, false); idle(500);
+        a.push(new Settings.AppearancePage(a)); idle(800);
+        String t = allText(a.currentPage());
+        assertTrue("the display settings page is shown:\n" + t, t.contains(a.getString(R.string.player_style)));
+        for (String gone : new String[]{"Unfolded screen", "Foldable layout", "Tablet layout"})
+            assertTrue("no unfold option (" + gone + "):\n" + t, !t.contains(gone));
+        c.pause().stop().destroy();
+    }
+
     @Test public void redirectUriUsesSirenScheme() {
         assertEquals("sirenmusic://callback", Spotify.REDIRECT);
     }
