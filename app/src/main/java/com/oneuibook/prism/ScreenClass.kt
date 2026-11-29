@@ -1,0 +1,33 @@
+package com.oneuibook.prism
+
+/**
+ * The one place that decides which layout a window gets (docs/PLAN.md M3 step 3). Sizes are window pixels;
+ * dp thresholds use [Ui.density]. Per-screen placement details (artist two-pane, card columns, the device
+ * name in the player, AodOverlay) stay where they are.
+ */
+object ScreenClass {
+    /** Minimum window size in dp for the tablet (PC-style) UI and the two-pane player. */
+    const val WIDE_MIN_W_DP = 600f
+    const val WIDE_MIN_H_DP = 480f
+
+    /** Tablet UI: sidebar, top text tabs, wide bottom player bar. Unfolded foldables included. */
+    @JvmStatic
+    fun tablet(wPx: Int, hPx: Int): Boolean = wide(wPx.toFloat(), hPx.toFloat())
+
+    /** Player with cover and controls on the left and lyrics / queue on the right. */
+    @JvmStatic
+    fun twoPanePlayer(wPx: Float, hPx: Float): Boolean = wide(wPx, hPx)
+
+    /**
+     * Short-and-wide portrait phone screens (e.g. 16:10 foldable cover screens): phone width class but much
+     * less height than a 19.5:9 phone, so cards are made shorter.
+     */
+    @JvmStatic
+    fun shortCover(wPx: Int, hPx: Int): Boolean {
+        val ratio = hPx / Math.max(1, wPx).toFloat()
+        return wPx / Ui.density < WIDE_MIN_W_DP && ratio > 1f && ratio <= 1.75f
+    }
+
+    private fun wide(wPx: Float, hPx: Float): Boolean =
+        wPx / Ui.density >= WIDE_MIN_W_DP && hPx / Ui.density >= WIDE_MIN_H_DP
+}

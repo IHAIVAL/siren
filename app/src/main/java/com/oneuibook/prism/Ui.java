@@ -90,11 +90,7 @@ final class Ui {
      * Galaxy Z Fold8 cover screen (16:10) and similar short-and-wide portrait phones: phone width class,
      * but much less height than a 19.5:9 phone, so cards are made shorter to keep content on screen.
      */
-    static boolean cover() {
-        float wd = screenW / density;
-        float ratio = screenH / (float) Math.max(1, screenW);
-        return wd < 600 && ratio > 1f && ratio <= 1.75f;
-    }
+    static boolean cover() { return ScreenClass.shortCover(screenW, screenH); }
 
     /** Wide foldable inner screen (4:3 aspect ratio, e.g. Galaxy Z Fold8 unfolded). */
     static boolean wideInner() {

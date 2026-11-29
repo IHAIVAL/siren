@@ -288,7 +288,7 @@ final class NowPlaying extends FrameLayout {
         Player.setFast(true);
         // tablet / unfolded: the right pane is part of the layout and opens on the queue
         View host = (View) getParent();   // this view is still GONE (0×0) on the first open
-        if (host != null && host.getWidth() / Ui.density >= 600 && host.getHeight() / Ui.density >= 480 && panel == 0) post(() -> setPanel(2));
+        if (host != null && ScreenClass.twoPanePlayer(host.getWidth(), host.getHeight()) && panel == 0) post(() -> setPanel(2));
         animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
@@ -365,7 +365,7 @@ final class NowPlaying extends FrameLayout {
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
-        wide = W / Ui.density >= 600 && H / Ui.density >= 480;
+        wide = ScreenClass.twoPanePlayer(W, H);
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
         if (wasWide != wide) post(() -> syncActionButtons(false));
         if (wide) {

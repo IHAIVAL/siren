@@ -295,7 +295,7 @@ final class Dock extends FrameLayout {
     /** Tablet text tab pill at the top centre, wide player bar at the bottom centre. */
     boolean tablet;
 
-    static boolean tabletFor(int wPx, int hPx) { return wPx / Ui.density >= 600 && hPx / Ui.density >= 480; }
+    static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tablet(wPx, hPx); }
 
     private static float ease(float t) { return Ui.EMPHASIZED.getInterpolation(Ui.clamp(t, 0f, 1f)); }
     /** Collapse is staggered: the tab pill folds first, the music bar follows. */

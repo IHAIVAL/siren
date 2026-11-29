@@ -54,6 +54,9 @@ class ScreenClassTest {
             assertEquals("${c.name}: tablet UI", c.tablet, Dock.tabletFor(w, h))
             assertEquals("${c.name}: two-pane player", c.twoPane, w / Ui.density >= 600 && h / Ui.density >= 480)
             assertEquals("${c.name}: short cover screen", c.cover, Ui.cover())
+            assertEquals("${c.name}: ScreenClass.tablet", c.tablet, ScreenClass.tablet(w, h))
+            assertEquals("${c.name}: ScreenClass.twoPanePlayer", c.twoPane, ScreenClass.twoPanePlayer(w.toFloat(), h.toFloat()))
+            assertEquals("${c.name}: ScreenClass.shortCover", c.cover, ScreenClass.shortCover(w, h))
         }
     }
 }
