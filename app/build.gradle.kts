@@ -42,3 +42,14 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
+
+
+// Unit tests only: AGP compiles them against a JDK image built from android.jar (java.base only), but
+// PrismUiTest writes GIFs with javax.imageio / java.awt (module java.desktop). Compile them against the
+// full JDK with android.jar on the classpath (AGP already puts it there), as the old tests/ui/run.ps1 did.
+tasks.withType<JavaCompile>().configureEach {
+    if (name.contains("UnitTest")) {
+        // AGP registers the provider after this block runs, so drop it right before compiling
+        doFirst { options.compilerArgumentProviders.removeIf { it.javaClass.simpleName == "JdkImageInput" } }
+    }
+}
