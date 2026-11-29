@@ -1892,6 +1892,16 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final Paint fadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Opaque → clear along a smoothstep (flat at both ends), for the stage 3 cover's right-edge fade. */
+    private static final int[] SMOOTH_FADE_COLS = new int[9];
+    private static final float[] SMOOTH_FADE_POS = new float[9];
+    static {
+        for (int i = 0; i < 9; i++) {
+            float t = i / 8f;
+            SMOOTH_FADE_POS[i] = t;
+            SMOOTH_FADE_COLS[i] = Ui.alpha(0xFF000000, 1f - t * t * (3f - 2f * t));
+        }
+    }
     private LinearGradient edgeFade;
     private float edgeFadeR = -1, edgeFadeW = -1;
 
@@ -2007,7 +2017,8 @@ final class NowPlaying extends FrameLayout {
         drawCoverImage(c, radius);
         if (fullBleed) drawReflection(c, bgMix);
         if (fadeLayer >= 0) {
-            float fw = art.width() * 0.38f * bleed;
+            // the last quarter of the cover melts out, with a smoothstep ramp (no visible line where the fade starts)
+            float fw = art.width() * 0.25f * bleed;
             // the fade reaches nothing one pixel before the cover's edge and is drawn over whole pixels past it, so a
             // half-covered last column (the half of an odd width) is cleared too instead of showing as a thin seam
             float fEnd = art.right - 1f;
@@ -2015,7 +2026,7 @@ final class NowPlaying extends FrameLayout {
             // (cached: rebuilt only while the cover's right edge or the fade's width changes, i.e. while it moves)
             if (edgeFade == null || edgeFadeR != art.right || edgeFadeW != fw) {
                 edgeFadeR = art.right; edgeFadeW = fw;
-                edgeFade = new LinearGradient(fEnd - fw, 0, fEnd, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+                edgeFade = new LinearGradient(fEnd - fw, 0, fEnd, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
             }
             fadePaint.setShader(edgeFade);
             c.drawRect(fEnd - fw, art.top - 1f, fR, art.bottom + 1f, fadePaint);

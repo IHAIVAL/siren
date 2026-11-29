@@ -2250,6 +2250,18 @@ public class ScreenChangeTest {
                     assertTrue(n + ": the cover's last column (x " + last + " of " + art.right + ") is the stage colour at y " + y + " ("
                             + Integer.toHexString(at) + " vs " + Integer.toHexString(past) + ")", near(at, stage, 8) && near(at, past, 8));
                 }
+                // the fade takes only the last quarter of the cover, and starts gently (no hard line where it starts)
+                float cw = Math.min(480f, 480f * art.width() / art.height()), x0 = (480f - cw) / 2f;
+                float[][] probes = {{0.70f, 12}, {0.775f, 8}};
+                for (float[] pr : probes) {
+                    float x = art.left + art.width() * pr[0];
+                    float src = x0 + (x - art.left) / art.width() * cw;
+                    if (Math.abs(src - 288f) < 4f) continue;
+                    int want = src < 288f ? 0xFF1D4ED8 : yellow;
+                    int px = f1.getPixel((int) x, H / 2);
+                    assertTrue(n + ": the cover as it is at " + pr[0] + " of its width (" + Integer.toHexString(px) + ", want " + Integer.toHexString(want) + ")",
+                            near(px, want, (int) pr[1]));
+                }
                 // only the right edge fades: the left, top and bottom edges are the cover as it is
                 int[][] edges = {{1, H / 2}, {W / 4, Ui.statusInset + 1}, {W / 4, H - 2}};
                 for (int[] e : edges) {
