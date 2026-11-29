@@ -773,6 +773,124 @@ public class ScreenChangeTest {
         }
     }
 
+    /** Where a child of the player's controls is drawn (layout box plus translation), in the controls' coordinates. */
+    private static android.graphics.RectF boxOf(View v) {
+        return new android.graphics.RectF(v.getLeft() + v.getTranslationX(), v.getTop() + v.getTranslationY(),
+                v.getRight() + v.getTranslationX(), v.getBottom() + v.getTranslationY());
+    }
+
+    /**
+     * One-column player in a short, wide phone window: every control is inside the window, none covers another, and the
+     * cover (or, with a pane open, lyrics / queue) sits on the left of them.
+     */
+    private static void assertLandscapeFits(String where, MainActivity a, boolean paneOpen) throws Exception {
+        int W = a.root.getWidth(), H = a.root.getHeight();
+        assertTrue(where + ": one-column player", a.np.isOpen() && !a.np.wide && !a.np.isSide());
+        assertPlaybackControls(where, a);
+        Field of = NowPlaying.class.getDeclaredField("oneui");
+        of.setAccessible(true);
+        boolean oneui = of.getBoolean(a.np);
+        List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(
+                "title", "artist", "seek", "elapsed", "remain", "prev", "play", "next", "vol"));
+        // Prism style: shuffle / repeat / lyrics / queue sit inside the glass pill; One UI: on their own
+        names.addAll(oneui ? java.util.Arrays.asList("shuffleBtn", "repeatBtn", "lyricsBtn", "queueBtn") : java.util.Collections.singletonList("actionPill"));
+        // (One UI: the output chip / like / more row steps aside while a pane is open, as on the upright phone)
+        if (!oneui || !paneOpen) names.addAll(java.util.Arrays.asList("chip", "more"));
+        List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
+        float controlsLeft = Float.MAX_VALUE;
+        for (String f : names) {
+            View v = (View) field(a.np, f);
+            assertTrue(where + ": " + f + " shown", v.isShown() && v.getAlpha() > 0.99f);
+            android.graphics.RectF r = boxOf(v);
+            assertTrue(where + ": " + f + " inside the window " + r, r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H);
+            for (int i = 0; i < boxes.size(); i++) {
+                assertTrue(where + ": " + f + " " + r + " does not cover " + names.get(i) + " " + boxes.get(i),
+                        !android.graphics.RectF.intersects(r, boxes.get(i)));
+            }
+            boxes.add(r);
+            if (!f.equals("seek")) controlsLeft = Math.min(controlsLeft, r.left);
+            else controlsLeft = Math.min(controlsLeft, r.left + Ui.dp(8));   // (the bar's touch area reaches 8dp past its line)
+        }
+        if (!paneOpen) {
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "artBig");
+            assertTrue(where + ": cover inside the window " + art, art.left >= 0 && art.top >= 0 && art.right <= W && art.bottom <= H);
+            assertTrue(where + ": cover sized to the height (" + art.height() + " of " + H + ")", art.height() >= H * 0.6f);
+            assertTrue(where + ": cover left of the controls (" + art.right + " <= " + controlsLeft + ")", art.right <= controlsLeft);
+        } else {
+            View pane = (View) field(a.np, "panelHost");
+            android.graphics.RectF r = boxOf(pane);
+            assertTrue(where + ": pane inside the window " + r, r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H);
+            assertTrue(where + ": pane left of the controls (" + r.right + " <= " + controlsLeft + ")", r.right <= controlsLeft);
+            assertTrue(where + ": pane usable size " + r, r.width() >= Ui.dp(280) && r.height() >= H * 0.6f);
+        }
+    }
+
+    /**
+     * A phone turned on its side (Galaxy Z Fold6 cover screen, an ordinary phone): the window is too short for the
+     * one-column player, which then lays out the cover on the left and every control on the right. Lyrics and the queue
+     * open beside the controls. Also in the One UI player style.
+     */
+    @Test public void landscapePhonePlayerFitsTheWindow() throws Exception {
+        for (String q : new String[]{"w905dp-h369dp-land-420dpi", "w852dp-h393dp-land-xxhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-', q.indexOf('-') + 1));
+            try {
+                assertTrue(n + ": phone UI", !a.tabletUi());
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.onMini(); idle(1000);
+                drawFrame(a);
+                assertEquals(n + ": no pane", 0, panel(a));
+                assertLandscapeFits(n, a, false);
+                shot(a, "fix_landscape_player_" + n);
+                // on a device the status bar and the gesture bar take some of the height (Robolectric reports none)
+                int st = Ui.statusInset, nav = Ui.navInset;
+                Ui.statusInset = Ui.dp(32); Ui.navInset = Ui.dp(24);
+                try {
+                    a.np.requestLayout(); idle(300);
+                    drawFrame(a);
+                    assertLandscapeFits(n + " with system bars", a, false);
+                } finally {
+                    Ui.statusInset = st; Ui.navInset = nav;
+                    a.np.requestLayout(); idle(300);
+                }
+
+                ((View) field(a.np, "queueBtn")).performClick(); idle(900);
+                assertEquals(n + ": queue", 2, panel(a));
+                assertPanelShown(n + " queue", a);
+                assertTrue(n + ": queue rows", ((ViewGroup) field(a.np, "queueList")).getChildCount() > 0);
+                assertLandscapeFits(n + " queue", a, true);
+                shot(a, "fix_landscape_player_" + n + "_queue");
+
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": lyrics", 1, panel(a));
+                assertPanelShown(n + " lyrics", a);
+                assertLandscapeFits(n + " lyrics", a, true);
+                assertLyricsNoticeFits(n + " lyrics", a);
+                shot(a, "fix_landscape_player_" + n + "_lyrics");
+                tapCover(a);
+                assertEquals(n + ": the cover closes the pane", 0, panel(a));
+
+                android.content.SharedPreferences p = MainActivity.prefs(a);
+                p.edit().putString("player_style", "oneui").commit();
+                a.np.applyStyle(); idle(600);
+                drawFrame(a);
+                assertLandscapeFits(n + " One UI", a, false);
+                shot(a, "fix_landscape_player_" + n + "_oneui");
+                ((View) field(a.np, "queueBtn")).performClick(); idle(900);
+                assertEquals(n + ": One UI queue", 2, panel(a));
+                assertLandscapeFits(n + " One UI queue", a, true);
+                shot(a, "fix_landscape_player_" + n + "_oneui_queue");
+                p.edit().putString("player_style", "prism").commit();
+                a.np.applyStyle(); idle(600);
+                a.np.close(); idle(800);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

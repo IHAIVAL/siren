@@ -496,6 +496,11 @@ final class NowPlaying extends FrameLayout {
     // ---------------------------------------------------------------- layout
     /** Unfolded foldable / tablet: artwork + controls on the left, lyrics or queue always on the right. */
     boolean wide;
+    /**
+     * One-column player in a phone-sized window on its side ({@link ScreenClass#landscapePlayer}): the cover on the left,
+     * the controls in a column on the right ({@link #colX}, {@link #colW}); lyrics / the queue take the cover's place.
+     */
+    private boolean land;
     private float colX, colW;
     /**
      * Full-window player on a wide window: 0 = cover + controls centred (no lyrics / queue open), 1 = moved to the left
@@ -558,10 +563,15 @@ final class NowPlaying extends FrameLayout {
         boolean wasWide = wide;
         // (the side panel is narrower than the two-pane threshold anyway: it always gets the one-column layout)
         wide = !side && ScreenClass.twoPanePlayer(W, H);
+        land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
         if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wide) {
             wideSlots(W, H, top);
+            return;
+        }
+        if (land) {
+            landSlots(W, H, top);
             return;
         }
         float side = Ui.dpf(28);
@@ -599,6 +609,37 @@ final class NowPlaying extends FrameLayout {
         panelRect.set(0, artSmall.bottom + Ui.dpf(18), W, seekY - Ui.dpf(18));
     }
 
+    /**
+     * Phone on its side: the one-column stack does not fit the height. The cover fills the height on the left; title,
+     * progress, output, transport, volume and the bottom buttons stack in a column on the right. With lyrics / the queue
+     * open the pane takes the cover's place and the cover shrinks to a thumbnail beside the title.
+     */
+    private void landSlots(int W, int H, float top) {
+        float bottom = H - Ui.navInset;
+        float size = Math.max(Ui.dpf(96), Math.min(bottom - top - Ui.dpf(40), W * 0.42f));
+        float ax = Ui.dpf(24), ay = top + (bottom - top - size) / 2f;
+        artBig.set(ax, ay, ax + size, ay + size);
+        colX = artBig.right + Ui.dpf(32);
+        colW = W - Ui.dpf(28) - colX;
+        if (oneui) {
+            bottomY = bottom - Ui.dpf(28);                   // lyrics · volume · queue
+            titleBigY = top + Ui.dpf(48);                    // under the output chip row
+            seekY = titleBigY + Ui.dpf(90);                  // (the wave rises above its line)
+            timesY = seekY + Ui.dpf(12);
+            ctrlY = timesY + Ui.dpf(16 + 8 + 29);
+        } else {
+            bottomY = bottom - Ui.dpf(30);                   // the glass pill
+            titleBigY = top + Ui.dpf(16);
+            seekY = titleBigY + Ui.dpf(54 + 18);
+            timesY = seekY + Ui.dpf(16);
+            ctrlY = timesY + Ui.dpf(30 + 2 + 34);            // under the output chip
+        }
+        float sm = Ui.dpf(54);
+        artSmall.set(colX, titleBigY, colX + sm, titleBigY + sm);
+        titleSmallY = titleBigY;
+        panelRect.set(0, top + Ui.dpf(8), artBig.right + Ui.dpf(12), bottom - Ui.dpf(8));
+    }
+
     /** Lays out the controls; positions depend on {@link #mode} so the lyrics/queue morph is animated. */
     private final class Content extends FrameLayout {
         Content(Context c) { super(c); setClipChildren(false); }
@@ -612,7 +653,7 @@ final class NowPlaying extends FrameLayout {
                 v.measure(MeasureSpec.makeMeasureSpec(W, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(H, MeasureSpec.AT_MOST));
             }
             int side = Ui.dp(28);
-            int colWi = wide ? (int) colW : W - side * 2;
+            int colWi = wide || land ? (int) colW : W - side * 2;
             exact(handle, Ui.dp(36), Ui.dp(5));
             int titleW = oneui ? colWi : Math.max(Ui.dp(80), colWi - Ui.dp(88));
             baseTitleW = titleW;
@@ -628,8 +669,8 @@ final class NowPlaying extends FrameLayout {
             audioBadge.measure(MeasureSpec.makeMeasureSpec(badgeMaxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             if (oneui) {
                 // round translucent buttons; scale down smoothly on narrower unfolded foldable columns so 5 buttons never collide
-                int btnS = wide ? Math.min(Ui.dp(54), Math.max(Ui.dp(40), (int) (colWi * 0.20f))) : Ui.dp(60);
-                int playS = wide ? Math.min(Ui.dp(62), Math.max(Ui.dp(46), (int) (colWi * 0.24f))) : Ui.dp(68);
+                int btnS = wide ? Math.min(Ui.dp(54), Math.max(Ui.dp(40), (int) (colWi * 0.20f))) : Ui.dp(land ? 48 : 60);
+                int playS = wide ? Math.min(Ui.dp(62), Math.max(Ui.dp(46), (int) (colWi * 0.24f))) : Ui.dp(land ? 58 : 68);
                 exact(prev, btnS, btnS);
                 exact(play, playS, playS);
                 exact(next, btnS, btnS);
@@ -638,8 +679,8 @@ final class NowPlaying extends FrameLayout {
                 int rightBtnsW = Ui.dp(38) * (Player.local() ? 2 : 3) + Ui.dp(12);
                 chip.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(84), colWi - rightBtnsW), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(32), MeasureSpec.EXACTLY));
             } else {
-                int btnS = wide ? Math.min(Ui.dp(64), Math.max(Ui.dp(44), (int) (colWi * 0.22f))) : Ui.dp(72);
-                int playS = wide ? Math.min(Ui.dp(74), Math.max(Ui.dp(52), (int) (colWi * 0.26f))) : Ui.dp(84);
+                int btnS = wide ? Math.min(Ui.dp(64), Math.max(Ui.dp(44), (int) (colWi * 0.22f))) : Ui.dp(land ? 56 : 72);
+                int playS = wide ? Math.min(Ui.dp(74), Math.max(Ui.dp(52), (int) (colWi * 0.26f))) : Ui.dp(land ? 68 : 84);
                 exact(prev, btnS, btnS);
                 exact(play, playS, playS);
                 exact(next, btnS, btnS);
@@ -649,14 +690,16 @@ final class NowPlaying extends FrameLayout {
             exact(vol, colWi, Ui.dp(36));
             int smallBtn = wide ? Math.min(Ui.dp(44), Math.max(Ui.dp(36), (int) (colWi * 0.16f))) : Ui.dp(oneui ? 44 : 42);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, smallBtn, smallBtn);
+            // phone on its side, One UI style: the volume sits between lyrics and queue in the bottom row
+            if (land && oneui) exact(vol, Math.max(Ui.dp(80), colWi - 2 * (smallBtn + Ui.dp(4))), Ui.dp(36));
             if (!oneui) {
                 int pillH = Ui.dp(50);
-                int pillW = wide ? (smallBtn * 2 + Ui.dp(28)) : Math.min(Ui.dp(324), W - Ui.dp(40));
+                int pillW = wide ? (smallBtn * 2 + Ui.dp(28)) : Math.min(Ui.dp(324), land ? colWi : W - Ui.dp(40));
                 exact(actionPill, pillW, pillH);
             } else {
                 exact(actionPill, 0, 0);
             }
-            exact(panelHost, wide ? (int) panelRect.width() : W, (int) panelRect.height());
+            exact(panelHost, wide || land ? (int) panelRect.width() : W, (int) panelRect.height());
             for (View v : new View[]{modeSide, modeFull, modeInfo}) exact(v, Ui.dp(40), Ui.dp(40));
             if (wide) measureWide(W);
         }
@@ -700,6 +743,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : new View[]{modeSide, modeFull, modeInfo, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             if (!wide) infoCard.setVisibility(GONE);
             if (wide) { layoutWide(W); applyMode(); return; }
+            if (land) { layoutLand(); applyMode(); return; }
             if (oneui) { layoutOneUi(W); applyMode(); return; }
             int side = Ui.dp(28);
             place(handle, (W - handle.getMeasuredWidth()) / 2, Ui.statusInset + Ui.dp(Ui.cover() ? 7 : 14));
@@ -788,6 +832,74 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
+
+        /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
+        private void layoutLand() {
+            int cl = (int) colX, cw = (int) colW, cr = cl + cw, mid = cl + cw / 2;
+            place(handle, mid - handle.getMeasuredWidth() / 2, Ui.statusInset + Ui.dp(6));
+            int cy = (int) ctrlY;
+            if (oneui) {
+                // output chip + AOD / like / more, centred title, wave, shuffle · transport · repeat, lyrics · volume · queue
+                int devY = (int) titleBigY - Ui.dp(24);
+                place(chip, cl, devY - chip.getMeasuredHeight() / 2);
+                int rightX = cr;
+                place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
+                rightX -= more.getMeasuredWidth() + Ui.dp(2);
+                place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
+                if (!Player.local()) rightX -= star.getMeasuredWidth() + Ui.dp(2);
+                place(aodBtn, rightX - aodBtn.getMeasuredWidth(), devY - aodBtn.getMeasuredHeight() / 2);
+                place(title, cl, (int) titleBigY);
+                place(artist, cl, (int) titleBigY + Ui.dp(32));
+                place(seek, cl - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
+                place(elapsed, cl, (int) timesY);
+                place(remain, cr - remain.getMeasuredWidth(), (int) timesY);
+                place(audioBadge, mid - audioBadge.getMeasuredWidth() / 2, (int) timesY - Ui.dp(3));
+                int step = Math.min(Ui.dp(86), cw / 4);
+                place(shuffleBtn, cl - Ui.dp(4), cy - shuffleBtn.getMeasuredHeight() / 2);
+                place(prev, mid - step - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
+                place(play, mid - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
+                place(next, mid + step - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
+                place(repeatBtn, cr - repeatBtn.getMeasuredWidth() + Ui.dp(4), cy - repeatBtn.getMeasuredHeight() / 2);
+                actionPill.setVisibility(GONE);
+                int btnS = lyricsBtn.getMeasuredHeight();
+                int by = (int) bottomY - btnS / 2;
+                place(lyricsBtn, cl - Ui.dp(4), by);
+                place(queueBtn, cr - queueBtn.getMeasuredWidth() + Ui.dp(4), by);
+                vol.setVisibility(VISIBLE);
+                place(vol, mid - vol.getMeasuredWidth() / 2, (int) bottomY - vol.getMeasuredHeight() / 2);
+            } else {
+                place(title, cl, (int) titleBigY);
+                place(artist, cl, (int) titleBigY + Ui.dp(30));
+                place(star, cr - Ui.dp(76), (int) titleBigY + Ui.dp(6));
+                place(more, cr - Ui.dp(36), (int) titleBigY + Ui.dp(6));
+                place(seek, cl - Ui.dp(8), (int) seekY - Ui.dp(13));
+                place(elapsed, cl, (int) timesY);
+                place(remain, cr - remain.getMeasuredWidth(), (int) timesY);
+                place(chip, mid - chip.getMeasuredWidth() / 2, (int) timesY - Ui.dp(2));
+                // codec / Bit-Perfect Assist badge: no room under the cover, so on its lower edge
+                place(audioBadge, (int) (artBig.centerX() - audioBadge.getMeasuredWidth() / 2f), (int) (artBig.bottom - Ui.dpf(10)) - audioBadge.getMeasuredHeight());
+                int gap = Math.min(Ui.dp(108), cw / 4);
+                place(prev, mid - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
+                place(play, mid - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
+                place(next, mid + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
+                actionPill.setVisibility(VISIBLE);
+                int pillW = actionPill.getMeasuredWidth(), pillH = actionPill.getMeasuredHeight();
+                int pillL = mid - pillW / 2, pillT = (int) bottomY - pillH / 2;
+                place(actionPill, pillL, pillT);
+                int btnS = lyricsBtn.getMeasuredWidth();
+                int by = (int) bottomY - btnS / 2;
+                int innerPad = Ui.dp(14);
+                int usable = Math.max(btnS * 4, pillW - innerPad * 2);
+                int step = (usable - btnS) / 3;
+                int x0 = pillL + (pillW - usable) / 2;
+                place(lyricsBtn, x0, by);
+                place(shuffleBtn, x0 + step, by);
+                place(repeatBtn, x0 + step * 2, by);
+                place(queueBtn, x0 + usable - btnS, by);
+                placeVolume(cl, cy + play.getMeasuredHeight() / 2 + Ui.dp(4), pillT - Ui.dp(4));
+            }
+            place(panelHost, (int) panelRect.left, (int) panelRect.top);
+        }
 
         /**
          * Full-window player (tablet UI). Stage 2 (no pane): big cover, title and artist centred, the progress bar and the
@@ -957,9 +1069,10 @@ final class NowPlaying extends FrameLayout {
             title.setGravity(curGrav);
             artist.setGravity(curGrav);
         }
-        float tx = Ui.lerp(0, artSmall.right + Ui.dpf(14) - Ui.dpf(28), k);
+        // (phone on its side: the title stays in its row and makes room for the cover thumbnail beside it)
+        float tx = Ui.lerp(0, artSmall.right + Ui.dpf(14) - (land ? colX : Ui.dpf(28)), k);
         float ty = Ui.lerp(0, titleSmallY - titleBigY, k);
-        float s = Ui.lerp(1f, oneui ? 0.84f : 0.82f, k);
+        float s = land ? 1f : Ui.lerp(1f, oneui ? 0.84f : 0.82f, k);
         int W = content.getWidth();
         if (baseTitleW > 0 && W > 0) {
             int targetW = baseTitleW;
@@ -984,7 +1097,7 @@ final class NowPlaying extends FrameLayout {
         title.setScaleX(s); title.setScaleY(s);
         artist.setScaleX(s); artist.setScaleY(s);
         title.setTranslationX(tx); title.setTranslationY(ty);
-        artist.setTranslationX(tx); artist.setTranslationY(ty - Ui.dpf(6) * k);
+        artist.setTranslationX(tx); artist.setTranslationY(ty - (land ? 0f : Ui.dpf(6) * k));
         if (!oneui) {
             star.setTranslationY(ty + Ui.dpf(2) * k);
             more.setTranslationY(ty + Ui.dpf(2) * k);
@@ -2287,7 +2400,7 @@ final class NowPlaying extends FrameLayout {
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
                 float dy = e.getY() - downY, dx = e.getX() - downX;
-                boolean inPanel = panel != 0 && downY > panelRect.top && downY < panelRect.bottom;
+                boolean inPanel = panel != 0 && downY > panelRect.top && downY < panelRect.bottom && (!land || downX < panelRect.right);
                 if (!dragging && !seek.scrubbing && !inPanel && dy > slop * 1.5f && dy > Math.abs(dx) * 1.3f && openP > 0.95f) {
                     dragging = true;
                     downY = e.getY();

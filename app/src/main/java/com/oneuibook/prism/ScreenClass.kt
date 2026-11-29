@@ -19,6 +19,14 @@ object ScreenClass {
     fun twoPanePlayer(wPx: Float, hPx: Float): Boolean = wide(wPx, hPx)
 
     /**
+     * A phone-sized window on its side (an ordinary phone or a foldable's cover screen turned, a short split-screen
+     * window): too short for the one-column player, which puts the cover on the left and the controls beside it.
+     * Tablet-sized windows ([tablet]) keep their own player.
+     */
+    @JvmStatic
+    fun landscapePlayer(wPx: Float, hPx: Float): Boolean = wPx >= hPx && hPx / Ui.density < WIDE_MIN_H_DP
+
+    /**
      * Short-and-wide portrait phone screens (e.g. 16:10 foldable cover screens): phone width class but much
      * less height than a 19.5:9 phone, so cards are made shorter.
      */
