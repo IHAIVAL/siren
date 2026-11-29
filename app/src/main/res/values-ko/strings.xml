@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">프리즘</string>
+    <string name="app_name">Siren</string>
 
     <string name="tab_home">홈</string>
     <string name="tab_explore">탐색</string>
@@ -120,7 +120,7 @@
     <string name="version">버전</string>
     <string name="music_service">음악 서비스</string>
     <string name="lyrics_source">가사</string>
-    <string name="about_note">프리즘은 독립 앱이며 Spotify와 제휴 관계가 없어요. Spotify는 Spotify AB의 상표예요.</string>
+    <string name="about_note">Siren은 독립 앱이며 Spotify와 제휴 관계가 없어요. Spotify는 Spotify AB의 상표예요.</string>
 
     <string name="source_local">내 기기 음악</string>
     <string name="unknown_artist">알 수 없는 아티스트</string>
@@ -139,7 +139,7 @@
     <string name="shuffle_on">셔플 켜짐</string>
     <string name="shuffle_off">셔플 꺼짐</string>
     <string name="hidden_playlist">재생할 수 없는 플레이리스트라 숨겼어요</string>
-    <string name="prism_player_starting">프리즘 플레이어를 준비하는 중이에요. 잠시 후 재생돼요.</string>
+    <string name="prism_player_starting">Siren 플레이어를 준비하는 중이에요. 잠시 후 재생돼요.</string>
     <string name="prism_player_failed">앱 안에서 Spotify를 재생하지 못했어요 (Premium 계정 필요).</string>
     <string name="relogin_streaming">앱 안에서 바로 재생하려면 설정 → Spotify에서 \'다시 연결\'을 눌러 주세요.</string>
     <string name="reconnect">다시 연결</string>
@@ -198,7 +198,7 @@
     <string name="upd_now">업데이트</string>
     <string name="upd_later">나중에</string>
     <string name="upd_downloading">업데이트를 내려받는 중…</string>
-    <string name="upd_allow">프리즘의 앱 설치를 허용한 뒤 다시 업데이트를 눌러 주세요.</string>
+    <string name="upd_allow">Siren의 앱 설치를 허용한 뒤 다시 업데이트를 눌러 주세요.</string>
     <string name="upd_failed">업데이트를 확인하지 못했어요</string>
     <string name="eq_title">이퀄라이저</string>
     <string name="eq_use">이퀄라이저 사용</string>

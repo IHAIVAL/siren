@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">プリズム</string>
+    <string name="app_name">Siren</string>
 
     <string name="tab_home">ホーム</string>
     <string name="tab_explore">見つける</string>
@@ -120,7 +120,7 @@
     <string name="version">バージョン</string>
     <string name="music_service">音楽サービス</string>
     <string name="lyrics_source">歌詞</string>
-    <string name="about_note">プリズムは独立したアプリで、Spotifyとは提携していません。SpotifyはSpotify ABの商標です。</string>
+    <string name="about_note">Sirenは独立したアプリで、Spotifyとは提携していません。SpotifyはSpotify ABの商標です。</string>
 
     <string name="source_local">このデバイスの音楽</string>
     <string name="unknown_artist">不明なアーティスト</string>
@@ -139,7 +139,7 @@
     <string name="shuffle_on">シャッフルオン</string>
     <string name="shuffle_off">シャッフルオフ</string>
     <string name="hidden_playlist">再生できないプレイリストのため非表示にしました</string>
-    <string name="prism_player_starting">プリズムプレーヤーを準備しています。まもなく再生されます。</string>
+    <string name="prism_player_starting">Sirenプレーヤーを準備しています。まもなく再生されます。</string>
     <string name="prism_player_failed">アプリ内でSpotifyを再生できませんでした（Premiumアカウントが必要です）。</string>
     <string name="relogin_streaming">アプリ内で直接再生するには、設定 → Spotifyで「再連携」を押してください。</string>
     <string name="reconnect">再連携</string>
@@ -198,7 +198,7 @@
     <string name="upd_now">アップデート</string>
     <string name="upd_later">後で</string>
     <string name="upd_downloading">アップデートをダウンロード中…</string>
-    <string name="upd_allow">プリズムからのインストールを許可してから、もう一度アップデートを押してください。</string>
+    <string name="upd_allow">Sirenからのインストールを許可してから、もう一度アップデートを押してください。</string>
     <string name="upd_failed">アップデートを確認できませんでした</string>
     <string name="eq_title">イコライザー</string>
     <string name="eq_use">イコライザーを使う</string>
