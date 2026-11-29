@@ -15,10 +15,6 @@
 
     <queries>
         <package android:name="com.spotify.music" />
-        <package android:name="com.nordvpn.android" />
-        <package android:name="ch.protonvpn.android" />
-        <package android:name="net.mullvad.mullvadvpn" />
-        <package android:name="com.wireguard.android" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
