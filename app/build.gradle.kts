@@ -11,8 +11,13 @@ android {
         applicationId = "io.github.ihaival.siren"
         minSdk = 31
         targetSdk = 35
-        versionCode = 254
-        versionName = "9.5.31"
+        // The only place the version is set; MainActivity.VERSION reads BuildConfig.VERSION_NAME.
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
