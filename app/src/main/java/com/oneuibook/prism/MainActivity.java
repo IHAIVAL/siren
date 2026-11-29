@@ -322,11 +322,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         android.graphics.Bitmap frame = lastFrame;
         lastFrame = null;
         float[] g = state.getFloatArray("dock_geo");
-        if (g == null) return;
-        boolean grew = Ui.screenW > g[0] * 1.08f;
-        boolean shrank = Ui.screenW < g[0] * 0.92f;
-        boolean reshaped = Math.abs(Ui.screenH - g[1]) > g[1] * 0.08f;
-        if (!grew && !shrank && !reshaped) return;
+        boolean grew = g != null && Ui.screenW > g[0] * 1.08f;
+        boolean shrank = g != null && Ui.screenW < g[0] * 0.92f;
+        boolean reshaped = g != null && Math.abs(Ui.screenH - g[1]) > g[1] * 0.08f;
+        if (!grew && !shrank && !reshaped) {
+            // same size (theme / language re-creation): no transition, and the frame is not needed
+            if (frame != null) frame.recycle();
+            return;
+        }
         if (frame != null) {
             android.widget.ImageView old = new android.widget.ImageView(this);
             old.setImageBitmap(frame);
