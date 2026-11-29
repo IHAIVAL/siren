@@ -979,6 +979,53 @@ public class ScreenChangeTest {
         }
     }
 
+    private static GlassMenu glassMenu(MainActivity a) {
+        for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof GlassMenu) return (GlassMenu) a.root.getChildAt(i);
+        return null;
+    }
+
+    /**
+     * Full-window player without lyrics / queue (stage 2) on a window narrower than 900dp: the song info is hidden there
+     * and like / more take its place at the bottom left. A tap on the lower half of those buttons (where the hidden artist
+     * line lies) must reach the button and not open the artist page. Also in the One UI style.
+     */
+    @Test public void hiddenSongInfoTakesNoTapsFromLikeAndMore() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            Page front = a.currentPage();
+            for (String style : new String[]{"prism", "oneui"}) {
+                MainActivity.prefs(a).edit().putString("player_style", style).commit();
+                a.np.applyStyle(); idle(600);
+                a.onMini(); idle(1000);
+                a.np.expand(); idle(1000);
+                assertTrue(style + ": stage 2", a.np.isOpen() && a.np.wide && !a.np.isSide() && panel(a) == 0);
+                drawFrame(a);
+                View infoArtist = (View) field(a.np, "infoArtist");
+                assertTrue(style + ": song info hidden here", infoArtist.getAlpha() < 0.01f);
+                for (String f : new String[]{"more", "star"}) {
+                    View b = (View) field(a.np, f);
+                    android.graphics.RectF r = boxOf(b);
+                    float x = r.centerX(), y = r.centerY() + r.height() / 4f;
+                    assertTrue(style + " " + f + ": the hidden artist line lies under the tap", boxOf(infoArtist).contains(x, y));
+                    tap(a.np, x + playerLeft(a), y);
+                    assertTrue(style + " " + f + ": player still open (no artist page)", a.np.isOpen());
+                    assertSame(style + " " + f + ": no page opened", front, a.currentPage());
+                    if (f.equals("more")) {
+                        GlassMenu m = glassMenu(a);
+                        assertNotNull(style + ": the tap on 'more' opened its menu", m);
+                        m.dismiss(); idle(600);
+                    }
+                }
+                a.np.close(); idle(900);
+            }
+        } finally {
+            MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

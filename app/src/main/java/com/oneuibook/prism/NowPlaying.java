@@ -1027,6 +1027,9 @@ final class NowPlaying extends FrameLayout {
             float infoA = Ui.lerp(cornersBelow ? 0f : 1f, 1f, Ui.clamp((sideK - 0.3f) / 0.7f, 0f, 1f));
             infoTitle.setAlpha(infoA);
             infoArtist.setAlpha(infoA);
+            // hidden (narrower window, stage 2): like / more sit in its place, so it must not take their taps
+            infoTitle.setVisibility(infoA > 0.01f ? VISIBLE : INVISIBLE);
+            infoArtist.setVisibility(infoA > 0.01f ? VISIBLE : INVISIBLE);
             infoCard.setAlpha(sideK);
             infoCard.setVisibility(sideK > 0.02f ? VISIBLE : INVISIBLE);
             syncModeButtons();
