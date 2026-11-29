@@ -60,6 +60,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         SharedPreferences p = prefs(this);
+        // YouTube Music was removed: a saved "ytm" source starts on on-device music
+        if ("ytm".equals(p.getString("source", null))) p.edit().putString("source", "local").apply();
         Ui.init(this, p);
         Spotify.init(p);
         AudioInfo.init(this);
