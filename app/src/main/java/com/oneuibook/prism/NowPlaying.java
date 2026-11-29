@@ -3045,7 +3045,15 @@ final class NowPlaying extends FrameLayout {
                 tp.setShader(null);
                 tp.setTextSize(Ui.sp(18));
                 tp.setColor(0x99FFFFFF);
-                c.drawText(message, Ui.dpf(28), Ui.dpf(40), tp);
+                // a single notice (lyrics off / loading / none): wrapped to the pane, same place and look as before
+                int w = getWidth() - Ui.dp(56);
+                if (w > 0 && message != null && !message.isEmpty()) {
+                    StaticLayout l = StaticLayout.Builder.obtain(message, 0, message.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+                    c.save();
+                    c.translate(Ui.dpf(28), Ui.dpf(40) - l.getLineBaseline(0));
+                    l.draw(c);
+                    c.restore();
+                }
                 tp.setTextSize(Ui.sp(26));
                 return;
             }

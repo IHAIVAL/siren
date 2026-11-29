@@ -708,6 +708,71 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * The lyrics pane's single message ("Online lyrics are turned off in Settings" here, also "Loading…" / "No lyrics")
+     * is drawn whole inside the pane: it wraps instead of running off its right edge.
+     */
+    private static void assertLyricsNoticeFits(String where, MainActivity a) throws Exception {
+        View lv = (View) field(a.np, "lyrics");
+        assertTrue(where + ": lyrics pane shown", lv.isShown() && lv.getWidth() > 0 && lv.getHeight() > 0);
+        int w = lv.getWidth(), h = lv.getHeight();
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        lv.draw(new android.graphics.Canvas(b));
+        int maxX = -1, maxY = -1;
+        int[] row = new int[w];
+        for (int y = 0; y < h; y++) {
+            b.getPixels(row, 0, w, 0, y, w, 1);
+            for (int x = 0; x < w; x++) if ((row[x] >>> 24) > 40) { maxX = Math.max(maxX, x); maxY = y; }
+        }
+        b.recycle();
+        assertTrue(where + ": notice drawn", maxX >= 0);
+        assertTrue(where + ": notice ends inside the pane with its margin (ink up to x=" + maxX + ", pane " + w + "px)", maxX < w - Ui.dp(20));
+        android.text.TextPaint tp = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        tp.setTypeface(Ui.heavy);
+        tp.setTextSize(Ui.sp(18));
+        // (it starts 28dp in: a sentence that cannot end 20dp before the right edge on one line needs a second one)
+        if (tp.measureText(a.getString(R.string.lyrics_off)) > w - Ui.dp(28 + 20)) {
+            assertTrue(where + ": too long for one line here: continues on the next line (ink down to y=" + maxY + ")", maxY > Ui.dp(52));
+        }
+    }
+
+    /**
+     * Wide full-window player with lyrics (stage 3), the side panel and the phone player: with online lyrics turned off
+     * the lyrics pane says so, and the whole sentence is readable.
+     */
+    @Test public void lyricsNoticeWrapsInsideThePane() throws Exception {
+        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi", FOLDED, "w393dp-h852dp-xxhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-', q.indexOf('-') + 1));
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                if (a.tabletUi()) {
+                    // side panel with the lyrics inside it
+                    a.onMini(); idle(1000);
+                    assertTrue(n + ": side panel", a.np.isSide());
+                    ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                    assertEquals(n + ": lyrics in the side panel", 1, panel(a));
+                    assertLyricsNoticeFits(n + " side panel", a);
+                    shot(a, "fix_lyrics_notice_side_" + n);
+                    // full window beside the cover (stage 3)
+                    a.np.expand(); idle(1000);
+                    assertTrue(n + ": stage 3", a.np.wide && !a.np.isSide() && panel(a) == 1);
+                    assertLyricsNoticeFits(n + " stage 3", a);
+                    shot(a, "fix_lyrics_notice_stage3_" + n);
+                } else {
+                    a.np.openPanel(1); idle(1200);
+                    assertEquals(n + ": lyrics", 1, panel(a));
+                    assertLyricsNoticeFits(n + " phone", a);
+                    shot(a, "fix_lyrics_notice_phone_" + n);
+                }
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
