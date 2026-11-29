@@ -350,9 +350,11 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- cover reflection (setting "reflection")
-    /** Smallest artwork (shorter side, px) Automatic mirrors, and the share of the cover's width on screen it must have. */
+    /**
+     * Smallest artwork (shorter side, px) Automatic mirrors. In source pixels, not against the screen: the reflection is
+     * blurred down from a 32px copy, so a 480px or 640px cover looks the same mirrored at 1080px and 1440px wide.
+     */
     static final int REFLECT_MIN_PX = 300;
-    static final float REFLECT_MIN_FRACTION = 0.45f;
     /** "auto" | "always" | "never" (Settings > Playback > Player screen > Reflection). */
     String reflPref;
     /** Battery saver is on (followed with {@link #powerRx}, never polled per frame). */
@@ -365,12 +367,12 @@ final class NowPlaying extends FrameLayout {
 
     /**
      * Whether the cover is mirrored under itself. Automatic: only for the full-size artwork, not in battery saver, and only
-     * when the picture has enough pixels for the size it is shown at (it is blurred, but a tiny picture still bands).
+     * when the picture has at least {@link #REFLECT_MIN_PX} on its shorter side (a tiny picture looks poor even blurred).
      */
-    static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, int coverPx, boolean fullArt) {
+    static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, boolean fullArt) {
         if ("never".equals(pref)) return false;
         if ("always".equals(pref)) return true;
-        return fullArt && !powerSave && artMinPx >= Math.max(REFLECT_MIN_PX, Math.round(REFLECT_MIN_FRACTION * coverPx));
+        return fullArt && !powerSave && artMinPx >= REFLECT_MIN_PX;
     }
 
     /** Settings changed the "reflection" choice: follow it at once. */
@@ -387,7 +389,7 @@ final class NowPlaying extends FrameLayout {
     /** Fades the reflection in or out for the current setting, battery saver, cover and layout. */
     void updateReflection() {
         Bitmap b = artBmp;
-        boolean want = fullBleed && b != null && reflectionOn(reflPref, powerSave, Math.min(b.getWidth(), b.getHeight()), (int) artBig.width(), artIsFull);
+        boolean want = fullBleed && b != null && reflectionOn(reflPref, powerSave, Math.min(b.getWidth(), b.getHeight()), artIsFull);
         float to = want ? 1f : 0f;
         if (reflAnim != null && reflAnim.isRunning()) {
             if (reflTarget == to) return;
@@ -403,7 +405,6 @@ final class NowPlaying extends FrameLayout {
         invalidate();
     }
     private float reflTarget = -1f;
-    private float reflSlotW = -1f;
 
     /** Blurred, mirrored, fading copy of the cover's bottom, built once per cover and cover shape ({@link #reflect}). */
     Bitmap reflBmp;
@@ -1126,8 +1127,6 @@ final class NowPlaying extends FrameLayout {
         @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
             int W = r - l, H = b - t;
             computeSlots(W, H);
-            // Automatic judges the cover's pixels against the size it is shown at
-            if (artBig.width() != reflSlotW) { reflSlotW = artBig.width(); post(NowPlaying.this::updateReflection); }
             // the phone strip (full-bleed layout) holds where it plays from, add, lyrics and output; elsewhere the
             // shuffle / repeat / queue buttons and the volume bar are used as before
             boolean fb = fullBleed;

@@ -1373,11 +1373,11 @@ public class ScreenChangeTest {
         return p;
     }
 
-    /** {@code NowPlaying.reflectionOn(pref, powerSave, artMinPx, coverPx, fullArt)}. */
-    static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, int coverPx, boolean fullArt) throws Exception {
-        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("reflectionOn", String.class, boolean.class, int.class, int.class, boolean.class);
+    /** {@code NowPlaying.reflectionOn(pref, powerSave, artMinPx, fullArt)}. */
+    static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, boolean fullArt) throws Exception {
+        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("reflectionOn", String.class, boolean.class, int.class, boolean.class);
         m.setAccessible(true);
-        return (boolean) m.invoke(null, pref, powerSave, artMinPx, coverPx, fullArt);
+        return (boolean) m.invoke(null, pref, powerSave, artMinPx, fullArt);
     }
 
     /** First view under {@code v} whose class has the simple name {@code name}. */
@@ -1440,7 +1440,7 @@ public class ScreenChangeTest {
                 assertSame(lang + ": not re-created", a, c.get());
                 String pref = (String) field(a.np, "reflPref");
                 assertEquals(lang + ": the open player follows", "never", pref);
-                assertTrue(lang + ": no reflection for Never", !reflectionOn(pref, false, 1000, 1000, true));
+                assertTrue(lang + ": no reflection for Never", !reflectionOn(pref, false, 1000, true));
             } finally {
                 MainActivity.prefs(a).edit().remove("reflection").commit();
                 c.pause().stop().destroy();
@@ -1450,18 +1450,40 @@ public class ScreenChangeTest {
 
     /**
      * When the reflection is drawn. Automatic: only for the full-size artwork, not in battery saver, and only when the
-     * picture has enough pixels for the size it is shown at. Always: always (also in battery saver). Never: never.
+     * picture has at least 300px on its shorter side (the reflection is blurred down from 32px, so the screen's density
+     * does not matter: a 480px local cover or a 640px Spotify cover on a 1440px-wide phone is mirrored).
+     * Always: always (also in battery saver). Never: never.
      */
     @Test public void reflectionFollowsSettingBatterySaverAndArtSize() throws Exception {
-        assertTrue("auto: 640px art on a 1179px cover", reflectionOn("auto", false, 640, 1179, true));
-        assertTrue("auto: off in battery saver", !reflectionOn("auto", true, 640, 1179, true));
-        assertTrue("auto: off for 480px art (less than 0.45 of 1179px)", !reflectionOn("auto", false, 480, 1179, true));
-        assertTrue("auto: off for 120px art", !reflectionOn("auto", false, 120, 300, true));
-        assertTrue("auto: off for the thumbnail shown until the artwork loads", !reflectionOn("auto", false, 640, 1179, false));
-        assertTrue("auto: a small cover needs at least 300px", !reflectionOn("auto", false, 280, 400, true) && reflectionOn("auto", false, 300, 400, true));
-        assertTrue("always", reflectionOn("always", false, 120, 1179, false));
-        assertTrue("always: also in battery saver", reflectionOn("always", true, 640, 1179, true));
-        assertTrue("never", !reflectionOn("never", false, 2000, 1179, true));
+        assertTrue("auto: 640px art", reflectionOn("auto", false, 640, true));
+        assertTrue("auto: off in battery saver", !reflectionOn("auto", true, 640, true));
+        assertTrue("auto: 480px art (common embedded local art)", reflectionOn("auto", false, 480, true));
+        assertTrue("auto: off for 120px art", !reflectionOn("auto", false, 120, true));
+        assertTrue("auto: off for the thumbnail shown until the artwork loads", !reflectionOn("auto", false, 640, false));
+        assertTrue("auto: the art needs at least 300px", !reflectionOn("auto", false, 280, true) && reflectionOn("auto", false, 300, true));
+        assertTrue("always", reflectionOn("always", false, 120, false));
+        assertTrue("always: also in battery saver", reflectionOn("always", true, 640, true));
+        assertTrue("never", !reflectionOn("never", false, 2000, true));
+
+        // Automatic on the open player: a 480px cover on a 393dp @3x phone (1179px) and the 640px Spotify size on a
+        // 1440px-wide phone are both mirrored
+        for (String[] s : new String[][]{{"w393dp-h852dp-xxhdpi", "480"}, {"w480dp-h1040dp-xxhdpi", "640"}}) {
+            ActivityController<MainActivity> d = launch(s[0]);
+            MainActivity b = d.get();
+            try {
+                MainActivity.prefs(b).edit().remove("reflection").commit();
+                b.np.reflectionChanged();
+                int px = Integer.parseInt(s[1]);
+                seedBitmap(LocalMusic.songs.get(0), banded(px, 0xFFB0207F, 0xFF16C60C));
+                playFirstSong(b);
+                b.np.open(); idle(1000);
+                assertTrue(s[0] + ": full-bleed", (boolean) field(b.np, "fullBleed"));
+                assertEquals(s[0] + ": Automatic mirrors a " + px + "px cover (" + b.np.getWidth() + "px wide)", 1f, (float) field(b.np, "reflA"), 0.001f);
+                b.np.close(); idle(800);
+            } finally {
+                d.pause().stop().destroy();
+            }
+        }
 
         // the open phone player follows battery saver as it changes (a 640px cover on the 393dp phone: 1179px)
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
