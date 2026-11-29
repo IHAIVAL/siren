@@ -61,7 +61,8 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 ## 클라우드 빌드 환경 메모
 
 - 이 세션은 사용자 승인으로 만든 개인 클라우드 환경 `siren`(허용 호스트: `dl.google.com`, `maven.google.com`, `downloads.gradle.org`)에서 돌았습니다.
-  새 클라우드 세션은 이 환경을 골라야 빌드할 수 있습니다. 설치 스크립트는 아직 없어서 Android SDK는 세션마다 새로 설치해야 합니다.
+  새 클라우드 세션은 이 환경을 골라야 빌드할 수 있습니다. 환경 설치 스크립트가 Android SDK를 `/opt/android-sdk`에 깔고 `Siren/local.properties`를 만듭니다
+  (이 세션에서 두 경로 모두 돌려 확인했지만, 새 컨테이너에서 실제로 돈 적은 아직 없음). 404 중계기와 Robolectric jar 사전 다운로드는 스크립트에 없으니 필요하면 아래처럼 다시 합니다.
 - Android SDK: `/opt/android-sdk`에 cmdline-tools 23.0(SHA-1 확인), platform 35, platform-tools, build-tools 35.0.0·36.0.0.
 - **세션 프록시를 거친 Maven Central 요청이 존재하는 파일에도 자주 404를 돌려줍니다**(같은 URL 반복 요청에서 40~75%). Gradle은 404를 재시도하지 않아 빌드가 매번 다른 의존성에서 실패했습니다.
   그래서 이 컨테이너에만 404를 재시도하는 로컬 중계기(scratchpad의 `mirror.py`, `127.0.0.1:18080`)와 `~/.gradle/init.d/relay.gradle`을 두었습니다. **저장소에는 넣지 않았고, 로컬 Windows 빌드에는 필요 없습니다.**
