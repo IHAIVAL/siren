@@ -2528,7 +2528,9 @@ final class NowPlaying extends FrameLayout {
             }
         }
         if (panel == 1) lyrics.setPosition(pos);
-        if (fullBleed && panel == 0) nowLine.setPosition(pos);
+        // (kept current on the lyrics page too, so a swipe back to the cover fades in the line sung now; it only lays out
+        // a line when it changes)
+        if (fullBleed && panel != 2) nowLine.setPosition(pos);
         // stage 3: scrubbing, dragging the volume or a menu from the card keeps the controls up
         if (wide && cardCtl > 0f && (seek.scrubbing || vol.dragging || GlassMenu.isSourceHidden(more) || GlassMenu.isSourceHidden(chip)
                 || GlassMenu.isSourceHidden(star) || GlassMenu.isSourceHidden(audioBadge))) armHide();

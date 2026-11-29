@@ -2275,6 +2275,47 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * Swiping back from the lyrics page to the cover shows the line being sung now as it fades in, not the one from when
+     * the cover page was left.
+     */
+    @Test public void currentLyricLineIsCurrentWhenSwipingBack() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        Player.Track t1 = LocalMusic.songs.get(0);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playTrack(t1, 6000);
+            a.np.open(); idle(1000);
+            assertEquals("Second line of the song", nowLineText(a));
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(1, panel(a));
+            Player.progress = 11_000; Player.stamp = android.os.SystemClock.elapsedRealtime();
+            idle(600);
+            int W = a.np.getWidth();
+            float y = ((android.graphics.RectF) field(a.np, "panelRect")).centerY();
+            long t = android.os.SystemClock.uptimeMillis();
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.2f, y, 0));
+            for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 20, android.view.MotionEvent.ACTION_MOVE, W * (0.2f + 0.06f * i), y, 0));
+            idle(48);
+            assertTrue("most of the way back (" + mode(a) + ")", mode(a) < 0.45f && mode(a) > 0.05f);
+            View line = (View) field(a.np, "nowLine");
+            Field tf = line.getClass().getDeclaredField("text");
+            tf.setAccessible(true);
+            assertTrue("the line fades in", line.getVisibility() == View.VISIBLE);
+            assertEquals("the line sung now, while the finger brings the cover back", "Third line of the song", tf.get(line));
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 400, android.view.MotionEvent.ACTION_UP, W * 0.9f, y, 0));
+            idle(900);
+            assertEquals(0, panel(a));
+            assertEquals("Third line of the song", nowLineText(a));
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** WCAG contrast ratio of two opaque colours. */
     static double contrast(int a, int b) {
         double la = lum(a), lb = lum(b);
