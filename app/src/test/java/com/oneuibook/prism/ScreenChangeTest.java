@@ -891,6 +891,62 @@ public class ScreenChangeTest {
         }
     }
 
+    // ---------------------------------------------------------------- M3 review findings
+
+    /**
+     * The page's big title was fitted to the width the page has now: its size is the one {@link Page#fitTitleSize} picks
+     * for that width and all of its lines fit in its box. A page built for another width (an old side panel inset still
+     * counted, or not rebuilt when the panel opened or closed) has another size, or a one-line box that cuts it off.
+     */
+    private static void assertBuiltForPageWidth(String where, Page p) {
+        TextView t = p.bigTitle;
+        assertNotNull(where + ": big title", t);
+        int w = p.getWidth();
+        float want = Math.min(36f, Page.fitTitleSize(p.title, w - Ui.dp(Ui.gStyle ? 44 : 34)));
+        assertEquals(where + ": title size made for the page width " + w + "px", Ui.sp(want), t.getTextSize(), 0.5f);
+        assertTrue(where + ": title not cut off (" + t.getLineCount() + " lines, " + (t.getLayout() == null ? -1 : t.getLayout().getHeight()) + "px in " + t.getHeight() + "px)",
+                t.getLayout() != null && t.getLayout().getHeight() <= t.getHeight());
+    }
+
+    /**
+     * Folding with the player open as the side panel and unfolding again: the page in front is rebuilt for the width it
+     * gets once the player has changed its stage (no panel folded, the area beside the panel unfolded), not for the old
+     * inset. A page behind it waits to be rebuilt when it is shown.
+     */
+    @Test public void foldUnfoldWithTheSidePanelBuildsThePageForItsWidth() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(1, false); idle(600);
+            Page explore = a.currentPage();
+            assertTrue(explore instanceof Pages.ExplorePage);
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            Page list = a.currentPage();
+            assertBuiltForPageWidth("unfolded", list);
+            playFirstSong(a);
+            a.onMini(); idle(1000);
+            assertTrue("unfolded: side panel", a.np.isOpen() && a.np.isSide());
+
+            resize(c, FOLDED_SIZE);
+            assertTrue("folded: phone player", a.np.isOpen() && !a.np.isSide());
+            assertEquals("folded: page has the whole width", a.root.getWidth(), list.getWidth());
+            assertBuiltForPageWidth("folded", list);
+            assertTrue("folded: the explore page behind waits to be rebuilt", explore.stale);
+
+            resize(c, UNFOLDED_SIZE);
+            assertTrue("unfolded again: side panel", a.np.isOpen() && a.np.isSide());
+            assertTrue("unfolded again: page beside the panel", rightEdgeInWindow(list) <= playerLeft(a));
+            assertBuiltForPageWidth("unfolded again beside the panel", list);
+            assertTrue("unfolded again: the explore page behind waits to be rebuilt", explore.stale);
+            a.onTab(1, false); idle(600);
+            assertTrue("explore rebuilt when shown", !explore.stale && explore.content.getChildCount() > 0);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** A real density change still re-creates the activity (pixel sizes are baked in everywhere) and does not crash. */
     @Test public void densityChangeStillRecreates() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

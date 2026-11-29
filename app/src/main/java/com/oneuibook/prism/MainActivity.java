@@ -246,10 +246,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         keepSidebar();
         for (NavStack s : tabs) s.applyInsets();
         if (searchPage != null) searchPage.applyInsets();
+        // the player first: its stage (side panel or not) sets the width the pages are rebuilt for
+        np.screenChanged();
         Page front = tabs[tab].top();
         for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
         if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
-        np.screenChanged();
         syncHeader();
         float[] g = dockFrom, hg = headerFrom;
         dockFrom = headerFrom = null;
