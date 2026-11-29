@@ -2241,6 +2241,15 @@ public class ScreenChangeTest {
                 int edge = f1.getPixel(W / 2 - 2, H / 2);
                 assertTrue(n + ": the cover melts into the stage colour at its right edge (" + Integer.toHexString(edge) + ")",
                         near(edge, stage, 40) && !near(edge, yellow, 60));
+                // no seam where the cover ends, also when the half is not a whole pixel (707dp: 927.5px)
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                int last = (int) Math.floor(art.right - 0.001f);
+                for (float fy : new float[]{0.3f, 0.5f, 0.8f}) {
+                    int y = (int) (H * fy);
+                    int at = f1.getPixel(last, y), past = f1.getPixel(last + 2, y);
+                    assertTrue(n + ": the cover's last column (x " + last + " of " + art.right + ") is the stage colour at y " + y + " ("
+                            + Integer.toHexString(at) + " vs " + Integer.toHexString(past) + ")", near(at, stage, 8) && near(at, past, 8));
+                }
                 // only the right edge fades: the left, top and bottom edges are the cover as it is
                 int[][] edges = {{1, H / 2}, {W / 4, Ui.statusInset + 1}, {W / 4, H - 2}};
                 for (int[] e : edges) {

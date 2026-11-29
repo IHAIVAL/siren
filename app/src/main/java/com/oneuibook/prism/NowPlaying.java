@@ -2008,17 +2008,21 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) drawReflection(c, bgMix);
         if (fadeLayer >= 0) {
             float fw = art.width() * 0.38f * bleed;
+            // the fade reaches nothing one pixel before the cover's edge and is drawn over whole pixels past it, so a
+            // half-covered last column (the half of an odd width) is cleared too instead of showing as a thin seam
+            float fEnd = art.right - 1f;
+            float fR = (float) Math.ceil(art.right) + 1f;
             // (cached: rebuilt only while the cover's right edge or the fade's width changes, i.e. while it moves)
             if (edgeFade == null || edgeFadeR != art.right || edgeFadeW != fw) {
                 edgeFadeR = art.right; edgeFadeW = fw;
-                edgeFade = new LinearGradient(art.right - fw, 0, art.right, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+                edgeFade = new LinearGradient(fEnd - fw, 0, fEnd, 0, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
             }
             fadePaint.setShader(edgeFade);
-            c.drawRect(art.right - fw, art.top, art.right, art.bottom, fadePaint);
+            c.drawRect(fEnd - fw, art.top - 1f, fR, art.bottom + 1f, fadePaint);
             if (art.bottom < getHeight() - 1) {
-                float fh = art.height() * 0.3f * bleed;
-                fadePaint.setShader(new LinearGradient(0, art.bottom - fh, 0, art.bottom, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
-                c.drawRect(art.left, art.bottom - fh, art.right, art.bottom, fadePaint);
+                float fh = art.height() * 0.3f * bleed, bEnd = art.bottom - 1f;
+                fadePaint.setShader(new LinearGradient(0, bEnd - fh, 0, bEnd, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
+                c.drawRect(art.left - 1f, bEnd - fh, fR, (float) Math.ceil(art.bottom) + 1f, fadePaint);
             }
             fadePaint.setShader(null);
             c.restoreToCount(fadeLayer);
