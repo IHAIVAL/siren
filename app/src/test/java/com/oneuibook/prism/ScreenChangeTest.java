@@ -267,6 +267,29 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * Player open without lyrics / queue on the folded screen, then unfolded: the right pane must not stay empty
+     * (cover and controls pushed left beside a blank half). It shows the queue, as when the player opens on a tablet.
+     */
+    @Test public void unfoldingWithPlayerOpenFillsTheRightPane() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.np.open(); idle(900);
+            assertTrue("player open", a.np.isOpen());
+            assertEquals("folded: no panel", 0, panel(a));
+            resize(c, UNFOLDED_SIZE);
+            idle(900);
+            assertSame("not re-created", a, c.get());
+            assertTrue("unfolded: player still open", a.np.isOpen());
+            assertEquals("unfolded: queue fills the right pane", 2, panel(a));
+            assertPanelShown("unfolded", a);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** The search query and its results survive the size change, both ways. */
     @Test public void foldUnfoldKeepsSearch() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

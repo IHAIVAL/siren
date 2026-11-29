@@ -732,6 +732,13 @@ public class PrismUiTest {
             android.graphics.RectF artR = (android.graphics.RectF) artF.get(a.np);
             java.lang.reflect.Field panelF = NowPlaying.class.getDeclaredField("panel");
             panelF.setAccessible(true);
+            // The foldable launch above changed the shared Robolectric qualifiers, so this phone activity is laid out at
+            // 690dp here. Since M3, a player that becomes two-pane while open fills its right pane with the queue; start
+            // the cover-tap toggle check from no panel, as before.
+            java.lang.reflect.Method setPanelM = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            setPanelM.setAccessible(true);
+            setPanelM.invoke(a.np, 0);
+            idle(600);
             assertEquals("panel starts closed", 0, panelF.getInt(a.np));
             long downT = android.os.SystemClock.uptimeMillis();
             android.view.MotionEvent dEv = android.view.MotionEvent.obtain(downT, downT, android.view.MotionEvent.ACTION_DOWN, artR.centerX(), artR.centerY(), 0);

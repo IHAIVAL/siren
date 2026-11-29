@@ -1508,6 +1508,9 @@ final class NowPlaying extends FrameLayout {
      * layout shows it in the right pane (mode 0), the one-column layout in its panel mode (mode 1).
      */
     private void keepPanelAcrossLayouts() {
+        // unfolded with the player open but no panel: fill the right pane with the queue, as opening the player on a
+        // tablet does, instead of leaving cover and controls beside an empty half
+        if (wide && panel == 0 && isOpen()) post(() -> { if (wide && panel == 0 && isOpen()) setPanel(2); });
         if (modeAnim != null) modeAnim.cancel();
         mode = !wide && panel != 0 ? 1f : 0f;
         panelHost.animate().cancel();
