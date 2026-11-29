@@ -1573,6 +1573,7 @@ final class NowPlaying extends FrameLayout {
             if (!GlassMenu.isSourceHidden(chip)) { chip.setAlpha(1f); chip.setVisibility(VISIBLE); }
             if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(1f);
             applyCardControls();
+            lyrics.setBig(sideK > 0.5f, panelRect.width());
             panelHost.setTranslationY(0);
             if (sideAnim != null && sideAnim.isRunning()) {
                 // the pane comes in from the right as the column glides over to the left (and back)
@@ -1588,6 +1589,7 @@ final class NowPlaying extends FrameLayout {
         title.setVisibility(VISIBLE);
         artist.setVisibility(VISIBLE);
         showHiddenCardControls();
+        lyrics.setBig(false, 0f);
         float k = mode;
         // G style: the device/action row under the cover steps aside while lyrics / the queue are open
         float rowA = oneui ? 1f - Ui.clamp(k * 1.6f, 0f, 1f) : 1f;
@@ -3982,8 +3984,26 @@ final class NowPlaying extends FrameLayout {
         /** This gesture already scrolls the lyrics up / down, or was handed to the page swipe. */
         private boolean vScroll, handedOver;
         private final Paint fade = new Paint();
-        private final float gap = Ui.dpf(22);
+        private float gap = Ui.dpf(22);
         private final float transGap = Ui.dpf(4);
+        /** Lyric line size (sp), and where the current line sits (share of the height): larger in stage 3. */
+        private float baseSp = 26f, anchor = 0.22f;
+        private boolean big;
+
+        /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
+        void setBig(boolean b, float paneWpx) {
+            float sp = b ? Ui.clamp(paneWpx / Ui.density / 15f, 30f, 42f) : 26f;
+            if (b == big && sp == baseSp) return;
+            big = b;
+            baseSp = sp;
+            gap = Ui.dpf(b ? 30 : 22);
+            anchor = b ? 0.30f : 0.22f;
+            tp.setTextSize(Ui.sp(baseSp));
+            laidW = -1;
+            ensureLayouts();
+            if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
+            invalidate();
+        }
 
         LyricsView(Context c) {
             super(c);
@@ -4125,7 +4145,7 @@ final class NowPlaying extends FrameLayout {
         private float targetOffset() {
             float y = 0;
             for (int i = 0; i < Math.max(0, current) && i < layouts.size(); i++) y += blockHeight(i) + gap;
-            return y - getHeight() * 0.22f;
+            return y - getHeight() * anchor;
         }
 
         @Override protected void onDraw(Canvas c) {
@@ -4142,7 +4162,7 @@ final class NowPlaying extends FrameLayout {
                     l.draw(c);
                     c.restore();
                 }
-                tp.setTextSize(Ui.sp(26));
+                tp.setTextSize(Ui.sp(baseSp));
                 return;
             }
             ensureLayouts();

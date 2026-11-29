@@ -2199,4 +2199,52 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    static float lyricsTextSize(MainActivity a) throws Exception {
+        Object l = field(a.np, "lyrics");
+        npFrame(a).recycle();   // (sizes are applied as it lays out and draws)
+        Field tf = l.getClass().getDeclaredField("tp");
+        tf.setAccessible(true);
+        return ((android.text.TextPaint) tf.get(l)).getTextSize();
+    }
+
+    /** Stage 3 shows the lyrics in large lines (like the reference); the side panel and the phone keep their size. */
+    @Test public void infoStageLyricsAreLarge() throws Exception {
+        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(1, q.indexOf('d'));
+            Player.Track t1 = LocalMusic.songs.get(0);
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                seedArt(t1);
+                cacheLyrics(t1.id, lyricsOf(true, "Glass rain over the quiet city", "Every window holds a little light",
+                        "We walk until the morning finds us", "And the river keeps our names", "Hold on, hold on", "Till the colours come back"));
+                playTrack(t1, 11_000);
+                a.onMini(); idle(1000);
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": lyrics in the side panel", 1, panel(a));
+                assertEquals(n + ": side panel: the usual size", Ui.sp(26), lyricsTextSize(a), 0.5f);
+                a.np.expand(); idle(1000);
+                assertTrue(n + ": stage 3 with lyrics", a.np.wide && panel(a) == 1);
+                float big = lyricsTextSize(a);
+                assertTrue(n + ": large lyric lines (" + big / Ui.sp(1) + "sp)", big >= Ui.sp(n.equals("1280") ? 36 : 30));
+                shot(a, "redesign_stage3_lyrics_big_" + n);
+                // the notice keeps its size and still wraps inside the pane
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                Lyrics.settingsChanged(); idle(600);
+                assertLyricsNoticeFits(n + " stage 3 notice", a);
+                if (n.equals("707")) {
+                    MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                    Lyrics.settingsChanged(); idle(600);
+                    resize(c, FOLDED_SIZE);
+                    assertTrue("folded: phone player with the lyrics", !a.np.wide && panel(a) == 1);
+                    assertEquals("phone: the usual size", Ui.sp(26), lyricsTextSize(a), 0.5f);
+                }
+            } finally {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }
