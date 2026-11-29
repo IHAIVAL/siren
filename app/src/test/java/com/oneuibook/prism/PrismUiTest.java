@@ -1303,22 +1303,12 @@ public class PrismUiTest {
             assertTrue("Left louder than right when balanced left", gLeft[0] > gLeft[1]);
             MainActivity.prefs(app).edit().putInt(BitPerfect.PREF_BALANCE, 0).putBoolean(BitPerfect.PREF_REPLAYGAIN, false).commit();
 
-            // (1) YouTube Music home screenshot with fixture shelves
             Ui.gStyle = false;
-            MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "ytm").commit();
-            YouTubeMusic.testFixtures = k9517 -> {
-                java.util.List<Widgets.Item> l = new java.util.ArrayList<>();
-                l.add(YouTubeMusic.buildItem("dQw4w9WgXcQ", "Locked out of Heaven", "Bruno Mars", "Unorthodox Jukebox", "", 233_000L));
-                l.add(YouTubeMusic.buildItem("kJQP7kiw5Fk", "Die With A Smile", "Lady Gaga & Bruno Mars", "Single", "", 251_000L));
-                l.add(YouTubeMusic.buildItem("fRh_vgS2dFE", "Blinding Lights", "The Weeknd", "After Hours", "", 200_000L));
-                l.add(YouTubeMusic.buildItem("JGwWNGJdvx8", "APT.", "ROSE & Bruno Mars", "rosie", "", 169_000L));
-                return l;
-            };
-            ActivityController<MainActivity> ytmC = launch("ko-w393dp-h852dp-xxhdpi");
-            MainActivity ya = ytmC.get();
+            MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "local").commit();
+            ActivityController<MainActivity> styleC = launch("ko-w393dp-h852dp-xxhdpi");
+            MainActivity ya = styleC.get();
             fakeTrack();
             idle(900);
-            shot(ya, "90_ytm_home");
 
             // (7) & (9) A-Style Expanded Player with "Switch to video" pill + snug compact horizontal active pill capsule + GIF!
             Player.playingSourceUri = "spotify:playlist:pl_demo";
@@ -1350,7 +1340,7 @@ public class PrismUiTest {
             for (Bitmap fb : pillFrames) fb.recycle();
             ya.np.close(); idle(400);
 
-            // (6) Local + YouTube Music Recap screenshots (default period: All time)
+            // (6) Local Recap screenshot (default period: All time)
             java.util.List<Player.Track> demoRecap = new java.util.ArrayList<>();
             for (int i = 0; i < 4; i++) {
                 Player.Track tr = new Player.Track();
@@ -1362,22 +1352,9 @@ public class PrismUiTest {
                 tr.duration = 215_000L;
                 demoRecap.add(tr);
             }
-            for (int i = 0; i < 3; i++) {
-                Player.Track tr = new Player.Track();
-                tr.id = "ytm:ytvid0000" + i;
-                tr.uri = "ytm:track:ytvid0000" + i;
-                tr.name = new String[]{"ray - 超かぐや姫！ Version", "壱雫空", "春日影"}[i];
-                tr.artist = new String[]{"かぐや(cv.夏吉ゆうこ)", "MyGO!!!!!", "MyGO!!!!!"}[i];
-                tr.album = new String[]{"超かぐや姫！", "迷跡波", "迷跡波"}[i];
-                tr.duration = 240_000L;
-                demoRecap.add(tr);
-            }
             Recap.seedForTest(app, demoRecap);
             ya.push(new Pages.RecapPage(ya, 2)); idle(600);
             shot(ya, "93_recap_local");
-            ya.pop(); idle(250);
-            ya.push(new Pages.RecapPage(ya, 1)); idle(600);
-            shot(ya, "93b_recap_ytm");
             ya.pop(); idle(250);
 
             // (8) Overhauled Bit-Perfect Assist screen + (5) Kyant0 LiquidToggle GIF
@@ -1415,8 +1392,6 @@ public class PrismUiTest {
             ya.onExitSearch(); idle(200);
         } catch (Exception e) {
             throw new RuntimeException(e);
-        } finally {
-            YouTubeMusic.testFixtures = null;
         }
 
         AudioInfo.testSpec = null;
@@ -1439,180 +1414,11 @@ public class PrismUiTest {
         LocalMusic.songs.clear();
     }
 
-    @Test public void ytmWebPlayerEngine() {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        YouTubeMusic.app = app;
-        YouTubeMusic.testFixtures = k -> java.util.Collections.emptyList();
-        try {
-            Player.Track t1 = YouTubeMusic.buildItem("kJQP7kiw5Fk", "Despacito", "Luis Fonsi", "", "", 282000L).track;
-            Player.Track t2 = YouTubeMusic.buildItem("7wtfhZwyrcc", "Believer", "Imagine Dragons", "", "", 204000L).track;
-            java.util.List<Player.Track> list = java.util.Arrays.asList(t1, t2);
-
-            Player.repeat = "off";
-            Player.shuffle = false;
-            YouTubeMusic.play(list, 0, "YouTube Music");
-            int gen1 = YouTubeMusic.playGen;
-            assertEquals("ytm:kJQP7kiw5Fk", Player.track.id);
-            assertTrue("playing immediately after play()", Player.playing);
-
-            // Ad state must NOT overwrite duration or pause track, AND must expose live ad status text
-            YouTubeMusic.handleWebState(gen1, true, 5000L, 15000L, true, 12, false);
-            assertEquals(282000L, Player.track.duration);
-            assertTrue("adPlaying must be true during ad", Player.adPlaying);
-            assertEquals(12, Player.adRemainSec);
-            assertTrue("ad status label formatted", Player.adStatusText(app).contains("0:12"));
-
-            // Skippable ad updates status text
-            YouTubeMusic.handleWebState(gen1, true, 10000L, 15000L, true, 5, true);
-            assertTrue("adSkippable must be true", Player.adSkippable);
-
-            // Real playback past 1-minute mark (75s and 180s) clears ad state, updates progress & stays playing
-            YouTubeMusic.handleWebState(gen1, true, 75000L, 281565L, false, 0, false);
-            assertEquals("adPlaying cleared when song starts", false, Player.adPlaying);
-            assertEquals("", Player.adStatusText(app));
-            assertTrue("still playing past 1 minute (75s)", Player.playing);
-            assertEquals(75000L, Player.progress);
-            assertEquals(281565L, Player.track.duration);
-
-            // Ad-blocker URL matcher: blocks ad hosts/paths, NEVER blocks videoplayback or player API
-            assertTrue(YouTubeMusic.isAdUrl("https://googleads.g.doubleclick.net/pagead/id"));
-            assertTrue(YouTubeMusic.isAdUrl("https://m.youtube.com/pagead/interaction/?ai=123"));
-            assertTrue(YouTubeMusic.isAdUrl("https://m.youtube.com/api/stats/ads?foo=bar"));
-            assertEquals(false, YouTubeMusic.isAdUrl("https://rr1---sn-3u-bh2lk.googlevideo.com/videoplayback?expire=123"));
-            assertEquals(false, YouTubeMusic.isAdUrl("https://m.youtube.com/youtubei/v1/player?prettyPrint=false"));
-
-            YouTubeMusic.handleWebState(gen1, true, 180000L, 281565L, false);
-            assertTrue("still playing at 3 minutes (180s)", Player.playing);
-            assertEquals(180000L, Player.progress);
-
-            // Stale generation callbacks are ignored
-            YouTubeMusic.handleWebState(gen1 - 1, false, 0L, 1000L, false);
-            assertTrue("stale gen ignored", Player.playing);
-            YouTubeMusic.handleWebEnded(gen1 - 1);
-            assertEquals("stale ended ignored", "ytm:kJQP7kiw5Fk", Player.track.id);
-
-            // Track end advances cleanly to next track in Prism queue
-            YouTubeMusic.handleWebEnded(gen1);
-            assertEquals("advanced to track 2", "ytm:7wtfhZwyrcc", Player.track.id);
-            assertEquals(1, YouTubeMusic.currentIndex());
-            assertTrue(YouTubeMusic.playGen > gen1);
-
-            // Duplicate onEnded for same gen is ignored
-            int gen2 = YouTubeMusic.playGen;
-            YouTubeMusic.handleWebEnded(gen1);
-            assertEquals("duplicate ended ignored", gen2, YouTubeMusic.playGen);
-
-            // Toggle pause/resume and seek work cleanly
-            YouTubeMusic.toggle();
-            assertEquals(false, Player.playing);
-            YouTubeMusic.toggle();
-            assertTrue(Player.playing);
-            YouTubeMusic.seek(95000L);
-            assertEquals(95000L, Player.progress);
-
-            // Sanitize videoId strips any JS-unsafe characters
-            assertEquals("kJQP7kiw5Fk", YouTubeMusic.sanitizeVideoId("kJQP7kiw5Fk'\"();"));
-
-            // Stop when switching to another source
-            YouTubeMusic.stopForOther();
-            assertTrue(YouTubeMusic.playGen > gen2);
-        } finally {
-            YouTubeMusic.testFixtures = null;
-            YouTubeMusic.stopWeb();
-        }
-    }
-
-    @Test public void ytmAlbumOpensDetailInsteadOfPlayingTrack() throws Exception {
-        // Album card that contains BOTH browseEndpoint (MPREb_...) AND an overlay quick-play videoId!
-        // Regression test: MUST be classified as ytm_album (never ytm_track), and tapping it MUST open YtmDetailPage!
-        org.json.JSONObject twoRowAlbum = new org.json.JSONObject("{"
-                + "\"title\":{\"runs\":[{\"text\":\"LILAC\",\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"MPREb_YSzaOfn5zXc\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ALBUM\"}}}}}]},"
-                + "\"subtitle\":{\"runs\":[{\"text\":\"앨범\"},{\"text\":\" • \"},{\"text\":\"아이유(IU)\"}]},"
-                + "\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"MPREb_YSzaOfn5zXc\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ALBUM\"}}}},"
-                + "\"thumbnailOverlay\":{\"musicItemThumbnailOverlayRenderer\":{\"content\":{\"musicPlayButtonRenderer\":{\"playNavigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"v7bnOxV4jAc\"}}}}}}"
-                + "}");
-        Widgets.Item parsedAlbum = YouTubeMusic.parseTwoRowItemAny(twoRowAlbum);
-        assertNotNull(parsedAlbum);
-        assertEquals("ytm_album", parsedAlbum.type);
-        assertEquals("MPREb_YSzaOfn5zXc", parsedAlbum.id);
-        assertEquals("ytm:browse:MPREb_YSzaOfn5zXc", parsedAlbum.uri);
-        assertTrue("album must not have a direct track", parsedAlbum.track == null);
-
-        // Album list row with overlay videoId also parses as ytm_album
-        org.json.JSONObject rliAlbum = new org.json.JSONObject("{"
-                + "\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"MPREb_SjkPQ0Tt3Gn\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ALBUM\"}}}},"
-                + "\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Love poem\"}]}}},{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"EP • 아이유\"}]}}}],"
-                + "\"overlay\":{\"musicItemThumbnailOverlayRenderer\":{\"content\":{\"musicPlayButtonRenderer\":{\"playNavigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"D1PvIWdJ8xo\"}}}}}}"
-                + "}");
-        Widgets.Item parsedRliAlbum = YouTubeMusic.parseListItemAny(rliAlbum);
-        assertNotNull(parsedRliAlbum);
-        assertEquals("ytm_album", parsedRliAlbum.type);
-        assertTrue(parsedRliAlbum.track == null);
-
-        // Actual track row parses as ytm_track AND preserves linked album/artist browseIds
-        org.json.JSONObject rliTrack = new org.json.JSONObject("{"
-                + "\"playlistItemData\":{\"videoId\":\"v7bnOxV4jAc\"},"
-                + "\"flexColumns\":["
-                + "  {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"라일락\",\"navigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"v7bnOxV4jAc\"}}}]}}},"
-                + "  {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"아이유\",\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"UCTUR0sVEkD8T5MlSHqgaI_Q\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ARTIST\"}}}}},{\"text\":\" • \"},{\"text\":\"LILAC\",\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"MPREb_YSzaOfn5zXc\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ALBUM\"}}}}}]}}}"
-                + "]}");
-        Widgets.Item parsedTrack = YouTubeMusic.parseListItemAny(rliTrack);
-        assertNotNull(parsedTrack);
-        assertEquals("ytm_track", parsedTrack.type);
-        assertNotNull(parsedTrack.track);
-        assertEquals("ytm:browse:MPREb_YSzaOfn5zXc", parsedTrack.track.albumUri);
-        assertEquals("ytm:browse:UCTUR0sVEkD8T5MlSHqgaI_Q", parsedTrack.track.artistUri);
-
-        // Verify MainActivity.openItem(parsedAlbum) opens YtmDetailPage without starting track playback
-        YouTubeMusic.testFixtures = k -> java.util.Collections.singletonList(parsedTrack);
-        try {
-            Player.track = null;
-            Player.playing = false;
-            ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
-            MainActivity a = c.get();
-            a.openItem(parsedAlbum);
-            idle(500);
-            assertTrue("openItem(ytm_album) must push YtmDetailPage", a.currentPage() instanceof Pages.YtmDetailPage);
-            assertTrue("opening album must NOT auto-play a song", Player.track == null && !Player.playing);
-            shot(a, "97_ytm_album_detail");
-        } finally {
-            YouTubeMusic.testFixtures = null;
-            YouTubeMusic.stopWeb();
-        }
-    }
-
     @Test public void prism9527RegressionsAndUnifiedPlaylist() throws Exception {
-        // 1) Home shelf header MUST strip strapline account name and moreContentButton ("더보기")
-        org.json.JSONObject shelf = new org.json.JSONObject("{"
-                + "\"header\":{\"musicCarouselShelfBasicHeaderRenderer\":{"
-                + "  \"strapline\":{\"runs\":[{\"text\":\"Jiho\"}]},"
-                + "  \"title\":{\"runs\":[{\"text\":\"다시 듣기\"}]},"
-                + "  \"moreContentButton\":{\"buttonRenderer\":{\"text\":{\"runs\":[{\"text\":\"더보기\"}]}}}"
-                + "}}}");
-        assertEquals("다시 듣기", YouTubeMusic.extractShelfTitle(shelf));
-
-        // 2) Album detail cover MUST come from primary thumbnail, NEVER straplineThumbnail (artist image!)
-        org.json.JSONObject albumDetail = new org.json.JSONObject("{"
-                + "\"header\":{\"musicResponsiveHeaderRenderer\":{"
-                + "  \"title\":{\"runs\":[{\"text\":\"LILAC\"}]},"
-                + "  \"straplineTextOne\":{\"runs\":[{\"text\":\"아이유\",\"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"UC_IU_ARTIST\"}}}]},"
-                + "  \"thumbnail\":{\"musicThumbnailRenderer\":{\"thumbnail\":{\"thumbnails\":[{\"url\":\"https://lh3.googleusercontent.com/ALBUM_COVER=w226-h226\",\"width\":226}]}}},"
-                + "  \"straplineThumbnail\":{\"musicThumbnailRenderer\":{\"thumbnail\":{\"thumbnails\":[{\"url\":\"https://lh3.googleusercontent.com/ARTIST_AVATAR=w544-h544\",\"width\":544}]}}}"
-                + "}}}");
-        YouTubeMusic.DetailData d = new YouTubeMusic.DetailData();
-        d.type = "ytm_album";
-        d.browseId = "MPREb_LILAC";
-        YouTubeMusic.parseDetailResponse(albumDetail, d);
-        assertTrue("Album image must NOT be overwritten by larger artist straplineThumbnail", d.image.contains("ALBUM_COVER"));
-        assertEquals("UC_IU_ARTIST", d.artistBrowseId);
-
-        // 3) Library artist MPLA prefix normalized to full public channel UC...
-        assertEquals("UC1234567890", YouTubeMusic.normalizeArtistBrowseId("MPLAUC1234567890"));
-
-        // 4) Cross-platform Unified Playlist (Spotify + YouTube Music mixed) + UI screenshot
+        // 4) Cross-platform Unified Playlist + UI screenshot
         android.content.Context app = RuntimeEnvironment.getApplication();
         UnifiedPlaylist.resetCacheForTest();
-        UnifiedPlaylist.Playlist upl = UnifiedPlaylist.create(app, "드라이브 믹스", "Spotify + YouTube Music");
+        UnifiedPlaylist.Playlist upl = UnifiedPlaylist.create(app, "드라이브 믹스", "Spotify");
         assertNotNull(upl);
         UnifiedPlaylist.Entry eSp = new UnifiedPlaylist.Entry();
         eSp.source = UnifiedPlaylist.SRC_SPOTIFY;
@@ -1620,22 +1426,14 @@ public class PrismUiTest {
         eSp.uri = "spotify:track:sp_1";
         eSp.title = "Supernova";
         eSp.artist = "aespa";
-        UnifiedPlaylist.Entry eYt = new UnifiedPlaylist.Entry();
-        eYt.source = UnifiedPlaylist.SRC_YTM;
-        eYt.id = "ytm:dQw4w9WgXcQ";
-        eYt.uri = "ytm:track:dQw4w9WgXcQ";
-        eYt.title = "ラピスラズリ (YouTube Music)";
-        eYt.artist = "Morfonica";
         assertTrue(UnifiedPlaylist.addEntry(app, upl.id, eSp));
-        assertTrue(UnifiedPlaylist.addEntry(app, upl.id, eYt));
 
         // Verify persistence reload
         UnifiedPlaylist.resetCacheForTest();
         UnifiedPlaylist.Playlist reloaded = UnifiedPlaylist.get(app, upl.id);
         assertNotNull(reloaded);
-        assertEquals(2, reloaded.tracks.size());
+        assertEquals(1, reloaded.tracks.size());
         assertEquals(UnifiedPlaylist.SRC_SPOTIFY, reloaded.tracks.get(0).source);
-        assertEquals(UnifiedPlaylist.SRC_YTM, reloaded.tracks.get(1).source);
 
         // Render Unified Playlist detail page screenshot
         ActivityController<MainActivity> ctrl = launch("ko-w393dp-h852dp-xxhdpi");
@@ -1658,10 +1456,10 @@ public class PrismUiTest {
         assertTrue(SecureVault.isEncryptedValue(enc));
         assertTrue(!enc.contains("legacy_spotify_rt_12345"));
 
-        SecureVault.put(sp, "ytm_cookie", "SAPISID=ytm_secret_val");
-        assertTrue(SecureVault.isEncryptedValue(sp.getString("ytm_cookie", "")));
-        assertEquals("SAPISID=ytm_secret_val", YouTubeMusic.cookie(ctx));
-        sp.edit().remove("refresh_token").remove("ytm_cookie").apply();
+        SecureVault.put(sp, "access_token", "at_secret_val");
+        assertTrue(SecureVault.isEncryptedValue(sp.getString("access_token", "")));
+        assertEquals("at_secret_val", SecureVault.get(sp, "access_token"));
+        sp.edit().remove("refresh_token").remove("access_token").apply();
 
         // 2. Spotify API URL allowlist & constant-time state check
         assertTrue(Spotify.isAllowedApiUrl("https://api.spotify.com/v1/me/player"));
@@ -1685,12 +1483,6 @@ public class PrismUiTest {
         assertTrue(!SpotifyWeb.shouldAllowNavigation(false, android.net.Uri.parse("https://evil.example.com/")));
         String sdkHtml = SpotifyWeb.buildHtml("Prism");
         assertTrue(sdkHtml.indexOf("onSpotifyWebPlaybackSDKReady") < sdkHtml.indexOf("spotify-player.js"));
-
-        // 4. YouTube Music WebView trusted origin allowlist
-        assertTrue(YouTubeMusic.isTrustedGoogleOrYouTubeUrl("https://accounts.google.com/ServiceLogin"));
-        assertTrue(YouTubeMusic.isTrustedGoogleOrYouTubeUrl("https://music.youtube.com/"));
-        assertTrue(!YouTubeMusic.isTrustedGoogleOrYouTubeUrl("http://music.youtube.com/"));
-        assertTrue(!YouTubeMusic.isTrustedGoogleOrYouTubeUrl("https://evil.example.com/phish"));
 
         // 5. Updater GitHub Releases HTTPS allowlist
         assertTrue(Updater.isTrustedReleaseUrl("https://github.com/IHAIVAL/Siren/releases/download/v1.0.0/Siren-1.0.0.apk"));
@@ -1725,87 +1517,6 @@ public class PrismUiTest {
         assertEquals("Namuwiki", direct.source);
         assertEquals("Mayoi no naka de", direct.lines.get(0).text);
         assertEquals("방황 속에서 (나무위키)", direct.lines.get(0).trans);
-
-        // 2) YouTube Music shelf-aware search algorithm (Top Result + Songs vs Videos + Podcast exclusion)
-        org.json.JSONObject ytmSearchJson = new org.json.JSONObject("{"
-                + "\"contents\":{\"tabbedSearchResultsRenderer\":{\"tabs\":[{\"tabRenderer\":{\"content\":{\"sectionListRenderer\":{\"contents\":["
-                + "  {\"musicCardShelfRenderer\":{"
-                + "    \"title\":{\"runs\":[{\"text\":\"IVE\"}]},"
-                + "    \"subtitle\":{\"runs\":[{\"text\":\"아티스트\"}]},"
-                + "    \"onTap\":{\"browseEndpoint\":{\"browseId\":\"UCIVEARTIST01\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ARTIST\"}}}}"
-                + "  }},"
-                + "  {\"musicShelfRenderer\":{"
-                + "    \"title\":{\"runs\":[{\"text\":\"노래\"}]},"
-                + "    \"contents\":[{\"musicResponsiveListItemRenderer\":{"
-                + "      \"playlistItemData\":{\"videoId\":\"Y8JFxS1HlDo\"},"
-                + "      \"flexColumns\":["
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"LOVE DIVE\"}]}}},"
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"IVE • 2:57\"}]}}}"
-                + "      ]"
-                + "    }}]"
-                + "  }},"
-                + "  {\"musicShelfRenderer\":{"
-                + "    \"title\":{\"runs\":[{\"text\":\"동영상\"}]},"
-                + "    \"contents\":[{\"musicResponsiveListItemRenderer\":{"
-                + "      \"playlistItemData\":{\"videoId\":\"MVVID123456\"},"
-                + "      \"flexColumns\":["
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"LOVE DIVE MV\"}]}}},"
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"starshipTV • 2:59\"}]}}}"
-                + "      ]"
-                + "    }}]"
-                + "  }},"
-                + "  {\"musicShelfRenderer\":{"
-                + "    \"title\":{\"runs\":[{\"text\":\"에피소드\"}]},"
-                + "    \"contents\":[{\"musicResponsiveListItemRenderer\":{"
-                + "      \"playlistItemData\":{\"videoId\":\"POD12345678\"},"
-                + "      \"flexColumns\":["
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Podcast Ep 1\"}]}}}"
-                + "      ]"
-                + "    }}]"
-                + "  }},"
-                + "  {\"musicShelfRenderer\":{"
-                + "    \"title\":{\"runs\":[{\"text\":\"앨범\"}]},"
-                + "    \"contents\":[{\"musicResponsiveListItemRenderer\":{"
-                + "      \"navigationEndpoint\":{\"browseEndpoint\":{\"browseId\":\"MPREb_IVE01\",\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ALBUM\"}}}},"
-                + "      \"flexColumns\":["
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"I've IVE\"}]}}},"
-                + "        {\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"앨범 • IVE\"}]}}}"
-                + "      ]"
-                + "    }}]"
-                + "  }}"
-                + "]}}}}]}}}"
-        );
-        YouTubeMusic.SearchBundle sb = new YouTubeMusic.SearchBundle();
-        YouTubeMusic.parseSearchResponse(ytmSearchJson, sb, false);
-        assertNotNull("Top Result parsed", sb.topResult);
-        assertEquals("IVE", sb.topResult.title);
-        assertEquals("ytm_artist", sb.topResult.type);
-        assertEquals("1 official song", 1, sb.tracks.size());
-        assertEquals("LOVE DIVE", sb.tracks.get(0).title);
-        assertEquals("1 music video separated from songs", 1, sb.videos.size());
-        assertEquals("LOVE DIVE MV", sb.videos.get(0).title);
-        assertEquals("1 album", 1, sb.albums.size());
-        assertEquals("I've IVE", sb.albums.get(0).title);
-
-        // 3) YtmVpn split-tunnel allowlist, proxy parser, and Korea IP geo-restriction classifier
-        assertTrue(YtmVpn.shouldTunnelHost("music.youtube.com"));
-        assertTrue(YtmVpn.shouldTunnelHost("m.youtube.com"));
-        assertTrue(YtmVpn.shouldTunnelHost("rr2---sn-abc.googlevideo.com"));
-        assertTrue(!YtmVpn.shouldTunnelHost("api.spotify.com"));
-        assertTrue(!YtmVpn.shouldTunnelHost("sdk.scdn.co"));
-        assertTrue(!YtmVpn.shouldTunnelHost("accounts.google.com"));
-        assertTrue(YtmVpn.isKoreaIpBlockedMessage("YouTube Music Premium 회원만 이용할 수 있습니다"));
-        assertTrue(YtmVpn.isKoreaIpBlockedMessage("This video is not available in your country"));
-        assertTrue(!YtmVpn.isKoreaIpBlockedMessage("Network timeout"));
-        YtmVpn.RelayNode p1 = YtmVpn.parseProxySpec("socks5://user:pw@203.0.113.5:1080", "US");
-        assertNotNull(p1);
-        assertEquals(java.net.Proxy.Type.SOCKS, p1.type);
-        assertEquals("203.0.113.5", p1.host);
-        assertEquals(1080, p1.port);
-        assertEquals("user", p1.user);
-        YtmVpn.RelayNode p2 = YtmVpn.parseProxySpec("198.51.100.7:8080", "JP");
-        assertNotNull(p2);
-        assertEquals(java.net.Proxy.Type.HTTP, p2.type);
 
         // 4) Long title & artist in Lyrics panel MUST NOT overlap the Like (star) button!
         MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "spotify").commit();
@@ -1848,7 +1559,7 @@ public class PrismUiTest {
         a.np.close();
         idle(700);
 
-        // 5) Home top-right source picker monochrome icon switches dynamically (Spotify / YTM / Prism Local)
+        // 5) Home top-right source picker monochrome icon switches dynamically (Spotify / Prism Local)
         java.lang.reflect.Field hdrIconsF = Header.class.getDeclaredField("icons");
         hdrIconsF.setAccessible(true);
         a.setSource("spotify"); idle(500);
@@ -1856,30 +1567,10 @@ public class PrismUiTest {
         assertEquals(Icons.SPOTIFY, ((int[]) hdrIconsF.get(a.header))[0]);
         shot(a, "99d_header_spotify");
 
-        a.setSource("ytm"); idle(500);
-        assertEquals(Icons.YTM, a.sourceIcon());
-        assertEquals(Icons.YTM, ((int[]) hdrIconsF.get(a.header))[0]);
-        shot(a, "99e_header_ytm");
-
         a.setSource("local"); idle(500);
         assertEquals(Icons.PRISM, a.sourceIcon());
         assertEquals(Icons.PRISM, ((int[]) hdrIconsF.get(a.header))[0]);
         shot(a, "99f_header_prism_local");
-
-        // 6) YTM VPN settings & Korea IP restriction notice UI screenshots
-        YtmVpn.testRegionOverride = new YtmVpn.RegionInfo("KR", "211.45.12.8", false, false, android.os.SystemClock.elapsedRealtime());
-        YouTubeMusic.testFixtures = k -> java.util.Collections.emptyList();
-        try {
-            a.setSource("ytm"); idle(600);
-            shot(a, "99c_ytm_kr_notice");
-            a.onTab(3, false); idle(400);
-            a.push(new Settings.YouTubeMusicAccountPage(a)); idle(600);
-            shot(a, "99b_ytm_vpn_settings");
-        } finally {
-            YtmVpn.testRegionOverride = null;
-            YouTubeMusic.testFixtures = null;
-            a.setSource("spotify");
-        }
     }
 
     @Test public void prism9531Fixes() throws Exception {
