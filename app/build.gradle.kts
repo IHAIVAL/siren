@@ -14,6 +14,11 @@ android {
         // The only place the version is set; MainActivity.VERSION reads BuildConfig.VERSION_NAME.
         versionCode = 1
         versionName = "1.0.0"
+
+        // Spotify OAuth redirect: sirenmusic://callback (manifest intent filter, Spotify.REDIRECT, callback check)
+        val redirectScheme = "sirenmusic"
+        manifestPlaceholders["redirectScheme"] = redirectScheme
+        buildConfigField("String", "REDIRECT_SCHEME", "\"$redirectScheme\"")
     }
 
     buildFeatures {

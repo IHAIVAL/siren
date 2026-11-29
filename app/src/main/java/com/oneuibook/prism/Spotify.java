@@ -35,7 +35,7 @@ import java.util.concurrent.Semaphore;
 final class Spotify {
     private Spotify() {}
 
-    static final String REDIRECT = "prismmusic://callback";
+    static final String REDIRECT = BuildConfig.REDIRECT_SCHEME + "://callback";
     static final String SCOPES = "user-read-private user-read-email user-read-playback-state user-modify-playback-state "
             + "user-read-currently-playing user-read-recently-played user-top-read user-library-read user-library-modify "
             + "playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private "
@@ -118,7 +118,7 @@ final class Spotify {
         return url != null && url.startsWith("https://api.spotify.com/");
     }
 
-    /** Handles prismmusic://callback?code=…&state=… */
+    /** Handles sirenmusic://callback?code=…&state=… (scheme from BuildConfig.REDIRECT_SCHEME) */
     static void handleRedirect(Uri uri, Runnable done, java.util.function.Consumer<String> fail) {
         String err = uri.getQueryParameter("error");
         String expectedState = prefs.getString("pkce_state", null);

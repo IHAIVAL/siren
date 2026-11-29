@@ -19,7 +19,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 ## Spotify 연결 (최초 1회)
 1. https://developer.spotify.com/dashboard 에서 앱 생성, **Web API** 선택
-2. Redirect URI에 `prismmusic://callback` 추가
+2. Redirect URI에 `sirenmusic://callback` 추가
 3. (개발 모드) User Management에 본인 Spotify 계정 추가
 4. 앱 → 설정 → Spotify → Client ID 입력 → Spotify 연결 (PKCE, Client Secret 불필요)
 

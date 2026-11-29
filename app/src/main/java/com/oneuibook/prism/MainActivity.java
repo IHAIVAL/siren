@@ -336,7 +336,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     private void handleIntent(Intent i) {
         Uri d = i == null ? null : i.getData();
-        if (d == null || !"prismmusic".equals(d.getScheme())) return;
+        if (d == null || !BuildConfig.REDIRECT_SCHEME.equals(d.getScheme())) return;
         Spotify.handleRedirect(d, () -> {
             Toast.makeText(this, getString(R.string.connected_as, Widgets.nonEmpty(Spotify.userName, "Spotify")), Toast.LENGTH_SHORT).show();
             reloadAll();
