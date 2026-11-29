@@ -4,13 +4,13 @@
 외부 라이브러리 없이 안드로이드 기본 API만으로 처음부터 작성했고, 아이콘·그래픽도 모두 직접 그렸습니다.
 
 ## 빌드 / 검사
-Gradle 없이 JDK 21 + Android build-tools 35.0.0 + platform android-35 로 빌드합니다.
-툴체인 폴더(안에 `jdk21\jdk-21.0.13+9`, `build-tools-35.0.0\android-15`, `platforms-android-35\android-35\android.jar`)를
-환경 변수 `PRISM_TOOLCHAIN` 으로 주거나, 프로젝트 폴더의 `toolchain.path` 파일 첫 줄에 적어 두세요(커밋되지 않음).
-서명 키 `keystore.jks` 는 첫 빌드 때 자동으로 만들어지며 저장소에는 올라가지 않습니다.
+Gradle로 빌드합니다. JDK 21과 Android SDK(platform 35, platform-tools)가 필요하고, SDK 경로는 `local.properties`의
+`sdk.dir` 또는 환경 변수 `ANDROID_HOME`으로 지정합니다(`local.properties`는 커밋되지 않음).
+프로젝트 경로, SDK 경로, `GRADLE_USER_HOME`에는 한글 등 비ASCII 문자가 없어야 합니다.
 ```
-.\build.ps1              # → dist\PrismMusic_Android.apk (minSdk 31, targetSdk 35)
-.\tests\ui\run.ps1       # Robolectric 네이티브 그래픽 스크린샷 → tests\ui\output\
+.\gradlew.bat assembleDebug        # → app\build\outputs\apk\debug\app-debug.apk (minSdk 31, targetSdk 35)
+.\gradlew.bat testDebugUnitTest    # Robolectric 테스트, 스크린샷 → app\build\outputs\ui-screens\
+adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
 ## 음악 소스
