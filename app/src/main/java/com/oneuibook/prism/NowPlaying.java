@@ -389,7 +389,7 @@ final class NowPlaying extends FrameLayout {
 
     /** Whole window → back to the side panel, the page beside it usable again. */
     void collapse() {
-        if (side || getVisibility() != VISIBLE || !tabletWindow()) return;
+        if (side || !isOpen() || !tabletWindow()) return;
         side = true;
         main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
         animateStage(0f);
@@ -1925,7 +1925,8 @@ final class NowPlaying extends FrameLayout {
     /** The window size changed: lay out again, and "this phone" / "this device" follows the new width. */
     void screenChanged() {
         chipText.setText(Player.outputName(getContext()));
-        if (getVisibility() == VISIBLE) {
+        // (still shown while closing: the inset close() took away stays away)
+        if (isOpen()) {
             boolean tablet = tabletWindow();
             if (side && !tablet) {
                 // folded: the full-screen phone player; unfolded again it goes back to being the side panel

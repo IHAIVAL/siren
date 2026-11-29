@@ -95,8 +95,15 @@ public class ScreenChangeTest {
     }
 
     /** Resizes the window like a fold / unfold: same density, new dp size, then a configuration change. */
-    private static void resize(ActivityController<MainActivity> c, String sizeQualifiers) {
+    private static void resize(ActivityController<MainActivity> c, String sizeQualifiers) { resize(c, sizeQualifiers, null); }
+
+    /**
+     * {@link #resize} with {@code justBefore} run right before the window gets its new size (setting the qualifiers lets
+     * time pass, so an animation started before it would already be over).
+     */
+    private static void resize(ActivityController<MainActivity> c, String sizeQualifiers, Runnable justBefore) {
         RuntimeEnvironment.setQualifiers(sizeQualifiers);
+        if (justBefore != null) justBefore.run();
         android.content.res.Resources res = RuntimeEnvironment.getApplication().getResources();
         MainActivity before = c.get();
         c.configurationChange(new Configuration(res.getConfiguration()));
@@ -1022,6 +1029,50 @@ public class ScreenChangeTest {
             }
         } finally {
             MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * A window size change, or the "side panel" button, while the player is closing must not give the pages and header the
+     * side panel's inset back: once closed there is no inset, and the tabs are back in the top row.
+     */
+    @Test public void closingPlayerKeepsNoInset() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            // rotated while the side panel closes
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
+            resize(c, "+w823dp-h707dp", a.np::close);
+            assertTrue("rotated: tablet UI", a.tabletUi());
+            assertTrue("rotated: closed", a.np.getVisibility() != View.VISIBLE);
+            assertNoPlayerInset("rotated while closing", a);
+            assertTrue("rotated while closing: tabs in the top row", a.dock.tabsInTopRow());
+
+            // "side panel" tapped while the full-window player closes
+            a.onMini(); idle(1000);
+            a.np.expand(); idle(1000);
+            assertTrue("full window", a.np.isOpen() && !a.np.isSide());
+            a.np.close();
+            ((View) field(a.np, "modeSide")).performClick();
+            idle(1200);
+            assertTrue("closed", a.np.getVisibility() != View.VISIBLE);
+            assertNoPlayerInset("side panel button while closing", a);
+            assertTrue("side panel button while closing: tabs in the top row", a.dock.tabsInTopRow());
+
+            // a side panel folded into the phone player, closed, unfolded while it closes
+            resize(c, UNFOLDED_SIZE);
+            a.onMini(); idle(1000);
+            assertTrue("side panel again", a.np.isOpen() && a.np.isSide());
+            resize(c, FOLDED_SIZE);
+            assertTrue("folded: phone player", a.np.isOpen() && !a.np.isSide());
+            resize(c, UNFOLDED_SIZE, a.np::close);
+            assertTrue("unfolded: closed", a.np.getVisibility() != View.VISIBLE);
+            assertNoPlayerInset("unfolded while closing", a);
+            assertTrue("unfolded while closing: tabs in the top row", a.dock.tabsInTopRow());
+        } finally {
             c.pause().stop().destroy();
         }
     }
