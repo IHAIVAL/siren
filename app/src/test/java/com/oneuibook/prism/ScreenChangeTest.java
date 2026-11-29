@@ -2247,4 +2247,88 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    /**
+     * What the redesign leaves alone: the One UI phone player (framed cover, shuffle / repeat / queue, no reflection), the
+     * side panel, the phone on its side. A style switch on the lyrics page keeps the lyrics; AOD over the new phone player
+     * hides the cover and its reflection.
+     */
+    @Test public void otherStylesAndLayoutsKeepTheirPlayer() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        android.content.SharedPreferences p = MainActivity.prefs(a);
+        try {
+            p.edit().putString("reflection", "always").putString("player_style", "oneui").commit();
+            a.np.reflectionChanged();
+            a.np.applyStyle();
+            seedBitmap(LocalMusic.songs.get(0), banded(640, 0xFFB0207F, 0xFF16C60C));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            drawFrame(a);
+            assertTrue("One UI phone: not the full-bleed layout", !(boolean) field(a.np, "fullBleed"));
+            android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+            assertTrue("One UI phone: the framed cover below the status bar " + slot, slot.top > Ui.statusInset && slot.left > 0);
+            assertTrue("One UI phone: shuffle and queue buttons", shown(a, "shuffleBtn") && shown(a, "queueBtn"));
+            assertEquals("One UI phone: no reflection", 0, (int) field(a.np, "reflBuilds"));
+            shot(a, "redesign_oneui_phone_unchanged");
+
+            // style switch on the lyrics page: the lyrics stay, both ways
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(1, panel(a));
+            p.edit().putString("player_style", "prism").commit();
+            a.np.applyStyle(); idle(900);
+            assertTrue("Prism: full-bleed", (boolean) field(a.np, "fullBleed"));
+            assertEquals("Prism: still the lyrics", 1, panel(a));
+            assertPanelShown("Prism lyrics", a);
+            p.edit().putString("player_style", "oneui").commit();
+            a.np.applyStyle(); idle(900);
+            assertEquals("One UI: still the lyrics", 1, panel(a));
+            assertPanelShown("One UI lyrics", a);
+            p.edit().putString("player_style", "prism").commit();
+            a.np.applyStyle(); idle(900);
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(0, panel(a));
+
+            // AOD over the full-bleed player
+            a.openAod(); idle(900);
+            assertTrue("AOD open", a.aod.isOpen());
+            drawFrame(a);
+            assertTrue("AOD: the player's cover and reflection are hidden", (float) field(a.np, "aodHideControls") > 0.99f);
+            a.onBackPressed(); idle(900);
+            assertTrue("AOD closed", !a.aod.isOpen());
+            a.np.close(); idle(800);
+        } finally {
+            p.edit().remove("reflection").putString("player_style", "prism").commit();
+            c.pause().stop().destroy();
+        }
+
+        ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
+        MainActivity b = t.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(b);
+            b.onMini(); idle(1000);
+            assertTrue("side panel", b.np.isSide());
+            assertTrue("side panel: not the full-bleed layout", !(boolean) field(b.np, "fullBleed"));
+            int pl = playerLeft(b), W = b.root.getWidth();
+            assertEquals("side panel: cover centred in the panel", pl + (W - pl) / 2f, artBig(b).centerX(), Ui.dpf(4));
+            assertTrue("side panel: shuffle and queue in the pill", shown(b, "shuffleBtn") && shown(b, "queueBtn"));
+            shot(b, "redesign_side_panel_unchanged_707");
+        } finally {
+            t.pause().stop().destroy();
+        }
+
+        ActivityController<MainActivity> l = launch("w905dp-h369dp-land-420dpi");
+        MainActivity d = l.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(d);
+            d.onMini(); idle(1000);
+            drawFrame(d);
+            assertTrue("on its side: not the full-bleed layout", !(boolean) field(d.np, "fullBleed"));
+            assertLandscapeFits("on its side", d, false);
+        } finally {
+            l.pause().stop().destroy();
+        }
+    }
 }
