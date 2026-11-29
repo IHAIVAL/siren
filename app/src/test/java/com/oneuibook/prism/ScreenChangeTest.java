@@ -2814,6 +2814,51 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * The compact stage 3 card holds the quality badge (the existing HI-RES chip) with the title, artist and more, inside
+     * the card and clear of them, in both player styles and both window sizes.
+     */
+    @Test public void infoStageCompactCardHoldsTheQualityBadge() throws Exception {
+        AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
+        spec.deviceName = "USB DAC";
+        spec.codec = "FLAC";
+        spec.bits = 24;
+        spec.khz = 96f;
+        spec.external = true;
+        AudioInfo.testSpec = spec;
+        try {
+            for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+                for (String style : new String[]{"prism", "oneui"}) {
+                    ActivityController<MainActivity> c = launch(q);
+                    MainActivity a = c.get();
+                    String n = q.substring(1, q.indexOf('d')) + " " + style;
+                    try {
+                        MainActivity.prefs(a).edit().putString("player_style", style).commit();
+                        a.np.applyStyle();
+                        seedArt(LocalMusic.songs.get(0));
+                        playFirstSong(a);
+                        enterStage3(a);
+                        idle(2500);
+                        assertTrue(n + ": a hi-res tier", (int) field(a.np, "hiResTier") > AudioInfo.TIER_NONE);
+                        View card = (View) field(a.np, "infoCard"), badge = (View) field(a.np, "audioBadge");
+                        assertTrue(n + ": compact", !shown(a, "play"));
+                        assertTrue(n + ": the quality badge shown", badge.isShown() && badge.getAlpha() > 0.99f && badge.getWidth() > 0);
+                        assertTrue(n + ": the badge in the card " + boxOf(badge) + " / " + boxOf(card), inside(badge, card));
+                        for (String f : new String[]{"infoTitle", "infoArtist", "more"}) {
+                            assertTrue(n + ": the badge clear of " + f, !android.graphics.RectF.intersects(boxOf(badge), boxOf((View) field(a.np, f))));
+                        }
+                        if (q.startsWith("w1280")) shot(a, "redesign_stage3_badge_" + style);
+                    } finally {
+                        MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
+                        c.pause().stop().destroy();
+                    }
+                }
+            }
+        } finally {
+            AudioInfo.testSpec = null;
+        }
+    }
+
     /** The label of {@code v}'s click action for accessibility services (null: none). */
     static String clickLabel(View v) {
         android.view.accessibility.AccessibilityNodeInfo info = v.createAccessibilityNodeInfo();
