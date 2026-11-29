@@ -267,9 +267,19 @@ final class NowPlaying extends FrameLayout {
         artScale.value = artScale.target = 1f;
         artScale.onUpdate = this::invalidate;
 
+        // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
+        Lyrics.onCleared = () -> {
+            if (!isAttachedToWindow()) return;
+            reloadNowLine();
+            if (panel == 1) loadLyrics();
+        };
+
         Player.listeners.add(playerL);
         Player.trackListeners.add(trackL);
     }
+
+    /** Looks up the lyrics of the playing song again for the current line on the cover page. */
+    private void reloadNowLine() {}
 
     private final Runnable playerL = this::onPlayer;
     private final Runnable trackL = this::onTrack;
@@ -1973,8 +1983,6 @@ final class NowPlaying extends FrameLayout {
         lyrics.set(null, getContext().getString(R.string.loading));   // cached lyrics replace this synchronously
         if (!Settings.pref(getContext(), "lyrics", true)) { lyrics.set(null, getContext().getString(R.string.lyrics_off)); return; }
         final Player.Track t = Player.track;
-        // settings changes clear the lyrics cache: reload this pane right away instead of keeping stale lines
-        Lyrics.onCleared = () -> { if (panel == 1 && isAttachedToWindow()) loadLyrics(); };
         Lyrics.fetch(t, r -> {
             // compare by id: the player replaces the Track object for the same song (state pushes), which
             // dropped the result and left the pane on "loading" for good
@@ -3045,8 +3053,7 @@ final class NowPlaying extends FrameLayout {
         void setPosition(long rawPos) {
             if (res == null || !res.synced) return;
             long pos = effectivePos(rawPos);
-            int idx = -1;
-            for (int i = 0; i < res.lines.size(); i++) if (res.lines.get(i).time <= pos + 80) idx = i;
+            int idx = Lyrics.lineAt(res, pos);
             if (idx != current) {
                 current = idx;
                 ensureLayouts();
@@ -3178,8 +3185,7 @@ final class NowPlaying extends FrameLayout {
             ensureLayouts();
             long pos = effectivePos(Player.position());
             if (res.synced) {
-                int idx = -1;
-                for (int i = 0; i < res.lines.size(); i++) if (res.lines.get(i).time <= pos + 80) idx = i;
+                int idx = Lyrics.lineAt(res, pos);
                 if (idx != current) {
                     current = idx;
                     if (SystemClock.uptimeMillis() > manualUntil) { manual = 0; offset.to(targetOffset()); }

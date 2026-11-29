@@ -163,6 +163,14 @@ final class Lyrics {
         String transEngine;
     }
 
+    /** Index of the line sung at {@code pos} (ms, sync offset already applied), or -1 before the first one / no lines. */
+    static int lineAt(Result r, long pos) {
+        if (r == null) return -1;
+        int idx = -1;
+        for (int i = 0; i < r.lines.size(); i++) if (r.lines.get(i).time <= pos + 80) idx = i;
+        return idx;
+    }
+
     private static final Map<String, Result> CACHE = new HashMap<>();
     /** track id → time it was found to have no lyrics; retried after {@link #MISSING_TTL_MS} (a network blip isn't forever) */
     private static final Map<String, Long> MISSING = new HashMap<>();
