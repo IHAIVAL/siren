@@ -2185,6 +2185,83 @@ public class ScreenChangeTest {
         }
     }
 
+    static Widgets.Item spotifyTrackItem(String id, String name, String album) throws Exception {
+        org.json.JSONObject al = new org.json.JSONObject().put("name", album).put("uri", "spotify:album:al_" + id).put("total_tracks", 12)
+                .put("images", new org.json.JSONArray());
+        org.json.JSONObject t = new org.json.JSONObject().put("type", "track").put("id", id).put("uri", "spotify:track:" + id).put("name", name)
+                .put("duration_ms", 200_000).put("album", al)
+                .put("artists", new org.json.JSONArray().put(new org.json.JSONObject().put("name", "Prism Band")));
+        return Widgets.Item.of(t);
+    }
+
+    /**
+     * "Playing from" names the list that plays, never the song that was tapped: a Spotify playlist page gives the
+     * playlist and its song count (not an older source's name); a list without a name of its own (search results, a
+     * single song) gives the song's album and the album's count; a device-music list without a name of its own does
+     * not count its songs as the album's; a device album page gives the album and its songs.
+     */
+    @Test public void playingFromNamesTheListNotTheSong() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            List<Widgets.Item> sp = new java.util.ArrayList<>();
+            sp.add(spotifyTrackItem("t0", "First Song", "Album Zero"));
+            sp.add(spotifyTrackItem("t1", "Tapped Song", "Some Album"));
+            sp.add(spotifyTrackItem("t2", "Third Song", "Album Two"));
+
+            // a Spotify playlist page
+            Player.playingSourceTitle = "Old Source"; Player.playingSourceCount = 7;
+            Widgets.Item pl = Widgets.Item.of(new org.json.JSONObject().put("type", "playlist").put("id", "pl1").put("uri", "spotify:playlist:pl1")
+                    .put("name", "Road Mix").put("tracks", new org.json.JSONObject().put("total", 42)));
+            Pages.DetailPage d = new Pages.DetailPage(a, pl);
+            Field tf = Pages.DetailPage.class.getDeclaredField("tracks");
+            tf.setAccessible(true);
+            @SuppressWarnings("unchecked") List<Widgets.Item> tracks = (List<Widgets.Item>) tf.get(d);
+            tracks.addAll(sp);
+            java.lang.reflect.Method playAt = Pages.DetailPage.class.getDeclaredMethod("playAt", int.class, boolean.class);
+            playAt.setAccessible(true);
+            try { playAt.invoke(d, 1, false); } catch (java.lang.reflect.InvocationTargetException ignored) {}
+            idle(300);
+            assertEquals("playlist page: the playlist", "Road Mix", Player.contextTitle());
+            assertEquals("playlist page: its song count", 42, Player.contextCount());
+
+            // a Spotify list with no name of its own (search results)
+            try { a.playList(sp, 1, null); } catch (Throwable ignored) {}
+            idle(300);
+            assertEquals("search results: the tapped song's album, not its title", "Some Album", Player.contextTitle());
+            assertEquals("search results: the album's count", 12, Player.contextCount());
+
+            // device music: a list with no name of its own, then an album page
+            List<Widgets.Item> loc = new java.util.ArrayList<>();
+            for (int i = 0; i < 3; i++) loc.add(LocalMusic.item(LocalMusic.songs.get(i)));
+            try { a.playList(loc, 0, null); } catch (Throwable ignored) {}
+            idle(300);
+            Player.track = LocalMusic.songs.get(0);   // (Robolectric cannot open the song: as if it had started)
+            assertEquals("device list: the song's album", ALBUM, Player.contextTitle());
+            assertEquals("device list: no count (the 3 listed songs are not the album's)", -1, Player.contextCount());
+            List<Widgets.Item> album = new java.util.ArrayList<>();
+            for (Player.Track t : LocalMusic.songs) album.add(LocalMusic.item(t));
+            Widgets.Item group = new Widgets.Item();
+            group.type = "lalbum"; group.uri = "lalbum:5"; group.title = ALBUM;
+            Pages.LocalListPage lp = new Pages.LocalListPage(a, group);
+            a.push(lp); idle(900);
+            TextView row = findText(lp.content, "Song 03");
+            assertNotNull("album page rows", row);
+            View r = row;
+            while (r != null && !r.hasOnClickListeners()) r = r.getParent() instanceof View ? (View) r.getParent() : null;
+            assertNotNull("a tappable row", r);
+            try { r.performClick(); } catch (Throwable ignored) {}
+            idle(300);
+            assertEquals("album page: the album", ALBUM, Player.contextTitle());
+            assertEquals("album page: its songs", 40, Player.contextCount());
+        } finally {
+            LocalMusic.queue.clear();
+            LocalMusic.original.clear();
+            Player.playingSourceTitle = null; Player.playingSourceUri = null; Player.playingSourceCount = -1;
+            c.pause().stop().destroy();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static void cacheLyrics(String trackId, Lyrics.Result r) throws Exception {
         Field cf = Lyrics.class.getDeclaredField("CACHE");

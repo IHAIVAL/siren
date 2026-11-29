@@ -107,6 +107,16 @@ final class Player {
     /** Songs in the playing source named by {@link #playingSourceTitle} (-1 = unknown). Set wherever the title is. */
     static int playingSourceCount = -1;
 
+    /**
+     * Where playback starts from: the list's uri, its name (null: a list with no name of its own, e.g. search results;
+     * then the song's album is shown) and its song count (-1: unknown).
+     */
+    static void setSource(String uri, String title, int count) {
+        playingSourceUri = uri;
+        playingSourceTitle = title;
+        playingSourceCount = title != null && !title.isEmpty() ? count : -1;
+    }
+
     /** What the player says it is playing from: the source's title, else the song's album. */
     static String contextTitle() {
         if (playingSourceTitle != null && !playingSourceTitle.isEmpty()) return playingSourceTitle;

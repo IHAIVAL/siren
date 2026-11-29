@@ -153,12 +153,12 @@ final class Pages {
             for (Player.Track t : tracks) l.add(LocalMusic.item(t));
             LinearLayout row = new LinearLayout(main);
             row.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(10));
-            row.addView(DetailPage.pillButton(main, Icons.PLAY_SMALL, main.getString(R.string.play), true, v -> main.playList(l, 0, group.uri)),
+            row.addView(DetailPage.pillButton(main, Icons.PLAY_SMALL, main.getString(R.string.play), true, v -> main.playList(l, 0, group.uri, group.title, l.size())),
                     new LinearLayout.LayoutParams(0, Ui.dp(48), 1f));
             row.addView(new View(main), new LinearLayout.LayoutParams(Ui.dp(12), 1));
             row.addView(DetailPage.pillButton(main, Icons.SHUFFLE, main.getString(R.string.shuffle), false, v -> {
                 Player.shuffle = true;
-                main.playList(l, (int) (Math.random() * l.size()), group.uri);
+                main.playList(l, (int) (Math.random() * l.size()), group.uri, group.title, l.size());
             }), new LinearLayout.LayoutParams(0, Ui.dp(48), 1f));
             content.addView(row, Widgets.MW);
             content.addView(sortBar(), Widgets.MW);
@@ -176,7 +176,7 @@ final class Pages {
                     dh.setPadding(Ui.dp(20), Ui.dp(i == 0 ? 6 : 18), Ui.dp(20), Ui.dp(6));
                     content.addView(dh, Widgets.MW);
                 }
-                LinearLayout r = (LinearLayout) Widgets.trackRow(main, l.get(i), 0, v -> main.playList(l, idx, group.uri), null);
+                LinearLayout r = (LinearLayout) Widgets.trackRow(main, l.get(i), 0, v -> main.playList(l, idx, group.uri, group.title, l.size()), null);
                 // album in track order: the track number sits at the very left, before the cover
                 Player.Track t = tracks.get(i);
                 if (numbers) {
@@ -1333,7 +1333,7 @@ final class Pages {
         private void addPlayButtons() {
             LinearLayout row = new LinearLayout(main);
             row.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(10));
-            row.addView(DetailPage.pillButton(main, Icons.PLAY_SMALL, main.getString(R.string.play), true, v -> { if (!all.isEmpty()) main.playList(all, 0, "liked".equals(kind) ? "liked" : null); }),
+            row.addView(DetailPage.pillButton(main, Icons.PLAY_SMALL, main.getString(R.string.play), true, v -> { if (!all.isEmpty()) main.playList(all, 0, "liked".equals(kind) ? "liked" : null, "liked".equals(kind) ? title : null, -1); }),
                     new LinearLayout.LayoutParams(0, Ui.dp(48), 1f));
             View gap = new View(main);
             row.addView(gap, new LinearLayout.LayoutParams(Ui.dp(12), 1));
@@ -1365,7 +1365,7 @@ final class Pages {
                         final int idx = base + i;
                         Widgets.Item it = l.get(i);
                         if (isTracks()) {
-                            list.addView(Widgets.trackRow(main, it, 0, v -> main.playList(all, idx, "liked".equals(kind) ? "liked" : null), v -> main.trackMenu(it, v)), Widgets.MW);
+                            list.addView(Widgets.trackRow(main, it, 0, v -> main.playList(all, idx, "liked".equals(kind) ? "liked" : null, "liked".equals(kind) ? title : null, -1), v -> main.trackMenu(it, v)), Widgets.MW);
                         } else {
                             list.addView(entityRow(main, it), Widgets.MW);
                         }
@@ -2351,9 +2351,25 @@ final class Pages {
                 Widgets.addToRail(row, Widgets.squareCard(main, x, size, v -> main.openItem(x)), Ui.dp(size), animate);
             }
         }
+        /** Songs in this album / playlist for "Playing from" (-1: not known). */
+        private int sourceCount() {
+            JSONObject r = item.raw;
+            if (r != null) {
+                int n = r.optInt("total_tracks", -1);
+                if (n > 0) return n;
+                JSONObject t = r.optJSONObject("tracks");
+                if (t != null && t.optInt("total", -1) > 0) return t.optInt("total");
+            }
+            return -1;
+        }
+
         private void playAt(int idx, boolean shuffle) {
+            // "Playing from" this page (not whatever played before, nor the tapped song)
+            String srcTitle = item.title;
+            int srcCount = "artist".equals(item.type) ? -1 : sourceCount();
             if (shuffle && !tracks.isEmpty()) {
                 main.shuffleList(tracks);
+                Player.setSource(Player.playingSourceUri, srcTitle, srcCount);
                 return;
             }
             if (shuffle) {
@@ -2366,8 +2382,8 @@ final class Pages {
             Widgets.Item first = tracks.isEmpty() ? null : tracks.get(Math.min(idx, tracks.size() - 1));
             Player.Track preview = first == null ? null : Player.Track.from(first.raw);
             if ("artist".equals(item.type)) {
-                if (!tracks.isEmpty()) main.playList(tracks, idx, null);
-                else Player.playContext(ctxUri, null, null);
+                if (!tracks.isEmpty()) main.playList(tracks, idx, null, srcTitle, -1);
+                else { Player.setSource(ctxUri, srcTitle, -1); Player.playContext(ctxUri, null, null); }
                 return;
             }
             // Build a clean playable URI window so if Spotify rejects context_uri / offset.uri, playback seamlessly falls back to uris!
@@ -2384,6 +2400,7 @@ final class Pages {
                 }
             }
             String offUri = (shuffle || first == null) ? null : first.uri;
+            Player.setSource(ctxUri, srcTitle, srcCount);
             Player.playContext(ctxUri, offUri, shuffle ? null : preview, fallbackUris.isEmpty() ? null : fallbackUris, fallbackPos);
         }
 

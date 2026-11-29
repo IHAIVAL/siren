@@ -1159,7 +1159,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         });
     }
 
-    void playList(List<Widgets.Item> items, int idx, String ctx) {
+    void playList(List<Widgets.Item> items, int idx, String ctx) { playList(items, idx, ctx, null, -1); }
+
+    /**
+     * Plays {@code items} from {@code idx}. {@code ctxTitle} / {@code ctxCount}: the name and song count of the list
+     * (album, artist, playlist page) for "Playing from"; null / -1 for lists without a name of their own, which then show
+     * the song's album.
+     */
+    void playList(List<Widgets.Item> items, int idx, String ctx, String ctxTitle, int ctxCount) {
         if (items == null || items.isEmpty()) return;
         idx = Math.max(0, Math.min(idx, items.size() - 1));
         Widgets.Item tapped = items.get(idx);
@@ -1173,14 +1180,13 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     l.add(it.track);
                 }
             }
-            String srcTitle = (!l.isEmpty() && target < l.size()) ? l.get(target).album : null;
-            LocalMusic.play(l, target, ctx, srcTitle);
+            // (the list's own name only: not the tapped song's album paired with this list's length)
+            LocalMusic.play(l, target, ctx, ctxTitle);
+            if (ctxTitle != null && ctxCount >= 0) Player.playingSourceCount = ctxCount;
             return;
         }
         Widgets.Item cur = items.get(idx);
-        Player.playingSourceUri = ctx;
-        Player.playingSourceTitle = cur != null ? cur.title : null;
-        Player.playingSourceCount = items.size();
+        Player.setSource(ctx, ctxTitle, ctxCount);
         int from = Math.max(0, idx - 15), to = Math.min(items.size(), idx + 50);
         List<String> uris = new ArrayList<>();
         List<Player.Track> trackSnap = new ArrayList<>();
