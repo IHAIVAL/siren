@@ -31,7 +31,9 @@
 ### 테스트 (2026-11-30, 클라우드 기본 환경)
 
 - 새 테스트 `LyricsL1Test.kt` 39개 모두 통과(E2 4개 포함). 클라우드 기본 환경에서 Robolectric을 직접 돌렸습니다(Google Maven이 막혀 `androidx.test:monitor` 대신 손으로 만든 대체 클래스를 썼고, 앱 리소스 병합이 없음). 이 방식은 저장소에 넣지 않았습니다.
-- 정식 확인(`testDebugUnitTest` 전체)은 PC에서 해야 합니다. 아직 돌리지 않았습니다.
+- 2026-12-01 PC(별도 worktree `C:\siren-l1`, `2c64a0b`): `testDebugUnitTest` 142개 중 141 통과, 1 실패(`PrismUiTest.securityHardeningChecks`, 1479행 SecureVault 평문→암호화 이전 확인). 같은 테스트가 ML Kit 전 `a96fe35`에서도 같은 자리에서 실패하므로 L1 변경 때문이 아님(원래 있던 실패 또는 Windows 환경 차이, 원인 미조사). 전체 실행 47분 55초.
+- 같은 날 `assembleRelease`: ML Kit 전 5,029,255 바이트 → 후 73,448,119 바이트(+68.4 MB). `libtranslate_jni.so`가 4개 ABI용으로 비압축(합계 62.6 MB, arm64-v8a 16.4 MB), `classes.dex` 3.1→8.2 MB. 8 MB 기준을 넘어 사용자에게 처리 방법을 물음(대기).
+- 병합된 매니페스트에 추가된 것: `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`(signature), `MlKitComponentDiscoveryService`, `MlKitInitProvider`, androidx.startup `InitializationProvider`, datatransport(CCT) 서비스·리시버, `JobInfoSchedulerService`, `GoogleApiActivity`, gms 버전 meta-data. 모두 `exported=false`. `allowBackup=false`, 평문 통신 금지, `networkSecurityConfig`는 그대로. datatransport는 구글 사용 통계 전송 라이브러리라, ML Kit이 사용 기록을 보내는지 실기기 확인 필요.
 - 테스트는 모두 가짜 통로(`LyricsNet.transport`)와 지어낸 가사·응답만 씁니다.
 
 ### 한 일
