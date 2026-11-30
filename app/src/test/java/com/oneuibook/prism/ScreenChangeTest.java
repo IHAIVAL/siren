@@ -5815,4 +5815,44 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+    /**
+     * Round 2 review (visual), items D and L: in stage 3 on a window whose left half is wider than tall (1280x600dp) the
+     * fill beside the cover starts as the cover's own right edge, row by row: no step and no vertical line where the
+     * cover meets it, also at the cover's red / grey / blue boundaries.
+     */
+    @Test public void infoStageGapMeetsTheCoverWithoutASeam() throws Exception {
+        ActivityController<MainActivity> c = launch("w1280dp-h600dp-xhdpi");
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            bars(a);
+            seedBitmap(LocalMusic.songs.get(0), bandedCover());
+            playFirstSong(a);
+            enterStage3(a);
+            bars(a);
+            npFrame(a).recycle();
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            android.graphics.RectF gap = (android.graphics.RectF) field(a.np, "stageGap");
+            assertTrue("a gap beside the cover " + gap, gap.width() > Ui.dp(40));
+            android.graphics.Bitmap f = npFrame(a);
+            int xr = Math.round(art.right), worst = 0, at = -1;
+            for (int y = (int) art.top + Ui.dp(4); y < (int) art.bottom - Ui.dp(4); y++) {
+                int p0 = f.getPixel(xr - 2, y), p1 = f.getPixel(xr + 1, y);
+                int d = Math.abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) + Math.abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) + Math.abs((p0 & 255) - (p1 & 255));
+                if (d > worst) { worst = d; at = y; }
+            }
+            String w = "largest step across the cover's right edge " + worst + " at row " + at + " (" + Integer.toHexString(f.getPixel(xr - 2, Math.max(0, at)))
+                    + " | " + Integer.toHexString(f.getPixel(xr + 1, Math.max(0, at))) + ")";
+            f.recycle();
+            assertTrue(w, worst <= 24);
+            shot(a, "round2_fix_stage3_gap_1280x600");
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
 }

@@ -575,7 +575,7 @@ final class NowPlaying extends FrameLayout {
         float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh, tTitle, 1f);
         float tCtrl = Ui.clamp((ctrlY - artBig.bottom) / mh, tSeek, 1f);
         Mirror m = buildMirror(src, artBig.width(), artBig.height(), mh, new float[]{0.03f, tTitle, tTitle, tSeek, tSeek, tCtrl},
-                hold, washH, topBandH, gutters, false, false, 0);
+                hold, washH, topBandH, gutters, false, 0f, 0);
         // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
         boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
         prevRefl = songSwap ? reflBmp : null;
@@ -613,11 +613,12 @@ final class NowPlaying extends FrameLayout {
      * from the cover's edge into it over the first 12dp, so there is no seam. Upward (with a band {@code bandH} tall): the
      * cover's top rows mirrored over the status-bar wash ({@code washH}), light next to the cover and deep by the wash,
      * fading into it, with the same sharp seam; with no band and {@code washAlways}, the wash alone. {@code feather}:
-     * the sides melt out (gutters). {@code gap}: also the cover's right edge carried on sideways, for a gap beside it.
+     * the sides melt out (gutters). {@code gapW}: also the cover's right edge carried on sideways, for a gap this wide
+     * (pixels) beside it (0: none).
      * {@code outW}: the small copies' width (0: a quarter of the crop's, {@link Blur#outW}).
      */
     private static Mirror buildMirror(Bitmap src, float slotW, float slotH, float mh, float[] stops, float hold,
-                                      float washH, float bandH, boolean feather, boolean washAlways, boolean gap, int outW) {
+                                      float washH, float bandH, boolean feather, boolean washAlways, float gapW, int outW) {
         Mirror m = new Mirror();
         float aspect = slotW / slotH;
         int bw = src.getWidth(), bh = src.getHeight();
@@ -709,23 +710,26 @@ final class NowPlaying extends FrameLayout {
             top.setPixels(two, 0, row.length, 0, 0, row.length, 2);
             m.top = top;
         }
-        if (gap) {
-            // the cover's right edge carried on across the gap: its last columns' colours row by row, lightly blurred
-            // (up and down) next to the cover and deeply further out; stretched across the gap, it starts as the cover's
-            // edge and has no line there
-            int gw = 24, gh = Math.max(2, Math.round(w * ch / (float) cw)), ew = Math.max(1, cw / 32);
+        if (gapW >= 1f) {
+            // the cover's right edge carried on across the gap, row by row (as many rows as it is drawn tall, from its very
+            // last columns): at the cover exactly its edge, so there is no step at its colour boundaries; then blurred up
+            // and down within 3.5dp (light), and deeply over the rest of the gap. One column per pixel of the gap
+            int gw = Math.max(8, Math.min(512, Math.round(gapW))), gh = Math.max(2, Math.min(2048, Math.round(slotH))), ew = Math.max(1, cw / 256);
             Bitmap edge = Bitmap.createScaledBitmap(Bitmap.createBitmap(src, x0 + cw - ew, y0, ew, ch), 1, gh, true);
             int[] e = new int[gh];
             edge.getPixels(e, 0, 1, 0, 0, 1, gh);
-            int[] el = e.clone(), ed = e.clone();
-            Blur.box3(el, 1, gh, Math.max(1, gh / 64));
+            int[] em = e.clone(), ed = e.clone();
+            Blur.box3(em, 1, gh, Math.max(2, gh / 40));
             Blur.box3(ed, 1, gh, Math.max(3, gh / 8));
+            float colW = gapW / gw, sharpTo = Ui.dpf(0.5f), lightEnd = Ui.dpf(3.5f);
             int[] gp = new int[gw * gh];
-            for (int y = 0; y < gh; y++) {
-                for (int x = 0; x < gw; x++) {
-                    float u = x / (float) (gw - 1);
-                    gp[y * gw + x] = Blur.mix(el[y], ed[y], u * u * (3f - 2f * u)) | 0xFF000000;
-                }
+            for (int x = 0; x < gw; x++) {
+                float d = (x + 0.5f) * colW;
+                float a1 = Ui.clamp((d - sharpTo) / (lightEnd - sharpTo), 0f, 1f);
+                float a2 = Ui.clamp((d - lightEnd) / Math.max(1f, gapW - lightEnd), 0f, 1f);
+                a1 = a1 * a1 * (3f - 2f * a1);
+                a2 = a2 * a2 * (3f - 2f * a2);
+                for (int y = 0; y < gh; y++) gp[y * gw + x] = Blur.mix(Blur.mix(e[y], em[y], a1), ed[y], a2) | 0xFF000000;
             }
             Blur.dither(gp, gw);
             Bitmap g = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888);
@@ -3142,7 +3146,7 @@ final class NowPlaying extends FrameLayout {
         if (stageMir != null && stageMirFor == src && stageMirKey == key) return stageMir;
         // (a quarter of the width it is drawn at, not of the picture's: a small picture is drawn very large here)
         Mirror m = buildMirror(src, art3.width(), art3.height(), Math.max(2f, mh), STAGE_STOPS, 0.75f, stageWashH, stageBandH,
-                false, true, gap > 0f, Blur.outW(Math.round(art3.width())));
+                false, true, gap, Blur.outW(Math.round(art3.width())));
         // (the previous song's is cross-faded out with the cover)
         prevStageMir = stageMir != null && stageMirFor != src && swap < 1f ? stageMir : null;
         stageMir = m;
