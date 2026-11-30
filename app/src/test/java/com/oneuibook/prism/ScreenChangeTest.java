@@ -1671,7 +1671,7 @@ public class ScreenChangeTest {
 
     /**
      * Paused, the full-bleed phone cover stays edge to edge with square corners (no inset rounded card), even with
-     * "shrink when paused" on (its default); the One UI phone player still shrinks its framed cover.
+     * "shrink when paused" on (its default), in both styles (round 2: the G phone player uses the full-bleed layout too).
      */
     @Test public void pausedPhoneCoverStaysEdgeToEdge() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -1699,10 +1699,16 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().putString("player_style", "oneui").commit();
             a.np.applyStyle();
             a.np.open(); idle(1500);
-            npFrame(a).recycle();
+            android.graphics.Bitmap fg = npFrame(a);
             android.graphics.RectF slotG = (android.graphics.RectF) field(a.np, "artBig");
-            android.graphics.RectF artG = (android.graphics.RectF) field(a.np, "art");
-            assertTrue("One UI: still shrinks when paused " + artG + " in " + slotG, artG.width() < slotG.width() - Ui.dp(20));
+            android.graphics.RectF artG = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            assertTrue("G phone: edge to edge when paused " + artG + " (slot " + slotG + ")",
+                    artG.left <= 0.5f && artG.top <= 0.5f && artG.right >= W - 0.5f && Math.abs(artG.bottom - slotG.bottom) <= 1f);
+            for (int[] p : new int[][]{{1, (int) artG.bottom - 2}, {W - 2, (int) artG.bottom - 2}}) {
+                int px = fg.getPixel(p[0], p[1]);
+                assertTrue("G phone: square bottom corner at " + p[0] + "," + p[1] + " (" + Integer.toHexString(px) + ")", greenDominant(px));
+            }
+            fg.recycle();
             a.np.close(); idle(800);
         } finally {
             MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
@@ -1712,7 +1718,7 @@ public class ScreenChangeTest {
 
     /**
      * On the full-bleed phone player the output name under the progress bar is a quiet label (light text, no glass pill
-     * behind it: the strip has the output button); the One UI phone player keeps its pill.
+     * behind it: the strip has the output button), in both styles (round 2: the G phone player is full-bleed too).
      */
     @Test public void phoneOutputNameIsAPlainLabel() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -1732,14 +1738,10 @@ public class ScreenChangeTest {
                 int in = f.getPixel((int) r.left + Ui.dp(3), y), out = f.getPixel((int) r.left - Ui.dp(3), y);
                 f.recycle();
                 boolean plain = near(in, out, 10);
-                if (style.equals("prism")) {
-                    assertTrue("prism phone: no pill behind the output name (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", plain);
-                    int col = ((TextView) field(a.np, "chipText")).getCurrentTextColor();
-                    assertTrue("prism phone: light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0 && (col >>> 24) < 0xF0);
-                    shot(a, "redesign_phone_output_label");
-                } else {
-                    assertTrue("One UI phone: the pill is kept (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", !plain);
-                }
+                assertTrue(style + " phone: no pill behind the output name (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", plain);
+                int col = ((TextView) field(a.np, "chipText")).getCurrentTextColor();
+                assertTrue(style + " phone: light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0 && (col >>> 24) < 0xF0);
+                if (style.equals("prism")) shot(a, "redesign_phone_output_label");
                 a.np.close(); idle(800);
             }
         } finally {
@@ -2937,8 +2939,8 @@ public class ScreenChangeTest {
     }
 
     /**
-     * What the redesign leaves alone: the One UI phone player (framed cover, shuffle / repeat / queue, no reflection), the
-     * side panel, the phone on its side. A style switch on the lyrics page keeps the lyrics; AOD over the new phone player
+     * What the redesign leaves alone: the side panel, the phone on its side. (Round 2: the One UI phone player uses the
+     * full-bleed layout with its own buttons on the title row.) A style switch on the lyrics page keeps the lyrics; AOD over the new phone player
      * hides the cover and its reflection.
      */
     @Test public void otherStylesAndLayoutsKeepTheirPlayer() throws Exception {
@@ -2953,12 +2955,20 @@ public class ScreenChangeTest {
             playFirstSong(a);
             a.np.open(); idle(1000);
             drawFrame(a);
-            assertTrue("One UI phone: not the full-bleed layout", !(boolean) field(a.np, "fullBleed"));
+            assertTrue("G phone: the full-bleed layout", (boolean) field(a.np, "fullBleed"));
             android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
-            assertTrue("One UI phone: the framed cover below the status bar " + slot, slot.top > Ui.statusInset && slot.left > 0);
-            assertTrue("One UI phone: shuffle and queue buttons", shown(a, "shuffleBtn") && shown(a, "queueBtn"));
-            assertEquals("One UI phone: no reflection", 0, (int) field(a.np, "reflBuilds"));
-            shot(a, "redesign_oneui_phone_unchanged");
+            assertTrue("G phone: the cover from the top edge " + slot, slot.top == 0 && slot.left == 0);
+            assertTrue("G phone: shuffle and queue not on the screen", !shown(a, "shuffleBtn") && !shown(a, "queueBtn"));
+            assertTrue("G phone: reflection built", (int) field(a.np, "reflBuilds") > 0);
+            View gt = (View) field(a.np, "title"), ga = (View) field(a.np, "artist");
+            int rowMid = (gt.getTop() + ga.getBottom()) / 2;
+            for (String f : new String[]{"aodBtn", "star", "more"}) {
+                if (f.equals("star") && Player.local()) continue;   // (no like for device music)
+                View v = (View) field(a.np, f);
+                assertTrue("G phone: " + f + " on the title row", v.isShown() && v.getLeft() >= gt.getRight()
+                        && Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+            }
+            shot(a, "round2_g_phone_bleed");
 
             // style switch on the lyrics page: the lyrics stay, both ways
             ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);

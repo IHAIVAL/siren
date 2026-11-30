@@ -1060,11 +1060,14 @@ public class PrismUiTest {
         idle(400);
         shot(wa, "86_wide_cover_16_10_g");
         try {
-            java.lang.reflect.Field shF = NowPlaying.class.getDeclaredField("shuffleBtn");
-            shF.setAccessible(true);
-            View shBtn = (View) shF.get(wa.np);
-            assertTrue("Fold8 16:10 G-style bottom active circle not clipped (bottom=" + shBtn.getBottom() + " H=" + wa.np.getHeight() + ")",
-                    shBtn.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            // (round 2: the G phone player is full-bleed, shuffle left the screen: check what is on it)
+            for (String f : new String[]{"prev", "play", "next", "aodBtn", "star", "more"}) {
+                java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
+                bf.setAccessible(true);
+                View gb = (View) bf.get(wa.np);
+                assertTrue("Fold8 16:10 G-style " + f + " shown and not clipped (bottom=" + gb.getBottom() + " H=" + wa.np.getHeight() + ")",
+                        gb.isShown() && gb.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            }
         } catch (Exception e) { throw new RuntimeException(e); }
         wa.np.close(); idle(300);
         Player.shuffle = false;
@@ -1320,9 +1323,23 @@ public class PrismUiTest {
                 java.lang.reflect.Field aoF = NowPlaying.class.getDeclaredField("aodBtn");
                 elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true); aoF.setAccessible(true);
                 View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np), aoV = (View) aoF.get(gha.np);
-                assertTrue("G-style audioBadge left >= elapsed right", abV.getLeft() >= elV.getRight() - 2);
-                assertTrue("G-style audioBadge right <= remain left", abV.getRight() <= rmV.getLeft() + 2);
-                assertTrue("G-style chip right <= aodBtn left", chV.getRight() <= aoV.getLeft() + 2);
+                // (round 2: the G phone player is full-bleed, the badge sits by the page dots, AOD on the title row)
+                java.lang.reflect.Field stF = NowPlaying.class.getDeclaredField("star"), moF = NowPlaying.class.getDeclaredField("more");
+                stF.setAccessible(true); moF.setAccessible(true);
+                View[] vs = {abV, elV, rmV, chV, aoV, (View) stF.get(gha.np), (View) moF.get(gha.np)};
+                String[] ns = {"audioBadge", "elapsed", "remain", "chip", "aodBtn", "star", "more"};
+                for (int i = 0; i < vs.length; i++) {
+                    if (i == 0 && !vs[0].isShown()) continue;   // (no badge for this song)
+                    assertTrue("G-style " + ns[i] + " shown", vs[i].isShown());
+                    for (int j = 0; j < i; j++) {
+                        if (j == 0 && !vs[0].isShown()) continue;
+                        android.graphics.RectF ri = new android.graphics.RectF(vs[i].getLeft(), vs[i].getTop(), vs[i].getRight(), vs[i].getBottom());
+                        android.graphics.RectF rj = new android.graphics.RectF(vs[j].getLeft(), vs[j].getTop(), vs[j].getRight(), vs[j].getBottom());
+                        ri.offset(vs[i].getTranslationX(), vs[i].getTranslationY());
+                        rj.offset(vs[j].getTranslationX(), vs[j].getTranslationY());
+                        assertTrue("G-style " + ns[i] + " " + ri + " does not overlap " + ns[j] + " " + rj, !android.graphics.RectF.intersects(ri, rj));
+                    }
+                }
             } catch (Exception e) { throw new RuntimeException(e); }
             shot(gha, "89_g_player_hires_fixed");
             gha.np.close(); idle(400);
