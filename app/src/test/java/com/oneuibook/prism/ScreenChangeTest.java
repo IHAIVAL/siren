@@ -4397,8 +4397,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": Never: the stage colour beside the cover (" + Integer.toHexString(gp) + ")", near(gp, stage, 12));
                 }
                 if (band >= Ui.dp(8)) {
-                    int bp = g.getPixel(W / 4, (int) art.top - (int) (band / 2f));
-                    assertTrue(n + ": Never: no mirror above the cover either (" + Integer.toHexString(bp) + ")", near(bp, stage, 12));
+                    // (U1 8.2 A: the stage is a soft gradient: the band carries on as the stage a little higher up)
+                    int by = (int) art.top - (int) (band / 2f);
+                    int bp = g.getPixel(W / 4, by), above = g.getPixel(W / 4, Math.max(0, by - Ui.dp(8)));
+                    assertTrue(n + ": Never: no mirror above the cover either (" + Integer.toHexString(bp) + " vs " + Integer.toHexString(above) + ")", near(bp, above, 12));
                 }
                 g.recycle();
                 if (n.equals("707")) shot(a, "round2_stage3_707_never");
