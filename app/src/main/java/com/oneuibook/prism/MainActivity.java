@@ -455,9 +455,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             int W = getWidth() > 0 ? getWidth() : Ui.screenW;
             p.setTranslationX(W);
             p.setElevation(Ui.dpf(1));
-            android.animation.TimeInterpolator interp = Ui.gStyle ? Ui.ONEUI_SINE_90 : Ui.EMPHASIZED;
-            p.animate().translationX(0).setDuration(Ui.gStyle ? 400 : 460).setInterpolator(interp).start();
-            prev.animate().translationX(-W * 0.28f).alpha(0.9f).setDuration(Ui.gStyle ? 400 : 460).setInterpolator(interp).start();
+            android.animation.TimeInterpolator interp = Ui.ONEUI_SINE_90;
+            p.animate().translationX(0).setDuration(400).setInterpolator(interp).start();
+            prev.animate().translationX(-W * 0.28f).alpha(0.9f).setDuration(400).setInterpolator(interp).start();
             syncHeader();
         }
 
@@ -467,9 +467,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Page prev = top();
             prev.show();
             int W = getWidth();
-            android.animation.TimeInterpolator interp = Ui.gStyle ? Ui.ONEUI_SINE_80 : Ui.EMPHASIZED;
-            p.animate().translationX(W).setDuration(Ui.gStyle ? 350 : 380).setInterpolator(interp).withEndAction(() -> removeView(p)).start();
-            prev.animate().translationX(0).alpha(1f).setDuration(Ui.gStyle ? 350 : 380).setInterpolator(interp).start();
+            android.animation.TimeInterpolator interp = Ui.ONEUI_SINE_80;
+            p.animate().translationX(W).setDuration(350).setInterpolator(interp).withEndAction(() -> removeView(p)).start();
+            prev.animate().translationX(0).alpha(1f).setDuration(350).setInterpolator(interp).start();
             syncHeader();
             return true;
         }

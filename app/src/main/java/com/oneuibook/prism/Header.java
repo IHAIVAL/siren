@@ -26,7 +26,6 @@ final class Header extends View {
     private final Glass.Backdrop backdrop;
     private Listener listener;
     private final Glass.Surface pillGlass = new Glass.Surface();
-    private final Glass.Surface backGlass = new Glass.Surface();
     private final RenderNode blurNode = new RenderNode("header-blur");
     private final Paint mask = new Paint();
     private final Paint wash = new Paint();
@@ -57,11 +56,6 @@ final class Header extends View {
         pillGlass.vibrance = 1.35f;
         pillGlass.rim = 0.32f;
         pillGlass.shadowAlpha = 0.07f;
-        backGlass.blurDp = 10;
-        backGlass.refractDp = 6;
-        backGlass.edgeDp = 12;
-        backGlass.rim = 0.25f;
-        backGlass.shadowAlpha = 0.07f;
         press.onUpdate = this::invalidate;
         morph.onUpdate = this::invalidate;
         backP.onUpdate = this::invalidate;
@@ -194,22 +188,15 @@ final class Header extends View {
         }
         if (contentAlpha <= 0.01f) return;
         int fg = Ui.text();
-        // back button: in G style a clean borderless chevron (<) like One UI 9.x; in A style a glass circle
+        // back button: a clean borderless chevron (<) like One UI 9.x
         float bp = backP.value;
-        float titleX = Ui.lerp(Ui.dpf(Ui.gStyle ? 22 : 16), backRect.right + Ui.dpf(Ui.gStyle ? 6 : 12), Ui.clamp(bp, 0f, 1f));
+        float titleX = Ui.lerp(Ui.dpf(22), backRect.right + Ui.dpf(6), Ui.clamp(bp, 0f, 1f));
         if (bp > 0.01f) {
             float s = Ui.lerp(0.35f, 1f, bp), ba = Ui.clamp(bp, 0f, 1f) * contentAlpha;
             RectF br = tmpRect;
             br.set(backRect.centerX() - backRect.width() / 2f * s, backRect.centerY() - backRect.height() / 2f * s,
                     backRect.centerX() + backRect.width() / 2f * s, backRect.centerY() + backRect.height() / 2f * s);
-            if (!Ui.gStyle) {
-                backGlass.shapes(br, br.height() / 2f, null, 0, null, 0);
-                backGlass.alpha = ba;
-                backGlass.tint = Ui.barTint();
-                backGlass.blurDp = Ui.barBlur();
-                backGlass.draw(c, this, backdrop);
-            }
-            Icons.draw(c, Icons.BACK, br.centerX() - Ui.dpf(1), br.centerY(), Ui.dpf(Ui.gStyle ? 24 : 22) * s, Ui.alpha(fg, ba));
+            Icons.draw(c, Icons.BACK, br.centerX() - Ui.dpf(1), br.centerY(), Ui.dpf(24) * s, Ui.alpha(fg, ba));
             if (pressed == 99) {
                 fill.setColor(Ui.alpha(Ui.pressed(), press.value));
                 c.drawOval(br, fill);
@@ -240,7 +227,7 @@ final class Header extends View {
             if (!atTabs || rightBound - titleX >= Ui.dpf(40)) {
                 float rowCy = pill.isEmpty() ? backRect.centerY() : pill.centerY();
                 // long names get smaller before anything is cut off
-                float ts = Ui.gStyle ? (onTablet ? 18f : 20f) : 17f;
+                float ts = onTablet ? 18f : 20f;
                 titlePaint.setTextSize(Ui.sp(ts));
                 while (ts > 13f && titlePaint.measureText(title) > avail) { ts -= 1f; titlePaint.setTextSize(Ui.sp(ts)); }
                 CharSequence t = TextUtils.ellipsize(title, titlePaint, avail, TextUtils.TruncateAt.END);
@@ -255,7 +242,7 @@ final class Header extends View {
         drawn.set(Ui.lerp(from.left, to.left, k), Ui.lerp(from.top, to.top, k), Ui.lerp(from.right, to.right, k), Ui.lerp(from.bottom, to.bottom, k));
         float pillA = pill.isEmpty() ? 1f - Ui.clamp(k, 0f, 1f) : (fromPill.isEmpty() ? Ui.clamp(k * 1.5f, 0f, 1f) : 1f);
         if (drawn.width() > 1 && pillA > 0.01f && !pillHidden) {
-            float surfaceA = Ui.gStyle ? Ui.clamp(0.68f + blurAlpha * 0.32f, 0f, 1f) : 1f;
+            float surfaceA = Ui.clamp(0.68f + blurAlpha * 0.32f, 0f, 1f);
             pillGlass.shapes(drawn, Math.min(drawn.width(), drawn.height()) / 2f, null, 0, null, 0);
             pillGlass.alpha = contentAlpha * pillA * surfaceA;
             pillGlass.tint = Ui.barTint();

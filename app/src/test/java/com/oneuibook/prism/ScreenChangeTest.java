@@ -802,15 +802,12 @@ public class ScreenChangeTest {
         int W = a.root.getWidth(), H = a.root.getHeight();
         assertTrue(where + ": one-column player", a.np.isOpen() && !a.np.wide && !a.np.isSide());
         assertPlaybackControls(where, a);
-        Field of = NowPlaying.class.getDeclaredField("oneui");
-        of.setAccessible(true);
-        boolean oneui = of.getBoolean(a.np);
         List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(
                 "title", "artist", "seek", "elapsed", "remain", "prev", "play", "next", "vol"));
-        // Prism style: shuffle / repeat / lyrics / queue sit inside the glass pill; One UI: on their own
-        names.addAll(oneui ? java.util.Arrays.asList("shuffleBtn", "repeatBtn", "lyricsBtn", "queueBtn") : java.util.Collections.singletonList("actionPill"));
-        // (One UI: the output chip / like / more row steps aside while a pane is open, as on the upright phone)
-        if (!oneui || !paneOpen) names.addAll(java.util.Arrays.asList("chip", "more"));
+        // (G style: shuffle / repeat / lyrics / queue on their own)
+        names.addAll(java.util.Arrays.asList("shuffleBtn", "repeatBtn", "lyricsBtn", "queueBtn"));
+        // (the output chip / like / more row steps aside while a pane is open)
+        if (!paneOpen) names.addAll(java.util.Arrays.asList("chip", "more"));
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         float controlsLeft = Float.MAX_VALUE;
         for (String f : names) {
@@ -908,8 +905,8 @@ public class ScreenChangeTest {
         // (G style: a title built in the top-level look, 24dp margins on both sides, is at most 34sp; the album page
         // gets that look too, since it is built before it is pushed)
         android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) t.getLayoutParams();
-        float cap = Ui.gStyle && lp.leftMargin == Ui.dp(24) && lp.rightMargin == Ui.dp(24) ? 34f : 36f;
-        float want = Math.min(cap, Page.fitTitleSize(p.title, w - Ui.dp(Ui.gStyle ? 44 : 34)));
+        float cap = lp.leftMargin == Ui.dp(24) && lp.rightMargin == Ui.dp(24) ? 34f : 36f;
+        float want = Math.min(cap, Page.fitTitleSize(p.title, w - Ui.dp(44)));
         assertEquals(where + ": title size made for the page width " + w + "px", Ui.sp(want), t.getTextSize(), 0.5f);
         assertTrue(where + ": title not cut off (" + t.getLineCount() + " lines, " + (t.getLayout() == null ? -1 : t.getLayout().getHeight()) + "px in " + t.getHeight() + "px)",
                 t.getLayout() != null && t.getLayout().getHeight() <= t.getHeight());
@@ -2994,7 +2991,7 @@ public class ScreenChangeTest {
             ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
             MainActivity a = c.get();
             try {
-                assertTrue(lang + ": G style app-wide", Ui.gStyle);
+                assertEquals(lang + ": G style app-wide (G card radius)", 26f, Ui.cardRadius(), 0.01f);
                 playSpotifySong(a, "Glass Rain");
                 a.np.open(); idle(1000);
                 assertTrue(lang + ": full-bleed phone player", (boolean) field(a.np, "fullBleed"));

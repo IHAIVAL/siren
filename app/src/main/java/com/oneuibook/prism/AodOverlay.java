@@ -349,16 +349,15 @@ final class AodOverlay extends FrameLayout {
     }
 
     private void applyPlayerLook() {
-        boolean o = Ui.gStyle;
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, o ? 22f : 21f);
-        artistView.setTextSize(TypedValue.COMPLEX_UNIT_SP, o ? 16.5f : 19f);
-        int grav = o ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+        artistView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
+        int grav = Gravity.CENTER;
         titleView.setGravity(grav);
         artistView.setGravity(grav);
-        prevBtn.sizeDp = nextBtn.sizeDp = o ? 26f : 36f;
-        playBtn.sizeDp = o ? 32f : 42f;
-        for (Icons.IconView v : new Icons.IconView[]{prevBtn, nextBtn}) v.setBackground(o ? Ui.round(0x14FFFFFF, 100) : null);
-        playBtn.setBackground(o ? Ui.round(0x22FFFFFF, 100) : null);
+        prevBtn.sizeDp = nextBtn.sizeDp = 26f;
+        playBtn.sizeDp = 32f;
+        for (Icons.IconView v : new Icons.IconView[]{prevBtn, nextBtn}) v.setBackground(Ui.round(0x14FFFFFF, 100));
+        playBtn.setBackground(Ui.round(0x22FFFFFF, 100));
         cluster.requestLayout();
     }
 
@@ -494,55 +493,36 @@ final class AodOverlay extends FrameLayout {
         }
 
         private void compute(int W, int H) {
-            boolean o = Ui.gStyle;
             float safeTop = safeTopInset();
             clockY = safeTop + Ui.dpf(10); // Always strictly below punch-hole / DisplayCutout!
             float minArtTop = clockY + Ui.dpf(32);
             wide = W / Ui.density >= 600 && H / Ui.density >= 480;
             if (wide) {
                 bottomY = H - Ui.navInset - Ui.dpf(26);
-                colW = Math.min(W * 0.44f, H * (o ? 0.48f : 0.52f));
+                colW = Math.min(W * 0.44f, H * (0.48f));
                 colX = (W - colW) / 2f;
-                float extraH = o ? Ui.dpf(248) : Ui.dpf(236);
+                float extraH = Ui.dpf(248);
                 float block = colW + extraH;
                 float y0 = Math.max(minArtTop, (H - block) / 2f);
                 artSlot.set(colX, y0, colX + colW, y0 + colW);
-                if (o) {
-                    float devY = artSlot.bottom + Ui.dpf(20);
-                    titleY = devY + Ui.dpf(22);
-                    seekY = titleY + Ui.dpf(74);
-                    timesY = seekY + Ui.dpf(20);
-                    ctrlY = timesY + Ui.dpf(54);
-                } else {
-                    titleY = artSlot.bottom + Ui.dpf(34);
-                    seekY = titleY + Ui.dpf(64);
-                    timesY = seekY + Ui.dpf(22);
-                    ctrlY = timesY + Ui.dpf(58);
-                }
+                float devY = artSlot.bottom + Ui.dpf(20);
+                titleY = devY + Ui.dpf(22);
+                seekY = titleY + Ui.dpf(74);
+                timesY = seekY + Ui.dpf(20);
+                ctrlY = timesY + Ui.dpf(54);
                 return;
             }
             float side = Ui.dpf(28);
             bottomY = H - Ui.navInset - Ui.dpf(Ui.cover() ? 30 : 38);
-            if (o) {
-                float s1 = Ui.dpf(24);
-                float size = Math.min(W - s1 * 2, H * (Ui.cover() ? 0.36f : 0.40f));
-                float artTop = Math.max(minArtTop, safeTop + Ui.dpf(Ui.cover() ? 40 : 52));
-                artSlot.set((W - size) / 2f, artTop, (W + size) / 2f, artTop + size);
-                float devY = artSlot.bottom + Ui.dpf(Ui.cover() ? 18 : 24);
-                titleY = devY + Ui.dpf(24);
-                seekY = titleY + Ui.dpf(Ui.cover() ? 66 : 78);
-                timesY = seekY + Ui.dpf(22);
-                ctrlY = Math.max(timesY + Ui.dpf(Ui.cover() ? 50 : 56), (timesY + bottomY) / 2f - Ui.dpf(24));
-            } else {
-                float size = Math.min(W - side * 2, H * (Ui.cover() ? 0.38f : 0.42f));
-                float artTop = Math.max(minArtTop, safeTop + Ui.dpf(Ui.cover() ? 40 : 52));
-                artSlot.set((W - size) / 2f, artTop, (W + size) / 2f, artTop + size);
-                titleY = artSlot.bottom + Ui.dpf(Ui.cover() ? 30 : 36);
-                seekY = titleY + Ui.dpf(Ui.cover() ? 58 : 64);
-                timesY = seekY + Ui.dpf(20);
-                float minCtrl = timesY + Ui.dpf(Ui.cover() ? 50 : 60);
-                ctrlY = Math.max(minCtrl, (timesY + Ui.dpf(16) + bottomY) / 2f - Ui.dpf(6));
-            }
+            float s1 = Ui.dpf(24);
+            float size = Math.min(W - s1 * 2, H * (Ui.cover() ? 0.36f : 0.40f));
+            float artTop = Math.max(minArtTop, safeTop + Ui.dpf(Ui.cover() ? 40 : 52));
+            artSlot.set((W - size) / 2f, artTop, (W + size) / 2f, artTop + size);
+            float devY = artSlot.bottom + Ui.dpf(Ui.cover() ? 18 : 24);
+            titleY = devY + Ui.dpf(24);
+            seekY = titleY + Ui.dpf(Ui.cover() ? 66 : 78);
+            timesY = seekY + Ui.dpf(22);
+            ctrlY = Math.max(timesY + Ui.dpf(Ui.cover() ? 50 : 56), (timesY + bottomY) / 2f - Ui.dpf(24));
         }
 
         private void exact(View v, int w, int h) {
@@ -553,7 +533,6 @@ final class AodOverlay extends FrameLayout {
             int W = MeasureSpec.getSize(ws), H = MeasureSpec.getSize(hs);
             setMeasuredDimension(W, H);
             compute(W, H);
-            boolean o = Ui.gStyle;
             int side = Ui.dp(28);
             int colWi = wide ? (int) colW : W - side * 2;
             exact(clockView, W - Ui.dp(40), Ui.dp(22));
@@ -563,10 +542,8 @@ final class AodOverlay extends FrameLayout {
             exact(bar, colWi, Ui.dp(14));
             exact(timeL, Ui.dp(70), Ui.dp(16));
             exact(timeR, Ui.dp(70), Ui.dp(16));
-            int btnS = o ? (wide ? Math.min(Ui.dp(54), Math.max(Ui.dp(40), (int) (colWi * 0.20f))) : Ui.dp(60))
-                    : (wide ? Math.min(Ui.dp(64), Math.max(Ui.dp(44), (int) (colWi * 0.22f))) : Ui.dp(72));
-            int playS = o ? (wide ? Math.min(Ui.dp(62), Math.max(Ui.dp(46), (int) (colWi * 0.24f))) : Ui.dp(68))
-                    : (wide ? Math.min(Ui.dp(74), Math.max(Ui.dp(52), (int) (colWi * 0.26f))) : Ui.dp(84));
+            int btnS = (wide ? Math.min(Ui.dp(54), Math.max(Ui.dp(40), (int) (colWi * 0.20f))) : Ui.dp(60));
+            int playS = (wide ? Math.min(Ui.dp(62), Math.max(Ui.dp(46), (int) (colWi * 0.24f))) : Ui.dp(68));
             exact(prevBtn, btnS, btnS);
             exact(playBtn, playS, playS);
             exact(nextBtn, btnS, btnS);
@@ -580,20 +557,19 @@ final class AodOverlay extends FrameLayout {
         @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
             int W = r - l, H = b - t;
             compute(W, H);
-            boolean o = Ui.gStyle;
             int side = Ui.dp(28);
             int x = wide ? (int) colX : side;
             int cw = wide ? (int) colW : W - side * 2;
             place(clockView, Ui.dp(20), (int) clockY);
             place(artView, (int) artSlot.left, (int) artSlot.top);
             place(titleView, x, (int) titleY);
-            place(artistView, x, (int) titleY + Ui.dp(o ? 32 : 30));
+            place(artistView, x, (int) titleY + Ui.dp(32));
             place(bar, x, (int) seekY - bar.getMeasuredHeight() / 2);
             place(timeL, x, (int) timesY);
             place(timeR, x + cw - timeR.getMeasuredWidth(), (int) timesY);
             int cy = (int) ctrlY;
             int mid = wide ? x + cw / 2 : W / 2;
-            int step = o ? Math.min(Ui.dp(86), cw / 4) : Math.min(Ui.dp(108), W / 4);
+            int step = Math.min(Ui.dp(86), cw / 4);
             place(prevBtn, mid - step - prevBtn.getMeasuredWidth() / 2, cy - prevBtn.getMeasuredHeight() / 2);
             place(playBtn, mid - playBtn.getMeasuredWidth() / 2, cy - playBtn.getMeasuredHeight() / 2);
             place(nextBtn, mid + step - nextBtn.getMeasuredWidth() / 2, cy - nextBtn.getMeasuredHeight() / 2);

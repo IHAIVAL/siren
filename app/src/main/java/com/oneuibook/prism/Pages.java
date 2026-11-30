@@ -301,10 +301,10 @@ final class Pages {
         FrameLayout wrap = new FrameLayout(m);
         wrap.setClipChildren(false);
         wrap.setClipToPadding(false);
-        int side = Ui.dp(Ui.gStyle ? 20 : 18);
-        wrap.setPadding(side, Ui.dp(Ui.gStyle ? 6 : 4), side, Ui.dp(Ui.gStyle ? 22 : 18));
+        int side = Ui.dp(20);
+        wrap.setPadding(side, Ui.dp(6), side, Ui.dp(22));
 
-        final float radDp = Ui.gStyle ? 24f : 20f;
+        final float radDp = 24f;
         LinearLayout card = new LinearLayout(m) {
             private final android.graphics.RectF r = new android.graphics.RectF();
             private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -319,9 +319,7 @@ final class Pages {
                 r.set(0, 0, w, h);
                 float rad = Ui.dpf(radDp);
                 // Base translucent glass surface (safe inside backdrop — zero RenderNode recursion!)
-                int baseCol = Ui.dark
-                        ? (Ui.gStyle ? 0xFF1A1B22 : Ui.glassBlend(0xFF1C1C22, 0xE622232B, 0xCC262834))
-                        : (Ui.gStyle ? 0xFFFFFFFF : Ui.glassBlend(0xFFFFFFFF, 0xF0F7F9FF, 0xE0F4F7FF));
+                int baseCol = Ui.dark ? 0xFF1A1B22 : 0xFFFFFFFF;
                 p.setShader(null);
                 p.setColor(baseCol);
                 c.drawRoundRect(r, rad, rad, p);
@@ -796,7 +794,7 @@ final class Pages {
             MainActivity m = main;
             LinearLayout card = new LinearLayout(m);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.round(Ui.card(), Ui.gStyle ? 26 : 14));
+            card.setBackground(Ui.round(Ui.card(), 26));
             card.setClipToOutline(true);
             for (int i = 0; i < limit; i++) {
                 final int idx = i;
@@ -1066,7 +1064,7 @@ final class Pages {
                     if (l.isEmpty()) { list.addView(Widgets.caption(m, m.getString(R.string.empty))); return; }
                     LinearLayout card = new LinearLayout(m);
                     card.setOrientation(LinearLayout.VERTICAL);
-                    card.setBackground(Ui.round(Ui.card(), Ui.gStyle ? 26 : 13));
+                    card.setBackground(Ui.round(Ui.card(), 26));
                     card.setClipToOutline(true);
                     for (int i = 0; i < l.size(); i++) {
                         final int idx = i;
@@ -1801,7 +1799,7 @@ final class Pages {
                     emptyCard.setOrientation(LinearLayout.HORIZONTAL);
                     emptyCard.setGravity(Gravity.CENTER_VERTICAL);
                     emptyCard.setPadding(Ui.dp(18), Ui.dp(16), Ui.dp(18), Ui.dp(16));
-                    emptyCard.setBackground(Ui.round(Ui.card(), Ui.gStyle ? 24 : 14));
+                    emptyCard.setBackground(Ui.round(Ui.card(), 24));
                     emptyCard.addView(new Icons.IconView(m, Icons.CLOCK, 18, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
                     TextView msg = Ui.text(m, m.getString(R.string.artist_no_events), 14, Ui.regular, Ui.text2());
                     msg.setSingleLine(false);
@@ -1815,7 +1813,7 @@ final class Pages {
                 }
                 LinearLayout card = new LinearLayout(m);
                 card.setOrientation(LinearLayout.VERTICAL);
-                card.setBackground(Ui.round(Ui.card(), Ui.gStyle ? 26 : 14));
+                card.setBackground(Ui.round(Ui.card(), 26));
                 card.setClipToOutline(true);
                 int count = Math.min(6, arr.length());
                 for (int i = 0; i < count; i++) {
@@ -2650,7 +2648,7 @@ final class Pages {
         }
 
         private static View heroCard(Context c, String kicker, String bigStat, String subStat, String topArtist) {
-            final float radDp = Ui.gStyle ? 24f : 20f;
+            final float radDp = 24f;
             final int accent = Ui.ACCENT;
             LinearLayout box = new LinearLayout(c) {
                 private final RectF r = new RectF();

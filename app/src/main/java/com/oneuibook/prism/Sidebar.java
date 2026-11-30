@@ -29,7 +29,7 @@ final class Sidebar extends FrameLayout {
     Sidebar(MainActivity m) {
         super(m);
         this.m = m;
-        setBackgroundColor(Ui.gStyle ? Ui.groupedBg() : (Ui.dark ? 0xFF151517 : 0xFFF3F3F7));
+        setBackgroundColor(Ui.groupedBg());
         setClickable(true);   // touches never fall through to the page beneath
 
         ScrollView sv = new ScrollView(m);
@@ -160,13 +160,13 @@ final class Sidebar extends FrameLayout {
         for (int i = 0; i < tabRows.size(); i++) {
             LinearLayout r = tabRows.get(i);
             boolean on = i == tab;
-            int selCol = Ui.gStyle ? Ui.alpha(Ui.ACCENT, Ui.dark ? 0.22f : 0.13f) : (Ui.dark ? 0x33FFFFFF : 0x17000000);
+            int selCol = Ui.alpha(Ui.ACCENT, Ui.dark ? 0.22f : 0.13f);
             android.graphics.drawable.Drawable base = on ? Ui.round(selCol, 100) : null;
             r.setBackground(new android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(Ui.pressed()), base, Ui.round(0xFFFFFFFF, 100)));
             TextView t = (TextView) r.getChildAt(1);
             t.setTypeface(on ? Ui.semibold : Ui.regular);
-            t.setTextColor(on && Ui.gStyle ? Ui.ACCENT : Ui.text());
+            t.setTextColor(on ? Ui.ACCENT : Ui.text());
         }
     }
 }

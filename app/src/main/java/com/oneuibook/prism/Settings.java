@@ -454,9 +454,9 @@ final class Settings {
             block.setOrientation(LinearLayout.VERTICAL);
             LinearLayout head = new LinearLayout(m);
             head.setOrientation(LinearLayout.VERTICAL);
-            int side = Ui.dp(Ui.gStyle ? 20 : 16);
+            int side = Ui.dp(20);
             head.setPadding(side, Ui.dp(14), side, Ui.dp(2));
-            head.addView(Ui.text(m, m.getString(R.string.reflection), Ui.gStyle ? 16.5f : 17f, Ui.gStyle ? Ui.medium : Ui.regular, Ui.text()), Widgets.MW);
+            head.addView(Ui.text(m, m.getString(R.string.reflection), 16.5f, Ui.medium, Ui.text()), Widgets.MW);
             TextView sub = Ui.text(m, m.getString(R.string.reflection_sub), 13.5f, Ui.regular, Ui.text2());
             sub.setSingleLine(false);
             head.addView(sub, Widgets.MW);

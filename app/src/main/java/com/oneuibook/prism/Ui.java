@@ -74,8 +74,6 @@ final class Ui {
         else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         glass = p.getBoolean("glass", true);
         glassT = readGlassT(p);
-        // (round 2: the A style is gone; a stored player_style is never read)
-        gStyle = true;
         ACCENT = resolveAccent(c, accentKey(p));
         Typeface base = Typeface.SANS_SERIF;
         regular = Typeface.create(base, 400, false);
@@ -96,20 +94,20 @@ final class Ui {
     static float sp(float v) { return v * density * fontScale; }
 
     // ---- palette (G style matches One UI 8.5/9.x recording & reference APKs) ----
-    static int bg() { return dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF2F2F5 : 0xFFFFFFFF); }
-    static int groupedBg() { return dark ? (gStyle ? 0xFF010102 : 0xFF000000) : (gStyle ? 0xFFF2F2F5 : 0xFFF2F2F7); }
-    static int card() { return dark ? (gStyle ? 0xFF17171A : 0xFF1C1C1E) : (gStyle ? 0xFFFFFFFF : 0xFFFFFFFF); }
-    static int text() { return dark ? (gStyle ? 0xFFFCFCFF : 0xFFFFFFFF) : (gStyle ? 0xFF010102 : 0xFF000000); }
-    static int text2() { return dark ? (gStyle ? 0xFF99999E : 0x99EBEBF5) : (gStyle ? 0xFF77777A : 0x993C3C43); }
+    static int bg() { return dark ? 0xFF010102 : 0xFFF2F2F5; }
+    static int groupedBg() { return dark ? 0xFF010102 : 0xFFF2F2F5; }
+    static int card() { return dark ? 0xFF17171A : 0xFFFFFFFF; }
+    static int text() { return dark ? 0xFFFCFCFF : 0xFF010102; }
+    static int text2() { return dark ? 0xFF99999E : 0xFF77777A; }
     static int text3() { return dark ? 0x66EBEBF5 : 0x4D3C3C43; }
-    static int chip() { return dark ? (gStyle ? 0xFF252528 : 0xFF1C1C1E) : (gStyle ? 0xFFE8E8ED : 0xFFF2F1F6); }
-    static int separator() { return dark ? (gStyle ? 0x1EFFFFFF : 0x33FFFFFF) : (gStyle ? 0x10000000 : 0x1F000000); }
+    static int chip() { return dark ? 0xFF252528 : 0xFFE8E8ED; }
+    static int separator() { return dark ? 0x1EFFFFFF : 0x10000000; }
     static int placeholder() { return dark ? 0xFF2C2C2E : 0xFFE9E9EE; }
     static int glassTint() { return dark ? 0x5C1C1C1E : 0x5CFAFAFC; }
     static int glassStroke() { return dark ? 0x33FFFFFF : 0x24000000; }
     static int gStroke() { return dark ? 0x1FFFFFFF : 0x12000000; }
     static int gOutlineTop() { return dark ? 0x24FFFFFF : 0xB2FFFFFF; }
-    static float cardRadius() { return gStyle ? 26f : 16f; }
+    static float cardRadius() { return 26f; }
     /**
      * Glass level, one setting for every floating surface so the tab bar and the music bar always match.
      * "high" = high transparency (Prism's original look), "medium" = denser frost.
@@ -120,11 +118,6 @@ final class Ui {
      * 0 = opaque. Piecewise blend opaque → medium → high.
      */
     static float glassT = 0.5f;
-    /**
-     * App style. A (false) = the glass look; G (true) = frosted translucent pills: same shapes and springy motion,
-     * no refraction / lens / rim. Always G since round 2 (the user removed A).
-     */
-    static boolean gStyle;
 
     /** G style fill: One UI 9.x basic_token_effect_blur_surface (#CCFCFCFF light / #CC3A3A3D dark), responsive to glassT. */
     static int gTint(int t) {
@@ -151,7 +144,7 @@ final class Ui {
         return "high".equals(old) ? 1f : 0.5f;
     }
 
-    static int pressed() { return dark ? (gStyle ? 0x33FFFFFF : 0x1FFFFFFF) : (gStyle ? 0x1A000000 : 0x0F000000); }
+    static int pressed() { return dark ? 0x33FFFFFF : 0x1A000000; }
 
     static int alpha(int color, float a) {
         return (Math.round(Color.alpha(color) * Math.max(0f, Math.min(1f, a))) << 24) | (color & 0xFFFFFF);
@@ -194,14 +187,14 @@ final class Ui {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     view.animate().scaleX(scale).scaleY(scale)
-                            .setDuration(gStyle ? 100 : 140)
-                            .setInterpolator(gStyle ? ONEUI_RECOIL_PRESS : STANDARD).start();
+                            .setDuration(100)
+                            .setInterpolator(ONEUI_RECOIL_PRESS).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     view.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(gStyle ? 350 : 420)
-                            .setInterpolator(gStyle ? ONEUI_RECOIL_RELEASE : new Overshoot(1.6f)).start();
+                            .setDuration(350)
+                            .setInterpolator(ONEUI_RECOIL_RELEASE).start();
                     break;
             }
             return false;

@@ -4,7 +4,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.RectF;
-import android.graphics.RuntimeShader;
 import android.os.Looper;
 import android.view.View;
 
@@ -117,31 +116,6 @@ public class PrismUiTest {
         Player.stamp = android.os.SystemClock.elapsedRealtime();
         Player.notifyAll0();
         for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
-    }
-
-    @Test public void shaderCompiles() throws Exception {
-        String result;
-        try {
-            new RuntimeShader(Glass.SHADER);
-            result = "eval syntax: OK";
-        } catch (Throwable t) {
-            result = "eval syntax: FAIL: " + t;
-        }
-        // Robolectric's host Skia may predate `shader.eval()`; compile the legacy spelling to check everything else
-        try {
-            new RuntimeShader(Glass.SHADER.replace("content.eval(at)", "sample(content, at)"));
-            result += "\nlegacy sample() syntax: OK";
-        } catch (Throwable t) {
-            result += "\nlegacy sample() syntax: FAIL: " + t;
-        }
-        try {
-            new RuntimeShader("uniform shader s; half4 main(float2 p) { return s.eval(p); }");
-            result += "\nminimal eval: OK";
-        } catch (Throwable t) {
-            result += "\nminimal eval: FAIL: " + t;
-        }
-        OUT.mkdirs();
-        try (PrintWriter w = new PrintWriter(new File(OUT, "shader.txt"), "UTF-8")) { w.println(result); }
     }
 
     @Test public void screensKorean() throws Exception {

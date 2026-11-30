@@ -146,10 +146,10 @@ abstract class Page extends FrameLayout {
 
     void addBigTitle() {
         // G style sub-pages (except long-title detail lists like LocalListPage) show their title cleanly in the top bar
-        boolean gRoot = Ui.gStyle && !back;
-        boolean gSubClean = Ui.gStyle && back && !(this instanceof Pages.LocalListPage);
+        boolean gRoot = !back;
+        boolean gSubClean = back && !(this instanceof Pages.LocalListPage);
         bigTitle = Ui.text(getContext(), title, gRoot ? 34 : 36, Ui.bold, Ui.text());
-        bigTitle.setLetterSpacing(Ui.gStyle ? -0.02f : -0.01f);
+        bigTitle.setLetterSpacing(-0.02f);
         if (gSubClean) {
             // keep bigTitle non-null for scroll helpers, collapsed invisibly so content starts right under "< Title"
             bigTitle.setVisibility(GONE);
@@ -157,7 +157,7 @@ abstract class Page extends FrameLayout {
             return;
         }
         // long names (album titles…) shrink and wrap instead of being cut off: up to 3 lines, 36sp down to 24sp
-        int avail = Ui.screenW - main.contentInsetPx() - Ui.dp(Ui.gStyle ? 44 : 34);
+        int avail = Ui.screenW - main.contentInsetPx() - Ui.dp(44);
         float size = Math.min(gRoot ? 34f : 36f, fitTitleSize(title, avail));
         bigTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, size);
         bigTitle.setSingleLine(false);
@@ -178,7 +178,7 @@ abstract class Page extends FrameLayout {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 oneLine ? Ui.dp(50) : ViewGroup.LayoutParams.WRAP_CONTENT);
         // short 16:10 cover screens: tighter title spacing so more content fits
-        lp.setMargins(Ui.dp(Ui.gStyle ? 24 : 18), Ui.dp(Ui.cover() ? 4 : 14), Ui.dp(Ui.gStyle ? 20 : 16), Ui.dp(Ui.cover() ? 0 : 6));
+        lp.setMargins(Ui.dp(24), Ui.dp(Ui.cover() ? 4 : 14), Ui.dp(20), Ui.dp(Ui.cover() ? 0 : 6));
         content.addView(bigTitle, lp);
     }
 
@@ -209,7 +209,7 @@ abstract class Page extends FrameLayout {
         if (stale && started) { rebuildInPlace(); return; }
         if (!started) {
             started = true;
-            if (Ui.gStyle && back && !(this instanceof Pages.LocalListPage) && bigTitle != null && bigTitle.getVisibility() == VISIBLE) {
+            if (back && !(this instanceof Pages.LocalListPage) && bigTitle != null && bigTitle.getVisibility() == VISIBLE) {
                 bigTitle.setVisibility(GONE);
                 bigTitle.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
             }
@@ -384,9 +384,9 @@ abstract class Page extends FrameLayout {
     /** 0 → large title fully visible, 1 → small header title shown. */
     float titleProgress() {
         int y = scroll.getScrollY();
-        if (Ui.gStyle && back && !(this instanceof Pages.LocalListPage)) return 1f;
+        if (back && !(this instanceof Pages.LocalListPage)) return 1f;
         if (bigTitle == null) return Ui.clamp((y - Ui.dp(140)) / (float) Ui.dp(24), 0f, 1f);
-        float start = bigTitle.getTop() - Ui.statusInset - Ui.dp(Ui.gStyle ? 24 : 40);
+        float start = bigTitle.getTop() - Ui.statusInset - Ui.dp(24);
         return Ui.clamp((y - start) / (float) Ui.dp(22), 0f, 1f);
     }
 

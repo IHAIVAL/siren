@@ -85,8 +85,8 @@ final class Widgets {
         TextView t = Ui.text(c, title, 20.5f, Ui.bold, Ui.text());
         t.setLetterSpacing(-0.022f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int side = Ui.dp(Ui.gStyle ? 22 : 18);
-        lp.setMargins(side, Ui.dp(Ui.gStyle ? 28 : 24), side, Ui.dp(Ui.gStyle ? 14 : 11));
+        int side = Ui.dp(22);
+        lp.setMargins(side, Ui.dp(28), side, Ui.dp(14));
         t.setLayoutParams(lp);
         return t;
     }
@@ -95,16 +95,16 @@ final class Widgets {
         TextView t = Ui.text(c, text, 13, Ui.regular, Ui.text2());
         t.setSingleLine(false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        int side = Ui.dp(Ui.gStyle ? 24 : 20);
-        lp.setMargins(side, Ui.dp(Ui.gStyle ? 8 : 4), side, Ui.dp(Ui.gStyle ? 12 : 8));
+        int side = Ui.dp(24);
+        lp.setMargins(side, Ui.dp(8), side, Ui.dp(12));
         t.setLayoutParams(lp);
         return t;
     }
 
     /** Horizontal rail: returns the inner LinearLayout (already wrapped in a scroller added to parent). */
     static LinearLayout rail(LinearLayout parent, int spacingDp) {
-        int gap = Ui.gStyle ? spacingDp + 4 : spacingDp;
-        int pad = Ui.gStyle ? 20 : 16;
+        int gap = spacingDp + 4;
+        int pad = 20;
         HorizontalScrollView hs = new HorizontalScrollView(parent.getContext());
         hs.setHorizontalScrollBarEnabled(false);
         hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -145,7 +145,7 @@ final class Widgets {
     /** Tall poster card with cinematic multi-stop bottom gradient, translucent date pill, and crisp rim (home "greeting" row). */
     static View posterCard(Context c, Item it, View.OnClickListener click) {
         int w = posterW(), h = (int) (w * (Ui.cover() ? 1.08f : 1.30f));
-        float rad = Ui.gStyle ? 24f : 20f;
+        float rad = 24f;
         FrameLayout f = new FrameLayout(c);
         f.setElevation(Ui.dpf(Ui.dark ? 2f : 4f));
         f.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -204,14 +204,14 @@ final class Widgets {
         f.addView(txt, new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         f.setLayoutParams(new LinearLayout.LayoutParams(w, h));
         f.setOnClickListener(click);
-        Ui.press(f, Ui.gStyle ? 0.98f : 0.96f);
+        Ui.press(f, 0.98f);
         return f;
     }
 
     /** Square artwork with subtle framed border & refined title / subtitle / count (playlist & album rails). */
     static View squareCard(Context c, Item it, int sizeDp, View.OnClickListener click) {
         int s = Ui.dp(sizeDp);
-        float rad = Ui.gStyle ? 20f : 13f;
+        float rad = 20f;
         LinearLayout v = new LinearLayout(c);
         v.setOrientation(LinearLayout.VERTICAL);
         FrameLayout frame = new FrameLayout(c);
@@ -253,7 +253,7 @@ final class Widgets {
             v.addView(row, rl);
         }
         v.setOnClickListener(click);
-        Ui.press(v, Ui.gStyle ? 0.98f : 0.96f);
+        Ui.press(v, 0.98f);
         return v;
     }
 
@@ -269,7 +269,7 @@ final class Widgets {
             card.setAlpha(0f);
             card.setTranslationY(Ui.dpf(18));
             card.animate().alpha(1f).translationY(0f).setStartDelay(i * 35L).setDuration(380)
-                    .setInterpolator(Ui.gStyle ? Ui.ONEUI_SINE_80 : Ui.EMPHASIZED)
+                    .setInterpolator(Ui.ONEUI_SINE_80)
                     .withEndAction(() -> { card.setAlpha(1f); card.setTranslationY(0f); }).start();
         }
     }
@@ -277,7 +277,7 @@ final class Widgets {
     /** Colourful gradient tile with subtle corner watermark & refined label (charts row). */
     static View gradientTile(Context c, String label, String caption, int c1, int c2, int sizeDp, View.OnClickListener click) {
         int s = Ui.dp(sizeDp);
-        float rad = Ui.gStyle ? 20f : 13f;
+        float rad = 20f;
         LinearLayout v = new LinearLayout(c);
         v.setOrientation(LinearLayout.VERTICAL);
         FrameLayout tile = new FrameLayout(c);
@@ -314,27 +314,27 @@ final class Widgets {
     static View trackRow(Context c, Item it, int index, View.OnClickListener click, View.OnClickListener more) {
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        int hPad = Ui.dp(Ui.gStyle ? 20 : 16);
-        int vPad = Ui.dp(Ui.gStyle ? 10 : 7);
-        r.setPadding(hPad, vPad, Ui.dp(Ui.gStyle ? 10 : 6), vPad);
+        int hPad = Ui.dp(20);
+        int vPad = Ui.dp(10);
+        r.setPadding(hPad, vPad, Ui.dp(10), vPad);
         if (index > 0) {
             TextView n = Ui.text(c, String.valueOf(index), 14, Ui.semibold, Ui.text2());
             n.setGravity(Gravity.CENTER);
             r.addView(n, new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(46)));
         } else {
-            Img.ArtView art = new Img.ArtView(c, Ui.gStyle ? 13 : 8);
+            Img.ArtView art = new Img.ArtView(c, 13);
             art.setUrl(it.image);
             r.addView(art, new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46)));
         }
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(Ui.dp(Ui.gStyle ? 15 : 13), 0, Ui.dp(6), 0);
+        col.setPadding(Ui.dp(15), 0, Ui.dp(6), 0);
         TextView t = Ui.text(c, it.title, 15, Ui.medium, Ui.text());
         t.setLetterSpacing(-0.01f);
         col.addView(t, MW);
         TextView s = Ui.text(c, it.subtitle, 12.5f, Ui.regular, Ui.text2());
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sl.topMargin = Ui.dp(Ui.gStyle ? 3.5f : 2.5f);
+        sl.topMargin = Ui.dp(3.5f);
         col.addView(s, sl);
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (more != null) {
@@ -346,7 +346,7 @@ final class Widgets {
         }
         r.setBackground(ripple());
         r.setOnClickListener(click);
-        if (Ui.gStyle) Ui.press(r, 0.99f);
+        Ui.press(r, 0.99f);
         return r;
     }
 
@@ -361,7 +361,7 @@ final class Widgets {
                 col = new LinearLayout(parent.getContext());
                 col.setOrientation(LinearLayout.VERTICAL);
                 col.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
-                GradientDrawable bg = Ui.round(Ui.card(), Ui.gStyle ? 22f : 15f);
+                GradientDrawable bg = Ui.round(Ui.card(), 22f);
                 bg.setStroke(Math.max(1, Ui.dp(0.6f)), Ui.dark ? 0x18FFFFFF : 0x0E000000);
                 col.setBackground(bg);
                 col.setClipToOutline(true);
@@ -384,7 +384,7 @@ final class Widgets {
 
     static GradientDrawable chipBg(int color) {
         GradientDrawable g = Ui.round(color, 100);
-        if (Ui.gStyle && color != Ui.ACCENT) g.setStroke(Math.max(1, Ui.dp(0.8f)), Ui.dark ? 0x29FFFFFF : 0x1A000000);
+        if (color != Ui.ACCENT) g.setStroke(Math.max(1, Ui.dp(0.8f)), Ui.dark ? 0x29FFFFFF : 0x1A000000);
         return g;
     }
 
@@ -511,22 +511,22 @@ final class Widgets {
             super(c);
             setOrientation(VERTICAL);
             if (header != null) {
-                TextView h = Ui.text(c, header, Ui.gStyle ? 13.5f : 14f, Ui.gStyle ? Ui.semibold : Ui.regular, Ui.text2());
-                h.setPadding(Ui.dp(Ui.gStyle ? 28 : 33), Ui.dp(Ui.gStyle ? 26 : 24), Ui.dp(28), Ui.dp(Ui.gStyle ? 10 : 8));
+                TextView h = Ui.text(c, header, 13.5f, Ui.semibold, Ui.text2());
+                h.setPadding(Ui.dp(28), Ui.dp(26), Ui.dp(28), Ui.dp(10));
                 addView(h, MW);
             } else {
                 View sp = new View(c);
-                addView(sp, new LayoutParams(1, Ui.dp(Ui.gStyle ? 20 : 14)));
+                addView(sp, new LayoutParams(1, Ui.dp(20)));
             }
             card = new LinearLayout(c);
             card.setOrientation(VERTICAL);
-            if (Ui.gStyle) card.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
+            card.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
             GradientDrawable cardBg = Ui.round(Ui.card(), Ui.cardRadius());
             cardBg.setStroke(Math.max(1, Ui.dp(0.6f)), Ui.dark ? 0x18FFFFFF : 0x0E000000);
             card.setBackground(cardBg);
             card.setClipToOutline(true);
             LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = lp.rightMargin = Ui.dp(Ui.gStyle ? 18 : 16);
+            lp.leftMargin = lp.rightMargin = Ui.dp(18);
             addView(card, lp);
         }
 
@@ -536,8 +536,8 @@ final class Widgets {
                 View sep = new View(getContext());
                 sep.setBackgroundColor(Ui.separator());
                 LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
-                sl.leftMargin = Ui.dp(Ui.gStyle ? 22 : 16);
-                if (Ui.gStyle) sl.rightMargin = Ui.dp(22);
+                sl.leftMargin = Ui.dp(22);
+                sl.rightMargin = Ui.dp(22);
                 card.addView(sep, sl);
             }
             card.addView(v, MW);
@@ -549,31 +549,24 @@ final class Widgets {
                 View sep = new View(c);
                 sep.setBackgroundColor(Ui.separator());
                 LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
-                sl.leftMargin = icon != 0 ? Ui.dp(Ui.gStyle ? 68 : 52) : Ui.dp(Ui.gStyle ? 22 : 16);
-                if (Ui.gStyle) sl.rightMargin = Ui.dp(22);
+                sl.leftMargin = icon != 0 ? Ui.dp(68) : Ui.dp(22);
+                sl.rightMargin = Ui.dp(22);
                 card.addView(sep, sl);
             }
             LinearLayout r = new LinearLayout(c);
             r.setGravity(Gravity.CENTER_VERTICAL);
-            r.setPadding(Ui.dp(Ui.gStyle ? 20 : 16), Ui.dp(Ui.gStyle ? 6 : 0), Ui.dp(Ui.gStyle ? 18 : 14), Ui.dp(Ui.gStyle ? 6 : 0));
-            r.setMinimumHeight(Ui.dp(Ui.gStyle ? 60 : 53));
+            r.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(18), Ui.dp(6));
+            r.setMinimumHeight(Ui.dp(60));
             if (icon != 0) {
-                if (Ui.gStyle) {
-                    FrameLayout badge = new FrameLayout(c);
-                    badge.setBackground(Ui.round(Ui.alpha(iconColor, Ui.dark ? 0.22f : 0.12f), 100));
-                    Icons.IconView iv = new Icons.IconView(c, icon, 18, iconColor);
-                    badge.addView(iv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
-                    LayoutParams il = new LayoutParams(Ui.dp(34), Ui.dp(34));
-                    il.rightMargin = Ui.dp(12);
-                    r.addView(badge, il);
-                } else {
-                    Icons.IconView iv = new Icons.IconView(c, icon, 21, iconColor);
-                    LayoutParams il = new LayoutParams(Ui.dp(22), Ui.dp(22));
-                    il.rightMargin = Ui.dp(14);
-                    r.addView(iv, il);
-                }
+                FrameLayout badge = new FrameLayout(c);
+                badge.setBackground(Ui.round(Ui.alpha(iconColor, Ui.dark ? 0.22f : 0.12f), 100));
+                Icons.IconView iv = new Icons.IconView(c, icon, 18, iconColor);
+                badge.addView(iv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
+                LayoutParams il = new LayoutParams(Ui.dp(34), Ui.dp(34));
+                il.rightMargin = Ui.dp(12);
+                r.addView(badge, il);
             }
-            TextView t = Ui.text(c, title, Ui.gStyle ? 16.5f : 17f, Ui.gStyle ? Ui.medium : Ui.regular, Ui.text());
+            TextView t = Ui.text(c, title, 16.5f, Ui.medium, Ui.text());
             r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             if (value != null) {
                 TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
@@ -592,7 +585,7 @@ final class Widgets {
             if (click != null) {
                 r.setBackground(ripple());
                 r.setOnClickListener(click);
-                if (Ui.gStyle) Ui.press(r, 0.99f);
+                Ui.press(r, 0.99f);
             }
             card.addView(r, MW);
             return r;
@@ -613,40 +606,6 @@ final class Widgets {
                 new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));
     }
 
-    /** Records a view's own drawing so a glass thumb can refract it. */
-    private static final class Track {
-        final android.graphics.RenderNode node = new android.graphics.RenderNode("track");
-        android.graphics.RecordingCanvas begin(int w, int h) { node.setPosition(0, 0, w, h); return node.beginRecording(w, h); }
-        void end() { node.endRecording(); }
-    }
-
-    /**
-     * Switch whose thumb turns into a glass lens while pressed/dragged
-     * magnifying and refracting the track beneath it, then settles back to a white knob.
-     */
-    /**
-     * One glass knob for switches and sliders, lift l 0 → 1: opaque white glass (the resting knob, same shape and
-     * shadow) → a clear magnifying lens. Every value blends; the glass is never faded in or out.
-     * Sized for a ~26–46dp knob: no dispersion (it showed as a coloured ring at this size), modest bend.
-     */
-    static void liftKnob(Glass.Surface g, RectF knob, float l, float magMax) {
-        float k = Ui.clamp(l, 0f, 1f);
-        g.shapes(knob, knob.height() / 2f, null, 0, null, 0);
-        g.alpha = 1f;
-        // G style: a plain white knob (no clearing lens); the size spring stays
-        g.tint = Ui.gStyle ? 0xFFFFFFFF : Ui.mix(0xFFFFFFFF, Ui.dark ? 0x26FFFFFF : 0x14FFFFFF, k);
-        g.refractDp = 2f + 6f * k;
-        g.edgeDp = 8f + 4f * k;
-        g.outerDp = 4f;
-        g.outerRefractDp = 1f + 1.5f * k;
-        g.chroma = 0f;
-        g.rim = 0.3f + 0.25f * k;
-        g.mag = 1f + magMax * l;
-        g.magX = knob.centerX();
-        g.magY = knob.centerY();
-        g.shadowAlpha = 0.16f + 0.06f * k;
-    }
-
     /**
      * Faithful port of Kyant0/AndroidLiquidGlass {@code LiquidToggle.kt}:
      * - 64dp × 28dp capsule track (accent #34C759 light / #30D158 dark; track #787878@20% light / #787880@36% dark)
@@ -664,8 +623,6 @@ final class Widgets {
         java.util.function.Consumer<Boolean> change;
         private final Ui.Spring press = new Ui.Spring(460f, 1.0f, 0.002f);
         private final Ui.Spring move = new Ui.Spring(380f, 1.0f, 0.002f);
-        private final Glass.Surface glass = new Glass.Surface();
-        private final Track track = new Track();
         private float downX;
         private boolean dragged;
 
@@ -678,15 +635,6 @@ final class Widgets {
             press.onUpdate = this::invalidate;
             move.onUpdate = () -> { pos = move.value; invalidate(); };
             rimP.setStyle(Paint.Style.STROKE);
-            glass.blur = true;
-            glass.blurDp = 8f;
-            glass.refractDp = 5f;
-            glass.edgeDp = 10f;
-            glass.chroma = 0.55f;
-            glass.rim = 0.52f;
-            glass.tint = 0xFFFFFFFF;
-            glass.shadowAlpha = 0.14f;
-            glass.strokeColor = 0x16000000;
         }
 
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(Ui.dp(64), Ui.dp(36)); }
@@ -741,7 +689,7 @@ final class Widgets {
             float top = (getHeight() - trackH) * 0.5f;
             r.set(0f, top, getWidth(), top + trackH);
             int off = Ui.dark ? 0x5C787880 : 0x33787878;
-            int onCol = Ui.gStyle ? Ui.ACCENT : (Ui.dark ? 0xFF30D158 : 0xFF34C759);
+            int onCol = Ui.ACCENT;
             p.setColor(Ui.mix(off, onCol, Ui.clamp(pos, 0f, 1f)));
             c.drawRoundRect(r, trackH * 0.5f, trackH * 0.5f, p);
         }
@@ -763,42 +711,13 @@ final class Widgets {
             float kh = baseH * sy;
             knob.set(cx - kw * 0.5f, cy - kh * 0.5f, cx + kw * 0.5f, cy + kh * 0.5f);
 
-            if (c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass && !Ui.gStyle) {
-                android.graphics.RecordingCanvas rc = track.begin(getWidth(), getHeight());
-                try { drawTrack(rc); } finally { track.end(); }
-                c.drawRenderNode(track.node);
-
-                glass.shapes(knob, kh * 0.5f, null, 0, null, 0);
-                glass.alpha = 1f;
-                glass.blur = pr < 0.95f;
-                glass.blurDp = 8f * (1f - pr);
-                glass.refractDp = 5f * pr;
-                glass.edgeDp = 10f * Math.max(0.25f, pr);
-                glass.outerDp = 4f;
-                glass.outerRefractDp = 2.5f * pr;
-                glass.chroma = 0.55f * pr;
-                glass.rim = 0.24f + 0.42f * pr;
-                glass.mag = 1f + 0.14f * pr;
-                glass.magX = cx;
-                glass.magY = cy;
-                glass.tint = Ui.mix(0xFFFFFFFF, Ui.dark ? 0x1EFFFFFF : 0x14FFFFFF, pr);
-                glass.shadowAlpha = 0.12f + 0.06f * pr;
-                glass.extra = track.node;
-                glass.draw(c, this, null);
-                return;
-            }
             drawTrack(c);
             // Software / G-style fallback matching Kyant0 capsule geometry + translucent refractive preview when pressed
-            int fillCol = Ui.gStyle ? 0xFFFFFFFF : Ui.mix(0xFFFFFFFF, 0x55FFFFFF, pr);
+            int fillCol = 0xFFFFFFFF;
             p.setColor(fillCol);
             p.setShadowLayer(Ui.dpf(3.5f), 0, Ui.dpf(1.2f), 0x24000000);
             c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, p);
             p.clearShadowLayer();
-            if (pr > 0.02f && !Ui.gStyle) {
-                rimP.setStrokeWidth(Ui.dpf(1.2f));
-                rimP.setColor(Ui.alpha(0xFFFFFFFF, 0.78f * pr));
-                c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, rimP);
-            }
         }
     }
 
@@ -810,22 +729,12 @@ final class Widgets {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF(), knob = new RectF();
         private final Ui.Spring lens = new Ui.Spring(520f, 0.72f, 0.002f);
-        private final Glass.Surface glass = new Glass.Surface();
-        private final Track track = new Track();
 
         GlassSlider(Context c, float value, int steps) {
             super(c);
             this.value = value;
             this.steps = steps;
             lens.onUpdate = this::invalidate;
-            glass.blur = false;
-            glass.refractDp = 10f;
-            glass.edgeDp = 12f;
-            glass.chroma = 0.7f;
-            glass.rim = 0.55f;
-            glass.tint = 0x10FFFFFF;
-            glass.shadowAlpha = 0.18f;
-            glass.strokeColor = 0x1A000000;
         }
 
         @Override protected void onMeasure(int w, int h) {
@@ -854,57 +763,27 @@ final class Widgets {
             return true;
         }
 
-        private void drawTrack(Canvas c) {
-            float cy = getHeight() / 2f, x = pad() + (getWidth() - pad() * 2) * value;
-            float half = Ui.dpf(Ui.gStyle ? 3f : 2.5f);
-            r.set(pad(), cy - half, getWidth() - pad(), cy + half);
-            p.setColor(Ui.dark ? 0xFF3A3A3C : 0xFFE5E5EA);
-            c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
-            r.right = x;
-            p.setColor(Ui.ACCENT);
-            c.drawRoundRect(r, r.height() / 2, r.height() / 2, p);
-        }
-
         @Override protected void onDraw(Canvas c) {
             float l = lens.value;
             float cx = pad() + (getWidth() - pad() * 2) * value, cy = getHeight() / 2f;
-            if (Ui.gStyle) {
-                // One UI 9.x SESL expand seekbar: track expands 5dp -> 13dp while dragging, thumb 9dp -> 12dp with 2dp accent stroke
-                float half = Ui.dpf(Ui.lerp(2.5f, 6.5f, l));
-                r.set(pad(), cy - half, getWidth() - pad(), cy + half);
-                p.setColor(Ui.dark ? 0xFF3A3A3D : 0xFFE4E4E7);
-                c.drawRoundRect(r, half, half, p);
-                r.right = Math.max(pad() + half * 2f, cx);
-                p.setColor(Ui.ACCENT);
-                c.drawRoundRect(r, half, half, p);
-                float rad = Ui.lerp(Ui.dpf(9.5f), Ui.dpf(12.5f), l);
-                p.setColor(0xFFFFFFFF);
-                p.setShadowLayer(Ui.dpf(4), 0, Ui.dpf(1.5f), 0x33000000);
-                c.drawCircle(cx, cy, rad, p);
-                p.clearShadowLayer();
-                p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(Ui.dpf(2f));
-                p.setColor(Ui.ACCENT);
-                c.drawCircle(cx, cy, rad - Ui.dpf(1f), p);
-                p.setStyle(Paint.Style.FILL);
-                return;
-            }
-            float w = Ui.lerp(Ui.dpf(30), Ui.dpf(46), l), h = Ui.lerp(Ui.dpf(20), Ui.dpf(32), l);
-            knob.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
-            if (c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass) {
-                android.graphics.RecordingCanvas rc = track.begin(getWidth(), getHeight());
-                try { drawTrack(rc); } finally { track.end(); }
-                c.drawRenderNode(track.node);
-                liftKnob(glass, knob, l, 0.16f);
-                glass.extra = track.node;
-                glass.draw(c, this, null);
-                return;
-            }
-            drawTrack(c);
+            // One UI 9.x SESL expand seekbar: track expands 5dp -> 13dp while dragging, thumb 9dp -> 12dp with 2dp accent stroke
+            float half = Ui.dpf(Ui.lerp(2.5f, 6.5f, l));
+            r.set(pad(), cy - half, getWidth() - pad(), cy + half);
+            p.setColor(Ui.dark ? 0xFF3A3A3D : 0xFFE4E4E7);
+            c.drawRoundRect(r, half, half, p);
+            r.right = Math.max(pad() + half * 2f, cx);
+            p.setColor(Ui.ACCENT);
+            c.drawRoundRect(r, half, half, p);
+            float rad = Ui.lerp(Ui.dpf(9.5f), Ui.dpf(12.5f), l);
             p.setColor(0xFFFFFFFF);
-            p.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(1), 0x33000000);
-            c.drawRoundRect(knob, h / 2, h / 2, p);
+            p.setShadowLayer(Ui.dpf(4), 0, Ui.dpf(1.5f), 0x33000000);
+            c.drawCircle(cx, cy, rad, p);
             p.clearShadowLayer();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Ui.dpf(2f));
+            p.setColor(Ui.ACCENT);
+            c.drawCircle(cx, cy, rad - Ui.dpf(1f), p);
+            p.setStyle(Paint.Style.FILL);
         }
     }
     /** Accent arc spinner. */
@@ -942,7 +821,7 @@ final class Widgets {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
         box.setPadding(Ui.dp(22), Ui.dp(26), Ui.dp(22), Ui.dp(24));
-        GradientDrawable boxBg = Ui.round(Ui.card(), Ui.gStyle ? 26 : 22);
+        GradientDrawable boxBg = Ui.round(Ui.card(), 26);
         boxBg.setStroke(Math.max(1, Ui.dp(0.75f)), Ui.dark ? 0x1AFFFFFF : 0x10000000);
         box.setBackground(boxBg);
         box.setElevation(Ui.dpf(1.5f));

@@ -105,7 +105,7 @@ final class GlassMenu extends FrameLayout {
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(Ui.dp(anyCheck ? 12 : 18), 0, Ui.dp(18), 0);
             if (anyCheck) {
-                Icons.IconView ck = new Icons.IconView(m, Icons.CHECK, 17, Ui.gStyle ? Ui.ACCENT : fg);
+                Icons.IconView ck = new Icons.IconView(m, Icons.CHECK, 17, Ui.ACCENT);
                 ck.setVisibility(e.checked ? VISIBLE : INVISIBLE);
                 LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(22), Ui.dp(22));
                 cl.rightMargin = Ui.dp(8);
@@ -124,30 +124,18 @@ final class GlassMenu extends FrameLayout {
         }
         list.setAlpha(0f);
         addView(list, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        p.stiffness = Ui.gStyle ? 320f : 260f;
-        p.damping = Ui.gStyle ? 0.78f : 0.68f;
+        p.stiffness = 320f;
+        p.damping = 0.78f;
         p.onUpdate = this::onProgress;
         p.onEnd = () -> {
             if (closing) {
-                if (fromHeader) main.header.setPillHidden(false);
                 restoreSource();
                 main.root.removeView(this);
             }
         };
         cur.set(anchor);
         blobRadius = anchor.height() / 2f;
-        // in G style the header pill stays visible while the One UI popup card scales cleanly from its corner
-        fromHeader = !Ui.gStyle && RectF.intersects(anchor, headerPillInRoot(m));
-        if (fromHeader) m.header.setPillHidden(true);
-    }
-
-    private boolean fromHeader;
-
-    private static RectF headerPillInRoot(MainActivity m) {
-        float[] o = Glass.abs(m.header);
-        RectF r = new RectF(m.header.pill);
-        r.offset(o[0], o[1]);
-        return r;
+        // (the header pill stays visible while the One UI popup card scales cleanly from its corner)
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -184,55 +172,26 @@ final class GlassMenu extends FrameLayout {
         if (!closing && p.target == 0f && p.value == 0f) p.to(1f);
     }
 
-    /**
-     * Drop-like morph: the pill first gathers into a round blob that drifts toward
-     * the menu's centre, then the blob swells into the menu (the spring's overshoot gives the wobble).
-     */
+    /** One UI popup card: scales from the corner nearest its anchor and fades in. */
     private void onProgress() {
         float v = p.value;
-        if (Ui.gStyle) {
-            // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
-            float sc = Ui.lerp(0.78f, 1f, Ui.clamp(v, 0f, 1.08f));
-            float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
-            float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
-            float w = target.width() * sc, h = target.height() * sc;
-            float l = px == target.right ? target.right - w : target.left;
-            float t = py == target.top ? target.top : target.bottom - h;
-            cur.set(l, t, l + w, t + h);
-            blobRadius = Ui.dpf(26f) * sc;
-            applyMaterial(Ui.clamp(v, 0f, 1f));
-            glass.alpha = Ui.clamp(v * 1.4f, 0f, 1f);
-            float ca = Ui.clamp((v - 0.15f) / 0.65f, 0f, 1f);
-            list.setAlpha(ca);
-            list.setPivotX(px - target.left);
-            list.setPivotY(py - target.top);
-            list.setScaleX(sc);
-            list.setScaleY(sc);
-            invalidate();
-            return;
-        }
-        float gather = Ui.clamp(v / 0.42f, 0f, 1f);
-        float swell = Ui.clamp((v - 0.28f) / 0.72f, 0f, 1.2f);
-        gather = gather * gather * (3f - 2f * gather);
-        float blob = anchor.height() * 1.18f;
-        float bw = Ui.lerp(anchor.width(), blob, gather), bh = Ui.lerp(anchor.height(), blob, gather);
-        float w = Ui.lerp(bw, target.width(), swell), h = Ui.lerp(bh, target.height(), swell);
-        float t = Ui.clamp(v, 0f, 1.15f);
-        float cx = Ui.lerp(anchor.centerX(), target.centerX(), t), cy = Ui.lerp(anchor.centerY(), target.centerY(), t);
-        // stretch slightly along the direction of travel while moving fastest
-        float travel = (float) Math.sin(Math.PI * Ui.clamp(v, 0f, 1f)) * 0.08f;
-        w *= 1f + travel;
-        h *= 1f - travel * 0.5f;
-        cur.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
-        blobRadius = Ui.lerp(Math.min(w, h) * 0.5f, Ui.dpf(Ui.gStyle ? 26f : 22f), Ui.clamp(swell, 0f, 1f));
-        applyMaterial(Ui.clamp(swell, 0f, 1f));
-        float ca = Ui.clamp((v - 0.55f) / 0.45f, 0f, 1f);
+        // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
+        float sc = Ui.lerp(0.78f, 1f, Ui.clamp(v, 0f, 1.08f));
+        float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
+        float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
+        float w = target.width() * sc, h = target.height() * sc;
+        float l = px == target.right ? target.right - w : target.left;
+        float t = py == target.top ? target.top : target.bottom - h;
+        cur.set(l, t, l + w, t + h);
+        blobRadius = Ui.dpf(26f) * sc;
+        applyMaterial(Ui.clamp(v, 0f, 1f));
+        glass.alpha = Ui.clamp(v * 1.4f, 0f, 1f);
+        float ca = Ui.clamp((v - 0.15f) / 0.65f, 0f, 1f);
         list.setAlpha(ca);
-        float s = Ui.lerp(0.92f, 1f, ca);
-        list.setPivotX(anchor.centerX() - target.left);
-        list.setPivotY(anchor.centerY() - target.top);
-        list.setScaleX(s);
-        list.setScaleY(s);
+        list.setPivotX(px - target.left);
+        list.setPivotY(py - target.top);
+        list.setScaleX(sc);
+        list.setScaleY(sc);
         invalidate();
     }
 
@@ -248,9 +207,7 @@ final class GlassMenu extends FrameLayout {
         c.translate(cur.centerX(), cur.centerY());
         c.scale(s, s);
         c.translate(-anchor.centerX(), -anchor.centerY());
-        if (fromHeader) {
-            main.header.drawGlyphs(c, anchor, a);
-        } else if (source != null) {
+        if (source != null) {
             float[] o = Glass.abs(source), me = Glass.abs(this);
             int sc = c.saveLayerAlpha(null, (int) (255 * a));
             c.translate(o[0] - me[0], o[1] - me[1]);
@@ -291,11 +248,11 @@ final class GlassMenu extends FrameLayout {
         glass.outerDp = Ui.lerp(5f, 7f, k);
         glass.outerRefractDp = Ui.lerp(11f, 12f, k);
         glass.rim = Ui.lerp(0.32f, 0.4f, k);
-        glass.shadowAlpha = Ui.lerp(fromHeader ? 0.07f : 0f, 0.22f, k);
+        glass.shadowAlpha = Ui.lerp(0f, 0.22f, k);
         glass.chroma = 0f;
         float v = p.value;
         // full-strength glass at every size; a drop from a plain button only fades in over its first few frames
-        glass.alpha = fromHeader ? 1f : Ui.clamp(v / 0.1f, 0f, 1f);
+        glass.alpha = Ui.clamp(v / 0.1f, 0f, 1f);
     }
 
     @Override protected void dispatchDraw(Canvas c) {
@@ -306,7 +263,7 @@ final class GlassMenu extends FrameLayout {
         float swell = Ui.clamp((v - 0.28f) / 0.72f, 0f, 1f);
         float inA = 1f - Ui.clamp(swell * 2.2f, 0f, 1f);
         boolean overNp = main.np != null && main.np.getVisibility() == VISIBLE && main.np.recorded;
-        boolean glyph = inA > 0.01f && (fromHeader || source != null) && c.isHardwareAccelerated();
+        boolean glyph = inA > 0.01f && source != null && c.isHardwareAccelerated();
         if (glyph || overNp) {
             extraNode.setPosition(0, 0, getWidth(), getHeight());
             android.graphics.RecordingCanvas rc = extraNode.beginRecording(getWidth(), getHeight());
@@ -319,7 +276,7 @@ final class GlassMenu extends FrameLayout {
         glass.draw(c, this, main.backdrop);
         // a crisp copy on top hands over to the refracted one within the first moments of the morph
         float topA = 1f - Ui.clamp(v / 0.3f, 0f, 1f);
-        if (topA > 0.01f && (fromHeader || source != null)) drawGlyph(c, topA);
+        if (topA > 0.01f && source != null) drawGlyph(c, topA);
         c.save();
         c.clipRect(cur);
         super.dispatchDraw(c);
