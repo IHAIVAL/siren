@@ -436,15 +436,10 @@ final class NowPlaying extends FrameLayout {
     private final Paint scrimPaint = new Paint();
 
     /**
-     * The reflection for the cover on screen ({@link Blur}). Downward ({@link #reflBmp}): the cover's bottom rows
-     * (centre-cropped to the slot's shape), as many as the mirror is long, so it mirrors 1:1, scaled down once to a quarter
-     * (96-256px wide), flipped, blurred in four levels that blend into each other from the top down (light right under the
-     * cover, mid by the title, deep from 40dp above the progress bar and deepest at the transport, where it hides behind
-     * the controls), dithered, faded out downwards and darkened a little. A sharp mirrored copy of the cover's last rows
-     * ({@link #seamBmp}) melts from the cover's edge into it over the first 12dp, so there is no seam. Upward
-     * ({@link #topBmp}): the cover's top rows mirrored over the status-bar wash, light next to the cover and deep by the
-     * wash, fading into it, with the same sharp seam ({@link #topSeamBmp}). Built only when the cover or the layout's slots
-     * change, never per frame.
+     * The reflection for the phone / side panel cover on screen ({@link #buildMirror}): downward ({@link #reflBmp}, light
+     * right under the cover, mid by the title, deep from 40dp above the progress bar and deepest at the transport, where it
+     * hides behind the controls; its sharp seam {@link #seamBmp}) and upward over the status-bar wash ({@link #topBmp},
+     * {@link #topSeamBmp}). Built only when the cover or the layout's slots change, never per frame.
      */
     private Bitmap reflect() {
         Bitmap src = artBmp;
@@ -456,12 +451,60 @@ final class NowPlaying extends FrameLayout {
                 Math.round(washH), Math.round(topBandH), gutters ? 1 : 0});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         if (mh < 2f) return null;
-        float aspect = artBig.width() / artBig.height();
+        // light right under the cover, mid by the title, deep from 40dp above the progress bar, deepest at the transport
+        float tTitle = Ui.clamp((titleBigY - artBig.bottom) / mh, 0.05f, 1f);
+        float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh, tTitle, 1f);
+        float tCtrl = Ui.clamp((ctrlY - artBig.bottom) / mh, tSeek, 1f);
+        Mirror m = buildMirror(src, artBig.width(), artBig.height(), mh, new float[]{0.03f, tTitle, tTitle, tSeek, tSeek, tCtrl},
+                hold, washH, topBandH, gutters, false, 0f);
+        // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
+        boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
+        prevRefl = songSwap ? reflBmp : null;
+        prevSeamBmp = songSwap ? seamBmp : null;
+        prevTopBmp = songSwap ? topBmp : null;
+        prevSeamShare = seamShare;
+        reflBmp = m.refl;
+        seamBmp = m.seam;
+        topBmp = m.top;
+        topSeamBmp = m.topSeam;
+        if (m.top != null) topSeamShare = m.topSeamShare;
+        seamShare = m.seamShare;
+        reflFor = src;
+        reflKey = key;
+        reflBuilds++;
+        return reflBmp;
+    }
+
+    /** A cover's mirrors, built together by {@link #buildMirror}. */
+    private static final class Mirror {
+        /** Downward mirror, its sharp seam under the cover, the wash with the upward mirror, its sharp seam over the cover. */
+        Bitmap refl, seam, top, topSeam;
+        /** (Stage 3 beside a landscape half) the whole cover deeply blurred, for the gap beside it. */
+        Bitmap deep;
+        /** Heights of the seams as a share of the cover's height. */
+        float seamShare, topSeamShare;
+    }
+
+    /**
+     * The mirrors of {@code src} drawn in a slot {@code slotW} x {@code slotH} (centre-cropped to its shape; {@link Blur}).
+     * Downward: the cover's bottom rows, as many as the mirror is {@code mh} long, so it mirrors 1:1 (all of them at most),
+     * scaled down once to a quarter (96-256px wide), flipped, blurred in four levels that blend into each other from the
+     * top down at {@code stops} ({@link Blur#ramp}), dithered, at full strength down to the share {@code hold} of its
+     * length and then faded out (smoothstep), and darkened a little. A sharp mirrored copy of the cover's last rows melts
+     * from the cover's edge into it over the first 12dp, so there is no seam. Upward (with a band {@code bandH} tall): the
+     * cover's top rows mirrored over the status-bar wash ({@code washH}), light next to the cover and deep by the wash,
+     * fading into it, with the same sharp seam; with no band and {@code washAlways}, the wash alone. {@code feather}:
+     * the sides melt out (gutters). {@code deepFor} &gt; 0: also the whole cover deeply blurred.
+     */
+    private static Mirror buildMirror(Bitmap src, float slotW, float slotH, float mh, float[] stops, float hold,
+                                      float washH, float bandH, boolean feather, boolean washAlways, float deepFor) {
+        Mirror m = new Mirror();
+        float aspect = slotW / slotH;
         int bw = src.getWidth(), bh = src.getHeight();
         int cw = bw, ch = Math.round(bw / aspect);
         if (ch > bh) { ch = bh; cw = Math.max(1, Math.round(bh * aspect)); }
         int x0 = (bw - cw) / 2, y0 = (bh - ch) / 2;
-        int rows = Math.max(2, Math.min(ch, Math.round(mh / artBig.height() * ch)));
+        int rows = Math.max(2, Math.min(ch, Math.round(mh / slotH * ch)));
         Bitmap small = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - rows, x0 + cw, y0 + ch), Blur.outW(cw));
         int w = small.getWidth(), h = small.getHeight();
         int[] px = new int[w * h];
@@ -472,14 +515,10 @@ final class NowPlaying extends FrameLayout {
         Blur.box3(mid, w, h, Math.max(2, w / 20));
         Blur.box3(deep, w, h, Math.max(3, w / 8));
         Blur.box3(deepest, w, h, Math.max(4, w / 5));
-        // light right under the cover, mid by the title, deep from 40dp above the progress bar, deepest at the transport
-        float tTitle = Ui.clamp((titleBigY - artBig.bottom) / mh, 0.05f, 1f);
-        float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh, tTitle, 1f);
-        float tCtrl = Ui.clamp((ctrlY - artBig.bottom) / mh, tSeek, 1f);
-        int[] out = Blur.ramp(new int[][]{light, mid, deep, deepest}, w, h, new float[]{0.03f, tTitle, tTitle, tSeek, tSeek, tCtrl});
+        int[] out = Blur.ramp(new int[][]{light, mid, deep, deepest}, w, h, stops);
         Blur.dither(out, w);
         // with gutters the mirror melts into the backdrop beside it at its sides
-        float[] side = sideFeather(w);
+        float[] side = sideFeather(w, feather);
         // alpha, baked in once: strong down to the page dots, then a smoothstep fade to nothing just past the transport;
         // and a little darker than the cover, so it reads as a reflection and the controls over it stay legible
         for (int y = 0; y < h; y++) {
@@ -494,15 +533,16 @@ final class NowPlaying extends FrameLayout {
         }
         Bitmap refl = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         refl.setPixels(out, 0, w, 0, 0, w, h);
+        m.refl = refl;
         // the seam: the cover's last rows, sharp and flipped, fading out over 12dp
-        int sRows = Math.max(1, Math.min(rows, Math.round(Ui.dpf(12) / artBig.height() * ch)));
-        Bitmap seam = seamStrip(src, new android.graphics.Rect(x0, y0 + ch - sRows, x0 + cw, y0 + ch), true);
+        int sRows = Math.max(1, Math.min(rows, Math.round(Ui.dpf(12) / slotH * ch)));
+        m.seam = seamStrip(src, new android.graphics.Rect(x0, y0 + ch - sRows, x0 + cw, y0 + ch), true, slotW, feather);
+        m.seamShare = sRows / (float) ch;
         // upward: the cover's top rows over the wash
-        Bitmap top = null, topSeam = null;
-        int bandRows = Math.min(ch, Math.round(topBandH / artBig.height() * ch));
-        if (bandRows >= 1 && topBandH >= 1f) {
-            int tRows = Math.max(2, Math.round((washH + topBandH) / artBig.width() * w));
-            int bRows = Math.max(1, Math.min(tRows, Math.round(topBandH / artBig.width() * w)));
+        int bandRows = Math.min(ch, Math.round(bandH / slotH * ch));
+        if (bandRows >= 1 && bandH >= 1f) {
+            int tRows = Math.max(2, Math.round((washH + bandH) / slotW * w));
+            int bRows = Math.max(1, Math.min(tRows, Math.round(bandH / slotW * w)));
             Bitmap bs = Blur.downscale(src, new android.graphics.Rect(x0, y0, x0 + cw, y0 + bandRows), w);
             Bitmap band = Bitmap.createScaledBitmap(bs, w, bRows, true);
             int[] bp = new int[w * bRows];
@@ -523,40 +563,42 @@ final class NowPlaying extends FrameLayout {
                 for (int x = 0; x < w; x++) tp[(off + y) * w + x] = Blur.mix(tp[(off + y) * w + x], bm[y * w + x] | 0xFF000000, al);
             }
             Blur.dither(tp, w);
-            top = Bitmap.createBitmap(w, tRows, Bitmap.Config.ARGB_8888);
+            Bitmap top = Bitmap.createBitmap(w, tRows, Bitmap.Config.ARGB_8888);
             top.setPixels(tp, 0, w, 0, 0, w, tRows);
-            int tsRows = Math.max(1, Math.min(bandRows, Math.round(Math.min(Ui.dpf(12), topBandH) / artBig.height() * ch)));
-            topSeam = seamStrip(src, new android.graphics.Rect(x0, y0, x0 + cw, y0 + tsRows), false);
-            topSeamShare = tsRows / (float) ch;
+            m.top = top;
+            int tsRows = Math.max(1, Math.min(bandRows, Math.round(Math.min(Ui.dpf(12), bandH) / slotH * ch)));
+            m.topSeam = seamStrip(src, new android.graphics.Rect(x0, y0, x0 + cw, y0 + tsRows), false, slotW, feather);
+            m.topSeamShare = tsRows / (float) ch;
+        } else if (washAlways && washH >= 1f) {
+            int[] row = washRow(src, x0, y0, cw, ch, w);
+            int[] two = new int[row.length * 2];
+            System.arraycopy(row, 0, two, 0, row.length);
+            System.arraycopy(row, 0, two, row.length, row.length);
+            Bitmap top = Bitmap.createBitmap(row.length, 2, Bitmap.Config.ARGB_8888);
+            top.setPixels(two, 0, row.length, 0, 0, row.length, 2);
+            m.top = top;
         }
-        // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
-        boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
-        prevRefl = songSwap ? reflBmp : null;
-        prevSeamBmp = songSwap ? seamBmp : null;
-        prevTopBmp = songSwap ? topBmp : null;
-        prevSeamShare = seamShare;
-        reflBmp = refl;
-        seamBmp = seam;
-        topBmp = top;
-        topSeamBmp = topSeam;
-        seamShare = sRows / (float) ch;
-        reflFor = src;
-        reflKey = key;
-        reflBuilds++;
-        return refl;
+        if (deepFor > 0f) {
+            int[] size = new int[2];
+            int[] dp = deepWhole(src, x0, y0, cw, ch, w, size);
+            Bitmap d = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
+            d.setPixels(dp, 0, size[0], 0, 0, size[0], size[1]);
+            m.deep = d;
+        }
+        return m;
     }
 
     /**
-     * Rows {@code r} of {@code src}, sharp (at most as wide as the cover is drawn), flipped and fading out away from the
-     * cover's edge: downwards for the bottom edge ({@code below}), upwards for the top edge.
+     * Rows {@code r} of {@code src}, sharp (at most {@code drawW} wide, the width the cover is drawn), flipped and fading
+     * out away from the cover's edge: downwards for the bottom edge ({@code below}), upwards for the top edge.
      */
-    private Bitmap seamStrip(Bitmap src, android.graphics.Rect r, boolean below) {
-        Bitmap b = Blur.downscale(src, r, Math.max(1, Math.min(r.width(), Math.round(artBig.width()))));
+    private static Bitmap seamStrip(Bitmap src, android.graphics.Rect r, boolean below, float drawW, boolean feather) {
+        Bitmap b = Blur.downscale(src, r, Math.max(1, Math.min(r.width(), Math.round(drawW))));
         int sw = b.getWidth(), sh = b.getHeight();
         int[] sp = new int[sw * sh];
         b.getPixels(sp, 0, sw, 0, 0, sw, sh);
         sp = Blur.flipped(sp, sw, sh);
-        float[] side = sideFeather(sw);
+        float[] side = sideFeather(sw, feather);
         for (int y = 0; y < sh; y++) {
             float t = (y + 0.5f) / sh;
             if (!below) t = 1f - t;
@@ -568,11 +610,11 @@ final class NowPlaying extends FrameLayout {
         return out;
     }
 
-    /** Per column of a mirror {@code w} wide: 1, or with {@link #gutters} a smoothstep fade over its outer 12% on each side. */
-    private float[] sideFeather(int w) {
+    /** Per column of a mirror {@code w} wide: 1, or ({@code feather}: gutters) a smoothstep fade over its outer 12% on each side. */
+    private static float[] sideFeather(int w, boolean feather) {
         float[] f = new float[w];
         for (int x = 0; x < w; x++) {
-            float e = gutters ? Ui.clamp(Math.min(x + 0.5f, w - x - 0.5f) / (w * 0.12f), 0f, 1f) : 1f;
+            float e = feather ? Ui.clamp(Math.min(x + 0.5f, w - x - 0.5f) / (w * 0.12f), 0f, 1f) : 1f;
             f[x] = e * e * (3f - 2f * e);
         }
         return f;
