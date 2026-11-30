@@ -4326,17 +4326,19 @@ public class ScreenChangeTest {
                     int r1 = Math.min(end, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
                     // (below the card past its shadow, Glass: 14dp blur 4dp down; U1 6.5: in the 1280x800 window the
                     // card always holds the controls and with its shadow reaches the window's bottom: nothing left to see)
-                    boolean covered = card.isShown() && card.getTop() < r1 && card.getBottom() > r0;
-                    if (covered) r0 = card.getBottom() + Ui.dp(20);
+                    // (where it is drawn: its layout moved by its translation)
+                    android.graphics.RectF cb = boxOf(card);
+                    boolean covered = card.isShown() && cb.top < r1 && cb.bottom > r0;
+                    if (covered) r0 = (int) Math.ceil(cb.bottom) + Ui.dp(20);
                     if (!covered || r1 - r0 >= Ui.dp(12)) {
                         assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                         int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
                         if (r[0] > 6 || r[1] > 4) shot(a, "u1_debug_stage_mirror_" + n);
                         assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + "; rows " + r0 + ".." + r1
-                                + ", cover " + art + ", card " + card.getTop() + ".." + card.getBottom() + (card.isShown() ? "" : " hidden") + ", window " + H + ")",
+                                + ", cover " + art + ", card " + cb + (card.isShown() ? "" : " hidden") + ", window " + H + ")",
                                 r[0] <= 6 && r[1] <= 4);
                     } else {
-                        assertTrue(n + ": the card and its shadow reach the window's bottom (" + card.getBottom() + " of " + H + ")", card.getBottom() + Ui.dp(32) > H);
+                        assertTrue(n + ": the card and its shadow reach the window's bottom (" + cb.bottom + " of " + H + ")", cb.bottom + Ui.dp(32) > H);
                     }
                     // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)
                     int re = f.getPixel((int) half - 2, ry), rb = f.getPixel((int) half + Ui.dp(12), ry);
