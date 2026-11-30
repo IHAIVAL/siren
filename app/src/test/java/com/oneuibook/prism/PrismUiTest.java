@@ -1697,14 +1697,9 @@ public class PrismUiTest {
         a.onExitSearch(); idle(500);
         Player.repeat = "track";
         a.np.open(); idle(900);
-        java.lang.reflect.Field hf = NowPlaying.class.getDeclaredField("handle");
-        hf.setAccessible(true);
-        View hv = (View) hf.get(a.np);
         java.lang.reflect.Field af = NowPlaying.class.getDeclaredField("artBig");
         af.setAccessible(true);
         android.graphics.RectF ab = (android.graphics.RectF) af.get(a.np);
-        assertEquals("grabber centred above the cover", ab.centerX(), (hv.getLeft() + hv.getRight()) / 2f, 2f);
-        assertTrue("grabber above the cover", hv.getBottom() <= ab.top);
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
         assertTrue("two-pane player", a.np.wide);

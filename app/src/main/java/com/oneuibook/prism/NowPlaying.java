@@ -81,7 +81,6 @@ final class NowPlaying extends FrameLayout {
 
     // children
     private final Content content;
-    private final View handle;
     private final TextView title, artist, elapsed, remain, chipText;
     private final GlassChip chip;
     private final GlassChip actionPill;
@@ -218,9 +217,6 @@ final class NowPlaying extends FrameLayout {
         content = new Content(m);
         addView(content, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        handle = new View(m);
-        handle.setBackground(Ui.round(0x66FFFFFF, 3));
-        content.addView(handle);
 
         title = Ui.text(m, "", 21, Ui.bold, 0xFFFFFFFF);
         artist = Ui.text(m, "", 19, Ui.regular, 0xB3FFFFFF);
@@ -1693,7 +1689,6 @@ final class NowPlaying extends FrameLayout {
             }
             int side = Ui.dp(28);
             int colWi = wide || land ? (int) colW : W - side * 2;
-            exact(handle, Ui.dp(36), Ui.dp(5));
             int titleW = colWi;
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
@@ -1844,7 +1839,6 @@ final class NowPlaying extends FrameLayout {
         /** Portrait phone: places what {@link #bleedSlots} and {@link #measureBleed} sized. */
         private void layoutBleed(int W, int H) {
             int side = Ui.dp(24);
-            place(handle, (W - handle.getMeasuredWidth()) / 2, Ui.statusInset + Ui.dp(7));
             int ty = (int) titleBigY;
             place(title, side, ty);
             place(artist, side, ty + Ui.dp(34));
@@ -1907,7 +1901,6 @@ final class NowPlaying extends FrameLayout {
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
             int cl = (int) colX, cw = (int) colW, cr = cl + cw, mid = cl + cw / 2;
-            place(handle, mid - handle.getMeasuredWidth() / 2, Ui.statusInset + Ui.dp(6));
             int cy = (int) ctrlY;
             // output chip + like / more, centred title, wave, shuffle · transport · repeat, lyrics · volume · queue
             int devY = (int) titleBigY - Ui.dp(24);
@@ -1955,7 +1948,6 @@ final class NowPlaying extends FrameLayout {
             place(modeFull, Ui.dp(14 + 44), my);
             place(modeInfo, Ui.dp(14 + 88), my);
             // the grabber follows the cover
-            place(handle, (int) (artBig.centerX() - handle.getMeasuredWidth() / 2f), Ui.statusInset + Ui.dp(14));
             // big title + artist centred under the cover (stage 2 only)
             place(title, (W - title.getMeasuredWidth()) / 2, (int) title2Y);
             place(artist, (W - artist.getMeasuredWidth()) / 2, (int) title2Y + Ui.dp(32));
@@ -2629,8 +2621,7 @@ final class NowPlaying extends FrameLayout {
         int dv = dotsVisibility();
         if (dots.getVisibility() != dv && !chromeHidden.contains(dots)) dots.setVisibility(dv);
         for (View v : new View[]{star, more}) sheetFade(v, sa);
-        // (the player's grabber and, in the side panel, "expand" give way to the lyric pill)
-        handle.setAlpha(1f - sk);
+        // (in the side panel, "expand" gives way to the lyric pill)
         expandBtn.setAlpha(sa);
         sheetFade(expandBtn, sa);
         // (Raised, volume: the volume bar under the transport has no place in the compact block either)
@@ -2679,7 +2670,6 @@ final class NowPlaying extends FrameLayout {
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
-        handle.setAlpha(1f);
         expandBtn.setAlpha(1f);
         if (!GlassMenu.isSourceHidden(vol)) vol.setAlpha(1f);
         for (View v : sheetHidden) v.setVisibility(VISIBLE);

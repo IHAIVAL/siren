@@ -3863,10 +3863,13 @@ public class ScreenChangeTest {
         return lyricsOf(true, lines);
     }
 
-    /** An empty spot of the lyrics page: the grabber at the top (it does nothing when tapped). */
+    /**
+     * An empty spot of the lyrics page: the top centre, where the grabber was before U1 3.2 removed it (the same
+     * point: 7dp under the status bar, plus half its 5dp height and 4dp), which does nothing when tapped.
+     */
     static void tapGrabber(MainActivity a) throws Exception {
-        View h = (View) field(a.np, "handle");
-        float x = playerLeft(a) + (h.getLeft() + h.getRight()) / 2f, y = (h.getTop() + h.getBottom()) / 2f + Ui.dp(4);
+        View content = (View) field(a.np, "content");
+        float x = playerLeft(a) + content.getWidth() / 2f, y = Ui.statusInset + Ui.dpf(7) + Ui.dpf(2.5f) + Ui.dp(4);
         long t = now();
         a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
         a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0));
