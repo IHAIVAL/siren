@@ -1322,9 +1322,34 @@ public class ScreenChangeTest {
 
     /**
      * The cover is centre-cropped in a slot that is not square (stage 3: the left half, top to bottom, of a 16:10 window):
-     * the middle of the picture is drawn at the middle of the slot.
+     * the middle of the picture is drawn at the middle of the slot. (Round 2, user item G) On a short phone window (a
+     * 16:10 cover screen) the cover is no longer cropped hard: it is a whole square with blurred gutters beside it.
      */
-    @Test public void nonSquareCoverIsCentreCropped() throws Exception {
+    @Test public void nonSquareCoverFitsWithoutHeavyCrop() throws Exception {
+        ActivityController<MainActivity> p = launch("w412dp-h659dp-xhdpi");
+        MainActivity pa = p.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            bars(pa);
+            seedBitmap(LocalMusic.songs.get(0), checker(640, 16, 0xFFF4F1EA, 0xFF14213D));
+            playFirstSong(pa);
+            pa.np.open(); idle(1000);
+            android.graphics.RectF slot = (android.graphics.RectF) field(pa.np, "artBig");
+            assertEquals("16:10 phone: the cover is a whole square " + slot, slot.width(), slot.height(), 1f);
+            assertTrue("16:10 phone: gutters", (boolean) field(pa.np, "gutters"));
+            android.graphics.Bitmap f = npFrame(pa);
+            android.graphics.RectF art = (android.graphics.RectF) field(pa.np, "art");
+            int cy = (int) art.centerY(), gx = (int) (art.left / 2);
+            int[] g = roughness(f, Math.max(0, gx - Ui.dp(12)), cy - Ui.dp(12), gx + Ui.dp(12), cy + Ui.dp(12));
+            int[] in = roughness(f, (int) art.centerX() - Ui.dp(12), cy - Ui.dp(12), (int) art.centerX() + Ui.dp(12), cy + Ui.dp(12));
+            f.recycle();
+            assertTrue("16:10 phone: the gutter is blurred, not the sharp cover (steps " + g[0] + " vs " + in[0] + " on the cover)", g[0] <= 8 && in[0] > 60);
+            shot(pa, "round2_phone_gutters_w412dp");
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            p.pause().stop().destroy();
+        }
+
         ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
         MainActivity a = c.get();
         try {
@@ -1600,8 +1625,8 @@ public class ScreenChangeTest {
 
     /**
      * The phone reflection (like the reference) stays visible behind the page dots and the title row and fades out only
-     * towards the progress bar: the mirror is drawn down to the progress bar, and its opacity is at least 0.6 beside the
-     * page dots and 0.3 beside the title, and nothing by the transport.
+     * towards the controls: the mirror is drawn down behind the transport (round 2), and its opacity is at least 0.6 beside
+     * the page dots and 0.3 beside the title, and next to nothing by the transport.
      */
     @Test public void reflectionReachesTheTitleRow() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
@@ -1623,14 +1648,16 @@ public class ScreenChangeTest {
                 View dots = (View) field(a.np, "dots"), title = (View) field(a.np, "title"), seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
                 float reflA = (float) field(a.np, "reflA");
                 assertEquals(n + ": shown", 1f, reflA, 0.001f);
-                assertTrue(n + ": drawn down to the progress bar (" + dst + ", bar at " + seek.getTop() + ")",
-                        dst.bottom >= seek.getTop() && dst.bottom <= seek.getBottom() + Ui.dp(24));
+                // (round 2, user item G: the mirror reaches the controls, blurred deeply there and fading out behind the
+                // transport; before, it ended at the progress bar)
+                assertTrue(n + ": drawn down behind the transport (" + dst + ", play " + play.getTop() + ".." + play.getBottom() + ")",
+                        dst.bottom >= (play.getTop() + play.getBottom()) / 2f && dst.bottom <= play.getBottom() + Ui.dp(24));
                 float atDots = mirrorAlpha(rb, dst, (dots.getTop() + dots.getBottom()) / 2f);
                 float atTitle = mirrorAlpha(rb, dst, (title.getTop() + title.getBottom()) / 2f);
                 float atPlay = mirrorAlpha(rb, dst, (play.getTop() + play.getBottom()) / 2f);
                 assertTrue(n + ": strong beside the page dots (" + atDots + ")", atDots >= 0.6f);
                 assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle >= 0.3f);
-                assertTrue(n + ": gone by the transport (" + atPlay + ")", atPlay <= 0.02f);
+                assertTrue(n + ": all but gone by the transport (" + atPlay + ")", atPlay <= 0.06f);
                 if (n.equals("w393dp")) shot(a, "redesign_phone_reflection_reach");
                 a.np.close(); idle(800);
             } finally {
@@ -1773,10 +1800,22 @@ public class ScreenChangeTest {
         int W = a.np.getWidth(), H = a.np.getHeight();
         assertTrue(where + ": full-bleed layout", (boolean) field(a.np, "fullBleed"));
         android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
-        assertTrue(where + ": cover slot from the top left corner across the width " + slot, slot.left == 0 && slot.top == 0 && slot.right == W);
+        // (round 2, user item G: the status-bar wash and the top mirror band sit above the cover, which starts below
+        // them; on a short window the cover is a whole square with blurred gutters beside it instead of a heavy crop)
+        float washH = (float) field(a.np, "washH"), bandH = (float) field(a.np, "topBandH");
+        boolean gutters = (boolean) field(a.np, "gutters");
+        assertEquals(where + ": the wash is the status bar's height", Ui.statusInset, washH, 0.5f);
+        assertEquals(where + ": cover slot under the wash and the top band " + slot, Ui.statusInset + bandH, slot.top, 0.5f);
+        if (gutters) {
+            assertEquals(where + ": with gutters the cover is a whole square " + slot, slot.width(), slot.height(), 1f);
+            assertEquals(where + ": centred between the gutters " + slot, W / 2f, slot.centerX(), 1f);
+        } else {
+            assertTrue(where + ": cover slot across the width " + slot, slot.left == 0 && slot.right == W);
+            assertTrue(where + ": cropped by 12% at most " + slot, slot.height() >= slot.width() * 0.88f - 1f);
+        }
         drawFrame(a);
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
-        assertTrue(where + ": cover drawn from the very top " + art, art.top <= 0.5f);
+        assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
         String[] names = {"title", "artist", "aodBtn", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
                 "lyricsBtn", "outBtn", "addBtn", "fromName", "dots"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
@@ -1825,9 +1864,10 @@ public class ScreenChangeTest {
         // the arrangement (requirements 1, 2, 6): the cover edge to edge with square corners, then from the top down
         // the page dots, title over artist on the left with like and more on the right, the thin progress bar with the
         // times, prev / play / next in a row, the strip
-        assertTrue(where + ": cover drawn edge to edge " + art, art.left <= 0.5f && art.right >= W - 0.5f);
+        if (!gutters) assertTrue(where + ": cover drawn edge to edge " + art, art.left <= 0.5f && art.right >= W - 0.5f);
+        else assertTrue(where + ": cover drawn between the gutters " + art, Math.abs(art.left - slot.left) <= 0.5f && Math.abs(art.right - slot.right) <= 0.5f);
         android.graphics.Bitmap f = npFrame(a);
-        int corner = f.getPixel(1, (int) art.bottom - 2), inside = f.getPixel(W / 2, (int) art.bottom - 2);
+        int corner = f.getPixel((int) Math.ceil(art.left) + 1, (int) art.bottom - 2), inside = f.getPixel(W / 2, (int) art.bottom - 2);
         f.recycle();
         assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
         View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");
@@ -1868,12 +1908,15 @@ public class ScreenChangeTest {
                 a.np.open(); idle(1000);
                 assertBleedLayout(n, a);
                 shot(a, "redesign_phone_" + n);
-                if (n.equals("w393dp")) {
+                if (n.equals("w393dp") || n.equals("w369dp")) {
                     int st = Ui.statusInset, nav = Ui.navInset;
                     Ui.statusInset = Ui.dp(32); Ui.navInset = Ui.dp(24);
                     try {
                         ((View) field(a.np, "content")).requestLayout(); idle(300);
                         assertBleedLayout(n + " with system bars", a);
+                        // (round 2, user item G) the Fold6 cover screen has room for the whole top stack: the cover
+                        // starts at three status-bar heights (wash, then a band twice as tall)
+                        if (n.equals("w369dp")) assertEquals(n + ": cover at 3x the status bar", 3f * Ui.statusInset, ((android.graphics.RectF) field(a.np, "artBig")).top, 0.5f);
                         shot(a, "redesign_phone_insets_" + n);
                     } finally {
                         Ui.statusInset = st; Ui.navInset = nav;
@@ -3167,7 +3210,7 @@ public class ScreenChangeTest {
      * blend), and nothing is rebuilt over 60 frames.
      */
     @Test public void reflectionIsSmooth() throws Exception {
-        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
         int st = Ui.statusInset, nav = Ui.navInset;
         try {
@@ -3202,10 +3245,183 @@ public class ScreenChangeTest {
                 }
             }
             assertTrue("a soft seam at the cover's bottom edge (worst " + worst + "/255 off a straight blend)", worst <= 24);
+            // (round 2, user item G) the top band mirrors the cover upward into the status-bar wash, as smoothly (left of
+            // the grabber, above the sharp seam at the cover's top edge)
+            int s = Ui.statusInset, ty0 = s + Ui.dp(2), ty1 = (int) art.top - Ui.dp(14);
+            assertTrue("a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(24));
+            int[] tr = roughness(f, 0, ty0, W / 2 - Ui.dp(30), ty1);
+            assertTrue("top band: no visible steps (" + tr[0] + "/255)", tr[0] <= 6);
+            assertTrue("top band: no blocks (second difference " + tr[1] + ")", tr[1] <= 4);
             f.recycle();
             for (int i = 0; i < 60; i++) npFrame(a).recycle();
             assertEquals("not rebuilt per frame", builds, (int) field(a.np, "reflBuilds"));
             shot(a, "round2_blur_mirror");
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * Round 2, user items B and G: the G phone player has the new layout and keeps the G look on the Fold6 cover screen,
+     * a 393dp phone and a 16:10 cover screen, with real system bars: full-bleed, the heart, AOD opens, round backgrounds
+     * behind prev / play / next, the wave in the accent colour, the HI-RES badge clear of the times, page dots and the live
+     * lyric line; no shuffle / repeat / queue / volume. The status-bar area is a blurred wash (no sharp art) and the cover
+     * starts below it. The reflection is built once.
+     */
+    @Test public void gPhoneHasTheNewLayoutAndGLook() throws Exception {
+        AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
+        spec.deviceName = "USB DAC"; spec.codec = "FLAC"; spec.bits = 24; spec.khz = 96f; spec.external = true;
+        for (String q : new String[]{FOLDED, "w393dp-h852dp-xxhdpi", "w412dp-h659dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            int st = Ui.statusInset, nav = Ui.navInset;
+            AudioInfo.testSpec = spec;
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").putBoolean("lyrics", true).commit();
+                a.np.reflectionChanged();
+                bars(a);
+                Player.Track t = new Player.Track();
+                t.id = "sp:gphone"; t.uri = "spotify:track:gphone"; t.name = "Glass Rain"; t.artist = "Prism Band";
+                t.album = "Fixture Album"; t.art = "test:art/gphone"; t.artSmall = "test:art/small/gphone"; t.duration = 201_000L;
+                // (busy at the top, for the wash; plain at the bottom, for the square corners check)
+                android.graphics.Bitmap cover = checker(640, 16, 0xFFF4F1EA, 0xFF14213D);
+                new android.graphics.Canvas(cover).drawRect(0, 320, 640, 640, paint(0xFF0F766E));
+                seedBitmap(t, cover);
+                cacheLyrics(t.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+                Player.track = t;
+                Player.playing = true;
+                Player.progress = 61_000L;
+                Player.stamp = android.os.SystemClock.elapsedRealtime();
+                Player.notifyAll0();
+                for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+                idle(300);
+                a.np.open(); idle(1000);
+                for (int i = 0; i < 40; i++) { npFrame(a).recycle(); idle(16); }
+                idle(2000);
+                int W = a.np.getWidth(), s = Ui.statusInset;
+                android.graphics.Bitmap f = npFrame(a);
+                // the status bar area: a soft wash, not the sharp checkered cover
+                int[] wash = roughness(f, W / 4, s / 2 - 2, W * 3 / 4, s / 2 + 3);
+                assertTrue(n + ": the status-bar area is a blurred wash (largest step " + wash[0] + ")", wash[0] <= 8);
+                assertBleedLayout(n, a);
+                assertTrue(n + ": a Spotify song: the heart shown", shown(a, "star"));
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                assertTrue(n + ": the sharp cover starts below the status bar " + art, art.top >= s);
+                // the G wave in the accent colour over the played part
+                View seek = (View) field(a.np, "seek");
+                int sx0 = leftIn(seek, a.np), sy0 = topIn(seek, a.np);
+                float frac = 61f / 201f, pad = Ui.dpf(10), span = seek.getWidth() - pad * 2;
+                int line = sy0 + seek.getHeight() - Ui.dp(7);
+                int mx = (int) (sx0 + pad + span * frac / 2), ux = (int) (sx0 + pad + span * 0.85f);
+                int onLine = f.getPixel(mx, line);
+                assertTrue(n + ": the played line in the accent colour (" + Integer.toHexString(onLine) + " vs " + Integer.toHexString(Ui.ACCENT) + ")", near(onLine, Ui.ACCENT, 40));
+                int ink = f.getPixel(mx, line - Ui.dp(6)), bare = f.getPixel(ux, line - Ui.dp(6));
+                assertTrue(n + ": the wave rises above the line (" + Integer.toHexString(ink) + " vs " + Integer.toHexString(bare) + ")", !near(ink, bare, 30));
+                f.recycle();
+                // the HI-RES badge, clear of the times
+                View badge = (View) field(a.np, "audioBadge");
+                assertTrue(n + ": a hi-res tier", (int) field(a.np, "hiResTier") > AudioInfo.TIER_NONE);
+                assertTrue(n + ": the quality badge shown", badge.isShown() && badge.getWidth() > 0);
+                for (String tf : new String[]{"elapsed", "remain", "dots", "title"}) {
+                    assertTrue(n + ": the badge clear of " + tf, !android.graphics.RectF.intersects(boxOf(badge), boxOf((View) field(a.np, tf))));
+                }
+                assertTrue(n + ": page dots shown", shown(a, "dots"));
+                assertNotNull(n + ": the live lyric line", nowLineText(a));
+                assertTrue(n + ": the live lyric line shown", shown(a, "nowLine"));
+                for (String g : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
+                assertEquals(n + ": the reflection built once", 1, (int) field(a.np, "reflBuilds"));
+                shot(a, "round2_g_phone_" + n);
+                ((View) field(a.np, "aodBtn")).performClick(); idle(900);
+                assertTrue(n + ": the moon opens AOD", a.aod.isOpen());
+                a.onBackPressed(); idle(900);
+                assertTrue(n + ": AOD closed", !a.aod.isOpen());
+            } finally {
+                AudioInfo.testSpec = null;
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /** Left of {@code v} in the coordinates of {@code ancestor}. */
+    static int leftIn(View v, View ancestor) {
+        int x = 0;
+        while (v != null && v != ancestor) { x += v.getLeft(); v = (View) v.getParent(); }
+        return x;
+    }
+
+    /** Largest difference between any two pixels of {@code f} in row {@code y} from {@code x0} to {@code x1} (per channel). */
+    static int rowSpread(android.graphics.Bitmap f, int y, int x0, int x1) {
+        int[] lo = {255, 255, 255}, hi = {0, 0, 0};
+        for (int x = x0; x < x1; x++) {
+            int c = f.getPixel(x, y);
+            for (int k = 0; k < 3; k++) { int v = (c >> (16 - 8 * k)) & 0xFF; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }
+        }
+        return Math.max(hi[0] - lo[0], Math.max(hi[1] - lo[1], hi[2] - lo[2]));
+    }
+
+    static int red(int c) { return (c >> 16) & 0xFF; }
+    static int blue(int c) { return c & 0xFF; }
+
+    /**
+     * Round 2, user item G: from the top, the status-bar area is a blurred wash of the cover (no sharp art), then a band
+     * twice the status bar's height mirrors the cover's top upward (redder towards the cover), then the sharp cover (at
+     * 3x the status bar on the Fold6 cover screen), then the downward mirror (bluish from the cover's blue bottom), blurred
+     * more deeply where it reaches the controls. With "Never": no mirrors, the band is the wash.
+     */
+    @Test public void topStackOrder() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            bars(a);
+            int RED = 0xFFE11D2E, BLUE = 0xFF1D4ED8;
+            android.graphics.Bitmap cover = solid(640, 640, RED);
+            android.graphics.Canvas cc = new android.graphics.Canvas(cover);
+            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 128, x + 40, 576, paint(0xFFF4F4F4));
+            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 128, x + 40, 576, paint(0xFF181818));
+            cc.drawRect(0, 576, 640, 640, paint(BLUE));
+            seedBitmap(LocalMusic.songs.get(0), cover);
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            int s = Ui.statusInset, W = a.np.getWidth();
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            assertEquals("the cover at 3x the status bar", 3f * s, art.top, 0.5f);
+            int wash = f.getPixel(W / 2, s / 2);
+            assertTrue("status bar: a soft wash (row spread " + rowSpread(f, s / 2, W / 4, W * 3 / 4) + ")", rowSpread(f, s / 2, W / 4, W * 3 / 4) <= 24);
+            assertTrue("status bar: mixed colours of the cover, not its sharp red top (" + Integer.toHexString(wash) + ")",
+                    !near(wash, RED, 60) && Math.abs(red(wash) - blue(wash)) < 80);
+            int nearCover = f.getPixel(W / 2, 3 * s - Ui.dp(3)), nearWash = f.getPixel(W / 2, s + Ui.dp(4));
+            assertTrue("top band: reddish next to the cover (" + Integer.toHexString(nearCover) + ")", red(nearCover) > blue(nearCover) + 40);
+            assertTrue("top band: redder towards the cover (" + Integer.toHexString(nearWash) + " -> " + Integer.toHexString(nearCover) + ")",
+                    red(nearCover) - blue(nearCover) > red(nearWash) - blue(nearWash) + 40);
+            assertTrue("the sharp cover below the band", near(f.getPixel(W / 2, 3 * s + Ui.dp(4)), RED, 12));
+            int under = f.getPixel(W / 2, (int) art.bottom + Ui.dp(4));
+            assertTrue("below the cover: its blue bottom mirrored (" + Integer.toHexString(under) + ")", blue(under) > red(under) + 40);
+            View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play");
+            int gx0 = prev.getRight() + Ui.dp(2), gx1 = play.getLeft() - Ui.dp(2);
+            int yUnder = (int) art.bottom + Ui.dp(60), yCtrl = (play.getTop() + play.getBottom()) / 2;
+            int cUnder = rowSpread(f, yUnder, gx0, gx1), cCtrl = rowSpread(f, yCtrl, gx0, gx1);
+            assertTrue("the mirror is sharper right under the cover than by the controls (" + cUnder + " vs " + cCtrl + ")", cUnder >= 20 && cCtrl * 2 < cUnder);
+            f.recycle();
+            shot(a, "round2_top_stack_always");
+
+            MainActivity.prefs(a).edit().putString("reflection", "never").commit();
+            a.np.reflectionChanged(); idle(600);
+            android.graphics.Bitmap g = npFrame(a);
+            int w2 = g.getPixel(W / 2, s / 2), band = g.getPixel(W / 2, 2 * s);
+            assertTrue("Never: the band is the wash (" + Integer.toHexString(band) + " vs " + Integer.toHexString(w2) + ")", near(band, w2, 10));
+            int under2 = g.getPixel(W / 2, (int) art.bottom + Ui.dp(4));
+            assertTrue("Never: no mirror below the cover (" + Integer.toHexString(under2) + ")", !(blue(under2) > red(under2) + 40));
+            g.recycle();
+            shot(a, "round2_top_stack_never");
         } finally {
             Ui.statusInset = st; Ui.navInset = nav;
             MainActivity.prefs(a).edit().remove("reflection").commit();
