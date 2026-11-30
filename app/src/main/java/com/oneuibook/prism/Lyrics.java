@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * ONLY when the lyric source itself includes a native Korean translation track or dual-language LRC
  * (and only when the app language is Korean and the setting is enabled).
  */
-final class Lyrics {
+public final class Lyrics {
     private Lyrics() {}
 
     static final String PREF_KO_TRANS = "lyrics_ko_trans";
@@ -153,7 +153,7 @@ final class Lyrics {
         }
     }
 
-    static final class Result {
+    public static final class Result {
         final List<Line> lines = new ArrayList<>();
         boolean synced;
         String source = "";

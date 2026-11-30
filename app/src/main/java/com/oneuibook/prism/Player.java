@@ -14,10 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Remote playback state + commands through Spotify Connect (Web API player endpoints). */
-final class Player {
+public final class Player {
     private Player() {}
 
-    static final class Track {
+    public static final class Track {
         String id, uri, name, artist, album, albumUri, artistUri, art, artSmall;
         long duration;
         /** On-device songs only: track number within the album (0 = none), disc, and when it was added. */
