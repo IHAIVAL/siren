@@ -4321,7 +4321,8 @@ public class ScreenChangeTest {
                     // window's bottom, as reflectionIsSmooth looks from half way down)
                     // (U1 4.2, the user's pick 2026-11-30: sharp at the cover's edge on purpose, looked at from three
                     // quarters of the way down to what ends it, the card with the controls or the window's bottom)
-                    int end = card.isShown() && card.getTop() > art.bottom ? card.getTop() - Ui.dp(4) : H;
+                    // (the window's last 24dp darken for the navigation bar: not the mirror)
+                    int end = card.isShown() && card.getTop() > art.bottom ? card.getTop() - Ui.dp(4) : H - Ui.dp(24);
                     int r0 = Math.max((int) Math.ceil(art.bottom) + Ui.dp(16), Math.round(art.bottom + (end - art.bottom) * 0.75f));
                     int r1 = Math.min(end, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
                     // (below the card past its shadow, Glass: 14dp blur 4dp down; U1 6.5: in the 1280x800 window the
@@ -4338,7 +4339,7 @@ public class ScreenChangeTest {
                                 + ", cover " + art + ", card " + cb + (card.isShown() ? "" : " hidden") + ", window " + H + ")",
                                 r[0] <= 6 && r[1] <= 4);
                     } else {
-                        assertTrue(n + ": the card and its shadow reach the window's bottom (" + cb.bottom + " of " + H + ")", cb.bottom + Ui.dp(32) > H);
+                        assertTrue(n + ": the card and its shadow reach the window's dark bottom edge (" + cb.bottom + " of " + H + ")", cb.bottom + Ui.dp(20 + 12) > H - Ui.dp(24));
                     }
                     // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)
                     int re = f.getPixel((int) half - 2, ry), rb = f.getPixel((int) half + Ui.dp(12), ry);
