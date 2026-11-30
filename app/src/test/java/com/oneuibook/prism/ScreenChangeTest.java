@@ -423,6 +423,87 @@ public class ScreenChangeTest {
         assertEquals(where + ": content inset only for the sidebar", 0, a.contentInsetPx() - (sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE ? sidebar(a).getLayoutParams().width : 0));
     }
 
+    /** Top of {@code f} in the player (its view's top, translations included). */
+    static float topOf(MainActivity a, String f) throws Exception {
+        return boxOf((View) field(a.np, f)).top;
+    }
+
+    /**
+     * U1 7.1 / 7.2 (Galaxy Tab S10+). On its side the full window has two columns: the cover square in the left half, and
+     * in the right half one column, top to bottom: lyric line, title (once: the card's copy hidden), progress bar, times
+     * with the badge, transport, like / more, volume, then lyrics · queue with the output name. Upright there is no split:
+     * the music bar opens the full window, with no "back to the split" and no full-screen button on the bar; a side panel
+     * open on its side becomes the full window upright and the side panel again on its side.
+     */
+    @Test public void tabletTwoColumnsOnItsSideAndNoSplitUpright() throws Exception {
+        ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playTrack(t1, 6000);
+            idle(600);
+            a.np.open(); idle(1200);
+            int W = a.np.getWidth();
+            assertTrue("two columns", a.np.wide && (boolean) field(a.np, "twoCol"));
+            android.graphics.RectF art = artBig(a);
+            assertEquals("the cover in the left half", W / 4f, art.centerX(), Ui.dpf(4));
+            assertTrue("a big square", art.width() >= Ui.dpf(500) && Math.abs(art.width() - art.height()) < 2);
+            String[] order = {"nowLine", "title", "seek", "play", "star", "vol", "queueBtn"};
+            float prevTop = -1;
+            for (String f : order) {
+                View v = (View) field(a.np, f);
+                android.graphics.RectF b = boxOf(v);
+                assertTrue(f + " in the right half (" + b + ")", b.left >= W / 2f - 1);
+                assertTrue(f + " below the one before (" + b.top + " after " + prevTop + ")", b.top > prevTop);
+                prevTop = b.top;
+            }
+            assertTrue("the badge between the times", topOf(a, "audioBadge") > topOf(a, "seek"));
+            assertTrue("the title once", !shown(a, "infoTitle") && !shown(a, "infoArtist"));
+            View chip = (View) field(a.np, "chip"), qb = (View) field(a.np, "queueBtn");
+            assertTrue("the output name beside lyrics · queue", Math.abs(boxOf(chip).centerY() - boxOf(qb).centerY()) < Ui.dp(12));
+            assertApart("two columns", a, "title", "artist", "seek", "elapsed", "remain", "audioBadge", "shuffleBtn", "prev", "play",
+                    "next", "repeatBtn", "star", "more", "vol", "lyricsBtn", "queueBtn", "chip", "nowLine");
+            shot(a, "u1_g_tablet_two_columns");
+            showPane(a);
+            assertTrue("lyrics beside the cover", panel(a) == 1);
+            shot(a, "u1_g_tablet_two_columns_lyrics");
+            centred(a);
+            a.np.close(); idle(1000);
+
+            // a side panel on its side → upright: the full window; on its side again: the side panel
+            a.onMini(); idle(1200);
+            assertTrue("on its side: the split", a.np.isSide());
+            resize(c, "+w876dp-h1400dp");
+            assertTrue("upright: the full window", a.np.isOpen() && !a.np.isSide());
+            assertTrue("upright: no 'back to the split'", !shown(a, "modeSide"));
+            shot(a, "u1_g_tablet_upright_full");
+            resize(c, "+w1400dp-h876dp");
+            assertTrue("on its side again: the side panel", a.np.isOpen() && a.np.isSide());
+            a.np.close(); idle(1000);
+
+            resize(c, "+w876dp-h1400dp");
+            a.onMini(); idle(1200);
+            assertTrue("upright: the music bar opens the full window", a.np.isOpen() && !a.np.isSide());
+            a.np.collapse(); idle(800);
+            assertTrue("upright: no split to go back to", !a.np.isSide());
+            a.np.close(); idle(1000);
+            java.lang.reflect.Method fa = Dock.class.getDeclaredMethod("miniFullA");
+            fa.setAccessible(true);
+            assertEquals("upright: no full-screen button on the bar", 0f, (float) fa.invoke(a.dock), 0f);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** Where stage 2's cover is centred: the window's middle, or (U1 7.1, two columns) the left half's. */
+    static float stage2CoverX(MainActivity a, int W) throws Exception {
+        return (boolean) field(a.np, "twoCol") ? W / 4f : W / 2f;
+    }
+
     /** The horizontal gravity of the big title of {@code p} (start: the tablet's, centre: the phone's). */
     static int bigTitleGravity(Page p) throws Exception {
         Field f = Page.class.getDeclaredField("bigTitle");
@@ -686,7 +767,7 @@ public class ScreenChangeTest {
                 expand.performClick(); idle(1000);
                 assertTrue(n + ": full window", !a.np.isSide() && a.np.wide && a.np.isOpen());
                 assertEquals(n + ": controls fill the window", 0, playerLeft(a));
-                assertEquals(n + ": cover centred in the window", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+                assertEquals(n + ": cover centred in the window (U1 7.1: in the left half in two columns)", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
                 assertNoPlayerInset(n + " full", a);
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
                 // (U1 6.4: only "back to the split" is left, at the top right where the side panel's "expand" was)
@@ -696,8 +777,15 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
-                assertEquals(n + ": title centred under the cover", W / 2f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
-                assertTrue(n + ": title under the cover", title.getTop() >= artBig(a).bottom);
+                if ((boolean) field(a.np, "twoCol")) {
+                    // (U1 7.1: the title once, in the right half's column, beside the cover)
+                    assertEquals(n + ": title centred in the right column", W * 0.75f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
+                    assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
+                    assertTrue(n + ": the card's title not shown too", !shown(a, "infoTitle"));
+                } else {
+                    assertEquals(n + ": title centred under the cover", W / 2f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
+                    assertTrue(n + ": title under the cover", title.getTop() >= artBig(a).bottom);
+                }
                 assertPlaybackControls(n + " stage 2", a);
                 shot(a, "m3_stage_2_full_" + n);
 
@@ -719,7 +807,7 @@ public class ScreenChangeTest {
                 // (U1 6.5: the card always holds the controls; in stage 3 the cover goes back to the full window)
                 tapCover(a);
                 assertEquals(n + ": pane closed again", 0, panel(a));
-                assertEquals(n + ": cover centred again", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+                assertEquals(n + ": cover centred again", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
                 // (U1 6.4: the lit lyrics / queue button opens and closes the pane)
                 showPane(a);
                 assertEquals(n + ": the queue button shows the queue", 2, panel(a));
@@ -3617,7 +3705,7 @@ public class ScreenChangeTest {
                 expand.performClick(); idle(1000);
                 assertTrue(n + ": stage 2", a.np.wide && !a.np.isSide() && panel(a) == 0);
                 assertTrue(n + ": stage 2 is not the new layout", !(boolean) field(a.np, "fullBleed"));
-                assertEquals(n + ": stage 2 cover centred", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+                assertEquals(n + ": stage 2 cover centred", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
                 ((View) field(a.np, "modeSide")).performClick(); idle(1000);
                 bars(a);
                 assertTrue(n + ": side panel again", a.np.isSide() && (boolean) field(a.np, "fullBleed"));

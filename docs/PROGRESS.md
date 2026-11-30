@@ -98,6 +98,17 @@
 - 6.5: 가사·대기열 화면 카드는 항상 펼침(`cardCtl`, 숨김 타이머, `np_show/hide_controls` 삭제), 표지 탭은 전체 화면으로.
   경계를 끌어 표지 쪽 40/50/60%. 좁으면 버튼을 줄이고, 그래도 모자라면 카드의 셔플·반복을 숨깁니다.
 
+### 배치 G — 태블릿 (코드 완료, PC 테스트 대기)
+
+- 7.1: 너비 960dp 이상이고 높이의 1.2배 이상인 창(`ScreenClass.twoColumnPlayer`)은 전체 화면이 2단입니다. 왼쪽 절반
+  가운데에 큰 정사각형 표지, 오른쪽 절반의 열(560dp까지)에 위에서부터 가사 줄, 제목, 진행 막대, 시간 줄(배지), 조작 줄,
+  ♡·…, 음량, 맨 아래 가사·대기열 버튼과 기기 이름. 제목은 오른쪽 열에 한 번만(`infoTitle`은 카드에서만).
+  테스트용 1280×800dp 창도 이 조건에 들어 2단이 됩니다. 실제 Tab S10+ dp는 실기기에서 재서 확정합니다.
+- 7.2: 높이가 너비의 1.3배 이상인 태블릿 창(`ScreenClass.splitPlayer`가 거짓)은 분할 없이 전체 화면만. 미니 재생
+  막대 탭이 바로 전체 화면, 분할로 돌아가기 버튼과 막대의 전체 화면 버튼 없음. 가로에서 분할을 연 채 세로로 돌리면
+  전체 화면, 다시 가로면 분할(기존 `sideOnWide`).
+- 7.3: 6.5와 같음(카드 항상 펼침).
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
@@ -135,6 +146,8 @@
 | `infoStageCompactCardHoldsTheQualityBadge` → `infoStageCardHoldsTheQualityBadge` | "접힘" 단언 → "펼침" | 6.5 |
 | `assertBottomRowBesidePanel` | 폰 크기 영역이면 폰 탭 막대 확인 | 6.2 |
 | 새 테스트 `musicBarFullScreenButtonAndTheFullWindowLyricLine`, `infoStageBoundaryDragsTo40And60`, `splitBandAndRatioBesideThePages`, `pagesBesideTheSidePanelFollowTheirOwnWidth`, `ScreenClassTest.splitPlayerOnlyInWindowsThatAreNotTall` | 추가 | 6.1~6.5, 7.2 |
+| 2단계 표지·제목 가운데 단언 4곳 | 2단 창(1280dp)에서는 왼쪽 절반 가운데 표지, 오른쪽 열 제목 | 7.1 |
+| 새 테스트 `tabletTwoColumnsOnItsSideAndNoSplitUpright` | 추가 | 7.1, 7.2 |
 
 ## M3 작업 현황 (2026-11-29~)
 

@@ -51,6 +51,17 @@ object ScreenClass {
     @JvmStatic
     fun browseTablet(wPx: Int, hPx: Int, playerInsetPx: Int): Boolean = tablet(wPx - Math.max(0, playerInsetPx), hPx)
 
+    /** U1 7.1: the full-window player in two columns (cover left, everything else right): wide landscape windows. */
+    const val TWO_COLUMN_MIN_W_DP = 960f
+
+    /**
+     * U1 7.1: a window at least [TWO_COLUMN_MIN_W_DP] wide and 1.2 times as wide as tall (Tab S10+ on its side) puts the
+     * full-window player in two columns. The Fold6 inner screen (either way up) keeps the centred one.
+     */
+    @JvmStatic
+    fun twoColumnPlayer(wPx: Float, hPx: Float): Boolean =
+        wide(wPx, hPx) && wPx / Ui.density >= TWO_COLUMN_MIN_W_DP && wPx >= 1.2f * hPx
+
     private fun wide(wPx: Float, hPx: Float): Boolean =
         wPx / Ui.density >= WIDE_MIN_W_DP && hPx / Ui.density >= WIDE_MIN_H_DP
 }

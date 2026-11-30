@@ -593,7 +593,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     /** Phone-sized window: the full-screen player. Tablet UI: the player opens as a panel on the right. */
-    @Override public void onMini() { if (tabletWindow()) np.openSide(); else np.open(); }
+    /** The music bar: the split where the window has one, else full screen (U1 7.2: a tall tablet window has none). */
+    @Override public void onMini() { if (splitWindow()) np.openSide(); else np.open(); }
+
+    boolean splitWindow() { return ScreenClass.splitPlayer(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
     @Override public void onMiniFull() { np.open(); }
 
     // ------------------------------------------------------------------ tablet sidebar
@@ -611,8 +614,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         return ScreenClass.browseTablet(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH, playerInset);
     }
 
-    /** The window's own kind: tablet-sized (the music bar opens the player beside the pages). */
-    boolean tabletWindow() { return Dock.tabletFor(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
 
     @Override public void onSidebar() {
         if (sideP > 0.5f) { closeSidebar(); return; }

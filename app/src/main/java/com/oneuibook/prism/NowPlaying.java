@@ -104,6 +104,13 @@ final class NowPlaying extends FrameLayout {
     float stageShare = 0.5f;
     /** Stage 3's card is too narrow for shuffle and repeat beside the transport (they stay in the queue screen). */
     private boolean cardTight;
+    /**
+     * U1 7.1: stage 2 in two columns (wide landscape tablet windows): the cover in the left half, and in a column centred
+     * in the right half the lyric line, title, progress bar, times, transport, like / more, volume and, at the bottom,
+     * lyrics · queue with the output name. {@link #col2X} is the column's centre, the rows' tops are {@link #star2Y}…
+     */
+    boolean twoCol;
+    private float col2X, star2Y, vol2Y, row2Y;
     /** Full-window player: small title and artist (bottom left, then in the info card beside lyrics / queue). */
     private final TextView infoTitle, infoArtist;
     /** Full window with lyrics / queue: floating card over the cover holding the song and every playback control. */
@@ -1324,9 +1331,10 @@ final class NowPlaying extends FrameLayout {
     /** Still moving (opening, closing, dragged, side panel ↔ whole window): the glass behind it must keep re-sampling. */
     boolean morphing() { return openP < 1f || dragY > 0f || stageT < 1f; }
 
+    /** A window with the split beside the pages (U1 7.2: not a tall one, e.g. Tab S10+ upright: full screen only). */
     private boolean tabletWindow() {
         View host = (View) getParent();
-        return host != null && host.getWidth() > 0 && ScreenClass.tablet(host.getWidth(), host.getHeight());
+        return host != null && host.getWidth() > 0 && ScreenClass.splitPlayer(host.getWidth(), host.getHeight());
     }
 
     /**
@@ -1524,14 +1532,42 @@ final class NowPlaying extends FrameLayout {
         corner2Y = cornersBelow ? rowY : ctrl2Y;
         seek2Y = ctrl2Y - Ui.dpf(82);
         title2Y = seek2Y - Ui.dpf(100);
+        twoCol = ScreenClass.twoColumnPlayer(W, H);
+        col2X = W / 2f;
+        if (twoCol) {
+            // (U1 7.1: the right half's column, centred top to bottom above the lyrics · queue row)
+            float colW = Math.min(Ui.dpf(560), W / 2f - 2 * Ui.dpf(48));
+            seekW2 = colW;
+            volW2 = colW;
+            col2X = W * 0.75f;
+            row2Y = bottomY - Ui.dpf(24);
+            float lineH = Ui.sp(22) * 1.3f * 2f;
+            float stack = lineH + Ui.dpf(8 + 100 + 82 + 64 + 52 + 18);
+            float room = row2Y - Ui.dpf(40) - (top + Ui.dpf(24));
+            float y0 = top + Ui.dpf(24) + Math.max(0f, (room - stack) / 2f);
+            title2Y = y0 + lineH + Ui.dpf(8);
+            seek2Y = title2Y + Ui.dpf(100);
+            ctrl2Y = seek2Y + Ui.dpf(82);
+            star2Y = ctrl2Y + Ui.dpf(64);
+            vol2Y = star2Y + Ui.dpf(52);
+            corner2Y = row2Y;
+        }
         // (U1 6.4 / 3.4: the live lyric line between the cover and the title, centred, up to two lines growing upward;
         // the cover keeps its size, a second line climbs onto it over a dark band)
         float lineBottom2 = title2Y - Ui.dpf(6);
-        nowLineRect.set((W - seekW2) / 2f, lineBottom2 - Ui.sp(22) * 1.3f * 2f, (W + seekW2) / 2f, lineBottom2);
+        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * 2f, col2X + seekW2 / 2f, lineBottom2);
+        if (twoCol) {
+            // (U1 7.1: a big square as tall as the window lets it be, in the middle of the left half)
+            float m = Ui.dpf(48);
+            float size = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m, bottomY - top - 2 * m));
+            float cy = (top + bottomY) / 2f;
+            art2.set(W / 4f - size / 2f, cy - size / 2f, W / 4f + size / 2f, cy + size / 2f);
+        } else {
         float coverTop = top + Ui.dpf(64), coverBottom = title2Y - Ui.dpf(38);
         float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
+        }
         // ---- stage 3: the whole cover (never cropped) at the top of the left half, under the status-bar wash and the top
         // band; its reflection fills the rest of the half (fading out at the half's right edge); a card holds song + controls
         stageShare = SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
@@ -1922,7 +1958,7 @@ final class NowPlaying extends FrameLayout {
         /** Full window: sizes between the centred layout and the info card follow the pane slide (sideK). */
         private void measureWide(int W) {
             float k = sideK;
-            int titleW = (int) Math.min(W - Ui.dp(96), Ui.dp(640));
+            int titleW = (int) (twoCol ? seekW2 : Math.min(W - Ui.dp(96), Ui.dp(640)));
             baseTitleW = titleW;
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             exact(title, titleW, Ui.dp(30));
@@ -1983,7 +2019,9 @@ final class NowPlaying extends FrameLayout {
             // player (U1 6.4)
             expandBtn.setVisibility(side ? VISIBLE : GONE);
             place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
-            for (View v : new View[]{modeSide, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
+            for (View v : new View[]{infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
+            // (U1 7.2: no "back to the split" where there is no split)
+            modeSide.setVisibility(wide && tabletWindow() ? VISIBLE : GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide) infoCard.setVisibility(GONE);
@@ -2115,8 +2153,8 @@ final class NowPlaying extends FrameLayout {
             int my = Ui.statusInset + Ui.dp(8);
             place(modeSide, W - Ui.dp(12) - modeSide.getMeasuredWidth(), my);
             // big title + artist centred under the cover (stage 2 only)
-            place(title, (W - title.getMeasuredWidth()) / 2, (int) title2Y);
-            place(artist, (W - artist.getMeasuredWidth()) / 2, (int) title2Y + Ui.dp(32));
+            place(title, (int) (col2X - title.getMeasuredWidth() / 2f), (int) title2Y);
+            place(artist, (int) (col2X - artist.getMeasuredWidth() / 2f), (int) title2Y + Ui.dp(32));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // info card (stage 3)
             place(infoCard, (int) cardX, (int) (cardY + (1f - k) * Ui.dpf(24)));
@@ -2131,12 +2169,15 @@ final class NowPlaying extends FrameLayout {
             float bs = Ui.dpf(38);
             float r2 = cornersBelow ? side + bs * 2 + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs * 2;
             float r3 = cx0 + cin + Ui.dpf(4);
-            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(corner2Y, it3y + Ui.dpf(22), k);
+            // (U1 7.1: two columns: a row of their own under the transport, centred in the column)
+            float star2 = corner2Y;
+            if (twoCol) { r2 = col2X + bs; star2 = star2Y + bs / 2f; }
+            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
             place(more, (int) (rr - bs), (int) (ry - bs / 2f));
             place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
             // progress bar with the times under its ends and the quality badge between them (U1 3.3)
             int sw = seek.getMeasuredWidth() - Ui.dp(16);
-            float sx = Ui.lerp((W - seekW2) / 2f, cx0, k);
+            float sx = Ui.lerp(col2X - seekW2 / 2f, cx0, k);
             // (One UI: the wave rises above its line, which sits near the bottom of the view)
             place(seek, (int) sx - Ui.dp(8), (int) (seekY - seek.getMeasuredHeight() + Ui.dpf(10)));
             place(elapsed, (int) sx, (int) timesY);
@@ -2158,6 +2199,9 @@ final class NowPlaying extends FrameLayout {
             int cw = chip.getMeasuredWidth(), chh = chip.getMeasuredHeight();
             float rowL = (stageHalf + W) / 2f - (cw + Ui.dpf(12) + pw0) / 2f, rowCy = bottomY - Ui.dpf(28);
             float c2x = p2x0 - Ui.dpf(12) - cw, c2y = corner2Y - chh / 2f;
+            // (U1 7.1: two columns: the output name and lyrics · queue at the column's foot, centred together)
+            float twoRowL = col2X - (cw + Ui.dpf(12) + pw0) / 2f;
+            if (twoCol) c2x = twoRowL;
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
@@ -2172,12 +2216,13 @@ final class NowPlaying extends FrameLayout {
             place(next, mid + step - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
             place(repeatBtn, mid + step * 2 - repeatBtn.getMeasuredWidth() / 2, cy - repeatBtn.getMeasuredHeight() / 2);
             // volume: bottom right → last row of the card
-            float v2x = W - side - volW2;
-            place(vol, (int) Ui.lerp(v2x, cx0, k), (int) (Ui.lerp(corner2Y, vol3Y, k) - vol.getMeasuredHeight() / 2f));
+            float v2x = twoCol ? col2X - volW2 / 2f : W - side - volW2;
+            float v2y = twoCol ? vol2Y + vol.getMeasuredHeight() / 2f : corner2Y;
+            place(vol, (int) Ui.lerp(v2x, cx0, k), (int) (Ui.lerp(v2y, vol3Y, k) - vol.getMeasuredHeight() / 2f));
             // lyrics · queue: left of the volume → switch under the right pane
             int btnS = lyricsBtn.getMeasuredWidth();
             float pw = btnS * 2 + Ui.dpf(12);
-            float p2x = v2x - Ui.dpf(14) - pw, p3x = rowL + cw + Ui.dpf(12);
+            float p2x = twoCol ? twoRowL + cw + Ui.dpf(12) : v2x - Ui.dpf(14) - pw, p3x = rowL + cw + Ui.dpf(12);
             float pl = Ui.lerp(p2x, p3x, k), pcy = Ui.lerp(corner2Y, bottomY - Ui.dpf(28), k);
             actionPill.setVisibility(GONE);
             place(lyricsBtn, (int) pl, (int) (pcy - btnS / 2f));
@@ -2508,7 +2553,8 @@ final class NowPlaying extends FrameLayout {
             artist.setGravity(Gravity.CENTER);
             title.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
             artist.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
-            float infoA = Ui.lerp(cornersBelow ? 0f : 1f, 1f, Ui.clamp((sideK - 0.3f) / 0.7f, 0f, 1f));
+            // (U1 7.1: two columns show the song once, in the right column: the card's copy only in stage 3)
+            float infoA = Ui.lerp(cornersBelow || twoCol ? 0f : 1f, 1f, Ui.clamp((sideK - 0.3f) / 0.7f, 0f, 1f));
             infoTitle.setAlpha(infoA);
             infoArtist.setAlpha(infoA);
             // hidden (narrower window, stage 2): like / more sit in its place, so it must not take their taps
