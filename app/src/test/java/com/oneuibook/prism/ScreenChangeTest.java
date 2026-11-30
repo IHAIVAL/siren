@@ -3851,6 +3851,25 @@ public class ScreenChangeTest {
     }
 
     /** Largest step between neighbouring pixels (per channel) and largest second difference in {@code f} inside the box, along rows and columns. */
+    /** The largest second difference (per channel, across and down) of the 3x3 averages of {@code f} in the region. */
+    static int roughnessOfAverages(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
+        int w = x1 - x0, h = y1 - y0;
+        float[][] avg = new float[3][w * h];
+        for (int y = 1; y < h - 1; y++) for (int x = 1; x < w - 1; x++) {
+            for (int ch = 0; ch < 3; ch++) {
+                int sum = 0;
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) sum += (f.getPixel(x0 + x + dx, y0 + y + dy) >> (ch * 8)) & 0xFF;
+                avg[ch][y * w + x] = sum / 9f;
+            }
+        }
+        float worst = 0;
+        for (int ch = 0; ch < 3; ch++) for (int y = 1; y < h - 1; y++) for (int x = 1; x < w - 1; x++) {
+            if (x + 2 < w - 1) worst = Math.max(worst, Math.abs(avg[ch][y * w + x + 2] - 2 * avg[ch][y * w + x + 1] + avg[ch][y * w + x]));
+            if (y + 2 < h - 1) worst = Math.max(worst, Math.abs(avg[ch][(y + 2) * w + x] - 2 * avg[ch][(y + 1) * w + x] + avg[ch][y * w + x]));
+        }
+        return Math.round(worst);
+    }
+
     static int[] roughness(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
         int step = 0, second = 0;
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
@@ -4355,7 +4374,11 @@ public class ScreenChangeTest {
                     int gy1 = H - Ui.dp(24);
                     if (gc.isShown() && gb.right > gx0 && gb.left < gx1) gy1 = Math.min(gy1, (int) gb.top - Ui.dp(20));
                     assertTrue(n + ": a gap to look at (" + (s + Ui.dp(8)) + ".." + gy1 + ")", gy1 - (s + Ui.dp(8)) > Ui.dp(40));
+                    // (U1 8.2 A: the gap fades into the stage's dithered gradient, so two dithered layers meet there and
+                    // their noise alone reaches second differences of 7/255: the second difference is taken over 3x3
+                    // averages, which keeps a kink of blocks but not single-pixel dither; steps as before)
                     int[] g = roughness(f, gx0, s + Ui.dp(8), gx1, gy1);
+                    g[1] = roughnessOfAverages(f, gx0, s + Ui.dp(8), gx1, gy1);
                     if (g[0] > 6 || g[1] > 4) {
                         shot(a, "u1_debug_stage_gap_" + n);
                         // (where the roughest rows are: each row's own largest second difference, every 8th row)
