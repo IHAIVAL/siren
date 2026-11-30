@@ -131,15 +131,29 @@ public class ScreenChangeTest {
         return pf.getInt(a.np);
     }
 
-    /** The panel is really on screen: its pane is visible and opaque, and the one-column layout is in panel mode. */
+    /**
+     * The panel is really on screen: its pane is visible and opaque, and the one-column layout is in panel mode. (Round 2,
+     * user item M: in the full-bleed layout the queue is the sheet the "playing from" strip grew into, over the page under
+     * it: the sheet is up, the queue is its list and shown, the strip's surface reaches the sheet's top.)
+     */
     private static void assertPanelShown(String where, MainActivity a) throws Exception {
         Field hf = NowPlaying.class.getDeclaredField("panelHost");
         hf.setAccessible(true);
         View host = (View) hf.get(a.np);
         Field mf = NowPlaying.class.getDeclaredField("mode");
         mf.setAccessible(true);
+        View queue = (View) field(a.np, "queueScroll");
+        if (panel(a) == 2 && (boolean) field(a.np, "fullBleed")) {
+            View sheet = (View) field(a.np, "sheetBody"), pill = (View) field(a.np, "actionPill");
+            assertEquals(where + ": the queue sheet is up", 1f, (float) field(a.np, "sheetK"), 0.001f);
+            assertSame(where + ": the queue is the sheet's list", sheet, queue.getParent());
+            assertTrue(where + ": the queue shown", queue.isShown() && sheet.getAlpha() > 0.99f);
+            assertEquals(where + ": the strip's surface reaches the sheet's top", (float) field(a.np, "sheetTop"), pill.getTop() + pill.getTranslationY(), 1f);
+            return;
+        }
         assertTrue(where + ": panel pane visible", host.getVisibility() == View.VISIBLE && host.getAlpha() > 0.99f);
         assertEquals(where + ": layout mode", a.np.wide ? 0f : 1f, mf.getFloat(a.np), 0.001f);
+        if (panel(a) == 2) assertTrue(where + ": the queue in the pane", queue.getParent() == host && queue.isShown());
     }
 
     /** Top of {@code v} in the coordinates of {@code ancestor} (layout positions, no translation). */
@@ -1784,6 +1798,9 @@ public class ScreenChangeTest {
             assertEquals(2, panel(a));
             assertTrue("queue page: moving background", animatesBackground(a));
             ((View) field(a.np, "fromName")).performClick(); idle(900);
+            // (round 2, user item M: the queue is a sheet over the page it was raised from, and goes down onto it)
+            assertEquals("the queue sheet goes down onto the lyrics page", 1, panel(a));
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
             assertEquals(0, panel(a));
             assertTrue("back on the cover page: still again", !animatesBackground(a));
         } finally {
@@ -2028,10 +2045,13 @@ public class ScreenChangeTest {
             float y = (art.getTop() + art.getBottom()) / 2f;
             flingUp(a, a.np.getWidth() / 2f, y);
             assertEquals("strip swiped up: queue", 2, panel(a));
+            // (round 2, user item M: the strip grows into the queue sheet, which springs all the way up)
+            assertEquals("strip swiped up: the sheet is up", 1f, sheetK(a), 0.001f);
             name.performClick(); idle(900);
             assertEquals(0, panel(a));
             flingUp(a, (art.getLeft() + art.getRight()) / 2f, y);
             assertEquals("swiped up from the thumbnail: queue", 2, panel(a));
+            assertEquals("swiped up from the thumbnail: the sheet is up", 1f, sheetK(a), 0.001f);
             assertTrue("still open", a.np.isOpen());
         } finally {
             Player.playingSourceTitle = null; Player.playingSourceUri = null; Player.playingSourceCount = -1;
@@ -2128,6 +2148,9 @@ public class ScreenChangeTest {
                 drag(a, W * 0.8f, pane.centerY(), W * 0.2f, pane.centerY(), 160);
                 assertEquals(n + ": no paging on the queue", 2, panel(a));
                 ((View) field(a.np, "fromName")).performClick(); idle(900);
+                // (round 2, user item M: the queue is a sheet over the page it was raised from, and goes down onto it)
+                assertEquals(n + ": the queue sheet goes down onto the lyrics page", 1, panel(a));
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(0, panel(a));
 
                 // the second dot opens the lyrics
@@ -4139,6 +4162,298 @@ public class ScreenChangeTest {
             Ui.statusInset = st; Ui.navInset = nav;
             seedArt(LocalMusic.songs.get(0));
             c.pause().stop().destroy();
+        }
+    }
+
+    // ---------------------------------------------------------------- round 2, part M
+
+    static float sheetK(MainActivity a) throws Exception { return (float) field(a.np, "sheetK"); }
+
+    static void motion(MainActivity a, long down, long at, int action, float x, float y) {
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(down, at, action, x, y, 0);
+        a.np.dispatchTouchEvent(e);
+        e.recycle();
+    }
+
+    /** Where {@code v} is drawn (layout box, translation and scale about its pivot), in the controls' coordinates. */
+    static android.graphics.RectF drawnBox(View v) {
+        float l = v.getLeft() + v.getTranslationX() + v.getPivotX() * (1f - v.getScaleX());
+        float t = v.getTop() + v.getTranslationY() + v.getPivotY() * (1f - v.getScaleY());
+        return new android.graphics.RectF(l, t, l + v.getWidth() * v.getScaleX(), t + v.getHeight() * v.getScaleY());
+    }
+
+    /** Lets the queue sheet's spring (Choreographer frames) settle. */
+    static void settle() { idleUntil(now() + 900); }
+
+    /**
+     * Round 2, user item M ("맨 아래 재생중 바 올렸을때 펼쳐지도록 애니메이션"): dragging the "playing from" strip up grows it
+     * into the queue sheet, its top edge following the finger (moved, not laid out again), while the player above it
+     * folds into a compact block (the live lyric line on top, title / artist with a small transport on one row, the
+     * progress bar under them). A fling or the half-way mark decides where it springs to. A drag down on its header,
+     * a pull down at the top of its list, a drag down on the compact block or the back key lower it; a tap on the strip
+     * raises it. It stays up across a fold / unfold (in the right pane in the wide player) and does not get in the way
+     * of the page swipe, the seek bar or the closing drag. Phone (Fold6 cover screen) and the tablet side panel.
+     */
+    @Test public void queueSheetFollowsTheFinger() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                // (no media player left over from an earlier test: Robolectric's cannot seek a song it never opened)
+                if (LocalMusic.mp != null) { try { LocalMusic.mp.release(); } catch (Throwable ignored) {} LocalMusic.mp = null; }
+                // a whole album queued, so the sheet has a list to scroll (set directly: Robolectric cannot open the songs)
+                LocalMusic.queue.clear(); LocalMusic.queue.addAll(LocalMusic.songs); LocalMusic.index = 0;
+                Player.playingSourceUri = "lalbum:5"; Player.playingSourceTitle = ALBUM; Player.playingSourceCount = 40;
+                playFirstSong(a);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed") && a.np.isSide() == n.startsWith("side"));
+                View content = (View) field(a.np, "content");
+                int pl = playerLeft(a), W = content.getWidth(), H = content.getHeight();
+                float stripTop = (float) field(a.np, "stripTop"), sheetTop = (float) field(a.np, "sheetTop"), travel = (float) field(a.np, "travel");
+                float cRowCy = (float) field(a.np, "cRowCy"), cSeekY = (float) field(a.np, "cSeekY");
+                assertEquals(n + ": closed", 0f, sheetK(a), 0.001f);
+                assertEquals(n + ": the sheet's top under the compact block (status bar + 156dp)", Ui.statusInset + Ui.dpf(156), sheetTop, 0.5f);
+                assertEquals(n + ": it travels from the strip", stripTop - sheetTop, travel, 0.5f);
+                View pill = (View) field(a.np, "actionPill"), title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist");
+                View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next");
+                View seek = (View) field(a.np, "seek"), elapsed = (View) field(a.np, "elapsed"), remain = (View) field(a.np, "remain");
+                View queue = (View) field(a.np, "queueScroll"), sheet = (View) field(a.np, "sheetBody");
+                assertSame(n + ": the queue is the sheet's list", sheet, queue.getParent());
+                String[] names = {"title", "artist", "prev", "play", "next", "seek", "actionPill", "fromName", "lyricsBtn"};
+                int[] tops = new int[names.length];
+                for (int i = 0; i < names.length; i++) tops[i] = ((View) field(a.np, names[i])).getTop();
+                float titleRestTy = title.getTranslationY();
+                float tyCompact = cRowCy - Ui.dpf((34 + 26) * 0.8f / 2f) - (title.getTop() - titleRestTy + 0f);
+
+                // the strip dragged up by 30% of the way (the finger not lifted): the sheet's top follows it, the title is
+                // part way to the compact row, and nothing is laid out again
+                float x = pl + Ui.dpf(100), y0 = stripTop + Ui.dpf(30);
+                long t = now();
+                motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x, y0);
+                float start = y0 - Ui.dpf(32);   // (past one and a half touch slops: the drag starts here)
+                motion(a, t, t + 16, android.view.MotionEvent.ACTION_MOVE, x, start);
+                assertTrue(n + ": the drag took the sheet", (boolean) field(a.np, "sheetDragging"));
+                for (int i = 1; i <= 12; i++) {
+                    motion(a, t, t + 16 + i * 20, android.view.MotionEvent.ACTION_MOVE, x, start - travel * 0.3f * i / 12f);
+                    assertTrue(n + ": no layout while the sheet follows the finger (move " + i + ")", !content.isLayoutRequested() && !a.np.isLayoutRequested());
+                }
+                float k = sheetK(a);
+                assertEquals(n + ": the sheet follows the finger", 0.3f, k, 0.05f);
+                assertEquals(n + ": its top edge where the finger put it", stripTop - travel * k, pill.getTop() + pill.getTranslationY(), 1f);
+                float ty = title.getTranslationY();
+                assertTrue(n + ": the title part way to the compact row (" + ty + " between " + titleRestTy + " and " + tyCompact + ")",
+                        ty < titleRestTy - Ui.dpf(4) && ty > tyCompact + Ui.dpf(4));
+                assertTrue(n + ": the transport part way (" + play.getTranslationY() + ")", play.getTranslationY() < -Ui.dpf(4) && play.getScaleX() < 0.99f && play.getScaleX() > 0.62f);
+                assertTrue(n + ": the list comes in with it", queue.isShown() && sheet.getAlpha() > 0.3f);
+                for (int i = 0; i < names.length; i++) assertEquals(n + ": " + names[i] + " not laid out again", tops[i], ((View) field(a.np, names[i])).getTop());
+                if (n.equals("folded")) shot(a, "round2_sheet_mid");
+                // a quick flick up and let go: open, though it is not half way
+                for (int i = 1; i <= 3; i++) motion(a, t, t + 16 + 240 + i * 5, android.view.MotionEvent.ACTION_MOVE, x, start - travel * 0.3f - Ui.dpf(8) * i);
+                assertTrue(n + ": still under half way when let go (" + sheetK(a) + ")", sheetK(a) < 0.45f);
+                motion(a, t, t + 16 + 258, android.view.MotionEvent.ACTION_UP, x, start - travel * 0.3f - Ui.dpf(24));
+                assertTrue(n + ": no layout when let go either", !content.isLayoutRequested());
+                settle();
+                assertEquals(n + ": a fling opens it", 2, panel(a));
+                assertPanelShown(n + " flung open", a);
+                assertEquals(n + ": over the cover page", 0f, mode(a), 0.001f);
+                assertTrue(n + ": the queue's rows", ((ViewGroup) field(a.np, "queueList")).getChildCount() > 10);
+                drawFrame(a);
+
+                // the compact block over the sheet: title and artist on the left of the row, prev / play / next small on its
+                // right, the progress bar and times under them, all above the sheet; what has no place there is hidden
+                android.graphics.RectF tb = drawnBox(title), ab = drawnBox(artist), pb = drawnBox(prev), yb = drawnBox(play), nb = drawnBox(next);
+                assertEquals(n + ": title on the left", Ui.dpf(24), tb.left, 1f);
+                assertEquals(n + ": title and artist centred on the row", cRowCy, (tb.top + ab.bottom) / 2f, Ui.dpf(3));
+                assertTrue(n + ": artist under the title", ab.top >= tb.top + tb.height() * 0.6f);
+                for (android.graphics.RectF r : new android.graphics.RectF[]{pb, yb, nb}) assertEquals(n + ": transport on the title row", cRowCy, r.centerY(), 1f);
+                assertTrue(n + ": prev, play, next in a row at the right", pb.right <= yb.left + 1 && yb.right <= nb.left + 1 && nb.right <= W - Ui.dpf(20));
+                assertTrue(n + ": small (" + yb.width() + ")", yb.width() <= Ui.dpf(44) && yb.width() >= Ui.dpf(36));
+                assertTrue(n + ": the title clear of the transport (" + (title.getLeft() + title.getTranslationX() + title.getWidth() * title.getScaleX()) + " vs " + pb.left + ")",
+                        title.getLeft() + title.getTranslationX() + title.getWidth() * title.getScaleX() <= pb.left);
+                assertEquals(n + ": the progress line under them", cSeekY, seek.getTop() + seek.getTranslationY() + seek.getHeight() - Ui.dpf(7), 1f);
+                android.graphics.RectF eb = boxOf(elapsed), rb = boxOf(remain);
+                assertTrue(n + ": the times under the bar, above the sheet", eb.top > cSeekY && eb.bottom <= sheetTop && rb.bottom <= sheetTop);
+                for (android.graphics.RectF r : new android.graphics.RectF[]{tb, ab, pb, yb, nb}) assertTrue(n + ": above the sheet " + r, r.bottom <= sheetTop && r.top >= Ui.statusInset);
+                for (String f : new String[]{"aodBtn", "more", "dots", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
+                for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "addBtn", "lyricsBtn", "outBtn"})
+                    assertTrue(n + ": " + f + " shown", shown(a, f));
+                if (n.equals("folded")) shot(a, "round2_sheet_open");
+                else shot(a, "round2_sheet_side_panel");
+                // the compact controls take their taps (play, where it is drawn now)
+                int[] taps = {0};
+                play.setOnClickListener(v -> taps[0]++);
+                tap(a.np, pl + yb.centerX(), yb.centerY());
+                play.setOnClickListener(v -> Player.toggle());
+                assertEquals(n + ": play takes a tap in the compact block", 1, taps[0]);
+                assertEquals(n + ": and the sheet stays up", 1f, sheetK(a), 0.001f);
+                // the seek bar scrubs there; the sheet does not move
+                float sy = cSeekY;
+                drag(a, pl + W * 0.3f, sy, pl + W * 0.7f, sy + Ui.dpf(30), 200);
+                assertEquals(n + ": scrubbing does not move the sheet", 1f, sheetK(a), 0.001f);
+                assertEquals(2, panel(a));
+                // a sideways swipe above the sheet does not turn the page
+                drag(a, pl + W * 0.8f, cSeekY - Ui.dpf(60), pl + W * 0.2f, cSeekY - Ui.dpf(60), 160);
+                assertEquals(n + ": no page turn with the sheet up", 2, panel(a));
+                assertEquals(n + ": still the cover under it", 0f, mode(a), 0.001f);
+
+                // a drag down on its header lowers it, onto the page under it
+                float hy = sheetTop + Ui.dpf(30);
+                drag(a, pl + Ui.dpf(100), hy, pl + Ui.dpf(100), hy + travel * 0.7f, 300);
+                settle();
+                assertEquals(n + ": dragged down: the cover page again", 0, panel(a));
+                assertEquals(n + ": down", 0f, sheetK(a), 0.001f);
+                assertTrue(n + ": the strip at its place again", pill.getTranslationY() == 0f && title.getTranslationY() == titleRestTy);
+                for (String f : new String[]{"aodBtn", "more", "dots"}) assertTrue(n + ": " + f + " back", shown(a, f));
+                assertTrue(n + ": the player stays open", a.np.isOpen());
+
+                // a tap on where it plays from raises it, animated
+                View name = (View) field(a.np, "fromName");
+                name.performClick();
+                Ui.Spring spring = (Ui.Spring) field(a.np, "sheetSpring");
+                assertTrue(n + ": a tap raises it with the spring", spring.running && sheetK(a) < 0.02f);
+                // (one frame at a time: Robolectric's frames come faster than the clock they report)
+                for (int i = 0; i < 400 && sheetK(a) < 0.02f; i++) Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+                float mid = sheetK(a);
+                assertTrue(n + ": on its way up (" + mid + ")", mid > 0.02f && mid < 0.98f);
+                settle();
+                assertPanelShown(n + " tapped open", a);
+
+                // the list scrolled down: a drag down scrolls it back (the sheet stays); at its top a pull down lowers it
+                android.widget.ScrollView qs = (android.widget.ScrollView) queue;
+                ViewGroup list = (ViewGroup) field(a.np, "queueList");
+                qs.scrollTo(0, list.getChildAt(10).getTop());
+                idle(100);
+                int sy0 = qs.getScrollY();
+                assertTrue(n + ": scrolled to row 10 (" + sy0 + ")", sy0 > 0);
+                float ly = sheetTop + Ui.dpf(64 + 120);
+                drag(a, pl + W * 0.5f, ly, pl + W * 0.5f, ly + Ui.dpf(150), 300);
+                assertTrue(n + ": a drag down scrolls the list (" + sy0 + " -> " + qs.getScrollY() + ")", qs.getScrollY() < sy0);
+                assertEquals(n + ": the sheet stays up", 1f, sheetK(a), 0.001f);
+                qs.scrollTo(0, 0);
+                idle(100);
+                drag(a, pl + W * 0.5f, ly, pl + W * 0.5f, ly + travel * 0.6f, 200);
+                settle();
+                assertEquals(n + ": pulled down at the list's top: lowered", 0, panel(a));
+                assertEquals(0f, sheetK(a), 0.001f);
+
+                // a drag down on the compact block lowers it, and does not close the player
+                name.performClick(); settle();
+                assertEquals(2, panel(a));
+                drag(a, pl + W * 0.5f, cRowCy - Ui.dpf(30), pl + W * 0.5f, cRowCy - Ui.dpf(30) + travel * 0.6f, 200);
+                settle();
+                assertEquals(n + ": a drag down on the compact block lowers it", 0, panel(a));
+                assertTrue(n + ": not the player", a.np.isOpen());
+
+                // from the lyrics page: raised over it, lowered onto it again
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(1, panel(a));
+                name.performClick(); settle();
+                assertPanelShown(n + " over the lyrics", a);
+                assertEquals(n + ": the lyrics page under it", 1f, mode(a), 0.001f);
+                assertTrue(n + ": the lyrics step away from the compact block", ((View) field(a.np, "panelHost")).getAlpha() < 0.01f);
+                name.performClick(); settle();
+                assertEquals(n + ": lowered onto the lyrics again", 1, panel(a));
+                assertPanelShown(n + " lyrics again", a);
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(0, panel(a));
+
+                // the back key lowers the sheet first, then closes the player
+                name.performClick(); settle();
+                assertEquals(2, panel(a));
+                a.onBackPressed();
+                settle();
+                assertEquals(n + ": back lowers the sheet", 0, panel(a));
+                assertEquals(0f, sheetK(a), 0.001f);
+                assertTrue(n + ": and leaves the player open", a.np.isOpen());
+                a.onBackPressed(); idle(900);
+                assertTrue(n + ": back again closes the player", !a.np.isOpen());
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                relayout(a);
+
+                // TalkBack: the strip is the sheet's handle, with expand / collapse
+                assertEquals(a.getString(R.string.a11y_queue_handle), String.valueOf(pill.getContentDescription()));
+                android.view.accessibility.AccessibilityNodeInfo info = pill.createAccessibilityNodeInfo();
+                assertTrue(n + ": expand offered", info.getActionList().contains(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND));
+                assertTrue(pill.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND, null));
+                settle();
+                assertEquals(n + ": expanded", 2, panel(a));
+                info = pill.createAccessibilityNodeInfo();
+                assertTrue(n + ": collapse offered", info.getActionList().contains(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE));
+                assertTrue(pill.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE, null));
+                settle();
+                assertEquals(n + ": collapsed", 0, panel(a));
+
+                if (n.equals("folded")) {
+                    // the live lyric line is the compact block's top line, a pill over the cover
+                    MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                    Player.Track t1 = LocalMusic.songs.get(0);
+                    cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+                    playTrack(t1, 6000);
+                    assertEquals("Second line of the song", nowLineText(a));
+                    name.performClick(); settle();
+                    assertEquals(2, panel(a));
+                    assertEquals("the lyric line over the sheet", "Second line of the song", nowLineText(a));
+                    android.graphics.RectF lb = drawnBox((View) field(a.np, "nowLine")), tb2 = drawnBox(title);
+                    assertTrue("on top of the compact block (" + lb + ", title " + tb2 + ")", lb.bottom <= tb2.top + 1 && lb.top >= Ui.statusInset);
+                    shot(a, "round2_sheet_lyric_line");
+                    name.performClick(); settle();
+                    assertEquals("Second line of the song", nowLineText(a));
+                    MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                }
+
+                // the page swipe and the closing drag work with the sheet down
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                drag(a, pl + W * 0.8f, art.centerY(), pl + W * 0.2f, art.centerY(), 160);
+                assertEquals(n + ": with the sheet down the cover swipes to the lyrics", 1, panel(a));
+                assertEquals(0f, sheetK(a), 0.001f);
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(0, panel(a));
+
+                // fold / unfold with the sheet up: up again in each full-bleed layout, in the right pane in the wide one
+                name.performClick(); settle();
+                assertEquals(2, panel(a));
+                if (n.equals("folded")) {
+                    resize(c, UNFOLDED_SIZE);
+                    assertTrue("unfolded: the wide player with the queue", a.np.wide && panel(a) == 2);
+                    assertEquals("unfolded: no sheet there", 0f, sheetK(a), 0.001f);
+                    assertPanelShown("unfolded", a);
+                    resize(c, FOLDED_SIZE);
+                    assertTrue("folded again: the phone player", !a.np.wide && (boolean) field(a.np, "fullBleed"));
+                    assertEquals("folded again: the queue", 2, panel(a));
+                    assertPanelShown("folded again", a);
+                    idle(300);
+                    assertTrue("folded again: its rows", ((ViewGroup) field(a.np, "queueList")).getChildCount() > 10);
+                } else {
+                    resize(c, FOLDED_SIZE);
+                    assertTrue("folded: the phone player", !a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                    assertEquals("folded: the queue", 2, panel(a));
+                    assertPanelShown("folded", a);
+                    resize(c, UNFOLDED_SIZE);
+                    assertTrue("unfolded: the side panel again", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                    assertEquals("unfolded: the queue", 2, panel(a));
+                    assertPanelShown("unfolded side", a);
+                }
+                a.onBackPressed(); settle();
+                assertEquals(0, panel(a));
+                // a drag down from the cover with the sheet down still closes the player
+                relayout(a);
+                art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                int pl2 = playerLeft(a), W2 = ((View) field(a.np, "content")).getWidth();
+                drag(a, pl2 + W2 * 0.5f, art.centerY(), pl2 + W2 * 0.52f, art.centerY() + a.np.getHeight() * 0.35f, 200);
+                assertTrue(n + ": the closing drag still closes the player", !a.np.isOpen());
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                Player.playingSourceTitle = null; Player.playingSourceUri = null; Player.playingSourceCount = -1;
+                LocalMusic.queue.clear(); LocalMusic.original.clear();
+                c.pause().stop().destroy();
+            }
         }
     }
 }

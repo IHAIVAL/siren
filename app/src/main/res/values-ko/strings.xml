@@ -454,4 +454,5 @@
     <string name="np_type_album">앨범</string>
     <string name="np_type_single">싱글</string>
     <string name="np_type_compilation">컴필레이션</string>
+    <string name="a11y_queue_handle">재생목록. 위로 끌어 열고 아래로 끌어 닫기</string>
 </resources>

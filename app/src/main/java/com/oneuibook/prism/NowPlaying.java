@@ -151,6 +151,34 @@ final class NowPlaying extends FrameLayout {
     private final LyricsView lyrics;
     private final ScrollView queueScroll;
     private final LinearLayout queueList;
+    /**
+     * Full-bleed (phone, side panel): the "playing from" strip grown into the queue sheet. 0 = the strip at the bottom,
+     * 1 = the sheet up under the compact player (its top at {@link #sheetTop}); between = following the finger or the
+     * spring. {@link #panel} 2 still means "queue shown": here the sheet, over the page under it ({@link #pageUnder}).
+     */
+    float sheetK;
+    private final Ui.Spring sheetSpring = new Ui.Spring(380f, 0.86f, 0.001f);
+    /** Full-bleed: the page under the sheet (0 the cover, 1 the lyrics), shown again when it goes down; {@link #mode} keeps it. */
+    private int pageUnder;
+    /** The sheet's list holder (the queue), under its header row; it lays itself out when the list changes. */
+    private final SheetBody sheetBody;
+    /** A finger is moving the sheet; {@link #sheetK} where it took it. */
+    private boolean sheetDragging;
+    private float sheetFrom;
+    /** Where the touch went down, for the sheet: none, its header (or the closed strip), its list, the compact player above it. */
+    private int sheetZone;
+    private static final int ZONE_NONE = 0, ZONE_HEAD = 1, ZONE_LIST = 2, ZONE_ABOVE = 3;
+    /**
+     * Compact player over the sheet (content coordinates): the live lyric pill's top, the title row's centre, the progress
+     * line, the sheet's top; how far the strip travels up into the sheet.
+     */
+    private float cLineTop, cRowCy, cSeekY, sheetTop, travel;
+    /** Views the sheet hid (INVISIBLE: no taps, TalkBack skips them); only these are shown again. */
+    private final java.util.Set<View> sheetHidden = new java.util.HashSet<>();
+    /** The transport's scale last set for the sheet (the press animation works from it). */
+    private float transportScale = 1f;
+    /** Some view still carries the sheet's transforms (cleared once when the layout leaves full-bleed). */
+    private boolean sheetLook;
 
     private long lastElapsedSec = -1L, lastRemainSec = -1L;
     private String lastBadgeLabel = null;
@@ -260,7 +288,8 @@ final class NowPlaying extends FrameLayout {
             popButton(v);
             setPanel(panel == 2 ? 0 : 2);
         });
-        for (View v : new View[]{prev, play, next}) Ui.press(v, 0.82f);
+        // (pressed from the scale they have now: small in the compact player over the queue sheet)
+        for (View v : new View[]{prev, play, next}) pressTransport(v);
         for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) Ui.press(v, 0.86f);
         // phone strip (full-bleed layout): the output device, beside lyrics
         outBtn = icon(Icons.OUTPUT, 24, 0xE6FFFFFF, v -> deviceMenu(fullBleed ? v : chip));
@@ -320,10 +349,27 @@ final class NowPlaying extends FrameLayout {
             tv.setEllipsize(TextUtils.TruncateAt.END);
             content.addView(tv);
         }
+        // (a tap raises the queue sheet out of the strip, and lowers it onto the page it was raised over)
         for (View v : new View[]{fromArt, fromLabel, fromName, fromCount}) {
-            v.setOnClickListener(x -> setPanel(panel == 2 ? 0 : 2));
+            v.setOnClickListener(x -> toggleSheet());
             v.setVisibility(GONE);
         }
+        // the strip is the sheet's handle: a tap or a drag raises / lowers it; TalkBack: expand / collapse
+        actionPill.setOnClickListener(v -> toggleSheet());
+        actionPill.setContentDescription(m.getString(R.string.a11y_queue_handle));
+        actionPill.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.addAction(panel == 2 ? android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_COLLAPSE
+                        : android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND);
+            }
+
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND && fullBleed && panel != 2) { setPanel(2); return true; }
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE && fullBleed && panel == 2) { setPanel(pageUnder); return true; }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
         dots = new PageDots(m);
         dots.setVisibility(GONE);
         content.addView(dots);
@@ -341,6 +387,8 @@ final class NowPlaying extends FrameLayout {
                 // (full-bleed: the pane reaches down to the screen's bottom for the lyrics' full-screen mode; below the
                 // lyrics shown now, the controls under it take the touch)
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN && paneTouchBottom >= 0f && e.getY() > paneTouchBottom) return false;
+                // (the queue sheet is up or coming: the page under it takes no touches, the compact player above it does)
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && fullBleed && (sheetK > 0.001f || sheetDragging)) return false;
                 return super.dispatchTouchEvent(e);
             }
         };
@@ -381,6 +429,14 @@ final class NowPlaying extends FrameLayout {
         queueScroll.addView(queueList);
         queueScroll.setVisibility(GONE);
         panelHost.addView(queueScroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // the queue sheet (full-bleed): the list under the strip's row, which becomes the sheet's header. The sheet (the
+        // strip's surface, the list and the row) is drawn over everything else of the player, the page under it included.
+        sheetBody = new SheetBody(m);
+        sheetBody.setVisibility(GONE);
+        content.addView(sheetBody);
+        for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn}) v.bringToFront();
+        sheetSpring.onUpdate = () -> { sheetK = sheetSpring.value; applyMode(); };
+        sheetSpring.onEnd = this::sheetSettled;
 
         artScale.value = artScale.target = 1f;
         artScale.onUpdate = this::invalidate;
@@ -1173,7 +1229,10 @@ final class NowPlaying extends FrameLayout {
                     setVisibility(GONE);
                     dock.setMiniHidden(false);
                     dragY = 0;
+                    holdSheet(0f);
+                    pageUnder = 0;
                     if (panel != 0) { panel = 0; mode = 0; updatePanelVisibility(); }
+                    applyMode();
                     side = false;
                     sideOnWide = false;
                     finishStage();
@@ -1296,6 +1355,11 @@ final class NowPlaying extends FrameLayout {
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
         if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wasBleed != fullBleed) {
+            // the queue: the sheet's list here, the pane's elsewhere (moved before anything is measured); an open queue
+            // stays open: as the sheet, up (over the cover), or in the pane with the sheet down
+            placeQueue();
+            if (!fullBleed) holdSheet(0f);
+            else if (panel == 2) { pageUnder = 0; holdSheet(1f); }
             syncBleedLook();
             post(() -> { if (wasWide == wide) keepPanelAcrossLayouts(); syncActionButtons(false); updateReflection(); syncArtScale(); });
         }
@@ -1335,6 +1399,13 @@ final class NowPlaying extends FrameLayout {
         artSmall.set(side, top + Ui.dpf(40), side + sm, top + Ui.dpf(40) + sm);
         titleSmallY = artSmall.centerY() - Ui.dpf(23);
         panelRect.set(0, artSmall.bottom + Ui.dpf(18), W, seekY - Ui.dpf(40));
+        // the compact player over the queue sheet, from the top: the live lyric pill, title / artist with a small
+        // transport on one row, the progress bar with its times; then the sheet
+        cLineTop = top + Ui.dpf(8);
+        cRowCy = cLineTop + Ui.dpf(40 + 34);
+        cSeekY = cRowCy + Ui.dpf(38);
+        sheetTop = cSeekY + Ui.dpf(36);
+        travel = Math.max(1f, stripTop - sheetTop);
     }
 
     /**
@@ -1432,6 +1503,7 @@ final class NowPlaying extends FrameLayout {
             computeSlots(W, H);
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
+                if (v == sheetBody) continue;   // (sized below only: its list is long)
                 v.measure(MeasureSpec.makeMeasureSpec(W, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(H, MeasureSpec.AT_MOST));
             }
             int side = Ui.dp(28);
@@ -1475,6 +1547,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : new View[]{modeSide, modeFull, modeInfo}) exact(v, Ui.dp(40), Ui.dp(40));
             if (wide) measureWide(W);
             else if (fullBleed) measureBleed(W, H);
+            if (!fullBleed) exact(sheetBody, W, 0);
         }
 
         /** Portrait phone: sizes of {@link #bleedSlots}. */
@@ -1497,7 +1570,16 @@ final class NowPlaying extends FrameLayout {
             exact(next, ns, ns);
             exact(play, ps, ps);
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(60), W / 2 - Ui.dp(64)), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
-            exact(actionPill, W + 2, Ui.dp(64 + 28) + Ui.navInset);
+            // the strip's surface is the whole sheet (sized once: it moves, it is never laid out again while it does):
+            // from the sheet's top down past the window's bottom, where only its round top corners show; the list under
+            // its 64dp header row (the strip's row)
+            int sheetH = Math.max(Ui.dp(128), (int) (H - sheetTop));
+            exact(actionPill, W + 2, sheetH + Ui.dp(28));
+            exact(sheetBody, W, sheetH - Ui.dp(64));
+            int qb = Ui.navInset + Ui.dp(16);
+            if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
+                queueScroll.setPadding(0, Ui.dp(4), 0, qb);
+            }
             exact(fromArt, Ui.dp(40), Ui.dp(40));
             exact(dots, Ui.dp(44), Ui.dp(20));
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
@@ -1550,9 +1632,11 @@ final class NowPlaying extends FrameLayout {
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn, queueBtn}) v.setVisibility(fb ? GONE : VISIBLE);
             if (fb) vol.setVisibility(GONE);
-            dots.setVisibility(fb && panel != 2 ? VISIBLE : GONE);
+            dots.setVisibility(fb ? dotsVisibility() : GONE);
             nowLine.sync();
             actionPill.sheet = fb;
+            if (!fb) sheetBody.setVisibility(GONE);
+            else if (sheetBody.getVisibility() == GONE) sheetBody.setVisibility(sheetK > 0.001f ? VISIBLE : INVISIBLE);
             aodBtn.setVisibility(VISIBLE);
             // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
             expandBtn.setVisibility(side ? VISIBLE : GONE);
@@ -1611,6 +1695,8 @@ final class NowPlaying extends FrameLayout {
             place(fromLabel, tx, t0);
             place(fromName, tx, t0 + lh);
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+            // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
+            place(sheetBody, 0, (int) stripTop + Ui.dp(64));
             // (on the lyrics page they move down above the progress bar: applyMode)
             place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
@@ -1799,13 +1885,6 @@ final class NowPlaying extends FrameLayout {
         animateFlip(1f);
     }
 
-    /** Back key: turns the cover back if it is turned over (true), else nothing (false). */
-    boolean flipBack() {
-        if (flipTo <= 0f && flipK <= 0f) return false;
-        flipBack(true);
-        return true;
-    }
-
     /** Turns the cover back: animated (a tap), or at once (another song, page, layout, window, closing). */
     void flipBack(boolean animate) {
         if (flipTo <= 0f && flipK <= 0f) return;
@@ -1832,7 +1911,8 @@ final class NowPlaying extends FrameLayout {
         if (albumBack.getVisibility() != v) albumBack.setVisibility(v);
         albumBack.setRotationY(back ? (flipK - 1f) * 180f : 0f);
         // TalkBack: the region says "show album" while the cover is shown; the back's thumbnail says "back to cover"
-        int tv = fullBleed && panel == 0 && flipK < 0.5f ? VISIBLE : GONE;
+        // (INVISIBLE, not GONE, in the full-bleed layout: raising the queue sheet hides it without a new layout)
+        int tv = fullBleed && panel == 0 && flipK < 0.5f ? VISIBLE : fullBleed ? INVISIBLE : GONE;
         if (flipTarget.getVisibility() != tv) flipTarget.setVisibility(tv);
         invalidate();
     }
@@ -2033,7 +2113,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
-        return fullBleed && isOpen() && openP > 0.95f && panel == 1 && mode > 0.99f && !paging && !touchExploring();
+        return fullBleed && isOpen() && openP > 0.95f && panel == 1 && mode > 0.99f && !paging && sheetK <= 0.001f && !sheetDragging
+                && !touchExploring();
     }
 
     private boolean menuOpen() {
@@ -2164,6 +2245,7 @@ final class NowPlaying extends FrameLayout {
                 panelHost.setTranslationX(0f);
             }
             applyChrome();
+            clearSheetLook();
             invalidate();
             return;
         }
@@ -2174,19 +2256,24 @@ final class NowPlaying extends FrameLayout {
         float k = mode;
         // (full-bleed lyrics page: the controls fade out after a while without a touch, see chromeK)
         float ck = fullBleed ? chromeK : 1f;
+        // (full-bleed: the queue sheet rises out of the strip and the player above it folds into a compact block: the
+        // lyric line on top, title / artist with a small transport on one row, the progress bar; see applySheetLook)
+        float sk = fullBleed ? Ui.clamp(sheetK, 0f, 1f) : 0f;
+        float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);   // what has no place in the compact block fades out first
         // G style: the device/action row under the cover steps aside while lyrics / the queue are open
         float rowA = !fullBleed ? 1f - Ui.clamp(k * 1.6f, 0f, 1f) : ck;
         if (!GlassMenu.isSourceHidden(chip)) {
-            chip.setAlpha(rowA);
-            chip.setVisibility(rowA < 0.02f ? INVISIBLE : VISIBLE);
+            float ca = rowA * sa;
+            chip.setAlpha(ca);
+            chip.setVisibility(ca < 0.02f ? INVISIBLE : VISIBLE);
         }
         if (!GlassMenu.isSourceHidden(audioBadge) && audioBadge.hasText()) {
-            float badgeA = !fullBleed ? 1f : (1f - Ui.clamp(k * 1.6f, 0f, 1f)) * ck;
+            float badgeA = (!fullBleed ? 1f : (1f - Ui.clamp(k * 1.6f, 0f, 1f)) * ck) * sa;
             audioBadge.setAlpha(badgeA);
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
         outBtn.setAlpha(rowA);
-        if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(rowA);
+        if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(rowA * sa);
         int curGrav = (!fullBleed && k < 0.35f) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (title.getGravity() != curGrav) {
             title.setGravity(curGrav);
@@ -2196,10 +2283,16 @@ final class NowPlaying extends FrameLayout {
         float tx = Ui.lerp(0, artSmall.right + Ui.dpf(14) - (land ? colX : Ui.dpf(fullBleed ? 24 : 28)), k);
         float ty = Ui.lerp(0, titleSmallY - titleBigY, k);
         float s = land ? 1f : Ui.lerp(1f, fullBleed ? 0.75f : 0.84f, k);
+        float aty = ty - (land ? 0f : Ui.dpf(fullBleed ? 4 : 6) * k);
         int W = content.getWidth();
         if (baseTitleW > 0 && W > 0) {
             int targetW = baseTitleW;
-            if (fullBleed) {
+            if (fullBleed && sk >= 0.5f) {
+                // compact block: up to the small transport at the right of the row (only changes when the sheet passes
+                // half way, so the title is not measured again while it moves)
+                float availVisW = W - Ui.dpf(24 + 3 * 44 + 24);
+                targetW = Math.min(baseTitleW, Math.max(Ui.dp(60), (int) Math.floor(availVisW / SHEET_TITLE_SCALE)));
+            } else if (fullBleed) {
                 // (G style: AOD is the leftmost button of the row)
                 float rightBtnLeft = aodBtn.getLeft() > 0 ? aodBtn.getLeft()
                         : (!Player.local() && star.getLeft() > 0)
@@ -2217,22 +2310,30 @@ final class NowPlaying extends FrameLayout {
             }
             applyTitleBoundsWidth(targetW);
         }
+        // the title rests, then folds into the compact row: left, centred on the row, a little smaller
+        float by = ty + Ui.dpf(-3) * k;
+        if (sk > 0f) {
+            float tyC = cRowCy - Ui.dpf(SHEET_ROW_HALF) - titleBigY;
+            tx = Ui.lerp(tx, 0f, sk);
+            ty = Ui.lerp(ty, tyC, sk);
+            aty = Ui.lerp(aty, tyC - Ui.dpf(34) * (1f - SHEET_TITLE_SCALE), sk);
+            s = Ui.lerp(s, SHEET_TITLE_SCALE, sk);
+        }
         title.setPivotX(!fullBleed && k < 0.35f ? title.getWidth() / 2f : 0); title.setPivotY(0);
         artist.setPivotX(!fullBleed && k < 0.35f ? artist.getWidth() / 2f : 0); artist.setPivotY(0);
         title.setScaleX(s); title.setScaleY(s);
         artist.setScaleX(s); artist.setScaleY(s);
         title.setTranslationX(tx); title.setTranslationY(ty);
-        artist.setTranslationX(tx); artist.setTranslationY(ty - (land ? 0f : Ui.dpf(fullBleed ? 4 : 6) * k));
+        artist.setTranslationX(tx); artist.setTranslationY(aty);
         if (fullBleed) {
             // (full-bleed: the buttons sit 5dp lower on the title row; in the panel layout they end where they did;
-            // G style: AOD rides along with like / more)
-            float by = ty + Ui.dpf(fullBleed ? -3 : 2) * k;
+            // G style: AOD rides along with like / more; they fade out as the sheet comes up)
             star.setTranslationY(by);
             more.setTranslationY(by);
             aodBtn.setTranslationY(by);
             // (back from a layout that faded them with the device row)
-            if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck);
-            if (!GlassMenu.isSourceHidden(more)) more.setAlpha(ck);
+            if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
+            if (!GlassMenu.isSourceHidden(more)) more.setAlpha(ck * sa);
         } else {
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(rowA);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(rowA);
@@ -2240,20 +2341,235 @@ final class NowPlaying extends FrameLayout {
             more.setTranslationY(0);
             aodBtn.setTranslationY(0);
         }
-        panelHost.setAlpha(Ui.clamp((k - 0.35f) / 0.65f, 0f, 1f));
+        // (the page under the sheet steps away from the compact block)
+        panelHost.setAlpha(Ui.clamp((k - 0.35f) / 0.65f, 0f, 1f) * (1f - Ui.clamp(sk * 1.6f, 0f, 1f)));
         if (fullBleed) {
             // cover ↔ lyrics pages: the pane comes in from the right, the dots follow the page
             panelHost.setTranslationY(0f);
             panelHost.setTranslationX((1f - k) * content.getWidth() * 0.35f);
             dots.setProgress(k);
             dots.setTranslationY((dotsY1 - dotsY0) * k);
-            nowLine.setAlpha(Ui.clamp(1f - 2f * k, 0f, 1f));
+            // (the live line rises into the compact block from either page)
+            nowLine.setAlpha(Ui.lerp(Ui.clamp(1f - 2f * k, 0f, 1f), 1f, sk));
             nowLine.sync();
         } else {
             panelHost.setTranslationY((1f - k) * Ui.dpf(30));
         }
         applyChrome();
+        // (after applyChrome: the sheet fades some of the same controls)
+        if (fullBleed) applySheetLook(sk);
+        else clearSheetLook();
         invalidate();
+    }
+
+    /** The compact block's title scale, and half the height of its title + artist (centred on the title row). */
+    private static final float SHEET_TITLE_SCALE = 0.8f;
+    private static final float SHEET_ROW_HALF = (34 + 26) * SHEET_TITLE_SCALE / 2f;
+    /** The compact block's transport: its scale (round backgrounds included), spacing from the right edge. */
+    private static final float SHEET_TRANSPORT_SCALE = 0.62f;
+
+    // ---------------------------------------------------------------- the queue sheet (full-bleed)
+    /** What rides up with the sheet: the strip's surface, its list and its row (which becomes the sheet's header). */
+    private View[] sheetViews() {
+        return new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn};
+    }
+
+    /**
+     * Applies {@link #sheetK}: the strip and its list move up into the sheet (translations only: nothing is laid out
+     * again while the finger or the spring moves it), the player above it folds into the compact block (each value a
+     * blend of where it rests and where it sits in the block), and what has no place there fades out.
+     */
+    private void applySheetLook(float sk) {
+        int W = content.getWidth();
+        if (W <= 0) return;
+        sheetLook = true;
+        float lift = -travel * sk;
+        for (View v : sheetViews()) v.setTranslationY(lift);
+        // (its grab handle, and the glass sampled under its new place)
+        actionPill.invalidate();
+        sheetBody.setAlpha(Ui.clamp(sk * 1.6f, 0f, 1f));
+        int bv = sk > 0.001f || sheetDragging ? VISIBLE : INVISIBLE;
+        if (sheetBody.getVisibility() != bv) sheetBody.setVisibility(bv);
+        // the live lyric line rises to the top as a pill (drawn by the line itself, see NowLine)
+        nowLine.setPivotX(nowLine.getWidth() / 2f);
+        nowLine.setPivotY(nowLine.getHeight());
+        nowLine.setTranslationY((cLineTop + Ui.dpf(42) - nowLine.getBottom()) * sk);
+        float ls = Ui.lerp(1f, 0.9f, sk);
+        nowLine.setScaleX(ls);
+        nowLine.setScaleY(ls);
+        if (sk > 0f || nowLine.compactDrawn) nowLine.invalidate();
+        // prev / play / next: small, at the right of the title row (next nearest the edge)
+        View[] tr = {next, play, prev};
+        for (int i = 0; i < tr.length; i++) {
+            View v = tr[i];
+            float cx = W - Ui.dpf(24 + 22 + 44 * i);
+            v.setTranslationX((cx - (v.getLeft() + v.getRight()) / 2f) * sk);
+            v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk);
+        }
+        float ts = Ui.lerp(1f, SHEET_TRANSPORT_SCALE, sk);
+        if (ts != transportScale) {
+            transportScale = ts;
+            for (View v : tr) { v.animate().cancel(); v.setScaleX(ts); v.setScaleY(ts); }
+        }
+        // the progress bar under the row (its waves lower), the times under it
+        seek.setTranslationY((cSeekY - (seek.getTop() + seek.lineY())) * sk);
+        seek.setFlat(sk);
+        float tc = cSeekY + Ui.dpf(14);
+        for (View v : new View[]{elapsed, remain}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
+        // what has no place in the compact block (AOD, like and more; the dots; the quality badge and the output name
+        // fade in applyMode): faded, then INVISIBLE
+        float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
+        if (!GlassMenu.isSourceHidden(dots)) dots.setAlpha(chromeK * sa);
+        int dv = dotsVisibility();
+        if (dots.getVisibility() != dv && !chromeHidden.contains(dots)) dots.setVisibility(dv);
+        for (View v : new View[]{star, more, aodBtn}) sheetFade(v, sa);
+        // (the player's grabber and, in the side panel, "expand" give way to the lyric pill)
+        handle.setAlpha(1f - sk);
+        expandBtn.setAlpha(sa);
+        sheetFade(expandBtn, sa);
+        sheetFade(vol, sa);
+    }
+
+    /** The page dots in the full-bleed layout: INVISIBLE once the sheet has faded them out (no taps on them). */
+    private int dotsVisibility() { return sheetK >= 0.49f ? INVISIBLE : VISIBLE; }
+
+    /** The sheet fades {@code v}: INVISIBLE (no taps, TalkBack skips it) once nearly gone; only views it hid come back. */
+    private void sheetFade(View v, float a) {
+        if (a < 0.02f) {
+            if (v.getVisibility() == VISIBLE) { v.setVisibility(INVISIBLE); sheetHidden.add(v); }
+        } else if (sheetHidden.remove(v)) {
+            v.setVisibility(VISIBLE);
+        }
+    }
+
+    /** Leaving the full-bleed layout: nothing keeps the sheet's transforms, what it hid comes back. */
+    private void clearSheetLook() {
+        if (!sheetLook && sheetHidden.isEmpty()) return;
+        sheetLook = false;
+        for (View v : sheetViews()) v.setTranslationY(0f);
+        for (View v : new View[]{prev, play, next}) { v.setTranslationX(0f); v.setTranslationY(0f); }
+        if (transportScale != 1f) {
+            transportScale = 1f;
+            for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
+        }
+        for (View v : new View[]{seek, elapsed, remain, nowLine}) v.setTranslationY(0f);
+        nowLine.setScaleX(1f);
+        nowLine.setScaleY(1f);
+        seek.setFlat(0f);
+        handle.setAlpha(1f);
+        expandBtn.setAlpha(1f);
+        for (View v : sheetHidden) v.setVisibility(VISIBLE);
+        sheetHidden.clear();
+    }
+
+    /** The queue: the sheet's list in the full-bleed layout, the pane's elsewhere. Moved before the layout measures it. */
+    private void placeQueue() {
+        ViewGroup want = fullBleed ? sheetBody : panelHost;
+        if (queueScroll.getParent() == want) return;
+        // (out of the old parent first: a view has one parent)
+        ViewGroup old = (ViewGroup) queueScroll.getParent();
+        if (old != null) old.removeView(queueScroll);
+        want.addView(queueScroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // (in the sheet the list runs on under the gesture bar)
+        if (fullBleed) queueScroll.setPadding(0, Ui.dp(4), 0, Ui.navInset + Ui.dp(16));
+        else queueScroll.setPadding(0, 0, 0, 0);
+        queueScroll.setClipToPadding(!fullBleed);
+        queueScroll.setVisibility(fullBleed || panel == 2 ? VISIBLE : GONE);
+        if (panel == 2) post(this::loadQueue);
+    }
+
+    /** Sets the sheet to {@code k} with no animation and nothing applied yet (the next layout applies it). */
+    private void holdSheet(float k) {
+        if (sheetSpring.running) android.view.Choreographer.getInstance().removeFrameCallback(sheetSpring);
+        sheetSpring.running = false;
+        sheetSpring.value = sheetSpring.target = k;
+        sheetSpring.velocity = 0f;
+        sheetK = k;
+        sheetDragging = false;
+    }
+
+    /** The sheet at {@code k} at once (a window change, closing): no animation. */
+    private void snapSheet(float k) {
+        holdSheet(k);
+        applyMode();
+        updatePanelVisibility();
+    }
+
+    /** Springs the sheet up (1) or down (0), from where it is and how fast it moves (a fling sets the speed first). */
+    private void animateSheet(float to) {
+        sheetDragging = false;
+        if (!isOpen() || content.getWidth() <= 0) { snapSheet(to); sheetSettled(); return; }
+        sheetSpring.to(to);
+    }
+
+    /** The strip (or its name, thumbnail): up to the queue, or down onto the page it was raised over. */
+    private void toggleSheet() {
+        if (!fullBleed) { setPanel(panel == 2 ? 0 : 2); return; }
+        setPanel(panel == 2 ? pageUnder : 2);
+    }
+
+    /** The spring came to rest: down, the page under it is the player's again (its wait to hide controls starts now). */
+    private void sheetSettled() {
+        sheetK = sheetSpring.value;
+        if (sheetK <= 0.001f) {
+            if (panel == 2) panel = pageUnder;
+            updatePanelVisibility();
+            syncActionButtons(true);
+            applyMode();
+            armChrome();
+        }
+    }
+
+    /**
+     * Back key: the queue sheet goes down if it is up, else a cover turned over to its album turns back (true); else
+     * nothing (false, the player closes).
+     */
+    boolean backStep() {
+        if (fullBleed && panel == 2) { setPanel(pageUnder); return true; }
+        if (flipTo > 0f || flipK > 0f) { flipBack(true); return true; }
+        return false;
+    }
+
+    /** A press on prev / play / next scales it from the scale it has now (small over the queue sheet), and back. */
+    private void pressTransport(View v) {
+        v.setOnTouchListener((view, e) -> {
+            float b = transportScale;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    view.animate().scaleX(b * 0.82f).scaleY(b * 0.82f).setDuration(100).setInterpolator(Ui.ONEUI_RECOIL_PRESS).start();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    view.animate().scaleX(b).scaleY(b).setDuration(350).setInterpolator(Ui.ONEUI_RECOIL_RELEASE).start();
+                    break;
+            }
+            return false;
+        });
+    }
+
+    /**
+     * The sheet's list holder. Sized and placed by the controls; when its list changes (the queue loads, a row is added)
+     * it lays only itself out, so a new queue never lays out the whole player (nor while the sheet moves).
+     */
+    private final class SheetBody extends FrameLayout {
+        private boolean pending;
+        private final Runnable selfLayout = () -> {
+            pending = false;
+            if (getWidth() <= 0 || !isLayoutRequested()) return;
+            measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.EXACTLY));
+            layout(getLeft(), getTop(), getRight(), getBottom());
+            invalidate();
+        };
+
+        SheetBody(Context c) { super(c); }
+
+        @Override public void requestLayout() {
+            android.view.ViewParent p = getParent();
+            // (not laid out yet, or the controls are being laid out anyway: the usual way)
+            if (getWidth() <= 0 || p == null || p.isLayoutRequested()) { super.requestLayout(); return; }
+            forceLayout();
+            if (!pending) { pending = true; post(selfLayout); }
+        }
     }
 
     // ---------------------------------------------------------------- drawing
@@ -2342,6 +2658,7 @@ final class NowPlaying extends FrameLayout {
                 brc.clipPath(clip);
                 drawBackground(brc, bgMix);
                 if (aodHideControls < 0.99f) drawArt(brc, artRadius);
+                drawSheetWash(brc, bgMix);
                 brc.restoreToCount(bsave);
             } finally {
                 bgNode.endRecording();
@@ -2353,12 +2670,38 @@ final class NowPlaying extends FrameLayout {
             if (bgMix > 0f) drawBackground(c, bgMix);
             // artwork
             if (aodHideControls < 0.99f) drawArt(c, artRadius);
+            drawSheetWash(c, bgMix);
         }
         c.restoreToCount(save);
         super.dispatchDraw(c);
         // morphing: every frame; fully open: freeze when AOD is open, else gentle ~15 fps drift
         if (p > 0 && p < 1 || dragY > 0) postInvalidateOnAnimation();
         else if (bgMix > 0 && !aodFrozen && animatesBackground()) postInvalidateDelayed(66);
+    }
+
+    private final Paint sheetWashPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Paint sheetVeilPaint = new Paint();
+    private final Matrix sheetWashM = new Matrix();
+
+    /**
+     * Over the queue sheet the cover (and its reflection, or the page under it) goes deeply blurred behind the compact
+     * player: the pre-blurred cover ({@link #soft}, built once per song) over the whole player at 85% of the sheet's
+     * rise, with a light veil for the white text. Two bitmap draws a frame, no blur work.
+     */
+    private void drawSheetWash(Canvas c, float bgMix) {
+        float k = fullBleed ? Ui.clamp(sheetK, 0f, 1f) : 0f;
+        if (k <= 0.001f || bgMix <= 0.01f) return;
+        Bitmap b = soft();
+        float w = rect.width(), h = rect.height();
+        if (b != null && w > 0 && h > 0) {
+            float sc = Math.max(w / b.getWidth(), h / b.getHeight());
+            sheetWashM.setScale(sc, sc);
+            sheetWashM.postTranslate(rect.centerX() - b.getWidth() * sc / 2f, rect.centerY() - b.getHeight() * sc / 2f);
+            sheetWashPaint.setAlpha(Math.round(255 * 0.85f * k * bgMix));
+            c.drawBitmap(b, sheetWashM, sheetWashPaint);
+        }
+        sheetVeilPaint.setColor(Ui.alpha(0xFF000000, 0.28f * k * bgMix));
+        c.drawRect(rect, sheetVeilPaint);
     }
 
     private final Paint artBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -2656,6 +2999,10 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) drawTopStack(c, bgMix);
         // (lyrics page: the thumbnail beside the title fades out with the title row, see chromeK)
         float thumbA = fullBleed ? Ui.lerp(1f, chromeK, Ui.clamp(mode, 0f, 1f)) : 1f;
+        // (and gives the compact block over the queue sheet its place; the big cover stays, washed, as its background)
+        if (fullBleed) thumbA *= Ui.lerp(1f, 1f - Ui.clamp(sheetK, 0f, 1f), Ui.clamp(mode, 0f, 1f));
+        // (no picture yet, so no blurred one to wash it with: the placeholder note fades out instead)
+        if (fullBleed && artBmp == null) thumbA *= 1f - Ui.clamp(sheetK, 0f, 1f);
         if (thumbA > 0.004f) {
             int ts = thumbA < 0.999f ? c.saveLayerAlpha(art.left - 1f, art.top - 1f, art.right + 1f, art.bottom + 1f, Math.round(255 * thumbA)) : -1;
             drawCoverImage(c, radius);
@@ -3006,7 +3353,7 @@ final class NowPlaying extends FrameLayout {
             palMix = 0f;
             invalidate();
         });
-        if (panel == 1) loadLyrics();
+        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
         if (panel == 2) loadQueue();
         armChrome();
     }
@@ -3170,12 +3517,18 @@ final class NowPlaying extends FrameLayout {
     /** Full-window layout buttons: the one for the current layout is highlighted. */
     private void syncModeButtons() {
         boolean info = panel != 0;
+        // (only in the full window, where they are, and when it changes: a new background lays the player out again,
+        // which the queue sheet's spring must not wait for)
+        if (!wide || (modeInfoShown != null && modeInfoShown == info)) return;
+        modeInfoShown = info;
         modeFull.setBackground(info ? null : Ui.round(0x38FFFFFF, 100));
         modeFull.setColor(info ? 0xB8FFFFFF : 0xFFFFFFFF);
         modeInfo.setBackground(info ? Ui.round(0x38FFFFFF, 100) : null);
         modeInfo.setColor(info ? 0xFFFFFFFF : 0xB8FFFFFF);
         modeSide.setColor(0xB8FFFFFF);
     }
+
+    private Boolean modeInfoShown;
 
     /** Immediately refreshes the volume bar from AudioManager / Spotify without waiting for the 250ms ticker. */
     void syncVolumeNow() {
@@ -3190,7 +3543,8 @@ final class NowPlaying extends FrameLayout {
         repeatBtn.set("track".equals(Player.repeat) ? Icons.REPEAT_ONE : Icons.REPEAT, getVisibility() == VISIBLE);
         star.setVisibility(Player.local() ? INVISIBLE : VISIBLE);
         cardHidden.remove(star);
-        if (!wide && mode > 0.01f) applyMode();
+        sheetHidden.remove(star);
+        if (!wide && (mode > 0.01f || sheetK > 0f)) applyMode();
         else if (wide) applyCardControls();
         if (Player.track != null) {
             artist.setText(Player.track.artist);
@@ -3277,10 +3631,10 @@ final class NowPlaying extends FrameLayout {
                 remain.setText(showTotal ? Ui.time(t.duration) : "-" + Ui.time(remVal));
             }
         }
-        if (panel == 1) lyrics.setPosition(pos);
-        // (kept current on the lyrics page too, so a swipe back to the cover fades in the line sung now; it only lays out
-        // a line when it changes)
-        if (fullBleed && panel != 2) nowLine.setPosition(pos);
+        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) lyrics.setPosition(pos);
+        // (kept current on the lyrics page too, so a swipe back to the cover fades in the line sung now, and over the
+        // queue sheet, where it is the compact block's top line; it only lays out a line when it changes)
+        if (fullBleed) nowLine.setPosition(pos);
         // stage 3: scrubbing, dragging the volume or a menu from the card keeps the controls up
         if (wide && cardCtl > 0f && (seek.scrubbing || vol.dragging || GlassMenu.isSourceHidden(more) || GlassMenu.isSourceHidden(chip)
                 || GlassMenu.isSourceHidden(star) || GlassMenu.isSourceHidden(audioBadge))) armHide();
@@ -3387,6 +3741,8 @@ final class NowPlaying extends FrameLayout {
     // ---------------------------------------------------------------- panels
     private void setPanel(int p) {
         int old = panel;
+        // (full-bleed: the queue is the sheet over the page under it)
+        if (fullBleed && (p == 2 || old == 2)) { setSheetPanel(p, old); return; }
         panel = p;
         // (only the lyrics page hides its controls; only the cover page turns over to the album)
         if (p != 1) resetChrome();
@@ -3451,12 +3807,59 @@ final class NowPlaying extends FrameLayout {
         });
     }
 
+    /**
+     * Full-bleed: {@code p} = 2 raises the queue sheet over the page shown now (which stays under it, {@link #pageUnder});
+     * another {@code p} lowers it onto that page, turning to it first if it is not the one under the sheet (the lyrics
+     * button in the sheet's header, the live line). The spring takes the sheet from where it is (a released drag has set
+     * its speed).
+     */
+    private void setSheetPanel(int p, int old) {
+        boolean anim = getVisibility() == VISIBLE && openP > 0.5f;
+        if (p == 2) {
+            if (old != 2) pageUnder = old;
+            panel = 2;
+            // (the cover is the cover again under the sheet; the controls are all there while it is up)
+            resetChrome();
+            flipBack(false);
+            // (a drag that raised it loaded the list already)
+            if (old != 2 && sheetK <= 0.001f && !sheetDragging) loadQueue();
+            updateReflection();
+            syncActionButtons(anim);
+            updatePanelVisibility();
+            animateSheet(1f);
+            return;
+        }
+        int from = pageUnder;
+        panel = p;
+        pageUnder = p;
+        if (p != 1) resetChrome();
+        updateReflection();
+        syncActionButtons(anim);
+        if (p == 1 && from != 1) loadLyrics();
+        updatePanelVisibility();
+        if (p != from) {
+            // another page than the one under the sheet: it turns as the sheet goes down
+            if (modeAnim != null) modeAnim.cancel();
+            if (p == 1) panelHost.setAlpha(1f);
+            modeAnim = Ui.animate(mode, p == 0 ? 0f : 1f, 520, Ui.EMPHASIZED, a -> { mode = (float) a.getAnimatedValue(); applyMode(); });
+            modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator a) {
+                    if (panel == 0) updatePanelVisibility();
+                    armChrome();
+                }
+            });
+        }
+        animateSheet(0f);
+    }
+
     /** The window size changed: lay out again, and "this phone" / "this device" follows the new width. */
     void screenChanged() {
         chipText.setText(Player.outputName(getContext()));
         resetCardCtl();
         resetChrome();
         flipBack(false);
+        // (an open queue sheet stays open in the new window, a moving one settles at once; laid out for it below)
+        if (fullBleed) holdSheet(panel == 2 ? 1f : 0f);
         // (the lyrics page waits again in the new window, once it is laid out)
         post(this::armChrome);
         // (still shown while closing: the inset close() took away stays away)
@@ -3486,7 +3889,9 @@ final class NowPlaying extends FrameLayout {
         if (modeAnim != null) modeAnim.cancel();
         paging = false;
         resetCardCtl();
-        mode = !wide && panel != 0 ? 1f : 0f;
+        // (full-bleed: the queue is the sheet, up over the page under it)
+        mode = !wide && panel != 0 ? (fullBleed && panel == 2 ? pageUnder : 1f) : 0f;
+        holdSheet(fullBleed && panel == 2 ? 1f : 0f);
         // two-pane: with no pane open the cover and controls sit centred (not beside an empty half), else on the left
         if (sideAnim != null) sideAnim.cancel();
         sideK = panel == 0 ? 0f : 1f;
@@ -3503,11 +3908,19 @@ final class NowPlaying extends FrameLayout {
 
     private void updatePanelVisibility() {
         applyFlip();
-        dots.setVisibility(fullBleed && panel != 2 ? VISIBLE : GONE);
+        boolean fb = fullBleed;
+        // (full-bleed: the queue is in the sheet; the pane holds the page under it)
+        int page = fb && panel == 2 ? pageUnder : panel;
+        if (!fb) dots.setVisibility(GONE);
+        else if (!chromeHidden.contains(dots)) dots.setVisibility(dotsVisibility());
         nowLine.sync();
-        panelHost.setVisibility(panel == 0 ? INVISIBLE : VISIBLE);
-        lyrics.setVisibility(panel == 1 ? VISIBLE : GONE);
-        queueScroll.setVisibility(panel == 2 ? VISIBLE : GONE);
+        panelHost.setVisibility(page == 0 ? INVISIBLE : VISIBLE);
+        lyrics.setVisibility(page == 1 ? VISIBLE : GONE);
+        queueScroll.setVisibility(fb || panel == 2 ? VISIBLE : GONE);
+        if (fb) {
+            int bv = sheetK > 0.001f || sheetDragging ? VISIBLE : INVISIBLE;
+            if (sheetBody.getVisibility() != bv) sheetBody.setVisibility(bv);
+        }
     }
 
     private void loadLyrics() {
@@ -3936,7 +4349,7 @@ final class NowPlaying extends FrameLayout {
      */
     private boolean startPaging(MotionEvent e, float dx, float dy) {
         if (paging) return true;
-        if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || stripFlung || flipHolds(downX, downY)) return false;
+        if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || sheetDragging || sheetK > 0.001f || flipHolds(downX, downY)) return false;
         // (content-relative: the side panel sits at the right of the window) not from the bevel beside the pages, or
         // the system back zone at the right edge
         float cx = downX - content.getLeft();
@@ -3966,25 +4379,82 @@ final class NowPlaying extends FrameLayout {
         panelHost.setAlpha(1f);
     }
 
-    /** The phone strip was swiped up in this gesture (the queue is shown; nothing else happens until it ends). */
-    private boolean stripFlung;
+    /**
+     * Which part of the queue sheet a touch going down at (x, y) (the player's coordinates) is on: its header row (with
+     * the sheet down: anywhere on the strip), its list, or the compact player above it. Decided once, at the touch.
+     */
+    private int sheetZoneAt(float x, float y) {
+        if (!fullBleed || openP < 0.95f || x < content.getLeft()) return ZONE_NONE;
+        float cy = y - content.getTop();
+        float top = sheetTop + travel * (1f - sheetK);   // the sheet's top edge where it is now
+        if (cy >= top && (cy < top + Ui.dpf(64) || sheetK <= 0.001f)) return ZONE_HEAD;
+        if (sheetK <= 0.001f) return ZONE_NONE;
+        return cy >= top ? ZONE_LIST : ZONE_ABOVE;
+    }
 
-    /** An upward swipe starting on the phone strip shows the queue. */
-    private boolean stripFling(float dx, float dy) {
-        if (stripFlung) return true;
-        if (!fullBleed || openP < 0.95f || dragging || seek.scrubbing || downY < stripTop + content.getTop() || flipHolds(downX, downY)) return false;
-        if (dy < 0 && -dy > slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
-            stripFlung = true;
-            if (panel != 2) setPanel(2);
-            return true;
+    /**
+     * A vertical drag takes the queue sheet: up from the strip; up or down on its header; down from its list when the
+     * list is at its top (else the list scrolls); down on the compact player above it (it lowers the sheet, it does not
+     * close the player). Not while scrubbing, paging or closing the player.
+     */
+    private boolean startSheetDrag(MotionEvent e, float dx, float dy) {
+        if (sheetDragging) return true;
+        if (sheetZone == ZONE_NONE || !fullBleed || openP < 0.95f || dragging || paging || seek.scrubbing) return false;
+        // (the list takes a drag past one touch slop: the pull down at its top is caught at the same distance)
+        float need = sheetZone == ZONE_LIST ? slop : slop * 1.5f;
+        if (Math.abs(dy) <= need || Math.abs(dy) <= Math.abs(dx) * 1.3f) return false;
+        switch (sheetZone) {
+            case ZONE_HEAD:
+                if (sheetK <= 0.001f && dy > 0) return false;
+                if (sheetK >= 0.999f && dy < 0) return false;
+                break;
+            case ZONE_LIST:
+                if (dy < 0 || queueScroll.canScrollVertically(-1)) return false;
+                break;
+            default:
+                if (dy < 0) return false;
+                break;
         }
-        return false;
+        sheetDragging = true;
+        // (the finger has the sheet now: a spring still running stops where it is)
+        holdSheet(sheetK);
+        sheetDragging = true;
+        sheetFrom = sheetK;
+        downY = e.getY();
+        if (panel != 2) {
+            // raising it out of the strip: the queue under it, the page shown now stays under it
+            pageUnder = panel;
+            resetChrome();
+            flipBack(false);
+            loadQueue();
+            updatePanelVisibility();
+        }
+        return true;
+    }
+
+    /** The finger moves the sheet: its top edge follows it. */
+    private void dragSheet(MotionEvent e) {
+        sheetK = Ui.clamp(sheetFrom - (e.getY() - downY) / travel, 0f, 1f);
+        sheetSpring.value = sheetSpring.target = sheetK;
+        applyMode();
+    }
+
+    /** Let go: a fling (over 1.2 sheet travels a second) goes its way, else the nearer end; the spring keeps its speed. */
+    private void releaseSheet() {
+        float vy = 0;
+        if (vt != null) { vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
+        float v = -vy / travel;
+        int to = v > 1.2f ? 1 : v < -1.2f ? 0 : (sheetK > 0.5f ? 1 : 0);
+        sheetSpring.velocity = Ui.clamp(v, -12f, 12f);
+        sheetDragging = false;
+        setPanel(to == 1 ? 2 : pageUnder);
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = e.getX(); downY = e.getY(); dragging = false; stripFlung = false;
+                downX = e.getX(); downY = e.getY(); dragging = false; sheetDragging = false;
+                sheetZone = sheetZoneAt(downX, downY);
                 if (vt != null) vt.recycle();
                 vt = VelocityTracker.obtain();
                 vt.addMovement(e);
@@ -3999,10 +4469,12 @@ final class NowPlaying extends FrameLayout {
                     boolean vertical = Math.abs(dy) > Math.abs(dx);
                     return !(vertical && albumBack.scroll.canScrollVertically(dy < 0 ? 1 : -1));
                 }
-                if (stripFling(dx, dy)) return true;
+                if (startSheetDrag(e, dx, dy)) return true;
+                // (with the sheet up nothing else starts: its list scrolls, the compact player takes taps)
+                if (sheetZone != ZONE_NONE && sheetK > 0.001f) return false;
                 if (startPaging(e, dx, dy)) return true;
                 boolean inPanel = panel != 0 && downY > panelRect.top && downY < panelRect.bottom && (!land || downX < panelRect.right);
-                if (!dragging && !seek.scrubbing && !inPanel && dy > slop * 1.5f && dy > Math.abs(dx) * 1.3f && openP > 0.95f) {
+                if (!dragging && !seek.scrubbing && !inPanel && closeDragAllowed() && dy > slop * 1.5f && dy > Math.abs(dx) * 1.3f && openP > 0.95f) {
                     dragging = true;
                     downY = e.getY();
                     return true;
@@ -4013,15 +4485,25 @@ final class NowPlaying extends FrameLayout {
         return false;
     }
 
+    /** A drag down closes the player: not while the queue sheet is up or moving, nor with the cover turned over. */
+    private boolean closeDragAllowed() {
+        return !sheetDragging && sheetK <= 0.001f && flipK <= 0.001f && flipTo <= 0f;
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (vt != null) vt.addMovement(e);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                downX = e.getX(); downY = e.getY(); stripFlung = false;
+                downX = e.getX(); downY = e.getY(); sheetDragging = false;
+                sheetZone = sheetZoneAt(downX, downY);
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (flipHolds(downX, downY)) return true;
-                if (stripFlung || stripFling(e.getX() - downX, e.getY() - downY)) return true;
+                if (sheetDragging || startSheetDrag(e, e.getX() - downX, e.getY() - downY)) {
+                    if (sheetDragging) dragSheet(e);
+                    return true;
+                }
+                if (sheetZone != ZONE_NONE && sheetK > 0.001f) return true;
                 if (paging || startPaging(e, e.getX() - downX, e.getY() - downY)) {
                     float W = Math.max(1, content.getWidth());
                     mode = Ui.clamp(pageFrom - (e.getX() - downX) / W * 1.15f, 0f, 1f);
@@ -4029,7 +4511,7 @@ final class NowPlaying extends FrameLayout {
                     invalidate();
                     return true;
                 }
-                if (!dragging && !paging && e.getY() - downY > slop) { dragging = true; downY = e.getY(); }
+                if (!dragging && !paging && closeDragAllowed() && e.getY() - downY > slop) { dragging = true; downY = e.getY(); }
                 if (dragging) {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
@@ -4040,7 +4522,10 @@ final class NowPlaying extends FrameLayout {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
-                if (paging) {
+                boolean sheetUp = fullBleed && (sheetK > 0.001f || panel == 2);
+                if (sheetDragging) {
+                    releaseSheet();
+                } else if (paging) {
                     float vx = 0;
                     if (vt != null) { vt.computeCurrentVelocity(1000); vx = vt.getXVelocity(); }
                     paging = false;
@@ -4055,13 +4540,13 @@ final class NowPlaying extends FrameLayout {
                     } else {
                         dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
                     }
-                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !stripFlung
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
                         && ((flipHit(downX, downY) && flipHit(e.getX(), e.getY())) || (flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())))) {
                     // full-bleed cover page: a tap on the cover (or anywhere in the top down to the lyric line) turns it
                     // over to the album, a tap while turning turns it back (the lyrics: a swipe, the dots, the line, the strip)
                     toggleFlip();
-                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !stripFlung
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
                         && coverHit(downX, downY) && coverHit(e.getX(), e.getY())) {
                     // Tap album cover: open lyrics (or queue if lyrics are disabled); tap again to return (on a wide window
@@ -4320,7 +4805,13 @@ final class NowPlaying extends FrameLayout {
             if (flat && !isActionPill && !card) return;
             bounds.set(0, 0, w, h);
             boolean sh = sheet && isActionPill;
-            float r = card ? Ui.dpf(22) : sh ? Ui.dpf(28) : h / 2f;
+            float r = card ? Ui.dpf(22) : sh ? Ui.dpf(24) : h / 2f;
+            // the queue sheet reaches far past the window's bottom while it is down: only the part on screen (and the
+            // round bottom corners just under it) is glass, so the glass costs no more than the strip did
+            if (sh && getParent() instanceof View) {
+                float onScreen = ((View) getParent()).getHeight() - (getTop() + getTranslationY());
+                bounds.bottom = Math.max(r * 2f, Math.min(h, onScreen + r + 1f));
+            }
             float p = isActionPill ? Ui.clamp(pulse.value, 0f, 1f) : 0f;
             pill.shapes(bounds, r, null, 0, null, 0);
             if (card || sh) {
@@ -4360,7 +4851,8 @@ final class NowPlaying extends FrameLayout {
                 localBg.setPosition((int) -pad, (int) -pad, (int) -pad + rw, (int) -pad + rh);
                 android.graphics.RecordingCanvas brc = localBg.beginRecording(rw, rh);
                 try {
-                    brc.translate(-getLeft() + pad, -getTop() + pad);
+                    // (where it is drawn: the queue sheet moves by translation)
+                    brc.translate(-(getLeft() + getTranslationX()) + pad, -(getTop() + getTranslationY()) + pad);
                     brc.drawRenderNode(bgNode);
                 } finally {
                     localBg.endRecording();
@@ -4371,8 +4863,9 @@ final class NowPlaying extends FrameLayout {
             }
             pill.draw(c, this, null);
             if (sh) {
-                capFill.setColor(0x66FFFFFF);
-                float gw = Ui.dpf(36), gh = Ui.dpf(4), gy = Ui.dpf(8);
+                // the grab handle, brighter as the sheet comes up
+                capFill.setColor(Ui.alpha(0xCCFFFFFF, 0.35f + 0.65f * Ui.clamp(sheetK, 0f, 1f)));
+                float gw = Ui.dpf(36), gh = Ui.dpf(5), gy = Ui.dpf(7);
                 capRect.set(w / 2f - gw / 2f, gy, w / 2f + gw / 2f, gy + gh);
                 c.drawRoundRect(capRect, gh / 2f, gh / 2f, capFill);
             }
@@ -4516,12 +5009,27 @@ final class NowPlaying extends FrameLayout {
                     .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
 
-        /** Shown on the cover page of the full-bleed phone player when there is a line to show. */
+        /**
+         * Shown on the cover page of the full-bleed phone player when there is a line to show, and on top of the compact
+         * player over the queue sheet (from either page). Hidden as INVISIBLE: showing it again lays nothing out.
+         */
         void sync() {
-            boolean show = fullBleed && text != null && panel != 2 && mode < 0.5f
+            boolean show = fullBleed && text != null && (sheetK > 0.001f || (panel != 2 && mode < 0.5f))
                     && Settings.pref(getContext(), "lyrics", true);
-            int v = show ? VISIBLE : GONE;
+            int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
+        }
+
+        /** The compact block's pill was drawn last frame (one more frame clears it). */
+        boolean compactDrawn;
+        private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF pill = new RectF();
+
+        /** The widest line of {@code l}. */
+        private float widthOf(StaticLayout l) {
+            float w = 0f;
+            for (int i = 0; i < l.getLineCount(); i++) w = Math.max(w, l.getLineWidth(i));
+            return w;
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -4530,6 +5038,22 @@ final class NowPlaying extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), rise = Ui.dpf(8);
+            // over the queue sheet: a dark pill behind the line, the line centred in it (only an offset: no new layout)
+            float ck = fullBleed ? Ui.clamp(sheetK, 0f, 1f) : 0f;
+            compactDrawn = ck > 0f;
+            StaticLayout ref = cur != null ? cur : old;
+            float dx = 0f, dy = 0f;
+            if (ck > 0f && ref != null) {
+                float lw = widthOf(ref), th = ref.getHeight();
+                dx = (getWidth() - lw) / 2f * ck;
+                dy = -Ui.dpf(10) * ck;
+                float pad = Ui.dpf(16), padV = Ui.dpf(8.5f);
+                pill.set((getWidth() - lw) / 2f - pad, h + dy - th - padV, (getWidth() + lw) / 2f + pad, h + dy + padV);
+                pillPaint.setColor(Ui.alpha(0x52000000, ck));
+                c.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, pillPaint);
+            }
+            int sc0 = c.save();
+            c.translate(dx, dy);
             if (old != null && swapK < 1f) {
                 c.save();
                 c.translate(0, h - old.getHeight() - rise * swapK);
@@ -4544,6 +5068,7 @@ final class NowPlaying extends FrameLayout {
                 cur.draw(c);
                 c.restore();
             }
+            c.restoreToCount(sc0);
             tp.setAlpha(255);
         }
     }
@@ -4617,6 +5142,17 @@ final class NowPlaying extends FrameLayout {
 
         /** A flat 3dp line, no thumb at rest; 6dp with a thumb while scrubbing (not used yet: the G wave is drawn). */
         boolean thin;
+        /** 1 = in the compact player over the queue sheet: the waves keep low, under the title row. */
+        private float flat;
+
+        void setFlat(float f) {
+            if (f == flat) return;
+            flat = f;
+            invalidate();
+        }
+
+        /** Where the bar's line runs, from the view's top (the wave's line sits near its bottom, the flat one mid-way). */
+        float lineY() { return thin ? getHeight() / 2f : Math.max(Ui.dpf(6), getHeight() - Ui.dpf(7)); }
 
         @Override protected void onDraw(Canvas c) {
             if (thin) { drawThin(c); return; }
@@ -4728,7 +5264,7 @@ final class NowPlaying extends FrameLayout {
                 double phase = (now - waveT0) / 1000.0 * 2.7;
                 int[] cols = {Ui.alpha(light, 112 / 255f), Ui.alpha(0xFFFFFFFF, 144 / 255f), Ui.alpha(acc, 144 / 255f)};
                 for (int layer = 0; layer < 3; layer++) {
-                    float amp = Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK;
+                    float amp = Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK * (1f - 0.7f * flat);
                     waveShape(wavePath, pad, len, y, amp, phase, layer);
                     p.setColor(cols[layer]);
                     c.drawPath(wavePath, p);

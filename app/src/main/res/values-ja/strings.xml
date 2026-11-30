@@ -454,4 +454,5 @@
     <string name="np_type_album">アルバム</string>
     <string name="np_type_single">シングル</string>
     <string name="np_type_compilation">コンピレーション</string>
+    <string name="a11y_queue_handle">キュー。上にドラッグで開き、下にドラッグで閉じる</string>
 </resources>

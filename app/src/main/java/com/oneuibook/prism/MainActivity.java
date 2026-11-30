@@ -992,8 +992,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override public void onBackPressed() {
         if (aod != null && aod.isOpen()) { aod.close(); return; }
         if (GlassMenu.dismissAny(root)) return;
-        // (a cover turned over to its album turns back first)
-        if (np.isOpen() && np.flipBack()) return;
+        // (an open queue sheet goes down first, a cover turned over to its album turns back first)
+        if (np.isOpen() && np.backStep()) return;
         if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f) { np.close(); return; }
         if (searching) { onExitSearch(); return; }
         if (tabs[tab].pop()) return;

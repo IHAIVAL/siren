@@ -454,4 +454,5 @@
     <string name="np_type_album">Album</string>
     <string name="np_type_single">Single</string>
     <string name="np_type_compilation">Compilation</string>
+    <string name="a11y_queue_handle">Queue. Drag up to open, down to close</string>
 </resources>
