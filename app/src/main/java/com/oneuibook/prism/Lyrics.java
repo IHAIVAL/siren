@@ -577,24 +577,21 @@ final class Lyrics {
         try {
             String kw = (artist + " " + clean).trim();
             if (kw.isEmpty()) return null;
-            JSONObject s = getObj("https://music.163.com/api/search/get/web?s=" + Spotify.enc(kw) + "&type=1&limit=10", 5500);
-            if (s == null) return null;
-            JSONObject res = s.optJSONObject("result");
-            JSONArray songs = res == null ? null : res.optJSONArray("songs");
-            if (songs == null || songs.length() == 0) return null;
+            // L1-A3: the web search sometimes answers with an encrypted result; LyricsSearch falls back to cloudsearch
+            List<LyricsCandidate> songs = LyricsSearch.netEaseSongs(kw);
+            if (songs.isEmpty()) return null;
             long bestId = -1, bestScore = Long.MAX_VALUE;
             String nTitle = norm(clean);
-            for (int i = 0; i < songs.length(); i++) {
-                JSONObject item = songs.optJSONObject(i);
-                if (item == null) continue;
-                String cname = item.optString("name", "");
+            for (int i = 0; i < songs.size(); i++) {
+                LyricsCandidate item = songs.get(i);
+                String cname = item.title;
                 if (isVersionMismatch(origTitle, cname)) continue;
-                long d = item.optLong("duration", 0);
+                long d = item.durationMs;
                 long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
                 if (durMs > 0 && d > 0 && diff > 4500) continue;
                 long score = diff + i * 150L;
                 if (!nTitle.isEmpty() && !norm(cleanTitle(cname)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(cname)))) score += 3000;
-                if (score < bestScore) { bestScore = score; bestId = item.optLong("id", -1); }
+                if (score < bestScore) { bestScore = score; bestId = Long.parseLong(item.id); }
             }
             if (bestId <= 0) return null;
             return netEaseLyrics(bestId, wantKoSub);
