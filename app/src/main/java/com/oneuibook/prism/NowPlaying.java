@@ -965,7 +965,8 @@ final class NowPlaying extends FrameLayout {
         float[] side = sideFeather(sw, feather);
         int[] kp = new int[sw * kh];
         for (int j = 0; j < kh; j++) {
-            float u = Ui.clamp(((j + 0.5f) / kh - 0.5f) * 2f, 0f, 1f);
+            // (fading into the far part over its last three quarters: a long, gentle hand-over)
+            float u = Ui.clamp(((j + 0.5f) / kh - 0.25f) / 0.75f, 0f, 1f);
             float al = 1f - u * u * (3f - 2f * u);
             float dim = mirrorDim((j + 0.5f) * rowsPerPx / wholeRows);
             for (int x = 0; x < sw; x++) {
@@ -1615,7 +1616,8 @@ final class NowPlaying extends FrameLayout {
         stageH = H;
         cardW = Math.min(half - side * 2, Ui.dpf(420));
         cardX = side;
-        float b = audioBadge.hasText() ? Ui.dpf(28) : 0f;
+        // (the quality badge's row; without it still room enough that the progress bar's view clears the artist line)
+        float b = audioBadge.hasText() ? Ui.dpf(28) : Ui.dpf(18);
         float g = Ui.dpf(10);   // One UI: the round play button needs more room under the output chip
         // (U1 6.5: always the whole card, song info and every control)
         float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
