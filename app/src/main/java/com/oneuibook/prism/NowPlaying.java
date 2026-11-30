@@ -105,7 +105,7 @@ final class NowPlaying extends FrameLayout {
     private final VolumeBar vol;
     /**
      * Portrait phone player: the cover fills the top edge to edge, the "playing from" strip ({@link #actionPill} as a
-     * sheet) sits at the bottom. Not on its side, in the side panel or wide.
+     * sheet) sits at the bottom. Also the tablet side panel, at the panel's width. Not on its side or wide.
      */
     boolean fullBleed;
     /** Bottom strip of {@link #fullBleed}: the playing context (thumbnail, "Playing from", its name and song count) and add. */
@@ -570,7 +570,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * The moving background needs redrawing (~15 fps): not behind the full-bleed phone cover on its cover page (the cover
+     * The moving background needs redrawing (~15 fps): not behind the full-bleed phone / side panel cover on its cover page (the cover
      * and its reflection fill it; the lyrics and queue pages show the background and keep it moving), and not in stage 3
      * at rest (its background is a flat colour). Otherwise its clock stands still ({@link #bgClockMs()}).
      */
@@ -901,11 +901,12 @@ final class NowPlaying extends FrameLayout {
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
-        // (the side panel is narrower than the two-pane threshold anyway: it always gets the one-column layout)
+        // (the side panel is narrower than the two-pane threshold anyway: it always gets the portrait phone layout)
         wide = !side && ScreenClass.twoPanePlayer(W, H);
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
-        fullBleed = !wide && !land && !side;
+        // portrait phone-sized windows and the tablet side panel (at the panel's width)
+        fullBleed = !wide && !land;
         // shuffle / repeat leave the action pill in the two-pane layout: drop their pill highlights (else a stray ring stays)
         if (wasWide != wide) post(() -> { syncActionButtons(false); keepPanelAcrossLayouts(); });
         if (wasBleed != fullBleed) {
@@ -920,27 +921,7 @@ final class NowPlaying extends FrameLayout {
             wideSlots(W, H, top);
             return;
         }
-        if (land) {
-            landSlots(W, H, top);
-            return;
-        }
-        float side = Ui.dpf(28);
-        // (the side panel until it gets the full-bleed layout) keep >= 36dp clearance above navInset
-        bottomY = H - Ui.navInset - Ui.dpf(Ui.cover() ? 36 : 38);
-        // G style: generous breathing room between cover, output chip, title/artist, wave, controls, and volume
-        float s1 = Ui.dpf(Ui.cover() ? 22 : 28);
-        float size = Math.min(W - s1 * 2, H * (Ui.cover() ? 0.385f : 0.37f));
-        float topPad = top + Ui.dpf(Ui.cover() ? 26 : 42);
-        artBig.set((W - size) / 2f, topPad, (W + size) / 2f, topPad + size);
-        float sm = Ui.dpf(64);
-        artSmall.set(side, top + Ui.dpf(42), side + sm, top + Ui.dpf(42) + sm);
-        float devY = artBig.bottom + Ui.dpf(Ui.cover() ? 22 : 30);
-        titleBigY = devY + Ui.dpf(Ui.cover() ? 28 : 40);
-        titleSmallY = artSmall.centerY() - Ui.dpf(23);
-        seekY = titleBigY + Ui.dpf(Ui.cover() ? 82 : 98);
-        timesY = seekY + Ui.dpf(Ui.cover() ? 20 : 24);
-        ctrlY = Math.max(timesY + Ui.dpf(Ui.cover() ? 48 : 58), (timesY + bottomY) / 2f - Ui.dpf(Ui.cover() ? 14 : 20));
-        panelRect.set(0, artSmall.bottom + Ui.dpf(20), W, seekY - Ui.dpf(26));
+        landSlots(W, H, top);
     }
 
     /**
@@ -1140,13 +1121,12 @@ final class NowPlaying extends FrameLayout {
             aodBtn.setVisibility(VISIBLE);
             // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
             expandBtn.setVisibility(side ? VISIBLE : GONE);
-            place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset);
+            place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{modeSide, modeFull, modeInfo, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             if (!wide) infoCard.setVisibility(GONE);
             if (wide) { layoutWide(W); applyMode(); return; }
             if (land) { layoutLand(); applyMode(); return; }
-            if (fb) { layoutBleed(W, H); applyMode(); return; }
-            layoutOneUi(W);
+            layoutBleed(W, H);
             applyMode();
         }
 
@@ -1198,55 +1178,6 @@ final class NowPlaying extends FrameLayout {
             // (on the lyrics page they move down above the progress bar: applyMode)
             place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
-            place(panelHost, 0, (int) panelRect.top);
-        }
-
-        /** Volume bar between the controls and the bottom row, if there is room for it. */
-        private void placeVolume(int x, int minTop, int bottomRowTop) {
-            int h = vol.getMeasuredHeight();
-            int y = Math.max(minTop, (minTop + bottomRowTop - h) / 2);
-            boolean fits = y + h <= bottomRowTop - Ui.dp(4);
-            vol.setVisibility(fits ? VISIBLE : INVISIBLE);
-            place(vol, x, y);
-        }
-
-        /** One UI 9.x (G style) media player: cover → device chip + AOD/star/more row → centred marquee title/artist → wave → controls → volume. */
-        private void layoutOneUi(int W) {
-            int side = Ui.dp(28);
-            place(handle, (W - handle.getMeasuredWidth()) / 2, Ui.statusInset + Ui.dp(Ui.cover() ? 7 : 14));
-            // output-device pill on left, AOD / like / more on right
-            int devY = (int) (artBig.bottom + Ui.dpf(Ui.cover() ? 20 : 26));
-            place(chip, side, devY - chip.getMeasuredHeight() / 2);
-            int rightX = W - side;
-            place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
-            rightX -= more.getMeasuredWidth() + Ui.dp(2);
-            if (!Player.local()) {
-                place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-                rightX -= star.getMeasuredWidth() + Ui.dp(2);
-            } else {
-                place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-            }
-            place(aodBtn, rightX - aodBtn.getMeasuredWidth(), devY - aodBtn.getMeasuredHeight() / 2);
-            // centred full-width title & artist (with marquee auto-scroll for long strings)
-            place(title, side, (int) titleBigY);
-            place(artist, side, (int) titleBigY + Ui.dp(32));
-            place(seek, side - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
-            place(elapsed, side, (int) timesY);
-            place(remain, W - side - remain.getMeasuredWidth(), (int) timesY);
-            place(audioBadge, (W - audioBadge.getMeasuredWidth()) / 2, (int) timesY - Ui.dp(3));
-            int cy = (int) ctrlY, mid = W / 2;
-            int step = Math.min(Ui.dp(86), (W - side * 2) / 4);
-            place(shuffleBtn, side - Ui.dp(4), cy - shuffleBtn.getMeasuredHeight() / 2);
-            place(prev, mid - step - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
-            place(play, mid - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
-            place(next, mid + step - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
-            place(repeatBtn, W - side - repeatBtn.getMeasuredWidth() + Ui.dp(4), cy - repeatBtn.getMeasuredHeight() / 2);
-            actionPill.setVisibility(GONE);
-            int btnS = lyricsBtn.getMeasuredHeight();
-            int by = (int) bottomY - btnS / 2;
-            place(lyricsBtn, side - Ui.dp(4), by);
-            place(queueBtn, W - side - queueBtn.getMeasuredWidth() + Ui.dp(4), by);
-            placeVolume(side, cy + play.getMeasuredHeight() / 2 + Ui.dp(10), by);
             place(panelHost, 0, (int) panelRect.top);
         }
 
@@ -3103,6 +3034,10 @@ final class NowPlaying extends FrameLayout {
     private boolean startPaging(MotionEvent e, float dx, float dy) {
         if (paging) return true;
         if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || stripFlung) return false;
+        // (content-relative: the side panel sits at the right of the window) not from the bevel beside the pages, or
+        // the system back zone at the right edge
+        float cx = downX - content.getLeft();
+        if (cx < Ui.dpf(16) || cx > content.getWidth() - Ui.dpf(24)) return false;
         boolean inPager = panel == 0 ? downY < dotsY0 + Ui.dpf(12) + content.getTop() : downY < panelRect.bottom + content.getTop();
         if (!inPager || Math.abs(dx) <= slop * 1.5f || Math.abs(dx) <= Math.abs(dy) * 1.3f) return false;
         // the cover page is the first page: a swipe to the right there has nowhere to go

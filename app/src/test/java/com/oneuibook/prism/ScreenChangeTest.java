@@ -549,8 +549,8 @@ public class ScreenChangeTest {
             assertTrue("unfolded again: page beside it", rightEdgeInWindow(a.currentPage()) <= playerLeft(a));
             assertTrue("unfolded again: tabs shown beside it", a.dock.getVisibility() == View.VISIBLE);
 
-            // side panel with the queue inside it
-            ((View) field(a.np, "queueBtn")).performClick(); idle(900);
+            // side panel with the queue inside it (round 2: the side panel's strip opens the queue; queueBtn is not shown there)
+            ((View) field(a.np, "fromName")).performClick(); idle(900);
             assertEquals("queue in the side panel", 2, panel(a));
             assertPanelShown("side panel", a);
             resize(c, FOLDED_SIZE);
@@ -1588,7 +1588,8 @@ public class ScreenChangeTest {
             playFirstSong(b);
             b.onMini(); idle(1000);
             assertTrue("side panel", b.np.isSide());
-            assertTrue("side panel: moving background", animatesBackground(b));
+            // (round 2, user item C: the side panel uses the new layout, so its background is held still on the cover page)
+            assertTrue("side panel: background held still on the cover page", !animatesBackground(b));
             b.np.expand(); idle(1000);
             assertTrue("stage 2", b.np.wide && panel(b) == 0);
             assertTrue("stage 2: moving background", animatesBackground(b));
@@ -2903,7 +2904,7 @@ public class ScreenChangeTest {
     }
 
     /**
-     * What the redesign leaves alone: the side panel, the phone on its side. (Round 2: the One UI phone player uses the
+     * What the redesign leaves alone: the phone on its side. (Round 2: the side panel uses the new layout too; the One UI phone player uses the
      * full-bleed layout with its own buttons on the title row.) A style switch on the lyrics page keeps the lyrics; AOD over the new phone player
      * hides the cover and its reflection.
      */
@@ -2954,10 +2955,12 @@ public class ScreenChangeTest {
             playFirstSong(b);
             b.onMini(); idle(1000);
             assertTrue("side panel", b.np.isSide());
-            assertTrue("side panel: not the full-bleed layout", !(boolean) field(b.np, "fullBleed"));
+            // (round 2, user item C: the side panel gets the new layout, with the strip's add / lyrics / output)
+            assertTrue("side panel: the full-bleed layout", (boolean) field(b.np, "fullBleed"));
             int pl = playerLeft(b), W = b.root.getWidth();
             assertEquals("side panel: cover centred in the panel", pl + (W - pl) / 2f, artBig(b).centerX(), Ui.dpf(4));
-            assertTrue("side panel: shuffle and queue in the pill", shown(b, "shuffleBtn") && shown(b, "queueBtn"));
+            assertTrue("side panel: add, lyrics and output on the strip", shown(b, "addBtn") && shown(b, "lyricsBtn") && shown(b, "outBtn"));
+            assertTrue("side panel: shuffle and queue not shown", !shown(b, "shuffleBtn") && !shown(b, "queueBtn"));
             shot(b, "redesign_side_panel_unchanged_707");
         } finally {
             t.pause().stop().destroy();
@@ -3019,6 +3022,110 @@ public class ScreenChangeTest {
                 shot(a, "round2_settings_appearance_" + lang);
             } finally {
                 MainActivity.prefs(app).edit().remove("player_style").remove("keep_expanded").commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /** Round 2 tests: the system bars of a real phone / tablet (Robolectric has none): status bar 32dp, gesture bar 24dp. */
+    static void bars(MainActivity a) {
+        Ui.statusInset = Ui.dp(32); Ui.navInset = Ui.dp(24);
+        a.np.requestLayout();
+        ((View) a.np.getParent()).requestLayout();
+        idle(300);
+    }
+
+    /**
+     * Round 2, user item C: the tablet side panel (stage 1) gets the new layout of the phone player at the panel's width:
+     * the cover edge to edge in the panel (with its reflection), the page dots, the live lyric line and the "playing from"
+     * strip, all inside the panel; the page beside it keeps its touches. Swiping in the panel turns to the lyrics; a drag
+     * that starts beside it does not. Expanding gives the centred stage 2 as before, the side panel comes back the same,
+     * and folding / unfolding swaps between the phone and side layouts with the same pane.
+     */
+    @Test public void sidePanelUsesTheNewLayout() throws Exception {
+        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+                a.np.reflectionChanged();
+                bars(a);
+                a.onTab(2, false); idle(500);
+                Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+                a.push(new Pages.LocalListPage(a, album)); idle(900);
+                Page list = a.currentPage();
+                seedBitmap(LocalMusic.songs.get(0), banded(640, 0xFFB0207F, 0xFF16C60C));
+                playFirstSong(a);
+                a.onMini(); idle(1000);
+                bars(a);
+                drawFrame(a);
+                int W = a.root.getWidth(), pl = playerLeft(a), panelW = W - pl;
+                assertTrue(n + ": side panel", a.np.isOpen() && a.np.isSide() && !a.np.wide);
+                assertEquals(n + ": panel width", NowPlaying.panelWidth(W), panelW);
+                assertTrue(n + ": the side panel uses the new layout", (boolean) field(a.np, "fullBleed"));
+                android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+                assertTrue(n + ": cover slot inside the panel (content coordinates) " + slot, slot.left >= 0 && slot.right <= panelW + 0.5f && slot.width() > panelW * 0.6f);
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                assertTrue(n + ": cover drawn in the panel (window) " + art + " left of panel " + pl, art.left >= pl - 0.5f && art.right <= W + 0.5f);
+                for (String f : new String[]{"actionPill", "dots", "nowLine", "fromName", "addBtn", "lyricsBtn", "outBtn", "play"}) {
+                    View v = (View) field(a.np, f);
+                    if (f.equals("nowLine")) { int l = leftEdgeInWindow(v); assertTrue(n + ": " + f + " inside the panel", l >= pl && l + v.getWidth() <= W); continue; }
+                    assertTrue(n + ": " + f + " shown", v.isShown());
+                    int l = leftEdgeInWindow(v);
+                    assertTrue(n + ": " + f + " inside the panel (" + l + ".." + (l + v.getWidth()) + " in " + pl + ".." + W + ")",
+                            l >= pl - 1 && l + v.getWidth() <= W + 2);
+                }
+                for (String f : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(n + ": " + f + " not on the side panel", !shown(a, f));
+                assertTrue(n + ": page beside the panel", rightEdgeInWindow(list) <= pl);
+                assertTrue(n + ": reflection shown", (float) field(a.np, "reflA") > 0.99f);
+                View expand = (View) field(a.np, "expandBtn");
+                assertTrue(n + ": expand at the top right, over the cover", expand.isShown() && leftEdgeInWindow(expand) > pl + panelW / 2
+                        && expand.getTop() >= Ui.statusInset);
+                shot(a, "round2_side_panel_" + n);
+
+                // a swipe in the panel turns to the lyrics; back again
+                float cy = art.centerY();
+                drag(a, pl + panelW * 0.8f, cy, pl + panelW * 0.2f, cy, 160);
+                assertEquals(n + ": swipe in the panel: lyrics", 1, panel(a));
+                android.graphics.RectF pane = (android.graphics.RectF) field(a.np, "panelRect");
+                drag(a, pl + panelW * 0.2f, pane.centerY(), pl + panelW * 0.8f, pane.centerY(), 160);
+                assertEquals(n + ": swipe back: the cover", 0, panel(a));
+                // a sideways drag that starts beside the panel is the page's, not the player's
+                drag(a, pl - Ui.dp(20), cy, pl - Ui.dp(200), cy, 160);
+                assertEquals(n + ": a drag beside the panel does not turn the page", 0, panel(a));
+                assertEquals(n + ": cover page", 0f, mode(a), 0.001f);
+                int before = list.scroll.getScrollY();
+                dragUp(a, (leftEdgeInWindow(list) + pl) / 2f);
+                assertTrue(n + ": the page beside the panel scrolls", list.scroll.getScrollY() > before);
+                assertTrue(n + ": still the side panel", a.np.isOpen() && a.np.isSide());
+
+                // stage 2 as before, and back
+                expand.performClick(); idle(1000);
+                assertTrue(n + ": stage 2", a.np.wide && !a.np.isSide() && panel(a) == 0);
+                assertTrue(n + ": stage 2 is not the new layout", !(boolean) field(a.np, "fullBleed"));
+                assertEquals(n + ": stage 2 cover centred", W / 2f, artBig(a).centerX(), Ui.dpf(4));
+                ((View) field(a.np, "modeSide")).performClick(); idle(1000);
+                bars(a);
+                assertTrue(n + ": side panel again", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                assertEquals(n + ": same panel width", NowPlaying.panelWidth(W), W - playerLeft(a));
+
+                // fold / unfold with the lyrics page open
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": lyrics", 1, panel(a));
+                resize(c, FOLDED_SIZE);
+                bars(a);
+                assertTrue(n + ": folded: phone layout", a.np.isOpen() && !a.np.isSide() && (boolean) field(a.np, "fullBleed") && playerLeft(a) == 0);
+                assertEquals(n + ": folded: lyrics kept", 1, panel(a));
+                resize(c, UNFOLDED_SIZE);
+                bars(a);
+                assertTrue(n + ": unfolded: side layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                assertEquals(n + ": unfolded: lyrics kept", 1, panel(a));
+                assertTrue(n + ": reflection built a few times at most (" + field(a.np, "reflBuilds") + ")", (int) field(a.np, "reflBuilds") <= 3);
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").commit();
                 c.pause().stop().destroy();
             }
         }
