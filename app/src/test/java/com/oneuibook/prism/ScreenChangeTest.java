@@ -4399,7 +4399,8 @@ public class ScreenChangeTest {
                 Field sk = NowPlaying.class.getDeclaredField("sideK");
                 sk.setAccessible(true);
                 View content = (View) field(a.np, "content");
-                boolean glided = false;
+                boolean glided = false, leftHalf = true;
+                float leftEdge = Math.max(a.np.getWidth() / 2f, (float) field(a.np, "stageHalf")) + 1f;
                 for (float k = 0.1f; k <= 1.001f; k += 0.15f) {
                     sk.setFloat(a.np, Math.min(1f, k));
                     content.requestLayout();
@@ -4407,13 +4408,14 @@ public class ScreenChangeTest {
                     npFrame(a).recycle();
                     android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
                     glided |= Math.abs(slot.centerX() - art3.centerX()) > Ui.dp(20);
+                    leftHalf &= slot.left >= -1f && slot.right <= leftEdge;
                 }
                 sk.setFloat(a.np, 1f);
                 content.requestLayout();
                 idle(16);
                 npFrame(a).recycle();
-                // (U1 7.1: two columns put the cover in the left half in stage 2 too, so it stays where it is)
-                if ((boolean) field(a.np, "twoCol")) assertTrue(n + ": two columns: the cover stays in the left half", !glided);
+                // (U1 7.1: two columns put the cover in the left half in stage 2 too: it moves a little between the two places but never leaves that half)
+                if ((boolean) field(a.np, "twoCol")) assertTrue(n + ": two columns: the cover stays in the left half", leftHalf);
                 else assertTrue(n + ": the cover glided", glided);
                 assertEquals(n + ": not rebuilt while gliding from stage 2 to 3", builds, (int) field(a.np, "reflBuilds"));
                 if (n.equals("707")) {

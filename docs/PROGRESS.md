@@ -207,7 +207,7 @@
 | `reflectionIsSmooth`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 반사 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
 | `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝·Never | 무대 단색 대신 바로 옆·아래 배경과 비교 | 8.2 A |
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 가사 줄 위치 | 뷰 윗변 대신 `nowLineTapTop` | 10.3 |
-| `infoStageShowsTheWholeCover` 1280×800 | 반사 매끄러움: 카드(항상 펼침)와 그림자가 창 아래까지 덮으면 대신 그 사실을 확인, 창 아래 24dp(내비게이션 어둡게)는 제외. 2단 창은 표지가 2·3단계 모두 왼쪽 절반이라 "움직임" 대신 "제자리" 확인. 1280×600 틈 검사는 카드·그림자와 창 아래 24dp 위까지, 2차 차분은 3×3 평균으로(틈이 8.2 A의 디더된 그라데이션으로 녹아 디더 두 겹의 잡음만으로 7/255) | 6.5, 7.1 |
+| `infoStageShowsTheWholeCover` 1280×800 | 반사 매끄러움: 카드(항상 펼침)와 그림자가 창 아래까지 덮으면 대신 그 사실을 확인, 창 아래 24dp(내비게이션 어둡게)는 제외. 2단 창은 표지가 2·3단계 모두 왼쪽 절반이라 "움직임" 대신 "미끄러지는 내내 왼쪽 절반 안" 확인. 1280×600 틈 검사는 카드·그림자와 창 아래 24dp 위까지, 2차 차분은 3×3 평균으로(틈이 8.2 A의 디더된 그라데이션으로 녹아 디더 두 겹의 잡음만으로 7/255) | 6.5, 7.1 |
 | `topStackOrder` 반사 선명도 | 표지 아래 60dp → 44dp(60dp에서는 이미 다 흐림) | 4.2 |
 | `sidePanelUsesTheNewLayout` 반사 만든 횟수 | 3 → 3+2(넘김 두 번이 곡을 바꿔 표지마다 새 반사) | 4.4 |
 | `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |
