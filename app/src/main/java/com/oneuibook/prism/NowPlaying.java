@@ -104,6 +104,8 @@ final class NowPlaying extends FrameLayout {
     float stageShare = 0.5f;
     /** Stage 3's card is too narrow for shuffle and repeat beside the transport (they stay in the queue screen). */
     private boolean cardTight;
+    /** Least distance between the card's transport buttons' centres (prev and play clear of each other). */
+    private float cardMinStep;
     /**
      * U1 7.1: stage 2 in two columns (wide landscape tablet windows): the cover in the left half, and in a column centred
      * in the right half the lyric line, title, progress bar, times, transport, like / more, volume and, at the bottom,
@@ -1993,8 +1995,10 @@ final class NowPlaying extends FrameLayout {
             // (U1 6.5: a narrow card (the cover side at 40%) first takes smaller buttons, then leaves out shuffle and
             // repeat, which the queue screen has)
             boolean small = sw < Ui.dpf(44 * 4 + 40);
-            cardTight = k > 0.5f && sw < Ui.dpf(36 * 4 + 40);
             int btnS = Ui.dp(small ? 42 : 48), playS = Ui.dp(small ? 50 : 58);
+            // (the row needs prev and play apart: four such steps and an end button, or it drops shuffle and repeat)
+            cardMinStep = (btnS + playS) / 2f + Ui.dpf(4);
+            cardTight = k > 0.5f && sw < cardMinStep * 4 + Ui.dpf(small ? 36 : 40);
             exact(prev, btnS, btnS);
             exact(play, playS, playS);
             exact(next, btnS, btnS);
@@ -2225,7 +2229,8 @@ final class NowPlaying extends FrameLayout {
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
-            int step = (int) Math.min(Ui.dpf(84), Math.max(Ui.dpf(cardTight ? 44 : 36), (sw - prev.getMeasuredWidth()) / (cardTight ? 2f : 4f)));
+            float minStep = k > 0.5f ? cardMinStep : Ui.dpf(36);
+            int step = (int) Math.min(Math.max(Ui.dpf(84), minStep), Math.max(minStep, (sw - prev.getMeasuredWidth()) / (cardTight ? 2f : 4f)));
             for (View v : new View[]{shuffleBtn, repeatBtn}) {
                 int want = cardTight ? INVISIBLE : VISIBLE;
                 if (v.getVisibility() != want && v.getVisibility() != GONE) v.setVisibility(want);

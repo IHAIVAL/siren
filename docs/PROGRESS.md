@@ -1553,6 +1553,8 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 
 ## 결정 기록
 
+- 2026-11-30: PC 세션이 배포 서명 키 비밀번호 한 줄을 그 세션의 대화 기록에 찍음(저장소·APK·빌드 로그에는 없음). 사용자 결정: **M4 첫 배포 전에 새 키와 새 비밀번호로 교체**하고 Drive "Siren 서명 키"를 바꾼 뒤 인증서 SHA-256을 이 문서에서 고침. 옛 키로 서명한 APK는 공개하지 않음.
+
 - 2026-11-29: 업데이트 저장소 표기는 실제 이름 `IHAIVAL/Siren`(대소문자 무관). 검색 추천은 Google Suggest만 남김(YTM 자체 추천 제거). 금지어 검색의 가사 필터 테스트 1건은 예외로 둠(Claude 판단).
 
 - 2026-11-29: 클라우드 빌드용 개인 환경 `siren` 생성(사용자 승인).

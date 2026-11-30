@@ -2329,7 +2329,7 @@ public class ScreenChangeTest {
             assertTrue("right of the icon", name.getLeft() >= out.getRight() - 1);
             assertTrue("inside the strip", name.getRight() <= ((View) field(a.np, "content")).getWidth() - Ui.dp(12));
             assertEquals("level with the icon", (out.getTop() + out.getBottom()) / 2f, (name.getTop() + name.getBottom()) / 2f, Ui.dpf(2));
-            for (String f : new String[]{"addBtn", "lyricsBtn", "fromName"}) {
+            for (String f : new String[]{"addBtn", "queueBtn", "fromName"}) {
                 assertTrue("the name clear of " + f, !android.graphics.RectF.intersects(boxOf(name), boxOf((View) field(a.np, f))));
             }
             int col = name.getCurrentTextColor();
@@ -2437,7 +2437,7 @@ public class ScreenChangeTest {
             boxes.add(r);
         }
         View pill = (View) field(a.np, "actionPill");
-        for (String f : new String[]{"lyricsBtn", "outBtn", "addBtn"}) {
+        for (String f : new String[]{"queueBtn", "outBtn", "addBtn"}) {
             View b = (View) field(a.np, f);
             assertTrue(where + ": the strip lies behind " + f, pill.getTop() < b.getTop());
             assertTrue(where + ": " + f + " clear of the gesture bar (bottom " + b.getBottom() + ")", b.getBottom() <= H - Ui.navInset - Ui.dp(6));
@@ -2702,6 +2702,8 @@ public class ScreenChangeTest {
      * queue a sideways swipe does nothing; the lyrics still scroll; a swipe down still closes the player.
      */
     @Test public void swipeCoverChangesTheSong() throws Exception {
+        // (a swipe really plays the next song on the device player: give Robolectric's MediaPlayer a song to know)
+        org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(ds -> new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(200_000, 0));
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
@@ -3100,7 +3102,7 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Swiping back from the lyrics page to the cover shows the line being sung now as it fades in, not the one from when
+     * Going back from the lyrics page to the cover shows the line being sung now as it fades in, not the one from when
      * the cover page was left.
      */
     @Test public void currentLyricLineIsCurrentWhenSwipingBack() throws Exception {
@@ -3118,19 +3120,15 @@ public class ScreenChangeTest {
             assertEquals(1, panel(a));
             Player.progress = 11_000; Player.stamp = android.os.SystemClock.elapsedRealtime();
             idle(600);
-            int W = a.np.getWidth();
-            float y = ((android.graphics.RectF) field(a.np, "panelRect")).centerY();
-            long t = android.os.SystemClock.uptimeMillis();
-            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.2f, y, 0));
-            for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 20, android.view.MotionEvent.ACTION_MOVE, W * (0.2f + 0.06f * i), y, 0));
-            idle(48);
+            // (U1 4.4 / 3.6: back, not a swipe, leaves the lyrics; caught part way through)
+            a.onBackPressed();
+            for (int i = 0; i < 60 && mode(a) >= 0.45f; i++) idle(16);
             assertTrue("most of the way back (" + mode(a) + ")", mode(a) < 0.45f && mode(a) > 0.05f);
             View line = (View) field(a.np, "nowLine");
             Field tf = line.getClass().getDeclaredField("text");
             tf.setAccessible(true);
             assertTrue("the line fades in", line.getVisibility() == View.VISIBLE);
-            assertEquals("the line sung now, while the finger brings the cover back", "Third line of the song", tf.get(line));
-            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 400, android.view.MotionEvent.ACTION_UP, W * 0.9f, y, 0));
+            assertEquals("the line sung now, while the cover comes back", "Third line of the song", tf.get(line));
             idle(900);
             assertEquals(0, panel(a));
             assertEquals("Third line of the song", nowLineText(a));
@@ -3374,6 +3372,8 @@ public class ScreenChangeTest {
                 int W = a.np.getWidth();
                 View card = (View) field(a.np, "infoCard");
                 for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "vol", "star"}) {
+                    // (likes are Spotify's: no star for device music)
+                    if (f.equals("star") && Player.local()) { assertTrue(n + ": no star for device music", !shown(a, f)); continue; }
                     assertTrue(n + ": " + f + " shown", shown(a, f));
                     assertTrue(n + ": " + f + " in the card", inside((View) field(a.np, f), card));
                 }
@@ -3607,7 +3607,8 @@ public class ScreenChangeTest {
             assertTrue("G phone: the full-bleed layout", (boolean) field(a.np, "fullBleed"));
             android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
             assertTrue("G phone: the cover from the top edge " + slot, slot.top == 0 && slot.left == 0);
-            assertTrue("G phone: shuffle and queue not on the screen", !shown(a, "shuffleBtn") && !shown(a, "queueBtn"));
+            // (U1 4.6: the strip's queue button replaces its lyrics button)
+            assertTrue("G phone: shuffle and lyrics not on the screen", !shown(a, "shuffleBtn") && !shown(a, "lyricsBtn"));
             assertTrue("G phone: reflection built", (int) field(a.np, "reflBuilds") > 0);
             View gt = (View) field(a.np, "title"), ga = (View) field(a.np, "artist");
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
@@ -3639,8 +3640,9 @@ public class ScreenChangeTest {
             assertTrue("side panel: the full-bleed layout", (boolean) field(b.np, "fullBleed"));
             int pl = playerLeft(b), W = b.root.getWidth();
             assertEquals("side panel: cover centred in the panel", pl + (W - pl) / 2f, artBig(b).centerX(), Ui.dpf(4));
-            assertTrue("side panel: add, lyrics and output on the strip", shown(b, "addBtn") && shown(b, "lyricsBtn") && shown(b, "outBtn"));
-            assertTrue("side panel: shuffle and queue not shown", !shown(b, "shuffleBtn") && !shown(b, "queueBtn"));
+            // (U1 4.6: the queue button where the lyrics button was)
+            assertTrue("side panel: add, queue and output on the strip", shown(b, "addBtn") && shown(b, "queueBtn") && shown(b, "outBtn"));
+            assertTrue("side panel: shuffle and lyrics not shown", !shown(b, "shuffleBtn") && !shown(b, "lyricsBtn"));
             shot(b, "redesign_side_panel_unchanged_707");
         } finally {
             t.pause().stop().destroy();
@@ -3757,7 +3759,7 @@ public class ScreenChangeTest {
                     assertTrue(n + ": " + f + " inside the panel (" + l + ".." + (l + v.getWidth()) + " in " + pl + ".." + W + ")",
                             l >= pl - 1 && l + v.getWidth() <= W + 2);
                 }
-                for (String f : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(n + ": " + f + " not on the side panel", !shown(a, f));
+                for (String f : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(n + ": " + f + " not on the side panel", !shown(a, f));
                 assertTrue(n + ": page beside the panel", rightEdgeInWindow(list) <= pl);
                 assertTrue(n + ": reflection shown", (float) field(a.np, "reflA") > 0.99f);
                 View expand = (View) field(a.np, "expandBtn");
@@ -4436,13 +4438,13 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed") && a.np.isSide() == n.startsWith("side"));
                 // (times are read from the clock: Robolectric's clock runs ahead of idle() while something animates)
                 long t0 = now();
-                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                ((View) field(a.np, "nowLine")).performClick(); idle(900);
                 assertEquals(n + ": lyrics page", 1, panel(a));
                 float vb0 = lyricsViewportBottom(a);
                 idleUntil(t0 + 4400);
                 assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
                 idleUntil(t0 + 6400);
-                for (String f : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName", "lyricsBtn"}) {
+                for (String f : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName", "queueBtn"}) {
                     View v = (View) field(a.np, f);
                     assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
                 }
@@ -6080,11 +6082,13 @@ public class ScreenChangeTest {
             }
             ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
             assertEquals(0, panel(a));
-            // with it down again the cover swipes to the lyrics
+            // with it down again the cover swipes to the next song (U1 4.4)
+            org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(ds -> new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(200_000, 0));
+            int before = LocalMusic.index;
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             drag(a, pl + W * 0.8f, art.centerY(), pl + W * 0.2f, art.centerY(), 160);
-            assertEquals("the page swipe works again", 1, panel(a));
-            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            idle(900);
+            assertEquals("the cover swipe works again", before + 1, LocalMusic.index);
             assertEquals(0, panel(a));
 
             // a sheet springing down, caught on its header and let go low: down, not stuck
@@ -6417,11 +6421,15 @@ public class ScreenChangeTest {
             int pl = playerLeft(a), panelW = ((View) field(a.np, "content")).getWidth();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             float cy = art.centerY();
+            // (U1 4.4: a swipe on the cover changes the song; one there and back leaves the swipe's state behind)
+            org.robolectric.shadows.ShadowMediaPlayer.setMediaInfoProvider(ds -> new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(200_000, 0));
+            queueThreeSongs(a);
             drag(a, pl + panelW * 0.8f, cy, pl + panelW * 0.2f, cy, 160);
-            assertEquals("swipe in the panel: lyrics", 1, panel(a));
-            android.graphics.RectF pane = (android.graphics.RectF) field(a.np, "panelRect");
-            drag(a, pl + panelW * 0.2f, pane.centerY(), pl + panelW * 0.8f, pane.centerY(), 160);
-            assertEquals("swipe back: the cover", 0, panel(a));
+            idle(900);
+            assertEquals("swipe in the panel: the next song", 2, LocalMusic.index);
+            drag(a, pl + panelW * 0.2f, cy, pl + panelW * 0.8f, cy, 160);
+            idle(900);
+            assertEquals("swipe back: the song before", 1, LocalMusic.index);
             // a long drag beside the panel: while it moves, the player's page does not follow it
             long t = now();
             float x0 = pl - Ui.dp(20);
