@@ -69,8 +69,8 @@
 - 완료 기준 테스트(`reflectionIsSharpAtTheEdgeAndBlursWithoutSteps`)는 5개 기준을 그대로 씁니다. 다른 점: 선명도를
   16줄(체크무늬 한 주기) 평균으로 잽니다. 한 줄씩 재면 흐림이 커질 때 체크무늬 줄 경계마다 값이 출렁여 기준 2가
   어느 구현으로도 맞지 않습니다. 계산 모의(numpy)로 기준 3의 최대 차이 0.15를 확인했습니다(곡선 1.75면 0.18).
-- PC 실행 뒤 조정(2026-12-01): 흐림 곡선을 `growth`로 바꿈. 가장자리 근처는 0.52·u²로 천천히, u=0.14 뒤에는
-  250·(u−0.14)³를 더해 빨리 깊어집니다(u: 흐림이 다 차는 곳까지의 비율, 페이드의 65% 지점 `blurReach`). 가까운
+- PC 실행 뒤 조정(2026-12-01): 흐림 곡선을 `growth`로 바꿈. 가장자리 근처는 0.47·u²로 천천히, u=0.15 뒤에는
+  300·(u−0.15)³를 더해 빨리 깊어집니다(u: 흐림이 다 차는 곳까지의 비율, 페이드의 65% 지점 `blurReach`). 가까운
   부분은 먼 부분 흐림이 자기 픽셀 4개(`NEAR_RADIUS`)를 넘는 곳까지, 뒤쪽 3/4에서 먼 부분으로 녹아듭니다. 옆 패널과
   가사·대기열 화면 절반은 1.6배 빨리 깊어집니다(`SIDE_BLUR_SPEED`). 위쪽 띠는 예전 곡선 그대로.
 
@@ -205,6 +205,9 @@
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 위쪽 띠, `infoStageShowsTheWholeCover` 반사 | 매끄러움 검사 구간을 `reflectionIsSmooth`와 같게(띠는 배경 쪽 40%, 반사는 중간부터) | 4.2 |
 | `coverFlipsToTheAlbum` 길게 누르기 | 10ms씩 기다림. 애니메이터가 누르는 동안 끝나 버리는 환경(Windows Robolectric)에서는 중간 단계를 `setCurrentFraction`으로 재현 | 4.5 |
 | `reflectionIsSmooth`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 반사 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
+| `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝 | 무대 단색 대신 바로 옆·아래 배경과 비교 | 8.2 A |
+| `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 가사 줄 위치 | 뷰 윗변 대신 `nowLineTapTop` | 10.3 |
+| `topStackOrder` 반사 선명도 | 표지 아래 60dp → 12dp(60dp에서는 이미 다 흐림) | 4.2 |
 | `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |
 
 ## M3 작업 현황 (2026-11-29~)

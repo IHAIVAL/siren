@@ -734,14 +734,15 @@ final class NowPlaying extends FrameLayout {
         float hold = mirrorHold(), mh = mirrorSlotH();
         int key = java.util.Arrays.hashCode(new int[]{Math.round(artBig.width()), Math.round(artBig.height()), Math.round(hold * 50f),
                 Math.round(mh), Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
-                Math.round(washH), Math.round(topBandH), gutters ? 1 : 0, side ? 1 : 0});
+                Math.round(washH), Math.round(topBandH), gutters ? 1 : 0});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         // (Bottom reflection off: a token mirror that is never drawn, as the band over the cover is built with it)
         float mh2 = Math.max(2f, mh);
         float aw = artBig.width(), ah = artBig.height(), wH = washH, bH = topBandH;
         boolean g = gutters;
         // (off the UI thread: the old one is drawn until it is ready, see build)
-        // (beside the pages, on a large screen: the blur deepens sooner, SIDE_BLUR_SPEED)
+        // (beside the pages, on a large screen: the blur deepens sooner, SIDE_BLUR_SPEED; not in the key: the side panel's
+        // slots differ from the phone's anyway)
         float speed = side ? SIDE_BLUR_SPEED : 1f;
         build(BUILD_REFL, src, key, () -> timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0, speed), r -> applyRefl((Mirror) r, src, key));
         return reflBmp;
@@ -943,9 +944,9 @@ final class NowPlaying extends FrameLayout {
     static float growth(float u) {
         u = Ui.clamp(u, 0f, 1f);
         float k = Math.max(0f, u - GROW_KNEE);
-        return Math.min(1f, 0.52f * u * u + 250f * k * k * k);
+        return Math.min(1f, 0.47f * u * u + 300f * k * k * k);
     }
-    static final float GROW_KNEE = 0.14f;
+    static final float GROW_KNEE = 0.15f;
     /**
      * How much sooner the blur deepens on a large screen (the side panel beside the pages, the lyrics/queue screen's half),
      * where the mirror is looked at beside other content rather than as the whole screen.

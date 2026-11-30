@@ -4228,7 +4228,8 @@ public class ScreenChangeTest {
             assertTrue("below the cover: its blue bottom mirrored (" + Integer.toHexString(under) + ")", blue(under) > red(under) + 40);
             View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play");
             int gx0 = prev.getRight() + Ui.dp(2), gx1 = play.getLeft() - Ui.dp(2);
-            int yUnder = (int) art.bottom + Ui.dp(60), yCtrl = (play.getTop() + play.getBottom()) / 2;
+            // (U1 4.2: sharp at the cover's edge, fully blurred well before the controls: right under it, 12dp down)
+            int yUnder = (int) art.bottom + Ui.dp(12), yCtrl = (play.getTop() + play.getBottom()) / 2;
             int cUnder = rowSpread(f, yUnder, gx0, gx1), cCtrl = rowSpread(f, yCtrl, gx0, gx1);
             assertTrue("the mirror is sharper right under the cover than by the controls (" + cUnder + " vs " + cCtrl + ")", cUnder >= 20 && cCtrl * 2 < cUnder);
             f.recycle();
@@ -4325,8 +4326,9 @@ public class ScreenChangeTest {
                     assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                     int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
                     assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
-                    int re = f.getPixel((int) half - 2, ry);
-                    assertTrue(n + ": the reflection melts into the stage colour at the right edge too (" + Integer.toHexString(re) + ")", near(re, stage, 40));
+                    // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)
+                    int re = f.getPixel((int) half - 2, ry), rb = f.getPixel((int) half + Ui.dp(12), ry);
+                    assertTrue(n + ": the reflection melts into the stage colour at the right edge too (" + Integer.toHexString(re) + " vs " + Integer.toHexString(rb) + ")", near(re, rb, 40));
                 } else {
                     // a landscape half: beside the cover a soft fill, no sharp pixels
                     int gx0 = (int) art.right + Ui.dp(4), gx1 = (int) half - Ui.dp(4);
@@ -6312,9 +6314,10 @@ public class ScreenChangeTest {
                     int px = f.getPixel(x, ys[i]);
                     assertTrue(n + ": the cover at " + ys[i] + " drawn whole (" + Integer.toHexString(px) + " vs " + Integer.toHexString(always[i]) + ")", near(px, always[i], 10));
                 }
-                int stage = (int) field(a.np, "stageColor");
-                int under = f.getPixel(x, (int) art.bottom + Ui.dp(24));
-                assertTrue(n + ": the stage colour under it (" + Integer.toHexString(under) + ")", near(under, stage, 12));
+                // (U1 8.2 A: the stage is a soft gradient now, not one colour: under the cover it carries on as it is a
+                // little further down, with no mirror of the cover)
+                int under = f.getPixel(x, (int) art.bottom + Ui.dp(24)), further = f.getPixel(x, (int) art.bottom + Ui.dp(48));
+                assertTrue(n + ": the stage colour under it (" + Integer.toHexString(under) + " vs " + Integer.toHexString(further) + ")", near(under, further, 12));
                 if (k[0].equals("never")) shot(a, "round2_fix_stage3_never_whole");
                 f.recycle();
             }
@@ -7012,7 +7015,9 @@ public class ScreenChangeTest {
                 View line = (View) field(a.np, "nowLine"), title = (View) field(a.np, "title");
                 android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig"), lb = boxOf(line);
                 assertTrue(n + ": the line inside the panel " + lb, lb.left >= 0 && lb.right <= W);
-                assertTrue(n + ": the line under the cover " + lb + " " + slot, lb.top >= slot.bottom - 1f);
+                // (U1 10.3: the view is three lines tall over the cover; its place is one line's tap area above its bottom)
+                float lineTop = (float) field(a.np, "nowLineTapTop");
+                assertTrue(n + ": the line under the cover " + lb + " from " + lineTop + " " + slot, lineTop >= slot.bottom - 1f);
                 assertTrue(n + ": the line over the title row " + lb, lb.bottom <= title.getTop());
                 android.graphics.Bitmap g = npFrame(a);
                 int ink = textEdges(g, X0 + (int) lb.left, (int) lb.top, X0 + (int) lb.right, (int) lb.bottom);
