@@ -1383,7 +1383,9 @@ final class NowPlaying extends FrameLayout {
         boolean c = Ui.cover();
         stripTop = H - Ui.navInset - Ui.dpf(64);
         bottomY = stripTop + Ui.dpf(32);
-        ctrlY = stripTop - Ui.dpf(c ? 52 : 68);
+        // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
+        // stays, and the cover makes room the way coverFit does, the top band first)
+        ctrlY = stripTop - Ui.dpf(c ? 52 : 68) - ctrlRaise();
         timesY = ctrlY - Ui.dpf(c ? 62 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
@@ -1448,14 +1450,36 @@ final class NowPlaying extends FrameLayout {
     /** Full-bleed slots: the cover is a whole square narrower than the window, with blurred gutters beside it. */
     boolean gutters;
 
+    /** Settings > Playback > Player screen > Controls position: "bottom" (default), "raised" or "raised_vol". */
+    String ctrlPos() {
+        String v = MainActivity.prefs(getContext()).getString("np_ctrl_pos", "bottom");
+        return "raised".equals(v) || "raised_vol".equals(v) ? v : "bottom";
+    }
+
+    /** Settings > Playback > Player screen > Seek bar: the G wave (default), or a flat line ("line"). */
+    boolean seekWave() { return !"line".equals(MainActivity.prefs(getContext()).getString("seek_style", "wave")); }
+
+    /** How far Raised lifts the full-bleed controls (0 at the bottom). */
+    private float ctrlRaise() { return "bottom".equals(ctrlPos()) ? 0f : Ui.dpf(72); }
+
+    /** Full-bleed with Raised, volume: the volume bar sits under the transport. */
+    private boolean bleedVolume() { return fullBleed && "raised_vol".equals(ctrlPos()); }
+
+    /** Settings changed the controls position or the seek bar: the open player follows at once. */
+    void playerOptionsChanged() {
+        syncBleedLook();
+        content.requestLayout();
+        invalidate();
+    }
+
     /** Title size, play button size and the like icon of the layout in use (full-bleed or not). */
     private void syncBleedLook() {
         boolean b = fullBleed;
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, b ? 24 : 22);
         play.sizeDp = b ? (Ui.cover() ? 30 : 34) : 32;
         play.invalidate();
-        // (G style keeps its wave)
-        seek.thin = false;   // (G: the wave; a flat line comes back as a choice with the player settings)
+        // the G wave, or the flat line (Settings > Seek bar), in every layout
+        seek.thin = !seekWave();
         seek.invalidate();
         star.set(likeIcon(), false);
         // the output name under the progress bar: a quiet label, no glass pill (the strip holds the output button)
@@ -1569,6 +1593,8 @@ final class NowPlaying extends FrameLayout {
             exact(prev, ns, ns);
             exact(next, ns, ns);
             exact(play, ps, ps);
+            // (Raised, volume: the volume bar under the transport)
+            exact(vol, W - side * 2, Ui.dp(32));
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(60), W / 2 - Ui.dp(64)), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             // the strip's surface is the whole sheet (sized once: it moves, it is never laid out again while it does):
             // from the sheet's top down past the window's bottom, where only its round top corners show; the list under
@@ -1631,7 +1657,9 @@ final class NowPlaying extends FrameLayout {
             for (View v : new View[]{fromArt, fromLabel, fromName, addBtn, outBtn}) v.setVisibility(fb ? VISIBLE : GONE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn, queueBtn}) v.setVisibility(fb ? GONE : VISIBLE);
-            if (fb) vol.setVisibility(GONE);
+            // (full-bleed: the volume bar only with Raised, volume; hidden by the lyrics page or the sheet, it stays hidden)
+            if (fb && !bleedVolume()) { vol.setVisibility(GONE); chromeHidden.remove(vol); sheetHidden.remove(vol); }
+            else if (fb && vol.getVisibility() == GONE) vol.setVisibility(VISIBLE);
             dots.setVisibility(fb ? dotsVisibility() : GONE);
             nowLine.sync();
             actionPill.sheet = fb;
@@ -1665,8 +1693,8 @@ final class NowPlaying extends FrameLayout {
             if (Player.local()) bx += star.getMeasuredWidth();
             place(aodBtn, bx - aodBtn.getMeasuredWidth(), ty + Ui.dp(11));
             place(audioBadge, side, (int) dotsY0 - audioBadge.getMeasuredHeight() / 2);
-            // (the thin line sits in the middle of its view, the G wave's line near the bottom of its taller view: both
-            // views start 12dp above seekY, so the times row follows right under either)
+            // (the bar's line, the wave's or the flat one, runs near the bottom of its view, which starts 12dp above seekY;
+            // the times row follows right under it)
             int seekTop = (int) seekY - Ui.dp(12);
             place(seek, side - Ui.dp(8), seekTop);
             int rowTop = seekTop + seek.getMeasuredHeight();   // the times row: right under the bar's touch area
@@ -1679,6 +1707,8 @@ final class NowPlaying extends FrameLayout {
             place(prev, W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
             place(next, W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
+            // (Raised, volume) the volume bar between the transport and the strip
+            place(vol, side, cy + Ui.dp(52));
             // the strip: a sheet from its top edge down past the window's bottom (only its round top corners show)
             actionPill.setVisibility(VISIBLE);
             place(actionPill, -1, (int) stripTop);
@@ -2427,6 +2457,8 @@ final class NowPlaying extends FrameLayout {
         handle.setAlpha(1f - sk);
         expandBtn.setAlpha(sa);
         sheetFade(expandBtn, sa);
+        // (Raised, volume: the volume bar under the transport has no place in the compact block either)
+        if (vol.getVisibility() != GONE && !GlassMenu.isSourceHidden(vol)) vol.setAlpha(chromeK * sa);
         sheetFade(vol, sa);
     }
 
@@ -2458,6 +2490,7 @@ final class NowPlaying extends FrameLayout {
         seek.setFlat(0f);
         handle.setAlpha(1f);
         expandBtn.setAlpha(1f);
+        if (!GlassMenu.isSourceHidden(vol)) vol.setAlpha(1f);
         for (View v : sheetHidden) v.setVisibility(VISIBLE);
         sheetHidden.clear();
     }
@@ -5140,7 +5173,10 @@ final class NowPlaying extends FrameLayout {
             thick.onUpdate = this::invalidate;
         }
 
-        /** A flat 3dp line, no thumb at rest; 6dp with a thumb while scrubbing (not used yet: the G wave is drawn). */
+        /**
+         * Settings > Seek bar > Line: a flat 3dp line, no thumb at rest; 6dp with a thumb while scrubbing (else the G wave).
+         * It runs where the wave's line runs, so the layouts are the same for both.
+         */
         boolean thin;
         /** 1 = in the compact player over the queue sheet: the waves keep low, under the title row. */
         private float flat;
@@ -5151,8 +5187,8 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
-        /** Where the bar's line runs, from the view's top (the wave's line sits near its bottom, the flat one mid-way). */
-        float lineY() { return thin ? getHeight() / 2f : Math.max(Ui.dpf(6), getHeight() - Ui.dpf(7)); }
+        /** Where the bar's line runs, from the view's top: near its bottom (the wave rises above it), for both bars. */
+        float lineY() { return Math.max(Ui.dpf(6), getHeight() - Ui.dpf(7)); }
 
         @Override protected void onDraw(Canvas c) {
             if (thin) { drawThin(c); return; }
@@ -5163,7 +5199,7 @@ final class NowPlaying extends FrameLayout {
             float k = thick.value;
             float pad = Ui.dpf(8);
             float h = Ui.lerp(Ui.dpf(3), Ui.dpf(6), k);
-            float cy = getHeight() / 2f;
+            float cy = lineY();
             r.set(pad, cy - h / 2, getWidth() - pad, cy + h / 2);
             p.setColor(0x3DFFFFFF);
             c.drawRoundRect(r, h / 2, h / 2, p);

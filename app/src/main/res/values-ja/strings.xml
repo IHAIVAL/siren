@@ -455,4 +455,14 @@
     <string name="np_type_single">シングル</string>
     <string name="np_type_compilation">コンピレーション</string>
     <string name="a11y_queue_handle">キュー。上にドラッグで開き、下にドラッグで閉じる</string>
+    <!-- player screen choices (round 2) -->
+    <string name="np_controls_position">コントロールの位置</string>
+    <string name="np_controls_position_sub">上げると高い位置に置かれ、下には音量を表示するか何も置きません</string>
+    <string name="np_controls_bottom">下</string>
+    <string name="np_controls_raised">上げる</string>
+    <string name="np_controls_raised_volume">上げる・音量</string>
+    <string name="np_seek_bar">シークバー</string>
+    <string name="np_seek_bar_sub">再生中は波形、またはフラットな線</string>
+    <string name="np_seek_wave">波形</string>
+    <string name="np_seek_line">ライン</string>
 </resources>

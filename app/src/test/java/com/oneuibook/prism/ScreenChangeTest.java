@@ -4456,4 +4456,207 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    // ---------------------------------------------------------------- round 2, part JK
+
+    /** The Playback settings page, scrolled so that {@code v} is near the top. */
+    static Page playbackSettings(MainActivity a) {
+        a.onTab(3, false); idle(500);
+        a.push(new Settings.PlaybackPage(a)); idle(900);
+        return a.currentPage();
+    }
+
+    static void scrollTo(Page p, View v) {
+        p.scroll.scrollTo(0, Math.max(0, topIn(v, p.content) - Ui.dp(120)));
+        idle(300);
+    }
+
+    /** The player screen card of the Playback settings page. */
+    static Widgets.Group playerScreenGroup(MainActivity a, Page page) {
+        TextView header = findText(page.content, a.getString(R.string.set_player_screen));
+        assertNotNull("player screen group", header);
+        return (Widgets.Group) header.getParent();
+    }
+
+    /** The choice cards in the block of the card that holds the setting titled {@code title}. */
+    static ViewGroup choiceCardsUnder(Widgets.Group g, TextView title) {
+        int i = rowIndex(g.card, title);
+        assertTrue("'" + title.getText() + "' is in the card", i >= 0);
+        return (ViewGroup) findByClass(g.card.getChildAt(i), "ChoiceCards");
+    }
+
+    /** The colour on the left edge of card {@code i}, half way down (its outline), drawn on its own. */
+    static int cardEdge(ViewGroup cards, int i) {
+        View card = cards.getChildAt(i);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(card.getWidth(), card.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(Ui.card());
+        card.draw(new android.graphics.Canvas(b));
+        int px = b.getPixel(Math.max(1, Ui.dp(1)), card.getHeight() / 2);
+        b.recycle();
+        return px;
+    }
+
+    static boolean thin(MainActivity a) throws Exception {
+        View seek = (View) field(a.np, "seek");
+        Field f = seek.getClass().getDeclaredField("thin");
+        f.setAccessible(true);
+        return f.getBoolean(seek);
+    }
+
+    static void pick(ViewGroup cards, int i) {
+        assertTrue("choice " + i + " is there", cards != null && cards.getChildCount() > i);
+        cards.getChildAt(i).performClick();
+        idle(600);
+    }
+
+    /**
+     * Round 2, user item J: Settings > Playback > Player screen has "Controls position" (Bottom / Raised / Raised, volume)
+     * and "Seek bar" (Wave / Line), each with a subtitle over choice cards with small pictures drawn in code, in English,
+     * Korean and Japanese, after the switches and before the reflection. The chosen card is outlined in the accent
+     * colour, the others are not. A pick is stored and the open player follows it at once (not opened again): Raised
+     * lifts the progress bar and the transport by 72dp, Raised, volume puts the volume bar between the transport and the
+     * strip, Line draws the flat line in every player layout (phone, side panel, stage 2, stage 3's card). The choices
+     * outlast the activity being re-created.
+     */
+    @Test public void playerChoiceCards() throws Exception {
+        for (String lang : new String[]{"en", "ko", "ja"}) {
+            ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
+            MainActivity a = c.get();
+            try {
+                MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+                playFirstSong(a);
+                Page page = playbackSettings(a);
+                Widgets.Group g = playerScreenGroup(a, page);
+                TextView posT = findText(g.card, a.getString(R.string.np_controls_position));
+                assertNotNull(lang + ": '" + a.getString(R.string.np_controls_position) + "' in the player screen card", posT);
+                assertNotNull(lang + ": its subtitle", findText(g.card, a.getString(R.string.np_controls_position_sub)));
+                TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar));
+                assertNotNull(lang + ": '" + a.getString(R.string.np_seek_bar) + "' in the player screen card", seekT);
+                assertNotNull(lang + ": its subtitle", findText(g.card, a.getString(R.string.np_seek_bar_sub)));
+                TextView total = findText(g.card, a.getString(R.string.show_total)), refl = findText(g.card, a.getString(R.string.reflection));
+                assertTrue(lang + ": after the switches, before the reflection", rowIndex(g.card, total) < rowIndex(g.card, posT)
+                        && rowIndex(g.card, posT) < rowIndex(g.card, seekT) && rowIndex(g.card, seekT) < rowIndex(g.card, refl));
+                ViewGroup pos = choiceCardsUnder(g, posT), sk = choiceCardsUnder(g, seekT);
+                assertNotNull(lang + ": controls position choice cards", pos);
+                assertNotNull(lang + ": seek bar choice cards", sk);
+                String[] pl = {a.getString(R.string.np_controls_bottom), a.getString(R.string.np_controls_raised), a.getString(R.string.np_controls_raised_volume)};
+                String[] sl = {a.getString(R.string.np_seek_wave), a.getString(R.string.np_seek_line)};
+                assertEquals(lang + ": three positions", 3, pos.getChildCount());
+                assertEquals(lang + ": two seek bars", 2, sk.getChildCount());
+                for (int i = 0; i < 3; i++) {
+                    assertNotNull(lang + ": card " + pl[i], findText(pos.getChildAt(i), pl[i]));
+                    assertEquals(lang + ": " + pl[i] + " chosen by default only for Bottom", i == 0, pos.getChildAt(i).isSelected());
+                    assertEquals(lang + ": TalkBack reads " + pl[i], pl[i], String.valueOf(pos.getChildAt(i).getContentDescription()));
+                    assertEquals(lang + ": a radio button for TalkBack", "android.widget.RadioButton", String.valueOf(pos.getChildAt(i).getAccessibilityClassName()));
+                }
+                for (int i = 0; i < 2; i++) {
+                    assertNotNull(lang + ": card " + sl[i], findText(sk.getChildAt(i), sl[i]));
+                    assertEquals(lang + ": " + sl[i] + " chosen by default only for Wave", i == 0, sk.getChildAt(i).isSelected());
+                }
+                for (int i = 0; i < 3; i++) {
+                    int e = cardEdge(pos, i);
+                    assertEquals(lang + ": " + pl[i] + " outlined in the accent colour only when chosen (" + Integer.toHexString(e) + ")",
+                            i == 0, near(e, Ui.ACCENT, 10));
+                }
+                for (int i = 0; i < 2; i++) assertEquals(lang + ": " + sl[i] + " outline", i == 0, near(cardEdge(sk, i), Ui.ACCENT, 10));
+                scrollTo(page, posT);
+                shot(a, "round2_settings_player_" + lang);
+
+                // picks reach the open player at once
+                a.np.open(); idle(1000);
+                NowPlaying np = a.np;
+                View seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play"), vol = (View) field(a.np, "vol"), pill = (View) field(a.np, "actionPill");
+                int seek0 = seek.getTop(), play0 = play.getTop();
+                assertTrue(lang + ": no volume bar at the bottom position", !vol.isShown());
+                pick(pos, 1);
+                assertEquals(lang + ": stored", "raised", MainActivity.prefs(a).getString("np_ctrl_pos", "bottom"));
+                assertTrue(lang + ": Raised chosen", pos.getChildAt(1).isSelected() && !pos.getChildAt(0).isSelected());
+                assertTrue(lang + ": Raised outlined now", near(cardEdge(pos, 1), Ui.ACCENT, 10) && !near(cardEdge(pos, 0), Ui.ACCENT, 10));
+                assertTrue(lang + ": the same open player", a.np == np && a.np.isOpen());
+                assertTrue(lang + ": Raised: the progress bar 60dp+ higher (" + seek0 + " -> " + seek.getTop() + ")", seek.getTop() <= seek0 - Ui.dp(60));
+                assertTrue(lang + ": Raised: the transport 60dp+ higher (" + play0 + " -> " + play.getTop() + ")", play.getTop() <= play0 - Ui.dp(60));
+                assertTrue(lang + ": Raised: nothing under the transport", !vol.isShown());
+                assertTrue(lang + ": the strip stays", pill.isShown());
+                pick(pos, 2);
+                assertEquals(lang + ": stored", "raised_vol", MainActivity.prefs(a).getString("np_ctrl_pos", "bottom"));
+                assertTrue(lang + ": Raised, volume: the volume bar shown", vol.isShown());
+                assertTrue(lang + ": the volume bar between the transport and the strip (" + play.getBottom() + " <= " + vol.getTop() + ".." + vol.getBottom()
+                        + " <= " + pill.getTop() + ")", vol.getTop() >= play.getBottom() && vol.getBottom() <= pill.getTop());
+                assertTrue(lang + ": Raised, volume: as high as Raised", play.getTop() <= play0 - Ui.dp(60));
+                if (lang.equals("en")) shot(a, "round2_player_raised_vol");
+                pick(pos, 0);
+                assertEquals(lang + ": Bottom: the progress bar back", seek0, seek.getTop());
+                assertEquals(lang + ": Bottom: the transport back", play0, play.getTop());
+                assertTrue(lang + ": Bottom: no volume bar", !vol.isShown());
+                assertTrue(lang + ": the phone: the wave by default", !thin(a));
+                pick(sk, 1);
+                assertEquals(lang + ": stored", "line", MainActivity.prefs(a).getString("seek_style", "wave"));
+                assertTrue(lang + ": the phone: the flat line", thin(a));
+                pick(sk, 0);
+                assertTrue(lang + ": the phone: the wave again", !thin(a));
+
+                if (lang.equals("en")) {
+                    // the choices outlast the activity being re-created
+                    pick(pos, 2);
+                    pick(sk, 1);
+                    a.np.close(); idle(800);
+                    c.recreate();
+                    idle(800);
+                    MainActivity b = c.get();
+                    if (!b.root.isAttachedToWindow()) c.visible();
+                    idle(800);
+                    assertNotSame("re-created", a, b);
+                    a = b;
+                    playFirstSong(a);
+                    a.np.open(); idle(1000);
+                    assertTrue("after re-creation: the volume bar under the transport", ((View) field(a.np, "vol")).isShown());
+                    assertTrue("after re-creation: the flat line", thin(a));
+                    a.np.close(); idle(800);
+                    Page p2 = playbackSettings(a);
+                    Widgets.Group g2 = playerScreenGroup(a, p2);
+                    ViewGroup pos2 = choiceCardsUnder(g2, findText(g2.card, a.getString(R.string.np_controls_position)));
+                    ViewGroup sk2 = choiceCardsUnder(g2, findText(g2.card, a.getString(R.string.np_seek_bar)));
+                    assertTrue("after re-creation: Raised, volume and Line chosen", pos2.getChildAt(2).isSelected() && sk2.getChildAt(1).isSelected());
+                }
+            } finally {
+                MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+                c.pause().stop().destroy();
+            }
+        }
+        // the tablet: the side panel beside the settings, then stage 2 and stage 3's card
+        ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
+        MainActivity a = t.get();
+        try {
+            MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+            playFirstSong(a);
+            Page page = playbackSettings(a);
+            Widgets.Group g = playerScreenGroup(a, page);
+            ViewGroup pos = choiceCardsUnder(g, findText(g.card, a.getString(R.string.np_controls_position)));
+            ViewGroup sk = choiceCardsUnder(g, findText(g.card, a.getString(R.string.np_seek_bar)));
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+            View seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
+            int seek0 = seek.getTop(), play0 = play.getTop();
+            assertTrue("side panel: the wave", !thin(a));
+            pick(sk, 1);
+            assertTrue("side panel: the flat line", thin(a));
+            pick(pos, 1);
+            assertTrue("side panel: Raised lifts the progress bar and the transport (" + seek0 + " -> " + seek.getTop() + ")",
+                    seek.getTop() <= seek0 - Ui.dp(60) && play.getTop() <= play0 - Ui.dp(60));
+            pick(pos, 0);
+            a.np.expand(); idle(1000);
+            assertTrue("stage 2", a.np.wide && panel(a) == 0);
+            assertTrue("stage 2: the flat line", thin(a));
+            ((View) field(a.np, "modeInfo")).performClick(); idle(1000);
+            assertTrue("stage 3", a.np.wide && panel(a) != 0);
+            tapCover(a);
+            assertTrue("stage 3: the card's progress bar shown", seek.isShown());
+            assertTrue("stage 3 card: the flat line", thin(a));
+            pick(sk, 0);
+            assertTrue("stage 3 card: the wave again, at once", !thin(a));
+        } finally {
+            MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+            t.pause().stop().destroy();
+        }
+    }
 }

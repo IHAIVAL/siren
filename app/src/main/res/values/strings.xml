@@ -455,4 +455,14 @@
     <string name="np_type_single">Single</string>
     <string name="np_type_compilation">Compilation</string>
     <string name="a11y_queue_handle">Queue. Drag up to open, down to close</string>
+    <!-- player screen choices (round 2) -->
+    <string name="np_controls_position">Controls position</string>
+    <string name="np_controls_position_sub">Raised sits them higher, with volume or nothing underneath</string>
+    <string name="np_controls_bottom">Bottom</string>
+    <string name="np_controls_raised">Raised</string>
+    <string name="np_controls_raised_volume">Raised, volume</string>
+    <string name="np_seek_bar">Seek bar</string>
+    <string name="np_seek_bar_sub">A wave while it plays, or a flat line</string>
+    <string name="np_seek_wave">Wave</string>
+    <string name="np_seek_line">Line</string>
 </resources>

@@ -502,6 +502,122 @@ final class Widgets {
         }
     }
 
+    /**
+     * Equal-width choice cards inside a settings card (e.g. where the player's controls sit): side by side, each a small
+     * card-coloured card with a picture drawn in code ({@link Preview}) over its label. The chosen one is outlined in the
+     * accent colour and its label is in the accent colour. TalkBack reads them as radio buttons.
+     */
+    static final class ChoiceCards extends LinearLayout {
+        /** Draws a choice's picture into {@code r} (the card's top, inset); {@code selected}: this card is the chosen one. */
+        interface Preview { void draw(Canvas c, RectF r, boolean selected, int accent); }
+
+        final List<ChoiceCard> cards = new ArrayList<>();
+        int selected;
+
+        ChoiceCards(Context c, String[] labels, Preview[] previews, int selected, java.util.function.IntConsumer onPick) {
+            this(c, labels, previews, selected, 72, onPick);
+        }
+
+        /** {@code previewDp}: the height of the cards' picture area (72dp for a wide, low picture). */
+        ChoiceCards(Context c, String[] labels, Preview[] previews, int selected, int previewDp, java.util.function.IntConsumer onPick) {
+            super(c);
+            setOrientation(HORIZONTAL);
+            setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(16));
+            for (int i = 0; i < labels.length; i++) {
+                ChoiceCard card = new ChoiceCard(c, labels[i], previews[i], previewDp);
+                final int idx = i;
+                card.setOnClickListener(v -> {
+                    if (idx == this.selected) return;
+                    setSelected(idx);
+                    onPick.accept(idx);
+                });
+                LayoutParams lp = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                if (i > 0) lp.leftMargin = Ui.dp(10);
+                addView(card, lp);
+                cards.add(card);
+            }
+            setSelected(selected);
+        }
+
+        /** Marks choice {@code i} as the chosen one (outline, label colour, checked state) and draws the cards again. */
+        void setSelected(int i) {
+            selected = i;
+            for (int k = 0; k < cards.size(); k++) cards.get(k).setOn(k == i);
+        }
+
+        @Override public CharSequence getAccessibilityClassName() { return android.widget.RadioGroup.class.getName(); }
+    }
+
+    /** One card of {@link ChoiceCards}: its picture on top, its label under it. */
+    static final class ChoiceCard extends LinearLayout {
+        final TextView label;
+        final View picture;
+        boolean on;
+        private final ChoiceCards.Preview preview;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF(), area = new RectF();
+
+        ChoiceCard(Context c, String text, ChoiceCards.Preview preview, int previewDp) {
+            super(c);
+            this.preview = preview;
+            setOrientation(VERTICAL);
+            setWillNotDraw(false);
+            setPadding(0, 0, 0, Ui.dp(12));
+            picture = new View(c) {
+                @Override protected void onDraw(Canvas cv) {
+                    float in = Ui.dpf(10);
+                    area.set(in, in, getWidth() - in, getHeight() - in);
+                    if (ChoiceCard.this.preview != null) ChoiceCard.this.preview.draw(cv, area, on, Ui.ACCENT);
+                }
+            };
+            picture.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(picture, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(previewDp)));
+            label = Ui.text(c, text, 13, Ui.medium, Ui.text2());
+            label.setSingleLine(false);
+            label.setMaxLines(2);
+            label.setGravity(Gravity.CENTER);
+            label.setPadding(Ui.dp(6), 0, Ui.dp(6), 0);
+            label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            addView(label, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            setContentDescription(text);
+            setFocusable(true);
+            Ui.press(this, 0.96f);
+        }
+
+        void setOn(boolean on) {
+            this.on = on;
+            setSelected(on);
+            label.setTextColor(on ? Ui.ACCENT : Ui.text2());
+            label.setTypeface(on ? Ui.semibold : Ui.medium);
+            invalidate();
+            picture.invalidate();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            // a card-coloured card with a hairline edge; the chosen one outlined in the accent colour (drawn here, so it
+            // follows an accent change)
+            float sw = on ? Ui.dpf(2) : Math.max(1f, Ui.dpf(1));
+            float rad = Ui.dpf(18);
+            box.set(sw / 2f, sw / 2f, getWidth() - sw / 2f, getHeight() - sw / 2f);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.card());
+            c.drawRoundRect(box, rad, rad, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(sw);
+            p.setColor(on ? Ui.ACCENT : (Ui.dark ? 0x26FFFFFF : 0x1A000000));
+            c.drawRoundRect(box, rad, rad, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+
+        @Override public CharSequence getAccessibilityClassName() { return android.widget.RadioButton.class.getName(); }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setCheckable(true);
+            info.setChecked(on);
+        }
+    }
+
     /** Grouped (inset) list section like the settings screen. */
     static final class Group extends LinearLayout {
         final LinearLayout card;

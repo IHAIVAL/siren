@@ -441,26 +441,224 @@ final class Settings {
         }
     }
 
+    /**
+     * Small pictures of the player for the player screen's choice cards ({@link Widgets.ChoiceCards}), drawn with plain
+     * shapes in the text colour (both themes); the part a choice is about takes the accent colour when it is chosen.
+     */
+    static final class PlayerPictures {
+        private PlayerPictures() {}
+        private static final android.graphics.Paint P = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private static final android.graphics.Path PATH = new android.graphics.Path();
+        private static final android.graphics.RectF R = new android.graphics.RectF();
+
+        /**
+         * The phone player, as tall as {@code r}: the cover at the top with its reflection fading under it, title and
+         * artist, the progress bar, the round prev / play / next, the strip at the bottom. {@code pos} 1 and 2 (raised)
+         * lift the title, bar and transport (the cover gets smaller, between soft gutters, as in the player); 2 adds the
+         * volume bar under the transport. {@code accent} (0: not chosen) colours the transport.
+         */
+        static void player(android.graphics.Canvas c, android.graphics.RectF r, int pos, int accent) {
+            android.graphics.Paint p = P;
+            int fg = Ui.text();
+            float h = r.height(), w = Math.min(r.width(), h * 0.56f);
+            float l = r.centerX() - w / 2f, t = r.top, rt = l + w, b = r.bottom, cx = r.centerX();
+            float u = h / 100f, rad = w * 0.2f;
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            R.set(l, t, rt, b);
+            p.setColor(Ui.alpha(fg, 0.05f));
+            c.drawRoundRect(R, rad, rad, p);
+            int save = c.save();
+            PATH.reset();
+            PATH.addRoundRect(R, rad, rad, android.graphics.Path.Direction.CW);
+            c.clipPath(PATH);
+            // from the bottom up, like the player: strip, transport, progress bar, artist, title; the cover above them
+            float strip = b - 11 * u;
+            float ctrl = strip - 10 * u - (pos > 0 ? 12 * u : 0);
+            float seek = ctrl - 9 * u, t2 = seek - 6.5f * u, t1 = t2 - 5 * u, coverB = t1 - 5 * u;
+            float cs = Math.max(8 * u, Math.min(w, coverB - t));
+            if (cs < w - 0.5f) {
+                // gutters beside a smaller cover
+                p.setColor(Ui.alpha(fg, 0.08f));
+                c.drawRect(l, t, rt, t + cs, p);
+            }
+            p.setColor(Ui.alpha(fg, 0.24f));
+            c.drawRect(cx - cs / 2f, t, cx + cs / 2f, t + cs, p);
+            // its reflection, fading down towards the controls
+            float rb = ctrl, rh = Math.max(1f, rb - (t + cs));
+            for (int i = 0; i < 6; i++) {
+                p.setColor(Ui.alpha(fg, 0.11f * (1f - i / 6f)));
+                c.drawRect(cx - cs / 2f, t + cs + rh * i / 6f, cx + cs / 2f, t + cs + rh * (i + 1) / 6f, p);
+            }
+            // title, artist
+            float x0 = l + w * 0.12f;
+            p.setColor(Ui.alpha(fg, 0.7f));
+            R.set(x0, t1 - 1.6f * u, x0 + w * 0.46f, t1 + 1.6f * u);
+            c.drawRoundRect(R, 1.6f * u, 1.6f * u, p);
+            p.setColor(Ui.alpha(fg, 0.38f));
+            R.set(x0, t2 - 1.2f * u, x0 + w * 0.3f, t2 + 1.2f * u);
+            c.drawRoundRect(R, 1.2f * u, 1.2f * u, p);
+            // the progress bar
+            float sx0 = x0, sx1 = rt - w * 0.12f, sh = Math.max(1f, 0.9f * u);
+            p.setColor(Ui.alpha(fg, 0.2f));
+            R.set(sx0, seek - sh, sx1, seek + sh);
+            c.drawRoundRect(R, sh, sh, p);
+            p.setColor(Ui.alpha(fg, 0.6f));
+            R.set(sx0, seek - sh, sx0 + (sx1 - sx0) * 0.42f, seek + sh);
+            c.drawRoundRect(R, sh, sh, p);
+            // prev / play / next on their round backgrounds
+            float step = w * 0.27f;
+            p.setColor(accent != 0 ? Ui.alpha(accent, 0.55f) : Ui.alpha(fg, 0.26f));
+            c.drawCircle(cx - step, ctrl, w * 0.075f, p);
+            c.drawCircle(cx + step, ctrl, w * 0.075f, p);
+            p.setColor(accent != 0 ? accent : Ui.alpha(fg, 0.5f));
+            c.drawCircle(cx, ctrl, w * 0.105f, p);
+            if (pos == 2) {
+                // the volume bar under the transport
+                float vy = ctrl + 9 * u, vx0 = l + w * 0.18f, vx1 = rt - w * 0.18f;
+                p.setColor(Ui.alpha(fg, 0.2f));
+                R.set(vx0, vy - sh, vx1, vy + sh);
+                c.drawRoundRect(R, sh, sh, p);
+                p.setColor(accent != 0 ? accent : Ui.alpha(fg, 0.5f));
+                R.set(vx0, vy - sh, vx0 + (vx1 - vx0) * 0.6f, vy + sh);
+                c.drawRoundRect(R, sh, sh, p);
+                c.drawCircle(vx0 + (vx1 - vx0) * 0.6f, vy, 2.2f * u, p);
+            }
+            // the "playing from" strip, its small cover at the left
+            p.setColor(Ui.alpha(fg, 0.12f));
+            R.set(l, strip, rt, b + rad);
+            c.drawRoundRect(R, 3 * u, 3 * u, p);
+            p.setColor(Ui.alpha(fg, 0.3f));
+            float th = 5.5f * u, tc = (strip + b) / 2f;
+            R.set(l + w * 0.1f, tc - th / 2f, l + w * 0.1f + th, tc + th / 2f);
+            c.drawRoundRect(R, u, u, p);
+            p.setColor(Ui.alpha(fg, 0.3f));
+            R.set(l + w * 0.1f + th + 2 * u, tc - 0.9f * u, l + w * 0.62f, tc + 0.9f * u);
+            c.drawRoundRect(R, 0.9f * u, 0.9f * u, p);
+            c.restoreToCount(save);
+            // the phone's edge
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1f, Ui.dpf(1)));
+            p.setColor(Ui.alpha(fg, 0.28f));
+            R.set(l, t, rt, b);
+            R.inset(p.getStrokeWidth() / 2f, p.getStrokeWidth() / 2f);
+            c.drawRoundRect(R, rad, rad, p);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+        }
+
+        /**
+         * The progress bar close up with its two times under it: the G wave over the played part with its round thumb
+         * ({@code wave}), or a flat line. {@code accent} (0: not chosen) colours the played part.
+         */
+        static void seek(android.graphics.Canvas c, android.graphics.RectF r, boolean wave, int accent) {
+            android.graphics.Paint p = P;
+            int fg = Ui.text();
+            int col = accent != 0 ? accent : Ui.alpha(fg, 0.55f);
+            float x0 = r.left + Ui.dpf(8), x1 = r.right - Ui.dpf(8);
+            float y = r.centerY() + Ui.dpf(3), xp = x0 + (x1 - x0) * 0.42f;
+            float th = Ui.dpf(1.5f);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(Ui.alpha(fg, 0.18f));
+            R.set(x0, y - th, x1, y + th);
+            c.drawRoundRect(R, th, th, p);
+            if (wave) {
+                // two rolling layers rising from the line over the played part, like the player's wave
+                float amp = Math.min(Ui.dpf(12), r.height() * 0.32f);
+                for (int layer = 0; layer < 2; layer++) {
+                    PATH.reset();
+                    PATH.moveTo(x0, y);
+                    int n = 40;
+                    for (int i = 1; i <= n; i++) {
+                        float k = i / (float) n;
+                        double env = Math.sin(Math.PI * k);
+                        double lv = env * env * (0.68 + 0.32 * Math.sin(Math.PI * (4.2 + layer * 0.6) * k + layer * 1.8));
+                        PATH.lineTo(x0 + (xp - x0) * k, y - (float) (amp * lv * (1f - layer * 0.15f)));
+                    }
+                    PATH.close();
+                    p.setColor(Ui.alpha(col, layer == 0 ? 0.35f : 0.6f));
+                    c.drawPath(PATH, p);
+                }
+                p.setColor(col);
+                R.set(x0, y - th, xp, y + th);
+                c.drawRoundRect(R, th, th, p);
+                // the thumb: a disc with a ring of the card colour
+                c.drawCircle(xp, y, Ui.dpf(5.5f), p);
+                p.setColor(Ui.card());
+                c.drawCircle(xp, y, Ui.dpf(2.5f), p);
+            } else {
+                p.setColor(col);
+                R.set(x0, y - th, xp, y + th);
+                c.drawRoundRect(R, th, th, p);
+            }
+            // the times under the ends
+            float ty = y + Ui.dpf(11), tw = Ui.dpf(1.5f);
+            p.setColor(Ui.alpha(fg, 0.32f));
+            R.set(x0, ty - tw, x0 + Ui.dpf(18), ty + tw);
+            c.drawRoundRect(R, tw, tw, p);
+            R.set(x1 - Ui.dpf(22), ty - tw, x1, ty + tw);
+            c.drawRoundRect(R, tw, tw, p);
+        }
+    }
+
     // ------------------------------------------------------------------ playback (devices)
     static final class PlaybackPage extends Sub {
         PlaybackPage(MainActivity m) { super(m, R.string.set_playback); }
 
         /** Values of the "reflection" setting, in the order of its choices. */
         static final String[] REFLECTION = {"auto", "always", "never"};
+        /** Values of the "np_ctrl_pos" setting (where the phone / side panel controls sit), in the order of its choices. */
+        static final String[] CTRL_POS = {"bottom", "raised", "raised_vol"};
+        /** Values of the "seek_style" setting (the player's progress bar), in the order of its choices. */
+        static final String[] SEEK_STYLE = {"wave", "line"};
 
-        /** Player screen: "Reflection" with its subtitle over an Automatic / Always / Never choice. */
-        private static void reflectionBlock(MainActivity m, Widgets.Group g) {
+        /** A block of the card with a setting's title and its subtitle on top. */
+        private static LinearLayout titledBlock(MainActivity m, int title, int subtitle) {
             LinearLayout block = new LinearLayout(m);
             block.setOrientation(LinearLayout.VERTICAL);
             LinearLayout head = new LinearLayout(m);
             head.setOrientation(LinearLayout.VERTICAL);
             int side = Ui.dp(20);
             head.setPadding(side, Ui.dp(14), side, Ui.dp(2));
-            head.addView(Ui.text(m, m.getString(R.string.reflection), 16.5f, Ui.medium, Ui.text()), Widgets.MW);
-            TextView sub = Ui.text(m, m.getString(R.string.reflection_sub), 13.5f, Ui.regular, Ui.text2());
+            head.addView(Ui.text(m, m.getString(title), 16.5f, Ui.medium, Ui.text()), Widgets.MW);
+            TextView sub = Ui.text(m, m.getString(subtitle), 13.5f, Ui.regular, Ui.text2());
             sub.setSingleLine(false);
             head.addView(sub, Widgets.MW);
             block.addView(head, Widgets.MW);
+            return block;
+        }
+
+        /**
+         * Player screen: "Controls position" (Bottom / Raised / Raised, volume) and "Seek bar" (Wave / Line), each a row of
+         * choice cards with a small picture of the player; a pick is stored and the open player follows it at once.
+         */
+        private static void playerChoiceBlocks(MainActivity m, Widgets.Group g) {
+            LinearLayout pos = titledBlock(m, R.string.np_controls_position, R.string.np_controls_position_sub);
+            int cur = Math.max(0, java.util.Arrays.asList(CTRL_POS).indexOf(MainActivity.prefs(m).getString("np_ctrl_pos", CTRL_POS[0])));
+            Widgets.ChoiceCards.Preview[] pp = new Widgets.ChoiceCards.Preview[CTRL_POS.length];
+            for (int i = 0; i < pp.length; i++) {
+                final int k = i;
+                pp[i] = (c, r, sel, acc) -> PlayerPictures.player(c, r, k, sel ? acc : 0);
+            }
+            pos.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.np_controls_bottom), m.getString(R.string.np_controls_raised),
+                    m.getString(R.string.np_controls_raised_volume)}, pp, cur, 124, i -> {
+                MainActivity.prefs(m).edit().putString("np_ctrl_pos", CTRL_POS[i]).apply();
+                if (m.np != null) m.np.playerOptionsChanged();
+            }), Widgets.MW);
+            g.addBlock(pos);
+            LinearLayout seek = titledBlock(m, R.string.np_seek_bar, R.string.np_seek_bar_sub);
+            int curS = Math.max(0, java.util.Arrays.asList(SEEK_STYLE).indexOf(MainActivity.prefs(m).getString("seek_style", SEEK_STYLE[0])));
+            Widgets.ChoiceCards.Preview[] sp = {
+                    (c, r, sel, acc) -> PlayerPictures.seek(c, r, true, sel ? acc : 0),
+                    (c, r, sel, acc) -> PlayerPictures.seek(c, r, false, sel ? acc : 0)};
+            seek.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.np_seek_wave), m.getString(R.string.np_seek_line)}, sp, curS, i -> {
+                MainActivity.prefs(m).edit().putString("seek_style", SEEK_STYLE[i]).apply();
+                if (m.np != null) m.np.playerOptionsChanged();
+            }), Widgets.MW);
+            g.addBlock(seek);
+        }
+
+        /** Player screen: "Reflection" with its subtitle over an Automatic / Always / Never choice. */
+        private static void reflectionBlock(MainActivity m, Widgets.Group g) {
+            LinearLayout block = titledBlock(m, R.string.reflection, R.string.reflection_sub);
             String cur = MainActivity.prefs(m).getString("reflection", "auto");
             int sel = Math.max(0, java.util.Arrays.asList(REFLECTION).indexOf(cur));
             Widgets.Segmented seg = new Widgets.Segmented(m, new String[]{m.getString(R.string.reflection_auto),
@@ -499,6 +697,7 @@ final class Settings {
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
+            playerChoiceBlocks(m, fx);
             reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             content.addView(fx, Widgets.MW);
