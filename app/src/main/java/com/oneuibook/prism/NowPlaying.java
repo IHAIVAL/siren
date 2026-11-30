@@ -3645,7 +3645,13 @@ final class NowPlaying extends FrameLayout {
         fromCount.setText(n > 0 ? String.valueOf(n) : "");
         fromCount.setContentDescription(n > 0 ? getResources().getString(R.string.n_tracks, n) : null);
         if (fullBleed) fromCount.setVisibility(n > 0 ? VISIBLE : GONE);
-        if (relayout) content.requestLayout();
+        if (relayout) {
+            // (a TextView that does not wrap its content only lays its text out again at its old width on setText and
+            // asks for no layout: measured with the same spec it would keep the old width and cut the new name off)
+            fromName.requestLayout();
+            fromCount.requestLayout();
+            content.requestLayout();
+        }
     }
 
     /** Add: the playlists the song can go in, growing out of the button. */

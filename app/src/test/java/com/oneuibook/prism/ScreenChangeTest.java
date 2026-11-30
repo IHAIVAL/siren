@@ -5390,4 +5390,43 @@ public class ScreenChangeTest {
         f.setAccessible(true);
         return f;
     }
+    /**
+     * Round 2 review (visual): after a song change to a longer "playing from" name, the strip shows the whole name (laid
+     * out at its new width), not the old width with the end cut off. Phone (Fold6 cover screen) and the 707dp side panel.
+     */
+    @Test public void playingFromNameFollowsASongChange() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            try {
+                Player.playingSourceTitle = null; Player.playingSourceUri = null;
+                Player.Track t1 = spotifyTrack("s1", "Short", "Abc", "spotify:album:abc");
+                seedArt(t1);
+                playTrack(t1, 0);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                relayout(a);
+                TextView name = (TextView) field(a.np, "fromName");
+                assertEquals(n + ": the first name", "Abc", name.getText().toString());
+                for (String album : new String[]{"Gone Album", "Abc De"}) {
+                    Player.Track t2 = spotifyTrack("s2" + album.length(), "Other", album, "spotify:album:x" + album.length());
+                    seedArt(t2);
+                    playTrack(t2, 0);
+                    idle(400);
+                    drawFrame(a);
+                    assertEquals(n + ": the new name", album, name.getText().toString());
+                    float want = name.getPaint().measureText(album);
+                    assertTrue(n + ": laid out at its new width (" + name.getWidth() + " for " + want + ")", name.getWidth() >= want - 1f);
+                    assertEquals(n + ": measured and laid out alike", name.getMeasuredWidth(), name.getWidth());
+                    assertEquals(n + ": not ellipsized, it fits", 0, name.getLayout().getEllipsisCount(0));
+                }
+                if (n.equals("folded")) shot(a, "round2_fix_strip_name");
+            } finally {
+                Player.playingSourceTitle = null; Player.playingSourceUri = null;
+                seedArt(LocalMusic.songs.get(0));
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }
