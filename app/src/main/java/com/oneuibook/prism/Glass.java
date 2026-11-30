@@ -52,18 +52,11 @@ final class Glass {
     static final class Surface {
         final RectF a = new RectF(), b = new RectF(), c = new RectF();
         float ra, rb, rc;
-        float smoothK;
         float blurDp = 14f;
-        float refractDp = 9f, edgeDp = 16f, chroma = 0.0f, rim = 0.18f;
-        float mag = 1f, magX, magY;
-        // edgeDark / shadow keep glass visible even over a pure-white page
-        float outerDp = 5f, outerRefractDp = 5f, edgeDark = 0.32f, vibrance = 1.25f;
-        float lightX = -0.45f, lightY = -0.89f;
-        /** Touch glow in host-local px; strength 0 = off. */
-        float pressX, pressY, pressR, pressAmt;
+        /** Extra room around the shapes sampled from the backdrop (it was the A style's refraction reach; round 2 kept the room). */
+        float refractDp = 9f;
         int tint = Ui.glassTint();
         float alpha = 1f;
-        boolean blur = true;
         /** Optional node (in host-local coordinates) composited over the backdrop before refraction. */
         RenderNode extra;
 

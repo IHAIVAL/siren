@@ -91,7 +91,6 @@ final class GlassMenu extends FrameLayout {
         // one material from the first frame to the last: the same blur as the bars, and every optical value
         // blended continuously from the button it grows out of (see onProgress) — no jump in frost or tint
         glass.blurDp = Ui.barBlur();
-        glass.vibrance = 1.35f;
         glass.strokeColor = Ui.glassStroke();
         int fg = Ui.text();
         boolean anyCheck = false;
@@ -244,12 +243,7 @@ final class GlassMenu extends FrameLayout {
         glass.blurDp = Ui.barBlur();
         // header pill optics → menu optics
         glass.refractDp = Ui.lerp(15f, 17f, k);
-        glass.edgeDp = Ui.lerp(20f, 26f, k);
-        glass.outerDp = Ui.lerp(5f, 7f, k);
-        glass.outerRefractDp = Ui.lerp(11f, 12f, k);
-        glass.rim = Ui.lerp(0.32f, 0.4f, k);
         glass.shadowAlpha = Ui.lerp(0f, 0.22f, k);
-        glass.chroma = 0f;
         float v = p.value;
         // full-strength glass at every size; a drop from a plain button only fades in over its first few frames
         glass.alpha = Ui.clamp(v / 0.1f, 0f, 1f);

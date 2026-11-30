@@ -51,10 +51,6 @@ final class Header extends View {
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         pillGlass.blurDp = 10;
         pillGlass.refractDp = 15;
-        pillGlass.edgeDp = 20;
-        pillGlass.outerRefractDp = 11;
-        pillGlass.vibrance = 1.35f;
-        pillGlass.rim = 0.32f;
         pillGlass.shadowAlpha = 0.07f;
         press.onUpdate = this::invalidate;
         morph.onUpdate = this::invalidate;
@@ -127,12 +123,6 @@ final class Header extends View {
 
     /** True while any of the header's own springs is moving (it must redraw even if the page is idle). */
     boolean animating() { return morph.running || backP.running || press.running; }
-
-    private boolean pillHidden;
-    private float touchX, touchY;
-
-    /** While a menu grows out of the pill, the menu *is* the pill: hide the original. */
-    void setPillHidden(boolean h) { pillHidden = h; invalidate(); }
 
     int barBottom() { return Ui.statusInset + Ui.dp(60); }
 
@@ -226,16 +216,12 @@ final class Header extends View {
         RectF to = pill.isEmpty() ? pointAt(fromPill) : pill;
         drawn.set(Ui.lerp(from.left, to.left, k), Ui.lerp(from.top, to.top, k), Ui.lerp(from.right, to.right, k), Ui.lerp(from.bottom, to.bottom, k));
         float pillA = pill.isEmpty() ? 1f - Ui.clamp(k, 0f, 1f) : (fromPill.isEmpty() ? Ui.clamp(k * 1.5f, 0f, 1f) : 1f);
-        if (drawn.width() > 1 && pillA > 0.01f && !pillHidden) {
+        if (drawn.width() > 1 && pillA > 0.01f) {
             float surfaceA = Ui.clamp(0.68f + blurAlpha * 0.32f, 0f, 1f);
             pillGlass.shapes(drawn, Math.min(drawn.width(), drawn.height()) / 2f, null, 0, null, 0);
             pillGlass.alpha = contentAlpha * pillA * surfaceA;
             pillGlass.tint = Ui.barTint();
             pillGlass.blurDp = Ui.barBlur();
-            // pressing the pill makes it glow white under the finger before the menu drops out of it
-            pillGlass.pressX = touchX; pillGlass.pressY = touchY;
-            pillGlass.pressR = Ui.dpf(40);
-            pillGlass.pressAmt = pressed >= 0 && pressed != 99 ? press.value : 0f;
             if (pillGlass.alpha > 0.02f) pillGlass.draw(c, this, backdrop);
             // outgoing icons shrink away during the first half, incoming ones pop in during the second
             if (k < 0.5f && prevIcons.length > 0) drawIcons(c, prevIcons, drawn, 1f - k * 2f, fg);
@@ -249,17 +235,6 @@ final class Header extends View {
     private RectF pointAt(RectF r) {
         pointRect.set(r.centerX(), r.centerY(), r.centerX(), r.centerY());
         return pointRect;
-    }
-
-    /** The pill's icons, laid out in {@code box} (any canvas), for a menu that grows out of the pill. */
-    void drawGlyphs(Canvas c, RectF box, float a) {
-        float keep = contentAlpha;
-        contentAlpha = 1f;
-        int pr = pressed;
-        pressed = -1;
-        drawIcons(c, icons, box, a, Ui.text());
-        pressed = pr;
-        contentAlpha = keep;
     }
 
     private void drawIcons(Canvas c, int[] set, RectF box, float a, int fg) {
@@ -300,7 +275,6 @@ final class Header extends View {
                 layoutRects();
                 pressed = hit(e.getX(), e.getY());
                 if (pressed < 0) return false;
-                touchX = e.getX(); touchY = e.getY();
                 press.to(1f);
                 return true;
             case MotionEvent.ACTION_UP: {

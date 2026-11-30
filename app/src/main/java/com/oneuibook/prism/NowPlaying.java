@@ -215,8 +215,6 @@ final class NowPlaying extends FrameLayout {
         setVisibility(GONE);
         glass.blurDp = 16;
         glass.refractDp = 10;
-        glass.edgeDp = 20;
-        glass.rim = 0.25f;
         glass.shadowAlpha = 0.18f;
         shadow.setColor(0x01000000);
 
@@ -2791,8 +2789,6 @@ final class NowPlaying extends FrameLayout {
             glass.tint = Ui.mix(Ui.barTint(), Ui.dark ? 0xA61C1C1E : 0xB8FFFFFF, gk);
             glass.blurDp = Ui.lerp(Ui.barBlur(), 16f, gk);
             glass.refractDp = Ui.lerp(17f, 10f, gk);
-            glass.edgeDp = Ui.lerp(24f, 20f, gk);
-            glass.rim = Ui.lerp(0.32f, 0.25f, gk);
             glass.alpha = 1f;
             glass.draw(c, this, main.backdrop);
         }
@@ -4895,22 +4891,14 @@ final class NowPlaying extends FrameLayout {
         private final Ui.Spring glideX = new Ui.Spring(340f, 1.0f, 0.35f);
         private final Ui.Spring glideVis = new Ui.Spring(380f, 1.0f, 0.002f);
         private boolean glideInit;
-        private float pulseX, pulseY;
+        private float pulseY;
 
         GlassChip(Context c) {
             super(c);
             setWillNotDraw(false);
             pill.refractDp = 12f;
-            pill.edgeDp = 14f;
-            pill.rim = 0.28f;
             pill.shadowAlpha = 0.14f;
-            lens.blur = false;
             lens.refractDp = 14f;
-            lens.edgeDp = 16f;
-            lens.outerDp = 5f;
-            lens.outerRefractDp = 8f;
-            lens.chroma = 0.45f;
-            lens.rim = 0.56f;
             lens.shadowAlpha = 0.08f;
             capStroke.setStyle(Paint.Style.STROKE);
             capStroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.85f)));
@@ -4923,7 +4911,6 @@ final class NowPlaying extends FrameLayout {
         void pulseAt(View btn) {
             if (btn == null || btn.getVisibility() != VISIBLE) return;
             float cx = (btn.getLeft() + btn.getRight()) * 0.5f - getLeft();
-            pulseX = cx;
             pulseY = (btn.getTop() + btn.getBottom()) * 0.5f - getTop();
             if (!glideInit) { glideInit = true; glideX.snap(cx); }
             else glideX.to(cx);
@@ -4967,8 +4954,6 @@ final class NowPlaying extends FrameLayout {
                 pill.blurDp = 18f;
                 pill.strokeColor = 0x30FFFFFF;
                 pill.refractDp = 12f;
-                pill.edgeDp = 18f;
-                pill.rim = 0.3f;
                 pill.shadowAlpha = 0.16f;
             } else if (isActionPill) {
                 // Crystal-clear transparent Liquid Glass over the vivid blurred player backdrop
@@ -4976,22 +4961,14 @@ final class NowPlaying extends FrameLayout {
                 pill.blurDp = 5.5f;
                 pill.strokeColor = 0x58FFFFFF;
                 pill.refractDp = 16f + 4.5f * p;
-                pill.edgeDp = 18f + 2.5f * p;
-                pill.rim = 0.46f + 0.22f * p;
                 pill.shadowAlpha = 0.10f + 0.03f * p;
             } else {
                 pill.tint = Ui.barTint();
                 pill.blurDp = Ui.barBlur();
                 pill.strokeColor = Ui.glassStroke();
                 pill.refractDp = 12f + 4.5f * p;
-                pill.edgeDp = 14f + 2.5f * p;
-                pill.rim = 0.28f + 0.20f * p;
                 pill.shadowAlpha = 0.14f + 0.03f * p;
             }
-            pill.pressX = pulseX;
-            pill.pressY = pulseY;
-            pill.pressR = Ui.dpf(48);
-            pill.pressAmt = 0.65f * p;
             pill.alpha = 1f;
             if (bgRecorded && c.isHardwareAccelerated()) {
                 float pad = Ui.dpf(pill.blurDp) * 2f + Ui.dpf(pill.refractDp);
@@ -5061,9 +5038,6 @@ final class NowPlaying extends FrameLayout {
                         lens.shapes(lensRect, lh * 0.5f, null, 0, null, 0);
                         lens.alpha = gVis;
                         lens.tint = Ui.dark ? 0x26FFFFFF : 0x20FFFFFF;
-                        lens.mag = 1f + 0.08f * gVis;
-                        lens.magX = glideX.value;
-                        lens.magY = cy;
                         lens.strokeColor = Ui.alpha(0x66FFFFFF, gVis);
                         lens.extra = localBg;
                         lens.draw(c, this, null);

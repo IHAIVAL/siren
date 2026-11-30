@@ -100,8 +100,8 @@ final class Dock extends FrameLayout {
     int selected;
 
     // geometry state
-    float collapse, search;          // 0..1 animated
-    private ValueAnimator collapseAnim, searchAnim;
+    float search;          // 0..1 animated
+    private ValueAnimator searchAnim;
     private int imeOffset;
     final RectF pill = new RectF(), circle = new RectF(), lens = new RectF(), mini = new RectF();
     private final RectF tmp = new RectF();
@@ -114,7 +114,6 @@ final class Dock extends FrameLayout {
     private final Ui.Spring miniPress = new Ui.Spring(700f, 0.9f, 0.002f);
     private final Ui.Spring searchPress = new Ui.Spring(700f, 0.9f, 0.002f);
     private final Ui.Spring barPress = new Ui.Spring(520f, 0.85f, 0.002f);
-    private float touchX, touchY;
     private VelocityTracker vt;
     private float lensVel;
 
@@ -157,21 +156,9 @@ final class Dock extends FrameLayout {
         // the tab pill is mostly white glass with only a light frost, so text behind stays legible
         barGlass.blurDp = 2.5f;
         barGlass.refractDp = 17f;
-        barGlass.edgeDp = 26f;
-        barGlass.outerDp = 7f;
-        barGlass.outerRefractDp = 12f;
-        barGlass.chroma = 0f;  // dispersion only on the lens: 5 extra samples per pixel across the whole bar ran hot
-        barGlass.vibrance = 1.35f;
-        barGlass.rim = 0.32f;
         // the music bar is far clearer and lets the colours behind come through vividly
         miniGlass.blurDp = 2f;
         miniGlass.refractDp = 17f;
-        miniGlass.edgeDp = 24f;
-        miniGlass.outerDp = 7f;
-        miniGlass.outerRefractDp = 12f;
-        miniGlass.chroma = 0f;
-        miniGlass.vibrance = 1.7f;
-        miniGlass.rim = 0.32f;
 
         Runnable inv = this::invalidate;
         lensX.onUpdate = inv;
@@ -232,30 +219,20 @@ final class Dock extends FrameLayout {
     }
 
     // ---- state animations ----
-    private float collapseTarget;
-
     /** True while the dock's own animations run (redraw needed even when the page is idle). */
     boolean animating() {
         return (morphAnim != null && morphAnim.isRunning()) || lensX.running || lift.running || miniPress.running || searchPress.running || barPress.running
-                || (collapseAnim != null && collapseAnim.isRunning()) || (searchAnim != null && searchAnim.isRunning())
+                || (searchAnim != null && searchAnim.isRunning())
                 || (miniShowAnim != null && miniShowAnim.isRunning()) || (playerAnim != null && playerAnim.isRunning()) || artPop < 1f;
     }
 
     private int slotCount() { return !tablet ? 5 : 4; }
 
-    void setCollapsed(boolean c) {
-        // G style keeps its unified floating bottom bar clean and steady like One UI 8.5/9.x
-        float target = 0f;   // (the G dock never folds: its unified bar stays put on phones, tablets have no fold)
-        // slow scrolls call this on every scroll event: never restart an animation already heading there
-        if (target == collapseTarget && (collapseAnim != null && collapseAnim.isRunning() || Math.abs(collapse - target) < 0.001f)) return;
-        collapseTarget = target;
-        if (collapseAnim != null) collapseAnim.cancel();
-        long ms = (long) (460 * Math.abs(collapse - target));
-        collapseAnim = Ui.animate(collapse, target, Math.max(120, ms), new android.view.animation.LinearInterpolator(), a -> { collapse = (float) a.getAnimatedValue(); keepLensOnTab(); invalidate(); });
-    }
+    /** The G dock never folds (the A style's phone bar did while scrolling): kept as a no-op for callers and tests. */
+    void setCollapsed(boolean c) {}
 
     /**
-     * The tab pill folds or unfolds (scrolling, search): the selection follows the selected tab's slot of the pill as it is
+     * The tab pill folds or unfolds (search): the selection follows the selected tab's slot of the pill as it is
      * now, so a tab changed while the pill was folded is the one highlighted when it unfolds (not where the lens was aimed
      * inside the folded pill).
      */
@@ -265,7 +242,7 @@ final class Dock extends FrameLayout {
         lensX.snap(slotCenter(selected));
     }
 
-    boolean isCollapsed() { return collapse > 0.5f; }
+    boolean isCollapsed() { return false; }
 
     void setSearchMode(boolean on) {
         if (searchAnim != null) searchAnim.cancel();
@@ -305,7 +282,6 @@ final class Dock extends FrameLayout {
             if (miniShowAnim != null) miniShowAnim.cancel();
             // (on a tablet the row makes room for the music bar as it comes)
             miniShowAnim = Ui.animate(miniShow, vis ? 1f : 0f, 420, Ui.EMPHASIZED, a -> { miniShow = (float) a.getAnimatedValue(); keepLensOnTab(); invalidate(); });
-            if (!vis) setCollapsed(false);
         }
         String u = Player.track == null ? null : Player.track.artSmall;
         if (u != null && !u.equals(artUrl)) {
@@ -356,10 +332,6 @@ final class Dock extends FrameLayout {
 
     static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tablet(wPx, hPx); }
 
-    private static float ease(float t) { return Ui.EMPHASIZED.getInterpolation(Ui.clamp(t, 0f, 1f)); }
-    /** Collapse is staggered: the tab pill folds first, the music bar follows. */
-    private float pillK() { return ease(collapse / 0.7f); }
-    private float miniK() { return ease((collapse - 0.25f) / 0.75f); }
 
     /** "Raise bottom floating controls" setting (default 8dp above the navigation area). */
     static final int RAISE_DEFAULT = 18;
@@ -467,7 +439,7 @@ final class Dock extends FrameLayout {
     }
 
     private void computeLens() {
-        float k = Math.max(pillK(), search);
+        float k = search;
         float sw = slotW();
         float l = lift.value;
         float thick = pill.height();
@@ -541,7 +513,7 @@ final class Dock extends FrameLayout {
     @Override protected void dispatchDraw(Canvas canvas) {
         layoutGeometry();
         computeLens();
-        float k = Math.max(pillK(), search);
+        float k = search;
         // field follows the morphing bubble (or the unified pill in G style)
         if (field.getVisibility() == VISIBLE) {
             RectF host = tablet ? circle : pill;
@@ -572,13 +544,8 @@ final class Dock extends FrameLayout {
         // glass: pill + search bubble (+ lens bulge while lifted), smooth-unioned only while lifted
         RectF second = circle.isEmpty() ? null : circle;
         barGlass.shapes(pill, pill.height() / 2f, second, second == null ? 0 : circle.height() / 2f, null, lens.height() / 2f);
-        barGlass.smoothK = Ui.dpf(16) * l;
         barGlass.tint = Ui.barTint();
         barGlass.blurDp = Ui.barBlur();
-        // touch glow blooms under the finger inside the glass
-        barGlass.pressX = touchX; barGlass.pressY = touchY;
-        barGlass.pressR = Ui.dpf(44);
-        barGlass.pressAmt = barPress.value * 0.85f;
         barGlass.draw(c, this, backdrop);
 
         // resting selection capsule
@@ -672,7 +639,7 @@ final class Dock extends FrameLayout {
     /** Side of the music bar's cover for a bar {@code h} tall. */
     private float miniArtSize(float h) { return h - Ui.dpf(tablet ? 16 : 20); }
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
-    private float miniNextA() { return tablet ? (miniCompact ? 0f : 1f) : 1f - miniK(); }
+    private float miniNextA() { return tablet && miniCompact ? 0f : 1f; }
 
     private void drawMini(Canvas c) {
         float show = miniShow;
@@ -681,9 +648,6 @@ final class Dock extends FrameLayout {
         miniGlass.alpha = show;
         miniGlass.tint = Ui.barTint();
         miniGlass.blurDp = Ui.barBlur();
-        miniGlass.pressX = touchX; miniGlass.pressY = touchY;
-        miniGlass.pressR = Ui.dpf(60);
-        miniGlass.pressAmt = miniPress.value * 0.85f;
         miniGlass.draw(c, this, backdrop);
         int save = c.save();
         c.clipRect(mini);
@@ -749,7 +713,6 @@ final class Dock extends FrameLayout {
                 touch = hit(x, y);
                 if (touch == T_NONE) return false;
                 downX = x; downY = y;
-                touchX = x; touchY = y;
                 dragging = false;
                 if (touch == T_TAB || touch == T_SEARCH || touch == T_HOME_CIRCLE) barPress.to(1f);
                 if (vt != null) vt.recycle();
@@ -768,7 +731,6 @@ final class Dock extends FrameLayout {
             }
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
-                touchX = x; touchY = y;
                 if (touch == T_TAB) {
                     dragging |= Math.abs(x - downX) > Ui.dpf(6);
                     lensX.to(clampLens(x));
@@ -817,7 +779,7 @@ final class Dock extends FrameLayout {
                     if (up && !inSearch() && listener != null) listener.onSearch();
                 } else if (t == T_HOME_CIRCLE && up) {
                     if (inSearch()) { if (listener != null) listener.onExitSearch(); }
-                    else { setCollapsed(false); if (listener != null) listener.onTab(selected, false); }
+                    else { if (listener != null) listener.onTab(selected, false); }
                 }
                 if (vt != null) { vt.recycle(); vt = null; }
                 invalidate();
@@ -854,7 +816,7 @@ final class Dock extends FrameLayout {
         if (!circle.isEmpty() && circle.contains(x, y) && !inSearch()) return T_SEARCH;
         if (!circle.isEmpty() && inSearch() && circle.contains(x, y)) return T_NONE;
         if (pill.contains(x, y) || (y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x <= pill.right)) {
-            return Math.max(pillK(), search) > 0.5f ? T_HOME_CIRCLE : T_TAB;
+            return search > 0.5f ? T_HOME_CIRCLE : T_TAB;
         }
         return T_NONE;
     }

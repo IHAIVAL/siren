@@ -536,7 +536,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     void push(Page p) {
         if (searching) { onExitSearch(); }
         tabs[tab].push(p);
-        dock.setCollapsed(false);
     }
 
     void pop() { tabs[tab].pop(); }
@@ -575,17 +574,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (p.bigTitle != null) p.bigTitle.setAlpha(1f - t);
     }
 
-    private float collapseAcc;
-
     void onPageScroll(Page p, int y, int dy) {
         if (p != currentPage()) return;
         updateScrollChrome(p);
-        if (dock.inSearch()) { dock.hideIme(); return; }
-        if ((dy > 0) != (collapseAcc > 0)) collapseAcc = 0;
-        collapseAcc += dy;
-        if (y < Ui.dp(60)) dock.setCollapsed(false);
-        else if (collapseAcc > Ui.dp(28)) dock.setCollapsed(true);
-        else if (collapseAcc < -Ui.dp(14)) dock.setCollapsed(false);
+        // (the G dock does not fold while scrolling; the A style's phone bar did)
+        if (dock.inSearch()) dock.hideIme();
     }
 
     private void switchTab(int i) {
@@ -603,7 +596,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         to.top().show();
         to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60).setDuration(300).setInterpolator(Ui.EMPHASIZED).start();
         if (sidebar != null) sidebar.setSelected(i);
-        dock.setCollapsed(false);
         syncHeader();
     }
 

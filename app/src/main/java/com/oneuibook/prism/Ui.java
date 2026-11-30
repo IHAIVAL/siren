@@ -201,15 +201,6 @@ final class Ui {
         });
     }
 
-    static final class Overshoot implements TimeInterpolator {
-        final float tension;
-        Overshoot(float t) { tension = t; }
-        @Override public float getInterpolation(float t) {
-            t -= 1.0f;
-            return t * t * ((tension + 1) * t + tension) + 1.0f;
-        }
-    }
-
     static ValueAnimator animate(float from, float to, long ms, TimeInterpolator in, ValueAnimator.AnimatorUpdateListener l) {
         ValueAnimator a = ValueAnimator.ofFloat(from, to);
         a.setDuration(ms);
