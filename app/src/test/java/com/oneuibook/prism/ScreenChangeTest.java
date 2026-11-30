@@ -29,6 +29,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * docs/PLAN.md M3 steps 5–6: folding / unfolding (and rotation, split-screen resizing) changes the window size without
@@ -3294,8 +3295,10 @@ public class ScreenChangeTest {
                 int reflY = (int) art.bottom + Ui.dp(24), reflX = W / 4;
                 if (card.isShown() && cardBox.contains(reflX, reflY)) reflX = (int) cardBox.right + Ui.dp(16);
                 int refl = f1.getPixel(reflX, reflY);
+                // (beside the card the cover is its light yellow part: the mirror shows that, not the darker stage colour)
+                boolean beside = reflX != W / 4;
                 assertTrue(n + ": the cover's reflection under it at " + reflX + "," + reflY + " (" + Integer.toHexString(refl) + ", card "
-                        + (card.isShown() ? cardBox.toString() : "hidden") + ")", blueish(refl));
+                        + (card.isShown() ? cardBox.toString() : "hidden") + ")", beside ? near(refl, yellow, 40) : blueish(refl));
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
                 assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
@@ -3967,8 +3970,14 @@ public class ScreenChangeTest {
                 assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * 0.02f);
             }
             for (int y = 0; y + step < n; y++) {
-                assertTrue("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge + ")",
-                        Math.abs(sm[y] - sm[y + step]) <= edge * 0.2f);
+                if (Math.abs(sm[y] - sm[y + step]) > edge * 0.2f) {
+                    StringBuilder prof = new StringBuilder();
+                    for (int j = 0; j < Math.min(n, 160); j += 6) prof.append(j).append(':').append(Math.round(sm[j] * 10) / 10f).append(' ');
+                    java.lang.reflect.Field sf = NowPlaying.class.getDeclaredField("seamShare");
+                    sf.setAccessible(true);
+                    fail("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge
+                            + "; near part ends at row " + Math.round((float) sf.get(a.np) * art.height()) + "; profile " + prof + ")");
+                }
             }
             float bCover = 0, bMirror = 0;
             for (int x = x0; x < x1; x++) { bCover += lum8(out.getPixel(x, top - 1)); bMirror += lum8(out.getPixel(x, top)); }
@@ -4032,7 +4041,7 @@ public class ScreenChangeTest {
             // to the page dots' row; the user's pick 2026-11-30: from three quarters of the way down, where the blur is
             // meant to be whole)
             int y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), y0 = (int) Math.ceil(art.bottom) + Math.round((y1 - art.bottom) * 0.75f);
-            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(12));
+            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 >= Ui.dp(12));
             int[] r = roughness(f, 0, y0, W, y1);
             if (r[0] > 6) shot(a, "u1_debug_reflection_smooth");
             assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255, second difference " + r[1]
@@ -4307,14 +4316,13 @@ public class ScreenChangeTest {
                     View card = (View) field(a.np, "infoCard");
                     // (U1 4.2: sharp at the cover's edge on purpose, blurring as it goes: from half way down to the
                     // window's bottom, as reflectionIsSmooth looks from half way down)
-                    int r0 = Math.max((int) Math.ceil(art.bottom) + Ui.dp(16), Math.round(art.bottom + (H - art.bottom) * 0.5f));
-                    int r1 = Math.min(H, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
-                    if (card.getTop() < r1 && card.getBottom() > r0) {
-                        // (the card lies over that part: above it where there is room, else below it)
-                        if (card.getTop() - Ui.dp(4) - r0 >= Ui.dp(16)) r1 = card.getTop() - Ui.dp(4);
-                        else r0 = card.getBottom() + Ui.dp(4);
-                    }
-                    assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(16));
+                    // (U1 4.2, the user's pick 2026-11-30: sharp at the cover's edge on purpose, looked at from three
+                    // quarters of the way down to what ends it, the card with the controls or the window's bottom)
+                    int end = card.isShown() && card.getTop() > art.bottom ? card.getTop() - Ui.dp(4) : H;
+                    int r0 = Math.max((int) Math.ceil(art.bottom) + Ui.dp(16), Math.round(art.bottom + (end - art.bottom) * 0.75f));
+                    int r1 = Math.min(end, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
+                    if (card.isShown() && card.getTop() < r1 && card.getBottom() > r0) r0 = card.getBottom() + Ui.dp(4);
+                    assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                     int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
                     assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
                     int re = f.getPixel((int) half - 2, ry);
@@ -6972,7 +6980,7 @@ public class ScreenChangeTest {
                 float fw = gutters ? art.width() * 0.14f : 0f;
                 int mx0 = gutters ? (int) (art.left + fw) : X0, mx1 = gutters ? (int) (art.right - fw) : X0 + W;
                 int[] mirror = roughness(f, mx0, my0, mx1, my1);
-                assertTrue(n + ": a mirror region to look at (" + my0 + ".." + my1 + ")", my1 - my0 > Ui.dp(12));
+                assertTrue(n + ": a mirror region to look at (" + my0 + ".." + my1 + ")", my1 - my0 >= Ui.dp(12));
                 assertTrue(n + ": mirror: no visible steps (largest neighbour step " + mirror[0] + "/255)", mirror[0] <= 6);
                 assertTrue(n + ": mirror: no blocks (largest second difference " + mirror[1] + ")", mirror[1] <= 4);
                 if (gutters) {

@@ -814,7 +814,7 @@ final class NowPlaying extends FrameLayout {
         small.recycle();
         px = Blur.flipped(px, w, h);
         float rMax = Math.max(4f, w / 5f);
-        // (the blur is full where the fade into the backdrop is three quarters done: the part one sees blurs all the way, rather
+        // (the blur is full where the fade into the backdrop is 65% done: the part one sees blurs all the way, rather
         // than fading out while still nearly sharp)
         float reach = blurReach(hold);
         float[] fr = new float[h];
@@ -932,8 +932,8 @@ final class NowPlaying extends FrameLayout {
     static final float MIRROR_CURVE = 2f;
     static float curve(float t) { return (float) Math.pow(Ui.clamp(t, 0f, 1f), MIRROR_CURVE); }
 
-    /** Share of the mirror's length where its blur is full: three quarters through its fade (which starts at {@code hold}). */
-    static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.75f, 0.1f, 1f); }
+    /** Share of the mirror's length where its blur is full: 65% through its fade (which starts at {@code hold}). */
+    static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.65f, 0.1f, 1f); }
 
     /** Brightness of the mirror at {@code t} (share of its length): 1 at the cover's edge, 10% darker at its end. */
     static float mirrorDim(float t) { return 1f - 0.1f * Ui.clamp(t, 0f, 1f); }
@@ -943,7 +943,7 @@ final class NowPlaying extends FrameLayout {
      * own pixels) reaches {@link #NEAR_RADIUS}; at least 4%.
      */
     /** The far part's blur radius (its own pixels) where the near part hands over to it: well past its coarser pixels. */
-    static final float NEAR_RADIUS = 2f;
+    static final float NEAR_RADIUS = 4f;
 
     static float nearShare(float rMax) {
         return Ui.clamp((float) Math.pow(NEAR_RADIUS / Math.max(NEAR_RADIUS, rMax), 1f / MIRROR_CURVE), 0.04f, 1f);
