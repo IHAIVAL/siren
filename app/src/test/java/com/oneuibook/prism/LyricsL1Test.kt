@@ -189,4 +189,199 @@ class LyricsL1Test {
             assertNull("the original exception (with the URL) is not kept as the cause", e.cause)
         }
     }
+
+    // ------------------------------------------------------------------------------------------------ L1-B
+
+    @Test fun baseTitleDropsVersionParts() {
+        val cases = listOf(
+            "Made Up Song (feat. Someone)" to "Made Up Song",
+            "Made Up Song [Live at the Hall]" to "Made Up Song",
+            "Made Up Song {Demo}" to "Made Up Song",
+            "Made Up Song - 2011 Remaster" to "Made Up Song",
+            "Made Up Song - Live (2020)" to "Made Up Song",
+            "Made Up Song ~acoustic~" to "Made Up Song",
+            "作り歌 〜TV size〜" to "作り歌",
+            "作り歌 ～Short Ver.～" to "作り歌",
+            "作り歌（Live）" to "作り歌",
+            "作り歌［Remix］" to "作り歌",
+            "作り歌【MV】" to "作り歌",
+            "作り歌 〈Remix〉" to "作り歌",
+            "作り歌《OST》" to "作り歌",
+            "「作り歌」 (Live)" to "「作り歌」",
+            "『作り歌』" to "『作り歌』",
+            "Made Up Song (a (b) c)" to "Made Up Song",
+            "Made-Up-Song" to "Made-Up-Song",
+            "(Intro)" to "",
+        )
+        for ((title, want) in cases) assertEquals(title, want, LyricsSearch.baseTitle(title))
+    }
+
+    @Test fun instrumentalTitlesAreRecognised() {
+        for (t in listOf("Made Up Song (Instrumental)", "Made Up Song (Inst.)", "Made Up Song (off vocal)", "Made Up Song (Karaoke)",
+                "Made Up Song - Backing Track", "作り歌 (オリジナル・カラオケ)", "作り歌 (インスト)", "만든 노래 (반주)", "만든 노래 노래방"))
+            assertTrue(t, LyricsSearch.isInstrumentalTitle(t))
+        for (t in listOf("Made Up Song", "Instant Love", "Installation", "Made Up Song (Live)"))
+            assertFalse(t, LyricsSearch.isInstrumentalTitle(t))
+    }
+
+    private fun cand(provider: String, title: String, artist: String, durMs: Long, synced: Int) =
+        LyricsCandidate(provider, "$provider-$title-$durMs", title, artist, "", durMs, synced)
+
+    @Test fun candidatesAreRankedByScore() {
+        val t = "Made Up Song"; val a = "Some Band"; val d = 200_000L
+        val exact = cand(Lyrics.SRC_NETEASE, t, a, 200_000, LyricsCandidate.SYNC_UNKNOWN)
+        val close = cand(Lyrics.SRC_LRCLIB, t, a, 201_500, LyricsCandidate.SYNC_YES)
+        val plain = cand(Lyrics.SRC_LRCLIB, t, a, 200_000, LyricsCandidate.SYNC_NO)
+        val live = cand(Lyrics.SRC_QQ, "$t (Live)", a, 260_000, LyricsCandidate.SYNC_UNKNOWN)
+        val contains = cand(Lyrics.SRC_QQ, "$t Extended", a, 200_000, LyricsCandidate.SYNC_UNKNOWN)
+        val other = cand(Lyrics.SRC_KUGOU, "Another Tune", a, 200_000, LyricsCandidate.SYNC_UNKNOWN)
+        val stranger = cand(Lyrics.SRC_KUGOU, t, "Nobody Else", 200_000, LyricsCandidate.SYNC_UNKNOWN)
+        val unknownLen = cand(Lyrics.SRC_NETEASE, t, a, 0, LyricsCandidate.SYNC_UNKNOWN)
+        assertEquals(0, LyricsSearch.score(t, a, d, exact))
+        assertEquals(1, LyricsSearch.score(t, a, d, close))
+        assertEquals(150, LyricsSearch.score(t, a, d, plain))
+        assertEquals(60 + 100, LyricsSearch.score(t, a, d, live))
+        assertEquals(400, LyricsSearch.score(t, a, d, contains))
+        assertEquals(800, LyricsSearch.score(t, a, d, other))
+        assertEquals(400, LyricsSearch.score(t, a, d, stranger))
+        assertEquals(30, LyricsSearch.score(t, a, d, unknownLen))
+        assertEquals(600, LyricsSearch.score(t, a, d, cand(Lyrics.SRC_QQ, t, a, 1_200_000, LyricsCandidate.SYNC_UNKNOWN)))
+        val ranked = LyricsSearch.rank(t, a, d, listOf(other, live, plain, stranger, close, contains, unknownLen, exact))
+        assertEquals(listOf(exact, close, unknownLen, plain, live, contains, stranger, other), ranked)
+        // equal scores: LRCLIB, NetEase, QQ, Kugou, Musixmatch
+        val q = cand(Lyrics.SRC_QQ, t, a, d, LyricsCandidate.SYNC_UNKNOWN)
+        val m = cand(Lyrics.SRC_MUSIXMATCH, t, a, d, LyricsCandidate.SYNC_UNKNOWN)
+        val l = cand(Lyrics.SRC_LRCLIB, t, a, d, LyricsCandidate.SYNC_UNKNOWN)
+        val k = cand(Lyrics.SRC_KUGOU, t, a, d, LyricsCandidate.SYNC_UNKNOWN)
+        assertEquals(listOf(l, q, k, m), LyricsSearch.rank(t, a, d, listOf(m, k, q, l)))
+    }
+
+    private fun lrclibItem(title: String, artist: String, durSec: Int, synced: Boolean, instrumental: Boolean = false): String {
+        val s = if (synced) "\"[00:01.00]First line of the song\\n[00:05.00]Second line of the song\"" else "null"
+        return """{"id":${title.length + durSec},"trackName":"$title","artistName":"$artist","albumName":"","duration":$durSec,
+            "instrumental":$instrumental,"plainLyrics":"First line of the song\nSecond line of the song","syncedLyrics":$s}"""
+    }
+
+    @Test fun looseLookupTakesAnotherVersionOfTheSameSong() {
+        onlyProvider(Lyrics.SRC_LRCLIB)
+        try {
+            serve("lrclib.net/api/search?track_name=" to "[" + listOf(
+                lrclibItem("Made Up Song Extended", "Some Band", 200, true),     // title only contains the base title
+                lrclibItem("Made Up Song", "Somebody Else", 200, true),          // another artist
+                lrclibItem("Made Up Song", "Some Band", 200, true, instrumental = true),
+                lrclibItem("Made Up Song", "Some Band", 210, false),             // plain, ranked first (closer)
+                lrclibItem("Made Up Song", "Some Band", 200, true),              // synced, loaded second
+            ).joinToString(",") + "]")
+            val t = track("l1b-loose", "Made Up Song - Live at the Hall", "Some Band", 300_000)
+            val r = LyricsSearch.loose(ctx, t, false)!!
+            assertTrue("the synced one wins over the plain one loaded first", r.synced)
+            assertTrue(r.loose)
+            assertEquals(200_000L, r.srcDurationMs)
+            assertEquals("LRCLIB", r.source)
+            assertTrue("one search, by the base title", asked.single().contains("track_name=Made%20Up%20Song&artist_name=Some%20Band"))
+
+            // same length (within 4.5 s): not a loose result
+            val near = track("l1b-near", "Made Up Song (Remastered)", "Some Band", 203_000)
+            assertFalse(LyricsSearch.loose(ctx, near, false)!!.loose)
+        } finally { allProviders() }
+    }
+
+    @Test fun looseLookupSkipsWhatItMustNotTake() {
+        onlyProvider(Lyrics.SRC_LRCLIB)
+        try {
+            serve("lrclib.net/api/search?track_name=" to "[" + lrclibItem("Made Up Song Extended", "Some Band", 200, true) + "]",
+                "lrclib.net/api/search?q=" to "[" + lrclibItem("Made Up Song", "Somebody Else", 200, true) + "]")
+            assertNull("title only contains it / other artist", LyricsSearch.loose(ctx, track("l1b-x", "Made Up Song (Live)", "Some Band", 300_000), false))
+            asked.clear()
+            assertNull(LyricsSearch.loose(ctx, track("l1b-inst", "Made Up Song (Instrumental)", "Some Band", 300_000), false))
+            assertTrue("karaoke titles are not even looked up", asked.isEmpty())
+            MainActivity.prefs(ctx).edit().putBoolean(LyricsSearch.PREF_LOOSE, false).commit()
+            assertNull(LyricsSearch.loose(ctx, track("l1b-off", "Made Up Song (Live)", "Some Band", 300_000), false))
+            assertTrue("switched off", asked.isEmpty())
+        } finally {
+            MainActivity.prefs(ctx).edit().remove(LyricsSearch.PREF_LOOSE).commit()
+            allProviders()
+        }
+    }
+
+    @Test fun searchCollectsCandidatesFromEachProvider() {
+        serve("lrclib.net/api/search?track_name=" to "[" + lrclibItem("Made Up Song", "Some Band", 200, true) + "]",
+            "search/get/web" to """{"result":{"songs":[{"id":7,"name":"Made Up Song","duration":200000,"artists":[{"name":"Some Band"}]}]}}""",
+            "client_search_cp" to """{"data":{"song":{"list":[{"songmid":"m1","songname":"Made Up Song (Live)","singer":[{"name":"Some Band"}],"interval":260}]}}}""",
+            "krcs.kugou.com/search" to """{"candidates":[{"id":"5","accesskey":"k5","song":"Made Up Song","singer":"Some Band","duration":200000},
+                {"id":"6","accesskey":"k6","duration":200000}]}""")
+        val got = LyricsSearch.searchNow(ctx, track("l1b-s", "Made Up Song", "Some Band", 200_000), null)
+        assertEquals(listOf(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_KUGOU, Lyrics.SRC_QQ), got.map { it.provider })
+        assertTrue("Kugou without a title is left out", got.none { it.id == "6" })
+        assertTrue("no length condition on the Kugou search", asked.first { it.contains("krcs.kugou.com") }.let { !it.contains("duration=") })
+        // a candidate's lyrics
+        serve("song/lyric?id=7&" to """{"lrc":{"lyric":"$lrc2"}}""")
+        val r = LyricsSearch.load(ctx, got[1], false)!!
+        assertEquals("NetEase", r.source); assertEquals(200_000L, r.srcDurationMs)
+        val l = LyricsSearch.load(ctx, got[0], false)!!
+        assertTrue(l.synced); assertEquals("LRCLIB", l.source)
+    }
+
+    @Test fun pickedLyricsWinWithoutAnyRequest() {
+        val t = track("l1b-pin", "Made Up Song", "Some Band", 200_000)
+        val picked = Lyrics.parse(lrc2, "")!!
+        picked.source = "QQ Music"; picked.srcDurationMs = 260_000; picked.loose = true
+        assertTrue(LyricsPin.write(ctx, t.id, cand(Lyrics.SRC_QQ, "Made Up Song (Live)", "Some Band", 260_000, LyricsCandidate.SYNC_YES), picked))
+        serve()
+        val r = fetch(t)!!
+        assertTrue(asked.isEmpty())
+        assertTrue(r.pinned); assertTrue(r.loose); assertEquals("QQ Music", r.source); assertEquals(260_000L, r.srcDurationMs)
+        assertEquals("First line of the song", r.lines[0].text)
+
+        Lyrics.clearCache(ctx)
+        assertTrue("clearing the cache keeps picked lyrics", LyricsPin.has(ctx, t.id))
+        assertTrue(fetch(t)!!.pinned)
+        assertTrue(asked.isEmpty())
+
+        // "no lyrics for this song"
+        assertTrue(LyricsPin.writeNone(ctx, t.id))
+        Lyrics.forget(ctx, t.id)
+        assertNull(fetch(t))
+        assertTrue(asked.isEmpty())
+        assertTrue(LyricsPin.read(ctx, t.id)!!.none)
+
+        // back to automatic
+        assertEquals(1, LyricsPin.count(ctx))
+        assertTrue(LyricsPin.remove(ctx, t.id))
+        Lyrics.forget(ctx, t.id)
+        assertNull(fetch(t))
+        assertTrue("looked up again", asked.isNotEmpty())
+        LyricsPin.writeNone(ctx, "l1b-other")
+        assertEquals(1, LyricsPin.clearAll(ctx))
+        assertEquals(0, LyricsPin.count(ctx))
+    }
+
+    @Test fun newResultFieldsSurviveTheDiskAndOldFilesStillRead() {
+        val r = Lyrics.parse(lrc2, "")!!
+        r.source = "Musixmatch"; r.loose = true; r.pinned = true; r.srcDurationMs = 123_000
+        r.copyright = "Lyrics © Made Up Publisher"; r.trackingUrl = "https://tracking.example/p.gif"
+        val back = Lyrics.fromJson(Lyrics.toJson("l1b-disk", r))!!
+        assertTrue(back.loose); assertTrue(back.pinned); assertEquals(123_000L, back.srcDurationMs)
+        assertEquals("Lyrics © Made Up Publisher", back.copyright); assertEquals("https://tracking.example/p.gif", back.trackingUrl)
+        val old = org.json.JSONObject("""{"id":"x","synced":true,"src":"LRCLIB","lines":[{"t":1000,"e":0,"x":"First line of the song"}]}""")
+        val o = Lyrics.fromJson(old)!!
+        assertFalse(o.loose); assertFalse(o.pinned); assertEquals(0L, o.srcDurationMs); assertNull(o.copyright); assertNull(o.trackingUrl)
+        assertEquals("First line of the song", o.lines[0].text)
+        assertFalse("unset fields are not written", Lyrics.toJson("x", o).has("lz"))
+    }
+
+    @Test fun forgetLooksTheSongUpAgain() {
+        onlyProvider(Lyrics.SRC_LRCLIB)
+        try {
+            serve("lrclib.net/api/get-cached" to """{"duration":200,"syncedLyrics":"$lrc2"}""")
+            val t = track("l1b-forget", "Made Up Song", "Some Band", 200_000)
+            assertNotNull(fetch(t))
+            val n = asked.size
+            assertNotNull(fetch(t))
+            assertEquals("cached", n, asked.size)
+            Lyrics.forget(ctx, t.id)
+            assertNotNull(fetch(t))
+            assertTrue("memory and disk cache dropped", asked.size > n)
+        } finally { allProviders() }
+    }
 }
