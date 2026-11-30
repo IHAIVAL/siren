@@ -810,7 +810,7 @@ final class NowPlaying extends FrameLayout {
      * The status-bar wash (one row, stretched) and the gutters' backdrop, drawn with or without the reflection; built once
      * per cover and slot shape ({@link #washes}), and the previous song's.
      */
-    private Bitmap washBmp, gutterBmp, prevWashBmp, washFor;
+    private Bitmap washBmp, gutterBmp, prevWashBmp, prevGutterBmp, washFor;
     private int washKey;
     /** Washes built so far (tests: never per frame). */
     int washBuilds;
@@ -867,7 +867,10 @@ final class NowPlaying extends FrameLayout {
             }
             gb.setPixels(gp, 0, gw, 0, 0, gw, gh);
         }
-        prevWashBmp = washBmp != null && washFor != src && swap < 1f ? washBmp : null;
+        boolean songSwap = washFor != src && swap < 1f;
+        prevWashBmp = washBmp != null && songSwap ? washBmp : null;
+        // (the backdrop cross-fades with the cover and its mirror on a song change, as the wash does)
+        prevGutterBmp = gutterBmp != null && gb != null && songSwap ? gutterBmp : null;
         washBmp = wb;
         gutterBmp = gb;
         washFor = src;
@@ -892,7 +895,11 @@ final class NowPlaying extends FrameLayout {
         if (backdrop) {
             // (with gutters the backdrop is the wash too: from the status bar's top, one picture with no line across)
             float gh = (washH + topBandH + artBig.height() + mirrorSlotH()) * slotK;
-            drawStretched(c, gutterBmp, rect.left, art.top - topH, rect.right, Math.min(getHeight(), art.top - topH + gh), k);
+            float gb = Math.min(getHeight(), art.top - topH + gh);
+            // (a song change: the old one under the new one fading in)
+            float gs = swap < 1f && prevGutterBmp != null ? swap : 1f;
+            if (gs < 1f) drawStretched(c, prevGutterBmp, rect.left, art.top - topH, rect.right, gb, k);
+            drawStretched(c, gutterBmp, rect.left, art.top - topH, rect.right, gb, k * gs);
         }
         if (topH > 0.5f) {
             if (!backdrop) {

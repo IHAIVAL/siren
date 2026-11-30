@@ -5766,4 +5766,53 @@ public class ScreenChangeTest {
             }
         }
     }
+    /**
+     * Round 2 review (perf/visual), item L: on a song change the gutters' blurred backdrop cross-fades with the cover and
+     * its mirror instead of jumping to the new song's colours in one frame (16:10 cover screen, gutters).
+     */
+    @Test public void gutterBackdropCrossFadesOnASongChange() throws Exception {
+        ActivityController<MainActivity> c = launch("w412dp-h659dp-xhdpi");
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), solid(480, 480, 0xFFDC2626));
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            bars(a);
+            relayout(a);
+            assertTrue("gutters", (boolean) field(a.np, "gutters"));
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            int gx = (int) (art.left / 2f), gy = (int) art.centerY();
+            android.graphics.Bitmap f = npFrame(a);
+            int pa = f.getPixel(gx, gy);
+            f.recycle();
+            // the next song's cover comes in: half way through the swap
+            Field ab = NowPlaying.class.getDeclaredField("artBmp"), sw = NowPlaying.class.getDeclaredField("swap");
+            ab.setAccessible(true); sw.setAccessible(true);
+            ab.set(a.np, solid(480, 480, 0xFF1D4ED8));
+            sw.setFloat(a.np, 0.5f);
+            f = npFrame(a);
+            int pm = f.getPixel(gx, gy);
+            f.recycle();
+            sw.setFloat(a.np, 1f);
+            f = npFrame(a);
+            int pb = f.getPixel(gx, gy);
+            f.recycle();
+            assertTrue("the two songs' gutters differ (" + Integer.toHexString(pa) + ", " + Integer.toHexString(pb) + ")", !near(pa, pb, 60));
+            assertTrue("half way: not the new song's gutter yet (" + Integer.toHexString(pm) + " vs " + Integer.toHexString(pb) + ")", !near(pm, pb, 30));
+            for (int sh = 0; sh <= 16; sh += 8) {
+                int va = (pa >> sh) & 255, vb = (pb >> sh) & 255, vm = (pm >> sh) & 255;
+                assertTrue("half way: between the two (" + Integer.toHexString(pa) + " / " + Integer.toHexString(pm) + " / " + Integer.toHexString(pb) + ")",
+                        vm >= Math.min(va, vb) - 8 && vm <= Math.max(va, vb) + 8);
+            }
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
 }
