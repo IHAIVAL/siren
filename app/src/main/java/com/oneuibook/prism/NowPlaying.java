@@ -818,7 +818,7 @@ final class NowPlaying extends FrameLayout {
         // than fading out while still nearly sharp)
         float reach = blurReach(hold);
         float[] fr = new float[h];
-        for (int y = 0; y < h; y++) fr[y] = rMax * curve((y + 0.5f) / h / reach);
+        for (int y = 0; y < h; y++) fr[y] = rMax * growth((y + 0.5f) / h / reach);
         int[] out = Blur.progressive(px, w, h, fr);
         Blur.dither(out, w);
         // with gutters the mirror melts into the backdrop beside it at its sides
@@ -842,7 +842,7 @@ final class NowPlaying extends FrameLayout {
         m.refl = refl;
         // near: the first rows at the resolution the cover is drawn, from sharp at its edge, over the far part until the
         // far part's blur is past its own coarser pixels (a radius of NEAR_RADIUS of them), fading into it
-        int nRows = Math.max(1, Math.min(rows, Math.round(rows * reach * nearShare(rMax))));
+        int nRows = Math.max(1, Math.min(rows, Math.round(rows * reach * growthShare(NEAR_RADIUS / rMax))));
         m.seam = nearStrip(src, x0, y0 + ch - Math.min(rows, nRows * 2), cw, Math.min(rows, nRows * 2), nRows, rows, true, slotW, feather, rMax / w, reach);
         m.seamShare = nRows / (float) ch;
         // upward: the cover's top rows over the wash, sharp next to the cover and deep by the wash, the same way
@@ -932,6 +932,25 @@ final class NowPlaying extends FrameLayout {
     static final float MIRROR_CURVE = 2f;
     static float curve(float t) { return (float) Math.pow(Ui.clamp(t, 0f, 1f), MIRROR_CURVE); }
 
+    /**
+     * The downward mirror's blur (share of its full radius) at {@code u}, the share of the way to where it is full: gently
+     * next to the cover, where fine detail goes soft (no step in sharpness, U1 4.2), then quickly past {@link #GROW_KNEE},
+     * where only coarse shapes are left, so the part one sees is smooth well before it fades.
+     */
+    static float growth(float u) {
+        u = Ui.clamp(u, 0f, 1f);
+        float k = Math.max(0f, u - GROW_KNEE);
+        return Math.min(1f, 0.59f * u * u + 250f * k * k * k);
+    }
+    static final float GROW_KNEE = 0.13f;
+
+    /** Where {@link #growth} reaches {@code g} (share of the way). */
+    static float growthShare(float g) {
+        float lo = 0f, hi = 1f;
+        for (int i = 0; i < 24; i++) { float m = (lo + hi) / 2f; if (growth(m) < g) lo = m; else hi = m; }
+        return Ui.clamp(hi, 0.04f, 1f);
+    }
+
     /** Share of the mirror's length where its blur is full: 65% through its fade (which starts at {@code hold}). */
     static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.65f, 0.1f, 1f); }
 
@@ -967,7 +986,10 @@ final class NowPlaying extends FrameLayout {
         if (below) sp = Blur.flipped(sp, sw, sh);
         float rowsPerPx = srcRows / (float) sh, rEnd = rShare * sw;
         float[] r = new float[sh];
-        for (int j = 0; j < sh; j++) r[j] = rEnd * curve((j + 0.5f) * rowsPerPx / wholeRows / reach);
+        for (int j = 0; j < sh; j++) {
+            float u = (j + 0.5f) * rowsPerPx / wholeRows / reach;
+            r[j] = rEnd * (below ? growth(u) : curve(u));
+        }
         sp = Blur.progressive(sp, sw, sh, r);
         Blur.dither(sp, sw);
         int kh = Math.max(1, Math.min(sh, Math.round(keepRows / rowsPerPx)));
