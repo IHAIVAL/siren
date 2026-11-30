@@ -1321,9 +1321,10 @@ public class ScreenChangeTest {
     }
 
     /**
-     * The cover is centre-cropped in a slot that is not square (stage 3: the left half, top to bottom, of a 16:10 window):
-     * the middle of the picture is drawn at the middle of the slot. (Round 2, user item G) On a short phone window (a
-     * 16:10 cover screen) the cover is no longer cropped hard: it is a whole square with blurred gutters beside it.
+     * A cover is not cropped hard where its slot has another shape. (Round 2, user item G) On a short phone window (a
+     * 16:10 cover screen) it is a whole square with blurred gutters beside it. (Round 2, user item D) In stage 3 the slot
+     * has the picture's own shape (a square, a 4:3 picture) at the top of the left half, and the middle of the picture is
+     * drawn at the middle of the slot.
      */
     @Test public void nonSquareCoverFitsWithoutHeavyCrop() throws Exception {
         ActivityController<MainActivity> p = launch("w412dp-h659dp-xhdpi");
@@ -1359,13 +1360,28 @@ public class ScreenChangeTest {
             playFirstSong(a);
             enterStage3(a);
             android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
-            assertTrue("stage 3: the slot is not square (" + slot + ")", Math.abs(slot.width() - slot.height()) > Ui.dp(40));
+            // (round 2, user item D: stage 3 no longer crops the cover to the left half's shape; the slot has the
+            // picture's shape and is as wide as the half, or as tall as the window under the status bar)
+            int W = a.np.getWidth(), H = a.np.getHeight();
+            assertEquals("stage 3: the slot has the picture's shape, never cropped (" + slot + ")", 1f, slot.width() / slot.height(), 0.01f);
+            assertTrue("stage 3: as wide as the left half or as tall as the window under the status bar (" + slot + ")",
+                    Math.abs(slot.width() - W / 2f) <= 1f || Math.abs(slot.height() - (H - Ui.statusInset)) <= 1f);
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             int px = f.getPixel((int) art.centerX(), (int) art.centerY());
             f.recycle();
             assertTrue("the middle of the cover is drawn in the middle of the slot (" + Integer.toHexString(px) + ")", greenDominant(px));
             shot(a, "redesign_crop_stage3_1280");
+            // a picture that is not square keeps its shape too (the next song's 4:3 cover: laid out again for it)
+            seedBitmap(LocalMusic.songs.get(1), solid(640, 480, 0xFF1D4ED8));
+            Player.track = LocalMusic.songs.get(1);
+            Player.notifyAll0();
+            for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+            idle(1000);
+            npFrame(a).recycle();
+            slot = (android.graphics.RectF) field(a.np, "artBig");
+            assertEquals("stage 3: a 4:3 cover keeps its shape (" + slot + ")", 4f / 3f, slot.width() / slot.height(), 0.01f);
+            assertEquals("stage 3: as wide as the left half (" + slot + ")", W / 2f, slot.width(), 1f);
         } finally {
             c.pause().stop().destroy();
         }
@@ -2573,9 +2589,10 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Stage 3 (cover beside lyrics / queue): the cover fills the left half from top to bottom, sharp, fading only at its
-     * right edge; behind the right half a flat colour taken from the cover's right edge, dark enough for white text,
-     * instead of the moving background (which then is not redrawn).
+     * Stage 3 (cover beside lyrics / queue): the whole cover at the top of the left half (round 2, user item D: under the
+     * status-bar wash and the top band, no longer cropped to fill the half top to bottom), sharp, with its reflection
+     * under it, fading only at the half's right edge; behind the right half a flat colour taken from the cover's right
+     * edge, dark enough for white text, instead of the moving background (which then is not redrawn).
      */
     @Test public void infoStageCoverAndColourBackground() throws Exception {
         for (int white : new int[]{0xFFFFFFFF, 0xFF000000, 0xFFFFE600, 0xFFFF0000, 0xFF808080}) {
@@ -2607,8 +2624,11 @@ public class ScreenChangeTest {
                 assertTrue(n + ": stage 3 at rest: no moving background", !animatesBackground(a));
                 int W = a.np.getWidth(), H = a.np.getHeight();
                 android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
-                assertTrue(n + ": the cover fills the left half top to bottom " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top) <= 2
-                        && Math.abs(slot.right - W / 2f) <= 2 && Math.abs(slot.bottom - H) <= 2);
+                // (round 2, user item D: the whole square cover, as wide as the half, under the wash and the top band)
+                int s = Ui.statusInset;
+                float band = Math.min(2f * s, Math.max(0f, H - s - W / 2f));
+                assertTrue(n + ": the whole cover at the top of the left half " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top - (s + band)) <= 2
+                        && Math.abs(slot.right - W / 2f) <= 2 && Math.abs(slot.bottom - (s + band + W / 2f)) <= 2);
                 android.graphics.Bitmap f1 = npFrame(a);
                 int stage = (int) field(a.np, "stageColor");
                 int p1 = f1.getPixel((int) (W * 0.8f), (int) (H * 0.15f)), p2 = f1.getPixel((int) (W * 0.9f), (int) (H * 0.6f));
@@ -2616,13 +2636,14 @@ public class ScreenChangeTest {
                         near(p1, stage, 6) && near(p2, stage, 6));
                 assertTrue(n + ": white text reads on it", contrast(0xFFFFFFFF, stage | 0xFF000000) >= 4.5);
                 assertTrue(n + ": yellow, from the cover's right edge", isYellowish(stage));
-                int sharp = f1.getPixel(W / 4, H / 2);
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                int cy = (int) art.centerY();
+                int sharp = f1.getPixel(W / 4, cy);
                 assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
-                int edge = f1.getPixel(W / 2 - 2, H / 2);
+                int edge = f1.getPixel(W / 2 - 2, cy);
                 assertTrue(n + ": the cover melts into the stage colour at its right edge (" + Integer.toHexString(edge) + ")",
                         near(edge, stage, 40) && !near(edge, yellow, 60));
                 // no seam where the cover ends, also when the half is not a whole pixel (707dp: 927.5px)
-                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 int last = (int) Math.floor(art.right - 0.001f);
                 for (float fy : new float[]{0.3f, 0.5f, 0.8f}) {
                     int y = (int) (H * fy);
@@ -2638,16 +2659,19 @@ public class ScreenChangeTest {
                     float src = x0 + (x - art.left) / art.width() * cw;
                     if (Math.abs(src - 288f) < 4f) continue;
                     int want = src < 288f ? 0xFF1D4ED8 : yellow;
-                    int px = f1.getPixel((int) x, H / 2);
+                    int px = f1.getPixel((int) x, cy);
                     assertTrue(n + ": the cover as it is at " + pr[0] + " of its width (" + Integer.toHexString(px) + ", want " + Integer.toHexString(want) + ")",
                             near(px, want, (int) pr[1]));
                 }
                 // only the right edge fades: the left, top and bottom edges are the cover as it is
-                int[][] edges = {{1, H / 2}, {W / 4, Ui.statusInset + 1}, {W / 4, H - 2}};
+                int[][] edges = {{1, cy}, {W / 4, (int) art.top + 1}, {W / 4, (int) Math.ceil(art.bottom) - 2}};
                 for (int[] e : edges) {
                     int px = f1.getPixel(e[0], e[1]);
                     assertTrue(n + ": not faded at " + e[0] + "," + e[1] + " (" + Integer.toHexString(px) + ")", near(px, 0xFF1D4ED8, 16));
                 }
+                // (round 2, user item D) under the cover its reflection: the cover's blue bottom, mirrored, 24dp down
+                int refl = f1.getPixel(W / 4, (int) art.bottom + Ui.dp(24));
+                assertTrue(n + ": the cover's reflection under it (" + Integer.toHexString(refl) + ")", blueish(refl));
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
                 assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
@@ -2660,6 +2684,18 @@ public class ScreenChangeTest {
         }
     }
 
+    /** Blue well above red and green. */
+    static boolean blueish(int c) {
+        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+        return b > r + 40 && b > g + 40;
+    }
+
+    /** Red well above green and blue. */
+    static boolean reddish(int c) {
+        int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+        return r > g + 40 && r > b + 40;
+    }
+
     /** Red and green well above blue (a yellow, light or dark). */
     static boolean isYellowish(int c) {
         int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
@@ -2667,14 +2703,15 @@ public class ScreenChangeTest {
     }
 
     /**
-     * The stage 3 background follows the cover's right edge as it is cropped now: after a window change that keeps the
-     * player (no re-creation) but gives the left half another shape, the colour is taken again for the new crop.
+     * The stage 3 background is the colour of the whole cover's right edge (round 2, user item D: the cover is no longer
+     * cropped to the left half's shape): the same after a window change that keeps the player (no re-creation) but gives
+     * the left half another shape, and taken again for the next song's cover.
      */
-    @Test public void stageColourFollowsTheCropAfterAWindowChange() throws Exception {
+    @Test public void stageColourComesFromTheWholeCover() throws Exception {
         ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
         MainActivity a = c.get();
         try {
-            // blue, a red band that is the right edge of a tall crop, green that is the right edge of a wider one
+            // blue, a red band that was the right edge of the old tall crop, green: the whole cover's right edge
             android.graphics.Bitmap b = solid(480, 480, 0xFF1D4ED8);
             new android.graphics.Canvas(b).drawRect(300, 0, 343, 480, paint(0xFFDC2626));
             new android.graphics.Canvas(b).drawRect(343, 0, 480, 480, paint(0xFF16A34A));
@@ -2683,15 +2720,23 @@ public class ScreenChangeTest {
             enterStage3(a);
             npFrame(a).recycle();
             int tall = (int) field(a.np, "stageColor");
-            assertTrue("707dp: the red right edge (" + Integer.toHexString(tall) + ")", ((tall >> 16) & 0xFF) > ((tall >> 8) & 0xFF) + 30);
+            assertEquals("707dp: from the whole cover", Integer.toHexString(stageColorFor(b, 1f)), Integer.toHexString(tall));
+            assertTrue("707dp: the green right edge (" + Integer.toHexString(tall) + ")", ((tall >> 8) & 0xFF) > ((tall >> 16) & 0xFF) + 30);
             resize(c, "+w900dp-h600dp");
             assertTrue("still stage 3", a.np.wide && panel(a) != 0);
             npFrame(a).recycle(); idle(600); npFrame(a).recycle();
-            android.graphics.RectF art3 = (android.graphics.RectF) field(a.np, "art3");
-            int want = stageColorFor(b, art3.width() / art3.height());
             int now = (int) field(a.np, "stageColor");
-            assertEquals("900x600dp: taken again for the new crop", Integer.toHexString(want), Integer.toHexString(now));
-            assertTrue("900x600dp: the green right edge (" + Integer.toHexString(now) + ")", greenDominant(now) || ((now >> 8) & 0xFF) > ((now >> 16) & 0xFF) + 30);
+            assertEquals("900x600dp: no crop, the same colour", Integer.toHexString(tall), Integer.toHexString(now));
+            // the next song's cover: taken again
+            android.graphics.Bitmap red = solid(480, 480, 0xFFDC2626);
+            seedBitmap(LocalMusic.songs.get(1), red);
+            Player.track = LocalMusic.songs.get(1);
+            Player.notifyAll0();
+            for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+            idle(1000);
+            npFrame(a).recycle();
+            int next = (int) field(a.np, "stageColor");
+            assertEquals("the next cover: its own colour", Integer.toHexString(stageColorFor(red, 1f)), Integer.toHexString(next));
         } finally {
             c.pause().stop().destroy();
         }
@@ -3426,6 +3471,157 @@ public class ScreenChangeTest {
             Ui.statusInset = st; Ui.navInset = nav;
             MainActivity.prefs(a).edit().remove("reflection").commit();
             c.pause().stop().destroy();
+        }
+    }
+
+    /** A 480px cover: light grey, a green left column, and over it a red top band and a blue bottom band. */
+    static android.graphics.Bitmap bandedCover() {
+        android.graphics.Bitmap b = solid(480, 480, 0xFFD4D4D8);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        c.drawRect(0, 0, 72, 480, paint(0xFF16A34A));
+        c.drawRect(0, 0, 480, 72, paint(0xFFDC2626));
+        c.drawRect(0, 408, 480, 480, paint(0xFF1D4ED8));
+        return b;
+    }
+
+    /**
+     * Round 2, user item D ("no zoom; use the reflection to fill"): stage 3 shows the whole cover, never cropped, as wide
+     * as the left half (or, when the half is wider than the window is tall under the status bar, as tall as that), at
+     * its left edge under the status-bar wash and the top band. The rest of the half is the cover's reflection (Always),
+     * smooth, or the stage colour (Never); beside a cover narrower than the half (1280x600dp) a soft fill, no sharp
+     * pixels. The half's right edge still melts into the stage colour. The mirror is built once: not again while idle,
+     * while the cover glides from stage 2 to 3, or after folding (the phone builds its own) and unfolding again.
+     */
+    @Test public void infoStageShowsTheWholeCover() throws Exception {
+        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}, {"w1280dp-h600dp-xhdpi", "1280x600"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+                a.np.reflectionChanged();
+                bars(a);
+                seedBitmap(LocalMusic.songs.get(0), bandedCover());
+                playFirstSong(a);
+                enterStage3(a);
+                bars(a);
+                npFrame(a).recycle();
+                int W = a.np.getWidth(), H = a.np.getHeight(), s = Ui.statusInset;
+                float half = W / 2f;
+                android.graphics.RectF art3 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art3"));
+                float wantW = Math.min(half, H - s);
+                float band = wantW < half - 0.5f ? 0f : Math.min(2f * s, Math.max(0f, H - s - half));
+                assertEquals(n + ": the whole cover, square like the picture " + art3, 1f, art3.width() / art3.height(), 0.01f);
+                assertEquals(n + ": as wide as the half, or as tall as the window under the status bar " + art3, wantW, art3.width(), 1f);
+                assertEquals(n + ": at the left edge " + art3, 0f, art3.left, 0.5f);
+                assertEquals(n + ": under the status bar and the top band " + art3, s + band, art3.top, 1f);
+                android.graphics.Bitmap f = npFrame(a);
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                assertTrue(n + ": drawn in that slot " + art, Math.abs(art.left - art3.left) <= 1 && Math.abs(art.top - art3.top) <= 1
+                        && Math.abs(art.right - art3.right) <= 1 && Math.abs(art.bottom - art3.bottom) <= 1);
+                int in = Ui.dp(6), cy = (int) art.centerY();
+                int tl = f.getPixel((int) art.left + in, (int) art.top + in), bl = f.getPixel((int) art.left + in, (int) art.bottom - in);
+                int left = f.getPixel((int) art.left + in, cy);
+                assertTrue(n + ": the cover's top-left corner is there: red (" + Integer.toHexString(tl) + ")", reddish(tl));
+                assertTrue(n + ": its bottom-left corner: blue (" + Integer.toHexString(bl) + ")", blueish(bl));
+                assertTrue(n + ": its left column: green, not cropped away (" + Integer.toHexString(left) + ")", greenDominant(left));
+                int stage = (int) field(a.np, "stageColor");
+                int edge = f.getPixel((int) half - 2, cy);
+                assertTrue(n + ": the right edge melts into the stage colour (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(stage) + ")",
+                        near(edge, stage, 40));
+                int ry = (int) art.bottom + Ui.dp(24);
+                boolean mirror = ry + Ui.dp(8) < H;
+                assertEquals(n + ": room for the reflection under the cover", !n.equals("1280x600"), mirror);
+                if (mirror) {
+                    int rp = f.getPixel(W / 4, ry);
+                    assertTrue(n + ": Always: the cover's blue bottom mirrored under it (" + Integer.toHexString(rp) + ")", blueish(rp));
+                    // (below the info card where it lies over that part of the reflection: 1280x800)
+                    View card = (View) field(a.np, "infoCard");
+                    int r0 = (int) Math.ceil(art.bottom) + Ui.dp(16), r1 = Math.min(H, ry + Ui.dp(32));
+                    if (card.getTop() < r1 && card.getBottom() > r0) r0 = card.getBottom() + Ui.dp(4);
+                    assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(16));
+                    int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
+                    assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
+                    int re = f.getPixel((int) half - 2, ry);
+                    assertTrue(n + ": the reflection melts into the stage colour at the right edge too (" + Integer.toHexString(re) + ")", near(re, stage, 40));
+                } else {
+                    // a landscape half: beside the cover a soft fill, no sharp pixels
+                    int gx0 = (int) art.right + Ui.dp(4), gx1 = (int) half - Ui.dp(4);
+                    assertTrue(n + ": a gap beside the cover (" + gx0 + ".." + gx1 + ")", gx1 - gx0 > Ui.dp(40));
+                    int[] g = roughness(f, gx0, s + Ui.dp(8), gx1, H - Ui.dp(8));
+                    assertTrue(n + ": the gap is soft (step " + g[0] + ", second difference " + g[1] + ")", g[0] <= 6 && g[1] <= 4);
+                }
+                f.recycle();
+                shot(a, "round2_stage3_" + n + "_always");
+                // built once: not again while idle
+                int builds = (int) field(a.np, "reflBuilds");
+                idle(1000);
+                for (int i = 0; i < 10; i++) npFrame(a).recycle();
+                assertEquals(n + ": not rebuilt while idle", builds, (int) field(a.np, "reflBuilds"));
+                // nor while the cover glides between stage 2 and 3
+                Field sk = NowPlaying.class.getDeclaredField("sideK");
+                sk.setAccessible(true);
+                View content = (View) field(a.np, "content");
+                boolean glided = false;
+                for (float k = 0.1f; k <= 1.001f; k += 0.15f) {
+                    sk.setFloat(a.np, Math.min(1f, k));
+                    content.requestLayout();
+                    idle(16);
+                    npFrame(a).recycle();
+                    android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+                    glided |= Math.abs(slot.centerX() - art3.centerX()) > Ui.dp(20);
+                }
+                sk.setFloat(a.np, 1f);
+                content.requestLayout();
+                idle(16);
+                npFrame(a).recycle();
+                assertTrue(n + ": the cover glided", glided);
+                assertEquals(n + ": not rebuilt while gliding from stage 2 to 3", builds, (int) field(a.np, "reflBuilds"));
+                if (n.equals("707")) {
+                    // fold (the phone builds its own mirror) and unfold: stage 3's is kept
+                    java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                    sp.setAccessible(true);
+                    resize(c, FOLDED_SIZE);
+                    bars(a);
+                    sp.invoke(a.np, 0); idle(1200);
+                    npFrame(a).recycle();
+                    int folded = (int) field(a.np, "reflBuilds");
+                    assertTrue(n + ": folded: the phone built its mirror", folded > builds);
+                    resize(c, UNFOLDED_SIZE);
+                    bars(a);
+                    sp.invoke(a.np, 2); idle(1200);
+                    assertTrue(n + ": stage 3 again", a.np.wide && !a.np.isSide() && panel(a) == 2);
+                    npFrame(a).recycle();
+                    assertEquals(n + ": unfolded: stage 3's mirror was kept", folded, (int) field(a.np, "reflBuilds"));
+                }
+
+                MainActivity.prefs(a).edit().putString("reflection", "never").commit();
+                a.np.reflectionChanged(); idle(600);
+                android.graphics.Bitmap g = npFrame(a);
+                art.set((android.graphics.RectF) field(a.np, "art"));
+                stage = (int) field(a.np, "stageColor");
+                if (mirror) {
+                    int np = g.getPixel(W / 4, (int) art.bottom + Ui.dp(24));
+                    assertTrue(n + ": Never: the stage colour under the cover (" + Integer.toHexString(np) + " vs " + Integer.toHexString(stage) + ")",
+                            near(np, stage, 12));
+                } else {
+                    int gp = g.getPixel((int) ((art.right + half) / 2f), (int) art.centerY());
+                    assertTrue(n + ": Never: the stage colour beside the cover (" + Integer.toHexString(gp) + ")", near(gp, stage, 12));
+                }
+                if (band >= Ui.dp(8)) {
+                    int bp = g.getPixel(W / 4, (int) art.top - (int) (band / 2f));
+                    assertTrue(n + ": Never: no mirror above the cover either (" + Integer.toHexString(bp) + ")", near(bp, stage, 12));
+                }
+                g.recycle();
+                if (n.equals("707")) shot(a, "round2_stage3_707_never");
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").commit();
+                // (the image cache outlives the test: leave the usual cover for the tests after this one)
+                seedArt(LocalMusic.songs.get(0));
+                c.pause().stop().destroy();
+            }
         }
     }
 }

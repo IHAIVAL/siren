@@ -53,6 +53,8 @@ final class NowPlaying extends FrameLayout {
 
     // live geometry (root coordinates)
     private final RectF rect = new RectF(), art = new RectF(), miniR = new RectF(), miniArt = new RectF();
+    /** Stage 3's left half where it is drawn (see {@link #art}). */
+    private final RectF colRect = new RectF();
     private final RectF full = new RectF(), tmp = new RectF();
     float openP;          // 0 = collapsed into mini, 1 = fully open
     private float dragY;
@@ -395,10 +397,14 @@ final class NowPlaying extends FrameLayout {
         powerSave = pm != null && pm.isPowerSaveMode();
     }
 
-    /** Fades the reflection in or out for the current setting, battery saver, cover and layout. */
+    /**
+     * Fades the reflection in or out for the current setting, battery saver, cover and layout: the phone / side panel
+     * cover, and stage 3's (the full window with lyrics or the queue beside the cover).
+     */
     void updateReflection() {
         Bitmap b = artBmp;
-        boolean want = fullBleed && b != null && reflectionOn(reflPref, powerSave, Math.min(b.getWidth(), b.getHeight()), artIsFull);
+        boolean want = (fullBleed || (wide && panel != 0)) && b != null
+                && reflectionOn(reflPref, powerSave, Math.min(b.getWidth(), b.getHeight()), artIsFull);
         float to = want ? 1f : 0f;
         if (reflAnim != null && reflAnim.isRunning()) {
             if (reflTarget == to) return;
@@ -456,7 +462,7 @@ final class NowPlaying extends FrameLayout {
         float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh, tTitle, 1f);
         float tCtrl = Ui.clamp((ctrlY - artBig.bottom) / mh, tSeek, 1f);
         Mirror m = buildMirror(src, artBig.width(), artBig.height(), mh, new float[]{0.03f, tTitle, tTitle, tSeek, tSeek, tCtrl},
-                hold, washH, topBandH, gutters, false, 0f);
+                hold, washH, topBandH, gutters, false, false, 0);
         // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
         boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
         prevRefl = songSwap ? reflBmp : null;
@@ -479,8 +485,8 @@ final class NowPlaying extends FrameLayout {
     private static final class Mirror {
         /** Downward mirror, its sharp seam under the cover, the wash with the upward mirror, its sharp seam over the cover. */
         Bitmap refl, seam, top, topSeam;
-        /** (Stage 3 beside a landscape half) the whole cover deeply blurred, for the gap beside it. */
-        Bitmap deep;
+        /** (Stage 3 beside a landscape half) the cover's right edge carried on sideways, for the gap beside it. */
+        Bitmap gap;
         /** Heights of the seams as a share of the cover's height. */
         float seamShare, topSeamShare;
     }
@@ -494,10 +500,11 @@ final class NowPlaying extends FrameLayout {
      * from the cover's edge into it over the first 12dp, so there is no seam. Upward (with a band {@code bandH} tall): the
      * cover's top rows mirrored over the status-bar wash ({@code washH}), light next to the cover and deep by the wash,
      * fading into it, with the same sharp seam; with no band and {@code washAlways}, the wash alone. {@code feather}:
-     * the sides melt out (gutters). {@code deepFor} &gt; 0: also the whole cover deeply blurred.
+     * the sides melt out (gutters). {@code gap}: also the cover's right edge carried on sideways, for a gap beside it.
+     * {@code outW}: the small copies' width (0: a quarter of the crop's, {@link Blur#outW}).
      */
     private static Mirror buildMirror(Bitmap src, float slotW, float slotH, float mh, float[] stops, float hold,
-                                      float washH, float bandH, boolean feather, boolean washAlways, float deepFor) {
+                                      float washH, float bandH, boolean feather, boolean washAlways, boolean gap, int outW) {
         Mirror m = new Mirror();
         float aspect = slotW / slotH;
         int bw = src.getWidth(), bh = src.getHeight();
@@ -505,7 +512,7 @@ final class NowPlaying extends FrameLayout {
         if (ch > bh) { ch = bh; cw = Math.max(1, Math.round(bh * aspect)); }
         int x0 = (bw - cw) / 2, y0 = (bh - ch) / 2;
         int rows = Math.max(2, Math.min(ch, Math.round(mh / slotH * ch)));
-        Bitmap small = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - rows, x0 + cw, y0 + ch), Blur.outW(cw));
+        Bitmap small = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - rows, x0 + cw, y0 + ch), outW > 0 ? outW : Blur.outW(cw));
         int w = small.getWidth(), h = small.getHeight();
         int[] px = new int[w * h];
         small.getPixels(px, 0, w, 0, 0, w, h);
@@ -578,12 +585,28 @@ final class NowPlaying extends FrameLayout {
             top.setPixels(two, 0, row.length, 0, 0, row.length, 2);
             m.top = top;
         }
-        if (deepFor > 0f) {
-            int[] size = new int[2];
-            int[] dp = deepWhole(src, x0, y0, cw, ch, w, size);
-            Bitmap d = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
-            d.setPixels(dp, 0, size[0], 0, 0, size[0], size[1]);
-            m.deep = d;
+        if (gap) {
+            // the cover's right edge carried on across the gap: its last columns' colours row by row, lightly blurred
+            // (up and down) next to the cover and deeply further out; stretched across the gap, it starts as the cover's
+            // edge and has no line there
+            int gw = 24, gh = Math.max(2, Math.round(w * ch / (float) cw)), ew = Math.max(1, cw / 32);
+            Bitmap edge = Bitmap.createScaledBitmap(Bitmap.createBitmap(src, x0 + cw - ew, y0, ew, ch), 1, gh, true);
+            int[] e = new int[gh];
+            edge.getPixels(e, 0, 1, 0, 0, 1, gh);
+            int[] el = e.clone(), ed = e.clone();
+            Blur.box3(el, 1, gh, Math.max(1, gh / 64));
+            Blur.box3(ed, 1, gh, Math.max(3, gh / 8));
+            int[] gp = new int[gw * gh];
+            for (int y = 0; y < gh; y++) {
+                for (int x = 0; x < gw; x++) {
+                    float u = x / (float) (gw - 1);
+                    gp[y * gw + x] = Blur.mix(el[y], ed[y], u * u * (3f - 2f * u)) | 0xFF000000;
+                }
+            }
+            Blur.dither(gp, gw);
+            Bitmap g = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888);
+            g.setPixels(gp, 0, gw, 0, 0, gw, gh);
+            m.gap = g;
         }
         return m;
     }
@@ -1110,8 +1133,15 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator sideAnim;
     private int baseTitleW;
 
-    // full-window (wide) slots: stage 2 = centred, stage 3 = cover full-bleed on the left + info card + right pane
+    // full-window (wide) slots: stage 2 = centred, stage 3 = the whole cover at the top left + info card + right pane
     private final RectF art2 = new RectF(), art3 = new RectF();
+    /**
+     * Stage 3's left half around the cover ({@link #art3}): below it, the reflection's place ({@link #stageFill}); beside a
+     * cover narrower than the half (a landscape half), the gap ({@link #stageGap}, empty otherwise); the status-bar wash's
+     * and the top band's heights over it; the half's width and the window's height.
+     */
+    private final RectF stageFill = new RectF(), stageGap = new RectF();
+    private float stageWashH, stageBandH, stageHalf, stageH;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
     /** Narrower full-window player: the corner controls get their own row under the transport. */
@@ -1133,9 +1163,28 @@ final class NowPlaying extends FrameLayout {
         float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
-        // ---- stage 3: the cover fills the left half (fading out at its edges), a card holds song + controls
-        float half = W / 2f;
-        art3.set(0, 0, half, H);
+        // ---- stage 3: the whole cover (never cropped) at the top of the left half, under the status-bar wash and the top
+        // band; its reflection fills the rest of the half (fading out at the half's right edge); a card holds song + controls
+        float half = W / 2f, s = top;
+        Bitmap ab = artBmp;
+        float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
+        float cw3 = half, ch3 = half / aspect;
+        float band3 = Math.min(reflTop() * s, Math.max(0f, H - s - ch3));
+        float top3 = s + band3;
+        if (top3 + ch3 > H) {
+            // wider than the window is tall under the status bar (a landscape half): as tall as that, a gap beside it
+            band3 = 0f;
+            top3 = s;
+            ch3 = Math.max(1f, H - s);
+            cw3 = ch3 * aspect;
+        }
+        art3.set(0, top3, cw3, top3 + ch3);
+        stageFill.set(0, art3.bottom, half, H);
+        stageGap.set(Math.min(half, art3.right), 0, half, H);
+        stageWashH = s;
+        stageBandH = band3;
+        stageHalf = half;
+        stageH = H;
         cardW = Math.min(half - side * 2, Ui.dpf(420));
         cardX = side;
         float b = audioBadge.hasText() ? Ui.dpf(28) : 0f;
@@ -1524,7 +1573,8 @@ final class NowPlaying extends FrameLayout {
         /**
          * Full-window player (tablet UI). Stage 2 (no pane): big cover, title and artist centred, the progress bar and the
          * transport centred under them, song info / like / more at the bottom left, lyrics · queue and volume at the bottom
-         * right. Stage 3 (lyrics or queue): the cover fills the left half, a floating card at its bottom holds the song and
+         * right. Stage 3 (lyrics or queue): the whole cover at the top of the left half with its reflection under it, a
+         * floating card at its bottom holds the song and
          * every control, lyrics or the queue fill the right half with the lyrics · queue switch under them. Everything
          * glides between the two with the pane (sideK).
          */
@@ -1907,6 +1957,8 @@ final class NowPlaying extends FrameLayout {
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
         RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
+        // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
+        if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
         float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
@@ -2086,7 +2138,6 @@ final class NowPlaying extends FrameLayout {
     int stageColor = 0xFF202024;
     private int prevStageColor = 0xFF202024;
     private Bitmap stageFor;
-    private int stageKey;
     private final Paint stagePaint = new Paint();
 
     /**
@@ -2158,19 +2209,17 @@ final class NowPlaying extends FrameLayout {
         return p;
     }
 
-    /** {@link #stageColor} for the cover on screen, worked out once per cover and shape of its slot. */
+    /**
+     * {@link #stageColor} for the cover on screen, worked out once per cover: from the whole cover's right edge (stage 3
+     * shows it uncropped, whatever the window's shape).
+     */
     private int stageColorNow() {
         Bitmap b = artBmp;
-        float aspect = art3.height() > 0 ? art3.width() / art3.height() : 0.5f;
-        // per cover and per shape of the left half (a fold / unfold or rotation crops the cover differently)
-        int key = Math.round(aspect * 100f);
-        if (b != null && (b != stageFor || key != stageKey) && !b.isRecycled()) {
-            boolean sameCover = b == stageFor;
+        if (b != null && b != stageFor && !b.isRecycled()) {
             prevStageColor = stageColor;
-            stageColor = stageColorFor(b, aspect);
-            if (stageFor == null || sameCover) prevStageColor = stageColor;
+            stageColor = stageColorFor(b, b.getWidth() / (float) Math.max(1, b.getHeight()));
+            if (stageFor == null) prevStageColor = stageColor;
             stageFor = b;
-            stageKey = key;
         }
         return swap < 1f ? Ui.mix(prevStageColor, stageColor, swap) : stageColor;
     }
@@ -2182,7 +2231,7 @@ final class NowPlaying extends FrameLayout {
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
         float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
-        // full window with lyrics / queue: the cover fills the left half and melts into the background at its edges
+        // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
         float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
         float edge = fullBleed ? Ui.clamp((mode - 0.5f) * 2f, 0f, 1f) : 1f;
@@ -2194,32 +2243,177 @@ final class NowPlaying extends FrameLayout {
             c.drawRoundRect(art, radius, radius, shadow);
             shadow.clearShadowLayer();
         }
-        int fadeLayer = bleed > 0.01f ? c.saveLayer(art, null) : -1;
+        // stage 3: the whole left half is one layer (cover, wash, band, reflection, gap), so the fade at its right edge
+        // runs over all of it together; while the cover glides from / to stage 2 the layer holds the cover too
+        boolean stage = bleed > 0.01f;
+        int fadeLayer = -1;
+        if (stage) {
+            layerR.set((float) Math.floor(Math.min(art.left, colRect.left)) - 1f, (float) Math.floor(Math.min(art.top, colRect.top)) - 1f,
+                    (float) Math.ceil(Math.max(art.right, colRect.right)) + 1f, (float) Math.ceil(Math.max(art.bottom, colRect.bottom)) + 1f);
+            fadeLayer = c.saveLayer(layerR, null);
+        }
         if (fullBleed) drawTopStack(c, bgMix);
+        float sk = bgMix * bleed;
+        if (stage) drawStageTop(c, sk);
         drawCoverImage(c, radius);
         if (fullBleed) drawReflection(c, bgMix);
         if (fadeLayer >= 0) {
-            // the last quarter of the cover melts out, with a smoothstep ramp (no visible line where the fade starts)
-            float fw = art.width() * 0.25f * bleed;
-            // the fade reaches nothing one pixel before the cover's edge and is drawn over whole pixels past it, so a
-            // half-covered last column (the half of an odd width) is cleared too instead of showing as a thin seam
-            float fEnd = art.right - 1f;
-            float fR = (float) Math.ceil(art.right) + 1f;
-            // (cached: rebuilt only while the cover's right edge or the fade's width changes, i.e. while it moves)
-            if (edgeFade == null || edgeFadeR != art.right || edgeFadeW != fw) {
-                edgeFadeR = art.right; edgeFadeW = fw;
+            // with no reflection (Never, or Automatic off) the cover's last 30% melts into the stage colour below it
+            float off = 1f - reflA;
+            if (off > 0.01f && art.bottom < colRect.bottom - 1f) {
+                float fh = art.height() * 0.3f * bleed, bEnd = art.bottom - 1f;
+                int endA = Ui.alpha(0xFF000000, 1f - off);
+                // (cached: rebuilt only while the cover's bottom, the fade's height or its strength change)
+                if (bottomFade == null || bottomFadeB != bEnd || bottomFadeH != fh || bottomFadeA != endA) {
+                    bottomFadeB = bEnd; bottomFadeH = fh; bottomFadeA = endA;
+                    bottomFade = new LinearGradient(0, bEnd - fh, 0, bEnd, 0xFF000000, endA, Shader.TileMode.CLAMP);
+                }
+                fadePaint.setShader(bottomFade);
+                c.drawRect(art.left - 1f, bEnd - fh, (float) Math.ceil(art.right) + 1f, (float) Math.ceil(art.bottom) + 1f, fadePaint);
+                fadePaint.setShader(null);
+            }
+            drawStageBelow(c, sk);
+            // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts)
+            float edgeR = Math.max(art.right, colRect.right);
+            float fw = Math.max(art.width(), colRect.width()) * 0.25f * bleed;
+            // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
+            // last column (the half of an odd width) is cleared too instead of showing as a thin seam
+            float fEnd = edgeR - 1f;
+            float fR = (float) Math.ceil(edgeR) + 1f;
+            // (cached: rebuilt only while the edge or the fade's width changes, i.e. while it moves)
+            if (edgeFade == null || edgeFadeR != edgeR || edgeFadeW != fw) {
+                edgeFadeR = edgeR; edgeFadeW = fw;
                 edgeFade = new LinearGradient(fEnd - fw, 0, fEnd, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
             }
             fadePaint.setShader(edgeFade);
-            c.drawRect(fEnd - fw, art.top - 1f, fR, art.bottom + 1f, fadePaint);
-            if (art.bottom < getHeight() - 1) {
-                float fh = art.height() * 0.3f * bleed, bEnd = art.bottom - 1f;
-                fadePaint.setShader(new LinearGradient(0, bEnd - fh, 0, bEnd, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
-                c.drawRect(art.left - 1f, bEnd - fh, fR, (float) Math.ceil(art.bottom) + 1f, fadePaint);
-            }
+            c.drawRect(fEnd - fw, layerR.top, fR, layerR.bottom, fadePaint);
             fadePaint.setShader(null);
             c.restoreToCount(fadeLayer);
         }
+    }
+    private final RectF layerR = new RectF();
+    private LinearGradient bottomFade;
+    private float bottomFadeB = -1, bottomFadeH = -1;
+    private int bottomFadeA;
+
+    // ---- stage 3: the whole cover's mirrors in the left half, built once per cover and stage slots ----
+    /** Stage 3's mirrors ({@link #stageMirror}), kept apart from the phone's so a fold / unfold builds neither again. */
+    private Mirror stageMir, prevStageMir;
+    private Bitmap stageMirFor;
+    private int stageMirKey;
+    /** Light under the cover, mid by a quarter of the way down, deep by half, deepest from three quarters. */
+    private static final float[] STAGE_STOPS = {0.03f, 0.25f, 0.25f, 0.5f, 0.5f, 0.75f};
+
+    /**
+     * Stage 3's mirrors for the cover on screen ({@link #buildMirror}): down the rest of the left half ({@link #stageFill}),
+     * light under the cover and deeper further down, fading into the stage colour over its last quarter; the status-bar
+     * wash with the upward band over the cover; the cover's right edge carried on across a gap beside it. Keyed on the stage slots
+     * ({@link #art3}), not on the cover gliding between stage 2 and 3, so the glide builds nothing; counted in
+     * {@link #reflBuilds}.
+     */
+    private Mirror stageMirror() {
+        Bitmap src = artBmp;
+        if (src == null || src.isRecycled() || art3.width() <= 0 || art3.height() <= 0) return null;
+        float mh = stageFill.height(), gap = stageGap.width() >= 0.5f ? stageGap.width() : 0f;
+        int key = java.util.Arrays.hashCode(new int[]{3, Math.round(art3.width()), Math.round(art3.height()), Math.round(mh),
+                Math.round(stageWashH), Math.round(stageBandH), Math.round(gap)});
+        if (stageMir != null && stageMirFor == src && stageMirKey == key) return stageMir;
+        // (a quarter of the width it is drawn at, not of the picture's: a small picture is drawn very large here)
+        Mirror m = buildMirror(src, art3.width(), art3.height(), Math.max(2f, mh), STAGE_STOPS, 0.75f, stageWashH, stageBandH,
+                false, true, gap > 0f, Blur.outW(Math.round(art3.width())));
+        // (the previous song's is cross-faded out with the cover)
+        prevStageMir = stageMir != null && stageMirFor != src && swap < 1f ? stageMir : null;
+        stageMir = m;
+        stageMirFor = src;
+        stageMirKey = key;
+        reflBuilds++;
+        return m;
+    }
+
+    /**
+     * Stage 3 (times {@code k}), over the cover: the status-bar wash and the cover's top mirrored up into it (over a gap
+     * beside the cover, the wash at its right edge).
+     */
+    private void drawStageTop(Canvas c, float k) {
+        if (k <= 0.01f || reflA <= 0.01f) return;
+        // build only while it is wanted; a fading-out one keeps what it has
+        Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
+        float a = reflA * k;
+        float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
+        float topH = (stageWashH + stageBandH) * slotK;
+        if (topH <= 0.5f) return;
+        boolean x = prevStageMir != null && swap < 1f;
+        if (x) drawStageTop(c, prevStageMir, topH, slotK, a * (1f - swap));
+        drawStageTop(c, m, topH, slotK, x ? a * swap : a);
+        // a light scrim over the wash and the band for the layout buttons and the grabber on them (a bright cover)
+        float sTop = colRect.top, sBottom = (float) Math.ceil(art.top);
+        if (sBottom - sTop > 1f) {
+            if (stageScrim == null || stageScrimT != sTop || stageScrimB != sBottom) {
+                stageScrimT = sTop; stageScrimB = sBottom;
+                stageScrim = new LinearGradient(0, sTop, 0, sBottom, 0x40000000, 0x00000000, Shader.TileMode.CLAMP);
+            }
+            scrimPaint.setShader(stageScrim);
+            scrimPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+            c.drawRect(colRect.left, sTop, Math.max(art.right, colRect.right), sBottom, scrimPaint);
+            scrimPaint.setShader(null);
+        }
+    }
+    private LinearGradient stageScrim;
+    private float stageScrimT = -1, stageScrimB = -1;
+
+    private void drawStageTop(Canvas c, Mirror m, float topH, float slotK, float a) {
+        if (m == null || m.top == null) return;
+        // (down to the cover's first whole row: the cover's anti-aliased edge is drawn over it, so no background shows
+        // through a half-covered row)
+        float t = (float) Math.ceil(art.top);
+        drawStretched(c, m.top, art.left, art.top - topH, art.right, t, a);
+        if (colRect.right - art.right > 0.5f && a > 0.004f) {
+            // over the gap beside a landscape half: the wash at the cover's right edge, carried on
+            reflSrc.set(m.top.getWidth() - 1, 0, m.top.getWidth(), m.top.getHeight());
+            stretchDst.set((float) Math.floor(art.right), art.top - topH, colRect.right, t);
+            reflPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+            c.drawBitmap(m.top, reflSrc, stretchDst, reflPaint);
+        }
+        if (m.topSeam != null) {
+            float sh = Math.min(stageBandH * slotK, m.topSeamShare * art.height());
+            drawStretched(c, m.topSeam, art.left, art.top - sh, art.right, t, a);
+        }
+    }
+
+    /**
+     * Stage 3 (times {@code k}), under and beside the cover: its reflection down to the window's bottom (with its sharp
+     * seam under the cover), and beside a cover narrower than the half its right edge carried on across the gap, softer
+     * further out. Both fade into the stage colour behind them at the half's right edge.
+     */
+    private void drawStageBelow(Canvas c, float k) {
+        if (k <= 0.01f || reflA <= 0.01f) return;
+        Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
+        float a = reflA * k;
+        float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
+        float mirrorH = Math.min(colRect.bottom - art.bottom, stageFill.height() * slotK);
+        boolean x = prevStageMir != null && swap < 1f;
+        if (mirrorH > 1f) {
+            if (x) drawStageMirror(c, prevStageMir, mirrorH, a * (1f - swap));
+            drawStageMirror(c, m, mirrorH, x ? a * swap : a);
+        }
+        if (colRect.right - art.right > 0.5f) {
+            if (x) drawStageGap(c, prevStageMir, a * (1f - swap));
+            drawStageGap(c, m, x ? a * swap : a);
+        }
+    }
+
+    private void drawStageMirror(Canvas c, Mirror m, float mirrorH, float a) {
+        if (m == null || m.refl == null) return;
+        // (from the cover's last, half-covered row: the seam's first row is that row's colour, so no line shows there)
+        float t = (float) Math.floor(art.bottom);
+        drawStretched(c, m.refl, art.left, t, art.right, art.bottom + mirrorH, a);
+        if (m.seam != null) drawStretched(c, m.seam, art.left, t, art.right, art.bottom + Math.min(mirrorH, m.seamShare * art.height()), a);
+    }
+
+    private void drawStageGap(Canvas c, Mirror m, float a) {
+        if (m == null || m.gap == null) return;
+        // (from the cover's last, half-covered column, as under it)
+        drawStretched(c, m.gap, (float) Math.floor(art.right), art.top, colRect.right, art.bottom, a);
     }
 
     private void drawCoverImage(Canvas c, float radius) {
@@ -2464,10 +2658,23 @@ final class NowPlaying extends FrameLayout {
             swapAnim = Ui.animate(0f, 1f, 520, Ui.EMPHASIZED, a -> { swap = (float) a.getAnimatedValue(); invalidate(); });
         }
         artTrackId = id;
+        Bitmap old = artBmp;
         artBmp = b;
+        // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
+        if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         invalidate();
         updateReflection();
+    }
+
+    /** A tap at {@code x, y} is on the cover: in stage 3 anywhere in the left half (cover, wash, band, reflection, gap). */
+    private boolean coverHit(float x, float y) {
+        return art.contains(x, y) || (wide && panel != 0 && sideK > 0.999f && colRect.contains(x, y));
+    }
+
+    /** Width / height of {@code b} in hundredths (1 = square, also for none). */
+    private static int aspectOf(Bitmap b) {
+        return b == null || b.isRecycled() || b.getHeight() <= 0 ? 100 : Math.round(100f * b.getWidth() / b.getHeight());
     }
 
     private void drawCover(Canvas c, Bitmap bmp, Paint paint, float scale, float alpha, float radius) {
@@ -2803,6 +3010,8 @@ final class NowPlaying extends FrameLayout {
     private void setPanel(int p) {
         int old = panel;
         panel = p;
+        // (stage 3 has a reflection, stage 2 none)
+        updateReflection();
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
         if (p == 1) loadLyrics();
         if (p == 2) loadQueue();
@@ -3444,7 +3653,7 @@ final class NowPlaying extends FrameLayout {
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !stripFlung
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
-                        && art.contains(downX, downY) && art.contains(e.getX(), e.getY())) {
+                        && coverHit(downX, downY) && coverHit(e.getX(), e.getY())) {
                     // Tap album cover: open lyrics (or queue if lyrics are disabled); tap again to return (on a wide window
                     // the pane comes in beside the cover and controls, and they glide back to the centre)
                     if (wide && panel == 0) {
