@@ -4931,13 +4931,14 @@ public class ScreenChangeTest {
                 assertTrue("top 0: the status bar is still the wash (" + Integer.toHexString(wash0) + ")", !near(wash0, 0xFFE11D2E, 60));
                 slide(topS, 8, 8);
                 idle(400); relayout(a);
-                float dots = (float) field(a.np, "dotsY0");
-                float room = dots - Ui.dpf(64) - s - W;
                 float band4 = (float) field(a.np, "topBandH");
-                assertEquals("top 4x: as tall as the room lets it be (" + room + ")", Math.min(4f * s, Math.max(0f, room)), band4, 0.5f);
+                // (round 2 review: above the default the band keeps its size and the cover gives way, here by a crop of
+                // 12% at most; before, the band was cut to the room a whole uncropped cover left, so 3x-4x did nothing)
+                assertEquals("top 4x: the whole band asked for", (float) Math.floor(4f * s), band4, 0.5f);
                 assertTrue("top 4x: taller than the default here", band4 > 2f * s + 1f);
-                assertTrue("top 4x: never above the status bar, never cropped " + slot, slot.top >= s - 0.5f
-                        && Math.abs(slot.top - (s + band4)) <= 0.5f && Math.abs(slot.width() - slot.height()) <= 0.5f && !(boolean) field(a.np, "gutters"));
+                assertTrue("top 4x: never above the status bar, the whole width, cropped by 12% at most " + slot, slot.top >= s - 0.5f
+                        && Math.abs(slot.top - (s + band4)) <= 0.5f && slot.left == 0 && slot.right == W && slot.height() >= W * 0.88f - 1f
+                        && !(boolean) field(a.np, "gutters"));
                 shot(a, "round2_reflection_top_4x");
                 // (round 2, user item L: a band of any size can put the cover's bottom edge between two pixels: no light
                 // line there where the cover meets its mirror)
@@ -5588,6 +5589,86 @@ public class ScreenChangeTest {
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+    /** Sets the Top reflection size and lays the open player out for it at once (what the slider does 150ms after it rests). */
+    static void topReflection(MainActivity a, float x) throws Exception {
+        MainActivity.prefs(a).edit().putFloat("refl_top", x).commit();
+        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("reflectionSizesNow");
+        m.setAccessible(true);
+        m.invoke(a.np);
+        idle(300);
+        relayout(a);
+    }
+
+    /**
+     * Round 2 review (visual), user items G and K: the upward mirror band over the cover is there on an ordinary phone
+     * (393dp) and in the 707dp side panel, not only on the Fold6 cover screen: by default about 2x the status bar (the cover
+     * keeps the width, cropped by 12% at most, to make room), and the Top reflection setting changes it over its range
+     * (1x < 2x < 3x < 4x; above 2x the cover gives way, cropped by up to 12% and then a smaller whole square with gutters,
+     * never under 60% of the width). The band shows the cover's top mirrored (red next to the cover's red top).
+     */
+    @Test public void topReflectionBandHasRoom() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").remove("refl_top").commit();
+                a.np.reflectionChanged();
+                seedBitmap(LocalMusic.songs.get(0), bandedCover());
+                playFirstSong(a);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed"));
+                int s = Ui.statusInset, W = ((View) field(a.np, "content")).getWidth();
+                float[] xs = {1f, 2f, 3f, 4f};
+                float[] bands = new float[xs.length];
+                for (int i = 0; i < xs.length; i++) {
+                    topReflection(a, xs[i]);
+                    bands[i] = (float) field(a.np, "topBandH");
+                    android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+                    boolean gutters = (boolean) field(a.np, "gutters");
+                    String w = n + " " + xs[i] + "x (band " + bands[i] + ", slot " + slot + ", gutters " + gutters + ")";
+                    assertEquals(w + ": the cover under the band", s + bands[i], slot.top, 0.5f);
+                    if (gutters) {
+                        assertEquals(w + ": a whole square", slot.width(), slot.height(), 0.5f);
+                        assertTrue(w + ": not under 60% of the width", slot.width() >= W * 0.6f - 1f);
+                        assertTrue(w + ": gutters only above the default", xs[i] > 2f);
+                    } else {
+                        assertTrue(w + ": the whole width", slot.left == 0 && slot.right == W);
+                        assertTrue(w + ": cropped by 12% at most", slot.height() >= W * 0.88f - 1f);
+                    }
+                    if (xs[i] <= 2f) assertTrue(w + ": the band takes all it asks for, or the cover keeps the width", bands[i] >= xs[i] * s - 0.5f || !gutters);
+                    else assertEquals(w + ": above the default the band keeps its size", xs[i] * s, bands[i], 0.5f);
+                    if (xs[i] == 2f) {
+                        assertTrue(w + ": by default a real band (at least 1.5x the status bar)", bands[i] >= 1.5f * s);
+                        android.graphics.Bitmap f = npFrame(a);
+                        int pl = playerLeft(a);
+                        int near = f.getPixel(pl + W / 2, (int) slot.top - Ui.dp(3));
+                        f.recycle();
+                        assertTrue(w + ": the cover's red top mirrored up next to it (" + Integer.toHexString(near) + ")", reddish(near));
+                        // (no light line where the band meets the cover: the cover's first row and the band's last are both red)
+                        android.graphics.Bitmap g = npFrame(a);
+                        for (int y = (int) slot.top - 2; y <= (int) slot.top + 2; y++) {
+                            int px = g.getPixel(pl + W / 2, y);
+                            assertTrue(w + ": no line at the cover's top edge, row " + y + " (" + Integer.toHexString(px) + ")", reddish(px) && ((px >> 8) & 255) < 70);
+                        }
+                        g.recycle();
+                        if (!n.equals("folded")) shot(a, "round2_fix_top_band_" + n);
+                    }
+                }
+                for (int i = 1; i < xs.length; i++)
+                    assertTrue(n + ": the setting changes the band (" + java.util.Arrays.toString(bands) + ")", bands[i] > bands[i - 1] + Ui.dp(4));
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").remove("refl_top").commit();
+                seedArt(LocalMusic.songs.get(0));
                 c.pause().stop().destroy();
             }
         }

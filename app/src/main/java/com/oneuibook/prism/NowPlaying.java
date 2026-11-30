@@ -677,10 +677,21 @@ final class NowPlaying extends FrameLayout {
             int[] wash = washRow(src, x0, y0, cw, ch, w);
             for (int y = 0; y < tRows; y++) System.arraycopy(wash, 0, tp, y * w, w);
             int off = tRows - bRows;
-            for (int y = 0; y < bRows; y++) {
-                float u = (y + 0.5f) / bRows;
-                float al = u * u * (3f - 2f * u);
-                for (int x = 0; x < w; x++) tp[(off + y) * w + x] = Blur.mix(tp[(off + y) * w + x], bm[y * w + x] | 0xFF000000, al);
+            if (feather) {
+                // (gutters: the full-width wash and backdrop are drawn under it, so only the band, fading in towards the
+                // cover and melting out at its sides like the mirror under it; above it nothing)
+                java.util.Arrays.fill(tp, 0);
+                for (int y = 0; y < bRows; y++) {
+                    float u = (y + 0.5f) / bRows;
+                    float al = u * u * (3f - 2f * u);
+                    for (int x = 0; x < w; x++) tp[(off + y) * w + x] = (Math.round(255f * al * side[x]) << 24) | (bm[y * w + x] & 0xFFFFFF);
+                }
+            } else {
+                for (int y = 0; y < bRows; y++) {
+                    float u = (y + 0.5f) / bRows;
+                    float al = u * u * (3f - 2f * u);
+                    for (int x = 0; x < w; x++) tp[(off + y) * w + x] = Blur.mix(tp[(off + y) * w + x], bm[y * w + x] | 0xFF000000, al);
+                }
             }
             Blur.dither(tp, w);
             Bitmap top = Bitmap.createBitmap(w, tRows, Bitmap.Config.ARGB_8888);
@@ -1408,31 +1419,45 @@ final class NowPlaying extends FrameLayout {
     /**
      * The top of the full-bleed layout, from the top down: the status-bar area ({@link #washH}, a blurred wash of the
      * cover), a band {@link #reflTop()} times as tall mirroring the cover upward ({@link #topBandH}), then the sharp cover,
-     * square and as wide as the window, down to {@code limit} at most. When there is not room for all of it the band
-     * shrinks first; then the cover is centre-cropped by 12% at most; below that it is a whole square with blurred gutters
-     * beside it ({@link #gutters}).
+     * square and as wide as the window, down to {@code limit} at most.
+     * <p>
+     * When there is not room for all of it (round 2 review: the band, not the cover's crop, gave way first, so it shrank
+     * to a few dp on ordinary phones and the side panel and the Top reflection setting did nothing there):
+     * <ul>
+     * <li>up to the default 2x, the cover keeps the window's width and is centre-cropped by up to 12% to give the band its
+     * room; the band takes what is left after that (none when even a 12% crop does not fit: then the cover is a whole
+     * square with blurred gutters beside it, {@link #gutters});</li>
+     * <li>above 2x (the person asked for a taller band) the band keeps its size and the cover gives way: cropped by up to
+     * 12%, then a smaller whole square with gutters, never under 60% of the width.</li>
+     * </ul>
      */
     private void coverFit(int W, float s, float limit) {
-        float band = reflTop() * s;
+        float want = reflTop() * s, room = limit - s;
         washH = s;
         gutters = false;
-        if (s + band + W <= limit) {
-            artBig.set(0, s + band, W, s + band + W);
-        } else if (limit - s >= W) {
-            band = limit - s - W;
-            artBig.set(0, s + band, W, limit);
+        float band;
+        if (want + W <= room) {
+            band = want;
+        } else if (reflTop() <= REFL_TOP_DEFAULT + 0.001f) {
+            band = Math.min(want, Math.max(0f, room - W * 0.88f));
         } else {
-            band = 0f;
-            float h = Math.max(Ui.dpf(96), limit - s);
-            if (h >= W * 0.88f) {
-                artBig.set(0, s, W, s + h);
-            } else {
-                gutters = true;
-                artBig.set((W - h) / 2f, s, (W + h) / 2f, s + h);
-            }
+            band = Math.min(want, Math.max(0f, room - W * 0.6f));
+        }
+        // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
+        // as a light line)
+        band = (float) Math.floor(band);
+        float h = Math.max(Ui.dpf(96), Math.min(W, room - band));
+        if (h >= W * 0.88f - 0.01f) {
+            artBig.set(0, s + band, W, s + band + h);
+        } else {
+            gutters = true;
+            artBig.set((W - h) / 2f, s + band, (W + h) / 2f, s + band + h);
         }
         topBandH = band;
     }
+
+    /** The Top reflection setting's default: 2x the status bar's height. */
+    static final float REFL_TOP_DEFAULT = 2f;
 
     /**
      * Height of the upward mirror band over the cover, in status-bar heights (0 = only the wash): Settings > Top
