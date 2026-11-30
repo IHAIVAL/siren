@@ -4348,7 +4348,14 @@ public class ScreenChangeTest {
                     // a landscape half: beside the cover a soft fill, no sharp pixels
                     int gx0 = (int) art.right + Ui.dp(4), gx1 = (int) half - Ui.dp(4);
                     assertTrue(n + ": a gap beside the cover (" + gx0 + ".." + gx1 + ")", gx1 - gx0 > Ui.dp(40));
-                    int[] g = roughness(f, gx0, s + Ui.dp(8), gx1, H - Ui.dp(8));
+                    // (above the window's dark bottom edge, and above the card with the controls and its shadow where it
+                    // reaches into the gap: U1 6.5, always shown)
+                    View gc = (View) field(a.np, "infoCard");
+                    android.graphics.RectF gb = boxOf(gc);
+                    int gy1 = H - Ui.dp(24);
+                    if (gc.isShown() && gb.right > gx0 && gb.left < gx1) gy1 = Math.min(gy1, (int) gb.top - Ui.dp(20));
+                    assertTrue(n + ": a gap to look at (" + (s + Ui.dp(8)) + ".." + gy1 + ")", gy1 - (s + Ui.dp(8)) > Ui.dp(40));
+                    int[] g = roughness(f, gx0, s + Ui.dp(8), gx1, gy1);
                     assertTrue(n + ": the gap is soft (step " + g[0] + ", second difference " + g[1] + ")", g[0] <= 6 && g[1] <= 4);
                 }
                 f.recycle();
