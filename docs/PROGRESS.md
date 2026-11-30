@@ -72,7 +72,7 @@
 - PC 실행 뒤 조정(2026-12-01): 흐림 곡선을 `growth`로 바꿈. 가장자리 근처는 0.47·u²로 천천히, u=0.15 뒤에는
   300·(u−0.15)³를 더해 빨리 깊어집니다(u: 흐림이 다 차는 곳까지의 비율, 페이드의 65% 지점 `blurReach`). 가까운
   부분은 먼 부분 흐림이 자기 픽셀 4개(`NEAR_RADIUS`)를 넘는 곳까지, 뒤쪽 3/4에서 먼 부분으로 녹아듭니다. 옆 패널과
-  가사·대기열 화면 절반은 2배 빨리 깊어집니다(`SIDE_BLUR_SPEED`). 위쪽 띠는 예전 곡선 그대로.
+  가사·대기열 화면 절반은 1.6배 빨리 깊어집니다(`SIDE_BLUR_SPEED`). 위쪽 띠는 예전 곡선 그대로.
 
 ### 배치 E — 곡 정보 패널과 대기열 버튼 (코드 완료, PC 테스트 대기)
 
@@ -207,6 +207,7 @@
 | `reflectionIsSmooth`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 반사 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
 | `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝·Never | 무대 단색 대신 바로 옆·아래 배경과 비교 | 8.2 A |
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 가사 줄 위치 | 뷰 윗변 대신 `nowLineTapTop` | 10.3 |
+| `infoStageShowsTheWholeCover` 1280×800 반사 매끄러움 | 카드(항상 펼침)와 그림자가 창 아래까지 덮으면 대신 그 사실을 확인 | 6.5 |
 | `topStackOrder` 반사 선명도 | 표지 아래 60dp → 44dp(60dp에서는 이미 다 흐림) | 4.2 |
 | `sidePanelUsesTheNewLayout` 반사 만든 횟수 | 3 → 3+2(넘김 두 번이 곡을 바꿔 표지마다 새 반사) | 4.4 |
 | `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |

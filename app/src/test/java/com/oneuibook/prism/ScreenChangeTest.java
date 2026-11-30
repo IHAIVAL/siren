@@ -4324,10 +4324,17 @@ public class ScreenChangeTest {
                     int end = card.isShown() && card.getTop() > art.bottom ? card.getTop() - Ui.dp(4) : H;
                     int r0 = Math.max((int) Math.ceil(art.bottom) + Ui.dp(16), Math.round(art.bottom + (end - art.bottom) * 0.75f));
                     int r1 = Math.min(end, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
-                    if (card.isShown() && card.getTop() < r1 && card.getBottom() > r0) r0 = card.getBottom() + Ui.dp(4);
-                    assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
-                    int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
-                    assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
+                    // (below the card past its shadow, Glass: 14dp blur 4dp down; U1 6.5: in the 1280x800 window the
+                    // card always holds the controls and with its shadow reaches the window's bottom: nothing left to see)
+                    boolean covered = card.isShown() && card.getTop() < r1 && card.getBottom() > r0;
+                    if (covered) r0 = card.getBottom() + Ui.dp(20);
+                    if (!covered || r1 - r0 >= Ui.dp(12)) {
+                        assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
+                        int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
+                        assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
+                    } else {
+                        assertTrue(n + ": the card and its shadow reach the window's bottom (" + card.getBottom() + " of " + H + ")", card.getBottom() + Ui.dp(32) > H);
+                    }
                     // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)
                     int re = f.getPixel((int) half - 2, ry), rb = f.getPixel((int) half + Ui.dp(12), ry);
                     assertTrue(n + ": the reflection melts into the stage colour at the right edge too (" + Integer.toHexString(re) + " vs " + Integer.toHexString(rb) + ")", near(re, rb, 40));
