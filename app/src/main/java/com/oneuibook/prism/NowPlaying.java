@@ -940,9 +940,9 @@ final class NowPlaying extends FrameLayout {
     static float growth(float u) {
         u = Ui.clamp(u, 0f, 1f);
         float k = Math.max(0f, u - GROW_KNEE);
-        return Math.min(1f, 0.59f * u * u + 250f * k * k * k);
+        return Math.min(1f, 0.45f * u * u + 1600f * k * k * k);
     }
-    static final float GROW_KNEE = 0.13f;
+    static final float GROW_KNEE = 0.15f;
 
     /** Where {@link #growth} reaches {@code g} (share of the way). */
     static float growthShare(float g) {
