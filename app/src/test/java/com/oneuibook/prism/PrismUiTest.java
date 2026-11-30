@@ -1555,6 +1555,10 @@ public class PrismUiTest {
         Player.stamp = android.os.SystemClock.elapsedRealtime();
         Player.notifyAll0();
         for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+        // (round 2, user item H: the lyrics page hides its controls 5 s after the last touch. Robolectric's clock runs far
+        // ahead of idle() while the song plays here (about 7 s in the idle(900) below), so this layout check keeps them up)
+        long lyricsHideMs = NowPlaying.LYRICS_HIDE_MS;
+        NowPlaying.LYRICS_HIDE_MS = 3_600_000L;
         a.np.open();
         idle(900);
         Method setPanelM = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
@@ -1584,6 +1588,7 @@ public class PrismUiTest {
         shot(a, "99a_lyrics_long_title_no_overlap");
         a.np.close();
         idle(700);
+        NowPlaying.LYRICS_HIDE_MS = lyricsHideMs;
 
         // 5) Home top-right source picker monochrome icon switches dynamically (Spotify / Prism Local)
         java.lang.reflect.Field hdrIconsF = Header.class.getDeclaredField("icons");

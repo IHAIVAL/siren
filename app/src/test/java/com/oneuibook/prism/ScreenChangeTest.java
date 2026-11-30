@@ -3624,4 +3624,167 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    // ---------------------------------------------------------------- round 2, part HI
+
+    static float chromeK(MainActivity a) throws Exception { return (float) field(a.np, "chromeK"); }
+
+    static long now() { return android.os.SystemClock.uptimeMillis(); }
+
+    /** Lets time pass until the clock reads {@code t}. */
+    static void idleUntil(long t) {
+        while (now() < t) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Math.min(16, t - now())));
+    }
+
+    /** NowPlaying.LYRICS_HIDE_MS: sets it to {@code ms} (unless negative) and returns what it was. */
+    static long lyricsHideMs(long ms) throws Exception {
+        Field f;
+        try { f = NowPlaying.class.getDeclaredField("LYRICS_HIDE_MS"); } catch (NoSuchFieldException e) { return 5000L; }
+        f.setAccessible(true);
+        long was = f.getLong(null);
+        if (ms >= 0) f.setLong(null, ms);
+        return was;
+    }
+
+    /** Bottom of the part of the lyrics view the lyrics are shown in, in the view's coordinates. */
+    static float lyricsViewportBottom(MainActivity a) throws Exception {
+        Object l = field(a.np, "lyrics");
+        java.lang.reflect.Method m;
+        try { m = l.getClass().getDeclaredMethod("vpBottom"); } catch (NoSuchMethodException e) { return ((View) l).getHeight(); }
+        m.setAccessible(true);
+        return (float) m.invoke(l);
+    }
+
+    static Lyrics.Result manyLines(int n) {
+        String[] lines = new String[n];
+        for (int i = 0; i < n; i++) lines[i] = "Line " + (i + 1) + " of the song that is sung";
+        return lyricsOf(true, lines);
+    }
+
+    /** An empty spot of the lyrics page: the grabber at the top (it does nothing when tapped). */
+    static void tapGrabber(MainActivity a) throws Exception {
+        View h = (View) field(a.np, "handle");
+        float x = playerLeft(a) + (h.getLeft() + h.getRight()) / 2f, y = (h.getTop() + h.getBottom()) / 2f + Ui.dp(4);
+        long t = now();
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0));
+        idleUntil(t + 400);
+    }
+
+    /**
+     * Round 2, user item H: on the lyrics page of the phone player and of the side panel the title row, progress,
+     * transport and strip fade out after 5 s without a touch and the lyrics run down to the bottom of the screen. A tap
+     * brings them back and presses nothing; they hide again later. Scrolling the lyrics puts it off; with TalkBack
+     * exploring by touch they never hide; a longer accessibility timeout ("Time to take action") is honoured.
+     */
+    @Test public void lyricsPageGoesFullScreen() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            Player.Track t1 = LocalMusic.songs.get(0);
+            android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
+            long hideMs = lyricsHideMs(-1);
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                seedArt(t1);
+                cacheLyrics(t1.id, manyLines(40));
+                playTrack(t1, 26_000);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed") && a.np.isSide() == n.startsWith("side"));
+                // (times are read from the clock: Robolectric's clock runs ahead of idle() while something animates)
+                long t0 = now();
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": lyrics page", 1, panel(a));
+                float vb0 = lyricsViewportBottom(a);
+                idleUntil(t0 + 4400);
+                assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
+                idleUntil(t0 + 6400);
+                for (String f : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName", "lyricsBtn"}) {
+                    View v = (View) field(a.np, f);
+                    assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
+                }
+                assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
+                float vb1 = lyricsViewportBottom(a);
+                assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(100));
+                View lv = (View) field(a.np, "lyrics");
+                assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
+                if (n.equals("folded")) shot(a, "round2_lyrics_full");
+                if (n.equals("side707")) shot(a, "round2_lyrics_full_side_707");
+
+                // a tap brings them back, and only that: the play button under it is not pressed
+                View play = (View) field(a.np, "play");
+                int[] clicks = {0};
+                play.setOnClickListener(v -> clicks[0]++);
+                float bx = playerLeft(a) + (play.getLeft() + play.getRight()) / 2f, by = (play.getTop() + play.getBottom()) / 2f;
+                tap(a.np, bx, by);
+                assertEquals(n + ": a tap brings them back", 1f, chromeK(a), 0.001f);
+                assertTrue(n + ": shown again", shown(a, "play") && shown(a, "seek") && shown(a, "actionPill"));
+                assertEquals(n + ": that tap did not press play", 0, clicks[0]);
+                assertEquals(n + ": viewport back above the controls", vb0, lyricsViewportBottom(a), 1f);
+                long t1u = now();
+                tap(a.np, bx, by);
+                assertEquals(n + ": with the controls shown a tap presses play", 1, clicks[0]);
+                idleUntil(t1u + 4400);
+                assertEquals(n + ": shown 4.4 s after the last tap", 1f, chromeK(a), 0.001f);
+                idleUntil(t1u + 5900);
+                assertEquals(n + ": and hidden again after 5 s", 0f, chromeK(a), 0.001f);
+
+                // scrolling the lyrics by hand puts it off (here with a short wait, so the 3 s hand scroll is longer)
+                lyricsHideMs(1500);
+                tapGrabber(a);
+                assertEquals(n + ": shown", 1f, chromeK(a), 0.001f);
+                View pane = (View) field(a.np, "panelHost");
+                float px = playerLeft(a) + pane.getWidth() / 2f, py = pane.getTop() + Ui.dp(200);
+                long t2 = now();
+                drag(a, px, py + Ui.dp(60), px + Ui.dp(2), py - Ui.dp(60), 300);
+                assertEquals(n + ": still on the lyrics page", 1, panel(a));
+                assertTrue(n + ": the lyrics were scrolled", lyricsManual(a) != 0f);
+                idleUntil(t2 + 3000);
+                assertEquals(n + ": scrolled by hand: not hidden after the short wait", 1f, chromeK(a), 0.001f);
+                idleUntil(t2 + 5000);
+                assertEquals(n + ": hidden once the hand scroll is over", 0f, chromeK(a), 0.001f);
+                lyricsHideMs(hideMs);
+
+                // TalkBack exploring by touch: shown at once, and never hidden
+                Shadows.shadowOf(am).setTouchExplorationEnabled(true);
+                idle(400);
+                assertEquals(n + ": touch exploration brings them back", 1f, chromeK(a), 0.001f);
+                assertTrue(n + ": shown for TalkBack", shown(a, "play"));
+                tapGrabber(a);
+                idle(12_000);
+                assertEquals(n + ": never hidden while TalkBack explores", 1f, chromeK(a), 0.001f);
+                Shadows.shadowOf(am).setTouchExplorationEnabled(false);
+                idle(400);
+
+                // a longer accessibility timeout: 10 s
+                Shadows.shadowOf(am).setInteractiveUiTimeout(10_000);
+                long t3 = now();
+                tapGrabber(a);
+                idleUntil(t3 + 6000);
+                assertEquals(n + ": the user's 10 s timeout: still shown at 6 s", 1f, chromeK(a), 0.001f);
+                idleUntil(t3 + 10_600);
+                assertEquals(n + ": hidden after 10 s", 0f, chromeK(a), 0.001f);
+                Shadows.shadowOf(am).setInteractiveUiTimeout(0);
+
+                // back to the cover page: everything is there again at once, and stays
+                tapGrabber(a);
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(0, panel(a));
+                assertTrue(n + ": the cover page has its controls", shown(a, "play") && shown(a, "title"));
+                idle(6000);
+                assertTrue(n + ": the cover page never hides them", shown(a, "play") && shown(a, "seek"));
+            } finally {
+                lyricsHideMs(hideMs);
+                Shadows.shadowOf(am).setTouchExplorationEnabled(false);
+                Shadows.shadowOf(am).setInteractiveUiTimeout(0);
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }
