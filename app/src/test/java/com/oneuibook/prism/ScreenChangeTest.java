@@ -765,7 +765,9 @@ public class ScreenChangeTest {
         tp.setTextSize(Ui.sp(18));
         // (it starts 28dp in: a sentence that cannot end 20dp before the right edge on one line needs a second one)
         if (tp.measureText(a.getString(R.string.lyrics_off)) > w - Ui.dp(28 + 20)) {
-            assertTrue(where + ": too long for one line here: continues on the next line (ink down to y=" + maxY + ")", maxY > Ui.dp(52));
+            // (measured from the top of where the lyrics are shown: the full-bleed pane starts higher, under the grabber)
+            float vt = lyricsViewportTop(a);
+            assertTrue(where + ": too long for one line here: continues on the next line (ink down to y=" + maxY + ", shown from " + vt + ")", maxY - vt > Ui.dp(52));
         }
     }
 
@@ -5514,6 +5516,80 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().remove("reflection").remove("refl_bottom").commit();
             seedArt(LocalMusic.songs.get(0));
             c.pause().stop().destroy();
+        }
+    }
+    /** Top of the part of the lyrics view the lyrics are shown in, in the view's coordinates (0 before the fix). */
+    static float lyricsViewportTop(MainActivity a) throws Exception {
+        Object l = field(a.np, "lyrics");
+        Field f = l.getClass().getDeclaredField("vpTop");
+        f.setAccessible(true);
+        return f.getFloat(l);
+    }
+
+    /**
+     * Round 2 review (visual), user item H ("the lyrics fill the whole screen"): once the controls of the lyrics page have
+     * faded, the lyrics are shown from just under the grabber (side panel: under the expand button) down to the bottom,
+     * not only below where the title row was; a line is drawn in that top band. With the controls back the lyrics sit
+     * between the title row and the progress bar again, and the title row's buttons take their taps.
+     */
+    @Test public void fullScreenLyricsReachTheTop() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            Player.Track t1 = LocalMusic.songs.get(0);
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                seedArt(t1);
+                cacheLyrics(t1.id, manyLines(40));
+                playTrack(t1, 26_000);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                long t0 = now();
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": lyrics page", 1, panel(a));
+                View lv = (View) field(a.np, "lyrics");
+                android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
+                float top0 = topIn(lv, a.np) + lyricsViewportTop(a);
+                assertEquals(n + ": with the controls the lyrics start under the title row", pr.top, top0, 1f);
+                idleUntil(t0 + 6400);
+                assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
+                float top1 = topIn(lv, a.np) + lyricsViewportTop(a);
+                float want = Ui.statusInset + Ui.dp(n.startsWith("side") ? 52 : 24);
+                assertTrue(n + ": the lyrics reach up to under the grabber (" + top1 + ", want <= " + want + "; was " + top0 + ")", top1 <= want);
+                assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
+                assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
+                // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
+                android.graphics.Bitmap f = npFrame(a);
+                int pl = playerLeft(a), edges = 0;
+                for (int y = (int) pr.top - Ui.dp(60); y < (int) pr.top - Ui.dp(4); y++)
+                    for (int x = pl + Ui.dp(28); x < pl + Ui.dp(240); x++) {
+                        int p0 = f.getPixel(x, y), p1 = f.getPixel(x + 1, y);
+                        int d = Math.abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) + Math.abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) + Math.abs((p0 & 255) - (p1 & 255));
+                        if (d > 45) edges++;
+                    }
+                f.recycle();
+                assertTrue(n + ": lyric text in the top band (" + edges + " text edges)", edges > 40);
+                if (n.equals("folded")) shot(a, "round2_fix_lyrics_full_top");
+                else shot(a, "round2_fix_lyrics_full_top_side_707");
+                // the controls back: the lyrics under the title row again, and its "…" takes a tap
+                tapGrabber(a);
+                assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
+                assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
+                View more = (View) field(a.np, "more");
+                int[] taps = {0};
+                more.setOnClickListener(v -> taps[0]++);
+                android.graphics.RectF mb = drawnBox(more);
+                tap(a.np, pl + mb.centerX(), mb.centerY());
+                assertEquals(n + ": the title row's … takes its tap", 1, taps[0]);
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
         }
     }
 }

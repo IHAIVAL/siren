@@ -387,6 +387,8 @@ final class NowPlaying extends FrameLayout {
                 // (full-bleed: the pane reaches down to the screen's bottom for the lyrics' full-screen mode; below the
                 // lyrics shown now, the controls under it take the touch)
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN && paneTouchBottom >= 0f && e.getY() > paneTouchBottom) return false;
+                // (and above them: the title row over the pane's top while the controls are shown)
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && paneTouchBottom >= 0f && e.getY() < paneTouchTop) return false;
                 // (the queue sheet is up or coming: the page under it takes no touches, the compact player above it does)
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN && fullBleed && (sheetK > 0.001f || sheetDragging)) return false;
                 return super.dispatchTouchEvent(e);
@@ -1588,7 +1590,7 @@ final class NowPlaying extends FrameLayout {
             // (full-bleed: down to the screen's bottom, so the lyrics can take the space the controls leave on the lyrics
             // page without a new layout; the queue keeps the pane's height)
             int paneH = (int) panelRect.height();
-            exact(panelHost, wide || land ? (int) panelRect.width() : W, fullBleed ? Math.max(paneH, H - (int) panelRect.top) : paneH);
+            exact(panelHost, wide || land ? (int) panelRect.width() : W, fullBleed ? Math.max(paneH, H - (int) paneHostTop()) : paneH);
             if (fullBleed) exact(queueScroll, W, paneH);
             for (View v : new View[]{modeSide, modeFull, modeInfo}) exact(v, Ui.dp(40), Ui.dp(40));
             if (wide) measureWide(W);
@@ -1752,7 +1754,8 @@ final class NowPlaying extends FrameLayout {
             // (on the lyrics page they move down above the progress bar: applyMode)
             place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
-            place(panelHost, 0, (int) panelRect.top);
+            // (from under the grabber: the lyrics' full-screen mode shows them up there too, applyChrome)
+            place(panelHost, 0, (int) paneHostTop());
             place(albumBack, 0, 0);
             place(flipTarget, 0, 0);
             // the back turns about the region's middle, seen from the same distance as the front (flipMatrix)
@@ -2155,7 +2158,15 @@ final class NowPlaying extends FrameLayout {
     /** This touch only brings the hidden controls back: the rest of the gesture goes nowhere. */
     private boolean chromeSwallow;
     /** Below this (in the pane's coordinates) touches on the pane go to the controls under it (-1: the whole pane). */
-    private float paneTouchBottom = -1f;
+    private float paneTouchBottom = -1f, paneTouchTop;
+
+    /**
+     * Full-bleed: where the lyrics pane starts (the content's coordinates), above the lyrics' place under the title row:
+     * just under the grabber (side panel: under the expand button), where the lyrics reach once the controls have faded.
+     */
+    private float paneHostTop() {
+        return Math.min(panelRect.top, Ui.statusInset + Ui.dpf(side ? 52 : 24));
+    }
     private final android.graphics.Rect paneClip = new android.graphics.Rect();
 
     private View[] chromeViews() {
@@ -2220,6 +2231,7 @@ final class NowPlaying extends FrameLayout {
             // (the pane is its own height in the other layouts)
             lyrics.setViewport(0f, -1f);
             paneTouchBottom = -1f;
+            paneTouchTop = 0f;
             if (panelHost.getClipBounds() != null) { panelHost.setClipBounds(null); paneClip.setEmpty(); }
             return;
         }
@@ -2239,15 +2251,18 @@ final class NowPlaying extends FrameLayout {
                 v.setVisibility(VISIBLE);
             }
         }
-        // the pane reaches down to the screen's bottom; the lyrics are shown down to the controls, or (hidden) to the bottom
-        float H = content.getHeight();
-        float full = Math.max(panelRect.height(), H - Ui.navInset - Ui.dpf(16) - panelRect.top);
-        float vb = Ui.lerp(full, panelRect.height(), k);
-        lyrics.setViewport(0f, vb);
+        // the pane reaches from under the grabber down to the screen's bottom; the lyrics are shown between the title row
+        // and the controls, or (hidden) over the whole of it (round 2 review: the top too, not only the bottom)
+        float H = content.getHeight(), host = (int) paneHostTop();
+        float normT = panelRect.top - host, normB = panelRect.bottom - host;
+        float fullB = Math.max(normB, H - Ui.navInset - Ui.dpf(16) - host);
+        float vt = Ui.lerp(Math.min(normT, paneHostTop() - host), normT, k), vb = Ui.lerp(fullB, normB, k);
+        lyrics.setViewport(vt, vb);
+        paneTouchTop = vt;
         paneTouchBottom = vb;
-        int cb = (int) Math.ceil(vb);
-        if (paneClip.bottom != cb || paneClip.right != panelHost.getWidth()) {
-            paneClip.set(0, 0, panelHost.getWidth(), cb);
+        int ct = (int) Math.floor(vt), cb = (int) Math.ceil(vb);
+        if (paneClip.top != ct || paneClip.bottom != cb || paneClip.right != panelHost.getWidth()) {
+            paneClip.set(0, ct, panelHost.getWidth(), cb);
             panelHost.setClipBounds(paneClip);
         }
     }
@@ -5634,7 +5649,7 @@ final class NowPlaying extends FrameLayout {
                 if (w > 0 && message != null && !message.isEmpty()) {
                     StaticLayout l = StaticLayout.Builder.obtain(message, 0, message.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
                     c.save();
-                    c.translate(Ui.dpf(28), Ui.dpf(40) - l.getLineBaseline(0));
+                    c.translate(Ui.dpf(28), vpTop + Ui.dpf(40) - l.getLineBaseline(0));
                     l.draw(c);
                     c.restore();
                 }
