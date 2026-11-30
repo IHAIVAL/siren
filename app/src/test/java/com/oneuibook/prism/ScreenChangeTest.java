@@ -5855,4 +5855,78 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+    /**
+     * Round 2 review (visual), item M: while the queue sheet rises the player morphs without anything left behind or drawn
+     * across: the fading page dots never lie over prev / play / next, AOD and "…" rise with the title row they belong to,
+     * and the output name rises with the times (never under the sheet's edge). From the cover page and from the lyrics
+     * page, on the Fold6 cover screen and in the 707dp side panel, sampled along a slow drag.
+     */
+    @Test public void sheetMorphLeavesNothingBehind() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                if (LocalMusic.mp != null) { try { LocalMusic.mp.release(); } catch (Throwable ignored) {} LocalMusic.mp = null; }
+                LocalMusic.queue.clear(); LocalMusic.queue.addAll(LocalMusic.songs); LocalMusic.index = 0;
+                playFirstSong(a);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                View title = (View) field(a.np, "title"), dots = (View) field(a.np, "dots"), aod = (View) field(a.np, "aodBtn"), more = (View) field(a.np, "more");
+                View chip = (View) field(a.np, "chip");
+                View[] tr = {(View) field(a.np, "prev"), (View) field(a.np, "play"), (View) field(a.np, "next")};
+                float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel"), sheetTop = (float) field(a.np, "sheetTop");
+                int pl = playerLeft(a);
+                for (int page = 0; page <= 1; page++) {
+                    String w = n + (page == 0 ? " cover page" : " lyrics page");
+                    if (page == 1) { ((View) field(a.np, "lyricsBtn")).performClick(); idle(900); }
+                    assertEquals(w, page, panel(a));
+                    float restGap = drawnBox(aod).centerY() - drawnBox(title).centerY();
+                    float x = pl + Ui.dpf(100), y0 = stripTop + Ui.dpf(30);
+                    long t = now();
+                    motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x, y0);
+                    float start = y0 - Ui.dpf(32);
+                    motion(a, t, t + 16, android.view.MotionEvent.ACTION_MOVE, x, start);
+                    for (int i = 1; i <= 24; i++) {
+                        motion(a, t, t + 16 + i * 60, android.view.MotionEvent.ACTION_MOVE, x, start - travel * 0.6f * i / 24f);
+                        float k = sheetK(a);
+                        String at = w + " at " + String.format(java.util.Locale.ROOT, "%.2f", k);
+                        if (dots.getVisibility() == View.VISIBLE && dots.getAlpha() > 0.02f) {
+                            android.graphics.RectF db = drawnBox(dots);
+                            for (View v : tr) assertTrue(at + ": the page dots " + db + " are not drawn over the transport " + drawnBox(v),
+                                    !android.graphics.RectF.intersects(db, drawnBox(v)));
+                        }
+                        if (page == 0) {
+                            for (View v : new View[]{aod, more}) {
+                                if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.02f) continue;
+                                float gap = drawnBox(v).centerY() - drawnBox(title).centerY();
+                                assertEquals(at + ": " + (v == aod ? "AOD" : "…") + " rises with the title row", restGap, gap, Ui.dpf(8));
+                            }
+                        }
+                        if (chip.getVisibility() == View.VISIBLE && chip.getAlpha() > 0.02f) {
+                            float edge = stripTop - travel * k;
+                            android.graphics.RectF cb = drawnBox(chip);
+                            assertTrue(at + ": the output name above the sheet's edge (" + cb.bottom + " vs " + edge + ")", cb.bottom <= edge);
+                            for (View v : tr) assertTrue(at + ": the output name " + cb + " is not under the rising transport " + drawnBox(v),
+                                    !android.graphics.RectF.intersects(cb, drawnBox(v)));
+                        }
+                        if (page == 0 && n.equals("folded") && Math.abs(k - 0.3f) < 0.02f) shot(a, "round2_fix_sheet_mid");
+                    }
+                    motion(a, t, t + 16 + 25 * 60 + 400, android.view.MotionEvent.ACTION_UP, x, start - travel * 0.6f);
+                    settle();
+                    assertEquals(w + ": open", 2, panel(a));
+                    a.onBackPressed(); settle();
+                    assertEquals(w + ": down again", page, panel(a));
+                }
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                LocalMusic.queue.clear(); LocalMusic.original.clear();
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }

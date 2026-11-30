@@ -2378,7 +2378,8 @@ final class NowPlaying extends FrameLayout {
         // G style: the device/action row under the cover steps aside while lyrics / the queue are open
         float rowA = !fullBleed ? 1f - Ui.clamp(k * 1.6f, 0f, 1f) : ck;
         if (!GlassMenu.isSourceHidden(chip)) {
-            float ca = rowA * sa;
+            // (the output name sits between the times, where the rising play button passes: gone before it gets there)
+            float ca = rowA * (fullBleed ? 1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f) : sa);
             chip.setAlpha(ca);
             chip.setVisibility(ca < 0.02f ? INVISIBLE : VISIBLE);
         }
@@ -2427,6 +2428,7 @@ final class NowPlaying extends FrameLayout {
         }
         // the title rests, then folds into the compact row: left, centred on the row, a little smaller
         float by = ty + Ui.dpf(-3) * k;
+        float tyPage = ty;
         if (sk > 0f) {
             float tyC = cRowCy - Ui.dpf(SHEET_ROW_HALF) - titleBigY;
             tx = Ui.lerp(tx, 0f, sk);
@@ -2440,12 +2442,16 @@ final class NowPlaying extends FrameLayout {
         artist.setScaleX(s); artist.setScaleY(s);
         title.setTranslationX(tx); title.setTranslationY(ty);
         artist.setTranslationX(tx); artist.setTranslationY(aty);
+        // (the queue sheet coming up: how far the title row has risen towards the compact row; what sits on it or just
+        // above it rises with it while it fades, so the transport rising under it never passes over it: round 2 review)
+        float rise = ty - tyPage;
         if (fullBleed) {
             // (full-bleed: the buttons sit 5dp lower on the title row; in the panel layout they end where they did;
             // G style: AOD rides along with like / more; they fade out as the sheet comes up)
-            star.setTranslationY(by);
-            more.setTranslationY(by);
-            aodBtn.setTranslationY(by);
+            star.setTranslationY(by + rise);
+            more.setTranslationY(by + rise);
+            aodBtn.setTranslationY(by + rise);
+            audioBadge.setTranslationY(rise);
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(ck * sa);
@@ -2455,6 +2461,7 @@ final class NowPlaying extends FrameLayout {
             star.setTranslationY(0);
             more.setTranslationY(0);
             aodBtn.setTranslationY(0);
+            audioBadge.setTranslationY(0);
         }
         // (the page under the sheet steps away from the compact block)
         panelHost.setAlpha(Ui.clamp((k - 0.35f) / 0.65f, 0f, 1f) * (1f - Ui.clamp(sk * 1.6f, 0f, 1f)));
@@ -2463,7 +2470,9 @@ final class NowPlaying extends FrameLayout {
             panelHost.setTranslationY(0f);
             panelHost.setTranslationX((1f - k) * content.getWidth() * 0.35f);
             dots.setProgress(k);
-            dots.setTranslationY((dotsY1 - dotsY0) * k);
+            // (the dots rise with the row under them: the title row on the cover page, the progress bar on the lyrics page)
+            float seekRise = (cSeekY - (seek.getTop() + seek.lineY())) * sk;
+            dots.setTranslationY((dotsY1 - dotsY0) * k + Ui.lerp(rise, seekRise, Ui.clamp(k, 0f, 1f)));
             // (the live line rises into the compact block from either page)
             nowLine.setAlpha(Ui.lerp(Ui.clamp(1f - 2f * k, 0f, 1f), 1f, sk));
             nowLine.sync();
@@ -2530,7 +2539,8 @@ final class NowPlaying extends FrameLayout {
         seek.setTranslationY((cSeekY - (seek.getTop() + seek.lineY())) * sk);
         seek.setFlat(sk);
         float tc = cSeekY + Ui.dpf(14);
-        for (View v : new View[]{elapsed, remain}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
+        // (the output name between the times rises with them: never under the sheet's edge while it fades)
+        for (View v : new View[]{elapsed, remain, chip}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
         // what has no place in the compact block (AOD, like and more; the dots; the quality badge and the output name
         // fade in applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
@@ -2545,6 +2555,21 @@ final class NowPlaying extends FrameLayout {
         // (Raised, volume: the volume bar under the transport has no place in the compact block either)
         if (vol.getVisibility() != GONE && !GlassMenu.isSourceHidden(vol)) vol.setAlpha(chromeK * sa);
         sheetFade(vol, sa);
+    }
+
+    /**
+     * How far up the queue sheet is (sheetK) when the rising play button's top would reach the output name between the
+     * times, which rises with them (both move in a straight line with sheetK); 80% of that, at most 0.5.
+     */
+    private float chipGoneBy() {
+        float halfH = (play.getBottom() - play.getTop()) / 2f, playC = (play.getTop() + play.getBottom()) / 2f;
+        float chipC = (chip.getTop() + chip.getBottom()) / 2f, chipHalf = (chip.getBottom() - chip.getTop()) / 2f;
+        float tc = cSeekY + Ui.dpf(14);
+        // play's top minus the name's bottom: a + b * sheetK
+        float a = playC - halfH - (chipC + chipHalf);
+        float b = (cRowCy - playC) + halfH * (1f - SHEET_TRANSPORT_SCALE) - (tc - chipC);
+        float cross = a <= 0f ? 0f : b >= 0f ? 1f : -a / b;
+        return Ui.clamp(cross * 0.8f, 0.05f, 0.5f);
     }
 
     /** The page dots in the full-bleed layout: INVISIBLE once the sheet has faded them out (no taps on them). */
@@ -2569,7 +2594,7 @@ final class NowPlaying extends FrameLayout {
             transportScale = 1f;
             for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
         }
-        for (View v : new View[]{seek, elapsed, remain, nowLine}) v.setTranslationY(0f);
+        for (View v : new View[]{seek, elapsed, remain, chip, nowLine}) v.setTranslationY(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
