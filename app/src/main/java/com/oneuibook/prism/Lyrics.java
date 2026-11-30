@@ -113,7 +113,7 @@ final class Lyrics {
     static Runnable onCleared;
 
     static void clearCache(Context c) {
-        synchronized (CACHE) { CACHE.clear(); MISSING.clear(); generation++; }
+        synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); generation++; }
         Context ctx = c != null ? c : Img.appContext;
         if (ctx != null) {
             for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7"}) {
@@ -173,6 +173,8 @@ final class Lyrics {
     /** track id → time it was found to have no lyrics; retried after {@link #MISSING_TTL_MS} (a network blip isn't forever) */
     private static final Map<String, Long> MISSING = new HashMap<>();
     private static final long MISSING_TTL_MS = 10 * 60_000L;
+    /** track id whose last lookup reached no server at all (L1-A4): not remembered as "no lyrics", looked up again */
+    private static final java.util.Set<String> FAILED = new java.util.HashSet<>();
     private static final Map<String, List<Consumer<Result>>> PENDING = new HashMap<>();
     private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(3);
     private static final Pattern TAG = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]");
@@ -209,6 +211,12 @@ final class Lyrics {
         return true;
     }
 
+    /** True when this song's last lookup failed because no lyrics server could be reached (L1-A4). */
+    static boolean lastFailed(String trackId) {
+        if (trackId == null) return false;
+        synchronized (CACHE) { return FAILED.contains(trackId); }
+    }
+
     static void prefetch(Player.Track t) {
         if (t == null || t.id == null) return;
         synchronized (CACHE) { if (CACHE.containsKey(t.id) || missingNow(t.id)) return; }
@@ -235,13 +243,18 @@ final class Lyrics {
         POOL.execute(() -> {
             Result r = null;
             boolean failed = false;
+            boolean offline;
+            LyricsNet.begin();
             try {
                 r = resolve(ctx, t, gen);
             } catch (Throwable e) {
                 failed = true;   // a broken provider response must not wedge this song's lyrics
             }
+            // L1-A4: nothing found, no server answered and a connection failed → a failed lookup, not "no lyrics"
+            offline = r == null && LyricsNet.offline();
             final Result res = r;
-            final boolean err = failed;
+            final boolean err = failed || offline;
+            final boolean netFailed = offline;
             Spotify.MAIN.post(() -> {
                 List<Consumer<Result>> cbs = PENDING.remove(t.id);
                 if (gen != generation) {
@@ -257,6 +270,7 @@ final class Lyrics {
                 synchronized (CACHE) {
                     if (res != null) CACHE.put(t.id, res);
                     else if (!err) MISSING.put(t.id, System.currentTimeMillis());
+                    if (netFailed) FAILED.add(t.id); else FAILED.remove(t.id);
                 }
                 if (cbs != null) for (Consumer<Result> k : cbs) k.accept(res);
             });
