@@ -4375,7 +4375,9 @@ public class ScreenChangeTest {
                 content.requestLayout();
                 idle(16);
                 npFrame(a).recycle();
-                assertTrue(n + ": the cover glided", glided);
+                // (U1 7.1: two columns put the cover in the left half in stage 2 too, so it stays where it is)
+                if ((boolean) field(a.np, "twoCol")) assertTrue(n + ": two columns: the cover stays in the left half", !glided);
+                else assertTrue(n + ": the cover glided", glided);
                 assertEquals(n + ": not rebuilt while gliding from stage 2 to 3", builds, (int) field(a.np, "reflBuilds"));
                 if (n.equals("707")) {
                     // fold (the phone builds its own mirror) and unfold: stage 3's is kept
