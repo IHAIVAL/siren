@@ -860,6 +860,8 @@ final class Widgets {
         private float pad() { return Ui.dpf(18); }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            // (greyed out with its row: no taps, no drags)
+            if (!isEnabled()) return false;
             float v = Ui.clamp((e.getX() - pad()) / (getWidth() - pad() * 2), 0f, 1f);
             if (steps > 0) v = Math.round(v * steps) / (float) steps;
             switch (e.getActionMasked()) {

@@ -442,6 +442,7 @@ final class NowPlaying extends FrameLayout {
         artScale.onUpdate = this::invalidate;
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
+        readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
             if (!isAttachedToWindow()) return;
@@ -565,7 +566,8 @@ final class NowPlaying extends FrameLayout {
                 Math.round(mh), Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
                 Math.round(washH), Math.round(topBandH), gutters ? 1 : 0});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
-        if (mh < 2f) return null;
+        // (Bottom reflection off: a token mirror that is never drawn, as the band over the cover is built with it)
+        mh = Math.max(2f, mh);
         // light right under the cover, mid by the title, deep from 40dp above the progress bar, deepest at the transport
         float tTitle = Ui.clamp((titleBigY - artBig.bottom) / mh, 0.05f, 1f);
         float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh, tTitle, 1f);
@@ -1439,11 +1441,45 @@ final class NowPlaying extends FrameLayout {
         topBandH = band;
     }
 
-    /** Height of the upward mirror band over the cover, in status-bar heights (0 = only the wash). */
-    static float reflTop() { return 2f; }
+    /**
+     * Height of the upward mirror band over the cover, in status-bar heights (0 = only the wash): Settings > Top
+     * reflection, 0 to 4 (2 by default).
+     */
+    float reflTop() { return reflTopX; }
 
-    /** How far the downward mirror reaches, as a share of the way from the cover to just past the transport. */
-    static float reflBottom() { return 1f; }
+    /**
+     * How far the downward mirror reaches, as a share of the way from the cover to just past the transport (0 = no
+     * mirror under the cover): Settings > Bottom reflection, 0 to 1 (1 by default). In stage 3, a share of the way down
+     * the rest of the left half.
+     */
+    float reflBottom() { return reflBottomX; }
+
+    /** The two reflection sizes in use: read when the player is made, and once a size slider rests ({@link #rebuildRefl}). */
+    private float reflTopX = 2f, reflBottomX = 1f;
+
+    private void readReflSizes() {
+        android.content.SharedPreferences p = MainActivity.prefs(getContext());
+        reflTopX = Ui.clamp(p.getFloat("refl_top", 2f), 0f, 4f);
+        reflBottomX = Ui.clamp(p.getFloat("refl_bottom", 1f), 0f, 1f);
+    }
+
+    /**
+     * The sizes again, and the slots they shape laid out again ({@link #coverFit}, {@link #wideSlots}): the next frame
+     * builds the reflection once, as its key has changed. Until then the old one keeps being drawn.
+     */
+    private final Runnable rebuildRefl = this::reflectionSizesNow;
+
+    private void reflectionSizesNow() {
+        readReflSizes();
+        content.requestLayout();
+        invalidate();
+    }
+
+    /** Settings moved a reflection size slider: follow it once the slider has rested 150ms (not on every step). */
+    void reflectionSizeChanged() {
+        removeCallbacks(rebuildRefl);
+        postDelayed(rebuildRefl, 150);
+    }
 
     /** Full-bleed slots ({@link #coverFit}): the status-bar wash's height, the upward mirror band's height. */
     float washH, topBandH;
@@ -2994,8 +3030,9 @@ final class NowPlaying extends FrameLayout {
             drawFront(c, radius, bgMix);
         }
         if (fadeLayer >= 0) {
-            // with no reflection (Never, or Automatic off) the cover's last 30% melts into the stage colour below it
-            float off = 1f - reflA;
+            // with no reflection under it (Never, Automatic off, or Bottom reflection off) the cover's last 30% melts
+            // into the stage colour below it
+            float off = 1f - reflA * (reflBottom() > 0f ? 1f : 0f);
             if (off > 0.01f && art.bottom < colRect.bottom - 1f) {
                 float fh = art.height() * 0.3f * bleed, bEnd = art.bottom - 1f;
                 int endA = Ui.alpha(0xFF000000, 1f - off);
@@ -3050,6 +3087,9 @@ final class NowPlaying extends FrameLayout {
     private int bottomFadeA;
 
     // ---- stage 3: the whole cover's mirrors in the left half, built once per cover and stage slots ----
+    /** Length of stage 3's mirror in its slots: the rest of the left half, times {@link #reflBottom()}. */
+    private float stageMirrorH() { return stageFill.height() * reflBottom(); }
+
     /** Stage 3's mirrors ({@link #stageMirror}), kept apart from the phone's so a fold / unfold builds neither again. */
     private Mirror stageMir, prevStageMir;
     private Bitmap stageMirFor;
@@ -3067,7 +3107,7 @@ final class NowPlaying extends FrameLayout {
     private Mirror stageMirror() {
         Bitmap src = artBmp;
         if (src == null || src.isRecycled() || art3.width() <= 0 || art3.height() <= 0) return null;
-        float mh = stageFill.height(), gap = stageGap.width() >= 0.5f ? stageGap.width() : 0f;
+        float mh = stageMirrorH(), gap = stageGap.width() >= 0.5f ? stageGap.width() : 0f;
         int key = java.util.Arrays.hashCode(new int[]{3, Math.round(art3.width()), Math.round(art3.height()), Math.round(mh),
                 Math.round(stageWashH), Math.round(stageBandH), Math.round(gap)});
         if (stageMir != null && stageMirFor == src && stageMirKey == key) return stageMir;
@@ -3143,7 +3183,7 @@ final class NowPlaying extends FrameLayout {
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
         float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
-        float mirrorH = Math.min(colRect.bottom - art.bottom, stageFill.height() * slotK);
+        float mirrorH = Math.min(colRect.bottom - art.bottom, stageMirrorH() * slotK);
         boolean x = prevStageMir != null && swap < 1f;
         if (mirrorH > 1f) {
             if (x) drawStageMirror(c, prevStageMir, mirrorH, a * (1f - swap));

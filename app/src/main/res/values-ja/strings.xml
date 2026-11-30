@@ -465,4 +465,7 @@
     <string name="np_seek_bar_sub">再生中は波形、またはフラットな線</string>
     <string name="np_seek_wave">波形</string>
     <string name="np_seek_line">ライン</string>
+    <string name="reflection_top">上の反射</string>
+    <string name="reflection_bottom">下の反射</string>
+    <string name="reflection_size_off">オフ</string>
 </resources>

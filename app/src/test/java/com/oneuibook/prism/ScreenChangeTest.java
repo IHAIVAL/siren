@@ -4659,4 +4659,230 @@ public class ScreenChangeTest {
             t.pause().stop().destroy();
         }
     }
+
+    /** The slider right under the row titled {@code title} in the card (the reflection size rows). */
+    static View sliderUnder(Widgets.Group g, TextView title) {
+        assertNotNull("the reflection size row is there", title);
+        int i = rowIndex(g.card, title);
+        assertTrue("'" + title.getText() + "' is in the card", i >= 0 && i + 1 < g.card.getChildCount());
+        View s = g.card.getChildAt(i + 1);
+        assertEquals("a slider under '" + title.getText() + "'", "GlassSlider", s.getClass().getSimpleName());
+        return s;
+    }
+
+    /** The value shown at the right of the row titled {@code title}. */
+    static String rowValue(Widgets.Group g, TextView title) {
+        Object v = g.card.getChildAt(rowIndex(g.card, title)).getTag();
+        return v instanceof TextView ? String.valueOf(((TextView) v).getText()) : null;
+    }
+
+    /** A finger on {@code slider} at the step {@code k} of {@code steps} (DOWN, or MOVE when {@code down} is false). */
+    static void slideTo(View slider, int k, int steps, int action) {
+        float pad = Ui.dpf(18), x = pad + (slider.getWidth() - pad * 2) * k / (float) steps;
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t, action, x, slider.getHeight() / 2f, 0);
+        slider.dispatchTouchEvent(e);
+        e.recycle();
+    }
+
+    static void slide(View slider, int k, int steps) {
+        slideTo(slider, k, steps, android.view.MotionEvent.ACTION_DOWN);
+        slideTo(slider, k, steps, android.view.MotionEvent.ACTION_UP);
+    }
+
+    /** A cover with a red top, black and white stripes, a blue bottom (as in topStackOrder). */
+    static android.graphics.Bitmap stripedCover() {
+        android.graphics.Bitmap cover = solid(640, 640, 0xFFE11D2E);
+        android.graphics.Canvas cc = new android.graphics.Canvas(cover);
+        for (int x = 0; x < 640; x += 80) cc.drawRect(x, 128, x + 40, 576, paint(0xFFF4F4F4));
+        for (int x = 40; x < 640; x += 80) cc.drawRect(x, 128, x + 40, 576, paint(0xFF181818));
+        cc.drawRect(0, 576, 640, 640, paint(0xFF1D4ED8));
+        return cover;
+    }
+
+    /**
+     * Round 2, user item K: under the Reflection setting, "Top reflection" (0 to 4 status-bar heights in steps of 0.5,
+     * 2x by default, "Off" at 0) and "Bottom reflection" (0 to 100% of the way to the controls in steps of 10%, 100% by
+     * default) rows with sliders, in English, Korean and Japanese. Greyed out and taking no touches with Never, back with
+     * Always. On the open player (Fold6 cover screen, 32dp status bar): top 0 = no band, the cover right under the status
+     * bar; top 4 = the band as tall as the room above the controls lets it be (never above the status bar, never
+     * cropped); bottom 0 = nothing mirrored under the cover (as with Never there), while the top band stays.
+     */
+    @Test public void reflectionSizesSettings() throws Exception {
+        for (String lang : new String[]{"en", "ko", "ja"}) {
+            ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
+            MainActivity a = c.get();
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").remove("refl_top").remove("refl_bottom").commit();
+                a.np.reflectionChanged();
+                seedBitmap(LocalMusic.songs.get(0), stripedCover());
+                playFirstSong(a);
+                Page page = playbackSettings(a);
+                Widgets.Group g = playerScreenGroup(a, page);
+                TextView refl = findText(g.card, a.getString(R.string.reflection));
+                TextView topT = findText(g.card, a.getString(R.string.reflection_top));
+                TextView botT = findText(g.card, a.getString(R.string.reflection_bottom));
+                assertNotNull(lang + ": '" + a.getString(R.string.reflection_top) + "' in the player screen card", topT);
+                assertNotNull(lang + ": '" + a.getString(R.string.reflection_bottom) + "' in the player screen card", botT);
+                TextView eq = findText(g.card, a.getString(R.string.eq_title));
+                assertTrue(lang + ": under Reflection, before the equalizer", rowIndex(g.card, refl) < rowIndex(g.card, topT)
+                        && rowIndex(g.card, topT) < rowIndex(g.card, botT) && (eq == null || rowIndex(g.card, botT) < rowIndex(g.card, eq)));
+                assertEquals(lang + ": top 2x by default", "2×", rowValue(g, topT));
+                assertEquals(lang + ": bottom 100% by default", "100%", rowValue(g, botT));
+                View topS = sliderUnder(g, topT), botS = sliderUnder(g, botT);
+                assertTrue(lang + ": sliders on with Always", topS.isEnabled() && botS.isEnabled() && topS.getAlpha() > 0.99f);
+                scrollTo(page, refl);
+                shot(a, "round2_settings_reflection_" + lang);
+
+                // Never: greyed out, no touches
+                View seg = findByClass(g.card, "Segmented");
+                findText(seg, a.getString(R.string.reflection_never)).performClick(); idle(600);
+                for (View v : new View[]{topS, botS, g.card.getChildAt(rowIndex(g.card, topT)), g.card.getChildAt(rowIndex(g.card, botT))}) {
+                    assertTrue(lang + ": Never: greyed out (" + v.getAlpha() + ")", Math.abs(v.getAlpha() - 0.4f) < 0.01f && !v.isEnabled());
+                }
+                slide(topS, 8, 8);
+                assertTrue(lang + ": Never: the slider takes no touches", !MainActivity.prefs(a).contains("refl_top"));
+                assertEquals(lang + ": Never: the value unchanged", "2×", rowValue(g, topT));
+                findText(seg, a.getString(R.string.reflection_always)).performClick(); idle(600);
+                assertTrue(lang + ": Always: back", topS.isEnabled() && botS.isEnabled() && topS.getAlpha() > 0.99f
+                        && g.card.getChildAt(rowIndex(g.card, topT)).getAlpha() > 0.99f);
+                slide(topS, 0, 8);
+                assertEquals(lang + ": top 0 stored", 0f, MainActivity.prefs(a).getFloat("refl_top", 2f), 0.001f);
+                assertEquals(lang + ": top 0 reads Off", a.getString(R.string.reflection_size_off), rowValue(g, topT));
+                slide(topS, 3, 8);
+                assertEquals(lang + ": 1.5x", "1.5×", rowValue(g, topT));
+                slide(botS, 4, 10);
+                assertEquals(lang + ": 40%", "40%", rowValue(g, botT));
+                assertEquals(lang + ": bottom 0.4 stored", 0.4f, MainActivity.prefs(a).getFloat("refl_bottom", 1f), 0.001f);
+                slide(botS, 0, 10);
+                assertEquals(lang + ": bottom 0 reads Off", a.getString(R.string.reflection_size_off), rowValue(g, botT));
+                slide(topS, 4, 8);
+                slide(botS, 10, 10);
+                if (!lang.equals("en")) continue;
+
+                // the open player follows
+                a.np.open(); idle(1000);
+                bars(a);
+                relayout(a);
+                int s = Ui.statusInset, W = a.np.getWidth();
+                android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
+                assertEquals("default: a band 2x the status bar", 2f * s, (float) field(a.np, "topBandH"), 0.5f);
+                slide(topS, 0, 8);
+                idle(400); relayout(a);
+                assertEquals("top 0: no band", 0f, (float) field(a.np, "topBandH"), 0.001f);
+                assertEquals("top 0: the cover right under the status bar", s, slot.top, 0.5f);
+                assertEquals("top 0: the whole width", W, slot.width(), 0.5f);
+                android.graphics.Bitmap f0 = npFrame(a);
+                int wash0 = f0.getPixel(W / 2, s / 2), nextToCover = f0.getPixel(W / 2, s + Ui.dp(4));
+                f0.recycle();
+                assertTrue("top 0: the sharp red cover right under the wash (" + Integer.toHexString(nextToCover) + ")", near(nextToCover, 0xFFE11D2E, 12));
+                assertTrue("top 0: the status bar is still the wash (" + Integer.toHexString(wash0) + ")", !near(wash0, 0xFFE11D2E, 60));
+                slide(topS, 8, 8);
+                idle(400); relayout(a);
+                float dots = (float) field(a.np, "dotsY0");
+                float room = dots - Ui.dpf(64) - s - W;
+                float band4 = (float) field(a.np, "topBandH");
+                assertEquals("top 4x: as tall as the room lets it be (" + room + ")", Math.min(4f * s, Math.max(0f, room)), band4, 0.5f);
+                assertTrue("top 4x: taller than the default here", band4 > 2f * s + 1f);
+                assertTrue("top 4x: never above the status bar, never cropped " + slot, slot.top >= s - 0.5f
+                        && Math.abs(slot.top - (s + band4)) <= 0.5f && Math.abs(slot.width() - slot.height()) <= 0.5f && !(boolean) field(a.np, "gutters"));
+                shot(a, "round2_reflection_top_4x");
+
+                // bottom 0: nothing mirrored under the cover (as with Never), the top band stays
+                slide(topS, 4, 8);
+                idle(400); relayout(a);
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                int[] xs = {W / 4, W / 2, W * 3 / 4};
+                int y = (int) art.bottom + Ui.dp(24);
+                android.graphics.Bitmap full = npFrame(a);
+                int mirrored = full.getPixel(W / 2, y);
+                full.recycle();
+                assertTrue("bottom 100%: the blue bottom mirrored under the cover (" + Integer.toHexString(mirrored) + ")", blue(mirrored) > red(mirrored) + 40);
+                slide(botS, 0, 10);
+                idle(400); relayout(a);
+                android.graphics.Bitmap f = npFrame(a);
+                int[] none = new int[xs.length];
+                for (int i = 0; i < xs.length; i++) none[i] = f.getPixel(xs[i], y);
+                int bandPx = f.getPixel(W / 2, (int) art.top - Ui.dp(3));
+                f.recycle();
+                assertTrue("bottom 0: the top band stays (" + Integer.toHexString(bandPx) + ")", red(bandPx) > blue(bandPx) + 40);
+                shot(a, "round2_reflection_bottom_off");
+                MainActivity.prefs(a).edit().putString("reflection", "never").commit();
+                a.np.reflectionChanged(); idle(600);
+                android.graphics.Bitmap n = npFrame(a);
+                for (int i = 0; i < xs.length; i++) {
+                    int px = n.getPixel(xs[i], y);
+                    assertTrue("bottom 0: no mirror under the cover at x=" + xs[i] + " (" + Integer.toHexString(none[i]) + " vs Never "
+                            + Integer.toHexString(px) + ")", near(none[i], px, 10));
+                }
+                n.recycle();
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").remove("refl_top").remove("refl_bottom").commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
+     * Round 2, user item K: dragging a reflection size slider does not rebuild the cached reflection on every step: ten
+     * steps within 100ms keep drawing the old one, and 150ms after the last step it is built once, for the last value.
+     */
+    @Test public void reflectionBuiltOnceWhileDragging() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").remove("refl_top").remove("refl_bottom").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), stripedCover());
+            playFirstSong(a);
+            Page page = playbackSettings(a);
+            Widgets.Group g = playerScreenGroup(a, page);
+            View topS = sliderUnder(g, findText(g.card, a.getString(R.string.reflection_top)));
+            a.np.open(); idle(1000);
+            bars(a);
+            relayout(a);
+            for (int i = 0; i < 5; i++) npFrame(a).recycle();
+            idle(500);
+            npFrame(a).recycle();
+            int b0 = (int) field(a.np, "reflBuilds");
+            float band0 = (float) field(a.np, "topBandH");
+            assertEquals("2x to start with", 2f * Ui.statusInset, band0, 0.5f);
+            // ten steps within 100ms: 1.5x, 1x, 0.5x, 0, 0.5x, 1x, 1.5x, 1x, 0.5x, 0, each followed by a frame (laid out
+            // and drawn) as on a device. (The clock is moved on by hand, 10ms a step, and the frame done by hand: idling
+            // would let Robolectric's frames run the clock far ahead while the slider's lens animates.)
+            int[] ks = {3, 2, 1, 0, 1, 2, 3, 2, 1, 0};
+            long first = 0, last = 0;
+            View decor = a.getWindow().getDecorView();
+            for (int i = 0; i < ks.length; i++) {
+                slideTo(topS, ks[i], 8, i == 0 ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE);
+                last = now();
+                if (i == 0) first = last;
+                org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(10));
+                decor.measure(View.MeasureSpec.makeMeasureSpec(decor.getWidth(), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(decor.getHeight(), View.MeasureSpec.EXACTLY));
+                decor.layout(decor.getLeft(), decor.getTop(), decor.getRight(), decor.getBottom());
+                npFrame(a).recycle();
+            }
+            slideTo(topS, 0, 8, android.view.MotionEvent.ACTION_UP);
+            assertTrue("ten steps within 100ms (" + (last - first) + "ms)", last - first <= 100);
+            assertEquals("stored as it moves", 0f, MainActivity.prefs(a).getFloat("refl_top", 2f), 0.001f);
+            assertEquals("while dragging: not built again", b0, (int) field(a.np, "reflBuilds"));
+            assertEquals("while dragging: the old layout", band0, (float) field(a.np, "topBandH"), 0.001f);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(160));
+            idle(300);
+            for (int i = 0; i < 5; i++) npFrame(a).recycle();
+            assertEquals("150ms after the last step: the new size", 0f, (float) field(a.np, "topBandH"), 0.001f);
+            assertEquals("built once for it", b0 + 1, (int) field(a.np, "reflBuilds"));
+            idle(1000);
+            for (int i = 0; i < 5; i++) npFrame(a).recycle();
+            assertEquals("and not again", b0 + 1, (int) field(a.np, "reflBuilds"));
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").remove("refl_top").remove("refl_bottom").commit();
+            c.pause().stop().destroy();
+        }
+    }
 }

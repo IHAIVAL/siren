@@ -661,15 +661,60 @@ final class Settings {
             LinearLayout block = titledBlock(m, R.string.reflection, R.string.reflection_sub);
             String cur = MainActivity.prefs(m).getString("reflection", "auto");
             int sel = Math.max(0, java.util.Arrays.asList(REFLECTION).indexOf(cur));
+            // the size rows under it, greyed out with Never
+            List<View> sizes = new ArrayList<>();
             Widgets.Segmented seg = new Widgets.Segmented(m, new String[]{m.getString(R.string.reflection_auto),
                     m.getString(R.string.reflection_always), m.getString(R.string.reflection_never)}, sel, i -> {
                 MainActivity.prefs(m).edit().putString("reflection", REFLECTION[i]).apply();
                 if (m.np != null) m.np.reflectionChanged();
+                enableRows(sizes, !"never".equals(REFLECTION[i]));
             });
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.topMargin = Ui.dp(10);
             block.addView(seg, sl);
             g.addBlock(block);
+            String off = m.getString(R.string.reflection_size_off);
+            // the band mirrored up over the cover, in status-bar heights (0 to 4 in halves), and how far down the mirror
+            // under it reaches towards the controls (0 to 100% in tenths)
+            sizeRow(m, g, R.string.reflection_top, "refl_top", 2f, 4f, 8, v -> v < 0.001f ? off : times(v), sizes);
+            sizeRow(m, g, R.string.reflection_bottom, "refl_bottom", 1f, 1f, 10, v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
+            enableRows(sizes, !"never".equals(cur));
+        }
+
+        /** "2×", "1.5×". */
+        private static String times(float v) {
+            float h = Math.round(v * 2f) / 2f;
+            return (h == (int) h ? String.valueOf((int) h) : String.valueOf(h)) + "×";
+        }
+
+        /**
+         * A reflection size: a row with its value over a slider from 0 to {@code max} in {@code steps}, stored as
+         * {@code key} as it moves; the open player builds its reflection again once the slider rests
+         * ({@link NowPlaying#reflectionSizeChanged}). The row and the slider are added to {@code rows}.
+         */
+        private static void sizeRow(MainActivity m, Widgets.Group g, int title, String key, float def, float max, int steps,
+                                    java.util.function.Function<Float, String> label, List<View> rows) {
+            float cur = Ui.clamp(MainActivity.prefs(m).getFloat(key, def), 0f, max);
+            View r = g.row(0, 0, m.getString(title), label.apply(cur), false, null);
+            Widgets.GlassSlider s = new Widgets.GlassSlider(m, cur / max, steps);
+            s.change = v -> {
+                float x = v * max;
+                MainActivity.prefs(m).edit().putFloat(key, x).apply();
+                Object tv = r.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(label.apply(x));
+                if (m.np != null) m.np.reflectionSizeChanged();
+            };
+            g.card.addView(s, Widgets.MW);
+            rows.add(r);
+            rows.add(s);
+        }
+
+        /** Greys {@code rows} out (40%, no touches) or brings them back. */
+        private static void enableRows(List<View> rows, boolean on) {
+            for (View v : rows) {
+                v.setEnabled(on);
+                v.setAlpha(on ? 1f : 0.4f);
+            }
         }
 
         @Override void build() {
