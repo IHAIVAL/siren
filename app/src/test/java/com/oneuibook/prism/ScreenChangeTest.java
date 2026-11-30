@@ -3428,11 +3428,39 @@ public class ScreenChangeTest {
     }
 
     /**
+     * The largest step between two neighbouring rows (per channel) across a horizontal edge at row {@code y} of {@code f}
+     * (rows y-3 to y+3), over every 3rd column from {@code x0} to {@code x1}: {step, column, row above the step, columns
+     * looked at}. A hard seam between the sharp cover and a blurred mirror is one big step in every column there; a soft
+     * one spreads it over many rows. Columns at the cover's own vertical edges (just above and below the window a
+     * neighbour 2px away differs by more than 8/255) are left out: there the cover and its mirrored rows are resampled
+     * a little differently, a sub-pixel matter of single columns, not a line across.
+     */
+    static int[] seamStep(android.graphics.Bitmap f, int x0, int x1, int y) {
+        int worst = 0, wx = -1, wy = -1, cols = 0;
+        for (int x = Math.max(2, x0); x < Math.min(f.getWidth() - 2, x1); x += 3) {
+            boolean edge = false;
+            for (int row : new int[]{y - 4, y + 4})
+                if (!near(f.getPixel(x - 2, row), f.getPixel(x + 2, row), 8)) edge = true;
+            if (edge) continue;
+            cols++;
+            for (int yy = y - 3; yy < y + 3; yy++) {
+                int p = f.getPixel(x, yy), q = f.getPixel(x, yy + 1);
+                for (int sh = 0; sh <= 16; sh += 8) {
+                    int d = Math.abs(((p >> sh) & 255) - ((q >> sh) & 255));
+                    if (d > worst) { worst = d; wx = x; wy = yy; }
+                }
+            }
+        }
+        return new int[]{worst, wx, wy, cols};
+    }
+
+    /**
      * Round 2, user item L ("the blur looks very unnatural"): the mirror under the cover is a smooth blur, not blocks. A
      * cover of 16px high-contrast squares is drawn; in the mirror (below its first 16dp, down to the page dots) no two
      * neighbouring pixels differ by more than 6/255 in a channel and no second difference is over 4 (blocks of a tiny
      * picture scaled up leave kinks), the seam at the cover's bottom edge is soft (rows +-2 within 24/255 of a straight
-     * blend), and nothing is rebuilt over 60 frames.
+     * blend, and, round 2 review, no step over 6/255 between two rows next to the cover's bottom or top edge: a hard
+     * one-row step like the one the user saw, 17-21/255, passes the blend check), and nothing is rebuilt over 60 frames.
      */
     @Test public void reflectionIsSmooth() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
@@ -3470,6 +3498,13 @@ public class ScreenChangeTest {
                 }
             }
             assertTrue("a soft seam at the cover's bottom edge (worst " + worst + "/255 off a straight blend)", worst <= 24);
+            // (round 2 review: a hard step of the size the user saw, 17-21/255 in one row, stays within 24 of a straight
+            // blend over five rows; here no two rows next to the cover's bottom and top edges differ by more than the
+            // 6/255 allowed between neighbours inside the mirror)
+            int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, W - 2, Math.round(art.top));
+            assertTrue("most of both edges looked at (" + seam[3] + ", " + topSeam[3] + " columns)", seam[3] > W / 9 && topSeam[3] > W / 9);
+            assertTrue("no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
+            assertTrue("no hard seam where the cover meets the top band (a step of " + topSeam[0] + "/255 at x=" + topSeam[1] + ", rows " + topSeam[2] + "-" + (topSeam[2] + 1) + ")", topSeam[0] <= 6);
             // (round 2, user item G) the top band mirrors the cover upward into the status-bar wash, as smoothly (left of
             // the grabber, above the sharp seam at the cover's top edge)
             int s = Ui.statusInset, ty0 = s + Ui.dp(2), ty1 = (int) art.top - Ui.dp(14);
@@ -4958,6 +4993,11 @@ public class ScreenChangeTest {
                             + Integer.toHexString(px) + " between " + Integer.toHexString(coverPx) + " and " + Integer.toHexString(mirrorPx) + ")",
                             near(px, coverPx, 24) || near(px, mirrorPx, 24));
                 }
+                // (round 2 review: nor a hard step there, which the check above lets through)
+                int[] seam4 = seamStep(e, 2, W - 2, yb);
+                assertTrue("top 4x: most of the edge looked at (" + seam4[3] + " columns)", seam4[3] > W / 9);
+                assertTrue("top 4x: no hard seam where the cover (bottom " + art4.bottom + ") meets its mirror (a step of " + seam4[0] + "/255 at x="
+                        + seam4[1] + ", rows " + seam4[2] + "-" + (seam4[2] + 1) + ")", seam4[0] <= 6);
                 e.recycle();
 
                 // bottom 0: nothing mirrored under the cover (as with Never), the top band stays
@@ -6117,8 +6157,9 @@ public class ScreenChangeTest {
      * as the status bar, the top band, the cover under them, the title row, the wave, the round transport, the strip).
      * The status-bar area of the panel is a soft wash, not the sharp checkered cover; the top band over the cover (or,
      * beside a square between gutters, the gutters' backdrop) and the mirror under it are smooth (no steps over 6/255, no
-     * blocks; a mirror made the old way, from a 32px copy, fails here); and with lyrics the live lyric line shows the
-     * line being sung, drawn, between the cover and the title row inside the panel, and opens the lyrics.
+     * blocks; a mirror made the old way, from a 32px copy, fails here), with soft seams at the cover's edges (no step over
+     * 6/255 between two rows there); and with lyrics the live lyric line shows the line being sung, drawn, between the
+     * cover and the title row inside the panel, and opens the lyrics.
      */
     @Test public void sidePanelHasTheTopStackSmoothMirrorsAndLyricLine() throws Exception {
         for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "side707"}, {"w1280dp-h800dp-xhdpi", "side1280"}}) {
@@ -6183,6 +6224,18 @@ public class ScreenChangeTest {
                         int[] r = roughness(f, xs[0], my0, xs[1], my1);
                         assertTrue(n + ": the mirror's sides and the gutters at " + xs[0] + ".." + xs[1] + ": smooth (" + java.util.Arrays.toString(r) + ")", r[0] <= 6 && r[1] <= 6);
                     }
+                }
+                // soft seams where the cover meets its mirrors (finding 16): no hard step in the rows by its edges (with
+                // gutters between the mirror's sides, as above: by the cover's corners the mirror has melted out and its
+                // bottom edge is the square's outline, like its sides beside the gutters)
+                int sx0 = gutters ? mx0 : (int) Math.ceil(art.left) + 2, sx1 = gutters ? mx1 : (int) art.right - 2;
+                int[] seam = seamStep(f, sx0, sx1, Math.round(art.bottom));
+                assertTrue(n + ": most of the edge looked at (" + seam[3] + " columns)", seam[3] > (sx1 - sx0) / 9);
+                assertTrue(n + ": no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
+                if (bandH > 0f) {
+                    int[] top = seamStep(f, sx0, sx1, Math.round(art.top));
+                    assertTrue(n + ": most of the top edge looked at (" + top[3] + " columns)", top[3] > (sx1 - sx0) / 9);
+                    assertTrue(n + ": no hard seam where the cover meets the top band (a step of " + top[0] + "/255 at x=" + top[1] + ", rows " + top[2] + "-" + (top[2] + 1) + ")", top[0] <= 6);
                 }
                 f.recycle();
                 shot(a, "round2_fix_side_panel_stack_" + n);
