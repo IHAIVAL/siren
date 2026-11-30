@@ -6017,4 +6017,66 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+    /**
+     * Round 2 review (perf), items G and L: the cover's mirrors and washes are built off the UI thread (no draw builds
+     * them: a build took 25-90 ms inside a frame). On a song change the new cover waits for them (the old one stays fully
+     * shown, the cross-fade has not started), they are built on the "siren-blur" thread, and then cover and mirrors
+     * cross-fade together. Drawing meanwhile builds nothing.
+     */
+    @Test public void mirrorsAreBuiltOffTheUiThread() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        boolean inline = NowPlaying.inlineBuilds;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), bandedCover());
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            bars(a);
+            relayout(a);
+            Field af = NowPlaying.class.getDeclaredField("artBmp");
+            af.setAccessible(true);
+            android.graphics.Bitmap first = (android.graphics.Bitmap) af.get(a.np);
+            assertSame("the first cover's mirror is there", first, field(a.np, "reflFor"));
+            NowPlaying.inlineBuilds = false;
+            // the next song's cover arrives
+            Player.Track t2 = LocalMusic.songs.get(1);
+            Player.track = t2;
+            android.graphics.Bitmap next = solid(480, 480, 0xFF1D4ED8);
+            java.lang.reflect.Method setArt = NowPlaying.class.getDeclaredMethod("setArt", android.graphics.Bitmap.class);
+            setArt.setAccessible(true);
+            int builds = (int) field(a.np, "reflBuilds"), washes = (int) field(a.np, "washBuilds");
+            setArt.invoke(a.np, next);
+            assertTrue("the change waits for the new mirrors", (boolean) field(a.np, "swapHeld"));
+            assertEquals("the old cover still fully shown", 0f, (float) field(a.np, "swap"), 0.001f);
+            for (int i = 0; i < 5; i++) npFrame(a).recycle();
+            assertEquals("drawing built no mirror", builds, (int) field(a.np, "reflBuilds"));
+            assertEquals("drawing built no wash", washes, (int) field(a.np, "washBuilds"));
+            assertSame("the old mirror meanwhile", first, field(a.np, "reflFor"));
+            // built on the blur thread, then put in place on the UI thread
+            for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
+            assertSame("the new mirror", next, field(a.np, "reflFor"));
+            assertSame("the new wash", next, field(a.np, "washFor"));
+            assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
+            assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
+            assertEquals(washes + 1, (int) field(a.np, "washBuilds"));
+            assertTrue("then the cross-fade starts", !(boolean) field(a.np, "swapHeld"));
+            idle(800);
+            assertEquals("and ends", 1f, (float) field(a.np, "swap"), 0.001f);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int under = f.getPixel((int) art.centerX(), (int) art.bottom + Ui.dp(24));
+            f.recycle();
+            assertTrue("the new cover's blue mirrored under it (" + Integer.toHexString(under) + ")", blueish(under));
+        } finally {
+            NowPlaying.inlineBuilds = inline;
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
 }

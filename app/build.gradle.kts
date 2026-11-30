@@ -67,6 +67,9 @@ android {
             all {
                 // PrismUiTest writes its screenshots here (it only saves PNGs, it does not compare them)
                 it.systemProperty("prism.output", layout.buildDirectory.dir("outputs/ui-screens").get().asFile.absolutePath)
+                // the player builds its cover mirrors at once (on a device off the UI thread): the tests look at a frame
+                // right after asking for one; NowPlaying.inlineBuilds is turned off where the threaded builds are tested
+                it.systemProperty("siren.inlineBlur", "true")
                 it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
             }
         }

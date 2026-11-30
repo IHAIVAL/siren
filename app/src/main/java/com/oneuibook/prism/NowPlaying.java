@@ -551,6 +551,91 @@ final class NowPlaying extends FrameLayout {
     private float bottomScrimKey = -1, bottomScrimH = -1;
     private final Paint scrimPaint = new Paint();
 
+    // ---- mirror and wash builds: off the UI thread (round 2 review: 25-90 ms in a draw stalled the animations) ----
+    /**
+     * Where the mirrors and washes are built: one at a time, below the UI's priority. Each kind keeps drawing what it has
+     * (the old song's, or the old size's, stretched to the new slots) until its new one is ready, then that is put in
+     * place on the UI thread and drawn. A song change waits for them before it cross-fades (at most {@link #SWAP_WAIT_MS}).
+     */
+    private static final java.util.concurrent.ExecutorService BLUR = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "siren-blur");
+        t.setDaemon(true);
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        return t;
+    });
+    /** Build at once, on the calling thread (the unit tests, which look at a frame right after asking for it). */
+    static boolean inlineBuilds = Boolean.getBoolean("siren.inlineBlur");
+    private static final int BUILD_REFL = 0, BUILD_WASH = 1, BUILD_STAGE = 2;
+    /** Per kind: the cover and slots of the build on its way (null: none). */
+    private final Bitmap[] pendingFor = new Bitmap[3];
+    private final int[] pendingKey = new int[3];
+    /** The thread the last build ran on (tests). */
+    String lastBuildThread;
+    /** The longest a song change waits for its mirrors before it cross-fades anyway. */
+    static final long SWAP_WAIT_MS = 180;
+
+    /**
+     * Builds kind {@code kind} for {@code src} and slots {@code key} with {@code job}, then {@code apply} puts it in place
+     * (on the UI thread). Asked again for the same cover and slots while it is on its way: nothing more.
+     */
+    private void build(int kind, Bitmap src, int key, java.util.function.Supplier<Object> job, java.util.function.Consumer<Object> apply) {
+        if (inlineBuilds) {
+            lastBuildThread = Thread.currentThread().getName();
+            apply.accept(job.get());
+            return;
+        }
+        if (pendingFor[kind] == src && pendingKey[kind] == key) return;
+        pendingFor[kind] = src;
+        pendingKey[kind] = key;
+        BLUR.execute(() -> {
+            Object r;
+            try { r = job.get(); } catch (Throwable t) { r = null; }
+            String th = Thread.currentThread().getName();
+            Object res = r;
+            post(() -> {
+                // (a newer cover or other slots asked meanwhile: that build will put its own in place)
+                if (pendingFor[kind] != src || pendingKey[kind] != key) return;
+                pendingFor[kind] = null;
+                if (res == null) return;
+                lastBuildThread = th;
+                apply.accept(res);
+                invalidate();
+                swapWhenReady();
+            });
+        });
+    }
+
+    /** A new song's cover waits for its mirrors and washes ({@link #setArt}); {@link #swapNow} after at most this long. */
+    private boolean swapHeld;
+    private final Runnable swapTimeout = this::swapNow;
+
+    /** The cover's cross-fade to the new song starts (from where it is). */
+    private void swapNow() {
+        removeCallbacks(swapTimeout);
+        if (!swapHeld) return;
+        swapHeld = false;
+        if (swapAnim != null) swapAnim.cancel();
+        swapAnim = Ui.animate(swap, 1f, 520, Ui.EMPHASIZED, a -> { swap = (float) a.getAnimatedValue(); invalidate(); });
+    }
+
+    /** What the player draws now needs for the cover {@link #artBmp}: asked for, and true once all of it is there. */
+    private boolean mirrorsReady() {
+        Bitmap b = artBmp;
+        if (b == null) return true;
+        boolean ready = true;
+        if (fullBleed && artBig.width() > 0) {
+            washes();
+            ready = washFor == b;
+            if (reflTarget > 0.5f) { reflect(); ready &= reflFor == b; }
+        }
+        if (wide && sideK > 0.01f && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
+        return ready;
+    }
+
+    private void swapWhenReady() {
+        if (swapHeld && mirrorsReady()) swapNow();
+    }
+
     /**
      * The reflection for the phone / side panel cover on screen ({@link #buildMirror}): downward ({@link #reflBmp}, light
      * right under the cover, mid by the title, deep from 40dp above the progress bar and deepest at the transport, where it
@@ -567,13 +652,21 @@ final class NowPlaying extends FrameLayout {
                 Math.round(washH), Math.round(topBandH), gutters ? 1 : 0});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         // (Bottom reflection off: a token mirror that is never drawn, as the band over the cover is built with it)
-        mh = Math.max(2f, mh);
+        float mh2 = Math.max(2f, mh);
         // light right under the cover, mid by the title, deep from 40dp above the progress bar, deepest at the transport
-        float tTitle = Ui.clamp((titleBigY - artBig.bottom) / mh, 0.05f, 1f);
-        float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh, tTitle, 1f);
-        float tCtrl = Ui.clamp((ctrlY - artBig.bottom) / mh, tSeek, 1f);
-        Mirror m = buildMirror(src, artBig.width(), artBig.height(), mh, new float[]{0.03f, tTitle, tTitle, tSeek, tSeek, tCtrl},
-                hold, washH, topBandH, gutters, false, 0f, 0);
+        float tTitle = Ui.clamp((titleBigY - artBig.bottom) / mh2, 0.05f, 1f);
+        float tSeek = Ui.clamp((seekY - Ui.dpf(40) - artBig.bottom) / mh2, tTitle, 1f);
+        float tCtrl = Ui.clamp((ctrlY - artBig.bottom) / mh2, tSeek, 1f);
+        float aw = artBig.width(), ah = artBig.height(), wH = washH, bH = topBandH;
+        boolean g = gutters;
+        float[] stops = {0.03f, tTitle, tTitle, tSeek, tSeek, tCtrl};
+        // (off the UI thread: the old one is drawn until it is ready, see build)
+        build(BUILD_REFL, src, key, () -> buildMirror(src, aw, ah, mh2, stops, hold, wH, bH, g, false, 0f, 0), r -> applyRefl((Mirror) r, src, key));
+        return reflBmp;
+    }
+
+    /** A phone / side panel mirror built for {@code src} and the slots {@code key}: in use from now on. */
+    private void applyRefl(Mirror m, Bitmap src, int key) {
         // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
         boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
         prevRefl = songSwap ? reflBmp : null;
@@ -589,7 +682,6 @@ final class NowPlaying extends FrameLayout {
         reflFor = src;
         reflKey = key;
         reflBuilds++;
-        return reflBmp;
     }
 
     /** A cover's mirrors, built together by {@link #buildMirror}. */
@@ -826,7 +918,15 @@ final class NowPlaying extends FrameLayout {
                 gutters ? Math.round(regionW) : 0, gutters ? Math.round(mh) : 0, gutters ? Math.round(hold * 50f) : 0,
                 gutters ? Math.round(topH) : 0});
         if (washBmp != null && washFor == src && washKey == key) return;
-        float aspect = artBig.width() / artBig.height();
+        float aw = artBig.width(), ah = artBig.height();
+        boolean gut = gutters;
+        // (off the UI thread: the old ones are drawn until they are ready, see build)
+        build(BUILD_WASH, src, key, () -> buildWashes(src, aw, ah, gut, regionW, mh, hold, topH), r -> applyWashes((Bitmap[]) r, src, key));
+    }
+
+    /** The status-bar wash (one row) and, with gutters, their backdrop for {@code src} in slots {@code aw} x {@code ah}. */
+    private static Bitmap[] buildWashes(Bitmap src, float aw, float ah, boolean gut, float regionW, float mh, float hold, float topH) {
+        float aspect = aw / ah;
         int bw = src.getWidth(), bh = src.getHeight();
         int cw = bw, ch = Math.round(bw / aspect);
         if (ch > bh) { ch = bh; cw = Math.max(1, Math.round(bh * aspect)); }
@@ -839,7 +939,7 @@ final class NowPlaying extends FrameLayout {
         Bitmap wb = Bitmap.createBitmap(row.length, 2, Bitmap.Config.ARGB_8888);
         wb.setPixels(two, 0, row.length, 0, 0, row.length, 2);
         Bitmap gb = null;
-        if (gutters && regionW > 0) {
+        if (gut && regionW > 0) {
             // the backdrop: the deeply blurred cover, centre-cropped to the whole width from the status bar's top down to
             // the mirror's end, fading out below the cover the way the mirror does (round 2 review: from the top, so the
             // status-bar wash is this same picture and does not meet it in a line across the width)
@@ -847,7 +947,7 @@ final class NowPlaying extends FrameLayout {
             int[] px = deepWhole(src, x0, y0, cw, ch, w, size);
             Bitmap d = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
             d.setPixels(px, 0, size[0], 0, 0, size[0], size[1]);
-            float regionH = topH + artBig.height() + mh;
+            float regionH = topH + ah + mh;
             int gw = w, gh = Math.max(2, Math.round(gw * regionH / regionW));
             gb = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888);
             float sc = Math.max(gw / (float) size[0], gh / (float) size[1]);
@@ -858,7 +958,7 @@ final class NowPlaying extends FrameLayout {
             int[] gp = new int[gw * gh];
             gb.getPixels(gp, 0, gw, 0, 0, gw, gh);
             for (int y = 0; y < gh; y++) {
-                float py = (y + 0.5f) / gh * regionH - topH - artBig.height();
+                float py = (y + 0.5f) / gh * regionH - topH - ah;
                 float al = 1f;
                 if (py > 0) {
                     float u = mh <= 0 ? 1f : Ui.clamp((py / mh - hold) / (1f - hold), 0f, 1f);
@@ -869,6 +969,11 @@ final class NowPlaying extends FrameLayout {
             }
             gb.setPixels(gp, 0, gw, 0, 0, gw, gh);
         }
+        return new Bitmap[]{wb, gb};
+    }
+
+    private void applyWashes(Bitmap[] r, Bitmap src, int key) {
+        Bitmap wb = r[0], gb = r[1];
         boolean songSwap = washFor != src && swap < 1f;
         prevWashBmp = washBmp != null && songSwap ? washBmp : null;
         // (the backdrop cross-fades with the cover and its mirror on a song change, as the wash does)
@@ -1191,6 +1296,8 @@ final class NowPlaying extends FrameLayout {
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int W = r - l, H = b - t;
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
+        // (a song change waiting for its mirrors: now for the slots just laid out)
+        if (swapHeld) swapWhenReady();
     }
 
     /** This gesture began beside the side panel: it is the page's, none of it is the player's. */
@@ -3169,15 +3276,21 @@ final class NowPlaying extends FrameLayout {
                 Math.round(stageWashH), Math.round(stageBandH), Math.round(gap)});
         if (stageMir != null && stageMirFor == src && stageMirKey == key) return stageMir;
         // (a quarter of the width it is drawn at, not of the picture's: a small picture is drawn very large here)
-        Mirror m = buildMirror(src, art3.width(), art3.height(), Math.max(2f, mh), STAGE_STOPS, 0.75f, stageWashH, stageBandH,
-                false, true, gap, Blur.outW(Math.round(art3.width())));
+        float aw = art3.width(), ah = art3.height(), mh2 = Math.max(2f, mh), wH = stageWashH, bH = stageBandH;
+        int outW = Blur.outW(Math.round(art3.width()));
+        // (off the UI thread: the old one is drawn until it is ready, see build)
+        build(BUILD_STAGE, src, key, () -> buildMirror(src, aw, ah, mh2, STAGE_STOPS, 0.75f, wH, bH, false, true, gap, outW),
+                r -> applyStageMirror((Mirror) r, src, key));
+        return stageMir;
+    }
+
+    private void applyStageMirror(Mirror m, Bitmap src, int key) {
         // (the previous song's is cross-faded out with the cover)
         prevStageMir = stageMir != null && stageMirFor != src && swap < 1f ? stageMir : null;
         stageMir = m;
         stageMirFor = src;
         stageMirKey = key;
         reflBuilds++;
-        return m;
     }
 
     /**
@@ -3504,11 +3617,16 @@ final class NowPlaying extends FrameLayout {
     private void setArt(Bitmap b) {
         String id = Player.track == null ? null : Player.track.id;
         boolean newSong = artBmp != null && id != null && !id.equals(artTrackId);
-        if (newSong && getVisibility() == VISIBLE && openP > 0.5f) {
-            prevBmp = artBmp;
-            prevPaint.setShader(artPaint.getShader());
+        boolean fade = newSong && getVisibility() == VISIBLE && openP > 0.5f;
+        if (fade) {
+            // (while a change waits for its mirrors, the cover shown is still the one before it)
+            if (!swapHeld) {
+                prevBmp = artBmp;
+                prevPaint.setShader(artPaint.getShader());
+            }
             if (swapAnim != null) swapAnim.cancel();
-            swapAnim = Ui.animate(0f, 1f, 520, Ui.EMPHASIZED, a -> { swap = (float) a.getAnimatedValue(); invalidate(); });
+            swap = 0f;
+            swapHeld = true;
         }
         artTrackId = id;
         Bitmap old = artBmp;
@@ -3518,6 +3636,13 @@ final class NowPlaying extends FrameLayout {
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         invalidate();
         updateReflection();
+        if (fade) {
+            // the new cover's mirrors are built now (off the UI thread); its cross-fade starts once they are there, so
+            // cover, wash, band and mirror change together and no draw builds anything (new slots first: after layout)
+            removeCallbacks(swapTimeout);
+            postDelayed(swapTimeout, SWAP_WAIT_MS);
+            if (!content.isLayoutRequested()) swapWhenReady();
+        }
     }
 
     /** A tap at {@code x, y} is on the cover: in stage 3 anywhere in the left half (cover, wash, band, reflection, gap). */
