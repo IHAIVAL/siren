@@ -5711,4 +5711,59 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+    /** The largest step between two neighbouring rows of column {@code x} of {@code f}, from {@code y0} to {@code y1} (summed over R, G, B). */
+    static int columnStep(android.graphics.Bitmap f, int x, int y0, int y1) {
+        int worst = 0;
+        for (int y = Math.max(1, y0); y <= Math.min(f.getHeight() - 1, y1); y++) {
+            int a = f.getPixel(x, y - 1), b = f.getPixel(x, y);
+            int d = Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255));
+            worst = Math.max(worst, d);
+        }
+        return worst;
+    }
+
+    /**
+     * Round 2 review (visual), item L: where the cover is a whole square with blurred gutters beside it (the Tab S10+
+     * side panel at 1280x800, a 16:10 cover screen), the status-bar wash runs into the gutters' backdrop with no line
+     * across the width: the rows around the cover's top edge change smoothly in the gutters.
+     */
+    @Test public void washMeetsTheGuttersWithoutASeam() throws Exception {
+        for (String[] size : new String[][]{{"w1280dp-h800dp-xhdpi", "side1280"}, {"w412dp-h659dp-xhdpi", "w412dp"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+                a.np.reflectionChanged();
+                seedBitmap(LocalMusic.songs.get(0), bandedCover());
+                playFirstSong(a);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                assertTrue(n + ": gutters beside the cover", (boolean) field(a.np, "fullBleed") && (boolean) field(a.np, "gutters"));
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                android.graphics.Bitmap f = npFrame(a);
+                int pl = playerLeft(a), W = ((View) field(a.np, "content")).getWidth();
+                int y0 = Ui.statusInset / 2, y1 = (int) art.top + Ui.dp(24);
+                // (in the left gutter, and in the right one next to the cover: clear of the side panel's expand button)
+                int[] xs = {(int) ((pl + art.left) / 2f), (int) art.right + Ui.dp(8)};   // (art: the player's coordinates)
+                for (int x : xs) {
+                    int step = columnStep(f, x, y0, y1), at = -1;
+                    for (int y = y0 + 1; y <= y1 && at < 0; y++) if (columnStep(f, x, y, y) == step) at = y;
+                    assertTrue(n + ": the gutter at x=" + x + " runs from the wash on down with no line (largest row step " + step + " at row " + at + " of "
+                            + y0 + ".." + y1 + ", cover top " + art.top + ": " + Integer.toHexString(f.getPixel(x, Math.max(0, at - 1))) + " -> "
+                            + Integer.toHexString(f.getPixel(x, Math.max(0, at))) + ")", step <= 8);
+                }
+                f.recycle();
+                shot(a, "round2_fix_gutter_wash_" + n);
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").commit();
+                seedArt(LocalMusic.songs.get(0));
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }

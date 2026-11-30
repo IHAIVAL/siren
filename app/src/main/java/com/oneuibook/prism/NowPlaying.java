@@ -819,8 +819,10 @@ final class NowPlaying extends FrameLayout {
         Bitmap src = artBmp;
         if (src == null || src.isRecycled() || artBig.width() <= 0 || artBig.height() <= 0) return;
         float regionW = content.getWidth(), mh = mirrorSlotH(), hold = mirrorHold();
+        float topH = washH + topBandH;
         int key = java.util.Arrays.hashCode(new int[]{Math.round(artBig.width()), Math.round(artBig.height()), gutters ? 1 : 0,
-                gutters ? Math.round(regionW) : 0, gutters ? Math.round(mh) : 0, gutters ? Math.round(hold * 50f) : 0});
+                gutters ? Math.round(regionW) : 0, gutters ? Math.round(mh) : 0, gutters ? Math.round(hold * 50f) : 0,
+                gutters ? Math.round(topH) : 0});
         if (washBmp != null && washFor == src && washKey == key) return;
         float aspect = artBig.width() / artBig.height();
         int bw = src.getWidth(), bh = src.getHeight();
@@ -836,13 +838,14 @@ final class NowPlaying extends FrameLayout {
         wb.setPixels(two, 0, row.length, 0, 0, row.length, 2);
         Bitmap gb = null;
         if (gutters && regionW > 0) {
-            // the backdrop: the deeply blurred cover, centre-cropped to the whole width from the cover's top down to the
-            // mirror's end, fading out below the cover the way the mirror does
+            // the backdrop: the deeply blurred cover, centre-cropped to the whole width from the status bar's top down to
+            // the mirror's end, fading out below the cover the way the mirror does (round 2 review: from the top, so the
+            // status-bar wash is this same picture and does not meet it in a line across the width)
             int[] size = new int[2];
             int[] px = deepWhole(src, x0, y0, cw, ch, w, size);
             Bitmap d = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888);
             d.setPixels(px, 0, size[0], 0, 0, size[0], size[1]);
-            float regionH = artBig.height() + mh;
+            float regionH = topH + artBig.height() + mh;
             int gw = w, gh = Math.max(2, Math.round(gw * regionH / regionW));
             gb = Bitmap.createBitmap(gw, gh, Bitmap.Config.ARGB_8888);
             float sc = Math.max(gw / (float) size[0], gh / (float) size[1]);
@@ -853,7 +856,7 @@ final class NowPlaying extends FrameLayout {
             int[] gp = new int[gw * gh];
             gb.getPixels(gp, 0, gw, 0, 0, gw, gh);
             for (int y = 0; y < gh; y++) {
-                float py = (y + 0.5f) / gh * regionH - artBig.height();
+                float py = (y + 0.5f) / gh * regionH - topH - artBig.height();
                 float al = 1f;
                 if (py > 0) {
                     float u = mh <= 0 ? 1f : Ui.clamp((py / mh - hold) / (1f - hold), 0f, 1f);
@@ -885,13 +888,17 @@ final class NowPlaying extends FrameLayout {
         float topH = (washH + topBandH) * slotK;
         float l = gutters ? rect.left : art.left, r = gutters ? rect.right : art.right;
         float sw = swap < 1f && prevWashBmp != null ? swap : 1f;
-        if (gutters && gutterBmp != null) {
-            float gh = (artBig.height() + mirrorSlotH()) * slotK;
-            drawStretched(c, gutterBmp, rect.left, art.top, rect.right, Math.min(getHeight(), art.top + gh), k);
+        boolean backdrop = gutters && gutterBmp != null;
+        if (backdrop) {
+            // (with gutters the backdrop is the wash too: from the status bar's top, one picture with no line across)
+            float gh = (washH + topBandH + artBig.height() + mirrorSlotH()) * slotK;
+            drawStretched(c, gutterBmp, rect.left, art.top - topH, rect.right, Math.min(getHeight(), art.top - topH + gh), k);
         }
         if (topH > 0.5f) {
-            if (sw < 1f) drawStretched(c, prevWashBmp, l, art.top - topH, r, art.top, k * (1f - sw));
-            drawStretched(c, washBmp, l, art.top - topH, r, art.top, k * sw);
+            if (!backdrop) {
+                if (sw < 1f) drawStretched(c, prevWashBmp, l, art.top - topH, r, art.top, k * (1f - sw));
+                drawStretched(c, washBmp, l, art.top - topH, r, art.top, k * sw);
+            }
             if (reflA > 0.01f && topBandH >= 1f) {
                 Bitmap tb = reflTarget > 0.5f ? (reflect() != null ? topBmp : null) : topBmp;
                 float a = reflA * k;
