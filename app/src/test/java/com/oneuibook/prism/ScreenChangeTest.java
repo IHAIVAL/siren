@@ -5239,4 +5239,64 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /** The queue's "Nothing queued" note, or null. */
+    private static TextView queueNote(MainActivity a) throws Exception {
+        ViewGroup list = (ViewGroup) field(a.np, "queueList");
+        String want = a.getString(R.string.queue_empty);
+        for (int i = 0; i < list.getChildCount(); i++)
+            if (list.getChildAt(i) instanceof TextView && want.contentEquals(((TextView) list.getChildAt(i)).getText())) return (TextView) list.getChildAt(i);
+        return null;
+    }
+
+    /**
+     * Round 2, user item F (2): with nothing queued, the queue's note starts where the queue's toggles and header do (24dp
+     * in), with room above and below it, and can wrap; in the queue sheet of the folded phone and in the right-hand pane
+     * of stage 3.
+     */
+    @Test public void nothingQueuedLinesUpWithTheQueue() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "w369dp"}, {"w707dp-h823dp-420dpi", "707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                // on-device music, playing a song with an empty queue
+                LocalMusic.queue.clear(); LocalMusic.index = 0;
+                playFirstSong(a);
+                assertTrue(n + ": device music", Player.local() && !UnifiedPlaylist.isActive() && LocalMusic.fullQueue().isEmpty());
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                ((View) field(a.np, "fromName")).performClick(); idle(900);
+                assertEquals(n + ": the queue", 2, panel(a));
+                if (n.equals("707")) {
+                    a.np.expand(); idle(1000);
+                    assertTrue(n + ": stage 3 with the queue", a.np.wide && !a.np.isSide() && panel(a) == 2);
+                }
+                assertPanelShown(n, a);
+                drawFrame(a);
+                ViewGroup list = (ViewGroup) field(a.np, "queueList");
+                ViewGroup toggles = (ViewGroup) list.getChildAt(0), head = (ViewGroup) list.getChildAt(1);
+                TextView note = queueNote(a);
+                assertNotNull(n + ": the note", note);
+                assertTrue(n + ": the note shown", note.isShown());
+                assertEquals(n + ": the toggles start 24dp in", Ui.dp(24), toggles.getPaddingLeft());
+                assertEquals(n + ": the note starts where the toggles do", toggles.getPaddingLeft(), note.getPaddingLeft());
+                assertEquals(n + ": and where the header does", head.getPaddingLeft(), note.getPaddingLeft());
+                assertEquals(n + ": as far from the right edge", toggles.getPaddingRight(), note.getPaddingRight());
+                assertEquals(n + ": the note's text starts under the first toggle", leftEdgeInWindow(toggles.getChildAt(0)),
+                        leftEdgeInWindow(note) + note.getTotalPaddingLeft());
+                assertTrue(n + ": room above it (" + note.getPaddingTop() + ")", note.getPaddingTop() > 0 && note.getPaddingBottom() > 0);
+                assertTrue(n + ": the whole width of the list", note.getWidth() == list.getWidth() - list.getPaddingLeft() - list.getPaddingRight());
+                assertTrue(n + ": it can wrap", note.getMaxLines() > 1);
+                shot(a, "round2_queue_empty_" + n);
+                a.np.close(); idle(900);
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }

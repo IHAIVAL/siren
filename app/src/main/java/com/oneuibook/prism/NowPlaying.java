@@ -4119,6 +4119,14 @@ final class NowPlaying extends FrameLayout {
         return a.name != null && a.name.equals(b.name) && a.artist != null && a.artist.equals(b.artist);
     }
 
+    /** A note in the queue list ("Nothing queued", "Couldn't load"): lined up with the toggles and header, 24dp in. */
+    private static TextView queueNote(Context c, int res) {
+        TextView t = Ui.text(c, c.getString(res), 14, Ui.regular, 0x99FFFFFF);
+        t.setSingleLine(false);
+        t.setPadding(Ui.dp(24), Ui.dp(10), Ui.dp(24), Ui.dp(10));
+        return t;
+    }
+
     private void loadQueue() {
         Context c = getContext();
         queueList.removeAllViews();
@@ -4187,7 +4195,7 @@ final class NowPlaying extends FrameLayout {
             List<Player.Track> all = UnifiedPlaylist.fullQueue();
             int curIdx = UnifiedPlaylist.currentIndex();
             if (all.isEmpty()) {
-                queueList.addView(Ui.text(c, c.getString(R.string.queue_empty), 14, Ui.regular, 0x99FFFFFF));
+                queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                 return;
             }
             int from = Math.max(0, curIdx - 15);
@@ -4211,7 +4219,7 @@ final class NowPlaying extends FrameLayout {
             List<Player.Track> all = LocalMusic.fullQueue();
             int curIdx = LocalMusic.currentIndex();
             if (all.isEmpty()) {
-                queueList.addView(Ui.text(c, c.getString(R.string.queue_empty), 14, Ui.regular, 0x99FFFFFF));
+                queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                 return;
             }
             int from = Math.max(0, curIdx - 15);
@@ -4274,7 +4282,7 @@ final class NowPlaying extends FrameLayout {
                     merged = new ArrayList<>(Player.activeQueue);
                 }
                 if (merged.isEmpty()) {
-                    queueList.addView(Ui.text(c, c.getString(R.string.queue_empty), 14, Ui.regular, 0x99FFFFFF));
+                    queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                     return;
                 }
                 renderSpotifyQueueList(c, merged);
@@ -4285,10 +4293,7 @@ final class NowPlaying extends FrameLayout {
                     renderSpotifyQueueList(c, new ArrayList<>(Player.activeQueue));
                     return;
                 }
-                TextView et = Ui.text(c, c.getString(R.string.load_failed), 14, Ui.regular, 0x99FFFFFF);
-                et.setSingleLine(false);
-                et.setPadding(Ui.dp(28), Ui.dp(8), Ui.dp(28), Ui.dp(8));
-                queueList.addView(et, Widgets.MW);
+                queueList.addView(queueNote(c, R.string.load_failed), Widgets.MW);
             }
         });
     }
