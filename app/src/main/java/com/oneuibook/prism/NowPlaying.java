@@ -5334,7 +5334,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ================================================================ seek bar
-    private static final class Seek extends View {
+    static final class Seek extends View {
         float frac;
         boolean scrubbing;
         private final Ui.Spring thick = new Ui.Spring(600f, 0.8f, 0.002f);
@@ -5474,7 +5474,7 @@ final class NowPlaying extends FrameLayout {
                 double phase = (now - waveT0) / 1000.0 * 2.7;
                 int[] cols = {Ui.alpha(light, 112 / 255f), Ui.alpha(0xFFFFFFFF, 144 / 255f), Ui.alpha(acc, 144 / 255f)};
                 for (int layer = 0; layer < 3; layer++) {
-                    float amp = Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK * (1f - 0.7f * flat);
+                    float amp = waveAmp(Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK * (1f - 0.7f * flat), len);
                     waveShape(wavePath, pad, len, y, amp, phase, layer);
                     p.setColor(cols[layer]);
                     c.drawPath(wavePath, p);
@@ -5677,6 +5677,13 @@ final class NowPlaying extends FrameLayout {
                 int totalChars = 0;
                 for (Lyrics.Word w : line.words) totalChars += Math.max(1, w.text.length());
                 if (totalChars <= 0) return 1f;
+        /**
+         * The waves' height over a played part {@code len} px long (U1 3.5): never more than half of it, so right after a
+         * song starts the few played pixels do not carry a full-height wave (a thin spike above the thumb); from
+         * {@code len = 2 * amp} on, the full height.
+         */
+        static float waveAmp(float amp, float len) { return Math.max(0f, Math.min(amp, len * 0.5f)); }
+
                 float filled = 0f;
                 for (Lyrics.Word w : line.words) {
                     int len = Math.max(1, w.text.length());
