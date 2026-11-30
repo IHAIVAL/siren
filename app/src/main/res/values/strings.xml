@@ -151,7 +151,6 @@
     <string name="compilations">Compilations</string>
     <string name="show_all">Show all</string>
     <string name="set_interface">Interface</string>
-    <string name="keep_expanded">Keep tab bar expanded</string>
     <string name="raise_controls">Raise bottom floating controls</string>
     <string name="raise_note">Moves the tab bar, search and music bar further from the bottom edge.</string>
     <string name="continue_playing">Continue playing</string>
@@ -225,14 +224,10 @@
     <string name="home_order">Home order</string>
     <string name="home_order_reset">Reset to default order</string>
     <string name="show_total">Show full length instead of time left</string>
-    <string name="player_style">Style</string>
-    <string name="player_style_prism">A style (glass)</string>
-    <string name="player_style_oneui">G style</string>
     <string name="disc_n">Disc %1$d</string>
     <string name="disc_other">Other</string>
     <string name="merge_discs">Combine multi-disc albums</string>
     <string name="merge_discs_note">Albums named like “Title Disc 1”, “Title CD2” or “Title (Disc 3)” are shown as one album “Title”, with each disc in order.</string>
-    <string name="style_note">A: glass that bends the light behind it. G: frosted, translucent pills with a media-player-style now playing screen and a wave seek bar. Animations are the same in both.</string>
     <string name="set_accent">Accent color</string>
     <string name="accent_red">Prism Red</string>
     <string name="accent_blue">Blue</string>

@@ -265,7 +265,7 @@ final class Dock extends FrameLayout {
 
     void setCollapsed(boolean c) {
         // G style keeps its unified floating bottom bar clean and steady like One UI 8.5/9.x
-        float target = (c && miniVisible && !tablet && !unifiedG() && !Settings.pref(getContext(), "keep_expanded", false)) ? 1f : 0f;
+        float target = (c && miniVisible && !tablet && !unifiedG()) ? 1f : 0f;
         // slow scrolls call this on every scroll event: never restart an animation already heading there
         if (target == collapseTarget && (collapseAnim != null && collapseAnim.isRunning() || Math.abs(collapse - target) < 0.001f)) return;
         collapseTarget = target;

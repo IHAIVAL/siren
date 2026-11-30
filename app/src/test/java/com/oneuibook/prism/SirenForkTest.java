@@ -271,7 +271,7 @@ public class SirenForkTest {
         a.onTab(3, false); idle(500);
         a.push(new Settings.AppearancePage(a)); idle(800);
         String t = allText(a.currentPage());
-        assertTrue("the display settings page is shown:\n" + t, t.contains(a.getString(R.string.player_style)));
+        assertTrue("the display settings page is shown:\n" + t, t.contains(a.getString(R.string.set_theme)));
         for (String gone : new String[]{"Unfolded screen", "Foldable layout", "Tablet layout"})
             assertTrue("no unfold option (" + gone + "):\n" + t, !t.contains(gone));
         c.pause().stop().destroy();

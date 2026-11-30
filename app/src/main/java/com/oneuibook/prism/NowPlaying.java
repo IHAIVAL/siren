@@ -1236,9 +1236,12 @@ final class NowPlaying extends FrameLayout {
             place(artist, side, ty + Ui.dp(34));
             if (oneui) {
                 // G style: AOD · like · more at the right of the title row (no like for device music: AOD takes its place)
-                place(more, W - side - Ui.dp(38), ty + Ui.dp(11));
-                place(star, W - side - Ui.dp(76), ty + Ui.dp(11));
-                place(aodBtn, W - side - Ui.dp(Player.local() ? 76 : 114), ty + Ui.dp(11));
+                int bx = W - side - more.getMeasuredWidth();
+                place(more, bx, ty + Ui.dp(11));
+                bx -= star.getMeasuredWidth();
+                place(star, bx, ty + Ui.dp(11));
+                if (Player.local()) bx += star.getMeasuredWidth();
+                place(aodBtn, bx - aodBtn.getMeasuredWidth(), ty + Ui.dp(11));
             } else {
                 place(star, W - side - Ui.dp(76), ty + Ui.dp(11));
                 place(more, W - side - Ui.dp(38), ty + Ui.dp(11));
@@ -2390,7 +2393,7 @@ final class NowPlaying extends FrameLayout {
 
     /** Switches between the Prism (A) and One UI 9.5 (G) player looks. */
     void applyStyle() {
-        boolean o = "oneui".equals(MainActivity.prefs(getContext()).getString("player_style", "prism"));
+        boolean o = true;   // (round 2: G only; a stored player_style is ignored)
         boolean changed = o != oneui || outBtn.getTag() == null;
         outBtn.setTag(Boolean.TRUE);
         oneui = o;

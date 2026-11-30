@@ -186,18 +186,6 @@ final class Settings {
                 m.recreate();
             });
             content.addView(g, Widgets.MW);
-            // app style: A (glass) or G (One UI 9.5 frosted translucent pills); motion is the same in both
-            Widgets.Group sg = new Widgets.Group(m, m.getString(R.string.player_style));
-            String curSt = MainActivity.prefs(m).getString("player_style", "prism");
-            String[][] sts = {{"prism", m.getString(R.string.player_style_prism)}, {"oneui", m.getString(R.string.player_style_oneui)}};
-            for (String[] o : sts) sg.option(o[1], o[0].equals(curSt), v -> {
-                if (o[0].equals(MainActivity.prefs(m).getString("player_style", "prism"))) return;
-                MainActivity.prefs(m).edit().putString("player_style", o[0]).apply();
-                Ui.gStyle = "oneui".equals(o[0]);
-                m.refreshAppearance();
-            });
-            content.addView(sg, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.style_note)));
             // accent color palette (8 presets including system dynamic color)
             Widgets.Group cg = new Widgets.Group(m, m.getString(R.string.set_accent));
             cg.card.addView(buildAccentPicker(m), Widgets.MW);
@@ -209,7 +197,6 @@ final class Settings {
             content.addView(ig, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.app_icon_note)));
             Widgets.Group ui = new Widgets.Group(m, m.getString(R.string.set_interface));
-            toggleRow(ui, Icons.CONTENT, m.getString(R.string.keep_expanded), "keep_expanded", false, () -> m.dock.setCollapsed(false));
             int raise = MainActivity.prefs(m).getInt("raise_dp", Dock.RAISE_DEFAULT);
             View rr = ui.row(Icons.CHEVRON_UP, Ui.ACCENT, m.getString(R.string.raise_controls), raise + " dp", false, null);
             Widgets.GlassSlider sl = new Widgets.GlassSlider(m, raise / 24f, 12);

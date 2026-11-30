@@ -151,7 +151,6 @@
     <string name="compilations">コンピレーション</string>
     <string name="show_all">すべて表示</string>
     <string name="set_interface">インターフェース</string>
-    <string name="keep_expanded">タブバーを常に展開</string>
     <string name="raise_controls">下部コントロールの高さ</string>
     <string name="raise_note">下部のタブバー・検索・ミュージックバーを画面下端からどれだけ浮かせるかを決めます。</string>
     <string name="continue_playing">続けて再生</string>
@@ -225,14 +224,10 @@
     <string name="home_order">ホームの表示順</string>
     <string name="home_order_reset">デフォルトの順に戻す</string>
     <string name="show_total">残り時間の代わりに曲の長さを表示</string>
-    <string name="player_style">スタイル</string>
-    <string name="player_style_prism">A スタイル（グラス）</string>
-    <string name="player_style_oneui">G スタイル</string>
     <string name="disc_n">ディスク %1$d</string>
     <string name="disc_other">その他</string>
     <string name="merge_discs">複数ディスクのアルバムをまとめる</string>
     <string name="merge_discs_note">「タイトル Disc 1」「タイトル CD2」「タイトル (ディスク 3)」のようにディスク番号の付いたアルバムを「タイトル」1つにまとめ、曲はディスク順に表示します。</string>
-    <string name="style_note">A：背景を屈折させるグラス。G：ぼかしのある半透明のピル、メディアプレーヤー風の再生画面とウェーブ再生バー。アニメーションはどちらも同じです。</string>
     <string name="set_accent">アクセントカラー</string>
     <string name="accent_red">レッド</string>
     <string name="accent_blue">ブルー</string>

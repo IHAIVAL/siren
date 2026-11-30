@@ -604,8 +604,6 @@ public class PrismUiTest {
 
         // [3] app style A / G: same chrome, glass vs One UI 9.5 frosted pills + cards
         shot(a, "62_style_A");
-        MainActivity.prefs(app).edit().putString("player_style", "oneui").commit();
-        Ui.gStyle = true;
         a.refreshAppearance(); idle(600);
         shot(a, "63_style_G");
         // [2] G style player: cover, pill output chip, title below it, wave seek bar, round controls, volume
@@ -1006,22 +1004,6 @@ public class PrismUiTest {
         idle(400);
         shot(a, "75_player_hires_gold");
 
-        // A style check: codec badge sits cleanly below album cover AND 4-button Liquid Glass actionPill is visible
-        Ui.gStyle = false;
-        MainActivity.prefs(app).edit().putString("player_style", "prism").commit();
-        Player.shuffle = true;
-        Player.repeat = "context";
-        a.np.applyStyle();
-        idle(400);
-        shot(a, "78_player_a_style_badge");
-        try {
-            java.lang.reflect.Field apF = NowPlaying.class.getDeclaredField("actionPill");
-            apF.setAccessible(true);
-            View ap = (View) apF.get(a.np);
-            assertEquals("A-style Liquid Glass pill visible", View.VISIBLE, ap.getVisibility());
-            assertTrue("A-style wide pill has width (" + ap.getWidth() + ")", ap.getWidth() > Ui.dp(90));
-        } catch (Exception e) { throw new RuntimeException(e); }
-
         a.np.close(); idle(500);
 
         // Wide foldable 16:10 cover (w412dp-h659dp) layout check (both A-style 4-btn glass pill & G-style active circle non-clipping!)
@@ -1037,25 +1019,18 @@ public class PrismUiTest {
             java.lang.reflect.Field apF = NowPlaying.class.getDeclaredField("actionPill");
             apF.setAccessible(true);
             View ap = (View) apF.get(wa.np);
-            assertEquals("Fold8 16:10 A-style 4-btn pill visible", View.VISIBLE, ap.getVisibility());
-            assertTrue("Fold8 16:10 A-style 4-btn pill wide (" + ap.getWidth() + ")", ap.getWidth() > Ui.dp(200));
-            java.lang.reflect.Field shF = NowPlaying.class.getDeclaredField("shuffleBtn");
-            shF.setAccessible(true);
-            View shBtn = (View) shF.get(wa.np);
-            assertTrue("Fold8 16:10 A-style bottom active button not clipped (bottom=" + shBtn.getBottom() + " H=" + wa.np.getHeight() + ")",
-                    shBtn.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
+            // (round 2: G only; actionPill is the phone strip, shuffle left the phone screen)
+            assertTrue("Fold8 16:10 strip shown and as wide as the window (" + ap.getWidth() + ")", ap.isShown() && ap.getWidth() >= wa.np.getWidth());
             // (player redesign: the portrait phone's bottom strip holds add / lyrics / output; shuffle is not on it)
             for (String f : new String[]{"lyricsBtn", "outBtn", "addBtn"}) {
                 java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
                 bf.setAccessible(true);
                 View sb = (View) bf.get(wa.np);
-                assertTrue("Fold8 16:10 A-style strip " + f + " shown and not clipped (bottom=" + sb.getBottom() + " H=" + wa.np.getHeight() + ")",
+                assertTrue("Fold8 16:10 strip " + f + " shown and not clipped (bottom=" + sb.getBottom() + " H=" + wa.np.getHeight() + ")",
                         sb.isShown() && sb.getBottom() <= wa.np.getHeight() - Ui.navInset - Ui.dp(6));
             }
         } catch (Exception e) { throw new RuntimeException(e); }
         // Also check G-style active circle non-clipping on Fold8 16:10 cover!
-        Ui.gStyle = true;
-        MainActivity.prefs(app).edit().putString("player_style", "oneui").commit();
         wa.np.applyStyle();
         idle(400);
         shot(wa, "86_wide_cover_16_10_g");
@@ -1084,8 +1059,6 @@ public class PrismUiTest {
         // [13] 9.5.11 Artist discography on 4:3 wide foldable even when /artists/{id}/albums AND /search?type=album BOTH fail!
         java.util.function.Function<String, org.json.JSONObject> prevFix = Spotify.fixtures;
         try {
-            Ui.gStyle = true;
-            MainActivity.prefs(app).edit().putString("player_style", "oneui").commit();
             Spotify.fixtures = req -> {
                 try {
                     if (req.startsWith("GET /me/library/contains")) return new org.json.JSONObject().put("items", new org.json.JSONArray().put(true));
@@ -1303,8 +1276,7 @@ public class PrismUiTest {
         assertEquals("24 released chipsets have official front artwork", 24, withArt);
 
         // (2)(4)(5) Visual verification shots: G-style Home (logged in), G-style Player with Hi-Res badge (verify zero overlap!), G-style Tablet with sidebar
-        Ui.gStyle = true;
-        MainActivity.prefs(app).edit().putString("player_style", "oneui").putString("source", "spotify")
+        MainActivity.prefs(app).edit().putString("source", "spotify")
                 .putString("refresh_token", "test").putString("client_id", "abc").commit();
         Spotify.fixtures = PrismUiTest::fixture;
         try {
@@ -1379,8 +1351,7 @@ public class PrismUiTest {
             assertTrue("Left louder than right when balanced left", gLeft[0] > gLeft[1]);
             MainActivity.prefs(app).edit().putInt(BitPerfect.PREF_BALANCE, 0).putBoolean(BitPerfect.PREF_REPLAYGAIN, false).commit();
 
-            Ui.gStyle = false;
-            MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "local").commit();
+            MainActivity.prefs(app).edit().putString("source", "local").commit();
             ActivityController<MainActivity> styleC = launch("ko-w393dp-h852dp-xxhdpi");
             MainActivity ya = styleC.get();
             fakeTrack();
@@ -1475,8 +1446,7 @@ public class PrismUiTest {
         NpuAudio.testSocOverride = null;
 
         // restore defaults
-        Ui.gStyle = false;
-        MainActivity.prefs(app).edit().putString("accent_color", "red").putString("player_style", "prism").putString("source", "spotify").commit();
+        MainActivity.prefs(app).edit().putString("accent_color", "red").putString("source", "spotify").commit();
         Ui.ACCENT = Ui.ACCENT_DEFAULT;
         a.refreshAppearance(); idle(300);
         // the media notification's prism icon, large, on a dark status-bar colour
@@ -1595,8 +1565,7 @@ public class PrismUiTest {
         assertEquals("방황 속에서 (나무위키)", direct.lines.get(0).trans);
 
         // 4) Long title & artist in Lyrics panel MUST NOT overlap the Like (star) button!
-        MainActivity.prefs(app).edit().putString("player_style", "prism").putString("source", "spotify").commit();
-        Ui.gStyle = false;
+        MainActivity.prefs(app).edit().putString("source", "spotify").commit();
         ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         Player.Track longTr = new Player.Track();
@@ -1631,6 +1600,13 @@ public class PrismUiTest {
                 titleRight <= starV.getLeft() - Ui.dpf(6));
         assertTrue("artist visual right (" + artistRight + ") must stay clear of star left (" + starV.getLeft() + ")",
                 artistRight <= starV.getLeft() - Ui.dpf(6));
+        // (round 2, G style: AOD is the leftmost button of the row)
+        java.lang.reflect.Field aodF = NowPlaying.class.getDeclaredField("aodBtn");
+        aodF.setAccessible(true);
+        View aodV = (View) aodF.get(a.np);
+        assertTrue("AOD shown on the row", aodV.isShown());
+        assertTrue("title visual right (" + titleRight + ") must stay clear of AOD left (" + aodV.getLeft() + ")", titleRight <= aodV.getLeft() - Ui.dpf(6));
+        assertTrue("artist visual right (" + artistRight + ") must stay clear of AOD left (" + aodV.getLeft() + ")", artistRight <= aodV.getLeft() - Ui.dpf(6));
         shot(a, "99a_lyrics_long_title_no_overlap");
         a.np.close();
         idle(700);

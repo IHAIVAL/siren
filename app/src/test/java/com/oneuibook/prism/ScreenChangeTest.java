@@ -253,7 +253,11 @@ public class ScreenChangeTest {
                 assertEquals(w + ": lyrics panel still shown", 1, panel(a));
                 assertPanelShown(w, a);
                 String out = a.getString(s[3].isEmpty() ? R.string.this_phone : R.string.this_device);
-                assertTrue(w + ": output named " + out, rowsText(a.np).contains(out));
+                // (round 2, G style: on its side with a pane open the output chip steps aside, as it always did in
+                // G; it still carries the right name)
+                boolean chipAside = w.equals("3_folded_rotated") && !((View) field(a.np, "chip")).isShown();
+                assertTrue(w + ": output named " + out, chipAside ? out.contentEquals(((TextView) field(a.np, "chipText")).getText())
+                        : rowsText(a.np).contains(out));
                 shot(a, "m3_fold_" + w + "_player");
                 a.np.close(); idle(700);
                 shot(a, "m3_fold_" + w + "_list");
@@ -380,16 +384,6 @@ public class ScreenChangeTest {
         if (t.artSmall != null) mem.put(t.artSmall, b);
     }
 
-    /** The same screen in the One UI player style. */
-    private static void shotOneUi(MainActivity a, String name) throws Exception {
-        android.content.SharedPreferences p = MainActivity.prefs(a);
-        p.edit().putString("player_style", "oneui").commit();
-        a.np.applyStyle(); idle(600);
-        shot(a, name);
-        p.edit().putString("player_style", "prism").commit();
-        a.np.applyStyle(); idle(600);
-    }
-
     /** Play / pause, previous, next, the progress bar and the time are on screen and inside the window. */
     private static void assertPlaybackControls(String where, MainActivity a) throws Exception {
         for (String f : new String[]{"play", "prev", "next", "seek", "elapsed", "remain", "shuffleBtn", "repeatBtn"}) {
@@ -477,7 +471,6 @@ public class ScreenChangeTest {
                 assertTrue(n + ": title under the cover", title.getTop() >= artBig(a).bottom);
                 assertPlaybackControls(n + " stage 2", a);
                 shot(a, "m3_stage_2_full_" + n);
-                if (n.equals("1280")) shotOneUi(a, "m3_stage_2_full_1280_oneui");
 
                 // stage 3: the cover shows the queue (lyrics are off) on the right, the cover moves to the left half
                 tapCover(a);
@@ -494,7 +487,6 @@ public class ScreenChangeTest {
                 assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
                         && play.getTop() >= card.getTop() && play.getBottom() <= card.getBottom());
                 shot(a, "m3_stage_3_info_" + n);
-                if (n.equals("1280")) shotOneUi(a, "m3_stage_3_info_1280_oneui");
                 // (player redesign 2026-11-30: in stage 3 the cover shows / hides the playback controls; "centred" goes back)
                 tapCover(a);
                 assertTrue(n + ": the cover hides the controls again", !((View) field(a.np, "play")).isShown());
@@ -711,7 +703,7 @@ public class ScreenChangeTest {
 
                 // the page scrolls down: the dock folds (phone), then the tab changes from code
                 d.setCollapsed(true); idle(700);
-                assertEquals(q + ": folded", phone, d.isCollapsed());
+                assertTrue(q + ": the G dock does not fold", !d.isCollapsed());
                 a.onTab(2, false); idle(900);
                 drawFrame(a);
                 assertTrue(q + ": unfolded again by the tab change", !d.isCollapsed());
@@ -722,7 +714,6 @@ public class ScreenChangeTest {
                 d.setCollapsed(true); idle(700);
                 d.select(1, true); idle(700);
                 drawFrame(a);
-                if (phone) assertEquals(q + ": folded: the selection sits on the folded pill", d.pill.centerX(), d.lens.centerX(), Ui.dpf(2));
                 d.setCollapsed(false); idle(700);
                 drawFrame(a);
                 assertHighlightOn(q + " unfolded after select while folded", d, 1);
@@ -896,18 +887,6 @@ public class ScreenChangeTest {
                 tapCover(a);
                 assertEquals(n + ": the cover closes the pane", 0, panel(a));
 
-                android.content.SharedPreferences p = MainActivity.prefs(a);
-                p.edit().putString("player_style", "oneui").commit();
-                a.np.applyStyle(); idle(600);
-                drawFrame(a);
-                assertLandscapeFits(n + " One UI", a, false);
-                shot(a, "fix_landscape_player_" + n + "_oneui");
-                ((View) field(a.np, "queueBtn")).performClick(); idle(900);
-                assertEquals(n + ": One UI queue", 2, panel(a));
-                assertLandscapeFits(n + " One UI queue", a, true);
-                shot(a, "fix_landscape_player_" + n + "_oneui_queue");
-                p.edit().putString("player_style", "prism").commit();
-                a.np.applyStyle(); idle(600);
                 a.np.close(); idle(800);
             } finally {
                 c.pause().stop().destroy();
@@ -926,7 +905,11 @@ public class ScreenChangeTest {
         TextView t = p.bigTitle;
         assertNotNull(where + ": big title", t);
         int w = p.getWidth();
-        float want = Math.min(36f, Page.fitTitleSize(p.title, w - Ui.dp(Ui.gStyle ? 44 : 34)));
+        // (G style: a title built in the top-level look, 24dp margins on both sides, is at most 34sp; the album page
+        // gets that look too, since it is built before it is pushed)
+        android.view.ViewGroup.MarginLayoutParams lp = (android.view.ViewGroup.MarginLayoutParams) t.getLayoutParams();
+        float cap = Ui.gStyle && lp.leftMargin == Ui.dp(24) && lp.rightMargin == Ui.dp(24) ? 34f : 36f;
+        float want = Math.min(cap, Page.fitTitleSize(p.title, w - Ui.dp(Ui.gStyle ? 44 : 34)));
         assertEquals(where + ": title size made for the page width " + w + "px", Ui.sp(want), t.getTextSize(), 0.5f);
         assertTrue(where + ": title not cut off (" + t.getLineCount() + " lines, " + (t.getLayout() == null ? -1 : t.getLayout().getHeight()) + "px in " + t.getHeight() + "px)",
                 t.getLayout() != null && t.getLayout().getHeight() <= t.getHeight());
@@ -1103,9 +1086,7 @@ public class ScreenChangeTest {
         try {
             playFirstSong(a);
             Page front = a.currentPage();
-            for (String style : new String[]{"prism", "oneui"}) {
-                MainActivity.prefs(a).edit().putString("player_style", style).commit();
-                a.np.applyStyle(); idle(600);
+            for (String style : new String[]{"G"}) {
                 a.onMini(); idle(1000);
                 a.np.expand(); idle(1000);
                 assertTrue(style + ": stage 2", a.np.isOpen() && a.np.wide && !a.np.isSide() && panel(a) == 0);
@@ -1129,7 +1110,6 @@ public class ScreenChangeTest {
                 a.np.close(); idle(900);
             }
         } finally {
-            MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
             c.pause().stop().destroy();
         }
     }
@@ -1696,8 +1676,6 @@ public class ScreenChangeTest {
             shot(a, "redesign_phone_paused");
             a.np.close(); idle(800);
 
-            MainActivity.prefs(a).edit().putString("player_style", "oneui").commit();
-            a.np.applyStyle();
             a.np.open(); idle(1500);
             android.graphics.Bitmap fg = npFrame(a);
             android.graphics.RectF slotG = (android.graphics.RectF) field(a.np, "artBig");
@@ -1711,7 +1689,6 @@ public class ScreenChangeTest {
             fg.recycle();
             a.np.close(); idle(800);
         } finally {
-            MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
             c.pause().stop().destroy();
         }
     }
@@ -1726,9 +1703,7 @@ public class ScreenChangeTest {
         try {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
-            for (String style : new String[]{"prism", "oneui"}) {
-                MainActivity.prefs(a).edit().putString("player_style", style).commit();
-                a.np.applyStyle();
+            for (String style : new String[]{"G"}) {
                 a.np.open(); idle(1200);
                 View chip = (View) field(a.np, "chip");
                 assertTrue(style + ": output name shown", chip.isShown() && rowsText(a.np).contains(a.getString(R.string.this_phone)));
@@ -1741,11 +1716,10 @@ public class ScreenChangeTest {
                 assertTrue(style + " phone: no pill behind the output name (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", plain);
                 int col = ((TextView) field(a.np, "chipText")).getCurrentTextColor();
                 assertTrue(style + " phone: light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0 && (col >>> 24) < 0xF0);
-                if (style.equals("prism")) shot(a, "redesign_phone_output_label");
+                shot(a, "redesign_phone_output_label");
                 a.np.close(); idle(800);
             }
         } finally {
-            MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
             c.pause().stop().destroy();
         }
     }
@@ -1805,7 +1779,7 @@ public class ScreenChangeTest {
         drawFrame(a);
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertTrue(where + ": cover drawn from the very top " + art, art.top <= 0.5f);
-        String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
+        String[] names = {"title", "artist", "aodBtn", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
                 "lyricsBtn", "outBtn", "addBtn", "fromName", "dots"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
@@ -1831,11 +1805,10 @@ public class ScreenChangeTest {
         }
         assertTrue(where + ": the strip is as wide as the window", pill.getWidth() >= W && pill.isShown());
         for (String f : new String[]{"prev", "play", "next"}) assertNotNull(f, field(a.np, f));
-        for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has no round background", ((View) field(a.np, f)).getBackground() == null);
+        // (round 2, G style only: round backgrounds behind prev / play / next) set, and drawn: just inside each
+        // button's left and right edge (on the circle, off the glyph) it differs from just outside it
+        for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has a round background", ((View) field(a.np, f)).getBackground() != null);
         assertTrue(where + ": a large play button", ((View) field(a.np, "play")).getWidth() >= Ui.dp(56));
-        // (the check above held for the Prism style before the redesign too: also look at what is drawn) nothing is
-        // drawn around the glyphs: just inside each button's left and right edge (where a round background would be, off
-        // the glyph) it looks like just outside it; and the glyphs are large
         android.graphics.Bitmap tf = npFrame(a);
         for (String f : new String[]{"prev", "play", "next"}) {
             View b = (View) field(a.np, f);
@@ -1843,14 +1816,13 @@ public class ScreenChangeTest {
             int[][] pts = {{b.getLeft() + in, my, b.getLeft() - in, my}, {b.getRight() - in, my, b.getRight() + in, my}};
             for (int[] pt : pts) {
                 int pIn = tf.getPixel(pt[0], pt[1]), pOut = tf.getPixel(pt[2], pt[3]);
-                assertTrue(where + ": nothing drawn behind " + f + " (" + Integer.toHexString(pIn) + " inside vs " + Integer.toHexString(pOut) + " outside)", near(pIn, pOut, 12));
+                assertTrue(where + ": round background drawn behind " + f + " (" + Integer.toHexString(pIn) + " inside vs " + Integer.toHexString(pOut) + " outside)", !near(pIn, pOut, 6));
             }
-            assertTrue(where + ": a large " + f + " glyph", ((Icons.IconView) b).sizeDp >= (f.equals("play") ? 44 : 38));
         }
         tf.recycle();
         for (String f : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
         int icon = ((Icons.IconView) field(a.np, "star")).icon;
-        assertTrue(where + ": a star for like", icon == Icons.STAR || icon == Icons.STAR_FILL);
+        assertTrue(where + ": a heart for like", icon == Icons.HEART || icon == Icons.HEART_FILL);
 
         // the arrangement (requirements 1, 2, 6): the cover edge to edge with square corners, then from the top down
         // the page dots, title over artist on the left with like and more on the right, the thin progress bar with the
@@ -1861,6 +1833,7 @@ public class ScreenChangeTest {
         f.recycle();
         assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
         View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");
+        View aod = (View) field(a.np, "aodBtn");
         View seek = (View) field(a.np, "seek"), elapsed = (View) field(a.np, "elapsed"), remain = (View) field(a.np, "remain");
         View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next"), dots = (View) field(a.np, "dots");
         assertTrue(where + ": the controls start below the cover", dots.getTop() >= slot.bottom && title.getTop() >= slot.bottom);
@@ -1868,15 +1841,15 @@ public class ScreenChangeTest {
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
-        for (View v : new View[]{star, more}) {
-            assertTrue(where + ": like / more on the right of the title", v.getLeft() >= title.getRight() && v.getRight() > W * 3 / 4);
-            assertTrue(where + ": like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+        for (View v : Player.local() ? new View[]{aod, more} : new View[]{aod, star, more}) {
+            assertTrue(where + ": AOD / like / more on the right of the title", v.getLeft() >= title.getRight() && v.getRight() > W / 2);
+            assertTrue(where + ": AOD / like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
         }
-        assertTrue(where + ": like left of more", star.getRight() <= more.getLeft());
+        assertTrue(where + ": AOD, like, more in that order", (Player.local() || (aod.getRight() <= star.getLeft() && star.getRight() <= more.getLeft())) && aod.getRight() <= more.getLeft());
         assertTrue(where + ": the progress bar under the artist", seek.getTop() >= artist.getBottom() - Ui.dp(2));
         Field thin = seek.getClass().getDeclaredField("thin");
         thin.setAccessible(true);
-        assertTrue(where + ": a thin progress bar", thin.getBoolean(seek));
+        assertTrue(where + ": the G wave progress bar", !thin.getBoolean(seek));
         assertTrue(where + ": the times under the bar, at its ends", elapsed.getTop() >= seek.getTop() + seek.getHeight() / 2
                 && remain.getTop() >= seek.getTop() + seek.getHeight() / 2 && elapsed.getLeft() < W / 4 && remain.getRight() > W * 3 / 4);
         int cy = (play.getTop() + play.getBottom()) / 2;
@@ -2700,14 +2673,12 @@ public class ScreenChangeTest {
     @Test public void infoStageCompactCardShowsControlsWhenTapped() throws Exception {
         long hideMs = (long) NowPlaying.class.getDeclaredField("CARD_HIDE_MS").get(null);
         for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
-            for (String style : new String[]{"prism", "oneui"}) {
+            for (String style : new String[]{"G"}) {
                 ActivityController<MainActivity> c = launch(q);
                 MainActivity a = c.get();
-                String n = q.substring(1, q.indexOf('d')) + (style.equals("oneui") ? "_oneui" : "");
+                String n = q.substring(1, q.indexOf('d'));
                 android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
                 try {
-                    MainActivity.prefs(a).edit().putString("player_style", style).commit();
-                    a.np.applyStyle();
                     seedArt(LocalMusic.songs.get(0));
                     playFirstSong(a);
                     enterStage3(a);
@@ -2722,7 +2693,7 @@ public class ScreenChangeTest {
                     View chip = (View) field(a.np, "chip");
                     assertTrue(n + ": output chip shown", chip.isShown() && chip.getAlpha() > 0.99f);
                     assertTrue(n + ": output chip under the right half", boxOf(chip).left >= W / 2f);
-                    String[] row = style.equals("oneui") ? new String[]{"lyricsBtn", "queueBtn"} : new String[]{"actionPill"};
+                    String[] row = {"lyricsBtn", "queueBtn"};
                     for (String f : row) {
                         View b = (View) field(a.np, f);
                         assertTrue(n + ": chip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
@@ -2779,7 +2750,6 @@ public class ScreenChangeTest {
                     }
                 } finally {
                     Shadows.shadowOf(am).setTouchExplorationEnabled(false);
-                    MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
                     c.pause().stop().destroy();
                 }
             }
@@ -2850,13 +2820,11 @@ public class ScreenChangeTest {
         AudioInfo.testSpec = spec;
         try {
             for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
-                for (String style : new String[]{"prism", "oneui"}) {
+                for (String style : new String[]{"G"}) {
                     ActivityController<MainActivity> c = launch(q);
                     MainActivity a = c.get();
                     String n = q.substring(1, q.indexOf('d')) + " " + style;
                     try {
-                        MainActivity.prefs(a).edit().putString("player_style", style).commit();
-                        a.np.applyStyle();
                         seedArt(LocalMusic.songs.get(0));
                         playFirstSong(a);
                         enterStage3(a);
@@ -2869,9 +2837,8 @@ public class ScreenChangeTest {
                         for (String f : new String[]{"infoTitle", "infoArtist", "more"}) {
                             assertTrue(n + ": the badge clear of " + f, !android.graphics.RectF.intersects(boxOf(badge), boxOf((View) field(a.np, f))));
                         }
-                        if (q.startsWith("w1280")) shot(a, "redesign_stage3_badge_" + style);
+                        if (q.startsWith("w1280")) shot(a, "redesign_stage3_badge_g");
                     } finally {
-                        MainActivity.prefs(a).edit().putString("player_style", "prism").commit();
                         c.pause().stop().destroy();
                     }
                 }
@@ -2948,7 +2915,7 @@ public class ScreenChangeTest {
         MainActivity a = c.get();
         android.content.SharedPreferences p = MainActivity.prefs(a);
         try {
-            p.edit().putString("reflection", "always").putString("player_style", "oneui").commit();
+            p.edit().putString("reflection", "always").commit();
             a.np.reflectionChanged();
             a.np.applyStyle();
             seedBitmap(LocalMusic.songs.get(0), banded(640, 0xFFB0207F, 0xFF16C60C));
@@ -2970,23 +2937,6 @@ public class ScreenChangeTest {
             }
             shot(a, "round2_g_phone_bleed");
 
-            // style switch on the lyrics page: the lyrics stay, both ways
-            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
-            assertEquals(1, panel(a));
-            p.edit().putString("player_style", "prism").commit();
-            a.np.applyStyle(); idle(900);
-            assertTrue("Prism: full-bleed", (boolean) field(a.np, "fullBleed"));
-            assertEquals("Prism: still the lyrics", 1, panel(a));
-            assertPanelShown("Prism lyrics", a);
-            p.edit().putString("player_style", "oneui").commit();
-            a.np.applyStyle(); idle(900);
-            assertEquals("One UI: still the lyrics", 1, panel(a));
-            assertPanelShown("One UI lyrics", a);
-            p.edit().putString("player_style", "prism").commit();
-            a.np.applyStyle(); idle(900);
-            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
-            assertEquals(0, panel(a));
-
             // AOD over the full-bleed player
             a.openAod(); idle(900);
             assertTrue("AOD open", a.aod.isOpen());
@@ -2996,7 +2946,7 @@ public class ScreenChangeTest {
             assertTrue("AOD closed", !a.aod.isOpen());
             a.np.close(); idle(800);
         } finally {
-            p.edit().remove("reflection").putString("player_style", "prism").commit();
+            p.edit().remove("reflection").commit();
             c.pause().stop().destroy();
         }
 
@@ -3027,6 +2977,53 @@ public class ScreenChangeTest {
             assertLandscapeFits("on its side", d, false);
         } finally {
             l.pause().stop().destroy();
+        }
+    }
+
+    // ---------------------------------------------------------------- round 2
+
+    /**
+     * Round 2 (user: delete the A style): a stored player_style=prism from an older version is ignored. The whole app is
+     * in the G style, the phone player is the full-bleed one with the G look (heart, wave, AOD on the title row), and the
+     * Appearance page no longer offers the A / G choice; the "keep tab bar expanded" row (A phone dock only) is gone.
+     */
+    @Test public void storedPrismStyleIsIgnored() throws Exception {
+        for (String lang : new String[]{"en", "ko", "ja"}) {
+            android.app.Application app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("player_style", "prism").putBoolean("keep_expanded", true).commit();
+            ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
+            MainActivity a = c.get();
+            try {
+                assertTrue(lang + ": G style app-wide", Ui.gStyle);
+                playSpotifySong(a, "Glass Rain");
+                a.np.open(); idle(1000);
+                assertTrue(lang + ": full-bleed phone player", (boolean) field(a.np, "fullBleed"));
+                int icon = ((Icons.IconView) field(a.np, "star")).icon;
+                assertTrue(lang + ": heart for like", icon == Icons.HEART || icon == Icons.HEART_FILL);
+                View seek = (View) field(a.np, "seek");
+                Field thin = seek.getClass().getDeclaredField("thin");
+                thin.setAccessible(true);
+                assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
+                View aod = (View) field(a.np, "aodBtn"), title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist");
+                int rowMid = (title.getTop() + artist.getBottom()) / 2;
+                assertTrue(lang + ": AOD on the title row", aod.isShown() && aod.getLeft() >= title.getRight()
+                        && Math.abs((aod.getTop() + aod.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+                if (lang.equals("en")) shot(a, "round2_g_phone_stored_prism");
+                a.np.close(); idle(800);
+
+                a.onTab(3, false); idle(500);
+                a.push(new Settings.AppearancePage(a)); idle(900);
+                String txt = rowsText(a.currentPage());
+                assertTrue(lang + ": theme and accent shown:\n" + txt, txt.contains(a.getString(R.string.set_theme)) && txt.contains(a.getString(R.string.set_accent)));
+                for (String gone : new String[]{"A style", "A 스타일", "A スタイル", "G style", "G 스타일", "G スタイル",
+                        "Keep tab bar expanded", "탭바 항상 펼치기", "タブバーを常に展開"}) {
+                    assertTrue(lang + ": no '" + gone + "':\n" + txt, !txt.contains(gone));
+                }
+                shot(a, "round2_settings_appearance_" + lang);
+            } finally {
+                MainActivity.prefs(app).edit().remove("player_style").remove("keep_expanded").commit();
+                c.pause().stop().destroy();
+            }
         }
     }
 }

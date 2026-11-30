@@ -74,7 +74,8 @@ final class Ui {
         else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         glass = p.getBoolean("glass", true);
         glassT = readGlassT(p);
-        gStyle = "oneui".equals(p.getString("player_style", "prism"));
+        // (round 2: the A style is gone; a stored player_style is never read)
+        gStyle = true;
         ACCENT = resolveAccent(c, accentKey(p));
         Typeface base = Typeface.SANS_SERIF;
         regular = Typeface.create(base, 400, false);
@@ -121,7 +122,7 @@ final class Ui {
     static float glassT = 0.5f;
     /**
      * App style. A (false) = the glass look; G (true) = frosted translucent pills: same shapes and springy motion,
-     * no refraction / lens / rim. Stored as player_style ("prism" = A, "oneui" = G).
+     * no refraction / lens / rim. Always G since round 2 (the user removed A).
      */
     static boolean gStyle;
 
