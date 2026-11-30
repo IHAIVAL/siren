@@ -4329,7 +4329,7 @@ public class ScreenChangeTest {
                     // card always holds the controls and with its shadow reaches the window's bottom: nothing left to see)
                     // (where it is drawn: its layout moved by its translation)
                     android.graphics.RectF cb = boxOf(card);
-                    boolean covered = card.isShown() && cb.top < r1 && cb.bottom > r0;
+                    boolean covered = card.isShown() && cb.top < r1 && cb.bottom + Ui.dp(20) > r0;
                     if (covered) r0 = (int) Math.ceil(cb.bottom) + Ui.dp(20);
                     if (!covered || r1 - r0 >= Ui.dp(12)) {
                         assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
