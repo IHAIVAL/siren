@@ -3016,21 +3016,8 @@ final class NowPlaying extends FrameLayout {
             drawFront(c, radius, bgMix);
         }
         if (fadeLayer >= 0) {
-            // with no reflection under it (Never, Automatic off, or Bottom reflection off) the cover's last 30% melts
-            // into the stage colour below it
-            float off = 1f - reflA * (reflBottom() > 0f ? 1f : 0f);
-            if (off > 0.01f && art.bottom < colRect.bottom - 1f) {
-                float fh = art.height() * 0.3f * bleed, bEnd = art.bottom - 1f;
-                int endA = Ui.alpha(0xFF000000, 1f - off);
-                // (cached: rebuilt only while the cover's bottom, the fade's height or its strength change)
-                if (bottomFade == null || bottomFadeB != bEnd || bottomFadeH != fh || bottomFadeA != endA) {
-                    bottomFadeB = bEnd; bottomFadeH = fh; bottomFadeA = endA;
-                    bottomFade = new LinearGradient(0, bEnd - fh, 0, bEnd, 0xFF000000, endA, Shader.TileMode.CLAMP);
-                }
-                fadePaint.setShader(bottomFade);
-                c.drawRect(art.left - 1f, bEnd - fh, (float) Math.ceil(art.right) + 1f, (float) Math.ceil(art.bottom) + 1f, fadePaint);
-                fadePaint.setShader(null);
-            }
+            // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
+            // the stage colour is under it: round 2 review, no melting of its lower part)
             drawStageBelow(c, sk);
             // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts)
             float edgeR = Math.max(art.right, colRect.right);
@@ -3068,9 +3055,6 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final RectF layerR = new RectF();
-    private LinearGradient bottomFade;
-    private float bottomFadeB = -1, bottomFadeH = -1;
-    private int bottomFadeA;
 
     // ---- stage 3: the whole cover's mirrors in the left half, built once per cover and stage slots ----
     /** Length of stage 3's mirror in its slots: the rest of the left half, times {@link #reflBottom()}. */

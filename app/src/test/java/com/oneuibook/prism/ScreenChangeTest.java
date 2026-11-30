@@ -5461,4 +5461,59 @@ public class ScreenChangeTest {
             }
         }
     }
+    /**
+     * Round 2 review (visual): stage 3 shows the whole cover also with no reflection under it (Never, or Bottom reflection
+     * 0): its lower part is drawn as with Always, not melted into the stage colour; under it is the stage colour.
+     */
+    @Test public void infoStageCoverStaysWholeWithoutReflection() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            bars(a);
+            seedBitmap(LocalMusic.songs.get(0), bandedCover());
+            playFirstSong(a);
+            enterStage3(a);
+            bars(a);
+            npFrame(a).recycle();
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            int x = (int) (art.left + art.width() * 0.5f);
+            // (the cover's grey middle 25% above its bottom, and its blue bottom band)
+            int[] ys = {(int) (art.bottom - art.height() * 0.25f), (int) (art.bottom - art.height() * 0.12f), (int) art.bottom - Ui.dp(6)};
+            android.graphics.Bitmap f = npFrame(a);
+            int[] always = new int[ys.length];
+            for (int i = 0; i < ys.length; i++) always[i] = f.getPixel(x, ys[i]);
+            f.recycle();
+            assertTrue("Always: the blue band (" + Integer.toHexString(always[2]) + ")", blueish(always[2]));
+            String[][] cases = {{"never", "1"}, {"always", "0"}};
+            for (String[] k : cases) {
+                MainActivity.prefs(a).edit().putString("reflection", k[0]).putFloat("refl_bottom", Float.parseFloat(k[1])).commit();
+                a.np.reflectionChanged();
+                java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("reflectionSizesNow");
+                m.setAccessible(true);
+                m.invoke(a.np);
+                idle(800);
+                npFrame(a).recycle();
+                String n = k[0].equals("never") ? "Never" : "Bottom reflection 0";
+                art.set((android.graphics.RectF) field(a.np, "art"));
+                f = npFrame(a);
+                for (int i = 0; i < ys.length; i++) {
+                    int px = f.getPixel(x, ys[i]);
+                    assertTrue(n + ": the cover at " + ys[i] + " drawn whole (" + Integer.toHexString(px) + " vs " + Integer.toHexString(always[i]) + ")", near(px, always[i], 10));
+                }
+                int stage = (int) field(a.np, "stageColor");
+                int under = f.getPixel(x, (int) art.bottom + Ui.dp(24));
+                assertTrue(n + ": the stage colour under it (" + Integer.toHexString(under) + ")", near(under, stage, 12));
+                if (k[0].equals("never")) shot(a, "round2_fix_stage3_never_whole");
+                f.recycle();
+            }
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").remove("refl_bottom").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
 }
