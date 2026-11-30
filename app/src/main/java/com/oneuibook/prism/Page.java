@@ -214,9 +214,13 @@ abstract class Page extends FrameLayout {
                 bigTitle.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0));
             }
             if (getBackground() == null) setBackgroundColor(grouped ? Ui.groupedBg() : Ui.bg());
+            builds++;
             build();
         }
     }
+
+    /** How many times the content was built (tests: a width change builds the page in front once). */
+    int builds;
 
     /** Where {@link #slot()} puts new blocks (a side column in two-pane layouts); null = the page itself. */
     LinearLayout slotHost;
@@ -246,9 +250,31 @@ abstract class Page extends FrameLayout {
     static final class Anchor {
         final int[] path;
         final String text;
+        /**
+         * A row of cells side by side (a grid row): the text of its first cell, to find the row that holds that cell when
+         * the new width has another number of columns (null for other rows).
+         */
+        final String cell;
         final int offset;
 
-        Anchor(int[] path, String text, int offset) { this.path = path; this.text = text; this.offset = offset; }
+        Anchor(int[] path, String text, String cell, int offset) { this.path = path; this.text = text; this.cell = cell; this.offset = offset; }
+    }
+
+    /** Text of the first cell when {@code v} is a row of two or more cells that all hold text, else null. */
+    private static String firstCell(android.view.View v) {
+        if (!(v instanceof LinearLayout) || ((LinearLayout) v).getOrientation() != LinearLayout.HORIZONTAL) return null;
+        LinearLayout g = (LinearLayout) v;
+        String first = null;
+        int cells = 0;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View c = g.getChildAt(i);
+            if (c.getVisibility() != VISIBLE || c.getHeight() <= 0) continue;
+            String t = textOf(c);
+            if (t.isEmpty()) return null;
+            if (first == null) first = t;
+            cells++;
+        }
+        return cells >= 2 ? first : null;
     }
 
     /** Rows are found by going down through vertical lists (slots, groups, cards of rows) only. */
@@ -298,7 +324,7 @@ abstract class Page extends FrameLayout {
         if (hit == null) return null;
         int[] p = new int[path.size()];
         for (int i = 0; i < p.length; i++) p[i] = path.get(i);
-        return new Anchor(p, textOf(hit), hitTop - viewTop);
+        return new Anchor(p, textOf(hit), firstCell(hit), hitTop - viewTop);
     }
 
     /** Remembers the reader's place before the window size changes (before the views are laid out at the new size). */
@@ -351,6 +377,24 @@ abstract class Page extends FrameLayout {
         return null;
     }
 
+    /** First row of cells (same walk as {@link #captureAnchor()}) with a cell of this text: its content top and height. */
+    private static int[] findCell(ViewGroup g, int gy, String cell) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View c = g.getChildAt(i);
+            if (c.getVisibility() != VISIBLE || c.getHeight() <= 0) continue;
+            int top = gy + c.getTop();
+            if (opensUp(c)) {
+                int[] r = findCell((ViewGroup) c, top, cell);
+                if (r != null) return r;
+            } else if (c instanceof LinearLayout && firstCell(c) != null) {
+                ViewGroup row = (ViewGroup) c;
+                for (int j = 0; j < row.getChildCount(); j++)
+                    if (row.getChildAt(j).getVisibility() == VISIBLE && cell.equals(textOf(row.getChildAt(j)))) return new int[]{top, c.getHeight()};
+            }
+        }
+        return null;
+    }
+
     /**
      * Scrolls so the anchored row is back where it was. Content that loads later moves it, so this follows every
      * layout for 1.5 s and stops as soon as the user scrolls.
@@ -368,6 +412,8 @@ abstract class Page extends FrameLayout {
                 boolean byText = !a.text.isEmpty();
                 int[] row = byText ? atPath(a.path, a.text) : null;
                 if (row == null && byText) row = findText(content, 0, a.text);
+                // a grid with another number of columns: the row that now holds the first cell of the anchored row
+                if (row == null && a.cell != null) row = findCell(content, 0, a.cell);
                 // not (yet) there by its text: the same place in the list for now
                 if (row == null) row = atPath(a.path, null);
                 if (row == null) return;

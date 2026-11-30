@@ -245,15 +245,19 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // a glass menu points at a spot on the old layout
         for (int i = root.getChildCount() - 1; i >= 0; i--) if (root.getChildAt(i) instanceof GlassMenu) ((GlassMenu) root.getChildAt(i)).dismiss();
         fitHeader();
-        keepSidebar();
-        for (NavStack s : tabs) s.applyInsets();
-        if (searchPage != null) searchPage.applyInsets();
-        // the player first: its stage (side panel or not) sets the width the pages are rebuilt for
+        // (from here the sidebar and the player only change the insets: the pages are rebuilt once, at the end)
         resizing = true;
-        try { np.screenChanged(); } finally { resizing = false; }
+        try {
+            keepSidebar();
+            for (NavStack s : tabs) s.applyInsets();
+            if (searchPage != null) searchPage.applyInsets();
+            // the player first: its stage (side panel or not) sets the width the pages are rebuilt for
+            np.screenChanged();
+        } finally { resizing = false; }
         Page front = tabs[tab].top();
         for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
         if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
+        insetDirty = false;
         syncHeader();
         float[] g = dockFrom, hg = headerFrom;
         dockFrom = headerFrom = null;
@@ -694,16 +698,37 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     private int contentInset = -1;
+    /** Inside {@link #setPlayerInset}: a sidebar parked or brought back there waits for its one page reflow. */
+    private int insetBatch;
+    /** The content width changed while the reflow waited (inside {@link #setPlayerInset} or a window resize). */
+    private boolean insetDirty;
 
     private void setContentInset(int px) {
         if (px == contentInset) return;
+        // (-1: never set, the same width as 0)
+        boolean widthChanged = px != Math.max(0, contentInset);
         contentInset = px;
         ((FrameLayout.LayoutParams) pageHost.getLayoutParams()).leftMargin = px;
         pageHost.requestLayout();
         ((FrameLayout.LayoutParams) header.getLayoutParams()).leftMargin = px;
         header.requestLayout();
-        // pages that size their grids from the content width lay out again for the new width
-        for (NavStack s : tabs) for (Page p : s.stack) if (p instanceof Pages.ExplorePage) p.rebuild();
+        if (!widthChanged) return;
+        // the pages are built for the content width: as for the side panel, every page keeps its place (the layout at
+        // the new margin comes later, so the rows are still where the reader sees them)
+        if (resizing || insetBatch > 0) insetDirty = true;
+        else reflowPagesForInsets();
+    }
+
+    /**
+     * The content width changed (sidebar, side panel): every page remembers the row at its top, the page in front is
+     * rebuilt for the new width at that row, the others when they are shown again. Search results stay as they are.
+     */
+    private void reflowPagesForInsets() {
+        for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
+        if (searchPage != null && !searchPage.hasQuery()) searchPage.keepAnchor();
+        Page front = tabs[tab].top();
+        for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
+        if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
     }
 
     /** Width the content area gives up: the sidebar on the left plus the player's side panel on the right. */
@@ -723,22 +748,22 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             pageHost.requestLayout();
             ((FrameLayout.LayoutParams) header.getLayoutParams()).rightMargin = px;
             header.requestLayout();
-            // the reader's place, before parking / bringing back the sidebar rebuilds the explore pages for its inset
+            // the reader's place, before the new margin (and a sidebar parked or brought back) is laid out
             if (!resizing) {
                 for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
                 if (searchPage != null && !searchPage.hasQuery()) searchPage.keepAnchor();
             }
         }
-        dock.setPlayerInset(px);
-        fitSidebarBesidePlayer();
+        insetBatch++;
+        try {
+            dock.setPlayerInset(px);
+            fitSidebarBesidePlayer();
+        } finally { insetBatch--; }
         // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
-        // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again.
-        // (A window size change rebuilds them itself, after the player has set its inset.)
-        if (changed && !resizing) {
-            Page front = tabs[tab].top();
-            for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
-            if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
-        }
+        // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
+        // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
+        if ((changed || insetDirty) && !resizing) reflowPagesForInsets();
+        insetDirty = false;
     }
 
     /** Room for the sidebar and a usable page between it and the player's side panel. */
