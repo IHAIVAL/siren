@@ -2064,7 +2064,9 @@ public class ScreenChangeTest {
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
         for (View v : Player.local() ? new View[]{aod, more} : new View[]{aod, star, more}) {
-            assertTrue(where + ": AOD / like / more on the right of the title", v.getLeft() >= title.getRight() && v.getRight() > W / 2);
+            // (like and more in the right quarter as before round 2; the AOD moon, new in round 2, a button further left)
+            int right = v == aod ? W / 2 : W * 3 / 4;
+            assertTrue(where + ": AOD / like / more on the right of the title (" + v.getRight() + " > " + right + ")", v.getLeft() >= title.getRight() && v.getRight() > right);
             assertTrue(where + ": AOD / like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
         }
         assertTrue(where + ": AOD, like, more in that order", (Player.local() || (aod.getRight() <= star.getLeft() && star.getRight() <= more.getLeft())) && aod.getRight() <= more.getLeft());
