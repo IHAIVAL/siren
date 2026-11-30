@@ -3119,7 +3119,8 @@ final class NowPlaying extends FrameLayout {
                 rect.top + h * 0.4f + (float) Math.sin(time * 0.05) * h * 0.06f);
         c.drawColor(pal[0]);
         c.drawBitmap(src, artBgM, artBgPaint);
-        drawPrismLight(c, time);
+        // (U1 8.1 C: the blurred cover and its dark edges only; the MASTER look still has its own wash)
+        if (!(wide && Backdrops.full == Backdrops.FULL_C) || masterBgP > 0.01f) drawPrismLight(c, time);
         if (vignette == null || vignetteW != w || vignetteH != h) {
             vignetteW = w; vignetteH = h;
             vignette = new RadialGradient(w / 2f, h / 2f, (float) Math.hypot(w, h) * 0.55f, new int[]{0x00000000, 0x00000000, 0x66000000},
@@ -3144,7 +3145,21 @@ final class NowPlaying extends FrameLayout {
         if (wide && sideK > 0.001f) drawStage(c, alpha * sideK);
     }
 
+    private final Paint stageCandPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Matrix stageCandM = new Matrix();
+
     private void drawStage(Canvas c, float alpha) {
+        if (wide && Backdrops.stage != Backdrops.STAGE_NOW) {
+            // (U1 8.2 candidates, until the user picks one)
+            int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * Ui.clamp(alpha, 0f, 1f)));
+            if (Backdrops.stage == Backdrops.STAGE_A) {
+                Backdrops.stageA(c, stageCandPaint, rect, rect.left + rect.width() * stageShare, currentPalette(), stageColorNow());
+            } else {
+                Backdrops.stageB(c, stageCandPaint, rect, soft(), stageColorNow(), stageCandM);
+            }
+            c.restoreToCount(sc);
+            return;
+        }
         stagePaint.setColor(stageColorNow());
         stagePaint.setAlpha((int) (255 * Ui.clamp(alpha, 0f, 1f)));
         c.drawRect(rect, stagePaint);
@@ -3158,6 +3173,7 @@ final class NowPlaying extends FrameLayout {
         float W = rect.width(), H = rect.height();
         int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * alpha));
         bgPaint.setColor(0xFF000000); // paint alpha multiplies into shaders: reset after last frame's overlay
+        bgPaint.setDither(true);   // (U1 8.1: no colour steps in the wide gradients)
         bgPaint.setShader(new LinearGradient(rect.left, rect.top, rect.right, rect.bottom, p[0], p[3], Shader.TileMode.CLAMP));
         c.drawRect(rect, bgPaint);
         double time = t / 1000.0;
@@ -3631,6 +3647,9 @@ final class NowPlaying extends FrameLayout {
         if (w <= 0 || h <= 0) return;
         if (prismSweep == null) prismSweep = new android.graphics.SweepGradient(0, 0, SPECTRUM, null);
         prismPaint.setBlendMode(android.graphics.BlendMode.SCREEN);
+        prismPaint.setDither(true);
+        // (U1 8.1 candidates in the full window: C has no spectrum wash and no shafts)
+        int cand = wide ? Backdrops.full : Backdrops.FULL_NOW;
         // 1) spectrum wash, rotating about a point above the screen
         float cx = rect.left + w * (0.5f + 0.18f * (float) Math.cos(time * 0.09)), cy = rect.top - h * 0.15f;
         prismM.setRotate((float) Math.toDegrees(time * 0.12));
@@ -3640,7 +3659,7 @@ final class NowPlaying extends FrameLayout {
         boolean glowOn = NpuAudio.glowEnabled(getContext());
         float boost = !glowOn ? 1f : (hiResTier == AudioInfo.TIER_MASTER ? 1.55f : (hiResTier == AudioInfo.TIER_BLUE ? 1.25f : (hiResTier == AudioInfo.TIER_GOLD ? 1.12f : 1f)));
         prismPaint.setAlpha(Math.min(255, (int) ((lightArt ? 40 : 56) * boost)));
-        c.drawRect(rect, prismPaint);
+        if (cand != Backdrops.FULL_C) c.drawRect(rect, prismPaint);
         // 3-condition / Bit-Perfect Master exclusive: smooth animated luxury royal velvet + champagne-gold aurora wash
         if (masterBgP > 0.01f) {
             float mp = Ui.clamp(masterBgP, 0f, 1f);
@@ -3669,7 +3688,17 @@ final class NowPlaying extends FrameLayout {
         // 2) three dispersed beams leaving the "prism" at the upper left
         float ox = rect.left - w * 0.1f, oy = rect.top + h * 0.22f;
         float len = (float) Math.hypot(w, h) * 1.3f;
-        for (int i = 0; i < 3; i++) {
+        if (cand == Backdrops.FULL_B) {
+            // (U1 8.1 B: the same shafts, soft on every side, at half strength)
+            prismPaint.setBlendMode(android.graphics.BlendMode.SCREEN);
+            for (int i = 0; i < 3; i++) {
+                double ang = Math.toRadians(14 + i * 13 + 6 * Math.sin(time * 0.21 + i * 1.7));
+                double spread = Math.toRadians(5.5 + 1.5 * Math.sin(time * 0.33 + i));
+                float a = 0.5f * ((lightArt ? 36 : 54) / 255f) * (0.75f + 0.25f * (float) Math.sin(time * 0.5 + i * 2.1));
+                Backdrops.softBeam(c, prismPaint, rect, ox, oy, ang, spread, len, a, SPECTRUM);
+            }
+        }
+        for (int i = 0; i < (cand == Backdrops.FULL_NOW ? 3 : 0); i++) {
             double ang = Math.toRadians(14 + i * 13 + 6 * Math.sin(time * 0.21 + i * 1.7));
             float spread = (float) Math.toRadians(5.5 + 1.5 * Math.sin(time * 0.33 + i));
             float ex1 = ox + (float) Math.cos(ang - spread) * len, ey1 = oy + (float) Math.sin(ang - spread) * len;

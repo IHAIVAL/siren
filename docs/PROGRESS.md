@@ -109,6 +109,18 @@
   전체 화면, 다시 가로면 분할(기존 `sideOnWide`).
 - 7.3: 6.5와 같음(카드 항상 펼침).
 
+### 배치 H — 배경 후보 (그림 대기, 사용자 선택 필요)
+
+- 후보 코드는 `Backdrops.kt`, 선택 전까지 기본값은 지금 모습(`FULL_NOW`, `STAGE_NOW`). 고르면 나머지 후보 코드를 지웁니다.
+- 8.1(전체 화면, `wide`일 때만): A 빛줄기 없음(색 덩어리와 도는 색 번짐), B 빛줄기를 자르지 않고 SweepGradient ×
+  RadialGradient로 폭·길이 방향 모두 서서히 사라지게, 세기 절반, C 흐린 표지와 가장자리 어둡게만. 넓은 그라데이션에 디더.
+  MASTER 연출은 그대로이고, 그 위 그림은 고른 뒤 1장 뽑습니다.
+- 8.2(가사·대기열 화면): A 표지 색 2~3개의 대각선 그라데이션 + 표지 쪽 은은한 빛, B 흐린 표지를 크게 깔고 어둡게 누른 뒤
+  오른쪽으로 단색. 두 후보 모두 색을 `Backdrops.forLyrics`로 눌러 가독성 기준을 맞춥니다.
+- 지시서와 다른 점: "나머지 줄 3:1"은 다음 줄(흰색 36%) 기준으로 잽니다. 지난 줄(흰색 27%, `0x45FFFFFF`)은 완전한 검정
+  배경에서도 약 2.2:1이라 배경으로는 맞출 수 없습니다. 맞추려면 가사 글자 불투명도를 바꿔야 합니다(제안만).
+- 그림: `u1_h_full_{A,B,C}_{fold,tab}_{light,dark,vivid}`, `u1_h_stage_{A,B}_{fold,tab}_{light,dark,vivid}`.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
@@ -148,6 +160,7 @@
 | 새 테스트 `musicBarFullScreenButtonAndTheFullWindowLyricLine`, `infoStageBoundaryDragsTo40And60`, `splitBandAndRatioBesideThePages`, `pagesBesideTheSidePanelFollowTheirOwnWidth`, `ScreenClassTest.splitPlayerOnlyInWindowsThatAreNotTall` | 추가 | 6.1~6.5, 7.2 |
 | 2단계 표지·제목 가운데 단언 4곳 | 2단 창(1280dp)에서는 왼쪽 절반 가운데 표지, 오른쪽 열 제목 | 7.1 |
 | 새 테스트 `tabletTwoColumnsOnItsSideAndNoSplitUpright` | 추가 | 7.1, 7.2 |
+| 새 테스트 `backgroundCandidatePictures` | 추가(후보 그림 30장, 8.2 명암비 검사) | 8 |
 
 ## M3 작업 현황 (2026-11-29~)
 

@@ -423,6 +423,88 @@ public class ScreenChangeTest {
         assertEquals(where + ": content inset only for the sidebar", 0, a.contentInsetPx() - (sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE ? sidebar(a).getLayoutParams().width : 0));
     }
 
+    /** A cover in two strong colours, split on the diagonal (a "saturated" cover for the background pictures). */
+    static android.graphics.Bitmap twoTone(int px, int a, int b) {
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < px; y++) for (int x = 0; x < px; x++) bm.setPixel(x, y, x > y ? a : b);
+        return bm;
+    }
+
+    /**
+     * U1 8: the background candidates as pictures for the user's pick (the current look stays until then). 8.1 A / B / C
+     * in the full window (Fold6 inner screen, centred; Tab S10+ on its side, two columns) and 8.2 A / B behind the lyrics,
+     * each over a light, a dark and a strongly coloured cover. 8.2's readability: with the lyrics hidden, every sampled
+     * point of the background behind them gives the current line (white) 4.5:1 and the next lines (white at 36%) 3:1.
+     */
+    @Test public void backgroundCandidatePictures() throws Exception {
+        String[] coverNames = {"light", "dark", "vivid"};
+        android.graphics.Bitmap[] covers = {solid(640, 640, 0xFFF2EEE4), solid(640, 640, 0xFF12161C), twoTone(640, 0xFFE2142E, 0xFF1446E2)};
+        try {
+            for (String q : new String[]{"w707dp-h823dp-420dpi", "w1400dp-h876dp-xhdpi"}) {
+                ActivityController<MainActivity> c = launch(q);
+                MainActivity a = c.get();
+                String n = q.startsWith("w707") ? "fold" : "tab";
+                try {
+                    MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                    for (int i = 0; i < covers.length; i++) {
+                        Player.Track t = LocalMusic.songs.get(i);
+                        seedBitmap(t, covers[i]);
+                        cacheLyrics(t.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                                "Fourth line of the song", "Fifth line of the song", "Sixth line of the song"));
+                        playTrack(t, 6000);
+                        if (!a.np.isOpen()) a.np.open();
+                        idle(1200);
+                        if (panel(a) != 0) centred(a);
+                        assertTrue(n + ": full window", a.np.wide && !a.np.isSide());
+                        String[] fullNames = {"A", "B", "C"};
+                        int[] fulls = {Backdrops.FULL_A, Backdrops.FULL_B, Backdrops.FULL_C};
+                        for (int k = 0; k < fulls.length; k++) {
+                            Backdrops.full = fulls[k];
+                            a.np.invalidate(); idle(100);
+                            shot(a, "u1_h_full_" + fullNames[k] + "_" + n + "_" + coverNames[i]);
+                        }
+                        Backdrops.full = Backdrops.FULL_NOW;
+
+                        showPane(a);
+                        assertEquals(n + " " + coverNames[i] + ": the lyrics", 1, panel(a));
+                        String[] stageNames = {"A", "B"};
+                        int[] stages = {Backdrops.STAGE_A, Backdrops.STAGE_B};
+                        for (int k = 0; k < stages.length; k++) {
+                            Backdrops.stage = stages[k];
+                            a.np.invalidate(); idle(100);
+                            View ph = (View) field(a.np, "panelHost");
+                            ph.setVisibility(View.INVISIBLE);
+                            android.graphics.Bitmap f = npFrame(a);
+                            ph.setVisibility(View.VISIBLE);
+                            android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
+                            double worstCur = 99, worstDim = 99;
+                            for (int gy = 0; gy < 12; gy++) for (int gx = 0; gx < 12; gx++) {
+                                int x = (int) (pr.left + pr.width() * (gx + 0.5f) / 12f), y = (int) (pr.top + pr.height() * (gy + 0.5f) / 12f);
+                                if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
+                                int bg = f.getPixel(x, y) | 0xFF000000;
+                                worstCur = Math.min(worstCur, Backdrops.contrast(0xFFFFFFFF, bg));
+                                worstDim = Math.min(worstDim, Backdrops.contrast(Ui.mix(bg, 0xFFFFFFFF, Backdrops.DIM_LINE_ALPHA / 255f), bg));
+                            }
+                            f.recycle();
+                            String w = n + " 8.2 " + stageNames[k] + " " + coverNames[i];
+                            assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
+                            assertTrue(w + ": the next lines 3:1 (" + worstDim + ")", worstDim >= 3.0);
+                            shot(a, "u1_h_stage_" + stageNames[k] + "_" + n + "_" + coverNames[i]);
+                        }
+                        Backdrops.stage = Backdrops.STAGE_NOW;
+                        centred(a);
+                    }
+                } finally {
+                    MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                    c.pause().stop().destroy();
+                }
+            }
+        } finally {
+            Backdrops.full = Backdrops.FULL_NOW;
+            Backdrops.stage = Backdrops.STAGE_NOW;
+        }
+    }
+
     /** Top of {@code f} in the player (its view's top, translations included). */
     static float topOf(MainActivity a, String f) throws Exception {
         return boxOf((View) field(a.np, f)).top;
