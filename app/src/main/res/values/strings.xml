@@ -439,8 +439,6 @@
     <string name="reflection_always">Always</string>
     <string name="reflection_never">Never</string>
     <string name="np_playing_from">Playing from</string>
-    <string name="np_show_controls">Show playback controls</string>
-    <string name="np_hide_controls">Hide playback controls</string>
     <string name="np_album_none">No album info for this song</string>
     <string name="np_show_album">Show album</string>
     <string name="np_show_cover">Back to cover</string>

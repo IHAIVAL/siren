@@ -562,13 +562,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
                         && play.getTop() >= card.getTop() && play.getBottom() <= card.getBottom());
                 shot(a, "m3_stage_3_info_" + n);
-                // (player redesign 2026-11-30: in stage 3 the cover shows / hides the playback controls; "centred" goes back)
+                // (U1 6.5: the card always holds the controls; in stage 3 the cover goes back to the full window)
                 tapCover(a);
-                assertTrue(n + ": the cover hides the controls again", !((View) field(a.np, "play")).isShown());
-                assertEquals(n + ": still stage 3", 2, panel(a));
-                tapCover(a);
-                assertTrue(n + ": and shows them", ((View) field(a.np, "play")).isShown());
-                centred(a);
                 assertEquals(n + ": pane closed again", 0, panel(a));
                 assertEquals(n + ": cover centred again", W / 2f, artBig(a).centerX(), Ui.dpf(4));
                 // (U1 6.4: the lit lyrics / queue button opens and closes the pane)
@@ -641,7 +636,7 @@ public class ScreenChangeTest {
             // full window with the queue (stage 3) ↔ folded
             a.np.expand(); idle(1000);
             assertTrue("stage 3", a.np.wide && panel(a) == 2);
-            assertTrue("stage 3: compact card, controls hidden", !((View) field(a.np, "play")).isShown());
+            assertTrue("stage 3: the card holds the controls (U1 6.5)", ((View) field(a.np, "play")).isShown());
             assertPanelShown("stage 3", a);
             resize(c, FOLDED_SIZE);
             assertEquals("folded: queue kept", 2, panel(a));
@@ -3035,151 +3030,70 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Stage 3 opens with a compact card (title, artist, quality badge, more); the playback controls appear when the card
-     * or the cover is tapped and go away again after a few seconds without a touch (never while TalkBack explores by
-     * touch). The output chip sits beside the lyrics / queue switch under the right half. Both player styles.
+     * U1 6.5: stage 3's card always holds the song and every control (title, artist, like / more, progress bar, times
+     * with the badge, transport, volume); nothing folds away after a while, and the card itself is not announced. The
+     * output chip sits beside the lyrics / queue switch under the right half. The cover goes back to the full window.
      */
-    @Test public void infoStageCompactCardShowsControlsWhenTapped() throws Exception {
-        long hideMs = (long) NowPlaying.class.getDeclaredField("CARD_HIDE_MS").get(null);
+    @Test public void infoStageCardAlwaysHoldsTheControls() throws Exception {
         for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
-            for (String style : new String[]{"G"}) {
-                ActivityController<MainActivity> c = launch(q);
-                MainActivity a = c.get();
-                String n = q.substring(1, q.indexOf('d'));
-                android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
-                try {
-                    seedArt(LocalMusic.songs.get(0));
-                    playFirstSong(a);
-                    enterStage3(a);
-                    int W = a.np.getWidth();
-                    View card = (View) field(a.np, "infoCard");
-                    for (String f : new String[]{"infoTitle", "infoArtist", "more"}) {
-                        assertTrue(n + ": " + f + " shown", shown(a, f));
-                        assertTrue(n + ": " + f + " in the card", inside((View) field(a.np, f), card));
-                    }
-                    assertTrue(n + ": a compact card (" + card.getHeight() + "px)", card.getHeight() < Ui.dp(150));
-                    for (String f : new String[]{"play", "prev", "next", "seek", "vol", "star"}) assertTrue(n + ": " + f + " hidden in the compact card", !shown(a, f));
-                    View chip = (View) field(a.np, "chip");
-                    assertTrue(n + ": output chip shown", chip.isShown() && chip.getAlpha() > 0.99f);
-                    assertTrue(n + ": output chip under the right half", boxOf(chip).left >= W / 2f);
-                    String[] row = {"lyricsBtn", "queueBtn"};
-                    for (String f : row) {
-                        View b = (View) field(a.np, f);
-                        assertTrue(n + ": chip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
-                                && Math.abs(boxOf(chip).centerY() - boxOf(b).centerY()) < Ui.dp(12));
-                    }
-                    assertTrue(n + ": output named", rowsText(a.np).contains(a.getString(R.string.this_device)));
-                    shot(a, "redesign_stage3_compact_" + n);
-
-                    // a tap where play would be: no playback change, the controls come up
-                    View play = (View) field(a.np, "play");
-                    boolean playing = Player.playing;
-                    tap(a.np, (play.getLeft() + play.getRight()) / 2f, (play.getTop() + play.getBottom()) / 2f);
-                    assertEquals(n + ": the hidden play button takes no tap", playing, Player.playing);
-                    assertTrue(n + ": the tap on the card shows the controls", shown(a, "play"));
-                    idle(hideMs + 500);
-                    assertTrue(n + ": hidden again after a while", !shown(a, "play"));
-
-                    ((View) field(a.np, "infoCard")).performClick(); idle(900);
-                    assertPlaybackControls(n + " controls", a);
-                    assertTrue(n + ": transport in the card", inside(play, card) && inside((View) field(a.np, "prev"), card) && inside((View) field(a.np, "next"), card));
-                    shot(a, "redesign_stage3_controls_" + n);
-                    idle(2500);
-                    tap(a.np, W * 0.75f, a.np.getHeight() * 0.5f);
-                    idle(2500);
-                    assertTrue(n + ": a touch keeps them up", shown(a, "play"));
-                    idle(hideMs + 500);
-                    assertTrue(n + ": then they go", !shown(a, "play"));
-
-                    tapCover(a);
-                    assertTrue(n + ": the cover shows them", shown(a, "play"));
-                    assertTrue(n + ": still stage 3", panel(a) != 0);
-                    tapCover(a);
-                    assertTrue(n + ": and hides them", !shown(a, "play"));
-                    centred(a);
-                    assertEquals(n + ": stage 2", 0, panel(a));
-                    assertPlaybackControls(n + " stage 2", a);
-
-                    // TalkBack touch exploration: shown at once, never hidden by the timer
-                    Shadows.shadowOf(am).setTouchExplorationEnabled(true);
-                    showPane(a);
-                    assertTrue(n + ": touch exploration: controls shown", shown(a, "play"));
-                    idle(hideMs + 1500);
-                    assertTrue(n + ": touch exploration: still shown", shown(a, "play"));
-                    Shadows.shadowOf(am).setTouchExplorationEnabled(false);
-
-                    if (q.startsWith("w707")) {
-                        resize(c, FOLDED_SIZE);
-                        assertTrue(n + ": folded: phone player", !a.np.wide && a.np.isOpen());
-                        resize(c, UNFOLDED_SIZE);
-                        assertTrue(n + ": unfolded: stage 3", a.np.wide && panel(a) != 0);
-                        assertTrue(n + ": unfolded: compact card", !shown(a, "play"));
-                        idle(5000);
-                        assertTrue(n + ": still fine", a.np.isOpen());
-                    }
-                } finally {
-                    Shadows.shadowOf(am).setTouchExplorationEnabled(false);
-                    c.pause().stop().destroy();
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(1, q.indexOf('d'));
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                enterStage3(a);
+                int W = a.np.getWidth();
+                View card = (View) field(a.np, "infoCard");
+                for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "vol", "star"}) {
+                    assertTrue(n + ": " + f + " shown", shown(a, f));
+                    assertTrue(n + ": " + f + " in the card", inside((View) field(a.np, f), card));
                 }
+                assertTrue(n + ": the card is not announced", card.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                assertTrue(n + ": no hide timer left", !hasField(a.np, "CARD_HIDE_MS") && !hasField(a.np, "cardCtl"));
+                View chip = (View) field(a.np, "chip");
+                assertTrue(n + ": output chip shown", chip.isShown() && chip.getAlpha() > 0.99f);
+                assertTrue(n + ": output chip under the right half", boxOf(chip).left >= W / 2f);
+                for (String f : new String[]{"lyricsBtn", "queueBtn"}) {
+                    View b = (View) field(a.np, f);
+                    assertTrue(n + ": chip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
+                            && Math.abs(boxOf(chip).centerY() - boxOf(b).centerY()) < Ui.dp(12));
+                }
+                assertTrue(n + ": output named", rowsText(a.np).contains(a.getString(R.string.this_device)));
+                shot(a, "u1_f_stage3_card_" + n);
+
+                // the play button takes its tap at once, and the controls stay
+                View play = (View) field(a.np, "play");
+                int[] taps = {0};
+                play.setOnClickListener(v -> taps[0]++);
+                tap(a.np, (play.getLeft() + play.getRight()) / 2f, (play.getTop() + play.getBottom()) / 2f);
+                assertEquals(n + ": play takes the first tap", 1, taps[0]);
+                idle(9000);
+                assertTrue(n + ": still there after a while", shown(a, "play") && shown(a, "seek"));
+
+                tapCover(a);
+                assertEquals(n + ": the cover goes back to the full window", 0, panel(a));
+                assertPlaybackControls(n + " stage 2", a);
+
+                if (q.startsWith("w707")) {
+                    showPane(a);
+                    resize(c, FOLDED_SIZE);
+                    assertTrue(n + ": folded: phone player", !a.np.wide && a.np.isOpen());
+                    resize(c, UNFOLDED_SIZE);
+                    assertTrue(n + ": unfolded: stage 3", a.np.wide && panel(a) != 0);
+                    assertTrue(n + ": unfolded: the whole card", shown(a, "play"));
+                }
+            } finally {
+                c.pause().stop().destroy();
             }
         }
     }
 
     /**
-     * Stage 3's card for accessibility services: it says what a double-tap does now (show or hide the controls) and does
-     * it; the controls stay up as long as the user's accessibility timeout asks; with TalkBack exploring by touch (the
-     * controls are always up) the card itself is not announced, only what is in it.
-     */
-    @Test public void infoStageCardSpeaksItsState() throws Exception {
-        ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
-        MainActivity a = c.get();
-        android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
-        long hideMs = (long) NowPlaying.class.getDeclaredField("CARD_HIDE_MS").get(null);
-        try {
-            seedArt(LocalMusic.songs.get(0));
-            playFirstSong(a);
-            enterStage3(a);
-            View card = (View) field(a.np, "infoCard");
-            int click = android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK;
-            assertTrue("compact", !shown(a, "play"));
-            assertEquals(a.getString(R.string.np_show_controls), String.valueOf(card.getContentDescription()));
-            assertEquals(a.getString(R.string.np_show_controls), clickLabel(card));
-            assertTrue(card.performAccessibilityAction(click, null)); idle(900);
-            assertTrue("shown", shown(a, "play"));
-            assertEquals("now it hides them", a.getString(R.string.np_hide_controls), String.valueOf(card.getContentDescription()));
-            assertEquals(a.getString(R.string.np_hide_controls), clickLabel(card));
-            assertTrue(card.performAccessibilityAction(click, null)); idle(900);
-            assertTrue("hidden by the double-tap", !shown(a, "play"));
-            assertEquals(a.getString(R.string.np_show_controls), String.valueOf(card.getContentDescription()));
-
-            // a longer accessibility timeout (Settings > Accessibility > Time to take action)
-            Shadows.shadowOf(am).setInteractiveUiTimeout((int) hideMs + 6000);
-            card.performClick(); idle(900);
-            idle(hideMs + 500);
-            assertTrue("kept up for the user's timeout", shown(a, "play"));
-            idle(7000);
-            assertTrue("then hidden", !shown(a, "play"));
-            Shadows.shadowOf(am).setInteractiveUiTimeout(0);
-
-            // TalkBack exploring by touch: the controls are always up, the card is not a "show controls" button
-            Shadows.shadowOf(am).setTouchExplorationEnabled(true);
-            centred(a);
-            showPane(a);
-            assertTrue("touch exploration: controls up", shown(a, "play"));
-            assertTrue("touch exploration: the card is not announced (" + card.getContentDescription() + ")",
-                    card.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        } finally {
-            Shadows.shadowOf(am).setTouchExplorationEnabled(false);
-            Shadows.shadowOf(am).setInteractiveUiTimeout(0);
-            c.pause().stop().destroy();
-        }
-    }
-
-    /**
-     * The compact stage 3 card holds the quality badge (the existing HI-RES chip) with the title, artist and more, inside
+     * The stage 3 card holds the quality badge (the existing HI-RES chip) with the title, artist and more, inside
      * the card and clear of them, in both player styles and both window sizes.
      */
-    @Test public void infoStageCompactCardHoldsTheQualityBadge() throws Exception {
+    @Test public void infoStageCardHoldsTheQualityBadge() throws Exception {
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
         spec.deviceName = "USB DAC";
         spec.codec = "FLAC";
@@ -3200,7 +3114,7 @@ public class ScreenChangeTest {
                         idle(2500);
                         assertTrue(n + ": a hi-res tier", (int) field(a.np, "hiResTier") > AudioInfo.TIER_NONE);
                         View card = (View) field(a.np, "infoCard"), badge = (View) field(a.np, "audioBadge");
-                        assertTrue(n + ": compact", !shown(a, "play"));
+                        assertTrue(n + ": the whole card (U1 6.5)", shown(a, "play"));
                         assertTrue(n + ": the quality badge shown", badge.isShown() && badge.getAlpha() > 0.99f && badge.getWidth() > 0);
                         assertTrue(n + ": the badge in the card " + boxOf(badge) + " / " + boxOf(card), inside(badge, card));
                         for (String f : new String[]{"infoTitle", "infoArtist", "more"}) {
