@@ -5976,4 +5976,45 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+    /**
+     * Round 2 review (perf), item E: the tablet music bar's thin progress line moves with playback by itself (it is redrawn
+     * on its own about once per pixel of progress while playing, without the dock and its glass being drawn again), and
+     * stops ticking while paused.
+     */
+    @Test public void tabletMusicBarProgressMovesByItself() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            Player.Track t = Player.track;
+            assertNotNull("a song", t);
+            t.duration = 200_000;
+            Player.progress = 20_000;
+            Player.stamp = android.os.SystemClock.elapsedRealtime();
+            Player.playing = true;
+            Player.notifyAll0();
+            idle(800);
+            View line = (View) dockField(a, "progressLine");
+            assertSame("the progress line is the dock's own view", a.dock, line.getParent());
+            windowFrame(a).recycle();
+            Field tf = line.getClass().getDeclaredField("ticks");
+            tf.setAccessible(true);
+            int t0 = tf.getInt(line);
+            long c0 = now();
+            idleUntil(c0 + 3000);
+            int t1 = tf.getInt(line);
+            assertTrue("while playing it is redrawn by itself (" + t0 + " -> " + t1 + " in 3 s)", t1 - t0 >= 3);
+            // (200 s over the line's width: about one redraw per pixel, not one per frame)
+            assertTrue("not every frame (" + (t1 - t0) + " in 3 s)", t1 - t0 <= 3000 / 50);
+            Player.playing = false;
+            Player.notifyAll0();
+            idle(300);
+            int t2 = tf.getInt(line);
+            idleUntil(now() + 3000);
+            assertEquals("paused: no more redraws", t2, tf.getInt(line));
+        } finally {
+            Player.playing = false;
+            c.pause().stop().destroy();
+        }
+    }
 }

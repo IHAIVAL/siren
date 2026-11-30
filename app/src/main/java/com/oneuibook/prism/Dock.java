@@ -22,6 +22,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
@@ -205,6 +206,8 @@ final class Dock extends FrameLayout {
             }
             return false;
         });
+        progressLine = new ProgressLine(c);
+        addView(progressLine, 0, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         addView(field, new LayoutParams(1, 1));
         Player.listeners.add(playerListener);
         onPlayer();
@@ -293,6 +296,9 @@ final class Dock extends FrameLayout {
     }
 
     private void onPlayer() {
+        // (play / pause, a new song: the progress line starts or stops moving)
+        progressLine.invalidate();
+        progressLine.sync();
         boolean vis = Player.track != null;
         if (vis != miniVisible) {
             miniVisible = vis;
@@ -517,6 +523,7 @@ final class Dock extends FrameLayout {
     @Override protected void onMeasure(int ws, int hs) {
         int W = MeasureSpec.getSize(ws), H = MeasureSpec.getSize(hs);
         setMeasuredDimension(W, H);
+        progressLine.measure(MeasureSpec.makeMeasureSpec(W, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
         field.measure(MeasureSpec.makeMeasureSpec(fieldWidth(W, H), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Ui.dp(48), MeasureSpec.EXACTLY));
     }
 
@@ -525,6 +532,7 @@ final class Dock extends FrameLayout {
         int top = H - Ui.navInset - Ui.dp(8) - Ui.dp(48);
         int left = fieldLeft(W, H);
         field.layout(left, top, left + field.getMeasuredWidth(), top + field.getMeasuredHeight());
+        progressLine.layout(0, 0, W, H);
         layoutGeometry();
         if (!lensX.running && lift.value < 0.01f) lensX.snap(slotCenter(selected));
     }
@@ -668,7 +676,7 @@ final class Dock extends FrameLayout {
 
     private void drawMini(Canvas c) {
         float show = miniShow;
-        if (show <= 0.01f || miniHidden || mini.width() < 1f) return;
+        if (show <= 0.01f || miniHidden || mini.width() < 1f) { progressLine.hide(); return; }
         miniGlass.shapes(mini, mini.height() / 2f, null, 0, null, 0);
         miniGlass.alpha = show;
         miniGlass.tint = Ui.barTint();
@@ -718,18 +726,13 @@ final class Dock extends FrameLayout {
             c.drawText(s, 0, s.length(), tx, mini.centerY() + Ui.dpf(13.5f), sub);
         }
         if (tablet && Player.track != null && Player.track.duration > 0) {
-            // hairline of playback progress along the bar's bottom edge
-            float frac = Ui.clamp(Player.position() / (float) Player.track.duration, 0f, 1f);
+            // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine)
             float px0 = mini.left + mini.height() * 0.45f, px1 = mini.right - mini.height() * 0.45f;
             float py = mini.bottom - Ui.dpf(3.2f);
-            fill.setColor(Ui.alpha(Ui.dark ? 0xFFFFFFFF : 0xFF000000, show * 0.12f));
             tmp.set(px0, py, px1, py + Ui.dpf(2.2f));
-            c.drawRoundRect(tmp, Ui.dpf(1.1f), Ui.dpf(1.1f), fill);
-            if (frac > 0.002f) {
-                fill.setColor(Ui.alpha(Ui.ACCENT, show * 0.85f));
-                tmp.set(px0, py, px0 + (px1 - px0) * frac, py + Ui.dpf(2.2f));
-                c.drawRoundRect(tmp, Ui.dpf(1.1f), Ui.dpf(1.1f), fill);
-            }
+            progressLine.set(tmp, show);
+        } else {
+            progressLine.hide();
         }
         if (miniPress.value > 0.01f && !Glass.shadersOk) {
             fill.setColor(Ui.alpha(Ui.pressed(), miniPress.value));
@@ -859,6 +862,94 @@ final class Dock extends FrameLayout {
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         Player.listeners.remove(playerListener);
+    }
+
+    /** The tablet music bar's progress hairline. */
+    final ProgressLine progressLine;
+
+    /**
+     * The tablet music bar's progress hairline, a view of its own over the dock (its size, placed by {@link #drawMini}):
+     * while a song plays it is redrawn by itself about once per pixel of progress (50ms to 1s), so it moves with
+     * playback without the dock, and its two glass blurs, being drawn again. Paused, hidden or detached, it stops.
+     */
+    static final class ProgressLine extends View {
+        private final RectF line = new RectF(), tmp = new RectF();
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private float show;
+        private boolean scheduled;
+        /** Redraws it asked for by itself (tests). */
+        int ticks;
+        private final Runnable tick = () -> {
+            scheduled = false;
+            if (!moving()) return;
+            ticks++;
+            invalidate();
+            schedule();
+        };
+
+        ProgressLine(Context c) {
+            super(c);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        /** Where the line is (the dock's coordinates) and how much the music bar is shown. */
+        void set(RectF r, float a) {
+            if (!r.equals(line) || a != show) {
+                line.set(r);
+                show = a;
+                invalidate();
+            }
+            sync();
+        }
+
+        void hide() {
+            if (show == 0f) return;
+            show = 0f;
+            invalidate();
+        }
+
+        private boolean moving() {
+            Player.Track t = Player.track;
+            return Player.playing && t != null && t.duration > 0 && show > 0.01f && line.width() >= 1f && isAttachedToWindow()
+                    && getWindowVisibility() == VISIBLE;
+        }
+
+        /** Starts the redraws when it should move and they are not running. */
+        void sync() {
+            if (!scheduled && moving()) schedule();
+        }
+
+        private void schedule() {
+            Player.Track t = Player.track;
+            long ms = t == null ? 1000 : Math.max(50, Math.min(1000, Math.round(t.duration / (double) Math.max(1f, line.width()))));
+            scheduled = true;
+            postDelayed(tick, ms);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            removeCallbacks(tick);
+            scheduled = false;
+        }
+
+        @Override protected void onWindowVisibilityChanged(int v) {
+            super.onWindowVisibilityChanged(v);
+            if (v == VISIBLE) sync();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            Player.Track t = Player.track;
+            if (show <= 0.01f || line.width() < 1f || t == null || t.duration <= 0) return;
+            float frac = Ui.clamp(Player.position() / (float) t.duration, 0f, 1f);
+            float r = line.height() / 2f;
+            p.setColor(Ui.alpha(Ui.dark ? 0xFFFFFFFF : 0xFF000000, show * 0.12f));
+            c.drawRoundRect(line, r, r, p);
+            if (frac > 0.002f) {
+                p.setColor(Ui.alpha(Ui.ACCENT, show * 0.85f));
+                tmp.set(line.left, line.top, line.left + line.width() * frac, line.bottom);
+                c.drawRoundRect(tmp, r, r, p);
+            }
+        }
     }
 
     /** The music bar where it comes to rest (after a side-panel slide that is still running). */
