@@ -1981,7 +1981,11 @@ public class ScreenChangeTest {
      * anything else.
      */
     static void assertBleedLayout(String where, MainActivity a) throws Exception {
-        int W = a.np.getWidth(), H = a.np.getHeight();
+        // (the player's content: the whole window on a phone, the panel at the right in the tablet side panel; the views
+        // and the slots are in its coordinates, the drawn cover and the frame in the player's, X0 further right)
+        View content = (View) field(a.np, "content");
+        int X0 = content.getLeft(), W = content.getWidth(), H = content.getHeight();
+        assertEquals(where + ": the player's content fills its height", a.np.getHeight(), H);
         assertTrue(where + ": full-bleed layout", (boolean) field(a.np, "fullBleed"));
         android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
         // (round 2, user item G: the status-bar wash and the top mirror band sit above the cover, which starts below
@@ -2034,7 +2038,7 @@ public class ScreenChangeTest {
         for (String f : new String[]{"prev", "play", "next"}) {
             View b = (View) field(a.np, f);
             int in = Ui.dp(4), my = (b.getTop() + b.getBottom()) / 2;
-            int[][] pts = {{b.getLeft() + in, my, b.getLeft() - in, my}, {b.getRight() - in, my, b.getRight() + in, my}};
+            int[][] pts = {{X0 + b.getLeft() + in, my, X0 + b.getLeft() - in, my}, {X0 + b.getRight() - in, my, X0 + b.getRight() + in, my}};
             for (int[] pt : pts) {
                 int pIn = tf.getPixel(pt[0], pt[1]), pOut = tf.getPixel(pt[2], pt[3]);
                 assertTrue(where + ": round background drawn behind " + f + " (" + Integer.toHexString(pIn) + " inside vs " + Integer.toHexString(pOut) + " outside)", !near(pIn, pOut, 6));
@@ -2048,10 +2052,10 @@ public class ScreenChangeTest {
         // the arrangement (requirements 1, 2, 6): the cover edge to edge with square corners, then from the top down
         // the page dots, title over artist on the left with like and more on the right, the thin progress bar with the
         // times, prev / play / next in a row, the strip
-        if (!gutters) assertTrue(where + ": cover drawn edge to edge " + art, art.left <= 0.5f && art.right >= W - 0.5f);
-        else assertTrue(where + ": cover drawn between the gutters " + art, Math.abs(art.left - slot.left) <= 0.5f && Math.abs(art.right - slot.right) <= 0.5f);
+        if (!gutters) assertTrue(where + ": cover drawn edge to edge " + art, art.left <= X0 + 0.5f && art.right >= X0 + W - 0.5f);
+        else assertTrue(where + ": cover drawn between the gutters " + art, Math.abs(art.left - X0 - slot.left) <= 0.5f && Math.abs(art.right - X0 - slot.right) <= 0.5f);
         android.graphics.Bitmap f = npFrame(a);
-        int corner = f.getPixel((int) Math.ceil(art.left) + 1, (int) art.bottom - 2), inside = f.getPixel(W / 2, (int) art.bottom - 2);
+        int corner = f.getPixel((int) Math.ceil(art.left) + 1, (int) art.bottom - 2), inside = f.getPixel(X0 + W / 2, (int) art.bottom - 2);
         f.recycle();
         assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
         View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");
@@ -6079,6 +6083,138 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().remove("reflection").commit();
             seedArt(LocalMusic.songs.get(0));
             c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * A {@code px}-square checkered cover ({@code sq}px squares in {@code a} and {@code b}) shifted half a square to the
+     * left, so its first column and its middle column are inside squares of the same colour in every row.
+     */
+    static android.graphics.Bitmap shiftedChecker(int px, int sq, int a, int b) {
+        android.graphics.Bitmap bm = solid(px, px, a);
+        android.graphics.Canvas c = new android.graphics.Canvas(bm);
+        android.graphics.Paint p = paint(b);
+        for (int y = 0; y < px; y += sq) for (int x = (y / sq + 1) % 2 * sq - sq / 2; x < px; x += 2 * sq) c.drawRect(Math.max(0, x), y, x + sq, y + sq, p);
+        return bm;
+    }
+
+    /** Ink edges (neighbouring pixels differing by more than 45, summed over R, G, B) in the box of {@code f}. */
+    static int textEdges(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
+        int edges = 0;
+        for (int y = Math.max(0, y0); y < Math.min(f.getHeight(), y1); y++)
+            for (int x = Math.max(0, x0); x < Math.min(f.getWidth() - 1, x1); x++) {
+                int p0 = f.getPixel(x, y), p1 = f.getPixel(x + 1, y);
+                int d = Math.abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) + Math.abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) + Math.abs((p0 & 255) - (p1 & 255));
+                if (d > 45) edges++;
+            }
+        return edges;
+    }
+
+    /**
+     * Round 2 review (tests), user items C, G and L in the tablet side panel, with a 32dp status bar: the 707dp window
+     * (a 360dp panel, the cover across its width) and 1280x800dp (a 560dp panel, a whole square cover between gutters).
+     * The panel has the phone's whole arrangement and G look at its width ({@link #assertBleedLayout}: the wash as tall
+     * as the status bar, the top band, the cover under them, the title row, the wave, the round transport, the strip).
+     * The status-bar area of the panel is a soft wash, not the sharp checkered cover; the top band over the cover (or,
+     * beside a square between gutters, the gutters' backdrop) and the mirror under it are smooth (no steps over 6/255, no
+     * blocks; a mirror made the old way, from a 32px copy, fails here); and with lyrics the live lyric line shows the
+     * line being sung, drawn, between the cover and the title row inside the panel, and opens the lyrics.
+     */
+    @Test public void sidePanelHasTheTopStackSmoothMirrorsAndLyricLine() throws Exception {
+        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "side707"}, {"w1280dp-h800dp-xhdpi", "side1280"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            Player.Track t1 = LocalMusic.songs.get(0);
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                // (no lyrics at first: nothing drawn over the mirror where it is measured)
+                MainActivity.prefs(a).edit().putString("reflection", "always").putBoolean("lyrics", false).commit();
+                a.np.reflectionChanged();
+                bars(a);
+                // (32px squares: a mirror made the old way, a 32px copy scaled up, keeps them and shows its blocks here; 16px
+                // squares average out to grey in so small a copy)
+                seedBitmap(t1, shiftedChecker(640, 32, 0xFFF4F1EA, 0xFF14213D));
+                playTrack(t1, 6000);
+                a.onMini(); idle(1000);
+                bars(a);
+                relayout(a);
+                assertTrue(n + ": the side panel with the new layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                int X0 = playerLeft(a), W = ((View) field(a.np, "content")).getWidth(), s = Ui.statusInset;
+                assertTrue(n + ": the panel at the right " + X0 + " + " + W, X0 > 0 && X0 + W == a.np.getWidth());
+                assertBleedLayout(n, a);
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                float bandH = (float) field(a.np, "topBandH");
+                boolean gutters = (boolean) field(a.np, "gutters");
+                assertTrue(n + ": the sharp cover starts under the status bar " + art, art.top >= s);
+                android.graphics.Bitmap f = npFrame(a);
+                // the panel's status-bar area: a soft wash, not the sharp checkered cover
+                int[] wash = roughness(f, X0 + W / 4, s / 2 - 2, X0 + W * 3 / 4, s / 2 + 3);
+                assertTrue(n + ": the status-bar area of the panel is a blurred wash (largest step " + wash[0] + ")", wash[0] <= 8);
+                if (!gutters) {
+                    // the band over the cover (left of the middle, above the sharp seam at the cover's top edge)
+                    assertTrue(n + ": a real top band by default (" + bandH + ")", bandH >= 1.5f * s);
+                    int ty0 = s + Ui.dp(2), ty1 = (int) art.top - Ui.dp(14);
+                    int[] band = roughness(f, X0, ty0, X0 + W / 2 - Ui.dp(30), ty1);
+                    assertTrue(n + ": a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(24));
+                    assertTrue(n + ": top band: no visible steps (" + band[0] + "/255)", band[0] <= 6);
+                    assertTrue(n + ": top band: no blocks (second difference " + band[1] + ")", band[1] <= 4);
+                } else {
+                    // (a whole square between gutters, which here leaves the band no room at the default 2x, coverFit): the
+                    // gutters' blurred backdrop, from the top of the status bar down beside the cover
+                    int[] gut = roughness(f, X0 + 2, 0, (int) art.left - 2, (int) art.bottom);
+                    assertTrue(n + ": gutter: no visible steps (" + gut[0] + "/255)", gut[0] <= 6);
+                    assertTrue(n + ": gutter: no blocks (second difference " + gut[1] + ")", gut[1] <= 4);
+                }
+                // the mirror under the cover, down to the page dots
+                View dots = (View) field(a.np, "dots");
+                int my0 = (int) Math.ceil(art.bottom) + Ui.dp(16), my1 = dots.getTop() - Ui.dp(4);
+                // (with gutters: under the cover between its sides, which melt out over the backdrop; there two dithered
+                // layers meet and the noise alone reaches second differences of 5/255, so the sides and gutters are held to
+                // 6/255 both ways: blocks of a small picture scaled up kink by more)
+                float fw = gutters ? art.width() * 0.14f : 0f;
+                int mx0 = gutters ? (int) (art.left + fw) : X0, mx1 = gutters ? (int) (art.right - fw) : X0 + W;
+                int[] mirror = roughness(f, mx0, my0, mx1, my1);
+                assertTrue(n + ": a mirror region to look at (" + my0 + ".." + my1 + ")", my1 - my0 > Ui.dp(24));
+                assertTrue(n + ": mirror: no visible steps (largest neighbour step " + mirror[0] + "/255)", mirror[0] <= 6);
+                assertTrue(n + ": mirror: no blocks (largest second difference " + mirror[1] + ")", mirror[1] <= 4);
+                if (gutters) {
+                    for (int[] xs : new int[][]{{X0, mx0}, {mx1, X0 + W}}) {
+                        int[] r = roughness(f, xs[0], my0, xs[1], my1);
+                        assertTrue(n + ": the mirror's sides and the gutters at " + xs[0] + ".." + xs[1] + ": smooth (" + java.util.Arrays.toString(r) + ")", r[0] <= 6 && r[1] <= 6);
+                    }
+                }
+                f.recycle();
+                shot(a, "round2_fix_side_panel_stack_" + n);
+
+                // with lyrics: the live lyric line
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+                Lyrics.settingsChanged(); idle(600);
+                assertEquals(n + ": the line sung now", "Second line of the song", nowLineText(a));
+                View line = (View) field(a.np, "nowLine"), title = (View) field(a.np, "title");
+                android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig"), lb = boxOf(line);
+                assertTrue(n + ": the line inside the panel " + lb, lb.left >= 0 && lb.right <= W);
+                assertTrue(n + ": the line under the cover " + lb + " " + slot, lb.top >= slot.bottom - 1f);
+                assertTrue(n + ": the line over the page dots and the title row " + lb, lb.bottom <= dots.getTop() && lb.bottom <= title.getTop());
+                android.graphics.Bitmap g = npFrame(a);
+                int ink = textEdges(g, X0 + (int) lb.left, (int) lb.top, X0 + (int) lb.right, (int) lb.bottom);
+                g.recycle();
+                assertTrue(n + ": the line is drawn (" + ink + " text edges)", ink > 40);
+                shot(a, "round2_fix_side_panel_line_" + n);
+                line.performClick(); idle(900);
+                assertEquals(n + ": tapping the line opens the lyrics", 1, panel(a));
+                assertEquals(n + ": no line on the lyrics page", null, nowLineText(a));
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": back on the cover page", 0, panel(a));
+                assertEquals(n + ": the line again", "Second line of the song", nowLineText(a));
+                assertTrue(n + ": still the side panel", a.np.isOpen() && a.np.isSide());
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().remove("reflection").putBoolean("lyrics", false).commit();
+                seedArt(t1);
+                c.pause().stop().destroy();
+            }
         }
     }
 }
