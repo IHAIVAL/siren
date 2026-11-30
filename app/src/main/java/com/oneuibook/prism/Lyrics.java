@@ -125,6 +125,20 @@ public final class Lyrics {
         settingsChanged();
     }
 
+    /**
+     * L1-B6: drops one song's lyrics from the memory cache, "no lyrics" memory and disk cache, then tells an open lyrics
+     * pane to reload. Used after lyrics are picked or set back to automatic. A lookup still running is thrown away.
+     */
+    static void forget(Context c, String trackId) {
+        if (trackId == null) return;
+        synchronized (CACHE) { CACHE.remove(trackId); MISSING.remove(trackId); FAILED.remove(trackId); generation++; }
+        try {
+            File f = file(trackId);
+            if (f != null) f.delete();
+        } catch (Exception ignored) {}
+        settingsChanged();
+    }
+
     /** Tells an open lyrics pane to reload (lyrics on/off, providers, translation, Namuwiki). */
     static void settingsChanged() {
         Runnable r = onCleared;
@@ -159,6 +173,16 @@ public final class Lyrics {
         String source = "";
         /** Machine translation engine that filled {@code trans} (null: the source's own translations or none). */
         String transEngine;
+        /** L1-B1: from another version of the song whose length doesn't match (disk key "lz"). */
+        boolean loose;
+        /** L1-B1: lyrics the user picked by hand (disk key "pn"). */
+        boolean pinned;
+        /** L1-B1: length in ms of the recording these lyrics belong to, 0 when unknown (disk key "sd"). */
+        long srcDurationMs;
+        /** L1-B1: the provider's copyright line (disk key "cr"). */
+        String copyright;
+        /** L1-B1: URL the provider asks to be called when the lyrics are shown (disk key "tk"). */
+        String trackingUrl;
     }
 
     /** Index of the line sung at {@code pos} (ms, sync offset already applied), or -1 before the first one / no lines. */
@@ -287,7 +311,14 @@ public final class Lyrics {
         String namuArtist = primaryArtist(t.artist);
         String namuTitle = t.name == null ? "" : t.name.trim();
         String namuClean = cleanTitle(namuTitle);
-        if (r == null) {
+        LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, t.id) : null;
+        if (pin != null) {
+            // L1-B6: lyrics the user picked (or "no lyrics for this song") win over every provider
+            if (pin.getNone()) return null;
+            r = pin.getResult();
+            r.pinned = true;
+            dirty = true;
+        } else if (r == null) {
             if (SRC_NAMU.equals(prio)) {
                 // Namuwiki asked first: its lyrics / translations win when they belong to this song
                 NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
@@ -499,12 +530,12 @@ public final class Lyrics {
         return null;
     }
 
-    private static Result finish(Result r, long trackDurationMs, boolean wantKoSub) {
+    static Result finish(Result r, long trackDurationMs, boolean wantKoSub) {
         if (!wantKoSub) for (Line l : r.lines) l.trans = null;
         return finalizeEndTimes(r, trackDurationMs);
     }
 
-    private static String primaryArtist(String a) {
+    static String primaryArtist(String a) {
         if (a == null) return "";
         int i = a.indexOf(',');
         if (i > 0) a = a.substring(0, i);
@@ -524,7 +555,7 @@ public final class Lyrics {
         return false;
     }
 
-    private static String norm(String s) {
+    static String norm(String s) {
         if (s == null) return "";
         return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
@@ -1479,12 +1510,15 @@ public final class Lyrics {
         return s == null ? null : new JSONObject(s);
     }
 
+    /** Cache (and picked lyrics) file name for a track id. */
+    static String fileName(String id) { return Integer.toHexString(id.hashCode()) + "_" + id.length() + ".json"; }
+
     // ---- disk cache (v5: Namuwiki top-priority lyrics + native translation tracks) ----
     private static File file(String id) {
         if (Img.appContext == null) return null;
         File d = new File(Img.appContext.getCacheDir(), "lyrics_v7");
         d.mkdirs();
-        return new File(d, Integer.toHexString(id.hashCode()) + "_" + id.length() + ".json");
+        return new File(d, fileName(id));
     }
 
     private static Result readDisk(String id) {
@@ -1493,50 +1527,72 @@ public final class Lyrics {
             if (f == null || !f.exists()) return null;
             JSONObject o = new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
             if (!id.equals(o.optString("id"))) return null;
-            Result r = new Result();
-            r.synced = o.optBoolean("synced", false);
-            r.source = o.optString("src", "");
-            String te = o.optString("te", "");
-            r.transEngine = te.isEmpty() ? null : te;
-            JSONArray la = o.optJSONArray("lines");
-            if (la == null) return null;
-            for (int i = 0; i < la.length(); i++) {
-                JSONObject lo = la.getJSONObject(i);
-                List<Word> words = null;
-                JSONArray wa = lo.optJSONArray("w");
-                if (wa != null && wa.length() > 0) {
-                    words = new ArrayList<>(wa.length());
-                    for (int j = 0; j < wa.length(); j++) {
-                        JSONObject wo = wa.getJSONObject(j);
-                        words.add(new Word(wo.optLong("s"), wo.optLong("d"), wo.optString("t")));
-                    }
-                }
-                String tr = lo.optString("tr", null);
-                r.lines.add(new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words));
-            }
-            return r.lines.isEmpty() ? null : r;
+            Result r = fromJson(o);
+            return r == null || r.lines.isEmpty() ? null : r;
         } catch (Exception e) { return null; }
+    }
+
+    /** A result as stored in the disk cache (also the format of picked lyrics, LyricsPin). Null if it has no lines array. */
+    static Result fromJson(JSONObject o) throws Exception {
+        Result r = new Result();
+        r.synced = o.optBoolean("synced", false);
+        r.source = o.optString("src", "");
+        String te = o.optString("te", "");
+        r.transEngine = te.isEmpty() ? null : te;
+        r.loose = o.optBoolean("lz", false);
+        r.pinned = o.optBoolean("pn", false);
+        r.srcDurationMs = o.optLong("sd", 0L);
+        String cr = o.optString("cr", "");
+        r.copyright = cr.isEmpty() ? null : cr;
+        String tk = o.optString("tk", "");
+        r.trackingUrl = tk.isEmpty() ? null : tk;
+        JSONArray la = o.optJSONArray("lines");
+        if (la == null) return null;
+        for (int i = 0; i < la.length(); i++) {
+            JSONObject lo = la.getJSONObject(i);
+            List<Word> words = null;
+            JSONArray wa = lo.optJSONArray("w");
+            if (wa != null && wa.length() > 0) {
+                words = new ArrayList<>(wa.length());
+                for (int j = 0; j < wa.length(); j++) {
+                    JSONObject wo = wa.getJSONObject(j);
+                    words.add(new Word(wo.optLong("s"), wo.optLong("d"), wo.optString("t")));
+                }
+            }
+            String tr = lo.optString("tr", null);
+            r.lines.add(new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words));
+        }
+        return r;
     }
 
     private static void writeDisk(String id, Result r) {
         try {
             File f = file(id);
             if (f == null) return;
-            JSONArray la = new JSONArray();
-            for (Line l : r.lines) {
-                JSONObject lo = new JSONObject().put("t", l.time).put("e", l.endTime).put("x", l.text);
-                if (l.trans != null && !l.trans.isEmpty()) lo.put("tr", l.trans);
-                if (l.words != null && !l.words.isEmpty()) {
-                    JSONArray wa = new JSONArray();
-                    for (Word w : l.words) wa.put(new JSONObject().put("s", w.start).put("d", w.duration).put("t", w.text));
-                    lo.put("w", wa);
-                }
-                la.put(lo);
-            }
-            JSONObject o = new JSONObject().put("id", id).put("synced", r.synced).put("src", r.source).put("lines", la);
-            if (r.transEngine != null) o.put("te", r.transEngine);
-            java.nio.file.Files.write(f.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
+            java.nio.file.Files.write(f.toPath(), toJson(id, r).toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {}
+    }
+
+    static JSONObject toJson(String id, Result r) throws Exception {
+        JSONArray la = new JSONArray();
+        for (Line l : r.lines) {
+            JSONObject lo = new JSONObject().put("t", l.time).put("e", l.endTime).put("x", l.text);
+            if (l.trans != null && !l.trans.isEmpty()) lo.put("tr", l.trans);
+            if (l.words != null && !l.words.isEmpty()) {
+                JSONArray wa = new JSONArray();
+                for (Word w : l.words) wa.put(new JSONObject().put("s", w.start).put("d", w.duration).put("t", w.text));
+                lo.put("w", wa);
+            }
+            la.put(lo);
+        }
+        JSONObject o = new JSONObject().put("id", id).put("synced", r.synced).put("src", r.source).put("lines", la);
+        if (r.transEngine != null) o.put("te", r.transEngine);
+        if (r.loose) o.put("lz", true);
+        if (r.pinned) o.put("pn", true);
+        if (r.srcDurationMs > 0) o.put("sd", r.srcDurationMs);
+        if (r.copyright != null && !r.copyright.isEmpty()) o.put("cr", r.copyright);
+        if (r.trackingUrl != null && !r.trackingUrl.isEmpty()) o.put("tk", r.trackingUrl);
+        return o;
     }
 
     /** Estimates natural vocal duration for a sung lyric line so instrumental interludes never drag out the fill. */
