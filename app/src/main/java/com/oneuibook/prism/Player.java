@@ -353,7 +353,9 @@ final class Player {
         if (am != null) {
             if (!outputWatch) {
                 outputWatch = true;
-                am.registerAudioDeviceCallback(new android.media.AudioDeviceCallback() {
+                // (U1 9: registered for good, so on the application's AudioManager, never an activity's)
+                android.media.AudioManager appAm = (android.media.AudioManager) c.getApplicationContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+                (appAm != null ? appAm : am).registerAudioDeviceCallback(new android.media.AudioDeviceCallback() {
                     @Override public void onAudioDevicesAdded(android.media.AudioDeviceInfo[] d) { notifyAll0(); }
                     @Override public void onAudioDevicesRemoved(android.media.AudioDeviceInfo[] d) { notifyAll0(); }
                 }, Spotify.MAIN);

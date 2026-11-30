@@ -404,6 +404,8 @@ final class Updater {
     }
 
     private static long pending = -1;
+    /** The receiver waiting for the update download (one at a time). */
+    private static BroadcastReceiver downloadRx;
 
     /** Downloads the release APK, verifies package + signing certificate, then opens the system installer. */
     static void install(Activity a, Release r) {
@@ -439,6 +441,7 @@ final class Updater {
                 long id = i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
                 if (id != pending) return;
                 try { app.unregisterReceiver(this); } catch (Exception ignored) {}
+                if (downloadRx == this) downloadRx = null;
                 Uri apk = dm.getUriForDownloadedFile(id);
                 if (apk == null) { Toast.makeText(app, R.string.upd_failed, Toast.LENGTH_LONG).show(); return; }
                 if (!verifyDownloadedApk(app, apk, destFile)) {
@@ -452,6 +455,9 @@ final class Updater {
                 try { app.startActivity(in); } catch (Exception e) { Toast.makeText(app, R.string.upd_failed, Toast.LENGTH_LONG).show(); }
             }
         };
+        // (U1 9: a download started again replaces the receiver of the one before, which would otherwise stay registered)
+        if (downloadRx != null) { try { app.unregisterReceiver(downloadRx); } catch (Exception ignored) {} }
+        downloadRx = done;
         // the download manager is a system app, so its broadcast needs an exported receiver
         app.registerReceiver(done, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_EXPORTED);
     }

@@ -675,10 +675,30 @@ final class NowPlaying extends FrameLayout {
             // (swiped in: the incoming cover is in place already, so the new one is simply there, with its mirrors)
             endSwipeHold();
             swap = 1f;
+            dropPrevious();
             invalidate();
             return;
         }
-        swapAnim = Ui.animate(swap, 1f, 520, Ui.EMPHASIZED, a -> { swap = (float) a.getAnimatedValue(); invalidate(); });
+        swapAnim = Ui.animate(swap, 1f, 520, Ui.EMPHASIZED, a -> {
+            swap = (float) a.getAnimatedValue();
+            if (swap >= 1f) dropPrevious();
+            invalidate();
+        });
+    }
+
+    /**
+     * U1 9: the cross-fade is over: let go of the previous song's cover, mirrors and washes (they were kept until the
+     * next song before). Not recycled: a display list may still hold them; dropping the references frees them.
+     */
+    private void dropPrevious() {
+        prevBmp = null;
+        prevPaint.setShader(null);
+        prevRefl = null;
+        prevSeamBmp = null;
+        prevTopBmp = null;
+        prevWashBmp = null;
+        prevGutterBmp = null;
+        prevStageMir = null;
     }
 
     /** What the player draws now needs for the cover {@link #artBmp}: asked for, and true once all of it is there. */
@@ -5218,6 +5238,10 @@ final class NowPlaying extends FrameLayout {
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         removeCallbacks(hideChrome);
+        // (U1 9: nothing of this window's player keeps running or holds it after it is gone)
+        removeCallbacks(ticker);
+        tickerRunning = false;
+        for (Runnable r : new Runnable[]{rebuildRefl, swapTimeout, swipeHoldTimeout, flipPress}) removeCallbacks(r);
         android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
         if (am != null) am.removeTouchExplorationStateChangeListener(exploreL);
         if (volumeRxRegistered) {

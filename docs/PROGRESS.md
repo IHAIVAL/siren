@@ -121,6 +121,22 @@
   배경에서도 약 2.2:1이라 배경으로는 맞출 수 없습니다. 맞추려면 가사 글자 불투명도를 바꿔야 합니다(제안만).
 - 그림: `u1_h_full_{A,B,C}_{fold,tab}_{light,dark,vivid}`, `u1_h_stage_{A,B}_{fold,tab}_{light,dark,vivid}`.
 
+### 배치 I — 누수 점검 (코드 완료, 실기기 meminfo 대기)
+
+| # | 위치 | 결과 |
+|---|---|---|
+| 1 | `Player.outputName` 장치 콜백 | 고침: 한 번 등록하고 해제하지 않는 콜백을 앱 Context의 AudioManager에 등록(Activity를 붙잡을 여지 제거) |
+| 2 | `Player.activity` | 문제없음: 새 Activity가 먼저 덮어쓰고, `onDestroy`는 자기일 때만 지움 |
+| 3 | `SpotifyWeb.web` | 문제없음: `detach`가 Context를 앱으로 바꾸고 뷰에서 떼며, `stop`이 `destroy` 후 null |
+| 4 | `Img.appContext`, `LocalMusic.app` | 문제없음: 둘 다 `getApplicationContext()` |
+| 5 | `NowPlaying` 비트맵 | 고침: 이전 곡의 표지·반사·세척·거터·3단계 반사(`prev…`)를 다음 곡까지 들고 있던 것을 교차 페이드가 끝나면 놓음(`dropPrevious`). `BLUR` 작업은 한 번에 하나, 끝나면 놓음 |
+| 6 | 수신기 | `NowPlaying` 2개는 `onDetachedFromWindow`에서 해제(문제없음). 고침: `Updater` 다운로드 수신기가 다시 받기 때 앞의 것을 남기던 것 |
+| 7 | 지연 실행 | 고침: `NowPlaying` 분리 때 `ticker`, `rebuildRefl`, `swapTimeout`, `swipeHoldTimeout`, `flipPress` 제거. `QueueWaveView`, `Dock.ProgressLine`은 스스로 멈춤(문제없음) |
+| 8 | 곡 정보 패널 | 문제없음: 요청 결과는 `gen`으로 걸러지고, 이미지는 `Img` 캐시 |
+
+- 디버그 빌드에서 `StrictMode` VM 정책(`detectActivityLeaks`, `detectLeakedClosableObjects`, `detectLeakedRegistrationObjects`, 로그)을 켭니다.
+- 실기기 반복(접기·펴기·회전 20, 플레이어 30, 곡 넘기기 50, 분할 20) 뒤 `dumpsys meminfo` 비교는 체크리스트로 요청합니다.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
