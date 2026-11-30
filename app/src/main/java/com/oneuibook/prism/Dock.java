@@ -66,9 +66,11 @@ final class Dock extends FrameLayout {
 
     /** The player opened (px > 0) or closed (0) its side panel: the chrome slides over to the area left beside it. */
     void setPlayerInset(int px) {
+        boolean wasTablet = tablet;
+        float[] g = getWidth() > 0 ? snapshot() : null;
         float to = px > 0 ? 1f : 0f;
         if (px > 0) playerW = px;
-        if (to == playerTarget && (px == 0 || playerP == to)) { requestLayout(); invalidate(); return; }
+        if (to == playerTarget && (px == 0 || playerP == to)) { kindFollows(wasTablet, g); requestLayout(); invalidate(); return; }
         playerTarget = to;
         if (playerAnim != null) playerAnim.cancel();
         playerAnim = Ui.animate(playerP, to, 460, Ui.EMPHASIZED, a -> {
@@ -77,7 +79,18 @@ final class Dock extends FrameLayout {
             if (!lensX.running && lift.value < 0.01f) lensX.snap(slotCenter(selected));
             invalidate();
         });
+        kindFollows(wasTablet, g);
         requestLayout();   // the search field's width follows the area
+    }
+
+    /**
+     * U1 6.2: the side panel made the pages' area phone-sized (or tablet-sized again): the bar re-shapes itself into the
+     * other kind, growing out of where it was (as on fold / unfold).
+     */
+    private void kindFollows(boolean wasTablet, float[] g) {
+        if (getWidth() <= 0) return;
+        layoutGeometry();
+        if (tablet != wasTablet && g != null) morphFrom(g);
     }
 
     private float contentRight() { return tablet ? playerW * playerP : 0f; }
@@ -305,7 +318,7 @@ final class Dock extends FrameLayout {
     /** Height of the chrome above the bottom edge, for page bottom padding. */
     int chromeHeight() {
         int W = getWidth() > 0 ? getWidth() : Ui.screenW, H = getHeight() > 0 ? getHeight() : Ui.screenH;
-        int row = tabletFor(W, H) ? Ui.dp(ROW_H + ROW_M) : Ui.dp(64 + 7 + 50 + 16);
+        int row = areaTablet(W, H) ? Ui.dp(ROW_H + ROW_M) : Ui.dp(64 + 7 + 50 + 16);
         return Ui.navInset + (int) raise() + row;
     }
 
@@ -333,6 +346,12 @@ final class Dock extends FrameLayout {
     }
 
     static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tablet(wPx, hPx); }
+
+    /** U1 6.2: the tablet row only where the pages' area (beside an open side panel) is tablet-sized. */
+    private boolean areaTablet(int wPx, int hPx) { return ScreenClass.browseTablet(wPx, hPx, playerTarget > 0f ? (int) playerW : 0); }
+
+    /** The pages' width now (the window less the side panel as far as it has come in). */
+    private float areaW(float W) { return W - playerW * playerP; }
 
 
     /** "Raise bottom floating controls" setting (default 8dp above the navigation area). */
@@ -385,7 +404,7 @@ final class Dock extends FrameLayout {
     private void layoutGeometry0() {
         float W = getWidth(), H = getHeight();
         if (W <= 0) return;
-        tablet = tabletFor((int) W, (int) H);
+        tablet = areaTablet((int) W, (int) H);
         float gap = Ui.dpf(8);
         if (tablet) {
             // one row at the bottom of the content area (right of the sidebar, left of the player's side panel):
@@ -419,9 +438,11 @@ final class Dock extends FrameLayout {
         // phones: one centred floating pill holding tabs + search (One UI 8.5/9.x); search morphs the pill itself into
         // a search bar
         float bottom = bottomY();
-        float barW = Math.min(W - Ui.dpf(32), Ui.dpf(420));
+        // (U1 6.2: beside the player's side panel, centred in the pages' area)
+        float aw = areaW(W);
+        float barW = Math.min(aw - Ui.dpf(32), Ui.dpf(420));
         float h = Ui.lerp(Ui.dpf(60), Ui.dpf(54), search);
-        float left = (W - barW) / 2f, top = bottom - h;
+        float left = (aw - barW) / 2f, top = bottom - h;
         pill.set(left, top, left + barW, bottom);
         circle.setEmpty();
         float gmh = Ui.dpf(54);
@@ -484,13 +505,14 @@ final class Dock extends FrameLayout {
         return 4f * rowTabW(cw, 0f, mv) + Ui.dpf(ROW_GAP + ROW_H);
     }
     private int fieldLeft(int W, int H) {
-        if (tabletFor(W, H)) return (int) (sideW * sideP) + Ui.dp(ROW_M + 46);
-        int barW = Math.min(W - Ui.dp(32), Ui.dp(420));
-        return (W - barW) / 2 + Ui.dp(46);
+        if (areaTablet(W, H)) return (int) (sideW * sideP) + Ui.dp(ROW_M + 46);
+        int aw = (int) areaW(W);
+        int barW = Math.min(aw - Ui.dp(32), Ui.dp(420));
+        return (aw - barW) / 2 + Ui.dp(46);
     }
     private int fieldWidth(int W, int H) {
-        if (tabletFor(W, H)) return Math.max(1, (int) tabletFieldSpan(W) - Ui.dp(46 + 18));
-        int barW = Math.min(W - Ui.dp(32), Ui.dp(420));
+        if (areaTablet(W, H)) return Math.max(1, (int) tabletFieldSpan(W) - Ui.dp(46 + 18));
+        int barW = Math.min((int) areaW(W) - Ui.dp(32), Ui.dp(420));
         return Math.max(1, barW - Ui.dp(46 + 44));
     }
 

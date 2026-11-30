@@ -43,6 +43,14 @@ object ScreenClass {
     @JvmStatic
     fun splitPlayer(wPx: Int, hPx: Int): Boolean = tablet(wPx, hPx) && hPx < 1.3f * wPx
 
+    /**
+     * The pages' own screen kind (U1 6.2): decided by the area they have, the window less the player's side panel (and
+     * its band, [playerInsetPx]). Under 600dp they get the phone UI (bottom tab bar, phone header and pages), the same
+     * as the folded cover screen; with the panel closed, the window's kind again.
+     */
+    @JvmStatic
+    fun browseTablet(wPx: Int, hPx: Int, playerInsetPx: Int): Boolean = tablet(wPx - Math.max(0, playerInsetPx), hPx)
+
     private fun wide(wPx: Float, hPx: Float): Boolean =
         wPx / Ui.density >= WIDE_MIN_W_DP && hPx / Ui.density >= WIDE_MIN_H_DP
 }

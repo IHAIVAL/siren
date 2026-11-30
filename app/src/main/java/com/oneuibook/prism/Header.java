@@ -197,7 +197,8 @@ final class Header extends View {
             titlePaint.setColor(Ui.alpha(fg, titleAlpha * contentAlpha));
             int rw = getRootView().getWidth() > 0 ? getRootView().getWidth() : Ui.screenW;
             int rh = getRootView().getHeight() > 0 ? getRootView().getHeight() : Ui.screenH;
-            boolean onTablet = Dock.tabletFor(rw, rh);
+            // (U1 6.2: beside the player's side panel the pages' own area decides)
+            boolean onTablet = getContext() instanceof MainActivity ? ((MainActivity) getContext()).tabletUi() : Dock.tabletFor(rw, rh);
             // (the tablet tabs are in the dock's bottom row: this row holds only the title and the pill)
             float rightBound = pill.isEmpty() ? w - Ui.dpf(16) : pill.left - Ui.dpf(12);
             float avail = Math.max(Ui.dpf(40), rightBound - titleX);

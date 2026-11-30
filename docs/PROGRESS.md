@@ -82,6 +82,22 @@
   요청 없이 숨김. 아티스트·앨범 탭은 `…` 메뉴와 같이 플레이어를 닫고 이동.
 - 5.3 공연 일정 `app_id`(`prism_music`)는 바꾸지 않았습니다. Bandsintown 조건 확인은 11절 대기 6으로 보고합니다.
 
+### 배치 F — 펼친 화면 (코드 완료, PC 테스트 대기)
+
+- 6.1: 미니 재생 막대 오른쪽 끝에 전체 화면 버튼(`Icons.EXPAND`). 분할 화면이 있는 창(`ScreenClass.splitPlayer`:
+  태블릿 크기이고 높이가 너비의 1.3배 미만)에만 있고, 누르면 `np.open()`.
+- 6.2: 탐색 영역의 화면 종류를 창 대신 탐색 영역 너비로 정합니다(`ScreenClass.browseTablet`, `MainActivity.tabletUi`).
+  Fold(약 350dp)에서는 패널을 열면 폰 탭 막대·폰 머리글·폰 페이지, 닫으면 태블릿 UI와 사이드바가 돌아옵니다. 막대는
+  접기·펴기 때처럼 모양을 바꾸며 옮겨 가고, 페이지는 한 번만 다시 배치합니다. 창 자체의 판정은 `tabletWindow()`.
+- 6.3: 탐색 영역과 패널 사이 8dp 검은 띠(`SplitBand.kt`)와 22dp 둥근 모서리. 후보 가(띠 쪽만 둥글게)·나(네 모서리 +
+  바깥 4dp)를 `SplitBand.style`로 두고 어두운·밝은 테마 그림을 뽑습니다(11절 대기 3, 고른 뒤 다른 쪽 삭제). 띠는
+  `SplitHandle.kt`로 끌어 40/50/60%에 붙고 창 너비별로 기억(`SplitRatio.kt`). 허용 지점이 하나면 손잡이 없음.
+  `panelWidth`가 바뀌어 Fold 패널은 360 → 약 350dp, 1280dp 창은 560 → 약 509dp입니다.
+- 6.4: 전환 버튼은 `modeSide`만 오른쪽 위 확대 버튼 자리(`Icons.COLLAPSE`). `modeFull`, `modeInfo`, 강조 코드와
+  쓰지 않게 된 `LAYOUT_*` 아이콘을 지웠습니다. 전체 화면에서 가사 줄이 표지와 제목 사이 가운데(2줄까지)에 나옵니다.
+- 6.5: 가사·대기열 화면 카드는 항상 펼침(`cardCtl`, 숨김 타이머, `np_show/hide_controls` 삭제), 표지 탭은 전체 화면으로.
+  경계를 끌어 표지 쪽 40/50/60%. 좁으면 버튼을 줄이고, 그래도 모자라면 카드의 셔플·반복을 숨깁니다.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
@@ -111,6 +127,14 @@
 | "시트가 내려가 있으면 표지 넘김" 단언 | 가사로 넘어감 → 다음 곡(`LocalMusic.index`) | 4.4 |
 | `nothingQueuedLinesUpWithTheQueue`, 하단 바 버튼 목록 2곳 | `lyricsBtn` → `queueBtn` | 4.6 |
 | 새 테스트 `sheetShowsSongInfoAndTheQueueButtonSwitches` | 추가(카드 표시·숨김, 기기 음악 구성, 429 때 요청 없음, 전환 버튼) | 4.6, 5 |
+| `threeStagePlayerOnTabletWindows` 외 `modeFull`·`modeInfo` 클릭 9곳 | 가사·대기열 버튼(`showPane`, `centred`)으로 | 6.4 |
+| `threeStagePlayerOnTabletWindows` 배치 단추 단언 | 왼쪽 위 3개 → 오른쪽 위 `modeSide` 하나. 패널 최소 360 → 320dp | 6.4, 6.3 |
+| 3단계 표지 탭(조작부 보이기·숨기기) 단언 2곳 | 표지 탭 = 전체 화면으로 | 6.5 |
+| `infoStageCompactCardShowsControlsWhenTapped` → `infoStageCardAlwaysHoldsTheControls` | 접힌 카드·타이머 대신 항상 펼친 카드 | 6.5 |
+| `infoStageCardSpeaksItsState` | 삭제 | 지시서가 없앤 기능(카드 보이기·숨기기 안내) |
+| `infoStageCompactCardHoldsTheQualityBadge` → `infoStageCardHoldsTheQualityBadge` | "접힘" 단언 → "펼침" | 6.5 |
+| `assertBottomRowBesidePanel` | 폰 크기 영역이면 폰 탭 막대 확인 | 6.2 |
+| 새 테스트 `musicBarFullScreenButtonAndTheFullWindowLyricLine`, `infoStageBoundaryDragsTo40And60`, `splitBandAndRatioBesideThePages`, `pagesBesideTheSidePanelFollowTheirOwnWidth`, `ScreenClassTest.splitPlayerOnlyInWindowsThatAreNotTall` | 추가 | 6.1~6.5, 7.2 |
 
 ## M3 작업 현황 (2026-11-29~)
 

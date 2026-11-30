@@ -423,6 +423,69 @@ public class ScreenChangeTest {
         assertEquals(where + ": content inset only for the sidebar", 0, a.contentInsetPx() - (sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE ? sidebar(a).getLayoutParams().width : 0));
     }
 
+    /** The horizontal gravity of the big title of {@code p} (start: the tablet's, centre: the phone's). */
+    static int bigTitleGravity(Page p) throws Exception {
+        Field f = Page.class.getDeclaredField("bigTitle");
+        f.setAccessible(true);
+        android.widget.TextView t = (android.widget.TextView) f.get(p);
+        return t == null ? -1 : t.getGravity() & android.view.Gravity.HORIZONTAL_GRAVITY_MASK;
+    }
+
+    /**
+     * U1 6.2 (Galaxy Z Fold6 inner screen, 707x823dp): the pages beside the player's side panel are decided by their own
+     * area (about 350dp): the phone UI there (phone tab bar centred in the area, phone page and header, no sidebar);
+     * closing the panel brings the tablet UI back (bottom row, the sidebar if it was open). Tab S10+ on its side keeps the
+     * tablet UI beside the panel.
+     */
+    @Test public void pagesBesideTheSidePanelFollowTheirOwnWidth() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.onTab(0, false); idle(600);
+            a.openSidebar(false); idle(500);
+            assertTrue("tablet UI with the panel closed", a.tabletUi() && a.dock.tablet);
+            int tabletGravity = bigTitleGravity(a.currentPage());
+            a.onMini(); idle(1200);
+            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
+            assertTrue("the pages' area is phone-sized: phone UI", !a.tabletUi());
+            drawFrame(a);
+            assertBottomRowBesidePanel("707 side", a);
+            assertTrue("no sidebar beside the panel", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
+            assertBuiltForPageWidth("phone page beside the panel", a.currentPage());
+            int g = bigTitleGravity(a.currentPage());
+            if (tabletGravity >= 0) assertTrue("the phone page's big title (" + g + " vs " + tabletGravity + ")", g == android.view.Gravity.CENTER_HORIZONTAL);
+            shot(a, "u1_f_phone_beside_panel_707");
+            // the phone's tabs work there
+            Page home = a.currentPage();
+            a.onTab(2, false); idle(600);
+            assertTrue("another tab", a.currentPage() != home);
+            assertTrue("still the side panel", a.np.isOpen() && a.np.isSide());
+            a.onTab(0, false); idle(600);
+
+            a.np.close(); idle(1200);
+            assertTrue("closed: the tablet UI again", a.tabletUi() && a.dock.tablet);
+            drawFrame(a);
+            assertTrue("the sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+            if (tabletGravity >= 0) assertEquals("the tablet page again", tabletGravity, bigTitleGravity(a.currentPage()));
+            shot(a, "u1_f_tablet_after_panel_707");
+        } finally {
+            a.closeSidebar(); idle(500);
+            c.pause().stop().destroy();
+        }
+        ActivityController<MainActivity> c2 = launch("w1400dp-h876dp-xhdpi");
+        MainActivity b = c2.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(b);
+            b.onMini(); idle(1200);
+            assertTrue("Tab S10+ on its side: tablet UI beside the panel", b.np.isSide() && b.tabletUi() && b.dock.tablet);
+        } finally {
+            c2.pause().stop().destroy();
+        }
+    }
+
     /**
      * U1 6.3: a black 8dp band between the pages and the player's side panel, both round-cornered cards (two looks to
      * pick from, each in the dark and the light theme). The band drags to 40, 50 or 60% where both sides keep 320dp and
@@ -1445,8 +1508,14 @@ public class ScreenChangeTest {
         drawFrame(a);
         Dock d = a.dock;
         assertEquals(where + ": the row at the bottom", dockBottomY(a), d.pill.bottom, 1f);
-        assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
-                d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
+        if (a.tabletUi()) {
+            assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
+                    d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
+        } else {
+            // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, centred in it)
+            assertTrue(where + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + playerLeft(a) + ")",
+                    !d.tablet && d.circle.isEmpty() && d.pill.right <= playerLeft(a) - Ui.dpf(SplitRatio.BAND_DP) + 1);
+        }
         assertTrue(where + ": the music bar hidden", d.miniHidden);
     }
 

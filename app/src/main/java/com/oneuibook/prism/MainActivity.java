@@ -593,7 +593,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     /** Phone-sized window: the full-screen player. Tablet UI: the player opens as a panel on the right. */
-    @Override public void onMini() { if (tabletUi()) np.openSide(); else np.open(); }
+    @Override public void onMini() { if (tabletWindow()) np.openSide(); else np.open(); }
     @Override public void onMiniFull() { np.open(); }
 
     // ------------------------------------------------------------------ tablet sidebar
@@ -603,7 +603,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private float sideP;
     private android.animation.ValueAnimator sideAnim;
 
-    boolean tabletUi() { return Dock.tabletFor(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
+    /**
+     * The pages' screen kind (U1 6.2): the area beside the player's side panel decides, so a narrow area beside it is
+     * the phone UI (as on the cover screen); with the panel closed it is the window's.
+     */
+    boolean tabletUi() {
+        return ScreenClass.browseTablet(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH, playerInset);
+    }
+
+    /** The window's own kind: tablet-sized (the music bar opens the player beside the pages). */
+    boolean tabletWindow() { return Dock.tabletFor(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
 
     @Override public void onSidebar() {
         if (sideP > 0.5f) { closeSidebar(); return; }
@@ -749,6 +758,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     void setPlayerInset(int px) {
         syncSplit(px);
+        // (U1 6.2: the pages' own kind may change with the area the panel leaves them)
+        boolean wasTabletUi = tabletUi();
+        float[] headerWas = header != null && header.getWidth() > 0 ? header.snapshot() : null;
         boolean changed = px != playerInset;
         if (changed) {
             playerInset = px;
@@ -767,6 +779,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             dock.setPlayerInset(px);
             fitSidebarBesidePlayer();
         } finally { insetBatch--; }
+        if (tabletUi() != wasTabletUi && !resizing) {
+            // phone pages beside the panel (or tablet ones again): header and page insets as on a fold / unfold; the pages
+            // themselves are rebuilt once, below
+            fitHeader();
+            for (NavStack s : tabs) s.applyInsets();
+            if (searchPage != null) searchPage.applyInsets();
+            syncHeader();
+            if (headerWas != null) header.morphFrom(headerWas);
+            insetDirty = true;
+        }
         // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
         // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
