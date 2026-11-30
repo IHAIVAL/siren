@@ -90,7 +90,7 @@
   Fold(약 350dp)에서는 패널을 열면 폰 탭 막대·폰 머리글·폰 페이지, 닫으면 태블릿 UI와 사이드바가 돌아옵니다. 막대는
   접기·펴기 때처럼 모양을 바꾸며 옮겨 가고, 페이지는 한 번만 다시 배치합니다. 창 자체의 판정은 `tabletWindow()`.
 - 6.3: 탐색 영역과 패널 사이 8dp 검은 띠(`SplitBand.kt`)와 22dp 둥근 모서리. 후보 가(띠 쪽만 둥글게)·나(네 모서리 +
-  바깥 4dp)를 `SplitBand.style`로 두고 어두운·밝은 테마 그림을 뽑습니다(11절 대기 3, 고른 뒤 다른 쪽 삭제). 띠는
+  바깥 4dp) 중 사용자가 2026-11-30 **나**를 골라 가와 `SplitBand.style`을 지움. 띠는
   `SplitHandle.kt`로 끌어 40/50/60%에 붙고 창 너비별로 기억(`SplitRatio.kt`). 허용 지점이 하나면 손잡이 없음.
   `panelWidth`가 바뀌어 Fold 패널은 360 → 약 350dp, 1280dp 창은 560 → 약 509dp입니다.
 - 6.4: 전환 버튼은 `modeSide`만 오른쪽 위 확대 버튼 자리(`Icons.COLLAPSE`). `modeFull`, `modeInfo`, 강조 코드와
@@ -195,6 +195,7 @@
 | 3단계 배경 단언(`infoStage…`) | 단색 대신 오른쪽 절반 명암비, 가장자리는 배경과 비교. 짧은 창에서 카드가 표지 아래를 덮으면 그 위에서 확인 | 8.2 A, 6.5 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar`, `gPhoneHasTheNewLayoutAndGLook`, `bottomStripShowsWhereItPlaysFrom` | 707 패널 옆은 폰 탭 막대. 하단 바는 `queueBtn` 있고 `lyricsBtn` 없음 | 6.2, 4.6 |
 | `splitBandAndRatioBesideThePages` | 두 번째 끌기 거리를 옮겨진 패널 위치에서 계산(테스트 버그) | 6.3 |
+| `splitBandAndRatioBesideThePages` 띠 모양 반복 | 가·나 둘 → 고른 나만(그림 `u1_f_band_na_*`), 끌기 확인도 나로 | 6.3 |
 | 테스트 도우미 `noLyrics` | 앞 테스트가 캐시에 넣은 가사도 지움(정적 캐시가 테스트 사이에 남음) | 3.4 |
 | 실패 메시지 진단 추가 4곳(가사 없음, 반사 매끄러움, 띠, 뒤집기) | 단언은 그대로, 메시지만 | — |
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 위쪽 띠, `infoStageShowsTheWholeCover` 반사 | 매끄러움 검사 구간을 `reflectionIsSmooth`와 같게(띠는 배경 쪽 40%, 반사는 중간부터) | 4.2 |

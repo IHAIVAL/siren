@@ -657,13 +657,12 @@ public class ScreenChangeTest {
     @Test public void splitBandAndRatioBesideThePages() throws Exception {
         android.app.Application app = RuntimeEnvironment.getApplication();
         try {
-            for (int style : new int[]{SplitBand.STYLE_INNER, SplitBand.STYLE_FRAME}) {
+            {
                 for (String theme : new String[]{"dark", "light"}) {
                     MainActivity.prefs(app).edit().putString("theme", theme).remove("split_panel_823").commit();
-                    SplitBand.style = style;
                     ActivityController<MainActivity> c = launch("w823dp-h707dp-420dpi");
                     MainActivity a = c.get();
-                    String n = (style == SplitBand.STYLE_INNER ? "ga" : "na") + "_" + theme;
+                    String n = "na_" + theme;
                     try {
                         seedArt(LocalMusic.songs.get(0));
                         playFirstSong(a);
@@ -683,7 +682,7 @@ public class ScreenChangeTest {
                         assertTrue(n + ": the band is black (" + Integer.toHexString(px) + ")", (px & 0xFFFFFF) == 0);
                         f.recycle();
                         shot(a, "u1_f_band_" + n);
-                        if (style != SplitBand.STYLE_INNER || !"dark".equals(theme)) continue;
+                        if (!"dark".equals(theme)) continue;
 
                         // drag to 40% and 60%: only the band follows, both sides are laid out once on release
                         for (float want : new float[]{0.4f, 0.6f}) {
@@ -716,7 +715,6 @@ public class ScreenChangeTest {
                 }
             }
             MainActivity.prefs(app).edit().putString("theme", "system").commit();
-            SplitBand.style = SplitBand.STYLE_INNER;
             // one place only: no handle
             for (String[] q : new String[][]{{"w707dp-h823dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.4"}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
@@ -736,7 +734,6 @@ public class ScreenChangeTest {
             }
         } finally {
             MainActivity.prefs(app).edit().putString("theme", "system").commit();
-            SplitBand.style = SplitBand.STYLE_INNER;
         }
     }
 

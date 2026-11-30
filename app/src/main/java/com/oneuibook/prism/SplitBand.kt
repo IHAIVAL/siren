@@ -11,16 +11,11 @@ import android.view.View
  * U1 6.3: the black band between the pages and the player's side panel, drawn over both so they read as two cards with
  * round corners. Draws only (touches go through); [SplitHandle] takes the drag.
  *
- * Two looks for the user to pick from (U1 6.3, 11 대기 3); the one not picked is removed then:
- * [STYLE_INNER] (가) only the band, with round corners on its two sides; [STYLE_FRAME] (나) both cards round at all four
- * corners, with a thin black margin along the window's edges too.
+ * The user's pick (2026-11-30, 나): both cards round at all four corners, with a thin black margin along the window's
+ * edges too.
  */
 internal class SplitBand(context: Context) : View(context) {
     companion object {
-        const val STYLE_INNER = 0
-        const val STYLE_FRAME = 1
-        /** The look shown until the user picks (U1 6.3). */
-        @JvmField var style = STYLE_INNER
         const val RADIUS_DP = 22f
         const val FRAME_DP = 4f
     }
@@ -73,28 +68,20 @@ internal class SplitBand(context: Context) : View(context) {
         val x1 = leftPx + band
         paint.alpha = (255 * alphaK).toInt()
         c.drawRect(x0, 0f, x1, h, paint)
-        if (style == STYLE_FRAME) {
-            val m = Ui.dpf(FRAME_DP)
-            c.drawRect(0f, 0f, w, m, paint)
-            c.drawRect(0f, h - m, w, h, paint)
-            c.drawRect(0f, 0f, m, h, paint)
-            c.drawRect(w - m, 0f, w, h, paint)
-            // pages card [m, m, x0, h - m], player card [x1, m, w - m, h - m]
-            corner(c, m, m, 1f, 1f, r)
-            corner(c, m, h - m, 1f, -1f, r)
-            corner(c, x0, m, -1f, 1f, r)
-            corner(c, x0, h - m, -1f, -1f, r)
-            corner(c, x1, m, 1f, 1f, r)
-            corner(c, x1, h - m, 1f, -1f, r)
-            corner(c, w - m, m, -1f, 1f, r)
-            corner(c, w - m, h - m, -1f, -1f, r)
-        } else {
-            // only the corners beside the band
-            corner(c, x0, 0f, -1f, 1f, r)
-            corner(c, x0, h, -1f, -1f, r)
-            corner(c, x1, 0f, 1f, 1f, r)
-            corner(c, x1, h, 1f, -1f, r)
-        }
+        val m = Ui.dpf(FRAME_DP)
+        c.drawRect(0f, 0f, w, m, paint)
+        c.drawRect(0f, h - m, w, h, paint)
+        c.drawRect(0f, 0f, m, h, paint)
+        c.drawRect(w - m, 0f, w, h, paint)
+        // pages card [m, m, x0, h - m], player card [x1, m, w - m, h - m]
+        corner(c, m, m, 1f, 1f, r)
+        corner(c, m, h - m, 1f, -1f, r)
+        corner(c, x0, m, -1f, 1f, r)
+        corner(c, x0, h - m, -1f, -1f, r)
+        corner(c, x1, m, 1f, 1f, r)
+        corner(c, x1, h - m, 1f, -1f, r)
+        corner(c, w - m, m, -1f, 1f, r)
+        corner(c, w - m, h - m, -1f, -1f, r)
     }
 
     /** Fills the outside of a round corner at ([x], [y]) of a card that lies towards ([dx], [dy]). */
