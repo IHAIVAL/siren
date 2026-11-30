@@ -4331,7 +4331,10 @@ public class ScreenChangeTest {
                     if (!covered || r1 - r0 >= Ui.dp(12)) {
                         assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                         int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
-                        assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
+                        if (r[0] > 6 || r[1] > 4) shot(a, "u1_debug_stage_mirror_" + n);
+                        assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + "; rows " + r0 + ".." + r1
+                                + ", cover " + art + ", card " + card.getTop() + ".." + card.getBottom() + (card.isShown() ? "" : " hidden") + ", window " + H + ")",
+                                r[0] <= 6 && r[1] <= 4);
                     } else {
                         assertTrue(n + ": the card and its shadow reach the window's bottom (" + card.getBottom() + " of " + H + ")", card.getBottom() + Ui.dp(32) > H);
                     }
