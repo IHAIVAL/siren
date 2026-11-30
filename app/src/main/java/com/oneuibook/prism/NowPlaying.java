@@ -386,7 +386,7 @@ final class NowPlaying extends FrameLayout {
         panelHost.setAlpha(0f);
         panelHost.setVisibility(INVISIBLE);
         content.addView(panelHost);
-        // the cover's back (under every control: the grabber and the side panel's expand button stay on top of it)
+        // the cover's back (under every control: the side panel's expand button stays on top of it)
         flipTarget = new View(m);
         flipTarget.setContentDescription(m.getString(R.string.np_show_album));
         flipTarget.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -1765,7 +1765,7 @@ final class NowPlaying extends FrameLayout {
             exact(fromArt, Ui.dp(40), Ui.dp(40));
             exact(dots, Ui.dp(44), Ui.dp(20));
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
-            // (the back: over the status bar and the grabber, and in the side panel the expand button)
+            // (the back: over the status bar, and in the side panel the expand button)
             albumBack.setTopInset(Ui.statusInset + Ui.dp(NowPlaying.this.side ? 52 : 24));
             // (a short cover screen: the cover, and so the region, runs under the live lyric line; the album's list ends
             // above the line, which keeps its place and its tap)
@@ -1885,7 +1885,7 @@ final class NowPlaying extends FrameLayout {
             // (on the lyrics page they move down above the progress bar: applyMode)
             place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
-            // (from under the grabber: the lyrics' full-screen mode shows them up there too, applyChrome)
+            // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
             place(albumBack, 0, 0);
             place(flipTarget, 0, 0);
@@ -1947,7 +1947,6 @@ final class NowPlaying extends FrameLayout {
             place(modeSide, Ui.dp(14), my);
             place(modeFull, Ui.dp(14 + 44), my);
             place(modeInfo, Ui.dp(14 + 88), my);
-            // the grabber follows the cover
             // big title + artist centred under the cover (stage 2 only)
             place(title, (W - title.getMeasuredWidth()) / 2, (int) title2Y);
             place(artist, (W - artist.getMeasuredWidth()) / 2, (int) title2Y + Ui.dp(32));
