@@ -4788,6 +4788,19 @@ public class ScreenChangeTest {
                 assertTrue("top 4x: never above the status bar, never cropped " + slot, slot.top >= s - 0.5f
                         && Math.abs(slot.top - (s + band4)) <= 0.5f && Math.abs(slot.width() - slot.height()) <= 0.5f && !(boolean) field(a.np, "gutters"));
                 shot(a, "round2_reflection_top_4x");
+                // (round 2, user item L: a band of any size can put the cover's bottom edge between two pixels: no light
+                // line there where the cover meets its mirror)
+                android.graphics.RectF art4 = (android.graphics.RectF) field(a.np, "art");
+                android.graphics.Bitmap e = npFrame(a);
+                int yb = (int) Math.floor(art4.bottom);
+                int coverPx = e.getPixel(W / 2, yb - Ui.dp(3)), mirrorPx = e.getPixel(W / 2, yb + Ui.dp(3));
+                for (int yy = yb - 1; yy <= yb + 1; yy++) {
+                    int px = e.getPixel(W / 2, yy);
+                    assertTrue("top 4x: no line where the cover (bottom " + art4.bottom + ") meets its mirror (row " + yy + " "
+                            + Integer.toHexString(px) + " between " + Integer.toHexString(coverPx) + " and " + Integer.toHexString(mirrorPx) + ")",
+                            near(px, coverPx, 24) || near(px, mirrorPx, 24));
+                }
+                e.recycle();
 
                 // bottom 0: nothing mirrored under the cover (as with Never), the top band stays
                 slide(topS, 4, 8);

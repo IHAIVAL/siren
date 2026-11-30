@@ -953,13 +953,16 @@ final class NowPlaying extends FrameLayout {
 
     private void drawReflBitmap(Canvas c, Bitmap b, Bitmap seam, float seamH, float mirrorH, float alpha) {
         if (alpha <= 0.004f) return;
-        reflDst.set(art.left, art.bottom, art.right, art.bottom + mirrorH);
+        // (from the cover's last, half-covered row, as in stage 3: the seam's first row is that row's colour, so no light
+        // line shows where a cover edge between two pixels meets its mirror)
+        float t = (float) Math.floor(art.bottom);
+        reflDst.set(art.left, t, art.right, art.bottom + mirrorH);
         reflSrc.set(0, 0, b.getWidth(), b.getHeight());
         reflPaint.setAlpha((int) (255 * Ui.clamp(alpha, 0f, 1f)));
         c.drawBitmap(b, reflSrc, reflDst, reflPaint);
         if (seam != null) {
             float sh = Math.min(mirrorH, seamH * art.height());
-            seamDst.set(art.left, art.bottom, art.right, art.bottom + sh);
+            seamDst.set(art.left, t, art.right, art.bottom + sh);
             reflSrc.set(0, 0, seam.getWidth(), seam.getHeight());
             c.drawBitmap(seam, reflSrc, seamDst, reflPaint);
         }
