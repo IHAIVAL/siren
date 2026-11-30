@@ -448,6 +448,8 @@ final class NowPlaying extends FrameLayout {
                 content.requestLayout();
                 invalidate();
             }
+
+            @Override public void dragChanged(boolean on) {}
         });
         stageSplitter.setVisibility(GONE);
         content.addView(stageSplitter);
@@ -1284,7 +1286,7 @@ final class NowPlaying extends FrameLayout {
             dragY = 0;
             onTrack();
             onPlayer();
-            if (side) main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
+            if (side) main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
             requestLayout();
         }
         dock.setMiniHidden(true);
@@ -1327,8 +1329,23 @@ final class NowPlaying extends FrameLayout {
         return host != null && host.getWidth() > 0 && ScreenClass.tablet(host.getWidth(), host.getHeight());
     }
 
-    /** Width of the side panel: about half the window, wide enough for the one-column player. */
-    static int panelWidth(int W) { return Math.round(Ui.clamp(W * 0.5f, Ui.dpf(360), Ui.dpf(560))); }
+    /**
+     * Width of the side panel (U1 6.3): the share of the window, less the black band, that the user dragged it to (40, 50
+     * or 60%, where both sides stay at least 320dp and the panel at most 560dp; by default 50%, or the allowed one nearest).
+     */
+    static int panelWidth(int W) { return Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * SplitRatio.panelShare(W)); }
+
+    /** What the side panel takes from the pages: the panel and the band beside it. */
+    static int sideInset(int W) { return panelWidth(W) + Math.round(Ui.dpf(SplitRatio.BAND_DP)); }
+
+    /** U1 6.3: the band was dragged to another place: the panel and the pages beside it are laid out once, again. */
+    void sideRatioChanged() {
+        if (!side || getVisibility() != VISIBLE) return;
+        main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
+        requestLayout();
+        content.requestLayout();
+        invalidate();
+    }
 
     /** Side panel → the whole window, with cover and controls centred (or beside the open lyrics / queue). */
     void expand() {
@@ -1346,7 +1363,7 @@ final class NowPlaying extends FrameLayout {
     void collapse() {
         if (side || !isOpen() || !tabletWindow()) return;
         side = true;
-        main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
+        main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
         animateStage(0f);
         requestLayout();
     }
@@ -4223,7 +4240,7 @@ final class NowPlaying extends FrameLayout {
                 side = true;
                 sideOnWide = false;
             }
-            if (side) main.setPlayerInset(panelWidth(((View) getParent()).getWidth()));
+            if (side) main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
             finishStage();
             main.onPlayerProgress(openP * fullK);
         }

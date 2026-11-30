@@ -424,6 +424,97 @@ public class ScreenChangeTest {
     }
 
     /**
+     * U1 6.3: a black 8dp band between the pages and the player's side panel, both round-cornered cards (two looks to
+     * pick from, each in the dark and the light theme). The band drags to 40, 50 or 60% where both sides keep 320dp and
+     * the panel at most 560dp (all three on the Fold6 inner screen on its side), lays both sides out once on release and
+     * is remembered; a window that allows one place has no handle (the Fold6 inner screen upright: 50%, Tab S10+ on its
+     * side: 40%).
+     */
+    @Test public void splitBandAndRatioBesideThePages() throws Exception {
+        android.app.Application app = RuntimeEnvironment.getApplication();
+        try {
+            for (int style : new int[]{SplitBand.STYLE_INNER, SplitBand.STYLE_FRAME}) {
+                for (String theme : new String[]{"dark", "light"}) {
+                    MainActivity.prefs(app).edit().putString("theme", theme).remove("split_panel_823").commit();
+                    SplitBand.style = style;
+                    ActivityController<MainActivity> c = launch("w823dp-h707dp-420dpi");
+                    MainActivity a = c.get();
+                    String n = (style == SplitBand.STYLE_INNER ? "ga" : "na") + "_" + theme;
+                    try {
+                        seedArt(LocalMusic.songs.get(0));
+                        playFirstSong(a);
+                        a.onMini(); idle(1200);
+                        assertTrue(n + ": side panel", a.np.isOpen() && a.np.isSide());
+                        int W = a.root.getWidth(), band = Math.round(Ui.dpf(SplitRatio.BAND_DP));
+                        int pl = playerLeft(a);
+                        assertEquals(n + ": 50% of the window less the band by default", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - pl);
+                        assertTrue(n + ": the pages end at the band", rightEdgeInWindow(a.currentPage()) <= pl - band + 1);
+                        View h = a.splitter;
+                        assertTrue(n + ": the handle shows (three places here)", h.isShown());
+                        assertEquals(n + ": on the band", pl - band / 2f, h.getLeft() + h.getWidth() / 2f, 1.5f);
+                        android.graphics.Bitmap f = windowFrame(a);
+                        int[] loc = new int[2];
+                        a.root.getLocationInWindow(loc);
+                        int px = f.getPixel(loc[0] + pl - band / 2, loc[1] + a.root.getHeight() / 3);
+                        assertTrue(n + ": the band is black (" + Integer.toHexString(px) + ")", (px & 0xFFFFFF) == 0);
+                        f.recycle();
+                        shot(a, "u1_f_band_" + n);
+                        if (style != SplitBand.STYLE_INNER || !"dark".equals(theme)) continue;
+
+                        // drag to 40% and 60%: only the band follows, both sides are laid out once on release
+                        for (float want : new float[]{0.4f, 0.6f}) {
+                            float now = (W - pl) / (float) (W - band);
+                            Page page = a.currentPage();
+                            int pageW = page.getWidth();
+                            dragSplit(h, (now - want) * (W - band) + Ui.dpf(7) * Math.signum(now - want));
+                            int pl2 = playerLeft(a);
+                            assertEquals(n + ": panel at " + want, Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * want), W - pl2);
+                            assertTrue(n + ": " + want + ": pages beside it", rightEdgeInWindow(a.currentPage()) <= pl2 - band + 1);
+                            assertTrue(n + ": " + want + ": the page was laid out for its width", a.currentPage().getWidth() != pageW);
+                            assertEquals(n + ": " + want + ": the handle on the band", pl2 - band / 2f, h.getLeft() + h.getWidth() / 2f, 1.5f);
+                            assertTrue(n + ": " + want + ": both sides at least 320dp", W - pl2 >= Ui.dp(320) - 1 && pl2 - band >= Ui.dp(320) - 1);
+                            shot(a, "u1_f_band_" + Math.round(want * 100) + "_823");
+                        }
+                        assertEquals(n + ": remembered", 0.6f, MainActivity.prefs(a).getFloat("split_panel_823", -1f), 0.001f);
+                        a.np.close(); idle(900);
+                        assertTrue(n + ": closed: no band, no handle", !h.isShown() && a.splitBand.bandLeft() < 0);
+                        a.onMini(); idle(1200);
+                        assertEquals(n + ": opened again at 60%", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.6f), W - playerLeft(a));
+                        // the full window: no band
+                        a.np.expand(); idle(1200);
+                        assertTrue(n + ": full window: no band", !h.isShown() && a.splitBand.bandLeft() < 0);
+                        a.np.close(); idle(900);
+                    } finally {
+                        c.pause().stop().destroy();
+                    }
+                }
+            }
+            MainActivity.prefs(app).edit().putString("theme", "system").commit();
+            SplitBand.style = SplitBand.STYLE_INNER;
+            // one place only: no handle
+            for (String[] q : new String[][]{{"w707dp-h823dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.4"}}) {
+                ActivityController<MainActivity> c = launch(q[0]);
+                MainActivity a = c.get();
+                try {
+                    seedArt(LocalMusic.songs.get(0));
+                    playFirstSong(a);
+                    a.onMini(); idle(1200);
+                    int W = a.root.getWidth();
+                    assertEquals(q[0] + ": panel at " + q[1], Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * Float.parseFloat(q[1])), W - playerLeft(a));
+                    assertTrue(q[0] + ": no handle", !a.splitter.isShown());
+                    assertTrue(q[0] + ": the band", a.splitBand.bandLeft() > 0);
+                    shot(a, "u1_f_band_" + q[0].substring(1, q[0].indexOf('d')));
+                } finally {
+                    c.pause().stop().destroy();
+                }
+            }
+        } finally {
+            MainActivity.prefs(app).edit().putString("theme", "system").commit();
+            SplitBand.style = SplitBand.STYLE_INNER;
+        }
+    }
+
+    /**
      * U1 6.1 / 6.4 (Galaxy Z Fold6 inner screen): the music bar's full-screen button at its right end opens the player
      * full screen without the split; the rest of the bar still opens the split. The full window shows the line sung now
      * between the cover and the title, centred; tapping it opens the lyrics, the lit lyrics button closes them again.
@@ -495,7 +586,7 @@ public class ScreenChangeTest {
                 a.openSidebar(false); idle(500);
                 int W = a.root.getWidth();
                 int sideW = (int) Sidebar.widthFor(W);
-                boolean roomForBoth = W - sideW - NowPlaying.panelWidth(W) >= Ui.dpf(360);
+                boolean roomForBoth = W - sideW - NowPlaying.sideInset(W) >= Ui.dpf(360);
 
                 // stage 1: the music bar opens the side panel
                 a.onMini(); idle(1000);
@@ -504,7 +595,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": no pane", 0, panel(a));
                 int pl = playerLeft(a);
                 assertEquals(n + ": panel on the right, about half the window", W - NowPlaying.panelWidth(W), pl);
-                assertTrue(n + ": panel at least 360dp", W - pl >= Ui.dp(360) - 1);
+                assertTrue(n + ": panel at least 320dp (U1 6.3)", W - pl >= Ui.dp(320) - 1);
                 assertTrue(n + ": page not under the panel (" + rightEdgeInWindow(list) + " <= " + pl + ")", rightEdgeInWindow(list) <= pl);
                 assertBuiltForPageWidth(n + " beside the panel", list);
                 assertTrue(n + ": header not under the panel", rightEdgeInWindow(a.header) <= pl);

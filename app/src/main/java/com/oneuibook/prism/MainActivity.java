@@ -102,6 +102,31 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         np = new NowPlaying(this, dock);
         root.addView(np, match());
+        // (U1 6.3: the black band between the pages and the player's side panel, and the handle that drags it)
+        splitBand = new SplitBand(this);
+        root.addView(splitBand, match());
+        splitter = new SplitHandle(this, new SplitHandle.Owner() {
+            @Override public float clampX(float x) {
+                float[] st = SplitRatio.panelStops(root.getWidth() / Ui.density);
+                return Ui.clamp(x, bandCentre(st[st.length - 1]), bandCentre(st[0]));
+            }
+
+            @Override public void settle(float x) {
+                int W = root.getWidth();
+                float band = Ui.dpf(SplitRatio.BAND_DP);
+                float[] st = SplitRatio.panelStops(W / Ui.density);
+                SplitRatio.put("panel", W / Ui.density, SplitRatio.nearest(st, (W - band / 2f - x) / Math.max(1f, W - band)));
+                splitBand.invalidate();
+                np.sideRatioChanged();
+            }
+
+            @Override public void dragChanged(boolean on) { splitBand.invalidate(); }
+        });
+        splitter.setBandPx(Ui.dpf(SplitRatio.BAND_DP));
+        splitter.setGrip(true);
+        splitter.setVisibility(View.GONE);
+        splitBand.setHandle(splitter);
+        root.addView(splitter, new FrameLayout.LayoutParams(Ui.dp(24), ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
 
@@ -690,7 +715,40 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** The sidebar is still wanted but hidden while the side panel leaves too little room beside it. */
     private boolean sidebarParked;
 
+    /** U1 6.3: the band between the pages and the player's side panel, and its handle. */
+    SplitBand splitBand;
+    SplitHandle splitter;
+
+    /** Centre of the band where the player panel takes {@code share} of the window (less the band). */
+    private float bandCentre(float share) {
+        int W = root.getWidth();
+        float band = Ui.dpf(SplitRatio.BAND_DP);
+        return W - (W - band) * share - band / 2f;
+    }
+
+    /** The band (and, where there is more than one place for it, its handle) beside a side panel {@code px} wide. */
+    private void syncSplit(int px) {
+        int W = root.getWidth();
+        if (px <= 0 || W <= 0) {
+            splitBand.setBandLeft(-1f);
+            splitter.setVisibility(View.GONE);
+            return;
+        }
+        float band = Ui.dpf(SplitRatio.BAND_DP);
+        float left = W - px;
+        splitBand.setBandLeft(left);
+        boolean drag = SplitRatio.panelStops(W / Ui.density).length > 1;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
+        int ml = Math.round(left + band / 2f - lp.width / 2f);
+        if (lp.leftMargin != ml) { lp.leftMargin = ml; splitter.requestLayout(); }
+        splitter.setVisibility(drag ? View.VISIBLE : View.GONE);
+    }
+
+    /** Width the player's side panel and its band take from the right now (0: none). */
+    int playerInsetPx() { return playerInset; }
+
     void setPlayerInset(int px) {
+        syncSplit(px);
         boolean changed = px != playerInset;
         if (changed) {
             playerInset = px;

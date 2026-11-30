@@ -19,6 +19,8 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         fun clampX(x: Float): Float
         /** Let go with the boundary's centre at [x] (the parent's coordinates). */
         fun settle(x: Float)
+        /** A drag started (true) or ended. */
+        fun dragChanged(on: Boolean)
     }
 
     /** Draw the short grip (only where the boundary can be dragged). */
@@ -51,7 +53,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = e.rawX - downRawX
-                if (!dragging && Math.abs(dx) > slop) dragging = true
+                if (!dragging && Math.abs(dx) > slop) { dragging = true; owner.dragChanged(true) }
                 if (dragging) {
                     val c = left + width / 2f
                     translationX = owner.clampX(c + dx) - c
@@ -65,6 +67,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                     val at = left + width / 2f + translationX
                     translationX = 0f
                     invalidate()
+                    owner.dragChanged(false)
                     if (e.actionMasked == MotionEvent.ACTION_UP) owner.settle(at)
                 }
                 return true
