@@ -199,9 +199,9 @@
 | 테스트 도우미 `noLyrics` | 앞 테스트가 캐시에 넣은 가사도 지움(정적 캐시가 테스트 사이에 남음) | 3.4 |
 | 실패 메시지 진단 추가 4곳(가사 없음, 반사 매끄러움, 띠, 뒤집기) | 단언은 그대로, 메시지만 | — |
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 위쪽 띠, `infoStageShowsTheWholeCover` 반사 | 매끄러움 검사 구간을 `reflectionIsSmooth`와 같게(띠는 배경 쪽 40%, 반사는 중간부터) | 4.2 |
-| `coverFlipsToTheAlbum` 길게 누르기 | 10ms씩 기다려 뒤집히는 도중을 잡음 | 4.5 |
-| `reflectionIsSmooth` 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
-| `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 아래에서 확인 | 6.5 |
+| `coverFlipsToTheAlbum` 길게 누르기 | 10ms씩 기다림. 애니메이터가 누르는 동안 끝나 버리는 환경(Windows Robolectric)에서는 중간 단계를 `setCurrentFraction`으로 재현 | 4.5 |
+| `reflectionIsSmooth`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 반사 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
+| `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |
 
 ## M3 작업 현황 (2026-11-29~)
 

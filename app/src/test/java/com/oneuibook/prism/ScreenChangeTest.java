@@ -3290,13 +3290,12 @@ public class ScreenChangeTest {
                 }
                 // (round 2, user item D) under the cover its reflection: the cover's blue bottom, mirrored, 24dp down
                 // (U1 6.5: below the card with the controls where it lies there, as in infoStageShowsTheWholeCover)
-                int reflY = (int) art.bottom + Ui.dp(24);
-                if (card.isShown() && cardBox.contains(W / 4f, reflY)) reflY = (int) cardBox.bottom + Ui.dp(4);
-                if (reflY < H - 1) {
-                    int refl = f1.getPixel(W / 4, reflY);
-                    assertTrue(n + ": the cover's reflection under it at y " + reflY + " (" + Integer.toHexString(refl) + ", card "
-                            + (card.isShown() ? cardBox.toString() : "hidden") + ")", blueish(refl));
-                }
+                // (beside it, still short of the fade at the half's right edge, where it lies there)
+                int reflY = (int) art.bottom + Ui.dp(24), reflX = W / 4;
+                if (card.isShown() && cardBox.contains(reflX, reflY)) reflX = (int) cardBox.right + Ui.dp(16);
+                int refl = f1.getPixel(reflX, reflY);
+                assertTrue(n + ": the cover's reflection under it at " + reflX + "," + reflY + " (" + Integer.toHexString(refl) + ", card "
+                        + (card.isShown() ? cardBox.toString() : "hidden") + ")", blueish(refl));
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
                 assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
@@ -4310,7 +4309,11 @@ public class ScreenChangeTest {
                     // window's bottom, as reflectionIsSmooth looks from half way down)
                     int r0 = Math.max((int) Math.ceil(art.bottom) + Ui.dp(16), Math.round(art.bottom + (H - art.bottom) * 0.5f));
                     int r1 = Math.min(H, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
-                    if (card.getTop() < r1 && card.getBottom() > r0) r0 = card.getBottom() + Ui.dp(4);
+                    if (card.getTop() < r1 && card.getBottom() > r0) {
+                        // (the card lies over that part: above it where there is room, else below it)
+                        if (card.getTop() - Ui.dp(4) - r0 >= Ui.dp(16)) r1 = card.getTop() - Ui.dp(4);
+                        else r0 = card.getBottom() + Ui.dp(4);
+                    }
                     assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(16));
                     int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
                     assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + ")", r[0] <= 6 && r[1] <= 4);
@@ -4689,13 +4692,15 @@ public class ScreenChangeTest {
                 android.animation.ValueAnimator anim = (android.animation.ValueAnimator) field(a.np, "flipAnim");
                 java.lang.reflect.Method hit = NowPlaying.class.getDeclaredMethod("flipHit", float.class, float.class);
                 hit.setAccessible(true);
+                // (where the animator ran to its end within the hold, the turn is set back by hand below)
+                boolean live = anim != null && anim.isRunning();
                 assertTrue(n + ": a long press there turns the cover (at y " + ty + ", in the region " + hit.invoke(a.np, pl + W / 2f, ty)
                                 + ", flipTo " + field(a.np, "flipTo") + ", flipK " + flipK(a) + ", mode " + field(a.np, "mode")
                                 + ", panel " + panel(a) + ", swipeX " + field(a.np, "swipeX") + ", dragging " + field(a.np, "dragging")
                                 + ", paging " + field(a.np, "paging") + ", openP " + field(a.np, "openP") + ")",
-                        anim != null && anim.isRunning());
+                        anim != null && (float) field(a.np, "flipTo") == 1f && (live || flipK(a) == 1f));
                 // half way: the front still turning away (the back not shown yet), then the back turning in
-                anim.pause();
+                if (live) anim.pause();
                 anim.setCurrentFraction(0.25f);
                 float k = flipK(a);
                 assertTrue(n + ": front half (" + k + ")", k > 0.05f && k < 0.5f);
@@ -4713,7 +4718,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": the back turns in", View.VISIBLE, back.getVisibility());
                 assertEquals(n + ": from edge-on to flat", (k - 1f) * 180f, back.getRotationY(), 0.5f);
                 assertTrue(n + ": seen from the camera distance of the front (" + back.getCameraDistance() + ")", back.getCameraDistance() > W * 2f);
-                anim.resume();
+                if (live) anim.resume(); else anim.setCurrentFraction(1f);
                 idleUntil(now() + 700);
                 assertEquals(n + ": turned over", 1f, flipK(a), 0.001f);
                 assertEquals(n + ": the album side", View.VISIBLE, back.getVisibility());
@@ -6958,15 +6963,16 @@ public class ScreenChangeTest {
                     assertTrue(n + ": gutter: no visible steps (" + gut[0] + "/255)", gut[0] <= 6);
                     assertTrue(n + ": gutter: no blocks (second difference " + gut[1] + ")", gut[1] <= 4);
                 }
-                // the mirror under the cover, down to the page dots' row
-                int my0 = (int) Math.ceil(art.bottom) + Ui.dp(16), my1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4);
+                // the mirror under the cover, down to the page dots' row (U1 4.2, the user's pick 2026-11-30: sharp at the
+                // cover's edge on purpose, looked at from three quarters of the way down, as in reflectionIsSmooth)
+                int my1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), my0 = (int) Math.ceil(art.bottom) + Math.round((my1 - art.bottom) * 0.75f);
                 // (with gutters: under the cover between its sides, which melt out over the backdrop; there two dithered
                 // layers meet and the noise alone reaches second differences of 5/255, so the sides and gutters are held to
                 // 6/255 both ways: blocks of a small picture scaled up kink by more)
                 float fw = gutters ? art.width() * 0.14f : 0f;
                 int mx0 = gutters ? (int) (art.left + fw) : X0, mx1 = gutters ? (int) (art.right - fw) : X0 + W;
                 int[] mirror = roughness(f, mx0, my0, mx1, my1);
-                assertTrue(n + ": a mirror region to look at (" + my0 + ".." + my1 + ")", my1 - my0 > Ui.dp(24));
+                assertTrue(n + ": a mirror region to look at (" + my0 + ".." + my1 + ")", my1 - my0 > Ui.dp(12));
                 assertTrue(n + ": mirror: no visible steps (largest neighbour step " + mirror[0] + "/255)", mirror[0] <= 6);
                 assertTrue(n + ": mirror: no blocks (largest second difference " + mirror[1] + ")", mirror[1] <= 4);
                 if (gutters) {
