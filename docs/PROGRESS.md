@@ -21,12 +21,56 @@
 
 | 배치 | 상태 |
 | --- | --- |
-| L1-A | 진행 전 |
-| L1-B | 진행 전 |
-| L1-C | 진행 전 |
-| L1-D | 진행 전 |
-| L1-E | 진행 전 (E2 ML Kit은 사용자 승인 대기) |
+| L1-A | 완료(클라우드, 아래 "테스트") |
+| L1-B | 완료(화면 없이 동작만) |
+| L1-C | 완료(지어낸 응답으로만 확인, 실제 응답 미확인) |
+| L1-D | 완료(계산과 저장만) |
+| L1-E | E1 완료. E2(ML Kit)는 사용자 승인 대기(지시서 6절 대기 1) |
 | L1-F~J | U1 병합 대기 |
+
+### 테스트 (2026-11-30, 클라우드 기본 환경)
+
+- 새 테스트 `LyricsL1Test.kt` 35개 모두 통과. 클라우드 기본 환경에서 Robolectric을 직접 돌렸습니다(Google Maven이 막혀 `androidx.test:monitor` 대신 손으로 만든 대체 클래스를 썼고, 앱 리소스 병합이 없음). 이 방식은 저장소에 넣지 않았습니다.
+- 정식 확인(`testDebugUnitTest` 전체)은 PC에서 해야 합니다. 아직 돌리지 않았습니다.
+- 테스트는 모두 가짜 통로(`LyricsNet.transport`)와 지어낸 가사·응답만 씁니다.
+
+### 한 일
+
+- **L1-A1** `LyricsNet.kt`: 가사 요청이 모두 이곳을 지납니다(`Lyrics.getTextWithHeader()`가 위임). 연결 설정은 그대로(연결 4.5초, User-Agent, 200 외 null, 리디렉션 따름).
+  스레드별로 "응답 받은 수/연결 실패 수"를 셉니다. 실패 예외는 URL 없이 다시 던집니다(키가 URL에 들어가므로).
+- **L1-A2** `netEaseLyrics()`, `qqLyrics()`, `kugouLyrics()`를 동작 변경 없이 떼어 냄(별도 커밋).
+- **L1-A3** `LyricsSearch.netEaseSongs()`: `api/search/get/web` → `result`가 객체가 아니거나 `songs`가 없으면 `api/cloudsearch/pc` 한 번. `duration`/`dt`, `artists`/`ar` 둘 다 읽음.
+  첫 요청이 응답 없이 실패하면 두 번째를 부르지 않습니다(실패 요청 반복 금지). 디버그 빌드에서만 `SirenLyrics` 태그로 어느 주소였는지 한 줄(검색어·가사 없음).
+- **L1-A4** 조회가 결과 없이 끝났고 응답이 하나도 없이 연결 실패만 있었으면 `MISSING`에 넣지 않고 `Lyrics.lastFailed(id)`가 참. 응답이 하나라도 있으면 지금처럼 10분 "없음".
+- **L1-B1** `Result`에 `loose`, `pinned`, `srcDurationMs`, `copyright`, `trackingUrl`(디스크 키 `lz`, `pn`, `sd`, `cr`, `tk`, 값이 있을 때만 씀). 폴더 이름은 그대로 `lyrics_v7`, 예전 파일 읽힘.
+  직렬화를 `Lyrics.toJson()`/`fromJson()`으로 모아 고른 가사 파일도 같은 형식을 씁니다.
+- **L1-B2·B3** `LyricsSearch.searchNow()`/`search()`: LRCLIB, NetEase, QQ, Kugou, Musixmatch(키가 있을 때) 중 켜진 곳을 동시에(각 6초) 부르고 B3 점수로 정렬. 후보 클래스는 `LyricsCandidate`. `load()`가 후보 하나의 가사를 받아 `srcDurationMs`를 채웁니다.
+- **L1-B4** `LyricsSearch.baseTitle()`, `isInstrumentalTitle()`, `loose()`. 설정 키 `lyr_loose`(기본 켬). 조회 흐름 연결은 L1-F.
+- **L1-B5** `LyricsPin.kt`: `files/lyrics_pin/`에 저장. 읽기·쓰기·"표시 안 함"·지우기·있는지·개수·모두 지우기. 캐시 비우기 뒤에도 남는 것을 테스트로 고정.
+- **L1-B6** `resolve()`가 디스크 캐시 다음에 고른 가사를 봄("표시 안 함"이면 제공처를 부르지 않고 null). `Lyrics.forget(ctx, id)` 추가.
+- **L1-C** `Musixmatch.kt`로 옮김. ISRC(`Player.Track.isrc`, 없으면 스포티파이 곡만 `/tracks/<id>` 한 번, 앱 실행 동안 기억)로 `track_isrc` 호출, 404면 제목·가수로 한 번 더.
+  상태 코드 401(키 오류, 키가 바뀔 때까지 중지)·402(6시간 중지)·자막 401/403+가사 200(싱크 권한 없음 7일)·404 구분, `mxm_state`에 키 SHA-256 앞 8자리와 함께 저장.
+  곡당 최대 4번, 싱크 권한 없음을 안 뒤 최대 2번(보통 1번). `lyrics_copyright`→`copyright`, `pixel_tracking_url`→`trackingUrl`(http→https).
+  후보(`track.search`)와 후보 가사(`track.subtitle.get`/`track.lyrics.get`), 키 확인(`checkNow`, 최대 2번). 무료 키 안내 줄 제거와 "Musixmatch (일부)" 표시는 그대로.
+- **L1-D** `LyricsSync.kt`: 미세 조정(±60초로 넓힘, `Lyrics.setSyncOffsetMs()` 주석의 부호 설명 고침), 속도, 기준점(16개), 지문, 그대로 쓰기, 되돌리기(메모리, 50단계), 초기화, 조정됨 판정, 요약 문자열, 조정한 곡 수·모두 초기화.
+  매 프레임 호출되는 `lyricsPos()`는 곡별 상태를 메모리에 두고 가사가 바뀔 때만 지문을 만듭니다. D6 표 전부를 테스트로 넣음.
+- **L1-E1** `LocalTranslate.kt`(`LocalTranslator` 인터페이스, 줄 언어 판정, 언어별 묶음 번역). `LyricsTranslate`의 "기기 내" 엔진만 이 경로를 씀. DeepL·Google·Papago는 그대로.
+
+### 지시서와 다르게 한 것 / 결정
+
+1. **클래스 공개 범위**: Kotlin은 Java의 패키지 범위 타입을 공개 함수의 매개변수로 받을 수 없어서 `Lyrics`, `Lyrics.Result`, `Player`, `Player.Track`을 `public`으로 넓혔습니다(이름은 그대로, 별도 커밋). 0.2절 표의 "`Player.java`(필드 1개)"보다 한 줄 더 고친 셈입니다.
+2. **`Lyrics.forget()`**이 세대 번호를 올립니다. 그때 진행 중이던 다른 곡의 조회도 버리고 다시 합니다(고르기 직전에 돌던 조회가 고른 가사를 덮어쓰지 않게).
+3. **번역 요청**(DeepL·Google·Papago의 POST)은 `LyricsNet`을 지나지 않습니다. A1의 "가사에 관한 요청"을 가사 조회 요청으로 읽었습니다.
+4. **NetEase 검색 결과**에서 `id`가 없는 항목은 목록에서 빠지므로, 순서 가산점(`i * 150`)의 순번이 그만큼 당겨집니다. 실제 응답에서는 생기지 않는 경우로 봅니다.
+5. **Kugou 후보**: 제목·가수를 `song`·`singer` 필드에서 읽고 제목이 없는 후보는 뺍니다. 클라우드에서는 Kugou·NetEase·QQ·LRCLIB·Musixmatch 모두 접속이 막혀 **실제 응답을 확인하지 못했습니다**(PC 확인 필요).
+6. **Musixmatch 키 확인**에서 재생 중인 곡이 없으면 `track.search`의 검색어로 "love"를 씁니다.
+7. **요약 문자열**의 단위 낱말("초", "기준점")은 부르는 쪽이 넘깁니다. 문자열 파일은 1단계에서 고치지 않으므로 L1-J에서 세 언어로 넣습니다.
+
+### 실제 응답으로 확인하지 못한 것 (PC나 실기기에서 확인)
+
+- NetEase 검색이 앱에서 어느 모양으로 오는지(실기기 체크리스트 2, `adb logcat -s SirenLyrics`).
+- Kugou 검색 응답의 제목·가수 필드 이름.
+- Musixmatch 전체(상태 코드, `lyrics_copyright`, `pixel_tracking_url`, `track_list`, `has_subtitles`). 사용자 키가 없어 지어낸 응답으로만 테스트.
 
 ## M3 작업 현황 (2026-11-29~)
 
