@@ -104,7 +104,7 @@
     <string name="theme_dark">Dark</string>
     <string name="set_effects">Effects</string>
     <string name="glass_effect">Glass effect</string>
-    <string name="glass_note">Refraction and lens effects need Android 13 or later. Turn this off to use a plain frosted look.</string>
+    <string name="glass_note">Blurs the page behind the tab bar, the header and menus. Turn this off to use a plain frosted fill.</string>
     <string name="set_home_sections">Home sections</string>
     <string name="devices">Spotify Connect devices</string>
     <string name="no_devices">No devices found. Open Spotify on a device first.</string>

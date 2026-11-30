@@ -104,7 +104,7 @@
     <string name="theme_dark">ダーク</string>
     <string name="set_effects">エフェクト</string>
     <string name="glass_effect">グラス効果</string>
-    <string name="glass_note">屈折・レンズ効果はAndroid 13以降で動作します。オフにするとシンプルな半透明表示になります。</string>
+    <string name="glass_note">タブバー・ヘッダー・メニューの後ろの画面をぼかして映します。オフにするとシンプルな半透明の塗りになります。</string>
     <string name="set_home_sections">ホームのセクション</string>
     <string name="devices">Spotify Connectデバイス</string>
     <string name="no_devices">デバイスが見つかりません。先にデバイスでSpotifyを開いてください。</string>

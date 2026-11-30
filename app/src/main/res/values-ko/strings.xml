@@ -104,7 +104,7 @@
     <string name="theme_dark">다크</string>
     <string name="set_effects">효과</string>
     <string name="glass_effect">글래스 효과</string>
-    <string name="glass_note">굴절·렌즈 효과는 Android 13 이상에서 동작해요. 끄면 단순한 반투명 효과를 사용해요.</string>
+    <string name="glass_note">탭바·머리줄·메뉴 뒤의 화면을 흐리게 비춰요. 끄면 단순한 반투명 채우기를 사용해요.</string>
     <string name="set_home_sections">홈 섹션</string>
     <string name="devices">Spotify Connect 기기</string>
     <string name="no_devices">기기를 찾지 못했어요. 먼저 기기에서 Spotify를 열어 주세요.</string>

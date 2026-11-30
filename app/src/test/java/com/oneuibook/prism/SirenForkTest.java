@@ -280,4 +280,18 @@ public class SirenForkTest {
     @Test public void redirectUriUsesSirenScheme() {
         assertEquals("sirenmusic://callback", Spotify.REDIRECT);
     }
+    /**
+     * Round 2 review (style): the Glass effect note no longer speaks of refraction, a lens or an Android version (the A
+     * style's AGSL refraction is gone; the frosted blur works on every supported version). Three languages.
+     */
+    @Test public void glassNoteDescribesTheFrostedGlass() {
+        String[][] gone = {{"", "Refraction", "lens", "13"}, {"ko", "굴절", "렌즈", "13"}, {"ja", "屈折", "レンズ", "13"}};
+        for (String[] g : gone) {
+            RuntimeEnvironment.setQualifiers(g[0].isEmpty() ? "en" : g[0]);
+            String note = RuntimeEnvironment.getApplication().getString(R.string.glass_note);
+            for (int i = 1; i < g.length; i++)
+                assertTrue((g[0].isEmpty() ? "en" : g[0]) + ": the glass note has no '" + g[i] + "' (" + note + ")", !note.contains(g[i]));
+            assertTrue("a note is there", note.length() > 10);
+        }
+    }
 }
