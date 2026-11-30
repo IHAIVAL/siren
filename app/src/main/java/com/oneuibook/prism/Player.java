@@ -28,6 +28,8 @@ public final class Player {
         long albumId = -1;
         /** Songs on the album, from the Web API's album.total_tracks (0 = unknown). */
         int albumTotal;
+        /** L1-C2: the recording's ISRC from the Web API's external_ids (null = not given). */
+        String isrc;
 
         static Track from(JSONObject t) {
             if (t == null) return null;
@@ -46,6 +48,9 @@ public final class Player {
             r.art = Spotify.image(al != null ? al : t, 600);
             r.artSmall = Spotify.image(al != null ? al : t, 120);
             r.duration = t.optLong("duration_ms", 0);
+            JSONObject ext = t.optJSONObject("external_ids");
+            String isrc = ext == null ? "" : ext.optString("isrc", "").trim();
+            r.isrc = isrc.isEmpty() ? null : isrc;
             return r;
         }
     }
