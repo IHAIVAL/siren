@@ -951,7 +951,7 @@ final class NowPlaying extends FrameLayout {
      * How much sooner the blur deepens on a large screen (the side panel beside the pages, the lyrics/queue screen's half),
      * where the mirror is looked at beside other content rather than as the whole screen.
      */
-    static final float SIDE_BLUR_SPEED = 1.6f;
+    static final float SIDE_BLUR_SPEED = 2f;
 
     /** Where {@link #growth} reaches {@code g} (share of the way). */
     static float growthShare(float g) {
