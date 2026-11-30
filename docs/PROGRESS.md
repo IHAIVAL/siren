@@ -321,6 +321,44 @@ Cider의 코드·아이콘·이미지는 쓰지 않고 Siren의 `Icons`·`Glass`
 - [ ] 일시정지해도 폰 표지가 꽉 찬 채인지, ③ 707dp에서 표지 오른쪽 끝 세로 선이 없는지
 - [ ] Spotify 플레이리스트·앨범·검색 결과에서 틀었을 때 "재생 중" 이름과 곡 수
 
+#### 2차 A: A 스타일 삭제, G 폰 플레이어를 꽉 찬 배치로 (2026-11-30)
+
+사용자 결정: "A 스타일 (글래스)" 삭제, G 스타일만. 커밋 3개(각각 전체 테스트 통과):
+- `574fcff` G 폰 플레이어가 꽉 찬 배치(`fullBleed`)를 씀. G 모양 유지: 물결 진행 막대(막대와 그 위가 16dp 위로), 하트, 제목 줄 오른쪽에
+  AOD(달)·하트·…(기기 음악은 하트 없이 AOD가 그 자리), 이전/재생/다음 둥근 배경(56/68dp, 짧은 표지 화면 52/64dp), 아래 막대의 가사 강조.
+  꽉 찬 폰 표지는 일시정지에도 줄지 않아 "일시정지 시 축소"는 이제 가로 폰과 ②·③에만 적용. 셔플·반복은 대기열 칸, 볼륨은 하드웨어 키.
+  옆 패널은 아직 이전 G 배치(2차 BCG에서 바꿈).
+- `0f013b1` G만: `Ui.gStyle`은 항상 참, 저장된 `player_style=prism`은 읽지 않음(이전 없음). 설정 > 화면의 스타일 선택·설명, 설정 > 인터페이스의
+  "탭바 항상 펼치기"(A 폰 독 전용) 삭제, 문자열 `player_style`·`player_style_prism`·`player_style_oneui`·`style_note`·`keep_expanded` 세 언어에서 삭제.
+  새 테스트 `storedPrismStyleIsIgnored`(영·한·일, 폴드6 접은 화면): 옛 코드에서 "en: G style app-wide"로 실패 확인.
+- `55ebff8` G 접기(동작 변화 없음): `Ui.gStyle ? g : a`를 g로 접고 필드 삭제, NowPlaying `oneui`와 A 분기 삭제.
+  A 전용 삭제: 독 렌즈와 A 폰 막대(접기는 항상 0, `setCollapsed`·`isCollapsed`는 유지), 스위치·슬라이더 유리 손잡이, 헤더 유리 뒤로 버튼,
+  메뉴의 헤더 알약 물방울 변형, AGSL 굴절 셰이더(G에서는 쓰지 않았음. `Glass.shadersOk`는 하드웨어 유리 경로 조건으로 남김).
+
+**보고: `Ui.gStyle`은 앱 전체 설정이었음**(색, 모서리, 누름 동작, 페이지 전환, 메뉴, 설정 줄, 사이드바, AOD, 폰 독). 기본값 A를 쓰던 사람은 앱 전체가
+G로 바뀜(접히지 않는 하나로 된 폰 독 포함). 사용자는 이미 G라 플레이어 밖은 그대로.
+
+지시서와 다르게 한 것:
+- 물결 위치: 지시서 식(`seekY - h/2 + 10dp`)이면 시간·출력 줄이 재생 버튼과 겹쳐서, G에서는 막대와 위 칸을 16dp 올리고 물결 선이 시간 줄 7dp 위에 오게 함.
+- A1의 하트 변경: A1에서는 A 꽉 찬 배치의 별을 남김(테스트가 A2에서 하트로 바뀜). A2부터 하트만.
+- `shufInPill`은 그대로(`!o && !wide`, G에서는 거짓). A3에서 삭제.
+- 독 `drawTabs`의 접는 분기는 태블릿 검색 중에도 쓰여서 남김.
+- `assertBuiltForPageWidth`: G에서 앨범 페이지 제목이 최상위 모양(34sp 상한)으로 만들어짐(뒤로 표시가 생성자 뒤에 정해져서). 원래 G 동작이라 테스트가 상한을 여백으로 판단. 앱 쪽은 고치지 않음(제안).
+
+바꾼·지운 테스트(사용자가 A 삭제·G 폰 배치를 정함): `ScreenChangeTest` pausedPhoneCoverStaysEdgeToEdge(G도 꽉 찬 채), phoneOutputNameIsAPlainLabel(G도 글자만),
+otherStylesAndLayoutsKeepTheirPlayer(G 폰 블록 반대로, 가사 화면 스타일 전환 블록 삭제), tabHighlightFollowsTheTabWhileTheDockIsFolded(G 독은 접히지 않음, 접힌 알약 선택 검사 삭제),
+가로 폰 One UI 두 번째 회차 삭제, 스타일 반복 테스트는 G만, `shotOneUi`와 `_oneui` 스크린샷 삭제, assertBleedLayout(둥근 배경 그려짐·하트·물결·AOD/하트/… 순서),
+foldUnfoldKeepsStackScrollAndPlayer(가로 G에서 칸이 열리면 출력 칩이 비켜서 칩 글자로 확인), assertLandscapeFits(G 목록 고정).
+`PrismUiTest` A 스타일 배지·유리 알약 블록과 `78_player_a_style_badge` 삭제, 16:10 A 4버튼 알약 → 아래 막대 폭, A 셔플 잘림 검사 삭제, G 셔플 잘림 → 이전/재생/다음·AOD·하트·…,
+G 배지·칩 위치 → 서로 겹치지 않음, 99a에 AOD 추가, `shaderCompiles` 삭제(A 전용 셰이더). `SirenForkTest` 화면 페이지 확인 문자열 `player_style` → `set_theme`.
+
+스크린샷: `round2_g_phone_bleed`, `round2_g_phone_stored_prism`, `round2_settings_appearance_en/_ko/_ja`.
+테스트: `PrismUiTest` 16, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 45 — **72개 모두 통과**.
+
+[실기기] 2차 A:
+- [ ] 접은 화면 G 플레이어: 표지가 위까지 꽉 차고 물결·하트·달·…·둥근 버튼, 가사 화면으로 넘길 때 달·하트·…가 함께 움직이는지
+- [ ] 설정 > 화면에 스타일 선택이 없고 앱 전체가 G 모양인지(이전에 A였던 기기에서도)
+
 ## M1 작업 현황 (2026-11-29)
 
 | # | 작업 | 상태 |
