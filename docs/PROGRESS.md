@@ -25,12 +25,12 @@
 | L1-B | 완료(화면 없이 동작만) |
 | L1-C | 완료(지어낸 응답으로만 확인, 실제 응답 미확인) |
 | L1-D | 완료(계산과 저장만) |
-| L1-E | E1 완료. E2(ML Kit)는 사용자 승인 대기(지시서 6절 대기 1) |
+| L1-E | 완료(E2는 화면 없이 동작만. APK 크기·`assembleRelease`는 PC 확인 대기) |
 | L1-F~J | U1 병합 대기 |
 
 ### 테스트 (2026-11-30, 클라우드 기본 환경)
 
-- 새 테스트 `LyricsL1Test.kt` 35개 모두 통과. 클라우드 기본 환경에서 Robolectric을 직접 돌렸습니다(Google Maven이 막혀 `androidx.test:monitor` 대신 손으로 만든 대체 클래스를 썼고, 앱 리소스 병합이 없음). 이 방식은 저장소에 넣지 않았습니다.
+- 새 테스트 `LyricsL1Test.kt` 39개 모두 통과(E2 4개 포함). 클라우드 기본 환경에서 Robolectric을 직접 돌렸습니다(Google Maven이 막혀 `androidx.test:monitor` 대신 손으로 만든 대체 클래스를 썼고, 앱 리소스 병합이 없음). 이 방식은 저장소에 넣지 않았습니다.
 - 정식 확인(`testDebugUnitTest` 전체)은 PC에서 해야 합니다. 아직 돌리지 않았습니다.
 - 테스트는 모두 가짜 통로(`LyricsNet.transport`)와 지어낸 가사·응답만 씁니다.
 
@@ -55,6 +55,7 @@
 - **L1-D** `LyricsSync.kt`: 미세 조정(±60초로 넓힘, `Lyrics.setSyncOffsetMs()` 주석의 부호 설명 고침), 속도, 기준점(16개), 지문, 그대로 쓰기, 되돌리기(메모리, 50단계), 초기화, 조정됨 판정, 요약 문자열, 조정한 곡 수·모두 초기화.
   매 프레임 호출되는 `lyricsPos()`는 곡별 상태를 메모리에 두고 가사가 바뀔 때만 지문을 만듭니다. D6 표 전부를 테스트로 넣음.
 - **L1-E1** `LocalTranslate.kt`(`LocalTranslator` 인터페이스, 줄 언어 판정, 언어별 묶음 번역). `LyricsTranslate`의 "기기 내" 엔진만 이 경로를 씀. DeepL·Google·Papago는 그대로.
+- **L1-E2** `com.google.mlkit:translate:17.0.3`(릴리스 노트의 최신, minSdk 23) 추가(별도 커밋). `LyricsMlKit.kt`: 받은 모델 목록, 사용자 동작으로만 받기(설정 `mlkit_wifi_only`, 기본 Wi-Fi만), 지우기, 번역기. 묶음의 언어나 목표 언어의 모델이 없으면 그 묶음은 번역하지 않고 아무것도 받지 않습니다. 엔진 값 `mlkit`은 `LyricsTranslate`에 있지만 `ENGINES` 목록에는 L1-I(설정 화면, 모델 관리)에서 넣습니다. 실제 ML Kit는 Robolectric에서 돌지 않아 `LyricsMlKit.backend`를 가짜로 바꿔 테스트.
 
 ### 지시서와 다르게 한 것 / 결정
 
@@ -65,10 +66,12 @@
 5. **Kugou 후보**: 제목·가수를 `song`·`singer` 필드에서 읽고 제목이 없는 후보는 뺍니다. 클라우드에서는 Kugou·NetEase·QQ·LRCLIB·Musixmatch 모두 접속이 막혀 **실제 응답을 확인하지 못했습니다**(PC 확인 필요).
 6. **Musixmatch 키 확인**에서 재생 중인 곡이 없으면 `track.search`의 검색어로 "love"를 씁니다.
 7. **요약 문자열**의 단위 낱말("초", "기준점")은 부르는 쪽이 넘깁니다. 문자열 파일은 1단계에서 고치지 않으므로 L1-J에서 세 언어로 넣습니다.
+8. **ML Kit 출처 표기(L1-I에서 지킬 것)**: ML Kit 번역 지침(developers.google.com/ml-kit/language/translation/translation-terms)이 Cloud Translation 표기 요건(cloud.google.com/translate/attribution)을 따르라고 합니다. 번역 결과 옆에 "powered by Google Translate" 그림(공식 배지 zip), 이름은 "Google Translate"만, 번역 버튼 문구는 "Translate with Google", 앱 설명·도움말에 Google Translate 사용을 적고 면책 문구를 넣습니다. 그래서 L1-I의 엔진 이름과 가사 아래 표기는 이 요건대로 만듭니다(지시서의 표기 문구와 다르면 보고).
 
 ### 사용자 답
 
 - 2026-12-01: 대기 3 → 폴드6·탭 S10+에 **시스템 번역 서비스 없음**("기기 내 번역" 엔진은 동작하지 않음). ML Kit(대기 1)은 이 결과를 보고 정하기로 함.
+- 2026-12-01: 대기 1 → **ML Kit 넣기 승인**(E2 진행).
 
 ### 실제 응답으로 확인하지 못한 것 (PC나 실기기에서 확인)
 
