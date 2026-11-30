@@ -676,10 +676,11 @@ public class PrismUiTest {
             assertTrue("SpotifyWeb disables WebView MediaSession", html.contains("enableMediaSession: false"));
         } catch (Exception e) { throw new RuntimeException(e); }
 
-        // (b) Device connect sheet keeps chip hidden even when player ticker / applyMode runs
+        // (b) Device connect sheet keeps its source (the strip's output button in the phone layout, U1 3.3) hidden even
+        // when player ticker / applyMode runs
         a.np.open(); idle(900);
         try {
-            java.lang.reflect.Field chipF = NowPlaying.class.getDeclaredField("chip");
+            java.lang.reflect.Field chipF = NowPlaying.class.getDeclaredField("outBtn");
             chipF.setAccessible(true);
             View chipV = (View) chipF.get(a.np);
             java.util.List<GlassMenu.Entry> devEntries = new java.util.ArrayList<>();
@@ -1225,14 +1226,14 @@ public class PrismUiTest {
                 java.lang.reflect.Field elF = NowPlaying.class.getDeclaredField("elapsed");
                 java.lang.reflect.Field rmF = NowPlaying.class.getDeclaredField("remain");
                 java.lang.reflect.Field abF = NowPlaying.class.getDeclaredField("audioBadge");
-                java.lang.reflect.Field chF = NowPlaying.class.getDeclaredField("chip");
+                java.lang.reflect.Field chF = NowPlaying.class.getDeclaredField("outBtn");
                 elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true);
                 View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np);
                 // (round 2: the G phone player is full-bleed, the badge sits by the page dots)
                 java.lang.reflect.Field stF = NowPlaying.class.getDeclaredField("star"), moF = NowPlaying.class.getDeclaredField("more");
                 stF.setAccessible(true); moF.setAccessible(true);
                 View[] vs = {abV, elV, rmV, chV, (View) stF.get(gha.np), (View) moF.get(gha.np)};
-                String[] ns = {"audioBadge", "elapsed", "remain", "chip", "star", "more"};
+                String[] ns = {"audioBadge", "elapsed", "remain", "outBtn", "star", "more"};
                 for (int i = 0; i < vs.length; i++) {
                     if (i == 0 && !vs[0].isShown()) continue;   // (no badge for this song)
                     assertTrue("G-style " + ns[i] + " shown", vs[i].isShown());
@@ -1533,10 +1534,14 @@ public class PrismUiTest {
         View starV = (View) starF.get(a.np);
         float titleRight = titleV.getLeft() + titleV.getTranslationX() + titleV.getWidth() * titleV.getScaleX();
         float artistRight = artistV.getLeft() + artistV.getTranslationX() + artistV.getWidth() * artistV.getScaleX();
-        assertTrue("title visual right (" + titleRight + ") must stay clear of star left (" + starV.getLeft() + ")",
-                titleRight <= starV.getLeft() - Ui.dpf(6));
-        assertTrue("artist visual right (" + artistRight + ") must stay clear of star left (" + starV.getLeft() + ")",
-                artistRight <= starV.getLeft() - Ui.dpf(6));
+        // (U1 4.3: like and more moved to the transport's ends; the title row runs to the right margin and stays clear of them)
+        float rightMargin = a.np.getWidth() - Ui.dpf(24) + 1f;
+        assertTrue("title visual right (" + titleRight + ") within the right margin (" + rightMargin + ")", titleRight <= rightMargin);
+        assertTrue("artist visual right (" + artistRight + ") within the right margin (" + rightMargin + ")", artistRight <= rightMargin);
+        android.graphics.RectF tBox = new android.graphics.RectF(titleV.getLeft() + titleV.getTranslationX(), titleV.getTop() + titleV.getTranslationY(),
+                titleRight, titleV.getTop() + titleV.getTranslationY() + titleV.getHeight() * titleV.getScaleY());
+        android.graphics.RectF sBox = new android.graphics.RectF(starV.getLeft(), starV.getTop() + starV.getTranslationY(), starV.getRight(), starV.getBottom() + starV.getTranslationY());
+        assertTrue("title " + tBox + " clear of like " + sBox, !android.graphics.RectF.intersects(tBox, sBox));
         shot(a, "99a_lyrics_long_title_no_overlap");
         a.np.close();
         idle(700);

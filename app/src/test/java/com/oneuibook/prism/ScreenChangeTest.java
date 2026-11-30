@@ -270,7 +270,9 @@ public class ScreenChangeTest {
                 // (round 2, G style: on its side with a pane open the output chip steps aside, as it always did in
                 // G; it still carries the right name)
                 boolean chipAside = w.equals("3_folded_rotated") && !((View) field(a.np, "chip")).isShown();
-                assertTrue(w + ": output named " + out, chipAside ? out.contentEquals(((TextView) field(a.np, "chipText")).getText())
+                // (U1 3.3: the phone layout names the output in the strip, and only when it is not this phone's speaker)
+                boolean bleed = (boolean) field(a.np, "fullBleed");
+                assertTrue(w + ": output named " + out, chipAside || bleed ? out.contentEquals(((TextView) field(a.np, "chipText")).getText())
                         : rowsText(a.np).contains(out));
                 shot(a, "m3_fold_" + w + "_player");
                 a.np.close(); idle(700);
@@ -1900,31 +1902,43 @@ public class ScreenChangeTest {
     }
 
     /**
-     * On the full-bleed phone player the output name under the progress bar is a quiet label (light text, no glass pill
-     * behind it: the strip has the output button), in both styles (round 2: the G phone player is full-bleed too).
+     * U1 3.3: the full-bleed phone player names the output beside the strip's output icon, not under the progress bar. On
+     * this phone's own speaker only the icon shows; another output's name follows the icon on one line, 96dp at most,
+     * light text with no pill behind it, and a tap on it opens the device menu like the icon.
      */
-    @Test public void phoneOutputNameIsAPlainLabel() throws Exception {
+    @Test public void phoneOutputNameIsInTheStrip() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         try {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
-            for (String style : new String[]{"G"}) {
-                a.np.open(); idle(1200);
-                View chip = (View) field(a.np, "chip");
-                assertTrue(style + ": output name shown", chip.isShown() && rowsText(a.np).contains(a.getString(R.string.this_phone)));
-                android.graphics.RectF r = boxOf(chip);
-                android.graphics.Bitmap f = npFrame(a);
-                int y = (int) r.centerY();
-                int in = f.getPixel((int) r.left + Ui.dp(3), y), out = f.getPixel((int) r.left - Ui.dp(3), y);
-                f.recycle();
-                boolean plain = near(in, out, 10);
-                assertTrue(style + " phone: no pill behind the output name (" + Integer.toHexString(in) + " vs " + Integer.toHexString(out) + ")", plain);
-                int col = ((TextView) field(a.np, "chipText")).getCurrentTextColor();
-                assertTrue(style + " phone: light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0 && (col >>> 24) < 0xF0);
-                shot(a, "redesign_phone_output_label");
-                a.np.close(); idle(800);
+            a.np.open(); idle(1200);
+            View chip = (View) field(a.np, "chip"), out = (View) field(a.np, "outBtn");
+            TextView name = (TextView) field(a.np, "outName");
+            assertTrue("no output chip under the progress bar", !chip.isShown());
+            assertTrue("the output icon in the strip", out.isShown());
+            assertTrue("this phone's speaker: the icon only", !name.isShown() && name.length() == 0);
+            assertTrue("the name is still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
+            // another output: its name beside the icon
+            java.lang.reflect.Method set = NowPlaying.class.getDeclaredMethod("setOutputName", String.class);
+            set.setAccessible(true);
+            set.invoke(a.np, "Galaxy Buds4 Pro with a very long name");
+            relayout(a);
+            assertTrue("the name shown", name.isShown());
+            assertTrue("one line, 96dp at most (" + name.getWidth() + ")", name.getWidth() <= Ui.dp(96) && name.getLineCount() <= 1);
+            assertTrue("right of the icon", name.getLeft() >= out.getRight() - 1);
+            assertTrue("inside the strip", name.getRight() <= ((View) field(a.np, "content")).getWidth() - Ui.dp(12));
+            assertEquals("level with the icon", (out.getTop() + out.getBottom()) / 2f, (name.getTop() + name.getBottom()) / 2f, Ui.dpf(2));
+            for (String f : new String[]{"addBtn", "lyricsBtn", "fromName"}) {
+                assertTrue("the name clear of " + f, !android.graphics.RectF.intersects(boxOf(name), boxOf((View) field(a.np, f))));
             }
+            int col = name.getCurrentTextColor();
+            assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
+            shot(a, "u1_phone_output_name");
+            set.invoke(a.np, a.getString(R.string.this_phone));
+            relayout(a);
+            assertTrue("back on the speaker: the icon only", !name.isShown());
+            a.np.close(); idle(800);
         } finally {
             c.pause().stop().destroy();
         }
@@ -2004,7 +2018,7 @@ public class ScreenChangeTest {
         drawFrame(a);
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
-        String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
+        String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "prev", "play", "next",
                 "lyricsBtn", "outBtn", "addBtn", "fromName", "dots"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
@@ -2066,13 +2080,28 @@ public class ScreenChangeTest {
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
+        // U1 4.3: the title row spans the margins; like at the left end of the transport row, more at its right end, the
+        // touch targets 48dp, 8dp or more beside prev / next
+        assertEquals(where + ": title to the right margin", W - Ui.dp(24), title.getRight(), 1f);
+        assertEquals(where + ": artist to the right margin", W - Ui.dp(24), artist.getRight(), 1f);
+        int ctrlMid = (play.getTop() + play.getBottom()) / 2;
         for (View v : Player.local() ? new View[]{more} : new View[]{star, more}) {
-            // (like and more in the right quarter as before round 2)
-            int right = W * 3 / 4;
-            assertTrue(where + ": like / more on the right of the title (" + v.getRight() + " > " + right + ")", v.getLeft() >= title.getRight() && v.getRight() > right);
-            assertTrue(where + ": like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+            assertTrue(where + ": like / more 48dp", v.getWidth() >= Ui.dp(48) && v.getHeight() >= Ui.dp(48));
+            assertTrue(where + ": like / more on the transport row", Math.abs((v.getTop() + v.getBottom()) / 2 - ctrlMid) <= Ui.dp(2));
         }
-        assertTrue(where + ": like, more in that order", Player.local() || star.getRight() <= more.getLeft());
+        if (!Player.local()) {
+            assertEquals(where + ": like at the left margin", Ui.dp(24), star.getLeft(), 1f);
+            assertTrue(where + ": like 8dp from prev", prev.getLeft() - star.getRight() >= Ui.dp(8) - 1);
+        }
+        assertEquals(where + ": more at the right margin", W - Ui.dp(24), more.getRight(), 1f);
+        assertTrue(where + ": more 8dp from next", more.getLeft() - next.getRight() >= Ui.dp(8) - 1);
+        // U1 3.3: the quality badge (when there is one) in the middle of the times row, no output chip there
+        View badge = (View) field(a.np, "audioBadge");
+        if (badge.isShown()) {
+            assertEquals(where + ": badge centred", W / 2f, (badge.getLeft() + badge.getRight()) / 2f, 1.5f);
+            assertTrue(where + ": badge between the times", badge.getLeft() >= elapsed.getRight() && badge.getRight() <= remain.getLeft());
+        }
+        assertTrue(where + ": no output chip in the phone layout", !((View) field(a.np, "chip")).isShown());
         assertTrue(where + ": the progress bar under the artist", seek.getTop() >= artist.getBottom() - Ui.dp(2));
         Field thin = seek.getClass().getDeclaredField("thin");
         thin.setAccessible(true);
@@ -2602,8 +2631,13 @@ public class ScreenChangeTest {
 
             playTrack(t2, 6000);
             assertEquals("unsynced lyrics: no line", null, nowLineText(a));
+            // (U1 3.4: but a quiet way into them)
+            assertEquals("unsynced lyrics: View lyrics", a.getString(R.string.np_view_lyrics), field(field(a.np, "nowLine"), "hint"));
+            assertTrue("unsynced lyrics: the hint is shown", shown(a, "nowLine"));
             playTrack(t3, 6000);
             assertEquals("no lyrics: no line", null, nowLineText(a));
+            assertTrue("no lyrics: nothing shown", !shown(a, "nowLine"));
+            assertTrue("no lyrics: known to be missing", a.np.lyricsMissing());
 
             playTrack(t1, 6000);
             assertEquals("Second line of the song", nowLineText(a));
@@ -3193,11 +3227,14 @@ public class ScreenChangeTest {
             assertTrue("G phone: reflection built", (int) field(a.np, "reflBuilds") > 0);
             View gt = (View) field(a.np, "title"), ga = (View) field(a.np, "artist");
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
+            View gp = (View) field(a.np, "play");
+            int ctrlMid = (gp.getTop() + gp.getBottom()) / 2;
             for (String f : new String[]{"star", "more"}) {
                 if (f.equals("star") && Player.local()) continue;   // (no like for device music)
                 View v = (View) field(a.np, f);
-                assertTrue("G phone: " + f + " on the title row", v.isShown() && v.getLeft() >= gt.getRight()
-                        && Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+                // (U1 4.3: at the ends of the transport row)
+                assertTrue("G phone: " + f + " on the transport row", v.isShown() && v.getTop() > ga.getBottom()
+                        && Math.abs((v.getTop() + v.getBottom()) / 2 - ctrlMid) <= Ui.dp(2));
             }
             shot(a, "round2_g_phone_bleed");
 
@@ -3243,7 +3280,7 @@ public class ScreenChangeTest {
 
     /**
      * Round 2 (user: delete the A style): a stored player_style=prism from an older version is ignored. The whole app is
-     * in the G style, the phone player is the full-bleed one with the G look (heart, wave, like and more on the title row), and the
+     * in the G style, the phone player is the full-bleed one with the G look (heart, wave, like and more at the transport's ends), and the
      * Appearance page no longer offers the A / G choice; the "keep tab bar expanded" row (A phone dock only) is gone.
      */
     @Test public void storedPrismStyleIsIgnored() throws Exception {
@@ -3263,10 +3300,10 @@ public class ScreenChangeTest {
                 Field thin = seek.getClass().getDeclaredField("thin");
                 thin.setAccessible(true);
                 assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
-                View more = (View) field(a.np, "more"), title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist");
-                int rowMid = (title.getTop() + artist.getBottom()) / 2;
-                assertTrue(lang + ": … on the title row", more.isShown() && more.getLeft() >= title.getRight()
-                        && Math.abs((more.getTop() + more.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+                View more = (View) field(a.np, "more"), play = (View) field(a.np, "play");
+                int rowMid = (play.getTop() + play.getBottom()) / 2;
+                assertTrue(lang + ": … at the end of the transport row (U1 4.3)", more.isShown() && more.getLeft() >= play.getRight()
+                        && Math.abs((more.getTop() + more.getBottom()) / 2 - rowMid) <= Ui.dp(2));
                 if (lang.equals("en")) shot(a, "round2_g_phone_stored_prism");
                 a.np.close(); idle(800);
 
@@ -5612,7 +5649,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": lyric text in the top band (" + edges + " text edges)", edges > 40);
                 if (n.equals("folded")) shot(a, "round2_fix_lyrics_full_top");
                 else shot(a, "round2_fix_lyrics_full_top_side_707");
-                // the controls back: the lyrics under the title row again, and its "…" takes a tap
+                // the controls back: the lyrics under the title row again, and "…" takes a tap
                 tapGrabber(a);
                 assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
                 assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
@@ -5621,7 +5658,7 @@ public class ScreenChangeTest {
                 more.setOnClickListener(v -> taps[0]++);
                 android.graphics.RectF mb = drawnBox(more);
                 tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the title row's … takes its tap", 1, taps[0]);
+                assertEquals(n + ": the transport row's … takes its tap", 1, taps[0]);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
@@ -5893,7 +5930,7 @@ public class ScreenChangeTest {
     }
     /**
      * Round 2 review (visual), item M: while the queue sheet rises the player morphs without anything left behind or drawn
-     * across: the fading page dots never lie over prev / play / next, "…" rises with the title row they belong to,
+     * across: the fading page dots never lie over prev / play / next, "…" rises with the transport row it belongs to,
      * and the output name rises with the times (never under the sheet's edge). From the cover page and from the lyrics
      * page, on the Fold6 cover screen and in the 707dp side panel, sampled along a slow drag.
      */
@@ -5921,7 +5958,8 @@ public class ScreenChangeTest {
                     String w = n + (page == 0 ? " cover page" : " lyrics page");
                     if (page == 1) { ((View) field(a.np, "lyricsBtn")).performClick(); idle(900); }
                     assertEquals(w, page, panel(a));
-                    float restGap = drawnBox(more).centerY() - drawnBox(title).centerY();
+                    View playV = (View) field(a.np, "play");
+                    float restGap = drawnBox(more).centerY() - drawnBox(playV).centerY();
                     float x = pl + Ui.dpf(100), y0 = stripTop + Ui.dpf(30);
                     long t = now();
                     motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x, y0);
@@ -5939,8 +5977,8 @@ public class ScreenChangeTest {
                         if (page == 0) {
                             for (View v : new View[]{more}) {
                                 if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.02f) continue;
-                                float gap = drawnBox(v).centerY() - drawnBox(title).centerY();
-                                assertEquals(at + ": … rises with the title row", restGap, gap, Ui.dpf(8));
+                                float gap = drawnBox(v).centerY() - drawnBox(playV).centerY();
+                                assertEquals(at + ": … rises with the transport row it belongs to (U1 4.3)", restGap, gap, Ui.dpf(8));
                             }
                         }
                         if (chip.getVisibility() == View.VISIBLE && chip.getAlpha() > 0.02f) {
@@ -6258,6 +6296,140 @@ public class ScreenChangeTest {
                 seedArt(t1);
                 c.pause().stop().destroy();
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- U1 (docs/UI_DIRECTIVE_U1.md)
+
+    /**
+     * U1 3.5: right after a song starts the waves over the few played pixels are no taller than half of them (no thin
+     * spike above the thumb). Drawn at 0.3%, 1% and 2% played with the waves full on and off: above half the played
+     * length over the line, the two frames are the same.
+     */
+    @Test public void waveHasNoSpikeAtTheStart() throws Exception {
+        assertEquals(0f, NowPlaying.Seek.waveAmp(30f, 0f), 0f);
+        assertEquals(2f, NowPlaying.Seek.waveAmp(30f, 4f), 0f);
+        assertEquals(30f, NowPlaying.Seek.waveAmp(30f, 200f), 0f);
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            Player.playing = true;
+            int W = Ui.dp(321), H = Ui.dp(40);
+            for (float frac : new float[]{0.003f, 0.01f, 0.02f}) {
+                android.graphics.Bitmap[] frames = new android.graphics.Bitmap[2];
+                for (int on = 0; on <= 1; on++) {
+                    NowPlaying.Seek seek = new NowPlaying.Seek(a);
+                    seek.frac = frac;
+                    seek.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
+                    seek.layout(0, 0, W, H);
+                    Field wk = NowPlaying.Seek.class.getDeclaredField("waveK");
+                    wk.setAccessible(true);
+                    wk.setFloat(seek, on);
+                    Field wl = NowPlaying.Seek.class.getDeclaredField("waveLast");
+                    wl.setAccessible(true);
+                    wl.setLong(seek, android.os.SystemClock.uptimeMillis());
+                    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
+                    seek.draw(new android.graphics.Canvas(b));
+                    frames[on] = b;
+                }
+                float pad = Ui.dpf(10), len = (W - pad * 2) * frac, line = H - Ui.dpf(7);
+                int limit = (int) Math.floor(line - len / 2f) - 1;
+                int diff = 0;
+                for (int y = 0; y < limit; y++)
+                    for (int x = 0; x < W; x++) if (frames[0].getPixel(x, y) != frames[1].getPixel(x, y)) diff++;
+                assertEquals(String.format(java.util.Locale.ROOT, "%.1f%% played (%.1fpx): no wave above half of it", frac * 100, len), 0, diff);
+                for (android.graphics.Bitmap b : frames) b.recycle();
+            }
+        } finally {
+            Player.playing = false;
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** U1 3.3: the quality badge's steps, longest first; it shows the longest that fits, never an ellipsis. */
+    @Test public void qualityBadgeShortensInSteps() throws Exception {
+        AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
+        spec.deviceName = "USB DAC"; spec.codec = "SSC-UHQ"; spec.bits = 24; spec.khz = 96f; spec.external = true;
+        String[] st = NowPlaying.badgeSteps(spec, AudioInfo.TIER_MASTER);
+        assertEquals("MASTER · SSC-UHQ 24bit/96kHz", st[0]);
+        assertEquals("MASTER · 24bit/96kHz", st[1]);
+        assertEquals("MASTER", st[2]);
+        assertEquals("no badge", "", NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_NONE)[0]);
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            View badge = (View) field(a.np, "audioBadge");
+            java.lang.reflect.Method up = badge.getClass().getDeclaredMethod("update", String[].class, int.class);
+            up.setAccessible(true);
+            up.invoke(badge, st, AudioInfo.TIER_MASTER);
+            Field tf = badge.getClass().getDeclaredField("text");
+            tf.setAccessible(true);
+            int[] widths = {Ui.dp(400), Ui.dp(140), Ui.dp(70)};
+            for (int i = 0; i < 3; i++) {
+                badge.measure(View.MeasureSpec.makeMeasureSpec(widths[i], View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(Ui.dp(22), View.MeasureSpec.EXACTLY));
+                assertEquals("room " + widths[i] + "px: step " + i, st[i], tf.get(badge));
+                assertTrue("fits", badge.getMeasuredWidth() <= widths[i]);
+            }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * U1 3.4: the lyric line on the phone cover page is 22sp and wraps to three lines growing upward from just above
+     * the title (then smaller type, then an ellipsis); a break shows a note; a tap above the drawn text is the cover's.
+     * A song with no lyrics has no line and no "Lyrics" entry in "…"; wide windows keep the line hidden here (6.4).
+     */
+    @Test public void lyricLineGrowsUpAndClosesTheDoorsWithoutLyrics() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(1), t3 = LocalMusic.songs.get(2);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t1);
+            Lyrics.Result r = new Lyrics.Result();
+            r.synced = true;
+            r.lines.add(new Lyrics.Line(2000L, "Short line"));
+            r.lines.add(new Lyrics.Line(6000L, ""));
+            r.lines.add(new Lyrics.Line(9000L, "A very long sung line that keeps going on and on across the screen so that it has to wrap "
+                    + "onto a second and then a third line of the preview, and then some more words still"));
+            cacheLyrics(t1.id, r);
+            noLyrics(t3.id);
+            playTrack(t1, 1000);
+            a.np.open(); idle(1000);
+            View line = (View) field(a.np, "nowLine"), title = (View) field(a.np, "title");
+            assertEquals("before the first line: a note", "♪", field(line, "hint"));
+            assertTrue("the note shown", shown(a, "nowLine"));
+            playTrack(t1, 3000); idle(400);
+            assertEquals("Short line", nowLineText(a));
+            android.text.StaticLayout cur = (android.text.StaticLayout) field(line, "cur");
+            assertEquals("22sp", Ui.sp(22), cur.getPaint().getTextSize(), 0.5f);
+            assertTrue("just above the title", line.getBottom() <= title.getTop() && title.getTop() - line.getBottom() <= Ui.dp(48));
+            playTrack(t1, 7000); idle(400);
+            assertEquals("a break: a note", "♪", field(line, "hint"));
+            playTrack(t1, 10_000); idle(400);
+            cur = (android.text.StaticLayout) field(line, "cur");
+            assertTrue("three lines at most (" + cur.getLineCount() + ")", cur.getLineCount() <= 3);
+            assertTrue("wrapped, not cut to one line", cur.getLineCount() >= 2);
+            shot(a, "u1_now_line_long");
+            // a tap above the drawn text is not the line's
+            float th = cur.getHeight();
+            long t = now();
+            android.view.MotionEvent dn = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, Ui.dp(40), line.getHeight() - th - Ui.dp(20), 0);
+            assertTrue("above the text: not taken", !line.onTouchEvent(dn));
+            dn.recycle();
+            // no lyrics
+            playTrack(t3, 1000); idle(600);
+            assertTrue("no lyrics: nothing shown", !shown(a, "nowLine"));
+            assertTrue("no lyrics: known", a.np.lyricsMissing());
+            ((View) field(a.np, "more")).performClick(); idle(600);
+            assertNotNull("the menu is open", findText(a.getWindow().getDecorView(), a.getString(R.string.up_next)));
+            assertEquals("no Lyrics entry", null, findText(a.getWindow().getDecorView(), a.getString(R.string.set_lyrics)));
+            GlassMenu.dismissAny(a.root); idle(500);
+            a.np.close(); idle(800);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
         }
     }
 }

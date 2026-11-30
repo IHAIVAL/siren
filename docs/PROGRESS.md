@@ -9,10 +9,58 @@
 - 2026-11-30 2차: A(G 스타일만), BCG(옆 패널 새 배치·부드러운 흐림·위쪽 쌓기), D(③ 표지 통째로 + 반사), HI(가사 저절로 전체 화면·표지 뒤집어 앨범), M(아래 막대를 올리면 대기열 시트), JK(재생 화면 설정·반사 크기), E(태블릿 아래 한 줄), F(사이드바 토글 자리 유지·대기열 안내 여백) 모두 완료, 87개 통과·`assembleRelease` 통과, [실기기] 확인 대기(M3 "G 스타일 단일화와 2차 배치 변경").
 - 2026-11-30 2차 리뷰 수정: 리뷰어가 확인한 지적 중 시각·스타일·상태·성능 15개를 고침(M3 "2차 리뷰 수정"), 102개 통과, [실기기] 확인 대기.
 - 2026-11-30 2차 리뷰 수정(테스트): 테스트 렌즈 지적 3개(옆 패널 G·L·C, 이음매 검사, 좋아요·… 범위)를 테스트로 막음(M3 "2차 리뷰 수정: 테스트"), 103개 통과·`assembleRelease` 통과, [실기기] 확인 대기. 탭 S10+ 옆 패널 위 띠는 사용자 결정 필요.
+- 2026-11-30 **U1 진행 중** (`docs/UI_DIRECTIVE_U1.md`, 브랜치 `u1-ui`, `588cd14`에서 시작). 아래 "U1 작업 현황".
 - M1: 완료 기준 충족(실기기 포함).
 - M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
 - 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 작업 브랜치는 `main`에서 바로 이어지므로, M0 확인 뒤 fast-forward로 병합하면 됩니다.
+
+## U1 작업 현황 (2026-11-30~)
+
+빌드 환경: 이 스레드는 기본 클라우드 환경이라 Android SDK와 Google Maven이 없습니다. 여기서는 kotlinc와
+`android-all`(Robolectric, Maven Central) jar로 메인·테스트 코드의 **컴파일만** 확인하고, 테스트와 그림은
+사용자 결정(2026-11-30)대로 Windows PC에서 Remote Control로 돌립니다.
+
+### 배치 A — 삭제와 정리 (코드 완료, PC 테스트 대기)
+
+- 한 일: 지시서 추가와 PLAN·CLAUDE.md 예외 문구(0절), AOD 기능 전체 삭제(3.1), 위쪽 알약 삭제(3.2).
+- 저장값 `aod_on_screen_off`, `aod_auto_bright`, `aod_dim`은 앱 시작 때 지웁니다.
+- 지시서와 다른 점: 3.1 완료 기준 "`app/src`에서 `aod` 0건"은 저장값을 지우는 코드 한 줄(키 이름 3개)과
+  칩 PNG 안의 우연한 바이트 일치 때문에 0이 되지 않습니다. 그 밖에는 0건.
+- 위 알약 자리 탭(`tapGrabber`)은 같은 좌표(상태 표시줄 아래 7dp + 2.5dp + 4dp, 가운데)를 탭합니다.
+
+### 배치 B — 폰 배치 구성 (코드 완료, PC 테스트 대기)
+
+- 3.3: 폰 배치는 시간 줄 가운데에 음질 배지, 출력 칩 없음. 하단 바 출력 버튼 옆에 기기 이름(96dp까지, 휴대전화
+  스피커면 아이콘만). 넓은 화면은 배지를 시간 줄 가운데, 기기 이름은 가사·대기열 버튼 옆(두 단계 모두). 눕힌 폰은
+  기기 이름을 맨 아래 줄(가사 버튼과 음량 사이)로. 배지 글자는 전체 → 등급+규격 → 등급만으로 줄입니다(`badgeSteps`).
+- 3.4: 가사 줄 22sp, 폰 배치 3줄(넘치면 19 → 17sp, 그다음 말줄임), 아래 기준으로 위로 자람, 표지 위로 올라가면
+  뒤에 어두운 띠. 빈 구간 `♪`, 싱크 없는 가사 "가사 보기", 가사 없는 곡은 줄·`…`의 가사 항목을 숨기고 넓은 화면
+  가사 버튼은 흐리게·비활성, 표지 탭은 대기열. 시트 위 작은 플레이어의 가사 줄은 전처럼 한 줄(17sp).
+  넓은 화면의 가사 줄 표시는 6.4와 함께 배치 F에서 합니다. 표지 크기 제한은 예전 2줄 기준 그대로입니다.
+- 3.5: 물결 높이를 재생 구간 길이의 절반 이하로(`Seek.waveAmp`).
+- 4.3: 제목 줄 전체 폭, ♡는 조작 줄 왼쪽 끝, …는 오른쪽 끝(48dp). 좁으면 ⏮⏭ 간격을 줄여 8dp 이상.
+  시트가 올라오면 ♡·…는 조작 줄과 함께 올라가며 사라집니다.
+- 남은 일: 페이지 점 삭제와 가사 줄을 제목 바로 위로 내리는 것(4.4, 배치 C).
+
+### U1 바뀐 테스트
+
+| 테스트 | 처리 | 이유 |
+|---|---|---|
+| `PrismUiTest` AOD 열기·닫기(73_aod), (9) AOD 단언 묶음 | 삭제 | 3.1 |
+| `PrismUiTest`·`ScreenChangeTest`의 `aodBtn` 단언(배치·겹침·시트·제목 줄) | AOD 부분만 삭제 | 3.1 |
+| `ScreenChangeTest.otherStylesAndLayoutsKeepTheirPlayer`, `gPhoneHasTheNewLayoutAndGLook` | AOD 열기 단언 삭제 | 3.1 |
+| `PrismUiTest` 9531 알약 위치 단언 2개 | 삭제 | 3.2 |
+| `ScreenChangeTest.tapGrabber` | 알약 대신 같은 좌표 탭 | 3.2 |
+| `assertBleedLayout` | ♡·… 제목 줄 → 조작 줄 양 끝, 제목 오른쪽 여백까지, 배지 시간 줄 가운데, 칩 없음 | 3.3, 4.3 |
+| `otherStylesAndLayoutsKeepTheirPlayer`, `storedPrismStyleIsIgnored` | ♡·… 자리 단언을 조작 줄로 | 4.3 |
+| `sheetMorphLeavesNothingBehind` | …가 조작 줄과 함께 올라감 | 4.3 |
+| `phoneOutputNameIsAPlainLabel` → `phoneOutputNameIsInTheStrip` | 기기 이름이 하단 바로 | 3.3 |
+| `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
+| M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |
+| `PrismUiTest` 긴 제목(99a) | ♡ 왼쪽 대신 오른쪽 여백·♡와 겹치지 않음 | 4.3 |
+| `PrismUiTest` 기기 메뉴 원천 숨김, G 겹침 검사 | `chip` 대신 `outBtn` | 3.3 |
+| 새 테스트 `waveHasNoSpikeAtTheStart`, `qualityBadgeShortensInSteps`, `lyricLineGrowsUpAndClosesTheDoorsWithoutLyrics` | 추가 | 3.5, 3.3, 3.4 |
 
 ## M3 작업 현황 (2026-11-29~)
 

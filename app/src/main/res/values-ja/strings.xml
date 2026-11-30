@@ -82,6 +82,7 @@
     <string name="set_content">コンテンツ</string>
     <string name="set_playback">再生</string>
     <string name="set_lyrics">歌詞</string>
+    <string name="np_view_lyrics">歌詞を見る</string>
     <string name="set_storage">ストレージ管理</string>
     <string name="set_about">情報</string>
     <string name="set_spotify_account">Spotifyアカウント</string>

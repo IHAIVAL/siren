@@ -82,6 +82,8 @@ final class NowPlaying extends FrameLayout {
     // children
     private final Content content;
     private final TextView title, artist, elapsed, remain, chipText;
+    /** Phone strip (full-bleed): the output's name beside its icon (U1 3.3); not shown for this phone's own speaker. */
+    private final TextView outName;
     private final GlassChip chip;
     private final GlassChip actionPill;
     private final AudioBadge audioBadge;
@@ -120,6 +122,8 @@ final class NowPlaying extends FrameLayout {
     private boolean paging;
     private float pageFrom;
     private final RectF nowLineRect = new RectF();
+    /** Where the lyric line's own row starts (one or two lines tall); above it, the line may climb over the cover. */
+    private float nowLineTapTop;
     /**
      * Full-bleed cover page: 0 = the cover, 1 = turned over to the playing song's album ({@link #albumBack}), between
      * = turning (a card turning about its vertical axis, 3D). What turns is the whole top: wash, band, cover and mirror,
@@ -284,6 +288,15 @@ final class NowPlaying extends FrameLayout {
         outBtn = icon(Icons.OUTPUT, 24, 0xE6FFFFFF, v -> deviceMenu(fullBleed ? v : chip));
         outBtn.setContentDescription(m.getString(R.string.devices));
         outBtn.setVisibility(GONE);
+        outName = Ui.text(m, "", 13, Ui.semibold, 0xE6FFFFFF);
+        outName.setSingleLine(true);
+        outName.setEllipsize(TextUtils.TruncateAt.END);
+        outName.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        outName.setOnClickListener(v -> deviceMenu(outBtn));
+        // (TalkBack: the icon says "devices"; the name is read with it, not as a second button)
+        outName.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        outName.setVisibility(GONE);
+        content.addView(outName);
         expandBtn = icon(Icons.EXPAND, 20, 0xE6FFFFFF, v -> expand());
         expandBtn.setVisibility(GONE);
         modeSide = icon(Icons.LAYOUT_SIDE, 21, 0xCCFFFFFF, v -> collapse());
@@ -363,7 +376,7 @@ final class NowPlaying extends FrameLayout {
         dots.setVisibility(GONE);
         content.addView(dots);
         nowLine = new NowLine(m);
-        nowLine.setOnClickListener(v -> setPanel(1));
+        nowLine.setOnClickListener(v -> { if (nowLine.hasContent()) setPanel(1); });
         content.addView(nowLine);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
@@ -425,7 +438,7 @@ final class NowPlaying extends FrameLayout {
         sheetBody = new SheetBody(m);
         sheetBody.setVisibility(GONE);
         content.addView(sheetBody);
-        for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn}) v.bringToFront();
+        for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName}) v.bringToFront();
         sheetSpring.onUpdate = () -> { sheetK = sheetSpring.value; applyMode(); };
         sheetSpring.onEnd = this::sheetSettled;
 
@@ -445,6 +458,35 @@ final class NowPlaying extends FrameLayout {
         Player.trackListeners.add(trackL);
     }
 
+    /**
+     * The playing song was looked up and has no lyrics (U1 3.4): the ways into the lyrics close (the "…" entry, the
+     * wide lyrics button, a cover tap opens the queue instead). An open lyrics page stays, saying there are none.
+     */
+    boolean lyricsMissing() {
+        Player.Track t = Player.track;
+        return t != null && t.id != null && t.id.equals(nowLine.answeredId) && nowLine.res == null
+                && Settings.pref(getContext(), "lyrics", true);
+    }
+
+    /** What a cover tap opens: the lyrics, or the queue when they are off or the song has none. */
+    private int lyricsOrQueue() {
+        return Settings.pref(getContext(), "lyrics", true) && !lyricsMissing() ? 1 : 2;
+    }
+
+    /** The wide lyrics button: dimmed and inert for a song with no lyrics (still a way back while its page is open). */
+    private void syncLyricsDoor() {
+        boolean shut = !fullBleed && lyricsMissing() && panel != 1;
+        lyricsBtn.setEnabled(!shut);
+        lyricsBtn.setImportantForAccessibility(shut ? IMPORTANT_FOR_ACCESSIBILITY_NO : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        if (fullBleed) {
+            // (the strip's lyrics button fades with the chrome there: only undo a wide window's dimming)
+            if (lyricsBtn.getAlpha() == 0.35f) lyricsBtn.setAlpha(1f);
+            return;
+        }
+        float a = shut ? 0.35f : 1f;
+        if (lyricsBtn.getAlpha() != a) lyricsBtn.setAlpha(a);
+    }
+
     /** Looks up the lyrics of the playing song (again) for the current line on the cover page. */
     private void reloadNowLine() {
         Player.Track t = Player.track;
@@ -452,12 +494,14 @@ final class NowPlaying extends FrameLayout {
         // another song: drop the old one's lyrics now, not when the new lookup answers (it may take a while), so the old
         // lines are never read by the new song's clock
         if (!java.util.Objects.equals(t.id, nowLine.forId)) nowLine.set(null);
+        syncLyricsDoor();
         // (fetch shares the cache and the running lookups with prefetch: no extra request)
         Lyrics.fetch(t, r -> {
             Player.Track now = Player.track;
             if (now == null || !java.util.Objects.equals(t.id, now.id)) return;
             nowLine.set(r);
-            nowLine.forId = t.id;
+            nowLine.answered(t.id);
+            syncLyricsDoor();
         });
     }
 
@@ -1502,10 +1546,14 @@ final class NowPlaying extends FrameLayout {
         dotsY0 = titleBigY - Ui.dpf(22);
         dotsY1 = seekY - Ui.dpf(26);
         dotsY = Ui.lerp(dotsY0, dotsY1, mode);
-        nowLineRect.set(Ui.dpf(24), dotsY0 - Ui.dpf(16 + 48), W - Ui.dpf(24), dotsY0 - Ui.dpf(16));
+        // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
+        // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start)
+        float lineBottom = dotsY0 - Ui.dpf(16);
+        nowLineRect.set(Ui.dpf(24), lineBottom - Ui.sp(22) * 1.3f * 3f, W - Ui.dpf(24), lineBottom);
+        nowLineTapTop = lineBottom - Ui.dpf(48);
         coverFit(W, top, dotsY0 - Ui.dpf(c ? 40 : 64));
         // what turns over to the album: the whole top down to just above the live lyric line (and all of the cover)
-        flipRect.set(0, 0, W, Math.max(nowLineRect.top - Ui.dpf(4), artBig.bottom));
+        flipRect.set(0, 0, W, Math.max(nowLineTapTop - Ui.dpf(4), artBig.bottom));
         float sm = Ui.dpf(64), side = Ui.dpf(28);
         artSmall.set(side, top + Ui.dpf(40), side + sm, top + Ui.dpf(40) + sm);
         titleSmallY = artSmall.centerY() - Ui.dpf(23);
@@ -1699,7 +1747,7 @@ final class NowPlaying extends FrameLayout {
             exact(elapsed, timeW, Ui.dp(16));
             exact(remain, timeW, Ui.dp(16));
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(32), MeasureSpec.EXACTLY));
-            int badgeMaxW = Math.max(Ui.dp(72), colWi - timeW * 2 - Ui.dp(12));
+            int badgeMaxW = Math.max(Ui.dp(40), colWi - timeW * 2 - Ui.dp(12));
             audioBadge.measure(MeasureSpec.makeMeasureSpec(badgeMaxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             // round translucent buttons; scale down smoothly on narrower unfolded foldable columns so 5 buttons never collide
             int btnS = wide ? Math.min(Ui.dp(54), Math.max(Ui.dp(40), (int) (colWi * 0.20f))) : Ui.dp(land ? 48 : 60);
@@ -1717,7 +1765,11 @@ final class NowPlaying extends FrameLayout {
             int smallBtn = wide ? Math.min(Ui.dp(44), Math.max(Ui.dp(36), (int) (colWi * 0.16f))) : Ui.dp(44);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, smallBtn, smallBtn);
             // phone on its side: the volume sits between lyrics and queue in the bottom row
-            if (land) exact(vol, Math.max(Ui.dp(80), colWi - 2 * (smallBtn + Ui.dp(4))), Ui.dp(36));
+            if (land) {
+                // (U1 3.3: the output chip sits in the bottom row too, before the volume)
+                chip.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(84), (colWi - 2 * (smallBtn + Ui.dp(4))) / 2), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(32), MeasureSpec.EXACTLY));
+                exact(vol, Math.max(Ui.dp(60), colWi - 2 * (smallBtn + Ui.dp(4)) - chip.getMeasuredWidth() - Ui.dp(8)), Ui.dp(36));
+            }
             exact(actionPill, 0, 0);
             // (full-bleed: down to the screen's bottom, so the lyrics can take the space the controls leave on the lyrics
             // page without a new layout; the queue keeps the pane's height)
@@ -1733,12 +1785,13 @@ final class NowPlaying extends FrameLayout {
         /** Portrait phone: sizes of {@link #bleedSlots}. */
         private void measureBleed(int W, int H) {
             int side = Ui.dp(24);
-            // (G style: like and more on the title row)
-            int titleW = Math.max(Ui.dp(80), W - side * 2 - Ui.dp(38 * 2 + 12));
+            // (U1 4.3: the title row is the whole width between the margins; like and more sit at the transport's ends,
+            // 48dp to touch)
+            int titleW = Math.max(Ui.dp(80), W - side * 2);
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(34));
             exact(artist, titleW, Ui.dp(26));
-            for (View v : new View[]{star, more}) exact(v, Ui.dp(38), Ui.dp(38));
+            for (View v : new View[]{star, more}) exact(v, Ui.dp(48), Ui.dp(48));
             // (the G wave needs height above its line)
             exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(40));
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(28), MeasureSpec.EXACTLY));
@@ -1751,7 +1804,8 @@ final class NowPlaying extends FrameLayout {
             exact(play, ps, ps);
             // (Raised, volume: the volume bar under the transport)
             exact(vol, W - side * 2, Ui.dp(32));
-            audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(60), W / 2 - Ui.dp(64)), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
+            // (U1 3.3: the quality badge between the times, as wide as the room between them)
+            audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), W - side * 2 - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             // the strip's surface is the whole sheet (sized once: it moves, it is never laid out again while it does):
             // from the sheet's top down past the window's bottom, where only its round top corners show; the list under
             // its 64dp header row (the strip's row)
@@ -1769,11 +1823,14 @@ final class NowPlaying extends FrameLayout {
             albumBack.setTopInset(Ui.statusInset + Ui.dp(NowPlaying.this.side ? 52 : 24));
             // (a short cover screen: the cover, and so the region, runs under the live lyric line; the album's list ends
             // above the line, which keeps its place and its tap)
-            albumBack.setBottomInset(Math.max(0, (int) Math.ceil(flipRect.bottom - (nowLineRect.top - Ui.dpf(4)))));
+            albumBack.setBottomInset(Math.max(0, (int) Math.ceil(flipRect.bottom - (nowLineTapTop - Ui.dpf(4)))));
             exact(albumBack, W, (int) flipRect.height());
             exact(flipTarget, W, (int) flipRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
-            int textW = Math.max(Ui.dp(40), W - Ui.dp(16 + 44 + 56 + 56 + 8) - Ui.dp(72));
+            // the output's name beside its icon: one line, up to 96dp
+            outName.measure(MeasureSpec.makeMeasureSpec(Ui.dp(96), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(44), MeasureSpec.EXACTLY));
+            int nameW = outNameW();
+            int textW = Math.max(Ui.dp(40), W - Ui.dp(16 + 44 + 56 + 56 + 8) - nameW - Ui.dp(72));
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
             int countW = fromCount.getVisibility() == GONE ? 0 : fromCount.getMeasuredWidth() + Ui.dp(8);
             fromName.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(30), textW - countW), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
@@ -1800,7 +1857,8 @@ final class NowPlaying extends FrameLayout {
             exact(next, btnS, btnS);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(40), Ui.dp(40));
             exact(infoCard, (int) cardW, (int) cardH);
-            audioBadge.measure(MeasureSpec.makeMeasureSpec(cin, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
+            // (U1 3.3: between the times under the progress bar)
+            audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), sw - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
         }
 
         private void exact(View v, int w, int h) {
@@ -1814,6 +1872,11 @@ final class NowPlaying extends FrameLayout {
             // shuffle / repeat / queue buttons and the volume bar are used as before
             boolean fb = fullBleed;
             for (View v : new View[]{fromArt, fromLabel, fromName, addBtn, outBtn}) v.setVisibility(fb ? VISIBLE : GONE);
+            // (full-bleed: the output's name is in the strip, the quality badge between the times: no output chip)
+            if (fb) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
+            else if (chip.getVisibility() == GONE) chip.setVisibility(VISIBLE);
+            if (!fb) outName.setVisibility(GONE);
+            else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn, queueBtn}) v.setVisibility(fb ? GONE : VISIBLE);
             // (full-bleed: the volume bar only with Raised, volume; hidden by the lyrics page or the sheet, it stays hidden)
@@ -1842,26 +1905,30 @@ final class NowPlaying extends FrameLayout {
             int ty = (int) titleBigY;
             place(title, side, ty);
             place(artist, side, ty + Ui.dp(34));
-            // G style: like · more at the right of the title row (no like for device music)
-            int bx = W - side - more.getMeasuredWidth();
-            place(more, bx, ty + Ui.dp(11));
-            bx -= star.getMeasuredWidth();
-            place(star, bx, ty + Ui.dp(11));
-            place(audioBadge, side, (int) dotsY0 - audioBadge.getMeasuredHeight() / 2);
             // (the bar's line, the wave's or the flat one, runs near the bottom of its view, which starts 12dp above seekY;
             // the times row follows right under it)
             int seekTop = (int) seekY - Ui.dp(12);
             place(seek, side - Ui.dp(8), seekTop);
             int rowTop = seekTop + seek.getMeasuredHeight();   // the times row: right under the bar's touch area
-            place(chip, (W - chip.getMeasuredWidth()) / 2, rowTop);
-            int tY = rowTop + (chip.getMeasuredHeight() - elapsed.getMeasuredHeight()) / 2;
+            int rowH = Ui.dp(28);
+            int tY = rowTop + (rowH - elapsed.getMeasuredHeight()) / 2;
             place(elapsed, side, tY);
             place(remain, W - side - remain.getMeasuredWidth(), tY);
+            // U1 3.3: the quality badge in the middle of the times row (empty when there is none)
+            place(audioBadge, (W - audioBadge.getMeasuredWidth()) / 2, rowTop + (rowH - audioBadge.getMeasuredHeight()) / 2);
+            place(chip, (W - chip.getMeasuredWidth()) / 2, rowTop);
             int cy = (int) ctrlY;
-            int gap = Math.min(Ui.dp(108), W / 4);
+            // U1 4.3: like at the left margin, more at the right one, prev / play / next between them where they were;
+            // narrower (the side panel): prev and next move in, keeping 8dp beside like / more and beside play
+            int lw = star.getMeasuredWidth(), mw = more.getMeasuredWidth();
+            int maxGap = W / 2 - prev.getMeasuredWidth() / 2 - side - Math.max(lw, mw) - Ui.dp(8);
+            int minGap = (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2 + Ui.dp(8);
+            int gap = Math.max(minGap, Math.min(Math.min(Ui.dp(108), W / 4), maxGap));
             place(prev, W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
             place(next, W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
+            place(star, side, cy - star.getMeasuredHeight() / 2);
+            place(more, W - side - mw, cy - more.getMeasuredHeight() / 2);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, side, cy + Ui.dp(52));
             // the strip: a sheet from its top edge down past the window's bottom (only its round top corners show)
@@ -1870,8 +1937,11 @@ final class NowPlaying extends FrameLayout {
             int by = (int) bottomY;
             place(fromArt, Ui.dp(20), by - fromArt.getMeasuredHeight() / 2);
             int bh = outBtn.getMeasuredHeight();
-            int ox = W - Ui.dp(16) - outBtn.getMeasuredWidth();
+            // (U1 3.3: the output icon, then its name, at the strip's right end)
+            int nameW = outNameW();
+            int ox = W - Ui.dp(16) - nameW - outBtn.getMeasuredWidth();
             place(outBtn, ox, by - bh / 2);
+            place(outName, ox + outBtn.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
             place(lyricsBtn, ox - Ui.dp(56), by - bh / 2);
             place(addBtn, ox - Ui.dp(112), by - bh / 2);
             int tx = Ui.dp(72);
@@ -1898,13 +1968,16 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
+        /** Room the output's name takes in the strip (0 when it is not shown: this phone's own speaker). */
+        private int outNameW() { return outName.length() == 0 ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
+
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
             int cl = (int) colX, cw = (int) colW, cr = cl + cw, mid = cl + cw / 2;
             int cy = (int) ctrlY;
-            // output chip + like / more, centred title, wave, shuffle · transport · repeat, lyrics · volume · queue
+            // like / more, centred title, wave, shuffle · transport · repeat, lyrics · output · volume · queue
+            // (U1 3.3: the output chip moved down to the bottom row)
             int devY = (int) titleBigY - Ui.dp(24);
-            place(chip, cl, devY - chip.getMeasuredHeight() / 2);
             int rightX = cr;
             place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
             rightX -= more.getMeasuredWidth() + Ui.dp(2);
@@ -1926,8 +1999,11 @@ final class NowPlaying extends FrameLayout {
             int by = (int) bottomY - btnS / 2;
             place(lyricsBtn, cl - Ui.dp(4), by);
             place(queueBtn, cr - queueBtn.getMeasuredWidth() + Ui.dp(4), by);
+            int chipX = cl - Ui.dp(4) + btnS + Ui.dp(4);
+            place(chip, chipX, (int) bottomY - chip.getMeasuredHeight() / 2);
             vol.setVisibility(VISIBLE);
-            place(vol, mid - vol.getMeasuredWidth() / 2, (int) bottomY - vol.getMeasuredHeight() / 2);
+            int volL = chipX + chip.getMeasuredWidth() + Ui.dp(8);
+            place(vol, volL, (int) bottomY - vol.getMeasuredHeight() / 2);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
         }
 
@@ -1966,22 +2042,30 @@ final class NowPlaying extends FrameLayout {
             float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(corner2Y, it3y + Ui.dpf(22), k);
             place(more, (int) (rr - bs), (int) (ry - bs / 2f));
             place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
-            // quality badge: under the cover → under the artist in the card
-            float b2x = (W - audioBadge.getMeasuredWidth()) / 2f, b2y = art2.bottom + Ui.dpf(8);
-            place(audioBadge, (int) Ui.lerp(b2x, cx0, k), (int) Ui.lerp(b2y, it3y + Ui.dpf(50), k));
-            // progress bar with the times under its ends and the output chip between them
+            // progress bar with the times under its ends and the quality badge between them (U1 3.3)
             int sw = seek.getMeasuredWidth() - Ui.dp(16);
             float sx = Ui.lerp((W - seekW2) / 2f, cx0, k);
             // (One UI: the wave rises above its line, which sits near the bottom of the view)
             place(seek, (int) sx - Ui.dp(8), (int) (seekY - seek.getMeasuredHeight() + Ui.dpf(10)));
             place(elapsed, (int) sx, (int) timesY);
             place(remain, (int) sx + sw - remain.getMeasuredWidth(), (int) timesY);
-            // output chip: between the times (stage 2) → beside the lyrics / queue switch under the right half (stage 3)
+            place(audioBadge, (int) (sx + (sw - audioBadge.getMeasuredWidth()) / 2f),
+                    (int) timesY + (elapsed.getMeasuredHeight() - audioBadge.getMeasuredHeight()) / 2);
+            // output chip (U1 3.3): beside the lyrics / queue buttons at the bottom right, in both stages (stage 2: left
+            // of them by the volume; stage 3: left of the switch under the right half)
             int btnS0 = lyricsBtn.getMeasuredWidth();
             float pw0 = btnS0 * 2 + Ui.dpf(12);
+            float v2x0 = W - side - volW2, p2x0 = v2x0 - Ui.dpf(14) - pw0;
+            // (stage 2: as wide as the room left of the buttons, clear of like / more at the bottom left)
+            float bs0 = Ui.dpf(38);
+            float leftEnd = cornersBelow ? side + bs0 * 2 + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs0 * 2;
+            int chipRoom = (int) Math.max(Ui.dpf(40), p2x0 - Ui.dpf(12) - leftEnd - Ui.dpf(8));
+            if (k < 1f && chip.getMeasuredWidth() > chipRoom) {
+                chip.measure(MeasureSpec.makeMeasureSpec(chipRoom, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(chip.getMeasuredHeight(), MeasureSpec.EXACTLY));
+            }
             int cw = chip.getMeasuredWidth(), chh = chip.getMeasuredHeight();
             float rowL = W * 0.75f - (cw + Ui.dpf(12) + pw0) / 2f, rowCy = bottomY - Ui.dpf(28);
-            float c2x = (W - seekW2) / 2f + (seekW2 - cw) / 2f, c2y = seek2Y + Ui.dpf(14) - Ui.dpf(2);
+            float c2x = p2x0 - Ui.dpf(12) - cw, c2y = corner2Y - chh / 2f;
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
@@ -2296,7 +2380,7 @@ final class NowPlaying extends FrameLayout {
 
     private View[] chromeViews() {
         return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, dots, vol,
-                actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn};
+                actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName};
     }
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
@@ -2364,7 +2448,7 @@ final class NowPlaying extends FrameLayout {
         // (only while they are faded, or once on the way back: title / artist cross-fade on a song change by themselves)
         if (k < 1f || chromeFaded) {
             for (View v : new View[]{title, artist, seek, elapsed, remain, prev, play, next, dots, vol, actionPill, fromArt, fromLabel, fromName,
-                    fromCount, addBtn, lyricsBtn}) {
+                    fromCount, addBtn, lyricsBtn, outName}) {
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
             chromeFaded = k < 1f;
@@ -2453,18 +2537,19 @@ final class NowPlaying extends FrameLayout {
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);   // what has no place in the compact block fades out first
         // G style: the device/action row under the cover steps aside while lyrics / the queue are open
         float rowA = !fullBleed ? 1f - Ui.clamp(k * 1.6f, 0f, 1f) : ck;
-        if (!GlassMenu.isSourceHidden(chip)) {
-            // (the output name sits between the times, where the rising play button passes: gone before it gets there)
-            float ca = rowA * (fullBleed ? 1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f) : sa);
+        if (!fullBleed && !GlassMenu.isSourceHidden(chip)) {
+            // (full-bleed has no output chip: the name is in the strip, U1 3.3)
+            float ca = rowA * sa;
             chip.setAlpha(ca);
             chip.setVisibility(ca < 0.02f ? INVISIBLE : VISIBLE);
         }
         if (!GlassMenu.isSourceHidden(audioBadge) && audioBadge.hasText()) {
-            float badgeA = (!fullBleed ? 1f : (1f - Ui.clamp(k * 1.6f, 0f, 1f)) * ck) * sa;
+            // (full-bleed: between the times, where the rising play button passes: gone before it gets there)
+            float badgeA = !fullBleed ? 1f : (1f - Ui.clamp(k * 1.6f, 0f, 1f)) * ck * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
             audioBadge.setAlpha(badgeA);
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
-        outBtn.setAlpha(rowA);
+        if (!GlassMenu.isSourceHidden(outBtn)) outBtn.setAlpha(rowA);
         int curGrav = (!fullBleed && k < 0.35f) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (title.getGravity() != curGrav) {
             title.setGravity(curGrav);
@@ -2484,11 +2569,8 @@ final class NowPlaying extends FrameLayout {
                 float availVisW = W - Ui.dpf(24 + 3 * 44 + 24);
                 targetW = Math.min(baseTitleW, Math.max(Ui.dp(60), (int) Math.floor(availVisW / SHEET_TITLE_SCALE)));
             } else if (fullBleed) {
-                // (G style: like is the leftmost button of the row)
-                float rightBtnLeft = (!Player.local() && star.getLeft() > 0)
-                        ? star.getLeft()
-                        : (more.getLeft() > 0 ? more.getLeft() : (W - Ui.dpf(64)));
-                float rightLimit = rightBtnLeft - Ui.dpf(10);
+                // (U1 4.3: the whole row, up to the right margin)
+                float rightLimit = W - Ui.dpf(24);
                 float visLeft = title.getLeft() + tx;
                 float availVisW = Math.max(Ui.dpf(60), rightLimit - visLeft);
                 targetW = Math.min(baseTitleW, Math.max(Ui.dp(60), (int) Math.floor(availVisW / Math.max(0.5f, s))));
@@ -2501,7 +2583,6 @@ final class NowPlaying extends FrameLayout {
             applyTitleBoundsWidth(targetW);
         }
         // the title rests, then folds into the compact row: left, centred on the row, a little smaller
-        float by = ty + Ui.dpf(-3) * k;
         float tyPage = ty;
         if (sk > 0f) {
             float tyC = cRowCy - Ui.dpf(SHEET_ROW_HALF) - titleBigY;
@@ -2520,11 +2601,8 @@ final class NowPlaying extends FrameLayout {
         // above it rises with it while it fades, so the transport rising under it never passes over it: round 2 review)
         float rise = ty - tyPage;
         if (fullBleed) {
-            // (full-bleed: the buttons sit 5dp lower on the title row; in the panel layout they end where they did;
-            // G style: like / more fade out as the sheet comes up)
-            star.setTranslationY(by + rise);
-            more.setTranslationY(by + rise);
-            audioBadge.setTranslationY(rise);
+            // (U1 4.3: like / more are at the transport's ends: they move with it as the sheet comes up and fade
+            // (applySheetLook); the badge rises with the times there too)
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(ck * sa);
@@ -2567,7 +2645,7 @@ final class NowPlaying extends FrameLayout {
     // ---------------------------------------------------------------- the queue sheet (full-bleed)
     /** What rides up with the sheet: the strip's surface, its list and its row (which becomes the sheet's header). */
     private View[] sheetViews() {
-        return new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn};
+        return new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName};
     }
 
     /**
@@ -2607,12 +2685,17 @@ final class NowPlaying extends FrameLayout {
             transportScale = ts;
             for (View v : tr) { v.animate().cancel(); v.setScaleX(ts); v.setScaleY(ts); }
         }
+        // like / more at the transport's ends rise with it while they fade (U1 4.3)
+        for (View v : new View[]{star, more}) {
+            v.setTranslationX(0f);
+            v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk);
+        }
         // the progress bar under the row (its waves lower), the times under it
         seek.setTranslationY((cSeekY - (seek.getTop() + seek.lineY())) * sk);
         seek.setFlat(sk);
         float tc = cSeekY + Ui.dpf(14);
-        // (the output name between the times rises with them: never under the sheet's edge while it fades)
-        for (View v : new View[]{elapsed, remain, chip}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
+        // (the quality badge between the times rises with them: never under the sheet's edge while it fades)
+        for (View v : new View[]{elapsed, remain, chip, audioBadge}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
         // what has no place in the compact block (like and more; the dots; the quality badge and the output name
         // fade in applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
@@ -2629,12 +2712,14 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * How far up the queue sheet is (sheetK) when the rising play button's top would reach the output name between the
-     * times, which rises with them (both move in a straight line with sheetK); 80% of that, at most 0.5.
+     * How far up the queue sheet is (sheetK) when the rising play button's top would reach what sits between the times
+     * (the quality badge, U1 3.3), which rises with them (both move in a straight line with sheetK); 80% of that, at most
+     * 0.5.
      */
     private float chipGoneBy() {
+        View mid = fullBleed ? audioBadge : chip;
         float halfH = (play.getBottom() - play.getTop()) / 2f, playC = (play.getTop() + play.getBottom()) / 2f;
-        float chipC = (chip.getTop() + chip.getBottom()) / 2f, chipHalf = (chip.getBottom() - chip.getTop()) / 2f;
+        float chipC = (mid.getTop() + mid.getBottom()) / 2f, chipHalf = (mid.getBottom() - mid.getTop()) / 2f;
         float tc = cSeekY + Ui.dpf(14);
         // play's top minus the name's bottom: a + b * sheetK
         float a = playC - halfH - (chipC + chipHalf);
@@ -2665,7 +2750,7 @@ final class NowPlaying extends FrameLayout {
             transportScale = 1f;
             for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
         }
-        for (View v : new View[]{seek, elapsed, remain, chip, nowLine}) v.setTranslationY(0f);
+        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more}) v.setTranslationY(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
@@ -3770,7 +3855,7 @@ final class NowPlaying extends FrameLayout {
             title.setSelected(true);
             artist.setSelected(true);
         }
-        chipText.setText(Player.outputName(getContext()));
+        setOutputName(Player.outputName(getContext()));
         refreshAudioBadge();
         showTotal = Settings.pref(getContext(), "show_total", false);
         syncArtScale();
@@ -3863,6 +3948,23 @@ final class NowPlaying extends FrameLayout {
         if ((SystemClock.uptimeMillis() / 100) % 20 == 0) refreshAudioBadge();
     }
 
+    /**
+     * The output's name: in the output chip (side panel, wide and landscape layouts) and beside the strip's output icon
+     * (full-bleed, U1 3.3), where this phone's own speaker shows the icon only.
+     */
+    private void setOutputName(String n) {
+        chipText.setText(n);
+        Context c = getContext();
+        boolean speaker = n == null || n.equals(c.getString(R.string.this_phone)) || n.equals(c.getString(R.string.this_device));
+        String shown = speaker ? "" : n;
+        if (!shown.contentEquals(outName.getText())) {
+            outName.setText(shown);
+            outName.requestLayout();
+        }
+        int v = fullBleed && !speaker ? VISIBLE : GONE;
+        if (outName.getVisibility() != v && !sheetHidden.contains(outName)) outName.setVisibility(v);
+    }
+
     private void refreshAudioBadge() {
         AudioInfo.OutputSpec spec = AudioInfo.current(getContext());
         int tier = AudioInfo.hiResTier(getContext(), spec);
@@ -3880,29 +3982,52 @@ final class NowPlaying extends FrameLayout {
         }
         chipIcon.set(AudioInfo.deviceIcon(spec), false);
         outBtn.set(AudioInfo.deviceIcon(spec), false);
-        String fmt = spec.formatLine();
-        String shortFmt = fmt.replace(" · ", " ").replace(" / ", "/").replace("USB Bit-Perfect", "USB BP");
-        String label = "";
-        if (tier == AudioInfo.TIER_MASTER) {
-            label = shortFmt.isEmpty() ? "HI-RES MASTER" : ("MASTER · " + shortFmt);
-        } else if (tier == AudioInfo.TIER_BLUE) {
-            label = shortFmt.isEmpty() ? "HI-RES+ · NPU" : ("HI-RES+ · " + shortFmt);
-        } else if (tier == AudioInfo.TIER_GOLD) {
-            label = shortFmt.isEmpty() ? "HI-RES · NPU" : ("HI-RES · " + shortFmt);
-        } else if (spec.external && !shortFmt.isEmpty()) {
-            label = shortFmt;
-        }
+        String[] steps = badgeSteps(spec, tier);
+        String label = steps[0];
         boolean show = !label.isEmpty();
         boolean changed = !label.equals(lastBadgeLabel) || tier != lastBadgeTier;
         lastBadgeLabel = label;
         lastBadgeTier = tier;
         if (changed) {
-            audioBadge.update(label, tier);
+            audioBadge.update(steps, tier);
             if (!GlassMenu.isSourceHidden(audioBadge)) {
                 audioBadge.setVisibility(show ? VISIBLE : GONE);
             }
             if (show) content.requestLayout();
         }
+    }
+
+    /**
+     * The quality badge's text, longest first (U1 3.3): the whole label (grade, codec, bits / rate), then grade and
+     * bits / rate, then the grade alone. The badge shows the longest that fits its room, never an ellipsis.
+     */
+    static String[] badgeSteps(AudioInfo.OutputSpec spec, int tier) {
+        String fmt = spec.formatLine();
+        String shortFmt = fmt.replace(" · ", " ").replace(" / ", "/").replace("USB Bit-Perfect", "USB BP");
+        // bits / rate only (the codec dropped)
+        String rate = "";
+        if (spec.bits > 0 && spec.khz > 0) rate = spec.bits + "bit/" + spec.khzText();
+        else if (spec.bits > 0) rate = spec.bits + "bit";
+        else if (spec.khz > 0) rate = spec.khzText();
+        if (fmt.isEmpty()) rate = "";
+        String grade;
+        if (tier == AudioInfo.TIER_MASTER) grade = "MASTER";
+        else if (tier == AudioInfo.TIER_BLUE) grade = "HI-RES+";
+        else if (tier == AudioInfo.TIER_GOLD) grade = "HI-RES";
+        else grade = null;
+        if (grade != null) {
+            if (shortFmt.isEmpty()) {
+                String only = tier == AudioInfo.TIER_MASTER ? "HI-RES MASTER" : grade + " · NPU";
+                return new String[]{only, only, grade};
+            }
+            String mid = rate.isEmpty() ? grade : grade + " · " + rate;
+            return new String[]{grade + " · " + shortFmt, mid, grade};
+        }
+        if (spec.external && !shortFmt.isEmpty()) {
+            String mid = rate.isEmpty() ? shortFmt : rate;
+            return new String[]{shortFmt, mid, mid};
+        }
+        return new String[]{"", "", ""};
     }
 
     /** Inline glass sheet on tapping the codec/Hi-Res badge: quick info, Bit-Perfect Assist toggle & profiles. */
@@ -3972,6 +4097,7 @@ final class NowPlaying extends FrameLayout {
         // (stage 3 has a reflection, stage 2 none)
         updateReflection();
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
+        syncLyricsDoor();
         if (p == 1) loadLyrics();
         if (p == 2) loadQueue();
         if (p != 0) updatePanelVisibility();
@@ -4076,7 +4202,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The window size changed: lay out again, and "this phone" / "this device" follows the new width. */
     void screenChanged() {
-        chipText.setText(Player.outputName(getContext()));
+        setOutputName(Player.outputName(getContext()));
+        post(this::syncLyricsDoor);
         resetCardCtl();
         resetChrome();
         flipBack(false);
@@ -4497,7 +4624,8 @@ final class NowPlaying extends FrameLayout {
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> setPanel(2)));
-        e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
+        // (U1 3.4: not for a song found to have no lyrics)
+        if (!lyricsMissing()) e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
         if (panel == 1 && t.id != null) {
             long curOff = Lyrics.syncOffsetMs(c, t.id);
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " -0.25s (" + String.format(java.util.Locale.US, "%+.2fs", curOff / 1000f) + ")", Icons.CLOCK, false, () -> {
@@ -4782,13 +4910,13 @@ final class NowPlaying extends FrameLayout {
                     // the pane comes in beside the cover and controls, and they glide back to the centre)
                     if (wide && panel == 0) {
                         // stage 2 → 3, with the controls up (the cover was tapped)
-                        setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2);
+                        setPanel(lyricsOrQueue());
                         showCardControls();
                     } else if (wide) {
                         // stage 3: the cover shows / hides the controls ("centred" goes back to stage 2)
                         toggleCardControls();
                     } else if (panel == 0) {
-                        setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2);
+                        setPanel(lyricsOrQueue());
                     } else {
                         setPanel(0);
                     }
@@ -4856,7 +4984,9 @@ final class NowPlaying extends FrameLayout {
 
     /** Compact pill showing active BT/USB DAC codec + bit/kHz and Hi-Res / Master shimmer styling. */
     private static final class AudioBadge extends View {
+        /** The text drawn now: the longest of {@link #steps} that fits (chosen when measured). */
         private String text = "";
+        private String[] steps = {"", "", ""};
         private int tier;
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -4872,21 +5002,29 @@ final class NowPlaying extends FrameLayout {
             tp.setTextAlign(Paint.Align.CENTER);
         }
 
-        boolean hasText() { return text != null && !text.isEmpty(); }
+        boolean hasText() { return steps[0] != null && !steps[0].isEmpty(); }
 
-        void update(String t, int newTier) {
-            if (t == null) t = "";
-            if (t.equals(text) && newTier == tier) return;
-            text = t;
+        void update(String[] st, int newTier) {
+            if (st == null || st.length < 3) st = new String[]{"", "", ""};
+            if (java.util.Arrays.equals(st, steps) && newTier == tier) return;
+            steps = st.clone();
+            for (int i = 0; i < 3; i++) if (steps[i] == null) steps[i] = "";
+            text = steps[0];
             tier = newTier;
             requestLayout();
             invalidate();
         }
 
+        private int widthOf(String t) { return t.isEmpty() ? 0 : (int) Math.ceil(tp.measureText(t)) + Ui.dp(18); }
+
         @Override protected void onMeasure(int ws, int hs) {
-            int maxW = MeasureSpec.getSize(ws);
+            int maxW = MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
             int h = MeasureSpec.getSize(hs);
-            int tw = text.isEmpty() ? 0 : (int) Math.ceil(tp.measureText(text)) + Ui.dp(18);
+            // the longest step that fits the room (the shortest when none does)
+            String pick = steps[2];
+            for (String t : steps) if (widthOf(t) <= maxW) { pick = t; break; }
+            text = pick;
+            int tw = widthOf(pick);
             setMeasuredDimension(Math.min(maxW, Math.max(Ui.dp(40), tw)), h);
         }
 
@@ -5139,28 +5277,43 @@ final class NowPlaying extends FrameLayout {
 
     // ================================================================ live lyric line
     /**
-     * The synced lyric line being sung, shown under the full-bleed phone cover until the lyrics page is opened. A new line
-     * rises in as the old one rises out and fades (240 ms); it redraws only then.
+     * The lyric line being sung, over the full-bleed phone cover's reflection just above the title (U1 3.4), until the
+     * lyrics page is opened. 22sp, up to three lines growing upward (then 19sp, 17sp, then an ellipsis); where it climbs
+     * onto the cover a soft dark band behind it keeps it readable. Between sung lines (intro, breaks) a note; for lyrics
+     * without timing a quiet "View lyrics". Nothing while the lyrics are looked up, none were found or they are off. A
+     * tap opens the lyrics. A new line rises in as the old one rises out and fades (240 ms); it redraws only then.
      */
     private final class NowLine extends View {
         private Lyrics.Result res;
-        /** The song {@link #res} belongs to (null: none yet). */
+        /** The song {@link #res} belongs to (null: none yet, or still being looked up). */
         String forId;
-        private int idx = -1;
-        /** The line shown now (null: none). */
+        /** The song whose lookup has answered (null: none yet); with {@link #res} null, that song has no lyrics. */
+        String answeredId;
+        private int idx = -2;
+        /** The sung line shown now (null: none, a break, or lyrics without timing). */
         String text;
+        /** What stands in for a line: the note between sung lines, "View lyrics" for lyrics without timing (null: none). */
+        String hint;
         private StaticLayout cur, old;
         private float swapK = 1f;
         private ValueAnimator swapAnim;
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        /** The compact block's single line (over the queue sheet: one line as before U1, 17sp). */
+        private final TextPaint tpc = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private StaticLayout curC, oldC;
         private int laidW = -1;
+        private boolean laidWide;
+        private final Paint scrim = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         NowLine(Context c) {
             super(c);
-            tp.setTypeface(Ui.semibold);
-            tp.setTextSize(Ui.sp(17));
-            tp.setColor(0xFFFFFFFF);
-            tp.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
+            for (TextPaint p : new TextPaint[]{tp, tpc}) {
+                p.setTypeface(Ui.semibold);
+                p.setColor(0xFFFFFFFF);
+                p.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
+            }
+            tp.setTextSize(Ui.sp(22));
+            tpc.setTextSize(Ui.sp(17));
             setVisibility(GONE);
             // TalkBack: it reads the line (drawn on the canvas, see setPosition) and says a double-tap opens the lyrics
             setAccessibilityDelegate(new AccessibilityDelegate() {
@@ -5172,22 +5325,35 @@ final class NowPlaying extends FrameLayout {
             });
         }
 
+        /** {@code r}: the playing song's lookup result (null: none found, or the lookup started over). */
         void set(Lyrics.Result r) {
             forId = null;
-            res = r != null && r.synced ? r : null;
-            idx = -1;
+            res = r != null && !r.lines.isEmpty() ? r : null;
+            idx = -2;
             text = null;
+            hint = null;
             setContentDescription(null);
-            cur = old = null;
+            cur = old = curC = oldC = null;
             if (swapAnim != null) swapAnim.cancel();
             swapK = 1f;
-            if (res != null) setPosition(Player.position());
+            if (res != null && !res.synced) {
+                // lyrics without timing: a quiet way into them
+                hint = getContext().getString(R.string.np_view_lyrics);
+                setContentDescription(hint);
+                cur = layout(hint, true);
+                curC = layoutCompact(hint);
+            } else if (res != null) {
+                setPosition(Player.position());
+            }
             sync();
             invalidate();
         }
 
+        /** The lookup for {@code id} answered (with or without lyrics). */
+        void answered(String id) { answeredId = id; forId = id; }
+
         void setPosition(long rawPos) {
-            if (res == null) return;
+            if (res == null || !res.synced) return;
             Player.Track t = Player.track;
             long off = t == null ? 0L : Lyrics.syncOffsetMs(getContext(), t.id);
             int i = Lyrics.lineAt(res, Math.max(0L, rawPos + off));
@@ -5195,9 +5361,14 @@ final class NowPlaying extends FrameLayout {
             idx = i;
             String s = i < 0 ? null : res.lines.get(i).text.trim();
             text = s == null || s.isEmpty() || "♪".equals(s) ? null : s;
+            // (before the first line and in the breaks between them: a note)
+            hint = text == null ? "♪" : null;
+            String shown = text != null ? text : hint;
             setContentDescription(text);
             old = cur;
-            cur = text == null ? null : layout(text);
+            oldC = curC;
+            cur = layout(shown, false);
+            curC = layoutCompact(shown);
             sync();
             if (swapAnim != null) swapAnim.cancel();
             if (isShown() && old != null) {
@@ -5209,19 +5380,56 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
-        private StaticLayout layout(String s) {
-            int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
-            laidW = w;
-            return StaticLayout.Builder.obtain(s, 0, s.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
-        }
+        /** Lines the line may wrap to: three in the phone layout, two on wide screens. */
+        private int maxLines() { return fullBleed ? 3 : 2; }
 
         /**
-         * Shown on the cover page of the full-bleed phone player when there is a line to show, and on top of the compact
-         * player over the queue sheet (from either page). Hidden as INVISIBLE: showing it again lays nothing out.
+         * The line laid out: 22sp up to {@link #maxLines} lines; longer (phone layout), 19sp, then 17sp, and an ellipsis
+         * only when even that does not fit. The "View lyrics" hint: 15sp, quieter.
+         */
+        private StaticLayout layout(String s, boolean quiet) {
+            int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
+            laidW = w;
+            laidWide = !fullBleed;
+            Layout.Alignment al = fullBleed ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER;
+            int max = maxLines();
+            if (quiet) {
+                TextPaint q = new TextPaint(tp);
+                q.setTextSize(Ui.sp(15));
+                q.setTypeface(Ui.medium);
+                q.setColor(0x99FFFFFF);
+                return StaticLayout.Builder.obtain(s, 0, s.length(), q, w).setAlignment(al)
+                        .setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build();
+            }
+            float[] sizes = fullBleed ? new float[]{22, 19, 17} : new float[]{22};
+            for (float sz : sizes) {
+                TextPaint p = new TextPaint(tp);
+                p.setTextSize(Ui.sp(sz));
+                StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), p, w).setAlignment(al)
+                        .setLineSpacing(0, 1.05f).build();
+                if (l.getLineCount() <= max) return l;
+            }
+            TextPaint p = new TextPaint(tp);
+            p.setTextSize(Ui.sp(sizes[sizes.length - 1]));
+            return StaticLayout.Builder.obtain(s, 0, s.length(), p, w).setAlignment(al)
+                    .setMaxLines(max).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
+        }
+
+        private StaticLayout layoutCompact(String s) {
+            int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
+            return StaticLayout.Builder.obtain(s, 0, s.length(), tpc, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build();
+        }
+
+        /** Something to show: a sung line, the note between them, or the "View lyrics" hint. */
+        boolean hasContent() { return text != null || hint != null; }
+
+        /**
+         * Shown on the cover page of the full-bleed phone player when there is something to show, and on top of the
+         * compact player over the queue sheet (from either page). Hidden as INVISIBLE: showing it again lays nothing out.
          */
         void sync() {
-            boolean show = fullBleed && text != null && (sheetK > 0.001f || (panel != 2 && mode < 0.5f))
+            boolean show = fullBleed && hasContent() && (sheetK > 0.001f || (panel != 2 && mode < 0.5f))
                     && Settings.pref(getContext(), "lyrics", true);
             int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
@@ -5239,44 +5447,83 @@ final class NowPlaying extends FrameLayout {
             return w;
         }
 
+        /** Height of what is drawn now (0: nothing), from the view's bottom up. */
+        float drawnHeight() {
+            StaticLayout l = cur != null ? cur : old;
+            return l == null ? 0f : l.getHeight();
+        }
+
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            if (w != laidW && text != null) { cur = layout(text); old = null; }
+            if ((w != laidW || laidWide == fullBleed) && hasContent()) {
+                String shown = text != null ? text : hint;
+                cur = layout(shown, text == null && hint != null && !"♪".equals(hint));
+                curC = layoutCompact(shown);
+                old = oldC = null;
+            }
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            // (the view is three lines tall over the reflection and the cover: only where something is drawn opens the
+            // lyrics, the rest is the cover's)
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && e.getY() < getHeight() - drawnHeight() - Ui.dpf(8)) return false;
+            return super.onTouchEvent(e);
         }
 
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), rise = Ui.dpf(8);
-            // over the queue sheet: a dark pill behind the line, the line centred in it (only an offset: no new layout)
+            // over the queue sheet: a dark pill behind the single compact line, centred in it (only an offset)
             float ck = fullBleed ? Ui.clamp(sheetK, 0f, 1f) : 0f;
             compactDrawn = ck > 0f;
-            StaticLayout ref = cur != null ? cur : old;
-            float dx = 0f, dy = 0f;
-            if (ck > 0f && ref != null) {
-                float lw = widthOf(ref), th = ref.getHeight();
-                dx = (getWidth() - lw) / 2f * ck;
-                dy = -Ui.dpf(10) * ck;
+            StaticLayout refC = curC != null ? curC : oldC;
+            if (ck > 0f && refC != null) {
+                float lw = widthOf(refC), th = refC.getHeight();
+                float dx = (getWidth() - lw) / 2f, dy = -Ui.dpf(10);
                 float pad = Ui.dpf(16), padV = Ui.dpf(8.5f);
-                pill.set((getWidth() - lw) / 2f - pad, h + dy - th - padV, (getWidth() + lw) / 2f + pad, h + dy + padV);
+                pill.set(dx - pad, h + dy - th - padV, dx + lw + pad, h + dy + padV);
                 pillPaint.setColor(Ui.alpha(0x52000000, ck));
                 c.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, pillPaint);
+                int sc = c.save();
+                c.translate(dx, dy);
+                drawSwap(c, curC, oldC, tpc, h, rise, ck);
+                c.restoreToCount(sc);
             }
-            int sc0 = c.save();
-            c.translate(dx, dy);
-            if (old != null && swapK < 1f) {
+            float fa = 1f - ck;
+            if (fa <= 0.001f) return;
+            // where the line climbs onto the cover: a dark band behind it, fading out above and below
+            float th = drawnHeight();
+            if (fullBleed && th > 0f) {
+                float textTop = getTop() + h - th;
+                if (textTop < artBig.bottom) {
+                    float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);
+                    scrim.setShader(new LinearGradient(0, t0, 0, t1,
+                            new int[]{0x00000000, Ui.alpha(0x73000000, fa), Ui.alpha(0x73000000, fa), 0x00000000},
+                            new float[]{0f, 0.3f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+                    c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
+                }
+            }
+            drawSwap(c, cur, old, tp, h, rise, fa);
+        }
+
+        /** The old line rising out and the new one rising in, bottom-aligned, at {@code a} opacity. */
+        private void drawSwap(Canvas c, StaticLayout now, StaticLayout before, TextPaint p, float h, float rise, float a) {
+            if (before != null && swapK < 1f) {
                 c.save();
-                c.translate(0, h - old.getHeight() - rise * swapK);
-                tp.setAlpha((int) (255 * (1f - swapK)));
-                old.draw(c);
+                c.translate(0, h - before.getHeight() - rise * swapK);
+                int base0 = before.getPaint().getColor() >>> 24;
+                before.getPaint().setAlpha((int) (Math.max(base0, 1) * (1f - swapK) * a));
+                before.draw(c);
+                before.getPaint().setAlpha(base0);
                 c.restore();
             }
-            if (cur != null) {
+            if (now != null) {
                 c.save();
-                c.translate(0, h - cur.getHeight() + rise * (1f - swapK));
-                tp.setAlpha((int) (255 * swapK));
-                cur.draw(c);
+                c.translate(0, h - now.getHeight() + rise * (1f - swapK));
+                int base = now.getPaint().getColor() >>> 24;
+                now.getPaint().setAlpha((int) (Math.max(base, 1) * swapK * a));
+                now.draw(c);
+                now.getPaint().setAlpha(base);
                 c.restore();
             }
-            c.restoreToCount(sc0);
-            tp.setAlpha(255);
         }
     }
 
@@ -5429,6 +5676,13 @@ final class NowPlaying extends FrameLayout {
             slope[0] = (float) (Math.PI * Math.sin(2 * angle) * level + env * env * .29 * frequency * Math.cos(osc));
             return (float) (env * env * level);
         }
+
+        /**
+         * The waves' height over a played part {@code len} px long (U1 3.5): never more than half of it, so right after a
+         * song starts the few played pixels do not carry a full-height wave (a thin spike above the thumb); from
+         * {@code len = 2 * amp} on, the full height.
+         */
+        static float waveAmp(float amp, float len) { return Math.max(0f, Math.min(amp, len * 0.5f)); }
 
         /** Closed wave shape over [x0, x0+length], rising from the baseline, cubic segments keeping tangents. */
         private void waveShape(Path out, float x0, float length, float base, float amp, double phase, int layer) {
@@ -5677,13 +5931,6 @@ final class NowPlaying extends FrameLayout {
                 int totalChars = 0;
                 for (Lyrics.Word w : line.words) totalChars += Math.max(1, w.text.length());
                 if (totalChars <= 0) return 1f;
-        /**
-         * The waves' height over a played part {@code len} px long (U1 3.5): never more than half of it, so right after a
-         * song starts the few played pixels do not carry a full-height wave (a thin spike above the thumb); from
-         * {@code len = 2 * amp} on, the full height.
-         */
-        static float waveAmp(float amp, float len) { return Math.max(0f, Math.min(amp, len * 0.5f)); }
-
                 float filled = 0f;
                 for (Lyrics.Word w : line.words) {
                     int len = Math.max(1, w.text.length());
