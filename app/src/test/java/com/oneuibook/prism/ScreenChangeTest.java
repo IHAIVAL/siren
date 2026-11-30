@@ -5592,4 +5592,42 @@ public class ScreenChangeTest {
             }
         }
     }
+    /**
+     * Round 2 review: a drag that starts beside the side panel is the page's from its first event to its last; the
+     * player takes none of it (here the moves are still sent to the player after it refused the touch, as this test's
+     * helper does), whatever the touch before it left behind (a swipe back from the lyrics page).
+     */
+    @Test public void dragBesideTheSidePanelStaysThePages() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.onMini(); idle(1000);
+            assertTrue("side panel", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+            int pl = playerLeft(a), panelW = ((View) field(a.np, "content")).getWidth();
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            float cy = art.centerY();
+            drag(a, pl + panelW * 0.8f, cy, pl + panelW * 0.2f, cy, 160);
+            assertEquals("swipe in the panel: lyrics", 1, panel(a));
+            android.graphics.RectF pane = (android.graphics.RectF) field(a.np, "panelRect");
+            drag(a, pl + panelW * 0.2f, pane.centerY(), pl + panelW * 0.8f, pane.centerY(), 160);
+            assertEquals("swipe back: the cover", 0, panel(a));
+            // a long drag beside the panel: while it moves, the player's page does not follow it
+            long t = now();
+            float x0 = pl - Ui.dp(20);
+            motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x0, cy);
+            for (int i = 1; i <= 12; i++) {
+                motion(a, t, t + i * 16, android.view.MotionEvent.ACTION_MOVE, x0 - (x0 - Ui.dp(10)) * i / 12f, cy);
+                assertTrue("move " + i + ": the player does not take it", !(boolean) field(a.np, "paging"));
+                assertEquals("move " + i + ": the player's page stays", 0f, mode(a), 0.001f);
+            }
+            motion(a, t, t + 13 * 16, android.view.MotionEvent.ACTION_UP, Ui.dp(10), cy);
+            idle(900);
+            assertEquals("a drag beside the panel does not turn the player's page", 0, panel(a));
+            assertTrue("the player is still open", a.np.isOpen() && a.np.isSide());
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
 }

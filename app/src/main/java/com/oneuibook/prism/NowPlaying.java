@@ -1166,10 +1166,15 @@ final class NowPlaying extends FrameLayout {
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
     }
 
+    /** This gesture began beside the side panel: it is the page's, none of it is the player's. */
+    private boolean besideGesture;
+
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
-        // side panel: touches beside it go to the pages, tabs and sidebar underneath
-        if (side && act == MotionEvent.ACTION_DOWN && e.getX() < content.getLeft()) return false;
+        // side panel: touches beside it go to the pages, tabs and sidebar underneath (the whole gesture: events after a
+        // refused down, as a test or an injector may still send them, change nothing here)
+        if (act == MotionEvent.ACTION_DOWN) besideGesture = side && e.getX() < content.getLeft();
+        if (besideGesture) return false;
         if (act == MotionEvent.ACTION_DOWN) {
             chromeSwallow = false;
             removeCallbacks(hideChrome);
