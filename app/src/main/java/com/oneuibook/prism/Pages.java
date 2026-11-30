@@ -52,6 +52,119 @@ final class Pages {
         return u;
     }
 
+    // ------------------------------------------------------------------ Spotify album songs
+    /** What {@link #loadAlbum} hands back on the UI thread. */
+    interface AlbumCb {
+        /** {@code album}: the album object the songs were found with (null when only {@code fallback} was null too). */
+        void ok(JSONObject album, List<Widgets.Item> tracks);
+        void err(int code, String msg);
+    }
+
+    /**
+     * Loads a Spotify album's songs: {@code /albums/{id}}, then its {@code /tracks} pages, then a search matched by the
+     * album's id or name. Every request goes through {@link Spotify#get} / {@link Spotify#getFirst} /
+     * {@link Spotify#callCached} (the API host allow-list, the cache and the 429 handling apply); the callback runs on the UI
+     * thread. {@code title}, {@code uri}, {@code image}: what is known of the album already; {@code fallback}: its object
+     * so far (may be null), for the songs' album info when {@code /albums/{id}} itself fails. Used by the album page and the
+     * player's album side.
+     */
+    static void loadAlbum(String id, String title, String uri, String image, JSONObject fallback, AlbumCb cb) {
+        Spotify.get("/albums/" + id, new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                JSONObject t = o.optJSONObject("tracks");
+                JSONArray a = t == null ? null : t.optJSONArray("items");
+                List<Widgets.Item> l = items(a);
+                if (l.isEmpty()) { albumTracksFallback(id, title, uri, image, fallback, o, 0, "", cb); return; }
+                decorateAlbumTracks(l, o, id, title, uri, image);
+                cb.ok(o, l);
+            }
+            @Override public void err(int c, String e) {
+                if (c == 429) { cb.err(429, e); return; }
+                albumTracksFallback(id, title, uri, image, fallback, fallback, c, e, cb);
+            }
+        });
+    }
+
+    private static void decorateAlbumTracks(List<Widgets.Item> l, JSONObject src, String id, String title, String uri, String image) {
+        String img = src != null ? Spotify.image(src, 120) : image;
+        for (Widgets.Item it : l) {
+            if (it.image == null || it.image.isEmpty()) it.image = img;
+            if (src != null && it.raw != null && it.raw.optJSONObject("album") == null) {
+                try {
+                    it.raw.put("album", new JSONObject()
+                            .put("id", src.optString("id", id))
+                            .put("name", src.optString("name", title))
+                            .put("uri", src.optString("uri", uri))
+                            .put("images", src.optJSONArray("images")));
+                } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private static void albumTracksFallback(String id, String title, String uri, String image, JSONObject fallback,
+                                            JSONObject albumObj, int prevCode, String prevErr, AlbumCb cb) {
+        if (prevCode == 429 || Spotify.isRateLimited()) { cb.err(429, prevErr); return; }
+        Spotify.getFirst(new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                List<Widgets.Item> l = items(o.optJSONArray("items"));
+                if (l.isEmpty()) { albumSearchFallback(id, title, uri, image, fallback, albumObj, prevCode, prevErr, cb); return; }
+                JSONObject src = albumObj != null ? albumObj : fallback;
+                decorateAlbumTracks(l, src, id, title, uri, image);
+                cb.ok(src, l);
+            }
+            @Override public void err(int c, String e) {
+                if (c == 429) { cb.err(429, e); return; }
+                albumSearchFallback(id, title, uri, image, fallback, albumObj, c != 0 ? c : prevCode, e != null && !e.isEmpty() ? e : prevErr, cb);
+            }
+        }, "/albums/" + id + "/tracks?limit=50", "/albums/" + id + "/tracks?limit=10");
+    }
+
+    /** Final album fallback: recover tracks via /search?type=track matched strictly by album ID (works even if /albums/{id} fails!). */
+    private static void albumSearchFallback(String id, String title, String uri, String image, JSONObject fallback,
+                                            JSONObject albumObj, int errCode, String errMsg, AlbumCb cb) {
+        if (title == null || title.trim().isEmpty()) { cb.err(errCode, errMsg); return; }
+        Spotify.IO.execute(() -> {
+            JSONArray found = new JSONArray();
+            String wantAlbumId = id == null ? "" : id;
+            String wantTitle = DetailPage.normArtistName(title);
+            String[] qs = {"album:\"" + title + "\"", title};
+            for (String q : qs) {
+                try {
+                    JSONObject s = Spotify.callCached("/search?type=track&limit=10&q=" + Spotify.enc(q));
+                    JSONObject trs = s == null ? null : s.optJSONObject("tracks");
+                    JSONArray a = trs == null ? null : trs.optJSONArray("items");
+                    if (a == null) continue;
+                    for (int i = 0; i < a.length(); i++) {
+                        JSONObject tr = a.optJSONObject(i);
+                        if (tr == null) continue;
+                        JSONObject al = tr.optJSONObject("album");
+                        if (al == null) continue;
+                        boolean idMatch = !wantAlbumId.isEmpty() && wantAlbumId.equals(al.optString("id"));
+                        boolean nameMatch = !wantTitle.isEmpty() && wantTitle.equals(DetailPage.normArtistName(al.optString("name")));
+                        if (idMatch || nameMatch) found.put(tr);
+                    }
+                    if (found.length() > 0) break;
+                } catch (Exception ignored) {}
+            }
+            List<Widgets.Item> l = items(found);
+            java.util.Collections.sort(l, (a, b) -> {
+                int da = a.raw == null ? 0 : a.raw.optInt("disc_number", 1);
+                int db = b.raw == null ? 0 : b.raw.optInt("disc_number", 1);
+                if (da != db) return Integer.compare(da, db);
+                int ta = a.raw == null ? 0 : a.raw.optInt("track_number", 0);
+                int tb = b.raw == null ? 0 : b.raw.optInt("track_number", 0);
+                return Integer.compare(ta, tb);
+            });
+            if (!l.isEmpty()) {
+                JSONObject src = albumObj != null ? albumObj : fallback;
+                decorateAlbumTracks(l, src, id, title, uri, image);
+                Spotify.MAIN.post(() -> cb.ok(src, l));
+            } else {
+                Spotify.MAIN.post(() -> cb.err(errCode, errMsg));
+            }
+        });
+    }
+
     // ------------------------------------------------------------------ on-device music
     static List<Widgets.Item> localSongs() {
         List<Widgets.Item> l = new ArrayList<>();
@@ -1627,95 +1740,9 @@ final class Pages {
         }
 
         private void loadAlbum() {
-            Spotify.get("/albums/" + item.id, new Spotify.Cb() {
-                @Override public void ok(JSONObject o) {
-                    JSONObject t = o.optJSONObject("tracks");
-                    JSONArray a = t == null ? null : t.optJSONArray("items");
-                    List<Widgets.Item> l = items(a);
-                    if (l.isEmpty()) { loadAlbumTracksFallback(o, 0, ""); return; }
-                    decorateAlbumTracks(l, o);
-                    showTracks(l, true);
-                }
-                @Override public void err(int c, String e) {
-                    if (c == 429) { failed(429, e); return; }
-                    loadAlbumTracksFallback(item.raw, c, e);
-                }
-            });
-        }
-
-        private void decorateAlbumTracks(List<Widgets.Item> l, JSONObject src) {
-            String img = src != null ? Spotify.image(src, 120) : item.image;
-            for (Widgets.Item it : l) {
-                if (it.image == null || it.image.isEmpty()) it.image = img;
-                if (src != null && it.raw != null && it.raw.optJSONObject("album") == null) {
-                    try {
-                        it.raw.put("album", new JSONObject()
-                                .put("id", src.optString("id", item.id))
-                                .put("name", src.optString("name", item.title))
-                                .put("uri", src.optString("uri", item.uri))
-                                .put("images", src.optJSONArray("images")));
-                    } catch (Exception ignored) {}
-                }
-            }
-        }
-
-        private void loadAlbumTracksFallback(JSONObject albumObj, int prevCode, String prevErr) {
-            if (prevCode == 429 || Spotify.isRateLimited()) { failed(429, prevErr); return; }
-            Spotify.getFirst(new Spotify.Cb() {
-                @Override public void ok(JSONObject o) {
-                    List<Widgets.Item> l = items(o.optJSONArray("items"));
-                    if (l.isEmpty()) { loadAlbumSearchFallback(albumObj, prevCode, prevErr); return; }
-                    decorateAlbumTracks(l, albumObj != null ? albumObj : item.raw);
-                    showTracks(l, true);
-                }
-                @Override public void err(int c, String e) {
-                    if (c == 429) { failed(429, e); return; }
-                    loadAlbumSearchFallback(albumObj, c != 0 ? c : prevCode, e != null && !e.isEmpty() ? e : prevErr);
-                }
-            }, "/albums/" + item.id + "/tracks?limit=50", "/albums/" + item.id + "/tracks?limit=10");
-        }
-
-        /** Final album fallback: recover tracks via /search?type=track matched strictly by album ID (works even if /albums/{id} fails!). */
-        private void loadAlbumSearchFallback(JSONObject albumObj, int errCode, String errMsg) {
-            if (item.title == null || item.title.trim().isEmpty()) { failed(errCode, errMsg); return; }
-            Spotify.IO.execute(() -> {
-                JSONArray found = new JSONArray();
-                String wantAlbumId = item.id == null ? "" : item.id;
-                String wantTitle = normArtistName(item.title);
-                String[] qs = {"album:\"" + item.title + "\"", item.title};
-                for (String q : qs) {
-                    try {
-                        JSONObject s = Spotify.callCached("/search?type=track&limit=10&q=" + Spotify.enc(q));
-                        JSONObject trs = s == null ? null : s.optJSONObject("tracks");
-                        JSONArray a = trs == null ? null : trs.optJSONArray("items");
-                        if (a == null) continue;
-                        for (int i = 0; i < a.length(); i++) {
-                            JSONObject tr = a.optJSONObject(i);
-                            if (tr == null) continue;
-                            JSONObject al = tr.optJSONObject("album");
-                            if (al == null) continue;
-                            boolean idMatch = !wantAlbumId.isEmpty() && wantAlbumId.equals(al.optString("id"));
-                            boolean nameMatch = !wantTitle.isEmpty() && wantTitle.equals(normArtistName(al.optString("name")));
-                            if (idMatch || nameMatch) found.put(tr);
-                        }
-                        if (found.length() > 0) break;
-                    } catch (Exception ignored) {}
-                }
-                List<Widgets.Item> l = items(found);
-                java.util.Collections.sort(l, (a, b) -> {
-                    int da = a.raw == null ? 0 : a.raw.optInt("disc_number", 1);
-                    int db = b.raw == null ? 0 : b.raw.optInt("disc_number", 1);
-                    if (da != db) return Integer.compare(da, db);
-                    int ta = a.raw == null ? 0 : a.raw.optInt("track_number", 0);
-                    int tb = b.raw == null ? 0 : b.raw.optInt("track_number", 0);
-                    return Integer.compare(ta, tb);
-                });
-                if (!l.isEmpty()) {
-                    decorateAlbumTracks(l, albumObj != null ? albumObj : item.raw);
-                    Spotify.MAIN.post(() -> showTracks(l, true));
-                } else {
-                    Spotify.MAIN.post(() -> failed(errCode, errMsg));
-                }
+            Pages.loadAlbum(item.id, item.title, item.uri, item.image, item.raw, new AlbumCb() {
+                @Override public void ok(JSONObject album, List<Widgets.Item> l) { showTracks(l, true); }
+                @Override public void err(int code, String msg) { failed(code, msg); }
             });
         }
 
