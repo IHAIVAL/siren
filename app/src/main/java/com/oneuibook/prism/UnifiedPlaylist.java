@@ -408,6 +408,12 @@ final class UnifiedPlaylist {
             Player.seek(0);
             return;
         }
+        prevTrack();
+    }
+
+    /** The song before, wherever this one is playing (a swipe on the cover, U1 4.4). */
+    static void prevTrack() {
+        if (!isActive()) return;
         index = (index - 1 + queue.size()) % queue.size();
         playCurrent();
     }

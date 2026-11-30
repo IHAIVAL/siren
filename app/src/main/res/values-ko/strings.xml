@@ -441,7 +441,6 @@
     <string name="np_playing_from">재생 중</string>
     <string name="np_show_controls">재생 버튼 보기</string>
     <string name="np_hide_controls">재생 버튼 숨기기</string>
-    <string name="np_page">%2$d페이지 중 %1$d페이지</string>
     <string name="np_album_none">이 곡의 앨범 정보가 없습니다</string>
     <string name="np_show_album">앨범 보기</string>
     <string name="np_show_cover">커버로 돌아가기</string>

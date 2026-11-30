@@ -1828,17 +1828,18 @@ public class ScreenChangeTest {
                 npFrame(a).recycle();
                 android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp");
                 android.graphics.RectF dst = new android.graphics.RectF((android.graphics.RectF) field(a.np, "reflDst"));
-                View dots = (View) field(a.np, "dots"), title = (View) field(a.np, "title"), seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
+                View title = (View) field(a.np, "title"), seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
                 float reflA = (float) field(a.np, "reflA");
                 assertEquals(n + ": shown", 1f, reflA, 0.001f);
                 // (round 2, user item G: the mirror reaches the controls, blurred deeply there and fading out behind the
                 // transport; before, it ended at the progress bar)
                 assertTrue(n + ": drawn down behind the transport (" + dst + ", play " + play.getTop() + ".." + play.getBottom() + ")",
                         dst.bottom >= (play.getTop() + play.getBottom()) / 2f && dst.bottom <= play.getBottom() + Ui.dp(24));
-                float atDots = mirrorAlpha(rb, dst, (dots.getTop() + dots.getBottom()) / 2f);
+                // (U1 4.4 took the page dots out; the mirror keeps its strength down to their row, dotsY0)
+                float atDots = mirrorAlpha(rb, dst, dotsRow(a));
                 float atTitle = mirrorAlpha(rb, dst, (title.getTop() + title.getBottom()) / 2f);
                 float atPlay = mirrorAlpha(rb, dst, (play.getTop() + play.getBottom()) / 2f);
-                assertTrue(n + ": strong beside the page dots (" + atDots + ")", atDots >= 0.6f);
+                assertTrue(n + ": strong down to the page dots' row (" + atDots + ")", atDots >= 0.6f);
                 assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle >= 0.3f);
                 assertTrue(n + ": all but gone by the transport (" + atPlay + ")", atPlay <= 0.06f);
                 if (n.equals("w393dp")) shot(a, "redesign_phone_reflection_reach");
@@ -2019,7 +2020,7 @@ public class ScreenChangeTest {
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
         String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "prev", "play", "next",
-                "lyricsBtn", "outBtn", "addBtn", "fromName", "dots"};
+                "lyricsBtn", "outBtn", "addBtn", "fromName"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
             View v = (View) field(a.np, f);
@@ -2064,8 +2065,8 @@ public class ScreenChangeTest {
         assertTrue(where + ": a heart for like", icon == Icons.HEART || icon == Icons.HEART_FILL);
 
         // the arrangement (requirements 1, 2, 6): the cover edge to edge with square corners, then from the top down
-        // the page dots, title over artist on the left with like and more on the right, the thin progress bar with the
-        // times, prev / play / next in a row, the strip
+        // the live lyric line, title over artist across the row, the thin progress bar with the times, like / prev /
+        // play / next / more in a row, the strip (U1 4.1)
         if (!gutters) assertTrue(where + ": cover drawn edge to edge " + art, art.left <= X0 + 0.5f && art.right >= X0 + W - 0.5f);
         else assertTrue(where + ": cover drawn between the gutters " + art, Math.abs(art.left - X0 - slot.left) <= 0.5f && Math.abs(art.right - X0 - slot.right) <= 0.5f);
         android.graphics.Bitmap f = npFrame(a);
@@ -2074,9 +2075,11 @@ public class ScreenChangeTest {
         assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
         View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");
         View seek = (View) field(a.np, "seek"), elapsed = (View) field(a.np, "elapsed"), remain = (View) field(a.np, "remain");
-        View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next"), dots = (View) field(a.np, "dots");
-        assertTrue(where + ": the controls start below the cover", dots.getTop() >= slot.bottom && title.getTop() >= slot.bottom);
-        assertTrue(where + ": page dots above the title", dots.getBottom() <= title.getTop());
+        View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next"), line = (View) field(a.np, "nowLine");
+        assertTrue(where + ": the controls start below the cover", title.getTop() >= slot.bottom);
+        assertTrue(where + ": no page dots (U1 4.4)", !hasField(a.np, "dots"));
+        assertTrue(where + ": the lyric line's row ends right above the title (" + line.getBottom() + " vs " + title.getTop() + ")",
+                line.getBottom() <= title.getTop() && line.getBottom() >= title.getTop() - Ui.dp(20));
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
@@ -2261,11 +2264,29 @@ public class ScreenChangeTest {
 
     static float mode(MainActivity a) throws Exception { return (float) field(a.np, "mode"); }
 
-    static float dotsK(MainActivity a) throws Exception {
-        Object d = field(a.np, "dots");
-        Field kf = d.getClass().getDeclaredField("k");
-        kf.setAccessible(true);
-        return kf.getFloat(d);
+    /** Device songs 1..3 queued, the second playing: a swipe has a song on either side (U1 4.4). */
+    static void queueThreeSongs(MainActivity a) {
+        LocalMusic.queue.clear();
+        for (int i = 0; i < 3; i++) LocalMusic.queue.add(LocalMusic.songs.get(i));
+        LocalMusic.index = 1;
+        Player.track = LocalMusic.songs.get(1);
+        Player.notifyAll0();
+        for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+        idle(300);
+    }
+
+    static float swipeX(MainActivity a) throws Exception { return (float) field(a.np, "swipeX"); }
+
+    /** Where the page dots' row was (the player's coordinates): the mirror holds its strength down to there. */
+    static float dotsRow(MainActivity a) throws Exception {
+        return ((View) field(a.np, "content")).getTop() + (float) field(a.np, "dotsY0");
+    }
+
+    static boolean hasField(Object o, String name) {
+        for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) {
+            try { k.getDeclaredField(name); return true; } catch (NoSuchFieldException ignored) {}
+        }
+        return false;
     }
 
     static float lyricsManual(MainActivity a) throws Exception {
@@ -2276,88 +2297,101 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Phone player: swiping the cover sideways turns to the lyrics page and back, with page dots. A short slow drag
-     * springs back; a swipe down still closes the player; the lyrics still scroll up and down; the progress bar still
-     * scrubs; the queue does not page. The lyrics page survives an unfold (stage 3 with lyrics) and a fold.
+     * U1 4.4. Phone player: a swipe on the cover to the left asks for the next song, to the right for the previous one
+     * (also past 3 s into the song, where ⏮ starts it again); the cover follows the finger, with the song coming in
+     * beside it. Under the threshold it springs back. A swipe on the progress bar scrubs; on the lyrics page and the
+     * queue a sideways swipe does nothing; the lyrics still scroll; a swipe down still closes the player.
      */
-    @Test public void swipeCoverSwitchesBetweenCoverAndLyrics() throws Exception {
+    @Test public void swipeCoverChangesTheSong() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.indexOf('-'));
             try {
                 seedArt(LocalMusic.songs.get(0));
+                seedArt(LocalMusic.songs.get(1));
                 playFirstSong(a);
                 a.np.open(); idle(1000);
+                queueThreeSongs(a);
                 drawFrame(a);
                 int W = a.np.getWidth();
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 float cy = art.centerY();
-                assertTrue(n + ": page dots shown", ((View) field(a.np, "dots")).isShown());
 
                 drag(a, W * 0.8f, cy, W * 0.2f, cy, 160);
-                assertEquals(n + ": swiped left: lyrics", 1, panel(a));
-                assertPanelShown(n + " lyrics page", a);
-                assertEquals(n + ": second dot", 1f, dotsK(a), 0.01f);
-                if (n.equals("w393dp")) shot(a, "redesign_phone_lyrics_page_" + n);
+                assertEquals(n + ": swiped left: the next song", 2, LocalMusic.index);
+                assertEquals(n + ": still the cover page", 0, panel(a));
+                idle(3200);
+                assertEquals(n + ": the cover is back in its place", 0f, swipeX(a), 0.5f);
 
-                android.graphics.RectF pane = (android.graphics.RectF) field(a.np, "panelRect");
-                drag(a, W * 0.2f, pane.centerY(), W * 0.8f, pane.centerY(), 160);
-                assertEquals(n + ": swiped right on the lyrics: the cover", 0, panel(a));
-                assertEquals(n + ": cover page", 0f, mode(a), 0.001f);
-                assertEquals(n + ": first dot", 0f, dotsK(a), 0.01f);
+                queueThreeSongs(a);
+                Player.progress = 60_000; Player.stamp = android.os.SystemClock.elapsedRealtime();
+                drag(a, W * 0.2f, cy, W * 0.8f, cy, 160);
+                assertEquals(n + ": swiped right past 3 s: the previous song, not this one again", 0, LocalMusic.index);
+                idle(3200);
 
+                queueThreeSongs(a);
                 drag(a, W * 0.6f, cy, W * 0.45f, cy, 1200);
-                assertEquals(n + ": a short slow drag springs back", 0, panel(a));
-                assertEquals(n + ": back on the cover page", 0f, mode(a), 0.001f);
+                assertEquals(n + ": a short slow drag changes nothing", 1, LocalMusic.index);
+                assertEquals(n + ": and springs back", 0f, swipeX(a), 0.5f);
+                drag(a, W * 0.75f, cy, W * 0.55f, cy, 60);
+                assertEquals(n + ": a short fast flick changes the song", 2, LocalMusic.index);
+                idle(3200);
 
-                // the seek bar scrubs, it does not page
+                // half way: the cover follows the finger, the song coming in beside it; let go: back in place
+                queueThreeSongs(a);
+                long t = android.os.SystemClock.uptimeMillis();
+                a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.8f, cy, 0));
+                for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 60, android.view.MotionEvent.ACTION_MOVE, W * (0.8f - 0.025f * i), cy, 0));
+                idle(50);
+                assertTrue(n + ": the finger has the cover", (boolean) field(a.np, "paging"));
+                // (it takes the cover from where the swipe is recognised, past one and a half touch slops)
+                float sx = swipeX(a);
+                assertTrue(n + ": it follows the finger (" + sx + ")", sx <= -W * 0.15f && sx >= -W * 0.25f - 1f);
+                if (n.equals("w393dp")) shot(a, "u1_phone_swipe_mid_" + n);
+                a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 700, android.view.MotionEvent.ACTION_CANCEL, W * 0.55f, cy, 0));
+                idle(900);
+                assertEquals(n + ": let go short of the threshold: the same song", 1, LocalMusic.index);
+                assertEquals(n + ": in its place", 0f, swipeX(a), 0.5f);
+
+                // the seek bar scrubs, it does not change the song
                 View seek = (View) field(a.np, "seek");
                 float sy = seek.getTop() + seek.getHeight() / 2f;
                 drag(a, seek.getLeft() + seek.getWidth() * 0.8f, sy, seek.getLeft() + seek.getWidth() * 0.2f, sy, 160);
-                assertEquals(n + ": seek drag does not page", 0, panel(a));
-                assertEquals(n + ": seek drag does not page (mode)", 0f, mode(a), 0.001f);
+                assertEquals(n + ": seek drag changes no song", 1, LocalMusic.index);
+                // nor do the controls under the cover
+                View play = (View) field(a.np, "play");
+                float py = play.getTop() + play.getHeight() / 2f;
+                drag(a, W * 0.8f, py, W * 0.2f, py, 160);
+                assertEquals(n + ": a swipe on the controls changes no song", 1, LocalMusic.index);
 
-                // the lyrics scroll up and down
+                // the lyrics page: no sideways swipe; the lyrics scroll up and down
                 ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(1, panel(a));
+                android.graphics.RectF pane = (android.graphics.RectF) field(a.np, "panelRect");
+                drag(a, W * 0.2f, pane.centerY(), W * 0.8f, pane.centerY(), 160);
+                assertEquals(n + ": a swipe on the lyrics does not go back to the cover", 1, panel(a));
+                drag(a, W * 0.8f, pane.centerY(), W * 0.2f, pane.centerY(), 160);
+                assertEquals(n + ": nor change the song", 1, LocalMusic.index);
+                if (n.equals("w393dp")) shot(a, "u1_phone_lyrics_page_" + n);
                 float m0 = lyricsManual(a);
                 drag(a, W * 0.5f, pane.centerY() + Ui.dp(80), W * 0.52f, pane.centerY() - Ui.dp(80), 300);
                 assertTrue(n + ": vertical drag scrolls the lyrics (" + m0 + " -> " + lyricsManual(a) + ")", lyricsManual(a) != m0);
                 assertEquals(n + ": and stays on them", 1, panel(a));
                 assertTrue(n + ": player not closed", a.np.isOpen());
+                // (U1 3.6: back leaves the lyrics for the cover page, the player stays open)
+                a.onBackPressed(); idle(900);
+                assertEquals(n + ": back: the cover page", 0, panel(a));
+                assertTrue(n + ": still open", a.np.isOpen());
 
-                // the queue does not page
+                // the queue: no swipe
                 ((View) field(a.np, "fromName")).performClick(); idle(900);
                 assertEquals(2, panel(a));
                 drag(a, W * 0.8f, pane.centerY(), W * 0.2f, pane.centerY(), 160);
-                assertEquals(n + ": no paging on the queue", 2, panel(a));
+                assertEquals(n + ": nothing sideways on the queue", 2, panel(a));
+                assertEquals(n + ": no song change from the queue", 1, LocalMusic.index);
                 ((View) field(a.np, "fromName")).performClick(); idle(900);
-                // (round 2, user item M: the queue is a sheet over the page it was raised from, and goes down onto it)
-                assertEquals(n + ": the queue sheet goes down onto the lyrics page", 1, panel(a));
-                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(0, panel(a));
-
-                // the second dot opens the lyrics
-                View dots = (View) field(a.np, "dots");
-                tap(a.np, dots.getRight() - dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f);
-                assertEquals(n + ": second dot: lyrics", 1, panel(a));
-                tap(a.np, dots.getLeft() + dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f + (dots.getTranslationY()));
-                assertEquals(n + ": first dot: cover", 0, panel(a));
-
-                if (n.equals("w393dp")) {
-                    // half way through a swipe
-                    long t = android.os.SystemClock.uptimeMillis();
-                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.8f, cy, 0));
-                    for (int i = 1; i <= 16 && mode(a) < 0.45f; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 40, android.view.MotionEvent.ACTION_MOVE, W * (0.8f - 0.03f * i), cy, 0));
-                    idle(50);
-                    assertEquals(n + ": half way", 0.5f, mode(a), 0.1f);
-                    shot(a, "redesign_phone_swipe_mid_" + n);
-                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 400, android.view.MotionEvent.ACTION_MOVE, W * 0.75f, cy, 0));
-                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 410, android.view.MotionEvent.ACTION_CANCEL, W * 0.75f, cy, 0));
-                    idle(900);
-                    assertEquals(n + ": let go near the start: the cover", 0, panel(a));
-                }
 
                 // swipe down on the cover still closes the player
                 drag(a, W * 0.5f, cy, W * 0.52f, cy + a.np.getHeight() * 0.35f, 200);
@@ -2365,7 +2399,7 @@ public class ScreenChangeTest {
 
                 if (q.equals(FOLDED)) {
                     a.np.open(); idle(1000);
-                    drag(a, W * 0.8f, cy, W * 0.2f, cy, 160);
+                    ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                     assertEquals(1, panel(a));
                     resize(c, UNFOLDED_SIZE);
                     assertTrue("unfolded: stage 3 with the lyrics", a.np.wide && panel(a) == 1);
@@ -2375,101 +2409,61 @@ public class ScreenChangeTest {
                     assertEquals("folded: lyrics layout", 1f, mode(a), 0.001f);
                 }
             } finally {
+                LocalMusic.queue.clear(); LocalMusic.original.clear();
                 c.pause().stop().destroy();
             }
         }
     }
 
     /**
-     * A swipe that starts while the page is still turning (the lyrics button, or a released swipe, animates for 520 ms)
-     * takes over: the page follows the finger and the running animation no longer moves it.
+     * U1 4.4. A swipe that starts in the system back-gesture zone at either edge (24dp at least) is not the cover's; with
+     * the cover turned over to its album there is no swipe; with nothing to go to, the cover gives a little and comes back.
      */
-    @Test public void swipeTakesOverAPageTurn() throws Exception {
+    @Test public void coverSwipeIgnoresEdgesTheTurnedCoverAndNothingToGoTo() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         try {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
             a.np.open(); idle(1000);
+            queueThreeSongs(a);
             drawFrame(a);
             int W = a.np.getWidth();
-            android.graphics.RectF pane = new android.graphics.RectF((android.graphics.RectF) field(a.np, "panelRect"));
-            ((View) field(a.np, "lyricsBtn")).performClick();
-            // (Robolectric runs the whole 520 ms turn in its first frame: swipe before that frame comes)
-            assertTrue("the page is turning", ((android.animation.ValueAnimator) field(a.np, "modeAnim")).isRunning());
-            long t = android.os.SystemClock.uptimeMillis();
-            float y = pane.centerY();
-            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.3f, y, 0));
-            for (int i = 1; i <= 6; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 10, android.view.MotionEvent.ACTION_MOVE, W * (0.3f + 0.04f * i), y, 0));
-            float held = mode(a);
-            for (int i = 0; i < 4; i++) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
-            assertEquals("held by the finger, the page stays where the finger put it", held, mode(a), 0.001f);
-            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 400, android.view.MotionEvent.ACTION_UP, W * 0.54f, y, 0));
-            idle(900);
-            assertTrue("player still open", a.np.isOpen());
-            assertEquals("settled on a page", mode(a), panel(a) == 0 ? 0f : 1f, 0.001f);
-        } finally {
-            c.pause().stop().destroy();
-        }
-    }
-
-    /**
-     * A rightward swipe on the cover page (there is no page to its left) does nothing: no lyrics page, no lyrics-button
-     * highlight, even for the length of the gesture.
-     */
-    @Test public void rightwardSwipeOnTheCoverPageDoesNothing() throws Exception {
-        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
-        MainActivity a = c.get();
-        try {
-            seedArt(LocalMusic.songs.get(0));
-            playFirstSong(a);
-            a.np.open(); idle(1000);
-            drawFrame(a);
-            int W = a.np.getWidth();
-            long t;
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             float cy = art.centerY();
-            t = android.os.SystemClock.uptimeMillis();
-            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.2f, cy, 0));
-            for (int i = 1; i <= 8; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 12, android.view.MotionEvent.ACTION_MOVE, W * (0.2f + 0.06f * i), cy, 0));
-            idle(200);
-            assertEquals("a rightward swipe on the cover page does not switch to the lyrics", 0, panel(a));
-            assertTrue("and does not light the lyrics button", !capsuleOn(a, 0));
-            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 300, android.view.MotionEvent.ACTION_UP, W * 0.7f, cy, 0));
-            idle(900);
-            assertEquals(0, panel(a));
-            assertEquals(0f, mode(a), 0.001f);
-            assertTrue("player still open", a.np.isOpen());
-        } finally {
-            c.pause().stop().destroy();
-        }
-    }
 
-    /**
-     * With TalkBack the page dots are the way to turn the page (its swipes are TalkBack's own): a double-tap
-     * (ACTION_CLICK) on them goes to the other page, and they say which page is shown.
-     */
-    @Test public void pageDotsTurnThePageForTalkBack() throws Exception {
-        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
-        MainActivity a = c.get();
-        try {
-            seedArt(LocalMusic.songs.get(0));
-            playFirstSong(a);
-            a.np.open(); idle(1000);
-            View dots = (View) field(a.np, "dots");
-            assertEquals(a.getString(R.string.np_page, 1, 2), String.valueOf(dots.getContentDescription()));
-            assertTrue("a double-tap turns to the lyrics page", dots.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+            drag(a, Ui.dp(12), cy, W * 0.7f, cy, 160);
+            assertEquals("from the left edge: not a swipe", 1, LocalMusic.index);
+            drag(a, W - Ui.dp(12), cy, W * 0.3f, cy, 160);
+            assertEquals("from the right edge: not a swipe", 1, LocalMusic.index);
+            assertTrue("the player is still open", a.np.isOpen());
+            drag(a, Ui.dp(30), cy, W * 0.8f, cy, 160);
+            assertEquals("just inside the edge zone: a swipe", 0, LocalMusic.index);
+            idle(3200);
+
+            queueThreeSongs(a);
+            longPress(a, W / 2f, cy);
+            idleUntil(now() + 700);
+            assertEquals("turned over", 1f, flipK(a), 0.001f);
+            drag(a, W * 0.8f, art.top + Ui.dp(40), W * 0.2f, art.top + Ui.dp(40), 160);
+            assertEquals("turned over: no song change", 1, LocalMusic.index);
+            assertEquals("and still turned over", 1f, flipK(a), 0.001f);
+            a.onBackPressed(); idleUntil(now() + 700);
+            assertEquals(0f, flipK(a), 0.001f);
+
+            // nothing to go to (no device list): a pull gives an eighth of the width at most, and comes back
+            LocalMusic.queue.clear();
+            long t = android.os.SystemClock.uptimeMillis();
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.85f, cy, 0));
+            for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 40, android.view.MotionEvent.ACTION_MOVE, W * (0.85f - 0.07f * i), cy, 0));
+            float pulled = swipeX(a);
+            assertTrue("it gives a little (" + pulled + ")", pulled < -Ui.dp(4) && pulled >= -W * 0.125f - 0.5f);
+            a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 440, android.view.MotionEvent.ACTION_UP, W * 0.15f, cy, 0));
             idle(900);
-            assertEquals("lyrics page", 1, panel(a));
-            assertEquals(a.getString(R.string.np_page, 2, 2), String.valueOf(dots.getContentDescription()));
-            dots.performClick(); idle(900);
-            assertEquals("and back to the cover", 0, panel(a));
-            // a finger still turns to the dot it touches
-            tap(a.np, dots.getRight() - dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f);
-            assertEquals(1, panel(a));
-            tap(a.np, dots.getRight() - dots.getWidth() / 4f, dots.getTop() + dots.getHeight() / 2f + dots.getTranslationY());
-            assertEquals("tapping the dot of the page shown stays on it", 1, panel(a));
+            assertEquals("and comes back", 0f, swipeX(a), 0.5f);
+            assertTrue("no hold for a song that was not asked for", !(boolean) field(a.np, "swipeHold"));
         } finally {
+            LocalMusic.queue.clear(); LocalMusic.original.clear();
             c.pause().stop().destroy();
         }
     }
@@ -3365,7 +3359,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": cover slot inside the panel (content coordinates) " + slot, slot.left >= 0 && slot.right <= panelW + 0.5f && slot.width() > panelW * 0.6f);
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 assertTrue(n + ": cover drawn in the panel (window) " + art + " left of panel " + pl, art.left >= pl - 0.5f && art.right <= W + 0.5f);
-                for (String f : new String[]{"actionPill", "dots", "nowLine", "fromName", "addBtn", "lyricsBtn", "outBtn", "play"}) {
+                for (String f : new String[]{"actionPill", "nowLine", "fromName", "addBtn", "lyricsBtn", "outBtn", "play"}) {
                     View v = (View) field(a.np, f);
                     if (f.equals("nowLine")) { int l = leftEdgeInWindow(v); assertTrue(n + ": " + f + " inside the panel", l >= pl && l + v.getWidth() <= W); continue; }
                     assertTrue(n + ": " + f + " shown", v.isShown());
@@ -3505,9 +3499,8 @@ public class ScreenChangeTest {
             android.graphics.Bitmap f = npFrame(a);
             int builds = (int) field(a.np, "reflBuilds");
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
-            View dots = (View) field(a.np, "dots");
             int W = a.np.getWidth();
-            int y0 = (int) Math.ceil(art.bottom) + Ui.dp(16), y1 = dots.getTop() - Ui.dp(4);
+            int y0 = (int) Math.ceil(art.bottom) + Ui.dp(16), y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4);
             assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(40));
             int[] r = roughness(f, 0, y0, W, y1);
             assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255)", r[0] <= 6);
@@ -3613,10 +3606,9 @@ public class ScreenChangeTest {
                 View badge = (View) field(a.np, "audioBadge");
                 assertTrue(n + ": a hi-res tier", (int) field(a.np, "hiResTier") > AudioInfo.TIER_NONE);
                 assertTrue(n + ": the quality badge shown", badge.isShown() && badge.getWidth() > 0);
-                for (String tf : new String[]{"elapsed", "remain", "dots", "title"}) {
+                for (String tf : new String[]{"elapsed", "remain", "title"}) {
                     assertTrue(n + ": the badge clear of " + tf, !android.graphics.RectF.intersects(boxOf(badge), boxOf((View) field(a.np, tf))));
                 }
-                assertTrue(n + ": page dots shown", shown(a, "dots"));
                 assertNotNull(n + ": the live lyric line", nowLineText(a));
                 assertTrue(n + ": the live lyric line shown", shown(a, "nowLine"));
                 for (String g : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
@@ -4039,6 +4031,18 @@ public class ScreenChangeTest {
         a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0));
     }
 
+    /**
+     * A long press on the player at (x, y): down, held for the system's long-press time (the turn starts then), lifted
+     * (U1 4.5).
+     */
+    static void longPress(MainActivity a, float x, float y) {
+        long t = now();
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        long hold = android.view.ViewConfiguration.getLongPressTimeout();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(hold));
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + hold + 20, android.view.MotionEvent.ACTION_UP, x, y, 0));
+    }
+
     static Object albumBack(MainActivity a) throws Exception { return field(a.np, "albumBack"); }
 
     /** The player's controls laid out again for the system bars {@link #bars} set, and a frame drawn. */
@@ -4127,13 +4131,17 @@ public class ScreenChangeTest {
                 float ty = mirrorRoom ? (slot.bottom + mirrorEnd) / 2f : slot.centerY();
                 touch(a, pl + W / 2f, ty);
                 assertEquals(n + ": a tap on the cover no longer opens the lyrics or the queue", 0, panel(a));
+                idle(300);
+                assertEquals(n + ": and does not turn it over either (U1 4.5)", 0f, flipK(a), 0.001f);
+                assertEquals(n + ": not even starting to", 0f, (float) field(a.np, "flipTo"), 0.001f);
+                longPress(a, pl + W / 2f, ty);
                 View back = (View) albumBack(a);
                 android.graphics.RectF flip = new android.graphics.RectF((android.graphics.RectF) field(a.np, "flipRect"));
                 assertTrue(n + ": the region holds the whole cover (" + flip + ", cover " + slot + ")", flip.top <= slot.top && flip.bottom >= slot.bottom - 0.5f);
                 assertTrue(n + ": and ends above the live lyric line (" + flip.bottom + " vs " + line.getTop() + ")",
                         flip.bottom <= Math.max(line.getTop(), slot.bottom) + 0.5f && flip.width() == W);
                 android.animation.ValueAnimator anim = (android.animation.ValueAnimator) field(a.np, "flipAnim");
-                assertTrue(n + ": a tap there turns the cover", anim != null && anim.isRunning());
+                assertTrue(n + ": a long press there turns the cover", anim != null && anim.isRunning());
                 // half way: the front still turning away (the back not shown yet), then the back turning in
                 anim.pause();
                 anim.setCurrentFraction(0.25f);
@@ -4205,7 +4213,7 @@ public class ScreenChangeTest {
                 // another song turns it back at once
                 playFirstSong(a);
                 drawFrame(a);
-                touch(a, pl + W / 2f, slot.centerY());
+                longPress(a, pl + W / 2f, slot.centerY());
                 idleUntil(now() + 700);
                 assertEquals(n + ": turned over again", 1f, flipK(a), 0.001f);
                 Player.track = LocalMusic.songs.get(2);
@@ -4217,19 +4225,19 @@ public class ScreenChangeTest {
                 idle(300);
 
                 // the back key, the thumbnail, an empty part: animated back to the cover
-                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                longPress(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
                 assertEquals(1f, flipK(a), 0.001f);
                 a.onBackPressed();
                 assertTrue(n + ": back turns the cover back", ((android.animation.ValueAnimator) field(a.np, "flipAnim")).isRunning());
                 idleUntil(now() + 700);
                 assertEquals(n + ": back: the cover", 0f, flipK(a), 0.001f);
                 assertTrue(n + ": and the player stays open", a.np.isOpen());
-                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                longPress(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
                 View thumb = (View) backField(a, "thumb");
                 assertEquals(n + ": the thumbnail says what it does", a.getString(R.string.np_show_cover), String.valueOf(thumb.getContentDescription()));
                 thumb.performClick(); idleUntil(now() + 700);
                 assertEquals(n + ": the thumbnail turns it back", 0f, flipK(a), 0.001f);
-                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                longPress(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
                 ((View) backField(a, "body")).performClick(); idleUntil(now() + 700);
                 assertEquals(n + ": an empty part turns it back", 0f, flipK(a), 0.001f);
 
@@ -4246,7 +4254,7 @@ public class ScreenChangeTest {
                 idle(900);
                 ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(0, panel(a));
-                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                longPress(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
                 assertEquals(1f, flipK(a), 0.001f);
                 resize(c, n.equals("folded") ? UNFOLDED_SIZE : FOLDED_SIZE);
                 assertEquals(n + ": a window change shows the cover", 0f, flipK(a), 0.001f);
@@ -4319,9 +4327,9 @@ public class ScreenChangeTest {
             bars(a);
             relayout(a);
             android.graphics.RectF slot = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
-            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            longPress(a, a.np.getWidth() / 2f, slot.centerY());
             idleUntil(now() + 700);
-            assertEquals("a tap on the cover no longer opens the lyrics or the queue", 0, panel(a));
+            assertEquals("a long press on the cover does not open the lyrics or the queue", 0, panel(a));
             assertEquals("turned over", 1f, flipK(a), 0.001f);
             waitFor(() -> albumRows(a).size() == 3);
             assertTrue("asked the album loader", asked.contains("GET /albums/alb1"));
@@ -4345,7 +4353,7 @@ public class ScreenChangeTest {
             assertEquals(0f, flipK(a), 0.001f);
             int calls = 0;
             for (String r : new java.util.ArrayList<>(asked)) if (r.equals("GET /albums/alb1")) calls++;
-            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            longPress(a, a.np.getWidth() / 2f, slot.centerY());
             assertEquals("from the cache at once", 3, albumRows(a).size());
             idleUntil(now() + 700);
             int calls2 = 0;
@@ -4358,7 +4366,7 @@ public class ScreenChangeTest {
             playTrack(gone, 0);
             assertEquals("a song change shows the cover", 0f, flipK(a), 0.001f);
             drawFrame(a);
-            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            longPress(a, a.np.getWidth() / 2f, slot.centerY());
             idleUntil(now() + 700);
             View backV = (View) albumBack(a);
             waitFor(() -> findText(backV, a.getString(R.string.np_album_none)) != null);
@@ -4372,7 +4380,7 @@ public class ScreenChangeTest {
             seedArt(none);
             playTrack(none, 0);
             drawFrame(a);
-            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            longPress(a, a.np.getWidth() / 2f, slot.centerY());
             idleUntil(now() + 700);
             assertNotNull("no album: says so (no lookup)", findText((View) albumBack(a), a.getString(R.string.np_album_none)));
         } finally {
@@ -4499,7 +4507,7 @@ public class ScreenChangeTest {
                 android.graphics.RectF eb = boxOf(elapsed), rb = boxOf(remain);
                 assertTrue(n + ": the times under the bar, above the sheet", eb.top > cSeekY && eb.bottom <= sheetTop && rb.bottom <= sheetTop);
                 for (android.graphics.RectF r : new android.graphics.RectF[]{tb, ab, pb, yb, nb}) assertTrue(n + ": above the sheet " + r, r.bottom <= sheetTop && r.top >= Ui.statusInset);
-                for (String f : new String[]{"more", "dots", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
+                for (String f : new String[]{"more", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
                 for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "addBtn", "lyricsBtn", "outBtn"})
                     assertTrue(n + ": " + f + " shown", shown(a, f));
                 if (n.equals("folded")) shot(a, "round2_sheet_open");
@@ -4528,7 +4536,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": dragged down: the cover page again", 0, panel(a));
                 assertEquals(n + ": down", 0f, sheetK(a), 0.001f);
                 assertTrue(n + ": the strip at its place again", pill.getTranslationY() == 0f && title.getTranslationY() == titleRestTy);
-                for (String f : new String[]{"more", "dots"}) assertTrue(n + ": " + f + " back", shown(a, f));
+                for (String f : new String[]{"more"}) assertTrue(n + ": " + f + " back", shown(a, f));
                 assertTrue(n + ": the player stays open", a.np.isOpen());
 
                 // a tap on where it plays from raises it, animated
@@ -5949,7 +5957,7 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                View title = (View) field(a.np, "title"), dots = (View) field(a.np, "dots"), more = (View) field(a.np, "more");
+                View title = (View) field(a.np, "title"), more = (View) field(a.np, "more");
                 View chip = (View) field(a.np, "chip");
                 View[] tr = {(View) field(a.np, "prev"), (View) field(a.np, "play"), (View) field(a.np, "next")};
                 float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel"), sheetTop = (float) field(a.np, "sheetTop");
@@ -5969,11 +5977,6 @@ public class ScreenChangeTest {
                         motion(a, t, t + 16 + i * 60, android.view.MotionEvent.ACTION_MOVE, x, start - travel * 0.6f * i / 24f);
                         float k = sheetK(a);
                         String at = w + " at " + String.format(java.util.Locale.ROOT, "%.2f", k);
-                        if (dots.getVisibility() == View.VISIBLE && dots.getAlpha() > 0.02f) {
-                            android.graphics.RectF db = drawnBox(dots);
-                            for (View v : tr) assertTrue(at + ": the page dots " + db + " are not drawn over the transport " + drawnBox(v),
-                                    !android.graphics.RectF.intersects(db, drawnBox(v)));
-                        }
                         if (page == 0) {
                             for (View v : new View[]{more}) {
                                 if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.02f) continue;
@@ -6030,7 +6033,7 @@ public class ScreenChangeTest {
             assertTrue("the cover runs under the lyric line here (" + slot.bottom + " > " + line.getTop() + ")", slot.bottom > line.getTop());
             assertTrue("the line is shown", line.isShown());
             int pl = playerLeft(a), W = ((View) field(a.np, "content")).getWidth();
-            touch(a, pl + W / 2f, slot.centerY());
+            longPress(a, pl + W / 2f, slot.centerY());
             idleUntil(now() + 800);
             assertEquals("turned over", 1f, flipK(a), 0.001f);
             View back = (View) albumBack(a);
@@ -6235,9 +6238,8 @@ public class ScreenChangeTest {
                     assertTrue(n + ": gutter: no visible steps (" + gut[0] + "/255)", gut[0] <= 6);
                     assertTrue(n + ": gutter: no blocks (second difference " + gut[1] + ")", gut[1] <= 4);
                 }
-                // the mirror under the cover, down to the page dots
-                View dots = (View) field(a.np, "dots");
-                int my0 = (int) Math.ceil(art.bottom) + Ui.dp(16), my1 = dots.getTop() - Ui.dp(4);
+                // the mirror under the cover, down to the page dots' row
+                int my0 = (int) Math.ceil(art.bottom) + Ui.dp(16), my1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4);
                 // (with gutters: under the cover between its sides, which melt out over the backdrop; there two dithered
                 // layers meet and the noise alone reaches second differences of 5/255, so the sides and gutters are held to
                 // 6/255 both ways: blocks of a small picture scaled up kink by more)
@@ -6277,7 +6279,7 @@ public class ScreenChangeTest {
                 android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig"), lb = boxOf(line);
                 assertTrue(n + ": the line inside the panel " + lb, lb.left >= 0 && lb.right <= W);
                 assertTrue(n + ": the line under the cover " + lb + " " + slot, lb.top >= slot.bottom - 1f);
-                assertTrue(n + ": the line over the page dots and the title row " + lb, lb.bottom <= dots.getTop() && lb.bottom <= title.getTop());
+                assertTrue(n + ": the line over the title row " + lb, lb.bottom <= title.getTop());
                 android.graphics.Bitmap g = npFrame(a);
                 int ink = textEdges(g, X0 + (int) lb.left, (int) lb.top, X0 + (int) lb.right, (int) lb.bottom);
                 g.recycle();

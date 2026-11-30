@@ -112,13 +112,14 @@ final class NowPlaying extends FrameLayout {
     private final Img.ArtView fromArt;
     private final TextView fromLabel, fromName, fromCount;
     private final Icons.IconView addBtn;
-    /** {@link #fullBleed} slots: top of the strip, page dots (cover page / lyrics page) and the live lyric line. */
-    private float stripTop, dotsY0, dotsY1, dotsY;
-    /** Full-bleed phone player: which page the cover area shows (cover / lyrics), tap a dot to turn to it. */
-    private final PageDots dots;
+    /**
+     * {@link #fullBleed} slots: top of the strip, and the row the page dots had (U1 4.4 took them out): the reflection
+     * keeps its full strength down to there and the cover's size is measured from it, as before.
+     */
+    private float stripTop, dotsY0;
     /** Full-bleed phone player: the lyric line being sung, under the cover, before the lyrics page is opened. */
     private final NowLine nowLine;
-    /** A sideways swipe is turning the cover / lyrics page; {@link #mode} where it started. */
+    /** A sideways swipe has the cover (U1 4.4: to the next / previous song); {@link #swipeX} where it started. */
     private boolean paging;
     private float pageFrom;
     private final RectF nowLineRect = new RectF();
@@ -372,9 +373,6 @@ final class NowPlaying extends FrameLayout {
                 return super.performAccessibilityAction(host, action, args);
             }
         });
-        dots = new PageDots(m);
-        dots.setVisibility(GONE);
-        content.addView(dots);
         nowLine = new NowLine(m);
         nowLine.setOnClickListener(v -> { if (nowLine.hasContent()) setPanel(1); });
         content.addView(nowLine);
@@ -650,6 +648,13 @@ final class NowPlaying extends FrameLayout {
         if (!swapHeld) return;
         swapHeld = false;
         if (swapAnim != null) swapAnim.cancel();
+        if (swipeHold && Player.track != null && !java.util.Objects.equals(Player.track.id, swipeOutId)) {
+            // (swiped in: the incoming cover is in place already, so the new one is simply there, with its mirrors)
+            endSwipeHold();
+            swap = 1f;
+            invalidate();
+            return;
+        }
         swapAnim = Ui.animate(swap, 1f, 520, Ui.EMPHASIZED, a -> { swap = (float) a.getAnimatedValue(); invalidate(); });
     }
 
@@ -680,7 +685,7 @@ final class NowPlaying extends FrameLayout {
     private Bitmap reflect() {
         Bitmap src = artBmp;
         if (src == null || src.isRecycled() || artBig.width() <= 0 || artBig.height() <= 0) return null;
-        // the fade starts at the page dots and the blur deepens past the title: the key holds the slots as well as the cover
+        // the fade starts at the page dots' row and the blur deepens past the title: the key holds the slots as well as the cover
         float hold = mirrorHold(), mh = mirrorSlotH();
         int key = java.util.Arrays.hashCode(new int[]{Math.round(artBig.width()), Math.round(artBig.height()), Math.round(hold * 50f),
                 Math.round(mh), Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
@@ -765,7 +770,7 @@ final class NowPlaying extends FrameLayout {
         Blur.dither(out, w);
         // with gutters the mirror melts into the backdrop beside it at its sides
         float[] side = sideFeather(w, feather);
-        // alpha, baked in once: strong down to the page dots, then a smoothstep fade to nothing just past the transport;
+        // alpha, baked in once: strong down to the page dots' row, then a smoothstep fade to nothing just past the transport;
         // and a little darker than the cover, so it reads as a reflection and the controls over it stay legible
         for (int y = 0; y < h; y++) {
             float t = (y + 0.5f) / h;
@@ -1081,7 +1086,7 @@ final class NowPlaying extends FrameLayout {
         return Math.max(0f, reflBottom() * (ctrlY + Ui.dpf(24) - artBig.bottom));
     }
 
-    /** Share of the mirror's height above the page dots: it stays at full strength down to there, then fades out. */
+    /** Share of the mirror's height above the page dots' row: it stays at full strength down to there, then fades out. */
     private float mirrorHold() {
         float mh = mirrorSlotH();
         return mh <= 0 ? 0.45f : Ui.clamp((dotsY0 - artBig.bottom) / mh, 0.2f, 0.8f);
@@ -1350,6 +1355,7 @@ final class NowPlaying extends FrameLayout {
         }
         // stage 3 with the controls up: any touch keeps them up a while longer
         if (act == MotionEvent.ACTION_DOWN && wide && sideK > 0.999f && cardCtl > 0f) armHide();
+        if (flipPressGate(e)) return true;
         boolean r = super.dispatchTouchEvent(e);
         // (the lyrics page waits again from the end of each touch)
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) armChrome();
@@ -1361,6 +1367,7 @@ final class NowPlaying extends FrameLayout {
         resetCardCtl();
         resetChrome();
         flipBack(false);
+        resetSwipe();
         // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
         if (side) main.setPlayerInset(0);
         miniR.set(dock.miniRect());
@@ -1529,7 +1536,7 @@ final class NowPlaying extends FrameLayout {
 
     /**
      * Portrait phone ({@link #fullBleed}), laid out from the bottom up: the strip, the transport, the times
-     * with the output chip, the thin progress bar, title / artist with like and more, the page dots, the live lyric line;
+     * with the quality badge, the thin progress bar, title / artist, the live lyric line;
      * the cover takes the top (behind the status bar), as tall as the window lets it be, up to square.
      */
     private void bleedSlots(int W, int H, float top) {
@@ -1544,11 +1551,10 @@ final class NowPlaying extends FrameLayout {
         seekY = timesY - Ui.dpf(12 + 16);
         titleBigY = seekY - Ui.dpf(c ? 72 : 76);
         dotsY0 = titleBigY - Ui.dpf(22);
-        dotsY1 = seekY - Ui.dpf(26);
-        dotsY = Ui.lerp(dotsY0, dotsY1, mode);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
-        // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start)
-        float lineBottom = dotsY0 - Ui.dpf(16);
+        // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
+        // with the page dots gone it sits right above the title)
+        float lineBottom = titleBigY - Ui.dpf(10);
         nowLineRect.set(Ui.dpf(24), lineBottom - Ui.sp(22) * 1.3f * 3f, W - Ui.dpf(24), lineBottom);
         nowLineTapTop = lineBottom - Ui.dpf(48);
         coverFit(W, top, dotsY0 - Ui.dpf(c ? 40 : 64));
@@ -1817,7 +1823,6 @@ final class NowPlaying extends FrameLayout {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
             }
             exact(fromArt, Ui.dp(40), Ui.dp(40));
-            exact(dots, Ui.dp(44), Ui.dp(20));
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             // (the back: over the status bar, and in the side panel the expand button)
             albumBack.setTopInset(Ui.statusInset + Ui.dp(NowPlaying.this.side ? 52 : 24));
@@ -1882,7 +1887,6 @@ final class NowPlaying extends FrameLayout {
             // (full-bleed: the volume bar only with Raised, volume; hidden by the lyrics page or the sheet, it stays hidden)
             if (fb && !bleedVolume()) { vol.setVisibility(GONE); chromeHidden.remove(vol); sheetHidden.remove(vol); }
             else if (fb && vol.getVisibility() == GONE) vol.setVisibility(VISIBLE);
-            dots.setVisibility(fb ? dotsVisibility() : GONE);
             nowLine.sync();
             actionPill.sheet = fb;
             if (!fb) sheetBody.setVisibility(GONE);
@@ -1952,8 +1956,6 @@ final class NowPlaying extends FrameLayout {
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
             place(sheetBody, 0, (int) stripTop + Ui.dp(64));
-            // (on the lyrics page they move down above the progress bar: applyMode)
-            place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
@@ -2128,9 +2130,9 @@ final class NowPlaying extends FrameLayout {
     /** Camera distance of the turn (px), the same for the drawn front and the back view: 12 times the region's width. */
     private float flipDistance() { return 12f * Math.max(1, content.getWidth()); }
 
-    /** The settled cover page (no page turn, no pane) and the touch is in the region: a tap there turns it over. */
+    /** The settled cover page (no swipe, no pane, no sheet) and the touch is in the region: a long press turns it over. */
     private boolean flipHit(float x, float y) {
-        return fullBleed && panel == 0 && mode < 0.01f && !paging
+        return fullBleed && panel == 0 && mode < 0.01f && !paging && swipeX == 0f && sheetK <= 0.001f
                 && flipRect.contains(x - content.getLeft(), y - content.getTop());
     }
 
@@ -2139,7 +2141,7 @@ final class NowPlaying extends FrameLayout {
         return fullBleed && (flipK > 0.001f || flipTo > 0f) && flipRect.contains(x - content.getLeft(), y - content.getTop());
     }
 
-    /** Cover tap: over to the album, or back to the cover. */
+    /** Long press on the cover (or TalkBack's "album" action): over to the album; again: back to the cover. */
     void toggleFlip() {
         if (flipTo > 0.5f) { flipBack(true); return; }
         if (!fullBleed || panel != 0 || mode > 0.01f || paging) return;
@@ -2379,7 +2381,7 @@ final class NowPlaying extends FrameLayout {
     private final android.graphics.Rect paneClip = new android.graphics.Rect();
 
     private View[] chromeViews() {
-        return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, dots, vol,
+        return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName};
     }
 
@@ -2447,7 +2449,7 @@ final class NowPlaying extends FrameLayout {
         float k = chromeK;
         // (only while they are faded, or once on the way back: title / artist cross-fade on a song change by themselves)
         if (k < 1f || chromeFaded) {
-            for (View v : new View[]{title, artist, seek, elapsed, remain, prev, play, next, dots, vol, actionPill, fromArt, fromLabel, fromName,
+            for (View v : new View[]{title, artist, seek, elapsed, remain, prev, play, next, vol, actionPill, fromArt, fromLabel, fromName,
                     fromCount, addBtn, lyricsBtn, outName}) {
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
@@ -2616,13 +2618,9 @@ final class NowPlaying extends FrameLayout {
         // (the page under the sheet steps away from the compact block)
         panelHost.setAlpha(Ui.clamp((k - 0.35f) / 0.65f, 0f, 1f) * (1f - Ui.clamp(sk * 1.6f, 0f, 1f)));
         if (fullBleed) {
-            // cover ↔ lyrics pages: the pane comes in from the right, the dots follow the page
+            // cover ↔ lyrics pages: the pane comes in from the right
             panelHost.setTranslationY(0f);
             panelHost.setTranslationX((1f - k) * content.getWidth() * 0.35f);
-            dots.setProgress(k);
-            // (the dots rise with the row under them: the title row on the cover page, the progress bar on the lyrics page)
-            float seekRise = (cSeekY - (seek.getTop() + seek.lineY())) * sk;
-            dots.setTranslationY((dotsY1 - dotsY0) * k + Ui.lerp(rise, seekRise, Ui.clamp(k, 0f, 1f)));
             // (the live line rises into the compact block from either page)
             nowLine.setAlpha(Ui.lerp(Ui.clamp(1f - 2f * k, 0f, 1f), 1f, sk));
             nowLine.sync();
@@ -2696,12 +2694,9 @@ final class NowPlaying extends FrameLayout {
         float tc = cSeekY + Ui.dpf(14);
         // (the quality badge between the times rises with them: never under the sheet's edge while it fades)
         for (View v : new View[]{elapsed, remain, chip, audioBadge}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
-        // what has no place in the compact block (like and more; the dots; the quality badge and the output name
-        // fade in applyMode): faded, then INVISIBLE
+        // what has no place in the compact block (like and more; the quality badge and the output name fade in
+        // applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
-        if (!GlassMenu.isSourceHidden(dots)) dots.setAlpha(chromeK * sa);
-        int dv = dotsVisibility();
-        if (dots.getVisibility() != dv && !chromeHidden.contains(dots)) dots.setVisibility(dv);
         for (View v : new View[]{star, more}) sheetFade(v, sa);
         // (in the side panel, "expand" gives way to the lyric pill)
         expandBtn.setAlpha(sa);
@@ -2727,9 +2722,6 @@ final class NowPlaying extends FrameLayout {
         float cross = a <= 0f ? 0f : b >= 0f ? 1f : -a / b;
         return Ui.clamp(cross * 0.8f, 0.05f, 0.5f);
     }
-
-    /** The page dots in the full-bleed layout: INVISIBLE once the sheet has faded them out (no taps on them). */
-    private int dotsVisibility() { return sheetK >= 0.49f ? INVISIBLE : VISIBLE; }
 
     /** The sheet fades {@code v}: INVISIBLE (no taps, TalkBack skips it) once nearly gone; only views it hid come back. */
     private void sheetFade(View v, float a) {
@@ -2819,12 +2811,14 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * Back key: the queue sheet goes down if it is up, else a cover turned over to its album turns back (true); else
-     * nothing (false, the player closes).
+     * Back key (U1 3.6): the sheet goes down if it is up; else a cover turned over to its album turns back; else the
+     * lyrics or the queue close (to the cover page, or a wide window's full player) (true); else nothing (false, the
+     * player closes).
      */
     boolean backStep() {
         if (fullBleed && panel == 2) { setPanel(pageUnder); return true; }
         if (flipTo > 0f || flipK > 0f) { flipBack(true); return true; }
+        if (panel != 0) { setPanel(0); return true; }
         return false;
     }
 
@@ -3253,6 +3247,13 @@ final class NowPlaying extends FrameLayout {
                 drawFront(c, radius, bgMix);
                 c.restoreToCount(s2);
             }
+        } else if (fullBleed && (swipeX != 0f || swipeHold)) {
+            // a sideways swipe: cover, band and reflection move as one, the song coming in beside them
+            int s1 = c.save();
+            c.translate(swipeX, 0f);
+            drawFront(c, radius, bgMix);
+            c.restoreToCount(s1);
+            drawSwipeIn(c, radius);
         } else {
             drawFront(c, radius, bgMix);
         }
@@ -4093,7 +4094,7 @@ final class NowPlaying extends FrameLayout {
         panel = p;
         // (only the lyrics page hides its controls; only the cover page turns over to the album)
         if (p != 1) resetChrome();
-        if (p != 0) flipBack(false);
+        if (p != 0) { flipBack(false); resetSwipe(); }
         // (stage 3 has a reflection, stage 2 none)
         updateReflection();
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
@@ -4169,6 +4170,7 @@ final class NowPlaying extends FrameLayout {
             // (the cover is the cover again under the sheet; the controls are all there while it is up)
             resetChrome();
             flipBack(false);
+            resetSwipe();
             // (a drag that raised it loaded the list already)
             if (old != 2 && sheetK <= 0.001f && !sheetDragging) loadQueue();
             updateReflection();
@@ -4207,6 +4209,7 @@ final class NowPlaying extends FrameLayout {
         resetCardCtl();
         resetChrome();
         flipBack(false);
+        resetSwipe();
         // (an open queue sheet stays open in the new window, a moving one settles at once; laid out for it below)
         if (fullBleed) holdSheet(panel == 2 ? 1f : 0f);
         // (the lyrics page waits again in the new window, once it is laid out)
@@ -4250,6 +4253,7 @@ final class NowPlaying extends FrameLayout {
         if (wide) panelHost.setAlpha(panel == 0 ? 0f : 1f);
         resetChrome();
         flipBack(false);
+        resetSwipe();
         applyMode();
         content.requestLayout();
         armChrome();
@@ -4260,8 +4264,6 @@ final class NowPlaying extends FrameLayout {
         boolean fb = fullBleed;
         // (full-bleed: the queue is in the sheet; the pane holds the page under it)
         int page = fb && panel == 2 ? pageUnder : panel;
-        if (!fb) dots.setVisibility(GONE);
-        else if (!chromeHidden.contains(dots)) dots.setVisibility(dotsVisibility());
         nowLine.sync();
         panelHost.setVisibility(page == 0 ? INVISIBLE : VISIBLE);
         lyrics.setVisibility(page == 1 ? VISIBLE : GONE);
@@ -4698,40 +4700,169 @@ final class NowPlaying extends FrameLayout {
     private final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
 
     /**
-     * A sideways swipe on the full-bleed phone player's cover (or on its lyrics page) starts turning the page. Not on the
-     * queue, while scrubbing, or from the controls under the cover.
+     * A sideways swipe on the full-bleed phone player's cover (from the top down to the live lyric line) takes the cover
+     * and its reflection: left to the next song, right to the previous one (U1 4.4). Not on the lyrics page or the queue,
+     * with the cover turned over, while scrubbing, from the controls under it, or from the system back-gesture zones.
      */
     private boolean startPaging(MotionEvent e, float dx, float dy) {
         if (paging) return true;
-        if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || sheetDragging || sheetK > 0.001f || flipHolds(downX, downY)) return false;
-        // (content-relative: the side panel sits at the right of the window) not from the bevel beside the pages, or
-        // the system back zone at the right edge
-        float cx = downX - content.getLeft();
-        if (cx < Ui.dpf(16) || cx > content.getWidth() - Ui.dpf(24)) return false;
-        boolean inPager = panel == 0 ? downY < dotsY0 + Ui.dpf(12) + content.getTop() : downY < panelRect.bottom + content.getTop();
+        if (!fullBleed || panel != 0 || mode > 0.01f || openP < 0.95f || seek.scrubbing || dragging || sheetDragging || sheetK > 0.001f
+                || flipK > 0.001f || flipTo > 0f || swipeHold) return false;
+        if (inBackZone(downX)) return false;
+        boolean inPager = downY < nowLineRect.bottom + content.getTop();
         if (!inPager || Math.abs(dx) <= slop * 1.5f || Math.abs(dx) <= Math.abs(dy) * 1.3f) return false;
-        // the cover page is the first page: a swipe to the right there has nowhere to go
-        if (panel == 0 && dx > 0) return false;
         paging = true;
-        // (the lyrics page is coming: a cover turned over to the album is shown as the cover again)
-        flipBack(false);
-        // a page turn still running (the lyrics button, a released swipe) stops: the finger has the page now
-        if (modeAnim != null) modeAnim.cancel();
-        pageFrom = mode;
+        removeCallbacks(flipPress);
+        // (a cover still springing back is caught where it is)
+        if (swipeAnim != null) swipeAnim.cancel();
+        pageFrom = swipeX;
         downX = e.getX();
-        if (panel == 0) beginLyricsPage();
         return true;
     }
 
-    /** The swipe towards the lyrics page has begun: the lyrics pane is put in place under the finger. */
-    private void beginLyricsPage() {
-        if (modeAnim != null) modeAnim.cancel();
-        panel = 1;
-        syncActionButtons(true);
-        loadLyrics();
-        updatePanelVisibility();
-        panelHost.setAlpha(1f);
+    /**
+     * A touch at {@code x} (the player's coordinates) went down in the system back-gesture zone at the window's left or
+     * right edge: {@code getSystemGestureInsets()}, at least 24dp.
+     */
+    private boolean inBackZone(float x) {
+        int l = 0, r = 0;
+        android.view.WindowInsets wi = getRootWindowInsets();
+        if (wi != null) { android.graphics.Insets g = wi.getSystemGestureInsets(); l = g.left; r = g.right; }
+        getLocationInWindow(winLoc);
+        float wx = winLoc[0] + x;
+        float ww = getRootView().getWidth();
+        float min = Ui.dpf(24);
+        return wx < Math.max(min, l) || wx > ww - Math.max(min, r);
     }
+    private final int[] winLoc = new int[2];
+
+    // ---------------------------------------------------------------- cover swipe: next / previous song (U1 4.4)
+    /** How far the cover and its reflection are pulled sideways (px, + = right); the song coming in follows beside it. */
+    float swipeX;
+    /** The way the finger pulls now: +1 the next song comes in (a pull to the left), -1 the previous one. */
+    private int swipeDir;
+    /** The song coming in and its cover when known (else the dimmed placeholder). */
+    private Player.Track swipeIn;
+    private Bitmap swipeInBmp;
+    /** Let go past the threshold: the song is asked for and the incoming cover stays in place until its own is drawn. */
+    private boolean swipeHold;
+    private String swipeOutId;
+    private ValueAnimator swipeAnim;
+    private final Runnable swipeHoldTimeout = this::endSwipeHold;
+    private Bitmap swipeDimFor, swipeDim;
+    private final Paint swipePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final android.graphics.Rect swipeSrc = new android.graphics.Rect();
+    private final RectF swipeDst = new RectF();
+
+    /** The finger moved: the cover follows it, or (nothing that way) gives a little and no more. */
+    private void dragSwipe(MotionEvent e) {
+        float raw = pageFrom + (e.getX() - downX);
+        int dir = raw < 0 ? 1 : -1;
+        if (dir != swipeDir) {
+            swipeDir = dir;
+            swipeIn = Player.neighbor(dir);
+            swipeInBmp = swipeIn == null ? null : Img.cached(swipeIn.art);
+            if (swipeInBmp == null && swipeIn != null) swipeInBmp = Img.cached(swipeIn.artSmall);
+            final Player.Track want = swipeIn;
+            if (want != null && want.art != null && (swipeInBmp == null || !java.util.Objects.equals(want.art, want.artSmall))) {
+                Img.load(want.art, b -> { if (b != null && swipeIn == want) { swipeInBmp = b; invalidate(); } });
+            }
+        }
+        swipeX = Player.noNeighbor(dir) ? rubber(raw) : raw;
+        invalidate();
+    }
+
+    /** A pull toward nothing: it gives at most an eighth of the width, less and less the further the finger goes. */
+    private float rubber(float raw) {
+        float lim = Math.max(1f, content.getWidth()) * 0.125f;
+        return Math.signum(raw) * lim * (1f - (float) Math.exp(-Math.abs(raw) / lim));
+    }
+
+    /** Let go: past 35% of the width or faster than 800dp/s that way, the song changes; else the cover springs back. */
+    private void releaseSwipe() {
+        float vx = 0;
+        if (vt != null) { vt.computeCurrentVelocity(1000); vx = vt.getXVelocity(); }
+        paging = false;
+        float W = Math.max(1, content.getWidth());
+        int dir = swipeX < 0 ? 1 : -1;
+        boolean fast = Math.abs(vx) >= Ui.dpf(800) && Math.signum(vx) == Math.signum(swipeX);
+        boolean go = swipeX != 0f && !Player.noNeighbor(dir) && (Math.abs(swipeX) >= W * 0.35f || fast);
+        if (swipeAnim != null) swipeAnim.cancel();
+        if (!go) {
+            swipeAnim = Ui.animate(swipeX, 0f, 420, Ui.ONEUI_POPUP_ENTER, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
+            return;
+        }
+        float to = dir > 0 ? -W : W;
+        long ms = Math.max(120L, Math.round(280 * (1f - Math.abs(swipeX) / W)));
+        swipeAnim = Ui.animate(swipeX, to, ms, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
+        swipeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator a) { if (!cancelled) changeSong(dir); }
+        });
+    }
+
+    /** The cover has gone: ask for the song; the incoming cover holds the place until the new song's own is drawn. */
+    void changeSong(int dir) {
+        swipeOutId = Player.track == null ? null : Player.track.id;
+        swipeHold = true;
+        removeCallbacks(swipeHoldTimeout);
+        postDelayed(swipeHoldTimeout, 3000);
+        if (dir > 0) Player.next(); else Player.prevTrack();
+    }
+
+    /** The new song's cover is there (its cross-fade would start), or it took too long: the cover is back in its place. */
+    private void endSwipeHold() {
+        removeCallbacks(swipeHoldTimeout);
+        swipeHold = false;
+        swipeX = 0f;
+        swipeDir = 0;
+        swipeIn = null;
+        swipeInBmp = null;
+        invalidate();
+    }
+
+    /** Puts the swipe away at once (another layout, page, the player closing). */
+    private void resetSwipe() {
+        if (swipeAnim != null) swipeAnim.cancel();
+        paging = false;
+        if (swipeX != 0f || swipeHold) endSwipeHold();
+    }
+
+    /**
+     * The song coming in, beside the pulled cover: its cover, or (not known, or not loaded yet) the cover now, blurred and
+     * dimmed. Its reflection comes once the song has changed, as with any new song.
+     */
+    private void drawSwipeIn(Canvas c, float radius) {
+        float W = rect.width();
+        float off = swipeX + (swipeX < 0 ? W : -W);
+        swipeDst.set(art.left + off, art.top, art.right + off, art.bottom);
+        Bitmap b = swipeInBmp;
+        boolean dim = b == null || b.isRecycled();
+        if (dim) {
+            Bitmap a = artBmp;
+            if (a == null || a.isRecycled()) return;
+            if (swipeDimFor != a || swipeDim == null) {
+                // (a tiny copy drawn large is the blur; made once per cover, not per frame)
+                swipeDim = Bitmap.createScaledBitmap(a, 12, Math.max(1, Math.round(12f * a.getHeight() / Math.max(1, a.getWidth()))), true);
+                swipeDimFor = a;
+            }
+            b = swipeDim;
+            swipePaint.setColorFilter(new android.graphics.LightingColorFilter(0xFF6E6E6E, 0));
+        } else {
+            swipePaint.setColorFilter(null);
+        }
+        // centre-crop, as the cover itself
+        float s = Math.max(swipeDst.width() / b.getWidth(), swipeDst.height() / b.getHeight());
+        float sw = swipeDst.width() / s, sh = swipeDst.height() / s;
+        int sx = Math.round((b.getWidth() - sw) / 2f), sy = Math.round((b.getHeight() - sh) / 2f);
+        swipeSrc.set(Math.max(0, sx), Math.max(0, sy), Math.min(b.getWidth(), sx + Math.round(sw)), Math.min(b.getHeight(), sy + Math.round(sh)));
+        int save = c.save();
+        if (radius > 0.5f) { clip2.reset(); clip2.addRoundRect(swipeDst, radius, radius, Path.Direction.CW); c.clipPath(clip2); }
+        c.drawBitmap(b, swipeSrc, swipeDst, swipePaint);
+        c.restoreToCount(save);
+    }
+    private final Path clip2 = new Path();
 
     /**
      * Which part of the queue sheet a touch going down at (x, y) (the player's coordinates) is on: its header row (with
@@ -4807,6 +4938,44 @@ final class NowPlaying extends FrameLayout {
         setPanel(to == 1 ? 2 : pageUnder);
     }
 
+    // ---------------------------------------------------------------- long press on the cover: over to the album (U1 4.5)
+    private final Runnable flipPress = this::flipPressed;
+    /** This touch turned the cover over: the rest of it goes nowhere. */
+    private boolean flipPressFired;
+    private float pressX, pressY;
+
+    /** Times the long press from {@link #dispatchTouchEvent}; true: this event is swallowed (the cover turned over). */
+    private boolean flipPressGate(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            removeCallbacks(flipPress);
+            flipPressFired = false;
+            pressX = e.getX();
+            pressY = e.getY();
+            if (openP > 0.9f && flipHit(pressX, pressY)) postDelayed(flipPress, ViewConfiguration.getLongPressTimeout());
+        } else if (flipPressFired) {
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) flipPressFired = false;
+            return true;
+        } else if (a == MotionEvent.ACTION_MOVE) {
+            if (Math.hypot(e.getX() - pressX, e.getY() - pressY) > slop) removeCallbacks(flipPress);
+        } else {
+            removeCallbacks(flipPress);
+        }
+        return false;
+    }
+
+    /** Held long enough without moving off: the cover turns over, with one tick; what was under the finger gets a cancel. */
+    private void flipPressed() {
+        if (!flipHit(pressX, pressY) || dragging || paging || sheetDragging || seek.scrubbing) return;
+        flipPressFired = true;
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        toggleFlip();
+        long t = SystemClock.uptimeMillis();
+        MotionEvent c = MotionEvent.obtain(t, t, MotionEvent.ACTION_CANCEL, pressX, pressY, 0);
+        super.dispatchTouchEvent(c);
+        c.recycle();
+    }
+
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -4862,10 +5031,7 @@ final class NowPlaying extends FrameLayout {
                 }
                 if (sheetZone != ZONE_NONE && sheetK > 0.001f) return true;
                 if (paging || startPaging(e, e.getX() - downX, e.getY() - downY)) {
-                    float W = Math.max(1, content.getWidth());
-                    mode = Ui.clamp(pageFrom - (e.getX() - downX) / W * 1.15f, 0f, 1f);
-                    applyMode();
-                    invalidate();
+                    dragSwipe(e);
                     return true;
                 }
                 if (!dragging && !paging && closeDragAllowed() && e.getY() - downY > slop) { dragging = true; downY = e.getY(); }
@@ -4883,11 +5049,7 @@ final class NowPlaying extends FrameLayout {
                 if (sheetDragging) {
                     releaseSheet();
                 } else if (paging) {
-                    float vx = 0;
-                    if (vt != null) { vt.computeCurrentVelocity(1000); vx = vt.getXVelocity(); }
-                    paging = false;
-                    int target = vx < -800 ? 1 : vx > 800 ? 0 : (mode > 0.5f ? 1 : 0);
-                    setPanel(target);
+                    releaseSwipe();
                 } else if (dragging) {
                     float vy = 0;
                     if (vt != null) { vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
@@ -4898,11 +5060,13 @@ final class NowPlaying extends FrameLayout {
                         dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
-                        && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
-                        && ((flipHit(downX, downY) && flipHit(e.getX(), e.getY())) || (flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())))) {
-                    // full-bleed cover page: a tap on the cover (or anywhere in the top down to the lyric line) turns it
-                    // over to the album, a tap while turning turns it back (the lyrics: a swipe, the dots, the line, the strip)
+                        && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())) {
+                    // a tap while it turns turns it back (turned over, the back's own views take the taps)
                     toggleFlip();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
+                        && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHit(downX, downY)) {
+                    // full-bleed cover page: a tap on the cover does nothing (U1 4.5: a long press turns it over; the
+                    // lyrics open from the live line, the menu or back's way out)
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
                         && coverHit(downX, downY) && coverHit(e.getX(), e.getY())) {
@@ -4916,7 +5080,8 @@ final class NowPlaying extends FrameLayout {
                         // stage 3: the cover shows / hides the controls ("centred" goes back to stage 2)
                         toggleCardControls();
                     } else if (panel == 0) {
-                        setPanel(lyricsOrQueue());
+                        // (full-bleed: the cover page's cover takes no tap, U1 4.5)
+                        if (!fullBleed) setPanel(lyricsOrQueue());
                     } else {
                         setPanel(0);
                     }
@@ -5527,59 +5692,6 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    // ================================================================ page dots
-    /** Two page dots in a dark pill (cover page, lyrics page); the white one follows the page as it turns. */
-    private final class PageDots extends View {
-        float k;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-
-        /** The dot a finger lifted on (-1: a click with no position, e.g. TalkBack's double-tap: the other page). */
-        private int tapped = -1;
-
-        PageDots(Context c) {
-            super(c);
-            setClickable(true);
-            setContentDescription(c.getString(R.string.np_page, 1, 2));
-            setOnClickListener(v -> {
-                int to = tapped >= 0 ? tapped : (panel == 1 ? 0 : 1);
-                tapped = -1;
-                setPanel(to == 1 ? 1 : 0);
-            });
-        }
-
-        void setProgress(float v) {
-            v = Ui.clamp(v, 0f, 1f);
-            if (v == k) return;
-            k = v;
-            setContentDescription(getContext().getString(R.string.np_page, k > 0.5f ? 2 : 1, 2));
-            invalidate();
-        }
-
-        private float dotX(int i) { return getWidth() / 2f + (i == 0 ? -1 : 1) * Ui.dpf(7.5f); }
-
-        @Override protected void onDraw(Canvas c) {
-            float h = getHeight();
-            r.set(0, 0, getWidth(), h);
-            p.setColor(0x59000000);
-            c.drawRoundRect(r, h / 2f, h / 2f, p);
-            float rad = Ui.dpf(3.5f), cy = h / 2f;
-            p.setColor(0x80FFFFFF);
-            c.drawCircle(dotX(0), cy, rad, p);
-            c.drawCircle(dotX(1), cy, rad, p);
-            p.setColor(0xFFFFFFFF);
-            c.drawCircle(Ui.lerp(dotX(0), dotX(1), k), cy, rad, p);
-        }
-
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_UP) {
-                tapped = e.getX() > getWidth() / 2f ? 1 : 0;
-                performClick();
-            }
-            return true;
-        }
-    }
-
     // ================================================================ seek bar
     static final class Seek extends View {
         float frac;
@@ -5842,9 +5954,7 @@ final class NowPlaying extends FrameLayout {
         private final Ui.Spring offset = new Ui.Spring(160f, 0.9f, 0.5f);
         private float manual;
         private long manualUntil;
-        private float lastY, startY, startX, manualAtDown;
-        /** This gesture already scrolls the lyrics up / down, or was handed to the page swipe. */
-        private boolean vScroll, handedOver;
+        private float lastY, startY;
         private final Paint fade = new Paint();
         private LinearGradient fadeShader;
         private float fadeT = -1, fadeB = -1;
@@ -6134,23 +6244,10 @@ final class NowPlaying extends FrameLayout {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     lastY = startY = e.getY();
-                    startX = e.getX();
-                    manualAtDown = manual;
-                    vScroll = handedOver = false;
                     getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
-                    if (handedOver) return true;
-                    float dx = e.getX() - startX, dy = e.getY() - startY;
-                    // full-bleed phone player: a sideways swipe turns back to the cover page (the player takes it over)
-                    if (fullBleed && !vScroll && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) {
-                        manual = manualAtDown;
-                        handedOver = true;
-                        getParent().requestDisallowInterceptTouchEvent(false);
-                        invalidate();
-                        return true;
-                    }
-                    if (Math.abs(dy) > slop) vScroll = true;
+                    // (U1 4.4: a sideways swipe here goes nowhere; back and the small cover leave the lyrics)
                     manual += lastY - e.getY();
                     lastY = e.getY();
                     manualUntil = SystemClock.uptimeMillis() + 3000;
@@ -6158,7 +6255,7 @@ final class NowPlaying extends FrameLayout {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
-                    if (!handedOver && Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
                         float y = -offset.value - manual + Ui.dpf(16);
                         for (int i = 0; i < layouts.size(); i++) {
                             float h = blockHeight(i);

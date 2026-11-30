@@ -41,7 +41,21 @@
 - 3.5: 물결 높이를 재생 구간 길이의 절반 이하로(`Seek.waveAmp`).
 - 4.3: 제목 줄 전체 폭, ♡는 조작 줄 왼쪽 끝, …는 오른쪽 끝(48dp). 좁으면 ⏮⏭ 간격을 줄여 8dp 이상.
   시트가 올라오면 ♡·…는 조작 줄과 함께 올라가며 사라집니다.
-- 남은 일: 페이지 점 삭제와 가사 줄을 제목 바로 위로 내리는 것(4.4, 배치 C).
+- 페이지 점 삭제와 가사 줄을 제목 바로 위로 내리는 것은 배치 C에서 했습니다.
+
+### 배치 C — 폰 배치 동작 (코드 완료, PC 테스트 대기)
+
+- 4.4: 표지 화면에서 왼쪽 넘김 = 다음 곡, 오른쪽 = 이전 곡. 오른쪽은 3초 규칙 없이 항상 이전 곡
+  (`Player.prevTrack`, `LocalMusic`·`UnifiedPlaylist`에도 같은 경로). ⏮는 그대로입니다.
+- 넘기는 동안 표지·위쪽 띠·반사가 함께 손가락을 따라가고, 옆에 들어올 곡 표지(`Player.neighbor`: 기기 음악·합친
+  재생목록의 목록, 보이는 대기열, 이 곡에서 받은 대기열의 첫 곡)를 그립니다. 모르면 지금 표지를 흐리고 어둡게.
+  35% 또는 800dp/s 이상이면 곡을 바꾸고, 새 곡 표지가 그려질 때까지 들어온 표지를 자리에 둡니다(최대 3초).
+  넘어갈 곡이 없다고 알 때는 폭의 1/8까지만 끌려옵니다. 시작 영역은 표지부터 가사 줄까지, 가장자리 제외는
+  `getSystemGestureInsets()` 좌우 값(최소 24dp), 뒤집힌 상태·가사 화면·대기열에서는 넘김 없음.
+- 페이지 점(`PageDots`)과 `np_page` 문자열(3개 언어)을 지웠습니다. 반사 세기와 표지 크기의 기준 줄(`dotsY0`)은
+  그대로 두어 표지 크기는 바뀌지 않습니다. 가사 줄 아래 끝은 제목 10dp 위로 내렸습니다.
+- 4.5: 표지 영역 길게 누르기(시스템 시간, slop 밖으로 움직이면 취소, 진동 한 번)로 뒤집기. 탭은 아무 동작 없음.
+- 3.6: 뒤로 가기 3단계(가사·대기열 닫기)를 `backStep`에 추가. 가사 화면 안의 옆으로 넘김 넘겨주기 코드는 지웠습니다.
 
 ### U1 바뀐 테스트
 
@@ -61,6 +75,11 @@
 | `PrismUiTest` 긴 제목(99a) | ♡ 왼쪽 대신 오른쪽 여백·♡와 겹치지 않음 | 4.3 |
 | `PrismUiTest` 기기 메뉴 원천 숨김, G 겹침 검사 | `chip` 대신 `outBtn` | 3.3 |
 | 새 테스트 `waveHasNoSpikeAtTheStart`, `qualityBadgeShortensInSteps`, `lyricLineGrowsUpAndClosesTheDoorsWithoutLyrics` | 추가 | 3.5, 3.3, 3.4 |
+| `swipeCoverSwitchesBetweenCoverAndLyrics` → `swipeCoverChangesTheSong` | 가사로 넘김 → 다음·이전 곡, 문턱 미만 제자리, 가사·대기열에서 넘김 없음, 뒤로 가기로 가사 닫기 | 4.4, 3.6 |
+| `rightwardSwipeOnTheCoverPageDoesNothing` → `coverSwipeIgnoresEdgesTheTurnedCoverAndNothingToGoTo` | 오른쪽 넘김은 이제 이전 곡. 가장자리·뒤집힘·곡 없음(고무줄) 확인 | 4.4 |
+| `swipeTakesOverAPageTurn`, `pageDotsTurnThePageForTalkBack` | 삭제 | 지시서가 없앤 기능(가사 화면으로 넘기기, 페이지 점) |
+| 앨범 뒤집기 테스트 3개(`touch` → `longPress`) | 탭 대신 길게 누르기, "탭으로는 뒤집히지 않음" 추가 | 4.5 |
+| 페이지 점 위치를 쓰던 반사·배치·겹침 단언 8곳 | 점 대신 같은 줄(`dotsY0`) 또는 제목 기준. `assertBleedLayout`은 가사 줄이 제목 바로 위인지 확인 | 4.4, 4.1 |
 
 ## M3 작업 현황 (2026-11-29~)
 

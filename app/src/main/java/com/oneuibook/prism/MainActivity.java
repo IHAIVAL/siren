@@ -952,7 +952,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
         if (GlassMenu.dismissAny(root)) return;
-        // (an open queue sheet goes down first, a cover turned over to its album turns back first)
+        // (an open queue sheet goes down first, a cover turned over to its album turns back first, then the lyrics or the
+        // queue close: U1 3.6)
         if (np.isOpen() && np.backStep()) return;
         if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f) { np.close(); return; }
         if (searching) { onExitSearch(); return; }

@@ -497,6 +497,12 @@ final class LocalMusic {
     static void prev() {
         if (queue.isEmpty()) return;
         if (Player.position() > 3000) { seek(0); return; }
+        prevTrack();
+    }
+
+    /** The song before, wherever this one is playing (a swipe on the cover, U1 4.4). */
+    static void prevTrack() {
+        if (queue.isEmpty()) return;
         index = (index - 1 + queue.size()) % queue.size();
         start(0);
     }

@@ -226,6 +226,20 @@ final class Player {
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.prev(); return; }
         if (local()) { LocalMusic.prev(); return; }
         if (position() > 3000) { seek(0); return; }
+        skipBack();
+    }
+
+    /**
+     * A swipe on the cover to the previous song: always the song before, wherever it is playing (U1 4.4). The previous
+     * song's cover comes in as the finger moves, so ⏮'s "past 3 s: from the start" would end on the wrong picture.
+     */
+    static void prevTrack() {
+        if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.prevTrack(); return; }
+        if (local()) { LocalMusic.prevTrack(); return; }
+        skipBack();
+    }
+
+    private static void skipBack() {
         if (SpotifyWeb.active()) {
             SpotifyWeb.switchTrack(SpotifyWeb::prevTrack);
             progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic();
@@ -382,6 +396,44 @@ final class Player {
     static String contextUri;
     /** Preserves the active Spotify playlist/queue so tapping another song in Now Playing never wipes upcoming tracks! */
     static final List<Track> activeQueue = new ArrayList<>();
+
+    /**
+     * The song a swipe on the cover brings in ({@code dir} +1 next, -1 previous), when it is known: the device or merged
+     * playlist's list, the shown queue list, or (next only) the last queue fetched for this song. Else null.
+     */
+    static Track neighbor(int dir) {
+        if (UnifiedPlaylist.isActive()) return wrapAt(UnifiedPlaylist.fullQueue(), UnifiedPlaylist.currentIndex() + dir);
+        if (local()) return wrapAt(LocalMusic.queue, LocalMusic.index + dir);
+        if (track == null || track.id == null) return null;
+        for (int i = 0; i < activeQueue.size(); i++) {
+            if (!track.id.equals(activeQueue.get(i).id)) continue;
+            int j = i + dir;
+            if (j >= 0 && j < activeQueue.size()) return activeQueue.get(j);
+            break;
+        }
+        JSONArray q = dir > 0 ? fetchedQueue() : null;
+        return q != null && q.length() > 0 ? Track.from(q.optJSONObject(0)) : null;
+    }
+
+    /** Known to have nothing that way: no song, an empty device list, or (next, repeat off) an empty fetched queue. */
+    static boolean noNeighbor(int dir) {
+        if (track == null) return true;
+        if (UnifiedPlaylist.isActive()) return false;
+        if (local()) return LocalMusic.queue.isEmpty();
+        JSONArray q = dir > 0 && "off".equals(repeat) ? fetchedQueue() : null;
+        return q != null && q.length() == 0;
+    }
+
+    /** The "queue" of the last /me/player/queue answer, if it was fetched for the song playing now (else null). */
+    private static JSONArray fetchedQueue() {
+        if (lastQueueObj == null || lastQueueKey == null || track == null || !lastQueueKey.startsWith(track.id + "|")) return null;
+        return lastQueueObj.optJSONArray("queue");
+    }
+
+    private static Track wrapAt(List<Track> q, int i) {
+        if (q == null || q.isEmpty()) return null;
+        return q.get(((i % q.size()) + q.size()) % q.size());
+    }
 
     static void setActiveQueue(List<Track> list) {
         activeQueue.clear();
