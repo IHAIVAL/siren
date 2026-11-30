@@ -5429,4 +5429,36 @@ public class ScreenChangeTest {
             }
         }
     }
+    /**
+     * Round 2 review (style): a row of choice cards shares one height, also when a label takes two lines ("Raised,
+     * volume" in English on the Fold6 cover screen); the outline is drawn at that height. Three languages.
+     */
+    @Test public void choiceCardsShareOneHeight() throws Exception {
+        for (String lang : new String[]{"en", "ko", "ja"}) {
+            ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
+            MainActivity a = c.get();
+            try {
+                Page page = playbackSettings(a);
+                Widgets.Group g = playerScreenGroup(a, page);
+                TextView posT = findText(g.card, a.getString(R.string.np_controls_position)), seekT = findText(g.card, a.getString(R.string.np_seek_bar));
+                scrollTo(page, posT);
+                boolean twoLines = false;
+                for (ViewGroup cards : new ViewGroup[]{choiceCardsUnder(g, posT), choiceCardsUnder(g, seekT)}) {
+                    int h0 = cards.getChildAt(0).getHeight();
+                    for (int i = 0; i < cards.getChildCount(); i++) {
+                        Widgets.ChoiceCard card = (Widgets.ChoiceCard) cards.getChildAt(i);
+                        if (card.label.getLineCount() > 1) twoLines = true;
+                        assertEquals(lang + ": card " + i + " (" + card.label.getText() + ") as tall as the first", h0, card.getHeight());
+                        assertEquals(lang + ": card " + i + " fills its row", cards.getHeight() - cards.getPaddingTop() - cards.getPaddingBottom(), card.getHeight());
+                    }
+                }
+                if (lang.equals("en")) {
+                    assertTrue("en: a label on two lines (the case this is about)", twoLines);
+                    shot(a, "round2_fix_choice_cards_en");
+                }
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
 }

@@ -531,7 +531,9 @@ final class Widgets {
                     setSelected(idx);
                     onPick.accept(idx);
                 });
-                LayoutParams lp = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                // (match parent: the row measures them again at the tallest one's height, so a label on two lines does
+                // not leave its card taller than the others)
+                LayoutParams lp = new LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
                 if (i > 0) lp.leftMargin = Ui.dp(10);
                 addView(card, lp);
                 cards.add(card);
