@@ -4511,6 +4511,9 @@ final class NowPlaying extends FrameLayout {
         int to = v > 1.2f ? 1 : v < -1.2f ? 0 : (sheetK > 0.5f ? 1 : 0);
         sheetSpring.velocity = Ui.clamp(v, -12f, 12f);
         sheetDragging = false;
+        // (raised out of the strip, or caught on its way down: the page under it is the panel still, so only the sheet
+        // goes back down; setPanel would see no change and leave it where the finger let go)
+        if (to == 0 && panel != 2) { animateSheet(0f); return; }
         setPanel(to == 1 ? 2 : pageUnder);
     }
 

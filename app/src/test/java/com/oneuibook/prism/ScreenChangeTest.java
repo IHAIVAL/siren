@@ -5299,4 +5299,95 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    // ---------------------------------------------------------------- round 2 review fixes
+
+    /**
+     * Round 2 review (states, high): a slow drag up on the "playing from" strip that is let go under half way springs the
+     * sheet back down onto the page it was raised over; it is not left part way up (where it blocked the page swipe, the
+     * closing drag and the cover flip). The same from the lyrics page (which is not loaded again) and when a sheet that is
+     * already springing down is caught and let go low.
+     */
+    @Test public void slowPartWaySheetDragSettlesDown() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            if (LocalMusic.mp != null) { try { LocalMusic.mp.release(); } catch (Throwable ignored) {} LocalMusic.mp = null; }
+            LocalMusic.queue.clear(); LocalMusic.queue.addAll(LocalMusic.songs); LocalMusic.index = 0;
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            bars(a);
+            relayout(a);
+            View content = (View) field(a.np, "content"), sheet = (View) field(a.np, "sheetBody");
+            int pl = playerLeft(a), W = content.getWidth();
+            float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel");
+            float x = pl + Ui.dpf(100);
+            for (int page = 0; page <= 1; page++) {
+                String n = page == 0 ? "cover page" : "lyrics page";
+                if (page == 1) { ((View) field(a.np, "lyricsBtn")).performClick(); idle(900); }
+                assertEquals(n, page, panel(a));
+                // slowly up by 30% (about 0.25 travels a second) and let go
+                float y0 = stripTop + Ui.dpf(30);
+                long t = now();
+                motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x, y0);
+                float start = y0 - Ui.dpf(32);
+                motion(a, t, t + 16, android.view.MotionEvent.ACTION_MOVE, x, start);
+                assertTrue(n + ": the drag took the sheet", (boolean) field(a.np, "sheetDragging"));
+                for (int i = 1; i <= 12; i++) motion(a, t, t + 16 + i * 100, android.view.MotionEvent.ACTION_MOVE, x, start - travel * 0.3f * i / 12f);
+                assertEquals(n + ": part way up", 0.3f, sheetK(a), 0.05f);
+                // (a mark in the lyrics view: loading them again would replace it)
+                if (page == 1) lyricsMessage(a).set(field(a.np, "lyrics"), "probe");
+                motion(a, t, t + 16 + 1300, android.view.MotionEvent.ACTION_UP, x, start - travel * 0.3f);
+                if (page == 1) assertEquals(n + ": not loaded again when let go", "probe", lyricsMessage(a).get(field(a.np, "lyrics")));
+                settle();
+                assertEquals(n + ": let go under half way, slowly: back down", 0f, sheetK(a), 0.001f);
+                assertEquals(n + ": the page it was raised over", page, panel(a));
+                assertTrue(n + ": the sheet's list hidden again", !sheet.isShown());
+            }
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(0, panel(a));
+            // with it down again the cover swipes to the lyrics
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            drag(a, pl + W * 0.8f, art.centerY(), pl + W * 0.2f, art.centerY(), 160);
+            assertEquals("the page swipe works again", 1, panel(a));
+            ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+            assertEquals(0, panel(a));
+
+            // a sheet springing down, caught on its header and let go low: down, not stuck
+            View name = (View) field(a.np, "fromName");
+            name.performClick(); settle();
+            assertEquals(2, panel(a));
+            name.performClick();
+            for (int i = 0; i < 400 && sheetK(a) > 0.4f; i++) Shadows.shadowOf(Looper.getMainLooper()).runOneTask();
+            float k0 = sheetK(a);
+            assertTrue("on its way down (" + k0 + ")", k0 > 0.05f && k0 <= 0.4f);
+            float sheetTop = (float) field(a.np, "sheetTop");
+            float top = sheetTop + travel * (1f - k0), hy = top + Ui.dpf(20);
+            long t = now();
+            motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x, hy);
+            motion(a, t, t + 16, android.view.MotionEvent.ACTION_MOVE, x, hy - Ui.dpf(32));
+            for (int i = 1; i <= 6; i++) motion(a, t, t + 16 + i * 100, android.view.MotionEvent.ACTION_MOVE, x, hy - Ui.dpf(32) - Ui.dpf(2) * i);
+            float k1 = sheetK(a);
+            assertTrue("caught (" + k1 + ")", (boolean) field(a.np, "sheetDragging") && k1 < 0.5f);
+            motion(a, t, t + 16 + 700, android.view.MotionEvent.ACTION_UP, x, hy - Ui.dpf(44));
+            settle();
+            assertEquals("caught low and let go: down", 0f, sheetK(a), 0.001f);
+            assertEquals(0, panel(a));
+            assertTrue("the sheet's list hidden", !sheet.isShown());
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            LocalMusic.queue.clear(); LocalMusic.original.clear();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** The lyrics view's message field (what it says when it has no lines: loading, none, off). */
+    static Field lyricsMessage(MainActivity a) throws Exception {
+        Field f = field(a.np, "lyrics").getClass().getDeclaredField("message");
+        f.setAccessible(true);
+        return f;
+    }
 }
