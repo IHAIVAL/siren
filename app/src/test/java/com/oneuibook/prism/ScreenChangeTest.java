@@ -3292,8 +3292,14 @@ public class ScreenChangeTest {
                             + (card.isShown() ? cardBox.toString() : "hidden") + ")", near(px, 0xFF1D4ED8, 16));
                 }
                 // (round 2, user item D) under the cover its reflection: the cover's blue bottom, mirrored, 24dp down
-                int refl = f1.getPixel(W / 4, (int) art.bottom + Ui.dp(24));
-                assertTrue(n + ": the cover's reflection under it (" + Integer.toHexString(refl) + ")", blueish(refl));
+                // (U1 6.5: below the card with the controls where it lies there, as in infoStageShowsTheWholeCover)
+                int reflY = (int) art.bottom + Ui.dp(24);
+                if (card.isShown() && cardBox.contains(W / 4f, reflY)) reflY = (int) cardBox.bottom + Ui.dp(4);
+                if (reflY < H - 1) {
+                    int refl = f1.getPixel(W / 4, reflY);
+                    assertTrue(n + ": the cover's reflection under it at y " + reflY + " (" + Integer.toHexString(refl) + ", card "
+                            + (card.isShown() ? cardBox.toString() : "hidden") + ")", blueish(refl));
+                }
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
                 assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
@@ -4302,7 +4308,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": Always: the cover's blue bottom mirrored under it (" + Integer.toHexString(rp) + ")", blueish(rp));
                     // (below the info card where it lies over that part of the reflection: 1280x800)
                     View card = (View) field(a.np, "infoCard");
-                    int r0 = (int) Math.ceil(art.bottom) + Ui.dp(16), r1 = Math.min(H, ry + Ui.dp(32));
+                    // (U1 4.2: sharp at the cover's edge on purpose, blurring as it goes: from half way down to the
+                    // window's bottom, as reflectionIsSmooth looks from half way down)
+                    int r0 = Math.max((int) Math.ceil(art.bottom) + Ui.dp(16), Math.round(art.bottom + (H - art.bottom) * 0.5f));
+                    int r1 = Math.min(H, Math.max(ry + Ui.dp(32), r0 + Ui.dp(48)));
                     if (card.getTop() < r1 && card.getBottom() > r0) r0 = card.getBottom() + Ui.dp(4);
                     assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(16));
                     int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
@@ -4667,7 +4676,12 @@ public class ScreenChangeTest {
                 idle(300);
                 assertEquals(n + ": and does not turn it over either (U1 4.5)", 0f, flipK(a), 0.001f);
                 assertEquals(n + ": not even starting to", 0f, (float) field(a.np, "flipTo"), 0.001f);
-                longPress(a, pl + W / 2f, ty);
+                // (held in short steps, so the turn is caught while it runs: the press fires part way through a step)
+                long t0 = now();
+                a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, pl + W / 2f, ty, 0));
+                long hold = android.view.ViewConfiguration.getLongPressTimeout();
+                for (long w = 0; w < hold + 200 && (float) field(a.np, "flipTo") <= 0f; w += 10) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10));
+                a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, now(), android.view.MotionEvent.ACTION_UP, pl + W / 2f, ty, 0));
                 View back = (View) albumBack(a);
                 android.graphics.RectF flip = new android.graphics.RectF((android.graphics.RectF) field(a.np, "flipRect"));
                 assertTrue(n + ": the region holds the whole cover (" + flip + ", cover " + slot + ")", flip.top <= slot.top && flip.bottom >= slot.bottom - 0.5f);
@@ -6933,9 +6947,10 @@ public class ScreenChangeTest {
                 if (!gutters) {
                     // the band over the cover (left of the middle, above the sharp seam at the cover's top edge)
                     assertTrue(n + ": a real top band by default (" + bandH + ")", bandH >= 1.5f * s);
-                    int ty0 = s + Ui.dp(2), ty1 = (int) art.top - Ui.dp(14);
+                    // (U1 4.2: sharp next to the cover, deep by the wash: the part towards the wash, as in reflectionIsSmooth)
+                    int ty0 = s + Ui.dp(2), ty1 = ty0 + Math.round((art.top - ty0) * 0.4f);
                     int[] band = roughness(f, X0, ty0, X0 + W / 2 - Ui.dp(30), ty1);
-                    assertTrue(n + ": a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(24));
+                    assertTrue(n + ": a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(10));
                     assertTrue(n + ": top band: no visible steps (" + band[0] + "/255)", band[0] <= 6);
                     assertTrue(n + ": top band: no blocks (second difference " + band[1] + ")", band[1] <= 4);
                 } else {
