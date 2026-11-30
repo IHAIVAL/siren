@@ -97,7 +97,7 @@ final class NowPlaying extends FrameLayout {
     /** Tablet UI: side panel → whole window (top right of the panel). */
     private final Icons.IconView expandBtn;
     /** Full-window player (tablet UI), top left: side panel / centred / with lyrics or queue; the current one highlighted. */
-    private final Icons.IconView modeSide, modeFull, modeInfo;
+    private final Icons.IconView modeSide;
     /** Full-window player: small title and artist (bottom left, then in the info card beside lyrics / queue). */
     private final TextView infoTitle, infoArtist;
     /** Full window with lyrics / queue: floating card over the cover holding the song and every playback control. */
@@ -305,11 +305,10 @@ final class NowPlaying extends FrameLayout {
         content.addView(outName);
         expandBtn = icon(Icons.EXPAND, 20, 0xE6FFFFFF, v -> expand());
         expandBtn.setVisibility(GONE);
-        modeSide = icon(Icons.LAYOUT_SIDE, 21, 0xCCFFFFFF, v -> collapse());
-        modeFull = icon(Icons.LAYOUT_FULL, 21, 0xCCFFFFFF, v -> { if (panel != 0) setPanel(0); });
-        modeInfo = icon(Icons.LAYOUT_INFO, 21, 0xCCFFFFFF, v -> { if (panel == 0) setPanel(Settings.pref(getContext(), "lyrics", true) ? 1 : 2); });
-        for (View v : new View[]{expandBtn, modeSide, modeFull, modeInfo}) Ui.press(v, 0.86f);
-        for (View v : new View[]{modeSide, modeFull, modeInfo}) v.setVisibility(GONE);
+        modeSide = icon(Icons.COLLAPSE, 20, 0xE6FFFFFF, v -> collapse());
+        // (U1 6.4: of the three layout buttons only "back to the split" stays, at the top right where "expand" is)
+        for (View v : new View[]{expandBtn, modeSide}) Ui.press(v, 0.86f);
+        modeSide.setVisibility(GONE);
         infoTitle = Ui.text(m, "", 16, Ui.bold, 0xFFFFFFFF);
         infoArtist = Ui.text(m, "", 14, Ui.regular, 0xB3FFFFFF);
         for (TextView tv : new TextView[]{infoTitle, infoArtist}) {
@@ -1505,6 +1504,10 @@ final class NowPlaying extends FrameLayout {
         corner2Y = cornersBelow ? rowY : ctrl2Y;
         seek2Y = ctrl2Y - Ui.dpf(82);
         title2Y = seek2Y - Ui.dpf(100);
+        // (U1 6.4 / 3.4: the live lyric line between the cover and the title, centred, up to two lines growing upward;
+        // the cover keeps its size, a second line climbs onto it over a dark band)
+        float lineBottom2 = title2Y - Ui.dpf(6);
+        nowLineRect.set((W - seekW2) / 2f, lineBottom2 - Ui.sp(22) * 1.3f * 2f, (W + seekW2) / 2f, lineBottom2);
         float coverTop = top + Ui.dpf(64), coverBottom = title2Y - Ui.dpf(38);
         float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
@@ -1835,7 +1838,7 @@ final class NowPlaying extends FrameLayout {
             int paneH = (int) panelRect.height();
             exact(panelHost, wide || land ? (int) panelRect.width() : W, fullBleed ? Math.max(paneH, H - (int) paneHostTop()) : paneH);
             if (fullBleed) exact(queueScroll, W, paneH);
-            for (View v : new View[]{modeSide, modeFull, modeInfo}) exact(v, Ui.dp(40), Ui.dp(40));
+            exact(modeSide, Ui.dp(36), Ui.dp(36));
             if (wide) measureWide(W);
             else if (fullBleed) measureBleed(W, H);
             if (!fullBleed) exact(sheetBody, W, 0);
@@ -1901,6 +1904,7 @@ final class NowPlaying extends FrameLayout {
             float k = sideK;
             int titleW = (int) Math.min(W - Ui.dp(96), Ui.dp(640));
             baseTitleW = titleW;
+            exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
             int cin = (int) cardW - Ui.dp(32);
@@ -1950,10 +1954,11 @@ final class NowPlaying extends FrameLayout {
             actionPill.sheet = fb;
             if (!fb) sheetBody.setVisibility(GONE);
             else if (sheetBody.getVisibility() == GONE) sheetBody.setVisibility(sheetK > 0.001f ? VISIBLE : INVISIBLE);
-            // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
+            // tablet UI: "expand" at the top right of the side panel, "back to the split" in the same corner of the full
+            // player (U1 6.4)
             expandBtn.setVisibility(side ? VISIBLE : GONE);
             place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
-            for (View v : new View[]{modeSide, modeFull, modeInfo, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
+            for (View v : new View[]{modeSide, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             if (!wide) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
@@ -2079,14 +2084,13 @@ final class NowPlaying extends FrameLayout {
         private void layoutWide(int W) {
             float k = sideK;
             int side = Ui.dp(24);
-            // layout buttons, top left
+            // "back to the split", top right: where the side panel's "expand" is (U1 6.4)
             int my = Ui.statusInset + Ui.dp(8);
-            place(modeSide, Ui.dp(14), my);
-            place(modeFull, Ui.dp(14 + 44), my);
-            place(modeInfo, Ui.dp(14 + 88), my);
+            place(modeSide, W - Ui.dp(12) - modeSide.getMeasuredWidth(), my);
             // big title + artist centred under the cover (stage 2 only)
             place(title, (W - title.getMeasuredWidth()) / 2, (int) title2Y);
             place(artist, (W - artist.getMeasuredWidth()) / 2, (int) title2Y + Ui.dp(32));
+            place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // info card (stage 3)
             place(infoCard, (int) cardX, (int) (cardY + (1f - k) * Ui.dpf(24)));
             float cx0 = cardX + Ui.dpf(16), cin = cardW - Ui.dpf(32);
@@ -2563,7 +2567,6 @@ final class NowPlaying extends FrameLayout {
             infoArtist.setVisibility(infoA > 0.01f ? VISIBLE : INVISIBLE);
             infoCard.setAlpha(sideK);
             infoCard.setVisibility(sideK > 0.02f ? VISIBLE : INVISIBLE);
-            syncModeButtons();
             for (View v : new View[]{title, artist, star, more}) {
                 v.setTranslationX(0); v.setTranslationY(0);
                 if (!GlassMenu.isSourceHidden(v)) { v.setScaleX(1f); v.setScaleY(1f); }
@@ -2684,6 +2687,8 @@ final class NowPlaying extends FrameLayout {
             nowLine.setAlpha(Ui.lerp(Ui.clamp(1f - 2f * k, 0f, 1f), 1f, sk));
             nowLine.sync();
         } else {
+            // (wide: the line under the cover fades as the cover moves aside for lyrics / queue)
+            if (wide) { nowLine.setAlpha(Ui.clamp(1f - 2f * k, 0f, 1f)); nowLine.sync(); }
             panelHost.setTranslationY((1f - k) * Ui.dpf(30));
         }
         applyChrome();
@@ -3889,7 +3894,6 @@ final class NowPlaying extends FrameLayout {
             queueBtn.setBackground(panel == 2 ? Ui.round(bgActiveTint, 100) : null);
         }
 
-        syncModeButtons();
         if (actionPill != null) {
             // (phone strip: only the lyrics button is in it)
             // (U1 4.6: the phone strip's queue button is lit while the sheet shows the queue)
@@ -3897,22 +3901,6 @@ final class NowPlaying extends FrameLayout {
             else actionPill.updateTargets(panel == 1, false, false, panel == 2, animate);
         }
     }
-
-    /** Full-window layout buttons: the one for the current layout is highlighted. */
-    private void syncModeButtons() {
-        boolean info = panel != 0;
-        // (only in the full window, where they are, and when it changes: a new background lays the player out again,
-        // which the queue sheet's spring must not wait for)
-        if (!wide || (modeInfoShown != null && modeInfoShown == info)) return;
-        modeInfoShown = info;
-        modeFull.setBackground(info ? null : Ui.round(0x38FFFFFF, 100));
-        modeFull.setColor(info ? 0xB8FFFFFF : 0xFFFFFFFF);
-        modeInfo.setBackground(info ? Ui.round(0x38FFFFFF, 100) : null);
-        modeInfo.setColor(info ? 0xFFFFFFFF : 0xB8FFFFFF);
-        modeSide.setColor(0xB8FFFFFF);
-    }
-
-    private Boolean modeInfoShown;
 
     /** Immediately refreshes the volume bar from AudioManager / Spotify without waiting for the 250ms ticker. */
     void syncVolumeNow() {
@@ -4024,7 +4012,7 @@ final class NowPlaying extends FrameLayout {
         if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) lyrics.setPosition(pos);
         // (kept current on the lyrics page too, so a swipe back to the cover fades in the line sung now, and over the
         // queue sheet, where it is the compact block's top line; it only lays out a line when it changes)
-        if (fullBleed) nowLine.setPosition(pos);
+        if (fullBleed || wide) nowLine.setPosition(pos);
         // stage 3: scrubbing, dragging the volume or a menu from the card keeps the controls up
         if (wide && cardCtl > 0f && (seek.scrubbing || vol.dragging || GlassMenu.isSourceHidden(more) || GlassMenu.isSourceHidden(chip)
                 || GlassMenu.isSourceHidden(star) || GlassMenu.isSourceHidden(audioBadge))) armHide();
@@ -5674,12 +5662,13 @@ final class NowPlaying extends FrameLayout {
         boolean hasContent() { return text != null || hint != null; }
 
         /**
-         * Shown on the cover page of the full-bleed phone player when there is something to show, and on top of the
+         * Shown on the cover page of the full-bleed phone player when there is something to show (and between the cover
+         * and the title of the wide full-window player, U1 6.4), and on top of the
          * compact player over the queue sheet (from either page). Hidden as INVISIBLE: showing it again lays nothing out.
          */
         void sync() {
-            boolean show = fullBleed && hasContent() && (sheetK > 0.001f || (panel != 2 && mode < 0.5f))
-                    && Settings.pref(getContext(), "lyrics", true);
+            boolean show = hasContent() && Settings.pref(getContext(), "lyrics", true)
+                    && (fullBleed ? sheetK > 0.001f || (panel != 2 && mode < 0.5f) : wide && mode < 0.5f);
             int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
         }
@@ -5740,7 +5729,7 @@ final class NowPlaying extends FrameLayout {
             if (fa <= 0.001f) return;
             // where the line climbs onto the cover: a dark band behind it, fading out above and below
             float th = drawnHeight();
-            if (fullBleed && th > 0f) {
+            if ((fullBleed || wide) && th > 0f) {
                 float textTop = getTop() + h - th;
                 if (textTop < artBig.bottom) {
                     float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);

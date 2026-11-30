@@ -569,6 +569,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** Phone-sized window: the full-screen player. Tablet UI: the player opens as a panel on the right. */
     @Override public void onMini() { if (tabletUi()) np.openSide(); else np.open(); }
+    @Override public void onMiniFull() { np.open(); }
 
     // ------------------------------------------------------------------ tablet sidebar
     private Sidebar sidebar;

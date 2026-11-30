@@ -36,6 +36,13 @@ object ScreenClass {
         return wPx / Ui.density < WIDE_MIN_W_DP && ratio > 1f && ratio <= 1.75f
     }
 
+    /**
+     * Tablet-sized windows that are tall (height at least 1.3 times the width, e.g. a Tab S10+ upright): the player
+     * opens full screen only, without the split beside the pages (U1 7.2). An unfolded Fold (about 1.16) keeps the split.
+     */
+    @JvmStatic
+    fun splitPlayer(wPx: Int, hPx: Int): Boolean = tablet(wPx, hPx) && hPx < 1.3f * wPx
+
     private fun wide(wPx: Float, hPx: Float): Boolean =
         wPx / Ui.density >= WIDE_MIN_W_DP && hPx / Ui.density >= WIDE_MIN_H_DP
 }

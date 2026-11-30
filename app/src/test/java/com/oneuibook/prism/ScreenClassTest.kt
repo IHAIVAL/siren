@@ -59,4 +59,28 @@ class ScreenClassTest {
             assertEquals("${c.name}: ScreenClass.shortCover", c.cover, ScreenClass.shortCover(w, h))
         }
     }
+
+    /**
+     * U1 6.1 / 7.2: the split player (and the music bar's full-screen button) only in tablet-sized windows that are not
+     * tall: a window 1.3 times as tall as wide (Tab S10+ upright) opens the player full screen only.
+     */
+    @Test fun splitPlayerOnlyInWindowsThatAreNotTall() {
+        Ui.density = 2f // (whole pixels at the 1.3 boundary)
+        val split = mapOf(
+            "Fold6 inner" to Pair(707 to 823, true),
+            "Fold6 inner, landscape" to Pair(823 to 707, true),
+            "Tab S10+ landscape" to Pair(1400 to 876, true),
+            "Tab S10+ portrait" to Pair(876 to 1400, false),
+            "Tab S10+ portrait (2.125)" to Pair(824 to 1318, false),
+            "exactly 1.3 times as tall" to Pair(700 to 910, false),
+            "just under 1.3" to Pair(700 to 909, true),
+            "phone" to Pair(393 to 852, false),
+            "Fold6 cover" to Pair(369 to 905, false),
+        )
+        for ((name, v) in split) {
+            val w = Math.round(v.first.first * Ui.density)
+            val h = Math.round(v.first.second * Ui.density)
+            assertEquals("$name: split player", v.second, ScreenClass.splitPlayer(w, h))
+        }
+    }
 }

@@ -37,6 +37,8 @@ final class Dock extends FrameLayout {
     interface Listener {
         void onTab(int index, boolean reselect);
         void onMini();
+        /** Unfolded / wide windows: the music bar's full-screen button opens the player full screen (no split). */
+        default void onMiniFull() {}
         void onSearch();
         void onExitSearch();
         void onQuery(String q, boolean submit);
@@ -133,7 +135,7 @@ final class Dock extends FrameLayout {
     private ValueAnimator miniShowAnim;
 
     // touch
-    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6,
+    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7,
             T_SIDE = 10;
     private int touch = T_NONE;
     private float downX, downY;
@@ -640,6 +642,10 @@ final class Dock extends FrameLayout {
     private float miniArtSize(float h) { return h - Ui.dpf(tablet ? 16 : 20); }
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
     private float miniNextA() { return tablet && miniCompact ? 0f : 1f; }
+    /** The full-screen button at the bar's right end: only where the bar's tap opens the split player (U1 6.1). */
+    private float miniFullA() { return tablet && ScreenClass.splitPlayer(getWidth(), getHeight()) ? 1f : 0f; }
+    /** Centre of the music bar's {@code i}-th button counted from the right end, after {@code before} buttons. */
+    private float miniBtnCx(float before) { return mini.right - Ui.dpf(14) - Ui.dpf(40) * (0.5f + before); }
 
     private void drawMini(Canvas c) {
         float show = miniShow;
@@ -670,13 +676,14 @@ final class Dock extends FrameLayout {
             c.drawRoundRect(tmp, artR, artR, fill);
             Icons.draw(c, Icons.NOTE, tmp.centerX(), tmp.centerY(), artS * 0.5f, Ui.alpha(Ui.text3(), show));
         }
-        float nextA = miniNextA();
+        float nextA = miniNextA(), fullA = miniFullA();
         float btnW = Ui.dpf(40);
-        float playCx = mini.right - Ui.dpf(14) - btnW * (0.5f + nextA);
-        float nextCx = mini.right - Ui.dpf(14) - btnW * 0.5f;
+        float playCx = miniBtnCx(fullA + nextA);
+        float nextCx = miniBtnCx(fullA);
         boolean playing = Player.playing;
         Icons.draw(c, playing ? Icons.PAUSE : Icons.PLAY, playCx, mini.centerY(), Ui.dpf(playing ? 22 : 21), Ui.alpha(Ui.text(), show));
         if (nextA > 0.01f) Icons.draw(c, Icons.NEXT, nextCx, mini.centerY(), Ui.dpf(25), Ui.alpha(Ui.text(), show * nextA));
+        if (fullA > 0.01f) Icons.draw(c, Icons.EXPAND, miniBtnCx(0f), mini.centerY(), Ui.dpf(20), Ui.alpha(Ui.text(), show * fullA));
         float tx = ax + artS + Ui.dpf(10);
         float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
         if (avail > Ui.dpf(20) && Player.track != null && !(tablet && miniCompact)) {
@@ -772,6 +779,8 @@ final class Dock extends FrameLayout {
                     Player.toggle();
                 } else if (t == T_MINI_NEXT && up) {
                     Player.next();
+                } else if (t == T_MINI_FULL && up && listener != null) {
+                    listener.onMiniFull();
                 } else if (t == T_SIDE && up && listener != null) {
                     listener.onSidebar();
                 } else if (t == T_SEARCH) {
@@ -798,9 +807,11 @@ final class Dock extends FrameLayout {
         float slop = Ui.dpf(4);
         if (miniShow > 0.5f && !miniHidden && mini.width() > 1f && x >= mini.left - slop && x <= mini.right + slop && y >= mini.top - slop && y <= mini.bottom + slop) {
             float btnW = Ui.dpf(40);
-            float nextA = miniNextA();
-            float nextL = mini.right - Ui.dpf(14) - btnW;
-            float playL = mini.right - Ui.dpf(14) - btnW * (1f + nextA);
+            float nextA = miniNextA(), fullA = miniFullA();
+            float fullL = miniBtnCx(0f) - btnW / 2f;
+            float nextL = miniBtnCx(fullA) - btnW / 2f;
+            float playL = miniBtnCx(fullA + nextA) - btnW / 2f;
+            if (fullA > 0.5f && x >= fullL) return T_MINI_FULL;
             if (nextA > 0.5f && x >= nextL) return T_MINI_NEXT;
             if (x >= playL && x < playL + btnW) return T_MINI_PLAY;
             return T_MINI;

@@ -424,6 +424,57 @@ public class ScreenChangeTest {
     }
 
     /**
+     * U1 6.1 / 6.4 (Galaxy Z Fold6 inner screen): the music bar's full-screen button at its right end opens the player
+     * full screen without the split; the rest of the bar still opens the split. The full window shows the line sung now
+     * between the cover and the title, centred; tapping it opens the lyrics, the lit lyrics button closes them again.
+     */
+    @Test public void musicBarFullScreenButtonAndTheFullWindowLyricLine() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        Player.Track t1 = LocalMusic.songs.get(0);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playTrack(t1, 6000);
+            idle(800);
+            drawFrame(a);
+            android.graphics.RectF mini = new android.graphics.RectF(a.dock.mini);
+            assertTrue("the music bar shows", mini.width() > Ui.dpf(100));
+            java.lang.reflect.Method bx = Dock.class.getDeclaredMethod("miniBtnCx", float.class);
+            bx.setAccessible(true);
+            float fullX = (float) bx.invoke(a.dock, 0f);
+            assertTrue("the full-screen button at the right end", fullX > mini.right - Ui.dpf(60) && fullX < mini.right);
+            shot(a, "u1_f_mini_full_button");
+
+            tap(a.dock, fullX, mini.centerY());
+            assertTrue("full screen at once, no split", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+            assertEquals("the line sung now", "Second line of the song", nowLineText(a));
+            View line = (View) field(a.np, "nowLine"), title = (View) field(a.np, "title");
+            assertTrue("between the cover and the title (" + line.getTop() + ".." + line.getBottom() + ", title " + title.getTop() + ")",
+                    line.getBottom() <= title.getTop() && line.getBottom() > artBig(a).bottom - Ui.dp(4));
+            assertEquals("centred", a.root.getWidth() / 2f, (line.getLeft() + line.getRight()) / 2f, Ui.dpf(2));
+            shot(a, "u1_f_full_now_line");
+            line.performClick(); idle(900);
+            assertEquals("tapping the line opens the lyrics", 1, panel(a));
+            assertEquals("not beside the lyrics", null, nowLineText(a));
+            centred(a);
+            assertEquals("the lit lyrics button closes them", 0, panel(a));
+            assertEquals("the line again", "Second line of the song", nowLineText(a));
+            a.np.close(); idle(1000);
+
+            drawFrame(a);
+            mini.set(a.dock.mini);
+            tap(a.dock, mini.left + mini.width() * 0.35f, mini.centerY());
+            assertTrue("the rest of the bar opens the split", a.np.isOpen() && a.np.isSide());
+            a.np.close(); idle(1000);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * Tablet UI (Galaxy Z Fold6 inner screen, Galaxy Tab S10+ landscape): the music bar opens the player as a side panel on
      * the right with the pages still usable beside it; "expand" makes it the full-window player with cover and controls
      * centred; the cover shows the queue (lyrics are off here) beside them and hides it again; back to the side panel; close.
@@ -484,10 +535,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": cover centred in the window", W / 2f, artBig(a).centerX(), Ui.dpf(4));
                 assertNoPlayerInset(n + " full", a);
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
-                View modeSide = (View) field(a.np, "modeSide"), modeFull = (View) field(a.np, "modeFull"), modeInfo = (View) field(a.np, "modeInfo");
-                assertTrue(n + ": layout buttons at the top left", modeSide.isShown() && modeFull.isShown() && modeInfo.isShown()
-                        && modeInfo.getRight() < W / 3 && modeSide.getTop() < Ui.dp(80));
-                assertTrue(n + ": 'centred' highlighted", modeFull.getBackground() != null && modeInfo.getBackground() == null);
+                // (U1 6.4: only "back to the split" is left, at the top right where the side panel's "expand" was)
+                View modeSide = (View) field(a.np, "modeSide");
+                assertTrue(n + ": 'back to the split' at the top right", modeSide.isShown()
+                        && modeSide.getLeft() > W * 2 / 3 && modeSide.getTop() < Ui.dp(80));
+                assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
                 assertEquals(n + ": title centred under the cover", W / 2f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
@@ -502,7 +554,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": cover fills the left half", artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2);
                 View queuePane = (View) field(a.np, "panelHost");
                 assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
-                assertTrue(n + ": 'info' highlighted", modeInfo.getBackground() != null && modeFull.getBackground() == null);
+                assertTrue(n + ": the queue button lit", ((View) field(a.np, "queueBtn")).getBackground() != null);
                 View card = (View) field(a.np, "infoCard");
                 assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2);
                 assertPlaybackControls(n + " stage 3", a);
@@ -516,14 +568,14 @@ public class ScreenChangeTest {
                 assertEquals(n + ": still stage 3", 2, panel(a));
                 tapCover(a);
                 assertTrue(n + ": and shows them", ((View) field(a.np, "play")).isShown());
-                modeFull.performClick(); idle(900);
+                centred(a);
                 assertEquals(n + ": pane closed again", 0, panel(a));
                 assertEquals(n + ": cover centred again", W / 2f, artBig(a).centerX(), Ui.dpf(4));
-                // the layout buttons switch directly
-                modeInfo.performClick(); idle(900);
-                assertEquals(n + ": 'info' button shows the queue", 2, panel(a));
-                modeFull.performClick(); idle(900);
-                assertEquals(n + ": 'centred' button hides it", 0, panel(a));
+                // (U1 6.4: the lit lyrics / queue button opens and closes the pane)
+                showPane(a);
+                assertEquals(n + ": the queue button shows the queue", 2, panel(a));
+                centred(a);
+                assertEquals(n + ": pressed again it hides it", 0, panel(a));
 
                 // back to the side panel, then close
                 modeSide.performClick(); idle(1000);
@@ -599,7 +651,7 @@ public class ScreenChangeTest {
             assertPanelShown("stage 3 again", a);
 
             // centred full window (stage 2) ↔ folded
-            ((View) field(a.np, "modeFull")).performClick(); idle(900);
+            centred(a);
             assertEquals("stage 2", 0, panel(a));
             resize(c, FOLDED_SIZE);
             assertTrue("folded: phone player, no pane", !a.np.wide && panel(a) == 0 && a.np.isOpen());
@@ -1485,11 +1537,29 @@ public class ScreenChangeTest {
         return g > r + 40 && g > b + 40;
     }
 
-    /** Tablet window: the music bar, "expand", then the "info" layout button: stage 3 with the queue (lyrics are off). */
+    /**
+     * U1 6.4: the full window's way into lyrics / queue is its lyrics or queue button (the layout buttons are gone):
+     * the lyrics when they are on and the song has some, else the queue.
+     */
+    static void showPane(MainActivity a) throws Exception {
+        View ly = (View) field(a.np, "lyricsBtn");
+        boolean lyrics = Settings.pref(a, "lyrics", true) && ly.isEnabled();
+        ((View) field(a.np, lyrics ? "lyricsBtn" : "queueBtn")).performClick();
+        idle(900);
+    }
+
+    /** U1 6.4: back to the centred full window: the lit lyrics or queue button again. */
+    static void centred(MainActivity a) throws Exception {
+        int p = panel(a);
+        if (p != 0) ((View) field(a.np, p == 1 ? "lyricsBtn" : "queueBtn")).performClick();
+        idle(900);
+    }
+
+    /** Tablet window: the music bar, "expand", then the lyrics / queue button: stage 3 with the queue (lyrics are off). */
     static void enterStage3(MainActivity a) throws Exception {
         a.onMini(); idle(1000);
         a.np.expand(); idle(1000);
-        ((View) field(a.np, "modeInfo")).performClick(); idle(1000);
+        showPane(a); idle(100);
         assertTrue("stage 3", a.np.wide && !a.np.isSide() && panel(a) != 0);
     }
 
@@ -3026,13 +3096,13 @@ public class ScreenChangeTest {
                     assertTrue(n + ": still stage 3", panel(a) != 0);
                     tapCover(a);
                     assertTrue(n + ": and hides them", !shown(a, "play"));
-                    ((View) field(a.np, "modeFull")).performClick(); idle(900);
+                    centred(a);
                     assertEquals(n + ": stage 2", 0, panel(a));
                     assertPlaybackControls(n + " stage 2", a);
 
                     // TalkBack touch exploration: shown at once, never hidden by the timer
                     Shadows.shadowOf(am).setTouchExplorationEnabled(true);
-                    ((View) field(a.np, "modeInfo")).performClick(); idle(900);
+                    showPane(a);
                     assertTrue(n + ": touch exploration: controls shown", shown(a, "play"));
                     idle(hideMs + 1500);
                     assertTrue(n + ": touch exploration: still shown", shown(a, "play"));
@@ -3093,8 +3163,8 @@ public class ScreenChangeTest {
 
             // TalkBack exploring by touch: the controls are always up, the card is not a "show controls" button
             Shadows.shadowOf(am).setTouchExplorationEnabled(true);
-            ((View) field(a.np, "modeFull")).performClick(); idle(900);
-            ((View) field(a.np, "modeInfo")).performClick(); idle(900);
+            centred(a);
+            showPane(a);
             assertTrue("touch exploration: controls up", shown(a, "play"));
             assertTrue("touch exploration: the card is not announced (" + card.getContentDescription() + ")",
                     card.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -5136,7 +5206,7 @@ public class ScreenChangeTest {
             a.np.expand(); idle(1000);
             assertTrue("stage 2", a.np.wide && panel(a) == 0);
             assertTrue("stage 2: the flat line", thin(a));
-            ((View) field(a.np, "modeInfo")).performClick(); idle(1000);
+            showPane(a); idle(100);
             assertTrue("stage 3", a.np.wide && panel(a) != 0);
             tapCover(a);
             assertTrue("stage 3: the card's progress bar shown", seek.isShown());
