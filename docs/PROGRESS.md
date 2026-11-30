@@ -137,6 +137,14 @@
 - 디버그 빌드에서 `StrictMode` VM 정책(`detectActivityLeaks`, `detectLeakedClosableObjects`, `detectLeakedRegistrationObjects`, 로그)을 켭니다.
 - 실기기 반복(접기·펴기·회전 20, 플레이어 30, 곡 넘기기 50, 분할 20) 뒤 `dumpsys meminfo` 비교는 체크리스트로 요청합니다.
 
+### 배치 J — 준비 문서 (코드 변경 없음)
+
+- 10.1: `DESIGN_M3E_PLAN.md` → `docs/DESIGN_PLAN.md`(git mv 후 다시 씀). One UI 9 모양 + M3E 색 역할 + 유리, 플레이어는 U1 기준. M3E 도형·물결 막대·버튼 그룹은 빼고 스프링은 Standard만 쓰는 안(승인되면 `graphics-shapes` 요청 철회).
+- 삼성 One UI 문서는 버전 표시가 없고 수치가 그림에만 있음 → Fold6·Tab S10+ 캡처 요청(승인 항목 C5).
+- 스포티파이 디자인 지침이 표지의 흐림·겹침·자르기·조작 버튼 덮기를 금지함. 반사, 표지 흐림 배경, 정보 화면 카드와 부딪힐 수 있어 승인 항목 C4로 올림.
+- 10.2: 아이콘 현황표는 `DESIGN_PLAN.md` 부록 A. 런처 4종 모두 Prism 원본, 단색 레이어는 Classic에만. `Icons` 69 → 65종(AOD, LAYOUT 3개 삭제), 새 그림 없음. `Icons.SPOTIFY`가 로고를 닮게 직접 그린 것이라 결정 필요.
+- 10.3 (보고만): ① `Lyrics.Line`(143행)에 `trans` 옆 발음 필드와 생성자 인자 추가 ② `Lyrics` 캐시 읽기·쓰기(1475·1512행 부근 JSON)에 발음과 출처 키 추가 ③ `Lyrics` 304~310행: 출처 번역을 지우는 단계(304행)와 기계 번역 단계 사이에 기기 폴더 자료 가져오기를 넣고, 채워지면 `transEngine`에 출처를 적음(304행이 지우지 않고, `hasTranslations`로 기계 번역도 건너뜀 = 외부 자료 우선) ④ `LyricsTranslate.translate`는 줄을 모두 덮어쓰므로(103행) 바꾸지 않고 ③의 순서로만 막음 ⑤ `NowPlaying` 가사 그리기(`transLayouts`, 6225행 부근)에 발음 줄 레이아웃을 하나 더 두고 3줄 높이를 계산.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
