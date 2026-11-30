@@ -715,4 +715,34 @@ class LyricsL1Test {
             assertEquals(-2000L, Lyrics.syncOffsetMs(ctx, id))
         } finally { clearSync(id) }
     }
+
+    // ------------------------------------------------------------------------------------------------ L1-E1
+
+    @Test fun lineLanguageIsJudgedPerLine() {
+        assertEquals("ja", LocalTranslate.lineLang("つくった歌の一行目", "en"))
+        assertEquals("ja", LocalTranslate.lineLang("世界", "ja"))
+        assertEquals("zh", LocalTranslate.lineLang("世界", "zh"))
+        assertEquals("zh", LocalTranslate.lineLang("世界", "en"))
+        assertEquals("en", LocalTranslate.lineLang("Made up line in English", "ja"))
+        assertEquals("ko", LocalTranslate.lineLang("만든 노래 first line", "ja"))
+        assertEquals("ja", LocalTranslate.lineLang("♪ ~ !!", "ja"))
+        assertEquals("ja", LocalTranslate.lineLang("Made up 世界", "ja"))
+    }
+
+    @Test fun mixedLyricsAreTranslatedInGroupsAndKeepTheirOrder() {
+        val lines = listOf("つくった歌の一行目", "Made up line in English", "世界の二行目", "만든 노래", "♪♪", "Another made up line")
+        val calls = ArrayList<String>()
+        val fake = LocalTranslator { texts, from, to -> calls.add("$from>$to:${texts.size}"); texts.map { "[$from]$it" } }
+        val out = LocalTranslate.byLine(lines, "ja", "ko", fake)
+        assertEquals(listOf("ja>ko:3", "en>ko:2"), calls)
+        assertEquals(listOf("[ja]つくった歌の一行目", "[en]Made up line in English", "[ja]世界の二行目", null, "[ja]♪♪", "[en]Another made up line"), out)
+    }
+
+    @Test fun oneFailedGroupKeepsTheOthers() {
+        val lines = listOf("つくった歌の一行目", "Made up line in English")
+        val fake = LocalTranslator { texts, from, _ -> if (from == "en") throw IllegalStateException("no model") else texts.map { "x$it" } }
+        assertEquals(listOf("xつくった歌の一行目", null), LocalTranslate.byLine(lines, "ja", "ko", fake))
+        val short = LocalTranslator { _, _, _ -> emptyList() }
+        assertEquals("a wrong-sized answer is not used", listOf(null, null), LocalTranslate.byLine(lines, "ja", "ko", short))
+    }
 }

@@ -87,7 +87,14 @@ final class LyricsTranslate {
         List<String> out;
         try {
             switch (e) {
-                case DEVICE: out = device(c, src, target); break;
+                case DEVICE: {
+                    // L1-E1: each line in its own language (a Japanese song's English lines go as English)
+                    List<String> all = new ArrayList<>();
+                    for (Lyrics.Line l : r.lines) if (l.text != null) all.add(l.text);
+                    final Context ctx = c;
+                    out = LocalTranslate.byLine(src, guessLang(all), target, (texts, from, to) -> device(ctx, texts, from, to));
+                    break;
+                }
                 case DEEPL: out = deepl(c, src, target); break;
                 case GOOGLE: out = google(c, src, target); break;
                 case PAPAGO: out = papago(c, src, target); break;
@@ -164,8 +171,7 @@ final class LyricsTranslate {
         } catch (Throwable t) { return false; }
     }
 
-    private static List<String> device(Context c, List<String> src, String target) throws Exception {
-        String source = guessLang(src);
+    private static List<String> device(Context c, List<String> src, String source, String target) throws Exception {
         if (source.equals(target)) return null;
         TranslationManager tm = c.getSystemService(TranslationManager.class);
         if (tm == null) return null;
