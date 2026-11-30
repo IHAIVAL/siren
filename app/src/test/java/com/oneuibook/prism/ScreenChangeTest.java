@@ -332,6 +332,13 @@ public class ScreenChangeTest {
         return f.get(o);
     }
 
+    /** A field of the object's own class (for NowPlaying's inner views). */
+    private static Object own(Object o, String name) throws Exception {
+        Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
     /** Cover slot of the current layout, in window coordinates. */
     private static android.graphics.RectF artBig(MainActivity a) throws Exception {
         android.graphics.RectF r = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
@@ -3027,7 +3034,7 @@ public class ScreenChangeTest {
             playTrack(t2, 6000);
             assertEquals("unsynced lyrics: no line", null, nowLineText(a));
             // (U1 3.4: but a quiet way into them)
-            assertEquals("unsynced lyrics: View lyrics", a.getString(R.string.np_view_lyrics), field(field(a.np, "nowLine"), "hint"));
+            assertEquals("unsynced lyrics: View lyrics", a.getString(R.string.np_view_lyrics), own(field(a.np, "nowLine"), "hint"));
             assertTrue("unsynced lyrics: the hint is shown", shown(a, "nowLine"));
             playTrack(t3, 6000);
             assertEquals("no lyrics: no line", null, nowLineText(a));

@@ -2705,7 +2705,7 @@ final class NowPlaying extends FrameLayout {
             nowLine.sync();
         } else {
             // (wide: the line under the cover fades as the cover moves aside for lyrics / queue)
-            if (wide) { nowLine.setAlpha(Ui.clamp(1f - 2f * k, 0f, 1f)); nowLine.sync(); }
+            if (wide) { nowLine.setAlpha(Ui.clamp(1f - 2f * sideK, 0f, 1f)); nowLine.sync(); }
             panelHost.setTranslationY((1f - k) * Ui.dpf(30));
         }
         applyChrome();
@@ -5705,7 +5705,7 @@ final class NowPlaying extends FrameLayout {
          */
         void sync() {
             boolean show = hasContent() && Settings.pref(getContext(), "lyrics", true)
-                    && (fullBleed ? sheetK > 0.001f || (panel != 2 && mode < 0.5f) : wide && mode < 0.5f);
+                    && (fullBleed ? sheetK > 0.001f || (panel != 2 && mode < 0.5f) : wide && mode < 0.5f && sideK < 0.5f);
             int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
         }
@@ -5768,12 +5768,15 @@ final class NowPlaying extends FrameLayout {
             float th = drawnHeight();
             if ((fullBleed || wide) && th > 0f) {
                 float textTop = getTop() + h - th;
-                if (textTop < artBig.bottom) {
+                // (wide: only where the line actually lies over the cover, and only across the cover)
+                boolean overCover = !wide || (getLeft() < artBig.right && getRight() > artBig.left);
+                if (textTop < artBig.bottom && overCover) {
                     float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);
                     scrim.setShader(new LinearGradient(0, t0, 0, t1,
                             new int[]{0x00000000, Ui.alpha(0x73000000, fa), Ui.alpha(0x73000000, fa), 0x00000000},
                             new float[]{0f, 0.3f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-                    c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
+                    if (wide) c.drawRect(Math.max(0f, artBig.left - getLeft()), t0, Math.min(getWidth(), artBig.right - getLeft()), t1, scrim);
+                    else c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
                 }
             }
             drawSwap(c, cur, old, tp, h, rise, fa);
