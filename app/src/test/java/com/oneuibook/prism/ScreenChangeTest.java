@@ -3476,6 +3476,118 @@ public class ScreenChangeTest {
         return new int[]{worst, wx, wy, cols};
     }
 
+    /** Mean brightness difference of neighbouring pixels in row {@code y} of {@code b}, between x0 and x1. */
+    static float rowSharpness(android.graphics.Bitmap b, int y, int x0, int x1) {
+        long sum = 0;
+        int prev = lum8(b.getPixel(x0, y));
+        for (int x = x0 + 1; x < x1; x++) { int l = lum8(b.getPixel(x, y)); sum += Math.abs(l - prev); prev = l; }
+        return sum / (float) Math.max(1, x1 - x0 - 1);
+    }
+
+    static int lum8(int c) { return (((c >> 16) & 0xFF) * 3 + ((c >> 8) & 0xFF) * 6 + (c & 0xFF)) / 10; }
+
+    /**
+     * U1 4.2 completion criteria. A cover of 8px black and white squares, drawn at its own size: its mirror (the near part
+     * at full resolution and the far part, drawn as the player draws them, over black) is measured row by row; sharpness
+     * is the mean brightness step between neighbouring pixels in a row, averaged over 16 rows (one period of the squares:
+     * single rows swing with the squares' rows as the blur grows). (1) 2dp under the edge at least 80% as sharp as the
+     * cover's last row; (2) it only gets softer going down (2% leeway); (3) two places 4dp apart differ by at most 20% of
+     * the edge's value (no steps); (4) the first mirrored row is as bright as the cover's last row (within 3%); (5) at
+     * the end at most 5% of the edge's. Also pictures of the phone player with a light, a dark and a busy cover.
+     */
+    @Test public void reflectionIsSharpAtTheEdgeAndBlursWithoutSteps() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            bars(a);
+            relayout(a);
+            android.graphics.RectF slot = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
+            int cw = Math.round(slot.width());
+            android.graphics.Bitmap cover = checker(cw, 8, 0xFFFFFFFF, 0xFF000000);
+            Player.Track t = LocalMusic.songs.get(1);
+            seedBitmap(t, cover);
+            playTrack(t, 0);
+            npFrame(a).recycle(); idle(800); npFrame(a).recycle();
+            android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp"), seam = (android.graphics.Bitmap) field(a.np, "seamBmp");
+            assertNotNull("a mirror", rb);
+            assertNotNull("its full-resolution start", seam);
+            assertTrue("built for this cover", field(a.np, "reflFor") == field(a.np, "artBmp"));
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            java.lang.reflect.Method msh = NowPlaying.class.getDeclaredMethod("mirrorSlotH");
+            msh.setAccessible(true);
+            float mirrorH = (float) msh.invoke(a.np) * art.height() / slot.height();
+            assertTrue("a mirror long enough to measure (" + mirrorH + ")", mirrorH > Ui.dp(120));
+            int W = a.np.getWidth(), H = a.np.getHeight();
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(out);
+            cv.drawColor(0xFF000000);
+            cv.drawBitmap(cover, null, art, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+            java.lang.reflect.Method draw = NowPlaying.class.getDeclaredMethod("drawReflBitmap", android.graphics.Canvas.class,
+                    android.graphics.Bitmap.class, android.graphics.Bitmap.class, float.class, float.class, float.class);
+            draw.setAccessible(true);
+            draw.invoke(a.np, cv, rb, seam, (float) field(a.np, "seamShare"), mirrorH, 1f);
+            int x0 = Math.max(0, Math.round(art.left)) + 2, x1 = Math.min(W, Math.round(art.right)) - 2;
+            int top = (int) Math.ceil(art.bottom), n = Math.min(H - top, (int) Math.floor(mirrorH)) - 1;
+            float coverRow = rowSharpness(out, top - 2, x0, x1);
+            float[] raw = new float[n];
+            for (int y = 0; y < n; y++) raw[y] = rowSharpness(out, top + y, x0, x1);
+            float[] sm = new float[n];
+            for (int y = 0; y < n; y++) {
+                float sum = 0; int k = 0;
+                for (int j = Math.max(0, y - 8); j < Math.min(n, y + 8); j++) { sum += raw[j]; k++; }
+                sm[y] = sum / k;
+            }
+            float edge = sm[0];
+            assertTrue("the cover is sharp (" + coverRow + ")", coverRow > 20f);
+            assertTrue("(1) 2dp under the edge: " + raw[Ui.dp(2)] + " vs the cover's last row " + coverRow, raw[Ui.dp(2)] >= coverRow * 0.8f);
+            int step = Ui.dp(4);
+            for (int y = 1; y < n; y++) {
+                assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * 0.02f);
+            }
+            for (int y = 0; y + step < n; y++) {
+                assertTrue("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge + ")",
+                        Math.abs(sm[y] - sm[y + step]) <= edge * 0.2f);
+            }
+            float bCover = 0, bMirror = 0;
+            for (int x = x0; x < x1; x++) { bCover += lum8(out.getPixel(x, top - 1)); bMirror += lum8(out.getPixel(x, top)); }
+            assertTrue("(4) the first mirrored row is as bright as the cover's last (" + bMirror / (x1 - x0) + " vs " + bCover / (x1 - x0) + ")",
+                    Math.abs(bMirror - bCover) <= bCover * 0.03f);
+            assertTrue("(5) soft at the end (" + sm[n - 1] + " of " + edge + ")", sm[n - 1] <= edge * 0.05f);
+            out.recycle();
+            shot(a, "u1_reflection_checker");
+
+            // pictures: a light, a dark and a busy cover
+            int[][] looks = {{0xFFF4F1EA, 0xFFE9C46A}, {0xFF14213D, 0xFF000000}};
+            for (int i = 0; i < 3; i++) {
+                Player.Track ti = LocalMusic.songs.get(2 + i);
+                android.graphics.Bitmap b = i < 2 ? solid(480, 480, looks[i][0]) : checker(480, 6, 0xFFE63946, 0xFF1D3557);
+                if (i < 2) {
+                    android.graphics.Canvas bc = new android.graphics.Canvas(b);
+                    android.graphics.Paint bp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                    bp.setColor(looks[i][1]);
+                    bc.drawCircle(240, 330, 120, bp);
+                    bp.setColor(i == 0 ? 0xFF264653 : 0xFFF4A261);
+                    bc.drawRect(40, 400, 440, 470, bp);
+                }
+                seedBitmap(ti, b);
+                playTrack(ti, 0);
+                npFrame(a).recycle(); idle(800);
+                shot(a, "u1_reflection_" + (i == 0 ? "light" : i == 1 ? "dark" : "busy"));
+            }
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
+
     /**
      * Round 2, user item L ("the blur looks very unnatural"): the mirror under the cover is a smooth blur, not blocks. A
      * cover of 16px high-contrast squares is drawn; in the mirror (below its first 16dp, down to the page dots) no two
@@ -3500,8 +3612,10 @@ public class ScreenChangeTest {
             int builds = (int) field(a.np, "reflBuilds");
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             int W = a.np.getWidth();
-            int y0 = (int) Math.ceil(art.bottom) + Ui.dp(16), y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4);
-            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(40));
+            // (U1 4.2: the mirror is sharp at the cover's edge on purpose and blurs as it goes; smooth from half way down
+            // to the page dots' row)
+            int y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), y0 = (int) Math.ceil(art.bottom) + Math.round((y1 - art.bottom) * 0.5f);
+            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(16));
             int[] r = roughness(f, 0, y0, W, y1);
             assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255)", r[0] <= 6);
             assertTrue("mirror: no blocks (largest second difference " + r[1] + ")", r[1] <= 4);
@@ -3528,8 +3642,9 @@ public class ScreenChangeTest {
             assertTrue("no hard seam where the cover meets the top band (a step of " + topSeam[0] + "/255 at x=" + topSeam[1] + ", rows " + topSeam[2] + "-" + (topSeam[2] + 1) + ")", topSeam[0] <= 6);
             // (round 2, user item G) the top band mirrors the cover upward into the status-bar wash, as smoothly (left of
             // the grabber, above the sharp seam at the cover's top edge)
-            int s = Ui.statusInset, ty0 = s + Ui.dp(2), ty1 = (int) art.top - Ui.dp(14);
-            assertTrue("a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(24));
+            // (U1 4.2: sharp next to the cover, deep by the wash: the part towards the wash)
+            int s = Ui.statusInset, ty0 = s + Ui.dp(2), ty1 = ty0 + Math.round((art.top - ty0) * 0.4f);
+            assertTrue("a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(10));
             int[] tr = roughness(f, 0, ty0, W / 2 - Ui.dp(30), ty1);
             assertTrue("top band: no visible steps (" + tr[0] + "/255)", tr[0] <= 6);
             assertTrue("top band: no blocks (second difference " + tr[1] + ")", tr[1] <= 4);

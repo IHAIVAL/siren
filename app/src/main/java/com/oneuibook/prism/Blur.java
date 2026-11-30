@@ -164,6 +164,51 @@ final class Blur {
                 | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
     }
 
+    /**
+     * A blur that grows row by row (U1 4.2): row {@code y} of {@code px} ({@code w} x {@code h}) is blurred with radius
+     * {@code r[y]} (pixels, any fraction). Built from copies blurred with whole radii 0, 1, 2, 3, 5, 8, ... up to the
+     * largest asked for (at least 6 of them when it is large enough), each row mixed from the two copies around its radius,
+     * so the blur grows without steps. Only two copies are held at a time. Returns the colours.
+     */
+    static int[] progressive(int[] px, int w, int h, float[] r) {
+        float rMax = 0f;
+        for (float v : r) rMax = Math.max(rMax, v);
+        int[] out = px.clone();
+        if (rMax <= 0.01f) return out;
+        int[] radii = levelRadii(rMax);
+        int[] prev = px;
+        for (int l = 1; l < radii.length; l++) {
+            int r0 = radii[l - 1], r1 = radii[l];
+            int[] cur = px.clone();
+            box3(cur, w, h, r1);
+            for (int y = 0; y < h; y++) {
+                float ry = r[y];
+                // (the last copy also takes every row past its radius)
+                if (ry <= r0 || (ry > r1 && l < radii.length - 1)) continue;
+                float u = Math.min(1f, (ry - r0) / (float) (r1 - r0));
+                int row = y * w;
+                for (int x = 0; x < w; x++) out[row + x] = mix(prev[row + x], cur[row + x], u);
+            }
+            prev = cur;
+        }
+        return out;
+    }
+
+    /** Whole radii from 0 up to (at least) {@code rMax}: 0, 1, 2, 3, then growing by half each time. */
+    static int[] levelRadii(float rMax) {
+        java.util.List<Integer> l = new java.util.ArrayList<>();
+        l.add(0);
+        int r = 1;
+        while (true) {
+            l.add(r);
+            if (r >= rMax) break;
+            r = r < 3 ? r + 1 : Math.round(r * 1.5f);
+        }
+        int[] a = new int[l.size()];
+        for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+        return a;
+    }
+
     /** {@code px} ({@code w} x {@code h}) upside down. */
     static int[] flipped(int[] px, int w, int h) {
         int[] out = new int[px.length];
