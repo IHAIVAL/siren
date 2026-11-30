@@ -43,6 +43,8 @@ final class LyricsTranslate {
     static final String PREF_ENGINE = "lyr_mt_engine";
     static final String OFF = "off", DEVICE = "device", DEEPL = "deepl", GOOGLE = "google", PAPAGO = "papago";
     static final String[] ENGINES = {OFF, DEVICE, DEEPL, GOOGLE, PAPAGO};
+    /** L1-E2: ML Kit on-device translation. Joins ENGINES with its settings screen in L1-I. */
+    static final String MLKIT = "mlkit";
     static final String KEY_DEEPL = "mt_deepl_key", KEY_GOOGLE = "mt_google_key", KEY_PAPAGO_ID = "mt_papago_id", KEY_PAPAGO_SECRET = "mt_papago_secret";
 
     static String engine(Context c) {
@@ -56,6 +58,7 @@ final class LyricsTranslate {
     static String engineName(Context c, String e) {
         switch (e) {
             case DEVICE: return c.getString(R.string.mt_engine_device);
+            case MLKIT: return "ML Kit";   // L1-I gives it its translated name
             case DEEPL: return "DeepL";
             case GOOGLE: return "Google Cloud Translation";
             case PAPAGO: return "Papago (NAVER Cloud)";
@@ -93,6 +96,12 @@ final class LyricsTranslate {
                     for (Lyrics.Line l : r.lines) if (l.text != null) all.add(l.text);
                     final Context ctx = c;
                     out = LocalTranslate.byLine(src, guessLang(all), target, (texts, from, to) -> device(ctx, texts, from, to));
+                    break;
+                }
+                case MLKIT: {
+                    List<String> all = new ArrayList<>();
+                    for (Lyrics.Line l : r.lines) if (l.text != null) all.add(l.text);
+                    out = LocalTranslate.byLine(src, guessLang(all), target, LyricsMlKit.translator());
                     break;
                 }
                 case DEEPL: out = deepl(c, src, target); break;
