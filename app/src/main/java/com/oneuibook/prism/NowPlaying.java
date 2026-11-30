@@ -734,14 +734,16 @@ final class NowPlaying extends FrameLayout {
         float hold = mirrorHold(), mh = mirrorSlotH();
         int key = java.util.Arrays.hashCode(new int[]{Math.round(artBig.width()), Math.round(artBig.height()), Math.round(hold * 50f),
                 Math.round(mh), Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
-                Math.round(washH), Math.round(topBandH), gutters ? 1 : 0});
+                Math.round(washH), Math.round(topBandH), gutters ? 1 : 0, side ? 1 : 0});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         // (Bottom reflection off: a token mirror that is never drawn, as the band over the cover is built with it)
         float mh2 = Math.max(2f, mh);
         float aw = artBig.width(), ah = artBig.height(), wH = washH, bH = topBandH;
         boolean g = gutters;
         // (off the UI thread: the old one is drawn until it is ready, see build)
-        build(BUILD_REFL, src, key, () -> timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0), r -> applyRefl((Mirror) r, src, key));
+        // (beside the pages, on a large screen: the blur deepens sooner, SIDE_BLUR_SPEED)
+        float speed = side ? SIDE_BLUR_SPEED : 1f;
+        build(BUILD_REFL, src, key, () -> timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0, speed), r -> applyRefl((Mirror) r, src, key));
         return reflBmp;
     }
 
@@ -776,9 +778,9 @@ final class NowPlaying extends FrameLayout {
 
     /** {@link #buildMirror}, its time in the log (U1 4.2: at most 150ms on a Fold6 when the song changes). */
     private static Mirror timedMirror(Bitmap src, float slotW, float slotH, float mh, float hold, float washH, float bandH,
-                                      boolean feather, boolean washAlways, float gapW, int outW) {
+                                      boolean feather, boolean washAlways, float gapW, int outW, float speed) {
         long t0 = SystemClock.elapsedRealtime();
-        Mirror m = buildMirror(src, slotW, slotH, mh, hold, washH, bandH, feather, washAlways, gapW, outW);
+        Mirror m = buildMirror(src, slotW, slotH, mh, hold, washH, bandH, feather, washAlways, gapW, outW, speed);
         android.util.Log.i("SirenMirror", "built " + Math.round(slotW) + "x" + Math.round(mh) + " in " + (SystemClock.elapsedRealtime() - t0) + " ms");
         return m;
     }
@@ -797,7 +799,8 @@ final class NowPlaying extends FrameLayout {
      * let go as soon as their pixels are read (U1 9).
      */
     private static Mirror buildMirror(Bitmap src, float slotW, float slotH, float mh, float hold,
-                                      float washH, float bandH, boolean feather, boolean washAlways, float gapW, int outW) {
+                                      float washH, float bandH, boolean feather, boolean washAlways, float gapW, int outW,
+                                      float speed) {
         Mirror m = new Mirror();
         float aspect = slotW / slotH;
         int bw = src.getWidth(), bh = src.getHeight();
@@ -816,7 +819,7 @@ final class NowPlaying extends FrameLayout {
         float rMax = Math.max(4f, w / 5f);
         // (the blur is full where the fade into the backdrop is 65% done: the part one sees blurs all the way, rather
         // than fading out while still nearly sharp)
-        float reach = blurReach(hold);
+        float reach = Ui.clamp(blurReach(hold) / Math.max(1f, speed), 0.05f, 1f);
         float[] fr = new float[h];
         for (int y = 0; y < h; y++) fr[y] = rMax * growth((y + 0.5f) / h / reach);
         int[] out = Blur.progressive(px, w, h, fr);
@@ -940,9 +943,14 @@ final class NowPlaying extends FrameLayout {
     static float growth(float u) {
         u = Ui.clamp(u, 0f, 1f);
         float k = Math.max(0f, u - GROW_KNEE);
-        return Math.min(1f, 0.45f * u * u + 1600f * k * k * k);
+        return Math.min(1f, 0.52f * u * u + 250f * k * k * k);
     }
-    static final float GROW_KNEE = 0.15f;
+    static final float GROW_KNEE = 0.14f;
+    /**
+     * How much sooner the blur deepens on a large screen (the side panel beside the pages, the lyrics/queue screen's half),
+     * where the mirror is looked at beside other content rather than as the whole screen.
+     */
+    static final float SIDE_BLUR_SPEED = 1.6f;
 
     /** Where {@link #growth} reaches {@code g} (share of the way). */
     static float growthShare(float g) {
@@ -3478,7 +3486,7 @@ final class NowPlaying extends FrameLayout {
         float aw = art3.width(), ah = art3.height(), mh2 = Math.max(2f, mh), wH = stageWashH, bH = stageBandH;
         int outW = Blur.outW(Math.round(art3.width()));
         // (off the UI thread: the old one is drawn until it is ready, see build)
-        build(BUILD_STAGE, src, key, () -> timedMirror(src, aw, ah, mh2, 0.75f, wH, bH, false, true, gap, outW),
+        build(BUILD_STAGE, src, key, () -> timedMirror(src, aw, ah, mh2, 0.75f, wH, bH, false, true, gap, outW, SIDE_BLUR_SPEED),
                 r -> applyStageMirror((Mirror) r, src, key));
         return stageMir;
     }
