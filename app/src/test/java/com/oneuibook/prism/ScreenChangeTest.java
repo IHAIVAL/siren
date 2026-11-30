@@ -4440,15 +4440,16 @@ public class ScreenChangeTest {
                 a.np.reflectionChanged(); idle(600);
                 android.graphics.Bitmap g = npFrame(a);
                 art.set((android.graphics.RectF) field(a.np, "art"));
-                stage = (int) field(a.np, "stageColor");
                 if (mirror) {
                     // (U1 8.2 A: the stage is a soft gradient: under the cover it carries on as it is further down)
                     int np = g.getPixel(W / 4, (int) art.bottom + Ui.dp(24)), further = g.getPixel(W / 4, (int) art.bottom + Ui.dp(48));
                     assertTrue(n + ": Never: the stage colour under the cover (" + Integer.toHexString(np) + " vs " + Integer.toHexString(further) + ")",
                             near(np, further, 12));
                 } else {
-                    int gp = g.getPixel((int) ((art.right + half) / 2f), (int) art.centerY());
-                    assertTrue(n + ": Never: the stage colour beside the cover (" + Integer.toHexString(gp) + ")", near(gp, stage, 12));
+                    // (U1 8.2 A: the stage is a soft gradient: beside the cover it carries on as it is a little higher up)
+                    int gx = (int) ((art.right + half) / 2f), gy = (int) art.centerY();
+                    int gp = g.getPixel(gx, gy), higher = g.getPixel(gx, gy - Ui.dp(16));
+                    assertTrue(n + ": Never: the stage colour beside the cover (" + Integer.toHexString(gp) + " vs " + Integer.toHexString(higher) + ")", near(gp, higher, 12));
                 }
                 if (band >= Ui.dp(8)) {
                     // (U1 8.2 A: the stage is a soft gradient: the band carries on as the stage a little higher up)

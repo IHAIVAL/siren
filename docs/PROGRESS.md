@@ -205,7 +205,7 @@
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 위쪽 띠, `infoStageShowsTheWholeCover` 반사 | 매끄러움 검사 구간을 `reflectionIsSmooth`와 같게(띠는 배경 쪽 40%, 반사는 중간부터) | 4.2 |
 | `coverFlipsToTheAlbum` 길게 누르기 | 10ms씩 기다림. 애니메이터가 누르는 동안 끝나 버리는 환경(Windows Robolectric)에서는 중간 단계를 `setCurrentFraction`으로 재현 | 4.5 |
 | `reflectionIsSmooth`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 반사 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
-| `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝·Never | 무대 단색 대신 바로 옆·아래 배경과 비교 | 8.2 A |
+| `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝·Never | 무대 단색 대신 바로 옆·위·아래 배경과 비교(표지 옆 틈은 16dp 위 픽셀) | 8.2 A |
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 가사 줄 위치 | 뷰 윗변 대신 `nowLineTapTop` | 10.3 |
 | `infoStageShowsTheWholeCover` 1280×800 | 반사 매끄러움: 카드(항상 펼침)와 그림자가 창 아래까지 덮으면 대신 그 사실을 확인, 창 아래 24dp(내비게이션 어둡게)는 제외. 2단 창은 표지가 2·3단계 모두 왼쪽 절반이라 "움직임" 대신 "미끄러지는 내내 왼쪽 절반 안" 확인. 1280×600 틈 검사는 카드·그림자와 창 아래 24dp 위까지, 2차 차분은 3×3 평균으로(틈이 8.2 A의 디더된 그라데이션으로 녹아 디더 두 겹의 잡음만으로 7/255) | 6.5, 7.1 |
 | `topStackOrder` 반사 선명도 | 표지 아래 60dp → 44dp(60dp에서는 이미 다 흐림) | 4.2 |
