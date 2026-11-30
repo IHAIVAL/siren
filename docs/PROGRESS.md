@@ -359,6 +359,80 @@ G 배지·칩 위치 → 서로 겹치지 않음, 99a에 AOD 추가, `shaderComp
 - [ ] 접은 화면 G 플레이어: 표지가 위까지 꽉 차고 물결·하트·달·…·둥근 버튼, 가사 화면으로 넘길 때 달·하트·…가 함께 움직이는지
 - [ ] 설정 > 화면에 스타일 선택이 없고 앱 전체가 G 모양인지(이전에 A였던 기기에서도)
 
+#### 2차 BCG: 옆 패널 새 배치, 부드러운 흐림, 위쪽 쌓기 (2026-11-30)
+
+사용자 항목 B·C·G·L. 커밋 3개(각각 전체 테스트 통과, 새 테스트는 옛 코드에서 실패 확인):
+- `1eed648` 옆 패널(①)이 폰과 같은 새 배치를 패널 폭으로 씀(`fullBleed = !wide && !land`). 옛 한 칸 G 배치(`computeSlots`의 일반 칸, `layoutOneUi`, `placeVolume`) 삭제.
+  확대 버튼은 표지 위 오른쪽 위(s+8dp). 페이지 넘김은 패널 왼쪽 16dp(페이지와 맞닿은 곳)와 오른쪽 24dp(시스템 뒤로 가기)에서 시작하지 않음(폰에서도 같음).
+  옆 패널 표지 화면도 배경을 멈춤(`animatesBackground`가 `fullBleed`를 따름). `panelWidth`·`setPlayerInset`·접기·펴기·②는 그대로.
+- `7615f17` 새 `Blur`(CPU): 반씩 줄여 크롭 폭의 1/4(96~256px)로, 3회 박스 흐림(가우스에 가까움, 프리멀티플라이, 가장자리 고정), 4×4 바이어 디더.
+  반사는 표지 아래 줄을 1:1로 비추고(늘이지 않음) 흐림이 위→아래로 깊어짐. 표지 마지막 줄을 선명하게 뒤집은 띠(`seamBmp`)가 처음 12dp에서 흐림으로 녹아 이음매 없음.
+  배경 오로라(`soft()`, 96px r=8)와 AOD `frozenArt`도 같은 흐림. 여전히 표지·칸마다 한 번(`reflBuilds`).
+- `fff6b14` 위쪽 쌓기(`coverFit`): 상태 표시줄 높이(s) = 표지의 흐린 색 띠(열마다 깊게 흐린 표지 평균, 20% 어둡게) → 2s 높이 띠 = 표지 위쪽을 위로 비춘 반사
+  (표지 옆은 약하게, 위로 갈수록 깊게 흐려 색 띠로 녹음, 위 이음매도 선명한 띠) → 선명한 정사각 표지 → 아래 반사(제목까지 중간, 진행 막대 40dp 위부터 깊게,
+  재생 버튼에서 가장 깊게, 재생 버튼 24dp 아래에서 사라짐) → 진행 막대·재생 버튼. 반사 "사용 안 함"·자동 꺼짐: 색 띠 + 표지 + 배경(거울 없음).
+  기존 위쪽 어두운 막(topScrim)은 색 띠로 대체, 아래 막은 유지. 매 프레임은 비트맵 몇 장만 그림(색 띠는 `washes()`, 표지·칸마다 한 번, `washBuilds`).
+
+`coverFit` 규칙(지시서대로): limit = 점 높이 − 64dp(16:10 표지 화면 40dp), 띠 = `reflTop()`(지금 2) × s.
+s + 띠 + W ≤ limit이면 표지 (0, s+띠); 아니면 띠를 먼저 줄임; 그래도 모자라면 띠 0, 높이 limit − s가 W의 88% 이상이면 가운데 12% 이하 자르기, 그보다 작으면 통째 정사각 + 양옆 흐린 여백(`gutters`).
+실제 수치(s 32dp, n 24dp; 지시서 표와 다른 것은 지시서의 limit 값이 지금 배치와 16dp 다름):
+
+| 창 | 결과 |
+|---|---|
+| 폴드6 접은 화면 369×905 | limit 485, 띠 64, 표지 96..465 (3s) |
+| 393×852 | limit 432, 띠 7, 표지 39..432 |
+| 412×659 (16:10) | 높이 263 < 0.88W → 정사각 263, 양옆 여백 (전: 412×311 자르기) |
+| 옆 패널 360×823 | limit 403, 띠 11, 표지 43..403 |
+| 옆 패널 560×800 (1280 태블릿) | 정사각 약 425, 양옆 여백 |
+
+**보고: 폰·옆 패널·짧은 표지 화면에서 표지를 12% 넘게 자르지 않음.** 그보다 짧으면 통째 정사각 + 흐린 여백(깊게 흐린 표지를 창 폭으로 깔고 반사처럼 아래로 사라짐,
+가운데 반사는 양옆 12%를 녹임). **상태 표시줄 영역은 늘 흐린 색 띠이고 선명한 표지가 아님.** 선명한 표지는 이제 y=0에서 시작하지 않음.
+
+지시서와 다르게 한 것:
+- 반사 길이: 지시서 "M = reflBottom × (ctrlY − 표지 아래)이고 투명도는 ctrlY+24dp에서 0"은 서로 맞지 않아서, 그리는 길이를 ctrlY+24dp까지로(`reflBottom()` 곱함) 하고 끝에서 0.
+- `ramp()`는 DST_IN 그라데이션 대신 픽셀 배열을 줄마다 smoothstep으로 섞음(결과 같음, 소프트웨어 테스트에서 정확).
+- 위쪽 색 띠는 "표지 전체를 늘인 것" 대신 열마다 깊은 흐림의 평균(위아래로 같은 색): 빨강 위·파랑 아래 표지를 늘이면 색 띠 안에서 색이 위아래로 달라져서.
+- 위쪽 반사·색 띠·여백은 아래 반사와 같은 캐시 키가 아니라 `washes()`(반사 꺼짐에서도 필요)와 `reflect()`(위쪽 반사 띠)로 나눔. `reflBuilds`는 반사만 셈, 색 띠는 `washBuilds`.
+- `reflectionIsSmooth`는 BCG2에서 393dp, BCG3에서 폴드6 접은 화면으로 바꾸고 위쪽 띠 검사 추가(393dp는 위 띠가 7dp뿐이고 표지가 내려와 아래 검사 영역이 34dp).
+- 가로 폰의 표지 모서리 30dp(`artRadius`의 `!wide` 분기)는 그대로 둠: 이제 그 분기는 가로 폰에만 쓰이고, 지우면 가로 폰 모양이 바뀜.
+
+바꾼 기존 테스트(사용자 항목 C·G):
+- `ScreenChangeTest.java:553` foldUnfoldKeepsPlayerStage: 옆 패널에서 `queueBtn.performClick()` → `fromName.performClick()`(대기열 버튼이 GONE이라 그대로면 아무 일 없이 지나갈 수 있었음).
+- `ScreenChangeTest.java:1617` reflectionIsBuiltOnceAndDrawnBelowTheCover "side panel: moving background" → "background held still on the cover page".
+- `ScreenChangeTest.java:3002-3006` otherStylesAndLayoutsKeepTheirPlayer 옆 패널 블록: "not the full-bleed layout" → full-bleed, "shuffle and queue in the pill" → 아래 막대의 추가·가사·출력 보임 + 셔플·대기열 안 보임 (표지 가운데 단언은 그대로).
+- `ScreenChangeTest.java:1807-1818, 1868-1870` assertBleedLayout: "slot from the top left corner"·"cover drawn from the very top" → 색 띠 높이 = s, 표지 위 = s + 띠, 여백이 있으면 정사각·가운데,
+  없으면 폭 전체·12% 이하 자르기, 그린 표지 = 칸; "edge to edge"와 모서리 검사는 여백이 있으면 표지 왼쪽 끝 기준.
+- `ScreenChangeTest.java:1911-1919` phonePlayerCoverFillsTheTop: 시스템 막대 회차에 폴드6 접은 화면 추가, 표지 위 = 3s 단언 추가.
+- `ScreenChangeTest.java:1328` nonSquareCoverIsCentreCropped → nonSquareCoverFitsWithoutHeavyCrop, 폰 블록 추가(412×659: 정사각·여백·여백은 흐림). ③ 부분은 그대로(Part D에서 바뀜).
+- `ScreenChangeTest.java:1653, 1660` reflectionReachesTheTitleRow: "drawn down to the progress bar"(끝이 진행 막대 근처) → "drawn down behind the transport"(재생 버튼 가운데~아래+24dp),
+  "gone by the transport ≤ 0.02" → "all but gone ≤ 0.06"(재생 버튼 높이에서 약 0.03: 깊게 흐린 반사가 버튼 뒤로 사라짐). 점 ≥ 0.6, 제목 ≥ 0.3은 그대로.
+- 지운 단언: 없음.
+
+새 테스트(옛 코드에서 실패):
+- `sidePanelUsesTheNewLayout`(707·1280): "707: the side panel uses the new layout".
+- `reflectionIsSmooth`(16px 체크 표지): 옛 코드 이웃 차 7/255(한도 6), 2차 차분 9(한도 4). 이음매 검사만은 옛 코드도 통과(13/255, 한도 24). 지표를 더 조이지 않음(전체로는 실패).
+- `gPhoneHasTheNewLayoutAndGLook`(369·393·412dp): "w369dp: the status-bar area is a blurred wash (largest step 126)".
+- `topStackOrder`(폴드6): "the cover at 3x the status bar expected 252 but was 0".
+- `nonSquareCoverFitsWithoutHeavyCrop` 폰 블록: "the cover is a whole square RectF(0, 0, 824, 590)".
+
+스크린샷: `round2_side_panel_707/_1280`, `round2_blur_mirror`, `round2_g_phone_w369dp/_w393dp/_w412dp`, `round2_top_stack_always/_never`, `round2_phone_gutters_w412dp`.
+사용자 그림(941f5114: 32px 블록·이음매)과 비교: 블록·이음매 없음, 체크 표지는 고르게 회색으로 흐려짐.
+테스트: `PrismUiTest` 16, `KotlinInteropTest` 1, `SirenForkTest` 9, `ScreenClassTest` 1, `ScreenChangeTest` 49 — **76개 모두 통과**.
+`assembleRelease`는 클라우드에서 확인 못 함(오프라인 캐시에 `lint-gradle 32.5.1`이 없음, 환경 차이).
+
+남은 것·제안(고치지 않음):
+- 393dp 같은 보통 폰은 위 반사 띠가 7dp뿐(띠를 먼저 줄이는 규칙). 넓히려면 표지를 더 줄이거나 자르는 결정이 필요.
+- 16:10 표지 화면에서 지금 가사 줄이 표지 아래쪽 위에 겹침(limit이 점 − 40dp, 이전부터 같음).
+- `AodOverlay.frozenArt`는 만들기만 하고 그리지 않음(이전부터). 지우기 제안.
+- 여백이 있을 때 색 띠와 여백 배경이 만나는 곳에 옅은 가로 경계가 보임(색 띠는 열 평균, 여백은 흐린 표지).
+
+[실기기] 2차 BCG:
+- [ ] 폴드6 접은 화면: 상태 표시줄에 선명한 표지가 없고 흐린 색 띠 → 위로 비친 띠 → 표지 순서, 흰 아이콘이 보이는지
+- [ ] 아래 반사가 블록 없이 부드럽고 표지 아래 이음매가 없는지, 재생 버튼 쪽에서 깊게 흐려 사라지는지(대비 큰 표지 포함)
+- [ ] 펼친 화면·탭 S10+ 옆 패널: 새 배치, 패널 안 넘김, 패널 옆 페이지 스크롤·탭, 확대 → ②, ② → 옆 패널, 접기·펴기 칸 유지
+- [ ] 탭 S10+ 옆 패널(560dp)과 16:10 표지 화면: 정사각 표지 + 흐린 여백
+- [ ] `dumpsys gfxinfo`: 표지 화면에서 가만히 두면 프레임이 늘지 않는지, 곡 바꿀 때 끊김(반사·색 띠 만들기 수 ms)
+
 ## M1 작업 현황 (2026-11-29)
 
 | # | 작업 | 상태 |
