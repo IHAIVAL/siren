@@ -7,8 +7,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -1431,17 +1429,9 @@ final class Lyrics {
         return getTextWithHeader(url, null, null, timeout);
     }
 
+    /** Every lyrics request goes through {@link LyricsNet} (same connection settings as before, L1-A1). */
     private static String getTextWithHeader(String url, String hKey, String hVal, int timeout) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setInstanceFollowRedirects(true);
-        h.setConnectTimeout(4500);
-        h.setReadTimeout(timeout);
-        h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + " (Android)");
-        if (hKey != null && hVal != null) h.setRequestProperty(hKey, hVal);
-        try {
-            if (h.getResponseCode() != 200) return null;
-            return Spotify.read(h.getInputStream());
-        } finally { h.disconnect(); }
+        return LyricsNet.get(url, hKey, hVal, timeout);
     }
 
     private static JSONObject getObj(String url, int timeout) throws Exception {
