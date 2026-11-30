@@ -421,8 +421,10 @@ final class NowPlaying extends FrameLayout {
     private Bitmap prevRefl;
     private Bitmap reflFor;
     private int reflKey;
-    /** Share of {@link #reflBmp}'s height above the mirror line (a soft band that blends into the cover's bottom edge). */
-    private float reflSeam, prevSeam;
+    /** The cover's last rows, sharp, flipped and fading out: drawn right under the cover over the mirror (no hard line). */
+    private Bitmap seamBmp, prevSeamBmp;
+    /** Height of {@link #seamBmp} as a share of the cover's height. */
+    private float seamShare, prevSeamShare;
     /** Reflections built so far (tests: never per frame). */
     int reflBuilds;
     private final Paint reflPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
@@ -434,78 +436,81 @@ final class NowPlaying extends FrameLayout {
     private final Paint scrimPaint = new Paint();
 
     /**
-     * The reflection for the cover on screen: the bottom 60% of the cover (centre-cropped to the slot's shape), blurred
-     * by shrinking and growing it with filtering (like {@link #soft()}), flipped, faded out downwards (drawn down to the
-     * progress bar) and darkened a little, plus a short unflipped band on top that melts into the cover's bottom edge. About 160x110px. Built only
-     * when the cover or the slot's shape changes, never per frame.
+     * The reflection for the cover on screen ({@link Blur}): the cover's bottom rows (centre-cropped to the slot's shape),
+     * as many as the mirror is long, so it mirrors 1:1, scaled down once to a quarter (96-256px wide), flipped, blurred in
+     * three levels that blend into each other from the top down (light right under the cover, deeper past the title,
+     * deepest towards the progress bar), dithered, faded out downwards and darkened a little. A sharp mirrored copy of the
+     * cover's last rows ({@link #seamBmp}) melts from the cover's edge into it over the first 12dp, so there is no seam.
+     * Built only when the cover or the layout's slots change, never per frame.
      */
     private Bitmap reflect() {
         Bitmap src = artBmp;
         if (src == null || src.isRecycled() || artBig.width() <= 0 || artBig.height() <= 0) return null;
-        // the fade starts at the page dots, so the key holds where they are in the mirror as well as the slot's shape
-        float hold = mirrorHold();
-        int key = Math.round(artBig.height() / artBig.width() * 100f) * 100 + Math.round(hold * 50f);
+        // the fade starts at the page dots and the blur deepens past the title: the key holds the slots as well as the cover
+        float hold = mirrorHold(), mh = mirrorSlotH();
+        int key = java.util.Arrays.hashCode(new int[]{Math.round(artBig.width()), Math.round(artBig.height()), Math.round(hold * 50f),
+                Math.round(mh), Math.round(titleBigY - artBig.bottom)});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         float aspect = artBig.width() / artBig.height();
         int bw = src.getWidth(), bh = src.getHeight();
         int cw = bw, ch = Math.round(bw / aspect);
         if (ch > bh) { ch = bh; cw = Math.max(1, Math.round(bh * aspect)); }
         int x0 = (bw - cw) / 2, y0 = (bh - ch) / 2;
-        int sh = Math.max(1, Math.round(ch * 0.6f));
-        Bitmap slice = Bitmap.createBitmap(src, x0, y0 + ch - sh, cw, sh);
-        float ar = sh / (float) cw;
-        Bitmap a1 = Bitmap.createScaledBitmap(slice, 32, Math.max(1, Math.round(32 * ar)), true);
-        Bitmap a2 = Bitmap.createScaledBitmap(a1, 128, Math.max(1, Math.round(128 * ar)), true);
-        Bitmap a3 = Bitmap.createScaledBitmap(a2, 48, Math.max(1, Math.round(48 * ar)), true);
-        Bitmap blur = Bitmap.createScaledBitmap(a3, 160, Math.max(2, Math.round(160 * ar)), true);
-        int mh = blur.getHeight(), seam = Math.max(2, Math.round(mh * 0.16f));
-        Bitmap out = Bitmap.createBitmap(160, seam + mh, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(out);
-        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
-        // the seam: the blurred bottom rows as they are, right above the mirror line
-        c.save();
-        c.clipRect(0, 0, 160, seam);
-        c.drawBitmap(blur, 0, seam - mh, p);
-        c.restore();
-        // the mirror: flipped about the cover's bottom edge
-        c.save();
-        c.translate(0, seam + mh);
-        c.scale(1f, -1f);
-        c.drawBitmap(blur, 0, 0, p);
-        c.restore();
-        // alpha: the seam fades in (smoothstep); the mirror stays strong down to the page dots, then fades out smoothly
-        // (smoothstep) past the title to nothing at the progress bar; baked in once
-        int n = 10;
-        int[] cols = new int[n + 3];
-        float[] pos = new float[n + 3];
-        float total = seam + mh;
-        cols[0] = 0x00000000; pos[0] = 0f;
-        cols[1] = Ui.alpha(0xFF000000, 0.45f); pos[1] = seam * 0.5f / total;
-        cols[2] = Ui.alpha(0xFF000000, 0.9f); pos[2] = seam / total;
-        for (int i = 1; i <= n; i++) {
-            float t = i / (float) n;
+        int rows = Math.max(2, Math.min(ch, Math.round(mh / artBig.height() * ch)));
+        Bitmap small = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - rows, x0 + cw, y0 + ch), Blur.outW(cw));
+        int w = small.getWidth(), h = small.getHeight();
+        int[] px = new int[w * h];
+        small.getPixels(px, 0, w, 0, 0, w, h);
+        px = Blur.flipped(px, w, h);
+        int[] light = px.clone(), mid = px.clone(), deep = px.clone();
+        Blur.box3(light, w, h, Math.max(1, w / 48));
+        Blur.box3(mid, w, h, Math.max(2, w / 20));
+        Blur.box3(deep, w, h, Math.max(3, w / 8));
+        // light right under the cover, mid by the title, deep towards the progress bar
+        float tTitle = Ui.clamp((titleBigY - artBig.bottom) / mh, 0.1f, 0.9f);
+        int[] out = Blur.ramp(new int[][]{light, mid, deep}, w, h, new float[]{0.03f, tTitle, tTitle, 1f});
+        Blur.dither(out, w);
+        // alpha, baked in once: strong down to the page dots, then a smoothstep fade to nothing at the progress bar; and a
+        // little darker than the cover, so it reads as a reflection and the controls over it stay legible
+        for (int y = 0; y < h; y++) {
+            float t = (y + 0.5f) / h;
             float u = Ui.clamp((t - hold) / (1f - hold), 0f, 1f);
-            cols[2 + i] = Ui.alpha(0xFF000000, (1f - u * u * (3f - 2f * u)) * 0.9f);
-            pos[2 + i] = (seam + mh * t) / total;
+            int al = Math.round(255f * (1f - u * u * (3f - 2f * u)) * 0.9f);
+            for (int x = 0, i = y * w; x < w; x++, i++) {
+                int c = out[i];
+                int r = Math.round(((c >> 16) & 0xFF) * 0.85f), g = Math.round(((c >> 8) & 0xFF) * 0.85f), b = Math.round((c & 0xFF) * 0.85f);
+                out[i] = (al << 24) | (r << 16) | (g << 8) | b;
+            }
         }
-        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        p.setShader(new LinearGradient(0, 0, 0, total, cols, pos, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, 160, total, p);
-        // a little darker than the cover, so it reads as a reflection and the controls over it stay legible
-        p.setShader(null);
-        p.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-        p.setColor(0x26000000);
-        c.drawRect(0, 0, 160, total, p);
+        Bitmap refl = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        refl.setPixels(out, 0, w, 0, 0, w, h);
+        // the seam: the cover's last rows, sharp and flipped, fading out over 12dp
+        int sRows = Math.max(1, Math.min(rows, Math.round(Ui.dpf(12) / artBig.height() * ch)));
+        Bitmap seamSrc = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - sRows, x0 + cw, y0 + ch),
+                Math.max(1, Math.min(cw, Math.round(artBig.width()))));
+        int sw = seamSrc.getWidth(), sh = seamSrc.getHeight();
+        int[] sp = new int[sw * sh];
+        seamSrc.getPixels(sp, 0, sw, 0, 0, sw, sh);
+        sp = Blur.flipped(sp, sw, sh);
+        for (int y = 0; y < sh; y++) {
+            float t = (y + 0.5f) / sh;
+            float al = 1f - t * t * (3f - 2f * t);
+            for (int x = 0, i = y * sw; x < sw; x++, i++) sp[i] = (Math.round(((sp[i] >>> 24) & 0xFF) * al) << 24) | (sp[i] & 0xFFFFFF);
+        }
+        Bitmap seam = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
+        seam.setPixels(sp, 0, sw, 0, 0, sw, sh);
         // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
         boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
         prevRefl = songSwap ? reflBmp : null;
-        prevSeam = reflSeam;
-        reflBmp = out;
-        reflSeam = seam / total;
+        prevSeamBmp = songSwap ? seamBmp : null;
+        prevSeamShare = seamShare;
+        reflBmp = refl;
+        seamBmp = seam;
+        seamShare = sRows / (float) ch;
         reflFor = src;
         reflKey = key;
         reflBuilds++;
-        return out;
+        return refl;
     }
 
     /** Height of the mirror under the cover in the layout's slots: from the cover's bottom down to the progress bar. */
@@ -533,10 +538,10 @@ final class NowPlaying extends FrameLayout {
             if (rb != null && mirrorH > 1f) {
                 float a = reflA * k;
                 if (prevRefl != null && swap < 1f) {
-                    drawReflBitmap(c, prevRefl, prevSeam, mirrorH, a * (1f - swap));
-                    drawReflBitmap(c, rb, reflSeam, mirrorH, a * swap);
+                    drawReflBitmap(c, prevRefl, prevSeamBmp, prevSeamShare, mirrorH, a * (1f - swap));
+                    drawReflBitmap(c, rb, seamBmp, seamShare, mirrorH, a * swap);
                 } else {
-                    drawReflBitmap(c, rb, reflSeam, mirrorH, a);
+                    drawReflBitmap(c, rb, seamBmp, seamShare, mirrorH, a);
                 }
             }
         }
@@ -559,15 +564,20 @@ final class NowPlaying extends FrameLayout {
         scrimPaint.setShader(null);
     }
 
-    private void drawReflBitmap(Canvas c, Bitmap b, float seam, float mirrorH, float alpha) {
+    private void drawReflBitmap(Canvas c, Bitmap b, Bitmap seam, float seamH, float mirrorH, float alpha) {
         if (alpha <= 0.004f) return;
-        float mirrorShare = 1f - seam;
-        float total = mirrorH / Math.max(0.01f, mirrorShare);
-        reflDst.set(art.left, art.bottom - total * seam, art.right, art.bottom + mirrorH);
+        reflDst.set(art.left, art.bottom, art.right, art.bottom + mirrorH);
         reflSrc.set(0, 0, b.getWidth(), b.getHeight());
         reflPaint.setAlpha((int) (255 * Ui.clamp(alpha, 0f, 1f)));
         c.drawBitmap(b, reflSrc, reflDst, reflPaint);
+        if (seam != null) {
+            float sh = Math.min(mirrorH, seamH * art.height());
+            seamDst.set(art.left, art.bottom, art.right, art.bottom + sh);
+            reflSrc.set(0, 0, seam.getWidth(), seam.getHeight());
+            c.drawBitmap(seam, reflSrc, seamDst, reflPaint);
+        }
     }
+    private final RectF seamDst = new RectF();
 
     /**
      * The moving background needs redrawing (~15 fps): not behind the full-bleed phone / side panel cover on its cover page (the cover
@@ -1669,14 +1679,11 @@ final class NowPlaying extends FrameLayout {
     private RadialGradient vignette;
     private float vignetteW, vignetteH;
 
-    /** Pre-blurred cover, built once per song: shrink hard, grow back with filtering (cheap, smooth). */
+    /** Pre-blurred cover, built once per song: 96px wide, a smooth blur (radius 8) with dithering ({@link Blur}). */
     private Bitmap soft() {
         if (artBmp == null) return null;
         if (softFor == artBmp && softArt != null) return softArt;
-        Bitmap tiny = Bitmap.createScaledBitmap(artBmp, 24, 24, true);
-        Bitmap mid = Bitmap.createScaledBitmap(tiny, 96, 96, true);
-        Bitmap tiny2 = Bitmap.createScaledBitmap(mid, 32, 32, true);
-        softArt = Bitmap.createScaledBitmap(tiny2, 160, 160, true);
+        softArt = Blur.soft(artBmp, 96, 8);
         softFor = artBmp;
         android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
         cm.setSaturation(1.45f);

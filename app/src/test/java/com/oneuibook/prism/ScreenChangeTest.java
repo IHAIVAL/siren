@@ -3130,4 +3130,86 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    /** A {@code px}-square cover of {@code sq}px squares in two strongly different colours. */
+    static android.graphics.Bitmap checker(int px, int sq, int a, int b) {
+        android.graphics.Bitmap bm = solid(px, px, a);
+        android.graphics.Canvas c = new android.graphics.Canvas(bm);
+        android.graphics.Paint p = paint(b);
+        for (int y = 0; y < px; y += sq) for (int x = (y / sq) % 2 * sq; x < px; x += 2 * sq) c.drawRect(x, y, x + sq, y + sq, p);
+        return bm;
+    }
+
+    /** Largest step between neighbouring pixels (per channel) and largest second difference in {@code f} inside the box, along rows and columns. */
+    static int[] roughness(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
+        int step = 0, second = 0;
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+            int c = f.getPixel(x, y);
+            for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
+                int xa = x + d[0], ya = y + d[1], xb = x + 2 * d[0], yb = y + 2 * d[1];
+                if (xb >= x1 || yb >= y1) continue;
+                int ca = f.getPixel(xa, ya), cb = f.getPixel(xb, yb);
+                for (int sh = 0; sh <= 16; sh += 8) {
+                    int v0 = (c >> sh) & 0xFF, v1 = (ca >> sh) & 0xFF, v2 = (cb >> sh) & 0xFF;
+                    step = Math.max(step, Math.abs(v1 - v0));
+                    second = Math.max(second, Math.abs(v2 - 2 * v1 + v0));
+                }
+            }
+        }
+        return new int[]{step, second};
+    }
+
+    /**
+     * Round 2, user item L ("the blur looks very unnatural"): the mirror under the cover is a smooth blur, not blocks. A
+     * cover of 16px high-contrast squares is drawn; in the mirror (below its first 16dp, down to the page dots) no two
+     * neighbouring pixels differ by more than 6/255 in a channel and no second difference is over 4 (blocks of a tiny
+     * picture scaled up leave kinks), the seam at the cover's bottom edge is soft (rows +-2 within 24/255 of a straight
+     * blend), and nothing is rebuilt over 60 frames.
+     */
+    @Test public void reflectionIsSmooth() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            bars(a);
+            seedBitmap(LocalMusic.songs.get(0), checker(640, 16, 0xFFF4F1EA, 0xFF14213D));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            bars(a);
+            android.graphics.Bitmap f = npFrame(a);
+            int builds = (int) field(a.np, "reflBuilds");
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            View dots = (View) field(a.np, "dots");
+            int W = a.np.getWidth();
+            int y0 = (int) Math.ceil(art.bottom) + Ui.dp(16), y1 = dots.getTop() - Ui.dp(4);
+            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(40));
+            int[] r = roughness(f, 0, y0, W, y1);
+            assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255)", r[0] <= 6);
+            assertTrue("mirror: no blocks (largest second difference " + r[1] + ")", r[1] <= 4);
+            int sy = Math.round(art.bottom);
+            int worst = 0;
+            for (int x = 2; x < W - 2; x += 5) {
+                int top = f.getPixel(x, sy - 2), bottom = f.getPixel(x, sy + 2);
+                for (int k = -1; k <= 1; k++) {
+                    int p = f.getPixel(x, sy + k);
+                    float t = (k + 2) / 4f;
+                    for (int sh = 0; sh <= 16; sh += 8) {
+                        float lin = ((top >> sh) & 0xFF) * (1 - t) + ((bottom >> sh) & 0xFF) * t;
+                        worst = Math.max(worst, Math.round(Math.abs(((p >> sh) & 0xFF) - lin)));
+                    }
+                }
+            }
+            assertTrue("a soft seam at the cover's bottom edge (worst " + worst + "/255 off a straight blend)", worst <= 24);
+            f.recycle();
+            for (int i = 0; i < 60; i++) npFrame(a).recycle();
+            assertEquals("not rebuilt per frame", builds, (int) field(a.np, "reflBuilds"));
+            shot(a, "round2_blur_mirror");
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            c.pause().stop().destroy();
+        }
+    }
 }

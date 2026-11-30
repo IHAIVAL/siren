@@ -426,8 +426,7 @@ final class AodOverlay extends FrameLayout {
             artView.setUrl(u);
             Img.load(u, b -> {
                 if (b != null) {
-                    Bitmap tiny = Bitmap.createScaledBitmap(b, 24, 24, true);
-                    frozenArt = Bitmap.createScaledBitmap(tiny, 128, 128, true);
+                    frozenArt = Blur.soft(b, 96, 6);
                     frozenPal = Img.palette(b);
                     invalidate();
                 }
