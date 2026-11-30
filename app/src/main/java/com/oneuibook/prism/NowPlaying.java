@@ -124,6 +124,29 @@ final class NowPlaying extends FrameLayout {
     private boolean paging;
     private float pageFrom;
     private final RectF nowLineRect = new RectF();
+    /**
+     * Full-bleed cover page: 0 = the cover, 1 = turned over to the playing song's album ({@link #albumBack}), between
+     * = turning (a card turning about its vertical axis, 3D). What turns is the whole top: wash, band, cover and mirror,
+     * down to just above the live lyric line ({@link #flipRect}, content coordinates; {@link #flipRoot} where it is drawn).
+     */
+    float flipK;
+    private ValueAnimator flipAnim;
+    private float flipTo;
+    private final RectF flipRect = new RectF(), flipRoot = new RectF();
+    /** The back of the cover: the album. A child of the controls, laid out once over {@link #flipRect}. */
+    final AlbumBack albumBack;
+    /** The region's accessibility node: "Show album" (the region is drawn, not a view). Takes no touches. */
+    private final View flipTarget;
+    /** The song the cover was turned over for (another song turns it back). */
+    private String flipTrackId;
+    /** Never shown: works out the front's turn exactly as a view's rotationY turns the back (same camera, same pivot). */
+    private final View flipProbe;
+    private final Matrix flipM = new Matrix();
+    private final Paint bedPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Paint bedFadePaint = new Paint();
+    private final Matrix bedM = new Matrix();
+    private LinearGradient bedFade;
+    private float bedFadeB = -1, bedFadeH = -1;
     private final FrameLayout panelHost;
     private final LyricsView lyrics;
     private final ScrollView queueScroll;
@@ -324,6 +347,29 @@ final class NowPlaying extends FrameLayout {
         panelHost.setAlpha(0f);
         panelHost.setVisibility(INVISIBLE);
         content.addView(panelHost);
+        // the cover's back (under every control: the grabber and the side panel's expand button stay on top of it)
+        flipTarget = new View(m);
+        flipTarget.setContentDescription(m.getString(R.string.np_show_album));
+        flipTarget.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        flipTarget.setAccessibilityDelegate(new AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClickable(true);
+                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, host.getContext().getString(R.string.np_show_album)));
+            }
+
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) { toggleFlip(); return true; }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
+        flipTarget.setVisibility(GONE);
+        content.addView(flipTarget, 0);
+        flipProbe = new View(m);
+        albumBack = new AlbumBack(m, this);
+        albumBack.setVisibility(GONE);
+        content.addView(albumBack, 1);
         lyrics = new LyricsView(m);
         panelHost.addView(lyrics, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         queueScroll = new ScrollView(m);
@@ -1105,6 +1151,7 @@ final class NowPlaying extends FrameLayout {
         if (getVisibility() != VISIBLE) return;
         resetCardCtl();
         resetChrome();
+        flipBack(false);
         // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
         if (side) main.setPlayerInset(0);
         miniR.set(dock.miniRect());
@@ -1282,6 +1329,8 @@ final class NowPlaying extends FrameLayout {
         dotsY = Ui.lerp(dotsY0, dotsY1, mode);
         nowLineRect.set(Ui.dpf(24), dotsY0 - Ui.dpf(16 + 48), W - Ui.dpf(24), dotsY0 - Ui.dpf(16));
         coverFit(W, top, dotsY0 - Ui.dpf(c ? 40 : 64));
+        // what turns over to the album: the whole top down to just above the live lyric line (and all of the cover)
+        flipRect.set(0, 0, W, Math.max(nowLineRect.top - Ui.dpf(4), artBig.bottom));
         float sm = Ui.dpf(64), side = Ui.dpf(28);
         artSmall.set(side, top + Ui.dpf(40), side + sm, top + Ui.dpf(40) + sm);
         titleSmallY = artSmall.centerY() - Ui.dpf(23);
@@ -1452,6 +1501,10 @@ final class NowPlaying extends FrameLayout {
             exact(fromArt, Ui.dp(40), Ui.dp(40));
             exact(dots, Ui.dp(44), Ui.dp(20));
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
+            // (the back: over the status bar and the grabber, and in the side panel the expand button)
+            albumBack.setTopInset(Ui.statusInset + Ui.dp(NowPlaying.this.side ? 52 : 24));
+            exact(albumBack, W, (int) flipRect.height());
+            exact(flipTarget, W, (int) flipRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
             int textW = Math.max(Ui.dp(40), W - Ui.dp(16 + 44 + 56 + 56 + 8) - Ui.dp(72));
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
@@ -1506,6 +1559,7 @@ final class NowPlaying extends FrameLayout {
             place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{modeSide, modeFull, modeInfo, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             if (!wide) infoCard.setVisibility(GONE);
+            if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
             if (land) { layoutLand(); applyMode(); return; }
             layoutBleed(W, H);
@@ -1561,6 +1615,13 @@ final class NowPlaying extends FrameLayout {
             place(dots, (W - dots.getMeasuredWidth()) / 2, (int) dotsY0 - dots.getMeasuredHeight() / 2);
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             place(panelHost, 0, (int) panelRect.top);
+            place(albumBack, 0, 0);
+            place(flipTarget, 0, 0);
+            // the back turns about the region's middle, seen from the same distance as the front (flipMatrix)
+            albumBack.setPivotX(W / 2f);
+            albumBack.setPivotY(flipRect.height() / 2f);
+            albumBack.setCameraDistance(flipDistance());
+            applyFlip();
         }
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
@@ -1711,6 +1772,132 @@ final class NowPlaying extends FrameLayout {
             artist.layout(l, t, l + targetW, t + h);
             artist.setSelected(true);
         }
+    }
+
+    // ---------------------------------------------------------------- cover page: turn the cover over to the album
+    /** Camera distance of the turn (px), the same for the drawn front and the back view: 12 times the region's width. */
+    private float flipDistance() { return 12f * Math.max(1, content.getWidth()); }
+
+    /** The settled cover page (no page turn, no pane) and the touch is in the region: a tap there turns it over. */
+    private boolean flipHit(float x, float y) {
+        return fullBleed && panel == 0 && mode < 0.01f && !paging
+                && flipRect.contains(x - content.getLeft(), y - content.getTop());
+    }
+
+    /** Turned over (or turning) and the touch is in the turned region: the back's, not the player's swipes. */
+    private boolean flipHolds(float x, float y) {
+        return fullBleed && (flipK > 0.001f || flipTo > 0f) && flipRect.contains(x - content.getLeft(), y - content.getTop());
+    }
+
+    /** Cover tap: over to the album, or back to the cover. */
+    void toggleFlip() {
+        if (flipTo > 0.5f) { flipBack(true); return; }
+        if (!fullBleed || panel != 0 || mode > 0.01f || paging) return;
+        Player.Track t = Player.track;
+        flipTrackId = t == null ? null : t.id;
+        albumBack.bind(t);
+        animateFlip(1f);
+    }
+
+    /** Back key: turns the cover back if it is turned over (true), else nothing (false). */
+    boolean flipBack() {
+        if (flipTo <= 0f && flipK <= 0f) return false;
+        flipBack(true);
+        return true;
+    }
+
+    /** Turns the cover back: animated (a tap), or at once (another song, page, layout, window, closing). */
+    void flipBack(boolean animate) {
+        if (flipTo <= 0f && flipK <= 0f) return;
+        if (animate && fullBleed && isOpen()) { animateFlip(0f); return; }
+        if (flipAnim != null) flipAnim.cancel();
+        flipTo = 0f;
+        flipK = 0f;
+        applyFlip();
+    }
+
+    private void animateFlip(float to) {
+        if (flipAnim != null) flipAnim.cancel();
+        flipTo = to;
+        if (flipK == to) { applyFlip(); return; }
+        // (a turn reversed half way takes the time that is left)
+        long ms = Math.max(120L, Math.round(400 * Math.abs(to - flipK)));
+        flipAnim = Ui.animate(flipK, to, ms, Ui.ONEUI_SINE_80, a -> { flipK = (float) a.getAnimatedValue(); applyFlip(); });
+    }
+
+    /** The back is shown for the second half of the turn, turning in from edge-on (-90 degrees) to flat. */
+    private void applyFlip() {
+        boolean back = fullBleed && flipK >= 0.5f;
+        int v = back ? VISIBLE : GONE;
+        if (albumBack.getVisibility() != v) albumBack.setVisibility(v);
+        albumBack.setRotationY(back ? (flipK - 1f) * 180f : 0f);
+        // TalkBack: the region says "show album" while the cover is shown; the back's thumbnail says "back to cover"
+        int tv = fullBleed && panel == 0 && flipK < 0.5f ? VISIBLE : GONE;
+        if (flipTarget.getVisibility() != tv) flipTarget.setVisibility(tv);
+        invalidate();
+    }
+
+    /**
+     * The turning front's matrix: what {@link View#setRotationY} with the back's camera distance and pivot gives a view
+     * the size of the region (taken from a view that is never shown), so front and back turn the same way.
+     */
+    private Matrix flipMatrix(float deg) {
+        int w = Math.max(1, Math.round(flipRoot.width())), h = Math.max(1, Math.round(flipRoot.height()));
+        if (flipProbe.getWidth() != w || flipProbe.getHeight() != h) flipProbe.layout(0, 0, w, h);
+        flipProbe.setPivotX(w / 2f);
+        flipProbe.setPivotY(h / 2f);
+        flipProbe.setCameraDistance(flipDistance());
+        flipProbe.setRotationY(deg);
+        flipM.set(flipProbe.getMatrix());
+        flipM.preTranslate(-flipRoot.left, -flipRoot.top);
+        flipM.postTranslate(flipRoot.left, flipRoot.top);
+        return flipM;
+    }
+
+    /** The darkening over the bed (and, fading out, under the region): the album side is white on it. */
+    private static final int BED_DARK = 0xB8141416;
+    { bedFadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
+
+    /**
+     * What the region turns over on (seen beside the turning front, and behind the back): the cover's deep blur,
+     * darkened. It goes on under the region, fading out over the mirror there as the turn comes in, so there is no hard
+     * line where the region ends.
+     */
+    private void drawFlipBed(Canvas c) {
+        // (whole pixels where the region and the part under it meet, and past the fade's end: no seam, no half row)
+        float th = Math.round(Ui.dpf(120)), bottom = Math.round(flipRoot.bottom);
+        int sc = c.save();
+        c.clipRect(flipRoot.left, flipRoot.top, flipRoot.right, bottom);
+        drawBedImage(c, th);
+        c.restoreToCount(sc);
+        float t = Ui.clamp(flipK * 2f, 0f, 1f);
+        if (t <= 0.004f) return;
+        int layer = c.saveLayerAlpha(flipRoot.left, bottom, flipRoot.right, bottom + th, Math.round(255 * t));
+        c.clipRect(flipRoot.left, bottom, flipRoot.right, bottom + th);
+        drawBedImage(c, th);
+        if (bedFade == null || bedFadeB != bottom || bedFadeH != th) {
+            bedFadeB = bottom; bedFadeH = th;
+            bedFade = new LinearGradient(0, bottom, 0, bottom + th - 1f, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        }
+        bedFadePaint.setShader(bedFade);
+        c.drawRect(flipRoot.left - 1f, bottom - 1f, flipRoot.right + 1f, bottom + th + 2f, bedFadePaint);
+        c.restoreToCount(layer);
+    }
+
+    /** The bed's picture over the region and {@code tail} below it (drawn where the canvas is clipped to). */
+    private void drawBedImage(Canvas c, float tail) {
+        Bitmap b = soft();
+        if (b != null) {
+            float w = flipRoot.width(), h = flipRoot.height() + tail;
+            float k = Math.max(w / b.getWidth(), h / b.getHeight());
+            bedM.setScale(k, k);
+            bedM.postTranslate(flipRoot.centerX() - b.getWidth() * k / 2f, flipRoot.top + h / 2f - b.getHeight() * k / 2f);
+            bedPaint.setColorFilter(artBgPaint.getColorFilter());
+            c.drawBitmap(b, bedM, bedPaint);
+        } else {
+            c.drawColor(pal[0]);
+        }
+        c.drawColor(BED_DARK);
     }
 
     // ---------------------------------------------------------------- stage 3: compact card, controls on tap
@@ -2113,6 +2300,8 @@ final class NowPlaying extends FrameLayout {
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
         RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
+        // the region that turns over to the album, in the same coordinates
+        if (fullBleed) flipRoot.set(rect.left + (flipRect.left + offX) * sc, rect.top + flipRect.top * sc, rect.left + (flipRect.right + offX) * sc, rect.top + flipRect.bottom * sc);
         // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
         if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
         float ap = Ui.clamp(p * 1.08f, 0f, 1f);
@@ -2408,17 +2597,26 @@ final class NowPlaying extends FrameLayout {
                     (float) Math.ceil(Math.max(art.right, colRect.right)) + 1f, (float) Math.ceil(Math.max(art.bottom, colRect.bottom)) + 1f);
             fadeLayer = c.saveLayer(layerR, null);
         }
-        if (fullBleed) drawTopStack(c, bgMix);
         float sk = bgMix * bleed;
         if (stage) drawStageTop(c, sk);
-        // (lyrics page: the thumbnail beside the title fades out with the title row, see chromeK)
-        float thumbA = fullBleed ? Ui.lerp(1f, chromeK, Ui.clamp(mode, 0f, 1f)) : 1f;
-        if (thumbA > 0.004f) {
-            int ts = thumbA < 0.999f ? c.saveLayerAlpha(art.left - 1f, art.top - 1f, art.right + 1f, art.bottom + 1f, Math.round(255 * thumbA)) : -1;
-            drawCoverImage(c, radius);
-            if (ts >= 0) c.restoreToCount(ts);
+        if (fullBleed && flipK > 0.001f) {
+            // turning over to the album (or turned): under the region everything stays; in it the front turns away
+            // over the bed for the first half, and the back (a view) turns in for the second
+            int s1 = c.save();
+            c.clipRect(rect.left, flipRoot.bottom, rect.right, rect.bottom);
+            drawFront(c, radius, bgMix);
+            c.restoreToCount(s1);
+            drawFlipBed(c);
+            if (flipK < 0.5f) {
+                int s2 = c.save();
+                c.concat(flipMatrix(flipK * 180f));
+                c.clipRect(flipRoot);
+                drawFront(c, radius, bgMix);
+                c.restoreToCount(s2);
+            }
+        } else {
+            drawFront(c, radius, bgMix);
         }
-        if (fullBleed) drawReflection(c, bgMix);
         if (fadeLayer >= 0) {
             // with no reflection (Never, or Automatic off) the cover's last 30% melts into the stage colour below it
             float off = 1f - reflA;
@@ -2453,6 +2651,19 @@ final class NowPlaying extends FrameLayout {
             c.restoreToCount(fadeLayer);
         }
     }
+    /** The cover (and, full-bleed, the wash and band over it and the mirror under it). */
+    private void drawFront(Canvas c, float radius, float bgMix) {
+        if (fullBleed) drawTopStack(c, bgMix);
+        // (lyrics page: the thumbnail beside the title fades out with the title row, see chromeK)
+        float thumbA = fullBleed ? Ui.lerp(1f, chromeK, Ui.clamp(mode, 0f, 1f)) : 1f;
+        if (thumbA > 0.004f) {
+            int ts = thumbA < 0.999f ? c.saveLayerAlpha(art.left - 1f, art.top - 1f, art.right + 1f, art.bottom + 1f, Math.round(255 * thumbA)) : -1;
+            drawCoverImage(c, radius);
+            if (ts >= 0) c.restoreToCount(ts);
+        }
+        if (fullBleed) drawReflection(c, bgMix);
+    }
+
     private final RectF layerR = new RectF();
     private LinearGradient bottomFade;
     private float bottomFadeB = -1, bottomFadeH = -1;
@@ -2769,6 +2980,8 @@ final class NowPlaying extends FrameLayout {
     private void onTrack() {
         Player.Track t = Player.track;
         if (t == null) return;
+        // another song: the cover (of the new song) is shown again at once
+        if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
         crossfade(title, t.name);
         crossfade(artist, t.artist);
@@ -2994,6 +3207,7 @@ final class NowPlaying extends FrameLayout {
         lastElapsedSec = -1L;
         lastRemainSec = -1L;
         if (activeQueueWave != null) activeQueueWave.syncPlaying();
+        albumBack.syncPlaying();
         tick();
         ensureTicker();
     }
@@ -3174,8 +3388,9 @@ final class NowPlaying extends FrameLayout {
     private void setPanel(int p) {
         int old = panel;
         panel = p;
-        // (only the lyrics page hides its controls)
+        // (only the lyrics page hides its controls; only the cover page turns over to the album)
         if (p != 1) resetChrome();
+        if (p != 0) flipBack(false);
         // (stage 3 has a reflection, stage 2 none)
         updateReflection();
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
@@ -3241,6 +3456,7 @@ final class NowPlaying extends FrameLayout {
         chipText.setText(Player.outputName(getContext()));
         resetCardCtl();
         resetChrome();
+        flipBack(false);
         // (the lyrics page waits again in the new window, once it is laid out)
         post(this::armChrome);
         // (still shown while closing: the inset close() took away stays away)
@@ -3279,12 +3495,14 @@ final class NowPlaying extends FrameLayout {
         updatePanelVisibility();
         if (wide) panelHost.setAlpha(panel == 0 ? 0f : 1f);
         resetChrome();
+        flipBack(false);
         applyMode();
         content.requestLayout();
         armChrome();
     }
 
     private void updatePanelVisibility() {
+        applyFlip();
         dots.setVisibility(fullBleed && panel != 2 ? VISIBLE : GONE);
         nowLine.sync();
         panelHost.setVisibility(panel == 0 ? INVISIBLE : VISIBLE);
@@ -3309,7 +3527,7 @@ final class NowPlaying extends FrameLayout {
     private QueueWaveView activeQueueWave;
 
     /** Live animated 4-bar white equalizer shown at the right edge of the currently playing queue row. */
-    private static final class QueueWaveView extends View {
+    static final class QueueWaveView extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
         private boolean running;
@@ -3413,7 +3631,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Queue rows are tappable: a soft highlight while pressed, then that song plays (preserving active selection border). */
-    private static void tapToPlay(View row, boolean isCurrent, Runnable play) {
+    static void tapToPlay(View row, boolean isCurrent, Runnable play) {
         if (!isCurrent) {
             row.setBackground(new android.graphics.drawable.RippleDrawable(
                     android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, Ui.round(0xFFFFFFFF, 14)));
@@ -3718,7 +3936,7 @@ final class NowPlaying extends FrameLayout {
      */
     private boolean startPaging(MotionEvent e, float dx, float dy) {
         if (paging) return true;
-        if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || stripFlung) return false;
+        if (!fullBleed || openP < 0.95f || seek.scrubbing || panel == 2 || dragging || stripFlung || flipHolds(downX, downY)) return false;
         // (content-relative: the side panel sits at the right of the window) not from the bevel beside the pages, or
         // the system back zone at the right edge
         float cx = downX - content.getLeft();
@@ -3728,6 +3946,8 @@ final class NowPlaying extends FrameLayout {
         // the cover page is the first page: a swipe to the right there has nowhere to go
         if (panel == 0 && dx > 0) return false;
         paging = true;
+        // (the lyrics page is coming: a cover turned over to the album is shown as the cover again)
+        flipBack(false);
         // a page turn still running (the lyrics button, a released swipe) stops: the finger has the page now
         if (modeAnim != null) modeAnim.cancel();
         pageFrom = mode;
@@ -3752,7 +3972,7 @@ final class NowPlaying extends FrameLayout {
     /** An upward swipe starting on the phone strip shows the queue. */
     private boolean stripFling(float dx, float dy) {
         if (stripFlung) return true;
-        if (!fullBleed || openP < 0.95f || dragging || seek.scrubbing || downY < stripTop + content.getTop()) return false;
+        if (!fullBleed || openP < 0.95f || dragging || seek.scrubbing || downY < stripTop + content.getTop() || flipHolds(downX, downY)) return false;
         if (dy < 0 && -dy > slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
             stripFlung = true;
             if (panel != 2) setPanel(2);
@@ -3772,6 +3992,13 @@ final class NowPlaying extends FrameLayout {
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
                 float dy = e.getY() - downY, dx = e.getX() - downX;
+                if (flipHolds(downX, downY)) {
+                    if (Math.hypot(dx, dy) <= slop * 1.5f) return false;
+                    // turned over: the album's songs scroll up and down there; any other drag goes nowhere (no page
+                    // turn, no closing, and no song played by a finger lifted on its row)
+                    boolean vertical = Math.abs(dy) > Math.abs(dx);
+                    return !(vertical && albumBack.scroll.canScrollVertically(dy < 0 ? 1 : -1));
+                }
                 if (stripFling(dx, dy)) return true;
                 if (startPaging(e, dx, dy)) return true;
                 boolean inPanel = panel != 0 && downY > panelRect.top && downY < panelRect.bottom && (!land || downX < panelRect.right);
@@ -3793,6 +4020,7 @@ final class NowPlaying extends FrameLayout {
                 downX = e.getX(); downY = e.getY(); stripFlung = false;
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (flipHolds(downX, downY)) return true;
                 if (stripFlung || stripFling(e.getX() - downX, e.getY() - downY)) return true;
                 if (paging || startPaging(e, e.getX() - downX, e.getY() - downY)) {
                     float W = Math.max(1, content.getWidth());
@@ -3827,6 +4055,12 @@ final class NowPlaying extends FrameLayout {
                     } else {
                         dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
                     }
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !stripFlung
+                        && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
+                        && ((flipHit(downX, downY) && flipHit(e.getX(), e.getY())) || (flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())))) {
+                    // full-bleed cover page: a tap on the cover (or anywhere in the top down to the lyric line) turns it
+                    // over to the album, a tap while turning turns it back (the lyrics: a swipe, the dots, the line, the strip)
+                    toggleFlip();
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !stripFlung
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop
                         && coverHit(downX, downY) && coverHit(e.getX(), e.getY())) {

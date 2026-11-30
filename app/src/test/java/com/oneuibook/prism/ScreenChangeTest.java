@@ -3787,4 +3787,358 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    static float flipK(MainActivity a) throws Exception { return (float) field(a.np, "flipK"); }
+
+    /** A tap on the player at (x, y) (its own coordinates), without letting time pass. */
+    static void touch(MainActivity a, float x, float y) {
+        long t = now();
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0));
+    }
+
+    static Object albumBack(MainActivity a) throws Exception { return field(a.np, "albumBack"); }
+
+    /** The player's controls laid out again for the system bars {@link #bars} set, and a frame drawn. */
+    static void relayout(MainActivity a) throws Exception {
+        ((View) field(a.np, "content")).requestLayout();
+        idle(300);
+        drawFrame(a);
+    }
+
+    static Object backField(MainActivity a, String name) throws Exception {
+        Object b = albumBack(a);
+        Field f = b.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(b);
+    }
+
+    /** The song rows on the album side (not the spinner or a message). */
+    static List<ViewGroup> albumRows(MainActivity a) throws Exception {
+        ViewGroup rows = (ViewGroup) backField(a, "rows");
+        List<ViewGroup> l = new java.util.ArrayList<>();
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View v = rows.getChildAt(i);
+            if (v instanceof android.widget.LinearLayout && v.hasOnClickListeners()) l.add((ViewGroup) v);
+        }
+        return l;
+    }
+
+    /** The row is marked as playing: it holds the moving bars of the queue's playing row. */
+    static boolean markedPlaying(ViewGroup row) {
+        for (int i = 0; i < row.getChildCount(); i++) if (row.getChildAt(i).getClass().getSimpleName().equals("QueueWaveView")) return true;
+        return false;
+    }
+
+    static TextView rowTitle(ViewGroup row) {
+        for (int i = 0; i < row.getChildCount(); i++) {
+            View v = row.getChildAt(i);
+            if (v instanceof android.widget.LinearLayout && ((ViewGroup) v).getChildCount() > 0 && ((ViewGroup) v).getChildAt(0) instanceof TextView)
+                return (TextView) ((ViewGroup) v).getChildAt(0);
+        }
+        return null;
+    }
+
+    /** Waits (also for the network threads) until {@code done} holds, at most about 4 s. */
+    static void waitFor(java.util.concurrent.Callable<Boolean> done) throws Exception {
+        for (int i = 0; i < 80 && !done.call(); i++) { idle(50); Thread.sleep(20); }
+    }
+
+    /**
+     * Round 2, user item I: on the phone player and the side panel a tap on the cover turns it over like a card (about
+     * 400 ms, a 3D turn about the vertical axis) to the playing song's album. The whole top turns (the wash, the cover and
+     * the mirror under it, down to just above the live lyric line); the line, the title row, the progress bar and the
+     * transport stay where they are. The back shows the album and its songs with the playing one marked; a song plays
+     * the album from it; a song change, another page, a window change, the thumbnail, an empty part and the back key turn
+     * it back. Swipes on the back are its own. Spotify albums come from the album loader (here a fixture), and a missing
+     * album says so.
+     */
+    @Test public void coverFlipsToTheAlbum() throws Exception {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                if (a.tabletUi()) a.onMini(); else a.np.open();
+                idle(1000);
+                bars(a);
+                relayout(a);
+                assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed") && a.np.isSide() == n.startsWith("side"));
+                android.graphics.RectF slot = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
+                View line = (View) field(a.np, "nowLine");
+                int pl = playerLeft(a), W = ((View) field(a.np, "content")).getWidth();
+                String[] still = {"nowLine", "title", "artist", "seek", "play", "prev", "next", "actionPill"};
+                float[] before = new float[still.length * 2];
+                for (int i = 0; i < still.length; i++) {
+                    View v = (View) field(a.np, still[i]);
+                    before[2 * i] = v.getTop(); before[2 * i + 1] = v.getTranslationY();
+                }
+                android.graphics.Bitmap rest = npFrame(a);
+                // a tap in the mirror under the cover (above the live lyric line) turns it over too, where the layout
+                // leaves room for mirror there
+                float mirrorEnd = line.getTop() - Ui.dp(4);
+                boolean mirrorRoom = mirrorEnd - slot.bottom >= Ui.dp(10);
+                if (n.equals("folded")) assertTrue(n + ": mirror under the cover above the line (" + slot.bottom + ".." + mirrorEnd + ")", mirrorRoom);
+                float ty = mirrorRoom ? (slot.bottom + mirrorEnd) / 2f : slot.centerY();
+                touch(a, pl + W / 2f, ty);
+                assertEquals(n + ": a tap on the cover no longer opens the lyrics or the queue", 0, panel(a));
+                View back = (View) albumBack(a);
+                android.graphics.RectF flip = new android.graphics.RectF((android.graphics.RectF) field(a.np, "flipRect"));
+                assertTrue(n + ": the region holds the whole cover (" + flip + ", cover " + slot + ")", flip.top <= slot.top && flip.bottom >= slot.bottom - 0.5f);
+                assertTrue(n + ": and ends above the live lyric line (" + flip.bottom + " vs " + line.getTop() + ")",
+                        flip.bottom <= Math.max(line.getTop(), slot.bottom) + 0.5f && flip.width() == W);
+                android.animation.ValueAnimator anim = (android.animation.ValueAnimator) field(a.np, "flipAnim");
+                assertTrue(n + ": a tap there turns the cover", anim != null && anim.isRunning());
+                // half way: the front still turning away (the back not shown yet), then the back turning in
+                anim.pause();
+                anim.setCurrentFraction(0.25f);
+                float k = flipK(a);
+                assertTrue(n + ": front half (" + k + ")", k > 0.05f && k < 0.5f);
+                assertEquals(n + ": the back is not shown while the front turns away", View.GONE, back.getVisibility());
+                android.graphics.Bitmap mid = npFrame(a);
+                if (n.equals("folded")) shot(a, "round2_flip_mid");
+                int ex = pl + Math.round(W * 0.06f), ey = Math.round(slot.centerY());
+                int r0 = rest.getPixel(ex, ey), r1 = mid.getPixel(ex, ey);
+                assertTrue(n + ": the front has turned away from the region's edge (" + Integer.toHexString(r0) + " -> " + Integer.toHexString(r1) + ")",
+                        Math.abs(((r0 >> 16) & 0xFF) - ((r1 >> 16) & 0xFF)) + Math.abs(((r0 >> 8) & 0xFF) - ((r1 >> 8) & 0xFF)) + Math.abs((r0 & 0xFF) - (r1 & 0xFF)) > 40);
+                rest.recycle(); mid.recycle();
+                anim.setCurrentFraction(0.7f);
+                k = flipK(a);
+                assertTrue(n + ": back half (" + k + ")", k > 0.5f && k < 1f);
+                assertEquals(n + ": the back turns in", View.VISIBLE, back.getVisibility());
+                assertEquals(n + ": from edge-on to flat", (k - 1f) * 180f, back.getRotationY(), 0.5f);
+                assertTrue(n + ": seen from the camera distance of the front (" + back.getCameraDistance() + ")", back.getCameraDistance() > W * 2f);
+                anim.resume();
+                idleUntil(now() + 700);
+                assertEquals(n + ": turned over", 1f, flipK(a), 0.001f);
+                assertEquals(n + ": the album side", View.VISIBLE, back.getVisibility());
+                assertEquals(n + ": flat", 0f, back.getRotationY(), 0.01f);
+                assertEquals(n + ": still the cover page", 0, panel(a));
+                assertTrue(n + ": the back covers the region (" + back.getTop() + ".." + back.getBottom() + ")", back.getTop() == 0 && Math.abs(back.getBottom() - flip.bottom) <= 1 && back.getWidth() == W);
+                for (int i = 0; i < still.length; i++) {
+                    View v = (View) field(a.np, still[i]);
+                    assertEquals(n + ": " + still[i] + " stays where it was", before[2 * i], v.getTop(), 0.5f);
+                    assertEquals(n + ": " + still[i] + " is not moved", before[2 * i + 1], v.getTranslationY(), 0.5f);
+                    if (!still[i].equals("nowLine")) assertTrue(n + ": " + still[i] + " still shown", v.isShown());
+                }
+                // the device album, its songs in track order, the playing one marked
+                assertEquals(n + ": album name", ALBUM, ((TextView) backField(a, "name")).getText().toString());
+                assertEquals(n + ": artist", "Prism Band", ((TextView) backField(a, "artist")).getText().toString());
+                assertEquals(n + ": no save for device music", View.GONE, ((View) backField(a, "heart")).getVisibility());
+                List<ViewGroup> rows = albumRows(a);
+                assertEquals(n + ": the album's songs", 40, rows.size());
+                assertEquals("Song 01", rowTitle(rows.get(0)).getText().toString());
+                assertEquals("Song 02", rowTitle(rows.get(1)).getText().toString());
+                assertTrue(n + ": the playing song is marked", markedPlaying(rows.get(0)));
+                assertEquals(n + ": in the accent colour", Ui.ACCENT, rowTitle(rows.get(0)).getCurrentTextColor());
+                assertTrue(n + ": the others are not", !markedPlaying(rows.get(1)) && !markedPlaying(rows.get(5)));
+                if (n.equals("folded")) shot(a, "round2_flip_local");
+                else shot(a, "round2_flip_side_707");
+
+                // swipes on the back are its own: no page turn, no closing drag; the list scrolls
+                android.widget.ScrollView sc = (android.widget.ScrollView) backField(a, "scroll");
+                float ry = flip.top + flip.height() * 0.6f;
+                drag(a, pl + W * 0.8f, ry, pl + W * 0.2f, ry, 160);
+                assertEquals(n + ": no page turn from the back", 0, panel(a));
+                assertEquals(n + ": still turned over", 1f, flipK(a), 0.001f);
+                drag(a, pl + W * 0.5f, ry, pl + W * 0.52f, ry - Ui.dp(200), 300);
+                assertTrue(n + ": the album's songs scroll (" + sc.getScrollY() + ")", sc.getScrollY() > 0);
+                drag(a, pl + W * 0.5f, flip.top + flip.height() * 0.3f, pl + W * 0.52f, flip.top + flip.height() * 0.3f + a.np.getHeight() * 0.35f, 200);
+                assertTrue(n + ": a drag down on the back does not close the player", a.np.isOpen());
+                assertEquals(1f, flipK(a), 0.001f);
+
+                // a song plays the album from it, and the cover is shown again at once
+                List<ViewGroup> rows2 = albumRows(a);
+                try { rows2.get(1).performClick(); } catch (Throwable ignored) {}   // (Robolectric cannot open the songs)
+                assertEquals(n + ": back to the cover at once", 0f, flipK(a), 0.001f);
+                assertEquals(n + ": the album plays", "lalbum:5", Player.playingSourceUri);
+                assertEquals(n + ": its name", ALBUM, Player.playingSourceTitle);
+                assertEquals(n + ": the album's songs queued", 40, LocalMusic.queue.size());
+                assertEquals(n + ": from the tapped song", LocalMusic.songs.get(1).id, LocalMusic.queue.get(LocalMusic.index).id);
+                idle(300);
+
+                // another song turns it back at once
+                playFirstSong(a);
+                drawFrame(a);
+                touch(a, pl + W / 2f, slot.centerY());
+                idleUntil(now() + 700);
+                assertEquals(n + ": turned over again", 1f, flipK(a), 0.001f);
+                Player.track = LocalMusic.songs.get(2);
+                Player.notifyAll0();
+                for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+                assertEquals(n + ": a song change shows the cover at once", 0f, flipK(a), 0.001f);
+                assertTrue(n + ": without a turn", !((android.animation.ValueAnimator) field(a.np, "flipAnim")).isRunning());
+                assertEquals(View.GONE, back.getVisibility());
+                idle(300);
+
+                // the back key, the thumbnail, an empty part: animated back to the cover
+                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                assertEquals(1f, flipK(a), 0.001f);
+                a.onBackPressed();
+                assertTrue(n + ": back turns the cover back", ((android.animation.ValueAnimator) field(a.np, "flipAnim")).isRunning());
+                idleUntil(now() + 700);
+                assertEquals(n + ": back: the cover", 0f, flipK(a), 0.001f);
+                assertTrue(n + ": and the player stays open", a.np.isOpen());
+                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                View thumb = (View) backField(a, "thumb");
+                assertEquals(n + ": the thumbnail says what it does", a.getString(R.string.np_show_cover), String.valueOf(thumb.getContentDescription()));
+                thumb.performClick(); idleUntil(now() + 700);
+                assertEquals(n + ": the thumbnail turns it back", 0f, flipK(a), 0.001f);
+                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                ((View) backField(a, "body")).performClick(); idleUntil(now() + 700);
+                assertEquals(n + ": an empty part turns it back", 0f, flipK(a), 0.001f);
+
+                // TalkBack: the region says "Show album" and turns over with a double-tap
+                View target = (View) field(a.np, "flipTarget");
+                assertEquals(a.getString(R.string.np_show_album), String.valueOf(target.getContentDescription()));
+                assertTrue(n + ": a double-tap turns it over", target.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK, null));
+                idleUntil(now() + 700);
+                assertEquals(1f, flipK(a), 0.001f);
+
+                // the lyrics page (and a window change) show the cover again at once
+                ((View) field(a.np, "lyricsBtn")).performClick();
+                assertEquals(n + ": to the lyrics: the cover at once", 0f, flipK(a), 0.001f);
+                idle(900);
+                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(0, panel(a));
+                touch(a, pl + W / 2f, slot.centerY()); idleUntil(now() + 700);
+                assertEquals(1f, flipK(a), 0.001f);
+                resize(c, n.equals("folded") ? UNFOLDED_SIZE : FOLDED_SIZE);
+                assertEquals(n + ": a window change shows the cover", 0f, flipK(a), 0.001f);
+                assertEquals(View.GONE, back.getVisibility());
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                LocalMusic.queue.clear(); LocalMusic.original.clear();
+                Player.playingSourceTitle = null; Player.playingSourceUri = null; Player.playingSourceCount = -1;
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /** Empties the album side's cache of Spotify albums (other tests' albums do not answer for this one). */
+    static void clearAlbumCache() throws Exception {
+        Class<?> k;
+        try { k = Class.forName("com.oneuibook.prism.AlbumBack"); } catch (ClassNotFoundException e) { return; }
+        Field f = k.getDeclaredField("CACHE");
+        f.setAccessible(true);
+        ((android.util.LruCache<?, ?>) f.get(null)).evictAll();
+    }
+
+    static org.json.JSONObject albumFixture() throws Exception {
+        org.json.JSONArray artists = new org.json.JSONArray().put(new org.json.JSONObject().put("name", "Prism Band").put("uri", "spotify:artist:pb"));
+        org.json.JSONArray items = new org.json.JSONArray();
+        String[] names = {"Night Drive", "City Lights", "Last Train"};
+        for (int i = 0; i < names.length; i++) {
+            items.put(new org.json.JSONObject().put("type", "track").put("id", "s" + (i + 1)).put("uri", "spotify:track:s" + (i + 1))
+                    .put("name", names[i]).put("track_number", i + 1).put("disc_number", 1).put("duration_ms", 201_000 + i * 17_000)
+                    .put("artists", artists));
+        }
+        return new org.json.JSONObject().put("type", "album").put("id", "alb1").put("uri", "spotify:album:alb1").put("name", "Night Drive")
+                .put("album_type", "single").put("release_date", "2025-06-13").put("genres", new org.json.JSONArray().put("synthpop"))
+                .put("total_tracks", 3).put("artists", artists).put("images", new org.json.JSONArray())
+                .put("tracks", new org.json.JSONObject().put("items", items));
+    }
+
+    static Player.Track spotifyTrack(String id, String name, String album, String albumUri) {
+        Player.Track t = new Player.Track();
+        t.id = id; t.uri = "spotify:track:" + id; t.name = name; t.artist = "Prism Band"; t.album = album; t.albumUri = albumUri;
+        t.artistUri = "spotify:artist:pb"; t.duration = 218_000;
+        return t;
+    }
+
+    /**
+     * Round 2, user item I, Spotify: the album side of a Spotify song is loaded through the album loader (here from a
+     * fixture for /albums/{id}): its name, "year · type · genre", save and its songs with the playing one marked; turned
+     * over again it is shown at once from the cache. An album that cannot be found, and a song without an album, say there
+     * is no album info.
+     */
+    @Test public void coverFlipsToASpotifyAlbum() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        java.util.List<String> asked = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            org.json.JSONObject album = albumFixture();
+            org.json.JSONObject saved = new org.json.JSONObject().put("items", new org.json.JSONArray().put(true));
+            Spotify.fixtures = req -> {
+                asked.add(req);
+                if (req.equals("GET /albums/alb1")) return album;
+                if (req.startsWith("GET /me/library/contains")) return saved;
+                return null;
+            };
+            clearAlbumCache();
+            Player.Track t = spotifyTrack("s2", "City Lights", "Night Drive", "spotify:album:alb1");
+            seedArt(t);
+            playTrack(t, 30_000);
+            a.np.open(); idle(1000);
+            bars(a);
+            relayout(a);
+            android.graphics.RectF slot = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
+            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            idleUntil(now() + 700);
+            assertEquals("a tap on the cover no longer opens the lyrics or the queue", 0, panel(a));
+            assertEquals("turned over", 1f, flipK(a), 0.001f);
+            waitFor(() -> albumRows(a).size() == 3);
+            assertTrue("asked the album loader", asked.contains("GET /albums/alb1"));
+            assertEquals("album name", "Night Drive", ((TextView) backField(a, "name")).getText().toString());
+            assertEquals("artist", "Prism Band", ((TextView) backField(a, "artist")).getText().toString());
+            assertEquals("year, type and genre", "2025 · " + a.getString(R.string.np_type_single) + " · synthpop",
+                    ((TextView) backField(a, "meta")).getText().toString());
+            View heart = (View) backField(a, "heart");
+            assertTrue("save shown for a Spotify album", heart.isShown());
+            waitFor(() -> String.valueOf(heart.getContentDescription()).equals(a.getString(R.string.unlike)));
+            assertEquals("the library says it is saved", a.getString(R.string.unlike), String.valueOf(heart.getContentDescription()));
+            List<ViewGroup> rows = albumRows(a);
+            assertEquals("Night Drive", rowTitle(rows.get(0)).getText().toString());
+            assertEquals("City Lights", rowTitle(rows.get(1)).getText().toString());
+            assertEquals("Last Train", rowTitle(rows.get(2)).getText().toString());
+            assertTrue("the playing song is marked", markedPlaying(rows.get(1)) && !markedPlaying(rows.get(0)) && !markedPlaying(rows.get(2)));
+            shot(a, "round2_flip_spotify");
+
+            // turned over again: shown at once, from the cache (no second request)
+            ((View) backField(a, "thumb")).performClick(); idleUntil(now() + 700);
+            assertEquals(0f, flipK(a), 0.001f);
+            int calls = 0;
+            for (String r : new java.util.ArrayList<>(asked)) if (r.equals("GET /albums/alb1")) calls++;
+            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            assertEquals("from the cache at once", 3, albumRows(a).size());
+            idleUntil(now() + 700);
+            int calls2 = 0;
+            for (String r : new java.util.ArrayList<>(asked)) if (r.equals("GET /albums/alb1")) calls2++;
+            assertEquals("no second request for the album", calls, calls2);
+
+            // an album the loader cannot find: no album info
+            Player.Track gone = spotifyTrack("g1", "Lost Song", "Gone Album", "spotify:album:gone");
+            seedArt(gone);
+            playTrack(gone, 0);
+            assertEquals("a song change shows the cover", 0f, flipK(a), 0.001f);
+            drawFrame(a);
+            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            idleUntil(now() + 700);
+            View backV = (View) albumBack(a);
+            waitFor(() -> findText(backV, a.getString(R.string.np_album_none)) != null);
+            assertNotNull("missing album: says so", findText(backV, a.getString(R.string.np_album_none)));
+            assertEquals("and lists nothing", 0, albumRows(a).size());
+            shot(a, "round2_flip_none");
+
+            // a song without an album: says so at once
+            ((View) backField(a, "thumb")).performClick(); idleUntil(now() + 700);
+            Player.Track none = spotifyTrack("n1", "Single Song", "", null);
+            seedArt(none);
+            playTrack(none, 0);
+            drawFrame(a);
+            touch(a, a.np.getWidth() / 2f, slot.centerY());
+            idleUntil(now() + 700);
+            assertNotNull("no album: says so (no lookup)", findText((View) albumBack(a), a.getString(R.string.np_album_none)));
+        } finally {
+            Spotify.fixtures = null;
+            clearAlbumCache();
+            Ui.statusInset = st; Ui.navInset = nav;
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
 }
