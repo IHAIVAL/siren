@@ -1683,6 +1683,9 @@ final class NowPlaying extends FrameLayout {
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             // (the back: over the status bar and the grabber, and in the side panel the expand button)
             albumBack.setTopInset(Ui.statusInset + Ui.dp(NowPlaying.this.side ? 52 : 24));
+            // (a short cover screen: the cover, and so the region, runs under the live lyric line; the album's list ends
+            // above the line, which keeps its place and its tap)
+            albumBack.setBottomInset(Math.max(0, (int) Math.ceil(flipRect.bottom - (nowLineRect.top - Ui.dpf(4)))));
             exact(albumBack, W, (int) flipRect.height());
             exact(flipTarget, W, (int) flipRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));

@@ -118,6 +118,17 @@ final class AlbumBack extends FrameLayout {
         if (body.getPaddingTop() != px) body.setPadding(0, px, 0, 0);
     }
 
+    /**
+     * Space kept free at the bottom (pixels): the list's scrolling area ends that much above the region's bottom, where
+     * the live lyric line lies over a cover that runs under it (short cover screens).
+     */
+    void setBottomInset(int px) {
+        LayoutParams lp = (LayoutParams) scroll.getLayoutParams();
+        if (lp.bottomMargin == px) return;
+        lp.bottomMargin = px;
+        scroll.setLayoutParams(lp);
+    }
+
     // ---------------------------------------------------------------- data
     /** Shows the album of {@code t}: at once when it is known (device music, a Spotify album looked up before), else a spinner first. */
     void bind(Player.Track t) {

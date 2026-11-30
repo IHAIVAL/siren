@@ -5929,4 +5929,51 @@ public class ScreenChangeTest {
             }
         }
     }
+    /**
+     * Round 2 review (states), item I: on a short 16:10 cover screen (412x659dp) the cover runs under the live lyric line;
+     * turned over, the album's song list ends above the line (its scrolling area does not reach under it), so no row is
+     * drawn under the line or loses its tap to it. The line still opens the lyrics.
+     */
+    @Test public void flippedAlbumEndsAboveTheLyricLine() throws Exception {
+        ActivityController<MainActivity> c = launch("w412dp-h659dp-xhdpi");
+        MainActivity a = c.get();
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            // (cached first: no lookup on the network)
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            bars(a);
+            relayout(a);
+            playTrack(t1, 6000);
+            relayout(a);
+            View line = (View) field(a.np, "nowLine");
+            android.graphics.RectF slot = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
+            assertTrue("the cover runs under the lyric line here (" + slot.bottom + " > " + line.getTop() + ")", slot.bottom > line.getTop());
+            assertTrue("the line is shown", line.isShown());
+            int pl = playerLeft(a), W = ((View) field(a.np, "content")).getWidth();
+            touch(a, pl + W / 2f, slot.centerY());
+            idleUntil(now() + 800);
+            assertEquals("turned over", 1f, flipK(a), 0.001f);
+            View back = (View) albumBack(a);
+            waitFor(() -> albumRows(a).size() > 5);
+            View scroll = (View) backField(a, "scroll");
+            int scrollBottom = back.getTop() + scroll.getBottom();
+            assertTrue("the album's list ends above the lyric line (" + scrollBottom + " vs " + line.getTop() + ")", scrollBottom <= line.getTop());
+            drawFrame(a);
+            shot(a, "round2_fix_flip_short_cover");
+            // the line keeps its own tap: the lyrics
+            touch(a, pl + line.getLeft() + line.getWidth() / 2f, line.getTop() + line.getHeight() / 2f);
+            idle(900);
+            assertEquals("the lyric line opens the lyrics", 1, panel(a));
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
 }
