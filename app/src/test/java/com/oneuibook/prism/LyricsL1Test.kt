@@ -536,4 +536,183 @@ class LyricsL1Test {
             assertEquals("Musixmatch", r.source); assertEquals("Lyrics © Made Up Publisher", r.copyright)
         } finally { allProviders() }
     }
+
+    // ------------------------------------------------------------------------------------------------ L1-D
+
+    private val dur = 300_000L
+    private fun la(vararg v: Long) = v
+    private fun shown(p: Long, rate: Double = 1.0, nudge: Long = 0, ap: LongArray = la(), al: LongArray = la()) =
+        LyricsSync.lyricsTime(p, rate, nudge, ap, al, ap.size)
+    private fun seek(l: Long, rate: Double = 1.0, nudge: Long = 0, ap: LongArray = la(), al: LongArray = la(), d: Long = dur) =
+        LyricsSync.playbackTime(l, rate, nudge, ap, al, ap.size, d)
+
+    /** docs/LYRICS_DIRECTIVE_L1.md 4.4 D6, every row. */
+    @Test fun syncArithmeticMatchesTheDirectiveTable() {
+        assertEquals(4000L, shown(6000, nudge = -2000)); assertEquals(12000L, seek(10000, nudge = -2000))
+
+        val a1p = la(42000); val a1l = la(30000)
+        assertEquals(listOf(30000L, 38000L, 0L), listOf(42000L, 50000L, 10000L).map { shown(it, ap = a1p, al = a1l) })
+        assertEquals(listOf(42000L, 72000L, 12000L), listOf(30000L, 60000L, 0L).map { seek(it, ap = a1p, al = a1l) })
+
+        val a2p = la(12000, 100000); val a2l = la(10000, 80000)
+        assertEquals(listOf(48000L, 80000L, 90000L), listOf(50000L, 100000L, 110000L).map { shown(it, ap = a2p, al = a2l) })
+        assertEquals(listOf(50000L, 87000L, 7000L), listOf(48000L, 85000L, 5000L).map { seek(it, ap = a2p, al = a2l) })
+
+        assertEquals(100000L, shown(80000, rate = 1.25)); assertEquals(80000L, seek(100000, rate = 1.25, d = 160000))
+
+        assertEquals(1.25, LyricsSync.rateFromAnchors(la(10000, 130000), la(12000, 162000), 2)!!, 1e-9)
+
+        val a3p = la(0, 60000); val a3l = la(0, 90000)
+        assertEquals(listOf(59000L, 90000L), listOf(59000L, 60000L).map { shown(it, ap = a3p, al = a3l) })
+        assertEquals(listOf(59999L, 65000L), listOf(75000L, 95000L).map { seek(it, ap = a3p, al = a3l) })
+
+        val a4p = la(20000, 150000); val a4l = la(20000, 60000)
+        assertEquals(listOf(100000L, 70000L), listOf(100000L, 160000L).map { shown(it, ap = a4p, al = a4l) })
+        assertEquals(70000L, seek(70000, ap = a4p, al = a4l))
+
+        assertEquals(86000L, shown(90000, rate = 1.1, ap = la(30000), al = la(20000)))
+        assertEquals(90000L, seek(86000, rate = 1.1, ap = la(30000), al = la(20000)))
+    }
+
+    private fun lyrics(n: Int, source: String = "LRCLIB"): Lyrics.Result {
+        val r = Lyrics.Result(); r.synced = true; r.source = source
+        for (i in 0 until n) r.lines.add(Lyrics.Line(i * 10_000L, "Made up line $i"))
+        return r
+    }
+
+    private fun clearSync(id: String) {
+        LyricsSync.reset(ctx, id)
+        LyricsSync.invalidate(id)
+    }
+
+    @Test fun anchorsAreStoredAgainstTheNudge() {
+        val id = "l1d-anchor"; val r = lyrics(20)
+        try {
+            Lyrics.setSyncOffsetMs(ctx, id, 500)
+            assertTrue(LyricsSync.anchorHere(ctx, id, r, 30000, 42000))
+            assertEquals(29500L, LyricsSync.anchors(ctx, id, r).single()[1])
+            assertEquals(30000L, LyricsSync.lyricsPos(ctx, id, r, 42000))
+            assertEquals("seek lands on the tapped line", 42000L, LyricsSync.seekPos(ctx, id, r, 30000, dur))
+        } finally { clearSync(id) }
+    }
+
+    @Test fun anchorReplacementRulesAndLimit() {
+        val id = "l1d-limit"; val r = lyrics(40)
+        try {
+            assertTrue(LyricsSync.anchorHere(ctx, id, r, 10000, 12000))
+            assertTrue("within 1.5 s: replaces", LyricsSync.anchorHere(ctx, id, r, 20000, 13000))
+            assertEquals(listOf(13000L), LyricsSync.anchors(ctx, id, r).map { it[0] })
+            assertTrue("same lyrics time: replaces", LyricsSync.anchorHere(ctx, id, r, 20000, 50000))
+            assertEquals(listOf(50000L), LyricsSync.anchors(ctx, id, r).map { it[0] })
+            assertTrue("going back in the lyrics is fine", LyricsSync.anchorHere(ctx, id, r, 5000, 80000))
+            assertEquals(listOf(50000L, 80000L), LyricsSync.anchors(ctx, id, r).map { it[0] })
+            for (i in 2 until 16) assertTrue(LyricsSync.anchorHere(ctx, id, r, 100_000L + i * 1000, 100_000L + i * 5000))
+            assertEquals(16, LyricsSync.anchorCount(ctx, id, r))
+            assertFalse("17th refused", LyricsSync.anchorHere(ctx, id, r, 390_000, 290_000))
+            assertEquals(16, LyricsSync.anchorCount(ctx, id, r))
+            assertTrue("replacing still works when full", LyricsSync.anchorHere(ctx, id, r, 390_000, 80_500))
+            assertEquals(16, LyricsSync.anchorCount(ctx, id, r))
+            val ps = LyricsSync.anchors(ctx, id, r).map { it[0] }
+            assertEquals("kept in playback order", ps.sorted(), ps)
+        } finally { clearSync(id) }
+    }
+
+    @Test fun rangesAreClamped() {
+        val id = "l1d-range"; val r = lyrics(10)
+        try {
+            Lyrics.setSyncOffsetMs(ctx, id, 90_000)
+            assertEquals(60_000L, LyricsSync.nudge(ctx, id))
+            LyricsSync.addNudge(ctx, id, -200_000)
+            assertEquals(-60_000L, LyricsSync.nudge(ctx, id))
+            LyricsSync.reset(ctx, id)
+            repeat(250) { LyricsSync.stepRate(ctx, id, r, true) }
+            assertEquals(2.0, LyricsSync.rate(ctx, id, r), 1e-9)
+            repeat(400) { LyricsSync.stepRate(ctx, id, r, false) }
+            assertEquals(0.5, LyricsSync.rate(ctx, id, r), 1e-9)
+            LyricsSync.resetRate(ctx, id, r)
+            LyricsSync.stepRate(ctx, id, r, true)
+            assertEquals(1.005, LyricsSync.rate(ctx, id, r), 1e-9)
+        } finally { clearSync(id) }
+    }
+
+    @Test fun rateFromLengthOrAnchors() {
+        assertEquals(1.25, LyricsSync.rateFromLength(200_000, 160_000)!!, 1e-9)
+        assertNull("under 1 % apart", LyricsSync.rateFromLength(200_000, 199_000))
+        assertNull("too short", LyricsSync.rateFromLength(25_000, 20_000))
+        assertNull("out of range", LyricsSync.rateFromLength(500_000, 160_000))
+        assertNull("anchors too close", LyricsSync.rateFromAnchors(la(10000, 35000), la(10000, 40000), 2))
+        assertNull("one anchor", LyricsSync.rateFromAnchors(la(10000), la(10000), 1))
+
+        val id = "l1d-rate"; val r = lyrics(30); r.srcDurationMs = 200_000
+        try {
+            assertTrue(LyricsSync.applyRateFromLength(ctx, id, r, 160_000))
+            assertEquals(100_000L, LyricsSync.lyricsPos(ctx, id, r, 80_000))
+            LyricsSync.resetRate(ctx, id, r)
+            LyricsSync.anchorHere(ctx, id, r, 12000, 10000)
+            LyricsSync.anchorHere(ctx, id, r, 162000, 130000)
+            assertTrue(LyricsSync.applyRateFromAnchors(ctx, id, r))
+            assertEquals(1.25, LyricsSync.rate(ctx, id, r), 1e-9)
+            assertEquals("only the first anchor stays", listOf(10000L), LyricsSync.anchors(ctx, id, r).map { it[0] })
+        } finally { clearSync(id) }
+    }
+
+    @Test fun otherLyricsIgnoreRateAndAnchorsButKeepTheNudge() {
+        val id = "l1d-fp"; val a = lyrics(20); val b = lyrics(25, "NetEase")
+        try {
+            Lyrics.setSyncOffsetMs(ctx, id, -2000)
+            LyricsSync.stepRate(ctx, id, a, true)
+            LyricsSync.anchorHere(ctx, id, a, 30000, 42000)
+            assertTrue(LyricsSync.isAdjusted(ctx, id, a))
+            assertEquals(4000L, LyricsSync.lyricsPos(ctx, id, b, 6000))
+            assertEquals(12000L, LyricsSync.seekPos(ctx, id, b, 10000, dur))
+            assertEquals(0, LyricsSync.anchorCount(ctx, id, b))
+            assertEquals(1.0, LyricsSync.rate(ctx, id, b), 1e-9)
+            assertTrue("the nudge alone counts as adjusted", LyricsSync.isAdjusted(ctx, id, b))
+            Lyrics.setSyncOffsetMs(ctx, id, 0)
+            assertFalse(LyricsSync.isAdjusted(ctx, id, b))
+            assertTrue(LyricsSync.isAdjusted(ctx, id, a))
+            // survives a reload from the settings
+            LyricsSync.invalidate(id)
+            assertEquals(1, LyricsSync.anchorCount(ctx, id, a))
+        } finally { clearSync(id) }
+    }
+
+    @Test fun undoResetCountAndSummary() {
+        val id = "l1d-undo"; val r = lyrics(20)
+        try {
+            assertFalse(LyricsSync.isAdjusted(ctx, id, r))
+            LyricsSync.addNudge(ctx, id, 1200)
+            LyricsSync.stepRate(ctx, id, r, true)
+            LyricsSync.anchorHere(ctx, id, r, 30000, 42000)
+            LyricsSync.anchorHere(ctx, id, r, 90000, 99000)
+            assertEquals("+1.2초 · 100.5% · 기준점 2", LyricsSync.summary(ctx, id, r, "초", "기준점"))
+            assertTrue(LyricsSync.undo(ctx, id))
+            assertEquals(1, LyricsSync.anchorCount(ctx, id, r))
+            assertTrue(LyricsSync.undo(ctx, id))
+            assertTrue(LyricsSync.undo(ctx, id))
+            assertEquals(1.0, LyricsSync.rate(ctx, id, r), 1e-9)
+            assertEquals(1200L, LyricsSync.nudge(ctx, id))
+            assertEquals("+1.2s · 100.0%", LyricsSync.summary(ctx, id, r, "s", "anchors"))
+            assertEquals("-0.5s · 104.5% · anchors 3", LyricsSync.summary(-500, 1.045, 3, "s", "anchors"))
+            LyricsSync.useAsIs(ctx, "l1d-undo2", r)
+            assertTrue(LyricsSync.isAdjusted(ctx, "l1d-undo2", r))
+            assertEquals(2, LyricsSync.adjustedCount(ctx))
+            LyricsSync.reset(ctx, id)
+            assertFalse(LyricsSync.isAdjusted(ctx, id, r))
+            assertFalse(MainActivity.prefs(ctx).contains("lyr_off_$id"))
+            assertEquals(1, LyricsSync.resetAll(ctx))
+            assertEquals(0, LyricsSync.adjustedCount(ctx))
+        } finally { clearSync(id); clearSync("l1d-undo2") }
+    }
+
+    @Test fun anOldNudgeOnlySongStillWorks() {
+        val id = "l1d-old"; val r = lyrics(5)
+        try {
+            MainActivity.prefs(ctx).edit().putLong("lyr_off_$id", -2000L).commit()
+            LyricsSync.invalidate(id)
+            assertEquals(4000L, LyricsSync.lyricsPos(ctx, id, r, 6000))
+            assertEquals(12000L, LyricsSync.seekPos(ctx, id, r, 10000, dur))
+            assertEquals(-2000L, Lyrics.syncOffsetMs(ctx, id))
+        } finally { clearSync(id) }
+    }
 }

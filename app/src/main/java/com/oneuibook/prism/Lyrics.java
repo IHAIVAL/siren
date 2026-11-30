@@ -217,7 +217,10 @@ public final class Lyrics {
         } catch (Throwable t) { return false; }
     }
 
-    /** Per-track fine sync offset in ms (negative = earlier, positive = later). */
+    /**
+     * Per-track fine sync offset ("nudge") in ms. Positive = the lyrics show earlier (the shown lyrics time is the
+     * playback position plus this), negative = later. Up to ±60 s (L1-D1); see {@link LyricsSync} for rate and anchors.
+     */
     static long syncOffsetMs(Context c, String trackId) {
         if (c == null || trackId == null) return 0L;
         return MainActivity.prefs(c).getLong("lyr_off_" + trackId, 0L);
@@ -225,7 +228,8 @@ public final class Lyrics {
 
     static void setSyncOffsetMs(Context c, String trackId, long ms) {
         if (c == null || trackId == null) return;
-        MainActivity.prefs(c).edit().putLong("lyr_off_" + trackId, Math.max(-5000L, Math.min(5000L, ms))).apply();
+        MainActivity.prefs(c).edit().putLong("lyr_off_" + trackId, Math.max(-LyricsSync.MAX_NUDGE_MS, Math.min(LyricsSync.MAX_NUDGE_MS, ms))).apply();
+        LyricsSync.invalidate(trackId);
     }
 
     private static boolean missingNow(String id) {
