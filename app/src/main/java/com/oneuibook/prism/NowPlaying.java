@@ -89,11 +89,8 @@ final class NowPlaying extends FrameLayout {
     private int hiResTier;
     private float masterBgP;
     private ValueAnimator masterBgAnim;
-    private boolean aodFrozen;
-    private long aodFrozenMs;
-    private float aodHideControls;
     private final Icons.IconView chipIcon;
-    private final Icons.IconView star, more, aodBtn, prev, play, next, lyricsBtn, shuffleBtn, repeatBtn, queueBtn;
+    private final Icons.IconView star, more, prev, play, next, lyricsBtn, shuffleBtn, repeatBtn, queueBtn;
     private final Seek seek;
     private final Icons.IconView outBtn;
     /** Tablet UI: side panel → whole window (top right of the panel). */
@@ -233,8 +230,6 @@ final class NowPlaying extends FrameLayout {
 
         star = icon(Icons.HEART, 25, 0xFFFFFFFF, v -> Player.toggleLike());
         more = icon(Icons.MORE, 24, 0xFFFFFFFF, v -> moreMenu(v));
-        aodBtn = icon(Icons.AOD, 22, 0xE6FFFFFF, v -> main.openAod());
-        aodBtn.setVisibility(GONE);
 
         seek = new Seek(m);
         content.addView(seek);
@@ -1144,23 +1139,12 @@ final class NowPlaying extends FrameLayout {
     boolean isOpen() { return getVisibility() == VISIBLE && (openAnim == null || !openAnim.isRunning() || openTarget > 0.5f); }
     private float openTarget;
 
-    /** Freezes the moving background in place and fades live controls out while full-screen AOD is active. */
-    void setAodFreeze(boolean freeze, float hideControls) {
-        if (freeze && !aodFrozen) aodFrozenMs = bgClockMs();
-        if (freeze) resetCardCtl();
-        aodFrozen = freeze;
-        aodHideControls = Ui.clamp(hideControls, 0f, 1f);
-        content.setAlpha(1f - aodHideControls);
-        invalidate();
-    }
-
     /**
      * Clock of the moving background. It stands still while the background is not animated ({@link #animatesBackground}),
      * so a redraw for another reason (a button, the lyric line) draws it exactly where it was, and it carries on from
      * there afterwards (no jump).
      */
     private long bgClockMs() {
-        if (aodFrozen) return aodFrozenMs;
         long now = SystemClock.uptimeMillis();
         if (!animatesBackground()) {
             if (bgFreezeAt < 0) bgFreezeAt = now;
@@ -1714,7 +1698,7 @@ final class NowPlaying extends FrameLayout {
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
-            for (View v : new View[]{star, more, aodBtn}) exact(v, Ui.dp(38), Ui.dp(38));
+            for (View v : new View[]{star, more}) exact(v, Ui.dp(38), Ui.dp(38));
             exact(seek, colWi + Ui.dp(16), Ui.dp(26));
             int timeW = Ui.dp(52);
             exact(elapsed, timeW, Ui.dp(16));
@@ -1754,12 +1738,12 @@ final class NowPlaying extends FrameLayout {
         /** Portrait phone: sizes of {@link #bleedSlots}. */
         private void measureBleed(int W, int H) {
             int side = Ui.dp(24);
-            // (G style: AOD, like and more on the title row)
-            int titleW = Math.max(Ui.dp(80), W - side * 2 - Ui.dp(38 * 3 + 12));
+            // (G style: like and more on the title row)
+            int titleW = Math.max(Ui.dp(80), W - side * 2 - Ui.dp(38 * 2 + 12));
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(34));
             exact(artist, titleW, Ui.dp(26));
-            for (View v : new View[]{star, more, aodBtn}) exact(v, Ui.dp(38), Ui.dp(38));
+            for (View v : new View[]{star, more}) exact(v, Ui.dp(38), Ui.dp(38));
             // (the G wave needs height above its line)
             exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(40));
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(28), MeasureSpec.EXACTLY));
@@ -1845,7 +1829,6 @@ final class NowPlaying extends FrameLayout {
             actionPill.sheet = fb;
             if (!fb) sheetBody.setVisibility(GONE);
             else if (sheetBody.getVisibility() == GONE) sheetBody.setVisibility(sheetK > 0.001f ? VISIBLE : INVISIBLE);
-            aodBtn.setVisibility(VISIBLE);
             // tablet UI: "expand" at the top right of the side panel, the layout buttons at the top left of the full player
             expandBtn.setVisibility(side ? VISIBLE : GONE);
             place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
@@ -1865,13 +1848,11 @@ final class NowPlaying extends FrameLayout {
             int ty = (int) titleBigY;
             place(title, side, ty);
             place(artist, side, ty + Ui.dp(34));
-            // G style: AOD · like · more at the right of the title row (no like for device music: AOD takes its place)
+            // G style: like · more at the right of the title row (no like for device music)
             int bx = W - side - more.getMeasuredWidth();
             place(more, bx, ty + Ui.dp(11));
             bx -= star.getMeasuredWidth();
             place(star, bx, ty + Ui.dp(11));
-            if (Player.local()) bx += star.getMeasuredWidth();
-            place(aodBtn, bx - aodBtn.getMeasuredWidth(), ty + Ui.dp(11));
             place(audioBadge, side, (int) dotsY0 - audioBadge.getMeasuredHeight() / 2);
             // (the bar's line, the wave's or the flat one, runs near the bottom of its view, which starts 12dp above seekY;
             // the times row follows right under it)
@@ -1928,15 +1909,13 @@ final class NowPlaying extends FrameLayout {
             int cl = (int) colX, cw = (int) colW, cr = cl + cw, mid = cl + cw / 2;
             place(handle, mid - handle.getMeasuredWidth() / 2, Ui.statusInset + Ui.dp(6));
             int cy = (int) ctrlY;
-            // output chip + AOD / like / more, centred title, wave, shuffle · transport · repeat, lyrics · volume · queue
+            // output chip + like / more, centred title, wave, shuffle · transport · repeat, lyrics · volume · queue
             int devY = (int) titleBigY - Ui.dp(24);
             place(chip, cl, devY - chip.getMeasuredHeight() / 2);
             int rightX = cr;
             place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
             rightX -= more.getMeasuredWidth() + Ui.dp(2);
             place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-            if (!Player.local()) rightX -= star.getMeasuredWidth() + Ui.dp(2);
-            place(aodBtn, rightX - aodBtn.getMeasuredWidth(), devY - aodBtn.getMeasuredHeight() / 2);
             place(title, cl, (int) titleBigY);
             place(artist, cl, (int) titleBigY + Ui.dp(32));
             place(seek, cl - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
@@ -1989,14 +1968,13 @@ final class NowPlaying extends FrameLayout {
             int itx = (int) Ui.lerp(it2x, it3x, k), ity = (int) Ui.lerp(it2y, it3y, k);
             place(infoTitle, itx, ity);
             place(infoArtist, itx, ity + Ui.dp(24));
-            // like / more / AOD: beside the song info → top right of the card
+            // like / more: beside the song info → top right of the card
             float bs = Ui.dpf(38);
-            float r2 = cornersBelow ? side + bs * 3 + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs * 3;
+            float r2 = cornersBelow ? side + bs * 2 + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs * 2;
             float r3 = cx0 + cin + Ui.dpf(4);
             float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(corner2Y, it3y + Ui.dpf(22), k);
             place(more, (int) (rr - bs), (int) (ry - bs / 2f));
             place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
-            place(aodBtn, (int) (rr - bs * 3), (int) (ry - bs / 2f));
             // quality badge: under the cover → under the artist in the card
             float b2x = (W - audioBadge.getMeasuredWidth()) / 2f, b2y = art2.bottom + Ui.dpf(8);
             place(audioBadge, (int) Ui.lerp(b2x, cx0, k), (int) Ui.lerp(b2y, it3y + Ui.dpf(50), k));
@@ -2201,7 +2179,7 @@ final class NowPlaying extends FrameLayout {
     /** Controls this card hid (INVISIBLE, so they take no taps); only these are shown again. */
     private final java.util.Set<View> cardHidden = new java.util.HashSet<>();
 
-    private View[] cardControls() { return new View[]{seek, elapsed, remain, shuffleBtn, prev, play, next, repeatBtn, vol, star, aodBtn}; }
+    private View[] cardControls() { return new View[]{seek, elapsed, remain, shuffleBtn, prev, play, next, repeatBtn, vol, star}; }
 
     private boolean touchExploring() {
         android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
@@ -2326,7 +2304,7 @@ final class NowPlaying extends FrameLayout {
     private final android.graphics.Rect paneClip = new android.graphics.Rect();
 
     private View[] chromeViews() {
-        return new View[]{title, artist, star, more, aodBtn, audioBadge, seek, elapsed, remain, chip, prev, play, next, dots, vol,
+        return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, dots, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn};
     }
 
@@ -2450,12 +2428,11 @@ final class NowPlaying extends FrameLayout {
             infoCard.setAlpha(sideK);
             infoCard.setVisibility(sideK > 0.02f ? VISIBLE : INVISIBLE);
             syncModeButtons();
-            for (View v : new View[]{title, artist, star, more, aodBtn}) {
+            for (View v : new View[]{title, artist, star, more}) {
                 v.setTranslationX(0); v.setTranslationY(0);
                 if (!GlassMenu.isSourceHidden(v)) { v.setScaleX(1f); v.setScaleY(1f); }
             }
             if (!GlassMenu.isSourceHidden(chip)) { chip.setAlpha(1f); chip.setVisibility(VISIBLE); }
-            if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(1f);
             applyCardControls();
             lyrics.setBig(sideK > 0.5f, panelRect.width());
             panelHost.setTranslationY(0);
@@ -2497,7 +2474,6 @@ final class NowPlaying extends FrameLayout {
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
         outBtn.setAlpha(rowA);
-        if (!GlassMenu.isSourceHidden(aodBtn)) aodBtn.setAlpha(rowA * sa);
         int curGrav = (!fullBleed && k < 0.35f) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (title.getGravity() != curGrav) {
             title.setGravity(curGrav);
@@ -2517,9 +2493,8 @@ final class NowPlaying extends FrameLayout {
                 float availVisW = W - Ui.dpf(24 + 3 * 44 + 24);
                 targetW = Math.min(baseTitleW, Math.max(Ui.dp(60), (int) Math.floor(availVisW / SHEET_TITLE_SCALE)));
             } else if (fullBleed) {
-                // (G style: AOD is the leftmost button of the row)
-                float rightBtnLeft = aodBtn.getLeft() > 0 ? aodBtn.getLeft()
-                        : (!Player.local() && star.getLeft() > 0)
+                // (G style: like is the leftmost button of the row)
+                float rightBtnLeft = (!Player.local() && star.getLeft() > 0)
                         ? star.getLeft()
                         : (more.getLeft() > 0 ? more.getLeft() : (W - Ui.dpf(64)));
                 float rightLimit = rightBtnLeft - Ui.dpf(10);
@@ -2555,10 +2530,9 @@ final class NowPlaying extends FrameLayout {
         float rise = ty - tyPage;
         if (fullBleed) {
             // (full-bleed: the buttons sit 5dp lower on the title row; in the panel layout they end where they did;
-            // G style: AOD rides along with like / more; they fade out as the sheet comes up)
+            // G style: like / more fade out as the sheet comes up)
             star.setTranslationY(by + rise);
             more.setTranslationY(by + rise);
-            aodBtn.setTranslationY(by + rise);
             audioBadge.setTranslationY(rise);
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
@@ -2568,7 +2542,6 @@ final class NowPlaying extends FrameLayout {
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(rowA);
             star.setTranslationY(0);
             more.setTranslationY(0);
-            aodBtn.setTranslationY(0);
             audioBadge.setTranslationY(0);
         }
         // (the page under the sheet steps away from the compact block)
@@ -2649,13 +2622,13 @@ final class NowPlaying extends FrameLayout {
         float tc = cSeekY + Ui.dpf(14);
         // (the output name between the times rises with them: never under the sheet's edge while it fades)
         for (View v : new View[]{elapsed, remain, chip}) v.setTranslationY((tc - (v.getTop() + v.getHeight() / 2f)) * sk);
-        // what has no place in the compact block (AOD, like and more; the dots; the quality badge and the output name
+        // what has no place in the compact block (like and more; the dots; the quality badge and the output name
         // fade in applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
         if (!GlassMenu.isSourceHidden(dots)) dots.setAlpha(chromeK * sa);
         int dv = dotsVisibility();
         if (dots.getVisibility() != dv && !chromeHidden.contains(dots)) dots.setVisibility(dv);
-        for (View v : new View[]{star, more, aodBtn}) sheetFade(v, sa);
+        for (View v : new View[]{star, more}) sheetFade(v, sa);
         // (the player's grabber and, in the side panel, "expand" give way to the lyric pill)
         handle.setAlpha(1f - sk);
         expandBtn.setAlpha(sa);
@@ -2906,7 +2879,7 @@ final class NowPlaying extends FrameLayout {
                 int bsave = brc.save();
                 brc.clipPath(clip);
                 drawBackground(brc, bgMix);
-                if (aodHideControls < 0.99f) drawArt(brc, artRadius);
+                drawArt(brc, artRadius);
                 drawSheetWash(brc, bgMix);
                 brc.restoreToCount(bsave);
             } finally {
@@ -2918,14 +2891,14 @@ final class NowPlaying extends FrameLayout {
             bgRecorded = false;
             if (bgMix > 0f) drawBackground(c, bgMix);
             // artwork
-            if (aodHideControls < 0.99f) drawArt(c, artRadius);
+            drawArt(c, artRadius);
             drawSheetWash(c, bgMix);
         }
         c.restoreToCount(save);
         super.dispatchDraw(c);
-        // morphing: every frame; fully open: freeze when AOD is open, else gentle ~15 fps drift
+        // morphing: every frame; fully open: gentle ~15 fps drift
         if (p > 0 && p < 1 || dragY > 0) postInvalidateOnAnimation();
-        else if (bgMix > 0 && !aodFrozen && animatesBackground()) postInvalidateDelayed(66);
+        else if (bgMix > 0 && animatesBackground()) postInvalidateDelayed(66);
     }
 
     private final Paint sheetWashPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
@@ -3687,7 +3660,6 @@ final class NowPlaying extends FrameLayout {
         boolean changed = outBtn.getTag() == null;
         outBtn.setTag(Boolean.TRUE);
         outBtn.setVisibility(fullBleed ? VISIBLE : GONE);
-        aodBtn.setVisibility(VISIBLE);
         actionPill.setVisibility(fullBleed ? VISIBLE : GONE);   // (the phone strip)
         if (changed) {
             // One UI 9.5: prominent play circle, softer prev/next circles, pill output chip, centred marquee title/artist
@@ -4548,7 +4520,6 @@ final class NowPlaying extends FrameLayout {
                 lyrics.invalidate();
             }));
         }
-        e.add(new GlassMenu.Entry(c.getString(R.string.aod_title), Icons.AOD, false, main::openAod));
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
     }

@@ -2004,7 +2004,7 @@ public class ScreenChangeTest {
         drawFrame(a);
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
-        String[] names = {"title", "artist", "aodBtn", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
+        String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "chip", "prev", "play", "next",
                 "lyricsBtn", "outBtn", "addBtn", "fromName", "dots"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
@@ -2059,7 +2059,6 @@ public class ScreenChangeTest {
         f.recycle();
         assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
         View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");
-        View aod = (View) field(a.np, "aodBtn");
         View seek = (View) field(a.np, "seek"), elapsed = (View) field(a.np, "elapsed"), remain = (View) field(a.np, "remain");
         View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next"), dots = (View) field(a.np, "dots");
         assertTrue(where + ": the controls start below the cover", dots.getTop() >= slot.bottom && title.getTop() >= slot.bottom);
@@ -2067,13 +2066,13 @@ public class ScreenChangeTest {
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
-        for (View v : Player.local() ? new View[]{aod, more} : new View[]{aod, star, more}) {
-            // (like and more in the right quarter as before round 2; the AOD moon, new in round 2, a button further left)
-            int right = v == aod ? W / 2 : W * 3 / 4;
-            assertTrue(where + ": AOD / like / more on the right of the title (" + v.getRight() + " > " + right + ")", v.getLeft() >= title.getRight() && v.getRight() > right);
-            assertTrue(where + ": AOD / like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+        for (View v : Player.local() ? new View[]{more} : new View[]{star, more}) {
+            // (like and more in the right quarter as before round 2)
+            int right = W * 3 / 4;
+            assertTrue(where + ": like / more on the right of the title (" + v.getRight() + " > " + right + ")", v.getLeft() >= title.getRight() && v.getRight() > right);
+            assertTrue(where + ": like / more beside the title and artist", Math.abs((v.getTop() + v.getBottom()) / 2 - rowMid) <= Ui.dp(12));
         }
-        assertTrue(where + ": AOD, like, more in that order", (Player.local() || (aod.getRight() <= star.getLeft() && star.getRight() <= more.getLeft())) && aod.getRight() <= more.getLeft());
+        assertTrue(where + ": like, more in that order", Player.local() || star.getRight() <= more.getLeft());
         assertTrue(where + ": the progress bar under the artist", seek.getTop() >= artist.getBottom() - Ui.dp(2));
         Field thin = seek.getClass().getDeclaredField("thin");
         thin.setAccessible(true);
@@ -3173,8 +3172,7 @@ public class ScreenChangeTest {
 
     /**
      * What the redesign leaves alone: the phone on its side. (Round 2: the side panel uses the new layout too; the One UI phone player uses the
-     * full-bleed layout with its own buttons on the title row.) A style switch on the lyrics page keeps the lyrics; AOD over the new phone player
-     * hides the cover and its reflection.
+     * full-bleed layout with its own buttons on the title row.) A style switch on the lyrics page keeps the lyrics.
      */
     @Test public void otherStylesAndLayoutsKeepTheirPlayer() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -3195,7 +3193,7 @@ public class ScreenChangeTest {
             assertTrue("G phone: reflection built", (int) field(a.np, "reflBuilds") > 0);
             View gt = (View) field(a.np, "title"), ga = (View) field(a.np, "artist");
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
-            for (String f : new String[]{"aodBtn", "star", "more"}) {
+            for (String f : new String[]{"star", "more"}) {
                 if (f.equals("star") && Player.local()) continue;   // (no like for device music)
                 View v = (View) field(a.np, f);
                 assertTrue("G phone: " + f + " on the title row", v.isShown() && v.getLeft() >= gt.getRight()
@@ -3203,13 +3201,6 @@ public class ScreenChangeTest {
             }
             shot(a, "round2_g_phone_bleed");
 
-            // AOD over the full-bleed player
-            a.openAod(); idle(900);
-            assertTrue("AOD open", a.aod.isOpen());
-            drawFrame(a);
-            assertTrue("AOD: the player's cover and reflection are hidden", (float) field(a.np, "aodHideControls") > 0.99f);
-            a.onBackPressed(); idle(900);
-            assertTrue("AOD closed", !a.aod.isOpen());
             a.np.close(); idle(800);
         } finally {
             p.edit().remove("reflection").commit();
@@ -3252,7 +3243,7 @@ public class ScreenChangeTest {
 
     /**
      * Round 2 (user: delete the A style): a stored player_style=prism from an older version is ignored. The whole app is
-     * in the G style, the phone player is the full-bleed one with the G look (heart, wave, AOD on the title row), and the
+     * in the G style, the phone player is the full-bleed one with the G look (heart, wave, like and more on the title row), and the
      * Appearance page no longer offers the A / G choice; the "keep tab bar expanded" row (A phone dock only) is gone.
      */
     @Test public void storedPrismStyleIsIgnored() throws Exception {
@@ -3272,10 +3263,10 @@ public class ScreenChangeTest {
                 Field thin = seek.getClass().getDeclaredField("thin");
                 thin.setAccessible(true);
                 assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
-                View aod = (View) field(a.np, "aodBtn"), title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist");
+                View more = (View) field(a.np, "more"), title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist");
                 int rowMid = (title.getTop() + artist.getBottom()) / 2;
-                assertTrue(lang + ": AOD on the title row", aod.isShown() && aod.getLeft() >= title.getRight()
-                        && Math.abs((aod.getTop() + aod.getBottom()) / 2 - rowMid) <= Ui.dp(12));
+                assertTrue(lang + ": … on the title row", more.isShown() && more.getLeft() >= title.getRight()
+                        && Math.abs((more.getTop() + more.getBottom()) / 2 - rowMid) <= Ui.dp(12));
                 if (lang.equals("en")) shot(a, "round2_g_phone_stored_prism");
                 a.np.close(); idle(800);
 
@@ -3525,7 +3516,7 @@ public class ScreenChangeTest {
 
     /**
      * Round 2, user items B and G: the G phone player has the new layout and keeps the G look on the Fold6 cover screen,
-     * a 393dp phone and a 16:10 cover screen, with real system bars: full-bleed, the heart, AOD opens, round backgrounds
+     * a 393dp phone and a 16:10 cover screen, with real system bars: full-bleed, the heart, round backgrounds
      * behind prev / play / next, the wave in the accent colour, the HI-RES badge clear of the times, page dots and the live
      * lyric line; no shuffle / repeat / queue / volume. The status-bar area is a blurred wash (no sharp art) and the cover
      * starts below it. The reflection is built once.
@@ -3594,10 +3585,6 @@ public class ScreenChangeTest {
                 for (String g : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
                 assertEquals(n + ": the reflection built once", 1, (int) field(a.np, "reflBuilds"));
                 shot(a, "round2_g_phone_" + n);
-                ((View) field(a.np, "aodBtn")).performClick(); idle(900);
-                assertTrue(n + ": the moon opens AOD", a.aod.isOpen());
-                a.onBackPressed(); idle(900);
-                assertTrue(n + ": AOD closed", !a.aod.isOpen());
             } finally {
                 AudioInfo.testSpec = null;
                 Ui.statusInset = st; Ui.navInset = nav;
@@ -4472,7 +4459,7 @@ public class ScreenChangeTest {
                 android.graphics.RectF eb = boxOf(elapsed), rb = boxOf(remain);
                 assertTrue(n + ": the times under the bar, above the sheet", eb.top > cSeekY && eb.bottom <= sheetTop && rb.bottom <= sheetTop);
                 for (android.graphics.RectF r : new android.graphics.RectF[]{tb, ab, pb, yb, nb}) assertTrue(n + ": above the sheet " + r, r.bottom <= sheetTop && r.top >= Ui.statusInset);
-                for (String f : new String[]{"aodBtn", "more", "dots", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
+                for (String f : new String[]{"more", "dots", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
                 for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "addBtn", "lyricsBtn", "outBtn"})
                     assertTrue(n + ": " + f + " shown", shown(a, f));
                 if (n.equals("folded")) shot(a, "round2_sheet_open");
@@ -4501,7 +4488,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": dragged down: the cover page again", 0, panel(a));
                 assertEquals(n + ": down", 0f, sheetK(a), 0.001f);
                 assertTrue(n + ": the strip at its place again", pill.getTranslationY() == 0f && title.getTranslationY() == titleRestTy);
-                for (String f : new String[]{"aodBtn", "more", "dots"}) assertTrue(n + ": " + f + " back", shown(a, f));
+                for (String f : new String[]{"more", "dots"}) assertTrue(n + ": " + f + " back", shown(a, f));
                 assertTrue(n + ": the player stays open", a.np.isOpen());
 
                 // a tap on where it plays from raises it, animated
@@ -5903,7 +5890,7 @@ public class ScreenChangeTest {
     }
     /**
      * Round 2 review (visual), item M: while the queue sheet rises the player morphs without anything left behind or drawn
-     * across: the fading page dots never lie over prev / play / next, AOD and "…" rise with the title row they belong to,
+     * across: the fading page dots never lie over prev / play / next, "…" rises with the title row they belong to,
      * and the output name rises with the times (never under the sheet's edge). From the cover page and from the lyrics
      * page, on the Fold6 cover screen and in the 707dp side panel, sampled along a slow drag.
      */
@@ -5922,7 +5909,7 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                View title = (View) field(a.np, "title"), dots = (View) field(a.np, "dots"), aod = (View) field(a.np, "aodBtn"), more = (View) field(a.np, "more");
+                View title = (View) field(a.np, "title"), dots = (View) field(a.np, "dots"), more = (View) field(a.np, "more");
                 View chip = (View) field(a.np, "chip");
                 View[] tr = {(View) field(a.np, "prev"), (View) field(a.np, "play"), (View) field(a.np, "next")};
                 float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel"), sheetTop = (float) field(a.np, "sheetTop");
@@ -5931,7 +5918,7 @@ public class ScreenChangeTest {
                     String w = n + (page == 0 ? " cover page" : " lyrics page");
                     if (page == 1) { ((View) field(a.np, "lyricsBtn")).performClick(); idle(900); }
                     assertEquals(w, page, panel(a));
-                    float restGap = drawnBox(aod).centerY() - drawnBox(title).centerY();
+                    float restGap = drawnBox(more).centerY() - drawnBox(title).centerY();
                     float x = pl + Ui.dpf(100), y0 = stripTop + Ui.dpf(30);
                     long t = now();
                     motion(a, t, t, android.view.MotionEvent.ACTION_DOWN, x, y0);
@@ -5947,10 +5934,10 @@ public class ScreenChangeTest {
                                     !android.graphics.RectF.intersects(db, drawnBox(v)));
                         }
                         if (page == 0) {
-                            for (View v : new View[]{aod, more}) {
+                            for (View v : new View[]{more}) {
                                 if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.02f) continue;
                                 float gap = drawnBox(v).centerY() - drawnBox(title).centerY();
-                                assertEquals(at + ": " + (v == aod ? "AOD" : "…") + " rises with the title row", restGap, gap, Ui.dpf(8));
+                                assertEquals(at + ": … rises with the title row", restGap, gap, Ui.dpf(8));
                             }
                         }
                         if (chip.getVisibility() == View.VISIBLE && chip.getAlpha() > 0.02f) {

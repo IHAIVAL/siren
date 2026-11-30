@@ -5,7 +5,7 @@ import android.graphics.Rect;
 
 /**
  * Smooth CPU blur for the player's cached pictures (the cover's reflection, the status-bar wash, the moving background,
- * the AOD backdrop): the picture is scaled down in halving steps with filtering to a moderate size (96-256px wide, not a
+ * the side gutters): the picture is scaled down in halving steps with filtering to a moderate size (96-256px wide, not a
  * few dozen pixels, so nothing shows as blocks when it is drawn large again), then blurred with three passes of a
  * separable box blur (close to a Gaussian), with ordered dithering against banding. Built once per picture, size and
  * setting by the callers and kept; never per frame. Software only (no RenderEffect), so tests can see the result.

@@ -37,7 +37,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     Header header;
     Dock dock;
     NowPlaying np;
-    AodOverlay aod;
     private final NavStack[] tabs = new NavStack[4];
     private int tab;
     private Pages.SearchPage searchPage;
@@ -62,6 +61,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         SharedPreferences p = prefs(this);
         // YouTube Music was removed: a saved "ytm" source starts on on-device music
         if ("ytm".equals(p.getString("source", null))) p.edit().putString("source", "local").apply();
+        // the always-on display screen was removed (U1 3.1): its saved settings go
+        if (p.contains("aod_on_screen_off") || p.contains("aod_auto_bright") || p.contains("aod_dim"))
+            p.edit().remove("aod_on_screen_off").remove("aod_auto_bright").remove("aod_dim").apply();
         Ui.init(this, p);
         Spotify.init(p);
         AudioInfo.init(this);
@@ -100,9 +102,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         np = new NowPlaying(this, dock);
         root.addView(np, match());
-
-        aod = new AodOverlay(this);
-        root.addView(aod, match());
 
         setContentView(root);
 
@@ -360,56 +359,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.morphFrom(g);
     }
 
-    private boolean autoAodRxRegistered;
-    private final android.content.BroadcastReceiver autoAodScreenOffRx = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent intent) {
-            if (!Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) return;
-            if (!Settings.pref(MainActivity.this, AodOverlay.PREF_AUTO_SCREEN_OFF, false)) return;
-            if (aod == null || aod.isOpen()) return;
-            try {
-                android.os.PowerManager pm = (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
-                if (pm != null) {
-                    @SuppressWarnings("deprecation")
-                    android.os.PowerManager.WakeLock wl = pm.newWakeLock(
-                            android.os.PowerManager.SCREEN_DIM_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
-                            "prism:auto_aod");
-                    wl.acquire(1800L);
-                }
-            } catch (Throwable ignored) {}
-            root.post(() -> { if (aod != null && !aod.isOpen()) aod.open(true); });
-        }
-    };
-
-    void syncAutoAodReceiver() {
-        boolean want = Settings.pref(this, AodOverlay.PREF_AUTO_SCREEN_OFF, false);
-        if (want && !autoAodRxRegistered) {
-            try {
-                android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF);
-                if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(autoAodScreenOffRx, f, Context.RECEIVER_EXPORTED);
-                else registerReceiver(autoAodScreenOffRx, f);
-                autoAodRxRegistered = true;
-            } catch (Throwable ignored) {}
-        } else if (!want && autoAodRxRegistered) {
-            try { unregisterReceiver(autoAodScreenOffRx); } catch (Throwable ignored) {}
-            autoAodRxRegistered = false;
-        }
-    }
-
     @Override protected void onResume() {
         super.onResume();
         Player.activity = this;
         Player.start(this);
-        syncAutoAodReceiver();
     }
 
     @Override protected void onPause() {
         super.onPause();
-        boolean keepAutoAod = aod != null && aod.isAutoLockActive();
-        if (!keepAutoAod && aod != null && aod.isOpen()) aod.closeImmediate();
-        if (!keepAutoAod && autoAodRxRegistered) {
-            try { unregisterReceiver(autoAodScreenOffRx); } catch (Throwable ignored) {}
-            autoAodRxRegistered = false;
-        }
         if (Player.playing && Player.track != null && Player.onThisPhone()) {
             LocalMusic.PlaybackService.claimControl(getApplicationContext());
         }
@@ -894,10 +851,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     @Override protected void onDestroy() {
-        if (autoAodRxRegistered) {
-            try { unregisterReceiver(autoAodScreenOffRx); } catch (Throwable ignored) {}
-            autoAodRxRegistered = false;
-        }
         if (Player.activity == this) Player.activity = null;
         if (isFinishing() && !Player.playing) NpuAudio.release();
         // closing the app (Recents swipe / back) while Spotify plays in-app: the player keeps running in this process
@@ -982,10 +935,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (code == 42) AudioInfo.init(this, true);
     }
 
-    void openAod() {
-        if (aod != null) aod.open();
-    }
-
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         int code = event.getKeyCode();
         if (code == android.view.KeyEvent.KEYCODE_VOLUME_UP || code == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
@@ -1002,7 +951,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (aod != null && aod.isOpen()) { aod.close(); return; }
         if (GlassMenu.dismissAny(root)) return;
         // (an open queue sheet goes down first, a cover turned over to its album turns back first)
         if (np.isOpen() && np.backStep()) return;

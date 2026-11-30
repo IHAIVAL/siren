@@ -238,11 +238,6 @@
     <string name="accent_pink">핑크</string>
     <string name="accent_dynamic">시스템</string>
     <string name="accent_note">버튼, 탭 선택, 슬라이더, 웨이브 재생 바 등 앱의 주요 색상을 바꿔요.</string>
-    <string name="aod_title">전체화면 AOD</string>
-    <string name="aod_open">전체화면 AOD 열기</string>
-    <string name="aod_dim">AOD 저휘도 모드</string>
-    <string name="aod_hint">버튼 두 번 탭으로 조작 · 빈 화면 두 번 탭 또는 위로 스와이프하여 종료</string>
-    <string name="aod_note">펼쳐진 미디어 플레이어 배경이 그 자리에서 멈춘 채 차분하게 어두워지며, 번인 방지를 위해 UI 전체가 티 나지 않게 미세 이동해요. 전원 버튼·두 번 탭·위로 스와이프로 바로 종료돼요.</string>
     <string name="pl_create">새 플레이리스트</string>
     <string name="pl_edit">플레이리스트 편집</string>
     <string name="pl_name_hint">플레이리스트 이름</string>
@@ -341,7 +336,6 @@
     <string name="lyrics_namuwiki_note">나무위키: 기본은 꺼짐이에요. 켜면 그 곡의 문서(제목이 곡명이고 본문에 가수·작사/작곡이 있는 문서)만 써요. 다른 제공처에 가사가 없을 때 대신 보여주고, 같은 곡의 싱크 가사에는 나무위키의 한국어 번역을 입혀요. 나무위키를 가장 먼저 쓰려면 위의 \"가사 우선 제공처\"에서 고르세요.</string>
     <string name="bp_ready_direct">%1$s · USB 다이렉트 출력 가능</string>
     <string name="bp_active_direct">USB 다이렉트 · %1$s / %2$s</string>
-    <string name="aod_auto_bright">AOD 자동 밝기 사용</string>
     <string name="pl_cover_pick">커버 이미지 선택</string>
     <string name="pl_cover_change">커버 이미지 변경</string>
     <string name="pl_cover_hint">정사각형 JPEG로 자동 최적화해 Spotify에 업로드해요</string>
@@ -409,7 +403,6 @@
     <string name="bpa_proc_bp">USB 비트퍼펙트 바이패스</string>
     <string name="bpa_proc_direct">USB 다이렉트</string>
     <string name="bpa_proc_default">시스템 기본 출력</string>
-    <string name="aod_auto_screen_off">화면 끌 때 자체 AOD 자동 실행</string>
     <string name="bpa_categories">세부 설정</string>
     <string name="bpa_tuning_page">NPU 보정 프로파일 및 상세 튜닝</string>
     <string name="bpa_active_count">%1$d개 활성</string>

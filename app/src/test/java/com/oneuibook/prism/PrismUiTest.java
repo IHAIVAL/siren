@@ -639,12 +639,6 @@ public class PrismUiTest {
         captureAnim(a, "g_player_open", 32, 16);
         captureAnim(a, "g_player_wave", 36, 16);
         shot(a, "67_g_player_blue");
-        // Full-screen OLED AOD open & close via Back
-        a.openAod(); idle(500);
-        assertTrue("AOD overlay open", a.aod.isOpen());
-        shot(a, "73_aod_fullscreen");
-        a.onBackPressed(); idle(500);
-        assertTrue("AOD closed on back", !a.aod.isOpen());
         a.np.close();
         captureAnim(a, "g_player_close", 28, 16);
 
@@ -1013,7 +1007,7 @@ public class PrismUiTest {
         shot(wa, "86_wide_cover_16_10_g");
         try {
             // (round 2: the G phone player is full-bleed, shuffle left the screen: check what is on it)
-            for (String f : new String[]{"prev", "play", "next", "aodBtn", "star", "more"}) {
+            for (String f : new String[]{"prev", "play", "next", "star", "more"}) {
                 java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
                 bf.setAccessible(true);
                 View gb = (View) bf.get(wa.np);
@@ -1203,43 +1197,6 @@ public class PrismUiTest {
         assertTrue("HTML carries device name", builtHtml.contains("name: 'Siren (Galaxy Z Fold8)'"));
         assertTrue("HTML disables WebView MediaSession", builtHtml.contains("enableMediaSession: false"));
 
-        // (9) Full-Screen AOD: timestamps GONE, auto-brightness option works, double-tap button controls playback WITHOUT closing AOD!
-        a.openAod(); idle(500);
-        assertTrue("AOD open", a.aod.isOpen());
-        try {
-            java.lang.reflect.Field tlF = AodOverlay.class.getDeclaredField("timeL");
-            java.lang.reflect.Field trF = AodOverlay.class.getDeclaredField("timeR");
-            java.lang.reflect.Field pbF = AodOverlay.class.getDeclaredField("playBtn");
-            tlF.setAccessible(true); trF.setAccessible(true); pbF.setAccessible(true);
-            assertEquals("AOD timeL hidden", View.GONE, ((View) tlF.get(a.aod)).getVisibility());
-            assertEquals("AOD timeR hidden", View.GONE, ((View) trF.get(a.aod)).getVisibility());
-            View pBtn = (View) pbF.get(a.aod);
-            // Set local mock track so Player.toggle() flips Player.playing cleanly without network
-            Player.Track savedTr = Player.track;
-            Player.playing = true;
-            long tNow = android.os.SystemClock.uptimeMillis();
-            for (int tap = 0; tap < 2; tap++) {
-                long ts = tNow + tap * 120L;
-                android.view.MotionEvent dn = android.view.MotionEvent.obtain(ts, ts, android.view.MotionEvent.ACTION_DOWN, pBtn.getWidth() / 2f, pBtn.getHeight() / 2f, 0);
-                android.view.MotionEvent up = android.view.MotionEvent.obtain(ts, ts + 25, android.view.MotionEvent.ACTION_UP, pBtn.getWidth() / 2f, pBtn.getHeight() / 2f, 0);
-                pBtn.dispatchTouchEvent(dn);
-                pBtn.dispatchTouchEvent(up);
-                dn.recycle(); up.recycle();
-            }
-            idle(200);
-            assertTrue("Double-tapping AOD play button keeps AOD open", a.aod.isOpen());
-            assertTrue("Double-tapping AOD play button toggled playing state", !Player.playing);
-            Player.track = savedTr;
-            Player.playing = true;
-        } catch (Exception e) { throw new RuntimeException(e); }
-        // Auto-brightness check
-        MainActivity.prefs(app).edit().putBoolean("aod_auto_bright", true).commit();
-        a.aod.closeImmediate();
-        a.openAod(); idle(300);
-        assertEquals("AOD auto-brightness delegates to system (-1)", android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE, a.getWindow().getAttributes().screenBrightness, 0.01f);
-        MainActivity.prefs(app).edit().putBoolean("aod_auto_bright", false).commit();
-        a.aod.closeImmediate();
-
         // (10) All 24 released chipsets (13 existing + 10 newly added; Exynos 2700 unreleased) have official front drawable resources
         int withArt = 0;
         for (NpuAudio.ChipSpec cs : NpuAudio.SUPPORTED_CHIPS) {
@@ -1263,20 +1220,19 @@ public class PrismUiTest {
             for (int i = 0; i < 30; i++) { idle(50); Thread.sleep(15); }
             shot(gha, "87_home_g_style");
             gha.np.open(); idle(1000);
-            // Assert zero overlap between elapsed / audioBadge / remain and between chip / aodBtn in G-style!
+            // Assert zero overlap between elapsed / audioBadge / remain and the title row buttons in G-style!
             try {
                 java.lang.reflect.Field elF = NowPlaying.class.getDeclaredField("elapsed");
                 java.lang.reflect.Field rmF = NowPlaying.class.getDeclaredField("remain");
                 java.lang.reflect.Field abF = NowPlaying.class.getDeclaredField("audioBadge");
                 java.lang.reflect.Field chF = NowPlaying.class.getDeclaredField("chip");
-                java.lang.reflect.Field aoF = NowPlaying.class.getDeclaredField("aodBtn");
-                elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true); aoF.setAccessible(true);
-                View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np), aoV = (View) aoF.get(gha.np);
-                // (round 2: the G phone player is full-bleed, the badge sits by the page dots, AOD on the title row)
+                elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true);
+                View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np);
+                // (round 2: the G phone player is full-bleed, the badge sits by the page dots)
                 java.lang.reflect.Field stF = NowPlaying.class.getDeclaredField("star"), moF = NowPlaying.class.getDeclaredField("more");
                 stF.setAccessible(true); moF.setAccessible(true);
-                View[] vs = {abV, elV, rmV, chV, aoV, (View) stF.get(gha.np), (View) moF.get(gha.np)};
-                String[] ns = {"audioBadge", "elapsed", "remain", "chip", "aodBtn", "star", "more"};
+                View[] vs = {abV, elV, rmV, chV, (View) stF.get(gha.np), (View) moF.get(gha.np)};
+                String[] ns = {"audioBadge", "elapsed", "remain", "chip", "star", "more"};
                 for (int i = 0; i < vs.length; i++) {
                     if (i == 0 && !vs[0].isShown()) continue;   // (no badge for this song)
                     assertTrue("G-style " + ns[i] + " shown", vs[i].isShown());
@@ -1581,13 +1537,6 @@ public class PrismUiTest {
                 titleRight <= starV.getLeft() - Ui.dpf(6));
         assertTrue("artist visual right (" + artistRight + ") must stay clear of star left (" + starV.getLeft() + ")",
                 artistRight <= starV.getLeft() - Ui.dpf(6));
-        // (round 2, G style: AOD is the leftmost button of the row)
-        java.lang.reflect.Field aodF = NowPlaying.class.getDeclaredField("aodBtn");
-        aodF.setAccessible(true);
-        View aodV = (View) aodF.get(a.np);
-        assertTrue("AOD shown on the row", aodV.isShown());
-        assertTrue("title visual right (" + titleRight + ") must stay clear of AOD left (" + aodV.getLeft() + ")", titleRight <= aodV.getLeft() - Ui.dpf(6));
-        assertTrue("artist visual right (" + artistRight + ") must stay clear of AOD left (" + aodV.getLeft() + ")", artistRight <= aodV.getLeft() - Ui.dpf(6));
         shot(a, "99a_lyrics_long_title_no_overlap");
         a.np.close();
         idle(700);

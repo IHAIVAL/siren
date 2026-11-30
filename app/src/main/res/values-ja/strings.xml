@@ -238,11 +238,6 @@
     <string name="accent_pink">ピンク</string>
     <string name="accent_dynamic">システム</string>
     <string name="accent_note">タブ選択、ボタン、スライダー、ウェーブ再生バーなどアプリ全体のメインカラーを変更します。</string>
-    <string name="aod_title">フルスクリーン AOD</string>
-    <string name="aod_open">フルスクリーン AOD を開く</string>
-    <string name="aod_dim">AOD で画面を暗くする</string>
-    <string name="aod_hint">ボタンをダブルタップして操作 · 背景ダブルタップまたは上スワイプで終了</string>
-    <string name="aod_note">展開したプレーヤーの背景をそのまま静止させて落ち着いて暗くし、焼き付き防止のため UI 全体を少しずつ動かします。電源ボタン・ダブルタップ・上スワイプで終了します。</string>
     <string name="pl_create">新しいプレイリスト</string>
     <string name="pl_edit">プレイリストを編集</string>
     <string name="pl_name_hint">プレイリスト名</string>
@@ -341,7 +336,6 @@
     <string name="lyrics_namuwiki_note">ナムウィキ：初期設定はオフです。オンにすると、その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするには上の「優先する歌詞ソース」で選んでください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>
     <string name="bp_active_direct">USB ダイレクト · %1$s / %2$s</string>
-    <string name="aod_auto_bright">AOD 自動明るさ調整</string>
     <string name="pl_cover_pick">カバー画像を選択</string>
     <string name="pl_cover_change">カバー画像を変更</string>
     <string name="pl_cover_hint">正方形 JPEG に自動最適化して Spotify にアップロードします</string>
@@ -409,7 +403,6 @@
     <string name="bpa_proc_bp">USB ビットパーフェクト バイパス</string>
     <string name="bpa_proc_direct">USB ダイレクト</string>
     <string name="bpa_proc_default">システム標準出力</string>
-    <string name="aod_auto_screen_off">画面オフ時に独自AODを自動起動</string>
     <string name="bpa_categories">詳細設定</string>
     <string name="bpa_tuning_page">NPU プロファイルと詳細チューニング</string>
     <string name="bpa_active_count">%1$d件有効</string>

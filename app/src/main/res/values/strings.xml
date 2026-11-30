@@ -238,11 +238,6 @@
     <string name="accent_pink">Pink</string>
     <string name="accent_dynamic">System</string>
     <string name="accent_note">Changes the primary color used across tabs, buttons, sliders, and the wave seek bar.</string>
-    <string name="aod_title">Full-screen AOD</string>
-    <string name="aod_open">Open full-screen AOD</string>
-    <string name="aod_dim">Dim screen in AOD</string>
-    <string name="aod_hint">Double-tap buttons to control · Double-tap background or swipe up to exit</string>
-    <string name="aod_note">Freezes and gently dims the expanded player backdrop in place while subtly shifting the UI to prevent burn-in. Press power, double-tap, or swipe up to exit.</string>
     <string name="pl_create">New playlist</string>
     <string name="pl_edit">Edit playlist</string>
     <string name="pl_name_hint">Playlist name</string>
@@ -341,7 +336,6 @@
     <string name="lyrics_namuwiki_note">Namuwiki: off by default. When on, it is used only for the song\'s own article (title = the song, artist and credits on the page); it fills in when no other provider has lyrics, and adds its Korean translation to synced lyrics of the same song. Choose it as the provider asked first to make it win.</string>
     <string name="bp_ready_direct">%1$s · USB Direct ready</string>
     <string name="bp_active_direct">USB Direct · %1$s / %2$s</string>
-    <string name="aod_auto_bright">Auto brightness in AOD</string>
     <string name="pl_cover_pick">Choose cover image</string>
     <string name="pl_cover_change">Change cover image</string>
     <string name="pl_cover_hint">Square JPEG uploaded to Spotify (auto-resized under 256 KB)</string>
@@ -409,7 +403,6 @@
     <string name="bpa_proc_bp">USB Bit-Perfect Bypass</string>
     <string name="bpa_proc_direct">USB Direct</string>
     <string name="bpa_proc_default">System audio output</string>
-    <string name="aod_auto_screen_off">Auto-launch Siren AOD on screen off</string>
     <string name="bpa_categories">Advanced settings</string>
     <string name="bpa_tuning_page">NPU profiles &amp; detailed tuning</string>
     <string name="bpa_active_count">%1$d active</string>

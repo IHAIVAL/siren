@@ -3,7 +3,7 @@ package com.oneuibook.prism
 /**
  * The one place that decides which layout a window gets (docs/PLAN.md M3 step 3). Sizes are window pixels;
  * dp thresholds use [Ui.density]. Per-screen placement details (artist two-pane, card columns, the device
- * name in the player, AodOverlay) stay where they are.
+ * name in the player) stay where they are.
  */
 object ScreenClass {
     /** Minimum window size in dp for the tablet (PC-style) UI and the two-pane player. */

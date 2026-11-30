@@ -746,13 +746,6 @@ final class Settings {
             reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             content.addView(fx, Widgets.MW);
-            Widgets.Group aodG = new Widgets.Group(m, m.getString(R.string.aod_title));
-            aodG.row(Icons.AOD, Ui.ACCENT, m.getString(R.string.aod_open), null, true, v -> m.openAod());
-            toggleRow(aodG, Icons.AOD, m.getString(R.string.aod_auto_screen_off), AodOverlay.PREF_AUTO_SCREEN_OFF, false, m::syncAutoAodReceiver);
-            toggleRow(aodG, Icons.APPEARANCE, m.getString(R.string.aod_auto_bright), "aod_auto_bright", false, null);
-            toggleRow(aodG, Icons.APPEARANCE, m.getString(R.string.aod_dim), "aod_dim", true, null);
-            content.addView(aodG, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.aod_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.devices_note)));
             Widgets.Group bp = new Widgets.Group(m, m.getString(R.string.bp_group));
             View bpRow = toggleRow(bp, Icons.DEVICE, m.getString(R.string.bp_title), BitPerfect.PREF, false, () -> {
