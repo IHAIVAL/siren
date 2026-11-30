@@ -188,6 +188,15 @@
 | 새 테스트 `tabletTwoColumnsOnItsSideAndNoSplitUpright` | 추가 | 7.1, 7.2 |
 | 새 테스트 `backgroundCandidatePictures` | 추가(후보 그림 30장, 8.2 명암비 검사) | 8 |
 | `backgroundCandidatePictures` → `backgroundPictures` | 이름 바꿈. 후보 대신 고른 A만 찍고(13장, MASTER 1장 포함) 8.2 명암비 검사는 그대로 | 8 |
+| PC 실행 뒤 고친 넘김 테스트 5곳(`swipeCoverChangesTheSong`, `dragBesideTheSidePanelStaysThePages`, `sidePanelUsesTheNewLayout`, `slowPartWay`, 대기열 시트 넘김) | 곡이 바뀌는지 확인, 재생 길이를 주는 `ShadowMediaPlayer` 설정 추가. 대기열 "넘김 없음"은 시트 머리에서 끌기 | 4.4 |
+| `currentLyricLineIsCurrentWhenSwipingBack` | 넘김 대신 뒤로 가기로 가사 닫기 | 4.4 |
+| 카드 테스트, 미니 바 다음·재생 탭 좌표 | 기기 음악이면 ♡ 건너뜀, 전체 화면 단추가 있으면 40dp 왼쪽 | 6.1, 6.5 |
+| `flippedAlbumEndsAboveTheLyricLine`, `coverFlipsToTheAlbum` | 가사 줄 위치를 뷰 윗변 대신 `nowLineTapTop`(줄의 탭 영역)으로, 가사 줄 탭은 그 안에서 | 10.3(가사 줄 3줄 높이) |
+| 3단계 배경 단언(`infoStage…`) | 단색 대신 오른쪽 절반 명암비, 가장자리는 배경과 비교. 짧은 창에서 카드가 표지 아래를 덮으면 그 위에서 확인 | 8.2 A, 6.5 |
+| `tabletBottomRowHoldsTabsSearchAndMusicBar`, `gPhoneHasTheNewLayoutAndGLook`, `bottomStripShowsWhereItPlaysFrom` | 707 패널 옆은 폰 탭 막대. 하단 바는 `queueBtn` 있고 `lyricsBtn` 없음 | 6.2, 4.6 |
+| `splitBandAndRatioBesideThePages` | 두 번째 끌기 거리를 옮겨진 패널 위치에서 계산(테스트 버그) | 6.3 |
+| 테스트 도우미 `noLyrics` | 앞 테스트가 캐시에 넣은 가사도 지움(정적 캐시가 테스트 사이에 남음) | 3.4 |
+| 실패 메시지 진단 추가 4곳(가사 없음, 반사 매끄러움, 띠, 뒤집기) | 단언은 그대로, 메시지만 | — |
 
 ## M3 작업 현황 (2026-11-29~)
 

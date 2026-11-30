@@ -687,7 +687,7 @@ public class ScreenChangeTest {
 
                         // drag to 40% and 60%: only the band follows, both sides are laid out once on release
                         for (float want : new float[]{0.4f, 0.6f}) {
-                            float now = (W - pl) / (float) (W - band);
+                            float now = (W - playerLeft(a)) / (float) (W - band);
                             Page page = a.currentPage();
                             int pageW = page.getWidth();
                             dragSplit(h, (now - want) * (W - band) + Ui.dpf(7) * Math.signum(now - want));
@@ -2611,11 +2611,13 @@ public class ScreenChangeTest {
             name.performClick(); idle(900);
             assertEquals("and hides it again", 0, panel(a));
 
-            View lyricsBtn = (View) field(a.np, "lyricsBtn");
-            lyricsBtn.performClick(); idle(900);
-            assertEquals("lyrics button", 1, panel(a));
-            assertTrue("lyrics button highlighted in the strip", capsuleOn(a, 0));
-            lyricsBtn.performClick(); idle(900);
+            // (U1 4.6: the strip's queue button in place of its lyrics button)
+            View queueBtn = (View) field(a.np, "queueBtn");
+            queueBtn.performClick(); settle();
+            assertEquals("queue button", 2, panel(a));
+            assertTrue("the queue, not the song info", !(boolean) field(a.np, "sheetInfo"));
+            assertTrue("queue button highlighted in the strip", capsuleOn(a, 3));
+            a.onBackPressed(); settle();
             assertEquals(0, panel(a));
 
             ((View) field(a.np, "addBtn")).performClick(); idle(600);
@@ -2963,7 +2965,11 @@ public class ScreenChangeTest {
         Field mf = Lyrics.class.getDeclaredField("MISSING");
         mf.setAccessible(true);
         java.util.Map<String, Long> missing = (java.util.Map<String, Long>) mf.get(null);
-        synchronized (Lyrics.class) { missing.put(trackId, System.currentTimeMillis()); }
+        Field cf = Lyrics.class.getDeclaredField("CACHE");
+        cf.setAccessible(true);
+        java.util.Map<String, Lyrics.Result> cache = (java.util.Map<String, Lyrics.Result>) cf.get(null);
+        // (the cache outlives a test: a song an earlier test gave lyrics to has none here)
+        synchronized (cache) { cache.remove(trackId); missing.put(trackId, System.currentTimeMillis()); }
     }
 
     static Lyrics.Result lyricsOf(boolean synced, String... lines) {
@@ -3274,10 +3280,16 @@ public class ScreenChangeTest {
                             near(px, want, (int) pr[1]));
                 }
                 // only the right edge fades: the left, top and bottom edges are the cover as it is
-                int[][] edges = {{1, cy}, {W / 4, (int) art.top + 1}, {W / 4, (int) Math.ceil(art.bottom) - 2}};
+                // (U1 6.5: in a short window the card with the controls lies over the cover's bottom: the edge just above it)
+                View card = (View) field(a.np, "infoCard");
+                android.graphics.RectF cardBox = boxOf(card);
+                int bottomY = (int) Math.ceil(art.bottom) - 2;
+                if (card.isShown() && cardBox.contains(W / 4f, bottomY)) bottomY = (int) cardBox.top - 2;
+                int[][] edges = {{1, cy}, {W / 4, (int) art.top + 1}, {W / 4, bottomY}};
                 for (int[] e : edges) {
                     int px = f1.getPixel(e[0], e[1]);
-                    assertTrue(n + ": not faded at " + e[0] + "," + e[1] + " (" + Integer.toHexString(px) + ")", near(px, 0xFF1D4ED8, 16));
+                    assertTrue(n + ": not faded at " + e[0] + "," + e[1] + " (" + Integer.toHexString(px) + ", cover " + art + ", card "
+                            + (card.isShown() ? cardBox.toString() : "hidden") + ")", near(px, 0xFF1D4ED8, 16));
                 }
                 // (round 2, user item D) under the cover its reflection: the cover's blue bottom, mirrored, 24dp down
                 int refl = f1.getPixel(W / 4, (int) art.bottom + Ui.dp(24));
@@ -4130,7 +4142,9 @@ public class ScreenChangeTest {
                 }
                 assertNotNull(n + ": the live lyric line", nowLineText(a));
                 assertTrue(n + ": the live lyric line shown", shown(a, "nowLine"));
-                for (String g : new String[]{"shuffleBtn", "repeatBtn", "queueBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
+                // (U1 4.6: the strip has the queue button; the lyrics come from the live line)
+                for (String g : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
+                assertTrue(n + ": the queue button in the strip", shown(a, "queueBtn"));
                 assertEquals(n + ": the reflection built once", 1, (int) field(a.np, "reflBuilds"));
                 shot(a, "round2_g_phone_" + n);
             } finally {
@@ -4661,7 +4675,13 @@ public class ScreenChangeTest {
                 assertTrue(n + ": and ends above the live lyric line (" + flip.bottom + " vs " + lineTop + ")",
                         flip.bottom <= Math.max(lineTop, slot.bottom) + 0.5f && flip.width() == W);
                 android.animation.ValueAnimator anim = (android.animation.ValueAnimator) field(a.np, "flipAnim");
-                assertTrue(n + ": a long press there turns the cover", anim != null && anim.isRunning());
+                java.lang.reflect.Method hit = NowPlaying.class.getDeclaredMethod("flipHit", float.class, float.class);
+                hit.setAccessible(true);
+                assertTrue(n + ": a long press there turns the cover (at y " + ty + ", in the region " + hit.invoke(a.np, pl + W / 2f, ty)
+                                + ", flipTo " + field(a.np, "flipTo") + ", flipK " + flipK(a) + ", mode " + field(a.np, "mode")
+                                + ", panel " + panel(a) + ", swipeX " + field(a.np, "swipeX") + ", dragging " + field(a.np, "dragging")
+                                + ", paging " + field(a.np, "paging") + ", openP " + field(a.np, "openP") + ")",
+                        anim != null && anim.isRunning());
                 // half way: the front still turning away (the back not shown yet), then the back turning in
                 anim.pause();
                 anim.setCurrentFraction(0.25f);
@@ -5963,8 +5983,14 @@ public class ScreenChangeTest {
                 drawFrame(a);
                 int pl = playerLeft(a);
                 assertTrue(n + ": the music bar hides (the player is open)", d.miniHidden);
-                assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
-                        d.circle.right <= pl - Ui.dpf(16) + 1 && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                if (a.tabletUi()) {
+                    assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
+                            d.circle.right <= pl - Ui.dpf(16) + 1 && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                } else {
+                    // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, no search circle)
+                    assertTrue(n + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + pl + ")",
+                            !d.tablet && d.circle.isEmpty() && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right <= pl - Ui.dpf(SplitRatio.BAND_DP) + 1);
+                }
                 assertTrue(n + ": still at the bottom", d.pill.top > H * 0.8f && Math.abs(d.pill.bottom - dockBottomY(a)) <= 1f);
                 if (n.equals("707")) shot(a, "round2_bottom_bar_side_707");
                 a.np.close(); idle(1200);
@@ -6724,7 +6750,8 @@ public class ScreenChangeTest {
             drawFrame(a);
             shot(a, "round2_fix_flip_short_cover");
             // the line keeps its own tap: the lyrics
-            touch(a, pl + line.getLeft() + line.getWidth() / 2f, line.getTop() + line.getHeight() / 2f);
+            // (within the line's place: the view above it is the cover's)
+            touch(a, pl + line.getLeft() + line.getWidth() / 2f, (lineTop + line.getBottom()) / 2f);
             idle(900);
             assertEquals("the lyric line opens the lyrics", 1, panel(a));
         } finally {

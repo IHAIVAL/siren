@@ -814,8 +814,11 @@ final class NowPlaying extends FrameLayout {
         small.recycle();
         px = Blur.flipped(px, w, h);
         float rMax = Math.max(4f, w / 5f);
+        // (the blur is full where the fade into the backdrop is half done: the part one sees blurs all the way, rather
+        // than fading out while still nearly sharp)
+        float reach = blurReach(hold);
         float[] fr = new float[h];
-        for (int y = 0; y < h; y++) fr[y] = rMax * curve((y + 0.5f) / h);
+        for (int y = 0; y < h; y++) fr[y] = rMax * curve((y + 0.5f) / h / reach);
         int[] out = Blur.progressive(px, w, h, fr);
         Blur.dither(out, w);
         // with gutters the mirror melts into the backdrop beside it at its sides
@@ -838,9 +841,9 @@ final class NowPlaying extends FrameLayout {
         refl.setPixels(out, 0, w, 0, 0, w, h);
         m.refl = refl;
         // near: the first rows at the resolution the cover is drawn, from sharp at its edge, over the far part until the
-        // far part's blur is past its own coarser pixels (a radius of about 1.2 of them), fading into it
-        int nRows = Math.max(1, Math.min(rows, Math.round(rows * nearShare(rMax))));
-        m.seam = nearStrip(src, x0, y0 + ch - Math.min(rows, nRows * 2), cw, Math.min(rows, nRows * 2), nRows, rows, true, slotW, feather, rMax / w);
+        // far part's blur is past its own coarser pixels (a radius of NEAR_RADIUS of them), fading into it
+        int nRows = Math.max(1, Math.min(rows, Math.round(rows * reach * nearShare(rMax))));
+        m.seam = nearStrip(src, x0, y0 + ch - Math.min(rows, nRows * 2), cw, Math.min(rows, nRows * 2), nRows, rows, true, slotW, feather, rMax / w, reach);
         m.seamShare = nRows / (float) ch;
         // upward: the cover's top rows over the wash, sharp next to the cover and deep by the wash, the same way
         int bandRows = Math.min(ch, Math.round(bandH / slotH * ch));
@@ -883,9 +886,9 @@ final class NowPlaying extends FrameLayout {
             Bitmap top = Bitmap.createBitmap(w, tRows, Bitmap.Config.ARGB_8888);
             top.setPixels(tp, 0, w, 0, 0, w, tRows);
             m.top = top;
-            // (as below: full resolution until the band's blur passes 1.2 of its own pixels)
+            // (as below: full resolution until the band's blur passes NEAR_RADIUS of its own pixels)
             int tsRows = Math.max(1, Math.min(bandRows, Math.round(bandRows * nearShare(rTop))));
-            m.topSeam = nearStrip(src, x0, y0, cw, Math.min(bandRows, tsRows * 2), tsRows, bandRows, false, slotW, feather, rTop / w);
+            m.topSeam = nearStrip(src, x0, y0, cw, Math.min(bandRows, tsRows * 2), tsRows, bandRows, false, slotW, feather, rTop / w, 1f);
             m.topSeamShare = tsRows / (float) ch;
         } else if (washAlways && washH >= 1f) {
             int[] row = washRow(src, x0, y0, cw, ch, w);
@@ -929,15 +932,21 @@ final class NowPlaying extends FrameLayout {
     static final float MIRROR_CURVE = 2f;
     static float curve(float t) { return (float) Math.pow(Ui.clamp(t, 0f, 1f), MIRROR_CURVE); }
 
+    /** Share of the mirror's length where its blur is full: half way through its fade (which starts at {@code hold}). */
+    static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.5f, 0.1f, 1f); }
+
     /** Brightness of the mirror at {@code t} (share of its length): 1 at the cover's edge, 10% darker at its end. */
     static float mirrorDim(float t) { return 1f - 0.1f * Ui.clamp(t, 0f, 1f); }
 
     /**
      * Share of the mirror's length drawn at full resolution: until the far part's blur ({@code rMax} at its end, in its
-     * own pixels) reaches 1.2 of its pixels; at least 4%.
+     * own pixels) reaches {@link #NEAR_RADIUS}; at least 4%.
      */
+    /** The far part's blur radius (its own pixels) where the near part hands over to it: well past its coarser pixels. */
+    static final float NEAR_RADIUS = 2f;
+
     static float nearShare(float rMax) {
-        return Ui.clamp((float) Math.pow(1.2f / Math.max(1.2f, rMax), 1f / MIRROR_CURVE), 0.04f, 1f);
+        return Ui.clamp((float) Math.pow(NEAR_RADIUS / Math.max(NEAR_RADIUS, rMax), 1f / MIRROR_CURVE), 0.04f, 1f);
     }
 
     /**
@@ -948,7 +957,7 @@ final class NowPlaying extends FrameLayout {
      * kept for {@code keepRows} (the rest is margin for the blur), fading out over its second half into the far part.
      */
     private static Bitmap nearStrip(Bitmap src, int x0, int y, int cw, int srcRows, int keepRows, int wholeRows, boolean below,
-                                    float drawW, boolean feather, float rShare) {
+                                    float drawW, boolean feather, float rShare, float reach) {
         Bitmap b = Blur.downscale(src, new android.graphics.Rect(x0, y, x0 + cw, y + Math.max(1, srcRows)), Math.max(1, Math.min(cw, Math.round(drawW))));
         int sw = b.getWidth(), sh = b.getHeight();
         int[] sp = new int[sw * sh];
@@ -958,7 +967,7 @@ final class NowPlaying extends FrameLayout {
         if (below) sp = Blur.flipped(sp, sw, sh);
         float rowsPerPx = srcRows / (float) sh, rEnd = rShare * sw;
         float[] r = new float[sh];
-        for (int j = 0; j < sh; j++) r[j] = rEnd * curve((j + 0.5f) * rowsPerPx / wholeRows);
+        for (int j = 0; j < sh; j++) r[j] = rEnd * curve((j + 0.5f) * rowsPerPx / wholeRows / reach);
         sp = Blur.progressive(sp, sw, sh, r);
         Blur.dither(sp, sw);
         int kh = Math.max(1, Math.min(sh, Math.round(keepRows / rowsPerPx)));
@@ -1941,6 +1950,9 @@ final class NowPlaying extends FrameLayout {
             // round backgrounds behind them)
             int ps = Ui.dp(Ui.cover() ? 64 : 68);
             int ns = Ui.dp(Ui.cover() ? 52 : 56);
+            // (a narrow side panel: prev / next a little smaller, down to 48dp, so they keep 8dp beside like / more and
+            // beside play; see layoutBleed)
+            ns = Math.max(Ui.dp(48), Math.min(ns, W / 2 - side - Ui.dp(48 + 16) - ps / 2));
             exact(prev, ns, ns);
             exact(next, ns, ns);
             exact(play, ps, ps);
