@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * Tablet sidebar: app name + close button, a search field, the four tabs as a list
  * with the current one highlighted, and a collapsible "Library" section that jumps straight into the library's lists.
- * While it is open the content moves to its right and the floating tab pill at the top steps aside.
+ * While it is open the content moves to its right, and the bottom row's tab pill and search circle step aside for the music bar.
  */
 final class Sidebar extends FrameLayout {
     private final MainActivity m;

@@ -459,7 +459,8 @@ public class ScreenChangeTest {
                     assertTrue(n + ": page beside the sidebar", leftEdgeInWindow(list) >= sideW);
                 } else {
                     assertTrue(n + ": sidebar parked (too little room)", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
-                    assertTrue(n + ": tabs moved down beside the panel", !a.dock.tabsInTopRow());
+                    // (round 2, user item E: the tabs are in the bottom row, which fits the area beside the panel)
+                    assertBottomRowBesidePanel(n, a);
                 }
                 // the page beside the panel takes touches and scrolls
                 int before = list.scroll.getScrollY();
@@ -527,7 +528,10 @@ public class ScreenChangeTest {
                 assertNoPlayerInset(n + " closed", a);
                 assertBuiltForPageWidth(n + " closed", list);
                 assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-                assertTrue(n + ": tabs in the top row again", a.dock.tabsInTopRow());
+                // (round 2, user item E: the bottom row, with the music bar again)
+                drawFrame(a);
+                assertTrue(n + ": bottom row with the music bar shown again (" + a.dock.mini + ")", !a.dock.miniHidden
+                        && a.dock.mini.width() > Ui.dpf(200) && Math.abs(a.dock.mini.centerY() - a.dock.pill.centerY()) <= Ui.dpf(1));
             } finally {
                 a.closeSidebar(); idle(500);
                 c.pause().stop().destroy();
@@ -1127,7 +1131,8 @@ public class ScreenChangeTest {
 
     /**
      * A window size change, or the "side panel" button, while the player is closing must not give the pages and header the
-     * side panel's inset back: once closed there is no inset, and the tabs are back in the top row.
+     * side panel's inset back: once closed there is no inset, and the bottom row has its tabs and the music bar again
+     * (round 2, user item E: the tablet's tabs are in the bottom row).
      */
     @Test public void closingPlayerKeepsNoInset() throws Exception {
         ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
@@ -1141,7 +1146,7 @@ public class ScreenChangeTest {
             assertTrue("rotated: tablet UI", a.tabletUi());
             assertTrue("rotated: closed", a.np.getVisibility() != View.VISIBLE);
             assertNoPlayerInset("rotated while closing", a);
-            assertTrue("rotated while closing: tabs in the top row", a.dock.tabsInTopRow());
+            assertTabsBelowWithMusicBar("rotated while closing", a);
 
             // "side panel" tapped while the full-window player closes
             a.onMini(); idle(1000);
@@ -1152,7 +1157,7 @@ public class ScreenChangeTest {
             idle(1200);
             assertTrue("closed", a.np.getVisibility() != View.VISIBLE);
             assertNoPlayerInset("side panel button while closing", a);
-            assertTrue("side panel button while closing: tabs in the top row", a.dock.tabsInTopRow());
+            assertTabsBelowWithMusicBar("side panel button while closing", a);
 
             // a side panel folded into the phone player, closed, unfolded while it closes
             resize(c, UNFOLDED_SIZE);
@@ -1163,10 +1168,30 @@ public class ScreenChangeTest {
             resize(c, UNFOLDED_SIZE, a.np::close);
             assertTrue("unfolded: closed", a.np.getVisibility() != View.VISIBLE);
             assertNoPlayerInset("unfolded while closing", a);
-            assertTrue("unfolded while closing: tabs in the top row", a.dock.tabsInTopRow());
+            assertTabsBelowWithMusicBar("unfolded while closing", a);
         } finally {
             c.pause().stop().destroy();
         }
+    }
+
+    /**
+     * Round 2, user item E: the tablet's bottom row (tabs, search) is in the area beside the player's side panel, at the
+     * bottom, and the music bar is hidden (the player is open).
+     */
+    private static void assertBottomRowBesidePanel(String where, MainActivity a) throws Exception {
+        drawFrame(a);
+        Dock d = a.dock;
+        assertEquals(where + ": the row at the bottom", dockBottomY(a), d.pill.bottom, 1f);
+        assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
+                d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
+        assertTrue(where + ": the music bar hidden", d.miniHidden);
+    }
+
+    /** Round 2, user item E: the tablet's tabs in the bottom row, with the music bar shown. */
+    private static void assertTabsBelowWithMusicBar(String where, MainActivity a) throws Exception {
+        drawFrame(a);
+        assertTrue(where + ": tabs in the bottom row (from y=" + a.dock.pill.top + ")", a.dock.pill.top > a.root.getHeight() * 0.8f);
+        assertTrue(where + ": the music bar shown", (float) dockField(a, "miniShow") > 0.5f && !a.dock.miniHidden);
     }
 
     /** Rightmost pixel of the header's small title, in window coordinates (the header drawn with and without it). */
@@ -1192,11 +1217,11 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Tablet window with the player as the side panel and the tabs still in the top row: the dock pushes the tab pill to
-     * the left beside the panel. The header's small title (here a long album name on a sub-page) ends before it, or is
-     * left out where there is no room for it.
+     * Tablet window with and without the player as the side panel (round 2, user item E: the tabs are in the dock's bottom
+     * row): the header's row holds no tab pill, and its small title (here a long album name on a sub-page) is drawn whole,
+     * ending before the header's own pill.
      */
-    @Test public void headerTitleStaysLeftOfTheTabsBesideTheSidePanel() throws Exception {
+    @Test public void headerTitleStaysLeftOfTheHeaderPill() throws Exception {
         ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
         MainActivity a = c.get();
         try {
@@ -1208,15 +1233,23 @@ public class ScreenChangeTest {
             for (boolean panel : new boolean[]{false, true}) {
                 String n = panel ? "beside the side panel" : "no panel";
                 if (panel) { a.onMini(); idle(1000); assertTrue(n + ": side panel", a.np.isOpen() && a.np.isSide()); }
-                assertTrue(n + ": tabs in the top row", a.dock.tabsInTopRow());
+                drawFrame(a);
+                assertTrue(n + ": no tabs in the header's row (tab pill from y=" + a.dock.pill.top + ")", a.dock.pill.top > a.header.getBottom());
                 list.scroll.scrollTo(0, Ui.dp(400)); idle(600);
                 drawFrame(a); idle(300);
                 assertTrue(n + ": small title shown (" + a.header.titleAlpha + ")", a.header.titleAlpha > 0.9f);
                 int right = headerTitleRight(a);
-                // (with the panel the pill leaves less room than the back button takes: then no title is drawn at all)
-                if (!panel) assertTrue(n + ": title drawn", right > 0);
+                assertTrue(n + ": title drawn", right > 0);
                 drawFrame(a);
-                assertTrue(n + ": title (up to x=" + right + ") left of the tab pill (from x=" + a.dock.pill.left + ")", right < a.dock.pill.left);
+                // (this page's header has no pill: then the title ends 16dp before the edge)
+                float pillLeft = leftEdgeInWindow(a.header) + (a.header.pill.isEmpty() ? a.header.getWidth() - Ui.dpf(16) : a.header.pill.left);
+                assertTrue(n + ": title (up to x=" + right + ") left of the header's pill (from x=" + pillLeft + ")", right < pillLeft);
+                // not cut off: as wide as the whole name at the tablet's 18sp
+                android.text.TextPaint tp = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(Ui.bold);
+                tp.setTextSize(Ui.sp(18));
+                float titleX = leftEdgeInWindow(a.header) + a.header.backRect.right + Ui.dpf(6);
+                assertEquals(n + ": the whole title, not cut off", tp.measureText(ALBUM), right - titleX, Ui.dpf(4));
                 shot(a, "fix_header_title_tabs_" + (panel ? "side" : "full"));
             }
         } finally {
@@ -1225,9 +1258,9 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Side panel on the unfolded Fold6: the tab pill moves down beside it and draws no sidebar button. A tap on the pill's
-     * left end (where that button sits in the top row) is a tap on the tabs, not on a hidden sidebar button that would
-     * close the player and open the sidebar.
+     * Side panel on the unfolded Fold6: the bottom row fits the area beside it and its tab pill draws no sidebar button
+     * (there is no room for the sidebar there). A tap on the pill's left end (where that button sits without the panel) is a
+     * tap on the tabs, not on a hidden sidebar button that would close the player and open the sidebar.
      */
     @Test public void bottomRowTabsHaveNoHiddenSidebarButton() throws Exception {
         ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
@@ -1236,8 +1269,9 @@ public class ScreenChangeTest {
             playFirstSong(a);
             a.onMini(); idle(1000);
             assertTrue("side panel", a.np.isOpen() && a.np.isSide());
-            assertTrue("tabs moved down beside the panel", !a.dock.tabsInTopRow());
             drawFrame(a);
+            // (round 2, user item E: the tabs are always in the bottom row; here it fits the area beside the panel)
+            assertBottomRowBesidePanel("707", a);
             tap(a.dock, a.dock.pill.left + Ui.dpf(3), a.dock.pill.centerY());
             assertTrue("player still open as the side panel", a.np.isOpen() && a.np.isSide());
             assertTrue("no sidebar opened", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
@@ -4895,6 +4929,198 @@ public class ScreenChangeTest {
         } finally {
             Ui.statusInset = st; Ui.navInset = nav;
             MainActivity.prefs(a).edit().remove("reflection").remove("refl_top").remove("refl_bottom").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    // ---------------------------------------------------------------- round 2, part E
+
+    static Object dockField(MainActivity a, String name) throws Exception {
+        Field f = Dock.class.getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(a.dock);
+    }
+
+    /** Where the dock's bottom row ends: above the gesture bar and the "raise" setting, or above the keyboard. */
+    static float dockBottomY(MainActivity a) throws Exception {
+        java.lang.reflect.Method m = Dock.class.getDeclaredMethod("bottomY");
+        m.setAccessible(true);
+        return (float) m.invoke(a.dock);
+    }
+
+    /** The header made as tall as the status bar {@link #bars} set needs (as the window insets do on a device). */
+    static void fitHeaderToBars(MainActivity a) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("fitHeader");
+        m.setAccessible(true);
+        m.invoke(a);
+        idle(300);
+    }
+
+    /** The whole window drawn into a bitmap. */
+    static android.graphics.Bitmap windowFrame(MainActivity a) {
+        View d = a.getWindow().getDecorView();
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(d.getWidth(), d.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        d.draw(new android.graphics.Canvas(b));
+        return b;
+    }
+
+    /** Where the search field is drawn in the dock (it is laid out once and moved to its host while drawing). */
+    static android.graphics.RectF fieldBox(Dock d) {
+        float l = d.field.getLeft() + d.field.getTranslationX(), t = d.field.getTop() + d.field.getTranslationY();
+        return new android.graphics.RectF(l, t, l + d.field.getWidth(), t + d.field.getHeight());
+    }
+
+    /**
+     * Round 2, user item E: on tablet-sized windows (the unfolded Fold6, the Tab S10+ in landscape, a small 800x600 tablet)
+     * one row at the bottom holds the tab pill (sidebar button and the four tabs), the search circle and the music bar
+     * (cover, title, artist, play / pause, next and a hairline of progress), like the reference; the header's row keeps only
+     * the title and its own pill. Every part works: a tab, the sidebar button, search (the field in the row, rising with the
+     * keyboard), the music bar's tap, play / pause and next. Beside the player's side panel the row fits the area left and
+     * the music bar hides (the player is open); it comes back when the panel closes. The phone's dock is unchanged.
+     */
+    @Test public void tabletBottomRowHoldsTabsSearchAndMusicBar() throws Exception {
+        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}, {"w800dp-h600dp-xhdpi", "800x600"}}) {
+            ActivityController<MainActivity> c = launch(size[0]);
+            MainActivity a = c.get();
+            String n = size[1];
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                // (no media player left over from an earlier test; the album queued directly: Robolectric cannot open songs)
+                if (LocalMusic.mp != null) { try { LocalMusic.mp.release(); } catch (Throwable ignored) {} LocalMusic.mp = null; }
+                LocalMusic.queue.clear(); LocalMusic.queue.addAll(LocalMusic.songs); LocalMusic.index = 0;
+                Player.Track song = LocalMusic.songs.get(0);
+                seedArt(song);
+                playFirstSong(a);
+                // 80% played (and standing still, so the hairline does not move during the test)
+                Player.playing = false; Player.progress = song.duration * 4 / 5; Player.stamp = android.os.SystemClock.elapsedRealtime();
+                Player.notifyAll0();
+                idle(700);
+                bars(a);
+                fitHeaderToBars(a);
+                drawFrame(a);
+                Dock d = a.dock;
+                int W = a.root.getWidth(), H = a.root.getHeight();
+                assertTrue(n + ": tablet UI", a.tabletUi() && d.tablet);
+
+                // one row at the bottom: tabs | search | music bar
+                assertTrue(n + ": the tab pill at the bottom (top " + d.pill.top + " of " + H + ")", d.pill.top > H * 0.8f);
+                assertEquals(n + ": the row ends above the gesture bar", dockBottomY(a), d.pill.bottom, 1f);
+                assertEquals(n + ": the search circle in the same row", d.pill.centerY(), d.circle.centerY(), Ui.dpf(1));
+                assertEquals(n + ": the music bar in the same row", d.circle.centerY(), d.mini.centerY(), Ui.dpf(1));
+                assertTrue(n + ": in order tabs, search, music bar (" + d.pill + " " + d.circle + " " + d.mini + ")",
+                        d.pill.right < d.circle.left && d.circle.left < d.circle.right && d.circle.right < d.mini.left);
+                assertTrue(n + ": inside the 16dp margins", d.pill.left >= Ui.dpf(16) - 1 && d.mini.right <= W - Ui.dpf(16) + 1);
+                assertTrue(n + ": the search circle is round", Math.abs(d.circle.width() - d.circle.height()) < 1f);
+                assertTrue(n + ": the music bar has room for the title (" + d.mini.width() / Ui.density + "dp)", d.mini.width() >= Ui.dpf(220));
+                // the header's row: no tab pill there, its own pill (source, account) on the right
+                assertTrue(n + ": no tab pill in the header's row", d.pill.top > a.header.getBottom() && d.pill.top > a.header.barBottom());
+                assertTrue(n + ": the header's pill at the top right", !a.header.pill.isEmpty() && a.header.pill.right > W - Ui.dpf(20)
+                        && a.header.pill.bottom <= a.header.barBottom());
+                // the music bar: the cover at its left end, the hairline of progress along its bottom (80%: the middle is the accent)
+                android.graphics.RectF art = d.miniArtRect();
+                assertTrue(n + ": the cover at the music bar's left end (" + (art.left - d.mini.left) / Ui.density + "dp)",
+                        art.left - d.mini.left < Ui.dpf(24) && art.left > d.mini.left && art.centerY() == d.mini.centerY());
+                android.graphics.Bitmap f = windowFrame(a);
+                int px = f.getPixel((int) d.mini.centerX(), (int) (d.mini.bottom - Ui.dpf(2.1f)));
+                int ac = Ui.ACCENT;
+                assertTrue(n + ": the progress hairline is the accent (" + Integer.toHexString(px) + ", accent " + Integer.toHexString(ac) + ")",
+                        Math.abs(((px >> 16) & 255) - ((ac >> 16) & 255)) <= 48 && Math.abs(((px >> 8) & 255) - ((ac >> 8) & 255)) <= 48
+                                && Math.abs((px & 255) - (ac & 255)) <= 48);
+                f.recycle();
+                shot(a, "round2_bottom_bar_" + n);
+
+                // a tab: the library
+                java.lang.reflect.Method sc = Dock.class.getDeclaredMethod("slotCenter", int.class);
+                sc.setAccessible(true);
+                tap(d, (float) sc.invoke(d, 2), d.pill.centerY());
+                assertEquals(n + ": the library tab", 2, d.selected);
+                assertSame(n + ": the library in front", stack(a, 2).get(0), a.currentPage());
+
+                // the sidebar button at the pill's start; with the sidebar open the music bar takes the row right of it
+                tap(d, d.pill.left + Ui.dpf(23), d.pill.centerY());
+                assertTrue(n + ": the sidebar button opens the sidebar", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+                drawFrame(a);
+                assertTrue(n + ": the music bar spans the row beside the sidebar (" + d.mini + ")",
+                        d.mini.left >= Sidebar.widthFor(W) + Ui.dpf(16) - 1 && d.mini.right >= W - Ui.dpf(16) - 1);
+                a.closeSidebar(); idle(700);
+                drawFrame(a);
+
+                // the search circle: the field opens in the row (the pill grows over the circle), the music bar stays
+                float rowCy = d.pill.centerY();
+                tap(d, d.circle.centerX(), d.circle.centerY());
+                assertTrue(n + ": the circle starts search", d.inSearch());
+                drawFrame(a);
+                android.graphics.RectF fb = fieldBox(d);
+                assertEquals(n + ": the search field in the row", rowCy, fb.centerY(), Ui.dpf(4));
+                assertTrue(n + ": the field inside the grown pill (" + fb + " in " + d.pill.left + ".." + d.circle.right + ")",
+                        fb.left >= d.pill.left && fb.right <= d.circle.right);
+                assertTrue(n + ": the music bar stays right of it", d.mini.left > d.circle.right && d.mini.width() >= Ui.dpf(220));
+                if (n.equals("1280")) shot(a, "round2_bottom_bar_search_1280");
+                d.setImeOffset(Ui.dp(300));
+                drawFrame(a);
+                assertTrue(n + ": the row rides above the keyboard (" + d.pill.bottom + ")", d.pill.bottom <= H - Ui.dpf(300) + 1
+                        && Math.abs(d.mini.centerY() - d.pill.centerY()) <= Ui.dpf(1));
+                assertEquals(n + ": the field with it", d.pill.centerY(), fieldBox(d).centerY(), Ui.dpf(4));
+                d.setImeOffset(0);
+                a.onExitSearch(); idle(900);
+                drawFrame(a);
+                assertTrue(n + ": search closed", !d.inSearch());
+                assertEquals(n + ": the row down again", rowCy, d.pill.centerY(), 1f);
+
+                // the music bar's buttons: next (the queue moves on), play / pause (a streamed song: it flips at once)
+                float nextX = d.mini.right - Ui.dpf(14 + 20), playX = d.mini.right - Ui.dpf(14 + 60);
+                tap(d, nextX, d.mini.centerY());
+                assertEquals(n + ": next takes the tap", 1, LocalMusic.index);
+                Player.Track stream = new Player.Track();
+                stream.id = "stream1"; stream.uri = "spotify:track:stream1"; stream.name = "Stream Song"; stream.artist = "Prism Band"; stream.duration = 200_000L;
+                Player.track = stream; Player.playing = true; Player.notifyAll0();
+                idle(300);
+                drawFrame(a);
+                tap(d, playX, d.mini.centerY());
+                assertTrue(n + ": play / pause takes the tap (paused)", !Player.playing);
+                tap(d, playX, d.mini.centerY());
+                assertTrue(n + ": and plays again", Player.playing);
+                assertTrue(n + ": the buttons did not open the player", !a.np.isOpen());
+
+                // a tap on the bar opens the player beside the pages; the row fits the area left and the music bar hides
+                playFirstSong(a);
+                Player.playing = false; Player.notifyAll0();
+                idle(300);
+                drawFrame(a);
+                tap(d, d.mini.centerX(), d.mini.centerY());
+                idle(600);
+                assertTrue(n + ": a tap on the music bar opens the side panel", a.np.isOpen() && a.np.isSide());
+                drawFrame(a);
+                int pl = playerLeft(a);
+                assertTrue(n + ": the music bar hides (the player is open)", d.miniHidden);
+                assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
+                        d.circle.right <= pl - Ui.dpf(16) + 1 && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                assertTrue(n + ": still at the bottom", d.pill.top > H * 0.8f && Math.abs(d.pill.bottom - dockBottomY(a)) <= 1f);
+                if (n.equals("707")) shot(a, "round2_bottom_bar_side_707");
+                a.np.close(); idle(1200);
+                drawFrame(a);
+                assertTrue(n + ": closed: the music bar back (" + d.mini + ")", !d.miniHidden && d.mini.width() >= Ui.dpf(220) && d.mini.left > d.circle.right);
+                assertEquals(n + ": in the row again", d.pill.centerY(), d.mini.centerY(), Ui.dpf(1));
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                LocalMusic.queue.clear(); LocalMusic.index = 0;
+                a.closeSidebar(); idle(500);
+                c.pause().stop().destroy();
+            }
+        }
+        // the phone (the Fold6 cover screen) keeps its one pill with the music bar above it
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            idle(600);
+            drawFrame(a);
+            Dock d = a.dock;
+            int W = a.root.getWidth();
+            assertTrue("phone: no search circle (one pill)", !d.tablet && d.circle.isEmpty());
+            assertTrue("phone: the music bar above the pill", d.mini.bottom <= d.pill.top);
+            assertEquals("phone: the pill as wide as before", Math.min(W - Ui.dpf(32), Ui.dpf(420)), d.pill.width(), 1f);
+        } finally {
             c.pause().stop().destroy();
         }
     }

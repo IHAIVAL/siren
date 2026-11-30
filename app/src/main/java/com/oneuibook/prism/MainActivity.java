@@ -617,11 +617,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Phone-sized window: the full-screen player. Tablet UI: the player opens as a panel on the right. */
     @Override public void onMini() { if (tabletUi()) np.openSide(); else np.open(); }
 
-    @Override public void onMiniAction(int which, RectF anchor) {
-        if (which == Dock.MINI_MORE) np.trackMenuAt(anchor);
-        else np.openPanel(which == Dock.MINI_LYRICS ? 1 : 2);
-    }
-
     // ------------------------------------------------------------------ tablet sidebar
     private Sidebar sidebar;
     /** Survives fold / rotation re-creation so the sidebar comes back where the user left it. */

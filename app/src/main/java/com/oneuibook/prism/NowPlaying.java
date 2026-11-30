@@ -1191,23 +1191,6 @@ final class NowPlaying extends FrameLayout {
         return r;
     }
 
-    /** Tablet bar's "more": the song's actions in a glass menu growing out of the button. */
-    void trackMenuAt(RectF anchor) {
-        Context c = getContext();
-        Player.Track t = Player.track;
-        if (t == null) { Player.toast(R.string.nothing_playing); return; }
-        List<GlassMenu.Entry> e = new ArrayList<>();
-        if (t.albumUri != null) e.add(new GlassMenu.Entry(c.getString(R.string.go_album), Icons.ALBUM, false, () -> main.openUri(t.albumUri, t.album)));
-        if (t.artistUri != null) e.add(new GlassMenu.Entry(c.getString(R.string.go_artist), Icons.ARTIST, false, () -> main.openUri(t.artistUri, t.artist)));
-        if (!Player.local()) {
-            e.add(new GlassMenu.Entry(c.getString(Player.liked ? R.string.unlike : R.string.like), Player.liked ? Icons.HEART_FILL : Icons.HEART, false, Player::toggleLike));
-            e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
-        }
-        e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> openPanel(2)));
-        e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> openPanel(1)));
-        GlassMenu.show(main, anchor, e);
-    }
-
     void close() {
         if (getVisibility() != VISIBLE) return;
         resetCardCtl();

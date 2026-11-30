@@ -347,9 +347,12 @@ public class PrismUiTest {
         shot(b, "54_menu_early");
         idle(900);
         GlassMenu.dismissAny(b.root); idle(900);
-        // the player shrinks back into the bar's cover square (tablet: right of the five controls, not its left edge)
+        // the player shrinks back into the bar's cover square (round 2, user item E: the music bar is the right end of the
+        // bottom row, after the search circle, with its cover at its left end)
         android.graphics.RectF ar = b.dock.miniArtRect(), mr = b.dock.miniRect();
-        assertTrue("tablet cover sits after the controls", ar.left > mr.left + Ui.dpf(200));
+        assertTrue("tablet music bar: cover at its left end", ar.left > mr.left && ar.left - mr.left < Ui.dpf(24));
+        assertTrue("tablet music bar right of the search circle, in the same row", mr.left > b.dock.circle.right
+                && Math.abs(mr.centerY() - b.dock.circle.centerY()) <= Ui.dpf(1));
         b.np.open(); idle(1400);
         shot(b, "52_tablet_player");
         b.np.close(); idle(220);
