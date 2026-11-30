@@ -4033,9 +4033,10 @@ public class ScreenChangeTest {
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             int W = a.np.getWidth();
             // (U1 4.2: the mirror is sharp at the cover's edge on purpose and blurs as it goes; smooth from half way down
-            // to the page dots' row)
-            int y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), y0 = (int) Math.ceil(art.bottom) + Math.round((y1 - art.bottom) * 0.5f);
-            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(16));
+            // to the page dots' row; the user's pick 2026-11-30: from three quarters of the way down, where the blur is
+            // meant to be whole)
+            int y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), y0 = (int) Math.ceil(art.bottom) + Math.round((y1 - art.bottom) * 0.75f);
+            assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 > Ui.dp(12));
             int[] r = roughness(f, 0, y0, W, y1);
             if (r[0] > 6) shot(a, "u1_debug_reflection_smooth");
             assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255, second difference " + r[1]
