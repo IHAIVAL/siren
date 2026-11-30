@@ -448,6 +448,24 @@
     <string name="np_type_single">싱글</string>
     <string name="np_type_compilation">컴필레이션</string>
     <string name="a11y_queue_handle">재생목록. 위로 끌어 열고 아래로 끌어 닫기</string>
+    <string name="np_song_info">곡 정보</string>
+    <string name="np_info_handle">곡 정보. 위로 끌어 열고 아래로 끌어 닫기</string>
+    <string name="np_queue">대기열</string>
+    <string name="np_info_artist">아티스트</string>
+    <string name="np_info_featured">함께한 아티스트</string>
+    <string name="np_info_album">수록 앨범</string>
+    <string name="np_info_more_albums">%1$s의 다른 앨범</string>
+    <string name="np_info_events">공연 일정</string>
+    <string name="np_info_file">파일 정보</string>
+    <string name="np_info_same_album">같은 앨범의 다른 곡</string>
+    <string name="np_info_failed">정보를 불러오지 못했습니다</string>
+    <string name="np_file_format">형식</string>
+    <string name="np_file_rate">샘플레이트</string>
+    <string name="np_file_bits">비트 깊이</string>
+    <string name="np_file_bitrate">비트레이트</string>
+    <string name="np_file_length">길이</string>
+    <string name="np_file_size">파일 크기</string>
+    <string name="np_file_folder">폴더</string>
     <!-- player screen choices (round 2) -->
     <string name="np_controls_position">컨트롤 위치</string>
     <string name="np_controls_position_sub">올림을 고르면 더 높은 곳에 놓이고, 아래에는 볼륨이 오거나 비워 둡니다</string>

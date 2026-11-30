@@ -448,6 +448,24 @@
     <string name="np_type_single">Single</string>
     <string name="np_type_compilation">Compilation</string>
     <string name="a11y_queue_handle">Queue. Drag up to open, down to close</string>
+    <string name="np_song_info">Song info</string>
+    <string name="np_info_handle">Song info. Drag up to open, down to close</string>
+    <string name="np_queue">Queue</string>
+    <string name="np_info_artist">Artist</string>
+    <string name="np_info_featured">Also on this song</string>
+    <string name="np_info_album">Album</string>
+    <string name="np_info_more_albums">More by %1$s</string>
+    <string name="np_info_events">Upcoming shows</string>
+    <string name="np_info_file">File</string>
+    <string name="np_info_same_album">More from this album</string>
+    <string name="np_info_failed">Couldn\'t load the song info</string>
+    <string name="np_file_format">Format</string>
+    <string name="np_file_rate">Sample rate</string>
+    <string name="np_file_bits">Bit depth</string>
+    <string name="np_file_bitrate">Bitrate</string>
+    <string name="np_file_length">Length</string>
+    <string name="np_file_size">Size</string>
+    <string name="np_file_folder">Folder</string>
     <!-- player screen choices (round 2) -->
     <string name="np_controls_position">Controls position</string>
     <string name="np_controls_position_sub">Raised sits them higher, with volume or nothing underneath</string>

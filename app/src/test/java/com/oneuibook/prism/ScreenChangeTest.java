@@ -25,6 +25,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -147,7 +148,12 @@ public class ScreenChangeTest {
             View sheet = (View) field(a.np, "sheetBody"), pill = (View) field(a.np, "actionPill");
             assertEquals(where + ": the queue sheet is up", 1f, (float) field(a.np, "sheetK"), 0.001f);
             assertSame(where + ": the queue is the sheet's list", sheet, queue.getParent());
-            assertTrue(where + ": the queue shown", queue.isShown() && sheet.getAlpha() > 0.99f);
+            // (U1 4.6: the sheet shows the song info or the queue)
+            View info = (View) field(a.np, "songInfo");
+            View shownOne = (boolean) field(a.np, "sheetInfo") ? info : queue;
+            assertSame(where + ": the song info is in the sheet", sheet, info.getParent());
+            assertTrue(where + ": the sheet's content shown", shownOne.isShown() && sheet.getAlpha() > 0.99f);
+            assertTrue(where + ": only one of them", !(info.isShown() && queue.isShown()));
             assertEquals(where + ": the strip's surface reaches the sheet's top", (float) field(a.np, "sheetTop"), pill.getTop() + pill.getTranslationY(), 1f);
             return;
         }
@@ -2020,7 +2026,7 @@ public class ScreenChangeTest {
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
         String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "prev", "play", "next",
-                "lyricsBtn", "outBtn", "addBtn", "fromName"};
+                "queueBtn", "outBtn", "addBtn", "fromName"};
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
             View v = (View) field(a.np, f);
@@ -3359,7 +3365,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": cover slot inside the panel (content coordinates) " + slot, slot.left >= 0 && slot.right <= panelW + 0.5f && slot.width() > panelW * 0.6f);
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 assertTrue(n + ": cover drawn in the panel (window) " + art + " left of panel " + pl, art.left >= pl - 0.5f && art.right <= W + 0.5f);
-                for (String f : new String[]{"actionPill", "nowLine", "fromName", "addBtn", "lyricsBtn", "outBtn", "play"}) {
+                for (String f : new String[]{"actionPill", "nowLine", "fromName", "addBtn", "queueBtn", "outBtn", "play"}) {
                     View v = (View) field(a.np, f);
                     if (f.equals("nowLine")) { int l = leftEdgeInWindow(v); assertTrue(n + ": " + f + " inside the panel", l >= pl && l + v.getWidth() <= W); continue; }
                     assertTrue(n + ": " + f + " shown", v.isShown());
@@ -4407,6 +4413,134 @@ public class ScreenChangeTest {
                 .put("tracks", new org.json.JSONObject().put("items", items));
     }
 
+    /** The song info panel in the phone sheet. */
+    static SongInfoPanel songInfo(MainActivity a) throws Exception { return (SongInfoPanel) field(a.np, "songInfo"); }
+
+    /**
+     * U1 4.6 and 5. Phone player: a tap on the strip raises the sheet with the song info; the strip's queue button switches
+     * it to the queue and back (lit for the queue). The info's cards (from fixtures): artist, the song's other artists,
+     * album, more albums (not the one playing), shows; each left out when its answer is missing; all missing: the message
+     * with a retry. Nothing is asked while rate limited, nor while the sheet is down. Device music: the album's other songs
+     * and the file, none of the Spotify cards.
+     */
+    @Test public void sheetShowsSongInfoAndTheQueueButtonSwitches() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        java.util.List<String> asked = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+        java.util.Map<String, org.json.JSONObject> answers = new java.util.concurrent.ConcurrentHashMap<>();
+        try {
+            org.json.JSONObject artist = new org.json.JSONObject().put("id", "pb").put("uri", "spotify:artist:pb").put("name", "Prism Band")
+                    .put("genres", new org.json.JSONArray().put("synthpop").put("city pop")).put("images", new org.json.JSONArray());
+            org.json.JSONObject track = new org.json.JSONObject().put("id", "s2").put("artists", new org.json.JSONArray()
+                    .put(new org.json.JSONObject().put("id", "pb").put("name", "Prism Band").put("uri", "spotify:artist:pb"))
+                    .put(new org.json.JSONObject().put("id", "gx").put("name", "Guest Star").put("uri", "spotify:artist:gx")));
+            org.json.JSONObject album = new org.json.JSONObject().put("id", "alb1").put("uri", "spotify:album:alb1").put("name", "Night Drive")
+                    .put("album_type", "album").put("release_date", "2025-03-01").put("total_tracks", 12).put("images", new org.json.JSONArray());
+            org.json.JSONArray more = new org.json.JSONArray();
+            more.put(new org.json.JSONObject().put("uri", "spotify:album:alb1").put("name", "Night Drive").put("images", new org.json.JSONArray()));
+            for (int i = 0; i < 3; i++) more.put(new org.json.JSONObject().put("uri", "spotify:album:o" + i).put("name", "Other " + i).put("images", new org.json.JSONArray()));
+            org.json.JSONArray shows = new org.json.JSONArray();
+            for (int i = 0; i < 5; i++) shows.put(new org.json.JSONObject().put("datetime", "2027-0" + (i + 1) + "-10T19:00:00")
+                    .put("venue", new org.json.JSONObject().put("name", "Hall " + i).put("city", "Seoul").put("country", "South Korea")));
+            answers.put("GET /artists/pb", artist);
+            answers.put("GET /tracks/s2", track);
+            answers.put("GET /albums/alb1", album);
+            answers.put("GET /artists/pb/albums?include_groups=album,single&limit=10", new org.json.JSONObject().put("items", more));
+            answers.put("EVENTS Prism Band", new org.json.JSONObject().put("items", shows));
+            Spotify.fixtures = req -> { asked.add(req); return answers.get(req); };
+            Player.Track t = spotifyTrack("s2", "City Lights", "Night Drive", "spotify:album:alb1");
+            seedArt(t);
+            playTrack(t, 30_000);
+            a.np.open(); idle(1000);
+            assertTrue("the phone player", (boolean) field(a.np, "fullBleed"));
+            assertTrue("nothing asked with the sheet down", asked.isEmpty());
+
+            ((View) field(a.np, "fromName")).performClick(); settle();
+            assertEquals(2, panel(a));
+            assertTrue("the song info", (boolean) field(a.np, "sheetInfo"));
+            SongInfoPanel info = songInfo(a);
+            waitFor(() -> info.shownCards() == 5);
+            assertEquals("artist, other artists, album, more albums, shows", 5, info.shownCards());
+            for (int i = 0; i < 5; i++) assertNotNull("card " + i, info.cardAt(i));
+            assertNull("no file card for a Spotify song", info.cardAt(SongInfoPanel.SLOT_FILE));
+            assertNotNull("the artist's name", findText(info.cardAt(SongInfoPanel.SLOT_ARTIST), "Prism Band"));
+            assertNotNull("genres", findText(info.cardAt(SongInfoPanel.SLOT_ARTIST), "synthpop · city pop"));
+            assertNotNull("the other artist", findText(info.cardAt(SongInfoPanel.SLOT_FEATURED), "Guest Star"));
+            assertNull("not the main artist again", findText(info.cardAt(SongInfoPanel.SLOT_FEATURED), "Prism Band"));
+            assertNotNull("album meta", findText(info.cardAt(SongInfoPanel.SLOT_ALBUM),
+                    a.getString(R.string.np_type_album) + " · 2025 · " + a.getString(R.string.n_tracks, 12)));
+            assertNull("more albums leave out the one playing", findText(info.cardAt(SongInfoPanel.SLOT_MORE), "Night Drive"));
+            assertNotNull(findText(info.cardAt(SongInfoPanel.SLOT_MORE), "Other 2"));
+            ViewGroup ev = (ViewGroup) info.cardAt(SongInfoPanel.SLOT_EVENTS);
+            assertEquals("three shows at most (and the title)", 4, ev.getChildCount());
+            assertTrue("shown in the sheet", info.isShown());
+            shot(a, "u1_song_info");
+
+            // the queue button: to the queue, lit, and back
+            View qb = (View) field(a.np, "queueBtn");
+            assertEquals(a.getString(R.string.np_queue), String.valueOf(qb.getContentDescription()));
+            qb.performClick(); idle(400);
+            assertTrue("the queue", !(boolean) field(a.np, "sheetInfo") && ((View) field(a.np, "queueScroll")).isShown() && !info.isShown());
+            shot(a, "u1_sheet_queue");
+            qb.performClick(); idle(400);
+            assertTrue("the info again", info.isShown());
+            ((View) field(a.np, "fromName")).performClick(); settle();
+            assertEquals("down", 0, panel(a));
+
+            // down: the queue button raises it with the queue
+            qb.performClick(); settle();
+            assertEquals(2, panel(a));
+            assertTrue("raised by the queue button: the queue", !(boolean) field(a.np, "sheetInfo"));
+            a.onBackPressed(); settle();
+            assertEquals("back lowers it", 0, panel(a));
+
+            // missing answers: their cards stay out; none at all: the message and a retry
+            Player.Track t2 = spotifyTrack("s3", "Quiet", "Gone Album", "spotify:album:gone");
+            seedArt(t2);
+            playTrack(t2, 0);
+            answers.remove("EVENTS Prism Band");
+            ((View) field(a.np, "fromName")).performClick(); settle();
+            waitFor(() -> info.shownCards() == 2);
+            assertEquals("artist and more albums only", 2, info.shownCards());
+            assertNull(info.cardAt(SongInfoPanel.SLOT_ALBUM));
+            assertNull(info.cardAt(SongInfoPanel.SLOT_EVENTS));
+            answers.clear();
+            info.bind(t2, true);
+            waitFor(() -> info.failed());
+            assertTrue("nothing: the message", info.failed() && info.shownCards() == 0);
+            assertNotNull(findText(info, a.getString(R.string.np_info_failed)));
+
+            // rate limited: nothing asked, no cards
+            asked.clear();
+            Spotify.cooldownUntil = System.currentTimeMillis() + 60_000;
+            info.bind(t, true);
+            idle(600);
+            assertTrue("nothing asked while rate limited " + asked, asked.isEmpty());
+            assertEquals(0, info.shownCards());
+            Spotify.cooldownUntil = 0;
+            ((View) field(a.np, "fromName")).performClick(); settle();
+
+            // device music: the album's other songs and the file only
+            SongInfoPanel.probe = (ctx, tr) -> java.util.Arrays.asList(new kotlin.Pair<>(R.string.np_file_format, "FLAC"),
+                    new kotlin.Pair<>(R.string.np_file_rate, "96.0 kHz"), new kotlin.Pair<>(R.string.np_file_bits, "24 bit"));
+            asked.clear();
+            playFirstSong(a);
+            ((View) field(a.np, "fromName")).performClick(); settle();
+            waitFor(() -> info.shownCards() == 2);
+            assertNotNull("the album's other songs", info.cardAt(SongInfoPanel.SLOT_SAME_ALBUM));
+            assertNotNull("the file", info.cardAt(SongInfoPanel.SLOT_FILE));
+            assertNotNull(findText(info.cardAt(SongInfoPanel.SLOT_FILE), "96.0 kHz"));
+            for (int i = 0; i < 5; i++) assertNull("no Spotify card " + i, info.cardAt(i));
+            assertTrue("nothing asked of Spotify for device music " + asked, asked.isEmpty());
+            shot(a, "u1_song_info_local");
+        } finally {
+            Spotify.fixtures = null;
+            Spotify.cooldownUntil = 0;
+            SongInfoPanel.probe = SongInfoPanel::readFile;
+            c.pause().stop().destroy();
+        }
+    }
+
     static Player.Track spotifyTrack(String id, String name, String album, String albumUri) {
         Player.Track t = new Player.Track();
         t.id = id; t.uri = "spotify:track:" + id; t.name = name; t.artist = "Prism Band"; t.album = album; t.albumUri = albumUri;
@@ -4567,7 +4701,7 @@ public class ScreenChangeTest {
                 View seek = (View) field(a.np, "seek"), elapsed = (View) field(a.np, "elapsed"), remain = (View) field(a.np, "remain");
                 View queue = (View) field(a.np, "queueScroll"), sheet = (View) field(a.np, "sheetBody");
                 assertSame(n + ": the queue is the sheet's list", sheet, queue.getParent());
-                String[] names = {"title", "artist", "prev", "play", "next", "seek", "actionPill", "fromName", "lyricsBtn"};
+                String[] names = {"title", "artist", "prev", "play", "next", "seek", "actionPill", "fromName", "queueBtn"};
                 int[] tops = new int[names.length];
                 for (int i = 0; i < names.length; i++) tops[i] = ((View) field(a.np, names[i])).getTop();
                 float titleRestTy = title.getTranslationY();
@@ -4592,7 +4726,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the title part way to the compact row (" + ty + " between " + titleRestTy + " and " + tyCompact + ")",
                         ty < titleRestTy - Ui.dpf(4) && ty > tyCompact + Ui.dpf(4));
                 assertTrue(n + ": the transport part way (" + play.getTranslationY() + ")", play.getTranslationY() < -Ui.dpf(4) && play.getScaleX() < 0.99f && play.getScaleX() > 0.62f);
-                assertTrue(n + ": the list comes in with it", queue.isShown() && sheet.getAlpha() > 0.3f);
+                // (U1 4.6: raised from the strip it shows the song info)
+                View infoV = (View) field(a.np, "songInfo");
+                assertTrue(n + ": the song info comes in with it", infoV.isShown() && !queue.isShown() && sheet.getAlpha() > 0.3f);
                 for (int i = 0; i < names.length; i++) assertEquals(n + ": " + names[i] + " not laid out again", tops[i], ((View) field(a.np, names[i])).getTop());
                 if (n.equals("folded")) shot(a, "round2_sheet_mid");
                 // a quick flick up and let go: open, though it is not half way
@@ -4604,6 +4740,12 @@ public class ScreenChangeTest {
                 assertEquals(n + ": a fling opens it", 2, panel(a));
                 assertPanelShown(n + " flung open", a);
                 assertEquals(n + ": over the cover page", 0f, mode(a), 0.001f);
+                assertTrue(n + ": the song info", (boolean) field(a.np, "sheetInfo") && infoV.isShown());
+                // the queue button switches the sheet to the queue (and back)
+                View qb = (View) field(a.np, "queueBtn");
+                qb.performClick(); idle(300);
+                assertTrue(n + ": the queue now", !(boolean) field(a.np, "sheetInfo") && queue.isShown() && !infoV.isShown());
+                assertEquals(n + ": still up", 1f, sheetK(a), 0.001f);
                 assertTrue(n + ": the queue's rows", ((ViewGroup) field(a.np, "queueList")).getChildCount() > 10);
                 drawFrame(a);
 
@@ -4623,8 +4765,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the times under the bar, above the sheet", eb.top > cSeekY && eb.bottom <= sheetTop && rb.bottom <= sheetTop);
                 for (android.graphics.RectF r : new android.graphics.RectF[]{tb, ab, pb, yb, nb}) assertTrue(n + ": above the sheet " + r, r.bottom <= sheetTop && r.top >= Ui.statusInset);
                 for (String f : new String[]{"more", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
-                for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "addBtn", "lyricsBtn", "outBtn"})
+                for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "addBtn", "queueBtn", "outBtn"})
                     assertTrue(n + ": " + f + " shown", shown(a, f));
+                assertTrue(n + ": no lyrics button in the phone strip (U1 4.6)", !shown(a, "lyricsBtn"));
                 if (n.equals("folded")) shot(a, "round2_sheet_open");
                 else shot(a, "round2_sheet_side_panel");
                 // the compact controls take their taps (play, where it is drawn now)
@@ -4665,6 +4808,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": on its way up (" + mid + ")", mid > 0.02f && mid < 0.98f);
                 settle();
                 assertPanelShown(n + " tapped open", a);
+                assertTrue(n + ": a tap on the strip shows the song info", (boolean) field(a.np, "sheetInfo"));
+                qb.performClick(); idle(300);
+                assertPanelShown(n + " switched to the queue", a);
 
                 // the list scrolled down: a drag down scrolls it back (the sheet stays); at its top a pull down lowers it
                 android.widget.ScrollView qs = (android.widget.ScrollView) queue;
@@ -4720,7 +4866,7 @@ public class ScreenChangeTest {
                 relayout(a);
 
                 // TalkBack: the strip is the sheet's handle, with expand / collapse
-                assertEquals(a.getString(R.string.a11y_queue_handle), String.valueOf(pill.getContentDescription()));
+                assertEquals(a.getString(R.string.np_info_handle), String.valueOf(pill.getContentDescription()));
                 android.view.accessibility.AccessibilityNodeInfo info = pill.createAccessibilityNodeInfo();
                 assertTrue(n + ": expand offered", info.getActionList().contains(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_EXPAND));
                 assertTrue(pill.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND, null));
@@ -4752,11 +4898,12 @@ public class ScreenChangeTest {
 
                 // the page swipe and the closing drag work with the sheet down
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                int i0 = LocalMusic.index;
                 drag(a, pl + W * 0.8f, art.centerY(), pl + W * 0.2f, art.centerY(), 160);
-                assertEquals(n + ": with the sheet down the cover swipes to the lyrics", 1, panel(a));
-                assertEquals(0f, sheetK(a), 0.001f);
-                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
+                assertEquals(n + ": with the sheet down the cover swipes to the next song (U1 4.4)", i0 + 1, LocalMusic.index);
                 assertEquals(0, panel(a));
+                assertEquals(0f, sheetK(a), 0.001f);
+                idle(3200);
 
                 // fold / unfold with the sheet up: up again in each full-bleed layout, in the right pane in the wide one
                 name.performClick(); settle();
@@ -5468,7 +5615,8 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                ((View) field(a.np, "fromName")).performClick(); idle(900);
+                // (U1 4.6: the strip's queue button opens the sheet with the queue)
+                ((View) field(a.np, "queueBtn")).performClick(); idle(900);
                 assertEquals(n + ": the queue", 2, panel(a));
                 if (n.equals("707")) {
                     a.np.expand(); idle(1000);

@@ -448,6 +448,24 @@
     <string name="np_type_single">シングル</string>
     <string name="np_type_compilation">コンピレーション</string>
     <string name="a11y_queue_handle">キュー。上にドラッグで開き、下にドラッグで閉じる</string>
+    <string name="np_song_info">曲の情報</string>
+    <string name="np_info_handle">曲の情報。上にドラッグで開き、下にドラッグで閉じる</string>
+    <string name="np_queue">キュー</string>
+    <string name="np_info_artist">アーティスト</string>
+    <string name="np_info_featured">参加アーティスト</string>
+    <string name="np_info_album">収録アルバム</string>
+    <string name="np_info_more_albums">%1$sのほかのアルバム</string>
+    <string name="np_info_events">ライブ予定</string>
+    <string name="np_info_file">ファイル情報</string>
+    <string name="np_info_same_album">同じアルバムのほかの曲</string>
+    <string name="np_info_failed">曲の情報を読み込めませんでした</string>
+    <string name="np_file_format">形式</string>
+    <string name="np_file_rate">サンプルレート</string>
+    <string name="np_file_bits">ビット深度</string>
+    <string name="np_file_bitrate">ビットレート</string>
+    <string name="np_file_length">長さ</string>
+    <string name="np_file_size">ファイルサイズ</string>
+    <string name="np_file_folder">フォルダ</string>
     <!-- player screen choices (round 2) -->
     <string name="np_controls_position">コントロールの位置</string>
     <string name="np_controls_position_sub">上げると高い位置に置かれ、下には音量を表示するか何も置きません</string>

@@ -163,6 +163,9 @@ final class NowPlaying extends FrameLayout {
     private int pageUnder;
     /** The sheet's list holder (the queue), under its header row; it lays itself out when the list changes. */
     private final SheetBody sheetBody;
+    /** U1 4.6: the sheet's other content, the song info (U1 5), and which one it shows (true: info, false: queue). */
+    final SongInfoPanel songInfo;
+    boolean sheetInfo = true;
     /** A finger is moving the sheet; {@link #sheetK} where it took it. */
     private boolean sheetDragging;
     private float sheetFrom;
@@ -280,8 +283,10 @@ final class NowPlaying extends FrameLayout {
         queueBtn = icon(Icons.LIST, 23, 0xCCFFFFFF, v -> {
             actionPill.pulseAt(v);
             popButton(v);
+            if (fullBleed) { queueButton(); return; }
             setPanel(panel == 2 ? 0 : 2);
         });
+        queueBtn.setContentDescription(m.getString(R.string.np_queue));
         // (pressed from the scale they have now: small in the compact player over the queue sheet)
         for (View v : new View[]{prev, play, next}) pressTransport(v);
         for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) Ui.press(v, 0.86f);
@@ -342,7 +347,7 @@ final class NowPlaying extends FrameLayout {
         content.addView(vol);
         // bottom strip of the phone player: where it plays from (tap / swipe up: the queue), add, lyrics, output
         fromArt = new Img.ArtView(m, 6);
-        fromArt.setContentDescription(m.getString(R.string.up_next));
+        fromArt.setContentDescription(m.getString(R.string.np_song_info));
         content.addView(fromArt);
         fromLabel = Ui.text(m, m.getString(R.string.np_playing_from), 12, Ui.regular, 0x99FFFFFF);
         fromName = Ui.text(m, "", 16, Ui.semibold, 0xFFFFFFFF);
@@ -359,7 +364,7 @@ final class NowPlaying extends FrameLayout {
         }
         // the strip is the sheet's handle: a tap or a drag raises / lowers it; TalkBack: expand / collapse
         actionPill.setOnClickListener(v -> toggleSheet());
-        actionPill.setContentDescription(m.getString(R.string.a11y_queue_handle));
+        actionPill.setContentDescription(m.getString(R.string.np_info_handle));
         actionPill.setAccessibilityDelegate(new AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
@@ -368,7 +373,7 @@ final class NowPlaying extends FrameLayout {
             }
 
             @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
-                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND && fullBleed && panel != 2) { setPanel(2); return true; }
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND && fullBleed && panel != 2) { sheetInfo = true; setPanel(2); return true; }
                 if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_COLLAPSE && fullBleed && panel == 2) { setPanel(pageUnder); return true; }
                 return super.performAccessibilityAction(host, action, args);
             }
@@ -436,7 +441,10 @@ final class NowPlaying extends FrameLayout {
         sheetBody = new SheetBody(m);
         sheetBody.setVisibility(GONE);
         content.addView(sheetBody);
-        for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName}) v.bringToFront();
+        songInfo = new SongInfoPanel(m, this::close);
+        songInfo.setVisibility(GONE);
+        sheetBody.addView(songInfo, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName}) v.bringToFront();
         sheetSpring.onUpdate = () -> { sheetK = sheetSpring.value; applyMode(); };
         sheetSpring.onEnd = this::sheetSettled;
 
@@ -1867,6 +1875,7 @@ final class NowPlaying extends FrameLayout {
             if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
             }
+            songInfo.setBottomInset(qb);
             exact(fromArt, Ui.dp(40), Ui.dp(40));
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             // (the back: over the status bar, and in the side panel the expand button)
@@ -1876,7 +1885,7 @@ final class NowPlaying extends FrameLayout {
             albumBack.setBottomInset(Math.max(0, (int) Math.ceil(flipRect.bottom - (nowLineTapTop - Ui.dpf(4)))));
             exact(albumBack, W, (int) flipRect.height());
             exact(flipTarget, W, (int) flipRect.height());
-            for (View v : new View[]{addBtn, lyricsBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
+            for (View v : new View[]{addBtn, lyricsBtn, queueBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
             // the output's name beside its icon: one line, up to 96dp
             outName.measure(MeasureSpec.makeMeasureSpec(Ui.dp(96), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(44), MeasureSpec.EXACTLY));
             int nameW = outNameW();
@@ -1928,7 +1937,12 @@ final class NowPlaying extends FrameLayout {
             if (!fb) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
-            for (View v : new View[]{shuffleBtn, repeatBtn, queueBtn}) v.setVisibility(fb ? GONE : VISIBLE);
+            for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
+            // (U1 4.6: the phone strip has the queue button where the lyrics button was; wide windows keep both)
+            if (queueBtn.getVisibility() == GONE) queueBtn.setVisibility(VISIBLE);
+            if (fb && lyricsBtn.getVisibility() != GONE) { lyricsBtn.setVisibility(GONE); chromeHidden.remove(lyricsBtn); sheetHidden.remove(lyricsBtn); }
+            else if (!fb && lyricsBtn.getVisibility() == GONE) lyricsBtn.setVisibility(VISIBLE);
+            if (!fb) songInfo.setVisibility(GONE);
             // (full-bleed: the volume bar only with Raised, volume; hidden by the lyrics page or the sheet, it stays hidden)
             if (fb && !bleedVolume()) { vol.setVisibility(GONE); chromeHidden.remove(vol); sheetHidden.remove(vol); }
             else if (fb && vol.getVisibility() == GONE) vol.setVisibility(VISIBLE);
@@ -1991,7 +2005,7 @@ final class NowPlaying extends FrameLayout {
             int ox = W - Ui.dp(16) - nameW - outBtn.getMeasuredWidth();
             place(outBtn, ox, by - bh / 2);
             place(outName, ox + outBtn.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
-            place(lyricsBtn, ox - Ui.dp(56), by - bh / 2);
+            place(queueBtn, ox - Ui.dp(56), by - bh / 2);
             place(addBtn, ox - Ui.dp(112), by - bh / 2);
             int tx = Ui.dp(72);
             int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
@@ -2427,7 +2441,7 @@ final class NowPlaying extends FrameLayout {
 
     private View[] chromeViews() {
         return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
-                actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName};
+                actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
@@ -2495,7 +2509,7 @@ final class NowPlaying extends FrameLayout {
         // (only while they are faded, or once on the way back: title / artist cross-fade on a song change by themselves)
         if (k < 1f || chromeFaded) {
             for (View v : new View[]{title, artist, seek, elapsed, remain, prev, play, next, vol, actionPill, fromArt, fromLabel, fromName,
-                    fromCount, addBtn, lyricsBtn, outName}) {
+                    fromCount, addBtn, lyricsBtn, queueBtn, outName}) {
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
             chromeFaded = k < 1f;
@@ -2688,7 +2702,7 @@ final class NowPlaying extends FrameLayout {
     // ---------------------------------------------------------------- the queue sheet (full-bleed)
     /** What rides up with the sheet: the strip's surface, its list and its row (which becomes the sheet's header). */
     private View[] sheetViews() {
-        return new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, outBtn, outName};
+        return new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
 
     /**
@@ -2809,7 +2823,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) queueScroll.setPadding(0, Ui.dp(4), 0, Ui.navInset + Ui.dp(16));
         else queueScroll.setPadding(0, 0, 0, 0);
         queueScroll.setClipToPadding(!fullBleed);
-        queueScroll.setVisibility(fullBleed || panel == 2 ? VISIBLE : GONE);
+        queueScroll.setVisibility(fullBleed ? (sheetInfo ? GONE : VISIBLE) : panel == 2 ? VISIBLE : GONE);
         if (panel == 2) post(this::loadQueue);
     }
 
@@ -2837,10 +2851,31 @@ final class NowPlaying extends FrameLayout {
         sheetSpring.to(to);
     }
 
-    /** The strip (or its name, thumbnail): up to the queue, or down onto the page it was raised over. */
+    /** The strip (or its name, thumbnail): up to the song info (U1 4.6), or down onto the page it was raised over. */
     private void toggleSheet() {
         if (!fullBleed) { setPanel(panel == 2 ? 0 : 2); return; }
-        setPanel(panel == 2 ? pageUnder : 2);
+        if (panel == 2) { setPanel(pageUnder); return; }
+        sheetInfo = true;
+        setPanel(2);
+    }
+
+    /**
+     * The phone strip's queue button (U1 4.6): with the sheet down it raises the sheet with the queue; with it up it
+     * switches the sheet between the song info and the queue (lit while the queue is shown).
+     */
+    private void queueButton() {
+        if (panel != 2) { sheetInfo = false; setPanel(2); return; }
+        sheetInfo = !sheetInfo;
+        showSheetContent();
+    }
+
+    /** The sheet shows what {@link #sheetInfo} says, loaded now (the song info only now that it is shown, U1 5.3). */
+    private void showSheetContent() {
+        boolean info = fullBleed && sheetInfo;
+        songInfo.setVisibility(info ? VISIBLE : GONE);
+        if (fullBleed) queueScroll.setVisibility(info ? GONE : VISIBLE);
+        if (info) songInfo.bind(Player.track, false); else loadQueue();
+        syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
     }
 
     /** The spring came to rest: down, the page under it is the player's again (its wait to hide controls starts now). */
@@ -3688,7 +3723,10 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         });
         if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
-        if (panel == 2) loadQueue();
+        if (panel == 2) {
+            // (U1 5.3: the song info follows the song while it is up)
+            if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
+        }
         armChrome();
     }
 
@@ -3832,7 +3870,7 @@ final class NowPlaying extends FrameLayout {
         int bgInactiveFg = 0xB8FFFFFF;
 
         boolean rep = !"off".equals(Player.repeat);
-        boolean lyrInPill = fullBleed;   // (the phone strip holds the lyrics button)
+        boolean lyrInPill = fullBleed;   // (the phone strip holds the queue button, U1 4.6)
 
         shuffleBtn.setColor(Player.shuffle ? bgActiveFg : bgInactiveFg);
         shuffleBtn.setBackground(Player.shuffle ? Ui.round(bgActiveTint, 100) : null);
@@ -3842,7 +3880,7 @@ final class NowPlaying extends FrameLayout {
         if (lyrInPill) {
             lyricsBtn.setColor(panel == 1 ? pillActiveFg : pillInactiveFg);
             lyricsBtn.setBackground(null);
-            queueBtn.setColor(panel == 2 ? pillActiveFg : pillInactiveFg);
+            queueBtn.setColor(panel == 2 && !sheetInfo ? pillActiveFg : pillInactiveFg);
             queueBtn.setBackground(null);
         } else {
             lyricsBtn.setColor(panel == 1 ? bgActiveFg : bgInactiveFg);
@@ -3854,7 +3892,8 @@ final class NowPlaying extends FrameLayout {
         syncModeButtons();
         if (actionPill != null) {
             // (phone strip: only the lyrics button is in it)
-            if (fullBleed) actionPill.updateTargets(panel == 1, false, false, false, animate);
+            // (U1 4.6: the phone strip's queue button is lit while the sheet shows the queue)
+            if (fullBleed) actionPill.updateTargets(false, false, false, panel == 2 && !sheetInfo, animate);
             else actionPill.updateTargets(panel == 1, false, false, panel == 2, animate);
         }
     }
@@ -4214,8 +4253,8 @@ final class NowPlaying extends FrameLayout {
             resetChrome();
             flipBack(false);
             resetSwipe();
-            // (a drag that raised it loaded the list already)
-            if (old != 2 && sheetK <= 0.001f && !sheetDragging) loadQueue();
+            // (a drag that raised it loaded its content already)
+            if (old != 2 && sheetK <= 0.001f && !sheetDragging) showSheetContent();
             updateReflection();
             syncActionButtons(anim);
             updatePanelVisibility();
@@ -4310,7 +4349,8 @@ final class NowPlaying extends FrameLayout {
         nowLine.sync();
         panelHost.setVisibility(page == 0 ? INVISIBLE : VISIBLE);
         lyrics.setVisibility(page == 1 ? VISIBLE : GONE);
-        queueScroll.setVisibility(fb || panel == 2 ? VISIBLE : GONE);
+        queueScroll.setVisibility(fb ? (sheetInfo ? GONE : VISIBLE) : panel == 2 ? VISIBLE : GONE);
+        songInfo.setVisibility(fb && sheetInfo ? VISIBLE : GONE);
         if (fb) {
             int bv = sheetK > 0.001f || sheetDragging ? VISIBLE : INVISIBLE;
             if (sheetBody.getVisibility() != bv) sheetBody.setVisibility(bv);
@@ -4668,7 +4708,7 @@ final class NowPlaying extends FrameLayout {
         }
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
-        e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> setPanel(2)));
+        e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));
         // (U1 3.4: not for a song found to have no lyrics)
         if (!lyricsMissing()) e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
         if (panel == 1 && t.id != null) {
@@ -4950,11 +4990,12 @@ final class NowPlaying extends FrameLayout {
         sheetFrom = sheetK;
         downY = e.getY();
         if (panel != 2) {
-            // raising it out of the strip: the queue under it, the page shown now stays under it
+            // raising it out of the strip: the song info under it (U1 4.6), the page shown now stays under it
             pageUnder = panel;
             resetChrome();
             flipBack(false);
-            loadQueue();
+            sheetInfo = true;
+            showSheetContent();
             updatePanelVisibility();
         }
         return true;
