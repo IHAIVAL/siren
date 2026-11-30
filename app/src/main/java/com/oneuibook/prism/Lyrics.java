@@ -597,7 +597,15 @@ final class Lyrics {
                 if (score < bestScore) { bestScore = score; bestId = item.optLong("id", -1); }
             }
             if (bestId <= 0) return null;
-            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + bestId + "&lv=1&yv=1&tv=1", 5500);
+            return netEaseLyrics(bestId, wantKoSub);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** NetEase lyrics of one song id: YRC word-sync, else LRC, plus its Korean tlyric when wanted. Null if none. */
+    static Result netEaseLyrics(long id, boolean wantKoSub) {
+        try {
+            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&yv=1&tv=1", 5500);
             if (lyr == null) return null;
             Result out = null;
             JSONObject yrc = lyr.optJSONObject("yrc");
@@ -651,7 +659,15 @@ final class Lyrics {
                 if (score < bestScore) { bestScore = score; bestMid = item.optString("songmid", null); }
             }
             if (bestMid == null || bestMid.isEmpty()) return null;
-            String lyrUrl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Spotify.enc(bestMid) + "&format=json&nobase64=0";
+            return qqLyrics(bestMid, wantKoSub);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** QQ Music lyrics of one songmid (LRC), plus its Korean trans track when wanted. Null if none. */
+    static Result qqLyrics(String songmid, boolean wantKoSub) {
+        try {
+            String lyrUrl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Spotify.enc(songmid) + "&format=json&nobase64=0";
             JSONObject lyr = getObjWithHeader(lyrUrl, "Referer", "https://y.qq.com/", 5500);
             if (lyr == null) return null;
             String b64 = lyr.optString("lyric", "");
@@ -699,8 +715,16 @@ final class Lyrics {
             String id = best.optString("id", "");
             String key = best.optString("accesskey", "");
             if (id.isEmpty() || key.isEmpty()) return null;
+            return kugouLyrics(id, key);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** Kugou lyrics download for one search candidate (id + accesskey). Null if none. */
+    static Result kugouLyrics(String id, String accesskey) {
+        try {
             JSONObject dl = getObj("https://lyrics.kugou.com/download?ver=1&client=pc&id=" + Spotify.enc(id)
-                    + "&accesskey=" + Spotify.enc(key) + "&fmt=lrc&charset=utf8", 5500);
+                    + "&accesskey=" + Spotify.enc(accesskey) + "&fmt=lrc&charset=utf8", 5500);
             if (dl == null) return null;
             String b64 = dl.optString("content", "");
             if (b64.isEmpty()) return null;
