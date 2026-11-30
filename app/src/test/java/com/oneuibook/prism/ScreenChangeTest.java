@@ -3831,7 +3831,8 @@ public class ScreenChangeTest {
                 bars(a);
                 assertTrue(n + ": unfolded: side layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": unfolded: lyrics kept", 1, panel(a));
-                assertTrue(n + ": reflection built a few times at most (" + field(a.np, "reflBuilds") + ")", (int) field(a.np, "reflBuilds") <= 3);
+                // (U1 4.4: the two swipes above change the song, each one's cover with its own mirror)
+                assertTrue(n + ": reflection built a few times at most (" + field(a.np, "reflBuilds") + ")", (int) field(a.np, "reflBuilds") <= 3 + 2);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().remove("reflection").commit();
@@ -4228,8 +4229,9 @@ public class ScreenChangeTest {
             assertTrue("below the cover: its blue bottom mirrored (" + Integer.toHexString(under) + ")", blue(under) > red(under) + 40);
             View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play");
             int gx0 = prev.getRight() + Ui.dp(2), gx1 = play.getLeft() - Ui.dp(2);
-            // (U1 4.2: sharp at the cover's edge, fully blurred well before the controls: right under it, 12dp down)
-            int yUnder = (int) art.bottom + Ui.dp(12), yCtrl = (play.getTop() + play.getBottom()) / 2;
+            // (U1 4.2: sharp at the cover's edge, fully blurred well before the controls: just past the mirrored blue
+            // band, 44dp down, where the stripes show)
+            int yUnder = (int) art.bottom + Ui.dp(44), yCtrl = (play.getTop() + play.getBottom()) / 2;
             int cUnder = rowSpread(f, yUnder, gx0, gx1), cCtrl = rowSpread(f, yCtrl, gx0, gx1);
             assertTrue("the mirror is sharper right under the cover than by the controls (" + cUnder + " vs " + cCtrl + ")", cUnder >= 20 && cCtrl * 2 < cUnder);
             f.recycle();
@@ -4386,9 +4388,10 @@ public class ScreenChangeTest {
                 art.set((android.graphics.RectF) field(a.np, "art"));
                 stage = (int) field(a.np, "stageColor");
                 if (mirror) {
-                    int np = g.getPixel(W / 4, (int) art.bottom + Ui.dp(24));
-                    assertTrue(n + ": Never: the stage colour under the cover (" + Integer.toHexString(np) + " vs " + Integer.toHexString(stage) + ")",
-                            near(np, stage, 12));
+                    // (U1 8.2 A: the stage is a soft gradient: under the cover it carries on as it is further down)
+                    int np = g.getPixel(W / 4, (int) art.bottom + Ui.dp(24)), further = g.getPixel(W / 4, (int) art.bottom + Ui.dp(48));
+                    assertTrue(n + ": Never: the stage colour under the cover (" + Integer.toHexString(np) + " vs " + Integer.toHexString(further) + ")",
+                            near(np, further, 12));
                 } else {
                     int gp = g.getPixel((int) ((art.right + half) / 2f), (int) art.centerY());
                     assertTrue(n + ": Never: the stage colour beside the cover (" + Integer.toHexString(gp) + ")", near(gp, stage, 12));

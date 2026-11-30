@@ -205,9 +205,10 @@
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 위쪽 띠, `infoStageShowsTheWholeCover` 반사 | 매끄러움 검사 구간을 `reflectionIsSmooth`와 같게(띠는 배경 쪽 40%, 반사는 중간부터) | 4.2 |
 | `coverFlipsToTheAlbum` 길게 누르기 | 10ms씩 기다림. 애니메이터가 누르는 동안 끝나 버리는 환경(Windows Robolectric)에서는 중간 단계를 `setCurrentFraction`으로 재현 | 4.5 |
 | `reflectionIsSmooth`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 반사 구간 | 중간부터 → 3/4 지점부터(최소 높이 16 → 12dp). 폰의 "4dp마다 20%" 검사와 충돌해 사용자가 2026-11-30 선택 | 4.2 |
-| `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝 | 무대 단색 대신 바로 옆·아래 배경과 비교 | 8.2 A |
+| `infoStageCoverStaysWholeWithoutReflection`, `infoStageShowsTheWholeCover` 오른쪽 끝·Never | 무대 단색 대신 바로 옆·아래 배경과 비교 | 8.2 A |
 | `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` 가사 줄 위치 | 뷰 윗변 대신 `nowLineTapTop` | 10.3 |
-| `topStackOrder` 반사 선명도 | 표지 아래 60dp → 12dp(60dp에서는 이미 다 흐림) | 4.2 |
+| `topStackOrder` 반사 선명도 | 표지 아래 60dp → 44dp(60dp에서는 이미 다 흐림) | 4.2 |
+| `sidePanelUsesTheNewLayout` 반사 만든 횟수 | 3 → 3+2(넘김 두 번이 곡을 바꿔 표지마다 새 반사) | 4.4 |
 | `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |
 
 ## M3 작업 현황 (2026-11-29~)
