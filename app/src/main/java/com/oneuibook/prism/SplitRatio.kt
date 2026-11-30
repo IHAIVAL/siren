@@ -1,0 +1,74 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * U1 6.3 / 6.5: where a boundary between two areas may rest (40, 50 or 60 percent) and the one the user picked last,
+ * remembered for each kind of window (its width in dp).
+ */
+object SplitRatio {
+    /** The three resting points, as the share of the right-hand area (the player panel) or the cover side. */
+    @JvmField val STOPS = floatArrayOf(0.4f, 0.5f, 0.6f)
+
+    /** Width of the black band between the pages and the player panel (U1 6.3). */
+    const val BAND_DP = 8f
+
+    /** Each side of the split stays a phone-sized screen at least this wide, and the panel at most [PANEL_MAX_DP]. */
+    const val SIDE_MIN_DP = 320f
+    const val PANEL_MAX_DP = 560f
+
+    /** Set once from the player: where the picks are kept. */
+    @JvmField var app: Context? = null
+
+    /**
+     * The player panel shares allowed in a window [windowWdp] wide (the band taken off first): both sides at least
+     * [SIDE_MIN_DP], the panel at most [PANEL_MAX_DP]. None of the three fits (a very wide window): the widest panel
+     * that does, alone.
+     */
+    @JvmStatic
+    fun panelStops(windowWdp: Float): FloatArray {
+        val span = windowWdp - BAND_DP
+        val ok = STOPS.filter { f ->
+            val panel = span * f
+            panel >= SIDE_MIN_DP && span - panel >= SIDE_MIN_DP && panel <= PANEL_MAX_DP
+        }
+        if (ok.isNotEmpty()) return ok.toFloatArray()
+        return floatArrayOf((PANEL_MAX_DP / span).coerceIn(0.05f, 0.95f))
+    }
+
+    /** The default of [stops]: 50% where it is allowed, else the stop nearest to it. */
+    @JvmStatic
+    fun preferred(stops: FloatArray): Float = nearest(stops, 0.5f)
+
+    @JvmStatic
+    fun nearest(stops: FloatArray, f: Float): Float {
+        var best = stops[0]
+        for (s in stops) if (abs(s - f) < abs(best - f)) best = s
+        return best
+    }
+
+    /** The share picked last for [kind] in a window [windowWdp] wide, kept to [stops]. */
+    @JvmStatic
+    fun get(kind: String, windowWdp: Float, stops: FloatArray): Float {
+        val c = app ?: return preferred(stops)
+        val v = MainActivity.prefs(c).getFloat(key(kind, windowWdp), -1f)
+        return if (v < 0f) preferred(stops) else nearest(stops, v)
+    }
+
+    @JvmStatic
+    fun put(kind: String, windowWdp: Float, share: Float) {
+        val c = app ?: return
+        MainActivity.prefs(c).edit().putFloat(key(kind, windowWdp), share).apply()
+    }
+
+    /** Player panel share for a window [wPx] wide (the split beside the pages). */
+    @JvmStatic
+    fun panelShare(wPx: Int): Float {
+        val wdp = wPx / Ui.density
+        return get("panel", wdp, panelStops(wdp))
+    }
+
+    private fun key(kind: String, windowWdp: Float) = "split_" + kind + "_" + windowWdp.roundToInt()
+}

@@ -98,6 +98,12 @@ final class NowPlaying extends FrameLayout {
     private final Icons.IconView expandBtn;
     /** Full-window player (tablet UI), top left: side panel / centred / with lyrics or queue; the current one highlighted. */
     private final Icons.IconView modeSide;
+    /** U1 6.5: stage 3's draggable boundary between the cover side and lyrics / queue. */
+    private final SplitHandle stageSplitter;
+    /** Stage 3: the cover side's share of the window (U1 6.5: 0.4, 0.5 or 0.6, remembered per window width). */
+    float stageShare = 0.5f;
+    /** Stage 3's card is too narrow for shuffle and repeat beside the transport (they stay in the queue screen). */
+    private boolean cardTight;
     /** Full-window player: small title and artist (bottom left, then in the info card beside lyrics / queue). */
     private final TextView infoTitle, infoArtist;
     /** Full window with lyrics / queue: floating card over the cover holding the song and every playback control. */
@@ -427,6 +433,24 @@ final class NowPlaying extends FrameLayout {
         songInfo.setVisibility(GONE);
         sheetBody.addView(songInfo, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName}) v.bringToFront();
+        // (U1 6.5: the boundary between the cover side and lyrics / queue in stage 3, dragged to 40, 50 or 60%)
+        SplitRatio.app = m.getApplicationContext();
+        stageSplitter = new SplitHandle(m, new SplitHandle.Owner() {
+            @Override public float clampX(float x) {
+                float W = content.getWidth();
+                return Ui.clamp(x, W * SplitRatio.STOPS[0], W * SplitRatio.STOPS[SplitRatio.STOPS.length - 1]);
+            }
+
+            @Override public void settle(float x) {
+                float W = Math.max(1f, content.getWidth());
+                float share = SplitRatio.nearest(SplitRatio.STOPS, x / W);
+                SplitRatio.put("stage", W / Ui.density, share);
+                content.requestLayout();
+                invalidate();
+            }
+        });
+        stageSplitter.setVisibility(GONE);
+        content.addView(stageSplitter);
         sheetSpring.onUpdate = () -> { sheetK = sheetSpring.value; applyMode(); };
         sheetSpring.onEnd = this::sheetSettled;
 
@@ -1493,7 +1517,8 @@ final class NowPlaying extends FrameLayout {
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
         // ---- stage 3: the whole cover (never cropped) at the top of the left half, under the status-bar wash and the top
         // band; its reflection fills the rest of the half (fading out at the half's right edge); a card holds song + controls
-        float half = W / 2f, s = top;
+        stageShare = SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
+        float half = W * stageShare, s = top;
         Bitmap ab = artBmp;
         float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
         float cw3 = half, ch3 = half / aspect;
@@ -1892,11 +1917,16 @@ final class NowPlaying extends FrameLayout {
             int sw = (int) Ui.lerp(seekW2, cin, k);
             exact(seek, sw + Ui.dp(16), Ui.dp(40));
             exact(vol, (int) Ui.lerp(volW2, cin, k), Ui.dp(36));
-            int btnS = Ui.dp(48), playS = Ui.dp(58);
+            // (U1 6.5: a narrow card (the cover side at 40%) first takes smaller buttons, then leaves out shuffle and
+            // repeat, which the queue screen has)
+            boolean small = sw < Ui.dpf(44 * 4 + 40);
+            cardTight = k > 0.5f && sw < Ui.dpf(36 * 4 + 40);
+            int btnS = Ui.dp(small ? 42 : 48), playS = Ui.dp(small ? 50 : 58);
             exact(prev, btnS, btnS);
             exact(play, playS, playS);
             exact(next, btnS, btnS);
-            for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(40), Ui.dp(40));
+            for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(small ? 36 : 40), Ui.dp(small ? 36 : 40));
+            exact(stageSplitter, Ui.dp(48), (int) Math.max(1f, stageH - Ui.statusInset));
             exact(infoCard, (int) cardW, (int) cardH);
             // (U1 3.3: between the times under the progress bar)
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), sw - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
@@ -1937,6 +1967,8 @@ final class NowPlaying extends FrameLayout {
             expandBtn.setVisibility(side ? VISIBLE : GONE);
             place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{modeSide, infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
+            if (!wide) stageSplitter.setVisibility(GONE);
+            else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
@@ -2107,12 +2139,16 @@ final class NowPlaying extends FrameLayout {
                 chip.measure(MeasureSpec.makeMeasureSpec(chipRoom, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(chip.getMeasuredHeight(), MeasureSpec.EXACTLY));
             }
             int cw = chip.getMeasuredWidth(), chh = chip.getMeasuredHeight();
-            float rowL = W * 0.75f - (cw + Ui.dpf(12) + pw0) / 2f, rowCy = bottomY - Ui.dpf(28);
+            float rowL = (stageHalf + W) / 2f - (cw + Ui.dpf(12) + pw0) / 2f, rowCy = bottomY - Ui.dpf(28);
             float c2x = p2x0 - Ui.dpf(12) - cw, c2y = corner2Y - chh / 2f;
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
-            int step = (int) Math.min(Ui.dpf(84), Math.max(Ui.dpf(44), (sw - prev.getMeasuredWidth()) / 4f));
+            int step = (int) Math.min(Ui.dpf(84), Math.max(Ui.dpf(cardTight ? 44 : 36), (sw - prev.getMeasuredWidth()) / (cardTight ? 2f : 4f)));
+            for (View v : new View[]{shuffleBtn, repeatBtn}) {
+                int want = cardTight ? INVISIBLE : VISIBLE;
+                if (v.getVisibility() != want && v.getVisibility() != GONE) v.setVisibility(want);
+            }
             place(shuffleBtn, mid - step * 2 - shuffleBtn.getMeasuredWidth() / 2, cy - shuffleBtn.getMeasuredHeight() / 2);
             place(prev, mid - step - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, mid - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
@@ -2131,6 +2167,7 @@ final class NowPlaying extends FrameLayout {
             place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
             vol.setVisibility(VISIBLE);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
+            place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
         }
 
         @Override protected void dispatchDraw(Canvas c) {
@@ -2462,6 +2499,9 @@ final class NowPlaying extends FrameLayout {
             infoArtist.setVisibility(infoA > 0.01f ? VISIBLE : INVISIBLE);
             infoCard.setAlpha(sideK);
             infoCard.setVisibility(sideK > 0.02f ? VISIBLE : INVISIBLE);
+            // (U1 6.5: the boundary takes a drag once stage 3 has settled)
+            int sv = panel != 0 && sideK > 0.99f ? VISIBLE : INVISIBLE;
+            if (stageSplitter.getVisibility() != sv && stageSplitter.getVisibility() != GONE) stageSplitter.setVisibility(sv);
             for (View v : new View[]{title, artist, star, more}) {
                 v.setTranslationX(0); v.setTranslationY(0);
                 if (!GlassMenu.isSourceHidden(v)) { v.setScaleX(1f); v.setScaleY(1f); }

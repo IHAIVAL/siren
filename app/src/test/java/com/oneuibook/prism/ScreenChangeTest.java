@@ -3089,6 +3089,78 @@ public class ScreenChangeTest {
         }
     }
 
+    /** Drags a {@link SplitHandle} by {@code dx} (its own events, raw coordinates as given) and lets go. */
+    static void dragSplit(View h, float dx) {
+        long t = android.os.SystemClock.uptimeMillis();
+        float x0 = h.getWidth() / 2f, y = h.getHeight() / 2f;
+        android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x0, y, 0);
+        h.dispatchTouchEvent(d); d.recycle();
+        for (int i = 1; i <= 8; i++) {
+            android.view.MotionEvent m = android.view.MotionEvent.obtain(t, t + i * 16, android.view.MotionEvent.ACTION_MOVE, x0 + dx * i / 8f, y, 0);
+            h.dispatchTouchEvent(m); m.recycle();
+        }
+        android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 160, android.view.MotionEvent.ACTION_UP, x0 + dx, y, 0);
+        h.dispatchTouchEvent(u); u.recycle();
+        idle(900);
+    }
+
+    /** No two of {@code names} overlap (their boxes in the player). */
+    static void assertApart(String where, MainActivity a, String... names) throws Exception {
+        for (int i = 0; i < names.length; i++) {
+            View vi = (View) field(a.np, names[i]);
+            if (!vi.isShown()) continue;
+            for (int j = i + 1; j < names.length; j++) {
+                View vj = (View) field(a.np, names[j]);
+                if (!vj.isShown()) continue;
+                assertTrue(where + ": " + names[i] + " clear of " + names[j] + " " + boxOf(vi) + " / " + boxOf(vj),
+                        !android.graphics.RectF.intersects(boxOf(vi), boxOf(vj)));
+            }
+        }
+    }
+
+    /**
+     * U1 6.5 (Galaxy Z Fold6 inner screen): in stage 3 the boundary between the cover side and the queue drags to 40%
+     * and 60% of the window, snapping to the nearest of 40, 50 and 60 and remembered; at 40% the card's controls neither
+     * overlap nor leave the card (smaller buttons, then no shuffle / repeat).
+     */
+    @Test public void infoStageBoundaryDragsTo40And60() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            enterStage3(a);
+            int W = a.np.getWidth();
+            View h = (View) field(a.np, "stageSplitter");
+            assertTrue("the boundary takes a drag in stage 3", h.isShown());
+            assertEquals("at half the window", W / 2f, h.getLeft() + h.getWidth() / 2f, Ui.dpf(1));
+            String[] card = {"infoTitle", "infoArtist", "star", "more", "seek", "shuffleBtn", "prev", "play", "next", "repeatBtn", "vol"};
+            for (float want : new float[]{0.4f, 0.6f}) {
+                dragSplit(h, W * (want - (float) field(a.np, "stageShare")) + Ui.dpf(9));
+                assertEquals("snapped to " + want, want, (float) field(a.np, "stageShare"), 0.001f);
+                assertEquals("the boundary there", W * want, h.getLeft() + h.getWidth() / 2f, Ui.dpf(1));
+                View cardV = (View) field(a.np, "infoCard"), pane = (View) field(a.np, "panelHost");
+                assertTrue(want + ": the card on the cover side", cardV.getRight() <= W * want);
+                assertTrue(want + ": the queue on its side", leftEdgeInWindow(pane) >= W * want);
+                for (String f : card) {
+                    View v = (View) field(a.np, f);
+                    if (v.isShown()) assertTrue(want + ": " + f + " in the card " + boxOf(v) + " / " + boxOf(cardV), inside(v, cardV));
+                }
+                assertApart(String.valueOf(want), a, card);
+                assertTrue(want + ": play, prev, next there", shown(a, "play") && shown(a, "prev") && shown(a, "next"));
+                shot(a, "u1_f_stage3_" + Math.round(want * 100) + "_707");
+            }
+            assertEquals("remembered", 0.6f, MainActivity.prefs(a).getFloat("split_stage_707", -1f), 0.001f);
+            dragSplit(h, -Ui.dpf(20));
+            assertEquals("a short drag stays", 0.6f, (float) field(a.np, "stageShare"), 0.001f);
+            centred(a);
+            assertTrue("stage 2: no boundary to drag", !h.isShown());
+        } finally {
+            MainActivity.prefs(a).edit().remove("split_stage_707").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /**
      * The stage 3 card holds the quality badge (the existing HI-RES chip) with the title, artist and more, inside
      * the card and clear of them, in both player styles and both window sizes.
