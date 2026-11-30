@@ -167,6 +167,8 @@ object LyricsSearch {
             val kk = freeQuery ?: (if (artist.isEmpty()) title else "$artist-$title").trim()
             jobs.add(Lyrics.SRC_KUGOU to { kugou(kk) })
         }
+        if (includeMusixmatch && Lyrics.isProviderEnabled(ctx, Lyrics.SRC_MUSIXMATCH) && Lyrics.musixmatchKeySet(ctx))
+            jobs.add(Lyrics.SRC_MUSIXMATCH to { Musixmatch.candidates(ctx, artist, title, freeQuery) })
         val futures = ArrayList<Future<Part>>()
         for ((_, job) in jobs) {
             futures.add(Spotify.IO.submit<Part> {
@@ -286,6 +288,7 @@ object LyricsSearch {
             Lyrics.SRC_NETEASE -> cand.id.toLongOrNull()?.let { Lyrics.netEaseLyrics(it, wantKoSub) }
             Lyrics.SRC_QQ -> Lyrics.qqLyrics(cand.id, wantKoSub)
             Lyrics.SRC_KUGOU -> cand.accessKey?.let { Lyrics.kugouLyrics(cand.id, it) }
+            Lyrics.SRC_MUSIXMATCH -> Musixmatch.load(ctx, cand)
             else -> null
         }
         if (r == null || r.lines.isEmpty()) return null
@@ -319,7 +322,8 @@ object LyricsSearch {
         val artist = Lyrics.primaryArtist(track.artist)
         val baseKey = Lyrics.norm(base)
         if (baseKey.isEmpty() || artist.isEmpty()) return null
-        val found = collect(ctx, artist, base, null, includeMusixmatch = false)
+        // Musixmatch only with a key known to get synced lyrics (plain partial lyrics are no help here)
+        val found = collect(ctx, artist, base, null, includeMusixmatch = Musixmatch.syncConfirmed(ctx))
         val fits = found.filter { Lyrics.norm(baseTitle(it.title)) == baseKey && artistLevel(track.artist, it.artist) == 0 }
         var plain: Lyrics.Result? = null
         for (c in rank(track.name, track.artist, track.duration, fits).take(3)) {

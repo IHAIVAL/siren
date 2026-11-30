@@ -379,7 +379,7 @@ public final class Lyrics {
                 case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
                 case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
-                case SRC_MUSIXMATCH: r = lookupMusixmatch(c, artist, clean, t.duration); break;
+                case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;
                 case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;
                 default: return null;
             }
@@ -390,55 +390,9 @@ public final class Lyrics {
     }
 
     // ---- Provider: Musixmatch (official developer API with the user's own key) ----
-    /**
-     * matcher.subtitle.get (synced; needs a Musixmatch plan that includes subtitles), then matcher.lyrics.get.
-     * The free plan returns only part of the lyrics plus a notice line — that notice is removed and the source is
-     * marked "Musixmatch (일부)".
-     */
-    private static Result lookupMusixmatch(Context c, String artist, String title, long durMs) {
-        if (c == null) c = Img.appContext;
-        if (c == null) return null;
-        String key = SecureVault.get(MainActivity.prefs(c), PREF_MXM_KEY);
-        if (key == null || key.trim().isEmpty() || artist.isEmpty() || title.isEmpty()) return null;
-        String base = "https://api.musixmatch.com/ws/1.1/";
-        String q = "q_track=" + Spotify.enc(title) + "&q_artist=" + Spotify.enc(artist) + "&apikey=" + Spotify.enc(key.trim());
-        try {
-            String sub = base + "matcher.subtitle.get?" + q + "&subtitle_format=lrc"
-                    + (durMs > 0 ? "&f_subtitle_length=" + (durMs / 1000L) + "&f_subtitle_length_max_deviation=4" : "");
-            JSONObject o = getObj(sub, 5500);
-            JSONObject body = mxmBody(o);
-            JSONObject st = body == null ? null : body.optJSONObject("subtitle");
-            if (st != null) {
-                Result r = parse(st.optString("subtitle_body", ""), "");
-                if (r != null && r.synced) { r.source = "Musixmatch"; return r; }
-            }
-        } catch (Exception ignored) {}
-        try {
-            JSONObject o = getObj(base + "matcher.lyrics.get?" + q, 5500);
-            JSONObject body = mxmBody(o);
-            JSONObject ly = body == null ? null : body.optJSONObject("lyrics");
-            if (ly == null) return null;
-            String text = ly.optString("lyrics_body", "");
-            boolean partial = text.contains("NOT for Commercial use") || text.contains("*******");
-            StringBuilder sb = new StringBuilder();
-            for (String line : text.split("\n")) {
-                String s = line.trim();
-                if (s.startsWith("*******") || s.matches("^\\(\\d+\\)$")) continue;
-                sb.append(line).append('\n');
-            }
-            Result r = parse("", sb.toString().trim());
-            if (r != null) r.source = partial ? "Musixmatch (일부)" : "Musixmatch";
-            return r;
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    private static JSONObject mxmBody(JSONObject o) {
-        JSONObject msg = o == null ? null : o.optJSONObject("message");
-        if (msg == null) return null;
-        JSONObject h = msg.optJSONObject("header");
-        if (h == null || h.optInt("status_code") != 200) return null;
-        return msg.optJSONObject("body");
+    /** L1-C1: the requests, ISRC matching, status handling and call budget live in {@link Musixmatch}. */
+    private static Result lookupMusixmatch(Context c, Player.Track t, String artist, String title, long durMs) {
+        return Musixmatch.lookup(c, t, artist, title, durMs);
     }
 
     /** All enabled providers in list order; {@code skip} = a provider already asked (null for none). */
@@ -512,7 +466,7 @@ public final class Lyrics {
 
         // 6) Musixmatch (the user's own API key)
         if (isProviderEnabled(c, SRC_MUSIXMATCH) && !SRC_MUSIXMATCH.equals(skip)) {
-            Result r = lookupMusixmatch(c, artist, clean, t.duration);
+            Result r = lookupMusixmatch(c, t, artist, clean, t.duration);
             if (r != null) {
                 if (wantKoSub) extractDualKoreanLines(r);
                 if (r.synced) return finish(r, t.duration, wantKoSub);

@@ -384,4 +384,156 @@ class LyricsL1Test {
             assertTrue("memory and disk cache dropped", asked.size > n)
         } finally { allProviders() }
     }
+
+    // ------------------------------------------------------------------------------------------------ L1-C
+
+    private val mxmKey = "testkey123SECRET"
+    private var fakeNow = 1_000_000_000L
+
+    private fun mxm(status: Int, body: String = "[]") = """{"message":{"header":{"status_code":$status},"body":$body}}"""
+    private val subBody = """{"subtitle":{"subtitle_body":"$lrc2","lyrics_copyright":"Lyrics © Made Up Publisher",
+        "pixel_tracking_url":"http://tracking.example/p.gif"}}"""
+    private val lyricsBody = """{"lyrics":{"lyrics_body":"First line of the song\nSecond line of the song\n...\n\n******* This Lyrics is NOT for Commercial use *******\n(1409623811111)",
+        "lyrics_copyright":"Lyrics © Made Up Publisher","pixel_tracking_url":"https://tracking.example/l.gif"}}"""
+
+    private fun withMusixmatch(body: () -> Unit) {
+        val p = MainActivity.prefs(ctx)
+        SecureVault.put(p, Lyrics.PREF_MXM_KEY, mxmKey)
+        val savedClock = Musixmatch.clock
+        val savedIsrc = Musixmatch.isrcLookup
+        Musixmatch.clock = { fakeNow }
+        Musixmatch.isrcLookup = { null }
+        try { body() } finally {
+            Musixmatch.clock = savedClock
+            Musixmatch.isrcLookup = savedIsrc
+            SecureVault.remove(p, Lyrics.PREF_MXM_KEY)
+            p.edit().remove(Musixmatch.PREF_STATE).commit()
+        }
+    }
+
+    private fun isrcTrack(id: String, isrc: String?): Player.Track {
+        val t = track(id, "Made Up Song", "Some Band", 200_000)
+        t.isrc = isrc
+        return t
+    }
+
+    @Test fun musixmatchSyncedByIsrcWithCopyrightAndTracking() = withMusixmatch {
+        serve("matcher.subtitle.get?track_isrc=" to mxm(200, subBody))
+        val r = Musixmatch.lookup(ctx, isrcTrack("l1c-isrc", "ZZZZZ2600001"), "Some Band", "Made Up Song", 200_000)!!
+        assertTrue(r.synced); assertEquals("Musixmatch", r.source)
+        assertEquals("Lyrics © Made Up Publisher", r.copyright)
+        assertEquals("https://tracking.example/p.gif", r.trackingUrl)
+        assertEquals(1, asked.size)
+        assertTrue(asked[0].contains("track_isrc=ZZZZZ2600001")); assertFalse(asked[0].contains("q_track"))
+        assertTrue(Musixmatch.syncConfirmed(ctx))
+    }
+
+    @Test fun musixmatchWithoutSyncedLyricsSkipsSubtitleCallsAfterwards() = withMusixmatch {
+        serve("matcher.subtitle.get" to mxm(403), "matcher.lyrics.get" to mxm(200, lyricsBody))
+        val t = track("l1c-free", "Made Up Song", "Some Band", 200_000)
+        val r = Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000)!!
+        assertFalse(r.synced); assertEquals("Musixmatch (일부)", r.source)
+        assertEquals(listOf("First line of the song", "Second line of the song", "..."), r.lines.map { it.text })
+        assertEquals("https://tracking.example/l.gif", r.trackingUrl)
+        assertEquals(2, asked.size)
+        assertTrue(Musixmatch.syncMissing(ctx))
+        asked.clear()
+        assertNotNull(Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000))
+        assertEquals("one call once \"no synced lyrics\" is known", 1, asked.size)
+        assertTrue(asked[0].contains("matcher.lyrics.get"))
+        fakeNow += Musixmatch.NO_SUBTITLES_MS + 1
+        asked.clear()
+        Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000)
+        assertTrue("asked again after 7 days", asked[0].contains("matcher.subtitle.get"))
+    }
+
+    @Test fun musixmatchQuotaPausesCallsForSixHours() = withMusixmatch {
+        serve("matcher.subtitle.get" to mxm(402))
+        val t = track("l1c-402", "Made Up Song", "Some Band", 200_000)
+        assertNull(Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000))
+        assertEquals(1, asked.size)
+        asked.clear()
+        fakeNow += Musixmatch.LIMIT_PAUSE_MS - 1
+        assertNull(Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000))
+        assertTrue(Musixmatch.candidates(ctx, "Some Band", "Made Up Song", null).isEmpty())
+        assertTrue("no calls during the pause", asked.isEmpty())
+        fakeNow += 2
+        Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000)
+        assertTrue(asked.isNotEmpty())
+    }
+
+    @Test fun musixmatchWrongKeyStopsUntilTheKeyChanges() = withMusixmatch {
+        serve("matcher.subtitle.get" to mxm(401), "matcher.lyrics.get" to mxm(401))
+        val t = track("l1c-401", "Made Up Song", "Some Band", 200_000)
+        assertNull(Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000))
+        assertEquals(2, asked.size)
+        asked.clear()
+        assertNull(Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000))
+        assertTrue(asked.isEmpty())
+        val state = MainActivity.prefs(ctx).getString(Musixmatch.PREF_STATE, "")!!
+        assertFalse("the key itself is not stored in the state", state.contains(mxmKey))
+        SecureVault.put(MainActivity.prefs(ctx), Lyrics.PREF_MXM_KEY, "anotherKey456")
+        serve("matcher.subtitle.get" to mxm(200, subBody))
+        assertNotNull(Musixmatch.lookup(ctx, t, "Some Band", "Made Up Song", 200_000))
+        assertTrue("a new key clears what was remembered", asked.isNotEmpty())
+    }
+
+    @Test fun musixmatchFallsBackToTitleWhenTheIsrcIsNotFound() = withMusixmatch {
+        serve("track_isrc=" to mxm(404), "matcher.subtitle.get?q_track=" to mxm(404), "matcher.lyrics.get?q_track=" to mxm(200, lyricsBody))
+        val r = Musixmatch.lookup(ctx, isrcTrack("l1c-404", "ZZZZZ2600002"), "Some Band", "Made Up Song", 200_000)
+        assertNotNull(r)
+        assertEquals("at most 4 calls", 4, asked.size)
+        assertTrue(asked[0].contains("matcher.subtitle.get?track_isrc=")); assertTrue(asked[1].contains("matcher.subtitle.get?q_track="))
+        assertTrue(asked[2].contains("matcher.lyrics.get?track_isrc=")); assertTrue(asked[3].contains("matcher.lyrics.get?q_track="))
+        for (u in asked) assertTrue(u.contains("apikey="))
+    }
+
+    @Test fun musixmatchIsrcComesFromTheTrackOrOneWebApiCall() = withMusixmatch {
+        val t = Player.Track.from(org.json.JSONObject("""{"id":"sp1","name":"Made Up Song","duration_ms":200000,"external_ids":{"isrc":"ZZZZZ2600003"}}"""))
+        assertEquals("ZZZZZ2600003", Musixmatch.isrcOf(t))
+        var lookups = 0
+        Musixmatch.isrcLookup = { id -> lookups++; if (id == "sp2") "ZZZZZ2600004" else null }
+        val t2 = track("sp2", "Made Up Song", "Some Band", 200_000)
+        assertEquals("ZZZZZ2600004", Musixmatch.isrcOf(t2))
+        assertEquals("ZZZZZ2600004", Musixmatch.isrcOf(t2))
+        assertEquals("asked once while the app runs", 1, lookups)
+        val local = track("local:5", "Made Up Song", "Some Band", 200_000)
+        assertNull("device songs have no ISRC", Musixmatch.isrcOf(local))
+        assertEquals(1, lookups)
+    }
+
+    @Test fun musixmatchCandidatesAndCheck() = withMusixmatch {
+        serve("track.search?q_track=" to mxm(200, """{"track_list":[{"track":{"commontrack_id":901,"track_name":"Made Up Song",
+                "artist_name":"Some Band","album_name":"Record","track_length":201,"has_subtitles":1}},{"track":{"commontrack_id":0}}]}"""),
+            "track.subtitle.get?commontrack_id=901" to mxm(200, subBody))
+        val cs = Musixmatch.candidates(ctx, "Some Band", "Made Up Song", null)
+        val c = cs.single()
+        assertEquals("901", c.id); assertEquals(201_000L, c.durationMs); assertEquals(LyricsCandidate.SYNC_YES, c.synced)
+        assertTrue(asked[0].contains("page_size=10") && asked[0].contains("f_has_lyrics=1"))
+        val r = LyricsSearch.load(ctx, c, false)!!
+        assertTrue(r.synced); assertEquals(201_000L, r.srcDurationMs)
+
+        serve("track.search" to mxm(200, """{"track_list":[]}"""), "matcher.subtitle.get" to mxm(403))
+        assertEquals(Musixmatch.Check.OK_SYNC_UNKNOWN, Musixmatch.checkNow(ctx, null))
+        asked.clear()
+        assertEquals(Musixmatch.Check.OK_NO_SYNC, Musixmatch.checkNow(ctx, track("l1c-chk", "Made Up Song", "Some Band", 200_000)))
+        assertEquals("at most 2 calls", 2, asked.size)
+        serve("track.search" to mxm(200, """{"track_list":[]}"""), "matcher.subtitle.get" to mxm(200, subBody))
+        assertEquals(Musixmatch.Check.OK_SYNC, Musixmatch.checkNow(ctx, track("l1c-chk", "Made Up Song", "Some Band", 200_000)))
+        serve("track.search" to mxm(402))
+        assertEquals(Musixmatch.Check.LIMIT, Musixmatch.checkNow(ctx, null))
+        serve("track.search" to mxm(401))
+        assertEquals(Musixmatch.Check.BAD_KEY, Musixmatch.checkNow(ctx, null))
+        offline()
+        assertEquals(Musixmatch.Check.FAILED, Musixmatch.checkNow(ctx, null))
+    }
+
+    @Test fun musixmatchRunsInTheLookupThroughLyrics() = withMusixmatch {
+        onlyProvider(Lyrics.SRC_MUSIXMATCH)
+        try {
+            serve("matcher.subtitle.get" to mxm(200, subBody))
+            val r = fetch(track("l1c-fetch", "Made Up Song", "Some Band", 200_000))!!
+            assertEquals("Musixmatch", r.source); assertEquals("Lyrics © Made Up Publisher", r.copyright)
+        } finally { allProviders() }
+    }
 }
