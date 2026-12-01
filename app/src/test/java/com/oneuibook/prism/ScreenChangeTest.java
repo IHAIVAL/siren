@@ -5066,6 +5066,8 @@ public class ScreenChangeTest {
             answers.put("GET /artists/pb/albums?include_groups=album,single&limit=10", new org.json.JSONObject().put("items", more));
             answers.put("EVENTS Prism Band", new org.json.JSONObject().put("items", shows));
             Spotify.fixtures = req -> { asked.add(req); return answers.get(req); };
+            // (no listening history: the cards from your own history stay out here, songInfoShowsYourHistoryAndDetails)
+            Recap.seedForTest(a, new java.util.ArrayList<>());
             Player.Track t = spotifyTrack("s2", "City Lights", "Night Drive", "spotify:album:alb1");
             seedArt(t);
             playTrack(t, 30_000);
@@ -5077,8 +5079,8 @@ public class ScreenChangeTest {
             assertEquals(2, panel(a));
             assertTrue("the song info", (boolean) field(a.np, "sheetInfo"));
             SongInfoPanel info = songInfo(a);
-            waitFor(() -> info.shownCards() == 5);
-            assertEquals("artist, other artists, album, more albums, shows", 5, info.shownCards());
+            waitFor(() -> info.shownCards(0, SongInfoPanel.SLOT_FILE + 1) == 5);
+            assertEquals("artist, other artists, album, more albums, shows", 5, info.shownCards(0, SongInfoPanel.SLOT_FILE + 1));
             for (int i = 0; i < 5; i++) assertNotNull("card " + i, info.cardAt(i));
             assertNull("no file card for a Spotify song", info.cardAt(SongInfoPanel.SLOT_FILE));
             assertNotNull("the artist's name", findText(info.cardAt(SongInfoPanel.SLOT_ARTIST), "Prism Band"));
@@ -5120,8 +5122,8 @@ public class ScreenChangeTest {
             playTrack(t2, 0);
             answers.remove("EVENTS Prism Band");
             ((View) field(a.np, "fromArt")).performClick(); settle();
-            waitFor(() -> info.shownCards() == 2);
-            assertEquals("artist and more albums only", 2, info.shownCards());
+            waitFor(() -> info.shownCards(0, SongInfoPanel.SLOT_FILE + 1) == 2);
+            assertEquals("artist and more albums only", 2, info.shownCards(0, SongInfoPanel.SLOT_FILE + 1));
             assertNull(info.cardAt(SongInfoPanel.SLOT_ALBUM));
             assertNull(info.cardAt(SongInfoPanel.SLOT_EVENTS));
             answers.clear();
@@ -5146,7 +5148,7 @@ public class ScreenChangeTest {
             asked.clear();
             playFirstSong(a);
             ((View) field(a.np, "fromArt")).performClick(); settle();
-            waitFor(() -> info.shownCards() == 2);
+            waitFor(() -> info.shownCards(0, SongInfoPanel.SLOT_FILE + 1) == 2);
             assertNotNull("the album's other songs", info.cardAt(SongInfoPanel.SLOT_SAME_ALBUM));
             assertNotNull("the file", info.cardAt(SongInfoPanel.SLOT_FILE));
             assertNotNull(findText(info.cardAt(SongInfoPanel.SLOT_FILE), "96.0 kHz"));
@@ -5157,6 +5159,85 @@ public class ScreenChangeTest {
             Spotify.fixtures = null;
             Spotify.cooldownUntil = 0;
             SongInfoPanel.probe = SongInfoPanel::readFile;
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-01 ("곡 정보 패널 아래에 표시할 수 있는 정보", "다 넣고 빼보지 뭐"): under the song info cards, the song's
+     * details and the album's label and rights (Spotify's public data), and from your own history (the on-device Recap,
+     * which now counts Spotify songs too, once each when they start playing): you and this song with the last 12 months,
+     * your rankings (the Recap's and Spotify's top lists), your most played songs by the artist, the album's progress.
+     * The Local Recap still counts device songs only.
+     */
+    @Test public void songInfoShowsYourHistoryAndDetails() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        java.util.Map<String, org.json.JSONObject> answers = new java.util.concurrent.ConcurrentHashMap<>();
+        try {
+            Player.Track t = spotifyTrack("s2", "City Lights", "Night Drive", "spotify:album:alb1");
+            Player.Track o = spotifyTrack("s9", "Other Song", "Night Drive", "spotify:album:alb1");
+            Player.Track x = spotifyTrack("s10", "Elsewhere", "Far Album", "spotify:album:far");
+            Recap.seedForTest(a, java.util.Arrays.asList(t, o, x));   // plays 18, 15, 12, this month
+            org.json.JSONObject track = new org.json.JSONObject().put("id", "s2").put("track_number", 3).put("disc_number", 1)
+                    .put("duration_ms", 218_000).put("explicit", true)
+                    .put("album", new org.json.JSONObject().put("release_date", "2025-03-01").put("total_tracks", 12))
+                    .put("artists", new org.json.JSONArray().put(new org.json.JSONObject().put("id", "pb").put("name", "Prism Band")));
+            org.json.JSONArray names = new org.json.JSONArray();
+            for (String n : new String[]{"City Lights", "Other Song", "Unheard One"}) names.put(new org.json.JSONObject().put("name", n));
+            org.json.JSONObject album = new org.json.JSONObject().put("id", "alb1").put("uri", "spotify:album:alb1").put("name", "Night Drive")
+                    .put("album_type", "album").put("release_date", "2025-03-01").put("total_tracks", 3).put("images", new org.json.JSONArray())
+                    .put("label", "Prism Records").put("copyrights", new org.json.JSONArray()
+                            .put(new org.json.JSONObject().put("text", "2025 Prism Records").put("type", "C")))
+                    .put("tracks", new org.json.JSONObject().put("items", names));
+            answers.put("GET /tracks/s2", track);
+            answers.put("GET /albums/alb1", album);
+            answers.put("GET /me/top/tracks?limit=50&time_range=short_term", new org.json.JSONObject().put("items", new org.json.JSONArray()
+                    .put(new org.json.JSONObject().put("id", "zz")).put(new org.json.JSONObject().put("id", "s2"))));
+            Spotify.fixtures = answers::get;
+            seedArt(t);
+            playTrack(t, 30_000);
+            a.np.open(); idle(1000);
+            ((View) field(a.np, "fromArt")).performClick(); settle();
+            SongInfoPanel info = songInfo(a);
+            waitFor(() -> info.cardAt(SongInfoPanel.SLOT_ALBUM_PROGRESS) != null && info.cardAt(SongInfoPanel.SLOT_RANK) != null);
+            View mine = info.cardAt(SongInfoPanel.SLOT_MINE);
+            assertNotNull("you and this song", mine);
+            assertNotNull("its plays", findText(mine, a.getString(R.string.np_mine_plays, 18)));
+            assertNotNull("the last 12 months", findText(mine, a.getString(R.string.np_mine_months)));
+            View rank = info.cardAt(SongInfoPanel.SLOT_RANK);
+            assertNotNull("first of your songs this month", findText(rank, a.getString(R.string.np_rank_song_month, 1)));
+            assertNotNull("the artist first this month", findText(rank, a.getString(R.string.np_rank_artist_month, "Prism Band", 1)));
+            assertNotNull("second in Spotify's 4 weeks", findText(rank, a.getString(R.string.np_rank_spotify_song, 2, a.getString(R.string.np_range_short))));
+            View top = info.cardAt(SongInfoPanel.SLOT_ARTIST_TOP);
+            assertNotNull("your most played by the artist", top);
+            assertNotNull(findText(top, "Other Song"));
+            View prog = info.cardAt(SongInfoPanel.SLOT_ALBUM_PROGRESS);
+            assertNotNull("two of three heard", findText(prog, a.getString(R.string.np_album_heard, 2, 3)));
+            assertNotNull("the one not heard", findText(prog, "Unheard One"));
+            View det = info.cardAt(SongInfoPanel.SLOT_DETAILS);
+            assertNotNull("song details", det);
+            assertNotNull("track 3 of 12", findText(det, a.getString(R.string.np_detail_track_of, 3, 12)));
+            assertNotNull("explicit", findText(det, a.getString(R.string.np_detail_explicit)));
+            assertNotNull("length", findText(det, "3:38"));
+            View cr = info.cardAt(SongInfoPanel.SLOT_CREDITS);
+            assertNotNull("the label", findText(cr, "Prism Records"));
+            assertNotNull("the rights", findText(cr, "© 2025 Prism Records"));
+            shot(a, "u1_song_info_history");
+
+            // Spotify songs are counted once when they start playing; the Local Recap leaves them out
+            Recap.seedForTest(a, new java.util.ArrayList<>());
+            Player.Track n = spotifyTrack("s11", "New One", "Far Album", "spotify:album:far");
+            Recap.spotifyState(n, false);
+            Recap.spotifyState(n, true);
+            Recap.spotifyState(n, true);
+            waitFor(() -> Recap.statsFor(a, n).plays > 0);
+            idle(300);
+            assertEquals("counted once", 1, Recap.statsFor(a, n).plays);
+            assertEquals("not in the Local Recap", 0, Recap.localSummary(a, "all").totalPlays);
+        } finally {
+            Spotify.fixtures = null;
+            Recap.seedForTest(a, new java.util.ArrayList<>());
             c.pause().stop().destroy();
         }
     }

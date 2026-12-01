@@ -186,6 +186,8 @@ final class Player {
             deviceId = d.optString("id");
             volume = d.isNull("volume_percent") ? -1 : d.optInt("volume_percent", -1);
         }
+        // (the song info panel's own history: Spotify songs are counted in Recap too, user 2026-12-01)
+        Recap.spotifyState(track, playing);
         if (changed) {
             checkLiked();
             for (Runnable r : new ArrayList<>(trackListeners)) r.run();

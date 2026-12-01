@@ -380,6 +380,7 @@
 | `infoStageLyricsAreLarge` | 3단계 가사 30sp(1280은 36sp) 이상 → 22~26sp | 사용자 피드백 2차(가사 더 많이, 창 폭 가득) |
 | `lyricsNoticeWrapsInsideThePane` 여백 | 큰 가사(여백 8dp)에서는 오른쪽 여백 20dp → 가사 여백 | 피드백 2차 |
 | `ScreenClassTest` Tab S10+ 세로(824dp) | 태블릿 UI → 폰 페이지 | 사용자 피드백 4차(2026-12-01): 태블릿 UI는 안드로이드 창 크기 클래스 Expanded(폭 840dp 이상)에서만, 긴 변 960dp 규칙 대체 |
+| sheetShowsSongInfoAndTheQueueButtonSwitches | 곡 정보 카드 개수를 원래 카드(슬롯 0~6)만 세도록 범위 지정, 시작할 때 리캡 기록 비움 | 사용자 2026-12-01 "다 넣고 빼보지 뭐": 곡 정보 아래 카드 8가지 추가(내 기록 카드는 리캡 기록에 따라 생김). 새 카드는 songInfoShowsYourHistoryAndDetails가 확인 |
 ## I1 작업 현황 (2026-12-01, 앱 아이콘 교체)
 
 지시서 `docs/ICON_DIRECTIVE_I1.md`. 브랜치 `i1-icon`(`588cd14`에서 시작). U1(`u1-ui`)과 같은 파일(`Settings.java`, 문자열, 테스트 2개)을 고치지만 겹치는 줄은 없어 `u1-ui`(`34fe4ee`)에 충돌 없이 병합됨을 확인. U1 병합 뒤 `main` 위로 다시 올립니다.
@@ -1795,3 +1796,9 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 전체 창 한 칸에서도 제목·가수는 카드 왼쪽 정렬(Cider). ♡ · … 는 제목 줄 높이에 맞춤.
 - 열린 질문: 폰의 ♡ · … 는 U1 4.3대로 재생 줄 양끝. 제목 줄로 옮길지 사용자에게 물음(바꾸면 4.3 관련 테스트 5개 수정 필요).
 - gPhoneHasTheNewLayoutAndGLook 실패(01de3f0~f318d30)는 jank 스레드의 화면 주사율 변경 탓이었고 그쪽에서 629a297로 고침.
+
+
+### 2026-12-01 17:1x 곡 정보 패널 추가 정보 (사용자 "다 넣고 빼보지 뭐")
+- 리캡이 Spotify 곡도 기록(재생 상태에서 처음 보일 때 한 번). 로컬 리캡 페이지는 기기 곡만 셈(`summaryForSource(..., "local")`가 spotify: 항목을 뺌).
+- 곡 정보 아래 새 카드(SongInfoPanel 슬롯 7~12): 곡 상세(발매일, 디스크·트랙, 길이, 19금), 레이블과 저작권, 나와 이 곡(재생 횟수, 들은 시간, 처음 들은 달, 마지막 재생, 최근 12개월 막대), 내 순위(리캡 이번 달·올해 곡/아티스트 + Spotify Top 4주·6개월·전체), 내가 많이 들은 이 아티스트 곡 Top 5(탭하면 재생), 앨범 진행도.
+- 폰 ♡ · … 위치는 사용자가 "지금처럼 재생 줄 양끝"(U1 4.3 유지)을 골랐음.
