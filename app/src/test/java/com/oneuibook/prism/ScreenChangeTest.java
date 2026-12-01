@@ -253,9 +253,10 @@ public class ScreenChangeTest {
             assertEquals("lyrics panel", 1, panel(a));
             shot(a, "m3_fold_0_player_lyrics");
 
-            // size, name, tablet UI / two-pane player, at least 600dp wide ("this device")
-            String[][] steps = {{UNFOLDED_SIZE, "1_unfolded", "tablet", "wide"}, {FOLDED_SIZE, "2_folded", "", ""},
-                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide"}, {"+w369dp-h905dp-port", "4_folded_upright", "", ""}};
+            // size, name, tablet UI, at least 600dp wide ("this device"), two-pane player (user 2026-12-01: the unfolded
+            // Fold keeps the phone's pages and bar; its player is still two-pane)
+            String[][] steps = {{UNFOLDED_SIZE, "1_unfolded", "", "wide", "two"}, {FOLDED_SIZE, "2_folded", "", "", ""},
+                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide", ""}, {"+w369dp-h905dp-port", "4_folded_upright", "", "", ""}};
             for (String[] s : steps) {
                 resize(c, s[0]);
                 String w = s[1];
@@ -270,7 +271,7 @@ public class ScreenChangeTest {
                 assertRowVisible(w, list, top);
                 assertEquals(w + ": the same row is the topmost visible one (title " + list.bigTitle.getHeight() + "px)", top, topmostSong(list));
                 assertTrue(w + ": player still open", a.np.isOpen());
-                assertEquals(w + ": two-pane player", tablet, a.np.wide);
+                assertEquals(w + ": two-pane player", !s[4].isEmpty(), a.np.wide);
                 assertEquals(w + ": lyrics panel still shown", 1, panel(a));
                 assertPanelShown(w, a);
                 String out = a.getString(s[3].isEmpty() ? R.string.this_phone : R.string.this_device);
@@ -600,7 +601,7 @@ public class ScreenChangeTest {
      * tablet UI beside the panel.
      */
     @Test public void pagesBesideTheSidePanelFollowTheirOwnWidth() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
         MainActivity a = c.get();
         try {
             seedArt(LocalMusic.songs.get(0));
@@ -613,12 +614,12 @@ public class ScreenChangeTest {
             assertTrue("side panel", a.np.isOpen() && a.np.isSide());
             assertTrue("the pages' area is phone-sized: phone UI", !a.tabletUi());
             drawFrame(a);
-            assertBottomRowBesidePanel("707 side", a);
+            assertBottomRowBesidePanel("1000 side", a);
             assertTrue("no sidebar beside the panel", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
             assertBuiltForPageWidth("phone page beside the panel", a.currentPage());
             int g = bigTitleGravity(a.currentPage());
             if (tabletGravity >= 0) assertTrue("the phone page's big title (" + g + " vs " + tabletGravity + ")", g == android.view.Gravity.CENTER_HORIZONTAL);
-            shot(a, "u1_f_phone_beside_panel_707");
+            shot(a, "u1_f_phone_beside_panel_1000");
             // the phone's tabs work there
             Page home = a.currentPage();
             a.onTab(2, false); idle(600);
@@ -631,7 +632,7 @@ public class ScreenChangeTest {
             drawFrame(a);
             assertTrue("the sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
             if (tabletGravity >= 0) assertEquals("the tablet page again", tabletGravity, bigTitleGravity(a.currentPage()));
-            shot(a, "u1_f_tablet_after_panel_707");
+            shot(a, "u1_f_tablet_after_panel_1000");
         } finally {
             a.closeSidebar(); idle(500);
             c.pause().stop().destroy();
@@ -763,7 +764,9 @@ public class ScreenChangeTest {
             shot(a, "u1_f_mini_full_button");
 
             tap(a.dock, fullX, mini.centerY());
-            assertTrue("full screen at once, no split", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+            // (user 2026-12-01: by way of the split, as by hand, so it looks the same either way)
+            idle(1200);
+            assertTrue("full screen, by way of the split", a.np.isOpen() && !a.np.isSide() && a.np.wide);
             assertEquals("the line sung now", "Second line of the song", nowLineText(a));
             View line = (View) field(a.np, "nowLine"), title = (View) field(a.np, "title");
             assertTrue("between the cover and the title (" + line.getTop() + ".." + line.getBottom() + ", title " + title.getTop() + ")",
@@ -800,7 +803,9 @@ public class ScreenChangeTest {
             MainActivity a = c.get();
             String n = size[1];
             try {
-                assertTrue(n + ": tablet UI", a.tabletUi());
+                // (user 2026-12-01: the tablet UI only with a long side of 960dp; the unfolded Fold keeps the phone's, no sidebar)
+                boolean tui = a.tabletUi();
+                assertEquals(n + ": tablet UI", n.equals("1280"), tui);
                 a.onTab(2, false); idle(500);
                 Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
                 a.push(new Pages.LocalListPage(a, album)); idle(900);
@@ -828,7 +833,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": cover centred in the panel", pl + (W - pl) / 2f, artBig(a).centerX(), Ui.dpf(4));
                 View expand = (View) field(a.np, "expandBtn");
                 assertTrue(n + ": expand button shown", expand.getVisibility() == View.VISIBLE);
-                if (roomForBoth) {
+                if (tui && roomForBoth) {
                     assertTrue(n + ": sidebar kept beside the panel", sidebar(a).getVisibility() == View.VISIBLE);
                     assertTrue(n + ": page beside the sidebar", leftEdgeInWindow(list) >= sideW);
                 } else {
@@ -904,8 +909,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": music bar back", !a.dock.miniHidden);
                 assertNoPlayerInset(n + " closed", a);
                 assertBuiltForPageWidth(n + " closed", list);
-                assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-                // (round 2, user item E: the bottom row, with the music bar again)
+                if (tui) assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+                // (round 2, user item E: the bottom row, with the music bar again; user 2026-12-01: on the phone's bar too, beside the tabs)
                 drawFrame(a);
                 assertTrue(n + ": bottom row with the music bar shown again (" + a.dock.mini + ")", !a.dock.miniHidden
                         && a.dock.mini.width() > Ui.dpf(200) && Math.abs(a.dock.mini.centerY() - a.dock.pill.centerY()) <= Ui.dpf(1));
@@ -1025,7 +1030,7 @@ public class ScreenChangeTest {
 
     /** The tablet sidebar hides on the folded screen and comes back, at the new width, when unfolded again. */
     @Test public void sidebarFollowsTheWindow() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
         MainActivity a = c.get();
         Field wf = MainActivity.class.getDeclaredField("sidebarWanted");
         wf.setAccessible(true);
@@ -1037,11 +1042,11 @@ public class ScreenChangeTest {
             assertTrue("folded: no sidebar", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
             assertTrue("folded: the sidebar is still wanted", wf.getBoolean(null));
             shot(a, "m3_fold_sidebar_folded");
-            resize(c, "+w823dp-h707dp");
+            resize(c, "+w1000dp-h760dp");
             assertTrue("unfolded landscape: sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
             assertEquals("at the new width", (int) Sidebar.widthFor(a.root.getWidth()), sidebar(a).getLayoutParams().width);
             shot(a, "m3_fold_sidebar_unfolded_land");
-            // (707dp and 823dp both give the narrowest sidebar, 232dp: a window whose sidebar is wider shows it follows)
+            // (1000dp gives the narrowest sidebar, 232dp: a window whose sidebar is wider shows it follows)
             int before = sidebar(a).getLayoutParams().width;
             resize(c, "+w1100dp-h800dp");
             int want = (int) Sidebar.widthFor(a.root.getWidth());
@@ -1136,12 +1141,19 @@ public class ScreenChangeTest {
         }
         b.recycle();
         assertTrue(where + ": notice drawn", maxX >= 0);
-        assertTrue(where + ": notice ends inside the pane with its margin (ink up to x=" + maxX + ", pane " + w + "px)", maxX < w - Ui.dp(20));
+        // (user 2026-12-01, round 2: the large lyrics of a wide player run across the pane with an 8dp margin instead of
+        // 28dp; the notice keeps its own margin of 20dp on the phone player, the pane's 8dp margin there)
+        Field padF = lv.getClass().getDeclaredField("pad");
+        padF.setAccessible(true);
+        int pad = padF.getInt(lv);
+        boolean big = pad < Ui.dp(28);
+        int margin = big ? pad : Ui.dp(20);
+        assertTrue(where + ": notice ends inside the pane with its margin (ink up to x=" + maxX + ", pane " + w + "px, margin " + margin + "px)", maxX < w - margin);
         android.text.TextPaint tp = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         tp.setTypeface(Ui.heavy);
         tp.setTextSize(Ui.sp(18));
-        // (it starts 28dp in: a sentence that cannot end 20dp before the right edge on one line needs a second one)
-        if (tp.measureText(a.getString(R.string.lyrics_off)) > w - Ui.dp(28 + 20)) {
+        // (it starts at the pane's margin: a sentence that cannot end that margin before the right edge on one line needs a second one)
+        if (tp.measureText(a.getString(R.string.lyrics_off)) > w - pad - margin) {
             // (measured from the top of where the lyrics are shown: the full-bleed pane starts higher, under the grabber)
             float vt = lyricsViewportTop(a);
             assertTrue(where + ": too long for one line here: continues on the next line (ink down to y=" + maxY + ", shown from " + vt + ")", maxY - vt > Ui.dp(52));
@@ -1409,7 +1421,7 @@ public class ScreenChangeTest {
      * again, and in front.
      */
     @Test public void sidePanelWithTheSidebarKeepsTheExploreRow() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
         MainActivity a = c.get();
         // more albums, so the explore page has a long grid to scroll down to
         for (int i = 1; i <= 30; i++) {
@@ -1492,7 +1504,7 @@ public class ScreenChangeTest {
      * builds the page in front once (not once for the sidebar's inset and again for the panel's).
      */
     @Test public void sidebarToggleKeepsEveryPagesAnchor() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
         MainActivity a = c.get();
         // more albums, so the explore page has a long grid to scroll down to
         for (int i = 1; i <= 30; i++) {
@@ -1637,7 +1649,8 @@ public class ScreenChangeTest {
             a.onMini(); idle(1000);
             assertTrue("side panel", a.np.isOpen() && a.np.isSide());
             resize(c, "+w823dp-h707dp", a.np::close);
-            assertTrue("rotated: tablet UI", a.tabletUi());
+            // (user 2026-12-01: the unfolded Fold keeps the phone's pages and bar, its music bar beside the tabs)
+            assertTrue("rotated: the phone's pages", !a.tabletUi());
             assertTrue("rotated: closed", a.np.getVisibility() != View.VISIBLE);
             assertNoPlayerInset("rotated while closing", a);
             assertTabsBelowWithMusicBar("rotated while closing", a);
@@ -1786,7 +1799,7 @@ public class ScreenChangeTest {
      * has closed, also when the panel closed while search was open: then when search ends.
      */
     @Test public void parkedSidebarComesBackAfterSearch() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
         MainActivity a = c.get();
         try {
             playFirstSong(a);
@@ -3591,7 +3604,8 @@ public class ScreenChangeTest {
                 a.np.expand(); idle(1000);
                 assertTrue(n + ": stage 3 with lyrics", a.np.wide && panel(a) == 1);
                 float big = lyricsTextSize(a);
-                assertTrue(n + ": large lyric lines (" + big / Ui.sp(1) + "sp)", big >= Ui.sp(n.equals("1280") ? 36 : 30));
+                // (user 2026-12-01, round 2: more lines in view, each across the pane's width: 22 to 26sp, never above the phone's)
+                assertTrue(n + ": lyric lines sized for the pane (" + big / Ui.sp(1) + "sp)", big >= Ui.sp(22) - 0.5f && big <= Ui.sp(26) + 0.5f);
                 shot(a, "redesign_stage3_lyrics_big_" + n);
                 // the notice keeps its size and still wraps inside the pane
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
@@ -4538,7 +4552,7 @@ public class ScreenChangeTest {
                 seedArt(t1);
                 cacheLyrics(t1.id, manyLines(40));
                 playTrack(t1, 26_000);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed") && a.np.isSide() == n.startsWith("side"));
@@ -4721,7 +4735,7 @@ public class ScreenChangeTest {
             try {
                 seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -5190,7 +5204,7 @@ public class ScreenChangeTest {
                 LocalMusic.queue.clear(); LocalMusic.queue.addAll(LocalMusic.songs); LocalMusic.index = 0;
                 Player.playingSourceUri = "lalbum:5"; Player.playingSourceTitle = ALBUM; Player.playingSourceCount = 40;
                 playFirstSong(a);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -5367,7 +5381,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": and leaves the player open", a.np.isOpen());
                 a.onBackPressed(); idle(900);
                 assertTrue(n + ": back again closes the player", !a.np.isOpen());
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 relayout(a);
 
@@ -5944,7 +5958,7 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Round 2, user item E: on tablet-sized windows (the unfolded Fold6, the Tab S10+ in landscape, a small 800x600 tablet)
+     * Round 2, user item E: on tablet-sized windows (since feedback 1 those with a long side of 960dp or more: a 1000x800 window, the Tab S10+ in landscape, a small 960x600 tablet)
      * one row at the bottom holds the tab pill (sidebar button and the four tabs), the search circle and the music bar
      * (cover, title, artist, play / pause, next and a hairline of progress), like the reference; the header's row keeps only
      * the title and its own pill. Every part works: a tab, the sidebar button, search (the field in the row, rising with the
@@ -5952,7 +5966,7 @@ public class ScreenChangeTest {
      * the music bar hides (the player is open); it comes back when the panel closes. The phone's dock is unchanged.
      */
     @Test public void tabletBottomRowHoldsTabsSearchAndMusicBar() throws Exception {
-        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}, {"w800dp-h600dp-xhdpi", "800x600"}}) {
+        for (String[] size : new String[][]{{"w1000dp-h800dp-420dpi", "1000"}, {"w1280dp-h800dp-xhdpi", "1280"}, {"w960dp-h600dp-xhdpi", "960x600"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -6079,7 +6093,7 @@ public class ScreenChangeTest {
                             !d.tablet && d.circle.isEmpty() && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right <= pl - Ui.dpf(SplitRatio.BAND_DP) + 1);
                 }
                 assertTrue(n + ": still at the bottom", d.pill.top > H * 0.8f && Math.abs(d.pill.bottom - dockBottomY(a)) <= 1f);
-                if (n.equals("707")) shot(a, "round2_bottom_bar_side_707");
+                if (n.equals("1000")) shot(a, "round2_bottom_bar_side_1000");
                 a.np.close(); idle(1200);
                 drawFrame(a);
                 assertTrue(n + ": closed: the music bar back (" + d.mini + ")", !d.miniHidden && d.mini.width() >= Ui.dpf(220) && d.mini.left > d.circle.right);
@@ -6133,7 +6147,7 @@ public class ScreenChangeTest {
                 LocalMusic.queue.clear(); LocalMusic.index = 0;
                 playFirstSong(a);
                 assertTrue(n + ": device music", Player.local() && !UnifiedPlaylist.isActive() && LocalMusic.fullQueue().isEmpty());
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -6275,7 +6289,7 @@ public class ScreenChangeTest {
                 Player.Track t1 = spotifyTrack("s1", "Short", "Abc", "spotify:album:abc");
                 seedArt(t1);
                 playTrack(t1, 0);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 relayout(a);
                 TextView name = (TextView) field(a.np, "fromName");
@@ -6414,7 +6428,7 @@ public class ScreenChangeTest {
                 seedArt(t1);
                 cacheLyrics(t1.id, manyLines(40));
                 playTrack(t1, 26_000);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -6490,7 +6504,7 @@ public class ScreenChangeTest {
                 a.np.reflectionChanged();
                 seedBitmap(LocalMusic.songs.get(0), bandedCover());
                 playFirstSong(a);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -6611,7 +6625,7 @@ public class ScreenChangeTest {
                 a.np.reflectionChanged();
                 seedBitmap(LocalMusic.songs.get(0), bandedCover());
                 playFirstSong(a);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -6745,7 +6759,7 @@ public class ScreenChangeTest {
                 if (LocalMusic.mp != null) { try { LocalMusic.mp.release(); } catch (Throwable ignored) {} LocalMusic.mp = null; }
                 LocalMusic.queue.clear(); LocalMusic.queue.addAll(LocalMusic.songs); LocalMusic.index = 0;
                 playFirstSong(a);
-                if (a.tabletUi()) a.onMini(); else a.np.open();
+                a.onMini();
                 idle(1000);
                 bars(a);
                 relayout(a);
@@ -6854,7 +6868,8 @@ public class ScreenChangeTest {
      * stops ticking while paused.
      */
     @Test public void tabletMusicBarProgressMovesByItself() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        // (feedback 1: the unfolded Fold keeps the phone's bar; the tablet bar from a 960dp long side)
+        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
         MainActivity a = c.get();
         try {
             playFirstSong(a);
@@ -7155,7 +7170,11 @@ public class ScreenChangeTest {
         assertEquals("MASTER · SSC-UHQ 24bit/96kHz", st[0]);
         assertEquals("MASTER · 24bit/96kHz", st[1]);
         assertEquals("MASTER", st[2]);
-        assertEquals("no badge", "", NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_NONE)[0]);
+        // (feedback 1: with Bit-Perfect Assist off the output's bits / rate still show; no badge only when they are unknown)
+        assertEquals("plain output: its bits / rate", "16bit/48kHz", NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_NONE)[0]);
+        AudioInfo.OutputSpec unknown = new AudioInfo.OutputSpec();
+        unknown.bits = 0; unknown.khz = 0f;
+        assertEquals("no badge", "", NowPlaying.badgeSteps(unknown, AudioInfo.TIER_NONE)[0]);
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
         try {

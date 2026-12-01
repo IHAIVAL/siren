@@ -23,27 +23,27 @@ class ScreenClassTest {
         Ui.density = savedDensity; Ui.screenW = savedW; Ui.screenH = savedH
     }
 
-    /** name, width dp, height dp, tablet UI, two-pane player, short cover screen */
+    /** name, width dp, height dp, tablet-sized, pages in the tablet UI (user 2026-12-01: long side 960dp), two-pane player, short cover screen */
     private val cases = listOf(
-        Case("Fold6 cover", 369, 905, tablet = false, twoPane = false, cover = false),
-        Case("Fold6 inner", 707, 823, tablet = true, twoPane = true, cover = false),
-        Case("Fold6 inner, landscape", 823, 707, tablet = true, twoPane = true, cover = false),
-        Case("Tab S10+ landscape (2.125)", 1318, 824, tablet = true, twoPane = true, cover = false),
-        Case("Tab S10+ portrait (2.125)", 824, 1318, tablet = true, twoPane = true, cover = false),
-        Case("Tab S10+ landscape (2.0)", 1400, 876, tablet = true, twoPane = true, cover = false),
-        Case("Tab S10+ portrait (2.0)", 876, 1400, tablet = true, twoPane = true, cover = false),
-        Case("phone 393", 393, 852, tablet = false, twoPane = false, cover = false),
-        Case("16:10 cover phone", 412, 660, tablet = false, twoPane = false, cover = true),
-        Case("split: half of Fold6 inner", 353, 823, tablet = false, twoPane = false, cover = false),
-        Case("split: 700x880 window", 700, 880, tablet = true, twoPane = true, cover = false),
-        Case("split: half of Tab S10+ landscape", 659, 824, tablet = true, twoPane = true, cover = false),
-        Case("split: third of Tab S10+ landscape", 439, 824, tablet = false, twoPane = false, cover = false),
-        Case("split: Tab S10+ portrait top half", 824, 659, tablet = true, twoPane = true, cover = false),
-        Case("split: short wide window", 823, 470, tablet = false, twoPane = false, cover = false),
-        Case("edge: exactly 600x480", 600, 480, tablet = true, twoPane = true, cover = false),
+        Case("Fold6 cover", 369, 905, tablet = false, tabletUi = false, twoPane = false, cover = false),
+        Case("Fold6 inner", 707, 823, tablet = true, tabletUi = false, twoPane = true, cover = false),
+        Case("Fold6 inner, landscape", 823, 707, tablet = true, tabletUi = false, twoPane = true, cover = false),
+        Case("Tab S10+ landscape (2.125)", 1318, 824, tablet = true, tabletUi = true, twoPane = true, cover = false),
+        Case("Tab S10+ portrait (2.125)", 824, 1318, tablet = true, tabletUi = true, twoPane = true, cover = false),
+        Case("Tab S10+ landscape (2.0)", 1400, 876, tablet = true, tabletUi = true, twoPane = true, cover = false),
+        Case("Tab S10+ portrait (2.0)", 876, 1400, tablet = true, tabletUi = true, twoPane = true, cover = false),
+        Case("phone 393", 393, 852, tablet = false, tabletUi = false, twoPane = false, cover = false),
+        Case("16:10 cover phone", 412, 660, tablet = false, tabletUi = false, twoPane = false, cover = true),
+        Case("split: half of Fold6 inner", 353, 823, tablet = false, tabletUi = false, twoPane = false, cover = false),
+        Case("split: 700x880 window", 700, 880, tablet = true, tabletUi = false, twoPane = true, cover = false),
+        Case("split: half of Tab S10+ landscape", 659, 824, tablet = true, tabletUi = false, twoPane = true, cover = false),
+        Case("split: third of Tab S10+ landscape", 439, 824, tablet = false, tabletUi = false, twoPane = false, cover = false),
+        Case("split: Tab S10+ portrait top half", 824, 659, tablet = true, tabletUi = false, twoPane = true, cover = false),
+        Case("split: short wide window", 823, 470, tablet = false, tabletUi = false, twoPane = false, cover = false),
+        Case("edge: exactly 600x480", 600, 480, tablet = true, tabletUi = false, twoPane = true, cover = false),
     )
 
-    data class Case(val name: String, val wDp: Int, val hDp: Int, val tablet: Boolean, val twoPane: Boolean, val cover: Boolean)
+    data class Case(val name: String, val wDp: Int, val hDp: Int, val tablet: Boolean, val tabletUi: Boolean, val twoPane: Boolean, val cover: Boolean)
 
     @Test fun classificationMatchesPinnedValues() {
         Ui.density = 2.625f // 420 dpi
@@ -51,7 +51,7 @@ class ScreenClassTest {
             val w = Math.round(c.wDp * Ui.density)
             val h = Math.round(c.hDp * Ui.density)
             Ui.screenW = w; Ui.screenH = h
-            assertEquals("${c.name}: tablet UI", c.tablet, Dock.tabletFor(w, h))
+            assertEquals("${c.name}: tablet UI", c.tabletUi, Dock.tabletFor(w, h))
             assertEquals("${c.name}: two-pane player", c.twoPane, w / Ui.density >= 600 && h / Ui.density >= 480)
             assertEquals("${c.name}: short cover screen", c.cover, Ui.cover())
             assertEquals("${c.name}: ScreenClass.tablet", c.tablet, ScreenClass.tablet(w, h))

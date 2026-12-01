@@ -247,8 +247,9 @@ public class SirenForkTest {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             try {
-                assertTrue(q + ": tablet UI", a.tabletUi());
-                assertTrue(q + ": dock in tablet mode", a.dock.tablet);
+                // (user 2026-12-01: these keep the phone's pages and bar, long side under 960dp; the player stays two-pane)
+                assertTrue(q + ": the phone's pages", !a.tabletUi());
+                assertTrue(q + ": the phone's bar", !a.dock.tablet);
                 Player.Track t = new Player.Track();
                 t.id = "x"; t.uri = "spotify:track:x"; t.name = "Supernova"; t.artist = "aespa"; t.album = "Armageddon"; t.duration = 180_000L;
                 Player.track = t;

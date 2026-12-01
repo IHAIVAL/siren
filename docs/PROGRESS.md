@@ -230,6 +230,15 @@
 | `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |
 | `ScreenChangeTest.threeStagePlayerOnTabletWindows` "back to the split" 자리 | 오른쪽 위 → 왼쪽 위 | 사용자 피드백 2차(2026-12-01) |
 | `sidePanelUsesTheNewLayout` "expand" 자리 | 오른쪽 위 → 왼쪽 위 | 사용자 피드백 3차(2026-12-01) |
+| `PrismUiTest.screensWide`, `wideFoldableUsesTabletLayout`, `portraitFoldableUsesTabletLayout`, `SirenForkTest.unfoldedFoldableUsesTabletUi`, `ScreenClassTest` Fold6 inner | 펼친 폴드(707dp 등): 태블릿 UI → 폰 페이지·탭 바 | 사용자 피드백 1차: 태블릿 UI는 긴 변 960dp 이상에서만 |
+| `PrismUiTest.foldableAsTablet` | 690dp는 폰 페이지 확인, 사이드바 부분은 1280×800 창에서 | 피드백 1차 |
+| `ScreenChangeTest` 사이드바·탭 바 테스트(`sidebarToggleKeepsEveryPagesAnchor`, `sidePanelWithTheSidebarKeepsTheExploreRow`, `parkedSidebarComesBackAfterSearch`, `sidebarFollowsTheWindow`, `pagesBesideTheSidePanelFollowTheirOwnWidth`, `tabletBottomRowHoldsTabsSearchAndMusicBar`, `tabletMusicBarProgressMovesByItself`) | 707dp·800×600 창 → 1000×800·960×600 창(같은 단언) | 피드백 1차: 그 창들은 이제 폰 UI |
+| `ScreenChangeTest` 707dp 사이드 패널 열기(10곳) | 태블릿 UI일 때만 `onMini()` → 항상 `onMini()`(폰 페이지에서도 사이드 패널은 그대로) | 피드백 1차 |
+| `foldUnfoldKeepsStackScrollAndPlayer`, `threeStagePlayerOnTabletWindows`, `closingPlayerKeepsNoInset` | 707dp 단계의 "태블릿 UI" 단언 → 폰 UI, 사이드바 단언은 태블릿 UI일 때만 | 피드백 1차 |
+| `musicBarFullScreenButtonAndTheFullWindowLyricLine` | 탭 뒤 1.2초 기다림(분할을 거쳐 전체 화면) | 피드백 2차 |
+| `qualityBadgeShortensInSteps` "no badge" | 기본 출력(16bit/48kHz)은 배지에 bits/rate 표시, 모를 때만 배지 없음 | 사용자 피드백 1차(어시스트 꺼도 음질 표시) |
+| `infoStageLyricsAreLarge` | 3단계 가사 30sp(1280은 36sp) 이상 → 22~26sp | 사용자 피드백 2차(가사 더 많이, 창 폭 가득) |
+| `lyricsNoticeWrapsInsideThePane` 여백 | 큰 가사(여백 8dp)에서는 오른쪽 여백 20dp → 가사 여백 | 피드백 2차 |
 
 ## M3 작업 현황 (2026-11-29~)
 

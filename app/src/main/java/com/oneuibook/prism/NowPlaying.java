@@ -736,6 +736,11 @@ final class NowPlaying extends FrameLayout {
                 Math.round(mh), Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
                 Math.round(washH), Math.round(topBandH), gutters ? 1 : 0});
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
+        if (src == inFor && inMir != null && inMir.refl != null && (swipeHold || swipeX != 0f)) {
+            // (the page a swipe brought in has this cover's mirrors already, for these slots: in use at once)
+            applyRefl(inMir, src, key);
+            return reflBmp;
+        }
         // (Bottom reflection off: a token mirror that is never drawn, as the band over the cover is built with it)
         float mh2 = Math.max(2f, mh);
         float aw = artBig.width(), ah = artBig.height(), wH = washH, bH = topBandH;
@@ -1089,6 +1094,11 @@ final class NowPlaying extends FrameLayout {
                 gutters ? Math.round(regionW) : 0, gutters ? Math.round(mh) : 0, gutters ? Math.round(hold * 50f) : 0,
                 gutters ? Math.round(topH) : 0});
         if (washBmp != null && washFor == src && washKey == key) return;
+        if (src == inFor && inWash != null && inWash[0] != null && (swipeHold || swipeX != 0f)) {
+            // (as reflect: the page a swipe brought in has them already)
+            applyWashes(inWash, src, key);
+            return;
+        }
         float aw = artBig.width(), ah = artBig.height();
         boolean gut = gutters;
         // (off the UI thread: the old ones are drawn until they are ready, see build)
@@ -3817,10 +3827,33 @@ final class NowPlaying extends FrameLayout {
      * for the song), so a swipe or ⏭ knows which cover comes in instead of showing a placeholder.
      */
     private void knowNextSong() {
-        if (getVisibility() != VISIBLE || Player.track == null || Player.local() || UnifiedPlaylist.isActive() || !Spotify.loggedIn()) return;
+        if (getVisibility() != VISIBLE || Player.track == null) return;
+        prefetchNeighbors();
+        if (Player.local() || UnifiedPlaylist.isActive() || !Spotify.loggedIn()) return;
         if (Player.neighbor(1) != null) return;
-        Player.queue(null);
+        Player.queue(o -> prefetchNeighbors());
     }
+
+    /**
+     * (User 2026-12-01: the mirror came back seconds after a song change.) The songs either side's full-size covers are
+     * decoded ahead, so on ⏭ / ⏮ / a swipe / the song's end the new cover and its mirror are there at once instead of the
+     * 120px thumbnail, which has no mirror, until the artwork arrives.
+     */
+    private void prefetchNeighbors() {
+        for (int dir : new int[]{1, -1}) {
+            Player.Track n = Player.neighbor(dir);
+            if (n == null || n.art == null) continue;
+            boolean nextOne = dir > 0;
+            Img.load(n.art, b -> {
+                // (the next song's page, as a swipe or ⏭ brings it in, is built now rather than when it starts to move)
+                if (b != null && nextOne && fullBleed && swipeX == 0f && !swipeHold && getVisibility() == VISIBLE) incomingMirrors(b);
+            });
+        }
+    }
+
+    /** A song change waits this long for its full-size cover (which has a mirror) before it shows the thumbnail. */
+    static final long FULL_ART_WAIT_MS = 900;
+    private Runnable thumbFallback = () -> {};
 
     private void onTrack() {
         Player.Track t = Player.track;
@@ -3834,16 +3867,32 @@ final class NowPlaying extends FrameLayout {
         infoTitle.setText(t.name);
         infoArtist.setText(t.artist);
         syncStrip();
-        Bitmap small = Img.cached(t.artSmall);
+        Bitmap full = Img.cached(t.art);
+        Bitmap small = full != null ? null : Img.cached(t.artSmall);
+        boolean changing = artBmp != null && t.art != null && !t.art.equals(artUrl);
+        removeCallbacks(thumbFallback);
         if (small != null && (artBmp == null || t.art == null || !t.art.equals(artUrl))) {
             // (device music uses the same picture for both)
-            artIsFull = t.art != null && t.art.equals(t.artSmall);
-            setArt(small);
+            boolean same = t.art != null && t.art.equals(t.artSmall);
+            if (changing && !same && reflTarget > 0.5f) {
+                // (user 2026-12-01: the thumbnail has no mirror, so showing it took the mirror away until the artwork
+                // came; the cover before stays, with its mirror, a moment longer, and the thumbnail only if it is late)
+                Bitmap thumb = small;
+                String want = t.art;
+                thumbFallback = () -> {
+                    if (want.equals(artUrl) && artBmp != null && Img.cached(want) == null) { artIsFull = false; setArt(thumb); }
+                };
+                postDelayed(thumbFallback, FULL_ART_WAIT_MS);
+            } else {
+                artIsFull = same;
+                setArt(small);
+            }
         }
         final String u = t.art;
         artUrl = u;
         Img.load(u, b -> {
             if (u == null || !u.equals(artUrl) || b == null) return;
+            removeCallbacks(thumbFallback);
             artIsFull = true;
             setArt(b);
             palFrom = currentPalette();
@@ -5141,6 +5190,18 @@ final class NowPlaying extends FrameLayout {
                 Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
                 Math.round(wH), Math.round(bH), g ? 1 : 0, refl ? 1 : 0, Math.round(regionW), side ? 1 : 0});
         if ((inFor == src && inKey == key) || (inPendingFor == src && inPendingKey == key)) return;
+        if (src == reflFor && src == washFor && reflBmp != null && washBmp != null && refl && !swapHeld && swap >= 1f) {
+            // (the same picture as the song playing, as for the songs of one album: its mirrors and washes as they are)
+            Mirror m = new Mirror();
+            m.refl = reflBmp; m.seam = seamBmp; m.top = topBmp; m.topSeam = topSeamBmp;
+            m.seamShare = seamShare; m.topSeamShare = topSeamShare;
+            inPendingFor = null;
+            inMir = m;
+            inWash = new Bitmap[]{washBmp, gutterBmp};
+            inFor = src;
+            inKey = key;
+            return;
+        }
         inPendingFor = src;
         inPendingKey = key;
         Runnable job = () -> {
