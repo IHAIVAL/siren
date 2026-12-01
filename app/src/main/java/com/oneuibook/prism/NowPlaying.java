@@ -1528,7 +1528,7 @@ final class NowPlaying extends FrameLayout {
     private int immKey(float aw, float ah, float mh, boolean up) {
         return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
                 // (the bottom's blur share: mirrors kept on disk from before it changed are not used)
-                Math.round(IMM_BOTTOM_BLUR_SHARE * 100)});
+                Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK});
     }
 
     private void putStrips(Bitmap cover, int key, boolean up, Bitmap[] s) {
@@ -1558,14 +1558,17 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
-    static final float IMM_TOP_BLUR_SHARE = 0.6f, IMM_TOP_DARK_END = 0.35f;
+    static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
+    /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
+    static final int MIRROR_LOOK = 2;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
      */
     /** The wide card's margin from its column's edges (upright split) and its content's inset inside it. */
     static final float CARD_SIDE_DP = 16f, CARD_IN_DP = 12f;
-    static final float IMM_BOTTOM_BLUR_SHARE = 0.55f;
+    // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": 0.55 left a person's shapes readable; the mirror is colour and light)
+    static final float IMM_BOTTOM_BLUR_SHARE = 1.5f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
 
