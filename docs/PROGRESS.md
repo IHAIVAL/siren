@@ -1856,3 +1856,9 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 설정: "위쪽 반사", "아래쪽 반사", "반사 높이" 행을 없앰(저장돼 있던 값은 읽지 않음). "반사 투명도"(한국어)는 실제로는 세기였으므로 "반사 세기"로 이름만 바꿈(값의 뜻은 그대로, 100%가 가장 진함). 반사 "사용 안 함"이면 v4 한 칸의 위아래·테두리 미러도 그리지 않음.
 - 테스트 변경(사용자 새 결정, 기능 삭제): `reflectionSizesSettings`(위·아래 행 → 세기 행, 자동 크기 확인), `reflectionBuiltOnceWhileDragging`(위쪽 슬라이더 → 세기 슬라이더), `topReflectionBandHasRoom`(설정 배수별 띠 → 자동 곡선과 세 화면의 띠 상한), `immersiveSettingsRows`(반사 높이 값을 읽지 않음), `infoStageCoverStaysWholeWithoutReflection`("아래쪽 반사 0" 경우 삭제, Never만), 옆 패널 반사 테스트의 "기본 띠 ≥ 상태바 1.5배"를 "자동 띠 ≤ 상태바 3배"로, 띠가 10dp 미만이면 띠 거칠기 확인 생략.
 - 테스트 변경(같은 결정): `topStackOrder`의 "상태바 영역은 커버 전체 색이 섞인 것(빨강 아님)" 확인 삭제(띠가 얇으면 상태바가 커버 윗부분을 비추므로 붉은 것이 맞음, 부드러움 확인은 유지), 위치 기준을 상태바 3배 → 실제 커버 위쪽으로. `phonePlayerCoverFillsTheTop`·`topStackOrder`의 "커버는 상태바 3배 높이에서 시작"을 "상태바 + 자동 띠(0 초과, 상태바 3배 이하)"로, `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover`의 넓은 화면 위 띠 기대값을 0으로.
+
+### 2026-12-01 20:2x 태블릿 가로 실기기 피드백(188a59a), 기존 실패 테스트 정리 시작
+- 사용자(탭 S10+ 가로 스크린샷 3장): "볼륨 없애랬잖아 플래토 길어 미러 왜 안들어가 가사 확장했다고 앨범은 왜 작아져 미러 어디감". 원인: 가로 Cider식 배치(앨범이 왼쪽 반을 꽉, 미러)가 설정 > 전체 화면 미러 = "왼쪽 칸 꽉 채우기"일 때만 켜졌고, 기기는 "짧은 반사"였음 → 카드 위의 작은 앨범, 미러 없음. 고침: 가로 두 칸이면 설정과 상관없이 꽉 채우기. 넓은 화면 카드에는 볼륨 옵션이 켜져 있어도 볼륨 줄 없음(그만큼 카드가 낮아짐).
+- 새 테스트 `tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting`(볼륨 켬 + 짧은 반사 설정에서 미리보기·가사·곡 정보 모두 같은 큰 앨범, 미러, 볼륨 없음, 가사 때 카드 접힘).
+- 테스트 변경: `tabletTwoColumnsOnItsSideAndNoSplitUpright`·`infoStageCardAlwaysHoldsTheControls`에서 넓은 화면 볼륨 기대 → "볼륨 없음" 확인으로.
+- 기존 실패 정리: `headerTitleStaysLeftOfTheHeaderPill`(패널 옆이 폰 UI면 제목 20sp, 테스트가 18sp로 고정돼 있었음), `pagesBesideTheSidePanelFollowTheirOwnWidth`(탭 S10+ 70% 패널 옆 30%는 폰 UI가 맞음: 사용자 "3대7 ... 전체화면 스타일" 결정), `gutterBackdropCrossFadesOnASongChange`(곡 전환 때 앞 커버를 prevBmp로 두는 지금 방식대로 테스트 설정). 앱 수정: 두 칸 미리보기 카드에서 진행 막대가 아티스트 줄과 4dp 겹치던 것(+4dp), 가사·대기열 뒤 흐린 커버 위 어둡게 하기를 고정 38%에서 커버 밝기에 맞춰(흰 줄 4.5:1, 흐린 다음 줄 3:1이 되게, 최소 38%·최대 88%).

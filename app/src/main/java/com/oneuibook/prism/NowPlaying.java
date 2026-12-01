@@ -2414,7 +2414,8 @@ final class NowPlaying extends FrameLayout {
             float lineH = Ui.sp(22) * 1.3f * 3f;
             // (user 2026-12-01, "구성요소 언밸런스": the card as compact as the lyrics card, ♡ · … on the title's row, and
             // centred on the cover's middle; the lyric lines above it)
-            float cardH2 = Ui.dpf(18 + TITLE_TO_SEEK_DP + 82 + (volOn() ? 56 + 52 : 44));
+            // (+4dp: the progress bar's view (its wave rises above the line) cleared the artist line by -4dp)
+            float cardH2 = Ui.dpf(18 + TITLE_TO_SEEK_DP + 4 + 82 + (volOn() ? 56 + 52 : 44));
             float m2 = Ui.dpf(32);
             float cover2 = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m2, bottomY - top - 2 * m2));
             float coverCy = (top + bottomY) / 2f;
@@ -2426,7 +2427,7 @@ final class NowPlaying extends FrameLayout {
             cardTop = Math.min(cardTop, row2Y - Ui.dpf(40) - cardH2);
             cardPadT2 = 18f;
             title2Y = cardTop + Ui.dpf(18);
-            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP);
+            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP + 4);
             ctrl2Y = seek2Y + Ui.dpf(82);
             star2Y = title2Y;
             vol2Y = ctrl2Y + Ui.dpf(volOn() ? 56 : -8);
@@ -2523,12 +2524,15 @@ final class NowPlaying extends FrameLayout {
         float b = audioBadge.hasText() ? Ui.dpf(28) : Ui.dpf(18);
         float g = Ui.dpf(10);   // One UI: the round play button needs more room under the output chip
         // (U1 6.5: always the whole card, song info and every control)
-        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
+        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + (volOn() ? 58 : 6) + 18);
         cardH = cardHf;
         // (user 2026-12-01, "플래토 위치 조금만 올려서 밸런스": a little above the window's foot)
         cardY = bottomY - cardH - Ui.dpf(24);
         stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
-        boolean fullCol = IMMERSIVE && WIDE_MIRROR_FULL.equals(wideMirror);
+        // (user 2026-12-01, tablet on its side, "미러 왜 안들어가 ... 앨범은 왜 작아져": on its side the cover fills the left
+        // half whatever Settings > Full-screen mirror says (a device left on "Short" or "None" got the small cover above
+        // the card and no mirror)
+        boolean fullCol = IMMERSIVE && (landStage || WIDE_MIRROR_FULL.equals(wideMirror));
         boolean tightCard = false;
         if (fullCol) {
             // (user 2026-12-01, tablet on its side, "전체화면 앨범커버 이상함": where the column cannot hold the cover at
@@ -2579,7 +2583,7 @@ final class NowPlaying extends FrameLayout {
             // window's height, so the card's rows sit closer (the badge rides between the times, no row of its own) and the
             // cover starts nearer the top; the card follows the bigger cover's width)
             tightCard = true;
-            cardH = Ui.dpf(62 + 18 + 10) + g + Ui.dpf(TIGHT_TRANSPORT_DP + TIGHT_VOLUME_DP + 30);
+            cardH = Ui.dpf(62 + 18 + 10) + g + Ui.dpf(TIGHT_TRANSPORT_DP + (volOn() ? TIGHT_VOLUME_DP : 6) + 30);
             cardY = bottomY - cardH - Ui.dpf(16);
             float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + Ui.dpf(8));
             // ("Short reflection": room under the cover for a short mirror above the card)
@@ -2914,6 +2918,8 @@ final class NowPlaying extends FrameLayout {
     static final String PREF_VOLUME = "player_volume";
     /** Read as it is now (as the controls position is): the setting, or 9.5's "Raised, volume" choice. */
     private boolean volOn() {
+        // (user 2026-12-01, tablet: "볼륨 없애랬잖아 플래토 길어": the full window's card never has the volume row)
+        if (wide) return false;
         android.content.SharedPreferences p = MainActivity.prefs(getContext());
         return p.getBoolean(PREF_VOLUME, false) || "raised_vol".equals(p.getString("np_ctrl_pos", ""));
     }
@@ -4669,8 +4675,9 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, "노래 가사 배경 버그": behind lyrics / the queue the cover blurred, as Cider does, darker
             // for the white lines, instead of a flat colour wash)
             drawImmersiveBack(c, alpha);
-            stagePaint.setColor(Ui.alpha(0xFF000000, 0.38f * Ui.clamp(alpha, 0f, 1f)));
+            stagePaint.setColor(Ui.alpha(0xFF000000, stageScrim() * Ui.clamp(alpha, 0f, 1f)));
             c.drawRect(rect, stagePaint);
+            stageColorNow();   // (kept current: the colour the cover's edge gives, for what still reads it)
             return;
         }
         if (wide) {
@@ -4822,6 +4829,28 @@ final class NowPlaying extends FrameLayout {
             stageFor = b;
         }
         return swap < 1f ? Ui.mix(prevStageColor, stageColor, swap) : stageColor;
+    }
+
+    private Bitmap scrimFor;
+    private float scrimA = 0.38f;
+
+    /**
+     * How dark the veil over the blurred cover behind lyrics / the queue is: 38%, or more for a light cover, so that
+     * white lines keep 4.5:1 (the dimmed next lines 3:1) over its lightest part (its brightest cell of 8x8, darkened in sRGB): worked out once per cover.
+     */
+    private float stageScrim() {
+        Bitmap b = artBmp;
+        if (b != null && b != scrimFor && !b.isRecycled()) {
+            scrimFor = b;
+            Bitmap t = Bitmap.createScaledBitmap(b, 8, 8, true);
+            double maxL = 0;
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) maxL = Math.max(maxL, luminance(t.getPixel(x, y)));
+            if (t != b) t.recycle();
+            // (luminance 0.03 at most: the current line (white) 4.5:1 and the next lines (white at 36%) 3:1, U1 8.2)
+            float need = maxL <= 0.03 ? 0f : 1f - (float) Math.pow(0.03 / maxL, 1 / 2.2);
+            scrimA = Math.max(0.38f, Math.min(0.88f, need));
+        }
+        return scrimA;
     }
 
     /** Stage 3 is fully there and still: its background is only the stage colour. */

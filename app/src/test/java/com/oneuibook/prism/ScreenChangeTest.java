@@ -587,7 +587,9 @@ public class ScreenChangeTest {
             assertEquals("the cover in the left half", W / 4f, art.centerX(), Ui.dpf(4));
             assertTrue("a big square", art.width() >= Ui.dpf(500) && Math.abs(art.width() - art.height()) < 2);
             // (user 2026-12-01, "3:7 언밸런스": ♡ and … at the title row's right end, as on the phone)
-            String[] order = {"nowLine", "title", "seek", "play", "vol", "queueBtn"};
+            // (user 2026-12-01, "볼륨 없애랬잖아": the full window has no volume row even with the option on)
+            assertTrue("no volume in the full window", !shown(a, "vol"));
+            String[] order = {"nowLine", "title", "seek", "play", "queueBtn"};
             assertTrue("star level with the title, at its right", topOf(a, "star") < topOf(a, "seek")
                     && boxOf((View) field(a.np, "star")).left >= boxOf((View) field(a.np, "title")).right - 1);
             float prevTop = -1;
@@ -633,6 +635,65 @@ public class ScreenChangeTest {
             assertEquals("upright: no full-screen button on the bar", 0f, (float) fa.invoke(a.dock), 0f);
         } finally {
             MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-01 (Tab S10+ on its side, three screenshots: "볼륨 없애랬잖아 플래토 길어 미러 왜 안들어가 가사 확장했다고
+     * 앨범은 왜 작아져 미러 어디감"): with the volume option on and Settings > Full-screen mirror left on "Short", the
+     * preview, the lyrics and the song info all keep the cover filling the left half from under the status bar, mirrored;
+     * no volume row in the card; with the lyrics open the card lies folded on the cover's foot, and the card in the split
+     * is no taller than the preview's.
+     */
+    @Test public void tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting() throws Exception {
+        ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_VOLUME, true).putString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRROR_SHORT)
+                    .putString("reflection", "always").putBoolean("lyrics", true).commit();
+            a.np.playerOptionsChanged();
+            a.np.reflectionChanged();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                    "Fourth line of the song", "Fifth line of the song"));
+            playFirstSong(a);
+            a.onMini(); idle(1000);
+            a.np.expand(); idle(1200);
+            int W = a.np.getWidth(), s = Ui.statusInset;
+            assertTrue("on its side: the Cider-like layout", (boolean) field(a.np, "landStage"));
+            android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
+            assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
+            assertEquals("preview: right under the status bar " + prev, s, prev.top, 1f);
+            assertTrue("preview: the cover fills the half or the window's height " + prev,
+                    Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
+            assertTrue("no volume in the full window", !shown(a, "vol"));
+            float card2H = ((View) field(a.np, "infoCard")).getHeight();
+            shot(a, "u1_tab_side_preview_short_setting");
+            showPane(a);
+            idle(600);
+            assertEquals("lyrics open", 1, panel(a));
+            android.graphics.RectF lyr = new android.graphics.RectF(artBig(a));
+            assertEquals("lyrics: the cover keeps its size and place " + lyr + " vs " + prev, prev.width(), lyr.width(), 2f);
+            assertEquals("lyrics: the same top " + lyr, prev.top, lyr.top, 2f);
+            assertTrue("lyrics: mirrored", (float) field(a.np, "reflA") > 0.9f);
+            assertTrue("lyrics: the card folded on the cover", (float) field(a.np, "foldAmt") > 0.99f);
+            View card = (View) field(a.np, "infoCard");
+            assertTrue("lyrics: the folded card shorter than the preview's (" + card.getHeight() + " vs " + card2H + ")", card.getHeight() < card2H);
+            assertTrue("no volume in the split", !shown(a, "vol"));
+            shot(a, "u1_tab_side_lyrics_short_setting");
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 3); idle(1200);
+            android.graphics.RectF info = new android.graphics.RectF(artBig(a));
+            assertEquals("song info: the cover keeps its size " + info + " vs " + prev, prev.width(), info.width(), 2f);
+            assertTrue("song info: mirrored", (float) field(a.np, "reflA") > 0.9f);
+            assertTrue("song info: the card whole again", (float) field(a.np, "foldAmt") < 0.01f);
+            assertTrue("song info: the card no taller than the preview's (" + card.getHeight() + " vs " + card2H + ")", card.getHeight() <= card2H + Ui.dp(40));
+            shot(a, "u1_tab_side_info_short_setting");
+        } finally {
+            MainActivity.prefs(a).edit().remove(NowPlaying.PREF_VOLUME).remove(NowPlaying.PREF_WIDE_MIRROR).remove("reflection").putBoolean("lyrics", false).commit();
             c.pause().stop().destroy();
         }
     }
@@ -698,7 +759,13 @@ public class ScreenChangeTest {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(b);
             b.onMini(); idle(1200);
-            assertTrue("Tab S10+ on its side: tablet UI beside the panel", b.np.isSide() && b.tabletUi() && b.dock.tablet);
+            // (user 2026-12-01, "3대7 플레이어 ... 전체화면 스타일로": the tablet's side panel takes 70%, so the pages beside it
+            // (about 420dp) are phone-sized and get the phone UI, as on the Fold; closing it brings the tablet UI back)
+            assertTrue("Tab S10+ on its side: the 70% panel", b.np.isSide());
+            assertTrue("Tab S10+ on its side: phone UI in the 30% beside the panel", !b.tabletUi() && !b.dock.tablet);
+            assertBottomRowBesidePanel("Tab S10+ side", b);
+            b.np.close(); idle(1200);
+            assertTrue("Tab S10+ closed: the tablet UI again", b.tabletUi() && b.dock.tablet);
         } finally {
             c2.pause().stop().destroy();
         }
@@ -1835,10 +1902,11 @@ public class ScreenChangeTest {
                 // (this page's header has no pill: then the title ends 16dp before the edge)
                 float pillLeft = leftEdgeInWindow(a.header) + (a.header.pill.isEmpty() ? a.header.getWidth() - Ui.dpf(16) : a.header.pill.left);
                 assertTrue(n + ": title (up to x=" + right + ") left of the header's pill (from x=" + pillLeft + ")", right < pillLeft);
-                // not cut off: as wide as the whole name at the tablet's 18sp
+                // not cut off: as wide as the whole name at the tablet's 18sp, or the phone's 20sp where the pages beside
+                // the panel are phone-sized (U1 6.2 and the tablet's 70% panel, user 2026-12-01: the pages' own area decides)
                 android.text.TextPaint tp = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
                 tp.setTypeface(Ui.bold);
-                tp.setTextSize(Ui.sp(18));
+                tp.setTextSize(Ui.sp(a.tabletUi() ? 18 : 20));
                 float titleX = leftEdgeInWindow(a.header) + a.header.backRect.right + Ui.dpf(6);
                 assertEquals(n + ": the whole title, not cut off", tp.measureText(ALBUM), right - titleX, Ui.dpf(4));
                 shot(a, "fix_header_title_tabs_" + (panel ? "side" : "full"));
@@ -3525,7 +3593,9 @@ public class ScreenChangeTest {
                 inlineInsteadOfStage3("infoStageCardAlwaysHoldsTheControls", a);
                 int W = a.np.getWidth();
                 View card = (View) field(a.np, "infoCard");
-                for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "vol", "star"}) {
+                // (user 2026-12-01, "볼륨 없애랬잖아": the full window's card has no volume row even with the option on)
+                assertTrue(n + ": no volume in the full window's card", !shown(a, "vol"));
+                for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "star"}) {
                     // (likes are Spotify's: no star for device music)
                     if (f.equals("star") && Player.local()) { assertTrue(n + ": no star for device music", !shown(a, f)); continue; }
                     assertTrue(n + ": " + f + " shown", shown(a, f));
@@ -6821,7 +6891,11 @@ public class ScreenChangeTest {
             f.recycle();
             // the next song's cover comes in: half way through the swap
             Field ab = NowPlaying.class.getDeclaredField("artBmp"), sw = NowPlaying.class.getDeclaredField("swap");
-            ab.setAccessible(true); sw.setAccessible(true);
+            Field pb0 = NowPlaying.class.getDeclaredField("prevBmp");
+            ab.setAccessible(true); sw.setAccessible(true); pb0.setAccessible(true);
+            // (as a song change does now: the cover before stays as prevBmp while the swap runs, the blurred backdrop
+            // cross-fading from it, user 2026-12-01 mirror directive)
+            pb0.set(a.np, ab.get(a.np));
             ab.set(a.np, solid(480, 480, 0xFF1D4ED8));
             sw.setFloat(a.np, 0.5f);
             f = npFrame(a);
