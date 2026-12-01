@@ -611,4 +611,11 @@
     <string name="lib_audiobooks">オーディオブック</string>
     <string name="lib_episodes_scope">保存したエピソードを見るには、設定 › アカウントで Spotify に再接続してください。</string>
     <string name="n_episodes">%d エピソード</string>
+    <string name="backup_group">バックアップ</string>
+    <string name="backup_export">設定をファイルに保存</string>
+    <string name="backup_import">ファイルから設定を復元</string>
+    <string name="backup_note">サインインと API キー(Spotify、Last.fm、ListenBrainz、歌詞・翻訳キー)はファイルに保存されません。復元後にもう一度接続してください。</string>
+    <string name="backup_saved">設定を保存しました</string>
+    <string name="backup_restored">%d 件の設定を復元しました</string>
+    <string name="backup_bad_file">Siren の設定ファイルではありません</string>
 </resources>

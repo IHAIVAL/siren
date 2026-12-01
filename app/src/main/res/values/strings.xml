@@ -611,4 +611,11 @@
     <string name="lib_audiobooks">Audiobooks</string>
     <string name="lib_episodes_scope">Reconnect Spotify in Settings › Account to see your saved episodes.</string>
     <string name="n_episodes">%d episodes</string>
+    <string name="backup_group">Backup</string>
+    <string name="backup_export">Save settings to a file</string>
+    <string name="backup_import">Restore settings from a file</string>
+    <string name="backup_note">Sign-ins and API keys (Spotify, Last.fm, ListenBrainz, lyrics and translation keys) are never saved in the file. Connect them again after restoring.</string>
+    <string name="backup_saved">Settings saved</string>
+    <string name="backup_restored">Restored %d settings</string>
+    <string name="backup_bad_file">This isn’t a Siren settings file</string>
 </resources>

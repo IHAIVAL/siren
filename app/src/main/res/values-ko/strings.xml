@@ -611,4 +611,11 @@
     <string name="lib_audiobooks">오디오북</string>
     <string name="lib_episodes_scope">저장한 에피소드를 보려면 설정 › 계정에서 Spotify를 다시 연결하세요.</string>
     <string name="n_episodes">에피소드 %d개</string>
+    <string name="backup_group">백업</string>
+    <string name="backup_export">설정을 파일로 저장</string>
+    <string name="backup_import">파일에서 설정 불러오기</string>
+    <string name="backup_note">로그인과 API 키(Spotify, Last.fm, ListenBrainz, 가사·번역 키)는 파일에 넣지 않습니다. 불러온 뒤 다시 연결하세요.</string>
+    <string name="backup_saved">설정을 저장했습니다</string>
+    <string name="backup_restored">설정 %d개를 불러왔습니다</string>
+    <string name="backup_bad_file">Siren 설정 파일이 아닙니다</string>
 </resources>

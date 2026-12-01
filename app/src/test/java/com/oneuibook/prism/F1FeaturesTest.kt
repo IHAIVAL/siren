@@ -210,4 +210,29 @@ class F1FeaturesTest {
         assertEquals("2026-11-30", bare.subtitle)
         assertTrue(Spotify.SCOPES.contains("user-read-playback-position"))
     }
+    @Test fun settingsBackupKeepsSecretsOut() {
+        val c = appContext()
+        val p = c.getSharedPreferences("backup_test_src", android.content.Context.MODE_PRIVATE)
+        p.edit().clear()
+            .putBoolean("gapless", false).putInt("crossfade_s", 6).putFloat("lyrics_scale", 1.2f)
+            .putString("theme", "dark").putStringSet("tabs", setOf("a", "b"))
+            .putString("access_token", "AT").putString("refresh_token", "RT").putString("client_id", "CID")
+            .putString(Scrobbler.K_LB_TOKEN, "LB").putString("mt_papago_id", "PID").putString("whatever", "enc:v1:xyz")
+            .putString("lq_ids", "1,2").putString("scrobble_pending", "[]").commit()
+        val j = SettingsBackup.export(p)
+        val text = j.toString()
+        for (bad in listOf("AT", "RT", "CID", "\"LB\"", "PID", "enc:v1", "lq_ids", "scrobble_pending")) assertTrue(bad, !text.contains(bad))
+        val q = c.getSharedPreferences("backup_test_dst", android.content.Context.MODE_PRIVATE)
+        q.edit().clear().putString("access_token", "MINE").putBoolean("other", true).commit()
+        // a crafted file can't put a token in
+        j.getJSONObject("prefs").put("refresh_token", org.json.JSONObject().put("t", "s").put("v", "EVIL"))
+        assertEquals(5, SettingsBackup.import(q, j))
+        assertEquals(false, q.getBoolean("gapless", true)); assertEquals(6, q.getInt("crossfade_s", 0))
+        assertEquals(1.2f, q.getFloat("lyrics_scale", 0f), 0.001f); assertEquals(setOf("a", "b"), q.getStringSet("tabs", null))
+        assertEquals("MINE", q.getString("access_token", null)); assertNull(q.getString("refresh_token", null))
+        assertTrue(q.getBoolean("other", false))
+        assertEquals(-1, SettingsBackup.import(q, org.json.JSONObject("""{"prefs":{}}""")))
+    }
+
+    private fun appContext(): android.content.Context = org.robolectric.RuntimeEnvironment.getApplication()
 }

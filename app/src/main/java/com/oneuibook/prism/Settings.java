@@ -1554,6 +1554,12 @@ final class Settings {
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
             });
             content.addView(g, Widgets.MW);
+            // settings to a file and back (F1 #29); sign-ins and keys stay out of it
+            Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
+            b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
+            b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
+            content.addView(b, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
         }
 
         static String size(File dir) {

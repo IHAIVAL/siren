@@ -1303,6 +1303,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             cb.accept(data.getData());
             return;
         }
+        if (code == SettingsBackup.REQ_EXPORT) { SettingsBackup.write(this, data.getData()); return; }
+        if (code == SettingsBackup.REQ_IMPORT) { SettingsBackup.read(this, data.getData()); return; }
         if (code != 77 || coverAlbum == null) return;
         String album = coverAlbum;
         Uri img = data.getData();
