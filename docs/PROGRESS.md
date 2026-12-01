@@ -2022,6 +2022,11 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 
 ## 디자인 정렬: M3 Expressive + One UI (2026-12-01, 브랜치 `claude/project-thread-1dj7zq`, `nxjbhz`에서 나눔)
 
+> 2026-12-01 15:43 사용자: "D빌드 다 ditch 하고 일반 빌드에 개선점 넣어". Siren D 빌드는 중단. 일반 Siren(`nxjbhz`)에는
+> frosted 글래스(블러 1/4 크기, 하이라이트 없음, 절전 모드 평면 채움), 탐색 탭 앨범색 번짐(AlbumTint), 가사 줄 테스트 격리 수정만 남김.
+> One UI 스위치, M3E 스프링, 캡슐/카드 토큰은 넣지 않음(Widgets.java는 Siren 것, 스위치·토큰 테스트는 기능과 함께 뺌).
+> 아래는 D 브랜치 기록.
+
 사용자 2026-12-01: "지금 재생 pill 곡률 one ui에 맞추기. 전체 디자인 m3e, 원ui 맞추는 서브 브랜치 열기. 유리라는건 리퀴드 글라스가 아닌
 Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화면은 One UI 모양, M3E는 색 역할·글자·스프링)을 따르고, 플레이어
 (`NowPlaying`, U1 담당)와 메뉴(`GlassMenu`, U1 담당)의 모양은 건드리지 않았습니다.

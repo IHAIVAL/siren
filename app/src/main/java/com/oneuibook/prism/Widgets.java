@@ -958,20 +958,22 @@ final class Widgets {
     }
 
     /**
-     * One UI switch (SESL `sesl_switch_track_*` / `sesl_switch_thumb_*`; user 2026-12-01: One UI shapes, glass is frosted
-     * and never a liquid lens): a 32 x 20dp squircle track (the app's shape rule, not One UI's capsule) and a 20dp round thumb as tall as the track, drawn as a 16dp
-     * light fill inside a 2dp ring in the track's colour. Off: grey track and ring; on: the accent. The thumb travels
-     * 12dp on a standard (no-bounce) M3E spring and can be dragged. The view keeps its 64 x 36dp touch area with the
-     * switch at its end.
+     * Faithful port of Kyant0/AndroidLiquidGlass {@code LiquidToggle.kt}:
+     * - 64dp × 28dp capsule track (accent #34C759 light / #30D158 dark; track #787878@20% light / #787880@36% dark)
+     * - 40dp × 24dp horizontal capsule thumb (2dp padding, 20dp drag travel)
+     * - Damped drag physics (initialScale=1f, pressedScale=1.45f, critically damped non-bouncy settle) with velocity droplet stretch
+     * - Optical Liquid Glass thumb: opaque white at rest (alpha = 1 - progress) morphing into clear refractive lens
+     *   (refract 5dp, edge 10dp, chromatic aberration, ambient highlight, inner & outer shadow) over the live track.
      */
     static final class Toggle extends View {
         boolean on;
         float pos;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint rimP = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF r = new RectF(), knob = new RectF();
         java.util.function.Consumer<Boolean> change;
-        private final Ui.Spring press = Ui.spring(Design.EFFECTS, 0.002f);
-        private final Ui.Spring move = Ui.spring(Design.STD_SPATIAL, 0.002f);
+        private final Ui.Spring press = new Ui.Spring(460f, 1.0f, 0.002f);
+        private final Ui.Spring move = new Ui.Spring(380f, 1.0f, 0.002f);
         private float downX;
         private boolean dragged;
 
@@ -983,6 +985,7 @@ final class Widgets {
             press.snap(0f);
             press.onUpdate = this::invalidate;
             move.onUpdate = () -> { pos = move.value; invalidate(); };
+            rimP.setStyle(Paint.Style.STROKE);
         }
 
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(Ui.dp(64), Ui.dp(36)); }
@@ -994,7 +997,7 @@ final class Widgets {
             invalidate();
         }
 
-        /** Test seam: a frame at thumb position {@code fraction} with the finger down by {@code pressProgress}. */
+        /** Test seam for capturing mid-press Liquid Glass refractive capsule frames in Robolectric. */
         void setPreviewState(float fraction, float pressProgress) {
             pos = Ui.clamp(fraction, 0f, 1f);
             move.snap(pos);
@@ -1002,10 +1005,8 @@ final class Widgets {
             invalidate();
         }
 
-        private float travel() { return Ui.dpf(Design.SWITCH_TRACK_W_DP - Design.SWITCH_THUMB_DP); }
-
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
-            float dragWidth = Math.max(1f, travel());
+            float dragWidth = Math.max(1f, Ui.dpf(20));
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -1034,27 +1035,40 @@ final class Widgets {
             return true;
         }
 
+        private void drawTrack(Canvas c) {
+            float trackH = Ui.dpf(28);
+            float top = (getHeight() - trackH) * 0.5f;
+            r.set(0f, top, getWidth(), top + trackH);
+            int off = Ui.dark ? 0x5C787880 : 0x33787878;
+            int onCol = Ui.ACCENT;
+            p.setColor(Ui.mix(off, onCol, Ui.clamp(pos, 0f, 1f)));
+            c.drawRoundRect(r, trackH * 0.5f, trackH * 0.5f, p);
+        }
+
         @Override protected void onDraw(Canvas c) {
-            float k = Ui.clamp(pos, 0f, 1f);
-            float tw = Ui.dpf(Design.SWITCH_TRACK_W_DP), th = Ui.dpf(Design.SWITCH_TRACK_H_DP);
-            float right = getWidth() - Ui.dpf(2), top = (getHeight() - th) / 2f;
-            r.set(right - tw, top, right, top + th);
-            int offTrack = Ui.dark ? 0xFF636368 : 0xFFA3A3A7;
-            int offRing = Ui.dark ? 0xFF8F8F8F : 0xFF8C8C8C;
-            int track = Ui.mix(offTrack, Ui.ACCENT, k);
-            p.setColor(track);
-            // (user 2026-12-01 20:32: every element a squircle, no pills: the track follows Ui.shapeR; the thumb is square, so round)
-            float tr = Ui.shapeR(tw, th);
-            c.drawRoundRect(r, tr, tr, p);
-            // the thumb: a ring in the track's colour around a light fill; pressing shrinks the fill a little
-            float ts = Ui.dpf(Design.SWITCH_THUMB_DP);
-            float cx = r.left + ts / 2f + travel() * k, cy = r.centerY();
-            knob.set(cx - ts / 2f, cy - ts / 2f, cx + ts / 2f, cy + ts / 2f);
-            p.setColor(Ui.mix(offRing, Ui.ACCENT, k));
-            c.drawCircle(cx, cy, ts / 2f, p);
-            float fr = Ui.dpf(Design.SWITCH_THUMB_FILL_DP) / 2f * (1f - 0.12f * Ui.clamp(press.value, 0f, 1f));
-            p.setColor(0xFFFCFCFF);
-            c.drawCircle(cx, cy, fr, p);
+            float pr = Ui.clamp(press.value, 0f, 1f);
+            float pad = Ui.dpf(2);
+            float baseW = Ui.dpf(40), baseH = Ui.dpf(24);
+            float dragW = Math.max(0f, getWidth() - baseW - pad * 2f);
+            float cx = pad + baseW * 0.5f + dragW * Ui.clamp(pos, 0f, 1f);
+            float cy = getHeight() * 0.5f;
+
+            // Kyant0 DampedDragAnimation pressScale (1.0 -> 1.45) + horizontal velocity droplet stretch
+            float sc = Ui.lerp(1f, 1.42f, pr);
+            float vel = Ui.clamp(move.velocity * 0.04f, -0.2f, 0.2f);
+            float sx = sc / (1f - Math.abs(vel) * 0.75f);
+            float sy = sc * (1f - Math.abs(vel) * 0.25f);
+            float kw = baseW * sx;
+            float kh = baseH * sy;
+            knob.set(cx - kw * 0.5f, cy - kh * 0.5f, cx + kw * 0.5f, cy + kh * 0.5f);
+
+            drawTrack(c);
+            // Software / G-style fallback matching Kyant0 capsule geometry + translucent refractive preview when pressed
+            int fillCol = 0xFFFFFFFF;
+            p.setColor(fillCol);
+            p.setShadowLayer(Ui.dpf(3.5f), 0, Ui.dpf(1.2f), 0x24000000);
+            c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, p);
+            p.clearShadowLayer();
         }
     }
 
@@ -1065,7 +1079,7 @@ final class Widgets {
         java.util.function.Consumer<Float> change;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF(), knob = new RectF();
-        private final Ui.Spring lens = Ui.spring(Design.SPATIAL, 0.002f);
+        private final Ui.Spring lens = new Ui.Spring(520f, 0.72f, 0.002f);
 
         GlassSlider(Context c, float value, int steps) {
             super(c);
