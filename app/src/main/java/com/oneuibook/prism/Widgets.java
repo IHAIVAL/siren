@@ -935,7 +935,7 @@ final class Widgets {
 
     /**
      * One UI switch (SESL `sesl_switch_track_*` / `sesl_switch_thumb_*`; user 2026-12-01: One UI shapes, glass is frosted
-     * and never a liquid lens): a 32 x 20dp capsule track and a 20dp round thumb as tall as the track, drawn as a 16dp
+     * and never a liquid lens): a 32 x 20dp squircle track (the app's shape rule, not One UI's capsule) and a 20dp round thumb as tall as the track, drawn as a 16dp
      * light fill inside a 2dp ring in the track's colour. Off: grey track and ring; on: the accent. The thumb travels
      * 12dp on a standard (no-bounce) M3E spring and can be dragged. The view keeps its 64 x 36dp touch area with the
      * switch at its end.
@@ -1019,7 +1019,9 @@ final class Widgets {
             int offRing = Ui.dark ? 0xFF8F8F8F : 0xFF8C8C8C;
             int track = Ui.mix(offTrack, Ui.ACCENT, k);
             p.setColor(track);
-            c.drawRoundRect(r, th / 2f, th / 2f, p);
+            // (user 2026-12-01 20:32: every element a squircle, no pills: the track follows Ui.shapeR; the thumb is square, so round)
+            float tr = Ui.shapeR(tw, th);
+            c.drawRoundRect(r, tr, tr, p);
             // the thumb: a ring in the track's colour around a light fill; pressing shrinks the fill a little
             float ts = Ui.dpf(Design.SWITCH_THUMB_DP);
             float cx = r.left + ts / 2f + travel() * k, cy = r.centerY();
