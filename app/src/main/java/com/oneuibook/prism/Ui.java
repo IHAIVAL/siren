@@ -32,10 +32,15 @@ final class Ui {
 
     static final int ACCENT_DEFAULT = 0xFFE92D44;
     static int ACCENT = ACCENT_DEFAULT;
-    static final String[] ACCENT_KEYS = {"red", "blue", "violet", "teal", "green", "orange", "pink", "dynamic"};
-    static final int[] ACCENT_COLORS = {0xFFE92D44, 0xFF387AFF, 0xFF7B61FF, 0xFF0FB59D, 0xFF28B457, 0xFFF26D21, 0xFFE84593, 0};
+    /** The accent choices; "custom" is the colour picked with the RGB sliders, "album" follows the playing cover ({@link AlbumAccent}). */
+    static final String[] ACCENT_KEYS = {"red", "blue", "violet", "teal", "green", "orange", "pink", "dynamic", "custom", "album"};
+    static final int[] ACCENT_COLORS = {0xFFE92D44, 0xFF387AFF, 0xFF7B61FF, 0xFF0FB59D, 0xFF28B457, 0xFFF26D21, 0xFFE84593, 0, 0, 0};
     static final int[] ACCENT_LABELS = {R.string.accent_red, R.string.accent_blue, R.string.accent_violet, R.string.accent_teal,
-            R.string.accent_green, R.string.accent_orange, R.string.accent_pink, R.string.accent_dynamic};
+            R.string.accent_green, R.string.accent_orange, R.string.accent_pink, R.string.accent_dynamic, R.string.accent_custom,
+            R.string.accent_album};
+    /** The colour picked with the RGB sliders (user 2026-12-01, "강조 색상도 rgb 셀렉터 추가"). */
+    static final String PREF_ACCENT_RGB = "accent_rgb";
+    static final int ACCENT_RGB_DEFAULT = 0xFF387AFF;
     static final TimeInterpolator EMPHASIZED = new PathInterpolator(0.2f, 0f, 0f, 1f);
     static final TimeInterpolator DECEL = new PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
     static final TimeInterpolator STANDARD = new PathInterpolator(0.2f, 0f, 0f, 1f);
@@ -52,6 +57,8 @@ final class Ui {
     static String accentKey(SharedPreferences p) { return p.getString("accent_color", "red"); }
 
     static int resolveAccent(Context c, String key) {
+        if ("custom".equals(key)) return MainActivity.prefs(c).getInt(PREF_ACCENT_RGB, ACCENT_RGB_DEFAULT) | 0xFF000000;
+        if ("album".equals(key)) return AlbumAccent.getColor() != 0 ? AlbumAccent.getColor() : ACCENT_DEFAULT;
         if ("dynamic".equals(key)) {
             try {
                 int col = c.getColor(dark ? android.R.color.system_accent1_300 : android.R.color.system_accent1_600);

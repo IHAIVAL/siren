@@ -230,6 +230,11 @@
     <string name="accent_orange">オレンジ</string>
     <string name="accent_pink">ピンク</string>
     <string name="accent_dynamic">システム</string>
+    <string name="accent_custom">カスタム</string>
+    <string name="accent_album">アルバム</string>
+    <string name="accent_rgb_red">赤</string>
+    <string name="accent_rgb_green">緑</string>
+    <string name="accent_rgb_blue">青</string>
     <string name="accent_note">タブ選択、ボタン、スライダー、ウェーブ再生バーなどアプリ全体のメインカラーを変更します。</string>
     <string name="pl_create">新しいプレイリスト</string>
     <string name="pl_edit">プレイリストを編集</string>
