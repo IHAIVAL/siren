@@ -7284,6 +7284,51 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * Jank thread 2026-12-01 (frame report: 130-320 ms draws on the Fold): the full-bleed player's mirrors for a new cover
+     * are built on the blur thread, not in a draw; the song change waits for them, then cover and mirror cross-fade
+     * together, the new cover's colour under it.
+     */
+    @Test public void immersiveMirrorsAreBuiltOffTheUiThread() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        boolean inline = NowPlaying.inlineBuilds;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, 0xFFE0208F));
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            npFrame(a).recycle();
+            NowPlaying.inlineBuilds = false;
+            Player.track = LocalMusic.songs.get(1);
+            android.graphics.Bitmap next = solid(480, 480, 0xFF1D4ED8);
+            java.lang.reflect.Method setArt = NowPlaying.class.getDeclaredMethod("setArt", android.graphics.Bitmap.class);
+            setArt.setAccessible(true);
+            int builds = a.np.immBuilds;
+            setArt.invoke(a.np, next);
+            assertTrue("the change waits for the new mirrors", (boolean) field(a.np, "swapHeld"));
+            for (int i = 0; i < 5; i++) npFrame(a).recycle();
+            assertEquals("drawing built no mirror", builds, a.np.immBuilds);
+            for (int i = 0; i < 300 && (boolean) field(a.np, "swapHeld"); i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
+            assertTrue("built", a.np.immBuilds > builds);
+            assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
+            idle(1000);
+            assertEquals("the cross-fade ends", 1f, (float) field(a.np, "swap"), 0.001f);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int under = f.getPixel((int) art.centerX(), (int) Math.ceil(art.bottom) + Ui.dp(3));
+            f.recycle();
+            assertTrue("the new cover's blue mirrored under it (" + Integer.toHexString(under) + ")", blueish(under));
+        } finally {
+            NowPlaying.inlineBuilds = inline;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
+
     /** Mirror directive 11: the four new rows are in Settings with their defaults, and moving one reaches the player. */
     @Test public void immersiveSettingsRows() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

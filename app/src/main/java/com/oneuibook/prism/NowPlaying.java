@@ -726,7 +726,8 @@ final class NowPlaying extends FrameLayout {
         Bitmap b = artBmp;
         if (b == null) return true;
         boolean ready = true;
-        // (the full-bleed player's background and reflection are made from the cover as it is drawn: ready at once)
+        // (the full-bleed player's reflection: built off the UI thread for the slots, waited for like the others)
+        ready &= immMirrorsReady(b);
         if (wide && sideK > 0.01f && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
@@ -1297,9 +1298,20 @@ final class NowPlaying extends FrameLayout {
 
     /** One cover's background and reflection (keyed on the cover bitmap itself: the same song by construction). */
     private static final class Imm {
-        Bitmap bg, refl, sharp, top, topSharp;
-        int bgKey, reflKey, topKey;
+        Bitmap bg;
+        int bgKey;
+        /**
+         * Mirror strips {long, sharp start} by slots and direction ({@link #immStrips}): a few sizes at once (side panel,
+         * whole window, the card's short mirror), so moving between them builds nothing again.
+         */
+        final java.util.LinkedHashMap<Integer, Bitmap[]> strips = new java.util.LinkedHashMap<Integer, Bitmap[]>(4, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(java.util.Map.Entry<Integer, Bitmap[]> e) { return size() > 4; }
+        };
+        /** The strips last put in place, down and up: drawn stretched while the ones for new slots are being built. */
+        Bitmap[] lastDown, lastUp;
     }
+    /** Strip builds on their way (cover and key). */
+    private final java.util.HashSet<Long> immPending = new java.util.HashSet<>();
     /** At most the cover on screen and the one fading out (and one spare): oldest dropped first. */
     private final java.util.LinkedHashMap<Bitmap, Imm> imm = new java.util.LinkedHashMap<Bitmap, Imm>(4, 0.75f, true) {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Imm> e) { return size() > 3; }
@@ -1338,40 +1350,77 @@ final class NowPlaying extends FrameLayout {
      * The reflection as Cider draws it (user 2026-12-01, recordings): the cover mirrored straight down from its bottom
      * edge all the way to the bottom of the player ({@link #immReflH} of that way), at first as sharp as the cover, then
      * blurring more and more ({@link #immBgBlur}dp at the end) and darkening towards black, so title and controls sit on
-     * it. Two bitmaps, both made at once from the cover bitmap itself: the whole length small and progressively blurred
-     * and darkened ({@code refl}), and its first stretch at about a pixel per dp, sharp, fading out ({@code sharp}).
+     * it. User 2026-12-01 ("미러 상단 왜 빼냐고"): with {@code up}, the cover's top mirrored upward over the band and the
+     * status bar, made the same way (shorter: it blurs to {@link #IMM_TOP_BLUR_SHARE} of the full blur and darkens a
+     * little, for the status bar's icons). Two bitmaps ({@link #mirrorStrips}): the whole length small and progressively
+     * blurred and darkened, and its first stretch at about a pixel per dp, sharp, fading out.
+     * <p>
+     * Jank thread 2026-12-01 (frame report: 130-320 ms draws on the Fold while the side panel opened or the player
+     * changed size): they are built on the blur thread, not in a draw. Until the ones for new slots are there, the last
+     * ones of this cover are drawn stretched to the new slots; a new song's cross-fade waits for its own
+     * ({@link #mirrorsReady}), so cover, reflection and background still change together.
      */
-    private Bitmap immRefl(Bitmap cover, float aw, float ah, float mh) {
+    private Bitmap[] immStrips(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         Imm m = immOf(cover);
-        int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur)});
-        if (m.refl != null && m.reflKey == key) return m.refl;
-        Bitmap[] b = mirrorStrips(cover, aw, ah, mh, false, 1f, IMM_DARK_END);
-        m.refl = b[0];
-        m.sharp = b[1];
-        m.reflKey = key;
-        immBuilds++;
-        // (the playing cover's reflection, under the names the player has always used for it)
-        if (cover == artBmp) { reflBmp = b[0]; reflBuilds++; }
-        return b[0];
+        int key = immKey(aw, ah, mh, up);
+        Bitmap[] s = m.strips.get(key);
+        if (s != null) return s;
+        final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : 1f, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
+        if (inlineBuilds) {
+            lastBuildThread = Thread.currentThread().getName();
+            s = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
+            putStrips(cover, key, up, s);
+            return s;
+        }
+        long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
+        if (immPending.add(pk)) {
+            BLUR.execute(() -> {
+                Bitmap[] r;
+                try { r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur); } catch (Throwable t) { r = null; }
+                String th = Thread.currentThread().getName();
+                Bitmap[] res = r;
+                post(() -> {
+                    immPending.remove(pk);
+                    if (res == null || !imm.containsKey(cover)) return;
+                    lastBuildThread = th;
+                    putStrips(cover, key, up, res);
+                    invalidate();
+                    swapWhenReady();
+                });
+            });
+        }
+        return up ? m.lastUp : m.lastDown;
     }
 
-    /**
-     * User 2026-12-01 ("미러 상단 왜 빼냐고"): the cover's top mirrored upward over the band and the status bar, made the
-     * same way as the one under it (shorter: it blurs to {@link #IMM_TOP_BLUR_SHARE} of the full blur and darkens a
-     * little, for the status bar's icons).
-     */
-    private Imm immTop(Bitmap cover, float aw, float ah, float th) {
-        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || th < 2f) return null;
+    private int immKey(float aw, float ah, float mh, boolean up) {
+        return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0});
+    }
+
+    private void putStrips(Bitmap cover, int key, boolean up, Bitmap[] s) {
         Imm m = immOf(cover);
-        int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(th), Math.round(immBgBlur)});
-        if (m.top != null && m.topKey == key) return m;
-        Bitmap[] b = mirrorStrips(cover, aw, ah, th, true, IMM_TOP_BLUR_SHARE, IMM_TOP_DARK_END);
-        m.top = b[0];
-        m.topSharp = b[1];
-        m.topKey = key;
+        m.strips.put(key, s);
+        if (up) m.lastUp = s; else m.lastDown = s;
         immBuilds++;
-        return m;
+        // (the playing cover's reflection, under the names the player has always used for it)
+        if (!up && cover == artBmp) { reflBmp = s[0]; reflBuilds++; }
+    }
+
+    /** True when {@code cover}'s strips for these slots are there (asked for when not). */
+    private boolean immHas(Bitmap cover, float aw, float ah, float mh, boolean up) {
+        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return true;
+        immStrips(cover, aw, ah, mh, up);
+        return immOf(cover).strips.containsKey(immKey(aw, ah, mh, up));
+    }
+
+    /** The full-bleed player's mirrors for {@code cover} in the layout's slots are ready (asked for when not). */
+    private boolean immMirrorsReady(Bitmap cover) {
+        if (!IMMERSIVE || getVisibility() != VISIBLE || mode >= 0.99f || reflTarget <= 0.5f || immReflA <= 0.004f) return true;
+        if (artBig.width() <= 1f || artBig.height() <= 1f) return true;
+        float aw = artBig.width(), ah = artBig.height();
+        boolean ready = immHas(cover, aw, ah, Math.max(0f, (getHeight() - artBig.bottom) * immReflH), false);
+        if (reflTop() > 0f) ready &= immHas(cover, aw, ah, artBig.top, true);
+        return ready;
     }
 
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
@@ -1387,7 +1436,9 @@ final class NowPlaying extends FrameLayout {
      * to {@code darkEnd}; and its first {@link #SHARP_SHARE} at about a pixel per dp, sharp, fading out along the same
      * curve.
      */
-    private Bitmap[] mirrorStrips(Bitmap cover, float aw, float ah, float mh, boolean fromTop, float blurShare, float darkEnd) {
+    private static Bitmap[] mirrorStrips(Bitmap cover, float aw, float ah, float mh, boolean fromTop, float blurShare, float darkEnd,
+            float immBgBlur) {
+        Matrix immM = new Matrix();   // (on the blur thread: not the one the draws use)
         int bw = cover.getWidth(), bh = cover.getHeight();
         float s = Math.max(aw / bw, ah / bh);
         float cw = aw / s, ch = ah / s, cl = (bw - cw) / 2f, ct = (bh - ch) / 2f, cb = (bh + ch) / 2f;
@@ -1554,7 +1605,7 @@ final class NowPlaying extends FrameLayout {
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float th = slots ? artBig.top : art.top - rect.top;
-        Imm m = immTop(cover, aw, ah, th);
+        Bitmap[] m = immStrips(cover, aw, ah, th, true);
         if (m == null) return;
         float slotK = ah > 0 ? art.height() / ah : 1f;
         float h = th * slotK;
@@ -1563,8 +1614,8 @@ final class NowPlaying extends FrameLayout {
         int fl = featherLayer(c, art.left, b - h, art.right, b);
         int sv = c.save();
         c.scale(1f, -1f, 0f, b);
-        drawStretched(c, m.top, art.left, b, art.right, b + h, a);
-        drawStretched(c, m.topSharp, art.left, b, art.right, b + h * SHARP_SHARE, a);
+        drawStretched(c, m[0], art.left, b, art.right, b + h, a);
+        drawStretched(c, m[1], art.left, b, art.right, b + h * SHARP_SHARE, a);
         c.restoreToCount(sv);
         featherEnd(c, fl, art.left, b - h, art.right, b);
     }
@@ -1598,11 +1649,11 @@ final class NowPlaying extends FrameLayout {
         if (a <= 0.004f) return;
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
-        Bitmap r = immRefl(cover, aw, ah, ah * share);
-        if (r == null) return;
+        Bitmap[] st = immStrips(cover, aw, ah, ah * share, false);
+        if (st == null) return;
         float t = (float) Math.floor(art.bottom), h = art.height() * share;
-        drawStretched(c, r, art.left, t, art.right, t + h, a);
-        Bitmap sharp = immOf(cover).sharp;
+        drawStretched(c, st[0], art.left, t, art.right, t + h, a);
+        Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
     }
 
@@ -1612,15 +1663,15 @@ final class NowPlaying extends FrameLayout {
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float mh = Math.max(0f, (getHeight() - (slots ? artBig.bottom : art.bottom)) * immReflH);
-        Bitmap r = immRefl(cover, aw, ah, mh);
-        if (r == null) return;
+        Bitmap[] st = immStrips(cover, aw, ah, mh, false);
+        if (st == null) return;
         float slotK = ah > 0 ? art.height() / ah : 1f;
         float h = mh * slotK;
         // (from the cover's last, half-covered row: no line of background between them)
         float t = (float) Math.floor(art.bottom);
         int fl = featherLayer(c, art.left, t, art.right, t + h);
-        drawStretched(c, r, art.left, t, art.right, t + h, a);
-        Bitmap sharp = immOf(cover).sharp;
+        drawStretched(c, st[0], art.left, t, art.right, t + h, a);
+        Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
         featherEnd(c, fl, art.left, t, art.right, t + h);
     }
