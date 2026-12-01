@@ -583,6 +583,13 @@ final class LocalMusic {
         static void claimControl(Context c) {
             if (c == null || Player.track == null || !(isLocal(Player.track) || inApp())) return;
             update(c);
+            // (jank thread 2026-12-01: one re-assert per song / play state, or every few seconds, not one per player
+            // state: the session toggle and the notification took up to 50 ms of the main thread each time)
+            String sig = Player.track.id + "|" + Player.playing;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (sig.equals(lastClaim) && now - lastClaimAt < 5000L) return;
+            lastClaim = sig;
+            lastClaimAt = now;
             Spotify.MAIN.postDelayed(() -> {
                 PlaybackService s = running;
                 if (s == null || session == null || Player.track == null) return;
@@ -595,6 +602,7 @@ final class LocalMusic {
                         session.setActive(false);
                         session.setActive(true);
                     }
+                    s.lastPosted = null;   // (after the toggle: the notification and metadata in full, as before)
                     s.post();
                 } catch (Throwable ignored) {}
             }, 260);
@@ -635,6 +643,7 @@ final class LocalMusic {
             else if (A_SHUFFLE.equals(a)) Player.toggleShuffle();
             else if (A_REPEAT.equals(a)) Player.cycleRepeat();
             else if ("dismiss".equals(a)) {
+                lastPosted = null;   // (swiped away: the next state puts it back, as before)
                 // paused notification swiped away with the app closed: release the player as well
                 if (!uiOpen() && !Player.playing) { shutDown(); return START_NOT_STICKY; }
                 return START_NOT_STICKY;
@@ -659,6 +668,11 @@ final class LocalMusic {
             return getString("track".equals(Player.repeat) ? R.string.repeat_one : "off".equals(Player.repeat) ? R.string.repeat_off : R.string.repeat_all);
         }
 
+        private static String lastClaim;
+        private static long lastClaimAt;
+        /** What the notification and the session's metadata last showed (null: post them again). */
+        private String lastPosted;
+
         void post() {
             Player.Track t = Player.track;
             if (t == null) return;
@@ -670,21 +684,19 @@ final class LocalMusic {
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
             if (!session.isActive()) session.setActive(true);
+            // (jank thread 2026-12-01: the metadata carries the cover bitmap and the notification is rebuilt: only when
+            // something they show changed; the position goes in the playback state every time)
+            String shown = t.id + "|" + t.name + "|" + t.artist + "|" + t.album + "|" + t.duration + "|" + System.identityHashCode(art)
+                    + "|" + Player.playing + "|" + shuffleIcon() + "|" + repeatIcon();
+            if (shown.equals(lastPosted)) { session.setPlaybackState(playbackState()); return; }
+            lastPosted = shown;
             session.setMetadata(new MediaMetadata.Builder()
                     .putString(MediaMetadata.METADATA_KEY_TITLE, t.name)
                     .putString(MediaMetadata.METADATA_KEY_ARTIST, t.artist)
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, t.album)
                     .putLong(MediaMetadata.METADATA_KEY_DURATION, t.duration)
                     .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art).build());
-            session.setPlaybackState(new PlaybackState.Builder()
-                    .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
-                            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
-                    .setState(Player.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, Player.position(), Player.playing ? 1f : 0f)
-                    // Android 13+ media controls (and One UI's Now Bar) place up to two custom actions beside
-                    // previous / play / next: shuffle on the left, repeat on the right
-                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_SHUFFLE, shuffleLabel(), shuffleIcon()).build())
-                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_REPEAT, repeatLabel(), repeatIcon()).build())
-                    .build());
+            session.setPlaybackState(playbackState());
             PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
             Notification n = new Notification.Builder(this, CH)
                     .setSmallIcon(R.drawable.ic_stat_siren)
@@ -705,6 +717,19 @@ final class LocalMusic {
             if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
             else startForeground(7, n);
             if (!Player.playing) stopForeground(STOP_FOREGROUND_DETACH);
+        }
+
+        /** Where the song is, whether it plays, and the actions offered (the shuffle and repeat buttons with their state). */
+        private PlaybackState playbackState() {
+            return new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO)
+                    .setState(Player.playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED, Player.position(), Player.playing ? 1f : 0f)
+                    // Android 13+ media controls (and One UI's Now Bar) place up to two custom actions beside
+                    // previous / play / next: shuffle on the left, repeat on the right
+                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_SHUFFLE, shuffleLabel(), shuffleIcon()).build())
+                    .addCustomAction(new PlaybackState.CustomAction.Builder(A_REPEAT, repeatLabel(), repeatIcon()).build())
+                    .build();
         }
 
         /** The WebView player needs the CPU kept awake while the screen is off. */
