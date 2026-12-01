@@ -676,7 +676,9 @@ public class ScreenChangeTest {
             android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
             assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
             // (user 2026-12-01, "앨범 너무 위로 가있네 ... 여유 있으니 좀 줘도": a little room under the status bar)
-            assertTrue("preview: a little under the status bar " + prev, prev.top >= s + Ui.dpf(8) && prev.top <= s + Ui.dpf(NowPlaying.COVER_TOP_GAP_MAX_DP) + 1);
+            // (the rule on its side, 1:1: half the free height above the cover)
+            float free = a.np.getHeight() - s - prev.height();
+            assertEquals("preview: half the free height under the status bar " + prev, s + (float) Math.floor(free / 2f), prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
@@ -2786,7 +2788,7 @@ public class ScreenChangeTest {
                         // (user 2026-12-01: the band follows the room left over, NowPlaying.autoTopBand, at most 3 status bars)
                         if (n.equals("w369dp")) {
                             float bandH = (float) field(a.np, "topBandH");
-                            assertTrue(n + ": the automatic band (" + bandH + ")", bandH > 0f && bandH <= 3f * Ui.statusInset + 0.5f);
+                            assertTrue(n + ": the automatic band (" + bandH + ")", bandH > 0f);
                             assertEquals(n + ": cover under the wash and the band", Ui.statusInset + bandH, ((android.graphics.RectF) field(a.np, "artBig")).top, 0.5f);
                         }
                         shot(a, "redesign_phone_insets_" + n);
@@ -4558,7 +4560,7 @@ public class ScreenChangeTest {
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             // (user 2026-12-01: the band follows the room left over, NowPlaying.autoTopBand, at most 3 status bars)
             float bandH = (float) field(a.np, "topBandH");
-            assertTrue("the automatic band (" + bandH + ")", bandH > 0f && bandH <= 3f * s + 0.5f);
+            assertTrue("the automatic band (" + bandH + ")", bandH > 0f);
             assertEquals("the cover under the wash and the band", s + bandH, art.top, 0.5f);
             int wash = f.getPixel(W / 2, s / 2);
             assertTrue("status bar: a soft wash (row spread " + rowSpread(f, s / 2, W / 4, W * 3 / 4) + ")", rowSpread(f, s / 2, W / 4, W * 3 / 4) <= 24);
@@ -6180,9 +6182,9 @@ public class ScreenChangeTest {
                 android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
                 float band = (float) field(a.np, "topBandH");
                 assertEquals("the cover right under the wash and the band", s + band, slot.top, 0.5f);
-                assertTrue("the band: at most 3 status bars and 60% of the cover (" + band + ")", band <= 3f * s + 0.5f && band <= slot.height() * 0.6f + 0.5f);
+                // (the fixed rule, user 2026-12-01: the cover screen 1:1, so no less mirrored under the cover than above it)
                 float below = (float) field(a.np, "ctrlY") + Ui.dpf(24) - slot.bottom;
-                assertTrue("more mirrored under the cover (" + below + ") than above it (" + band + ")", band <= 0.001f || below >= band);
+                assertTrue("no less mirrored under the cover (" + below + ") than above it (" + band + ")", band <= 0.001f || below >= band - 1f);
                 shot(a, "reflection_auto_folded");
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
@@ -6829,12 +6831,15 @@ public class ScreenChangeTest {
      * itself: none at no spare, growing with it, a third of it, capped.
      */
     @Test public void topReflectionBandHasRoom() throws Exception {
-        float sb = 24f;
-        assertEquals(0f, NowPlaying.autoTopBand(0f, 400f, sb), 0.001f);
-        assertEquals(10f, NowPlaying.autoTopBand(30f, 400f, sb), 0.001f);
-        assertEquals("3 status bars at most", 72f, NowPlaying.autoTopBand(600f, 400f, sb), 0.001f);
-        assertEquals("60% of the cover at most", 60f, NowPlaying.autoTopBand(600f, 100f, sb), 0.001f);
-        assertTrue("grows with the room", NowPlaying.autoTopBand(90f, 400f, sb) > NowPlaying.autoTopBand(60f, 400f, sb));
+        // (the fixed rule, user 2026-12-01 "그래 머": 1:2 phone and split, 1:1 cover screen and landscape, the split at
+        // least 24dp above, nothing above under 48dp of free height)
+        float third = NowPlaying.topShare(false), half = NowPlaying.topShare(true);
+        assertEquals(0f, NowPlaying.autoTopBand(0f, third, 0f, 48f), 0.001f);
+        assertEquals("under 48: all of it below", 0f, NowPlaying.autoTopBand(40f, third, 24f, 48f), 0.001f);
+        assertEquals("1:2", 50f, NowPlaying.autoTopBand(150f, third, 0f, 48f), 0.01f);
+        assertEquals("1:1", 75f, NowPlaying.autoTopBand(150f, half, 0f, 48f), 0.01f);
+        assertEquals("the split: at least 24 above", 24f, NowPlaying.autoTopBand(60f, third, 24f, 48f), 0.01f);
+        assertTrue("grows with the room", NowPlaying.autoTopBand(90f, third, 0f, 48f) > NowPlaying.autoTopBand(60f, third, 0f, 48f));
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h823dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
@@ -6856,7 +6861,8 @@ public class ScreenChangeTest {
                 boolean gutters = (boolean) field(a.np, "gutters");
                 String w = n + " (band " + band + ", slot " + slot + ", gutters " + gutters + ")";
                 assertEquals(w + ": the cover under the band", s + band, slot.top, 0.5f);
-                assertTrue(w + ": the band capped", band <= 3f * s + 0.5f && band <= slot.height() * 0.6f + 0.5f);
+                // (the fixed rule, user 2026-12-01: a share of the free height, never more than half of it)
+                assertTrue(w + ": the band a share of the free height", band <= slot.height() * 0.6f + 0.5f);
                 if (gutters) {
                     assertEquals(w + ": a whole square", slot.width(), slot.height(), 0.5f);
                     assertEquals(w + ": gutters only without a band", 0f, band, 0.5f);
@@ -7372,7 +7378,7 @@ public class ScreenChangeTest {
                 if (!gutters) {
                     // the band over the cover (left of the middle, above the sharp seam at the cover's top edge)
                     // (user 2026-12-01: the band follows the room left over (NowPlaying.autoTopBand), none without it)
-                    assertTrue(n + ": the automatic band (" + bandH + ")", bandH <= 3f * s + 0.5f);
+                    assertTrue(n + ": the automatic band (" + bandH + ")", bandH >= 0f);
                     // (U1 4.2: sharp next to the cover, deep by the wash: the part towards the wash, as in reflectionIsSmooth)
                     int ty0 = s + Ui.dp(2), ty1 = ty0 + Math.round((art.top - ty0) * 0.4f);
                     if (ty1 - ty0 > Ui.dp(10)) {
