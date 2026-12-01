@@ -885,7 +885,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private final java.util.Map<String, float[]> squeezeOld = new java.util.HashMap<>();
     /** The rebuilt tiles that glide (found once they are laid out). */
     private final java.util.Map<String, View> squeezeTiles = new java.util.HashMap<>();
-    private boolean squeezeTilesFound;
+    private boolean squeezeTilesFound, squeezeReflowOwed;
+
+    private Page squeezeFront() { return searching && searchPage != null ? searchPage : tabs[tab].top(); }
 
     static final android.view.animation.PathInterpolator FAST_OUT_SLOW_IN =
             new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
@@ -916,6 +918,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         squeezeTo = px;
         squeezing = true;
         squeezeTilesFound = false;
+        squeezeReflowOwed = false;
         squeezeTiles.clear();
         setPlayerInset(px);
         // (the pages start at the old width and follow the panel)
@@ -990,6 +993,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         squeezeOld.clear();
         setSqueezeMargin(playerInset);
         syncSplit(playerInset);
+        if (squeezeReflowOwed) {
+            squeezeReflowOwed = false;
+            if (!resizing) reflowUnderCover();
+        }
     }
 
     /** Width the player's side panel and its band take from the right now (0: none). */
@@ -1033,7 +1040,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
         if ((changed || insetDirty) && !resizing) {
             // (squeezing: rebuilt at once for the new width; the tiles glide there from where they were)
-            if (squeezing) reflowPagesForInsets();
+            if (squeezing) {
+                // (user 2026-12-01, "스플릿 전환 버벅임": a page that would load again (spinners, blank rows) is rebuilt
+                // under a still when the squeeze is over; one that redraws at once is rebuilt now so its tiles glide)
+                if (squeezeFront().rebuildsInstantly()) reflowPagesForInsets(); else squeezeReflowOwed = true;
+            }
             else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
         }
         insetDirty = false;

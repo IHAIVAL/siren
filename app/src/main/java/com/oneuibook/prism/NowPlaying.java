@@ -2040,6 +2040,9 @@ final class NowPlaying extends FrameLayout {
     /** Narrower full-window player: the corner controls get their own row under the transport. */
     private boolean cornersBelow;
 
+    /** Stage 2's card: the title row to the progress bar (user 2026-12-01: a little closer than the 100dp it was). */
+    static final float TITLE_TO_SEEK_DP = 76f;
+
     private void wideSlots(int W, int H, float top) {
         float side = Ui.dpf(24);
         bottomY = H - Ui.navInset - Ui.dpf(20);
@@ -2051,7 +2054,7 @@ final class NowPlaying extends FrameLayout {
         ctrl2Y = cornersBelow ? rowY - Ui.dpf(74) : bottomY - Ui.dpf(36);
         corner2Y = cornersBelow ? rowY : ctrl2Y;
         seek2Y = ctrl2Y - Ui.dpf(82);
-        title2Y = seek2Y - Ui.dpf(100);
+        title2Y = seek2Y - Ui.dpf(TITLE_TO_SEEK_DP);
         twoCol = ScreenClass.twoColumnPlayer(W, H);
         col2X = W / 2f;
         if (twoCol) {
@@ -2065,15 +2068,18 @@ final class NowPlaying extends FrameLayout {
             float lineH = Ui.sp(22) * 1.3f * 3f;
             // (user 2026-12-01, "구성요소 언밸런스": the card as compact as the lyrics card, ♡ · … on the title's row, and
             // centred on the cover's middle; the lyric lines above it)
-            float cardH2 = Ui.dpf(18 + 100 + 82 + 56 + 52);
+            float cardH2 = Ui.dpf(18 + TITLE_TO_SEEK_DP + 82 + 56 + 52);
             float m2 = Ui.dpf(32);
             float cover2 = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m2, bottomY - top - 2 * m2));
             float coverCy = (top + bottomY) / 2f;
-            float cardTop = coverCy - cardH2 / 2f;
+            // (user 2026-12-01, "가사 미리보기 나오면 센터가 안맞음": with the preview, the lines and the card together are
+            // centred on the cover's middle)
+            float above = nowLine != null && nowLine.hasLines ? lineH + Ui.dpf(10) : 0f;
+            float cardTop = coverCy - cardH2 / 2f + above / 2f;
             cardTop = Math.max(cardTop, top + Ui.dpf(24) + lineH + Ui.dpf(10));
             cardTop = Math.min(cardTop, row2Y - Ui.dpf(40) - cardH2);
             title2Y = cardTop + Ui.dpf(18);
-            seek2Y = title2Y + Ui.dpf(100);
+            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP);
             ctrl2Y = seek2Y + Ui.dpf(82);
             star2Y = title2Y;
             vol2Y = ctrl2Y + Ui.dpf(56);
@@ -2091,7 +2097,9 @@ final class NowPlaying extends FrameLayout {
             float cy = (top + bottomY) / 2f;
             art2.set(W / 4f - size / 2f, cy - size / 2f, W / 4f + size / 2f, cy + size / 2f);
         } else {
-        float coverTop = top + Ui.dpf(64), coverBottom = title2Y - Ui.dpf(38);
+        // (user 2026-12-01: the lyric lines get their own room between the cover and the card (two rows), the cover
+        // moves up for it instead of the lines climbing onto it over a dark band)
+        float coverTop = top + Ui.dpf(64), coverBottom = lineBottom2 - Ui.sp(22) * 1.3f * 2f - Ui.dpf(8);
         float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
@@ -6996,7 +7004,14 @@ final class NowPlaying extends FrameLayout {
             }
             sync();
             invalidate();
+            // (two columns: the card and the lines above it are centred together on the cover, so the card moves when
+            // the song gets or loses its lines)
+            boolean lines = res != null && res.synced;
+            if (lines != hasLines) { hasLines = lines; NowPlaying.this.requestLayout(); }
         }
+
+        /** The song has timed lines (the preview shows up to three rows). */
+        boolean hasLines;
 
         /** The lookup for {@code id} answered (with or without lyrics). */
         void answered(String id) { answeredId = id; forId = id; }
@@ -7203,7 +7218,9 @@ final class NowPlaying extends FrameLayout {
                 // (wide: only where the line actually lies over the cover, and only across the cover)
                 // (two columns: the line is in the right column, never over the cover: user 2026-12-01, a dark block
                 // beside the line)
-                boolean overCover = !wide || (!twoCol && getLeft() < cr && getRight() > cl);
+                // (user 2026-12-01: the full window keeps the lines under the cover, so no band there: it was drawn off the
+                // cover's edges)
+                boolean overCover = !wide;
                 if (textTop < cb && overCover) {
                     float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);
                     scrim.setShader(new LinearGradient(0, t0, 0, t1,
