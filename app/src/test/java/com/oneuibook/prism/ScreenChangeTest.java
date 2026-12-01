@@ -2627,7 +2627,12 @@ public class ScreenChangeTest {
                         assertBleedLayout(n + " with system bars", a);
                         // (round 2, user item G) the Fold6 cover screen has room for the whole top stack: the cover
                         // starts at three status-bar heights (wash, then a band twice as tall)
-                        if (n.equals("w369dp")) assertEquals(n + ": cover at 3x the status bar", 3f * Ui.statusInset, ((android.graphics.RectF) field(a.np, "artBig")).top, 0.5f);
+                        // (user 2026-12-01: the band follows the room left over, NowPlaying.autoTopBand, at most 3 status bars)
+                        if (n.equals("w369dp")) {
+                            float bandH = (float) field(a.np, "topBandH");
+                            assertTrue(n + ": the automatic band (" + bandH + ")", bandH > 0f && bandH <= 3f * Ui.statusInset + 0.5f);
+                            assertEquals(n + ": cover under the wash and the band", Ui.statusInset + bandH, ((android.graphics.RectF) field(a.np, "artBig")).top, 0.5f);
+                        }
                         shot(a, "redesign_phone_insets_" + n);
                     } finally {
                         Ui.statusInset = st; Ui.navInset = nav;
@@ -3355,7 +3360,8 @@ public class ScreenChangeTest {
                 android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
                 // (round 2, user item D: the whole square cover, as wide as the half, under the wash and the top band)
                 int s = Ui.statusInset;
-                float band = Math.min(2f * s, Math.max(0f, H - s - W / 2f));
+                // (user 2026-12-01: on wide screens only the status bar is mirrored above the cover)
+                float band = 0f;
                 boolean onCard = stageCard(a);
                 if (onCard) assertStageCard(n, a);
                 else assertTrue(n + ": the whole cover at the top of the left half " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top - (s + band)) <= 2
@@ -4378,7 +4384,10 @@ public class ScreenChangeTest {
             int s = Ui.statusInset, W = a.np.getWidth();
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
-            assertEquals("the cover at 3x the status bar", 3f * s, art.top, 0.5f);
+            // (user 2026-12-01: the band follows the room left over, NowPlaying.autoTopBand, at most 3 status bars)
+            float bandH = (float) field(a.np, "topBandH");
+            assertTrue("the automatic band (" + bandH + ")", bandH > 0f && bandH <= 3f * s + 0.5f);
+            assertEquals("the cover under the wash and the band", s + bandH, art.top, 0.5f);
             int wash = f.getPixel(W / 2, s / 2);
             assertTrue("status bar: a soft wash (row spread " + rowSpread(f, s / 2, W / 4, W * 3 / 4) + ")", rowSpread(f, s / 2, W / 4, W * 3 / 4) <= 24);
             assertTrue("status bar: mixed colours of the cover, not its sharp red top (" + Integer.toHexString(wash) + ")",
@@ -4453,7 +4462,8 @@ public class ScreenChangeTest {
                 float half = W / 2f;
                 android.graphics.RectF art3 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art3"));
                 float wantW = Math.min(half, H - s);
-                float band = wantW < half - 0.5f ? 0f : Math.min(2f * s, Math.max(0f, H - s - half));
+                // (user 2026-12-01: on wide screens only the status bar is mirrored above the cover)
+                float band = 0f;
                 assertEquals(n + ": the whole cover, square like the picture " + art3, 1f, art3.width() / art3.height(), 0.01f);
                 assertEquals(n + ": as wide as the half, or as tall as the window under the status bar " + art3, wantW, art3.width(), 1f);
                 assertEquals(n + ": at the left edge " + art3, 0f, art3.left, 0.5f);
