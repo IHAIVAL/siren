@@ -234,6 +234,9 @@ final class Ui {
         return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
     }
 
+    /** A spring from a {@link Design} motion token ({stiffness, damping ratio}). */
+    static Spring spring(float[] token, float precision) { return new Spring(token[0], token[1], precision); }
+
     /** Critically-damped-ish spring driven by Choreographer (framework has no SpringAnimation without AndroidX). */
     static final class Spring implements Choreographer.FrameCallback {
         float value, target, velocity;
