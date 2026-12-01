@@ -1075,7 +1075,10 @@ public class ScreenChangeTest {
             // (user 2026-12-01, "3대7 플레이어 ... 전체화면 스타일로": the tablet's side panel takes 70%, so the pages beside it
             // (about 420dp) are phone-sized and get the phone UI, as on the Fold; closing it brings the tablet UI back)
             assertTrue("Tab S10+ on its side: the 70% panel", b.np.isSide());
-            assertTrue("Tab S10+ on its side: phone UI in the 30% beside the panel", !b.tabletUi() && !b.dock.tablet);
+            assertTrue("Tab S10+ on its side: phone pages in the 30% beside the panel", !b.tabletUi());
+            // (user 2026-12-01, "태블릿 모드 하단바 크기변경하지 말고 큰채로 고정": the bottom row stays, same height)
+            assertTrue("Tab S10+ on its side: the tablet bottom row stays beside the panel", b.dock.tablet);
+            assertEquals("as tall as before", Ui.dpf(Dock.ROW_H), b.dock.pill.height(), 1f);
             assertBottomRowBesidePanel("Tab S10+ side", b);
             b.np.close(); idle(1200);
             assertTrue("Tab S10+ closed: the tablet UI again", b.tabletUi() && b.dock.tablet);
@@ -2161,7 +2164,8 @@ public class ScreenChangeTest {
         drawFrame(a);
         Dock d = a.dock;
         assertEquals(where + ": the row at the bottom", dockBottomY(a), d.pill.bottom, 1f);
-        if (a.tabletUi()) {
+        // (user 2026-12-01, "태블릿 모드 하단바 ... 큰채로 고정": a tablet window keeps its bottom row beside the panel)
+        if (d.tablet) {
             assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
                     d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
         } else {
