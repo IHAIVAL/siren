@@ -148,9 +148,9 @@ jobs:
       - run: |
           mkdir -p /tmp/lama
           cd /tmp/lama
-          [ -f lama_fp32.onnx ] || curl -sSL -o lama_fp32.onnx https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx
+          [ -f lama_fp32.onnx ] || curl -fsSL -o lama_fp32.onnx https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx
           curl -sSL https://huggingface.co/api/models/Carve/LaMa-ONNX > api.json || true
-          pip install -q onnxruntime==1.22.0 numpy pillow
+          pip install -q onnxruntime==1.32.0 numpy pillow
           python3 - <<'PY' > /tmp/probe.txt 2>&1
           import hashlib, json, time, numpy as np, onnxruntime as ort
           p = '/tmp/lama/lama_fp32.onnx'
