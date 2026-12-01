@@ -5499,6 +5499,7 @@ public class ScreenChangeTest {
                 else assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
                 if (keep) {
                     // (user 2026-12-01 "sing 이랑 기타 버튼도 그 위에": the lyrics' buttons in a row just above the transport)
+                    npFrame(a);   // (the buttons are placed as the lyrics are drawn)
                     android.graphics.RectF sr = (android.graphics.RectF) own(lv, "setRect");
                     float sTop = topIn(lv, a.np) + sr.top, sBot = topIn(lv, a.np) + sr.bottom, pTop = topIn(playV, a.np);
                     assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
