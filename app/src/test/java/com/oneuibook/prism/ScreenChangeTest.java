@@ -891,6 +891,24 @@ public class ScreenChangeTest {
         }
     }
 
+    /** User 2026-12-01 ("모든 디자인요소 스퀘어클로 통일"): no pills; long elements take the collapsed bar's squircle corners, round buttons stay round. */
+    @Test public void pillsBecomeSquircles() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        try {
+            float h = Ui.dpf(40), w = Ui.dpf(200);
+            float r = Ui.shapeR(w, h);
+            assertTrue("a 200x40dp bar: corners under half its height (" + r + ")", r < h / 2f - Ui.dpf(4) && r >= h * 0.3f);
+            assertEquals("a tall bar: at most 20dp", Ui.dpf(20), Ui.shapeR(Ui.dpf(400), Ui.dpf(120)), 0.5f);
+            assertEquals("a round button stays round", Ui.dpf(22), Ui.shapeR(Ui.dpf(44), Ui.dpf(44)), 0.01f);
+            android.graphics.drawable.GradientDrawable g = Ui.round(0xFF000000, 100);
+            g.setBounds(0, 0, Math.round(w), Math.round(h));
+            assertEquals("a pill background follows the rule", r, g.getCornerRadius(), 1f);
+            assertEquals("a card keeps its radius", Ui.dpf(14), Ui.round(0xFF000000, 14).getCornerRadius(), 0.01f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** Where stage 2's cover is centred: the window's middle, or (U1 7.1, two columns) the left half's. */
     static float stage2CoverX(MainActivity a, int W) throws Exception {
         // (on its side: the cover from the left edge of the left half, see landStage)

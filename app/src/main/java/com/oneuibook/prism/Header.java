@@ -219,7 +219,7 @@ final class Header extends View {
         float pillA = pill.isEmpty() ? 1f - Ui.clamp(k, 0f, 1f) : (fromPill.isEmpty() ? Ui.clamp(k * 1.5f, 0f, 1f) : 1f);
         if (drawn.width() > 1 && pillA > 0.01f) {
             float surfaceA = Ui.clamp(0.68f + blurAlpha * 0.32f, 0f, 1f);
-            pillGlass.shapes(drawn, Math.min(drawn.width(), drawn.height()) / 2f, null, 0, null, 0);
+            pillGlass.shapes(drawn, Ui.shapeR(drawn.width(), drawn.height()), null, 0, null, 0);
             pillGlass.alpha = contentAlpha * pillA * surfaceA;
             pillGlass.tint = Ui.barTint();
             pillGlass.blurDp = Ui.barBlur();

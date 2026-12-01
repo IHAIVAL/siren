@@ -176,7 +176,39 @@ final class Ui {
         return t;
     }
 
+    /**
+     * The squircle rule (user 2026-12-01, "하단 바가 접었을땐 스퀘어클인데 메인에선 필이다. 모든 디자인요소 스퀘어클로 통일"):
+     * every element that was a pill (bars, chips, buttons, badges, the plateau's strip) takes the collapsed bottom bar's
+     * shape instead, a rounded rectangle whose corners are about a third of its height, at most {@link #SQUIRCLE_R_DP}.
+     * A square element (a round icon button) stays round.
+     */
+    static final float SQUIRCLE_R_DP = 20f, SQUIRCLE_K = 0.34f;
+
+    /** Corner radius of a {@code w} x {@code h} element under the squircle rule. */
+    static float shapeR(float w, float h) {
+        float m = Math.min(w, h);
+        if (m <= 0f) return 0f;
+        if (Math.abs(w - h) < m * 0.2f) return m / 2f;
+        return Math.min(dpf(SQUIRCLE_R_DP), m * SQUIRCLE_K);
+    }
+
+    /** A background in {@code color} that follows the squircle rule for whatever size it is given. */
+    static GradientDrawable squircle(int color) {
+        GradientDrawable g = new SquircleDrawable();
+        g.setColor(color);
+        return g;
+    }
+
+    static final class SquircleDrawable extends GradientDrawable {
+        @Override protected void onBoundsChange(android.graphics.Rect b) {
+            super.onBoundsChange(b);
+            setCornerRadius(shapeR(b.width(), b.height()));
+        }
+    }
+
     static GradientDrawable round(int color, float radiusDp) {
+        // (a radius meant as "fully round" (a pill) follows the squircle rule)
+        if (radiusDp >= 40f) return squircle(color);
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(dpf(radiusDp));
