@@ -106,7 +106,6 @@ final class Ui {
     static int glassTint() { return dark ? 0x5C1C1C1E : 0x5CFAFAFC; }
     static int glassStroke() { return dark ? 0x33FFFFFF : 0x24000000; }
     static int gStroke() { return dark ? 0x1FFFFFFF : 0x12000000; }
-    static int gOutlineTop() { return dark ? 0x24FFFFFF : 0xB2FFFFFF; }
     static float cardRadius() { return 26f; }
     /**
      * Glass level, one setting for every floating surface so the tab bar and the music bar always match.
