@@ -802,8 +802,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     slideCover = cover;
                     clipSlideCover(splitBand.bandLeft() < 0f ? W : splitBand.bandLeft(), left);
                 } else b.recycle();
-                // (now the pages narrow, under the copy)
-                setPlayerInset(px);
+                // (now the pages narrow, under the copy, and are rebuilt for it there)
+                underStill = ok;
+                try { setPlayerInset(px); } finally { underStill = false; }
                 if (!ok) endSideSlide();
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
         } catch (Throwable t) {
@@ -835,6 +836,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void endSideSlide() {
         android.widget.ImageView c = slideCover;
         slideCover = null;
+        if (c != null && STILL_SPLIT && slideTo >= 0f && !isFinishing()) {
+            // (the panel is there: the copy gives way to the pages as they are now, through black)
+            c.setClipBounds(new android.graphics.Rect(0, slideClipTop, c.getWidth(), slideClipBottom));
+            dropReflowCover();
+            reflowCover = c;
+            fadeThrough(c);
+            c = null;
+        }
         if (c != null) {
             backdrop.removeView(c);
             android.graphics.drawable.Drawable d = c.getDrawable();
@@ -887,6 +896,20 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (squeezeAnim != null) squeezeAnim.cancel();
         endSqueeze();
         if (px == playerInset) { syncSplit(px); return; }
+        // (user 2026-12-01, "스플릿뷰 애니메이션 2종 이상함", recordings: opening, the pages narrowed under a crossfade that
+        // showed both layouts at once; closing, the pages stayed narrow beside a black gap until the panel was gone, then
+        // jumped: now the pages as they are stay still while the panel opens over them and give way to the new layout
+        // once it is there; closing, the pages take the whole width at once under a still that gives way right away.
+        // Both hand over through black, never two layouts at once.)
+        if (STILL_SPLIT) {
+            endSideSlide();
+            dropReflowCover();
+            root.removeCallbacks(reflowRelease);
+            reflowHeld = false;
+            reflowOwed = false;
+            if (px > 0) slideInPlayer(px); else widenUnderStill(ms);
+            return;
+        }
         endSideSlide();
         dropReflowCover();
         root.removeCallbacks(reflowRelease);
@@ -1033,6 +1056,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 else if (f.rebuildsInstantly()) reflowPagesForInsets();
                 else squeezeReflowOwed = true;
             }
+            else if (underStill) reflowPagesForInsets();
             else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
         }
         insetDirty = false;
@@ -1131,11 +1155,77 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         return super.dispatchTouchEvent(e);
     }
 
+    /** Split motion with a still of the pages (see {@link #squeezePlayer}); false: the tile glide of the demo. */
+    static final boolean STILL_SPLIT = true;
+    /** setPlayerInset is called with a still of the pages over them: they are rebuilt at once, under it. */
+    private boolean underStill;
+
+    /** The still gives way: it fades out, then the pages (rebuilt under it) fade in; never both at once. */
+    private void fadeThrough(android.widget.ImageView still) {
+        pageHost.animate().cancel();
+        pageHost.setAlpha(0f);
+        still.animate().alpha(0f).setStartDelay(0).setDuration(90).withEndAction(() -> {
+            if (reflowCover != still) return;   // (a touch took it away already, and showed the pages)
+            dropReflowCover();
+            pageHost.setAlpha(0f);
+            pageHost.animate().alpha(1f).setDuration(170).setInterpolator(FAST_OUT_SLOW_IN).start();
+        }).start();
+    }
+
+    /**
+     * The side panel closes: the pages take the whole width at once (rebuilt for it) under a still of them as they were,
+     * which gives way right away, while the panel shrinks into the music bar over them.
+     */
+    private void widenUnderStill(long ms) {
+        android.view.Window w = getWindow();
+        int pw = pageHost.getWidth(), ph = pageHost.getHeight();
+        if (w == null || pw <= 0 || ph <= 0) { setPlayerInset(0); return; }
+        int[] at = new int[2];
+        pageHost.getLocationInWindow(at);
+        final int left = pageHost.getLeft(), top = pageHost.getTop();
+        final int clipTop = Math.max(0, header.getBottom() - top), clipBottom = Math.min(ph, dock.contentTop() - top);
+        android.graphics.Bitmap b;
+        try {
+            b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Throwable oom) {
+            setPlayerInset(0);
+            return;
+        }
+        try {
+            android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
+                boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && clipBottom > clipTop;
+                if (!ok) {
+                    b.recycle();
+                    setPlayerInset(0);
+                    return;
+                }
+                dropReflowCover();
+                android.widget.ImageView still = new android.widget.ImageView(this);
+                still.setImageBitmap(b);
+                still.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+                still.setClipBounds(new android.graphics.Rect(0, clipTop, pw, clipBottom));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
+                lp.leftMargin = left;
+                lp.topMargin = top;
+                backdrop.addView(still, backdrop.indexOfChild(pageHost) + 1, lp);
+                reflowCover = still;
+                underStill = true;
+                try { setPlayerInset(0); } finally { underStill = false; }
+                fadeThrough(still);
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (Throwable t) {
+            b.recycle();
+            setPlayerInset(0);
+        }
+    }
+
     private void dropReflowCover() {
         android.widget.ImageView c = reflowCover;
         if (c == null) return;
         reflowCover = null;
         c.animate().cancel();
+        pageHost.animate().cancel();
+        pageHost.setAlpha(1f);
         backdrop.removeView(c);
         android.graphics.drawable.Drawable d = c.getDrawable();
         c.setImageDrawable(null);

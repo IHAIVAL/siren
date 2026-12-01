@@ -1412,6 +1412,10 @@ final class NowPlaying extends FrameLayout {
         int key = immKey(aw, ah, mh, up);
         Bitmap[] s = m.strips.get(key);
         if (s != null) return s;
+        // (while the cover glides between its two places on the wide screen its slots change every frame: the last
+        // strips are drawn stretched until it lands, instead of a build for every frame)
+        Bitmap[] last = up ? m.lastUp : m.lastDown;
+        if (last != null && wide && sideK > 0.001f && sideK < 0.999f) return last;
         final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
@@ -2065,6 +2069,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawImmTop(Canvas c, Bitmap cover, float a) {
         if (a <= 0.004f) return;
+        if (drawFillAbove(c, cover, a)) return;
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float th = slots ? artBig.top : art.top - rect.top;
@@ -2180,6 +2185,77 @@ final class NowPlaying extends FrameLayout {
         Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
         mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, MIRROR_MELT);
+        drawFillBelow(c, cover, a);
+    }
+
+    // ---- cover fill B (user 2026-12-01: "기본은 C로 하고 인물 인식되면 B로", see CoverFill) ----
+
+    /** Room above / below the cover filled by B, in CoverFill's units (32 at a time, so a moving layout reuses one). */
+    private int fillTopU, fillBottomU;
+    private float fillScale;
+
+    /** The B fill for {@code cover} where the cover spans the player, or null (then C: the mirrors). */
+    private Bitmap coverFill(Bitmap cover) {
+        if (cover == null || art.width() < 2f || art.width() < rect.width() - Ui.dpf(8)) return null;
+        float u = CoverFill.SIZE / art.width();
+        fillTopU = (int) Math.ceil(Math.max(0f, art.top - rect.top) * u / 32f) * 32;
+        fillBottomU = (int) Math.ceil(Math.max(0f, Math.min(art.width() * FILL_BELOW, rect.bottom - art.bottom)) * u / 32f) * 32;
+        fillScale = art.width() / CoverFill.SIZE;
+        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, this::invalidate);
+        if (f == null) return null;
+        // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA)
+        fillTopU = Math.min(fillTopU, CoverFill.MAX_EXTRA);
+        fillBottomU = f.getHeight() - CoverFill.SIZE - fillTopU;
+        return f;
+    }
+    /** How far under the cover B fills (a share of its width), melting out over its last {@link #FILL_FADE}. */
+    static final float FILL_BELOW = 0.6f, FILL_FADE = 0.45f;
+    private final RectF fillDst = new RectF();
+    private final Paint fillPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    private void placeFill(Bitmap f) {
+        float top = art.top - fillTopU * fillScale;
+        fillDst.set(art.left, top, art.right, top + f.getHeight() * fillScale);
+    }
+
+    /** B over the band and the status bar (instead of the mirror there); true when it was drawn. */
+    private boolean drawFillAbove(Canvas c, Bitmap cover, float a) {
+        Bitmap f = coverFill(cover);
+        if (f == null || fillTopU <= 0) return false;
+        placeFill(f);
+        int sv = c.save();
+        c.clipRect(art.left, Math.max(rect.top, fillDst.top), art.right, (float) Math.ceil(art.top));
+        fillPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+        c.drawBitmap(f, null, fillDst, fillPaint);
+        c.restoreToCount(sv);
+        return true;
+    }
+
+    /** B under the cover, over the start of its mirror, melting into it. */
+    private void drawFillBelow(Canvas c, Bitmap cover, float a) {
+        Bitmap f = coverFill(cover);
+        if (f == null || fillBottomU <= 0) return;
+        placeFill(f);
+        float t = (float) Math.floor(art.bottom), b = Math.min(rect.bottom, art.bottom + fillBottomU * fillScale);
+        if (b - t < 1f) return;
+        int sl = c.saveLayer(art.left, t, art.right, b, null);
+        c.clipRect(art.left, t, art.right, b);
+        fillPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+        c.drawBitmap(f, null, fillDst, fillPaint);
+        float f0 = b - (b - t) * FILL_FADE;
+        int n = 8;
+        int[] cols = new int[n + 1];
+        float[] at = new float[n + 1];
+        for (int i = 0; i <= n; i++) {
+            float u = i / (float) n;
+            at[i] = u;
+            cols[i] = Ui.alpha(0xFF000000, 1f - u * u * (3f - 2f * u));
+        }
+        featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
+        featherPaint.setShader(new LinearGradient(0, f0, 0, b, cols, at, Shader.TileMode.CLAMP));
+        c.drawRect(art.left, f0, art.right, b, featherPaint);
+        featherPaint.setShader(null);
+        c.restoreToCount(sl);
     }
 
     private void drawStretched(Canvas c, Bitmap b, float l, float t, float r, float bt, float alpha) {

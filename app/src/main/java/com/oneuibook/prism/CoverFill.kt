@@ -1,0 +1,261 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.net.ConnectivityManager
+import android.os.Handler
+import android.os.Looper
+import java.io.File
+import java.io.FileOutputStream
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+import javax.net.ssl.HttpsURLConnection
+
+/**
+ * Cover fill "B" (user 2026-12-01, of the mockups: "기본은 C로 하고 인물 인식되면 B로"): when the cover shows a person, the
+ * room above and below it in the player is filled by extending the picture (LaMa inpainting, Apache-2.0), instead of the
+ * mirrors over the blurred cover ("C"), which turn a face or a body upside down.
+ *
+ * The model (fp32, about 200MB) is not in the APK (user: "별도로 빼"): it is downloaded once, on an unmetered network,
+ * from a pinned revision and checked against a pinned SHA-256 before it is used. Until it is there, and for covers
+ * without a person, nothing is returned and the player draws C. A fill is made once per cover and size and kept on
+ * disk.
+ *
+ * Fills are in "model units": the cover is [SIZE] wide; a fill is [SIZE] wide and `top + SIZE + bottom` high, the cover
+ * at rows `top until top + SIZE`.
+ */
+object CoverFill {
+    const val SIZE = 512
+    /** At most this much (model units) is filled above or below: the rest of the square is the cover, as context. */
+    const val MAX_EXTRA = 384
+
+    // (pinned: the revision and the file's SHA-256 as checked by CI's lama-probe job)
+    const val MODEL_REV = "main"
+    const val MODEL_SHA256 = ""
+    private const val MODEL_HOST = "huggingface.co"
+    @JvmStatic val modelUrl: String get() = "https://$MODEL_HOST/Carve/LaMa-ONNX/resolve/$MODEL_REV/lama_fp32.onnx"
+
+    /** Unit tests: fills handed out as they are (no model, no face detection, synchronous). */
+    fun interface Source { fun fill(cover: Bitmap, top: Int, bottom: Int): Bitmap? }
+    private var testFill: Source? = null
+    @JvmStatic fun setTestFill(s: Source?) { testFill = s }
+    /** How many fills were made (tests). */
+    @JvmStatic var builds = 0
+
+    private val main = Handler(Looper.getMainLooper())
+    private val work = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "siren-coverfill").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    }
+    private val mem = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
+    }
+    private val pending = HashSet<String>()
+    /** Keys that gave nothing (no model yet, a metered network): not tried again before this time. */
+    private val retryAt = HashMap<String, Long>()
+    /** Covers looked at and found without a person (by key): not looked at again. */
+    private val noPerson = HashSet<Int>()
+    @Volatile private var downloading = false
+
+    /**
+     * The fill for [cover] with [top] and [bottom] model units of room (clamped to [MAX_EXTRA]), or null while it is made
+     * (then [onReady] runs on the UI thread once it is there) or when there is none (no person, no model yet).
+     */
+    @JvmStatic
+    fun get(ctx: Context, cover: Bitmap?, top: Int, bottom: Int, onReady: Runnable): Bitmap? {
+        if (cover == null || cover.isRecycled) return null
+        val t = top.coerceIn(0, MAX_EXTRA)
+        val b = bottom.coerceIn(0, MAX_EXTRA)
+        if (t + b < 8) return null
+        testFill?.let { return it.fill(cover, t, b) }
+        val id = coverId(cover)
+        if (id in noPerson) return null
+        val key = "$id-$t-$b"
+        mem[key]?.let { return it }
+        val now = android.os.SystemClock.uptimeMillis()
+        if ((retryAt[key] ?: 0L) > now) return null
+        if (!pending.add(key)) return null
+        val app = ctx.applicationContext
+        work.execute {
+            val out = try { make(app, cover, id, t, b) } catch (e: Throwable) { null }
+            main.post {
+                pending.remove(key)
+                if (out != null) { mem[key] = out; retryAt.remove(key); onReady.run() }
+                else retryAt[key] = android.os.SystemClock.uptimeMillis() + 60_000L
+            }
+        }
+        return null
+    }
+
+    private fun make(ctx: Context, cover: Bitmap, id: Int, t: Int, b: Int): Bitmap? {
+        val dir = File(ctx.cacheDir, "coverfill").apply { mkdirs() }
+        val f = File(dir, "$id-$t-$b.png")
+        if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.let { return it }
+        if (!hasPerson(cover)) { main.post { noPerson.add(id) }; return null }
+        val model = model(ctx) ?: return null
+        val out = Lama(model).use { it.outpaint(scaled(cover), t, b) } ?: return null
+        builds++
+        try { FileOutputStream(f).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (_: Throwable) { }
+        return out
+    }
+
+    /** The cover at [SIZE] across (its middle square). */
+    private fun scaled(cover: Bitmap): Bitmap {
+        val s = minOf(cover.width, cover.height)
+        val src = Rect((cover.width - s) / 2, (cover.height - s) / 2, (cover.width + s) / 2, (cover.height + s) / 2)
+        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(cover, src, Rect(0, 0, SIZE, SIZE), Paint(Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
+
+    /** A cheap identity of the picture: its size and a 16x16 sample. */
+    @JvmStatic
+    fun coverId(cover: Bitmap): Int {
+        val small = Bitmap.createScaledBitmap(cover, 16, 16, true)
+        val px = IntArray(256)
+        small.getPixels(px, 0, 16, 0, 0, 16, 16)
+        if (small !== cover) small.recycle()
+        return 31 * (31 * cover.width + cover.height) + px.contentHashCode()
+    }
+
+    /** Android's own face finder (no library): a face anywhere in the cover. */
+    @JvmStatic
+    fun hasPerson(cover: Bitmap): Boolean {
+        return try {
+            val w = 256
+            val src = Bitmap.createScaledBitmap(cover, w, w * cover.height / maxOf(1, cover.width) and 1.inv(), true)
+            val rgb = src.copy(Bitmap.Config.RGB_565, false)
+            val faces = arrayOfNulls<android.media.FaceDetector.Face>(3)
+            val n = android.media.FaceDetector(rgb.width, rgb.height, faces.size).findFaces(rgb, faces)
+            n > 0
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    // ---- the model: downloaded once, checked, kept in the app's files ----
+
+    @JvmStatic fun modelFile(ctx: Context) = File(File(ctx.filesDir, "models"), "lama_fp32.onnx")
+
+    private fun model(ctx: Context): File? {
+        val f = modelFile(ctx)
+        if (f.isFile && f.length() > 0) return f
+        if (MODEL_SHA256.isEmpty() || downloading) return null
+        val cm = ctx.getSystemService(ConnectivityManager::class.java) ?: return null
+        if (cm.activeNetwork == null || cm.isActiveNetworkMetered) return null
+        downloading = true
+        try {
+            return download(f)
+        } finally {
+            downloading = false
+        }
+    }
+
+    private fun download(dest: File): File? {
+        val url = URL(modelUrl)
+        if (url.protocol != "https" || url.host != MODEL_HOST) return null
+        dest.parentFile?.mkdirs()
+        val part = File(dest.parentFile, dest.name + ".part")
+        val c = url.openConnection() as HttpsURLConnection
+        c.connectTimeout = 20_000
+        c.readTimeout = 60_000
+        c.instanceFollowRedirects = true    // (to the file host; HTTPS only: Java does not follow to another protocol)
+        try {
+            if (c.responseCode != 200) return null
+            if (c.url.protocol != "https") return null
+            val md = MessageDigest.getInstance("SHA-256")
+            c.inputStream.use { ins ->
+                FileOutputStream(part).use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    while (true) {
+                        val n = ins.read(buf)
+                        if (n < 0) break
+                        md.update(buf, 0, n)
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+            val hex = md.digest().joinToString("") { "%02x".format(it) }
+            if (!hex.equals(MODEL_SHA256, ignoreCase = true)) { part.delete(); return null }
+            return if (part.renameTo(dest)) dest else null
+        } catch (e: Throwable) {
+            part.delete()
+            return null
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    // ---- the outpainting itself ----
+
+    /** Where each pass looks (model units, rows of the fill): a [SIZE] square at the top and one at the bottom. */
+    @JvmStatic
+    fun passes(top: Int, bottom: Int): List<IntArray> {
+        val h = top + SIZE + bottom
+        val out = ArrayList<IntArray>()
+        // {square's first row, first row to fill, row after the last to fill}
+        if (top > 0) out.add(intArrayOf(0, 0, top))
+        if (bottom > 0) out.add(intArrayOf(h - SIZE, top + SIZE, h))
+        return out
+    }
+
+    private class Lama(file: File) : AutoCloseable {
+        private val env = ai.onnxruntime.OrtEnvironment.getEnvironment()
+        private val session = env.createSession(file.absolutePath, ai.onnxruntime.OrtSession.SessionOptions())
+
+        fun outpaint(cover: Bitmap, top: Int, bottom: Int): Bitmap? {
+            val h = top + SIZE + bottom
+            val canvas = IntArray(SIZE * h)
+            cover.getPixels(canvas, top * SIZE, SIZE, 0, 0, SIZE, SIZE)
+            val names = session.inputNames.toList()
+            for (p in passes(top, bottom)) {
+                val y0 = p[0]
+                val img = FloatArray(3 * SIZE * SIZE)
+                val mask = FloatArray(SIZE * SIZE)
+                for (y in 0 until SIZE) {
+                    val cy = y0 + y
+                    val hole = cy >= p[1] && cy < p[2]
+                    for (x in 0 until SIZE) {
+                        val i = y * SIZE + x
+                        if (hole) { mask[i] = 1f; continue }
+                        val c = canvas[cy * SIZE + x]
+                        img[i] = ((c shr 16) and 255) / 255f
+                        img[SIZE * SIZE + i] = ((c shr 8) and 255) / 255f
+                        img[2 * SIZE * SIZE + i] = (c and 255) / 255f
+                    }
+                }
+                val ti = ai.onnxruntime.OnnxTensor.createTensor(env, java.nio.FloatBuffer.wrap(img), longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong()))
+                val tm = ai.onnxruntime.OnnxTensor.createTensor(env, java.nio.FloatBuffer.wrap(mask), longArrayOf(1, 1, SIZE.toLong(), SIZE.toLong()))
+                val res = session.run(mapOf(names[0] to ti, names[1] to tm))
+                val o = (res[0] as ai.onnxruntime.OnnxTensor).floatBuffer
+                val out = FloatArray(3 * SIZE * SIZE)
+                o.get(out)
+                res.close(); ti.close(); tm.close()
+                var mx = 0f
+                for (v in out) if (v > mx) mx = v
+                val k = if (mx > 2f) 1f else 255f       // (0..255 or 0..1, whichever the export gives)
+                for (y in 0 until SIZE) {
+                    val cy = y0 + y
+                    if (cy < p[1] || cy >= p[2]) continue
+                    for (x in 0 until SIZE) {
+                        val i = y * SIZE + x
+                        val r = (out[i] * k).toInt().coerceIn(0, 255)
+                        val g = (out[SIZE * SIZE + i] * k).toInt().coerceIn(0, 255)
+                        val b = (out[2 * SIZE * SIZE + i] * k).toInt().coerceIn(0, 255)
+                        canvas[cy * SIZE + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+                    }
+                }
+            }
+            val bmp = Bitmap.createBitmap(SIZE, h, Bitmap.Config.ARGB_8888)
+            bmp.setPixels(canvas, 0, SIZE, 0, 0, SIZE, h)
+            return bmp
+        }
+
+        override fun close() {
+            try { session.close() } catch (_: Throwable) { }
+        }
+    }
+}

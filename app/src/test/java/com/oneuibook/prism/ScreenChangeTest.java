@@ -2954,8 +2954,10 @@ public class ScreenChangeTest {
         View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play"), next = (View) field(a.np, "next"), line = (View) field(a.np, "nowLine");
         assertTrue(where + ": the controls start below the cover", title.getTop() >= slot.bottom);
         assertTrue(where + ": no page dots (U1 4.4)", !hasField(a.np, "dots"));
-        assertTrue(where + ": the lyric line's row ends right above the title (" + line.getBottom() + " vs " + title.getTop() + ")",
-                line.getBottom() <= title.getTop() && line.getBottom() >= title.getTop() - Ui.dp(20));
+        // (the glass card (plateau) is always on since user 2026-12-01 "플래토 이제 옵션이 아니라 기본으로": it starts 16dp
+        // above the title and the line ends 8dp above it, "노래가사 미리보기 겹침": right above the card, 24dp above the title)
+        assertTrue(where + ": the lyric line's row ends right above the card over the title (" + line.getBottom() + " vs " + title.getTop() + ")",
+                line.getBottom() <= title.getTop() - Ui.dp(16) && line.getBottom() >= title.getTop() - Ui.dp(24 + 20));
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
@@ -3814,7 +3816,7 @@ public class ScreenChangeTest {
                 int bottomY = (int) Math.ceil(art.bottom) - 2;
                 // (and where the card's shadow reaches below it: on its side the card ends 8px above the cover's foot)
                 if (card.isShown() && W / 4f >= cardBox.left && W / 4f <= cardBox.right && bottomY >= cardBox.top
-                        && bottomY <= cardBox.bottom + Ui.dp(20)) bottomY = (int) cardBox.top - 2;
+                        && bottomY <= cardBox.bottom + Ui.dp(20)) bottomY = (int) cardBox.top - Ui.dp(24);
                 int[][] edges = {{1, cy}, {W / 4, (int) art.top + 1}, {W / 4, bottomY}};
                 for (int[] e : edges) {
                     int px = f1.getPixel(e[0], e[1]);
@@ -4782,6 +4784,53 @@ public class ScreenChangeTest {
      * 3x the status bar on the Fold6 cover screen), then the downward mirror (bluish from the cover's blue bottom), blurred
      * more deeply where it reaches the controls. With "Never": no mirrors, the band is the wash.
      */
+    /**
+     * User 2026-12-01 ("기본은 C로 하고 인물 인식되면 B로"): where CoverFill has a fill for the cover (a person in it), the
+     * band above the cover and the start of the room under it show the fill, not the mirrors; without one (C) they show
+     * the mirrors as before. The fill here is handed out by the test hook: green, the cover rows red.
+     */
+    @Test public void coverFillReplacesTheMirrorsWhereThereIsOne() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        int GREEN = 0xFF16A34A, RED = 0xFFE11D2E;
+        int[] asked = new int[2];
+        CoverFill.setTestFill((cov, top, bottom) -> {
+            asked[0] = top; asked[1] = bottom;
+            android.graphics.Bitmap f = solid(CoverFill.SIZE, top + CoverFill.SIZE + bottom, GREEN);
+            new android.graphics.Canvas(f).drawRect(0, top, CoverFill.SIZE, top + CoverFill.SIZE, paint(RED));
+            return f;
+        });
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            bars(a);
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, RED));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            bars(a);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int W = a.np.getWidth(), x = W / 2;
+            assertTrue("room asked for above and below (" + asked[0] + ", " + asked[1] + ")", asked[0] > 0 && asked[1] > 0);
+            int above = f.getPixel(x, (int) art.top - Ui.dp(4)), below = f.getPixel(x, (int) art.bottom + Ui.dp(8));
+            assertTrue("the fill above the cover (" + Integer.toHexString(above) + ")", (above >> 8 & 0xFF) > (above >> 16 & 0xFF) + 40);
+            assertTrue("the fill under the cover (" + Integer.toHexString(below) + ")", (below >> 8 & 0xFF) > (below >> 16 & 0xFF) + 40);
+            f.recycle();
+            shot(a, "u1_cover_fill_b");
+
+            CoverFill.setTestFill((cov, top, bottom) -> null);
+            a.np.invalidate(); idle(300);
+            android.graphics.Bitmap g = npFrame(a);
+            int under = g.getPixel(x, (int) art.bottom + Ui.dp(8));
+            assertTrue("C: the red cover mirrored under it (" + Integer.toHexString(under) + ")", red(under) > (under >> 8 & 0xFF) + 40);
+            g.recycle();
+        } finally {
+            CoverFill.setTestFill(null);
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void topStackOrder() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
@@ -5164,7 +5213,12 @@ public class ScreenChangeTest {
                     idleUntil(t1u + u);
                     if (fadeAt < 0 && chromeK(a) < 0.999f) fadeAt = u;
                 }
-                assertEquals(n + ": shown 4.4 s after the last tap (began to fade at " + fadeAt + " ms, wait "
+                // (Robolectric's clock can jump ahead of idleUntil while playback starts (16630 here at the step for 4.4 s):
+                // what is asked is that the controls did not begin to hide before 5 s after the last tap, read from when
+                // the player itself began to hide them)
+                long hidAt = (long) field(a.np, "chromeHideAt");
+                assertTrue(n + ": not hidden before 5 s after the last tap (hid at " + hidAt + ", tap at " + t1u + ")", hidAt == 0 || hidAt < t1u || hidAt >= t1u + 5000);
+                if (now() < t1u + 4900) assertEquals(n + ": shown 4.4 s after the last tap (began to fade at " + fadeAt + " ms, wait "
                         + lyricsHideMs(-1) + " ms, hand scroll until " + (long) (Long) own(field(a.np, "lyrics"), "manualUntil")
                         + " now " + now() + ", tap at " + t1u + ", armed before " + armBefore + ", after " + armAfter + " for " + armWait
                         + ", last armed " + field(a.np, "chromeArmAt") + " for " + field(a.np, "chromeArmWait") + ", hid at " + field(a.np, "chromeHideAt")

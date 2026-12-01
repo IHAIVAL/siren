@@ -133,3 +133,66 @@ jobs:
           name: ui-screens
           path: app/build/outputs/ui-screens/
           retention-days: 3
+  # cover fill B (user 2026-12-01): the LaMa model the app downloads on first use; checked here once per model
+  # revision (its SHA-256, inputs and outputs, and one run on a made-up picture) so the app can pin what it fetches
+  lama-probe:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/lama
+          key: lama-onnx-carve-v1
+      - run: |
+          mkdir -p /tmp/lama
+          cd /tmp/lama
+          [ -f lama_fp32.onnx ] || curl -sSL -o lama_fp32.onnx https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx
+          curl -sSL https://huggingface.co/api/models/Carve/LaMa-ONNX > api.json || true
+          pip install -q onnxruntime==1.22.0 numpy pillow
+          python3 - <<'PY' > /tmp/probe.txt 2>&1
+          import hashlib, json, time, numpy as np, onnxruntime as ort
+          p = '/tmp/lama/lama_fp32.onnx'
+          h = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+          import os
+          print('size', os.path.getsize(p)); print('sha256', h)
+          try:
+              d = json.load(open('/tmp/lama/api.json')); print('revision', d.get('sha')); print('license', d.get('cardData', {}).get('license'))
+              print('files', [s['rfilename'] for s in d.get('siblings', [])])
+          except Exception as e: print('api', e)
+          s = ort.InferenceSession(p, providers=['CPUExecutionProvider'])
+          for i in s.get_inputs(): print('in', i.name, i.shape, i.type)
+          for o in s.get_outputs(): print('out', o.name, o.shape, o.type)
+          PY
+          pip install -q onnx
+          python3 - <<'PY' >> /tmp/probe.txt 2>&1
+          import numpy as np, onnxruntime as ort, onnx, time
+          p = '/tmp/lama/lama_fp32.onnx'
+          m = onnx.load(p)
+          print('opset', [(o.domain, o.version) for o in m.opset_import])
+          print('ops', sorted({n.op_type for n in m.graph.node}))
+          s = ort.InferenceSession(p, providers=['CPUExecutionProvider'])
+          names = [i.name for i in s.get_inputs()]
+          y, x = np.mgrid[0:512, 0:512].astype(np.float32)
+          img = np.stack([x / 511, y / 511, 0.5 + 0.5 * np.sin(x / 20) * np.cos(y / 30)], 0)[None]
+          mask = np.zeros((1, 1, 512, 512), np.float32); mask[..., :128, :] = 1; mask[..., 400:, :] = 1
+          t = time.time(); out = s.run(None, {names[0]: img * (1 - mask), names[1]: mask})[0]; dt = time.time() - t
+          print('run', round(dt, 2), 's', 'out', out.shape, out.dtype, float(out.min()), float(out.max()))
+          from PIL import Image
+          o = out[0].transpose(1, 2, 0); o = o / 255.0 if o.max() > 2 else o
+          Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)).save('/tmp/probe.png')
+          PY
+          cat /tmp/probe.txt
+      - if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin u1-shots
+          git checkout -q -B u1-shots FETCH_HEAD
+          mkdir -p lama
+          cp /tmp/probe.txt lama/probe.txt 2>/dev/null || echo "no probe output" > lama/probe.txt
+          cp /tmp/probe.png lama/probe.png 2>/dev/null || true
+          git add -f lama
+          git commit -q -m "LaMa probe" || exit 0
+          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
