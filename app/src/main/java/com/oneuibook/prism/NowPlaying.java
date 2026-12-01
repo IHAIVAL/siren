@@ -5129,9 +5129,10 @@ final class NowPlaying extends FrameLayout {
             double maxL = 0;
             for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) maxL = Math.max(maxL, luminance(t.getPixel(x, y)));
             if (t != b) t.recycle();
-            // (luminance 0.03 at most: the current line (white) 4.5:1 and the next lines (white at 36%) 3:1, U1 8.2)
-            float need = maxL <= 0.03 ? 0f : 1f - (float) Math.pow(0.03 / maxL, 1 / 2.2);
-            scrimA = Math.max(0.38f, Math.min(0.88f, need));
+            // (luminance 0.022 at most: the current line (white) 4.5:1 and the next lines (white at 36%) 3:1, U1 8.2; 0.03
+            // left a vivid cover's blurred background at 2.8:1 for the next lines)
+            float need = maxL <= 0.022 ? 0f : 1f - (float) Math.pow(0.022 / maxL, 1 / 2.2);
+            scrimA = Math.max(0.38f, Math.min(0.9f, need));
         }
         return scrimA;
     }
@@ -6925,6 +6926,13 @@ final class NowPlaying extends FrameLayout {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
             for (int i = 1; i < dl.length && i < 6; i++) lines.add("  " + dl[i]);
+        }
+        // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
+        String gd = LyricsGenius.diag(t.id);
+        if (gd != null) {
+            String[] gl = gd.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_genius, gl[0]));
+            for (int i = 1; i < gl.length && i < 5; i++) lines.add("  " + gl[i]);
         }
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
         List<GlassMenu.Entry> e = new ArrayList<>();

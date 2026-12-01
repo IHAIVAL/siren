@@ -350,6 +350,7 @@
     <string name="artist_releases_partial">Showing partial releases (%1$s) · Tap to load all</string>
     <string name="lyrics_namuwiki">Prioritize Namuwiki lyrics first</string>
     <string name="lyrics_namuwiki_note">Namuwiki: on by default in the Korean app. It is used only for the song\'s own article (title = the song, artist and credits on the page); it fills in when no other provider has lyrics, and adds its Korean translation to synced lyrics of the same song. Choose it as the provider asked first to make it win.</string>
+    <string name="lyrics_genius_note">Genius: on by default in the Korean app, asked after Namuwiki. Adds the Korean translation written by Genius users to lyrics that have none, and shows Genius\'s lyrics (without timing) when no other provider has any. Results are kept with the lyrics; a song Genius has nothing for is not asked again for 14 days. Genius\'s terms do not allow automated reading of its pages; turn it off if that matters to you.</string>
     <string name="bp_ready_direct">%1$s · USB Direct ready</string>
     <string name="bp_active_direct">USB Direct · %1$s / %2$s</string>
     <string name="pl_cover_pick">Choose cover image</string>
@@ -546,6 +547,7 @@
     <string name="lyrics_info_lyrics">Lyrics: %1$s</string>
     <string name="lyrics_info_trans">Translation: %1$s</string>
     <string name="lyrics_info_namu">Namuwiki: %1$s</string>
+    <string name="lyrics_info_genius">Genius: %1$s</string>
     <string name="lyrics_info_none">none</string>
     <string name="lyrics_info_not_checked">not asked yet in this run</string>
     <string name="lyrics_info_copy">Copy these details</string>

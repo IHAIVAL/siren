@@ -2152,6 +2152,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - cd2317e CI 정리. 테스트 변경: `bottomMirrorShowsWithADetailedCover`의 reflA 확인은 넓은 미리보기에서 뺌(그 미러는 reflA 없이 drawWideMirrors가 그림, 픽셀 확인은 유지). `pausedPhoneCoverStaysEdgeToEdge` 두 번째 확인도 커버 위 = 상태바 + topBandH. `infoStageGapMeetsTheCoverWithoutASeam`: 가로에서 카드가 커버 아래쪽 위에 커버와 같은 폭으로 놓이므로(플래토 폭 규칙) 카드 자신의 가장자리를 경계로 잘못 잼 → 카드 위 줄까지만 재고, 그 줄이 80dp 이상인지 확인 추가.
 - 사용자("모든 디자인요소 스퀘어클로 통일"): 필(높이의 절반 반경) 대신 접힌 하단 바 모양. 공통 규칙 `Ui.shapeR(w, h)` = 높이의 34%, 최대 20dp. 정사각형(둥근 아이콘 버튼)은 원 유지. `Ui.round(색, 40dp 이상)`(필 뜻)은 크기에 맞춰 반경을 정하는 `Ui.squircle`로. 바꾼 곳: 플레이어 아래 재생띠·액션 필, 곡 정보 탭, 가사 캡슐 렌즈, Sing 필, 헤더 아이콘 필, 그리고 Ui.round(…, 100)을 쓰던 칩·버튼·배지 전부. 하단 탭 바·뮤직 바(Dock)는 Siren D 디자인 스레드 담당이라 손대지 않음. 진행 막대·페이지 점·그랩 핸들 같은 선/점 표시는 그대로. 새 테스트 `pillsBecomeSquircles`.
 - 사용자("커버 회전도 태블릿 처럼 만들기"): 폰·폴드 커버 화면 가로(640dp 이상, 가로가 세로의 1.5배 이상)는 한 칸짜리 가로 플레이어 대신 태블릿 가로와 같은 분할 플레이어(왼쪽 커버+카드+재생띠, 오른쪽 가사·대기열). `ScreenClass.phoneOnItsSide`, `splitPlayerWindow`, `twoColumnPlayer`에 포함. 더 좁은 짧은 창(분할 화면)은 기존 가로 플레이어 유지. 테스트 변경: `landscapePhonePlayerFitsTheWindow`는 옛 배치(커버 왼쪽, 컨트롤 오른쪽)를 확인하던 것을 새 배치 확인으로 바꿈(커버 왼쪽 끝·창 높이, 카드·재생 버튼·진행 막대가 왼쪽 칸 안, 가사·대기열 칸이 커버 오른쪽), 사진 u1_phone_side_*. 사이드 패널 테스트의 "가로 = 옛 가로 배치" 확인 → "가로 = 분할 플레이어". 새 테스트 `ScreenClassTest.phoneOnItsSideGetsTheSplitPlayer`.
+- 기존 실패 정리 1: `backgroundPictures`(선명한 커버에서 다음 가사 줄 대비 2.8:1) → 앱 수정: 가사 뒤 어둡게 하기 목표 밝기 0.03 → 0.022(최대 0.88 → 0.9). `topStackOrder`(위 띠가 커버 쪽으로 더 빨개야 함) → 테스트 그림 변경: 빨간 윗부분 128px → 24px. 고정 규칙으로 띠가 낮아져 띠 전체가 빨간 부분만 반사하던 것이라 확인할 수 없었음(확인 내용은 그대로).
+
 
 
 
@@ -2175,3 +2177,19 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 4개 추가(`LyricsL1Test`): 절 안 표 칸(SPECIALZ 형식, 3줄+영어 2줄), dt 접기(美電球 형식), 한 줄에 한 행(1リッター分の愛をこめて 형식), 한국어 노래는 그대로 일반 가사. 실제 문서는 클라우드에서 namu.wiki에 접속할 수 없어 형식을 따라 손으로 쓴 HTML임.
 - **가사 발음 규칙**(사용자 "가사 번역 규칙 추가. 발음은 sing 버튼 만들어서 눌렀을때만. sing은 노래가사 전체확장 모드에서만 표시되는 버튼"): 발음 줄은 기본으로 숨김. 가사 화면(전체 확장, 폰 가사 페이지와 넓은 화면 가사 칸)의 오른쪽 위에만 "Sing" 버튼, 발음이 있는 가사일 때만 보임. 켜면 발음 줄 표시(설정 키 `lyr_sing`, 기본 끔, 기억함). 번역 줄은 그대로. 미리보기 줄에는 버튼·발음 없음. 설정의 발음 켜기(`lyr_pron`)가 꺼져 있으면 버튼도 없음. 자동 테스트는 아직 없음(다음 묶음에서 추가).
 - 사용자("번역 글씨 좀 키워줘 안보임"): 가사 번역·발음 줄이 14.5sp 고정에 지난/다음 줄 투명도 21~29%라 안 보이던 것 → 가사 줄 크기의 70%(폰 26sp → 약 18sp, 분할 22~26sp → 15~18sp), 밝기 현재 90%·다음 50%·지난 35%·싱크 없음 75%. 새 테스트 `translationLinesAreReadable`.
+
+### 2026-12-01 21:2x 나무위키 다음 웹 가사 소스: Genius (L1, 브랜치 `claude/project-thread-l4tmo2`)
+사용자: "나무위키 말고도 웹 가사들 좀 긁어봐. 어차피 캐싱 해두면 되는거잖아".
+- 조사: 클라우드 세션과 웹 가져오기 도구 모두 후보 사이트(genius.com, lyricstranslate.com, vocaro.wikidot.com, thewiki.kr, librewiki.net, 일본 가사 사이트)에 접속하지 못했다. 그래서 구조를 알고 있는 Genius만 넣고, 나머지는 기기에서 페이지 구조를 확인한 뒤 판단한다.
+  - Genius: 원문 가사가 거의 모든 곡에 있고, 일본어·영어 곡 다수에 사용자 한국어 번역(`translation_songs`, language `ko`)이 있다. 키 없는 웹 엔드포인트 `genius.com/api/search/multi`, `genius.com/api/songs/<id>`와 곡 페이지(`data-lyrics-container`)를 읽는다. 공식 API(api.genius.com)는 토큰이 필요하고 가사를 주지 않는다. **이용약관이 스크래핑을 금지한다** → 사용자에게 카드로 물었고 "한국어 앱에서 기본 켜기"를 골랐다(설정 안내문에 약관 내용 표시). 공개 배포(M4) 전에 다시 판단.
+  - 다음 후보(미확인): LyricsTranslate(한국어 번역 있음, 약관·검색 경로 확인 필요), 보카로 가사 위키 vocaro.wikidot.com(원문·발음·번역 3줄, 주소 규칙 확인 필요), 더위키(나무위키 포크, 나무위키가 막힐 때 대안). 일본 가사 사이트(Uta-Net, J-Lyric, UtaTen)는 원문만 있고 약관이 복제를 금지해 제외.
+- 동작(`LyricsGenius.kt`): 나무위키 다음, 기존 "다른 버전 가사"(loose) 다음에 묻는다.
+  1. 다른 제공처의 가사에 한국어 번역이 없으면 Genius 번역 페이지를 원문 페이지와 구간([Verse 1] 등)별로 줄 맞춰 짝짓고, 짝을 가사 줄의 글자로 맞춰 입힌다(`applyNamuwikiPairs`). 1/4(최소 2줄) 미만이 맞으면 다른 곡으로 보고 아무것도 바꾸지 않는다. 출처 표시 "Genius · LRCLIB", 번역 출처 "Genius"(남은 줄을 기계 번역이 채우면 "Genius + 엔진").
+  2. 어느 제공처에도 가사가 없으면 Genius 가사(싱크 없음)와 한국어 번역 줄.
+  3. 이미 저장된 가사가 기계 번역이거나 번역이 없으면 실행마다 한 번 Genius에 다시 묻는다(나무위키 재질문 다음).
+  - 제목이 로마자(Spotify)라 Genius의 일본어 제목과 안 맞을 때는 "가수 + 가사 한 줄"로 다시 검색한다(Genius 검색이 가사 본문도 찾음).
+- 캐시: 찾은 결과는 가사 디스크 캐시(lyrics_v9)에 그대로 저장. Genius에 없던 곡은 `cache/lyrics_web_miss.json`에 적어 14일 동안 다시 묻지 않음(가사 캐시 지우기·제공처 설정 변경 때 비움).
+- 진단: "가사 출처" 시트에 "Genius: …" 줄(검색 결과, 원문/번역 줄 수, 짝 수, HTTP 상태).
+- 설정: 가사 제공처 목록에 Genius 스위치(나무위키와 lyrics.ovh 사이, 한국어 앱 기본 켬) + 안내문 3개 언어.
+- 테스트: `LyricsGeniusTest`(10개, 가짜 응답). `PrismUiTest`의 제공처 개수 8 → 9로 바꿈(제공처 추가에 따른 갱신).
+- [실기기] 확인 필요: 휴대폰에서 genius.com이 막히지 않는지(Cloudflare), 일본 곡·영어 곡에 Genius 번역이 붙는지. 안 붙으면 "가사 출처 > Genius" 줄을 알려 주세요.

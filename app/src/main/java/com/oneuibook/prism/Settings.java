@@ -1263,7 +1263,7 @@ final class Settings {
                 String id = Lyrics.PROVIDER_IDS[i];
                 String label = Lyrics.PROVIDER_NAMES[i];
                 boolean def = Lyrics.isProviderEnabled(m, id);   // Namuwiki: on in a Korean app
-                toggleRow(pg, Lyrics.SRC_NAMU.equals(id) ? Icons.LINK : Icons.NOTE, label, Lyrics.providerPrefKey(id), def, () -> { Lyrics.clearCache(m); rebuild(); });
+                toggleRow(pg, Lyrics.SRC_NAMU.equals(id) || Lyrics.SRC_GENIUS.equals(id) ? Icons.LINK : Icons.NOTE, label, Lyrics.providerPrefKey(id), def, () -> { Lyrics.clearCache(m); rebuild(); });
             }
             pg.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.mxm_key),
                     Lyrics.musixmatchKeySet(m) ? m.getString(R.string.key_set) : m.getString(R.string.not_set), true,
@@ -1271,6 +1271,7 @@ final class Settings {
             content.addView(pg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.mxm_key_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_namuwiki_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_genius_note)));
 
             // machine translation (off by default)
             Widgets.Group mg = new Widgets.Group(m, m.getString(R.string.mt_group));

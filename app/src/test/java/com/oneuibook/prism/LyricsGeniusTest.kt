@@ -1,0 +1,249 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import android.os.Looper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.nio.file.Files
+import java.time.Duration
+import java.util.Collections
+
+/**
+ * Genius as the web fallback after Namuwiki (2026-12-01). No real network: answers come from a fake
+ * [LyricsNet.transport], shaped like Genius's web endpoints and song pages. All lyrics are made-up sentences.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class LyricsGeniusTest {
+    private lateinit var ctx: Context
+    private val savedTransport = LyricsNet.transport
+    private val savedAppContext = Img.appContext
+    private val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
+
+    @Before fun setUp() {
+        ctx = RuntimeEnvironment.getApplication()
+        Img.appContext = ctx
+        LyricsGenius.dirForTest = Files.createTempDirectory("genius").toFile()
+        asked.clear()
+    }
+
+    @After fun tearDown() {
+        LyricsNet.transport = savedTransport
+        Lyrics.clearCache(ctx)
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.remove(Lyrics.providerPrefKey(p))
+        e.commit()
+        LyricsGenius.dirForTest = null
+        Img.appContext = savedAppContext
+    }
+
+    private fun serve(vararg routes: Pair<String, String?>) {
+        LyricsNet.transport = LyricsNet.Transport { url, _, _, _ ->
+            asked.add(url)
+            routes.firstOrNull { url.contains(it.first) }?.second
+        }
+    }
+
+    private fun only(vararg ids: String) {
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.putBoolean(Lyrics.providerPrefKey(p), p in ids)
+        e.commit()
+    }
+
+    private fun track(id: String, name: String, artist: String, durMs: Long): Player.Track {
+        val t = Player.Track()
+        t.id = id; t.name = name; t.artist = artist; t.album = ""; t.duration = durMs
+        return t
+    }
+
+    private fun fetch(t: Player.Track): Lyrics.Result? {
+        var got: Lyrics.Result? = null
+        var done = false
+        Lyrics.fetch(t) { r -> got = r; done = true }
+        var i = 0
+        while (!done && i++ < 500) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+        assertTrue("lookup finished", done)
+        return got
+    }
+
+    // ---- made-up Genius answers ------------------------------------------------------------------------------------
+
+    private fun hit(id: Long, title: String, artist: String, path: String) =
+        """{"type":"song","result":{"id":$id,"title":"$title","artist_names":"$artist","primary_artist":{"name":"$artist"},
+            "url":"https://genius.com/$path","instrumental":false,"lyrics_state":"complete"}}"""
+
+    private fun search(vararg hits: String) =
+        """{"meta":{"status":200},"response":{"sections":[{"type":"top_hit","hits":[${hits.first()}]},
+            {"type":"song","hits":[${hits.joinToString(",")}]},{"type":"artist","hits":[{"type":"artist","result":{"id":5,"name":"x"}}]}]}}"""
+
+    private val songWithKo = """{"response":{"song":{"id":101,"title":"Made Up Song","translation_songs":[
+        {"id":201,"language":"en","title":"Made Up Song (English)","url":"https://genius.com/Genius-english-made-up-song"},
+        {"id":202,"language":"ko","title":"Some Band - Made Up Song (한국어 번역)","url":"https://genius.com/Genius-korean-made-up-song"}]}}}"""
+
+    private fun page(vararg containers: String) = """<html><head><script>var x = "<div data-lyrics-container=\"true\">no</div>";</script></head><body>
+        <div class="Header">Made Up Song Lyrics</div>""" + containers.joinToString("<div class=\"Ad\">ad</div>") {
+        """<div data-lyrics-container="true" class="Lyrics__Container-sc-1">$it</div>"""
+    } + "<div>Footer 12 Embed</div></body></html>"
+
+    private val origPage = page(
+        """<div data-exclude-from-selection="true" class="LyricsHeader"><div>3 Contributors</div><div>Translations<a href="/x">한국어</a></div>
+            <div>Made Up Song Lyrics</div><div class="About"><p>A song about <b>nothing</b>.</p></div></div>
+            [Verse 1]<br/><a href="/1" class="ReferentFragment"><span>Walking down the quiet river<br/>Counting every stone</span></a><br/>
+            Singing to the morning light<br/>Never on my own""",
+        """[Chorus]<br/>Hold the lantern high tonight<br/><i>Let the city fade away</i><br/>&quot;Hold on&quot; to the line""")
+    private val koPage = page(
+        """<div data-exclude-from-selection="true"><div>1 Contributor</div></div>
+            [Verse 1]<br/>조용한 강을 따라 걸어<br/>돌 하나하나 세면서<br/>아침 햇살에 노래해<br/>절대 혼자가 아니야""",
+        """[Chorus]<br/>오늘 밤 등불을 높이 들어<br/>도시가 사라지게 둬<br/>그 선을 &quot;꼭 잡아&quot;""")
+
+    private val lrc = "[00:01.00]Walking down the quiet river\n[00:05.00]Counting every stone\n[00:09.00]Singing to the morning light\n" +
+        "[00:13.00]Never on my own\n[00:17.00]Hold the lantern high tonight\n[00:21.00]Let the city fade away\n[00:25.00]\"Hold on\" to the line"
+
+    private fun lrclib(title: String, artist: String) =
+        """[{"id":1,"trackName":"$title","artistName":"$artist","albumName":"","duration":200,"instrumental":false,
+            "plainLyrics":"x","syncedLyrics":${org.json.JSONObject.quote(lrc)}}]"""
+
+    // ---- parsing -----------------------------------------------------------------------------------------------------
+
+    @Test fun searchKeepsSongHitsOnceAndMarksTranslationAccounts() {
+        val hits = LyricsGenius.parseSearch(search(
+            hit(101, "Made Up Song", "Some Band", "Some-band-made-up-song-lyrics"),
+            hit(202, "Some Band - Made Up Song (한국어 번역)", "Genius Korean Translations (한국어 번역)", "Genius-korean-made-up-song"),
+            hit(203, "Some Band - Made Up Song (Romanized)", "Genius Romanizations", "Genius-romanizations-made-up-song")))
+        assertEquals(listOf(101L, 202L, 203L), hits.map { it.id })
+        assertEquals(listOf(false, true, true), hits.map { it.translation })
+        assertEquals("https://genius.com/Some-band-made-up-song-lyrics", hits[0].url)
+        assertTrue(LyricsGenius.parseSearch("""{"response":{"sections":[]}}""").isEmpty())
+        assertTrue(LyricsGenius.parseSearch(null).isEmpty())
+    }
+
+    @Test fun koreanTranslationComesFromTranslationSongs() {
+        assertEquals("https://genius.com/Genius-korean-made-up-song", LyricsGenius.parseKoreanTranslation(songWithKo))
+        assertNull(LyricsGenius.parseKoreanTranslation("""{"response":{"song":{"id":1,"translation_songs":[]}}}"""))
+        assertNull(LyricsGenius.parseKoreanTranslation("""{"response":{"song":{"id":1}}}"""))
+        assertEquals("a path is made a Genius URL", "https://genius.com/Genius-korean-x",
+            LyricsGenius.parseKoreanTranslation("""{"response":{"song":{"translation_songs":[{"language":"ko","path":"/Genius-korean-x"}]}}}"""))
+        assertNull("other hosts are not followed",
+            LyricsGenius.parseKoreanTranslation("""{"response":{"song":{"translation_songs":[{"language":"ko","url":"https://example.com/x"}]}}}"""))
+    }
+
+    @Test fun pageLinesReadOnlyTheLyricsContainers() {
+        val lines = LyricsGenius.pageLines(origPage)
+        assertEquals(listOf("[Verse 1]", "Walking down the quiet river", "Counting every stone", "Singing to the morning light",
+            "Never on my own", "[Chorus]", "Hold the lantern high tonight", "Let the city fade away", "\"Hold on\" to the line"), lines)
+        assertTrue(LyricsGenius.pageLines("<html>no lyrics</html>").isEmpty())
+        assertTrue(LyricsGenius.pageLines(null).isEmpty())
+    }
+
+    @Test fun pairsFollowSectionsAndSkipMismatchedOnes() {
+        val pairs = LyricsGenius.pair(LyricsGenius.pageLines(origPage), LyricsGenius.pageLines(koPage))
+        assertEquals(7, pairs.size)
+        assertEquals("Counting every stone", pairs[1][0]); assertEquals("돌 하나하나 세면서", pairs[1][1])
+        // the chorus translated in fewer lines: only the verse is paired (the totals differ too)
+        val short = LyricsGenius.pair(listOf("[A]", "one line here", "two line here", "three line here", "[B]", "four", "five"),
+            listOf("[A]", "하나", "둘", "셋", "[B]", "넷과 다섯"))
+        assertEquals(listOf("하나", "둘", "셋"), short.map { it[1] })
+        // a Korean song's own lines are not "translations"
+        assertTrue(LyricsGenius.pair(listOf("한국어 가사", "또 한 줄", "세 번째"), listOf("한국어 가사", "또 한 줄", "세 번째")).isEmpty())
+    }
+
+    @Test fun applyLeavesAnotherSongsLyricsAlone() {
+        val r = Lyrics.Result()
+        for (s in listOf("Completely other words", "Nothing like the page", "Some more lines here", "And the last one"))
+            r.lines.add(Lyrics.Line(0, s))
+        val pairs = LyricsGenius.pair(LyricsGenius.pageLines(origPage), LyricsGenius.pageLines(koPage))
+        assertEquals(0, LyricsGenius.apply(r, pairs))
+        assertTrue(r.lines.all { it.trans == null })
+    }
+
+    // ---- lookups through Lyrics.fetch -------------------------------------------------------------------------------
+
+    @Config(qualifiers = "ko")
+    @Test fun geniusAddsKoreanTranslationToSyncedLyricsAndIsCached() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_GENIUS)
+        serve("lrclib.net/api/search" to lrclib("Made Up Song", "Some Band"),
+            "genius.com/api/search/multi" to search(hit(101, "Made Up Song", "Some Band", "Some-band-made-up-song-lyrics")),
+            "genius.com/api/songs/101" to songWithKo,
+            "genius.com/Some-band-made-up-song-lyrics" to origPage,
+            "genius.com/Genius-korean-made-up-song" to koPage)
+        val t = track("gen1", "Made Up Song", "Some Band", 200_000L)
+        val r = fetch(t)
+        assertNotNull(r)
+        assertTrue(r!!.synced)
+        assertEquals("Genius · LRCLIB", r.source)
+        assertEquals("조용한 강을 따라 걸어", r.lines[0].trans)
+        assertEquals("그 선을 \"꼭 잡아\"", r.lines[6].trans)
+        assertEquals("Genius", Lyrics.translationSource(r))
+        assertTrue(LyricsGenius.diag("gen1")!!.startsWith("asked: used (7"))
+        // kept on disk: a new run (memory emptied) asks nobody
+        Lyrics.clearCacheMemoryForTest()
+        asked.clear()
+        val again = fetch(t)
+        assertEquals("조용한 강을 따라 걸어", again!!.lines[0].trans)
+        assertTrue("no Genius request for saved lyrics: $asked", asked.none { it.contains("genius.com") })
+    }
+
+    @Config(qualifiers = "ko")
+    @Test fun geniusGivesPlainLyricsWhenNoProviderHasAny() {
+        only(Lyrics.SRC_GENIUS)
+        serve("genius.com/api/search/multi" to search(
+                hit(202, "Some Band - Made Up Song (한국어 번역)", "Genius Korean Translations (한국어 번역)", "Genius-korean-made-up-song"),
+                hit(101, "Made Up Song", "Some Band", "Some-band-made-up-song-lyrics")),
+            "genius.com/api/songs/101" to songWithKo,
+            "genius.com/Some-band-made-up-song-lyrics" to origPage,
+            "genius.com/Genius-korean-made-up-song" to koPage)
+        val r = fetch(track("gen2", "Made Up Song", "Some Band", 200_000L))
+        assertNotNull(r)
+        assertFalse(r!!.synced)
+        assertEquals("Genius", r.source)
+        assertEquals(7, r.lines.size)
+        assertEquals("Walking down the quiet river", r.lines[0].text)
+        assertEquals("조용한 강을 따라 걸어", r.lines[0].trans)
+    }
+
+    @Config(qualifiers = "ko")
+    @Test fun anotherArtistsSongIsNotTaken() {
+        only(Lyrics.SRC_GENIUS)
+        serve("genius.com/api/search/multi" to search(hit(301, "Totally Different", "Other Band", "Other-band-totally-different-lyrics")),
+            "genius.com/Other-band-totally-different-lyrics" to origPage)
+        assertNull(fetch(track("gen3", "Made Up Song", "Some Band", 200_000L)))
+        assertTrue(asked.none { it.contains("Other-band-totally-different-lyrics") })
+    }
+
+    @Config(qualifiers = "ko")
+    @Test fun aSongGeniusHasNothingForIsNotAskedAgainSoon() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_GENIUS)
+        serve("lrclib.net/api/search" to lrclib("Made Up Song", "Some Band"),
+            "genius.com/api/search/multi" to search(hit(101, "Made Up Song", "Some Band", "Some-band-made-up-song-lyrics")),
+            "genius.com/api/songs/101" to """{"response":{"song":{"id":101,"translation_songs":[]}}}""")
+        val t = track("gen4", "Made Up Song", "Some Band", 200_000L)
+        val r = fetch(t)
+        assertEquals("LRCLIB", r!!.source)
+        assertTrue(LyricsGenius.diag("gen4")!!.contains("no Korean translation"))
+        assertTrue(LyricsGenius.isMiss("gen4\u0001ko"))
+        // the saved lyrics' once-a-run retry finds the "nothing there" note and asks nothing
+        Lyrics.clearCacheMemoryForTest()
+        asked.clear()
+        fetch(t)
+        assertTrue("$asked", asked.none { it.contains("genius.com") })
+    }
+
+    @Test fun geniusIsOffByDefaultOutsideAKoreanApp() {
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.remove(Lyrics.providerPrefKey(p))
+        e.commit()
+        assertFalse(LyricsGenius.enabled(ctx))
+        assertTrue(Lyrics.PROVIDER_IDS.contains(Lyrics.SRC_GENIUS))
+    }
+}
