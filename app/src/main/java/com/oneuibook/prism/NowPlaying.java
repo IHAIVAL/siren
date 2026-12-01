@@ -596,6 +596,11 @@ final class NowPlaying extends FrameLayout {
     private Bitmap prevRefl;
     private Bitmap reflFor;
     private int reflKey;
+    /**
+     * The song each mirror and wash was built for (mirror directive 2026-12-01: cover, mirror and background are always
+     * the same song's; a layer built for another song than a cover on screen is not drawn, {@link #coverShare}).
+     */
+    private String reflSong, prevReflSong, washSong, prevWashSong, stageMirSong, prevStageMirSong;
     /** The cover's last rows, sharp, flipped and fading out: drawn right under the cover over the mirror (no hard line). */
     private Bitmap seamBmp, prevSeamBmp;
     /** Height of {@link #seamBmp} as a share of the cover's height. */
@@ -631,7 +636,7 @@ final class NowPlaying extends FrameLayout {
     /** The thread the last build ran on (tests). */
     String lastBuildThread;
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
-    static final long SWAP_WAIT_MS = 180;
+    static final long SWAP_WAIT_MS = 450;
 
     /**
      * Builds kind {@code kind} for {@code src} and slots {@code key} with {@code job}, then {@code apply} puts it in place
@@ -697,6 +702,9 @@ final class NowPlaying extends FrameLayout {
         prevBmp = null;
         prevPaint.setShader(null);
         prevRefl = null;
+        prevReflSong = null;
+        prevWashSong = null;
+        prevStageMirSong = null;
         prevSeamBmp = null;
         prevTopBmp = null;
         prevWashBmp = null;
@@ -739,7 +747,7 @@ final class NowPlaying extends FrameLayout {
         if (reflBmp != null && reflFor == src && reflKey == key) return reflBmp;
         if (src == inFor && inMir != null && inMir.refl != null && (swipeHold || swipeX != 0f)) {
             // (the page a swipe brought in has this cover's mirrors already, for these slots: in use at once)
-            applyRefl(inMir, src, key);
+            applyRefl(inMir, src, key, artTrackId);
             return reflBmp;
         }
         // (Bottom reflection off: a token mirror that is never drawn, as the band over the cover is built with it)
@@ -750,15 +758,18 @@ final class NowPlaying extends FrameLayout {
         // (beside the pages, on a large screen: the blur deepens sooner, SIDE_BLUR_SPEED; not in the key: the side panel's
         // slots differ from the phone's anyway)
         float speed = side ? SIDE_BLUR_SPEED : 1f;
-        build(BUILD_REFL, src, key, () -> timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0, speed), r -> applyRefl((Mirror) r, src, key));
+        String song = artTrackId;
+        build(BUILD_REFL, src, key, () -> timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0, speed), r -> applyRefl((Mirror) r, src, key, song));
         return reflBmp;
     }
 
     /** A phone / side panel mirror built for {@code src} and the slots {@code key}: in use from now on. */
-    private void applyRefl(Mirror m, Bitmap src, int key) {
+    private void applyRefl(Mirror m, Bitmap src, int key, String song) {
         // (no recycle(): a display list may still hold the old bitmaps; they are small and freed with the objects)
         boolean songSwap = reflBmp != null && reflFor != src && swap < 1f;
         prevRefl = songSwap ? reflBmp : null;
+        prevReflSong = songSwap ? reflSong : null;
+        reflSong = song;
         prevSeamBmp = songSwap ? seamBmp : null;
         prevTopBmp = songSwap ? topBmp : null;
         prevSeamShare = seamShare;
@@ -1147,13 +1158,14 @@ final class NowPlaying extends FrameLayout {
         if (washBmp != null && washFor == src && washKey == key) return;
         if (src == inFor && inWash != null && inWash[0] != null && (swipeHold || swipeX != 0f)) {
             // (as reflect: the page a swipe brought in has them already)
-            applyWashes(inWash, src, key);
+            applyWashes(inWash, src, key, artTrackId);
             return;
         }
         float aw = artBig.width(), ah = artBig.height();
         boolean gut = gutters;
         // (off the UI thread: the old ones are drawn until they are ready, see build)
-        build(BUILD_WASH, src, key, () -> buildWashes(src, aw, ah, gut, regionW, mh, hold, topH), r -> applyWashes((Bitmap[]) r, src, key));
+        String song = artTrackId;
+        build(BUILD_WASH, src, key, () -> buildWashes(src, aw, ah, gut, regionW, mh, hold, topH), r -> applyWashes((Bitmap[]) r, src, key, song));
     }
 
     /** The status-bar wash (one row) and, with gutters, their backdrop for {@code src} in slots {@code aw} x {@code ah}. */
@@ -1204,9 +1216,11 @@ final class NowPlaying extends FrameLayout {
         return new Bitmap[]{wb, gb};
     }
 
-    private void applyWashes(Bitmap[] r, Bitmap src, int key) {
+    private void applyWashes(Bitmap[] r, Bitmap src, int key, String song) {
         Bitmap wb = r[0], gb = r[1];
         boolean songSwap = washFor != src && swap < 1f;
+        prevWashSong = songSwap && washBmp != null ? washSong : null;
+        washSong = song;
         prevWashBmp = washBmp != null && songSwap ? washBmp : null;
         // (the backdrop cross-fades with the cover and its mirror on a song change, as the wash does)
         prevGutterBmp = gutterBmp != null && gb != null && songSwap ? gutterBmp : null;
@@ -1229,28 +1243,29 @@ final class NowPlaying extends FrameLayout {
         float slotK = artBig.height() > 0 ? art.height() / artBig.height() : 1f;
         float topH = (washH + topBandH) * slotK;
         float l = gutters ? rect.left : art.left, r = gutters ? rect.right : art.right;
-        float sw = swap < 1f && prevWashBmp != null ? swap : 1f;
+        float wOld = prevWashBmp != null ? coverShare(prevWashSong) : 0f, wNew = coverShare(washSong);
         boolean backdrop = gutters && gutterBmp != null;
         if (backdrop) {
             // (with gutters the backdrop is the wash too: from the status bar's top, one picture with no line across)
             float gh = (washH + topBandH + artBig.height() + mirrorSlotH()) * slotK;
             float gb = Math.min(getHeight(), art.top - topH + gh);
             // (a song change: the old one under the new one fading in)
-            float gs = swap < 1f && prevGutterBmp != null ? swap : 1f;
-            if (gs < 1f) drawStretched(c, prevGutterBmp, rect.left, art.top - topH, rect.right, gb, k);
-            drawStretched(c, gutterBmp, rect.left, art.top - topH, rect.right, gb, k * gs);
+            float gOld = prevGutterBmp != null ? coverShare(prevWashSong) : 0f;
+            if (gOld > 0f) drawStretched(c, prevGutterBmp, rect.left, art.top - topH, rect.right, gb, k * (wNew > 0f ? 1f : gOld));
+            if (wNew > 0f) drawStretched(c, gutterBmp, rect.left, art.top - topH, rect.right, gb, k * wNew);
         }
         if (topH > 0.5f) {
             if (!backdrop) {
-                if (sw < 1f) drawStretched(c, prevWashBmp, l, art.top - topH, r, art.top, k * (1f - sw));
-                drawStretched(c, washBmp, l, art.top - topH, r, art.top, k * sw);
+                if (wOld > 0f) drawStretched(c, prevWashBmp, l, art.top - topH, r, art.top, k * (wNew > 0f ? 1f : wOld));
+                if (wNew > 0f) drawStretched(c, washBmp, l, art.top - topH, r, art.top, k * wNew);
             }
             if (reflA > 0.01f && topBandH >= 1f) {
                 Bitmap tb = reflTarget > 0.5f ? (reflect() != null ? topBmp : null) : topBmp;
                 float a = reflA * k;
-                if (prevTopBmp != null && swap < 1f) drawStretched(c, prevTopBmp, art.left, art.top - topH, art.right, art.top, a * (1f - swap));
-                if (tb != null) {
-                    float ta = prevTopBmp != null && swap < 1f ? a * swap : a;
+                float tOld = prevTopBmp != null ? coverShare(prevReflSong) : 0f, tNew = coverShare(reflSong);
+                if (tOld > 0f) drawStretched(c, prevTopBmp, art.left, art.top - topH, art.right, art.top, a * tOld);
+                if (tb != null && tNew > 0f) {
+                    float ta = a * tNew;
                     drawStretched(c, tb, art.left, art.top - topH, art.right, art.top, ta);
                     if (topSeamBmp != null) {
                         float sh = Math.min(topBandH * slotK, topSeamShare * art.height());
@@ -1297,12 +1312,10 @@ final class NowPlaying extends FrameLayout {
             float mirrorH = Math.min(H - art.bottom, mirrorSlotH() * slotK);
             if (rb != null && mirrorH > 1f) {
                 float a = reflA * k;
-                if (prevRefl != null && swap < 1f) {
-                    drawReflBitmap(c, prevRefl, prevSeamBmp, prevSeamShare, mirrorH, a * (1f - swap));
-                    drawReflBitmap(c, rb, seamBmp, seamShare, mirrorH, a * swap);
-                } else {
-                    drawReflBitmap(c, rb, seamBmp, seamShare, mirrorH, a);
-                }
+                // (each mirror with the cover of its own song, never under another song's cover)
+                float po = prevRefl != null ? coverShare(prevReflSong) : 0f, pn = coverShare(reflSong);
+                if (po > 0f) drawReflBitmap(c, prevRefl, prevSeamBmp, prevSeamShare, mirrorH, a * po);
+                if (pn > 0f) drawReflBitmap(c, rb, seamBmp, seamShare, mirrorH, a * pn);
             }
         }
         // scrim: darker towards the bottom (controls over the reflection); the status bar has the wash (drawTopStack)
@@ -3628,14 +3641,17 @@ final class NowPlaying extends FrameLayout {
         float aw = art3.width(), ah = art3.height(), mh2 = Math.max(2f, mh), wH = stageWashH, bH = stageBandH;
         int outW = mirrorOutW(Math.round(art3.width()), art3.width());
         // (off the UI thread: the old one is drawn until it is ready, see build)
+        String song = artTrackId;
         build(BUILD_STAGE, src, key, () -> timedMirror(src, aw, ah, mh2, 0.75f, wH, bH, false, true, gap, outW, SIDE_BLUR_SPEED),
-                r -> applyStageMirror((Mirror) r, src, key));
+                r -> applyStageMirror((Mirror) r, src, key, song));
         return stageMir;
     }
 
-    private void applyStageMirror(Mirror m, Bitmap src, int key) {
+    private void applyStageMirror(Mirror m, Bitmap src, int key, String song) {
         // (the previous song's is cross-faded out with the cover)
         prevStageMir = stageMir != null && stageMirFor != src && swap < 1f ? stageMir : null;
+        prevStageMirSong = prevStageMir != null ? stageMirSong : null;
+        stageMirSong = song;
         stageMir = m;
         stageMirFor = src;
         stageMirKey = key;
@@ -3654,9 +3670,9 @@ final class NowPlaying extends FrameLayout {
         float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
         float topH = (stageWashH + stageBandH) * slotK;
         if (topH <= 0.5f) return;
-        boolean x = prevStageMir != null && swap < 1f;
-        if (x) drawStageTop(c, prevStageMir, topH, slotK, a * (1f - swap));
-        drawStageTop(c, m, topH, slotK, x ? a * swap : a);
+        float so = prevStageMir != null ? coverShare(prevStageMirSong) : 0f, sn = coverShare(stageMirSong);
+        if (so > 0f) drawStageTop(c, prevStageMir, topH, slotK, a * so);
+        if (sn > 0f) drawStageTop(c, m, topH, slotK, a * sn);
         // a light scrim over the wash and the band for the layout buttons and the grabber on them (a bright cover)
         float sTop = colRect.top, sBottom = (float) Math.ceil(art.top);
         if (sBottom - sTop > 1f) {
@@ -3703,14 +3719,14 @@ final class NowPlaying extends FrameLayout {
         float a = reflA * k;
         float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
         float mirrorH = Math.min(colRect.bottom - art.bottom, stageMirrorH() * slotK);
-        boolean x = prevStageMir != null && swap < 1f;
+        float so = prevStageMir != null ? coverShare(prevStageMirSong) : 0f, sn = coverShare(stageMirSong);
         if (mirrorH > 1f) {
-            if (x) drawStageMirror(c, prevStageMir, mirrorH, a * (1f - swap));
-            drawStageMirror(c, m, mirrorH, x ? a * swap : a);
+            if (so > 0f) drawStageMirror(c, prevStageMir, mirrorH, a * so);
+            if (sn > 0f) drawStageMirror(c, m, mirrorH, a * sn);
         }
         if (colRect.right - art.right > 0.5f && !stageCard) {
-            if (x) drawStageGap(c, prevStageMir, a * (1f - swap));
-            drawStageGap(c, m, x ? a * swap : a);
+            if (so > 0f) drawStageGap(c, prevStageMir, a * so);
+            if (sn > 0f) drawStageGap(c, m, a * sn);
         }
     }
 
@@ -3978,6 +3994,10 @@ final class NowPlaying extends FrameLayout {
                 // (device music uses the same picture for both)
                 artIsFull = t.art != null && t.art.equals(t.artSmall);
                 setArt(small);
+            } else if (t.art == null && t.artSmall == null) {
+                // (mirror directive 2026-12-01: a song with no artwork shows the default picture, not the last song's)
+                artIsFull = true;
+                setArt(noArt());
             }
         }
         final String u = t.art;
@@ -4011,7 +4031,19 @@ final class NowPlaying extends FrameLayout {
     private final Paint prevPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private float swap = 1f;
     private ValueAnimator swapAnim;
-    private String artTrackId;
+    private String artTrackId, prevArtSong;
+
+    /**
+     * How much of the cover of {@code song} is on screen now (0: none): a mirror, wash or backdrop is drawn with exactly
+     * its own song's cover, so a song change never shows the new cover over the old song's mirror or background, however
+     * late a build or however fast the songs change (mirror directive 2026-12-01, 6 and 8).
+     */
+    private float coverShare(String song) {
+        boolean fading = prevBmp != null && swap < 1f;
+        if (java.util.Objects.equals(song, artTrackId)) return fading ? swap : 1f;
+        if (fading && java.util.Objects.equals(song, prevArtSong)) return 1f - swap;
+        return 0f;
+    }
 
     private void setArt(Bitmap b) {
         String id = Player.track == null ? null : Player.track.id;
@@ -4021,6 +4053,7 @@ final class NowPlaying extends FrameLayout {
             // (while a change waits for its mirrors, the cover shown is still the one before it)
             if (!swapHeld) {
                 prevBmp = artBmp;
+                prevArtSong = artTrackId;
                 prevPaint.setShader(artPaint.getShader());
             }
             if (swapAnim != null) swapAnim.cancel();
@@ -4047,6 +4080,27 @@ final class NowPlaying extends FrameLayout {
     /** A tap at {@code x, y} is on the cover: in stage 3 anywhere in the left half (cover, wash, band, reflection, gap). */
     private boolean coverHit(float x, float y) {
         return art.contains(x, y) || (wide && panel != 0 && sideK > 0.999f && colRect.contains(x, y));
+    }
+
+    private static Bitmap noArt;
+
+    /** The picture of a song without artwork: a dark grey square with a note, one for all such songs. */
+    static Bitmap noArt() {
+        if (noArt != null && !noArt.isRecycled()) return noArt;
+        int n = 480;
+        Bitmap b = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(0, 0, n, n, 0xFF3A3D44, 0xFF1C1E22, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, n, n, p);
+        p.setShader(null);
+        p.setColor(0x66FFFFFF);
+        p.setTextSize(n * 0.34f);
+        p.setTextAlign(Paint.Align.CENTER);
+        Paint.FontMetrics fm = p.getFontMetrics();
+        c.drawText("\u266A", n / 2f, n / 2f - (fm.ascent + fm.descent) / 2f, p);
+        noArt = b;
+        return b;
     }
 
     /** Width / height of {@code b} in hundredths (1 = square, also for none). */
