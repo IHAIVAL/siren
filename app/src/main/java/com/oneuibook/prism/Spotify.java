@@ -505,6 +505,11 @@ final class Spotify {
         if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
             return (JSONObject) hit[1];
         }
+        if (hit != null && QUICK.get()) {
+            // (the last answer at once, a fresh one fetched behind it)
+            refreshLater(path, (JSONObject) hit[1]);
+            return (JSONObject) hit[1];
+        }
         if (!cache) {
             JSONObject o = call("GET", path, null);
             if (path.startsWith("/me/playlists") || path.startsWith("/search")) filterPlaylists(o, path);
@@ -542,6 +547,50 @@ final class Spotify {
         } finally {
             IN_FLIGHT.remove(path, mine);
         }
+    }
+
+    /**
+     * "The last home at once" (user 2026-12-01, approved plan): on a thread where this is set, {@link #callCached} answers
+     * from the last saved answer however old (memory or disk), even offline or while Spotify asks the app to wait, and
+     * fetches a fresh one behind it; {@link #onQuickRefreshed} hears when a fresh one came back different.
+     */
+    static final ThreadLocal<Boolean> QUICK = ThreadLocal.withInitial(() -> false);
+    private static final java.util.Set<String> REFRESHING = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static volatile Runnable onQuickRefreshed;
+
+    private static void refreshLater(String path, JSONObject old) {
+        if (isRateLimited() || !REFRESHING.add(path)) return;
+        final String was = old == null ? "" : old.toString();
+        IO.execute(() -> {
+            QUICK.set(false);
+            try {
+                JSONObject o = callCached(path);
+                if (o != null && !o.toString().equals(was)) {
+                    Runnable r = onQuickRefreshed;
+                    if (r != null) MAIN.post(r);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                REFRESHING.remove(path);
+            }
+        });
+    }
+
+    /** {@link #get} answered from the last saved answer at once when there is one ({@link #QUICK}). */
+    static void getQuick(String path, Cb cb) {
+        IO.execute(() -> {
+            QUICK.set(true);
+            try {
+                JSONObject o = callCached(path);
+                if (cb != null) MAIN.post(() -> cb.ok(o));
+            } catch (Exception e) {
+                int code = e instanceof ApiError ? ((ApiError) e).code : 0;
+                String msg = String.valueOf(e.getMessage());
+                if (cb != null) MAIN.post(() -> cb.err(code, msg));
+            } finally {
+                QUICK.set(false);
+            }
+        });
     }
 
     static void sendPlay(String method, String path, String body, Cb cb) {

@@ -2094,6 +2094,19 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Lets the user add any Spotify or Local track to a cross-platform Unified Playlist. */
     void addToUnifiedPlaylistDialog(UnifiedPlaylist.Entry entry) {
         if (entry == null || entry.uri == null || entry.uri.isEmpty()) { Player.toast(R.string.action_failed); return; }
+        List<UnifiedPlaylist.Entry> one = new ArrayList<>();
+        one.add(entry);
+        addToUnifiedPlaylistDialog(one);
+    }
+
+    /**
+     * Adds songs to a shared (all-source) playlist picked from a list, or a new one (user 2026-12-01, approved plan: the
+     * shared playlist becomes the main list, songs go in from anywhere: a song, a whole album or playlist page).
+     */
+    void addToUnifiedPlaylistDialog(List<UnifiedPlaylist.Entry> entries) {
+        List<UnifiedPlaylist.Entry> es = new ArrayList<>();
+        if (entries != null) for (UnifiedPlaylist.Entry x : entries) if (x != null && x.uri != null && !x.uri.isEmpty()) es.add(x);
+        if (es.isEmpty()) { Player.toast(R.string.action_failed); return; }
         List<UnifiedPlaylist.Playlist> pls = UnifiedPlaylist.list(this);
         List<String> names = new ArrayList<>();
         names.add("+ " + getString(R.string.upl_create));
@@ -2105,14 +2118,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 .setItems(names.toArray(new String[0]), (d, which) -> {
                     if (which == 0) {
                         createUnifiedPlaylistDialog(created -> {
-                            if (created != null && UnifiedPlaylist.addEntry(this, created.id, entry)) {
+                            if (created != null && UnifiedPlaylist.addEntries(this, created.id, es) > 0) {
                                 Player.toast(R.string.upl_added);
                             }
                         });
                         return;
                     }
                     UnifiedPlaylist.Playlist target = pls.get(which - 1);
-                    if (UnifiedPlaylist.addEntry(this, target.id, entry)) {
+                    if (UnifiedPlaylist.addEntries(this, target.id, es) > 0) {
                         Player.toast(R.string.upl_added);
                     }
                 })

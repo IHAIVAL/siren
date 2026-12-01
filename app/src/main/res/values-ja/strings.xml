@@ -430,6 +430,10 @@
     <string name="upl_create">新しい共有プレイリスト</string>
     <string name="upl_add_track">共有プレイリストに追加</string>
     <string name="upl_added">共有プレイリストに追加しました</string>
+    <string name="upl_add_all">共有プレイリストにすべて追加</string>
+    <string name="upl_fallback_local">デバイスの音楽にある同じ曲を再生します</string>
+    <string name="upl_fallback_spotify">Spotifyの同じ曲を再生します</string>
+    <string name="upl_not_found">この曲はどのソースにも見つかりませんでした</string>
     <string name="upl_delete">共有プレイリストを削除</string>
     <string name="upl_empty">Spotifyと端末の曲をまとめる共有プレイリストを作成しましょう。</string>
     <string name="lyrics_priority">優先する歌詞ソース</string>
