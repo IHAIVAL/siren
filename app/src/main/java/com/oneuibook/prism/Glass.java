@@ -15,11 +15,13 @@ import android.view.ViewParent;
 import android.widget.FrameLayout;
 
 /**
- * glass rendering.
+ * Frosted glass (user 2026-12-01: "glass" means a frosted blur, not a refracting liquid glass).
  * <p>
  * {@link Backdrop} records everything behind the floating chrome into a {@link RenderNode}. Each glass
- * element re-draws that node blurred and clipped to its rounded shape, under a clean frosted tint (the G look;
- * round 2 removed the A style's AGSL refraction). Falls back to a flat frosted fill.
+ * element re-draws that node blurred ({@link RenderEffect}, API 31+) and clipped to its rounded shape, under a frosted
+ * tint and a One UI hairline: no refraction, lens, rim light or specular highlight. The blur runs on a copy
+ * {@link Design#BLUR_DOWNSAMPLE} times smaller per side to keep GPU fill low. Software canvases, the glass setting off
+ * and battery saver get a flat, nearly opaque fill instead.
  */
 final class Glass {
     private Glass() {}
@@ -27,12 +29,34 @@ final class Glass {
     /** Hardware glass paths that sample other content through a node (API 33+, false in tests that check the fallback). */
     static boolean shadersOk = Build.VERSION.SDK_INT >= 33;
 
+    /** Battery saver is on: glass is drawn as the flat fill (no backdrop re-render, no blur). */
+    static volatile boolean powerSave;
+    private static boolean watching;
+
+    /** Follows battery saver for {@link #powerSave} (once per process). */
+    static void watchPowerSave(Context c) {
+        if (watching) return;
+        watching = true;
+        Context app = c.getApplicationContext() != null ? c.getApplicationContext() : c;
+        android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
+        powerSave = pm != null && pm.isPowerSaveMode();
+        try {
+            app.registerReceiver(new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context ctx, android.content.Intent i) {
+                    powerSave = pm != null && pm.isPowerSaveMode();
+                }
+            }, new android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
+        } catch (RuntimeException ignored) {
+            // (no receiver: the state read at start stays)
+        }
+    }
+
     /** Container whose drawing is mirrored into a RenderNode so glass can sample it. */
     static final class Backdrop extends FrameLayout {
         final RenderNode node = new RenderNode("backdrop");
         boolean recorded;
 
-        Backdrop(Context c) { super(c); }
+        Backdrop(Context c) { super(c); watchPowerSave(c); }
 
         @Override public void draw(Canvas canvas) {
             if (!canvas.isHardwareAccelerated()) { super.draw(canvas); recorded = false; return; }
@@ -55,13 +79,13 @@ final class Glass {
         final RectF a = new RectF(), b = new RectF(), c = new RectF();
         float ra, rb, rc;
         float blurDp = 14f;
-        /** Extra room around the shapes sampled from the backdrop (it was the A style's refraction reach; round 2 kept the room). */
+        /** Extra room around the shapes sampled from the backdrop, so the blur has real content at the edges. */
         float refractDp = 9f;
         int tint = Ui.glassTint();
         /** Use {@link #tint} as given (a dark card over a light backdrop), not the theme's frosted glass colour. */
         boolean rawTint;
         float alpha = 1f;
-        /** Optional node (in host-local coordinates) composited over the backdrop before refraction. */
+        /** Optional node (in host-local coordinates) composited over the backdrop before the blur. */
         RenderNode extra;
 
         private final RenderNode node = new RenderNode("glass");
@@ -104,20 +128,23 @@ final class Glass {
                 canvas.drawPath(path, fill);
                 fill.clearShadowLayer();
             }
-            // a surface may refract the page (backdrop) and/or its own host content (extra), e.g. a slider thumb over its track
-            boolean hw = canvas.isHardwareAccelerated() && Ui.glass && ((backdrop != null && backdrop.recorded) || extra != null);
+            // a surface frosts the page (backdrop) and/or its own host content (extra), e.g. a slider thumb over its track
+            boolean hw = canvas.isHardwareAccelerated() && Ui.glass && !powerSave
+                    && ((backdrop != null && backdrop.recorded) || extra != null);
             if (hw) {
                 float pad = Ui.dpf(blurDp) * 2f + Ui.dpf(refractDp);
                 tmp.set(a);
                 if (!b.isEmpty()) tmp.union(b);
                 if (!c.isEmpty()) tmp.union(c);
                 float[] off = backdrop != null ? offsetIn(host, backdrop) : new float[]{0f, 0f};
-                int w = (int) Math.ceil(tmp.width() + pad * 2), h = (int) Math.ceil(tmp.height() + pad * 2);
+                float ds = 1f / Design.BLUR_DOWNSAMPLE;
                 float ox = tmp.left - pad, oy = tmp.top - pad;
-                node.setPosition(0, 0, w, h);
+                // the node (and the layer the blur renders into) is a quarter of the size on each side
+                int w = (int) Math.ceil((tmp.width() + pad * 2) * ds), h = (int) Math.ceil((tmp.height() + pad * 2) * ds);
+                node.setPosition(0, 0, Math.max(1, w), Math.max(1, h));
                 RenderEffect fx = null;
-                // no refraction, rim or lens: a One UI 9.5 frosted translucent pill (smooth blur + clean tint)
-                float br = Ui.dpf(Math.max(blurDp, 22f));
+                // frosted: a wide smooth blur under a clean tint (One UI's blur surfaces), nothing optical on top
+                float br = Ui.dpf(Math.max(blurDp, 22f)) * ds;
                 if (br > 0.5f) {
                     if (br != lastBlur || blurEffect == null) {
                         blurEffect = RenderEffect.createBlurEffect(br, br, Shader.TileMode.CLAMP);
@@ -126,8 +153,9 @@ final class Glass {
                     fx = blurEffect;
                 }
                 node.setRenderEffect(fx);
-                RecordingCanvas rc = node.beginRecording(w, h);
+                RecordingCanvas rc = node.beginRecording(Math.max(1, w), Math.max(1, h));
                 try {
+                    rc.scale(ds, ds);
                     rc.translate(-ox, -oy);
                     if (backdrop != null && backdrop.recorded) {
                         rc.save();
@@ -142,31 +170,24 @@ final class Glass {
                 canvas.save();
                 canvas.clipPath(path);
                 canvas.translate(ox, oy);
+                canvas.scale(Design.BLUR_DOWNSAMPLE, Design.BLUR_DOWNSAMPLE);
                 node.setAlpha(alpha);
                 canvas.drawRenderNode(node);
                 canvas.restore();
                 fill.setColor(Ui.alpha(rawTint ? tint : Ui.gTint(tint), alpha));
                 canvas.drawPath(path, fill);
             } else {
+                // (One UI's non-blur surfaces: the frost colour, nearly opaque)
                 int base = rawTint ? (tint | 0xFF000000) : Ui.mix(Ui.bg(), tint | 0xFF000000, 0.55f);
-                fill.setColor(Ui.alpha(base, 0.96f * alpha));
+                fill.setColor(Ui.alpha(base, Design.NON_BLUR_LG * alpha));
                 canvas.drawPath(path, fill);
             }
             if (strokeColor != 0) {
-                // One UI 9.x blur component outline: subtle neutral border + top-to-bottom specular gradient highlight
+                // One UI hairline around a floating surface; no top highlight (that read as liquid glass)
                 stroke.setShader(null);
-                stroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.75f)));
+                stroke.setStrokeWidth(Math.max(1f, Ui.dpf(Design.HAIRLINE_DP)));
                 stroke.setColor(Ui.alpha(Ui.gStroke(), alpha));
                 canvas.drawPath(path, stroke);
-                tmp.set(a);
-                if (!b.isEmpty()) tmp.union(b);
-                if (!c.isEmpty()) tmp.union(c);
-                stroke.setStrokeWidth(Math.max(1.2f, Ui.dpf(1.1f)));
-                stroke.setShader(new android.graphics.LinearGradient(0, tmp.top, 0, tmp.bottom,
-                        Ui.alpha(Ui.gOutlineTop(), alpha), 0x00FFFFFF, Shader.TileMode.CLAMP));
-                canvas.drawPath(path, stroke);
-                stroke.setShader(null);
-                stroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.6f)));
             }
         }
     }

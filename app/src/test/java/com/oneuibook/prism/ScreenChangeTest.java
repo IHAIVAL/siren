@@ -67,6 +67,9 @@ public class ScreenChangeTest {
     @After public void tearDown() {
         Player.track = null;
         Player.playing = false;
+        // (a device player left over from a test that played through LocalMusic would report its own position, 0, into
+        // the next test's song the next time the player state is polled)
+        LocalMusic.stopForOther();
         Player.notifyAll0();
         LocalMusic.songs.clear();
     }
@@ -3502,6 +3505,9 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(1), t3 = LocalMusic.songs.get(2);
+        // the songs here are put on Player directly, not played through LocalMusic: no device player of an earlier test may
+        // report its position (0) into them when the player state is polled (every 22 s)
+        LocalMusic.stopForOther();
         try {
             MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
             seedArt(t1);
@@ -3547,13 +3553,24 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
             Lyrics.settingsChanged(); idle(400);
             assertEquals("online lyrics off: no line", null, nowLineText(a));
+            long posOff = Player.position();
             MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
 
             // Settings clears the lyrics cache: the line is looked up again (here it is back in the cache at once)
             Lyrics.clearCache(a);
+            long posCleared = Player.position();
             cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
             idle(600);
-            assertEquals("reloaded after the cache was cleared", "Second line of the song", nowLineText(a));
+            Object nlr = field(a.np, "nowLine");
+            Lyrics.Result shownRes = (Lyrics.Result) own(nlr, "res");
+            assertEquals("reloaded after the cache was cleared (position " + Player.position() + " [lyrics off " + posOff + ", cleared "
+                    + posCleared + ", raw " + Player.progress + ", playing " + Player.playing + ", device player "
+                    + (LocalMusic.mp != null) + ", local queue " + LocalMusic.queue.size() + "], offset "
+                    + Lyrics.syncOffsetMs(a, t1.id) + ", idx " + own(nlr, "idx") + ", for " + own(nlr, "forId") + ", answered "
+                    + own(nlr, "answeredId") + ", track " + Player.track.id + ", lines "
+                    + (shownRes == null ? "none" : shownRes.lines.size() + " from " + shownRes.lines.get(0).time + "ms, synced "
+                    + shownRes.synced + ", second at " + (shownRes.lines.size() > 1 ? shownRes.lines.get(1).time : -1)) + ")",
+                    "Second line of the song", nowLineText(a));
             assertTrue("still open", a.np.isOpen());
             noLyrics(t3.id);
             playTrack(t3, 6000);
