@@ -346,7 +346,7 @@
     <string name="playback_failed_code">재생을 시작하지 못했어요 (%1$s)</string>
     <string name="artist_releases_partial">일부 발매만 표시됨 (%1$s) · 탭하여 전체 불러오기</string>
     <string name="lyrics_namuwiki">나무위키 가사 최우선 사용</string>
-    <string name="lyrics_namuwiki_note">나무위키: 기본은 꺼짐이에요. 켜면 그 곡의 문서(제목이 곡명이고 본문에 가수·작사/작곡이 있는 문서)만 써요. 다른 제공처에 가사가 없을 때 대신 보여주고, 같은 곡의 싱크 가사에는 나무위키의 한국어 번역을 입혀요. 나무위키를 가장 먼저 쓰려면 위의 \"가사 우선 제공처\"에서 고르세요.</string>
+    <string name="lyrics_namuwiki_note">나무위키: 한국어 앱에서는 기본으로 켜져 있어요. 그 곡의 문서(제목이 곡명이고 본문에 가수·작사/작곡이 있는 문서)만 써요. 다른 제공처에 가사가 없을 때 대신 보여주고, 같은 곡의 싱크 가사에는 나무위키의 한국어 번역을 입혀요. 나무위키를 가장 먼저 쓰려면 위의 \"가사 우선 제공처\"에서 고르세요.</string>
     <string name="bp_ready_direct">%1$s · USB 다이렉트 출력 가능</string>
     <string name="bp_active_direct">USB 다이렉트 · %1$s / %2$s</string>
     <string name="pl_cover_pick">커버 이미지 선택</string>

@@ -346,7 +346,7 @@
     <string name="playback_failed_code">再生を開始できませんでした (%1$s)</string>
     <string name="artist_releases_partial">一部のリリースのみ表示 (%1$s) · タップしてすべて読み込む</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
-    <string name="lyrics_namuwiki_note">ナムウィキ：初期設定はオフです。オンにすると、その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするには上の「優先する歌詞ソース」で選んでください。</string>
+    <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするには上の「優先する歌詞ソース」で選んでください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>
     <string name="bp_active_direct">USB ダイレクト · %1$s / %2$s</string>
     <string name="pl_cover_pick">カバー画像を選択</string>

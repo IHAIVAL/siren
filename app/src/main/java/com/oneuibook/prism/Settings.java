@@ -1262,7 +1262,7 @@ final class Settings {
             for (int i = 0; i < Lyrics.PROVIDER_IDS.length; i++) {
                 String id = Lyrics.PROVIDER_IDS[i];
                 String label = Lyrics.PROVIDER_NAMES[i];
-                boolean def = Lyrics.isProviderEnabled(m, id);   // Namuwiki: off unless it was on in 9.5.30
+                boolean def = Lyrics.isProviderEnabled(m, id);   // Namuwiki: on in a Korean app
                 toggleRow(pg, Lyrics.SRC_NAMU.equals(id) ? Icons.LINK : Icons.NOTE, label, Lyrics.providerPrefKey(id), def, () -> { Lyrics.clearCache(m); rebuild(); });
             }
             pg.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.mxm_key),
@@ -1295,6 +1295,7 @@ final class Settings {
 
             Widgets.Group cg = new Widgets.Group(m, null);
             cg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.lyrics_clear_cache), null, false, v -> {
+                LyricsTransMemory.clear(m);   // (only this button empties the kept translations)
                 Lyrics.clearCache(m);
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
             });

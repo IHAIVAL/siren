@@ -861,7 +861,7 @@ public class PrismUiTest {
         try (FileOutputStream o = new FileOutputStream(new File(OUT, "83_buds_icon_preview.png"))) { budsPrev.compress(Bitmap.CompressFormat.PNG, 100, o); }
 
         // (b5) 9.5.14 Namuwiki real-time translation lyrics (default OFF + HTML parser + matcher)
-        assertTrue("Namuwiki translation defaults OFF", !Lyrics.namuwikiEnabled(app));
+        assertTrue("Namuwiki defaults OFF outside a Korean app (ON in a Korean app since 2026-12-01)", Lyrics.isKoreanApp(app) || !Lyrics.namuwikiEnabled(app));
         assertTrue("Challenge page rejected", Lyrics.isNamuChallengePage("<html><title>Just a moment...</title></html>"));
         String namuTableHtml = "<h2>1. 개요</h2><table><tr><td>Top of page</td><td>문서 맨 위 표</td></tr></table><h2>2. 가사</h2><table><tr><td>Hello world<br>Shine so bright</td><td>안녕 세상아<br>눈부시게 빛나</td></tr></table><h2>3. 여담</h2>";
         java.util.List<String[]> namuPairs = Lyrics.parseNamuwikiHtml(namuTableHtml);

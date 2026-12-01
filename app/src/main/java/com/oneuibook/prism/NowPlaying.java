@@ -4878,9 +4878,19 @@ final class NowPlaying extends FrameLayout {
     private void knowNextSong() {
         if (getVisibility() != VISIBLE || Player.track == null) return;
         prefetchNeighbors();
+        prefetchNextLyrics();
         if (Player.local() || UnifiedPlaylist.isActive() || !Spotify.loggedIn()) return;
         if (Player.neighbor(1) != null) return;
-        Player.queue(o -> prefetchNeighbors());
+        Player.queue(o -> { prefetchNeighbors(); prefetchNextLyrics(); });
+    }
+
+    /**
+     * (User 2026-12-01: "전부 캐시해서 다음에는 잘되게") The next song's lyrics, translation and pronunciation are looked
+     * up while this one plays (one lookup, kept in the lyrics cache), so they are there when it starts.
+     */
+    private void prefetchNextLyrics() {
+        Player.Track n = Player.neighbor(1);
+        if (n != null) Lyrics.prefetch(n);
     }
 
     /**
