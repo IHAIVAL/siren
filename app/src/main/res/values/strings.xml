@@ -147,6 +147,11 @@
     <string name="singles_eps">Singles &amp; EPs</string>
     <string name="appears_on">Appears On</string>
     <string name="compilations">Compilations</string>
+    <string name="discography">Discography</string>
+    <string name="discog_all">All</string>
+    <string name="discog_album">Album</string>
+    <string name="discog_single">Single</string>
+    <string name="discog_ep">EP</string>
     <string name="show_all">Show all</string>
     <string name="set_interface">Interface</string>
     <string name="raise_controls">Raise bottom floating controls</string>

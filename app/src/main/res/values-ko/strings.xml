@@ -147,6 +147,11 @@
     <string name="singles_eps">싱글 및 EP</string>
     <string name="appears_on">참여 앨범</string>
     <string name="compilations">컴필레이션</string>
+    <string name="discography">디스코그래피</string>
+    <string name="discog_all">전체</string>
+    <string name="discog_album">앨범</string>
+    <string name="discog_single">싱글</string>
+    <string name="discog_ep">EP</string>
     <string name="show_all">모두 보기</string>
     <string name="set_interface">인터페이스</string>
     <string name="raise_controls">하단 컨트롤 높이</string>

@@ -147,6 +147,11 @@
     <string name="singles_eps">シングル・EP</string>
     <string name="appears_on">参加作品</string>
     <string name="compilations">コンピレーション</string>
+    <string name="discography">ディスコグラフィ</string>
+    <string name="discog_all">すべて</string>
+    <string name="discog_album">アルバム</string>
+    <string name="discog_single">シングル</string>
+    <string name="discog_ep">EP</string>
     <string name="show_all">すべて表示</string>
     <string name="set_interface">インターフェース</string>
     <string name="raise_controls">下部コントロールの高さ</string>
