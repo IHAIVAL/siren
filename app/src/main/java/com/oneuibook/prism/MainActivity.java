@@ -1606,6 +1606,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (ar != null && ar.length() > 0)
             e.add(new GlassMenu.Entry(getString(R.string.go_artist), Icons.ARTIST, false, () -> openUri(ar.optJSONObject(0).optString("uri"), ar.optJSONObject(0).optString("name"))));
         e.add(new GlassMenu.Entry(getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(it.uri)));
+        if (LyricsCard.webUrl(it.uri) != null) e.add(new GlassMenu.Entry(getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(this, it.uri, it.title, it.subtitle)));
         GlassMenu.show(this, a, e);
     }
 

@@ -577,4 +577,7 @@
     <string name="queue_save_spotify">Spotify 재생목록으로 저장 (끄면 Siren 공유 재생목록)</string>
     <string name="queue_saved">%2$s에 %1$d곡을 저장했습니다</string>
     <string name="lyrics_size">가사 글자 크기</string>
+    <string name="share">공유</string>
+    <string name="lyrics_share">가사 공유</string>
+    <string name="lyrics_share_pick">이 줄부터 공유</string>
 </resources>

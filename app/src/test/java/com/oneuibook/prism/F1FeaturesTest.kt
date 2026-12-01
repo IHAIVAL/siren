@@ -122,4 +122,22 @@ class F1FeaturesTest {
         assertEquals(listOf("local:5", "local:7"), back.map { it.id })
         assertTrue(LocalMusic.fromIds("", byId).isEmpty())
     }
+
+    // ---------------------------------------------------------------- sharing
+    @Test fun spotifyLinks() {
+        assertEquals("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", LyricsCard.webUrl("spotify:track:4uLU6hMCjMI75M1A2tKUQC"))
+        assertEquals("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", LyricsCard.webUrl("spotify:user:spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"))
+        assertEquals("https://open.spotify.com/episode/512ojhOuo1ktJprKbVcKyQ", LyricsCard.webUrl("spotify:episode:512ojhOuo1ktJprKbVcKyQ"))
+        assertNull(LyricsCard.webUrl("spotify:user:abc:collection"))
+        assertNull(LyricsCard.webUrl("content://media/external/audio/media/5"))
+        assertNull(LyricsCard.webUrl("spotify:track:../../evil"))
+        assertNull(LyricsCard.webUrl(null))
+    }
+
+    @Test fun lyricsCardLines() {
+        val all = listOf("one", "", "two", "  three ", "four", "five")
+        assertEquals(listOf("one", "two", "three", "four"), LyricsCard.pick(all, 0))
+        assertEquals(listOf("four", "five"), LyricsCard.pick(all, 4))
+        assertTrue(LyricsCard.pick(all, 9).isEmpty())
+    }
 }

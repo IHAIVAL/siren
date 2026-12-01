@@ -7125,6 +7125,12 @@ final class NowPlaying extends FrameLayout {
         }
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
+        // (F1, user 2026-12-01: share the song's link)
+        if (LyricsCard.webUrl(t.uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, t.uri, t.name, t.artist)));
+        // (F1: a card of a few lyric lines, from the line the user picks)
+        if (lyrics.res != null && lyrics.res.lines != null && !lyrics.res.lines.isEmpty()) {
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_share), Icons.LYRICS, false, () -> shareLyricsMenu(v, t)));
+        }
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));
         e.add(new GlassMenu.Entry(c.getString(R.string.queue_save), Icons.PLAYLIST_GO, false, main::saveQueueDialog));
         // (F1, user 2026-12-01: sleep timer; its time left beside the title while it runs)
@@ -7168,6 +7174,26 @@ final class NowPlaying extends FrameLayout {
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
+    }
+
+    /** Lyrics card: the lines around the sung one; the picked line and the few after it go on the card. */
+    private void shareLyricsMenu(View v, Player.Track t) {
+        Context c = getContext();
+        Lyrics.Result r = lyrics.res;
+        if (r == null || r.lines == null || r.lines.isEmpty()) return;
+        List<String> texts = new ArrayList<>();
+        for (Lyrics.Line l : r.lines) texts.add(l.text == null ? "" : l.text);
+        int at = r.synced ? Math.max(0, Lyrics.lineAt(r, Player.position())) : 0;
+        List<GlassMenu.Entry> e = new ArrayList<>();
+        for (int i = Math.max(0, at - 2); i < texts.size() && e.size() < 10; i++) {
+            String s = texts.get(i).trim();
+            if (s.isEmpty()) continue;
+            final int from = i;
+            e.add(new GlassMenu.Entry(s.length() > 48 ? s.substring(0, 47) + "…" : s, Icons.LYRICS, i == at,
+                    () -> LyricsCard.share(main, t.name, t.artist, Img.cached(t.art), LyricsCard.pick(texts, from))));
+        }
+        if (e.isEmpty()) return;
+        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
     }
 
     private void lyricsInfo(View v, Player.Track t) {
