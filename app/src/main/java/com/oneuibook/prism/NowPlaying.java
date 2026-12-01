@@ -3705,6 +3705,14 @@ final class NowPlaying extends FrameLayout {
     private final Paint stagePaintA = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private void drawStage(Canvas c, float alpha) {
+        if (IMMERSIVE && artBmp != null) {
+            // (user 2026-12-01, "노래 가사 배경 버그": behind lyrics / the queue the cover blurred, as Cider does, darker
+            // for the white lines, instead of a flat colour wash)
+            drawImmersiveBack(c, alpha);
+            stagePaint.setColor(Ui.alpha(0xFF000000, 0.38f * Ui.clamp(alpha, 0f, 1f)));
+            c.drawRect(rect, stagePaint);
+            return;
+        }
         if (wide) {
             // (U1 8.2 A: the cover's colours on the diagonal with a glow from the cover's side)
             int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * Ui.clamp(alpha, 0f, 1f)));
@@ -7002,10 +7010,15 @@ final class NowPlaying extends FrameLayout {
             if (top == vpTop && bottom == vpBottom) return;
             vpTop = top;
             vpBottom = bottom;
-            // the current line moves to its place in the taller (or shorter) viewport, unless the lyrics are scrolled by hand
-            if (res != null && SystemClock.uptimeMillis() > manualUntil) offset.to(targetOffset());
+            // the current line moves to its place in the taller (or shorter) viewport, unless the lyrics are scrolled by hand;
+            // the lyrics just coming on screen (not drawn a moment ago) start there, instead of sliding into place after
+            // they appear (user 2026-12-01: the lines jumped up over each other as the lyrics page came in)
+            if (res != null && SystemClock.uptimeMillis() > manualUntil) {
+                if (SystemClock.uptimeMillis() - lastDrawnMs > 250) offset.snap(targetOffset()); else offset.to(targetOffset());
+            }
             invalidate();
         }
+        private long lastDrawnMs;
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
@@ -7169,6 +7182,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         @Override protected void onDraw(Canvas c) {
+            lastDrawnMs = SystemClock.uptimeMillis();
             if (res == null) {
                 tp.setShader(null);
                 tp.setTextSize(Ui.sp(18));
