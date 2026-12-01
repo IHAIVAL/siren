@@ -1396,8 +1396,8 @@ public class PrismUiTest {
         MainActivity.prefs(app).edit().putString("accent_color", "red").putString("source", "spotify").commit();
         Ui.ACCENT = Ui.ACCENT_DEFAULT;
         a.refreshAppearance(); idle(300);
-        // the media notification's prism icon, large, on a dark status-bar colour
-        android.graphics.drawable.Drawable ic = a.getDrawable(R.drawable.ic_stat_prism);
+        // the media notification's Siren tail icon, large, on a dark status-bar colour
+        android.graphics.drawable.Drawable ic = a.getDrawable(R.drawable.ic_stat_siren);
         Bitmap ib = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888);
         Canvas icv = new Canvas(ib);
         icv.drawColor(0xFF202124);
