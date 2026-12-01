@@ -729,6 +729,24 @@ final class Settings {
             g.card.addView(xs, Widgets.MW);
             toggleRow(g, Icons.INFINITY, m.getString(R.string.gapless), LocalMusic.PREF_GAPLESS, true, LocalMusic::queueChanged);
             toggleRow(g, Icons.VOLUME_LOW, m.getString(R.string.fade_pause), LocalMusic.PREF_FADE_PAUSE, false, null);
+            // ReplayGain: the same switch as in Bit-Perfect Assist's DSP page, with per song / per album under it
+            List<View> rgRows = new ArrayList<>();
+            toggleRow(g, Icons.SLIDERS, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false, () -> {
+                LocalMusic.applyChannelBalance();
+                if (BitPerfect.replayGain(m) && Player.track != null) ReplayGain.load(m, Player.track.uri, LocalMusic::applyChannelBalance);
+                enableRows(rgRows, BitPerfect.replayGain(m));
+            });
+            int rgSel = ReplayGain.MODE_ALBUM.equals(ReplayGain.mode(m)) ? 1 : 0;
+            Widgets.Segmented rgSeg = new Widgets.Segmented(m, new String[]{m.getString(R.string.rg_mode_track), m.getString(R.string.rg_mode_album)}, rgSel, i -> {
+                MainActivity.prefs(m).edit().putString(ReplayGain.PREF_MODE, i == 1 ? ReplayGain.MODE_ALBUM : ReplayGain.MODE_TRACK).apply();
+                LocalMusic.applyChannelBalance();
+            });
+            LinearLayout rgBox = new LinearLayout(m);
+            rgBox.setPadding(Ui.dp(20), Ui.dp(2), Ui.dp(20), Ui.dp(12));
+            rgBox.addView(rgSeg, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            g.card.addView(rgBox, Widgets.MW);
+            rgRows.add(rgBox);
+            enableRows(rgRows, BitPerfect.replayGain(m));
             toggleRow(g, Icons.HEADPHONES, m.getString(R.string.pause_on_unplug), PlaybackGuard.PREF_UNPLUG, true, null);
             toggleRow(g, Icons.PLAY, m.getString(R.string.resume_after_focus), PlaybackGuard.PREF_RESUME, true, null);
         }
@@ -761,6 +779,7 @@ final class Settings {
             content.addView(li, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.listening_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.crossfade_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.rg_note)));
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);

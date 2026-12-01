@@ -569,4 +569,7 @@
     <string name="gapless">갭리스 재생</string>
     <string name="fade_pause">일시정지·재생할 때 페이드</string>
     <string name="crossfade_note">크로스페이드: 기기 음악은 곡이 바뀔 때 두 곡이 겹칩니다. Siren 안의 Spotify는 한 번에 한 곡만 재생할 수 있어서 곡 끝이 줄어들고 다음 곡이 커집니다. 비트퍼펙트 출력을 켜면 크로스페이드와 갭리스는 꺼집니다.</string>
+    <string name="rg_mode_track">곡 기준</string>
+    <string name="rg_mode_album">앨범 기준</string>
+    <string name="rg_note">음량 평준화는 기기 음악에 저장된 ReplayGain 태그를 읽어 적용합니다. 태그가 없는 곡은 그대로 재생됩니다. Spotify 곡은 Spotify 앱의 \'음량 평준화\' 설정을 쓰세요.</string>
 </resources>

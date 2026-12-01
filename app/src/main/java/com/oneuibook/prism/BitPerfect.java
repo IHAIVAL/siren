@@ -68,11 +68,14 @@ final class BitPerfect {
     static boolean mono(Context c) { return MainActivity.prefs(c).getBoolean(PREF_MONO, false); }
     static int balance(Context c) { return Math.max(-100, Math.min(100, MainActivity.prefs(c).getInt(PREF_BALANCE, 0))); }
 
-    /** Computes [left, right] MediaPlayer volume gains from channel balance (-100..+100) + ReplayGain headroom. */
+    /**
+     * Computes [left, right] MediaPlayer volume gains from channel balance (-100..+100). (F1: the song's own ReplayGain
+     * is applied per song in LocalMusic.gains, instead of a fixed 1.3 dB for every song when the switch was on.)
+     */
     static float[] channelGains(Context c) {
         if (c == null) return new float[]{1f, 1f};
         float bal = balance(c) / 100f;
-        float rg = replayGain(c) ? 0.86f : 1.0f;
+        float rg = 1.0f;
         float l = bal > 0f ? (1f - bal) : 1f;
         float r = bal < 0f ? (1f + bal) : 1f;
         return new float[]{l * rg, r * rg};

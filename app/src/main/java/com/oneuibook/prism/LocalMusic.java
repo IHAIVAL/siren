@@ -411,6 +411,7 @@ final class LocalMusic {
         wire(mp);
         mp.prepareAsync();
         announce(t, seekTo);
+        if (!bpBypass) applyChannelBalance();
     }
 
     /** Completion and error handling for the playing player. */
@@ -421,6 +422,10 @@ final class LocalMusic {
 
     /** {@code t} is now the playing song: the shared state, Recap, track listeners, the notification. */
     private static void announce(Player.Track t, long at) {
+        // ReplayGain (F1): the song's tags are read once; its level follows as soon as they are
+        if (BitPerfect.replayGain(app)) ReplayGain.load(app, t.uri, LocalMusic::applyChannelBalance);
+        int ni = nextIndex();
+        if (ni >= 0 && BitPerfect.replayGain(app)) ReplayGain.load(app, queue.get(ni).uri, null);
         boolean changed = Player.track == null || !t.id.equals(Player.track.id);
         Player.track = t;
         Player.playing = true;
@@ -673,7 +678,11 @@ final class LocalMusic {
 
     /** The song's gains: channel balance and its ReplayGain (bit-perfect output: untouched). */
     static float[] gains(Player.Track t) {
-        return BitPerfect.channelGains(app);
+        float[] lr = BitPerfect.channelGains(app);
+        float rg = ReplayGain.factorFor(app, t == null ? null : t.uri);
+        lr[0] *= rg;
+        lr[1] *= rg;
+        return lr;
     }
 
     /** Siren's own level over the song's gains (0..1): the sleep timer's fade-out (F1). */

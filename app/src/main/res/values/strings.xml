@@ -569,4 +569,7 @@
     <string name="gapless">Gapless playback</string>
     <string name="fade_pause">Fade on pause and play</string>
     <string name="crossfade_note">Crossfade: songs on this device overlap as they change. Spotify in Siren plays one song at a time, so the end fades out and the next song fades in. Crossfade and gapless are off while bit-perfect output is on.</string>
+    <string name="rg_mode_track">Per song</string>
+    <string name="rg_mode_album">Per album</string>
+    <string name="rg_note">Volume leveling reads the ReplayGain tags saved in songs on this device. Songs without them play as they are. For Spotify, use Audio normalization in the Spotify app.</string>
 </resources>

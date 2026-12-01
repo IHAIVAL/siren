@@ -569,4 +569,7 @@
     <string name="gapless">ギャップレス再生</string>
     <string name="fade_pause">一時停止・再生時にフェード</string>
     <string name="crossfade_note">クロスフェード: 端末の音楽は曲が変わるときに2曲が重なります。Siren内のSpotifyは一度に1曲しか再生できないため、曲の終わりが小さくなり次の曲が大きくなります。ビットパーフェクト出力がオンのときはクロスフェードとギャップレスは使えません。</string>
+    <string name="rg_mode_track">曲ごと</string>
+    <string name="rg_mode_album">アルバムごと</string>
+    <string name="rg_note">音量の均一化は、端末の音楽に保存されたReplayGainタグを読んで適用します。タグのない曲はそのまま再生されます。SpotifyはSpotifyアプリの「音量の自動調節」を使ってください。</string>
 </resources>
