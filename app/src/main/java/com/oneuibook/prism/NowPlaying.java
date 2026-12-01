@@ -6223,6 +6223,23 @@ final class NowPlaying extends FrameLayout {
                 Lyrics.setSyncOffsetMs(c, t.id, curOff + 250L);
                 lyrics.invalidate();
             }));
+            // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
+            // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
+            if (LyricsBorrow.applies(lyrics.res)) {
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, () -> {
+                    if (LyricsBorrow.setStartHere(c, t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
+                        loadLyrics();
+                        reloadNowLine();
+                    }
+                }));
+                if (LyricsBorrow.savedStart(c, t.id) >= 0) {
+                    e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_guess), Icons.CLOCK, false, () -> {
+                        LyricsBorrow.clearStart(c, t.id);
+                        loadLyrics();
+                        reloadNowLine();
+                    }));
+                }
+            }
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);

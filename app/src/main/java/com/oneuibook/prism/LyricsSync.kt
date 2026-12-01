@@ -385,6 +385,16 @@ object LyricsSync {
         }
     }
 
+    /** "As is", anchors or a rate other than 100 % set for these lyrics (the nudge not counted). */
+    @JvmStatic
+    fun hasCurve(c: Context?, trackId: String?, r: Lyrics.Result?): Boolean {
+        if (trackId == null) return false
+        synchronized(states) {
+            val s = load(c, trackId)
+            return fits(s, r) && (s.on || s.n > 0 || s.rate != 1.0)
+        }
+    }
+
     @JvmStatic
     fun summary(c: Context?, trackId: String?, r: Lyrics.Result?, secondsUnit: String, anchorsWord: String): String {
         if (trackId == null) return summary(0, 1.0, 0, secondsUnit, anchorsWord)

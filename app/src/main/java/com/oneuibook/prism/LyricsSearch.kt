@@ -312,8 +312,8 @@ object LyricsSearch {
 
     /**
      * L1-B4: lyrics of another version of the same song when the strict lookup found nothing. Same base title and the
-     * same main artist only; up to three candidates are loaded in score order, the first synced one wins, else the
-     * first plain one. Off with the `lyr_loose` setting; never for karaoke / instrumental titles. Worker thread.
+     * same main artist only; up to three candidates are loaded in score order (versions tagged live, remix, acoustic… after
+     * the others), the first synced one wins, else the first plain one. Off with the `lyr_loose` setting; never for karaoke / instrumental titles. Worker thread.
      */
     @JvmStatic
     fun loose(ctx: Context?, track: Player.Track, wantKoSub: Boolean): Lyrics.Result? {
@@ -326,7 +326,9 @@ object LyricsSearch {
         val found = collect(ctx, artist, base, null, includeMusixmatch = Musixmatch.syncConfirmed(ctx))
         val fits = found.filter { Lyrics.norm(baseTitle(it.title)) == baseKey && artistLevel(track.artist, it.artist) == 0 }
         var plain: Lyrics.Result? = null
-        for (c in rank(track.name, track.artist, track.duration, fits).take(3)) {
+        // (user 2026-12-01, borrowed timing): the studio version first; another live recording's timing helps less
+        val studioFirst = rank(track.name, track.artist, track.duration, fits).sortedBy { if (Lyrics.isVersionMismatch(base, it.title)) 1 else 0 }
+        for (c in studioFirst.take(3)) {
             val r = try { load(ctx, c, wantKoSub) } catch (e: Exception) { null } ?: continue
             r.loose = isLooseLength(track.duration, c.durationMs)
             if (r.synced) return r
