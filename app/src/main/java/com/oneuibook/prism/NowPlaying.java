@@ -1689,7 +1689,7 @@ final class NowPlaying extends FrameLayout {
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
         // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
-        panelRect.set(half + Ui.dpf(12), top + Ui.dpf(30), W - Ui.dpf(12), bottomY - Ui.dpf(72));
+        panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY - Ui.dpf(72));
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
@@ -6317,12 +6317,14 @@ final class NowPlaying extends FrameLayout {
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
-            float sp = b ? Ui.clamp(paneWpx / Ui.density / 17f, 26f, 36f) : 26f;
+            // (user 2026-12-01, round 2: more of the lyrics in view and each line across the pane's whole width:
+            // a size that puts about 22 Latin letters on a line, never bigger than the phone's 26sp)
+            float sp = b ? Ui.clamp(paneWpx / Ui.density / 22f, 22f, 26f) : 26f;
             if (b == big && sp == baseSp) return;
             big = b;
             baseSp = sp;
             gap = Ui.dpf(b ? 24 : 22);
-            pad = Ui.dp(b ? 16 : 28);
+            pad = Ui.dp(b ? 8 : 28);
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
             laidW = -1;
