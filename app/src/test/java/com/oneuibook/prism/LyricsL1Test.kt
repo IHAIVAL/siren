@@ -286,6 +286,27 @@ class LyricsL1Test {
         } finally { allProviders() }
     }
 
+    @Test fun anotherSongByTheSameArtistIsNotTaken() {
+        // user 2026-12-01: a local file of Vaundy's "逆光" (a live recording) showed another Vaundy song's lyrics
+        assertTrue("same artist, another title, close length", Lyrics.unrelated("Vaundy", "逆光", "忘れられない世界で", "Vaundy", true))
+        assertFalse(Lyrics.unrelated("Vaundy", "逆光", "逆光", "Vaundy", false))
+        assertFalse(Lyrics.unrelated("Vaundy", "逆光", "逆光 (Live)", "Vaundy", false))
+        assertFalse("romanized title, close length", Lyrics.unrelated("Vaundy", "Fukakoryoku", "不可抗力", "Vaundy", true))
+        assertTrue("romanized title, length unknown or far", Lyrics.unrelated("Vaundy", "Fukakoryoku", "不可抗力", "Vaundy", false))
+        assertFalse("a cover: exact title, close length", Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song", "Other Band", true))
+        assertTrue(Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song", "Other Band", false))
+        assertTrue(Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song Extended", "Other Band", true))
+        assertFalse("artist in another script", Lyrics.unrelated("IU", "Blueming", "Blueming", "아이유", false))
+        assertFalse("artist unknown", Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song", "", false))
+        assertTrue(Lyrics.unrelated("Some Band", "Made Up Song", "Other Song", "Other Band", true))
+
+        onlyProvider(Lyrics.SRC_LRCLIB)
+        try {
+            serve("lrclib.net/api/search" to "[" + lrclibItem("Another Made Up Tune", "Some Band", 246, true) + "]")
+            assertNull("no lyrics rather than another song's", fetch(track("l1-wrong", "Made Up Song", "Some Band", 246_000)))
+        } finally { allProviders() }
+    }
+
     @Test fun looseLookupSkipsWhatItMustNotTake() {
         onlyProvider(Lyrics.SRC_LRCLIB)
         try {
