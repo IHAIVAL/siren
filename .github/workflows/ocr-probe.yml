@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
-          pip install -q onnxruntime==1.22.0 numpy pillow scipy yt-dlp
+          pip install -q onnxruntime==1.32.0 numpy pillow scipy yt-dlp
           SHA=$(git rev-parse --short HEAD)
           python3 .github/ocr/probe.py "/tmp/ocr-out/$SHA" "$(cat .github/ocr/video.txt)" || true
       - if: always()
@@ -29,4 +29,4 @@ jobs:
           cp -r "/tmp/ocr-out/$SHA" "ocr/$SHA" 2>/dev/null || { mkdir -p "ocr/$SHA"; echo "no output" > "ocr/$SHA/probe.txt"; }
           git add -f ocr
           git commit -q -m "OCR probe $SHA" || exit 0
-          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
+          for i in 1 2 3 4 5; do git push -q origin HEAD:u1-shots && break; git fetch -q origin u1-shots && git rebase -q FETCH_HEAD; done
