@@ -1909,11 +1909,26 @@ final class NowPlaying extends FrameLayout {
         // the controls are laid out for the place the player is in: the side panel, or the whole window
         int fw = side ? Math.min(W, panelWidth(W)) : W;
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
+        // (user 2026-12-01, "전체화면에서 곡 정보 아직도 안 열린다": the full window's song info sheet and its tab are
+        // children of the player too; measured and laid out nowhere, they stayed 0 x 0 on the device and nothing showed)
+        for (View v : new View[]{wideInfo, wideHandle}) {
+            if (v == null || v.getVisibility() == GONE) continue;
+            LayoutParams lp = (LayoutParams) v.getLayoutParams();
+            v.measure(lp.width >= 0 ? MeasureSpec.makeMeasureSpec(lp.width, MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(W, MeasureSpec.AT_MOST),
+                    lp.height >= 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(H, MeasureSpec.AT_MOST));
+        }
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int W = r - l, H = b - t;
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
+        // (bottom centre, as their gravity says)
+        for (View v : new View[]{wideInfo, wideHandle}) {
+            if (v == null || v.getVisibility() == GONE) continue;
+            LayoutParams lp = (LayoutParams) v.getLayoutParams();
+            int w = v.getMeasuredWidth(), h = v.getMeasuredHeight(), x = (W - w) / 2, y = H - lp.bottomMargin - h;
+            v.layout(x, y, x + w, y + h);
+        }
         // (a song change waiting for its mirrors: now for the slots just laid out)
         if (swapHeld) swapWhenReady();
     }
