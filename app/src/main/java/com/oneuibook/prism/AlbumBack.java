@@ -383,6 +383,7 @@ final class AlbumBack extends FrameLayout {
         if (uri != null && !uri.isEmpty()) e.add(new GlassMenu.Entry(c.getString(R.string.go_album), Icons.ALBUM, false, () -> { np.close(); main.openUri(uri, title); }));
         if (artistUri != null && !artistUri.isEmpty()) e.add(new GlassMenu.Entry(c.getString(R.string.go_artist), Icons.ARTIST, false, () -> { np.close(); main.openUri(artistUri, who); }));
         if (uri != null && uri.startsWith("spotify:")) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(uri)));
+        if (LyricsCard.webUrl(uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, uri, title, who)));
         if (e.isEmpty()) return;
         float[] o = Glass.abs(v);
         GlassMenu.show(main, new RectF(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight()), e);

@@ -262,6 +262,16 @@ final class UnifiedPlaylist {
         return true;
     }
 
+    /** Adds several songs at once (one save), e.g. a saved queue (F1). Returns how many were added. */
+    static synchronized int addEntries(Context c, String id, List<Entry> es) {
+        Playlist p = get(c, id);
+        if (p == null || es == null) return 0;
+        int n = 0;
+        for (Entry e : es) if (e != null && !e.uri.isEmpty()) { p.tracks.add(e); n++; }
+        if (n > 0) saveLocked(c);
+        return n;
+    }
+
     static synchronized boolean removeTrack(Context c, String id, int index) {
         Playlist p = get(c, id);
         if (p == null || index < 0 || index >= p.tracks.size()) return false;

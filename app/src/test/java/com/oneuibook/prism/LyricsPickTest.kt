@@ -1,0 +1,221 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import android.os.Looper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.time.Duration
+import java.util.Collections
+
+/**
+ * Lyrics linked by hand (user 2026-12-01: "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘", files on the phone too).
+ * No real network: a fake [LyricsNet.transport]. All lyrics are made-up lines.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ko")
+class LyricsPickTest {
+    private lateinit var ctx: Context
+    private val savedTransport = LyricsNet.transport
+    private val savedAppContext = Img.appContext
+    private val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
+
+    @Before fun setUp() {
+        ctx = RuntimeEnvironment.getApplication()
+        Img.appContext = ctx
+        asked.clear()
+        serve()
+    }
+
+    @After fun tearDown() {
+        LyricsNet.transport = savedTransport
+        LyricsPin.clearAll(ctx)
+        Lyrics.clearCache(ctx)
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.remove(Lyrics.providerPrefKey(p))
+        e.commit()
+        Img.appContext = savedAppContext
+    }
+
+    private fun serve(vararg routes: Pair<String, String?>) {
+        LyricsNet.transport = LyricsNet.Transport { url, _, _, _ ->
+            asked.add(url)
+            routes.firstOrNull { url.contains(it.first) }?.second
+        }
+    }
+
+    private fun only(vararg ids: String) {
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.putBoolean(Lyrics.providerPrefKey(p), p in ids)
+        e.commit()
+    }
+
+    private fun track(id: String, name: String, artist: String, durMs: Long): Player.Track {
+        val t = Player.Track()
+        t.id = id; t.name = name; t.artist = artist; t.album = ""; t.duration = durMs
+        return t
+    }
+
+    private fun fetch(t: Player.Track): Lyrics.Result? {
+        var got: Lyrics.Result? = null
+        var done = false
+        Lyrics.fetch(t) { r -> got = r; done = true }
+        var i = 0
+        while (!done && i++ < 500) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+        assertTrue("lookup finished", done)
+        return got
+    }
+
+    /** Synced lyrics as LRCLIB would give them; the third line is two of the pasted lines. */
+    private fun synced(): Lyrics.Result {
+        val r = Lyrics.Result()
+        r.synced = true
+        r.source = "LRCLIB"
+        r.lines.add(Lyrics.Line(1000, "その棘の道で"))
+        r.lines.add(Lyrics.Line(5000, "願いをひとつ聞いてくれよ"))
+        r.lines.add(Lyrics.Line(9000, "もう この冷めきった 浅い夢に印をつけてさ"))
+        r.lines.add(Lyrics.Line(14000, "約束を超えるその眩しい声で"))
+        return r
+    }
+
+    private val pasted = """
+        その棘の道で
+        소노 토게노 미치데
+        그 가시밭길에서
+
+        願いをひとつ聞いてくれよ
+        네가이오 히토츠 키이테쿠레요
+        소원을 하나 들어줘
+
+        もう この冷めきった
+        모- 코노 사메킷타
+        이제 이 식어버린
+
+        浅い夢に印をつけてさ
+        아사이 유메니 시루시오 츠케테사
+        얕은 꿈에 표시를 남기고
+
+        約束を超えるその眩しい声で
+        야쿠소쿠오 코에루 소노 마부시이 코에데
+        약속을 넘어서는 그 눈부신 목소리로
+    """.trimIndent()
+
+    @Test fun pastedNamuwikiTextBecomesOriginalPronunciationAndTranslation() {
+        val m = LyricsPick.parsePasted(pasted)
+        assertEquals(5, m.pairs.size)
+        assertEquals("その棘の道で", m.pairs[0][0])
+        assertEquals("그 가시밭길에서", m.pairs[0][1])
+        assertEquals("소노 토게노 미치데", m.pairs[0][2])
+        val twoLines = LyricsPick.parsePasted("夜の歌を\n밤의 노래를\n朝まで歌う\n아침까지 불러\n星を数えて\n별을 세며\n")
+        assertEquals(3, twoLines.pairs.size)
+        assertEquals(2, twoLines.pairs[1].size)
+        val korean = LyricsPick.parsePasted("밤하늘을 걸어\n너에게 가는 길\nOh baby\n같이 걸어가\n끝까지 가자\n")
+        assertTrue("a Korean song is not taken for translations", korean.pairs.isEmpty())
+        assertEquals(5, korean.plain.size)
+    }
+
+    @Test fun pastedLyricsGoOnTheSongsSyncedLinesAndStay() {
+        only(Lyrics.SRC_LRCLIB)
+        val t = track("pick1", "Toge", "Someone", 200_000L)
+        assertEquals(LyricsPick.OK, LyricsPick.linkText(ctx, t, pasted, synced()))
+        assertTrue(LyricsPin.has(ctx, "pick1"))
+        val r = fetch(t)
+        assertNotNull(r)
+        assertTrue(r!!.synced)
+        assertTrue(r.pinned)
+        assertEquals("직접 입력 · LRCLIB", r.source)
+        assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", r.lines[2].trans)
+        assertEquals(9000L, r.lines[2].time)
+        assertTrue("no provider asked for linked lyrics: $asked", asked.none { it.contains("lrclib") })
+        assertEquals("직접 입력", LyricsPick.describe(ctx, t))
+        // the lyrics cache can be cleared; linked lyrics stay
+        Lyrics.clearCache(ctx)
+        assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", fetch(t)!!.lines[2].trans)
+        LyricsPick.backToAutomatic(ctx, t)
+        assertFalse(LyricsPin.has(ctx, "pick1"))
+        assertNull(LyricsPick.describe(ctx, t))
+    }
+
+    @Test fun pastedLyricsThatAreNotTheseLinesAreShownAsTheyAre() {
+        val t = track("pick2", "Toge", "Someone", 200_000L)
+        val other = Lyrics.Result()
+        other.synced = true
+        other.source = "LRCLIB"
+        for (i in 0 until 10) other.lines.add(Lyrics.Line(i * 3000L, "まったく別の歌の行 $i"))
+        assertEquals(LyricsPick.OK, LyricsPick.linkText(ctx, t, pasted, other))
+        val r = fetch(t)!!
+        assertFalse(r.synced)
+        assertEquals("직접 입력", r.source)
+        assertEquals("もう この冷めきった", r.lines[2].text)
+        assertEquals("이제 이 식어버린", r.lines[2].trans)
+    }
+
+    @Test fun aNamuwikiArticleByNameOrAddress() {
+        only(Lyrics.SRC_NAMU)
+        val article = """<html><head><title>とげ(Someone) - 나무위키</title></head><body>
+            <h1>とげ(Someone)</h1><h2><a>1.</a> 개요</h2><div>Someone의 싱글.</div>
+            <h2><a>2.</a> <span id="가사">가사</span></h2>
+            <div><table><tbody><tr><td><div>
+              その棘の道で<br>소노 토게노 미치데<br>그 가시밭길에서<br><br>
+              願いをひとつ聞いてくれよ<br>네가이오 히토츠 키이테쿠레요<br>소원을 하나 들어줘<br><br>
+              もう この冷めきった<br>모- 코노 사메킷타<br>이제 이 식어버린<br><br>
+              浅い夢に印をつけてさ<br>아사이 유메니 시루시오 츠케테사<br>얕은 꿈에 표시를 남기고<br>
+            </div></td></tr></tbody></table></div></body></html>"""
+        val path = "namu.wiki/w/" + Spotify.enc("とげ(Someone)").replace("+", "%20")
+        serve(path to article)
+        assertEquals("とげ(Someone)", LyricsPick.namuDocOf("https://$path#s-2"))
+        assertNull(LyricsPick.namuDocOf("http://$path"))
+        assertNull(LyricsPick.namuDocOf("https://example.com/w/x"))
+
+        val t = track("pick3", "Toge", "Someone", 200_000L)
+        assertEquals(LyricsPick.OK, LyricsPick.linkAddress(ctx, t, "とげ(Someone)", synced()))
+        assertEquals("나무위키 · とげ(Someone)", LyricsPick.describe(ctx, t))
+        val r = fetch(t)!!
+        assertEquals("Namuwiki · LRCLIB", r.source)
+        assertEquals("소원을 하나 들어줘", r.lines[1].trans)
+
+        val t2 = track("pick4", "Toge", "Someone", 200_000L)
+        assertEquals(LyricsPick.OK, LyricsPick.linkUrl(ctx, t2, "https://$path", null))
+        assertFalse("no synced lyrics: the article's lines as they are", fetch(t2)!!.synced)
+    }
+
+    @Test fun anotherSiteIsNotAsked() {
+        val t = track("pick5", "Toge", "Someone", 200_000L)
+        assertEquals(LyricsPick.UNSUPPORTED, LyricsPick.linkUrl(ctx, t, "https://www.google.com/search?q=toge", null))
+        assertEquals(LyricsPick.UNSUPPORTED, LyricsPick.linkUrl(ctx, t, "http://genius.com/x", null))
+        assertTrue(asked.toString(), asked.isEmpty())
+        assertFalse(LyricsPin.has(ctx, "pick5"))
+    }
+
+    @Test fun aFileOnThePhoneKeepsItsLyricsWhenTheLibraryIdChanges() {
+        only(Lyrics.SRC_LRCLIB)
+        val before = track("local:41", "Toge", "Someone", 200_400L)
+        val after = track("local:977", "Toge", "Someone", 200_100L)
+        assertEquals(LyricsPin.keyOf(before), LyricsPin.keyOf(after))
+        assertEquals("spotify ids are kept as they are", "abc", LyricsPin.keyOf(track("abc", "Toge", "Someone", 1L)))
+        assertEquals(LyricsPick.OK, LyricsPick.linkText(ctx, before, pasted, synced()))
+        val r = fetch(after)
+        assertNotNull(r)
+        assertTrue(r!!.pinned)
+        assertEquals("그 가시밭길에서", r.lines[0].trans)
+    }
+
+    @Test fun noLyricsForThisSong() {
+        only(Lyrics.SRC_LRCLIB)
+        val t = track("pick6", "Toge", "Someone", 200_000L)
+        LyricsPick.noLyrics(ctx, t)
+        assertNull(fetch(t))
+        assertTrue(asked.toString(), asked.isEmpty())
+        assertEquals("이 곡은 가사 표시 안 함", LyricsPick.describe(ctx, t))
+    }
+}
