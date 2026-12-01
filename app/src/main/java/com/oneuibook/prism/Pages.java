@@ -504,6 +504,7 @@ final class Pages {
             // (user 2026-12-01 "플레이리스트 두개 더 틀었는데 최근 재생에 추가 안됨": what starts playing goes to the front of
             // the recent grid at once; Spotify's own history lists a song only after it has played a while)
             Player.listeners.add(() -> { if (RecentSeen.note(main)) refreshRecentGrid(); });
+            Spotify.onQuickRefreshed = this::freshArrived;
             onPullRefresh = () -> {
                 if (main.isLocalSource()) LocalMusic.load(main, this::rebuild);
                 else {
@@ -524,6 +525,22 @@ final class Pages {
          * approved in the foldable demo). A pull to refresh starts over.
          */
         private final java.util.Map<String, List<Widgets.Item>> shown = new java.util.HashMap<>();
+
+        /**
+         * A fresh answer came back different from the saved one home showed at once: home is drawn again from the fresh
+         * answers (all in memory by then), when the user is at the top of it; otherwise with the next refresh or visit.
+         */
+        private void freshArrived() {
+            removeCallbacks(redrawFresh);
+            postDelayed(redrawFresh, 1500);
+        }
+
+        private final Runnable redrawFresh = () -> {
+            if (!isAttachedToWindow() || getVisibility() != VISIBLE || main.isLocalSource()) return;
+            if (scroll.getScrollY() > Ui.dp(8)) return;
+            shown.clear();
+            rebuild();
+        };
 
         @Override boolean rebuildsInstantly() { return shown.containsKey("recent") && !main.isLocalSource() && Spotify.loggedIn(); }
 
@@ -634,6 +651,7 @@ final class Pages {
         @Override void build() {
             MainActivity m = main;
             if (m.isLocalSource()) { localHome(this); return; }
+            if (m.isAppleSource()) { ApplePages.home(this); return; }
             if (!Spotify.loggedIn()) { connectPrompt(this, content); return; }
             ++req;
             shelves.clear();
@@ -744,7 +762,8 @@ final class Pages {
             final int my = req;
             Spotify.IO.execute(() -> {
                 List<Widgets.Item> got;
-                try { got = s.src.load(s); } catch (Exception e) { got = null; }
+                Spotify.QUICK.set(true);
+                try { got = s.src.load(s); } catch (Exception e) { got = null; } finally { Spotify.QUICK.set(false); }
                 final List<Widgets.Item> l = got == null ? new ArrayList<>() : got;
                 Spotify.MAIN.post(() -> {
                     if (my != req) return;
@@ -795,7 +814,7 @@ final class Pages {
             }
             View sp = Widgets.spinner(m, 120);
             grid.addView(sp);
-            Spotify.get("/me/player/recently-played?limit=50", new Spotify.Cb() {
+            Spotify.getQuick("/me/player/recently-played?limit=50", new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
                     JSONArray a0 = o.optJSONArray("items");
                     final JSONArray a = a0 == null ? new JSONArray() : a0;
@@ -874,12 +893,19 @@ final class Pages {
             /** Notes the place now playing; true if it is new at the front. */
             static synchronized boolean note(Context c) {
                 Player.Track t = Player.track;
-                if (t == null || Player.local()) return false;
+                if (t == null) return false;
                 String uri = Player.playingSourceUri;
                 if (uri == null || uri.isEmpty()) uri = Player.contextUri;
+                boolean local = Player.local();
+                // (user 2026-12-01, approved plan "소스를 섞은 홈": the device's music and the shared playlists go in the
+                // recent grid too: a shared playlist by its id, a device song by its album when it has no list of its own)
+                if (local && (uri == null || !(uri.startsWith("upl:") || uri.startsWith("lalbum") || uri.startsWith("lartist:"))))
+                    uri = t.albumUri != null && t.albumUri.startsWith("lalbum") ? t.albumUri : null;
                 if (uri == null) return false;
-                boolean ok = uri.equals("liked") || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:")
-                        || uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:");
+                boolean ok = uri.startsWith("upl:") || (local
+                        ? uri.startsWith("lalbum") || uri.startsWith("lartist:")
+                        : uri.equals("liked") || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:")
+                                || uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:"));
                 if (!ok) return false;
                 load(c);
                 if (!list.isEmpty() && list.get(0)[0].equals(uri)) return false;
@@ -933,6 +959,25 @@ final class Pages {
                     x.title = m.getString(R.string.lib_liked);
                     x.subtitle = "";
                     x.action = () -> m.openLibrarySection("liked");
+                } else if (uri.startsWith("upl:")) {
+                    // (a shared playlist: Spotify and device songs together)
+                    final String id = uri.substring(4);
+                    UnifiedPlaylist.Playlist pl = UnifiedPlaylist.get(m, id);
+                    if (pl == null) continue;
+                    x = new Widgets.Item();
+                    x.type = "upl";
+                    x.id = id;
+                    x.uri = uri;
+                    x.title = pl.name;
+                    x.subtitle = m.getString(R.string.upl_title);
+                    x.image = pl.coverArt();
+                    x.action = () -> m.push(new UnifiedPlaylistDetailPage(m, id));
+                } else if (uri.startsWith("lalbum") || uri.startsWith("lartist:")) {
+                    // (the device's music: its album or artist, as long as it is still on the device)
+                    List<Player.Track> l;
+                    try { l = LocalMusic.tracksFor(uri); } catch (RuntimeException ce) { continue; }   // (library reloading)
+                    if (l.isEmpty()) continue;
+                    x = LocalMusic.group(uri, l, uri.startsWith("lalbum"));
                 } else {
                     String[] parts = uri.split(":");
                     String type = parts.length >= 3 ? parts[1] : "", id = parts.length >= 3 ? parts[2] : "";
@@ -1081,12 +1126,14 @@ final class Pages {
                 // (the four weeks' query is the one RecapPage asks: one cached answer for both)
                 String[] paths = {"/me/player/recently-played?limit=50", "/me/top/tracks?limit=20&time_range=short_term",
                         "/me/top/tracks?limit=20&time_range=medium_term", "/me/top/tracks?limit=50&time_range=long_term"};
+                Spotify.QUICK.set(true);
                 for (String path : paths) {
                     try {
                         for (Widgets.Item it : ExplorePage.tracksOf(ExplorePage.page(path, null), 50))
                             if (l.size() < HEARD_MAX && ids.add(it.id)) l.add(it);
                     } catch (Exception ignored) { }
                 }
+                Spotify.QUICK.set(false);
                 Spotify.MAIN.post(() -> {
                     if (my != req) return;
                     if (l.isEmpty()) { s3.setVisibility(GONE); return; }
@@ -1130,7 +1177,7 @@ final class Pages {
             slot.addView(numbered(m, n, m.getString(titleRes)));
             List<Widgets.Item> was = shown.get(path);
             if (was != null) { fillRail(slot, was, false); return; }
-            Spotify.get(path, new Spotify.Cb() {
+            Spotify.getQuick(path, new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
                     List<Widgets.Item> l = items(o.optJSONArray(key));
                     if (l.isEmpty()) { slot.setVisibility(GONE); return; }
@@ -1166,6 +1213,7 @@ final class Pages {
         @Override void build() {
             MainActivity m = main;
             if (m.isLocalSource()) { buildLocal(); return; }
+            if (m.isAppleSource()) { ApplePages.home(this); return; }
             if (!Spotify.loggedIn()) { connectPrompt(this, content); return; }
 
             LinearLayout topBar = new LinearLayout(m);
@@ -1722,6 +1770,7 @@ final class Pages {
                 if (!localBlocked(this, s)) s.addView(Widgets.caption(m, m.getString(R.string.n_tracks, LocalMusic.songs.size())));
                 return;
             }
+            if (m.isAppleSource()) { ApplePages.home(this); return; }
             Widgets.Group g = new Widgets.Group(m, null);
             g.row(Icons.RECAP, Ui.ACCENT, m.getString(R.string.recap_spotify), null, true, v -> m.push(new RecapPage(m, false)));
             g.row(Icons.LIST, Ui.ACCENT, m.getString(R.string.upl_title), uplBadge, true, v -> m.push(new UnifiedPlaylistsPage(m)));
@@ -2242,6 +2291,7 @@ final class Pages {
                     })));
             if (it.uri != null && it.uri.startsWith("spotify:track:")) {
                 e.add(new GlassMenu.Entry(main.getString(R.string.pl_add_track), Icons.QUEUE, false, () -> main.addToPlaylistDialog(it.uri)));
+                e.add(new GlassMenu.Entry(main.getString(R.string.upl_add_track), Icons.LIST, false, () -> main.addToUnifiedPlaylistDialog(UnifiedPlaylist.Entry.fromItem(it))));
                 if (idx > 0) {
                     e.add(new GlassMenu.Entry(main.getString(R.string.pl_move_up), Icons.CHEVRON_UP, false, () ->
                             Spotify.reorderPlaylistTrack(item.id, idx, idx - 1, new Spotify.Cb() {
@@ -3058,6 +3108,23 @@ final class Pages {
                             }
                         }))));
             }
+            if (!"artist".equals(item.type) && !tracks.isEmpty()) {
+                // (the whole album or playlist into a shared playlist)
+                e.add(new GlassMenu.Entry(main.getString(R.string.upl_add_all), Icons.LIST, false, () -> {
+                    List<UnifiedPlaylist.Entry> es = new ArrayList<>();
+                    boolean album = "album".equals(item.type);
+                    for (Widgets.Item t : tracks) {
+                        UnifiedPlaylist.Entry x = UnifiedPlaylist.Entry.fromItem(t);
+                        if (x == null) continue;
+                        // (an album's songs come without the album's picture and name)
+                        if (x.art.isEmpty() && item.image != null) x.art = item.image;
+                        if (album && x.album.isEmpty() && item.title != null) x.album = item.title;
+                        if (album && x.albumUri.isEmpty() && item.uri != null) x.albumUri = item.uri;
+                        es.add(x);
+                    }
+                    main.addToUnifiedPlaylistDialog(es);
+                }));
+            }
             e.add(new GlassMenu.Entry(main.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(item.uri)));
             if (LyricsCard.webUrl(item.uri) != null) e.add(new GlassMenu.Entry(main.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, item.uri, item.title, item.subtitle)));
             e.add(new GlassMenu.Entry(main.getString(R.string.shuffle), Icons.SHUFFLE, false, () -> playAt(0, true)));
@@ -3537,6 +3604,7 @@ final class Pages {
                 }
                 return;
             }
+            if (m.isAppleSource()) { ApplePages.search(this, results, q, () -> my == req); return; }
             results.addView(Widgets.spinner(m, 160));
             Spotify.get("/search?type=track,artist,album,playlist&limit=8&q=" + Spotify.enc(q), new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {

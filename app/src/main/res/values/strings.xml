@@ -430,6 +430,10 @@
     <string name="upl_create">New shared playlist</string>
     <string name="upl_add_track">Add to shared playlist</string>
     <string name="upl_added">Added to shared playlist</string>
+    <string name="upl_add_all">Add all to a shared playlist</string>
+    <string name="upl_fallback_local">Playing the same song from your device music</string>
+    <string name="upl_fallback_spotify">Playing the same song from Spotify</string>
+    <string name="upl_not_found">This song wasn\'t found in any source</string>
     <string name="upl_delete">Delete shared playlist</string>
     <string name="upl_empty">Create a shared playlist to mix Spotify and on-device songs together.</string>
     <string name="lyrics_priority">Lyrics provider asked first</string>
@@ -632,4 +636,16 @@
     <string name="lyrics_hook_search_word">lyrics</string>
     <string name="lyrics_info_pinned">Linked by you: %1$s</string>
     <string name="lyrics_src_pasted">Pasted</string>
+    <string name="apple_signin">Sign in to Apple Music</string>
+    <string name="apple_signout">Sign out of Apple Music</string>
+    <string name="apple_close">Close</string>
+    <string name="apple_signin_prompt">Sign in with your Apple ID to play your Apple Music library. Siren uses Apple\'s own web player.</string>
+    <string name="apple_note">Unofficial: Apple Music plays through music.apple.com inside Siren. It can stop working if Apple changes its web player. A subscription is needed for full songs.</string>
+    <string name="apple_loading">Opening Apple Music…</string>
+    <string name="apple_load_failed">Apple Music\'s web player didn\'t load. Tap to open it and check.</string>
+    <string name="apple_play_failed">Apple Music couldn\'t play this</string>
+    <string name="apple_signin_needed">Sign in to Apple Music first</string>
+    <string name="apple_recent_added">Recently added</string>
+    <string name="apple_recent_played">Recently played</string>
+    <string name="apple_for_you">For you</string>
 </resources>
