@@ -967,6 +967,13 @@ public class ScreenChangeTest {
             assertTrue("full window", a.np.wide && !a.np.isSide());
             assertEquals("stage 2", 0, panel(a));
             int W = a.np.getWidth(), H = a.np.getHeight();
+            // (user 2026-12-01, "곡 정보 스크롤 반응 너무 민감함 플러스 버그": a short nudge opens nothing, and nothing is
+            // drawn over the player)
+            drag(a, W * 0.25f, H * 0.85f, W * 0.25f, H * 0.85f - Ui.dpf(40), 200);
+            idle(800);
+            assertTrue("a nudge: no song info", !a.np.wideInfoUp());
+            assertEquals("a nudge: no pane", 0, panel(a));
+            assertEquals("a nudge: the player in place", 0f, ((View) field(a.np, "content")).getTranslationY(), 0.5f);
             drag(a, W * 0.25f, H * 0.85f, W * 0.25f, H * 0.35f, 200);
             idle(800);
             assertTrue("song info up", a.np.wideInfoUp());
@@ -1006,14 +1013,8 @@ public class ScreenChangeTest {
             assertTrue("the output inside the strip " + boxOf(out) + " / " + sr, sr.contains(boxOf(out).centerX(), boxOf(out).centerY()));
             View card = (View) field(a.np, "infoCard");
             android.graphics.RectF cr = boxOf(card);
-            if ((boolean) field(a.np, "landStage")) {
-                // (on its side the card is over the cover's foot in the left half; the strip stays under the right half)
-                assertTrue("card in the left half " + cr, cr.right <= half + 1);
-                assertTrue("strip in the right half " + sr, sr.left >= half - 1);
-            } else {
-                assertTrue("strip under the card", sr.top >= cr.bottom);
-                assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
-            }
+            assertTrue("strip under the card", sr.top >= cr.bottom);
+            assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
             for (String f : new String[]{"star", "more"}) {
                 android.graphics.RectF fr = boxOf((View) field(a.np, f));
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
@@ -1115,17 +1116,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
-                if ((boolean) field(a.np, "landStage")) {
-                    // (user 2026-12-01 evening, Cider landscape picture, "돌렸을때 앨범 왜 자꾸 작게 나와 ... 가사 안나올때도": on
-                    // its side the full window keeps the split's left column with no pane open: the cover across the left
-                    // half, the card's title over its foot, no centred title)
-                    assertEquals(n + ": no pane yet", 0, panel(a));
-                    assertTrue(n + ": the cover in the left half " + artBig(a), artBig(a).left >= -1 && artBig(a).right <= W / 2f + 1);
-                    assertEquals(n + ": as wide as the half or as tall as the window", 1f, Math.max(artBig(a).width() / (W / 2f),
-                            artBig(a).height() / (a.np.getHeight() - Ui.statusInset)), 0.02f);
-                    assertTrue(n + ": the card's title shown", shown(a, "infoTitle"));
-                    assertTrue(n + ": the centred title hidden", !title.isShown());
-                } else if ((boolean) field(a.np, "twoCol")) {
+                if ((boolean) field(a.np, "twoCol")) {
                     // (U1 7.1: the title once, in the right half's column, beside the cover)
                     // (user 2026-12-01, "3:7 언밸런스": the title starts at the column's left edge, over the bar)
                     float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
