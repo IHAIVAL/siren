@@ -345,8 +345,8 @@
     <string name="playback_failed_code">再生を開始できませんでした (%1$s)</string>
     <string name="artist_releases_partial">一部のリリースのみ表示 (%1$s) · タップしてすべて読み込む</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
-    <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするには上の「優先する歌詞ソース」で選んでください。</string>
-    <string name="lyrics_genius_note">Genius：韓国語アプリでは初期設定でオンで、ナムウィキの次に問い合わせます。翻訳のない歌詞にGeniusのユーザーが書いた韓国語訳を付け、他のソースに歌詞がないときはGeniusの歌詞（同期なし）を表示します。見つかった結果は歌詞と一緒に保存し、Geniusになかった曲は14日間問い合わせません。Geniusの利用規約はページの自動取得を認めていません。気になる場合はオフにしてください。</string>
+    <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするにはリストの一番上にドラッグしてください。</string>
+    <string name="lyrics_genius_note">Genius：韓国語アプリでは初期設定でオンで、移動しない限りナムウィキの次に問い合わせます。翻訳のない歌詞にGeniusのユーザーが書いた韓国語訳を付け、他のソースに歌詞がないときはGeniusの歌詞（同期なし）を表示します。見つかった結果は歌詞と一緒に保存し、Geniusになかった曲は14日間問い合わせません。Geniusの利用規約はページの自動取得を認めていません。気になる場合はオフにしてください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>
     <string name="bp_active_direct">USB ダイレクト · %1$s / %2$s</string>
     <string name="pl_cover_pick">カバー画像を選択</string>
@@ -426,9 +426,8 @@
     <string name="upl_not_found">この曲はどのソースにも見つかりませんでした</string>
     <string name="upl_delete">共有プレイリストを削除</string>
     <string name="upl_empty">Spotifyと端末の曲をまとめる共有プレイリストを作成しましょう。</string>
-    <string name="lyrics_priority">優先する歌詞ソース</string>
-    <string name="lyrics_priority_auto">自動（リストの順番）</string>
-    <string name="lyrics_priority_note">選んだソースを最初に検索します。同期歌詞があればそのまま使い、通常の歌詞だけの場合は他のソースの同じ歌詞の同期版からタイミングを取ります。下のリストでオンのソースだけ選べます。</string>
+    <string name="lyrics_order_drag">%1$sをドラッグして移動</string>
+    <string name="lyrics_priority_note">ハンドルをドラッグして、歌詞を探す順番を決めます。同期歌詞がある最初のソースの歌詞を使い、通常の歌詞だけの場合は下のソースから同じ歌詞の同期版を探してタイミングを取ります。ナムウィキ、YouTube、Geniusは一番上に置いたときだけ最初に探し、それ以外の位置では他のソースの後にこの順番で補います。</string>
     <string name="mxm_key">Musixmatch API キー</string>
     <string name="mxm_key_help">developer.musixmatch.com で発行したご自身のキーを入力してください。この端末に暗号化して保存し、Musixmatch にだけ送信します。</string>
     <string name="mxm_key_note">Musixmatch にはご自身の API キーが必要です。無料プランでは歌詞の一部だけが同期なしで返されます（「Musixmatch（一部）」と表示）。同期歌詞には字幕を含むプランが必要です。</string>
