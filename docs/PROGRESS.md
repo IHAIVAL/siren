@@ -1777,6 +1777,16 @@ F: 바꾼 것 없음(새 테스트와 도우미만).
   `storeFile=<jks 경로>`, `storePassword=…`, `keyAlias=siren`, `keyPassword=…`를 적은 뒤 `assembleRelease`.
 - 지금까지 폰에 깐 시험용 APK는 디버그 키로 서명돼 있어, 배포용 APK로 바꿔 깔 때 한 번 지워야 함(M4 첫 배포 때 안내).
 
+### 배포용 서명 키 교체 (2026-12-01, 위 2026-11-29 키는 폐기)
+
+- 이유: 2026-11-30 옛 키 비밀번호가 PC 세션 기록에 찍힘(아래 1893행 근처). 옛 키로 서명한 APK는 공개한 적 없음.
+- 새 키: `siren-release-2026-12-01.jks`, PKCS12, RSA 4096, 별칭 `siren`, DN `CN=Siren, O=IHAIVAL`, 유효 10000일, store/key 비밀번호 같음(32자 무작위).
+  클라우드 세션에서 만들었고 비밀번호는 화면·로그·저장소에 찍지 않음.
+- 인증서 SHA-256(공개 정보): `21ee1b8dc60d1f7763e16dca4a1cc0c8e6b62c9b0e2d9bc52d43129ea8eeb747`. `release.yml`이 태그 빌드의 서명을 이 값과 대조.
+- GitHub Actions 시크릿 2개: `SIREN_KEYSTORE_B64`(jks의 base64 한 줄), `SIREN_KEYSTORE_PASSWORD`. 클라우드 세션 프록시가 시크릿 API를 막아
+  사용자가 저장소 Settings에서 직접 넣음.
+- 보관: 사용자에게 키 파일과 비밀번호 파일 전달(방법은 사용자 선택 대기). Drive "Siren 서명 키"의 옛 파일은 폐기 표시 또는 삭제.
+
 ## M0 작업 현황
 
 | # | 작업 | 상태 |
@@ -2268,3 +2278,18 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - APK는 64비트 ARM 네이티브만(ONNX Runtime이 네 가지 CPU용을 넣어 150MB가 되어 GitHub 100MB 제한에 걸림, 실기기 폴드6·탭 S10+는 arm64). 43MB.
 - 테스트 변경: `lyricsUnfoldOutOfThePreviewLine` — Robolectric 시계가 앞서 뛰어 첫 16ms 단계에 이미 미끄러짐이 끝나 있음(진단: sliding true, sideK 1.0) → 미끄러짐 애니메이터를 중간(30/45/60%)으로 직접 놓고 확인. `reflectionIsSharp…` — 체커 한 주기(16줄)로 평균하던 것을 미러 늘림(`MIRROR_STRETCH`, 사용자 "이건 미러하니까 보기 좀 그런데")만큼 긴 주기로. `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover` — 카드 아래 붙은 스트립(사용자 결정)을 카드와 한 덩어리로 보고 그 아래·옆에서 미러 확인, 덩어리가 창 끝까지 덮으면 볼 미러 없음.
 - 새 테스트 `extremeAspectRatiosKeepThePlayerWhole`(사용자 "폴드8같은 극단적 화면비"): 21:9·22:9 커버 화면, 정사각·4:3 안쪽 화면, 가로·세로 8가지에서 컨트롤이 창 안, 버튼 안 겹침, 커버 아래 카드 = 커버 폭, 그림 `u1_aspect_*`.
+
+### 2026-12-01 알파 배포 준비 (M4-α, 지인 배포, 브랜치 `claude/project-thread-3i0urn`)
+
+사용자: "지인배포용이니까 약관 무시" (Genius 가사, 비공식 Apple Music 웹 연동 그대로 켬).
+- 버전: `versionName` 기본 `0.1.0-alpha`. 릴리스 워크플로가 태그에서 `-PsirenVersionName=0.1.0-alpha.N`, `-PsirenVersionCode=100+실행번호`를 넘김.
+- R8(minify/shrinkResources)은 끔: 축소 빌드를 기기에서 확인할 방법이 없고(WebView 브리지, ONNX Runtime JNI, 리플렉션), APK가 작으며, 오류 스택이 읽혀야 함.
+- `.github/workflows/release.yml`: `v*` 태그 → 시크릿 키로 `assembleRelease` → apksigner로 서명·인증서·패키지·버전 확인 →
+  `siren-<버전>.apk`와 `.sha256`을 GitHub 릴리스로 올림. 태그에 `-`가 있으면 pre-release. 시크릿이 없으면 서명 안 된 APK를 올리지 않고 실패.
+  이 브랜치에 push하면 임시 키로 빌드만 하는 시험 실행(+ `UpdaterChannelTest`).
+- 릴리스 노트: `docs/release-notes/<태그>.md`(없으면 제목만). `v0.1.0-alpha.1.md` 초안 있음, "들어간 것"은 태그 직전에 채움.
+- 업데이트 확인: 알파 빌드(버전에 `-`)는 `releases?per_page=30`에서 초안이 아닌 가장 높은 버전(프리릴리스 포함)을 고르고,
+  정식 빌드는 지금처럼 `releases/latest`만 봄. 버전 비교에 SemVer 프리릴리스 순서 추가(`alpha.2` > `alpha.1`, `0.1.0` > `0.1.0-rc.1`).
+  디버그 빌드는 하루 1회 자동 확인을 건너뜀(디버그 키라 배포 APK가 덮어 설치되지 않음). 설정의 수동 확인은 그대로.
+- 남은 것: 사용자 시크릿 입력, U1·가사·홈·Apple Music 작업이 통합 브랜치에 들어간 뒤 이 브랜치를 `claude/project-thread-nxjbhz`에 병합하고 `v0.1.0-alpha.1` 태그.
+- 주의: 저장소가 공개라 GitHub 릴리스도 누구나 볼 수 있음(지인 한정은 링크를 아는 사람 기준).
