@@ -2190,7 +2190,10 @@ final class NowPlaying extends FrameLayout {
      * title row and they fill the room above the card (beside it in two columns). {@link #inlineK} runs 0 → 1 for that,
      * {@link #sideK} (the old stage 3) stays 0.
      */
-    static final boolean WIDE_INLINE = true;
+    // (user 2026-12-01 evening, "앨범커버/플레이어 왼쪽 가사/재생중 오른쪽 분할은??": on the unfolded and tablet full window
+    // the split comes back: the cover and the player card on the left, lyrics / the queue on the right, reached with the
+    // same unfolding motion from the preview line. The in-place way stays here, off, for the phone-like look.)
+    static final boolean WIDE_INLINE = false;
     private float inlineK;
     private final RectF thumbRect = new RectF();
     /** How far the title moves right for the thumbnail on its row. */

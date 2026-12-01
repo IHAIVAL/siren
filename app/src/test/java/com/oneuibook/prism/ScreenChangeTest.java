@@ -908,6 +908,8 @@ public class ScreenChangeTest {
      * stays where it was, and the lyrics fill the room above it (the cover's half in two columns).
      */
     @Test public void fullWindowLyricsOpenInPlace() throws Exception {
+        // (the split came back the same evening: the in-place way is off, see infoStage* for the split)
+        org.junit.Assume.assumeTrue("in-place lyrics are off in the full window since 2026-12-01 evening", NowPlaying.WIDE_INLINE);
         for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
