@@ -74,8 +74,10 @@ final class Ui {
         if ("dark".equals(theme)) dark = true;
         else if ("light".equals(theme)) dark = false;
         else dark = (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        glass = p.getBoolean("glass", true);
-        glassT = readGlassT(p);
+        // (user 2026-12-01: the glass is always the frosted blur at the default level; the old "glass" / "glass_t"
+        // settings are gone and ignored)
+        glass = true;
+        glassT = 0.5f;
         ACCENT = resolveAccent(c, accentKey(p));
         Typeface base = Typeface.SANS_SERIF;
         regular = Typeface.create(base, 400, false);
@@ -139,12 +141,6 @@ final class Ui {
     static int menuTint() {
         return dark ? glassBlend(0xF51C1C1E, 0xB81C1C1E, 0x8C1C1C1E) : glassBlend(0xF5FAFAFC, 0xBDFAFAFC, 0x8CFAFAFC);
     }
-    static float readGlassT(SharedPreferences p) {
-        if (p.contains("glass_t")) return clamp(p.getFloat("glass_t", 0.5f), 0f, 1f);
-        String old = p.getString("glass_level", null);      // migrate the old two-level choice
-        return "high".equals(old) ? 1f : 0.5f;
-    }
-
     static int pressed() { return dark ? 0x33FFFFFF : 0x1A000000; }
 
     static int alpha(int color, float a) {

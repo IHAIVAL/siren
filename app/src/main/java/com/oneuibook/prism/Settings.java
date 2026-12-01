@@ -28,12 +28,6 @@ final class Settings {
 
     static boolean pref(Context c, String k, boolean def) { return MainActivity.prefs(c).getBoolean(k, def); }
 
-    static String glassLabel(Context c, float t) {
-        if (t <= 0.005f) return c.getString(R.string.glass_opaque);
-        if (Math.abs(t - 0.5f) < 0.005f) return c.getString(R.string.glass_default);
-        return Math.round(t * 100) + "%";
-    }
-
     static View toggleRow(Widgets.Group g, int icon, String title, String key, boolean def, Runnable after) {
         View r = g.row(icon, Ui.ACCENT, title, null, false, null);
         Widgets.Toggle t = new Widgets.Toggle(g.getContext(), pref(g.getContext(), key, def));
@@ -206,24 +200,7 @@ final class Settings {
             ui.card.addView(sl, Widgets.MW);
             content.addView(ui, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.raise_note)));
-            Widgets.Group lv = new Widgets.Group(m, null);
-            View lr = lv.row(Icons.APPEARANCE, Ui.ACCENT, m.getString(R.string.glass_level), glassLabel(m, Ui.glassT), false, null);
-            // 0 = opaque, middle = default, 1 = the old "high" transparency; snaps to the middle near it
-            Widgets.GlassSlider gs = new Widgets.GlassSlider(m, Ui.glassT, 10);
-            gs.change = v -> {
-                float t = Math.abs(v - 0.5f) < 0.03f ? 0.5f : v;
-                Ui.glassT = t;
-                MainActivity.prefs(m).edit().putFloat("glass_t", t).apply();
-                Object tv = lr.getTag();
-                if (tv instanceof TextView) ((TextView) tv).setText(glassLabel(m, t));
-                m.invalidateChrome();
-            };
-            lv.card.addView(gs, Widgets.MW);
-            content.addView(lv, Widgets.MW);
-            Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_effects));
-            toggleRow(fx, Icons.APPEARANCE, m.getString(R.string.glass_effect), "glass", true, () -> { Ui.glass = pref(m, "glass", true); m.invalidateChrome(); });
-            content.addView(fx, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.glass_note)));
+            // (user 2026-12-01: no glass transparency or glass effect choice; the glass is always the frosted blur)
         }
 
         private View buildAccentPicker(MainActivity m) {

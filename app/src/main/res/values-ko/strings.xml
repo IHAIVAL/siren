@@ -104,9 +104,6 @@
     <string name="theme_system">시스템 기본값</string>
     <string name="theme_light">라이트</string>
     <string name="theme_dark">다크</string>
-    <string name="set_effects">효과</string>
-    <string name="glass_effect">글래스 효과</string>
-    <string name="glass_note">탭바·머리줄·메뉴 뒤의 화면을 흐리게 비춰요. 끄면 단순한 반투명 채우기를 사용해요.</string>
     <string name="set_home_sections">홈 섹션</string>
     <string name="devices">Spotify Connect 기기</string>
     <string name="no_devices">기기를 찾지 못했어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
@@ -158,10 +155,7 @@
     <string name="continue_playing">계속 재생</string>
     <string name="autoplay">자동 재생</string>
     <string name="more_actions">더 보기</string>
-    <string name="glass_level">글래스 투명도</string>
-    <string name="glass_high">높음 (투명)</string>
     <string name="glass_medium">중간</string>
-    <string name="glass_opaque">불투명</string>
     <string name="glass_default">기본</string>
     <string-array name="genres">
         <item>전체</item>
