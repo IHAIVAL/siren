@@ -2166,7 +2166,7 @@ final class NowPlaying extends FrameLayout {
             if (infoPane()) {
                 // (the right pane of the split: beside the left column, down to the strip)
                 // (in the content's own width: beside the split's list the player is only part of the window)
-                iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - 2 * paneInset);
+                iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - paneInset - paneInsetR);
                 ih = Math.max(1, Math.round(panelRect.bottom) - Ui.statusInset - Ui.dp(8));
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
@@ -2678,7 +2678,15 @@ final class NowPlaying extends FrameLayout {
         // column does)
         float paneRowW = Math.min(W - half - side * 2, seekW2 + Ui.dpf(48));
         paneInset = landStage ? Math.max(Ui.dp(8), Math.round((half + W) / 2f - paneRowW / 2f - half - Ui.dpf(16))) : Ui.dp(8);
-        if (landStage) panelRect.set(half + paneInset, panelRect.top, W - paneInset, panelRect.bottom);
+        paneInsetR = paneInset;
+        {
+            // (user 2026-12-01, "뮤직 가사 등등 블러에 안가려지지? 우측 안전영역을 조금 희생해도 됨": nothing in the right
+            // column starts under the cover's melt; past it by SEAM_CLEAR_DP, the right margin given up for it)
+            float seam = landStage ? art3.right + art3.width() * 0.10f : half;
+            int need = (int) Math.ceil(seam + Ui.dpf(SEAM_CLEAR_DP) - half);
+            if (need > paneInset) { paneInset = need; paneInsetR = Ui.dp(8); }
+        }
+        panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
         if (landStage) art2.set(art3);
@@ -4734,6 +4742,19 @@ final class NowPlaying extends FrameLayout {
     private float seamVeilX = -1f, seamVeilW = -1f;
     private int seamVeilC;
 
+    /** Where the cover's melt into the right column ends (on its side the mirrored edge past the cover, else the half). */
+    private float seamEndX() {
+        if (landStage) return art.right + landBleedW();
+        return Math.max(art.right, colRect.right);
+    }
+
+    /** How wide the cover's melt is ({@link #seamEndX} minus where it starts). */
+    private float seamFadeW() {
+        if (landStage) return landBleedW();
+        float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
+        return Math.max(art.width(), colRect.width()) * 0.12f * bleed;
+    }
+
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
             // (user 2026-12-01, "노래 가사 배경 버그": behind lyrics / the queue the cover blurred, as Cider does, darker
@@ -4744,8 +4765,11 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, "중간 블러 고칠거지?": the darkening for the lines comes in across the seam, from none
                 // where the cover's edge melts out to the full veil a little past it, so the cover blends into the
                 // blurred background instead of ending in a dark smear)
-                float x0 = rect.left + rect.width() * stageShare;
-                float ramp = (landStage ? art.width() * 0.10f : 0f) + Ui.dpf(64);
+                // (user 2026-12-01, "뮤직 가사 등등 블러에 안가려지지?": the veil is whole by the end of the cover's melt,
+                // the same span the cover fades out over, so no light unveiled band runs on past the seam into the right
+                // column)
+                float x0 = seamEndX() - seamFadeW();
+                float ramp = Math.max(1f, seamFadeW());
                 int col = Ui.alpha(0xFF000000, sa);
                 if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col) {
                     seamVeilX = x0; seamVeilW = ramp; seamVeilC = col;
@@ -7182,6 +7206,10 @@ final class NowPlaying extends FrameLayout {
     private int infoPaneLeft() { return (getWidth() - content.getMeasuredWidth()) + Math.round(stageHalf) + paneInset; }
     /** The right column's side margin for the panes (lined up with the strip on a tablet on its side). */
     private int paneInset = Ui.dp(8);
+    /** The right column's right margin: less than {@link #paneInset} where the left one clears the seam. */
+    private int paneInsetR = Ui.dp(8);
+    /** The right column's content starts this far past the cover's melt. */
+    static final float SEAM_CLEAR_DP = 16f;
     private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
@@ -7208,7 +7236,7 @@ final class NowPlaying extends FrameLayout {
         if (wideInfo != null && infoPane()) {
             // the right pane: beside the left column, from under the status bar down to the strip
             content.setTranslationY(0f);
-            int want = Math.max(1, content.getWidth() - Math.round(stageHalf) - 2 * paneInset);
+            int want = Math.max(1, content.getWidth() - Math.round(stageHalf) - paneInset - paneInsetR);
             if (wideInfo.getWidth() != want || wideInfo.getLeft() != infoPaneLeft()) requestLayout();
             wideInfo.animate().cancel();
             wideInfo.setTranslationY(0f);
