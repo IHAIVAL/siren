@@ -597,7 +597,7 @@ final class NowPlaying extends FrameLayout {
      */
     void updateReflection() {
         Bitmap b = artBmp;
-        boolean want = (fullBleed || (wide && panel != 0)) && b != null
+        boolean want = (fullBleed || (wide && (panel != 0 || landStage))) && b != null
                 && reflectionOn(reflPref, powerSave, Math.min(b.getWidth(), b.getHeight()), artIsFull);
         float to = want ? 1f : 0f;
         if (reflAnim != null && reflAnim.isRunning()) {
@@ -743,7 +743,7 @@ final class NowPlaying extends FrameLayout {
         if (b == null) return true;
         boolean ready = true;
         // (the full-bleed player's background and reflection are made from the cover as it is drawn: ready at once)
-        if (wide && sideK > 0.01f && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
+        if (wide && (sideK > 0.01f || landStage) && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
 
@@ -2060,7 +2060,8 @@ final class NowPlaying extends FrameLayout {
             int iw = Math.min(W - Ui.dp(32), Ui.dp(760)), ih = Math.max(1, H - Ui.statusInset - Ui.dp(8));
             if (infoPane()) {
                 // (the right pane of the split: beside the left column, down to the strip)
-                iw = Math.max(1, W - Math.round(stageHalf) - Ui.dp(16));
+                // (in the content's own width: beside the split's list the player is only part of the window)
+                iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - Ui.dp(16));
                 ih = Math.max(1, Math.round(wideStrip3.top - Ui.dpf(8)) - Ui.statusInset - Ui.dp(8));
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
@@ -2078,7 +2079,7 @@ final class NowPlaying extends FrameLayout {
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
         if (wideInfo != null) {
             int iw = wideInfo.getMeasuredWidth(), it = Ui.statusInset + Ui.dp(8);
-            int il = infoPane() ? Math.round(stageHalf) + Ui.dp(8) : (W - iw) / 2;
+            int il = infoPane() ? infoPaneLeft() : (W - iw) / 2;
             wideInfo.layout(il, it, il + iw, it + wideInfo.getMeasuredHeight());
             placeWideInfo();
         }
@@ -2240,7 +2241,7 @@ final class NowPlaying extends FrameLayout {
     private float cardPadT2 = 18f;
 
     private void setPaneK(boolean open) {
-        sideK = !WIDE_INLINE && (open || landStage) ? 1f : 0f;
+        sideK = !WIDE_INLINE && open ? 1f : 0f;
         inlineK = WIDE_INLINE && open ? 1f : 0f;
     }
     private ValueAnimator sideAnim;
@@ -2305,7 +2306,7 @@ final class NowPlaying extends FrameLayout {
         twoCol = ScreenClass.twoColumnPlayer(W, H);
         boolean wasLand = landStage;
         landStage = !WIDE_INLINE && twoCol && W > H;
-        if (wasLand != landStage && (sideAnim == null || !sideAnim.isRunning())) sideK = !WIDE_INLINE && (panel != 0 || landStage) ? 1f : 0f;
+        if (wasLand != landStage) post(this::updateReflection);
         col2X = W / 2f;
         if (twoCol) {
             // (U1 7.1: the right half's column, centred top to bottom above the lyrics · queue row)
@@ -2324,10 +2325,8 @@ final class NowPlaying extends FrameLayout {
             float coverCy = (top + bottomY) / 2f;
             // (user 2026-12-01, "가사 미리보기 나오면 센터가 안맞음": with the preview, the lines and the card together are
             // centred on the cover's middle)
-            // (user 2026-12-01, the unfolded screen turned on its side: "돌렸을때 정렬 이상": the card floated in the
-            // middle of the right half, its edges matching nothing on the left; now it stands on the cover's bottom edge,
-            // the lyric lines above it, so the two halves share a baseline)
-            float cardTop = coverCy + cover2 / 2f - cardH2;
+            float above = nowLine != null && nowLine.hasLines ? lineH + Ui.dpf(10) : 0f;
+            float cardTop = coverCy - cardH2 / 2f + above / 2f;
             cardTop = Math.max(cardTop, top + Ui.dpf(24) + lineH + Ui.dpf(10));
             cardTop = Math.min(cardTop, row2Y - Ui.dpf(40) - cardH2);
             cardPadT2 = 18f;
@@ -2488,11 +2487,9 @@ final class NowPlaying extends FrameLayout {
         vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
         // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
         panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY - Ui.dpf(72));
-        if (landStage) {
-            // (on its side with no pane: the live lyric lines in the middle of the right half)
-            float lh = Ui.sp(22) * 1.3f * 3f, cyL = (top + wideStrip3.top) / 2f;
-            nowLineRect.set(half + Ui.dpf(32), cyL - lh / 2f, W - Ui.dpf(32), cyL + lh / 2f);
-        }
+        // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
+        // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
+        if (landStage) art2.set(art3);
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
@@ -4245,7 +4242,7 @@ final class NowPlaying extends FrameLayout {
         tmp.set(Ui.lerp(artBig.left, artSmall.left, mode), Ui.lerp(artBig.top, artSmall.top, mode),
                 Ui.lerp(artBig.right, artSmall.right, mode), Ui.lerp(artBig.bottom, artSmall.bottom, mode));
         float ps = Ui.lerp(artScale.value, 1f, mode);
-        if (wide) ps = Ui.lerp(ps, 1f, Math.max(sideK, inlineK));   // full-bleed beside lyrics / queue: no "paused" shrink
+        if (wide) ps = Ui.lerp(ps, 1f, landStage ? 1f : Math.max(sideK, inlineK));   // full-bleed beside lyrics / queue: no "paused" shrink
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
         RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
@@ -4277,7 +4274,7 @@ final class NowPlaying extends FrameLayout {
         lastW = W;
         lastH = H;
         float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
-        if (wide) artRadius *= 1f - sideK;
+        if (wide) artRadius *= landStage ? 0f : 1f - sideK;
         // (v4: a square cover with crisp edges between its mirrors)
         if (wideCover()) artRadius = 0f;
         // full-bleed phone cover: square corners at the edges (also when paused); rounded only as the panel thumbnail
@@ -4462,7 +4459,7 @@ final class NowPlaying extends FrameLayout {
         return true;
     }
     private void drawBackground(Canvas c, float alpha) {
-        if (stageAtRest()) { drawStage(c, alpha); return; }
+        if (stageAtRest() || (wide && landStage)) { drawStage(c, alpha); return; }
         drawMovingBackground(c, alpha);
         // stage 2 → 3: the stage colour comes in over the moving background as the cover slides to the left
         if (wide && sideK > 0.001f) drawStage(c, alpha * sideK);
@@ -4641,7 +4638,7 @@ final class NowPlaying extends FrameLayout {
         if (art.width() <= 1) return;
         float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
         // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
-        float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
+        float bleed = wide ? (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
         float edge = fullBleed ? Ui.clamp((mode - 0.5f) * 2f, 0f, 1f) : 1f;
         if (bgMix > 0.01f && mode < 0.99f && bleed < 0.99f && edge > 0.01f && !wideCover()) {
@@ -5672,7 +5669,7 @@ final class NowPlaying extends FrameLayout {
         if (p != 0) updatePanelVisibility();
         if (wide) {
             mode = 0f;
-            boolean slide = (old == 0) != (p == 0) && !landStage;
+            boolean slide = (old == 0) != (p == 0);
             if (slide && isOpen() && openP > 0.95f) {
                 // the centred cover + controls glide to the left as the pane comes in (and back to the centre)
                 float to = p == 0 ? 0f : 1f;
@@ -6800,13 +6797,17 @@ final class NowPlaying extends FrameLayout {
     private android.animation.ValueAnimator wideInfoAnim;
 
     /** Stage 2 of the full-window player (no lyrics or queue beside the cover): a swipe up raises the song info. */
-    private boolean wideInfoAllowed() { return wide && panel == 0 && (sideK < 0.01f || landStage) && inlineK < 0.01f && openP > 0.95f && !seek.scrubbing; }
+    private boolean wideInfoAllowed() { return wide && panel == 0 && sideK < 0.01f && inlineK < 0.01f && openP > 0.95f && !seek.scrubbing; }
 
     /**
      * User 2026-12-01 evening ("곡 정보는 스플릿뷰로 보게 전체화면 말고"): the song info opens as the right pane of the split
      * (cover and card on the left), like lyrics and the queue, instead of scrolling the player away.
      */
     static final boolean WIDE_INFO_PANE = true;
+    /** How far up a swipe must go before it opens the song info pane. */
+    static final float INFO_SWIPE_DP = 72f;
+    /** The song info pane's left edge in the player: the content's left (the split's list beside it) plus its half. */
+    private int infoPaneLeft() { return (getWidth() - content.getMeasuredWidth()) + Math.round(stageHalf) + Ui.dp(8); }
     private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
@@ -6831,8 +6832,8 @@ final class NowPlaying extends FrameLayout {
         if (wideInfo != null && infoPane()) {
             // the right pane: beside the left column, from under the status bar down to the strip
             content.setTranslationY(0f);
-            int want = Math.max(1, getWidth() - Math.round(stageHalf) - Ui.dp(16));
-            if (wideInfo.getWidth() != want || wideInfo.getLeft() != Math.round(stageHalf) + Ui.dp(8)) requestLayout();
+            int want = Math.max(1, content.getWidth() - Math.round(stageHalf) - Ui.dp(16));
+            if (wideInfo.getWidth() != want || wideInfo.getLeft() != infoPaneLeft()) requestLayout();
             wideInfo.animate().cancel();
             wideInfo.setTranslationY(0f);
             wideInfo.setTranslationX(Ui.dpf(56) * (1f - Ui.clamp(sideK, 0f, 1f)));
@@ -6937,12 +6938,15 @@ final class NowPlaying extends FrameLayout {
                     }
                     return false;
                 }
-                if (WIDE_INFO_PANE && wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
+                // (user 2026-12-01, "곡 정보 스크롤 반응 너무 민감함": a clear swipe up, not a nudge: 72dp, mostly upward;
+                // the finger is held until then, nothing else starts)
+                if (WIDE_INFO_PANE && wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 2f) {
+                    if (-dy < Ui.dpf(INFO_SWIPE_DP)) return false;
                     showWideInfo(true);
                     infoSwallow = true;
                     return true;
                 }
-                if (wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
+                if (!WIDE_INFO_PANE && wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
                     // (the player scrolls up under the finger, the song info following it)
                     wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY();
                     if (wideInfoAnim != null) wideInfoAnim.cancel();
@@ -6995,12 +6999,14 @@ final class NowPlaying extends FrameLayout {
                 // (a touch on the bare stage comes here without the intercept: a swipe up raises the song info too)
                 if (!paging && !dragging && !sheetDragging && wideInfoAllowed()) {
                     float dy = e.getY() - downY, dx = e.getX() - downX;
-                    if (WIDE_INFO_PANE && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
+                    if (WIDE_INFO_PANE && dy < -Ui.dpf(INFO_SWIPE_DP) && -dy > Math.abs(dx) * 2f) {
                         showWideInfo(true);
                         infoSwallow = true;
                         return true;
                     }
-                    if (dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
+                    // (the old way, the player scrolling away under the song info: only with the pane off; it was what
+                    // still ran on a short swipe and drew the song info over the whole player, user 2026-12-01 "버그")
+                    if (!WIDE_INFO_PANE && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
                         wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY();
                         if (wideInfoAnim != null) wideInfoAnim.cancel();
                         wideInfo().bind(Player.track, false);
@@ -7753,7 +7759,7 @@ final class NowPlaying extends FrameLayout {
             }
             boolean show = hasContent() && Settings.pref(getContext(), "lyrics", true)
                     && (fullBleed ? sheetK > 0.001f || (panel != 2 && (mode < 0.5f || (lineEntry && mode < 0.95f)))
-                    : wide && (landStage ? panel == 0 : lineEntry ? sideK < 0.95f : mode < 0.5f && sideK < 0.5f));
+                    : wide && (lineEntry ? sideK < 0.95f : mode < 0.5f && sideK < 0.5f));
             int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
         }
