@@ -173,6 +173,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             private boolean preDraw() {
                 if (FrameStats.enabled) FrameStats.mark(sceneTag());
+                noteFrameForRate(android.os.SystemClock.uptimeMillis());
                 updateScrollChrome(currentPage());
                 // heat fix: glass re-samples the page only on frames where the page actually changed
                 // (or while chrome is animating), instead of every frame anything on screen moves
@@ -505,6 +506,49 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     private boolean searching;
+
+    // ------------------------------------------------------------------ refresh rate while animating
+    /**
+     * User 2026-12-01 ("애니메이션들 120프레임 기준 맞아?"): the animations step by real frame time, so they follow the
+     * display, but the phone's adaptive refresh ran the app at 30-60 Hz much of the time (frame report 7: frame deadlines
+     * 16-33 ms). While frames come one after another (an animation, a drag, a scroll) the screen's views ask for the
+     * high frame-rate category (Android 15+); once they stop for {@link #RATE_IDLE_MS} they ask for nothing again, so a
+     * still screen and the player's slow background drift (one frame in 66 ms) still let the display slow down.
+     */
+    static final long RATE_GAP_MS = 45L, RATE_IDLE_MS = 400L;
+    private long rateLastFrameMs, rateBusyMs;
+    boolean rateFast;
+    private final Runnable rateIdle = new Runnable() {
+        @Override public void run() {
+            long idleMs = android.os.SystemClock.uptimeMillis() - rateBusyMs;
+            if (idleMs >= RATE_IDLE_MS) setFastRate(false);
+            else root.postDelayed(this, RATE_IDLE_MS - idleMs);
+        }
+    };
+
+    /** Each frame ({@code now}: uptime ms): two frames less than {@link #RATE_GAP_MS} apart mean something is moving. */
+    void noteFrameForRate(long now) {
+        if (rateLastFrameMs != 0 && now - rateLastFrameMs < RATE_GAP_MS) {
+            rateBusyMs = now;
+            if (!rateFast) setFastRate(true);
+        }
+        rateLastFrameMs = now;
+    }
+
+    private void setFastRate(boolean on) {
+        if (on) rateBusyMs = Math.max(rateBusyMs, android.os.SystemClock.uptimeMillis());
+        rateFast = on;
+        // (a vote on the views that draw, not a window setting: changing the window's attributes lays the window out
+        // and hands out its insets again, which is the very hitch this is meant to avoid)
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            float want = on ? View.REQUESTED_FRAME_RATE_CATEGORY_HIGH : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT;
+            root.setRequestedFrameRate(want);
+            for (int i = 0; i < root.getChildCount(); i++) root.getChildAt(i).setRequestedFrameRate(want);
+            if (pageHost != null) for (int i = 0; i < pageHost.getChildCount(); i++) pageHost.getChildAt(i).setRequestedFrameRate(want);
+        }
+        root.removeCallbacks(rateIdle);
+        if (on) root.postDelayed(rateIdle, RATE_IDLE_MS);
+    }
 
     /**
      * Jank thread 2026-12-01 (frame report 6: 432 janky frames with no heavy section, RenderThread-bound): what is on

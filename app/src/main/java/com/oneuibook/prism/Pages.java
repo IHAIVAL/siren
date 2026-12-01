@@ -505,11 +505,25 @@ final class Pages {
             onPullRefresh = () -> {
                 if (main.isLocalSource()) LocalMusic.load(main, this::rebuild);
                 else {
-                    Spotify.invalidateUserCache();
+                    // (while Spotify asks the app to wait, a pull keeps what home shows: a reload would only fail)
+                    if (!Spotify.isRateLimited()) {
+                        Spotify.invalidateUserCache();
+                        shown.clear();
+                    }
                     rebuild();
                 }
             };
         }
+
+        /**
+         * What each part of the page showed (by a key per part), so a rebuild for a new width draws it again at once: the
+         * side panel's squeeze then rebuilds home at its start and the recent tiles glide to their new cells, two by two
+         * (user 2026-12-01 "최근 재생 드로워 바뀌는 애니메이션 뭔데. 이거 두개씩 묶어 바뀌기로 했잖아"; the split motion
+         * approved in the foldable demo). A pull to refresh starts over.
+         */
+        private final java.util.Map<String, List<Widgets.Item>> shown = new java.util.HashMap<>();
+
+        @Override boolean rebuildsInstantly() { return shown.containsKey("recent") && !main.isLocalSource() && Spotify.loggedIn(); }
 
         /**
          * A home shelf of covers (user 2026-12-01: home redesigned after Spotify's home, built with every row the API can
@@ -638,9 +652,16 @@ final class Pages {
                     s.head = numbered(m, s.number, s.title);
                     s.slot.addView(s.head);
                     s.rail = Widgets.rail(s.slot, 8);
+                    shelves.add(s);
+                    List<Widgets.Item> was = shown.get("shelf:" + s.title);
+                    if (was != null) {
+                        s.started = true;
+                        s.loadedTitle = shownTitles.get(s.title);
+                        fillShelf(s, was, false);
+                        continue;
+                    }
                     int sz = Ui.dp(Widgets.squareDp());
                     for (int i = 0; i < 6; i++) Widgets.addToRail(s.rail, Widgets.coverCard(m, null, sz, null), sz, false);
-                    shelves.add(s);
                     continue;
                 }
                 String key = custom ? order[oi] : (String) spec;
@@ -725,12 +746,16 @@ final class Pages {
                 final List<Widgets.Item> l = got == null ? new ArrayList<>() : got;
                 Spotify.MAIN.post(() -> {
                     if (my != req) return;
-                    fillShelf(s, l);
+                    if (!l.isEmpty()) shown.put("shelf:" + s.title, l);
+                    if (s.loadedTitle != null) shownTitles.put(s.title, s.loadedTitle);
+                    fillShelf(s, l, true);
                 });
             });
         }
 
-        private void fillShelf(HomeShelf s, List<Widgets.Item> l) {
+        private final java.util.Map<String, String> shownTitles = new java.util.HashMap<>();
+
+        private void fillShelf(HomeShelf s, List<Widgets.Item> l, boolean animate) {
             MainActivity m = main;
             s.rail.removeAllViews();
             if (l.isEmpty()) { s.slot.setVisibility(GONE); return; }
@@ -741,7 +766,7 @@ final class Pages {
                 View card = Widgets.coverCard(m, it, sz, s.tracks ? v -> m.playList(l, idx, null) : v -> m.openItem(it));
                 if (s.tracks) card.setOnLongClickListener(v -> { m.trackMenu(it, v); return true; });
                 return card;
-            }, sz, true);
+            }, sz, animate);
         }
 
         /**
@@ -759,6 +784,13 @@ final class Pages {
             grid.setOrientation(LinearLayout.VERTICAL);
             grid.setPadding(Ui.dp(Widgets.PAGE_MARGIN_DP), 0, Ui.dp(Widgets.PAGE_MARGIN_DP), 0);
             s1.addView(grid, Widgets.MW);
+            recentGrid = grid;
+            List<Widgets.Item> was = shown.get("recent");
+            if (was != null) {
+                // (drawn again at once from what it showed; the places played since come with the next player change)
+                fillRecentGrid(grid, was);
+                return n;
+            }
             View sp = Widgets.spinner(m, 120);
             grid.addView(sp);
             Spotify.get("/me/player/recently-played?limit=50", new Spotify.Cb() {
@@ -775,6 +807,7 @@ final class Pages {
                             if (my != req) return;
                             grid.removeView(sp);
                             if (tiles.isEmpty()) { grid.setVisibility(GONE); return; }
+                            shown.put("recent", tiles);
                             fillRecentGrid(grid, tiles);
                         });
                     });
@@ -797,8 +830,8 @@ final class Pages {
 
         private void reloadRecentGrid() {
             final LinearLayout grid = recentGrid;
-            final JSONArray a = recentPlays;
-            if (grid == null || a == null || !grid.isAttachedToWindow()) return;
+            final JSONArray a = recentPlays != null ? recentPlays : new JSONArray();
+            if (grid == null || !grid.isAttachedToWindow()) return;
             final int my = req;
             Spotify.IO.execute(() -> {
                 List<Widgets.Item> tiles = recentContexts(a, 8);
@@ -807,6 +840,7 @@ final class Pages {
                     grid.removeAllViews();
                     grid.setVisibility(VISIBLE);
                     ((View) grid.getParent()).setVisibility(VISIBLE);
+                    shown.put("recent", tiles);
                     fillRecentGrid(grid, tiles);
                 });
             });
@@ -864,6 +898,21 @@ final class Pages {
          * play (looked up for its name and picture), the liked songs, or the song's album when the play has no place
          * (or the place can't be read, as Spotify's own playlists for apps in development mode). Runs on {@link Spotify#IO}.
          */
+        /**
+         * Places the API refused to read (403/404: Spotify's own playlists for apps in development mode), asked once per
+         * run, not again on every redraw of the grid (2026-12-01 rate limit: each new place redrew it and asked again).
+         * While Spotify asks the app to wait, {@link Spotify#callCached} answers from what it fetched before.
+         */
+        static final java.util.Set<String> UNREADABLE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+        private static JSONObject lookUp(String path) {
+            if (UNREADABLE.contains(path)) return null;
+            try { return Spotify.callCached(path); }
+            catch (Spotify.ApiError ae) { if (ae.code == 403 || ae.code == 404) UNREADABLE.add(path); }
+            catch (Exception ignored) { }
+            return null;
+        }
+
         private List<Widgets.Item> recentContexts(JSONArray a, int max) {
             MainActivity m = main;
             List<Widgets.Item> out = new ArrayList<>();
@@ -885,12 +934,10 @@ final class Pages {
                 } else {
                     String[] parts = uri.split(":");
                     String type = parts.length >= 3 ? parts[1] : "", id = parts.length >= 3 ? parts[2] : "";
-                    try {
-                        JSONObject o = Spotify.callCached("playlist".equals(type)
-                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
-                                : "/" + type + "s/" + id);
-                        if (o != null) x = Widgets.Item.of(o);
-                    } catch (Exception ignored) { }
+                    JSONObject o = lookUp("playlist".equals(type)
+                            ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                            : "/" + type + "s/" + id);
+                    if (o != null) x = Widgets.Item.of(o);
                     if (x == null || x.title == null || x.title.isEmpty()) {
                         // (a place the API won't read, as Spotify's own playlists for apps in development mode: the name
                         // and picture seen while it played)
@@ -926,12 +973,10 @@ final class Pages {
                 } else if (("playlist".equals(type) || "artist".equals(type)) && uri.split(":").length >= 3) {
                     if (seen.contains(uri)) continue;
                     String id = uri.substring(uri.lastIndexOf(':') + 1);
-                    try {
-                        JSONObject o = Spotify.callCached("playlist".equals(type)
-                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
-                                : "/artists/" + id);
-                        if (o != null) x = Widgets.Item.of(o);
-                    } catch (Exception ignored) { }
+                    JSONObject o = lookUp("playlist".equals(type)
+                            ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                            : "/artists/" + id);
+                    if (o != null) x = Widgets.Item.of(o);
                     if (x != null) seen.add(uri);
                 }
                 if (x == null) {
@@ -968,7 +1013,10 @@ final class Pages {
                 Widgets.Item it = tiles.get(i);
                 LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, h, 1f);
                 if (i % cols != 0) tl.leftMargin = gap;
-                row.addView(recentTile(m, it, h, v -> m.openItem(it)), tl);
+                View tile = recentTile(m, it, h, v -> m.openItem(it));
+                // (found again after a rebuild for a new width, so it glides to its new cell: Page.tiles)
+                Page.TILES.put(tile, "recent:" + (it.uri != null && !it.uri.isEmpty() ? it.uri : it.type + ":" + it.id));
+                row.addView(tile, tl);
             }
             // (a short last row keeps its tiles the width of the others)
             int rest = tiles.size() % cols;
@@ -1020,6 +1068,11 @@ final class Pages {
             MainActivity m = main;
             final int my = req;
             s3.addView(numbered(m, ++n, m.getString(R.string.home_heard)));
+            List<Widgets.Item> was = shown.get("heard");
+            if (was != null) {
+                Widgets.trackColumns(s3, was, i -> m.playList(was, i, null));
+                return n;
+            }
             Spotify.IO.execute(() -> {
                 List<Widgets.Item> l = new ArrayList<>();
                 java.util.Set<String> ids = new java.util.HashSet<>();
@@ -1035,6 +1088,7 @@ final class Pages {
                 Spotify.MAIN.post(() -> {
                     if (my != req) return;
                     if (l.isEmpty()) { s3.setVisibility(GONE); return; }
+                    shown.put("heard", l);
                     Widgets.trackColumns(s3, l, i -> m.playList(l, i, null));
                 });
             });
@@ -1072,21 +1126,29 @@ final class Pages {
         private void loadRail(LinearLayout slot, int n, int titleRes, String path, String key) {
             MainActivity m = main;
             slot.addView(numbered(m, n, m.getString(titleRes)));
+            List<Widgets.Item> was = shown.get(path);
+            if (was != null) { fillRail(slot, was, false); return; }
             Spotify.get(path, new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
                     List<Widgets.Item> l = items(o.optJSONArray(key));
                     if (l.isEmpty()) { slot.setVisibility(GONE); return; }
-                    LinearLayout row = Widgets.rail(slot, 8);
-                    int sz = Ui.dp(Widgets.squareDp());
-                    // (jank thread 2026-12-01, frame report: 50 cards built at once held the main thread 44-61 ms while the
-                    // home page filled; the ones on screen come at once, the rest a few per frame after them)
-                    Widgets.addCardsGradually(row, l.size(), i -> {
-                        Widgets.Item x = l.get(i);
-                        return Widgets.coverCard(m, x, sz, v -> m.openItem(x));
-                    }, sz, true);
+                    shown.put(path, l);
+                    fillRail(slot, l, true);
                 }
                 @Override public void err(int c, String e) { slot.setVisibility(GONE); }
             });
+        }
+
+        private void fillRail(LinearLayout slot, List<Widgets.Item> l, boolean animate) {
+            MainActivity m = main;
+            LinearLayout row = Widgets.rail(slot, 8);
+            int sz = Ui.dp(Widgets.squareDp());
+            // (jank thread 2026-12-01, frame report: 50 cards built at once held the main thread 44-61 ms while the
+            // home page filled; the ones on screen come at once, the rest a few per frame after them)
+            Widgets.addCardsGradually(row, l.size(), i -> {
+                Widgets.Item x = l.get(i);
+                return Widgets.coverCard(m, x, sz, v -> m.openItem(x));
+            }, sz, animate);
         }
     }
 

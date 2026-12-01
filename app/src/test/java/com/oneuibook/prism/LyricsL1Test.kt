@@ -286,6 +286,27 @@ class LyricsL1Test {
         } finally { allProviders() }
     }
 
+    @Test fun anotherSongByTheSameArtistIsNotTaken() {
+        // user 2026-12-01: a local file of Vaundy's "逆光" (a live recording) showed another Vaundy song's lyrics
+        assertTrue("same artist, another title, close length", Lyrics.unrelated("Vaundy", "逆光", "忘れられない世界で", "Vaundy", true))
+        assertFalse(Lyrics.unrelated("Vaundy", "逆光", "逆光", "Vaundy", false))
+        assertFalse(Lyrics.unrelated("Vaundy", "逆光", "逆光 (Live)", "Vaundy", false))
+        assertFalse("romanized title, close length", Lyrics.unrelated("Vaundy", "Fukakoryoku", "不可抗力", "Vaundy", true))
+        assertTrue("romanized title, length unknown or far", Lyrics.unrelated("Vaundy", "Fukakoryoku", "不可抗力", "Vaundy", false))
+        assertFalse("a cover: exact title, close length", Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song", "Other Band", true))
+        assertTrue(Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song", "Other Band", false))
+        assertTrue(Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song Extended", "Other Band", true))
+        assertFalse("artist in another script", Lyrics.unrelated("IU", "Blueming", "Blueming", "아이유", false))
+        assertFalse("artist unknown", Lyrics.unrelated("Some Band", "Made Up Song", "Made Up Song", "", false))
+        assertTrue(Lyrics.unrelated("Some Band", "Made Up Song", "Other Song", "Other Band", true))
+
+        onlyProvider(Lyrics.SRC_LRCLIB)
+        try {
+            serve("lrclib.net/api/search" to "[" + lrclibItem("Another Made Up Tune", "Some Band", 246, true) + "]")
+            assertNull("no lyrics rather than another song's", fetch(track("l1-wrong", "Made Up Song", "Some Band", 246_000)))
+        } finally { allProviders() }
+    }
+
     @Test fun looseLookupSkipsWhatItMustNotTake() {
         onlyProvider(Lyrics.SRC_LRCLIB)
         try {
@@ -843,5 +864,36 @@ class LyricsL1Test {
             LyricsTransMemory.dirForTest = null
             dir.deleteRecursively()
         }
+    }
+
+    /**
+     * User 2026-12-01 (Namuwiki's own lines over the app's): a Japanese song on Namuwiki is written in threes, the
+     * original, how it sounds in Hangul, the Korean translation. Both Korean lines are kept: the translation as the
+     * line's translation and the first one as its pronunciation, which then wins over the app's own.
+     */
+    @Test fun namuwikiThreeLineBlocksKeepPronunciationAndTranslation() {
+        val lines = listOf(
+            "ねぇ今日はどうかな", "네- 쿄-와 도-카나", "있잖아, 오늘은 어떨까",
+            "そう少しだけ眠い", "소- 스코시다케 네무이", "그래, 조금 졸려",
+            "空はまだ青いまま", "소라와 마다 아오이 마마", "하늘은 아직 파란 채",
+            "えっ？", "엣?", "어?",
+            "歩いていこう", "아루이테 이코-", "걸어가자")
+        assertTrue("a translated layout", Lyrics.isTranslationLayout(lines))
+        val m = Lyrics::class.java.getDeclaredMethod("extractPairsFromSequentialLines", List::class.java, List::class.java)
+        m.isAccessible = true
+        val pairs = ArrayList<Array<String>>()
+        m.invoke(null, lines, pairs)
+        assertEquals(5, pairs.size)
+        assertEquals("있잖아, 오늘은 어떨까", pairs[0][1])
+        assertEquals("네- 쿄-와 도-카나", pairs[0][2])
+        val r = Lyrics.Result()
+        r.synced = true
+        r.lines.add(Lyrics.Line(1000, "ねぇ今日はどうかな"))
+        r.lines.add(Lyrics.Line(4000, "そう少しだけ眠い"))
+        r.lines[0].pron = "네에쿄우와도우카나"   // the app's own, made before
+        assertEquals(2, Lyrics.applyNamuwikiPairs(r, pairs))
+        assertEquals("있잖아, 오늘은 어떨까", r.lines[0].trans)
+        assertEquals("Namuwiki's pronunciation wins", "네- 쿄-와 도-카나", r.lines[0].pron)
+        assertEquals("소- 스코시다케 네무이", r.lines[1].pron)
     }
 }

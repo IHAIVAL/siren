@@ -110,6 +110,8 @@ public final class Lyrics {
      * so toggling lyrics settings back and forth could leave songs stuck on "no lyrics" or wrong lyrics.
      */
     private static volatile int generation;
+    /** Songs whose engine translation already asked Namuwiki again in this run (see resolve). */
+    private static final java.util.Set<String> NAMU_RETRIED = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     /** Called on the main thread after a cache clear, so an open lyrics panel reloads with the new settings. */
     static Runnable onCleared;
 
@@ -117,7 +119,7 @@ public final class Lyrics {
         synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); generation++; }
         Context ctx = c != null ? c : Img.appContext;
         if (ctx != null) {
-            for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8"}) {
+            for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8", "lyrics_v9"}) {
                 File d = new File(ctx.getCacheDir(), dirName);
                 File[] fs = d.listFiles();
                 if (fs != null) for (File f : fs) f.delete();
@@ -353,10 +355,36 @@ public final class Lyrics {
             if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             dirty = r != null;
         }
+        // (user 2026-12-01, "가사번역 꼬라지. 나무위키 가져온거 맞나?"): a machine translation kept in the disk cache never
+        // stood aside for the site's own translation, because the providers are only asked when nothing is cached. Lyrics
+        // whose translation came from an engine ask Namuwiki again (once per song in a run of the app); when it has
+        // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
+        if (r != null && !r.pinned && wantKoSub && useNamu && (r.source == null || !r.source.contains("Namuwiki"))
+                && needsKoreanTranslation(r) && NAMU_RETRIED.add(t.id)) {
+            NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+            if (nm != null && nm.pairs.size() >= 3) {
+                String[] before = new String[r.lines.size()], beforeP = new String[r.lines.size()];
+                for (int i = 0; i < before.length; i++) {
+                    before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null;
+                    beforeP[i] = r.lines.get(i).pron; r.lines.get(i).pron = null;
+                }
+                String eng = r.transEngine, src = r.source;
+                r.transEngine = null;
+                Result merged = resolveWithNamuPriority(nm, r, true);
+                if (merged == r && hasTranslations(r)) {
+                    dirty = true;
+                } else {
+                    for (int i = 0; i < before.length; i++) { r.lines.get(i).trans = before[i]; r.lines.get(i).pron = beforeP[i]; }
+                    r.transEngine = eng;
+                    r.source = src;
+                }
+            }
+        }
         // L1 (user 2026-12-01, "가사 발음"): a Hangul pronunciation line for Japanese lyrics; NetEase's romaji lines when the
         // lyrics came from elsewhere (one search and one request, once: the lines are kept in the disk cache)
-        if (r != null && LyricsPron.wanted(ctx) && LyricsPron.isJapanese(r) && !hasPron(r)) {
-            Result roma = r.synced && (r.source == null || !r.source.startsWith("NetEase")) ? netEaseRomaji(t) : null;
+        if (r != null && LyricsPron.wanted(ctx) && LyricsPron.isJapanese(r)) {
+            // (the site's pronunciation stays; the app's fills only the lines without one)
+            Result roma = !hasPron(r) && r.synced && (r.source == null || !r.source.startsWith("NetEase")) ? netEaseRomaji(t) : null;
             if (LyricsPron.fill(r, roma)) dirty = true;
         }
         if (r != null && !wantKoSub && r.transEngine == null) {
@@ -378,12 +406,17 @@ public final class Lyrics {
     }
 
     /**
-     * L1-F4: what the lyrics screens show. Synced lyrics of another version whose length differs are shown without
-     * timing (no following, no fill) until the user has adjusted their sync, under a note saying where they are from.
+     * What the lyrics screens show. Synced lyrics of another version whose length differs (L1-F4) are shown with borrowed
+     * timing (user 2026-12-01, "시작부만 맞추면 엥간한건 맞고든"): their first sung line moved to where this recording's
+     * singing starts, guessed or marked by the user, under a note that the timing is approximate; see {@link LyricsBorrow}.
+     * Until then (L1-F4) they were shown without timing until the user adjusted their sync.
      */
     static Result forDisplay(Context c, String trackId, Result r) {
-        if (c == null || r == null || !r.synced || !r.loose || LyricsSync.isAdjusted(c, trackId, r)) return r;
-        return withoutTiming(trackId, r, c.getString(R.string.lyr_other_version));
+        if (c == null || r == null || !r.synced || !r.loose || LyricsSync.hasCurve(c, trackId, r)) return r;
+        Player.Track t = Player.track;
+        boolean same = t != null && trackId != null && trackId.equals(t.id);
+        return LyricsBorrow.forTrack(c, trackId, same ? t.name : null, same ? t.duration : 0L, r,
+                c.getString(R.string.lyr_other_version_timed));
     }
 
     /** A copy of {@code r} shown without timing, {@code note} as its first line ({@code r} itself when it can't be copied). */
@@ -583,11 +616,53 @@ public final class Lyrics {
         return sb.toString();
     }
 
-    /** A hit that names neither the song nor its artist: not this song. */
-    static boolean unrelated(String artist, String clean, String candTitle, String candArtists) {
-        if (sameTitle(clean, candTitle)) return false;
-        for (String one : candArtists.split("[,&/、]| feat\\.? | ft\\.? ")) if (sameArtist(artist, one.trim())) return false;
-        return true;
+    /**
+     * Not this song. User 2026-12-01 (a local file of Vaundy's "逆光" showed another Vaundy song's lyrics): a hit by the
+     * same artist whose title is different was taken when its length was close, which a live recording's length can
+     * be by chance. A title and an artist only count as different when they are written in the same script (a
+     * romanized Spotify title and the provider's Japanese title can't be compared). So:
+     * <ul>
+     * <li>same title and same artist: this song;</li>
+     * <li>same title, the artist unknown or in another script: this song (as before);</li>
+     * <li>same title, another artist in the same script: only the exact title with {@code lengthsClose} (a cover
+     *     sings the same words);</li>
+     * <li>same artist, the title in another script: only with {@code lengthsClose};</li>
+     * <li>same artist, another title in the same script, or neither: not this song.</li>
+     * </ul>
+     * {@code lengthsClose}: both lengths known and within the provider's limit. No lyrics beat another song's.
+     */
+    static boolean unrelated(String artist, String clean, String candTitle, String candArtists, boolean lengthsClose) {
+        String ca = candArtists == null ? "" : candArtists;
+        boolean artistOk = false;
+        for (String one : ca.split("[,&/、]| feat\\.? | ft\\.? ")) if (sameArtist(artist, one.trim())) { artistOk = true; break; }
+        if (sameTitle(clean, candTitle)) {
+            if (artistOk || norm(ca).isEmpty() || !sameScript(artist, ca)) return false;
+            return !(lengthsClose && norm(clean).equals(norm(cleanTitle(candTitle))));
+        }
+        if (!artistOk) return true;
+        return !(lengthsClose && !sameScript(clean, cleanTitle(candTitle)));
+    }
+
+    /** Writing systems in {@code s}: 1 Latin, 2 Han or kana, 4 Hangul, 8 any other letters. */
+    static int scripts(String s) {
+        int m = 0;
+        if (s == null) return 0;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (!Character.isLetter(cp)) continue;
+            Character.UnicodeScript sc = Character.UnicodeScript.of(cp);
+            if (sc == Character.UnicodeScript.LATIN) m |= 1;
+            else if (sc == Character.UnicodeScript.HAN || sc == Character.UnicodeScript.HIRAGANA || sc == Character.UnicodeScript.KATAKANA) m |= 2;
+            else if (sc == Character.UnicodeScript.HANGUL) m |= 4;
+            else m |= 8;
+        }
+        return m;
+    }
+
+    /** Both written (at least partly) in the same script, so a difference between them means something. */
+    static boolean sameScript(String a, String b) {
+        return (scripts(a) & scripts(b)) != 0;
     }
 
     // ---- Provider 1: LRCLIB ----
@@ -633,8 +708,9 @@ public final class Lyrics {
                 String cTitle = o.optString("trackName", "");
                 String cArtist = o.optString("artistName", "");
                 if (isVersionMismatch(wantTitle, cTitle)) continue;
-                if (unrelated(wantArtist, cleanTitle(wantTitle), cTitle, cArtist)) continue;
-                long d = Math.abs((long) o.optDouble("duration", 0) - dur);
+                long cd = (long) o.optDouble("duration", 0);
+                long d = Math.abs(cd - dur);
+                if (unrelated(wantArtist, cleanTitle(wantTitle), cTitle, cArtist, dur > 0 && cd > 0 && d <= 4)) continue;
                 if (dur > 0 && d > 4) continue;
                 boolean synced = !o.isNull("syncedLyrics") && !o.optString("syncedLyrics", "").isEmpty();
                 boolean plain = !o.isNull("plainLyrics") && !o.optString("plainLyrics", "").isEmpty();
@@ -671,9 +747,9 @@ public final class Lyrics {
             LyricsCandidate item = songs.get(i);
             String cname = item.title;
             if (isVersionMismatch(origTitle, cname)) continue;
-            if (unrelated(artist, clean, cname, item.artist)) continue;
             long d = item.durationMs;
             long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
+            if (unrelated(artist, clean, cname, item.artist, durMs > 0 && d > 0 && diff <= 4500)) continue;
             if (durMs > 0 && d > 0 && diff > 4500) continue;
             long score = diff + i * 150L;
             if (!nTitle.isEmpty() && !norm(cleanTitle(cname)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(cname)))) score += 3000;
@@ -758,9 +834,9 @@ public final class Lyrics {
                 if (item == null) continue;
                 String cname = item.optString("songname", "");
                 if (isVersionMismatch(origTitle, cname)) continue;
-                if (unrelated(artist, clean, cname, names(item.optJSONArray("singer")))) continue;
                 long dMs = item.optLong("interval", 0) * 1000L;
                 long diff = (durMs > 0 && dMs > 0) ? Math.abs(dMs - durMs) : 0;
+                if (unrelated(artist, clean, cname, names(item.optJSONArray("singer")), durMs > 0 && dMs > 0 && diff <= 4500)) continue;
                 if (durMs > 0 && dMs > 0 && diff > 4500) continue;
                 long score = diff + i * 150L;
                 if (!nTitle.isEmpty() && !norm(cleanTitle(cname)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(cname)))) score += 3000;
@@ -814,9 +890,9 @@ public final class Lyrics {
             for (int i = 0; i < cands.length(); i++) {
                 JSONObject c = cands.optJSONObject(i);
                 if (c == null) continue;
-                if (unrelated(artist, title, c.optString("song", ""), c.optString("singer", ""))) continue;
                 long d = c.optLong("duration", 0);
                 long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
+                if (unrelated(artist, title, c.optString("song", ""), c.optString("singer", ""), durMs > 0 && d > 0 && diff <= 4500)) continue;
                 if (durMs > 0 && d > 0 && diff > 4500) continue;
                 if (diff < bestDiff) { bestDiff = diff; best = c; }
             }
@@ -862,10 +938,10 @@ public final class Lyrics {
                 if (o == null) continue;
                 String ct = o.optString("songTitle", o.optString("title", ""));
                 if (isVersionMismatch(origTitle, ct)) continue;
-                if (unrelated(artist, clean, ct, o.optString("artistName", o.optString("artist", "")))) continue;
                 long d = o.optLong("durationSeconds", o.optLong("duration", 0));
                 if (d > 10000) d /= 1000L;
                 long diff = (durSec > 0 && d > 0) ? Math.abs(d - durSec) : 0;
+                if (unrelated(artist, clean, ct, o.optString("artistName", o.optString("artist", "")), durSec > 0 && d > 0 && diff <= 4)) continue;
                 if (durSec > 0 && d > 0 && diff > 4) continue;
                 String sync = o.optString("syncedLyrics", "");
                 String plain = o.optString("plainLyrics", "");
@@ -1078,9 +1154,10 @@ public final class Lyrics {
             if (other != null && other.synced && !other.lines.isEmpty()) {
                 int minNeed = Math.max(2, Math.min(other.lines.size(), nm.pairs.size()) / 4);
                 String[] before = new String[other.lines.size()];
-                for (int i = 0; i < before.length; i++) before[i] = other.lines.get(i).trans;
+                String[] beforeP = new String[other.lines.size()];
+                for (int i = 0; i < before.length; i++) { before[i] = other.lines.get(i).trans; beforeP[i] = other.lines.get(i).pron; }
                 int matched = applyNamuwikiPairs(other, nm.pairs);
-                if (matched < minNeed) for (int i = 0; i < before.length; i++) other.lines.get(i).trans = before[i];   // wrong page: undo
+                if (matched < minNeed) for (int i = 0; i < before.length; i++) { other.lines.get(i).trans = before[i]; other.lines.get(i).pron = beforeP[i]; }   // wrong page: undo
                 if (matched >= minNeed) {
                     other.source = (other.source == null || other.source.isEmpty())
                             ? "Namuwiki" : ("Namuwiki · " + other.source);
@@ -1093,7 +1170,9 @@ public final class Lyrics {
             res.synced = false;
             res.source = "Namuwiki";
             for (String[] pair : nm.pairs) {
-                res.lines.add(new Line(-1, 0, pair[0], wantKoSub ? pair[1] : null, null));
+                Line ln = new Line(-1, 0, pair[0], wantKoSub ? pair[1] : null, null);
+                if (pair.length > 2) ln.pron = pair[2];
+                res.lines.add(ln);
             }
             return res;
         }
@@ -1432,15 +1511,16 @@ public final class Lyrics {
             }
             // Collect 1..2 immediately following Hangul lines (2 lines = phonetic reading + meaning translation)
             int j = i + 1;
-            String bestKo = null;
+            String bestKo = null, pron = null;
             while (j < lines.size() && j <= i + 2) {
                 String cand = lines.get(j);
                 if (cand.length() < 2 || cand.length() > 180 || !hasHangul(cand) || isMetaLine(cand) || isJunkLine(cand)) break;
+                if (bestKo != null) pron = bestKo;   // (two Korean lines: the first is how it sounds, user 2026-12-01)
                 bestKo = cand; // overwrite phonetic line with meaning translation line when 2 Korean lines follow
                 j++;
             }
             if (bestKo != null) {
-                out.add(new String[]{a, bestKo});
+                out.add(pron != null ? new String[]{a, bestKo, pron} : new String[]{a, bestKo});
                 i = j;
             } else {
                 i++;
@@ -1471,6 +1551,8 @@ public final class Lyrics {
             }
             if (bestIdx >= 0 && bestScore >= 0.65f) {
                 l.trans = pairs.get(bestIdx)[1];
+                // (Namuwiki's own pronunciation over the app's, user 2026-12-01)
+                if (pairs.get(bestIdx).length > 2) l.pron = pairs.get(bestIdx)[2];
                 cursor = bestIdx + 1;
                 matched++;
             }
@@ -1594,7 +1676,7 @@ public final class Lyrics {
     // ---- disk cache (v5: Namuwiki top-priority lyrics + native translation tracks) ----
     private static File file(String id) {
         if (Img.appContext == null) return null;
-        File d = new File(Img.appContext.getCacheDir(), "lyrics_v8");
+        File d = new File(Img.appContext.getCacheDir(), "lyrics_v9");
         d.mkdirs();
         return new File(d, fileName(id));
     }
