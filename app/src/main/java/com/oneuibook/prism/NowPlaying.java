@@ -384,7 +384,7 @@ final class NowPlaying extends FrameLayout {
             }
         });
         nowLine = new NowLine(m);
-        nowLine.setOnClickListener(v -> { if (nowLine.hasContent()) setPanel(1); });
+        nowLine.setOnClickListener(v -> { if (nowLine.hasContent()) { setPanel(1); lineEntry = true; applyMode(); } });
         content.addView(nowLine);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
@@ -3220,6 +3220,45 @@ final class NowPlaying extends FrameLayout {
     private boolean chromeFaded;
 
     /** Positions that interpolate between the artwork layout and the panel layout. */
+    /**
+     * User 2026-12-01 ("가사 미리보기에서 가사 전체로 넘어갈때 자연스러운 애니메이션, 펼쳐지는 애니메이션"): opened from the
+     * live lyric line, the lyrics unfold out of it: the line glides up to where the sung line sits in the lyrics and grows
+     * to its size, while the lyrics open up and down from that row (a vertical scale about it) and fade in.
+     */
+    private boolean lineEntry;
+
+    private void unfoldFromLine(float k) {
+        float e = Ui.EMPHASIZED.getInterpolation(Ui.clamp(k, 0f, 1f));
+        // where the sung line rests in the lyrics (window rows of the controls' layer)
+        float lh = lyrics.getHeight() > 0 ? lyrics.getHeight() : panelRect.height();
+        float targetY = panelHost.getTop() + lyrics.getTop() + lh * lyrics.anchor;
+        float lineY = nowLine.getBottom() - nowLine.drawnHeight() / 2f;
+        nowLine.setPivotX(nowLine.getWidth() / 2f);
+        nowLine.setPivotY(nowLine.getHeight() - nowLine.drawnHeight() / 2f);
+        nowLine.setTranslationY((targetY - lineY) * e);
+        float sc = Ui.lerp(1f, lyrics.baseSp / 22f, e);
+        nowLine.setScaleX(sc);
+        nowLine.setScaleY(sc);
+        // (the line hands over to the lyrics' own sung line in the last part of the way)
+        nowLine.setAlpha(1f - Ui.clamp((k - 0.55f) / 0.4f, 0f, 1f));
+        if (nowLine.getVisibility() != VISIBLE && k < 0.95f && nowLine.hasContent()) nowLine.setVisibility(VISIBLE);
+        // the lyrics open about the line's row
+        panelHost.setPivotX(panelHost.getWidth() / 2f);
+        panelHost.setPivotY(Ui.lerp(lineY, targetY, e) - panelHost.getTop());
+        panelHost.setScaleY(Ui.lerp(0.35f, 1f, e));
+        panelHost.setTranslationY(0f);
+        panelHost.setAlpha(Ui.clamp((k - 0.15f) / 0.6f, 0f, 1f));
+        if (k >= 0.999f || k <= 0.001f) resetUnfold();
+    }
+
+    private void resetUnfold() {
+        if (panelHost.getScaleY() != 1f) panelHost.setScaleY(1f);
+        if (!fullBleed || sheetK <= 0.001f) {
+            if (nowLine.getScaleX() != 1f) { nowLine.setScaleX(1f); nowLine.setScaleY(1f); }
+            if (sheetK <= 0.001f && nowLine.getTranslationY() != 0f) nowLine.setTranslationY(0f);
+        }
+    }
+
     private void applyMode() {
         if (wide) {
             applyTitleBoundsWidth(baseTitleW);
@@ -3356,14 +3395,18 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) {
             // cover ↔ lyrics pages: the pane comes in from the right
             panelHost.setTranslationY(0f);
-            panelHost.setTranslationX((1f - k) * content.getWidth() * 0.35f);
+            panelHost.setTranslationX(lineEntry ? 0f : (1f - k) * content.getWidth() * 0.35f);
             // (the live line rises into the compact block from either page)
             nowLine.setAlpha(Ui.lerp(Ui.clamp(1f - 2f * k, 0f, 1f), 1f, sk));
+            if (lineEntry && sk <= 0.001f) unfoldFromLine(k);
+            else if (!lineEntry) resetUnfold();
             nowLine.sync();
         } else {
             // (wide: the line under the cover fades as the cover moves aside for lyrics / queue)
             if (wide) { nowLine.setAlpha(Ui.clamp(1f - 2f * sideK, 0f, 1f)); nowLine.sync(); }
             panelHost.setTranslationY((1f - k) * Ui.dpf(30));
+            if (wide && lineEntry) unfoldFromLine(Ui.clamp(sideK, 0f, 1f));
+            else resetUnfold();
         }
         applyChrome();
         // (after applyChrome: the sheet fades some of the same controls)
@@ -5061,6 +5104,7 @@ final class NowPlaying extends FrameLayout {
     // ---------------------------------------------------------------- panels
     private void setPanel(int p) {
         int old = panel;
+        lineEntry = false;
         // (full-bleed: the queue is the sheet over the page under it)
         if (fullBleed && (p == 2 || old == 2)) { setSheetPanel(p, old); return; }
         panel = p;
@@ -7033,7 +7077,8 @@ final class NowPlaying extends FrameLayout {
          */
         void sync() {
             boolean show = hasContent() && Settings.pref(getContext(), "lyrics", true)
-                    && (fullBleed ? sheetK > 0.001f || (panel != 2 && mode < 0.5f) : wide && mode < 0.5f && sideK < 0.5f);
+                    && (fullBleed ? sheetK > 0.001f || (panel != 2 && (mode < 0.5f || (lineEntry && mode < 0.95f)))
+                    : wide && (lineEntry ? sideK < 0.95f : mode < 0.5f && sideK < 0.5f));
             int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
         }

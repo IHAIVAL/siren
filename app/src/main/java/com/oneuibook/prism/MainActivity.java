@@ -195,7 +195,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         syncHeader();
         setLightStatus(true);
 
-        if (Spotify.loggedIn() && (Spotify.userName == null || Spotify.userId().isEmpty())) Spotify.loadProfile(null);
+        // (user 2026-12-01: the account picture at the top right: the profile is read again once per start, so a picture
+        // added since, or one an older version did not keep, shows)
+        if (Spotify.loggedIn() && !profileRead) { profileRead = true; Spotify.loadProfile(() -> { if (header != null) header.invalidate(); }); }
         // pre-warm OAuth token off-thread right away, and defer WebView creation past the first home frame
         // so Chromium init never stalls the initial cover/track reveal
         if (Spotify.loggedIn()) Spotify.prewarm();
@@ -609,6 +611,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Survives fold / rotation re-creation so the sidebar comes back where the user left it. */
     /** (User 2026-12-01: the tablet opens with the menu beside the pages, 3:7; the bar has no button for it.) */
     private static boolean sidebarWanted = true;
+    /** The Spotify profile was read in this process (name, picture). */
+    private static boolean profileRead;
     private float sideP;
     private android.animation.ValueAnimator sideAnim;
 
@@ -1121,6 +1125,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             GlassMenu.show(this, anchor, e);
         } else if (icon == Icons.PROFILE) {
             List<GlassMenu.Entry> e = new ArrayList<>();
+            // (user 2026-12-01, "하단바 설정버튼 우상단 이미지에 통합": Settings lives here now, not in the tabs)
+            e.add(new GlassMenu.Entry(getString(R.string.tab_settings), Icons.SETTINGS, false, this::openSettingsTab));
             if (Spotify.loggedIn()) {
                 e.add(new GlassMenu.Entry(Widgets.nonEmpty(Spotify.userName, getString(R.string.connected)), Icons.PROFILE, false, () -> push(new Settings.AccountPage(this))));
                 e.add(new GlassMenu.Entry(getString(R.string.logout), Icons.LOGOUT, false, () -> {
@@ -1140,6 +1146,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             if (p instanceof Pages.DetailPage) ((Pages.DetailPage) p).openMenu(anchor);
             else if (p instanceof Pages.UnifiedPlaylistDetailPage) ((Pages.UnifiedPlaylistDetailPage) p).openMenu(anchor);
         }
+    }
+
+    /** Settings (tab 3, without a slot in the tabs): from the profile menu. */
+    void openSettingsTab() {
+        if (searching) onExitSearch();
+        if (tab == 3) { NavStack s = tabs[3]; if (s.stack.size() > 1) s.popToRoot(); return; }
+        dock.select(3, true);
+        switchTab(3);
     }
 
     @Override public void onBack() { onBackPressed(); }

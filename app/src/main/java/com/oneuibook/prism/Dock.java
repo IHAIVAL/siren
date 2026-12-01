@@ -244,7 +244,15 @@ final class Dock extends FrameLayout {
                 || (miniShowAnim != null && miniShowAnim.isRunning()) || (playerAnim != null && playerAnim.isRunning()) || artPop < 1f;
     }
 
-    private int slotCount() { return !tablet ? 5 : 4; }
+    /**
+     * User 2026-12-01 ("하단바 설정버튼 우상단 이미지에 통합"): Settings left the tabs for the profile menu at the top
+     * right; its page is still tab 3. The slots show home, explore, library (and search on the phone).
+     */
+    private int slotCount() { return !tablet ? 4 : 3; }
+    /** The tab a slot shows (4: search). */
+    private static int tabOfSlot(int s) { return s < 3 ? s : 4; }
+    /** The slot that shows tab {@code t} (-1: Settings, which has none). */
+    private static int slotOfTab(int t) { return t < 3 ? t : (t == 4 ? 3 : -1); }
 
     /** The G dock never folds (the A style's phone bar did while scrolling): kept as a no-op for callers and tests. */
     void setCollapsed(boolean c) {}
@@ -483,11 +491,17 @@ final class Dock extends FrameLayout {
     private float axisStart() { return pill.left + lead(); }
     private float axisLen() { return pill.width() - lead(); }
     private float slotW() { return (axisLen() - slotPadPx() * 2f) / (float) slotCount(); }
-    private float slotCenter(int i) { return axisStart() + slotPadPx() + slotW() * (i + 0.5f); }
+    /** Centre of the slot that shows tab {@code i} (Settings: off the pill's right end, so no slot looks chosen). */
+    private float slotCenter(int i) {
+        int sl = slotOfTab(i);
+        if (sl < 0) return axisStart() + axisLen() + slotW();
+        return axisStart() + slotPadPx() + slotW() * (sl + 0.5f);
+    }
 
+    /** The tab whose slot is at {@code a}. */
     private int slotAt(float a) {
         int i = (int) ((a - axisStart() - slotPadPx()) / slotW());
-        return Math.max(0, Math.min(slotCount() - 1, i));
+        return tabOfSlot(Math.max(0, Math.min(slotCount() - 1, i)));
     }
 
     private void computeLens() {
@@ -507,6 +521,8 @@ final class Dock extends FrameLayout {
         if (k > 0) { a = Ui.lerp(a, pill.centerX(), k); len = Ui.lerp(len, pill.height() - Ui.dpf(8), k); }
         lens.set(a - len / 2f, cy - th / 2f, a + len / 2f, cy + th / 2f);
         if (l < 0.5f) clampInside(lens, pill, Ui.dpf(5));
+        // (Settings in front: it has no slot, so no slot is lit)
+        if (slotOfTab(selected) < 0 && l < 0.01f && k <= 0f) lens.setEmpty();
     }
 
     private static void clampInside(RectF r, RectF bounds, float inset) {
@@ -603,6 +619,7 @@ final class Dock extends FrameLayout {
 
         // resting selection capsule
         float restA = 1f - k;
+        if (slotOfTab(selected) < 0 && lift.value < 0.01f) restA = 0f;
         if (restA > 0.01f) {
             // G style: One UI 8.5/9.x crisp pill capsule (soft accent tint); A style: light-grey capsule
             int capCol = Ui.alpha(Ui.ACCENT, Ui.dark ? 0.24f : 0.14f);
@@ -654,7 +671,8 @@ final class Dock extends FrameLayout {
         float iconSize = Ui.dpf(tablet ? 22 : 23);
         float labelA = Ui.clamp(1f - k * 2.2f, 0f, 1f);
         fitTabLabels();
-        for (int i = 0; i < count; i++) {
+        for (int si = 0; si < count; si++) {
+            int i = tabOfSlot(si);
             float cx = slotCenter(i);
             float cy = pill.centerY();
             float a = Ui.clamp(1f - search * 2.4f, 0f, 1f);
