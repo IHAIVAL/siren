@@ -2199,3 +2199,4 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 지운 테스트(기능 삭제에 따른 정리): PrismUiTest의 SoC 판정 19개, 칩셋 이름·27종, NPU 파라미터·A/B 바이패스, ChipArtView 그리기, 칩 그림 24종, 칩셋 묶음, 스크린샷 79·9531a/b(지원 칩셋 페이지).
 - 남은 것: 쓰이지 않게 된 bpa_/npu_ 문자열과 칩 그림 리소스는 아직 그대로(정리 제안).
   - 가로 폰 분할(`phoneOnItsSide`)이 1280x800dp 가로 태블릿까지 잡아 옆 패널 대신 분할이 되던 문제(`sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` side1280 실패 원인) → 높이 480dp 이하만(`SIDE_SPLIT_MAX_H_DP`). 테스트에 1280x800 사례 추가.
+- 사용자("가사배경 겁나 이상함", 밝은 커버): 폰 미리보기 줄 뒤 띠가 30dp 만에 55% 검정까지 올라가 위쪽 경계가 딱 보였음 → 줄 위 90dp부터 부드러운 곡선(smoothstep 7단계)으로 짙어지고 글자 아래 40dp에서 다시 0으로(카드 뒤), 경계 없음.

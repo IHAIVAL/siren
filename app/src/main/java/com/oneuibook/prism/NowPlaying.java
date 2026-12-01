@@ -8787,10 +8787,23 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, "이거 가사 생각보다 안보임": the line mostly lies over the bright mirror under the cover,
                 // where no band was drawn; a soft band wherever it is on the phone, a little deeper, feathered wider)
                 if (overCover) {
-                    float t0 = h - th - Ui.dpf(30), t1 = h + Ui.dpf(14);
-                    scrim.setShader(new LinearGradient(0, t0, 0, t1,
-                            new int[]{0x00000000, Ui.alpha(PREVIEW_SCRIM, fa), Ui.alpha(PREVIEW_SCRIM, fa), 0x00000000},
-                            new float[]{0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
+                    // (user 2026-12-01, "가사배경 겁나 이상함": a 30dp ramp up to a 55% black read as a hard-edged band over the
+                    // light mirror; now a long, eased feather (an ease-in-out curve in 8 stops) from 90dp above the line to
+                    // the text, fading out again 40dp under it (behind the card), so no edge shows)
+                    float t0 = h - th - Ui.dpf(90), t1 = h + Ui.dpf(40);
+                    int sa = Ui.alpha(PREVIEW_SCRIM, fa);
+                    float tx = (h - th - t0) / (t1 - t0), tb = (h - t0) / (t1 - t0);
+                    int n = 6;
+                    int[] cols = new int[n + 3];
+                    float[] at = new float[n + 3];
+                    for (int i = 0; i <= n; i++) {
+                        float u = i / (float) n;
+                        at[i] = tx * u;
+                        cols[i] = Ui.alpha(sa, u * u * (3f - 2f * u));
+                    }
+                    at[n + 1] = tb; cols[n + 1] = sa;
+                    at[n + 2] = 1f; cols[n + 2] = 0x00000000;
+                    scrim.setShader(new LinearGradient(0, t0, 0, t1, cols, at, Shader.TileMode.CLAMP));
                     if (wide) c.drawRect(Math.max(0f, cl - getLeft()), t0, Math.min(getWidth(), cr - getLeft()), Math.min(t1, cb - getTop()), scrim);
                     else c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
                 }

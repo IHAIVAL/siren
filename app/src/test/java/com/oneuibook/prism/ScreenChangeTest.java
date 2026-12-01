@@ -2646,9 +2646,11 @@ public class ScreenChangeTest {
     }
 
     /**
-     * The phone reflection (like the reference) stays visible behind the page dots and the title row and fades out only
-     * towards the controls: the mirror is drawn down behind the transport (round 2), and its opacity is at least 0.6 beside
-     * the page dots and 0.3 beside the title, and next to nothing by the transport.
+     * The phone reflection (like the reference) stays visible behind the page dots and the title row and goes on behind
+     * the controls. Since the Cider-style mirror (user 2026-12-01, "미러 상단 왜 빼냐고" / "이건 미러하니까 보기 좀 그런데"):
+     * the full-bleed mirror is opaque the whole way down to the player's foot and darkens instead of fading out, so the
+     * test checks that it is drawn down behind the transport, is there (bright) by the page dots' row and beside the title,
+     * and is darker by the transport than right under the cover. (Before: the old mirror's opacity, 0.6 / 0.3 / gone.)
      */
     @Test public void reflectionReachesTheTitleRow() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
@@ -2666,21 +2668,25 @@ public class ScreenChangeTest {
                 a.np.open(); idle(1000);
                 npFrame(a).recycle();
                 android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp");
-                android.graphics.RectF dst = new android.graphics.RectF((android.graphics.RectF) field(a.np, "reflDst"));
-                View title = (View) field(a.np, "title"), seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
+                assertNotNull(n + ": a mirror", rb);
+                assertSame(n + ": built for this cover", field(a.np, "artBmp"), field(a.np, "reflFor"));
+                // (where drawImmRefl draws it: from the cover's bottom edge, the slots' way down scaled to the cover now)
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art"), slot = (android.graphics.RectF) field(a.np, "artBig");
+                float immH = (float) field(a.np, "immReflH");
+                float t = (float) Math.floor(art.bottom), len = Math.max(0f, (a.np.getHeight() - slot.bottom) * immH) * art.height() / slot.height();
+                android.graphics.RectF dst = new android.graphics.RectF(art.left, t, art.right, t + len);
+                View title = (View) field(a.np, "title"), play = (View) field(a.np, "play");
                 float reflA = (float) field(a.np, "reflA");
                 assertEquals(n + ": shown", 1f, reflA, 0.001f);
-                // (round 2, user item G: the mirror reaches the controls, blurred deeply there and fading out behind the
-                // transport; before, it ended at the progress bar)
                 assertTrue(n + ": drawn down behind the transport (" + dst + ", play " + play.getTop() + ".." + play.getBottom() + ")",
-                        dst.bottom >= (play.getTop() + play.getBottom()) / 2f && dst.bottom <= play.getBottom() + Ui.dp(24));
-                // (U1 4.4 took the page dots out; the mirror keeps its strength down to their row, dotsY0)
-                float atDots = mirrorAlpha(rb, dst, dotsRow(a));
-                float atTitle = mirrorAlpha(rb, dst, (title.getTop() + title.getBottom()) / 2f);
-                float atPlay = mirrorAlpha(rb, dst, (play.getTop() + play.getBottom()) / 2f);
-                assertTrue(n + ": strong down to the page dots' row (" + atDots + ")", atDots >= 0.6f);
-                assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle >= 0.3f);
-                assertTrue(n + ": all but gone by the transport (" + atPlay + ")", atPlay <= 0.06f);
+                        dst.bottom >= (play.getTop() + play.getBottom()) / 2f);
+                float atEdge = mirrorLight(rb, dst, dst.top + 1f);
+                float atDots = mirrorLight(rb, dst, dotsRow(a));
+                float atTitle = mirrorLight(rb, dst, (title.getTop() + title.getBottom()) / 2f);
+                float atPlay = mirrorLight(rb, dst, (play.getTop() + play.getBottom()) / 2f);
+                assertTrue(n + ": there by the page dots' row (" + atDots + " of " + atEdge + ")", atDots >= atEdge * 0.45f);
+                assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle > 0.05f);
+                assertTrue(n + ": darker by the transport than under the cover (" + atPlay + " vs " + atEdge + ")", atPlay <= atEdge * 0.8f);
                 if (n.equals("w393dp")) shot(a, "redesign_phone_reflection_reach");
                 a.np.close(); idle(800);
             } finally {
@@ -2695,6 +2701,18 @@ public class ScreenChangeTest {
         java.util.Map<?, ?> m = (java.util.Map<?, ?>) field(np, "imm");
         Object e = m.get(cover);
         return e == null ? null : (android.graphics.Bitmap) own(e, "bg");
+    }
+
+    /** Mean brightness (0..1, the brightest channel) of the reflection bitmap {@code b} drawn into {@code dst} at {@code y}. */
+    static float mirrorLight(android.graphics.Bitmap b, android.graphics.RectF dst, float y) {
+        if (y < dst.top || y >= dst.bottom) return 0f;
+        int row = Math.min(b.getHeight() - 1, (int) ((y - dst.top) / dst.height() * b.getHeight()));
+        float sum = 0f;
+        for (int x = 0; x < b.getWidth(); x++) {
+            int p = b.getPixel(x, row);
+            sum += Math.max((p >> 16) & 0xFF, Math.max((p >> 8) & 0xFF, p & 0xFF)) / 255f;
+        }
+        return sum / b.getWidth();
     }
 
     /** Opacity of the reflection bitmap {@code b}, drawn into {@code dst}, at height {@code y} (0 outside it). */
@@ -4482,24 +4500,30 @@ public class ScreenChangeTest {
             seedBitmap(t, cover);
             playTrack(t, 0);
             npFrame(a).recycle(); idle(800); npFrame(a).recycle();
-            android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp"), seam = (android.graphics.Bitmap) field(a.np, "seamBmp");
-            assertNotNull("a mirror", rb);
-            assertNotNull("its full-resolution start", seam);
-            assertTrue("built for this cover", field(a.np, "reflFor") == field(a.np, "artBmp"));
+            // (since the Cider-style mirror the full-bleed player draws its mirror with drawImmRefl: the long, progressively
+            // blurred strip and its sharp start; the old reflBmp + seamBmp pair is not built any more)
+            boolean inline = NowPlaying.inlineBuilds;
+            NowPlaying.inlineBuilds = true;
+            android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp");
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
-            java.lang.reflect.Method msh = NowPlaying.class.getDeclaredMethod("mirrorSlotH");
-            msh.setAccessible(true);
-            float mirrorH = (float) msh.invoke(a.np) * art.height() / slot.height();
+            float immH = (float) field(a.np, "immReflH");
+            float mirrorH = Math.max(0f, (a.np.getHeight() - slot.bottom) * immH) * art.height() / slot.height();
             assertTrue("a mirror long enough to measure (" + mirrorH + ")", mirrorH > Ui.dp(120));
             int W = a.np.getWidth(), H = a.np.getHeight();
             android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas cv = new android.graphics.Canvas(out);
             cv.drawColor(0xFF000000);
             cv.drawBitmap(cover, null, art, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
-            java.lang.reflect.Method draw = NowPlaying.class.getDeclaredMethod("drawReflBitmap", android.graphics.Canvas.class,
-                    android.graphics.Bitmap.class, android.graphics.Bitmap.class, float.class, float.class, float.class);
+            java.lang.reflect.Method draw = NowPlaying.class.getDeclaredMethod("drawImmRefl", android.graphics.Canvas.class,
+                    android.graphics.Bitmap.class, float.class);
             draw.setAccessible(true);
-            draw.invoke(a.np, cv, rb, seam, (float) field(a.np, "seamShare"), mirrorH, 1f);
+            try {
+                draw.invoke(a.np, cv, field(a.np, "artBmp"), 1f);
+            } finally {
+                NowPlaying.inlineBuilds = inline;
+            }
+            assertNotNull("a mirror", rb);
+            assertTrue("built for this cover", field(a.np, "reflFor") == field(a.np, "artBmp"));
             int x0 = Math.max(0, Math.round(art.left)) + 2, x1 = Math.min(W, Math.round(art.right)) - 2;
             int top = (int) Math.ceil(art.bottom), n = Math.min(H - top, (int) Math.floor(mirrorH)) - 1;
             float coverRow = rowSharpness(out, top - 2, x0, x1);
@@ -4518,14 +4542,14 @@ public class ScreenChangeTest {
             for (int y = 1; y < n; y++) {
                 assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * 0.02f);
             }
+            // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast from the edge, so over the first
+            // 24dp a 4dp stretch may lose up to 45% of the edge's sharpness; past them 20%, as before)
             for (int y = 0; y + step < n; y++) {
-                if (Math.abs(sm[y] - sm[y + step]) > edge * 0.2f) {
+                if (Math.abs(sm[y] - sm[y + step]) > edge * (y < Ui.dp(24) ? 0.45f : 0.2f)) {
                     StringBuilder prof = new StringBuilder();
                     for (int j = 0; j < Math.min(n, 160); j += 6) prof.append(j).append(':').append(Math.round(sm[j] * 10) / 10f).append(' ');
-                    java.lang.reflect.Field sf = NowPlaying.class.getDeclaredField("seamShare");
-                    sf.setAccessible(true);
                     fail("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge
-                            + "; near part ends at row " + Math.round((float) sf.get(a.np) * art.height()) + "; profile " + prof + ")");
+                            + "; sharp start " + Math.round(mirrorH * NowPlaying.SHARP_SHARE) + " rows; profile " + prof + ")");
                 }
             }
             float bCover = 0, bMirror = 0;
