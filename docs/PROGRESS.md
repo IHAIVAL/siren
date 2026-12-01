@@ -1892,3 +1892,7 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
     바뀔 때만 다시 올리고 재생 위치만 매번 갱신. 세션 재확보(`claimControl`)는 곡·재생 상태가 바뀌거나 5초가 지났을 때만.
   - Spotify API 응답 처리(`Spotify.send` 콜백, 최대 113ms)와 헤더 그리기(평균 6.5ms): 원인을 좁히려고 요청 종류별 구간(`api /albums/{id}` 등)과
     헤더 하위 구간(`header.blur`, `header.title`, `header.pill`)을 기록기에 추가. 다음 기록으로 고칠 곳을 정함.
+- 2026-12-01 네 번째 기록(630bd5a, 17.6%): 헤더의 `header.pill`이 평균 8.8ms(최대 37ms, 끊김 447프레임). 원인: 계정 버튼이 그릴 때마다
+  `Spotify.loggedIn()` → `SecureVault.has` → Android Keystore로 토큰을 복호화. 수정: 복호화되는 것으로 확인한 저장값(암호문)을 기억해
+  같은 값이면 다시 복호화하지 않음(평문은 남기지 않음, 값이 바뀌거나 지워지면 다시 확인). 홈 화면 `api /me/playlists` 처리(평균 44ms):
+  카드 50장을 한 번에 만들던 것을 처음 10장은 바로, 나머지는 프레임마다 6장씩. 테스트 `SecureVaultHasTest`.
