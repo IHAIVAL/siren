@@ -134,13 +134,15 @@ class LyricsPickTest {
         assertTrue(r!!.synced)
         assertTrue(r.pinned)
         assertEquals("직접 입력 · LRCLIB", r.source)
-        assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", r.lines[2].trans)
+        assertEquals("이제 이 식어버린", r.lines[2].trans)
         assertEquals(9000L, r.lines[2].time)
+        assertEquals("얕은 꿈에 표시를 남기고", r.lines[3].trans)
+        assertTrue("${r.lines[3].time}", r.lines[3].time in 9001L..13999L)
         assertTrue("no provider asked for linked lyrics: $asked", asked.none { it.contains("lrclib") })
         assertEquals("직접 입력", LyricsPick.describe(ctx, t))
         // the lyrics cache can be cleared; linked lyrics stay
         Lyrics.clearCache(ctx)
-        assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", fetch(t)!!.lines[2].trans)
+        assertEquals("얕은 꿈에 표시를 남기고", fetch(t)!!.lines[3].trans)
         LyricsPick.backToAutomatic(ctx, t)
         assertFalse(LyricsPin.has(ctx, "pick1"))
         assertNull(LyricsPick.describe(ctx, t))
@@ -217,5 +219,75 @@ class LyricsPickTest {
         assertNull(fetch(t))
         assertTrue(asked.toString(), asked.isEmpty())
         assertEquals("이 곡은 가사 표시 안 함", LyricsPick.describe(ctx, t))
+    }
+
+    // ---- Namuwiki's lines on the synced times (user 2026-12-01, Vaundy 呼び声: "나무위키 맞아?", "어차피 줄바꿈 문제니까
+    // 대충 맞는것만 싱크 찾아서 나무위키껄 통째로 때려박으면 되잖아"). Made-up lines in the same shapes.
+
+    private val yuyake = listOf(
+        arrayOf("夕焼けの色を覚えている", "노을빛을 기억하고 있어", "유야케노 이로오 오보에테이루"),
+        arrayOf("空っぽの箱を満たすような何か", "빈 상자를 채우는 듯한 무언가", "카랏포노 하코오 미타스요-나 나니카"),
+        arrayOf("窓の外の無数の何か", "창밖의 무수한 무언가", "마도노 소토노 무스-노 나니카"),
+        arrayOf("差し出した手のひらの上で", "내민 손바닥 위에서", "사시다시타 테노히라노 우에데"))
+
+    private fun yuyakeSynced(): Lyrics.Result {
+        val r = Lyrics.Result()
+        r.synced = true
+        r.source = "LRCLIB"
+        r.lines.add(Lyrics.Line(1000, "夕焼けの色を覚えている"))
+        r.lines.add(Lyrics.Line(5000, "空っぽの箱を満たすような何か 窓の外の無数の何か"))   // two article lines
+        r.lines.add(Lyrics.Line(10000, "差し出した"))                                     // one article line, in two
+        r.lines.add(Lyrics.Line(12000, "手のひらの上で"))
+        r.lines.add(Lyrics.Line(15000, "夕焼けの色を覚えている"))                          // a repeat the article leaves out
+        r.lines.add(Lyrics.Line(19000, "라라라 같이 불러"))                                // a Korean line
+        return r
+    }
+
+    @Test fun namuwikiLinesGoOnTheSyncedTimesWhateverTheLineBreaks() {
+        val r = yuyakeSynced()
+        assertTrue(Lyrics.namuRetime(r, yuyake, true))
+        val text = r.lines.map { it.text }
+        assertEquals(listOf("夕焼けの色を覚えている", "空っぽの箱を満たすような何か", "窓の外の無数の何か", "差し出した手のひらの上で",
+            "夕焼けの色を覚えている", "라라라 같이 불러"), text)
+        assertEquals(1000L, r.lines[0].time)
+        assertEquals(5000L, r.lines[1].time)
+        assertTrue("${r.lines[2].time}", r.lines[2].time in 7000L..9000L)   // 14 of 23 characters into the line
+        assertEquals(10000L, r.lines[3].time)
+        assertEquals(15000L, r.lines[4].time)
+        assertEquals(listOf("노을빛을 기억하고 있어", "빈 상자를 채우는 듯한 무언가", "창밖의 무수한 무언가", "내민 손바닥 위에서",
+            "노을빛을 기억하고 있어", null), r.lines.map { it.trans })
+        assertEquals("카랏포노 하코오 미타스요-나 나니카", r.lines[1].pron)
+        // another song's article: nothing changes
+        val other = yuyakeSynced()
+        assertFalse(Lyrics.namuRetime(other, listOf(arrayOf("全然違う歌の一行目", "a"), arrayOf("全然違う歌の二行目", "b"),
+            arrayOf("全然違う歌の三行目", "c")), true))
+        assertEquals(6, other.lines.size)
+        assertNull(other.lines[1].trans)
+    }
+
+    @Test fun savedLyricsWithEngineLinesAskNamuwikiAgain() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_NAMU)
+        val article = """<html><head><title>夕焼け(Someone) - 나무위키</title></head><body>
+            <h1>夕焼け(Someone)</h1><h2><a>1.</a> 개요</h2><div>Someone의 싱글.</div>
+            <h2><a>2.</a> <span id="가사">가사</span></h2>
+            <div><table><tbody><tr><td><div>""" + yuyake.joinToString("<br><br>") { "${it[0]}<br>${it[2]}<br>${it[1]}" } +
+            "</div></td></tr></tbody></table></div></body></html>"
+        serve("namu.wiki/w/" + Spotify.enc("夕焼け(Someone)").replace("+", "%20") to article)
+        // what an earlier version kept: Namuwiki on some lines, an engine's guesses on the merged one
+        val saved = yuyakeSynced()
+        saved.source = "Namuwiki · LRCLIB"
+        saved.transEngine = "Google Cloud Translation"
+        saved.lines[0].trans = "노을빛을 기억하고 있어"
+        saved.lines[1].trans = "기계가 옮긴 줄"
+        val dir = java.io.File(ctx.cacheDir, "lyrics_v10")
+        dir.mkdirs()
+        java.io.File(dir, Lyrics.fileName("yuyake1")).writeText(Lyrics.toJson("yuyake1", saved).toString())
+        val t = track("yuyake1", "夕焼け", "Someone", 200_000L)
+        val r = fetch(t)!!
+        assertEquals("빈 상자를 채우는 듯한 무언가", r.lines[1].trans)
+        assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
+        assertTrue(r.lines.none { it.trans == "기계가 옮긴 줄" })
+        assertEquals("Namuwiki · LRCLIB", r.source)
+        assertTrue(Lyrics.namuDiag("yuyake1")!!, Lyrics.namuDiag("yuyake1")!!.startsWith("asked again: Namuwiki's translation replaced"))
     }
 }

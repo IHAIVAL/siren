@@ -576,4 +576,6 @@
     <string name="lyrics_hook_search_word">lyrics</string>
     <string name="lyrics_info_pinned">Linked by you: %1$s</string>
     <string name="lyrics_src_pasted">Pasted</string>
+    <string name="lyrics_info_namu_busy">looking it up now…</string>
+    <string name="lyrics_info_namu_saved">saved earlier, not asked again in this run</string>
 </resources>

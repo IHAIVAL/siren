@@ -576,4 +576,6 @@
     <string name="lyrics_hook_search_word">가사</string>
     <string name="lyrics_info_pinned">직접 연결: %1$s</string>
     <string name="lyrics_src_pasted">직접 입력</string>
+    <string name="lyrics_info_namu_busy">지금 찾는 중…</string>
+    <string name="lyrics_info_namu_saved">예전에 받아 저장한 가사, 이번 실행에서는 다시 안 물어봄</string>
 </resources>

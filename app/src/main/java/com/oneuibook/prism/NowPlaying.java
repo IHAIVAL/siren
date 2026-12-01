@@ -7174,7 +7174,11 @@ final class NowPlaying extends FrameLayout {
         String linked = LyricsPick.describe(c, t);
         if (linked != null) lines.add(c.getString(R.string.lyrics_info_pinned, linked));
         String d = Lyrics.namuDiag(t.id);
-        if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
+        // (user 2026-12-01) not "not asked" while the lookup runs, nor for lyrics saved from Namuwiki in an earlier run
+        if (Lyrics.namuBusy(t.id)) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_busy)));
+        else if (d == null && r.source != null && r.source.contains("Namuwiki"))
+            lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_saved)));
+        else if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         else {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));

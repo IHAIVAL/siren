@@ -361,8 +361,14 @@ class LyricsGeniusTest {
             assertEquals("Namuwiki · LRCLIB", r.source)
             assertEquals("Namuwiki", Lyrics.translationSource(r))
             assertEquals("소원을 하나 들어줘", r.lines[1].trans)
-            assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", r.lines[2].trans)
-            assertEquals("약속을 넘어서는 그 눈부신 목소리로", r.lines[3].trans)
+            // (user 2026-12-01, "나무위키껄 통째로 때려박으면 되잖아") Namuwiki's own lines on the synced times
+            assertEquals("もう この冷めきった", r.lines[2].text)
+            assertEquals("이제 이 식어버린", r.lines[2].trans)
+            assertEquals(9000L, r.lines[2].time)
+            assertEquals("浅い夢に印をつけてさ", r.lines[3].text)
+            assertEquals("얕은 꿈에 표시를 남기고", r.lines[3].trans)
+            assertTrue("${r.lines[3].time}", r.lines[3].time in 9001L..13999L)
+            assertEquals("약속을 넘어서는 그 눈부신 목소리로", r.lines[4].trans)
             val diag = Lyrics.namuDiag("ibara2")!!
             assertTrue(diag, diag.lines()[1].startsWith("title: Ibara → いばら (Genius)"))
             assertTrue(diag, diag.lines()[2].startsWith("いばら(Ado): article found"))
