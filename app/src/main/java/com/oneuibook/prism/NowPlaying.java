@@ -2086,8 +2086,13 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "전체화면에서 곡 정보 아직도 안 열린다": the full window's song info sheet and its tab are
         // children of the player too; measured and laid out nowhere, they stayed 0 x 0 on the device and nothing showed)
         if (wideInfo != null) {
-            int iw = Math.min(W - Ui.dp(32), Ui.dp(760));
-            wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(1, H - Ui.statusInset - Ui.dp(8)), MeasureSpec.EXACTLY));
+            int iw = Math.min(W - Ui.dp(32), Ui.dp(760)), ih = Math.max(1, H - Ui.statusInset - Ui.dp(8));
+            if (infoPane()) {
+                // (the right pane of the split: beside the left column, down to the strip)
+                iw = Math.max(1, W - Math.round(stageHalf) - Ui.dp(16));
+                ih = Math.max(1, Math.round(wideStrip3.top - Ui.dpf(8)) - Ui.statusInset - Ui.dp(8));
+            }
+            wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
         }
         for (View v : new View[]{wideHandle}) {
             if (v == null || v.getVisibility() == GONE) continue;
@@ -2102,7 +2107,8 @@ final class NowPlaying extends FrameLayout {
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
         if (wideInfo != null) {
             int iw = wideInfo.getMeasuredWidth(), it = Ui.statusInset + Ui.dp(8);
-            wideInfo.layout((W - iw) / 2, it, (W + iw) / 2, it + wideInfo.getMeasuredHeight());
+            int il = infoPane() ? Math.round(stageHalf) + Ui.dp(8) : (W - iw) / 2;
+            wideInfo.layout(il, it, il + iw, it + wideInfo.getMeasuredHeight());
             placeWideInfo();
         }
         // (the "Song info" tab: top right, across from "back to the split" at the top left; at the bottom it sat on the
@@ -2416,20 +2422,30 @@ final class NowPlaying extends FrameLayout {
             // under the status bar and its band mirrored up, the long mirror down behind the card; as on the phone, the
             // band gives way first, then a crop of up to 12%, then a whole square with blurred gutters)
             stageCard = false;
-            float roomAll = landStage ? H - s : cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s;
+            float roomAll = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s;
             float band = (float) Math.floor(Math.min(reflTop() * s, Math.max(0f, roomAll - half * 0.88f)));
             float h = Math.max(Ui.dpf(96), Math.min(half, roomAll - band));
             float w = h >= half * 0.88f - 0.01f ? half : h;
             float x = (half - w) / 2f;
             art3.set(x, s + band, x + w, s + band + h);
+            if (landStage) {
+                // (on its side, Cider-like: the whole cover, never cropped, as wide as the half where the window is tall
+                // enough, from under the status bar's band; the card lies over its foot; a cover held by the window's
+                // height leaves the blurred cover beside it)
+                float hFull = half / aspect;
+                band = (float) Math.floor(Math.min(reflTop() * s, Math.max(0f, H - s - hFull)));
+                h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
+                w = h * aspect;
+                art3.set(0f, s + band, w, s + band + h);
+            }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
             // left margin; the card is centred under it, as wide as the cover where that leaves its controls room)
-            if (w < half - 0.5f) {
+            if (w < half - 0.5f && !landStage) {
                 cardW = Math.min(half - side * 2, Math.max(w, Ui.dpf(STAGE_CARD_MIN_W)));
                 cardX = (half - cardW) / 2f;
             }
             stageFill.set(0, art3.bottom, half, H);
-            stageGap.set(half, 0, half, H);
+            stageGap.set(landStage ? Math.min(half, art3.right) : half, 0, half, H);
             stageBandH = band;
         } else if (stageCard) {
             // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
@@ -6848,6 +6864,7 @@ final class NowPlaying extends FrameLayout {
      * (cover and card on the left), like lyrics and the queue, instead of scrolling the player away.
      */
     static final boolean WIDE_INFO_PANE = true;
+    private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
 
@@ -6868,16 +6885,11 @@ final class NowPlaying extends FrameLayout {
     /** The player scrolled up by k of the window's height, the song info following right under it. */
     private void placeWideInfo() {
         float H = getHeight(), k = wideInfoK;
-        if (WIDE_INFO_PANE && wide && wideInfo != null && panel == PANEL_INFO) {
+        if (wideInfo != null && infoPane()) {
             // the right pane: beside the left column, from under the status bar down to the strip
             content.setTranslationY(0f);
-            LayoutParams lp = (LayoutParams) wideInfo.getLayoutParams();
-            int l = Math.round(stageHalf), t = Math.round(Ui.statusInset), w = Math.max(1, getWidth() - l);
-            int h = Math.max(1, Math.round(wideStrip3.top - Ui.dpf(8)) - t);
-            if (lp.leftMargin != l || lp.topMargin != t || lp.width != w || lp.height != h) {
-                lp.leftMargin = l; lp.topMargin = t; lp.width = w; lp.height = h;
-                wideInfo.setLayoutParams(lp);
-            }
+            int want = Math.max(1, getWidth() - Math.round(stageHalf) - Ui.dp(16));
+            if (wideInfo.getWidth() != want || wideInfo.getLeft() != Math.round(stageHalf) + Ui.dp(8)) requestLayout();
             wideInfo.animate().cancel();
             wideInfo.setTranslationY(0f);
             wideInfo.setTranslationX(Ui.dpf(56) * (1f - Ui.clamp(sideK, 0f, 1f)));
@@ -6886,18 +6898,15 @@ final class NowPlaying extends FrameLayout {
             invalidate();
             return;
         }
-        if (wideInfo != null) {
-            LayoutParams lp = (LayoutParams) wideInfo.getLayoutParams();
-            if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT || lp.leftMargin != 0) {
-                lp.leftMargin = 0; lp.topMargin = 0;
-                lp.width = ViewGroup.LayoutParams.MATCH_PARENT; lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-                wideInfo.setLayoutParams(lp);
-            }
+        if (wideInfo != null && k > 0.001f) {
+            if (wideInfo.getLeft() != (getWidth() - wideInfo.getWidth()) / 2) requestLayout();
+            wideInfo.animate().cancel();
             wideInfo.setTranslationX(0f);
             wideInfo.setAlpha(1f);
         }
         content.setTranslationY(-k * H);
-        if (wideInfo != null) {
+        // (the song info pane fading out after its slide back is left to its fade, see setPanel)
+        if (wideInfo != null && (k > 0.001f || wideInfo.getAlpha() >= 0.999f || panel == PANEL_INFO)) {
             wideInfo.setTranslationY((1f - k) * H);
             int v = k > 0.001f ? VISIBLE : GONE;
             if (wideInfo.getVisibility() != v) wideInfo.setVisibility(v);
