@@ -896,4 +896,77 @@ class LyricsL1Test {
         assertEquals("Namuwiki's pronunciation wins", "네- 쿄-와 도-카나", r.lines[0].pron)
         assertEquals("소- 스코시다케 네무이", r.lines[1].pron)
     }
+
+    /**
+     * User 2026-12-01: on the device SPECIALZ (King Gnu) gave "article found, 0 translated lines": the article was
+     * read but nothing came out. Namuwiki writes a translated song's lyrics in a few ways, all handled here:
+     * straight in a "가사" section's table cell (no foldout), in its own {@code <dt>[ 가사 보기 ]</dt><dd>} folding
+     * box, and one line per table row. These pages are written by hand from those formats (namu.wiki can't be
+     * reached from the build machine), not saved copies of the real articles.
+     */
+    @Test fun namuwikiLyricsInASectionCellWithoutAFoldout() {
+        val html = """<html><head><title>SPECIALZ - 나무위키</title></head><body>
+            <h1>SPECIALZ</h1><h2><a>1.</a> 개요<span>[편집]</span></h2><div>King Gnu의 싱글. 작사 작곡 츠네타 다이키.</div>
+            <h2><a>4.</a> <span id="가사">가사</span></h2>
+            <div><table><tbody><tr><td><div>
+              <ruby>濁<rp>(</rp><rt>にご</rt><rp>)</rp></ruby>った<ruby>瞳<rt>め</rt></ruby>で<br><span style="color:gray">니곳타 메데</span><br>흐려진 눈으로<br><br>
+              Unique, special<br><span style="color:gray">유니크, 스페셜</span><br>유일무이하고 특별한<br><br>
+              <span>今夜</span>だけは<br><span style="color:gray">콘야다케와</span><br>오늘 밤만큼은<br><br>
+              You are my special<br>너는 나의 특별한 사람<br><br>
+              誰にも渡さない<br><span style="color:gray">다레니모 와타사나이</span><br>누구에게도 넘기지 않아<br>
+            </div></td></tr></tbody></table></div>
+            <h2><a>5.</a> 여담</h2><div>Ado가 커버했다. 발매 2023년.</div></body></html>"""
+        val pairs = Lyrics.parseNamuwikiHtml(html, "SPECIALZ")
+        assertEquals(5, pairs.size)
+        assertEquals("濁った瞳で", pairs[0][0])
+        assertEquals("흐려진 눈으로", pairs[0][1])
+        assertEquals("니곳타 메데", pairs[0][2])
+        assertEquals("You are my special", pairs[3][0])
+        assertEquals("an English line with only a translation has no pronunciation", 2, pairs[3].size)
+        assertTrue("not shown as plain lyrics as well", Lyrics.parseNamuwikiPlainLines(html, "SPECIALZ").isEmpty())
+    }
+
+    @Test fun namuwikiLyricsInADtFoldingBox() {
+        val html = """<html><head><title>美電球 - 나무위키</title></head><body>
+            <h2>2. 가사</h2>
+            <dl class="wiki-folding"><dt><span>[ 가사 보기 ]</span></dt><dd><div class="x">
+              <div>明かりを灯して</div><div>아카리오 토모시테</div><div>불빛을 밝히고</div>
+              <div>君の顔を見る</div><div>키미노 카오오 미루</div><div>너의 얼굴을 봐</div>
+              <div>綺麗な電球</div><div>키레이나 덴큐-</div><div>아름다운 전구</div>
+              <div>消えないで</div><div>키에나이데</div><div>꺼지지 말아줘</div>
+            </div></dd></dl>
+            <h2>3. 여담</h2></body></html>"""
+        val pairs = Lyrics.parseNamuwikiHtml(html, "美電球")
+        assertEquals(4, pairs.size)
+        assertEquals("明かりを灯して", pairs[0][0])
+        assertEquals("불빛을 밝히고", pairs[0][1])
+        assertEquals("아카리오 토모시테", pairs[0][2])
+        assertEquals("꺼지지 말아줘", pairs[3][1])
+    }
+
+    @Test fun namuwikiLyricsOneLinePerTableRow() {
+        val rows = listOf(
+            "1リッター分の愛をこめて", "이치릿타-분노 아이오 코메테", "1리터만큼의 사랑을 담아",
+            "君に届けたいんだ", "키미니 토도케타인다", "너에게 전하고 싶어",
+            "溢れそうなこの気持ち", "아후레소-나 코노 키모치", "넘쳐흐를 것 같은 이 마음",
+            "こぼさないように", "코보사나이 요-니", "흘리지 않도록")
+        val table = rows.joinToString("") { "<tr><td>$it</td></tr>" }
+        val html = """<html><head><title>1リッター分の愛をこめて - 나무위키</title></head><body>
+            <h2>3. 가사</h2><table>$table</table><h2>4. 여담</h2></body></html>"""
+        val pairs = Lyrics.parseNamuwikiHtml(html, "1リッター分の愛をこめて")
+        assertEquals(4, pairs.size)
+        assertEquals("1リッター分の愛をこめて", pairs[0][0])
+        assertEquals("1리터만큼의 사랑을 담아", pairs[0][1])
+        assertEquals("이치릿타-분노 아이오 코메테", pairs[0][2])
+        assertEquals("흘리지 않도록", pairs[3][1])
+    }
+
+    @Test fun namuwikiKoreanSongSectionStaysPlainLyrics() {
+        val html = """<html><head><title>노래 - 나무위키</title></head><body>
+            <h2>2. 가사</h2><div>
+              Look at me go<br>재미 좀 볼 빛나는 나<br>오늘도 달려가<br>Yeah yeah<br>멈추지 않아<br>끝까지 가볼래<br>
+            </div><h2>3. 여담</h2></body></html>"""
+        assertTrue(Lyrics.parseNamuwikiHtml(html, "노래").isEmpty())
+        assertEquals(6, Lyrics.parseNamuwikiPlainLines(html, "노래").size)
+    }
 }
