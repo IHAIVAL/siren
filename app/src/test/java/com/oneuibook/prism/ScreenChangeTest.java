@@ -7322,17 +7322,19 @@ public class ScreenChangeTest {
             seedBitmap(s2, solid(640, 640, 0xFFE02040));
             playFirstSong(a);
             a.np.open(); idle(1000);
+            npFrame(a).recycle();
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             int W = a.np.getWidth(), H = a.np.getHeight();
             int x = W / 2, yc = Math.round(art.bottom) - Ui.dp(8), ym = (int) Math.ceil(art.bottom) + Ui.dp(3);
-            int xb = Ui.dp(3), yb = Math.round((art.bottom + art.height() * a.np.immReflH + H) / 2f);
-            assertTrue("a background row under the reflection (" + yb + " of " + H + ")", yb < H - Ui.dp(8));
+            // (the reflection runs to the bottom, darkening: its colour is clearest a quarter of the way down)
+            int xb = Ui.dp(3), yb = Math.round(art.bottom + (H - art.bottom) * 0.25f);
 
             android.graphics.Bitmap f = npFrame(a);
             assertTrue("first play: magenta cover", redness(f, x, yc) > 0.5f);
             assertTrue("first play: magenta reflection (" + redness(f, x, ym) + ")", redness(f, x, ym) > 0.5f);
             assertTrue("first play: magenta background (" + redness(f, xb, yb) + ")", redness(f, xb, yb) > 0.5f);
-            assertTrue("the reflection is fainter than the cover", bright(f.getPixel(x, ym)) < bright(f.getPixel(x, yc)));
+            int yd = a.np.getHeight() - Ui.dp(4);
+            assertTrue("the reflection darkens towards the bottom", bright(f.getPixel(xb, yd)) < bright(f.getPixel(x, ym)));
             f.recycle();
             int builds = a.np.immBuilds;
             for (int i = 0; i < 30; i++) npFrame(a).recycle();
@@ -7415,8 +7417,8 @@ public class ScreenChangeTest {
         MainActivity a = c.get();
         try {
             playFirstSong(a);
-            assertEquals(0.32f, a.np.immReflA, 0.001f);
-            assertEquals(0.32f, a.np.immReflH, 0.001f);
+            assertEquals(1f, a.np.immReflA, 0.001f);
+            assertEquals(1f, a.np.immReflH, 0.001f);
             assertEquals(40f, a.np.immBgBlur, 0.001f);
             assertEquals(350, a.np.swapMs);
             MainActivity.prefs(a).edit().putFloat("imm_refl_height", 0.5f).putFloat("swap_ms", 600f).commit();
@@ -7450,7 +7452,10 @@ public class ScreenChangeTest {
                 Object bmp = field(a.np, "artBmp");
                 Player.Track t = Player.track;
                 int morphs = a.np.morphs;
+                npFrame(a).recycle();
                 Posture.setAngleForTest(95f);
+                idle(50);
+                npFrame(a).recycle();
                 idle(1200);
                 assertEquals(q + ": half opened", book ? Posture.BOOK : Posture.TABLETOP, a.np.posture);
                 assertTrue(q + ": morphed into it", a.np.morphs > morphs);
@@ -7472,7 +7477,10 @@ public class ScreenChangeTest {
                 assertSame(q + ": the same song", t, Player.track);
                 shot(a, "fold_posture_" + (book ? "book" : "tabletop"));
                 morphs = a.np.morphs;
+                npFrame(a).recycle();
                 Posture.setAngleForTest(180f);
+                idle(50);
+                npFrame(a).recycle();
                 idle(1200);
                 assertEquals(q + ": flat again", Posture.FLAT, a.np.posture);
                 assertTrue(q + ": morphed back", a.np.morphs > morphs);
@@ -7497,13 +7505,19 @@ public class ScreenChangeTest {
             Object bmp = field(a.np, "artBmp");
             Player.Track t = Player.track;
             int morphs = a.np.morphs;
+            npFrame(a).recycle();
             resize(c, UNFOLDED_SIZE);
+            npFrame(a).recycle();
+            idle(1200);
             assertTrue("unfold: morphed", a.np.morphs > morphs);
             assertEquals("unfold: settled", 1f, (float) field(a.np, "stageT"), 0.001f);
             assertEquals("unfold: controls shown again", 1f, ((View) field(a.np, "content")).getAlpha(), 0.001f);
             assertSame("unfold: the same cover bitmap", bmp, field(a.np, "artBmp"));
             morphs = a.np.morphs;
+            npFrame(a).recycle();
             resize(c, FOLDED_SIZE);
+            npFrame(a).recycle();
+            idle(1200);
             assertTrue("fold: morphed", a.np.morphs > morphs);
             assertEquals("fold: settled", 1f, (float) field(a.np, "stageT"), 0.001f);
             assertSame("fold: the same cover bitmap", bmp, field(a.np, "artBmp"));
