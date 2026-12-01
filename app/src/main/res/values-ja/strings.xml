@@ -614,7 +614,7 @@
     <string name="lyrics_hook_not_found">見つかりませんでした</string>
     <string name="lyrics_hook_failed">歌詞を読み込めませんでした</string>
     <string name="lyrics_hook_done">歌詞を変更しました</string>
-    <string name="lyrics_hook_unsupported">NamuwikiかGeniusのページで押してください</string>
+    <string name="lyrics_hook_unsupported">歌詞のあるページ(Namuwiki、Genius、ブログなど)で押してください</string>
     <string name="lyrics_hook_link">設定</string>
     <string name="lyrics_hook_synced">同期</string>
     <string name="lyrics_hook_plain">通常</string>
@@ -637,4 +637,5 @@
     <string name="lyrics_info_namu_saved">以前に取得して保存した歌詞、この起動では再確認していません</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
     <string name="apple_restoring">Apple Musicに再サインインしています…</string>
+    <string name="lyrics_info_web">ブログ・Web: %1$s</string>
 </resources>
