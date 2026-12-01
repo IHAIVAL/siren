@@ -2459,6 +2459,32 @@ public class ScreenChangeTest {
     }
 
     /**
+     * Settings > Content lists every row of the home (user 2026-12-01, "홈 화면에 표시되는 모든 항목이 나오는것은 아님"),
+     * each with a switch, on by default; a switch stores "home_" + the row and the home reads it.
+     */
+    @Test public void contentSettingsListEveryHomeRow() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(3, false); idle(500);
+            a.push(new Settings.ContentPage(a)); idle(900);
+            Page page = a.currentPage();
+            assertEquals("one title per row", Pages.HOME_ROWS.length, Pages.HOME_ROW_TITLES.length);
+            for (int i = 0; i < Pages.HOME_ROWS.length; i++) {
+                String title = a.getString(Pages.HOME_ROW_TITLES[i]);
+                assertNotNull("a row for '" + title + "'", findText(page.content, title));
+                assertTrue(Pages.HOME_ROWS[i] + " on by default", Pages.homeRowOn(a, Pages.HOME_ROWS[i]));
+            }
+            MainActivity.prefs(a).edit().putBoolean("home_today", false).commit();
+            assertTrue("off when switched off", !Pages.homeRowOn(a, "today"));
+            shot(a, "settings_content_home_rows");
+        } finally {
+            MainActivity.prefs(a).edit().remove("home_today").commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * Settings > Playback > Player screen has no reflection settings any more, in English, Korean and Japanese (user
      * 2026-12-01: the reflection sliders were tuning aids): no "Reflection" block, no strength, background blur or song
      * change slider, no choice. The player always mirrors.

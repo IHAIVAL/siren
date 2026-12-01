@@ -489,6 +489,7 @@
     <string name="home_jump_back">다시 들어보세요</string>
     <string name="home_today">오늘의 추천</string>
     <string name="home_artist_records">%1$s의 음반</string>
+    <string name="home_artist_records_rows">자주 듣는 아티스트의 음반</string>
     <string name="home_most_played">많이 들은 곡</string>
     <string name="home_heard">최근·많이 들은 곡</string>
     <string name="np_info_mine">나와 이 곡</string>
@@ -636,4 +637,5 @@
     <string name="lyrics_info_namu_busy">지금 찾는 중…</string>
     <string name="lyrics_info_namu_saved">예전에 받아 저장한 가사, 이번 실행에서는 다시 안 물어봄</string>
     <string name="lyrics_info_youtube">유튜브: %1$s</string>
+    <string name="apple_restoring">Apple Music 로그인 복원 중…</string>
 </resources>

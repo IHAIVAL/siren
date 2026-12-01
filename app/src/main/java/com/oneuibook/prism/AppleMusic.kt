@@ -42,6 +42,8 @@ object AppleMusic {
     const val URI_PREFIX = "apple:"
     private const val HOME = "https://music.apple.com/"
     private const val PREF_USED = "apple_used"
+    /** Signed in before on this device (only the fact, never a token): a start waits for the page to restore it. */
+    private const val PREF_SIGNED = "apple_signed_in"
 
     @JvmStatic var web: WebView? = null
         private set
@@ -79,6 +81,49 @@ object AppleMusic {
     @JvmStatic fun owns(): Boolean = owner && web != null && isApple(Player.track)
 
     @JvmStatic fun used(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_USED, false)
+
+    /**
+     * True while a start brings back an earlier sign-in (user 2026-12-01: "로그인을 기억하지 못함"): the screens wait
+     * instead of asking to sign in again.
+     */
+    @JvmStatic var restoring = false
+        private set
+
+    private fun signedBefore(): Boolean = ctx?.let { MainActivity.prefs(it).getBoolean(PREF_SIGNED, false) } ?: false
+
+    private fun rememberSigned(on: Boolean) {
+        ctx?.let { MainActivity.prefs(it).edit().putBoolean(PREF_SIGNED, on).apply() }
+    }
+
+    /** Writes the WebView's cookies to disk now (Chromium otherwise does it some seconds later: a quick close lost the sign-in). */
+    @JvmStatic fun persist() {
+        if (web == null) return
+        try { CookieManager.getInstance().flush() } catch (_: Exception) {}
+    }
+
+    /**
+     * After the page is up: an earlier sign-in that MusicKit has not picked up by itself is brought back, first from the
+     * page's own copy, then by a silent authorize() (Apple answers at once while its sign-in is still valid; only an
+     * expired one shows Apple's sign-in).
+     */
+    private fun restoreSignIn() {
+        if (authorized || !signedBefore()) return
+        restoring = true
+        changed()
+        command("restore", null) { o, _ ->
+            if (o != null) applyStatus(o)
+            if (authorized) { restoring = false; changed(); return@command }
+            // MusicKit may still be reading its storage: give it a few seconds before asking Apple
+            Spotify.MAIN.postDelayed({
+                if (authorized || web == null) { restoring = false; changed(); return@postDelayed }
+                command("auth", null) { o2, _ ->
+                    if (o2 != null) applyStatus(o2)
+                    restoring = false
+                    changed()
+                }
+            }, 4000)
+        }
+    }
 
     private fun newNonce(): String {
         val b = ByteArray(16)
@@ -191,6 +236,7 @@ object AppleMusic {
     /** The activity is going away; the page keeps playing under the media service. */
     @JvmStatic fun detach(a: Activity) {
         val w = web ?: return
+        persist()
         val c = ctx
         if (c != null && c.baseContext === a) c.baseContext = a.applicationContext
         val p = w.parent as? ViewGroup
@@ -201,6 +247,7 @@ object AppleMusic {
 
     @JvmStatic fun stop() {
         val w = web ?: return
+        persist()
         try { signIn?.dismiss() } catch (_: Exception) {}
         signIn = null
         (w.parent as? ViewGroup)?.removeView(w)
@@ -315,8 +362,10 @@ object AppleMusic {
     }
 
     @JvmStatic fun signOut() {
+        rememberSigned(false)
         command("unauth", null) { _, _ ->
             authorized = false
+            persist()
             if (owns()) { Player.playing = false; Player.notifyAll0() }
             changed()
         }
@@ -511,6 +560,11 @@ object AppleMusic {
     private fun applyStatus(o: JSONObject) {
         val was = authorized
         authorized = o.optBoolean("auth", authorized)
+        if (authorized) {
+            rememberSigned(true)
+            if (restoring) restoring = false
+            if (!was) persist()
+        }
         if (was != authorized) changed()
     }
 
@@ -610,7 +664,8 @@ object AppleMusic {
                         applyStatus(o)
                         val l = ArrayList(whenKit); whenKit.clear()
                         for (r in l) r.run()
-                        changed()
+                        // (an earlier sign-in: the screens wait for it instead of flashing the sign-in card)
+                        if (!authorized && signedBefore()) restoreSignIn() else changed()
                     }
                     "auth" -> {
                         applyStatus(o)
@@ -659,7 +714,19 @@ function flat(it){
   return {id:String(it.id||pp.id||''), type:it.type||'songs', name:a.name||it.title||'', artist:a.artistName||it.artistName||'',
     album:a.albumName||it.albumName||'', dur:a.durationInMillis||0, art:art, isrc:a.isrc||it.isrc||''};
 }
-var lastId='', lastTime=0;
+var lastId='', lastTime=0, BK='siren.am.mut';
+// the user's own sign-in, kept in this page's own storage (it never leaves the page) so a start can bring it back
+// when MusicKit doesn't pick it up by itself
+function keep(m){try{var t=m.musicUserToken;if(t&&m.isAuthorized)localStorage.setItem(BK,t);}catch(e){}}
+function restore(m){
+  if(m.isAuthorized) return Promise.resolve();
+  var t=null;try{t=localStorage.getItem(BK);}catch(e){}
+  if(!t) return Promise.resolve();
+  try{m.musicUserToken=t;}catch(e){}
+  return new Promise(function(r){setTimeout(r,400);});
+}
+var lastAuth=null;
+function authNow(m){var a=!!m.isAuthorized;if(a)keep(m);if(a!==lastAuth){lastAuth=a;post('auth',{auth:a});}}
 function state(force){
   var m=mk(); if(!m) return;
   var it=m.nowPlayingItem, f=flat(it), o={playing:!!m.isPlaying, st:m.playbackState,
@@ -681,9 +748,14 @@ function hook(m){
   on('shuffleModeDidChange',function(){state();});
   on('queueItemsDidChange',function(){lastId='';state();});
   on('playbackTimeDidChange',function(){var t=Date.now();if(t-lastTime>5000){lastTime=t;state();}});
-  on('authorizationStatusDidChange',function(){post('auth',{auth:!!m.isAuthorized});});
+  on('authorizationStatusDidChange',function(){authNow(m);});
+  on('authReflectionDidComplete',function(){authNow(m);});
+  on('userTokenDidChange',function(){authNow(m);});
+  // a restored sign-in can land after the instance appears without an event: look again for a while
+  [800,2000,4000,7000,11000].forEach(function(d){setTimeout(function(){authNow(m);},d);});
   on('mediaPlaybackError',function(e){post('error',{msg:String(e&&(e.errorCode||e.message)||e)});});
-  post('kit',{auth:!!m.isAuthorized, sf:m.storefrontId||''});
+  lastAuth=!!m.isAuthorized; if(lastAuth) keep(m);
+  post('kit',{auth:lastAuth, sf:m.storefrontId||''});
 }
 var tries=0;
 (function wait(){var m=mk(); if(m){hook(m);return;} if(++tries<120) setTimeout(wait,500);})();
@@ -700,8 +772,9 @@ S.cmd=function(id,name,arg){
   var p;
   try{switch(name){
     case 'status': p={auth:!!m.isAuthorized, sf:m.storefrontId||''}; break;
-    case 'auth': p=m.authorize().then(function(){return {auth:!!m.isAuthorized};}); break;
-    case 'unauth': p=m.unauthorize(); break;
+    case 'auth': p=m.authorize().then(function(){keep(m);return {auth:!!m.isAuthorized};}); break;
+    case 'restore': p=restore(m).then(function(){if(m.isAuthorized)keep(m);return {auth:!!m.isAuthorized};}); break;
+    case 'unauth': try{localStorage.removeItem(BK);}catch(e){} p=m.unauthorize(); break;
     case 'play': p=m.play(); break;
     case 'pause': p=m.pause(); break;
     case 'next': p=m.skipToNextItem(); break;

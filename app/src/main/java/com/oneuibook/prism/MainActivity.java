@@ -400,6 +400,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     @Override protected void onPause() {
         super.onPause();
+        AppleMusic.persist();   // (the Apple sign-in's cookies on disk before the app can be closed)
         LocalMusic.saveState(false);   // (F1: where the on-device song is, for the next start)
         if (Player.playing && Player.track != null && Player.onThisPhone()) {
             LocalMusic.PlaybackService.claimControl(getApplicationContext());

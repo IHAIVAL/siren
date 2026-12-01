@@ -401,6 +401,18 @@ final class Pages {
         return HOME_DEFAULT.clone();
     }
 
+    /**
+     * Every row of the Spotify home that Settings > Content can hide (user 2026-12-01, "홈 화면에 표시되는 모든 항목"),
+     * in the home's order: setting "home_" + id, on by default.
+     */
+    static final String[] HOME_ROWS = {"recap", "recent", "today", "newforyou", "playlists", "foryou", "liked", "savedalbums",
+            "artists", "artistrecords", "newalbums", "charts"};
+    static final int[] HOME_ROW_TITLES = {R.string.home_recap, R.string.home_recent, R.string.home_today, R.string.home_new_for_you,
+            R.string.home_playlists, R.string.home_heard, R.string.lib_liked, R.string.exp_saved_albums, R.string.home_artists,
+            R.string.home_artist_records_rows, R.string.exp_new_albums, R.string.home_charts};
+
+    static boolean homeRowOn(Context c, String id) { return Settings.pref(c, "home_" + id, true); }
+
     static int homeTitle(String key) {
         for (int i = 0; i < HOME_DEFAULT.length; i++) if (HOME_DEFAULT[i].equals(key)) return HOME_TITLES[i];
         return R.string.tab_home;
@@ -596,7 +608,7 @@ final class Pages {
             // and most, the user's collection, the artists, new and wider rows)
             l.add("recent");
             // (Spotify: "today's picks": saved albums and long-time favourites, a new handful each day)
-            l.add(new HomeShelf(m.getString(R.string.home_today), false, s -> {
+            if (homeRowOn(m, "today")) l.add(new HomeShelf(m.getString(R.string.home_today), false, s -> {
                 List<Widgets.Item> pool = new ArrayList<>(items(ExplorePage.page("/me/albums?limit=50", null)));
                 pool.addAll(ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 50));
                 pool = ExplorePage.distinctByName(pool);
@@ -604,7 +616,7 @@ final class Pages {
                 return pool.size() > 12 ? new ArrayList<>(pool.subList(0, 12)) : pool;
             }));
             // (Spotify: "new music for you": the latest releases of the artists listened to and followed)
-            l.add(new HomeShelf(m.getString(R.string.home_new_for_you), false, s -> {
+            if (homeRowOn(m, "newforyou")) l.add(new HomeShelf(m.getString(R.string.home_new_for_you), false, s -> {
                 List<JSONObject> ar = new ArrayList<>();
                 java.util.Set<String> ids = new java.util.HashSet<>();
                 JSONArray top = ExplorePage.page(topArtists, null), f = ExplorePage.page(following, "artists");
@@ -626,12 +638,14 @@ final class Pages {
             l.add("playlists");
             // (the songs heard lately, most and over the years: one row, see forYouSection)
             l.add("foryou");
-            l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
-            l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
+            if (homeRowOn(m, "liked"))
+                l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
+            if (homeRowOn(m, "savedalbums"))
+                l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
             l.add("artists");
-            l.add(artistShelf(0));
-            l.add(artistShelf(1));
-            l.add(new HomeShelf(m.getString(R.string.exp_new_albums), false, s -> ExplorePage.distinctByName(items(ExplorePage.search("album", "tag:new", 0)))));
+            if (homeRowOn(m, "artistrecords")) { l.add(artistShelf(0)); l.add(artistShelf(1)); }
+            if (homeRowOn(m, "newalbums"))
+                l.add(new HomeShelf(m.getString(R.string.exp_new_albums), false, s -> ExplorePage.distinctByName(items(ExplorePage.search("album", "tag:new", 0)))));
             l.add("charts");
             return l;
         }
@@ -686,14 +700,13 @@ final class Pages {
                 }
                 String key = custom ? order[oi] : (String) spec;
                 oi++;
+                // (a row hidden in Settings > Content keeps its place in the order, empty)
+                if (!homeRowOn(m, key)) continue;
                 LinearLayout slot = slot();
                 switch (key) {
                     case "recent": n = recentSection(slot, n); break;
                     case "foryou": n = forYouSection(slot, n); break;
-                    case "artists":
-                        if (Settings.pref(m, "home_artists", true))
-                            loadRail(slot, ++n, R.string.home_artists, "/me/top/artists?limit=15&time_range=medium_term", "items");
-                        break;
+                    case "artists": loadRail(slot, ++n, R.string.home_artists, "/me/top/artists?limit=15&time_range=medium_term", "items"); break;
                     case "playlists": loadRail(slot, ++n, R.string.home_playlists, "/me/playlists?limit=50", "items"); break;
                     case "charts": n = chartsSection(slot, n); break;
                 }

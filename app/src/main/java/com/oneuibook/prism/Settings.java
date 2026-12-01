@@ -330,8 +330,9 @@ final class Settings {
         @Override void build() {
             MainActivity m = main;
             Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_home_sections));
-            toggleRow(g, Icons.RECAP, m.getString(R.string.home_recap), "home_recap", true, m::reloadContent);
-            toggleRow(g, Icons.ARTIST, m.getString(R.string.home_artists), "home_artists", true, m::reloadContent);
+            // (user 2026-12-01: every row the home shows, not only two)
+            for (int i = 0; i < Pages.HOME_ROWS.length; i++)
+                toggleRow(g, homeRowIcon(Pages.HOME_ROWS[i]), m.getString(Pages.HOME_ROW_TITLES[i]), "home_" + Pages.HOME_ROWS[i], true, m::reloadContent);
             content.addView(g, Widgets.MW);
 
             // device music: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album
@@ -358,6 +359,18 @@ final class Settings {
                 rebuild();
             });
             content.addView(rg, Widgets.MW);
+        }
+
+        private static int homeRowIcon(String id) {
+            switch (id) {
+                case "recap": return Icons.RECAP;
+                case "artists": case "artistrecords": return Icons.ARTIST;
+                case "playlists": return Icons.LIST;
+                case "liked": return Icons.HEART;
+                case "savedalbums": case "newalbums": case "today": case "newforyou": return Icons.ALBUM;
+                case "charts": return Icons.WAVE;
+                default: return Icons.CLOCK;
+            }
         }
 
         private void moveHome(String[] order, int i, int d) {
