@@ -333,6 +333,11 @@ final class NowPlaying extends FrameLayout {
             content.addView(tv);
         }
         infoArtist.setOnClickListener(v -> goArtist());
+        // (user 2026-12-01, "곡 정보카드 글이 안뵌다": white type over a light cover's reflection: a soft dark shadow under
+        // the song's lines and times keeps them readable however light the glass under them gets)
+        for (TextView tv : new TextView[]{infoTitle, infoArtist, title, artist, elapsed, remain}) {
+            tv.setShadowLayer(Ui.dpf(5), 0f, Ui.dpf(1), 0x8C000000);
+        }
         infoCard = new GlassChip(m);
         infoCard.card = true;
         infoCard.setClickable(true);   // taps on the card do not reach the cover under it
@@ -1385,7 +1390,7 @@ final class NowPlaying extends FrameLayout {
         float cw = aw / s, ch = ah / s, cl = (bw - cw) / 2f, ct = (bh - ch) / 2f, cb = (bh + ch) / 2f;
         // as many of the cover's rows as the mirror is long (1:1), all of them at most (then drawn a little stretched)
         float rows = Math.min(ch, mh / s);
-        int outW = 120, outH = Math.max(4, Math.round(outW * mh / aw));
+        int outW = 160, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1420,6 +1425,29 @@ final class NowPlaying extends FrameLayout {
         immM.postTranslate(-cl, fromTop ? -ct : -cb);
         immM.postScale(sw / cw, (fromTop ? 1f : -1f) * sh / (rows * SHARP_SHARE));
         sc.drawBitmap(cover, immM, new Paint(Paint.FILTER_BITMAP_FLAG));
+        // (user 2026-12-01, "미러 구현에 좀 더 공을 들여봐"): the sharp start follows the same blur and darkening curve at
+        // its own resolution, so where it fades into the long one both are equally soft (no sharp copy ghosting over a
+        // blurred one, no step where one hands over to the other)
+        {
+            int[] sp = new int[sw * sh];
+            sharp.getPixels(sp, 0, sw, 0, 0, sw, sh);
+            float sDp = aw / sw / Ui.density;
+            float sMax = Math.max(0f, immBgBlur * blurShare / Math.max(0.1f, sDp));
+            float[] sr = new float[sh];
+            for (int y = 0; y < sh; y++) sr[y] = sMax * blurCurve(SHARP_SHARE * y / (float) Math.max(1, sh - 1));
+            sp = Blur.progressive(sp, sw, sh, sr);
+            for (int y = 0; y < sh; y++) {
+                float d = 1f - darkEnd * blurCurve(SHARP_SHARE * y / (float) Math.max(1, sh - 1));
+                int row = y * sw;
+                for (int x = 0; x < sw; x++) {
+                    int cc = sp[row + x];
+                    sp[row + x] = (cc & 0xFF000000) | (Math.round(((cc >> 16) & 0xFF) * d) << 16) | (Math.round(((cc >> 8) & 0xFF) * d) << 8)
+                            | Math.round((cc & 0xFF) * d);
+                }
+            }
+            Blur.dither(sp, sw);
+            sharp.setPixels(sp, 0, sw, 0, 0, sw, sh);
+        }
         int n = 9;
         int[] fade = new int[n];
         float[] at = new float[n];
@@ -1954,6 +1982,8 @@ final class NowPlaying extends FrameLayout {
     static final float STAGE_CARD_RADIUS_DP = 16f;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
+    /** Stage 2's info card: behind the centred title, progress bar and transport. */
+    private final RectF card2 = new RectF();
     /** Narrower full-window player: the corner controls get their own row under the transport. */
     private boolean cornersBelow;
 
@@ -2529,7 +2559,8 @@ final class NowPlaying extends FrameLayout {
             exact(next, btnS, btnS);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(small ? 36 : 40), Ui.dp(small ? 36 : 40));
             exact(stageSplitter, Ui.dp(48), (int) Math.max(1f, stageH - Ui.statusInset));
-            exact(infoCard, (int) cardW, (int) cardH);
+            card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(18), col2X + seekW2 / 2f + Ui.dpf(24), ctrl2Y + Ui.dpf(48));
+            exact(infoCard, (int) Ui.lerp(card2.width(), cardW, k), (int) Ui.lerp(card2.height(), cardH, k));
             // (U1 3.3: between the times under the progress bar)
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), sw - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
         }
@@ -2716,7 +2747,9 @@ final class NowPlaying extends FrameLayout {
             place(artist, (int) (col2X - artist.getMeasuredWidth() / 2f), (int) title2Y + Ui.dp(32));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // info card (stage 3)
-            place(infoCard, (int) cardX, (int) (cardY + (1f - k) * Ui.dpf(24)));
+            // (user 2026-12-01: "전체화면에서도 정보카드": in stage 2 too, behind the title, progress bar and transport;
+            // it glides to its stage 3 place with the pane)
+            place(infoCard, (int) Ui.lerp(card2.left, cardX, k), (int) Ui.lerp(card2.top, cardY, k));
             float cx0 = cardX + Ui.dpf(16), cin = cardW - Ui.dpf(32);
             // song info: bottom left → top of the card
             float it2x = side, it2y = corner2Y - Ui.dpf(23);
@@ -3120,8 +3153,9 @@ final class NowPlaying extends FrameLayout {
             // hidden (narrower window, stage 2): like / more sit in its place, so it must not take their taps
             infoTitle.setVisibility(infoA > 0.01f ? VISIBLE : INVISIBLE);
             infoArtist.setVisibility(infoA > 0.01f ? VISIBLE : INVISIBLE);
-            infoCard.setAlpha(sideK);
-            infoCard.setVisibility(sideK > 0.02f ? VISIBLE : INVISIBLE);
+            float cardA = IMMERSIVE ? 1f : sideK;
+            infoCard.setAlpha(cardA);
+            infoCard.setVisibility(cardA > 0.02f ? VISIBLE : INVISIBLE);
             // (U1 6.5: the boundary takes a drag once stage 3 has settled)
             int sv = panel != 0 && sideK > 0.99f ? VISIBLE : INVISIBLE;
             if (stageSplitter.getVisibility() != sv && stageSplitter.getVisibility() != GONE) stageSplitter.setVisibility(sv);
@@ -6306,6 +6340,50 @@ final class NowPlaying extends FrameLayout {
      * When used as {@link #actionPill}, also renders spring-animated active button capsules, sliding panel highlight,
      * and AGSL touch-bloom + refraction swell on button press.
      */
+    /**
+     * User 2026-12-01 ("유리 영역도 좀 꾸미고"): the dark glass (info card, phone strip) gets a light catching its top edge,
+     * a faint tint of the cover's own colour from the bottom, and a bright hairline along the top rim, so it reads as a
+     * pane of glass over the mirror rather than a flat dark slab.
+     */
+    private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF sheenR = new RectF();
+    private final Path sheenClip = new Path();
+
+    private void drawGlassSheen(Canvas c, RectF b, float r) {
+        if (b.width() < 2f || b.height() < 2f) return;
+        int sv = c.save();
+        sheenClip.reset();
+        sheenClip.addRoundRect(b, r, r, Path.Direction.CW);
+        c.clipPath(sheenClip);
+        float h = Math.min(b.height(), Ui.dpf(140));
+        // light from above: brightest at the top edge, gone by about a third of the way down
+        sheenPaint.setShader(new LinearGradient(0, b.top, 0, b.top + h * 0.45f, 0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        c.drawRect(b.left, b.top, b.right, b.top + h * 0.45f, sheenPaint);
+        // the cover's colour rising from the bottom
+        int tintC = pal != null && pal.length > 0 ? pal[0] : 0xFF404048;
+        sheenPaint.setShader(new LinearGradient(0, b.bottom - h, 0, b.bottom, Ui.alpha(tintC, 0f), Ui.alpha(tintC, 0.16f), Shader.TileMode.CLAMP));
+        c.drawRect(b.left, b.bottom - h, b.right, b.bottom, sheenPaint);
+        // a diagonal glint across the top left
+        sheenPaint.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * 0.6f, b.top + h * 0.6f,
+                new int[]{0x14FFFFFF, 0x06FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRect(b, sheenPaint);
+        sheenPaint.setShader(null);
+        c.restoreToCount(sv);
+        // the top rim catching the light (fading out towards the sides)
+        sheenPaint.setStyle(Paint.Style.STROKE);
+        sheenPaint.setStrokeWidth(Math.max(1f, Ui.dpf(1f)));
+        sheenPaint.setShader(new LinearGradient(b.left, 0, b.right, 0, new int[]{0x00FFFFFF, 0x66FFFFFF, 0x66FFFFFF, 0x00FFFFFF},
+                new float[]{0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+        float in = sheenPaint.getStrokeWidth() / 2f;
+        sheenR.set(b.left + in, b.top + in, b.right - in, b.top + r * 2f);
+        int s2 = c.save();
+        c.clipRect(b.left, b.top, b.right, b.top + r);
+        c.drawRoundRect(sheenR, r - in, r - in, sheenPaint);
+        c.restoreToCount(s2);
+        sheenPaint.setShader(null);
+        sheenPaint.setStyle(Paint.Style.FILL);
+    }
+
     private final class GlassChip extends LinearLayout {
         private final Glass.Surface pill = new Glass.Surface();
         private final Glass.Surface lens = new Glass.Surface();
@@ -6397,7 +6475,7 @@ final class NowPlaying extends FrameLayout {
                 // (the card's text and controls are white: its glass stays dark in the light theme too, else the theme's
                 // white frost behind white text over a light reflection leaves nothing to read)
                 // (user 2026-12-01: the card read as a dark slab: less tint, more blur, so the reflection shows through)
-                pill.tint = sh ? 0x66000000 : 0x4A141416;
+                pill.tint = sh ? 0x66000000 : 0x6B101014;
                 pill.blurDp = card ? 28f : 18f;
                 // (user 2026-12-01, "정보카드 눈에 안뵘": a clearer rim and shadow set the card off the background)
                 pill.strokeColor = card ? 0x5CFFFFFF : 0x30FFFFFF;
@@ -6435,6 +6513,7 @@ final class NowPlaying extends FrameLayout {
                 pill.extra = null;
             }
             pill.draw(c, this, null);
+            if (card || sh) drawGlassSheen(c, bounds, r);
             if (sh) {
                 // the grab handle, brighter as the sheet comes up
                 capFill.setColor(Ui.alpha(0xCCFFFFFF, 0.35f + 0.65f * Ui.clamp(sheetK, 0f, 1f)));
