@@ -262,6 +262,8 @@
     <string name="npu_unsupported">미지원 칩셋 (%1$s) · 스냅드래곤 8 2세대 / 디멘시티 8400·9300 / 엑시노스 2400 / 텐서 G4 이상 필요</string>
     <string name="npu_active">활성화됨 · %1$s (%2$s)</string>
     <string name="npu_note">스냅드래곤 8 2세대(SM8550), 디멘시티 8400·9300, 엑시노스 2400(S5E9945), 구글 텐서 G4 이상 기기에서 다중대역 고역 복원·다이내믹 레인지 확장을 적용해 선명도를 높여요.</string>
+    <string name="sound_title">소리</string>
+    <string name="sound_more">소리 설정 더 보기</string>
     <string name="bpa_title">비트퍼펙트 어시스트</string>
     <string name="bpa_sub_on">켜짐 · %1$s</string>
     <string name="bpa_sub_off">꺼짐</string>

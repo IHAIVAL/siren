@@ -262,6 +262,8 @@
     <string name="npu_unsupported">Unsupported SoC (%1$s) · Requires Snapdragon 8 Gen 2 / Dimensity 8400·9300 / Exynos 2400 / Tensor G4 or newer</string>
     <string name="npu_active">Active · %1$s (%2$s)</string>
     <string name="npu_note">Enhances clarity with multi-band high-frequency restoration and dynamic range processing on Snapdragon 8 Gen 2+, Dimensity 8400/9300+, Exynos 2400+, and Tensor G4+ devices.</string>
+    <string name="sound_title">Sound</string>
+    <string name="sound_more">More sound settings</string>
     <string name="bpa_title">Bit-Perfect Assist</string>
     <string name="bpa_sub_on">On · %1$s</string>
     <string name="bpa_sub_off">Off</string>
