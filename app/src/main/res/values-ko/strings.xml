@@ -632,4 +632,16 @@
     <string name="lyrics_hook_search_word">가사</string>
     <string name="lyrics_info_pinned">직접 연결: %1$s</string>
     <string name="lyrics_src_pasted">직접 입력</string>
+    <string name="apple_signin">Apple Music 로그인</string>
+    <string name="apple_signout">Apple Music 로그아웃</string>
+    <string name="apple_close">닫기</string>
+    <string name="apple_signin_prompt">Apple ID로 로그인하면 Apple Music 보관함을 재생할 수 있습니다. Apple의 웹 플레이어를 그대로 씁니다.</string>
+    <string name="apple_note">비공식 연동: Siren 안에서 music.apple.com으로 재생합니다. Apple이 웹 플레이어를 바꾸면 멈출 수 있고, 전곡 재생은 구독이 필요합니다.</string>
+    <string name="apple_loading">Apple Music 여는 중…</string>
+    <string name="apple_load_failed">Apple Music 웹 플레이어를 열지 못했습니다. 눌러서 열어 확인해 주세요.</string>
+    <string name="apple_play_failed">Apple Music에서 재생하지 못했습니다</string>
+    <string name="apple_signin_needed">먼저 Apple Music에 로그인하세요</string>
+    <string name="apple_recent_added">최근 추가</string>
+    <string name="apple_recent_played">최근 재생</string>
+    <string name="apple_for_you">추천</string>
 </resources>

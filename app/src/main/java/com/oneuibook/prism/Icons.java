@@ -20,7 +20,9 @@ final class Icons {
             REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
             VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66,
-            PLUS = 70;
+            PLUS = 70,
+            /** The Apple Music source in the source menu and header (a plain note: no Apple artwork). */
+            SOURCE_APPLE = 71;
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -276,6 +278,7 @@ final class Icons {
                 c.drawCircle(12f, 6.8f, 1.3f, P);
                 break;
             }
+            case SOURCE_APPLE:
             case NOTE: {
                 stroke(2.6f);
                 c.drawLine(14.6f, 3.6f, 14.6f, 16.4f, P);

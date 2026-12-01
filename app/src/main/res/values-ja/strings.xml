@@ -632,4 +632,16 @@
     <string name="lyrics_hook_search_word">歌詞</string>
     <string name="lyrics_info_pinned">手動で設定: %1$s</string>
     <string name="lyrics_src_pasted">貼り付け</string>
+    <string name="apple_signin">Apple Musicにサインイン</string>
+    <string name="apple_signout">Apple Musicからサインアウト</string>
+    <string name="apple_close">閉じる</string>
+    <string name="apple_signin_prompt">Apple IDでサインインすると、Apple Musicのライブラリを再生できます。Appleのウェブプレーヤーをそのまま使います。</string>
+    <string name="apple_note">非公式の連携です。Siren内でmusic.apple.comを使って再生します。Appleがウェブプレーヤーを変えると動かなくなることがあり、フル再生にはサブスクリプションが必要です。</string>
+    <string name="apple_loading">Apple Musicを開いています…</string>
+    <string name="apple_load_failed">Apple Musicのウェブプレーヤーを開けませんでした。タップして開いて確認してください。</string>
+    <string name="apple_play_failed">Apple Musicで再生できませんでした</string>
+    <string name="apple_signin_needed">先にApple Musicにサインインしてください</string>
+    <string name="apple_recent_added">最近追加した項目</string>
+    <string name="apple_recent_played">最近再生した曲</string>
+    <string name="apple_for_you">おすすめ</string>
 </resources>
