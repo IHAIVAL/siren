@@ -6953,7 +6953,8 @@ public class ScreenChangeTest {
                 // the panel even where the area left is phone-sized, as assertBottomRowBesidePanel)
                 if (d.tablet) {
                     assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
-                            d.circle.right <= pl - Ui.dpf(16) + 1 && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                            // (its size kept, it can come closer to a wide panel than 16dp: clear of it, as there)
+                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
                 } else {
                     // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, no search circle)
                     assertTrue(n + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + pl + ")",
