@@ -415,10 +415,11 @@ final class Widgets {
         // (user 2026-12-01: "페이지 표시 추가", then "스크롤 바 좌측에 붙이기 ... 최대 FIT ... 다음 페이지 힌트 안보여줘도
         // 됨": the columns fill the page between its margins, as many as fit at about the folded page's width, nothing of
         // the next page showing; they turn a page at a time, with dots at the left under them)
+        // (user 2026-12-01 "추천곡 스크롤바 추천곡 텍스트 아래 목록 위로 옮기기": the dots sit under the title, above the columns)
         PageDots dots = new PageDots(parent.getContext(), 1);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(18));
-        dl.topMargin = Ui.dp(6);
-        parent.addView(dots, dl);
+        dl.bottomMargin = Ui.dp(4);
+        parent.addView(dots, parent.indexOfChild(hs), dl);
         final int[] perPage = {1};
         Runnable fit = () -> {
             int w = parent.getWidth() > 0 ? parent.getWidth() : pw;

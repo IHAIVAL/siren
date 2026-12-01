@@ -7496,7 +7496,9 @@ public class ScreenChangeTest {
                 songs.add(Widgets.Item.of(new org.json.JSONObject().put("type", "track").put("id", "t" + i).put("name", "Song " + i)));
             Widgets.trackColumns(parent, songs, i -> { });
             idle(300);
-            android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) parent.getChildAt(0);
+            // (the page dots under the title, then the columns)
+            assertTrue(parent.getChildAt(0) instanceof Widgets.PageDots);
+            android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) parent.getChildAt(1);
             int step = hs.getWidth();
             assertTrue(step > 0);
             for (int page = 1; page <= 4; page++) {
@@ -7513,6 +7515,22 @@ public class ScreenChangeTest {
                 a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 200, android.view.MotionEvent.ACTION_UP, x1, y, 0));
                 for (int f = 0; f < 80; f++) { idle(16); hs.computeScroll(); }
                 assertEquals("after swipe " + page, page * step, hs.getScrollX());
+            }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** (user 2026-12-01 "탐색 앨범 크기 키우기(현재 5개 fit) 4개로 확대") Explore covers: four across a wide page, as before on a phone. */
+    @Test public void exploreShelvesShowFourCoversOnAWidePage() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        try {
+            assertEquals(Ui.dp(Pages.ExplorePage.SHELF_DP), Pages.ExplorePage.shelfPx(Ui.dp(369)));
+            for (int pageDp : new int[]{707, 900, 1280}) {
+                int s = Pages.ExplorePage.shelfPx(Ui.dp(pageDp)), gap = Ui.dp(Pages.ExplorePage.SHELF_GAP_DP + 4);
+                int row = 4 * s + 3 * gap, between = Ui.dp(pageDp) - Ui.dp(Widgets.PAGE_MARGIN_DP * 2);
+                assertTrue(pageDp + "dp: four covers fit between the margins", row <= between);
+                assertTrue(pageDp + "dp: and fill the row", row > between - 4);
             }
         } finally {
             c.pause().stop().destroy();

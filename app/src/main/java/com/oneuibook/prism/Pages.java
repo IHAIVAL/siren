@@ -710,6 +710,20 @@ final class Pages {
         /** Cover size of a shelf card. */
         // (user 2026-12-01, "탐색 너무 작다": about two and a half tiles across a phone page, was nearly four)
         static final int SHELF_DP = 136;
+
+        /**
+         * Cover size of a shelf card on a page {@code pageW} wide (user 2026-12-01, "탐색 앨범 크기 키우기(현재 5개 fit)
+         * 4개로 확대"): on a wide page four covers fill the row between its margins; on a phone page {@link #SHELF_DP}.
+         */
+        static int shelfPx(int pageW) {
+            int gap = Ui.dp(SHELF_GAP_DP + 4);   // (Widgets.rail: the gap after each card)
+            int four = (pageW - Ui.dp(Widgets.PAGE_MARGIN_DP * 2) - 3 * gap) / 4;
+            return Math.max(Ui.dp(SHELF_DP), four);
+        }
+
+        static final int SHELF_GAP_DP = 6;
+        /** The shelf card size the page was last built with ({@link #shelfPx}). */
+        private int shelfPx;
         /** Search: era shelves (decade start years). */
         static final int[] ERAS = {1980, 1990, 2000, 2010};
 
@@ -872,15 +886,16 @@ final class Pages {
             body.removeAllViews();
             shelves.clear();
             if (shownSalt != seedSalt) { shown.clear(); shownTitles.clear(); shownSalt = seedSalt; }
+            shelfPx = shelfPx(Widgets.contentW(m));
             int n = 0;
             for (Shelf s : shelfSpecs()) {
                 n++;
                 s.head = shelfHead(m, n, s.title);
                 body.addView(s.head);
-                s.rail = Widgets.rail(body, 6);
+                s.rail = Widgets.rail(body, SHELF_GAP_DP);
                 s.scroller = (View) s.rail.getParent();
                 if (!shown.containsKey(n - 1)) {
-                    for (int i = 0; i < 8; i++) Widgets.addToRail(s.rail, shelfCard(m, null, false, null), Ui.dp(SHELF_DP), false);
+                    for (int i = 0; i < 8; i++) Widgets.addToRail(s.rail, shelfCard(m, shelfPx, null, false, null), shelfPx, false);
                 }
                 shelves.add(s);
             }
@@ -948,10 +963,10 @@ final class Pages {
             Widgets.addCardsGradually(s.rail, l.size(), idx -> {
                 Widgets.Item it = l.get(idx);
                 View.OnClickListener click = s.tracks ? v -> m.playList(l, idx, null) : v -> m.openItem(it);
-                View card = shelfCard(m, it, s.tracks, click);
+                View card = shelfCard(m, shelfPx, it, s.tracks, click);
                 if (s.tracks) card.setOnLongClickListener(v -> { m.trackMenu(it, v); return true; });
                 return card;
-            }, Ui.dp(SHELF_DP), animate);
+            }, shelfPx, animate);
         }
 
         /**
@@ -980,8 +995,7 @@ final class Pages {
          * A small cover card (96dp): cover, one-line title, one-line second line. {@code it == null}: an empty card of the
          * same size, held while the shelf loads, so the page does not jump when it fills.
          */
-        private static View shelfCard(Context c, Widgets.Item it, boolean track, View.OnClickListener click) {
-            int s = Ui.dp(SHELF_DP);
+        private static View shelfCard(Context c, int s, Widgets.Item it, boolean track, View.OnClickListener click) {
             float rad = 10f;
             LinearLayout v = new LinearLayout(c);
             v.setOrientation(LinearLayout.VERTICAL);
