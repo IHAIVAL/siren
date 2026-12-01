@@ -527,6 +527,9 @@ final class SpotifyWeb {
                         boolean changed = trackChanged || durationFilled || wasPlaying != Player.playing || wasShuffle != Player.shuffle
                                 || !java.util.Objects.equals(wasContext, Player.contextUri) || !wasHasDevice
                                 || Math.abs(Player.position() - expected) > 1500L;
+                        // (F1: the in-app player holds the audio focus like the on-device one, so a call pauses it and
+                        // a short prompt ducks it, see PlaybackGuard)
+                        if (Player.playing && !wasPlaying && web != null) PlaybackGuard.requestFocus(web.getContext());
                         if (changed) Player.notifyAll0();
                         UnifiedPlaylist.onSpotifyWebState(sid, o.optBoolean("paused"), o.optLong("position"), o.optLong("duration"));
                         if (changed && ctx != null && (Player.playing || wasPlaying)) {

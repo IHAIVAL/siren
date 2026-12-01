@@ -15,8 +15,6 @@ import android.content.pm.ServiceInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
-import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaSession;
@@ -323,8 +321,6 @@ final class LocalMusic {
     static final List<Player.Track> queue = new ArrayList<>();
     static final List<Player.Track> original = new ArrayList<>();
     static int index;
-    private static AudioManager am;
-    private static AudioFocusRequest focus;
     static MediaSession session;
 
     static void play(List<Player.Track> list, int idx) {
@@ -441,18 +437,13 @@ final class LocalMusic {
     }
 
     private static boolean requestFocus() {
-        if (am == null) am = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-        if (focus == null) {
-            focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    .setOnAudioFocusChangeListener(ch -> {
-                        if (ch == AudioManager.AUDIOFOCUS_LOSS || ch == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                            try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (IllegalStateException ignored) {}
-                            sync();
-                        }
-                    }).build();
-        }
-        return am.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        return PlaybackGuard.requestFocus(app);
+    }
+
+    /** Pauses the on-device song at once (headphones removed, a call came in). */
+    static void pauseNow() {
+        try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (IllegalStateException ignored) {}
+        sync();
     }
 
     /** Copies MediaPlayer state into the shared Player fields and refreshes UI + notification. */
@@ -460,7 +451,7 @@ final class LocalMusic {
     static void stopForOther() {
         if (mp == null) return;
         release();
-        if (am != null && focus != null) am.abandonAudioFocusRequest(focus);
+        PlaybackGuard.abandonFocus();
         // Spotify plays through the normal mixer: give the USB output back
         try { BitPerfect.clear(app); } catch (Exception ignored) {}
     }
@@ -633,6 +624,7 @@ final class LocalMusic {
                     post();
                 }            });
             session.setActive(true);
+            PlaybackGuard.register(this);
         }
 
         @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -774,6 +766,7 @@ final class LocalMusic {
 
         @Override public void onDestroy() {
             holdWake(false);
+            PlaybackGuard.unregister(this);
             running = null;
             if (session != null) session.release();
             super.onDestroy();

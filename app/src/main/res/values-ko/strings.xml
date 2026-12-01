@@ -552,4 +552,8 @@
     <string name="lyrics_info_not_checked">이번 실행에서 아직 안 물어봄</string>
     <string name="lyrics_info_copy">이 내용 복사</string>
     <string name="lyrics_sing">Sing</string>
+    <string name="grp_listening">재생 동작</string>
+    <string name="pause_on_unplug">이어폰을 빼면 일시정지</string>
+    <string name="resume_after_focus">전화나 안내가 끝나면 다시 재생</string>
+    <string name="listening_note">기기 음악과 Siren 안에서 재생하는 Spotify(이 기기)에 적용됩니다. 다른 기기나 Spotify 앱에서 재생할 때는 그 앱의 설정을 따릅니다.</string>
 </resources>

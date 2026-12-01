@@ -702,6 +702,12 @@ final class Settings {
             }
         }
 
+        /** Settings > Playback > Listening: what happens around the songs (F1). */
+        private static void listeningRows(MainActivity m, Widgets.Group g) {
+            toggleRow(g, Icons.HEADPHONES, m.getString(R.string.pause_on_unplug), PlaybackGuard.PREF_UNPLUG, true, null);
+            toggleRow(g, Icons.PLAY, m.getString(R.string.resume_after_focus), PlaybackGuard.PREF_RESUME, true, null);
+        }
+
         @Override void build() {
             MainActivity m = main;
             Widgets.Group g = new Widgets.Group(m, m.getString(R.string.devices));
@@ -724,6 +730,11 @@ final class Settings {
             Widgets.Group a = new Widgets.Group(m, null);
             a.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.open_spotify_app), null, true, v -> Player.openInSpotify("spotify:"));
             content.addView(a, Widgets.MW);
+            // (F1, user 2026-12-01: the listening settings a music app has)
+            Widgets.Group li = new Widgets.Group(m, m.getString(R.string.grp_listening));
+            listeningRows(m, li);
+            content.addView(li, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.listening_note)));
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
