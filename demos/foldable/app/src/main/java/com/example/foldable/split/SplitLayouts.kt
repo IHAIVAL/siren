@@ -259,6 +259,9 @@ object SplitLayouts {
     /** The music bar's play/next buttons (drawn above the panel so they stay tappable while closed). */
     fun barButtons(bar: Rect, g: ShellGeometry) = Rect(bar.right - g.dp(BAR_BUTTONS), bar.top, bar.right - g.dp(4f), bar.bottom)
 
+    /** [PanelEntry.MORPH_FADE]: by this point the bar's title has faded out and the panel's text starts to fade in. */
+    private const val FADE_SWAP = 0.35f
+
     private fun smooth(from: Float, to: Float, x: Float): Float {
         val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
         return t * t * (3 - 2 * t)
@@ -302,7 +305,7 @@ object SplitLayouts {
         var mirror = MIRROR * smooth(0.5f, 1f, p)
 
         when (entry) {
-            PanelEntry.MORPH -> {
+            PanelEntry.MORPH, PanelEntry.MORPH_FADE -> {
                 val b = c.bar
                 val thumb = Rect(b.left + g.dp(6f), b.top + g.dp(6f), b.left + b.height - g.dp(6f), b.bottom - g.dp(6f))
                 val s = BAR_SCALE
@@ -322,6 +325,24 @@ object SplitLayouts {
                 controls = ElementFrame.lerp(barControls, openControls, p).copy(alpha = smooth(0.45f, 1f, p))
                 buttons = ElementFrame.lerp(barButtons, openButtons, p).copy(alpha = smooth(0.6f, 1f, p))
                 bias = lerp(-1f, openBias, p)
+                if (entry == PanelEntry.MORPH_FADE) {
+                    // Cover still flies (it is what links the bar to the panel). The bar's title fades out in place first;
+                    // text and controls then fade in where they belong inside the growing panel, drifting up a little.
+                    val k = lerp(0.92f, 1f, p)
+                    fun inPanel(e: ElementFrame, from: Float): ElementFrame {
+                        val ctr = e.bounds.center
+                        val nx = (ctr.x - panelOpen.left) / panelOpen.width
+                        val ny = (ctr.y - panelOpen.top) / panelOpen.height
+                        val at = Offset(panel.left + nx * panel.width, panel.top + ny * panel.height + (1f - p) * g.dp(24f))
+                        val sz = e.size * (e.scale * k)
+                        return ElementFrame(at - Offset(sz.width / 2f, sz.height / 2f), e.size, e.scale * k, smooth(from, 1f, p))
+                    }
+                    info = if (p < FADE_SWAP) barInfo.copy(alpha = 1f - smooth(0f, FADE_SWAP * 0.85f, p)) else inPanel(openInfo, 0.45f)
+                    bias = if (p < FADE_SWAP) -1f else openBias
+                    progress = inPanel(openProgress, 0.55f)
+                    controls = inPanel(openControls, 0.5f)
+                    buttons = inPanel(openButtons, 0.6f)
+                }
             }
             PanelEntry.RISE -> {
                 val dy = (1f - p) * panelOpen.height * 0.25f
@@ -379,7 +400,7 @@ object SplitLayouts {
             homeContent = homeContent,
             tabs = ElementFrame.of(lerpGeo(c.tabs, sp.tabs, p), lerp(c.tabsAlpha, sp.tabsAlpha, p)),
             bar = c.bar,
-            barCardAlpha = if (entry == PanelEntry.MORPH) 0f else 1f,
+            barCardAlpha = if (entry == PanelEntry.MORPH || entry == PanelEntry.MORPH_FADE) 0f else 1f,
             barButtonsAlpha = 1f - smooth(0f, 0.3f, p),
             panel = panel,
             panelAlpha = panelAlpha,

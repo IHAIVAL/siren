@@ -14,6 +14,7 @@
     <string name="setting_entry">열기 방식</string>
     <string name="setting_home">홈 화면</string>
     <string name="setting_speed">속도</string>
+    <string name="entry_morph_fade">변신 + 페이드</string>
     <string name="entry_morph">재생바에서 변신</string>
     <string name="entry_rise">솟아오름</string>
     <string name="entry_fade">페이드</string>

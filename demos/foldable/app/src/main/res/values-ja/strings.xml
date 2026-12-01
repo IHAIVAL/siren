@@ -14,6 +14,7 @@
     <string name="setting_entry">開き方</string>
     <string name="setting_home">ホーム画面</string>
     <string name="setting_speed">速度</string>
+    <string name="entry_morph_fade">変形＋フェード</string>
     <string name="entry_morph">バーから変形</string>
     <string name="entry_rise">せり上がり</string>
     <string name="entry_fade">フェード</string>

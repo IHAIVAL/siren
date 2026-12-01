@@ -26,6 +26,13 @@ enum class PanelState {
 
 /** How the panel arrives from the music bar. Chosen on the home page to compare them. */
 enum class PanelEntry(@StringRes val label: Int) {
+    /**
+     * The music bar grows into the panel and the cover flies to its place, like [MORPH], but the title fades out of the bar
+     * early and the text and controls fade in at their own places inside the growing panel instead of flying there.
+     * The user's pick (2026-12-01: morph, "with part of the fade").
+     */
+    MORPH_FADE(R.string.entry_morph_fade),
+
     /** The music bar itself turns into the panel: cover, title and controls fly from the bar to their places. */
     MORPH(R.string.entry_morph),
 
@@ -56,8 +63,8 @@ enum class Speed(val factor: Float, @StringRes val label: Int) {
 /** Panel state and the comparison settings. Kept in [ShellViewModel], so it survives folds and re-creation. */
 class ShellController {
     var target by mutableStateOf(PanelState.CLOSED)
-    var entry by mutableStateOf(PanelEntry.MORPH)
-    var homeMotion by mutableStateOf(HomeMotion.HOLD)
+    var entry by mutableStateOf(PanelEntry.MORPH_FADE)
+    var homeMotion by mutableStateOf(HomeMotion.SQUEEZE)
     var speed by mutableStateOf(Speed.NORMAL)
 
     /** Music bar tapped. A phone-width window has no split, so the player opens full. */

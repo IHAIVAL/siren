@@ -105,6 +105,29 @@ class SplitLayoutsTest {
     }
 
     @Test
+    fun morphFadeFliesTheCoverButFadesTheText() {
+        val mf = PanelEntry.MORPH_FADE
+        for (g in listOf(fold, tablet)) {
+            val start = frame(g, 0f, entry = mf)
+            assertEquals(start.bar, start.panel)
+            assertEquals(frame(g, 0f).art, start.art)
+            assertEquals(1f, start.info.alpha, 0.01f)
+            assertTrue(inside(start.info.bounds.copy(right = start.info.bounds.left + 1), start.bar))
+            // Around the swap the text is hidden, so its jump into the panel is never seen.
+            assertEquals(0f, frame(g, 0.35f, entry = mf).info.alpha, 0.01f)
+            assertEquals(frame(g, 0.5f).art, frame(g, 0.5f, entry = mf).art)
+            val mid = frame(g, 0.7f, entry = mf)
+            for (e in listOf(mid.info, mid.progress, mid.controls)) assertTrue(inside(e.bounds, mid.panel))
+            val end = frame(g, 1f, entry = mf)
+            val morphEnd = frame(g, 1f)
+            assertEquals(morphEnd.info.bounds.topLeft.x, end.info.bounds.topLeft.x, 0.5f)
+            assertEquals(morphEnd.controls.bounds.topLeft.y, end.controls.bounds.topLeft.y, 0.5f)
+            assertEquals(1f, end.controls.alpha, 0.01f)
+            assertEquals(0f, end.barCardAlpha, 0.01f)
+        }
+    }
+
+    @Test
     fun otherEntriesStartHidden() {
         assertEquals(0f, frame(fold, 0f, entry = PanelEntry.RISE).panel.height, 0.5f)
         assertEquals(0f, frame(fold, 0f, entry = PanelEntry.FADE).panelAlpha, 0.01f)

@@ -14,6 +14,7 @@
     <string name="setting_entry">Open</string>
     <string name="setting_home">Home page</string>
     <string name="setting_speed">Speed</string>
+    <string name="entry_morph_fade">Morph + fade</string>
     <string name="entry_morph">Morph from bar</string>
     <string name="entry_rise">Rise</string>
     <string name="entry_fade">Fade</string>
