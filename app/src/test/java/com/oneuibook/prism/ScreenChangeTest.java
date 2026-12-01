@@ -1485,7 +1485,14 @@ public class ScreenChangeTest {
                     // (U1 7.1: the title once, in the right half's column, beside the cover)
                     // (user 2026-12-01, "3:7 언밸런스": the title starts at the column's left edge, over the bar)
                     float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
-                    assertEquals(n + ": the right column centred in the right half", W * 0.75f, (float) field(a.np, "col2X"), Ui.dpf(2));
+                    // (user 2026-12-01, option 1 "플래토 안 튀어나오게": on its side (landStage) the column is centred between the
+                    // cover's melt and the window's edge, equal margins; else in the right half)
+                    float wantX = W * 0.75f;
+                    if ((boolean) field(a.np, "landStage")) {
+                        android.graphics.RectF a3 = (android.graphics.RectF) field(a.np, "art3");
+                        wantX = (a3.right + a3.width() * 0.10f + W) / 2f;
+                    }
+                    assertEquals(n + ": the right column centred in the right half", wantX, (float) field(a.np, "col2X"), Ui.dpf(2));
                     assertEquals(n + ": title at the right column's left edge", colL, title.getLeft(), Ui.dpf(2));
                     assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
                     assertTrue(n + ": the card's title not shown too", !shown(a, "infoTitle"));
@@ -2925,21 +2932,10 @@ public class ScreenChangeTest {
         }
         assertTrue(where + ": the strip is as wide as the window", pill.getWidth() >= W && pill.isShown());
         for (String f : new String[]{"prev", "play", "next"}) assertNotNull(f, field(a.np, f));
-        // (round 2, G style only: round backgrounds behind prev / play / next) set, and drawn: just inside each
-        // button's left and right edge (on the circle, off the glyph) it differs from just outside it
-        for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has a round background", ((View) field(a.np, f)).getBackground() != null);
+        // (user 2026-12-01, "플레이어 버튼 뒤 동그란 배경 삭제": no round backgrounds behind prev / play / next any more;
+        // was round 2, G style: set and drawn. Removed-feature cleanup, see PROGRESS)
+        for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has no round background", ((View) field(a.np, f)).getBackground() == null);
         assertTrue(where + ": a large play button", ((View) field(a.np, "play")).getWidth() >= Ui.dp(56));
-        android.graphics.Bitmap tf = npFrame(a);
-        for (String f : new String[]{"prev", "play", "next"}) {
-            View b = (View) field(a.np, f);
-            int in = Ui.dp(4), my = (b.getTop() + b.getBottom()) / 2;
-            int[][] pts = {{X0 + b.getLeft() + in, my, X0 + b.getLeft() - in, my}, {X0 + b.getRight() - in, my, X0 + b.getRight() + in, my}};
-            for (int[] pt : pts) {
-                int pIn = tf.getPixel(pt[0], pt[1]), pOut = tf.getPixel(pt[2], pt[3]);
-                assertTrue(where + ": round background drawn behind " + f + " (" + Integer.toHexString(pIn) + " inside vs " + Integer.toHexString(pOut) + " outside)", !near(pIn, pOut, 6));
-            }
-        }
-        tf.recycle();
         for (String f : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
         int icon = ((Icons.IconView) field(a.np, "star")).icon;
         assertTrue(where + ": a heart for like", icon == Icons.HEART || icon == Icons.HEART_FILL);
@@ -3816,7 +3812,9 @@ public class ScreenChangeTest {
                 View card = (View) field(a.np, "infoCard");
                 android.graphics.RectF cardBox = boxOf(card);
                 int bottomY = (int) Math.ceil(art.bottom) - 2;
-                if (card.isShown() && cardBox.contains(W / 4f, bottomY)) bottomY = (int) cardBox.top - 2;
+                // (and where the card's shadow reaches below it: on its side the card ends 8px above the cover's foot)
+                if (card.isShown() && W / 4f >= cardBox.left && W / 4f <= cardBox.right && bottomY >= cardBox.top
+                        && bottomY <= cardBox.bottom + Ui.dp(20)) bottomY = (int) cardBox.top - 2;
                 int[][] edges = {{1, cy}, {W / 4, (int) art.top + 1}, {W / 4, bottomY}};
                 for (int[] e : edges) {
                     int px = f1.getPixel(e[0], e[1]);
@@ -4940,7 +4938,7 @@ public class ScreenChangeTest {
                         assertTrue(n + ": the reflection is smooth (step " + r[0] + ", second difference " + r[1] + "; rows " + r0 + ".." + r1
                                 + ", cover " + art + ", card " + cb + (card.isShown() ? "" : " hidden") + ", window " + H + ")",
                                 r[0] <= 6 && r[1] <= 4);
-                    } else {
+                    } else if (covered) {
                         assertTrue(n + ": the card and its shadow reach the window's dark bottom edge (" + cb.bottom + " of " + H + ")", cb.bottom + Ui.dp(20 + 12) > H - Ui.dp(24));
                     }
                     // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)

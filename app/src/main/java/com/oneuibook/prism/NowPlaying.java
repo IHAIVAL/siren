@@ -1672,9 +1672,12 @@ final class NowPlaying extends FrameLayout {
         // mirror reads as colour and light, not as the cover's picture upside down)
         // (user 2026-12-01, "자연스러움이 너무 없어": 1-(1-t)^3 blurred so fast that the cover's edge read as a line;
         // 1-(1-t)^2 keeps the first stretch close to the cover while the far end still melts)
+        // (U1 4.2: as sharp as the cover for its first few dp: the blur starts after BLUR_HOLD of the length)
+        t = Math.max(0f, (t - BLUR_HOLD) / (1f - BLUR_HOLD));
         float u = 1f - t;
         return 1f - u * u;
     }
+    static final float BLUR_HOLD = 0.04f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
     static final float SHARP_SHARE = 0.1f;
@@ -2077,7 +2080,7 @@ final class NowPlaying extends FrameLayout {
         drawStretched(c, m[0], art.left, b, art.right, b + h, a);
         drawStretched(c, m[1], art.left, b, art.right, b + h * SHARP_SHARE, a);
         c.restoreToCount(sv);
-        mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h);
+        mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h, MIRROR_MELT_TOP);
     }
 
     /**
@@ -2098,14 +2101,14 @@ final class NowPlaying extends FrameLayout {
         return c.saveLayer(l, t, r, b, null);
     }
 
-    private void mirrorEnd(Canvas c, int layer, float l, float t, float r, float b, float edgeY, float farY) {
+    private void mirrorEnd(Canvas c, int layer, float l, float t, float r, float b, float edgeY, float farY, float melt) {
         if (layer < 0) return;
-        if (MIRROR_MELT >= 1f) {
+        if (melt <= 0f) {
             if (featherMirrors()) featherEnd(c, -2, l, t, r, b);
             c.restoreToCount(layer);
             return;
         }
-        float endY = edgeY + (farY - edgeY) * MIRROR_MELT;
+        float endY = edgeY + (farY - edgeY) * melt;
         int n = 8;
         int[] cols = new int[n + 1];
         float[] at = new float[n + 1];
@@ -2124,10 +2127,12 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * A mirror is gone (melted into the blurred cover) at this share of its length; 1 or more: no melt. Off until the
-     * user picks the mirror / fill approach from the mockups (edge extension, outpaint, one blurred backdrop).
+     * A mirror is gone (melted into the blurred cover behind it) at this share of its length (0: no melt). User
+     * 2026-12-01, of the mockups (edge extension / AI outpaint / one blurred backdrop): "C" by default, one blurred
+     * backdrop of the whole window with the mirror melting into it, as the mockup: gone at 70% of the way down; the
+     * one above the cover over its whole (short) length.
      */
-    static final float MIRROR_MELT = 1f;
+    static final float MIRROR_MELT = 0.7f, MIRROR_MELT_TOP = 1f;
 
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
@@ -2174,7 +2179,7 @@ final class NowPlaying extends FrameLayout {
         drawStretched(c, st[0], art.left, t, art.right, t + h, a);
         Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
-        mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h);
+        mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, MIRROR_MELT);
     }
 
     private void drawStretched(Canvas c, Bitmap b, float l, float t, float r, float bt, float alpha) {
@@ -7829,7 +7834,8 @@ final class NowPlaying extends FrameLayout {
     /** The right column's content starts this far past the cover's melt. */
     static final float SEAM_CLEAR_DP = 16f;
     /** On its side (landStage): the right column's card keeps this margin from the cover's melt and from the window's edge. */
-    static final float LAND_COL_MARGIN_DP = 24f;
+    // (32dp: the lyrics rows sit 16dp inside their pane, so the pane itself still clears the cover's melt by 16dp)
+    static final float LAND_COL_MARGIN_DP = 32f;
     private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
