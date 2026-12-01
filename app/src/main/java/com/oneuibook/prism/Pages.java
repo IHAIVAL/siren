@@ -1223,7 +1223,7 @@ final class Pages {
 
         /** Siren D: the playing album's colours washed in at the top of the page (AlbumTint). */
         private final AlbumTint tint = new AlbumTint();
-        private final Runnable tintListener = tint::onPlayer;
+        private final Runnable tintListener = () -> tint.onPlayer(main);
 
         ExplorePage(MainActivity m) {
             super(m, m.getString(R.string.tab_explore), true);
@@ -1236,7 +1236,7 @@ final class Pages {
             Player.listeners.remove(tintListener);
             if (isVisible && isAttachedToWindow()) {
                 Player.listeners.add(tintListener);
-                tint.onPlayer();
+                tint.onPlayer(main);
             }
         }
 

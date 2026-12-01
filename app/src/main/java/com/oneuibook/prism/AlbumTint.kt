@@ -33,7 +33,8 @@ class AlbumTint : Drawable() {
     private val keys = HashMap<Shader, String>()
 
     /** Follows the playing song: call on every player change; loads the cover only when the song's art changes. */
-    fun onPlayer() {
+    fun onPlayer(c: android.content.Context?) {
+        if (c != null && !enabled(c)) { url = null; setColors(0, 0); return }   // switched off in Settings > Appearance
         val u = Player.track?.artSmall
         if (u == url) return
         url = u
@@ -104,9 +105,16 @@ class AlbumTint : Drawable() {
     companion object {
         /** How far down the page the wash reaches before it is gone. */
         const val HEIGHT_DP = 380f
-        const val ALPHA_DARK = 0.34f
-        const val ALPHA_LIGHT = 0.24f
+        // (user 2026-12-01: the wash was hard to see; a little stronger)
+        const val ALPHA_DARK = 0.40f
+        const val ALPHA_LIGHT = 0.30f
         const val FADE_MS = 1200L
+
+        /** Settings > Appearance switch (user 2026-12-01: "앨범컬러에서 뽑아온 몇가지 색으로 그라데이션 블러 주는 옵션"); on by default. */
+        const val PREF = "explore_album_wash"
+
+        @JvmStatic
+        fun enabled(c: android.content.Context): Boolean = MainActivity.prefs(c).getBoolean(PREF, true)
 
         /**
          * Point colour = the most colourful of the cover's four corner colours; sub colour = the one whose hue is farthest

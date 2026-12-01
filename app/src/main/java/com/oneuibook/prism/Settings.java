@@ -202,6 +202,11 @@ final class Settings {
             ui.card.addView(sl, Widgets.MW);
             content.addView(ui, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.raise_note)));
+            // (user 2026-12-01): the Explore page's album-colour wash can be switched off
+            Widgets.Group wg = new Widgets.Group(m, null);
+            toggleRow(wg, Icons.EXPLORE, m.getString(R.string.explore_wash), AlbumTint.PREF, true, null);
+            content.addView(wg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.explore_wash_note)));
             // (user 2026-12-01: no glass transparency or glass effect choice; the glass is always the frosted blur)
         }
 
