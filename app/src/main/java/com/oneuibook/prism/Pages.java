@@ -683,7 +683,8 @@ final class Pages {
         // ---- shelves: rows of small covers, many kinds on one page (user picks 2026-12-01: rows, 96dp covers) ----
 
         /** Cover size of a shelf card. */
-        static final int SHELF_DP = 96;
+        // (user 2026-12-01, "탐색 너무 작다": about two and a half tiles across a phone page, was nearly four)
+        static final int SHELF_DP = 136;
         /** Search: era shelves (decade start years). */
         static final int[] ERAS = {1980, 1990, 2000, 2010};
 
