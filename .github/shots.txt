@@ -4,3 +4,5 @@ side
 two_col
 tablet
 fold_full
+11_player
+9531n_fold_portrait_player
