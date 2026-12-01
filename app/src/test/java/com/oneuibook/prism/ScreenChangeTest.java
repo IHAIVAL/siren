@@ -869,7 +869,9 @@ public class ScreenChangeTest {
             assertEquals("shown", View.VISIBLE, info.getVisibility());
             // (user 2026-12-01, "곡 정보 펼쳐지는거 가사처럼 사이드로": the right pane beside the cover, as the lyrics)
             assertEquals("the song info pane", 3, panel(a));
-            android.graphics.RectF ib = boxOf(info);
+            int[] il = new int[2], nl = new int[2];
+            info.getLocationInWindow(il); a.np.getLocationInWindow(nl);
+            android.graphics.RectF ib = new android.graphics.RectF(il[0] - nl[0], il[1] - nl[1], il[0] - nl[0] + info.getWidth(), il[1] - nl[1] + info.getHeight());
             assertTrue("laid out: " + ib, ib.width() > W / 3f && ib.height() > H / 2f);
             assertTrue("in the right half beside the cover: " + ib, ib.left >= W * 0.4f && ib.right <= W + 1);
             shot(a, "u1_two_col_song_info");
@@ -6021,7 +6023,8 @@ public class ScreenChangeTest {
                 } else {
                     // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, no search circle)
                     assertTrue(n + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + pl + ")",
-                            !d.tablet && d.circle.isEmpty() && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right <= pl - Ui.dpf(SplitRatio.BAND_DP) + 1);
+                            // (user 2026-12-01, "하단바 ... 가운데로 더 늘려줘": 10dp from the side, was 16)
+                            !d.tablet && d.circle.isEmpty() && d.pill.left >= Ui.dpf(Dock.PHONE_BAR_SIDE_DP) - 1 && d.pill.right <= pl - Ui.dpf(SplitRatio.BAND_DP) + 1);
                 }
                 assertTrue(n + ": still at the bottom", d.pill.top > H * 0.8f && Math.abs(d.pill.bottom - dockBottomY(a)) <= 1f);
                 if (n.equals("1000")) shot(a, "round2_bottom_bar_side_1000");

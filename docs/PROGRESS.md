@@ -281,6 +281,8 @@
 | `sidePanelUsesTheNewLayout` | 1280: 전체화면 스타일인지만 확인, 폰 레이아웃 단언은 707에서만 | 같음 |
 | `washMeetsTheGuttersWithoutASeam` | side1280 경우 삭제(그 화면에 거터가 더 이상 없음), w412dp는 유지 | 같음 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` | 사이드바 버튼 탭 → `openSidebar` (버튼 삭제된 기능) | 사용자 2026-12-01 스플릿뷰 전환 버튼 삭제 |
+| `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
+| `ScreenChangeTest` 탭 바 옆 여백 단언(6024) | 16dp → `Dock.PHONE_BAR_SIDE_DP`(10dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |
 | `PrismUiTest` 긴 제목(99a) | ♡ 왼쪽 대신 오른쪽 여백·♡와 겹치지 않음 | 4.3 |
