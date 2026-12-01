@@ -961,15 +961,24 @@ public class ScreenChangeTest {
             View line = (View) field(a.np, "nowLine");
             Object lv = field(a.np, "lyrics");
             assertTrue("the preview line shows", line.isShown() && line.getAlpha() > 0.9f);
+            float side0 = (float) field(a.np, "sideK");
             line.performClick();
-            idle(240);
-            float k = (float) field(a.np, "shareK");
-            assertTrue("halfway: the shared line on its way (" + k + "; wide " + a.np.wide + ", lineEntry " + field(a.np, "lineEntry")
-                    + ", sideK " + field(a.np, "sideK") + ", panel " + panel(a) + ", lyrics " + ((View) lv).getWidth() + "px wide, "
-                    + (own(lv, "res") != null ? "loaded" : "not loaded") + ", " + ((java.util.List<?>) own(lv, "layouts")).size()
-                    + " lines laid out, slot " + own(lv, "slotY") + ")", k > 0.05f && k < 0.95f);
-            assertEquals("halfway: the preview line itself hidden", 0f, line.getAlpha(), 0.01f);
-            assertEquals("halfway: the lyrics unfold with it", k, (float) own(lv, "unfold"), 0.05f);
+            // (the first frame of the way where the shared line is between its ends: not a fixed time, the slide's
+            // speed is the layout's)
+            float k = -1f, lineA = -1f, unfold = -1f;
+            StringBuilder seen = new StringBuilder();
+            for (int f = 0; f < 50 && k < 0f; f++) {
+                idle(16);
+                float sk = (float) field(a.np, "shareK");
+                if (f % 5 == 0) seen.append(Math.round(sk * 100) / 100f).append('/').append(Math.round((float) field(a.np, "sideK") * 100) / 100f).append(' ');
+                if (sk > 0.05f && sk < 0.95f) { k = sk; lineA = line.getAlpha(); unfold = (float) own(lv, "unfold"); }
+            }
+            assertTrue("on the way: the shared line between its ends (shareK/sideK every 80ms: " + seen + "; sideK before " + side0
+                    + ", wide " + a.np.wide + ", lineEntry " + field(a.np, "lineEntry") + ", panel " + panel(a) + ", lyrics "
+                    + ((View) lv).getWidth() + "px wide, " + (own(lv, "res") != null ? "loaded" : "not loaded") + ", "
+                    + ((java.util.List<?>) own(lv, "layouts")).size() + " lines laid out)", k > 0f);
+            assertEquals("on the way: the preview line itself hidden", 0f, lineA, 0.01f);
+            assertEquals("on the way: the lyrics unfold with it", k, unfold, 0.05f);
             drawFrame(a);
             line.performClick();   // (a second tap during the change)
             idle(1200);
@@ -7569,7 +7578,9 @@ public class ScreenChangeTest {
                 a.onMini(); idle(1000);
                 bars(a);
                 relayout(a);
-                assertTrue(n + ": the side panel with the new layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                assertTrue(n + ": the side panel with the new layout (open " + a.np.isOpen() + ", side " + a.np.isSide() + ", full-bleed "
+                        + field(a.np, "fullBleed") + ", wide " + a.np.wide + ", tablet UI " + a.tabletUi() + ")",
+                        a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 int X0 = playerLeft(a), W = ((View) field(a.np, "content")).getWidth(), s = Ui.statusInset;
                 assertTrue(n + ": the panel at the right " + X0 + " + " + W, X0 > 0 && X0 + W == a.np.getWidth());
                 assertBleedLayout(n, a);
