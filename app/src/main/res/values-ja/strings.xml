@@ -262,6 +262,8 @@
     <string name="npu_unsupported">非対応チップセット (%1$s) · Snapdragon 8 Gen 2 / Dimensity 8400・9300 / Exynos 2400 / Tensor G4 以降が必要</string>
     <string name="npu_active">有効 · %1$s (%2$s)</string>
     <string name="npu_note">Snapdragon 8 Gen 2・Dimensity 8400/9300・Exynos 2400・Tensor G4 以降の端末でマルチバンド高域補完・ダイナミックレンジ拡張を適用します。</string>
+    <string name="sound_title">サウンド</string>
+    <string name="sound_more">サウンド設定をもっと見る</string>
     <string name="bpa_title">ビットパーフェクト アシスト</string>
     <string name="bpa_sub_on">オン · %1$s</string>
     <string name="bpa_sub_off">オフ</string>

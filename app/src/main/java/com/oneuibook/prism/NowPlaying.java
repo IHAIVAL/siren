@@ -1692,7 +1692,7 @@ final class NowPlaying extends FrameLayout {
      * They come back over the blurred cover for those songs; an ordinary song keeps the plain blurred cover.
      */
     private void drawImmHiRes(Canvas c, float k) {
-        if (k <= 0.01f || hiResTier <= AudioInfo.TIER_NONE || !NpuAudio.glowEnabled(getContext())) return;
+        if (k <= 0.01f || hiResTier <= AudioInfo.TIER_NONE || !AudioInfo.glowEnabled(getContext())) return;
         // (user 2026-12-01, the unfolded screen on its side: "배경 ... 너무 뜬금없고, 앨범까지 강한 블러": the full
         // window's background is the blurred cover alone; the Hi-Res colours stay on the badge)
         if (wide) return;
@@ -5313,7 +5313,7 @@ final class NowPlaying extends FrameLayout {
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
         float edge = fullBleed ? Ui.clamp((mode - 0.5f) * 2f, 0f, 1f) : 1f;
         if (bgMix > 0.01f && mode < 0.99f && bleed < 0.99f && edge > 0.01f && !wideCover()) {
-            if (hiResTier > AudioInfo.TIER_NONE && NpuAudio.glowEnabled(getContext())) {
+            if (hiResTier > AudioInfo.TIER_NONE && AudioInfo.glowEnabled(getContext())) {
                 drawHiResAura(c, radius, bgMix * (1f - mode) * (1f - bleed) * edge);
             }
             shadow.setShadowLayer(Ui.dpf(26), 0, Ui.dpf(12), Ui.alpha(0xFF000000, 0.35f * bgMix * (1f - mode) * (1f - bleed) * edge));
@@ -5758,7 +5758,7 @@ final class NowPlaying extends FrameLayout {
         prismM.postTranslate(cx, cy);
         prismSweep.setLocalMatrix(prismM);
         prismPaint.setShader(prismSweep);
-        boolean glowOn = NpuAudio.glowEnabled(getContext());
+        boolean glowOn = AudioInfo.glowEnabled(getContext());
         float boost = !glowOn ? 1f : (hiResTier == AudioInfo.TIER_MASTER ? 1.55f : (hiResTier == AudioInfo.TIER_BLUE ? 1.25f : (hiResTier == AudioInfo.TIER_GOLD ? 1.12f : 1f)));
         prismPaint.setAlpha(Math.min(255, (int) ((lightArt ? 40 : 56) * boost * (IMMERSIVE ? 1.35f : 1f))));
         c.drawRect(rect, prismPaint);
@@ -6256,7 +6256,7 @@ final class NowPlaying extends FrameLayout {
         AudioInfo.OutputSpec spec = AudioInfo.current(getContext());
         int tier = AudioInfo.hiResTier(getContext(), spec);
         hiResTier = tier;
-        float wantMasterBg = (tier == AudioInfo.TIER_MASTER && NpuAudio.glowEnabled(getContext())) ? 1f : 0f;
+        float wantMasterBg = (tier == AudioInfo.TIER_MASTER && AudioInfo.glowEnabled(getContext())) ? 1f : 0f;
         if (Math.abs(wantMasterBg - masterBgP) > 0.01f && (masterBgAnim == null || !masterBgAnim.isRunning())) {
             if (getVisibility() == VISIBLE && openP > 0.5f) {
                 masterBgAnim = Ui.animate(masterBgP, wantMasterBg, 750, Ui.ONEUI_SINE_80, a -> {
@@ -6324,14 +6324,18 @@ final class NowPlaying extends FrameLayout {
         return new String[]{plain, plain, plain};
     }
 
-    /** Inline glass sheet on tapping the codec/Hi-Res badge: quick info, Bit-Perfect Assist toggle & profiles. */
+    /**
+     * Inline glass sheet on tapping the codec/Hi-Res badge (user 2026-12-01, "그거 누르면 Eq랑 잡다한 설정 나오고"): what the
+     * output really is, then the sound settings gathered in one place: equalizer, bit-perfect USB output (with a USB DAC),
+     * the Hi-Res glow, and the sound page for the rest. The NPU "Bit-Perfect Assist" and its profiles are gone.
+     */
     private void audioInfoSheet(View v) {
         Context c = getContext();
         AudioInfo.OutputSpec spec = AudioInfo.current(c);
         int tier = AudioInfo.hiResTier(c, spec);
         String dev = spec.deviceName.isEmpty() ? c.getString(R.string.this_device) : spec.deviceName;
-        String fmt = spec.formatLine().isEmpty() ? (spec.bits + "bit / " + spec.khzText()) : spec.formatLine();
-        String sheetTitle = dev + "  ·  " + fmt;
+        String fmt = spec.formatLine();
+        String sheetTitle = fmt.isEmpty() ? dev : dev + "  ·  " + fmt;
 
         List<GlassMenu.Entry> e = new ArrayList<>();
         int tierRes = tier == AudioInfo.TIER_MASTER ? R.string.hires_master
@@ -6339,40 +6343,29 @@ final class NowPlaying extends FrameLayout {
                 : (tier == AudioInfo.TIER_GOLD ? R.string.hires_active : R.string.hires_none));
         e.add(new GlassMenu.Entry(c.getString(tierRes), Icons.WAVE, tier > AudioInfo.TIER_NONE, () -> {}));
 
-        if (NpuAudio.isSupported()) {
-            boolean on = NpuAudio.enabled(c);
-            GlassMenu.Entry toggle = new GlassMenu.Entry(
-                    c.getString(on ? R.string.bpa_disable : R.string.bpa_enable) + " (" + NpuAudio.strength(c) + "%)",
-                    Icons.HEADPHONES, on, () -> {
-                        NpuAudio.setEnabled(c, !on);
-                        refreshAudioBadge();
-                    });
-            toggle.checkable = true;
-            e.add(toggle);
-            String curProf = NpuAudio.profile(c);
-            for (int i = 0; i < NpuAudio.PROFILES.length; i++) {
-                final int idx = i;
-                GlassMenu.Entry pe = new GlassMenu.Entry(c.getString(NpuAudio.PROFILE_NAMES[i]), 0,
-                        on && NpuAudio.PROFILES[i].equals(curProf), () -> {
-                            NpuAudio.setProfile(c, idx);
-                            if (!NpuAudio.enabled(c)) NpuAudio.setEnabled(c, true);
-                            refreshAudioBadge();
-                        });
-                pe.checkable = true;
-                e.add(pe);
-            }
-        } else {
-            e.add(new GlassMenu.Entry(NpuAudio.status(c), Icons.INFO, false, () -> {}));
+        e.add(new GlassMenu.Entry(c.getString(R.string.eq_title) + " · " + c.getString(Eq.on(c) ? R.string.eq_state_on : R.string.eq_state_off),
+                Icons.SLIDERS, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
+        android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (BitPerfect.supportedOs() && am != null && BitPerfect.usbOut(am) != null) {
+            boolean bpOn = BitPerfect.enabled(c);
+            GlassMenu.Entry bp = new GlassMenu.Entry(c.getString(R.string.bp_title), Icons.DAC, bpOn, () -> {
+                MainActivity.prefs(c).edit().putBoolean(BitPerfect.PREF, !bpOn).apply();
+                if (bpOn) BitPerfect.clear(c);
+                LocalMusic.reopen();
+                refreshAudioBadge();
+            });
+            bp.checkable = true;
+            e.add(bp);
         }
-        boolean glowOn = NpuAudio.glowEnabled(c);
+        boolean glowOn = AudioInfo.glowEnabled(c);
         GlassMenu.Entry glowE = new GlassMenu.Entry(c.getString(R.string.bpa_hires_glow), Icons.APPEARANCE, glowOn, () -> {
-            MainActivity.prefs(c).edit().putBoolean(NpuAudio.PREF_HIRES_GLOW, !glowOn).apply();
+            MainActivity.prefs(c).edit().putBoolean(AudioInfo.PREF_HIRES_GLOW, !glowOn).apply();
             refreshAudioBadge();
             invalidate();
         });
         glowE.checkable = true;
         e.add(glowE);
-        e.add(new GlassMenu.Entry(c.getString(R.string.bpa_open_detail), Icons.SETTINGS, false, () -> {
+        e.add(new GlassMenu.Entry(c.getString(R.string.sound_more), Icons.SETTINGS, false, () -> {
             close();
             main.push(new Settings.BitPerfectAssistPage(main));
         }));

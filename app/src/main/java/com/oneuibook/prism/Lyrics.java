@@ -369,7 +369,7 @@ public final class Lyrics {
         } else if (r == null) {
             if (SRC_NAMU.equals(prio)) {
                 // Namuwiki asked first: its lyrics / translations win when they belong to this song
-                NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+                NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
                 Result other = lookup(ctx, t, wantKoSub, SRC_NAMU);
                 r = resolveWithNamuPriority(nm, other, wantKoSub);
                 noteNamu(t, namuOutcome(nm, r));
@@ -388,7 +388,7 @@ public final class Lyrics {
             // Namuwiki in the list (not first): fills in when nothing else had lyrics, or adds its Korean
             // translation to synced lyrics of the same song
             if (useNamu && !SRC_NAMU.equals(prio) && (r == null || (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)))) {
-                NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+                NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
                 if (nm != null && nm.hasLyrics()) r = r == null ? resolveWithNamuPriority(nm, null, wantKoSub) : resolveWithNamuPriority(nm, r, wantKoSub);
                 noteNamu(t, namuOutcome(nm, r));
             } else if (!useNamu) {
@@ -412,7 +412,7 @@ public final class Lyrics {
         // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
         if (r != null && !r.pinned && wantKoSub && useNamu && (r.source == null || !r.source.contains("Namuwiki"))
                 && needsKoreanTranslation(r) && NAMU_RETRIED.add(t.id)) {
-            NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+            NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
             String why = nm == null ? "nothing usable found" : nm.pairs.size() < 3 ? "article has no translated lines" : null;
             if (why != null) noteNamu(t, "asked again (saved lyrics were from " + r.source + "): " + why);
             if (nm != null && nm.pairs.size() >= 3) {
@@ -1188,6 +1188,41 @@ public final class Lyrics {
 
     private static void addUnique(List<String> list, String v) {
         if (v != null && !v.isEmpty() && !list.contains(v)) list.add(v);
+    }
+
+    /**
+     * Namuwiki for this song. A song Spotify titles in Latin letters while its article is named in Japanese (user
+     * 2026-12-01: Ado "Ibara") is looked up by its own-script title as well ({@link LyricsTitle}, remembered per song):
+     * the remembered title first, then the title as given, then a title looked up now. The diagnostic shows the title used.
+     */
+    private static NamuMatch fetchNamuFor(Player.Track t, String artist, String title, String clean) {
+        StringBuilder all = new StringBuilder();
+        String alt = LyricsTitle.cached(t.id);
+        NamuMatch m = null;
+        if (alt != null && !alt.isEmpty()) {
+            all.append("title: ").append(clean).append(" → ").append(alt).append(" (").append(LyricsTitle.cachedSource(t.id)).append(", saved)\n");
+            m = fetchNamuwiki(artist, alt, cleanTitle(alt));
+            takeNamuLog(all);
+        }
+        if (m == null) {
+            m = fetchNamuwiki(artist, title, clean);
+            takeNamuLog(all);
+        }
+        if (m == null && alt == null && LyricsTitle.isLatinOnly(clean)) {
+            alt = LyricsTitle.resolve(t, all);
+            if (alt != null) {
+                m = fetchNamuwiki(artist, alt, cleanTitle(alt));
+                takeNamuLog(all);
+            }
+        }
+        NAMU_LOG.set(all);
+        return m;
+    }
+
+    private static void takeNamuLog(StringBuilder into) {
+        StringBuilder l = NAMU_LOG.get();
+        if (l != null) into.append(l);
+        NAMU_LOG.remove();
     }
 
     /** Queries Namuwiki public song articles (honest app UA, stops immediately on Cloudflare/challenge pages). */
