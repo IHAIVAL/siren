@@ -1684,7 +1684,7 @@ final class NowPlaying extends FrameLayout {
         float u = 1f - t;
         return 1f - u * u;
     }
-    static final float BLUR_HOLD = 0.04f;
+    static final float BLUR_HOLD = 0.02f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
     static final float SHARP_SHARE = 0.1f;
@@ -2886,7 +2886,9 @@ final class NowPlaying extends FrameLayout {
         // the spare height to the reflection under it)
         if (v4) y0 = coverTop;
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
-        if (v4) {
+        {
+            // (not only v4: user 2026-12-01, "플래토 너비 = 앨범 너비 외워", seen on upright 4:3 / square inner screens where
+            // the card stood wider than the cover above it)
             // (user 2026-12-01, tablet: "플래토 정렬 안맞는건": the cover, the card and the strip share the same left and
             // right edges: one width, the cover's where the card can take it (up to the card's width before v4 narrowed
             // it), the cover cut down to the card's otherwise; the cover keeps its foot)
@@ -3544,8 +3546,14 @@ final class NowPlaying extends FrameLayout {
             if (!fullBleed) exact(sheetBody, W, 0);
         }
 
+        /** Portrait phone: the controls' column (the cover's, where it is a smaller square with gutters). */
+        // (phones keep the window's width less 12dp: their gutters are slight and the row needs the room)
+        private int bleedColW(int W) { return gutters && W >= Ui.dp(560) ? Math.min(W, Math.round(artBig.width()) + 2 * Ui.dp(12)) : W; }
+        private int bleedColX(int W) { return (W - bleedColW(W)) / 2; }
+
         /** Portrait phone: sizes of {@link #bleedSlots}. */
-        private void measureBleed(int W, int H) {
+        private void measureBleed(int WW, int H) {
+            int W = bleedColW(WW);
             int side = Ui.dp(24);
             // (U1 4.3: the title row is the whole width between the margins; like and more sit at the transport's ends,
             // 48dp to touch)
@@ -3575,8 +3583,8 @@ final class NowPlaying extends FrameLayout {
             // from the sheet's top down past the window's bottom, where only its round top corners show; the list under
             // its 64dp header row (the strip's row)
             int sheetH = Math.max(Ui.dp(128), (int) (H - sheetTop));
-            exact(actionPill, W + 2, sheetH + Ui.dp(28));
-            exact(sheetBody, W, sheetH - Ui.dp(64));
+            exact(actionPill, WW + 2, sheetH + Ui.dp(28));
+            exact(sheetBody, WW, sheetH - Ui.dp(64));
             int qb = Ui.navInset + Ui.dp(16);
             if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
@@ -3589,14 +3597,14 @@ final class NowPlaying extends FrameLayout {
             // (a short cover screen: the cover, and so the region, runs under the live lyric line; the album's list ends
             // above the line, which keeps its place and its tap)
             albumBack.setBottomInset(Math.max(0, (int) Math.ceil(flipRect.bottom - (nowLineTapTop - Ui.dpf(4)))));
-            exact(albumBack, W, (int) flipRect.height());
-            exact(flipTarget, W, (int) flipRect.height());
+            exact(albumBack, WW, (int) flipRect.height());
+            exact(flipTarget, WW, (int) flipRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, queueBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
             // the output's name beside its icon: one line, up to 96dp
             outName.measure(MeasureSpec.makeMeasureSpec(Ui.dp(96), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(44), MeasureSpec.EXACTLY));
             int nameW = outNameW();
             // (the strip card: thumbnail, text, then the output at its right end; no queue or add button any more)
-            int textW = Math.max(Ui.dp(40), W - (int) (STRIP_IN * 2) - Ui.dp(12 + 40 + 12 + 8 + 44 + 12) - nameW);
+            int textW = Math.max(Ui.dp(40), WW - (int) (STRIP_IN * 2) - Ui.dp(12 + 40 + 12 + 8 + 44 + 12) - nameW);
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
             int countW = fromCount.getVisibility() == GONE ? 0 : fromCount.getMeasuredWidth() + Ui.dp(8);
             fromName.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(30), textW - countW), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
@@ -3730,23 +3738,26 @@ final class NowPlaying extends FrameLayout {
         }
 
         /** Portrait phone: places what {@link #bleedSlots} and {@link #measureBleed} sized. */
-        private void layoutBleed(int W, int H) {
+        private void layoutBleed(int WW, int H) {
+            // (user 2026-12-01, "플래토 너비 = 앨범 너비", checked on extreme shapes: where the cover is a smaller square with
+            // gutters beside it, the card and its controls take the cover's column, not the window's width)
+            int X0 = bleedColX(WW), W = bleedColW(WW);
             int side = Ui.dp(24);
             int ty = (int) titleBigY;
-            place(title, side, ty);
-            place(artist, side, ty + Ui.dp(34));
+            place(title, X0 + side, ty);
+            place(artist, X0 + side, ty + Ui.dp(34));
             // (the bar's line, the wave's or the flat one, runs near the bottom of its view, which starts 12dp above seekY;
             // the times row follows right under it)
             int seekTop = (int) seekY - Ui.dp(12);
-            place(seek, side - Ui.dp(8), seekTop);
+            place(seek, X0 + side - Ui.dp(8), seekTop);
             int rowTop = seekTop + seek.getMeasuredHeight();   // the times row: right under the bar's touch area
             int rowH = Ui.dp(28);
             int tY = rowTop + (rowH - elapsed.getMeasuredHeight()) / 2;
-            place(elapsed, side, tY);
-            place(remain, W - side - remain.getMeasuredWidth(), tY);
+            place(elapsed, X0 + side, tY);
+            place(remain, X0 + W - side - remain.getMeasuredWidth(), tY);
             // U1 3.3: the quality badge in the middle of the times row (empty when there is none)
-            place(audioBadge, (W - audioBadge.getMeasuredWidth()) / 2, rowTop + (rowH - audioBadge.getMeasuredHeight()) / 2);
-            place(chip, (W - chip.getMeasuredWidth()) / 2, rowTop);
+            place(audioBadge, X0 + (W - audioBadge.getMeasuredWidth()) / 2, rowTop + (rowH - audioBadge.getMeasuredHeight()) / 2);
+            place(chip, X0 + (W - chip.getMeasuredWidth()) / 2, rowTop);
             int cy = (int) ctrlY;
             // U1 4.3: like at the left margin, more at the right one, prev / play / next between them where they were;
             // narrower (the side panel): prev and next move in, keeping 8dp beside like / more and beside play
@@ -3754,20 +3765,20 @@ final class NowPlaying extends FrameLayout {
             int maxGap = W / 2 - prev.getMeasuredWidth() / 2 - side - Math.max(lw, mw) - Ui.dp(8);
             int minGap = (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2 + Ui.dp(8);
             int gap = Math.max(minGap, Math.min(Math.min(Ui.dp(108), W / 4), maxGap));
-            place(prev, W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
-            place(play, W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
-            place(next, W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
-            place(star, side, cy - star.getMeasuredHeight() / 2);
-            place(more, W - side - mw, cy - more.getMeasuredHeight() / 2);
+            place(prev, X0 + W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
+            place(play, X0 + W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
+            place(next, X0 + W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
+            place(star, X0 + side, cy - star.getMeasuredHeight() / 2);
+            place(more, X0 + W - side - mw, cy - more.getMeasuredHeight() / 2);
             // (Raised, volume) the volume bar between the transport and the strip
-            place(vol, side, cy + Ui.dp(52));
+            place(vol, X0 + side, cy + Ui.dp(52));
             if (cardPref) {
                 // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
                 int cl = Ui.dp(12), ct = ty - Ui.dp(16);
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
                 if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
-                place(infoCard, cl, ct);
+                place(infoCard, X0 + cl, ct);
                 if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
             }
             // the strip: a sheet from its top edge down past the window's bottom (only its round top corners show)
@@ -3780,7 +3791,7 @@ final class NowPlaying extends FrameLayout {
             int bh = outBtn.getMeasuredHeight();
             // (U1 3.3: the output icon, then its name, at the strip's right end)
             int nameW = outNameW();
-            int ox = W - si - Ui.dp(8) - nameW - outBtn.getMeasuredWidth();
+            int ox = WW - si - Ui.dp(8) - nameW - outBtn.getMeasuredWidth();
             place(outBtn, ox, by - bh / 2);
             place(outName, ox + outBtn.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
             // (user 2026-12-01: the strip's queue button is gone (its text opens the queue) and add is in the … menu)
@@ -7379,11 +7390,22 @@ final class NowPlaying extends FrameLayout {
         String linked = LyricsPick.describe(c, t);
         if (linked != null) lines.add(c.getString(R.string.lyrics_info_pinned, linked));
         String d = Lyrics.namuDiag(t.id);
-        if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
+        // (user 2026-12-01) not "not asked" while the lookup runs, nor for lyrics saved from Namuwiki in an earlier run
+        if (Lyrics.namuBusy(t.id)) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_busy)));
+        else if (d == null && r.source != null && r.source.contains("Namuwiki"))
+            lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_saved)));
+        else if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         else {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
             for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
+        }
+        // (2026-12-01) the official video's captions: what YouTube answered, when it was asked
+        String yd = LyricsYouTube.diag(t.id);
+        if (yd != null) {
+            String[] yl = yd.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_youtube, yl[0]));
+            for (int i = 1; i < yl.length && i < 5; i++) lines.add("  " + yl[i]);
         }
         // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
         String gd = LyricsGenius.diag(t.id);

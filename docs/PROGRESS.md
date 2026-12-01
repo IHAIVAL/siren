@@ -2300,6 +2300,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - APK는 64비트 ARM 네이티브만(ONNX Runtime이 네 가지 CPU용을 넣어 150MB가 되어 GitHub 100MB 제한에 걸림, 실기기 폴드6·탭 S10+는 arm64). 43MB.
 - 테스트 변경: `lyricsUnfoldOutOfThePreviewLine` — Robolectric 시계가 앞서 뛰어 첫 16ms 단계에 이미 미끄러짐이 끝나 있음(진단: sliding true, sideK 1.0) → 미끄러짐 애니메이터를 중간(30/45/60%)으로 직접 놓고 확인. `reflectionIsSharp…` — 체커 한 주기(16줄)로 평균하던 것을 미러 늘림(`MIRROR_STRETCH`, 사용자 "이건 미러하니까 보기 좀 그런데")만큼 긴 주기로. `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover` — 카드 아래 붙은 스트립(사용자 결정)을 카드와 한 덩어리로 보고 그 아래·옆에서 미러 확인, 덩어리가 창 끝까지 덮으면 볼 미러 없음.
 - 새 테스트 `extremeAspectRatiosKeepThePlayerWhole`(사용자 "폴드8같은 극단적 화면비"): 21:9·22:9 커버 화면, 정사각·4:3 안쪽 화면, 가로·세로 8가지에서 컨트롤이 창 안, 버튼 안 겹침, 커버 아래 카드 = 커버 폭, 그림 `u1_aspect_*`.
+- 극단적 화면비 확인(사용자 "폴드8같은"): 21:9·22:9 커버 화면 세로/가로, 정사각·4:3 안쪽 화면 세로/가로 8가지 그림(`u1_aspect_*`). 발견: 세로로 든 안쪽 화면(749x832, 720x960)에서 커버가 양옆 여백 있는 작은 정사각이 되는데 카드(플래토)와 컨트롤은 창 전체 폭 → 규칙 "플래토 너비 = 앨범 너비" 위반. 수정: 그 경우 카드·제목·탐색 막대·버튼을 커버 열 안에(`bleedColW/X`). 21:9·22:9 커버 화면은 카드가 창 양옆 12dp 안(폰 규칙)이라 그대로.
+- 테스트 변경: `infoStageShowsTheWholeCover` 1280x600 — 가로 분할(landStage)에서는 커버 옆 틈이 커버를 거울로 이어 녹이는 부분(사용자 결정)이라 "틈이 부드러움" 대신 "커버 가장자리에서 이음매 없이 이어짐" 확인. `infoStageCoverAndColourBackground` — 카드 옆으로 옮긴 확인점이 커버 밖이면 확인 안 함. 미러의 블러 시작 지연 4% → 2%(`reflectionIsSharp…` (3) 24dp 이후 계단).
 
 
 ## Apple Music 비공식 연동 (2026-12-01, 브랜치 `claude/project-thread-l4xlmq` → CI 브랜치 `claude/project-thread-nxjbhz`)
@@ -2321,3 +2323,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   5. 앱을 나가거나 화면을 꺼도 계속 재생, 알림·잠금화면 조작
   6. 가사가 뜸
   7. 검색 결과에서 곡·앨범·재생목록 재생
+
+- U1-fb (2026-12-01, aspect check fixes): stage-2 card alignment in `wideSlots` now runs on every stage-2 layout (was v4 only) so the
+  plateau equals the cover width on upright 4:3 / square inner screens (w749x832, w720x960 had the card 196dp wider than the cover).
+  Phone gutter column (`bleedColW`) only from 560dp wide, so 412dp phones keep the edge-to-edge layout (fixes the w412 title margin and
+  prev/star overlap regressions from ff02c03). No test changes.
