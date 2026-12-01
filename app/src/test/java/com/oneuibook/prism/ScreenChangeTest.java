@@ -970,17 +970,19 @@ public class ScreenChangeTest {
             assertTrue("song info up", a.np.wideInfoUp());
             View info = (View) field(a.np, "wideInfo");
             assertEquals("shown", View.VISIBLE, info.getVisibility());
-            // (user 2026-12-01, "가사도 오른쪽에 내지 말라고", "플레이어 스크롤": no pane beside the cover; the player scrolls up and
-            // the song info follows under it, filling the window)
-            assertEquals("no pane opened", 0, panel(a));
+            // (user 2026-12-01 evening, "곡 정보는 스플릿뷰로 보게 전체화면 말고": the song info is the right pane of the
+            // split, the cover and the card staying on the left; before, the player scrolled away under it)
+            assertEquals("the song info pane", NowPlaying.PANEL_INFO, panel(a));
             int[] il = new int[2], nl = new int[2];
             info.getLocationInWindow(il); a.np.getLocationInWindow(nl);
             android.graphics.RectF ib = new android.graphics.RectF(il[0] - nl[0], il[1] - nl[1], il[0] - nl[0] + info.getWidth(), il[1] - nl[1] + info.getHeight());
-            assertTrue("laid out: " + ib, ib.width() > W / 2f && ib.height() > H * 0.8f);
-            assertTrue("in the window, centred, under the status bar: " + ib, ib.top >= Ui.statusInset - 1 && ib.bottom <= H + 1
-                    && Math.abs(ib.centerX() - W / 2f) < Ui.dpf(2));
+            float half = (float) field(a.np, "stageHalf");
+            assertTrue("laid out: " + ib, ib.width() > W / 4f && ib.height() > H * 0.6f);
+            assertTrue("in the right half, under the status bar: " + ib + " / " + half, ib.left >= half - 1 && ib.right <= W + 1
+                    && ib.top >= Ui.statusInset - 1 && ib.bottom <= H + 1);
             View content = (View) field(a.np, "content");
-            assertEquals("the player scrolled up out of the window", -H, content.getTranslationY(), 2f);
+            assertEquals("the player stays in place", 0f, content.getTranslationY(), 0.5f);
+            assertEquals("the cover and the card on the left: stage 3", 1f, (float) field(a.np, "sideK"), 0.01f);
             shot(a, "u1_two_col_song_info");
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
