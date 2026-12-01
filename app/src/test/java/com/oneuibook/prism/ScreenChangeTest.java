@@ -7534,6 +7534,48 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-01 ("미러 반응속도", recording: after ⏭ the new cover stood without its mirror for a second or more): the
+     * covers of the songs either side of the one playing get their full-bleed mirrors made ahead, so ⏭ / ⏮ finds them.
+     */
+    @Test public void neighboursGetTheirMirrorsAhead() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            android.graphics.Bitmap next = solid(480, 480, 0xFF1D4ED8), before = solid(480, 480, 0xFF15803D);
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, 0xFFE0208F));
+            seedBitmap(LocalMusic.songs.get(1), next);
+            seedBitmap(LocalMusic.songs.get(LocalMusic.songs.size() - 1), before);
+            LocalMusic.queue.clear();
+            LocalMusic.queue.addAll(LocalMusic.songs);
+            LocalMusic.index = 0;
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            npFrame(a).recycle();
+            java.lang.reflect.Method prefetch = NowPlaying.class.getDeclaredMethod("prefetchNeighbors");
+            prefetch.setAccessible(true);
+            prefetch.invoke(a.np);
+            idle(500);
+            java.lang.reflect.Method ready = NowPlaying.class.getDeclaredMethod("immMirrorsReady", android.graphics.Bitmap.class);
+            ready.setAccessible(true);
+            @SuppressWarnings("unchecked") java.util.Map<android.graphics.Bitmap, ?> imm = (java.util.Map<android.graphics.Bitmap, ?>) field(a.np, "imm");
+            assertTrue("the next song's cover is kept", imm.containsKey(next));
+            assertTrue("the song before's cover is kept", imm.containsKey(before));
+            int builds = a.np.immBuilds;
+            assertTrue("the next song's mirrors are there already", (boolean) ready.invoke(a.np, next));
+            assertTrue("the song before's too", (boolean) ready.invoke(a.np, before));
+            assertEquals("nothing left to build for them", builds, a.np.immBuilds);
+        } finally {
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            LocalMusic.queue.clear();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
+
     /** Mirror directive 11: the four new rows are in Settings with their defaults, and moving one reaches the player. */
     @Test public void immersiveSettingsRows() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

@@ -1958,6 +1958,11 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   `setRequestedFrameRate`), 400ms 동안 끊기면 요청을 거둠(`MainActivity.noteFrameForRate`). 멈춘 화면과 15fps 배경 흐름은 요청하지 않아
   발열은 그대로. 처음엔 창 설정 `preferredRefreshRate`를 바꿨는데, 창 설정을 바꾸면 창이 다시 배치되고 인셋이 다시 와서(CI에서
   `gPhoneHasTheNewLayoutAndGLook`이 상태 표시줄 높이 0으로 실패) 뷰 단위 요청으로 바꿈. 테스트 `RefreshRateTest`(SDK 35).
+- 2026-12-01 사용자 "미러 반응속도 문제"(커버 화면 녹화): ⏭로 곡을 넘기면 새 커버가 1초 넘게 미러 없이 서 있다가 미러가 나옴.
+  원인: 미러를 만드는 스레드가 하나인데 (1) 넘겨 지나간 곡마다 작업이 줄을 섰고, (2) 다음 곡 미리 만들기가 지금은 그리지 않는 옛 방식
+  미러·워시를 만들었고, (3) 디스크 저장(PNG)이 같은 스레드에서 다음 작업 앞을 막음. 수정: 앞뒤 곡 커버의 전체 화면 미러를 미리 만들고
+  (`prefetchNeighbors` → `immMirrorsReady`, 보관 커버 3개→5개), 더 이상 보관하지 않는 커버 작업은 건너뛰고, PNG 저장은 별도 저우선 스레드.
+  테스트 `ScreenChangeTest.neighboursGetTheirMirrorsAhead`(수정 전 실패 확인).
 
 ## 홈·탐색·검색 피드백 (2026-12-01, CI 브랜치 `claude/project-thread-nxjbhz`)
 

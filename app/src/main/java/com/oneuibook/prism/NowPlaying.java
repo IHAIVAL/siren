@@ -1328,10 +1328,22 @@ final class NowPlaying extends FrameLayout {
     }
     /** Strip builds on their way (cover and key). */
     private final java.util.HashSet<Long> immPending = new java.util.HashSet<>();
-    /** At most the cover on screen and the one fading out (and one spare): oldest dropped first. */
-    private final java.util.LinkedHashMap<Bitmap, Imm> imm = new java.util.LinkedHashMap<Bitmap, Imm>(4, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Imm> e) { return size() > 3; }
+    /**
+     * At most the cover on screen, the one fading out, the songs before and after it (made ahead, {@link #prefetchNeighbors})
+     * and one spare: oldest dropped first.
+     */
+    private final java.util.LinkedHashMap<Bitmap, Imm> imm = new java.util.LinkedHashMap<Bitmap, Imm>(8, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Imm> e) { return size() > 5; }
     };
+    /** The covers in {@link #imm}, for the blur thread: a build for a cover dropped meanwhile is skipped. */
+    private volatile java.util.Set<Bitmap> immLive = java.util.Collections.emptySet();
+    /** Writes the mirrors to disk, after they are in use: never in the way of the next build. */
+    private static final java.util.concurrent.ExecutorService DISK = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "siren-mirror-disk");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
     /** Immersive backgrounds and reflections made so far (tests: once per cover, never per frame). */
     int immBuilds;
     private LinearGradient immDark;
@@ -1341,7 +1353,13 @@ final class NowPlaying extends FrameLayout {
 
     private Imm immOf(Bitmap cover) {
         Imm m = imm.get(cover);
-        if (m == null) { m = new Imm(); imm.put(cover, m); }
+        if (m == null) {
+            m = new Imm();
+            imm.put(cover, m);
+            java.util.Set<Bitmap> live = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            live.addAll(imm.keySet());
+            immLive = live;
+        }
         return m;
     }
 
@@ -1393,13 +1411,18 @@ final class NowPlaying extends FrameLayout {
         if (immPending.add(pk)) {
             BLUR.execute(() -> {
                 Bitmap[] r;
+                // (user 2026-12-01, "미러 반응속도": skipping through songs queued a build for every cover passed over, and
+                // the one on screen waited behind them: a cover no longer kept is not built)
+                if (!immLive.contains(cover)) { post(() -> immPending.remove(pk)); return; }
                 try {
                     // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
                     String name = coverHash(cover) + "_" + Integer.toHexString(key);
                     r = MirrorDisk.load(name);
                     if (r == null) {
                         r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
-                        MirrorDisk.save(name, r);
+                        // (written on its own thread: the PNGs took longer than building them, ahead of the next build)
+                        Bitmap[] keep = r;
+                        DISK.execute(() -> MirrorDisk.save(name, keep));
                     }
                 } catch (Throwable t) { r = null; }
                 String th = Thread.currentThread().getName();
@@ -4978,8 +5001,13 @@ final class NowPlaying extends FrameLayout {
             if (n == null || n.art == null) continue;
             boolean nextOne = dir > 0;
             Img.load(n.art, b -> {
+                if (b == null || getVisibility() != VISIBLE) return;
+                // (user 2026-12-01, "미러 반응속도": the covers before and after this one get their mirrors now, so ⏭ / ⏮
+                // finds them ready and the new cover comes in with its mirror; this used to build the old kind of
+                // mirror, not drawn any more, on the same thread as the ones that are)
+                if (IMMERSIVE) { immMirrorsReady(b); return; }
                 // (the next song's page, as a swipe or ⏭ brings it in, is built now rather than when it starts to move)
-                if (b != null && nextOne && fullBleed && swipeX == 0f && !swipeHold && getVisibility() == VISIBLE) incomingMirrors(b);
+                if (nextOne && fullBleed && swipeX == 0f && !swipeHold) incomingMirrors(b);
             });
         }
     }
