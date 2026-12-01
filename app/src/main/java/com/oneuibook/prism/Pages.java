@@ -555,7 +555,21 @@ final class Pages {
             final String topArtists = "/me/top/artists?limit=20&time_range=medium_term";
             final String following = "/me/following?type=artist&limit=50";
             List<Object> l = new ArrayList<>();
+            // (user 2026-12-01 "순서 배정 필요 ... 추천순": what is played again first, then what is picked for the user, then
+            // the user's own collection, then the artists, then new and wider rows)
             l.add("recent");
+            // (Spotify: "jump back in": albums of the songs played most over the years)
+            l.add(new HomeShelf(m.getString(R.string.home_jump_back), false,
+                    s -> ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 20)));
+            l.add("foryou");
+            // (Spotify: "today's picks": saved albums and long-time favourites, a new handful each day)
+            l.add(new HomeShelf(m.getString(R.string.home_today), false, s -> {
+                List<Widgets.Item> pool = new ArrayList<>(items(ExplorePage.page("/me/albums?limit=50", null)));
+                pool.addAll(ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 50));
+                pool = ExplorePage.distinctByName(pool);
+                java.util.Collections.shuffle(pool, new java.util.Random(java.time.LocalDate.now().toEpochDay()));
+                return pool.size() > 12 ? new ArrayList<>(pool.subList(0, 12)) : pool;
+            }));
             // (Spotify: "new music for you": the latest releases of the artists listened to and followed)
             l.add(new HomeShelf(m.getString(R.string.home_new_for_you), false, s -> {
                 List<JSONObject> ar = new ArrayList<>();
@@ -576,24 +590,12 @@ final class Pages {
                 for (JSONObject o : rel) out.put(o);
                 return ExplorePage.distinctByName(items(out));
             }));
-            l.add("foryou");
-            // (Spotify: "jump back in": albums of the songs played most over the years)
-            l.add(new HomeShelf(m.getString(R.string.home_jump_back), false,
-                    s -> ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 20)));
+            l.add("playlists");
+            l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
+            l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
             l.add("artists");
             l.add(artistShelf(0));
-            l.add("playlists");
-            // (Spotify: "today's picks": saved albums and long-time favourites, a new handful each day)
-            l.add(new HomeShelf(m.getString(R.string.home_today), false, s -> {
-                List<Widgets.Item> pool = new ArrayList<>(items(ExplorePage.page("/me/albums?limit=50", null)));
-                pool.addAll(ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 50));
-                pool = ExplorePage.distinctByName(pool);
-                java.util.Collections.shuffle(pool, new java.util.Random(java.time.LocalDate.now().toEpochDay()));
-                return pool.size() > 12 ? new ArrayList<>(pool.subList(0, 12)) : pool;
-            }));
-            l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
             l.add(artistShelf(1));
-            l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
             l.add(new HomeShelf(m.getString(R.string.exp_new_albums), false, s -> ExplorePage.distinctByName(items(ExplorePage.search("album", "tag:new", 0)))));
             l.add("charts");
             return l;
@@ -619,7 +621,9 @@ final class Pages {
             shelves.clear();
             // (user 2026-12-01 "인사말 삭제": no greeting; the recap card, when on, leads the page)
             if (Settings.pref(m, "home_recap", true)) slot().addView(recapBanner(m, false), Widgets.MW);
-            // the user's five sections keep their order (Settings → Home order) in the five places they have here
+            // the user's five sections stand in their places here; an order set in Settings → Home order fills those five
+            // places in that order
+            boolean custom = MainActivity.prefs(m).getString("home_order", null) != null;
             String[] order = homeOrder(m);
             int oi = 0, n = 0;
             for (Object spec : homeSpecs()) {
@@ -635,7 +639,8 @@ final class Pages {
                     shelves.add(s);
                     continue;
                 }
-                String key = order[oi++];
+                String key = custom ? order[oi] : (String) spec;
+                oi++;
                 LinearLayout slot = slot();
                 switch (key) {
                     case "recent": n = recentSection(slot, n); break;
