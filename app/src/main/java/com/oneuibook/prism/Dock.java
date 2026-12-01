@@ -101,6 +101,9 @@ final class Dock extends FrameLayout {
      * have nothing to open.
      */
     private float lead() {
+        // (user 2026-12-01, tablet: "스플릿뷰 전환 버튼 필요없음": the menu is beside the pages from the start and parks
+        // for the player's panel, so the bar has no button for it)
+        if (true) return 0f;
         if (!tablet) return 0f;
         int W = getWidth();
         boolean noRoom = playerW > 0 && W - Sidebar.widthFor(W) - playerW < Ui.dpf(360);
@@ -454,8 +457,13 @@ final class Dock extends FrameLayout {
             float bw = Math.min(half - Ui.dpf(32), Ui.dpf(420));
             float top = bottom - h;
             // without a song the tabs stay in the middle; beside the open panel they are centred in the pages' area
-            float lc = Ui.lerp(Ui.lerp(W / 2f, half / 2f, miniShow), aw / 2f, playerP);
-            float pw = Ui.lerp(bw, barW, playerP);
+            // (user 2026-12-01: the tabs twitched as the panel opened: the music bar hides while the player is open, so
+            // miniShow fell as playerP rose and the centre swung right and back; the open panel holds the left-half place)
+            // (and both ends of the slide are measured on the area the panel leaves when it is open, not on the area
+            // as far as the panel has come: that one swells in the middle of the slide and the tabs bulged right and back)
+            float awEnd = playerW > 0f ? W - playerW : aw;
+            float lc = Ui.lerp(Ui.lerp(W / 2f, half / 2f, Math.max(miniShow, playerP)), awEnd / 2f, playerP);
+            float pw = Ui.lerp(bw, Math.min(awEnd - Ui.dpf(32), Ui.dpf(420)), playerP);
             pill.set(lc - pw / 2f, top, lc + pw / 2f, bottom);
             float mc = W - half / 2f;
             mini.set(mc - bw / 2f, top, mc + bw / 2f, bottom);

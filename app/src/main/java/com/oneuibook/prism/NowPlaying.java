@@ -2022,11 +2022,12 @@ final class NowPlaying extends FrameLayout {
             volW2 = colW;
             col2X = W * 0.75f;
             row2Y = bottomY - Ui.dpf(24);
-            float lineH = Ui.sp(22) * 1.3f * 2f;
-            float stack = lineH + Ui.dpf(8 + 100 + 82 + 64 + 52 + 18);
+            // (user 2026-12-01: up to three lines of the live lyric where there is room, above the card, not on it)
+            float lineH = Ui.sp(22) * 1.3f * 3f;
+            float stack = lineH + Ui.dpf(28 + 100 + 82 + 64 + 52 + 18);
             float room = row2Y - Ui.dpf(40) - (top + Ui.dpf(24));
             float y0 = top + Ui.dpf(24) + Math.max(0f, (room - stack) / 2f);
-            title2Y = y0 + lineH + Ui.dpf(8);
+            title2Y = y0 + lineH + Ui.dpf(28);
             seek2Y = title2Y + Ui.dpf(100);
             ctrl2Y = seek2Y + Ui.dpf(82);
             star2Y = ctrl2Y + Ui.dpf(64);
@@ -2035,8 +2036,9 @@ final class NowPlaying extends FrameLayout {
         }
         // (U1 6.4 / 3.4: the live lyric line between the cover and the title, centred, up to two lines growing upward;
         // the cover keeps its size, a second line climbs onto it over a dark band)
-        float lineBottom2 = title2Y - Ui.dpf(6);
-        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * 2f, col2X + seekW2 / 2f, lineBottom2);
+        // (user 2026-12-01: the line sat on the top of the stage card; it ends above the card, card2's top less 10dp)
+        float lineBottom2 = title2Y - Ui.dpf(18 + 10);
+        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
         if (twoCol) {
             // (U1 7.1: a big square as tall as the window lets it be, in the middle of the left half)
             float m = Ui.dpf(48);
@@ -2094,6 +2096,12 @@ final class NowPlaying extends FrameLayout {
             float w = h >= half * 0.88f - 0.01f ? half : h;
             float x = (half - w) / 2f;
             art3.set(x, s + band, x + w, s + band + h);
+            // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
+            // left margin; the card is centred under it, as wide as the cover where that leaves its controls room)
+            if (w < half - 0.5f) {
+                cardW = Math.min(half - side * 2, Math.max(w, Ui.dpf(STAGE_CARD_MIN_W)));
+                cardX = (half - cardW) / 2f;
+            }
             stageFill.set(0, art3.bottom, half, H);
             stageGap.set(half, 0, half, H);
             stageBandH = band;
@@ -2136,8 +2144,10 @@ final class NowPlaying extends FrameLayout {
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
-        // (the side panel is narrower than the two-pane threshold anyway: it always gets the portrait phone layout)
-        wide = !side && ScreenClass.twoPanePlayer(W, H);
+        // (the fold's side panel is narrower than the two-pane threshold: it gets the portrait phone layout; the tablet's
+        // 70% panel is not, and gets the full-screen layout inside the panel: user 2026-12-01, "3대7 플레이어 이상함
+        // 전체화면 스타일로")
+        wide = ScreenClass.twoPanePlayer(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
@@ -2573,7 +2583,10 @@ final class NowPlaying extends FrameLayout {
             exact(next, btnS, btnS);
             for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(small ? 36 : 40), Ui.dp(small ? 36 : 40));
             exact(stageSplitter, Ui.dp(48), (int) Math.max(1f, stageH - Ui.statusInset));
-            card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(18), col2X + seekW2 / 2f + Ui.dpf(24), ctrl2Y + Ui.dpf(48));
+            // (user 2026-12-01, "가사 뜰때는 유리 안에 볼륨 들어가는데 전체화면에선 아니네": in two columns ♡ · … and the volume
+            // are inside the glass too, as on the lyrics card)
+            card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(18), col2X + seekW2 / 2f + Ui.dpf(24),
+                    twoCol ? vol2Y + Ui.dpf(36 + 16) : ctrl2Y + Ui.dpf(48));
             exact(infoCard, (int) Ui.lerp(card2.width(), cardW, k), (int) Ui.lerp(card2.height(), cardH, k));
             // (U1 3.3: between the times under the progress bar)
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), sw - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
@@ -2616,7 +2629,7 @@ final class NowPlaying extends FrameLayout {
             place(expandBtn, Ui.dp(12), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             // (U1 7.2: no "back to the split" where there is no split)
-            modeSide.setVisibility(wide && tabletWindow() ? VISIBLE : GONE);
+            modeSide.setVisibility(wide && !side && tabletWindow() ? VISIBLE : GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide && !(cardPref && fb && !land)) infoCard.setVisibility(GONE);
@@ -6684,6 +6697,9 @@ final class NowPlaying extends FrameLayout {
             long at = Math.max(0L, rawPos + off);
             int i = Lyrics.lineAt(res, at);
             float k = i < 0 ? -1f : wordProgress(res.lines.get(i), at);
+            // (user 2026-12-01, "단어 단위": lyrics timed by the line only fill along the line too, evenly by letters from
+            // its start to its end, or the next line's start; a long gap is not sung through: at most 0.45 s a letter)
+            if (k < 0f && i >= 0) k = estimatedProgress(res, i, at);
             if (i == idx) {
                 if (Math.abs(k - sung) > 0.002f) { sung = k; if (isShown()) invalidate(); }
                 return;
@@ -6712,7 +6728,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         /** Lines the line may wrap to: three in the phone layout, two on wide screens. */
-        private int maxLines() { return fullBleed ? 3 : 2; }
+        private int maxLines() { return fullBleed || (wide && twoCol) ? 3 : 2; }
 
         /**
          * The line laid out: 22sp up to {@link #maxLines} lines; longer (phone layout), 19sp, then 17sp, and an ellipsis
@@ -6834,7 +6850,9 @@ final class NowPlaying extends FrameLayout {
                 float ox = rect.left + (base.centerX() - content.getWidth() / 2f - base.left) * cs;
                 float cl = (art.left - ox) / cs, cr = (art.right - ox) / cs, cb = (art.bottom - rect.top) / cs;
                 // (wide: only where the line actually lies over the cover, and only across the cover)
-                boolean overCover = !wide || (getLeft() < cr && getRight() > cl);
+                // (two columns: the line is in the right column, never over the cover: user 2026-12-01, a dark block
+                // beside the line)
+                boolean overCover = !wide || (!twoCol && getLeft() < cr && getRight() > cl);
                 if (textTop < cb && overCover) {
                     float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);
                     scrim.setShader(new LinearGradient(0, t0, 0, t1,
@@ -6907,6 +6925,17 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** 0..1 along {@code line}'s words at {@code pos} (by characters, as the lyrics page fills); -1 without word timing. */
+    static float estimatedProgress(Lyrics.Result r, int i, long pos) {
+        Lyrics.Line line = r.lines.get(i);
+        String t = line.text == null ? "" : line.text.trim();
+        if (t.isEmpty() || "♪".equals(t)) return -1f;
+        long end = line.explicitEnd ? line.endTime : i + 1 < r.lines.size() ? r.lines.get(i + 1).time : line.time + 5000L;
+        int letters = t.replaceAll("\\s", "").length();
+        long span = Math.min(end - line.time, Math.max(800L, letters * 450L));
+        if (span <= 0) return -1f;
+        return Ui.clamp((pos - line.time) / (float) span, 0f, 1f);
+    }
+
     static float wordProgress(Lyrics.Line line, long pos) {
         if (line.words == null || line.words.isEmpty()) return -1f;
         int total = 0;

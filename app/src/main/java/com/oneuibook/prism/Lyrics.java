@@ -118,7 +118,7 @@ final class Lyrics {
         synchronized (CACHE) { CACHE.clear(); MISSING.clear(); generation++; }
         Context ctx = c != null ? c : Img.appContext;
         if (ctx != null) {
-            for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7"}) {
+            for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8"}) {
                 File d = new File(ctx.getCacheDir(), dirName);
                 File[] fs = d.listFiles();
                 if (fs != null) for (File f : fs) f.delete();
@@ -517,6 +517,39 @@ final class Lyrics {
         return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
+    /**
+     * User 2026-12-01 (a live track, "Koikaze ni nosete - DOME TOUR 2026 ..." by Vaundy, got a Chinese song's lyrics): a
+     * search hit is only taken when its title or its artist is the song's; one that shares neither (a near duration is
+     * not enough) is skipped, and no lyrics are better than another song's.
+     */
+    static boolean sameTitle(String clean, String cand) {
+        String a = norm(clean), b = norm(cleanTitle(cand));
+        return !a.isEmpty() && !b.isEmpty() && (a.contains(b) || b.contains(a));
+    }
+
+    static boolean sameArtist(String artist, String cand) {
+        String a = norm(artist), b = norm(cand);
+        return !a.isEmpty() && !b.isEmpty() && (a.contains(b) || b.contains(a));
+    }
+
+    /** The names in a search hit's artist array ({@code name} of each), joined. */
+    private static String names(JSONArray arr) {
+        if (arr == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o != null) sb.append(o.optString("name", "")).append(' ');
+        }
+        return sb.toString();
+    }
+
+    /** A hit that names neither the song nor its artist: not this song. */
+    static boolean unrelated(String artist, String clean, String candTitle, String candArtists) {
+        if (sameTitle(clean, candTitle)) return false;
+        for (String one : candArtists.split("[,&/、]| feat\\.? | ft\\.? ")) if (sameArtist(artist, one.trim())) return false;
+        return true;
+    }
+
     // ---- Provider 1: LRCLIB ----
     private static Result lookupLrclib(String artist, String name, String clean, String album, long dur) {
         String q = "artist_name=" + Spotify.enc(artist) + "&track_name=" + Spotify.enc(name);
@@ -560,6 +593,7 @@ final class Lyrics {
                 String cTitle = o.optString("trackName", "");
                 String cArtist = o.optString("artistName", "");
                 if (isVersionMismatch(wantTitle, cTitle)) continue;
+                if (unrelated(wantArtist, cleanTitle(wantTitle), cTitle, cArtist)) continue;
                 long d = Math.abs((long) o.optDouble("duration", 0) - dur);
                 if (dur > 0 && d > 4) continue;
                 boolean synced = !o.isNull("syncedLyrics") && !o.optString("syncedLyrics", "").isEmpty();
@@ -591,6 +625,7 @@ final class Lyrics {
                 if (item == null) continue;
                 String cname = item.optString("name", "");
                 if (isVersionMismatch(origTitle, cname)) continue;
+                if (unrelated(artist, clean, cname, names(item.optJSONArray("artists")))) continue;
                 long d = item.optLong("duration", 0);
                 long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
                 if (durMs > 0 && d > 0 && diff > 4500) continue;
@@ -645,6 +680,7 @@ final class Lyrics {
                 if (item == null) continue;
                 String cname = item.optString("songname", "");
                 if (isVersionMismatch(origTitle, cname)) continue;
+                if (unrelated(artist, clean, cname, names(item.optJSONArray("singer")))) continue;
                 long dMs = item.optLong("interval", 0) * 1000L;
                 long diff = (durMs > 0 && dMs > 0) ? Math.abs(dMs - durMs) : 0;
                 if (durMs > 0 && dMs > 0 && diff > 4500) continue;
@@ -692,6 +728,7 @@ final class Lyrics {
             for (int i = 0; i < cands.length(); i++) {
                 JSONObject c = cands.optJSONObject(i);
                 if (c == null) continue;
+                if (unrelated(artist, title, c.optString("song", ""), c.optString("singer", ""))) continue;
                 long d = c.optLong("duration", 0);
                 long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
                 if (durMs > 0 && d > 0 && diff > 4500) continue;
@@ -731,6 +768,7 @@ final class Lyrics {
                 if (o == null) continue;
                 String ct = o.optString("songTitle", o.optString("title", ""));
                 if (isVersionMismatch(origTitle, ct)) continue;
+                if (unrelated(artist, clean, ct, o.optString("artistName", o.optString("artist", "")))) continue;
                 long d = o.optLong("durationSeconds", o.optLong("duration", 0));
                 if (d > 10000) d /= 1000L;
                 long diff = (durSec > 0 && d > 0) ? Math.abs(d - durSec) : 0;
@@ -1423,7 +1461,7 @@ final class Lyrics {
     static String cleanTitle(String s) {
         if (s == null) return "";
         String r = s.replaceAll("(?i)\\s*[(\\[](feat\\.?|ft\\.?|with|prod\\.?|ver\\.?|version|remaster|live|ost|from\\s)[^)\\]]*[)\\]]", "");
-        r = r.replaceAll("(?i)\\s+-\\s+.*(remaster|version|edit|live|mix|mono|stereo|ver\\.).*$", "");
+        r = r.replaceAll("(?i)\\s+-\\s+.*(remaster|version|edit|live|mix|mono|stereo|ver\\.|tour|concert|session|acoustic|unplugged|ライブ).*$", "");
         return r.trim().isEmpty() ? s : r.trim();
     }
 
@@ -1457,7 +1495,7 @@ final class Lyrics {
     // ---- disk cache (v5: Namuwiki top-priority lyrics + native translation tracks) ----
     private static File file(String id) {
         if (Img.appContext == null) return null;
-        File d = new File(Img.appContext.getCacheDir(), "lyrics_v7");
+        File d = new File(Img.appContext.getCacheDir(), "lyrics_v8");
         d.mkdirs();
         return new File(d, Integer.toHexString(id.hashCode()) + "_" + id.length() + ".json");
     }
