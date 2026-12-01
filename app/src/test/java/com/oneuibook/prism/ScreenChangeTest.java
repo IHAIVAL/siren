@@ -67,6 +67,9 @@ public class ScreenChangeTest {
     @After public void tearDown() {
         Player.track = null;
         Player.playing = false;
+        // (a device player left over from a test that played through LocalMusic would report its own position, 0, into
+        // the next test's song the next time the player state is polled)
+        LocalMusic.stopForOther();
         Player.notifyAll0();
         LocalMusic.songs.clear();
     }
@@ -3525,6 +3528,9 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         Player.Track t1 = LocalMusic.songs.get(0), t2 = LocalMusic.songs.get(1), t3 = LocalMusic.songs.get(2);
+        // the songs here are put on Player directly, not played through LocalMusic: no device player of an earlier test may
+        // report its position (0) into them when the player state is polled (every 22 s)
+        LocalMusic.stopForOther();
         try {
             MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
             seedArt(t1);
