@@ -1377,7 +1377,15 @@ final class NowPlaying extends FrameLayout {
         if (immPending.add(pk)) {
             BLUR.execute(() -> {
                 Bitmap[] r;
-                try { r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur); } catch (Throwable t) { r = null; }
+                try {
+                    // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
+                    String name = coverHash(cover) + "_" + Integer.toHexString(key);
+                    r = MirrorDisk.load(name);
+                    if (r == null) {
+                        r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
+                        MirrorDisk.save(name, r);
+                    }
+                } catch (Throwable t) { r = null; }
                 String th = Thread.currentThread().getName();
                 Bitmap[] res = r;
                 post(() -> {
@@ -1391,6 +1399,77 @@ final class NowPlaying extends FrameLayout {
             });
         }
         return up ? m.lastUp : m.lastDown;
+    }
+
+    /**
+     * A name for the picture in {@code cover} (its size and a 16 x 16 grid of its pixels): the same cover, whichever
+     * song or bitmap it comes in, names the same mirrors on disk.
+     */
+    static String coverHash(Bitmap cover) {
+        int w = cover.getWidth(), h = cover.getHeight();
+        long x = 1125899906842597L ^ ((long) w << 20) ^ h;
+        for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) {
+            x = 31 * x + cover.getPixel(Math.min(w - 1, (2 * i + 1) * w / 32), Math.min(h - 1, (2 * j + 1) * h / 32));
+        }
+        return Long.toHexString(x);
+    }
+
+    /**
+     * The full-bleed player's mirror strips kept on disk (cache folder, {@link #DIR}): read back on the blur thread instead
+     * of built again. Bump {@link #DIR}'s version when {@link #mirrorStrips} draws them differently.
+     */
+    static final class MirrorDisk {
+        static final String DIR = "mirrors_v1";
+        static final int MAX_FILES = 240;
+        private static int writes;
+
+        static java.io.File dir() {
+            android.content.Context c = Img.appContext;
+            if (c == null) return null;
+            java.io.File d = new java.io.File(c.getCacheDir(), DIR);
+            return d.isDirectory() || d.mkdirs() ? d : null;
+        }
+
+        static Bitmap[] load(String name) {
+            java.io.File d = dir();
+            if (d == null) return null;
+            java.io.File a = new java.io.File(d, name + "_l.png"), b = new java.io.File(d, name + "_s.png");
+            if (!a.isFile() || !b.isFile()) return null;
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap l = android.graphics.BitmapFactory.decodeFile(a.getPath(), o), s = android.graphics.BitmapFactory.decodeFile(b.getPath(), o);
+            if (l == null || s == null) return null;
+            long now = System.currentTimeMillis();
+            a.setLastModified(now);
+            b.setLastModified(now);
+            return new Bitmap[]{l, s};
+        }
+
+        static void save(String name, Bitmap[] strips) {
+            java.io.File d = dir();
+            if (d == null || strips == null || strips.length < 2) return;
+            if (!write(new java.io.File(d, name + "_l.png"), strips[0]) || !write(new java.io.File(d, name + "_s.png"), strips[1])) return;
+            if (++writes % 20 == 1) trim(d);
+        }
+
+        private static boolean write(java.io.File f, Bitmap b) {
+            java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                if (!b.compress(Bitmap.CompressFormat.PNG, 100, out)) return false;
+            } catch (java.io.IOException e) {
+                tmp.delete();
+                return false;
+            }
+            return tmp.renameTo(f);
+        }
+
+        /** The oldest used first out, past {@link #MAX_FILES}. */
+        static void trim(java.io.File d) {
+            java.io.File[] fs = d.listFiles();
+            if (fs == null || fs.length <= MAX_FILES) return;
+            java.util.Arrays.sort(fs, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+            for (int i = 0; i < fs.length - MAX_FILES; i++) fs[i].delete();
+        }
     }
 
     private int immKey(float aw, float ah, float mh, boolean up) {
