@@ -580,4 +580,21 @@
     <string name="share">共有</string>
     <string name="lyrics_share">歌詞を共有</string>
     <string name="lyrics_share_pick">この行から共有</string>
+    <string name="scrobble">スクロブル</string>
+    <string name="lastfm_connect">Last.fmに接続</string>
+    <string name="lastfm_help">last.fm/api/account/createでAPIアカウントを作成し(アプリ名は自由)、API keyとShared secret、Last.fmのユーザー名とパスワードを入力してください。パスワードはログインに一度だけ使い、保存しません。</string>
+    <string name="api_key">API key</string>
+    <string name="api_secret">Shared secret</string>
+    <string name="username">ユーザー名</string>
+    <string name="password">パスワード</string>
+    <string name="lb_connect">ListenBrainzに接続</string>
+    <string name="lb_help">listenbrainz.org/settingsでユーザートークンをコピーして貼り付けてください。</string>
+    <string name="lb_token">ユーザートークン</string>
+    <string name="scrobble_connected">%1$sとして接続中</string>
+    <string name="scrobble_disconnect">接続を解除</string>
+    <string name="scrobble_spotify">Spotifyの曲も記録</string>
+    <string name="scrobble_note">曲の半分または4分を聴くと記録されます。SpotifyはLast.fmに直接記録できます(Spotifyの設定 &gt; アプリ)。それを使わない場合だけ「Spotifyの曲も記録」をオンにしてください。両方オンだと二重に記録されます。</string>
+    <string name="scrobble_pending">未送信の記録 %1$d件</string>
+    <string name="scrobble_failed">接続できませんでした: %1$s</string>
+    <string name="connect">接続</string>
 </resources>

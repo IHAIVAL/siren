@@ -780,6 +780,11 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.listening_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.crossfade_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.rg_note)));
+            Widgets.Group sc = new Widgets.Group(m, null);
+            String who = Scrobbler.lastfmOn(m) ? "Last.fm" : null;
+            if (Scrobbler.listenBrainzOn(m)) who = who == null ? "ListenBrainz" : who + ", ListenBrainz";
+            sc.row(Icons.RECAP, Ui.ACCENT, m.getString(R.string.scrobble), who == null ? m.getString(R.string.eq_state_off) : who, true, v -> m.push(new ScrobblePage(m)));
+            content.addView(sc, Widgets.MW);
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
@@ -1440,6 +1445,93 @@ final class Settings {
                         SecureVault.remove(MainActivity.prefs(m), key);
                         Lyrics.clearCache(m);
                         rebuild();
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+    }
+
+    // ------------------------------------------------------------------ scrobbling (F1)
+    static final class ScrobblePage extends Sub {
+        ScrobblePage(MainActivity m) { super(m, R.string.scrobble); }
+
+        @Override void build() {
+            MainActivity m = main;
+            android.content.SharedPreferences p = MainActivity.prefs(m);
+            Widgets.Group lf = new Widgets.Group(m, "Last.fm");
+            if (Scrobbler.lastfmOn(m)) {
+                lf.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LF_USER, "")), null, false, null);
+                lf.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectLastfm(m); rebuild(); });
+            } else lf.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lastfm_connect), null, true, v -> lastfmDialog());
+            content.addView(lf, Widgets.MW);
+            Widgets.Group lb = new Widgets.Group(m, "ListenBrainz");
+            if (Scrobbler.listenBrainzOn(m)) {
+                lb.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LB_USER, "")), null, false, null);
+                lb.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectListenBrainz(m); rebuild(); });
+            } else lb.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lb_connect), null, true, v -> listenBrainzDialog());
+            content.addView(lb, Widgets.MW);
+            Widgets.Group o = new Widgets.Group(m, null);
+            toggleRow(o, Icons.SPOTIFY, m.getString(R.string.scrobble_spotify), Scrobbler.P_SPOTIFY, false, null);
+            int n = Scrobbler.pendingCount(m);
+            if (n > 0) o.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.scrobble_pending, n), null, false, v -> Scrobbler.flush(m));
+            content.addView(o, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.scrobble_note)));
+        }
+
+        private EditText field(LinearLayout form, int hint, boolean secret) {
+            EditText e = new EditText(main);
+            e.setSingleLine(true);
+            e.setHint(hint);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+            form.addView(e, Widgets.MW);
+            return e;
+        }
+
+        private LinearLayout form() {
+            LinearLayout f = new LinearLayout(main);
+            f.setOrientation(LinearLayout.VERTICAL);
+            f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
+            return f;
+        }
+
+        private void lastfmDialog() {
+            MainActivity m = main;
+            LinearLayout f = form();
+            EditText key = field(f, R.string.api_key, true), secret = field(f, R.string.api_secret, true);
+            EditText user = field(f, R.string.username, false), pass = field(f, R.string.password, true);
+            new AlertDialog.Builder(m)
+                    .setTitle(R.string.lastfm_connect)
+                    .setMessage(R.string.lastfm_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.connect, (d, w) -> {
+                        String k = key.getText().toString().trim(), s = secret.getText().toString().trim();
+                        String u = user.getText().toString().trim(), pw = pass.getText().toString();
+                        if (k.isEmpty() || s.isEmpty() || u.isEmpty() || pw.isEmpty()) return;
+                        Scrobbler.connectLastfm(m, k, s, u, pw, err -> {
+                            if (err != null) android.widget.Toast.makeText(m, m.getString(R.string.scrobble_failed, err), android.widget.Toast.LENGTH_LONG).show();
+                            if (isAttachedToWindow()) rebuild();
+                        });
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+
+        private void listenBrainzDialog() {
+            MainActivity m = main;
+            LinearLayout f = form();
+            EditText token = field(f, R.string.lb_token, true);
+            new AlertDialog.Builder(m)
+                    .setTitle(R.string.lb_connect)
+                    .setMessage(R.string.lb_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.connect, (d, w) -> {
+                        String t = token.getText().toString().trim();
+                        if (t.isEmpty()) return;
+                        Scrobbler.connectListenBrainz(m, t, err -> {
+                            if (err != null) android.widget.Toast.makeText(m, m.getString(R.string.scrobble_failed, err), android.widget.Toast.LENGTH_LONG).show();
+                            if (isAttachedToWindow()) rebuild();
+                        });
                     })
                     .setNegativeButton(R.string.cancel, null)
                     .show();

@@ -71,6 +71,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             p.edit().remove("aod_on_screen_off").remove("aod_auto_bright").remove("aod_dim").apply();
         Ui.init(this, p);
         Spotify.init(p);
+        Scrobbler.init(this);   // (F1: Last.fm / ListenBrainz, when connected)
         AudioInfo.init(this);
         if (android.os.Build.VERSION.SDK_INT >= 31
                 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED

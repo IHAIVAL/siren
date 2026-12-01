@@ -5,8 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/** F1 (user 2026-12-01): the listening features' pure parts (no device needed). */
+/** F1 (user 2026-12-01): the listening features' pure parts (no device needed; Robolectric for org.json). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class F1FeaturesTest {
 
     // ---------------------------------------------------------------- ReplayGain tags
@@ -139,5 +144,38 @@ class F1FeaturesTest {
         assertEquals(listOf("one", "two", "three", "four"), LyricsCard.pick(all, 0))
         assertEquals(listOf("four", "five"), LyricsCard.pick(all, 4))
         assertTrue(LyricsCard.pick(all, 9).isEmpty())
+    }
+
+    // ---------------------------------------------------------------- scrobbling
+    @Test fun scrobbleRule() {
+        assertTrue(Scrobbler.counts(200_000L, 100_000L))       // half
+        assertTrue(!Scrobbler.counts(200_000L, 99_000L))
+        assertTrue(Scrobbler.counts(600_000L, 240_000L))       // 4 minutes of a long one
+        assertTrue(!Scrobbler.counts(30_000L, 30_000L))        // 30 s or shorter: never
+        assertTrue(Scrobbler.eligible("content://media/external/audio/media/5", false))
+        assertTrue(!Scrobbler.eligible("spotify:track:abc", false))
+        assertTrue(Scrobbler.eligible("spotify:track:abc", true))
+        assertTrue(!Scrobbler.eligible("spotify:episode:abc", true))
+        assertEquals("IU", Scrobbler.firstArtist("IU, SUGA"))
+    }
+
+    @Test fun lastfmSignature() {
+        val p = linkedMapOf("method" to "auth.getMobileSession", "username" to "u", "password" to "p", "api_key" to "xxx", "format" to "json")
+        assertEquals("f02a24fa543d12eeed6c58ed55b6c83a", Scrobbler.lastfmSig(p, "s"))
+    }
+
+    @Test fun listenBrainzPayloadAndHosts() {
+        val o = org.json.JSONObject().put("artist", "A").put("track", "T").put("album", "").put("dur", 200L).put("ts", 1700000000L).put("spotify", true)
+        val single = Scrobbler.lbPayload("single", listOf(o))
+        assertEquals("single", single.getString("listen_type"))
+        val l = single.getJSONArray("payload").getJSONObject(0)
+        assertEquals(1700000000L, l.getLong("listened_at"))
+        assertEquals("spotify.com", l.getJSONObject("track_metadata").getJSONObject("additional_info").getString("music_service"))
+        assertTrue(!l.getJSONObject("track_metadata").has("release_name"))
+        assertTrue(!Scrobbler.lbPayload("playing_now", listOf(o)).getJSONArray("payload").getJSONObject(0).has("listened_at"))
+        assertTrue(Scrobbler.isAllowedUrl("https://ws.audioscrobbler.com/2.0/"))
+        assertTrue(Scrobbler.isAllowedUrl("https://api.listenbrainz.org/1/submit-listens"))
+        assertTrue(!Scrobbler.isAllowedUrl("http://ws.audioscrobbler.com/2.0/"))
+        assertTrue(!Scrobbler.isAllowedUrl("https://ws.audioscrobbler.com.evil.example/2.0/"))
     }
 }

@@ -1010,6 +1010,7 @@ final class LocalMusic {
                 }            });
             session.setActive(true);
             PlaybackGuard.register(this);
+            Scrobbler.init(this);
         }
 
         @Override public int onStartCommand(Intent intent, int flags, int startId) {
