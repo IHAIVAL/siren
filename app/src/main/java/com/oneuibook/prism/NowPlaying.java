@@ -4317,6 +4317,8 @@ final class NowPlaying extends FrameLayout {
         if (wideInfoK > 0.001f) { showWideInfo(false); return true; }
         if (fullBleed && panel == 2) { setPanel(pageUnder); return true; }
         if (flipTo > 0f || flipK > 0f) { flipBack(true); return true; }
+        // (the song info pane swiped up from the lyrics or the queue: back goes to that pane)
+        if (wide && panel == PANEL_INFO && infoFrom != 0 && infoFrom != PANEL_INFO) { setPanel(infoFrom); return true; }
         if (panel != 0) { setPanel(0); return true; }
         return false;
     }
