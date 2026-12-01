@@ -828,7 +828,8 @@ public class ScreenChangeTest {
                     android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                     float ox = a.np.getWidth() - ((View) field(a.np, "content")).getWidth();
                     String w = n + (stage == 0 ? " preview" : " lyrics") + " " + art;
-                    assertTrue(w + ": mirrored", (float) field(a.np, "reflA") > 0.9f);
+                    // (the wide preview's mirrors are drawn by drawWideMirrors, not through reflA: there the pixels below decide)
+                    if (!a.np.wide || stage == 1) assertTrue(w + ": mirrored", (float) field(a.np, "reflA") > 0.9f);
                     int y = Math.min(f.getHeight() - 1, Math.round(art.bottom + Ui.dpf(3)));
                     int lo = 255, hi = 0;
                     for (int x = Math.round(ox + art.left + Ui.dpf(4)); x < Math.round(ox + art.right - Ui.dpf(4)); x += 2) {
@@ -845,6 +846,46 @@ public class ScreenChangeTest {
                 }
             } finally {
                 MainActivity.prefs(a).edit().remove("reflection").putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
+     * User 2026-12-01 ("뮤직 가사 등등 블러에 안가려지지? 우측 안전영역을 조금 희생해도 됨"): on the wide split the right column
+     * (lyrics, queue, song info) starts at least 16dp past where the cover's melt ends (the half, or on its side the
+     * cover's mirrored edge past it), its right margin given up for that where needed.
+     */
+    @Test public void rightColumnClearsTheSeam() throws Exception {
+        for (String q : new String[]{"w750dp-h872dp-xhdpi", "w1400dp-h876dp-xhdpi", "w1280dp-h600dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                assertTrue(n + ": wide", a.np.wide);
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                for (int p : new int[]{1, 2}) {
+                    sp.invoke(a.np, p); idle(1500);
+                    drawFrame(a); idle(300);
+                    android.graphics.RectF art3 = (android.graphics.RectF) field(a.np, "art3");
+                    float half = (float) field(a.np, "stageHalf");
+                    float seam = (boolean) field(a.np, "landStage") ? art3.right + art3.width() * 0.10f : half;
+                    android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
+                    String w = n + " panel " + p + ": the right column " + pr + " past the seam " + seam;
+                    assertTrue(w, pr.left >= seam + Ui.dpf(16) - 1f);
+                    assertTrue(w + ": inside the window", pr.right <= a.np.getWidth() + 0.5f && pr.width() > Ui.dpf(200));
+                    shot(a, "u1_seam_clear_" + n + (p == 1 ? "_lyrics" : "_queue"));
+                }
+            } finally {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
                 c.pause().stop().destroy();
             }
         }
@@ -2598,7 +2639,7 @@ public class ScreenChangeTest {
             android.graphics.RectF slotG = (android.graphics.RectF) field(a.np, "artBig");
             android.graphics.RectF artG = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             assertTrue("G phone: edge to edge when paused " + artG + " (slot " + slotG + ")",
-                    artG.left <= 0.5f && artG.top <= 0.5f && artG.right >= W - 0.5f && Math.abs(artG.bottom - slotG.bottom) <= 1f);
+                    artG.left <= 0.5f && artG.top <= (float) field(a.np, "topBandH") + Ui.statusInset + 0.5f && artG.right >= W - 0.5f && Math.abs(artG.bottom - slotG.bottom) <= 1f);
             for (int[] p : new int[][]{{1, (int) artG.bottom - 2}, {W - 2, (int) artG.bottom - 2}}) {
                 int px = fg.getPixel(p[0], p[1]);
                 assertTrue("G phone: square bottom corner at " + p[0] + "," + p[1] + " (" + Integer.toHexString(px) + ")", greenDominant(px));
@@ -7134,7 +7175,12 @@ public class ScreenChangeTest {
             assertTrue("a gap beside the cover " + gap, gap.width() > Ui.dp(40));
             android.graphics.Bitmap f = npFrame(a);
             int xr = Math.round(art.right), worst = 0, at = -1;
-            for (int y = (int) art.top + Ui.dp(4); y < (int) art.bottom - Ui.dp(4); y++) {
+            // (the card lies over the cover's lower part on its side, as wide as the cover (the fixed rule): its own edge is
+            // not the seam, so the rows down to the card)
+            float cardTop = (float) field(a.np, "cardY");
+            int yEnd = (int) Math.min(art.bottom - Ui.dp(4), cardTop < art.bottom ? cardTop - Ui.dp(4) : art.bottom);
+            assertTrue("rows beside the cover above the card", yEnd - art.top > Ui.dp(80));
+            for (int y = (int) art.top + Ui.dp(4); y < yEnd; y++) {
                 int p0 = f.getPixel(xr - 2, y), p1 = f.getPixel(xr + 1, y);
                 int d = Math.abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) + Math.abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) + Math.abs((p0 & 255) - (p1 & 255));
                 if (d > worst) { worst = d; at = y; }

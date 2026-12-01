@@ -11,3 +11,4 @@ u1_fold_
 redesign_phone_now_line
 reflection_auto_
 u1_mirror_check
+u1_seam_clear
