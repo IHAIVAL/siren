@@ -2455,9 +2455,8 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Settings > Playback > Player screen: a "Reflection" setting with its subtitle and a three-way segmented choice
-     * (Automatic / Always / Never), in English, Korean and Japanese, right after "Show full length". Automatic is chosen by
-     * default; choosing Never is stored and the open player follows it without the activity being re-created.
+     * Settings > Playback > Player screen: a "Reflection" block with its subtitle, in English, Korean and Japanese, right
+     * after "Show full length". No choice under it any more (user 2026-12-01, "반사 기본으로"): the player always mirrors.
      */
     @Test public void reflectionSettingInPlayerScreenGroup() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", "ko-w393dp-h852dp-xxhdpi", "ja-w393dp-h852dp-xxhdpi"}) {
@@ -2483,22 +2482,10 @@ public class ScreenChangeTest {
                 assertTrue(lang + ": right after the full-length row", rowIndex(g.card, title) > rowIndex(g.card, total));
                 TextView eq = findText(g.card, a.getString(R.string.eq_title));
                 assertTrue(lang + ": before the equalizer row", eq == null || rowIndex(g.card, title) < rowIndex(g.card, eq));
-                View seg = findByClass(g.card, "Segmented");
-                assertNotNull(lang + ": segmented choice", seg);
-                String[] labels = {a.getString(R.string.reflection_auto), a.getString(R.string.reflection_always), a.getString(R.string.reflection_never)};
-                for (int i = 0; i < 3; i++) {
-                    TextView cell = findText(seg, labels[i]);
-                    assertNotNull(lang + ": choice " + labels[i], cell);
-                    assertEquals(lang + ": " + labels[i] + " selected by default only for Automatic", i == 0, cell.isSelected());
-                }
+                // (user 2026-12-01, "반사를 왜꺼 반사 기본으로 만들어": the Automatic / Always / Never choice is gone; always on)
+                assertNull(lang + ": no reflection choice", findByClass(g.card, "Segmented"));
                 shot(a, "redesign_settings_reflection_" + lang);
-                findText(seg, labels[2]).performClick(); idle(600);
-                assertEquals(lang + ": stored", "never", MainActivity.prefs(a).getString("reflection", "auto"));
-                assertTrue(lang + ": Never selected", findText(seg, labels[2]).isSelected() && !findText(seg, labels[0]).isSelected());
-                assertSame(lang + ": not re-created", a, c.get());
-                String pref = (String) field(a.np, "reflPref");
-                assertEquals(lang + ": the open player follows", "never", pref);
-                assertTrue(lang + ": no reflection for Never", !reflectionOn(pref, false, 1000, true));
+                assertEquals(lang + ": the open player mirrors always", "always", (String) field(a.np, "reflPref"));
             } finally {
                 MainActivity.prefs(a).edit().remove("reflection").commit();
                 c.pause().stop().destroy();
@@ -2587,7 +2574,7 @@ public class ScreenChangeTest {
 
     /**
      * The reflection under the phone cover is built once per cover (not every frame), is a small bitmap, shows the
-     * cover's bottom mirrored right under it, and is gone with "Never". The next song builds it once again. At rest the
+     * cover's bottom mirrored right under it. The next song builds it once again. At rest the
      * phone player does not keep redrawing its moving background; the side panel and the centred stage still do.
      * Android 12 (no AGSL shaders) draws the same.
      */
@@ -2629,14 +2616,6 @@ public class ScreenChangeTest {
             shot(a, "redesign_phone_android12");
             Glass.shadersOk = shaders;
 
-            MainActivity.prefs(a).edit().putString("reflection", "never").commit();
-            a.np.reflectionChanged(); idle(600);
-            android.graphics.Bitmap fn = npFrame(a);
-            int pn = fn.getPixel(x, y);
-            fn.recycle();
-            assertTrue("Never: no reflection (" + Integer.toHexString(pn) + ")", !greenDominant(pn));
-            shot(a, "redesign_phone_reflection_never");
-
             MainActivity.prefs(a).edit().putString("reflection", "always").commit();
             a.np.reflectionChanged();
             Player.track = LocalMusic.songs.get(1);
@@ -2646,15 +2625,13 @@ public class ScreenChangeTest {
             for (int i = 0; i < 10; i++) npFrame(a).recycle();
             assertEquals("built once more for the next cover", 2, (int) field(a.np, "reflBuilds"));
 
-            // Automatic with a tiny device-music cover: none
-            MainActivity.prefs(a).edit().putString("reflection", "auto").commit();
-            a.np.reflectionChanged();
+            // (user 2026-12-01, "반사 기본으로": a tiny device-music cover is mirrored too, there is no Automatic any more)
             seedBitmap(LocalMusic.songs.get(2), banded(120, 0xFFB0207F, 0xFF16C60C));
             Player.track = LocalMusic.songs.get(2);
             Player.notifyAll0();
             for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
             idle(1000);
-            assertEquals("Automatic: no reflection for a 120px cover", 0f, (float) field(a.np, "reflA"), 0.001f);
+            assertEquals("a 120px cover is mirrored too", 1f, (float) field(a.np, "reflA"), 0.001f);
             shot(a, "redesign_phone_reflection_lowres");
             a.np.close(); idle(800);
         } finally {
@@ -4472,6 +4449,25 @@ public class ScreenChangeTest {
         return Math.round(worst);
     }
 
+    /** Where {@link #roughness}'s largest second difference lies (diagnostics only): "x,y dir channel v0/v1/v2". */
+    static String worstSecond(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
+        int best = -1; String at = "";
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+            int c = f.getPixel(x, y);
+            for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
+                int xb = x + 2 * d[0], yb = y + 2 * d[1];
+                if (xb >= x1 || yb >= y1) continue;
+                int ca = f.getPixel(x + d[0], y + d[1]), cb = f.getPixel(xb, yb);
+                for (int sh = 0; sh <= 16; sh += 8) {
+                    int v0 = (c >> sh) & 0xFF, v1 = (ca >> sh) & 0xFF, v2 = (cb >> sh) & 0xFF;
+                    int sd = Math.abs(v2 - 2 * v1 + v0);
+                    if (sd > best) { best = sd; at = x + "," + y + (d[0] == 1 ? " across " : " down ") + sh + " " + v0 + "/" + v1 + "/" + v2; }
+                }
+            }
+        }
+        return at;
+    }
+
     static int[] roughness(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
         int step = 0, second = 0;
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
@@ -4674,10 +4670,11 @@ public class ScreenChangeTest {
             int y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), y0 = (int) Math.ceil(art.bottom) + Math.round((y1 - art.bottom) * 0.75f);
             assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 >= Ui.dp(12));
             int[] r = roughness(f, 0, y0, W, y1);
-            if (r[0] > 6) shot(a, "u1_debug_reflection_smooth");
+            if (r[0] > 6 || r[1] > 4) shot(a, "u1_debug_reflection_smooth");
             assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255, second difference " + r[1]
                     + ", region " + y0 + ".." + y1 + ")", r[0] <= 6);
-            assertTrue("mirror: no blocks (largest second difference " + r[1] + ")", r[1] <= 4);
+            assertTrue("mirror: no blocks (largest second difference " + r[1] + " at " + worstSecond(f, 0, y0, W, y1)
+                    + ", region " + y0 + ".." + y1 + ", art " + art + ")", r[1] <= 4);
             int sy = Math.round(art.bottom);
             int worst = 0;
             for (int x = 2; x < W - 2; x += 5) {
@@ -4824,7 +4821,7 @@ public class ScreenChangeTest {
      * Round 2, user item G: from the top, the status-bar area is a blurred wash of the cover (no sharp art), then a band
      * twice the status bar's height mirrors the cover's top upward (redder towards the cover), then the sharp cover (at
      * 3x the status bar on the Fold6 cover screen), then the downward mirror (bluish from the cover's blue bottom), blurred
-     * more deeply where it reaches the controls. With "Never": no mirrors, the band is the wash.
+     * more deeply where it reaches the controls.
      */
     /**
      * User 2026-12-01 ("기본은 C로 하고 인물 인식되면 B로"): where CoverFill has a fill for the cover (a person in it), the
@@ -4906,7 +4903,14 @@ public class ScreenChangeTest {
                 for (int i = 0; i < boxes.size(); i++) for (int j = i + 1; j < boxes.size(); j++)
                     if (android.graphics.RectF.intersects(boxes.get(i), boxes.get(j))) bad.append(n).append(": transport buttons overlap; ");
                 View card = (View) field(a.np, "infoCard");
-                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                // (the paused cover shrinks to 0.86 about its middle (artScale, the original's "paused" look); the rule is
+                // about the cover's place, so measure it at full size: the test's song is paused under Robolectric)
+                float ps = ((Ui.Spring) field(a.np, "artScale")).value;
+                if (ps > 0.5f && ps < 0.999f) {
+                    float hw = art.width() / 2f / ps, hh = art.height() / 2f / ps, cx = art.centerX(), cy = art.centerY();
+                    art.set(cx - hw, cy - hh, cx + hw, cy + hh);
+                }
                 if (card.isShown() && art.width() > 1f) {
                     android.graphics.RectF cr = boxOf(card);
                     // (the fixed rule, under the cover: as wide as it, less the margins from the window's edge)
@@ -4980,15 +4984,6 @@ public class ScreenChangeTest {
             f.recycle();
             shot(a, "round2_top_stack_always");
 
-            MainActivity.prefs(a).edit().putString("reflection", "never").commit();
-            a.np.reflectionChanged(); idle(600);
-            android.graphics.Bitmap g = npFrame(a);
-            int w2 = g.getPixel(W / 2, s / 2), band = g.getPixel(W / 2, (int) ((s + art.top) / 2f));
-            if (bandH >= Ui.dp(4)) assertTrue("Never: the band is the wash (" + Integer.toHexString(band) + " vs " + Integer.toHexString(w2) + ")", near(band, w2, 10));
-            int under2 = g.getPixel(W / 2, (int) art.bottom + Ui.dp(4));
-            assertTrue("Never: no mirror below the cover (" + Integer.toHexString(under2) + ")", !(blue(under2) > red(under2) + 40));
-            g.recycle();
-            shot(a, "round2_top_stack_never");
         } finally {
             Ui.statusInset = st; Ui.navInset = nav;
             MainActivity.prefs(a).edit().remove("reflection").commit();
@@ -5174,29 +5169,6 @@ public class ScreenChangeTest {
                     assertEquals(n + ": unfolded: stage 3's mirror was kept", folded, (int) field(a.np, "reflBuilds"));
                 }
 
-                MainActivity.prefs(a).edit().putString("reflection", "never").commit();
-                a.np.reflectionChanged(); idle(600);
-                android.graphics.Bitmap g = npFrame(a);
-                art.set((android.graphics.RectF) field(a.np, "art"));
-                if (mirror) {
-                    // (U1 8.2 A: the stage is a soft gradient: under the cover it carries on as it is further down)
-                    int np = g.getPixel(W / 4, (int) art.bottom + Ui.dp(24)), further = g.getPixel(W / 4, (int) art.bottom + Ui.dp(48));
-                    assertTrue(n + ": Never: the stage colour under the cover (" + Integer.toHexString(np) + " vs " + Integer.toHexString(further) + ")",
-                            near(np, further, 12));
-                } else {
-                    // (U1 8.2 A: the stage is a soft gradient: beside the cover it carries on as it is a little higher up)
-                    int gx = (int) ((art.right + half) / 2f), gy = (int) art.centerY();
-                    int gp = g.getPixel(gx, gy), higher = g.getPixel(gx, gy - Ui.dp(16));
-                    assertTrue(n + ": Never: the stage colour beside the cover (" + Integer.toHexString(gp) + " vs " + Integer.toHexString(higher) + ")", near(gp, higher, 12));
-                }
-                if (band >= Ui.dp(8)) {
-                    // (U1 8.2 A: the stage is a soft gradient: the band carries on as the stage a little higher up)
-                    int by = (int) art.top - (int) (band / 2f);
-                    int bp = g.getPixel(W / 4, by), above = g.getPixel(W / 4, Math.max(0, by - Ui.dp(8)));
-                    assertTrue(n + ": Never: no mirror above the cover either (" + Integer.toHexString(bp) + " vs " + Integer.toHexString(above) + ")", near(bp, above, 12));
-                }
-                g.recycle();
-                if (n.equals("707")) shot(a, "round2_stage3_707_never");
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().remove("reflection").commit();
@@ -6508,7 +6480,7 @@ public class ScreenChangeTest {
      * Round 2, user item K, changed by the user 2026-12-01 ("반사 비율 설정은 상하 여유공간을 보고 정해야 ... 상단 최소=상단바
      * 두께고 증감에 따른 비율 변화는 너한테 맡긴다"): the reflection's sizes follow the room around the cover, so under the
      * Reflection setting only "Reflection strength" stays (0 to 100%, 100% by default, "Off" at 0); "Top reflection",
-     * "Bottom reflection" and "Reflection height" are gone. Greyed out and taking no touches with Never, back with Always,
+     * "Bottom reflection" and "Reflection height" are gone (and the Never choice that greyed it out, user 2026-12-01),
      * in English, Korean and Japanese. On the open player (Fold6 cover screen): the band over the cover is the automatic
      * one ({@link NowPlaying#autoTopBand}: none without spare height, at most 3 status bars and 60% of the cover), and the
      * mirror under the cover gets more height than the band above it.
@@ -6534,21 +6506,10 @@ public class ScreenChangeTest {
                 assertTrue(lang + ": under Reflection", rowIndex(g.card, refl) < rowIndex(g.card, strT));
                 assertEquals(lang + ": 100% by default", "100%", rowValue(g, strT));
                 View strS = sliderUnder(g, strT);
-                assertTrue(lang + ": the slider on with Always", strS.isEnabled() && strS.getAlpha() > 0.99f);
+                assertTrue(lang + ": the slider on", strS.isEnabled() && strS.getAlpha() > 0.99f);
                 scrollTo(page, refl);
                 shot(a, "round2_settings_reflection_" + lang);
 
-                // Never: greyed out, no touches
-                View seg = findByClass(g.card, "Segmented");
-                findText(seg, a.getString(R.string.reflection_never)).performClick(); idle(600);
-                for (View v : new View[]{strS, g.card.getChildAt(rowIndex(g.card, strT))}) {
-                    assertTrue(lang + ": Never: greyed out (" + v.getAlpha() + ")", Math.abs(v.getAlpha() - 0.4f) < 0.01f && !v.isEnabled());
-                }
-                slide(strS, 10, 50);
-                assertTrue(lang + ": Never: the slider takes no touches", !MainActivity.prefs(a).contains("imm_refl_alpha"));
-                findText(seg, a.getString(R.string.reflection_always)).performClick(); idle(600);
-                assertTrue(lang + ": Always: back", strS.isEnabled() && strS.getAlpha() > 0.99f
-                        && g.card.getChildAt(rowIndex(g.card, strT)).getAlpha() > 0.99f);
                 slide(strS, 0, 50);
                 assertEquals(lang + ": 0 stored", 0f, MainActivity.prefs(a).getFloat("imm_refl_alpha", 1f), 0.001f);
                 assertEquals(lang + ": 0 reads Off", a.getString(R.string.reflection_size_off), rowValue(g, strT));
@@ -7085,34 +7046,8 @@ public class ScreenChangeTest {
             for (int i = 0; i < ys.length; i++) always[i] = f.getPixel(x, ys[i]);
             f.recycle();
             assertTrue("Always: the blue band (" + Integer.toHexString(always[2]) + ")", blueish(always[2]));
-            // (user 2026-12-01: "Bottom reflection" is gone from Settings, the size follows the room: only Never is left)
-            String[][] cases = {{"never", "1"}};
-            for (String[] k : cases) {
-                MainActivity.prefs(a).edit().putString("reflection", k[0]).putFloat("refl_bottom", Float.parseFloat(k[1])).commit();
-                a.np.reflectionChanged();
-                java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("reflectionSizesNow");
-                m.setAccessible(true);
-                m.invoke(a.np);
-                idle(800);
-                npFrame(a).recycle();
-                String n = k[0].equals("never") ? "Never" : "Bottom reflection 0";
-                art.set((android.graphics.RectF) field(a.np, "art"));
-                f = npFrame(a);
-                for (int i = 0; i < ys.length; i++) {
-                    int px = f.getPixel(x, ys[i]);
-                    assertTrue(n + ": the cover at " + ys[i] + " drawn whole (" + Integer.toHexString(px) + " vs " + Integer.toHexString(always[i]) + ")", near(px, always[i], 10));
-                }
-                // (U1 8.2 A: the stage is a soft gradient now, not one colour: under the cover it carries on as it is a
-                // little further down, with no mirror of the cover)
-                // (user 2026-12-01: the card sits a little higher, so "further" stays above it)
-                float room = (float) field(a.np, "cardY") - art.bottom;
-                int yUnder = (int) (art.bottom + Math.min(Ui.dp(24), room / 3f));
-                int yFurther = (int) (art.bottom + Math.min(Ui.dp(48), room * 2f / 3f));
-                int under = f.getPixel(x, yUnder), further = f.getPixel(x, yFurther);
-                assertTrue(n + ": the stage colour under it (" + Integer.toHexString(under) + " vs " + Integer.toHexString(further) + ")", near(under, further, 12));
-                if (k[0].equals("never")) shot(a, "round2_fix_stage3_never_whole");
-                f.recycle();
-            }
+            // (user 2026-12-01, "반사 기본으로": the Never choice is gone, so its check of the cover drawn whole without a
+            // mirror went with it)
         } finally {
             Ui.statusInset = st; Ui.navInset = nav;
             MainActivity.prefs(a).edit().remove("reflection").remove("refl_bottom").commit();

@@ -2328,3 +2328,11 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   plateau equals the cover width on upright 4:3 / square inner screens (w749x832, w720x960 had the card 196dp wider than the cover).
   Phone gutter column (`bleedColW`) only from 560dp wide, so 412dp phones keep the edge-to-edge layout (fixes the w412 title margin and
   prev/star overlap regressions from ff02c03). No test changes.
+- U1-fb test changes (2026-12-01): `extremeAspectRatiosKeepThePlayerWhole` measures the cover at full size (undoes the paused
+  0.86 `artScale` shrink; the test song is paused under Robolectric, so the drawn cover was 0.86 of its slot and of the card).
+  `reflectionIsSmooth` failure message now names where the largest second difference is and saves a debug shot (diagnostics only,
+  limits unchanged).
+- 사용자 2026-12-01 ("반사를 왜꺼 반사 기본으로 만들어"): 반사 설정의 자동/항상/사용 안 함 선택을 없앰. 플레이어는 항상 반사(`NowPlaying.REFLECTION_PREF = "always"`, 저장된 값은 읽지 않음). 작은 커버(300px 미만)도 반사함. "반사" 제목·설명과 세기 슬라이더는 그대로. 문자열 `reflection_auto/always/never` 3개 언어에서 삭제.
+- 테스트 정리(삭제 기능): `reflectionSettingInPlayerScreenGroup` — 3단 선택 확인 삭제, 선택이 없는지와 플레이어가 항상 반사하는지 확인으로. `reflectionIsBuiltOnceAndDrawnBelowTheCover` — Never 부분 삭제, 자동의 "120px 커버는 반사 안 함"을 "120px 커버도 반사"로. `topStackOrder` — Never 띠 확인 삭제(이전 실패 "the band is the wash"). 스테이지3 반사 테스트의 Never 블록 삭제. `reflectionSizesSettings` — Never 회색 처리/Always 복귀 확인 삭제. `infoStageCoverStaysWholeWithoutReflection` — Never 경우 루프 삭제(Always 부분은 유지).
+- `reflectionIsSmooth` (second difference 5 across, at 274,1342: 112/114/111): since the mirrors melt into the blurred backdrop (C), the backdrop shows under the mirror's lower part; it was a 64px copy scaled ~34x, which bends at each source pixel on a busy cover. Backdrop now 128px across (`immBg`). Limits unchanged.
+- `reflectionIsSmooth` again: the 128px backdrop did not change it (same 5 at the same pixel). The debug shot shows a 2px ±1 checker on a few rows of the melt: the strips' draw paint dithered pixels that `Blur.dither` had already dithered. `reflPaint` no longer has DITHER_FLAG (backdrop stays 128px). Limits unchanged.

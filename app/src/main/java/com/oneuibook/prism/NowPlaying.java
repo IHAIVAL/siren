@@ -500,7 +500,7 @@ final class NowPlaying extends FrameLayout {
         artScale.value = artScale.target = 1f;
         artScale.onUpdate = this::invalidate;
 
-        reflPref = MainActivity.prefs(m).getString("reflection", "auto");
+        reflPref = REFLECTION_PREF;
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
@@ -566,8 +566,12 @@ final class NowPlaying extends FrameLayout {
      * blurred down from a 32px copy, so a 480px or 640px cover looks the same mirrored at 1080px and 1440px wide.
      */
     static final int REFLECT_MIN_PX = 300;
-    /** "auto" | "always" | "never" (Settings > Playback > Player screen > Reflection). */
+    /**
+     * Always "always" (user 2026-12-01, "반사를 왜꺼 반사 기본으로 만들어": the Automatic / Always / Never choice is gone and
+     * the mirrors are always on; a stored choice is not read).
+     */
     String reflPref;
+    static final String REFLECTION_PREF = "always";
     /** Battery saver is on (followed with {@link #powerRx}, never polled per frame). */
     boolean powerSave;
     /** Reflection shown: 0..1, faded in and out. */
@@ -588,9 +592,9 @@ final class NowPlaying extends FrameLayout {
         return fullArt && artMinPx >= REFLECT_MIN_PX;
     }
 
-    /** Settings changed the "reflection" choice: follow it at once. */
+    /** Follows the reflection's setting again (always on: {@link #REFLECTION_PREF}). */
     void reflectionChanged() {
-        reflPref = MainActivity.prefs(getContext()).getString("reflection", "auto");
+        reflPref = REFLECTION_PREF;
         updateReflection();
     }
 
@@ -640,7 +644,9 @@ final class NowPlaying extends FrameLayout {
     private float seamShare, prevSeamShare;
     /** Reflections built so far (tests: never per frame). */
     int reflBuilds;
-    private final Paint reflPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    // (no DITHER_FLAG: the strips are dithered once when built (Blur.dither); dithering their draw again laid a second
+    // pattern over the first where the mirror melts into the backdrop, a 1-2 level checker the smoothness test reads)
+    private final Paint reflPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final android.graphics.Rect reflSrc = new android.graphics.Rect();
     private final RectF reflDst = new RectF();
     /** Readability scrim of the full-bleed phone player, rebuilt only when the cover's bottom or the height changes. */
@@ -1380,10 +1386,12 @@ final class NowPlaying extends FrameLayout {
         if (cover == null || cover.isRecycled()) return null;
         Imm m = immOf(cover);
         float W = Math.max(1f, rect.width()), H = Math.max(1f, rect.height());
-        int key = Math.round(immBgBlur) * 31 + Math.round(Math.max(W, H) / 64f);
+        int key = Math.round(immBgBlur) * 31 + Math.round(Math.max(W, H) / 128f);
         if (m.bg != null && m.bgKey == key) return m.bg;
-        // 64px across the cover; drawn cropped to fill the player, one of its pixels covers max(W, H) / 64 of the screen
-        int outW = 64;
+        // 128px across the cover; drawn cropped to fill the player, one of its pixels covers max(W, H) / 128 of the screen
+        // (was 64: since the mirrors melt into this backdrop (C, 2026-12-01) it shows under the mirror's lower part, where a
+        // 64px copy scaled up ~34x bends at every source pixel, read as faint lines on a busy cover)
+        int outW = 128;
         float px = Math.max(W, H) / outW;
         int r = Math.max(0, Math.round(immBgBlur * Ui.density / px));
         m.bg = r > 0 ? Blur.soft(cover, outW, r) : Blur.downscale(cover, new android.graphics.Rect(0, 0, cover.getWidth(), cover.getHeight()), outW);
