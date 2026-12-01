@@ -798,11 +798,15 @@ final class Pages {
             return out;
         }
 
-        /** The recent places in rows of two (four on a wide page) equal tiles: picture, then the name. */
+        /**
+         * The recent places in rows of equal tiles: picture, then the name. (user 2026-12-01: "사이즈를 지금의 세로반으로
+         * 하고 배치를 스포티파이처럼 커버 2×4 메인 4×2": a tile half as tall as a home cover, two across and four down on
+         * the cover screen, four across and two down on the main screen)
+         */
         private void fillRecentGrid(LinearLayout grid, List<Widgets.Item> tiles) {
             MainActivity m = main;
             int cols = Widgets.contentW(m) / Ui.density >= 600 ? 4 : 2;
-            int gap = Ui.dp(8);
+            int gap = Ui.dp(8), h = recentTileH();
             LinearLayout row = null;
             for (int i = 0; i < tiles.size(); i++) {
                 if (i % cols == 0) {
@@ -813,20 +817,23 @@ final class Pages {
                     grid.addView(row, rl);
                 }
                 Widgets.Item it = tiles.get(i);
-                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, Ui.dp(56), 1f);
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, h, 1f);
                 if (i % cols != 0) tl.leftMargin = gap;
-                row.addView(recentTile(m, it, v -> m.openItem(it)), tl);
+                row.addView(recentTile(m, it, h, v -> m.openItem(it)), tl);
             }
             // (a short last row keeps its tiles the width of the others)
             int rest = tiles.size() % cols;
             if (rest != 0 && row != null) for (int k = rest; k < cols; k++) {
-                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, Ui.dp(56), 1f);
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, h, 1f);
                 tl.leftMargin = gap;
                 row.addView(new View(m), tl);
             }
         }
 
-        private static View recentTile(Context c, Widgets.Item it, View.OnClickListener click) {
+        /** Height of a recent tile: half a home cover. */
+        static int recentTileH() { return Ui.dp(Widgets.squareDp()) / 2; }
+
+        private static View recentTile(Context c, Widgets.Item it, int h, View.OnClickListener click) {
             LinearLayout t = new LinearLayout(c);
             t.setOrientation(LinearLayout.HORIZONTAL);
             t.setGravity(Gravity.CENTER_VERTICAL);
@@ -837,7 +844,7 @@ final class Pages {
             if ("liked".equals(it.type)) art.placeholderIcon = Icons.HEART;
             else if (art.circle) art.placeholderIcon = Icons.ARTIST;
             art.setUrl(it.image);
-            t.addView(art, new LinearLayout.LayoutParams(Ui.dp(56), Ui.dp(56)));
+            t.addView(art, new LinearLayout.LayoutParams(h, h));
             TextView name = Ui.text(c, it.title, 13f, Ui.semibold, Ui.text());
             name.setSingleLine(false);
             name.setMaxLines(2);
