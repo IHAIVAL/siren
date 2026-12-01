@@ -271,6 +271,7 @@
 
 - 팝업이 밝은 유리 + 흰 글자로 안 보이던 것: `Glass.Surface`가 테마의 서리 색을 섞어 어두운 색이 옅어졌음. 팝업은 색을 그대로 쓰고(`rawTint`) 더 짙게(`popTint`).
 - "플레이어 안 구성요소 어디든 통일. 그게 플래토 디자인의 핵심": 넓은 창 2단계(한 열)도 가사 카드·두 열과 같은 카드 하나로: 제목·아티스트 왼쪽, ♡·…는 제목 줄 오른쪽, 진행바, 조작, 볼륨(카드 안). 
+- 띠의 출력 이름은 이 기기여도 표시(칩이 하던 일). 폰 띠는 그대로 스피커일 때 아이콘만.
 - 곡 정보 띠: 창 폭 대신 카드 폭(오른쪽에 가사 버튼), 예전 "이 기기" 칩이 있던 카드 아래 줄. 출력(Connect) 아이콘·이름이 띠 오른쪽 끝에 들어가 칩 삭제, 띠 글자가 대기열(지금 재생 중)을 열어 대기열 버튼 삭제. 3단계에서는 띠와 가사 버튼이 오른쪽 칸 아래로.
 
 ### U1 바뀐 테스트
@@ -295,6 +296,10 @@
 | `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
 | `fullWindowSwipeUpShowsTheSongInfo` (2차) | 오른쪽 위 탭 → 맨 아래 축소 띠가 보이고 칩과 안 겹치며 카드 아래, 띠 누르면 열림 | 사용자 2026-12-01 축소 패널 맨 아래 |
 | `fullWindowSwipeUpShowsTheSongInfo` (3차) | 띠가 칩과 안 겹침 → 칩·대기열 버튼 없음, 출력이 띠 안, 띠가 카드 폭 안, ♡·…·볼륨이 카드 안 | 사용자 2026-12-01 플래토 통일 |
+| `fullWindowSwipeUpShowsTheSongInfo` (3차) 띠 누르는 자리 | 띠 가운데 → 글자와 출력 사이 빈 곳(가운데에 글자가 옴) | 같은 변경 |
+| `hiddenSongInfoTakesNoTapsFromLikeAndMore` 전제 | 숨은 아티스트 줄이 ♡·… 아래 → 아래에 있거나 버튼과 아예 안 겹침(♡·…가 제목 줄로) | 사용자 2026-12-01 플래토 통일 |
+| `infoStageCardAlwaysHoldsTheControls` 출력 칩 | 칩이 오른쪽 아래·가사·대기열 옆 → 띠 안의 출력, 띠가 오른쪽 아래·가사 버튼 옆 | 사용자 2026-12-01 Connect·지금 재생 중 띠에 통합 |
+| `threeStagePlayerOnTabletWindows` 707 제목 | 커버 아래 가운데 → 커버 아래 열 왼쪽 끝(두 열과 같음) | 사용자 2026-12-01 플래토 통일 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` 탭 바 여백·폭 단언 | 16dp·420dp → `Dock.PHONE_BAR_SIDE_DP`(10dp)·`PHONE_BAR_MAX_DP`(460dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |

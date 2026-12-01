@@ -953,7 +953,11 @@ public class ScreenChangeTest {
                 android.graphics.RectF fr = boxOf((View) field(a.np, f));
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
             }
-            tap(a.np, sr.centerX(), sr.centerY());
+            // (a free part of the strip: between its text and the output at its right end)
+            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "fromLabel")).right);
+            float freeX = (textR + boxOf(out).left) / 2f;
+            assertTrue("room between the text and the output", boxOf(out).left - textR > Ui.dpf(8));
+            tap(a.np, freeX, sr.centerY());
             idle(800);
             assertTrue("a tap on the strip opens it", a.np.wideInfoUp());
             a.onBackPressed(); idle(800);
@@ -1033,7 +1037,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
                     assertTrue(n + ": the card's title not shown too", !shown(a, "infoTitle"));
                 } else {
-                    assertEquals(n + ": title centred under the cover", W / 2f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
+                    // (user 2026-12-01, plateau: the card is the same everywhere, the title at its column's left edge)
+                    float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
+                    assertEquals(n + ": the column centred under the cover", W / 2f, (float) field(a.np, "col2X"), Ui.dpf(2));
+                    assertEquals(n + ": title at the column's left edge", colL, title.getLeft(), Ui.dpf(2));
                     assertTrue(n + ": title under the cover", title.getTop() >= artBig(a).bottom);
                 }
                 assertPlaybackControls(n + " stage 2", a);
@@ -1595,7 +1602,10 @@ public class ScreenChangeTest {
                     View b = (View) field(a.np, f);
                     android.graphics.RectF r = boxOf(b);
                     float x = r.centerX(), y = r.centerY() + r.height() / 4f;
-                    assertTrue(style + " " + f + ": the hidden artist line lies under the tap", boxOf(infoArtist).contains(x, y));
+                    // (user 2026-12-01, plateau: ♡ · … moved onto the title's row in the card; either the hidden artist line
+                    // lies under the tap, or it is nowhere near the button)
+                    assertTrue(style + " " + f + ": the hidden artist line lies under the tap, or clear of the button",
+                            boxOf(infoArtist).contains(x, y) || !android.graphics.RectF.intersects(boxOf(infoArtist), r));
                     tap(a.np, x + playerLeft(a), y);
                     assertTrue(style + " " + f + ": player still open (no artist page)", a.np.isOpen());
                     assertSame(style + " " + f + ": no page opened", front, a.currentPage());
@@ -3405,12 +3415,16 @@ public class ScreenChangeTest {
                 }
                 assertTrue(n + ": the card is not announced", card.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 assertTrue(n + ": no hide timer left", !hasField(a.np, "CARD_HIDE_MS") && !hasField(a.np, "cardCtl"));
-                View chip = (View) field(a.np, "chip");
-                assertTrue(n + ": output chip shown", chip.isShown() && chip.getAlpha() > 0.99f);
-                assertTrue(n + ": output chip under the right half", boxOf(chip).left >= W / 2f);
-                for (String f : new String[]{"lyricsBtn", "queueBtn"}) {
+                // (user 2026-12-01: the output chip and the queue button went into the song info strip, which sits under
+                // the right half with the lyrics button beside it)
+                View chip = (View) field(a.np, "wideStrip");
+                View outB = (View) field(a.np, "outBtn");
+                assertTrue(n + ": the strip's output shown", chip.isShown() && outB.isShown() && outB.getAlpha() > 0.99f);
+                assertTrue(n + ": the output in the strip", boxOf(chip).contains(boxOf(outB).centerX(), boxOf(outB).centerY()));
+                assertTrue(n + ": the strip under the right half", boxOf(chip).left >= W / 2f);
+                for (String f : new String[]{"lyricsBtn"}) {
                     View b = (View) field(a.np, f);
-                    assertTrue(n + ": chip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
+                    assertTrue(n + ": strip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
                             && Math.abs(boxOf(chip).centerY() - boxOf(b).centerY()) < Ui.dp(12));
                 }
                 assertTrue(n + ": output named", rowsText(a.np).contains(a.getString(R.string.this_device)));
