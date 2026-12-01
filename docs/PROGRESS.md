@@ -2097,6 +2097,13 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 테스트 변경: `tabletTwoColumnsOnItsSideAndNoSplitUpright`·`infoStageCardAlwaysHoldsTheControls`에서 넓은 화면 볼륨 기대 → "볼륨 없음" 확인으로.
 - 기존 실패 정리: `headerTitleStaysLeftOfTheHeaderPill`(패널 옆이 폰 UI면 제목 20sp, 테스트가 18sp로 고정돼 있었음), `pagesBesideTheSidePanelFollowTheirOwnWidth`(탭 S10+ 70% 패널 옆 30%는 폰 UI가 맞음: 사용자 "3대7 ... 전체화면 스타일" 결정), `gutterBackdropCrossFadesOnASongChange`(곡 전환 때 앞 커버를 prevBmp로 두는 지금 방식대로 테스트 설정). 앱 수정: 두 칸 미리보기 카드에서 진행 막대가 아티스트 줄과 4dp 겹치던 것(+4dp), 가사·대기열 뒤 흐린 커버 위 어둡게 하기를 고정 38%에서 커버 밝기에 맞춰(흰 줄 4.5:1, 흐린 다음 줄 3:1이 되게, 최소 38%·최대 88%).
 
+### 2026-12-01 20:3x 폴드 펼친 화면 피드백(탭으로 곡 정보, 가사 칸, 대기열 가사 버튼, 분할 플래토)
+- 사용자(폴드6 안쪽 화면 6장): "곡정보 터치로 올라와지는거 하지 말랬는데 아직 드럼 / 미러 이상함 가운데 블러때문에 가사 가려짐 약간 오른쪽으로 가게 하기(좌우 분할 경계 블러, 사용자 답 1번) / 다음 재생 표시중에는 가사로 넘어가는 버튼 표시, 가사/다음 재생 나와있을때 똑같이 스크롤로 곡 정보로 / 좌우 분할 플래토 너무 길다".
+- 고침: 폰 재생띠(썸네일·띠) 탭은 이제 대기열(곡 정보는 밀어 올릴 때만, TalkBack 펼치기 동작은 그대로 곡 정보). 넓은 분할의 대기열 위 버튼 줄에 가사 버튼. 가사·대기열이 열린 상태에서 왼쪽 칸을 밀어 올리면 곡 정보, 대기열·가사는 끝까지 내린 뒤 더 밀면 곡 정보, 뒤로 가면 원래 칸으로. 넓은 가사 글줄 왼쪽 여백 8dp → 26dp(경계 블러 밖). 분할 플래토 빈 아랫부분은 327a27e의 볼륨 줄 제거로 없어짐(새 테스트가 카드 끝 ≤ 재생 버튼 아래 32dp 확인).
+- 새 테스트 `foldSplitPanesSwipeToTheSongInfo`(750x872dp, 900x750dp).
+- 테스트 변경: `songInfo...`(5190 근처)에서 곡 정보를 썸네일 탭으로 열던 곳 → `raiseSongInfo`(TalkBack 펼치기)로, 그 앞에 "탭은 대기열" 확인 추가.
+- 327a27e CI: 183개 중 9개 실패, 전부 기존 실패 목록 안(새 실패 없음).
+
 - 테스트 변경(같은 결정): `phonePlayerCoverFillsTheTop`·`topStackOrder`의 "커버는 상태바 3배 높이에서 시작"을 "상태바 + 자동 띠(0 초과, 상태바 3배 이하)"로, `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover`의 넓은 화면 위 띠 기대값을 0으로.
 
 

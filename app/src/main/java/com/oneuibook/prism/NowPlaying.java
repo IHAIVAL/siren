@@ -4418,7 +4418,9 @@ final class NowPlaying extends FrameLayout {
     private void toggleSheet() {
         if (!fullBleed) { setPanel(panel == 2 ? 0 : 2); return; }
         if (panel == 2) { setPanel(pageUnder); return; }
-        sheetInfo = true;
+        // (user 2026-12-01, "곡정보 터치로 올라와지는거 하지 말랬는데": a tap raises what plays now, the queue; only a swipe
+        // up out of the strip brings the song info)
+        sheetInfo = false;
         setPanel(2);
     }
 
@@ -6522,6 +6524,9 @@ final class NowPlaying extends FrameLayout {
         return t;
     }
 
+    /** The queue pane's button over to the lyrics (wide split only; null otherwise). */
+    View queueLyricsBtn;
+
     private void loadQueue() {
         Context c = getContext();
         queueList.removeAllViews();
@@ -6547,6 +6552,19 @@ final class NowPlaying extends FrameLayout {
             if (i > 0) bl.leftMargin = Ui.dp(10);
             toggles.addView(b, bl);
         }
+        if (wide && !fullBleed) {
+            // (user 2026-12-01, "다음 재생 표시중에는 가사로 넘어가는 버튼 표시": the queue beside the cover has the way over to
+            // the lyrics in its row of capsules)
+            Icons.IconView lb = new Icons.IconView(c, Icons.LYRICS, 20, 0xFFFFFFFF);
+            lb.setBackground(Ui.round(0x29FFFFFF, 100));
+            lb.setContentDescription(c.getString(R.string.np_view_lyrics));
+            lb.setOnClickListener(v -> { if (panel == 2) setPanel(1); });
+            Ui.press(lb, 0.92f);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
+            ll.leftMargin = Ui.dp(10);
+            toggles.addView(lb, ll);
+            queueLyricsBtn = lb;
+        } else queueLyricsBtn = null;
         queueList.addView(toggles, Widgets.MW);
 
         // Unified header: "계속 재생" + source subtitle on left, "현재 재생목록으로 이동" pill on right (no separate Now Playing card!)
@@ -7291,7 +7309,7 @@ final class NowPlaying extends FrameLayout {
     private android.animation.ValueAnimator wideInfoAnim;
 
     /** Stage 2 of the full-window player (no lyrics or queue beside the cover): a swipe up raises the song info. */
-    private boolean wideInfoAllowed() { return wide && panel == 0 && sideK < 0.01f && inlineK < 0.01f && openP > 0.95f && !seek.scrubbing; }
+    private boolean wideInfoAllowed() { return wide && (panel == 0 ? sideK < 0.01f : WIDE_INFO_PANE && (panel == 1 || panel == 2) && sideK > 0.99f) && inlineK < 0.01f && openP > 0.95f && !seek.scrubbing; }
 
     /**
      * User 2026-12-01 evening ("곡 정보는 스플릿뷰로 보게 전체화면 말고"): the song info opens as the right pane of the split
@@ -7307,6 +7325,8 @@ final class NowPlaying extends FrameLayout {
     private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
+    /** The pane the song info was swiped up from (0: the preview, 1: lyrics, 2: the queue); back goes there. */
+    private int infoFrom;
 
     /** Right pane of the full window: the song info (user 2026-12-01: "곡 정보 펼쳐지는거 가사처럼 사이드로"). */
     static final int PANEL_INFO = 3;
@@ -7368,8 +7388,8 @@ final class NowPlaying extends FrameLayout {
     void showWideInfo(boolean up) {
         if (!wide && up) return;
         if (WIDE_INFO_PANE && wide) {
-            if (up) { wideInfo().bind(Player.track, false); if (panel != PANEL_INFO) setPanel(PANEL_INFO); }
-            else if (panel == PANEL_INFO) setPanel(0);
+            if (up) { wideInfo().bind(Player.track, false); if (panel != PANEL_INFO) { infoFrom = panel; setPanel(PANEL_INFO); } }
+            else if (panel == PANEL_INFO) setPanel(infoFrom);
             if (wideInfoK > 0f) animateWideInfo(0f);
             return;
         }
@@ -7436,7 +7456,8 @@ final class NowPlaying extends FrameLayout {
                 }
                 // (user 2026-12-01, "곡 정보 스크롤 반응 너무 민감함": a clear swipe up, not a nudge: 72dp, mostly upward;
                 // the finger is held until then, nothing else starts)
-                if (WIDE_INFO_PANE && wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 2f) {
+                if (WIDE_INFO_PANE && wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 2f
+                        && !(panel == 2 && inPaneAt(downX, downY) && queueScroll.canScrollVertically(1))) {
                     if (-dy < Ui.dpf(INFO_SWIPE_DP)) return false;
                     showWideInfo(true);
                     infoSwallow = true;
@@ -7470,6 +7491,12 @@ final class NowPlaying extends FrameLayout {
             }
         }
         return false;
+    }
+
+    /** Is (x, y) in the right pane (lyrics / the queue) of the wide split? */
+    private boolean inPaneAt(float x, float y) {
+        float ox = getWidth() - content.getMeasuredWidth();
+        return panel != 0 && y > panelRect.top && y < panelRect.bottom && x - ox > panelRect.left;
     }
 
     /** A drag down closes the player: not while the queue sheet is up or moving, nor with the cover turned over. */
@@ -8741,6 +8768,16 @@ final class NowPlaying extends FrameLayout {
         private float manual;
         private long manualUntil;
         private float lastY, startY;
+        /** How far a swipe pulled on past the last line. */
+        private float over;
+
+        /** The last line has scrolled up to where the current line sits (or above): no more to scroll. */
+        boolean pastEnd() {
+            if (layouts.isEmpty()) return true;
+            float y = -offset.value - manual + Ui.dpf(16);
+            for (int i = 0; i < layouts.size(); i++) y += blockHeight(i) + (i + 1 < layouts.size() ? gap : 0);
+            return y <= vpTop + (vpBottom() - vpTop) * anchor + Ui.dpf(1);
+        }
         private final Paint fade = new Paint();
         private LinearGradient fadeShader;
         private float fadeT = -1, fadeB = -1;
@@ -8782,7 +8819,8 @@ final class NowPlaying extends FrameLayout {
             big = b;
             baseSp = sp;
             gap = Ui.dpf(b ? 24 : 22);
-            pad = Ui.dp(b ? 8 : 28);
+            // (user 2026-12-01, "가운데 블러때문에 가사 가려짐 약간 오른쪽으로": clear of the blur at the split's seam)
+            pad = Ui.dp(b ? 26 : 28);
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
             laidW = -1;
@@ -9072,9 +9110,18 @@ final class NowPlaying extends FrameLayout {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     lastY = startY = e.getY();
+                    over = 0;
                     getParent().requestDisallowInterceptTouchEvent(true);
                     return true;
                 case MotionEvent.ACTION_MOVE: {
+                    // (user 2026-12-01, "가사/다음 재생 나와있을때 똑같이 스크롤로 곡 정보로": in the wide split, pulled up
+                    // past its last line, the swipe goes on to the song info)
+                    if (WIDE_INFO_PANE && wideInfoAllowed() && panel == 1 && res != null && lastY > e.getY() && pastEnd()) {
+                        over += lastY - e.getY();
+                        lastY = e.getY();
+                        if (over >= Ui.dpf(INFO_SWIPE_DP)) { over = 0; showWideInfo(true); }
+                        return true;
+                    }
                     // (U1 4.4: a sideways swipe here goes nowhere; back and the small cover leave the lyrics)
                     manual += lastY - e.getY();
                     lastY = e.getY();
