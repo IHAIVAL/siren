@@ -269,11 +269,12 @@
 | `threeStagePlayerOnTabletWindows` 외 `modeFull`·`modeInfo` 클릭 9곳 | 가사·대기열 버튼(`showPane`, `centred`)으로 | 6.4 |
 | 하단 바 버튼 묶음(`assertStrip` 류, `bottomStripShowsWhereItPlaysFrom`, `otherStylesAndLayoutsKeepTheirPlayer`, `sidePanelUsesTheNewLayout`, `queueSheetFollowsTheFinger`, `lyricsPageGoesFullScreen`, `PrismUiTest.deviceMusicAndPlayerStyles`) | `queueBtn`·`addBtn` 표시 단언 → 숨김(GONE) 단언, 대기열은 `fromName` 탭, 추가는 … 메뉴 | 사용자 2026-12-01 ☰ 삭제·+ 를 … 로 |
 | `sheetShowsSongInfoAndTheQueueButtonSwitches` | 곡 정보는 썸네일(`fromArt`), 대기열은 글자(`fromName`, 대기열이 떠 있으면 내림) | 같음 |
-| `swipeCoverChangesTheSong` 대기열 옆 끌기 | 끄는 줄을 글자 줄 → 손잡이 줄(글자가 이제 대기열 토글) | 같음 |
+| `swipeCoverChangesTheSong` 대기열 옆 끌기 | 끄는 줄을 글자 줄 → 손잡이 줄. 손잡이 탭으로 시트가 내려가는 것은 허용, 가사로 넘김·곡 바뀜은 여전히 실패 | 같음 |
+| `queueSheetFollowsTheFinger`, `gPhoneHasTheNewLayoutAndGLook`, `bottomStripShowsWhereItPlaysFrom` | 글자 탭 = 대기열, ☰ 대신 글자 확인, 대기열 내리기는 뒤로 가기 | 같음 |
 | `threeStagePlayerOnTabletWindows` 2단 제목 | 오른쪽 칸 가운데 → 칸 왼쪽 끝(칸 자체는 오른쪽 절반 가운데) | 사용자 2026-12-01 3:7 균형 |
 | `tabletTwoColumnsOnItsSideAndNoSplitUpright` 순서 | ♡는 조작 아래 → 제목 줄 오른쪽 | 같음 |
 | `infoStageCoverStaysWholeWithoutReflection` 무대 색 비교 | 커버 아래 24·48dp → 커버와 카드 사이 1/3·2/3 지점(최대 24·48dp) | 사용자 2026-12-01 카드 올림 |
-| `sidebarToggleKeepsEveryPagesAnchor` | 열 수가 같으면 그 줄이 그대로 맨 앞, 다르면 예전 단언 | 사용자 2026-12-01 데모(짝수 열) |
+| `sidebarToggleKeepsEveryPagesAnchor` | 열 수가 같거나 절반이면 그 줄이 그대로 맨 앞, 아니면 예전 단언 | 사용자 2026-12-01 데모(짝수 열) |
 | `threeStagePlayerOnTabletWindows` 배치 단추 단언 | 왼쪽 위 3개 → 오른쪽 위 `modeSide` 하나. 패널 최소 360 → 320dp | 6.4, 6.3 |
 | 3단계 표지 탭(조작부 보이기·숨기기) 단언 2곳 | 표지 탭 = 전체 화면으로 | 6.5 |
 | `infoStageCompactCardShowsControlsWhenTapped` → `infoStageCardAlwaysHoldsTheControls` | 접힌 카드·타이머 대신 항상 펼친 카드 | 6.5 |
