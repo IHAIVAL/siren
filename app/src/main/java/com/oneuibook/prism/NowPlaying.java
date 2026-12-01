@@ -7126,6 +7126,7 @@ final class NowPlaying extends FrameLayout {
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));
+        e.add(new GlassMenu.Entry(c.getString(R.string.queue_save), Icons.PLAYLIST_GO, false, main::saveQueueDialog));
         // (F1, user 2026-12-01: sleep timer; its time left beside the title while it runs)
         String sleep = SleepTimer.status(c);
         e.add(new GlassMenu.Entry(sleep == null ? c.getString(R.string.sleep_timer) : c.getString(R.string.sleep_timer) + " · " + sleep,

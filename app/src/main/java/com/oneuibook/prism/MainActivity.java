@@ -1760,6 +1760,115 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 }).show();
     }
 
+    // ------------------------------------------------------------------ save the queue as a playlist (F1)
+    /** The playing song and what follows it, as far as Siren knows the queue (Spotify tells the next 20 or so). */
+    void currentQueue(java.util.function.Consumer<List<Player.Track>> done) {
+        List<Player.Track> l = new ArrayList<>();
+        if (UnifiedPlaylist.isActive()) {
+            List<Player.Track> q = UnifiedPlaylist.fullQueue();
+            for (int i = Math.max(0, UnifiedPlaylist.currentIndex()); i < q.size() && l.size() < 500; i++) l.add(q.get(i));
+            done.accept(l);
+            return;
+        }
+        if (Player.local()) {
+            List<Player.Track> q = LocalMusic.fullQueue();
+            for (int i = Math.max(0, LocalMusic.currentIndex()); i < q.size() && l.size() < 500; i++) l.add(q.get(i));
+            done.accept(l);
+            return;
+        }
+        Player.queue(new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                JSONObject cur = o == null ? null : o.optJSONObject("currently_playing");
+                Player.Track ct = cur != null ? Player.Track.from(cur) : Player.track;
+                if (ct != null && ct.uri != null) { l.add(ct); seen.add(ct.uri); }
+                org.json.JSONArray q = o == null ? null : o.optJSONArray("queue");
+                if (q != null) for (int i = 0; i < q.length(); i++) {
+                    Player.Track t = Player.Track.from(q.optJSONObject(i));
+                    // (Spotify repeats the context to fill the list: stop at the first song seen again)
+                    if (t == null || t.uri == null || !seen.add(t.uri)) break;
+                    l.add(t);
+                }
+                if (l.size() <= 1 && !Player.activeQueue.isEmpty()) { l.clear(); l.addAll(Player.activeQueue); }
+                done.accept(l);
+            }
+            @Override public void err(int c, String m) {
+                if (!Player.activeQueue.isEmpty()) l.addAll(Player.activeQueue); else if (Player.track != null) l.add(Player.track);
+                done.accept(l);
+            }
+        });
+    }
+
+    /** Asks a name and saves the queue: as a Spotify playlist when it's all Spotify, else as a shared playlist. */
+    void saveQueueDialog() {
+        currentQueue(list -> {
+            if (list.isEmpty()) { Player.toast(R.string.queue_empty); return; }
+            boolean allSpotify = Spotify.loggedIn();
+            for (Player.Track t : list) if (t.uri == null || !(t.uri.startsWith("spotify:track:") || t.uri.startsWith("spotify:episode:"))) allSpotify = false;
+            android.widget.LinearLayout form = new android.widget.LinearLayout(this);
+            form.setOrientation(android.widget.LinearLayout.VERTICAL);
+            form.setPadding(Ui.dp(22), Ui.dp(12), Ui.dp(22), Ui.dp(4));
+            android.widget.EditText nameIn = new android.widget.EditText(this);
+            nameIn.setHint(R.string.pl_name_hint);
+            nameIn.setSingleLine(true);
+            String src = Player.playingSourceTitle;
+            nameIn.setText(src != null && !src.isEmpty() ? src : getString(R.string.queue_save_name,
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date())));
+            form.addView(nameIn, Widgets.MW);
+            android.widget.CheckBox toSpotify = new android.widget.CheckBox(this);
+            toSpotify.setText(R.string.queue_save_spotify);
+            toSpotify.setChecked(allSpotify);
+            if (allSpotify) form.addView(toSpotify, Widgets.MW);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.queue_save)
+                    .setView(form)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.save, (d, w) -> {
+                        String name = nameIn.getText().toString().trim();
+                        if (name.isEmpty()) return;
+                        if (toSpotify.isChecked() && toSpotify.getParent() != null) saveQueueToSpotify(name, list);
+                        else {
+                            UnifiedPlaylist.Playlist pl = UnifiedPlaylist.create(this, name, "");
+                            if (pl == null) { Player.toast(R.string.action_failed); return; }
+                            List<UnifiedPlaylist.Entry> es = new ArrayList<>();
+                            for (Player.Track t : list) es.add(UnifiedPlaylist.Entry.fromTrack(t));
+                            int n = UnifiedPlaylist.addEntries(this, pl.id, es);
+                            Toast.makeText(this, getString(R.string.queue_saved, n, name), Toast.LENGTH_SHORT).show();
+                        }
+                    }).show();
+        });
+    }
+
+    private void saveQueueToSpotify(String name, List<Player.Track> list) {
+        List<String> uris = new ArrayList<>();
+        for (Player.Track t : list) uris.add(t.uri);
+        Spotify.createPlaylist(name, "", false, new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                String id = o == null ? "" : o.optString("id", "");
+                if (id.isEmpty()) { Player.toast(R.string.action_failed); return; }
+                addInBatches(id, uris, 0, name);
+            }
+            @Override public void err(int c, String m) {
+                Player.toast(c == 401 || c == 403 ? R.string.pl_relogin_scope : R.string.action_failed);
+            }
+        });
+    }
+
+    /** Spotify takes 100 songs per request: one batch after another, in order. */
+    private void addInBatches(String playlistId, List<String> uris, int from, String name) {
+        if (from >= uris.size()) {
+            Toast.makeText(this, getString(R.string.queue_saved, uris.size(), name), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<String> part = new ArrayList<>(uris.subList(from, Math.min(uris.size(), from + 100)));
+        Spotify.addTracksToPlaylist(playlistId, part, new Spotify.Cb() {
+            @Override public void ok(JSONObject r) { addInBatches(playlistId, uris, from + 100, name); }
+            @Override public void err(int c, String m) {
+                Player.toast(c == 401 || c == 403 ? R.string.pl_relogin_scope : R.string.action_failed);
+            }
+        });
+    }
+
     /** Shows the user's Spotify playlists to add {@code trackUri} (with a shortcut to create a new playlist). */
     void addToPlaylistDialog(String trackUri) {
         if (!Spotify.loggedIn() || trackUri == null || trackUri.isEmpty()) { Player.toast(R.string.login_needed); return; }

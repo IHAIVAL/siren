@@ -572,4 +572,8 @@
     <string name="rg_mode_track">Per song</string>
     <string name="rg_mode_album">Per album</string>
     <string name="rg_note">Volume leveling reads the ReplayGain tags saved in songs on this device. Songs without them play as they are. For Spotify, use Audio normalization in the Spotify app.</string>
+    <string name="queue_save">Save queue as playlist</string>
+    <string name="queue_save_name">Queue %1$s</string>
+    <string name="queue_save_spotify">Save as a Spotify playlist (off: a shared playlist in Siren)</string>
+    <string name="queue_saved">Saved %1$d songs to %2$s</string>
 </resources>

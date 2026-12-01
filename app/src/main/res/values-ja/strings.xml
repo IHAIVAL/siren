@@ -572,4 +572,8 @@
     <string name="rg_mode_track">曲ごと</string>
     <string name="rg_mode_album">アルバムごと</string>
     <string name="rg_note">音量の均一化は、端末の音楽に保存されたReplayGainタグを読んで適用します。タグのない曲はそのまま再生されます。SpotifyはSpotifyアプリの「音量の自動調節」を使ってください。</string>
+    <string name="queue_save">キューをプレイリストに保存</string>
+    <string name="queue_save_name">キュー %1$s</string>
+    <string name="queue_save_spotify">Spotifyのプレイリストとして保存(オフ: Sirenの共有プレイリスト)</string>
+    <string name="queue_saved">%2$sに%1$d曲を保存しました</string>
 </resources>
