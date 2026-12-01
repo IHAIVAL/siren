@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">フォールドデモ</string>
+    <string name="tab_now_playing">再生中</string>
+    <string name="tab_queue">キュー</string>
+    <string name="tab_library">ライブラリ</string>
+    <string name="up_next">次の曲</string>
+    <string name="playlist_info">%1$s · %2$d曲</string>
+    <string name="cd_play">再生</string>
+    <string name="cd_pause">一時停止</string>
+    <string name="cd_next">次の曲</string>
+    <string name="cd_previous">前の曲</string>
+    <string name="cd_shuffle">シャッフル</string>
+    <string name="cd_repeat">リピート</string>
+</resources>
