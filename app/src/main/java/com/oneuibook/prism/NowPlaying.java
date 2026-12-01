@@ -2742,7 +2742,7 @@ final class NowPlaying extends FrameLayout {
             // (full window: the strip holds the output too, user 2026-12-01 "커넥트 ... 거기에 통합되니 삭제")
             if (fb || wide) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
             else if (chip.getVisibility() == GONE) chip.setVisibility(VISIBLE);
-            if (!fb && !wide) outName.setVisibility(GONE);
+            if ((!fb && !wide) || (fb && outSpeaker)) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
@@ -2857,7 +2857,7 @@ final class NowPlaying extends FrameLayout {
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
         /** Room the output's name takes in the strip (0 when it is not shown: this phone's own speaker). */
-        private int outNameW() { return outName.length() == 0 ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
+        private int outNameW() { return outName.length() == 0 || (fullBleed && outSpeaker) ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
 
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
@@ -5126,16 +5126,21 @@ final class NowPlaying extends FrameLayout {
      * The output's name: in the output chip (side panel, wide and landscape layouts) and beside the strip's output icon
      * (full-bleed, U1 3.3), where this phone's own speaker shows the icon only.
      */
+    /** The output is this phone's own speaker (the phone strip shows only its icon then). */
+    private boolean outSpeaker = true;
+
     private void setOutputName(String n) {
         chipText.setText(n);
         Context c = getContext();
         boolean speaker = n == null || n.equals(c.getString(R.string.this_phone)) || n.equals(c.getString(R.string.this_device));
-        String shown = speaker ? "" : n;
+        // (full window: the strip names the output always, as the chip it replaced did; user 2026-12-01)
+        String shown = n == null ? "" : n;
+        outSpeaker = speaker;
         if (!shown.contentEquals(outName.getText())) {
             outName.setText(shown);
             outName.requestLayout();
         }
-        int v = fullBleed && !speaker ? VISIBLE : GONE;
+        int v = (fullBleed && !speaker) || (wide && !fullBleed) ? VISIBLE : GONE;
         if (outName.getVisibility() != v && !sheetHidden.contains(outName)) outName.setVisibility(v);
     }
 
