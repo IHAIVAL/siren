@@ -3576,7 +3576,14 @@ public class ScreenChangeTest {
             Lyrics.clearCache(a);
             cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
             idle(600);
-            assertEquals("reloaded after the cache was cleared", "Second line of the song", nowLineText(a));
+            Object nlr = field(a.np, "nowLine");
+            Lyrics.Result shownRes = (Lyrics.Result) own(nlr, "res");
+            assertEquals("reloaded after the cache was cleared (position " + Player.position() + ", offset "
+                    + Lyrics.syncOffsetMs(a, t1.id) + ", idx " + own(nlr, "idx") + ", for " + own(nlr, "forId") + ", answered "
+                    + own(nlr, "answeredId") + ", track " + Player.track.id + ", lines "
+                    + (shownRes == null ? "none" : shownRes.lines.size() + " from " + shownRes.lines.get(0).time + "ms, synced "
+                    + shownRes.synced + ", second at " + (shownRes.lines.size() > 1 ? shownRes.lines.get(1).time : -1)) + ")",
+                    "Second line of the song", nowLineText(a));
             assertTrue("still open", a.np.isOpen());
             noLyrics(t3.id);
             playTrack(t3, 6000);
