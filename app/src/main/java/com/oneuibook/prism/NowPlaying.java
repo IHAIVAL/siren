@@ -1652,14 +1652,17 @@ final class NowPlaying extends FrameLayout {
             Blur.dither(sp, sw);
             sharp.setPixels(sp, 0, sw, 0, 0, sw, sh);
         }
-        int n = 9;
+        int n = 17;
         int[] fade = new int[n];
         float[] at = new float[n];
+        // (whole over the part that is not blurred yet, BLUR_HOLD of the length, so it stays as sharp as the cover there)
+        float hold = Math.min(0.8f, BLUR_HOLD / SHARP_SHARE);
         for (int i = 0; i < n; i++) {
             float u = i / (float) (n - 1);
             at[i] = u;
             // 1 - smoothstep: gone where the blur (at SHARP_SHARE of the length) has become plain to see
-            float k = 1f - u * u * (3f - 2f * u);
+            float v = Math.max(0f, (u - hold) / (1f - hold));
+            float k = 1f - v * v * (3f - 2f * v);
             fade[i] = Ui.alpha(0xFF000000, k);
         }
         Paint mask = new Paint();
@@ -2113,8 +2116,13 @@ final class NowPlaying extends FrameLayout {
             c.restoreToCount(layer);
             return;
         }
-        float endY = edgeY + (farY - edgeY) * melt;
-        int n = 8;
+        // (a short mirror, where the card is close under the cover, melts over its whole length rather than 70% of it:
+        // as in the mockup, which melts over about three quarters of the cover's width)
+        float len = farY - edgeY, al = Math.abs(len);
+        float meltLen = Math.max(al * melt, Math.min(al, (r - l) * 0.75f));
+        float endY = edgeY + Math.signum(len) * meltLen;
+        // (many stops: a smoothstep drawn with few straight pieces bends at each, which shows as faint lines)
+        int n = 32;
         int[] cols = new int[n + 1];
         float[] at = new float[n + 1];
         for (int i = 0; i <= n; i++) {
@@ -2243,7 +2251,7 @@ final class NowPlaying extends FrameLayout {
         fillPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
         c.drawBitmap(f, null, fillDst, fillPaint);
         float f0 = b - (b - t) * FILL_FADE;
-        int n = 8;
+        int n = 32;
         int[] cols = new int[n + 1];
         float[] at = new float[n + 1];
         for (int i = 0; i <= n; i++) {
