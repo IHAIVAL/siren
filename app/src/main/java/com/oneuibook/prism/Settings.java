@@ -566,8 +566,6 @@ final class Settings {
 
         /** Values of the "reflection" setting, in the order of its choices. */
         static final String[] REFLECTION = {"auto", "always", "never"};
-        /** Values of the "np_ctrl_pos" setting (where the phone / side panel controls sit), in the order of its choices. */
-        static final String[] CTRL_POS = {"bottom", "raised", "raised_vol"};
         /** Values of the "seek_style" setting (the player's progress bar), in the order of its choices. */
         static final String[] SEEK_STYLE = {"wave", "line"};
 
@@ -592,37 +590,7 @@ final class Settings {
          * choice cards with a small picture of the player; a pick is stored and the open player follows it at once.
          */
         private static void playerChoiceBlocks(MainActivity m, Widgets.Group g) {
-            // (user 2026-12-01: the full window's mirror, three ways to try)
-            LinearLayout wm = titledBlock(m, R.string.wide_mirror, R.string.wide_mirror_sub);
-            int curW = Math.max(0, java.util.Arrays.asList(NowPlaying.WIDE_MIRRORS).indexOf(
-                    MainActivity.prefs(m).getString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRROR_FULL)));
-            Widgets.ChoiceCards.Preview[] wp = new Widgets.ChoiceCards.Preview[NowPlaying.WIDE_MIRRORS.length];
-            for (int i = 0; i < wp.length; i++) {
-                final int k = i;
-                wp[i] = (c, r, sel, acc) -> PlayerPictures.wideMirror(c, r, k, sel ? acc : 0);
-            }
-            wm.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.wide_mirror_short), m.getString(R.string.wide_mirror_none),
-                    m.getString(R.string.wide_mirror_full)}, wp, curW, 124, i -> {
-                MainActivity.prefs(m).edit().putString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRRORS[i]).apply();
-                if (m.np != null) m.np.playerOptionsChanged();
-            }), Widgets.MW);
-            g.addBlock(wm);
-            LinearLayout pos = titledBlock(m, R.string.np_controls_position, R.string.np_controls_position_sub);
-            int cur = Math.max(0, java.util.Arrays.asList(CTRL_POS).indexOf(MainActivity.prefs(m).getString("np_ctrl_pos", CTRL_POS[0])));
-            Widgets.ChoiceCards.Preview[] pp = new Widgets.ChoiceCards.Preview[CTRL_POS.length];
-            for (int i = 0; i < pp.length; i++) {
-                final int k = i;
-                pp[i] = (c, r, sel, acc) -> PlayerPictures.player(c, r, k, sel ? acc : 0);
-            }
-            pos.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.np_controls_bottom), m.getString(R.string.np_controls_raised),
-                    m.getString(R.string.np_controls_raised_volume)}, pp, cur, 124, i -> {
-                MainActivity.prefs(m).edit().putString("np_ctrl_pos", CTRL_POS[i]).apply();
-                // ("Raised, volume" turns the volume bar setting on; it is one switch for every layout now)
-                // (and the other two turn it off, so a choice there shows what its picture shows)
-                MainActivity.prefs(m).edit().putBoolean(NowPlaying.PREF_VOLUME, "raised_vol".equals(CTRL_POS[i])).apply();
-                if (m.np != null) m.np.playerOptionsChanged();
-            }), Widgets.MW);
-            g.addBlock(pos);
+            // (user 2026-12-01, "전체화면 미러 선택창이랑 컨트롤 위치 선택창도 제거": only the seek bar choice is left)
             LinearLayout seek = titledBlock(m, R.string.np_seek_bar, R.string.np_seek_bar_sub);
             int curS = Math.max(0, java.util.Arrays.asList(SEEK_STYLE).indexOf(MainActivity.prefs(m).getString("seek_style", SEEK_STYLE[0])));
             Widgets.ChoiceCards.Preview[] sp = {

@@ -482,11 +482,6 @@
     <string name="np_file_size">Size</string>
     <string name="np_file_folder">Folder</string>
     <!-- player screen choices (round 2) -->
-    <string name="np_controls_position">Controls position</string>
-    <string name="np_controls_position_sub">Raised sits them higher, with volume or nothing underneath</string>
-    <string name="np_controls_bottom">Bottom</string>
-    <string name="np_controls_raised">Raised</string>
-    <string name="np_controls_raised_volume">Raised, volume</string>
     <string name="np_seek_bar">Seek bar</string>
     <string name="np_seek_bar_sub">A wave while it plays, or a flat line</string>
     <string name="np_seek_wave">Wave</string>
@@ -498,11 +493,6 @@
     <string name="imm_refl_height">Reflection height</string>
     <string name="imm_bg_blur">Background blur</string>
     <string name="swap_ms">Song change</string>
-    <string name="wide_mirror">Full-screen mirror</string>
-    <string name="wide_mirror_sub">With lyrics or the queue beside the player</string>
-    <string name="wide_mirror_short">Short reflection</string>
-    <string name="wide_mirror_none">None</string>
-    <string name="wide_mirror_full">Fill the left column</string>
     <string name="home_recent_tracks">Recently played songs</string>
     <string name="home_top_6m">Most played · 6 months</string>
     <string name="home_new_for_you">New music for you</string>

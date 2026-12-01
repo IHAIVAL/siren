@@ -482,11 +482,6 @@
     <string name="np_file_size">파일 크기</string>
     <string name="np_file_folder">폴더</string>
     <!-- player screen choices (round 2) -->
-    <string name="np_controls_position">컨트롤 위치</string>
-    <string name="np_controls_position_sub">올림을 고르면 더 높은 곳에 놓이고, 아래에는 볼륨이 오거나 비워 둡니다</string>
-    <string name="np_controls_bottom">아래</string>
-    <string name="np_controls_raised">올림</string>
-    <string name="np_controls_raised_volume">올림, 볼륨</string>
     <string name="np_seek_bar">탐색 막대</string>
     <string name="np_seek_bar_sub">재생 중 물결 모양 또는 평평한 선</string>
     <string name="np_seek_wave">물결</string>
@@ -498,11 +493,6 @@
     <string name="imm_refl_height">반사 높이</string>
     <string name="imm_bg_blur">배경 블러</string>
     <string name="swap_ms">곡 전환 시간</string>
-    <string name="wide_mirror">전체 화면 미러</string>
-    <string name="wide_mirror_sub">가사나 대기열을 옆에 열었을 때</string>
-    <string name="wide_mirror_short">짧은 반사</string>
-    <string name="wide_mirror_none">없음</string>
-    <string name="wide_mirror_full">왼쪽 칸 꽉 채우기</string>
     <string name="home_recent_tracks">최근 들은 곡</string>
     <string name="home_top_6m">많이 들은 곡 · 6개월</string>
     <string name="home_new_for_you">회원님을 위한 최신 음악</string>

@@ -501,7 +501,6 @@ final class NowPlaying extends FrameLayout {
         artScale.onUpdate = this::invalidate;
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
-        wideMirror = MainActivity.prefs(m).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
@@ -3294,10 +3293,8 @@ final class NowPlaying extends FrameLayout {
     boolean gutters;
 
     /** Settings > Playback > Player screen > Controls position: "bottom" (default), "raised" or "raised_vol". */
-    String ctrlPos() {
-        String v = MainActivity.prefs(getContext()).getString("np_ctrl_pos", "bottom");
-        return "raised".equals(v) || "raised_vol".equals(v) ? v : "bottom";
-    }
+    // (user 2026-12-01, "컨트롤 위치 선택창도 제거": the setting is gone; the controls sit at the bottom)
+    String ctrlPos() { return "bottom"; }
 
     /** Settings > Playback > Player screen > Seek bar: the G wave (default), or a flat line ("line"). */
     boolean seekWave() { return !"line".equals(MainActivity.prefs(getContext()).getString("seek_style", "wave")); }
@@ -3325,22 +3322,17 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, tablet: "볼륨 없애랬잖아 플래토 길어": the full window's card never has the volume row)
         if (wide) return false;
         android.content.SharedPreferences p = MainActivity.prefs(getContext());
-        return p.getBoolean(PREF_VOLUME, false) || "raised_vol".equals(p.getString("np_ctrl_pos", ""));
+        return p.getBoolean(PREF_VOLUME, false);
     }
 
-    /**
-     * Setting (user 2026-12-01, "세가지 모두 미리보기"): the full window's mirror with lyrics / the queue beside it: a
-     * short reflection under the cover card, none, or the cover filling the left column with the long mirror.
-     */
-    static final String PREF_WIDE_MIRROR = "wide_mirror";
-    static final String WIDE_MIRROR_SHORT = "short", WIDE_MIRROR_NONE = "none", WIDE_MIRROR_FULL = "full";
+        static final String WIDE_MIRROR_SHORT = "short", WIDE_MIRROR_NONE = "none", WIDE_MIRROR_FULL = "full";
     static final String[] WIDE_MIRRORS = {WIDE_MIRROR_SHORT, WIDE_MIRROR_NONE, WIDE_MIRROR_FULL};
     /** The short reflection's length, a share of the cover's height. */
     static final float SHORT_REFL = 0.25f;
-    private String wideMirror = WIDE_MIRROR_FULL;
+    // (user 2026-12-01, "전체화면 미러 선택창 제거": the setting is gone; the full window keeps the long mirror)
+    private final String wideMirror = WIDE_MIRROR_FULL;
 
     void playerOptionsChanged() {
-        wideMirror = MainActivity.prefs(getContext()).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         requestLayout();
         syncBleedLook();
         content.requestLayout();
