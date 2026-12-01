@@ -6227,6 +6227,15 @@ final class NowPlaying extends FrameLayout {
                 }
                 if (wideInfoK > 0.99f) return true;
                 if (flipHolds(downX, downY)) return true;
+                // (a touch on the bare stage comes here without the intercept: a swipe up raises the song info too)
+                if (!paging && !dragging && !sheetDragging && wideInfoAllowed()) {
+                    float dy = e.getY() - downY, dx = e.getX() - downX;
+                    if (dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
+                        wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY();
+                        wideInfo().bind(Player.track, false);
+                        return true;
+                    }
+                }
                 if (sheetDragging || startSheetDrag(e, e.getX() - downX, e.getY() - downY)) {
                     if (sheetDragging) dragSheet(e);
                     return true;
