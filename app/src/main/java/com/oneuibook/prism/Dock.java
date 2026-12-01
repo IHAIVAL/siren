@@ -345,7 +345,7 @@ final class Dock extends FrameLayout {
         return tw;
     }
 
-    static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tablet(wPx, hPx); }
+    static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tabletBrowseWindow(wPx, hPx); }
 
     /** U1 6.2: the tablet row only where the pages' area (beside an open side panel) is tablet-sized. */
     private boolean areaTablet(int wPx, int hPx) { return ScreenClass.browseTablet(wPx, hPx, playerTarget > 0f ? (int) playerW : 0); }

@@ -49,7 +49,19 @@ object ScreenClass {
      * as the folded cover screen; with the panel closed, the window's kind again.
      */
     @JvmStatic
-    fun browseTablet(wPx: Int, hPx: Int, playerInsetPx: Int): Boolean = tablet(wPx - Math.max(0, playerInsetPx), hPx)
+    fun browseTablet(wPx: Int, hPx: Int, playerInsetPx: Int): Boolean =
+        tabletBrowseWindow(wPx, hPx) && tablet(wPx - Math.max(0, playerInsetPx), hPx)
+
+    /**
+     * User 2026-12-01: the pages' tablet UI only on windows whose long side is at least [TABLET_UI_MIN_LONG_DP] (a Tab
+     * S10+ either way up). The unfolded Fold (about 750 by 872dp) keeps the phone's pages and tab bar, as on its cover
+     * screen, so opening the player beside them changes nothing on their side.
+     */
+    @JvmStatic
+    fun tabletBrowseWindow(wPx: Int, hPx: Int): Boolean =
+        tablet(wPx, hPx) && Math.max(wPx, hPx) / Ui.density >= TABLET_UI_MIN_LONG_DP
+
+    const val TABLET_UI_MIN_LONG_DP = 960f
 
     /** U1 7.1: the full-window player in two columns (cover left, everything else right): wide landscape windows. */
     const val TWO_COLUMN_MIN_W_DP = 960f
