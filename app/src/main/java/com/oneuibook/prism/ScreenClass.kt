@@ -66,15 +66,17 @@ object ScreenClass {
     const val EXPANDED_MIN_W_DP = 840f
 
     /** U1 7.1: the full-window player in two columns (cover left, everything else right): wide landscape windows. */
-    const val TWO_COLUMN_MIN_W_DP = 960f
+    const val TWO_COLUMN_MIN_W_DP = 780f
 
     /**
      * U1 7.1: a window at least [TWO_COLUMN_MIN_W_DP] wide and 1.2 times as wide as tall (Tab S10+ on its side) puts the
-     * full-window player in two columns. The Fold6 inner screen (either way up) keeps the centred one.
+     * full-window player in two columns. User 2026-12-01 ("폴더블 회전하면 좌우분할"): the Fold6 inner screen on its side
+     * (about 823x707dp, 1.16) splits too, and the tablet's 70% side panel (about 980x876dp); 780dp and 1.1 times. The
+     * Fold6 upright keeps the centred one.
      */
     @JvmStatic
     fun twoColumnPlayer(wPx: Float, hPx: Float): Boolean =
-        wide(wPx, hPx) && wPx / Ui.density >= TWO_COLUMN_MIN_W_DP && wPx >= 1.2f * hPx
+        wide(wPx, hPx) && wPx / Ui.density >= TWO_COLUMN_MIN_W_DP && wPx >= 1.1f * hPx
 
     private fun wide(wPx: Float, hPx: Float): Boolean =
         wPx / Ui.density >= WIDE_MIN_W_DP && hPx / Ui.density >= WIDE_MIN_H_DP

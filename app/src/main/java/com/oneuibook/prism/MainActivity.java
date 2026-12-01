@@ -607,7 +607,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     // ------------------------------------------------------------------ tablet sidebar
     private Sidebar sidebar;
     /** Survives fold / rotation re-creation so the sidebar comes back where the user left it. */
-    private static boolean sidebarWanted;
+    /** (User 2026-12-01: the tablet opens with the menu beside the pages, 3:7; the bar has no button for it.) */
+    private static boolean sidebarWanted = true;
     private float sideP;
     private android.animation.ValueAnimator sideAnim;
 
@@ -985,7 +986,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 backdrop.addView(cover, backdrop.indexOfChild(pageHost) + 1, lp);
                 reflowCover = cover;
                 reflowPagesForInsets();
-                cover.animate().alpha(0f).setStartDelay(320).setDuration(220).withEndAction(() -> {
+                cover.animate().alpha(0f).setStartDelay(140).setDuration(160).withEndAction(() -> {
                     if (reflowCover == cover) dropReflowCover();
                 }).start();
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
@@ -993,6 +994,15 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             b.recycle();
             reflowPagesForInsets();
         }
+    }
+
+    /**
+     * User 2026-12-01 ("the browse page stutters as it changes"): a still of the old layout fading over pages the reader
+     * already scrolls shows both at once; a touch takes the still away at once.
+     */
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && reflowCover != null) dropReflowCover();
+        return super.dispatchTouchEvent(e);
     }
 
     private void dropReflowCover() {
