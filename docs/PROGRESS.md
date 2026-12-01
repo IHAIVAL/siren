@@ -2222,3 +2222,10 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 약관: 지인 배포용이라 사용자 지시로 유튜브·블로그·검색 모두 한국어 앱에서 기본 켜짐. 못 찾은 곡은 14일 동안 다시 묻지 않습니다(`cache/lyrics_yt_miss.json`, `cache/lyrics_blog_miss.json`, 캐시 비우기로 지움).
 - 클라우드에서 유튜브·DuckDuckGo·Bing·나무위키에 접속이 안 되어 페이지 형식은 알려진 형식과 테스트용 가짜 페이지로만 확인했습니다. 실기기 확인 필요.
 - 테스트: `LyricsYouTubeTest.kt` 6개, `LyricsWebTest.kt` 6개, `LyricsPickTest.kt` 재배치 2개. `PrismUiTest`의 제공처 수 10 → 11.
+
+### 2026-12-02 01:5x yure.me 번역, HTML 기호 (L1-H, 사용자 "https://www.yure.me/translation/vaundy-replica 여기꺼 쓰고싶어", 美電球 스크린샷 "&lsquo;정말 부족해&rsquo;")
+
+- yure.me(`LyricsYure.kt`, 제공처 "yure.me", 기본 순서 나무위키 바로 다음, 한국어 앱에서 기본 켜짐): 주소를 `translation/가수-제목`(소문자, 하이픈)으로 만들어 보고, 제목이 일본어 문자면 "site:yure.me 가수 제목" 웹 검색으로 찾습니다. 페이지 글(후리가나 제외, span 나란히 배치도 읽음) 또는 스크립트 데이터(JSON 문자열)에서 원문·발음·번역을 읽어 나무위키처럼 싱크에 맞춥니다. "이 가사 연결" 버튼도 yure.me 페이지를 받습니다.
+- 클라우드에서 yure.me에 접속할 수 없어 실제 페이지 형식은 확인하지 못했습니다(두 가지 형식을 가정한 테스트만). 실기기 확인 필요.
+- HTML 기호: 이름 있는 기호 전체(따옴표, 말줄임표 등)와 두 번 이스케이프된 것("&amp;lsquo;")까지 풀고, 모든 출처의 결과와 이미 저장된 가사를 읽을 때도 풉니다. 통합 브랜치의 같은 수정(3fa494b)과 합침.
+- 테스트: `LyricsYureTest.kt` 6개. `PrismUiTest`의 제공처 수 11 → 12.
