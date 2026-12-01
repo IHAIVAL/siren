@@ -2167,7 +2167,7 @@ final class NowPlaying extends FrameLayout {
                 // (the right pane of the split: beside the left column, down to the strip)
                 // (in the content's own width: beside the split's list the player is only part of the window)
                 iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - 2 * paneInset);
-                ih = Math.max(1, Math.round(wideStrip3.top - Ui.dpf(8)) - Ui.statusInset - Ui.dp(8));
+                ih = Math.max(1, Math.round(panelRect.bottom) - Ui.statusInset - Ui.dp(8));
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
         }
@@ -2368,6 +2368,8 @@ final class NowPlaying extends FrameLayout {
     boolean stageCard;
     /** Between the cover and the card (dp). */
     static final float STAGE_CARD_GAP_DP = 14f;
+    /** The gap between the wide card and the strip docked under it. */
+    static final float STRIP_DOCK_GAP_DP = 8f;
     static final float STAGE_CARD_MIN_W = 280f;
     /** Tablet on its side, stage 3: progress bar → transport row and transport → volume row in the tighter card. */
     static final float TIGHT_TRANSPORT_DP = 66f, TIGHT_VOLUME_DP = 50f;
@@ -2541,7 +2543,8 @@ final class NowPlaying extends FrameLayout {
         float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + (volOn() ? 58 : 6) + 18);
         cardH = cardHf;
         // (user 2026-12-01, "플래토 위치 조금만 올려서 밸런스": a little above the window's foot)
-        cardY = bottomY - cardH - Ui.dpf(24);
+        // (user 2026-12-01: the strip docks under the card, so the card sits a strip and a gap above the foot)
+        cardY = bottomY - Ui.dpf(WIDE_STRIP_H_DP + STRIP_DOCK_GAP_DP) - cardH;
         stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
         // (user 2026-12-01, tablet on its side, "미러 왜 안들어가 ... 앨범은 왜 작아져": on its side the cover fills the left
         // half whatever Settings > Full-screen mirror says (a device left on "Short" or "None" got the small cover above
@@ -2604,7 +2607,7 @@ final class NowPlaying extends FrameLayout {
             // cover starts nearer the top; the card follows the bigger cover's width)
             tightCard = true;
             cardH = Ui.dpf(62 + 18 + 10) + g + Ui.dpf(TIGHT_TRANSPORT_DP + (volOn() ? TIGHT_VOLUME_DP : 6) + 30);
-            cardY = bottomY - cardH - Ui.dpf(16);
+            cardY = bottomY - Ui.dpf(WIDE_STRIP_H_DP + STRIP_DOCK_GAP_DP) - cardH;
             float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + Ui.dpf(8));
             // ("Short reflection": room under the cover for a short mirror above the card)
             float shortK = IMMERSIVE && WIDE_MIRROR_SHORT.equals(wideMirror) ? SHORT_REFL : 0f;
@@ -2661,10 +2664,18 @@ final class NowPlaying extends FrameLayout {
                 cardY = nY;
             }
         }
-        // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
-        panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY - Ui.dpf(72));
-        // (the rows inside are 16dp in from the pane's edge: on its side they start on the strip's and the card's edges)
-        paneInset = landStage ? Math.max(Ui.dp(8), Math.round(wideStrip3.left - half - Ui.dpf(16))) : Ui.dp(8);
+        // (user 2026-12-01, "메인화면 넘어가면 하단 필 우측으로 붙이지 말고 플래토 아래에 계속 두지? ... 좀 정해줘": the strip
+        // is docked right under the card in the left column, as wide as the card and the cover, a small gap between; when
+        // the card folds over the cover it stays under the folded card, the two moving as one)
+        wideStrip3.set(cardX, cardY + cardH + Ui.dpf(STRIP_DOCK_GAP_DP), cardX + cardW,
+                cardY + cardH + Ui.dpf(STRIP_DOCK_GAP_DP + WIDE_STRIP_H_DP));
+        // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view; the strip is not under
+        // them any more, so they reach down to the foot)
+        panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY);
+        // (the rows inside are 16dp in from the pane's edge: on its side they start where the preview's card in the right
+        // column does)
+        float paneRowW = Math.min(W - half - side * 2, seekW2 + Ui.dpf(48));
+        paneInset = landStage ? Math.max(Ui.dp(8), Math.round((half + W) / 2f - paneRowW / 2f - half - Ui.dpf(16))) : Ui.dp(8);
         if (landStage) panelRect.set(half + paneInset, panelRect.top, W - paneInset, panelRect.bottom);
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
