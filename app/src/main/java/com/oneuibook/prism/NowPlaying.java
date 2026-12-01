@@ -7184,6 +7184,13 @@ final class NowPlaying extends FrameLayout {
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
             for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
         }
+        // (2026-12-01) the official video's captions: what YouTube answered, when it was asked
+        String yd = LyricsYouTube.diag(t.id);
+        if (yd != null) {
+            String[] yl = yd.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_youtube, yl[0]));
+            for (int i = 1; i < yl.length && i < 5; i++) lines.add("  " + yl[i]);
+        }
         // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
         String gd = LyricsGenius.diag(t.id);
         if (gd != null) {
