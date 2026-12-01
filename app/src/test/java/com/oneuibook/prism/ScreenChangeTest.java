@@ -941,7 +941,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": queue shown", 2, panel(a));
                 assertPanelShown(n + " info", a);
                 if (stageCard(a)) assertStageCard(n, a);
-                else assertTrue(n + ": cover fills the left half", artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2);
+                // (the "fill the left column" mirror: a landscape half is wider than the window is tall, so the whole
+                // cover is centred in it with the blurred cover beside it)
+                else assertTrue(n + ": cover fills the left half, or is centred in it " + artBig(a),
+                        (artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2)
+                                || (Math.abs(artBig(a).centerX() - W / 4f) <= 2 && artBig(a).right <= W / 2f + 2));
                 View queuePane = (View) field(a.np, "panelHost");
                 assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
                 assertTrue(n + ": the queue button lit", ((View) field(a.np, "queueBtn")).getBackground() != null);
@@ -2839,12 +2843,12 @@ public class ScreenChangeTest {
                     queueThreeSongs(a);
                     t = android.os.SystemClock.uptimeMillis();
                     a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.9f, cy, 0));
-                    for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 60, android.view.MotionEvent.ACTION_MOVE, W * (0.9f - 0.05f * i), cy, 0));
+                    for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 60, android.view.MotionEvent.ACTION_MOVE, W * (0.9f - 0.025f * i), cy, 0));
                     idle(50);
                     drawFrame(a);
                     shot(a, "u1_phone_swipe_mid_green_" + n);
                     android.graphics.Bitmap f = npFrame(a);
-                    int inX = Math.round(W + swipeX(a) + W * 0.25f);
+                    int inX = Math.round(W + swipeX(a) + Math.min(W * 0.1f, -swipeX(a) / 2f));
                     if (inX < W) {
                         int px = f.getPixel(Math.min(W - 1, inX), Math.round(art.top + art.height() * 0.5f));
                         assertTrue(n + ": the incoming song's cover is drawn where it comes in (" + Integer.toHexString(px) + ")",

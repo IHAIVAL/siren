@@ -636,6 +636,15 @@ final class Pages {
             body = new LinearLayout(m);
             body.setOrientation(LinearLayout.VERTICAL);
             content.addView(body, Widgets.MW);
+            if (shownRender != null && shownIdx == currentIdx && shownSalt == seedSalt) {
+                // (rebuilt for a new width: the same feed at once, no spinner)
+                ++req;
+                instant = true;
+                try { shownRender.run(); } finally { instant = false; }
+                chips.set(currentIdx, false);
+                return;
+            }
+            chips.set(currentIdx, false);
             load(currentIdx);
         }
 
@@ -837,8 +846,7 @@ final class Pages {
                 for (JSONObject o : bAlbums) becArr.put(o);
 
                 final String finalBecause = becauseArtistName;
-                Spotify.MAIN.post(() -> {
-                    if (my != req) return;
+                Runnable render = () -> {
                     body.removeAllViews();
                     List<Widgets.Item> tracks = items(trackArr);
                     List<Widgets.Item> disc = items(discArr);
@@ -867,14 +875,38 @@ final class Pages {
                         addGrid(body, disc, 1);
                     }
                     animateBodyIn();
+                };
+                Spotify.MAIN.post(() -> {
+                    if (my != req) return;
+                    keep(0, salt, render);
+                    render.run();
                 });
             });
         }
+
+        /**
+         * User 2026-12-01 ("태블릿 탐색탭 리프레쉬 되는거"): the page is rebuilt when its width changes (the player's side
+         * panel, the sidebar); it drew the shown feed again from the songs it had, not a new random one behind a spinner.
+         */
+        private Runnable shownRender;
+        private int shownIdx = -1, shownSalt;
+        private boolean instant;
+
+        private void keep(int idx, int salt, Runnable render) { shownRender = render; shownIdx = idx; shownSalt = salt; }
 
         private void loadGenre(int idx, int my, int salt) {
             MainActivity m = main;
             fetchAlbumsAndTracks(GENRE_QUERY[idx % GENRE_QUERY.length], salt, (albums, tracks, err) -> {
                 if (my != req) return;
+                Runnable render = () -> renderGenre(albums, tracks, err);
+                if (!(err != null && albums.isEmpty() && tracks.isEmpty())) keep(idx, salt, render);
+                render.run();
+            });
+        }
+
+        private void renderGenre(List<Widgets.Item> albums, List<Widgets.Item> tracks, Object err) {
+            MainActivity m = main;
+            {
                 body.removeAllViews();
                 if (err != null && albums.isEmpty() && tracks.isEmpty()) {
                     body.addView(Widgets.caption(m, m.getString(R.string.load_failed)));
@@ -894,10 +926,11 @@ final class Pages {
                     addGrid(body, albums, 1);
                 }
                 animateBodyIn();
-            });
+            }
         }
 
         private void animateBodyIn() {
+            if (instant) { body.setAlpha(1f); body.setTranslationY(0f); return; }
             body.setAlpha(0f);
             body.setTranslationY(Ui.dp(10));
             body.animate().alpha(1f).translationY(0).setDuration(320).setInterpolator(Ui.EMPHASIZED).start();
