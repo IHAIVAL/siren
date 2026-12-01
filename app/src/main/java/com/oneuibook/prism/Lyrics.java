@@ -1105,8 +1105,15 @@ public final class Lyrics {
     private static final Pattern HTML_TR = Pattern.compile("(?is)<tr\\b[^>]*>(.*?)</tr>");
     private static final Pattern HTML_TD = Pattern.compile("(?is)<td\\b[^>]*>(.*?)</td>");
     private static final Pattern HTML_DETAILS_LYRICS = Pattern.compile("(?is)<summary\\b[^>]*>[^<]*가사[^<]*</summary>(.*?)</details>");
+    /**
+     * Namuwiki's own folding box as its pages are served: {@code <dl><dt>[ 가사 보기 ]</dt><dd>…</dd></dl>} (the
+     * title may be wrapped in spans). The device diagnostic (SPECIALZ, user 2026-12-01: "article found, 0 translated
+     * lines") showed the article was read but no lyrics came out: only the {@code <details>} form was looked for.
+     */
+    private static final Pattern HTML_DT_LYRICS = Pattern.compile("(?is)<dt\\b[^>]*>((?:(?!</dt>).)*?)</dt>\\s*<dd\\b[^>]*>(.*?)</dd>");
     private static final Pattern HTML_RUBY_ANNO = Pattern.compile("(?is)<(?:rt|rp)\\b[^>]*>.*?</(?:rt|rp)>");
-    private static final Pattern HTML_BREAK = Pattern.compile("(?i)<(?:br\\b[^>]*|/p\\s*|/div\\s*|/li\\s*)>");
+    // (table cells and rows end a line too: a lyric written one line per row came out as one long line)
+    private static final Pattern HTML_BREAK = Pattern.compile("(?i)<(?:br\\b[^>]*|/p\\s*|/div\\s*|/li\\s*|/td\\s*|/th\\s*|/tr\\s*|/dt\\s*|/dd\\s*|/h[1-6]\\s*)>");
     private static final Pattern HTML_TAG = Pattern.compile("<[^>]+>");
     private static final Pattern HTML_SCRIPT_STYLE = Pattern.compile("(?is)<(?:script|style|noscript)\\b[^>]*>.*?</(?:script|style|noscript)>");
     private static final Pattern HTML_ENTITY_NUM = Pattern.compile("&#(x?[0-9a-fA-F]+);");
@@ -1178,10 +1185,11 @@ public final class Lyrics {
                 // (another song, a film, an astronomy page…) whose text was being shown as "lyrics"
                 if (!isNamuSongArticle(html, artist, origTitle, clean)) { log.append("not this song's article\n"); continue; }
                 String songTitle = clean.isEmpty() ? origTitle : clean;
+                int at = log.length();
                 List<String[]> pairs = parseNamuwikiHtml(html, songTitle);
                 List<String> plain = parseNamuwikiPlainLines(html, songTitle);
                 NamuMatch m = new NamuMatch(pairs, plain);
-                log.append("article found, ").append(pairs.size()).append(" translated lines, ").append(plain.size()).append(" plain lines\n");
+                log.insert(at, "article found, " + pairs.size() + " translated lines, " + plain.size() + " plain lines\n");
                 if (m.hasLyrics()) return m;
             } catch (Exception ex) {
                 log.append("no answer (").append(ex.getMessage()).append(")\n");
@@ -1352,7 +1360,20 @@ public final class Lyrics {
                 if (!afterForeign) orphan++;
             }
         }
-        return foreign >= 4 && hangul >= 4 && followed >= foreign * .85f && orphan <= hangul * .15f;
+        // (followed .85 → .75: a Japanese song's short English shouts — "Woo", "Yeah" — often have no translation)
+        return foreign >= 4 && hangul >= 4 && followed >= foreign * .75f && orphan <= hangul * .15f;
+    }
+
+    /** "12 lines: 5 foreign, 7 Korean" for the diagnostic (no text of the page, no URL). */
+    static String layoutStats(List<String> lines) {
+        int f = 0, k = 0;
+        for (String l : lines) { if (!hasLettersStr(l)) continue; if (hasHangul(l)) k++; else f++; }
+        return lines.size() + " lines: " + f + " foreign, " + k + " Korean" + (isTranslationLayout(lines) ? ", translated layout" : "");
+    }
+
+    private static void namuNote(String s) {
+        StringBuilder l = NAMU_LOG.get();
+        if (l != null) l.append("  ").append(s).append('\n');
     }
 
     /** Extracts (original, Korean translation) line pairs from a Namuwiki song article's HTML. */
@@ -1371,10 +1392,22 @@ public final class Lyrics {
         String lyricsBlock = reg.foldout;
         if (lyricsBlock != null) {
             List<String> bl = namuBlockLines(lyricsBlock);
+            namuNote("foldout " + layoutStats(bl));
             // only a real translated layout gives pairs; a Korean song is plain lyrics (parseNamuwikiPlainLines)
             if (junkShare(bl) <= .3f && isTranslationLayout(bl)) extractPairsFromSequentialLines(bl, pairs);
-            return pairs;
+            if (!pairs.isEmpty() || !reg.lyricsHeading) return pairs;
         }
+        // 1b) (user 2026-12-01, SPECIALZ: "article found, 0 translated lines") a "가사" section whose lyrics are
+        // written straight in the section or in one table cell, without a foldout: the section's lines in order
+        if (reg.lyricsHeading) {
+            List<String> bl = namuBlockLines(body);
+            namuNote("section " + layoutStats(bl));
+            if (isTranslationLayout(bl)) {
+                extractPairsFromSequentialLines(bl, pairs);
+                if (pairs.size() >= 3) return pairs;
+                pairs.clear();
+            }
+        } else if (lyricsBlock == null) namuNote("no lyrics foldout or 가사 section");
 
         // 2) Legacy 2-column / 3-column lyric tables (orig cell + Korean translation cell)
         Matcher trm = HTML_TR.matcher(body);
@@ -1477,12 +1510,26 @@ public final class Lyrics {
         String only = null;
         int n = 0;
         while (dm.find()) { n++; only = dm.group(1); }
+        for (String f : dtLyricsFoldouts(body)) { n++; only = f; }
         return n == 1 ? new NamuRegion(only, only, false) : null;
     }
 
     private static String firstLyricsFoldout(String region) {
         Matcher dm = HTML_DETAILS_LYRICS.matcher(region);
-        return dm.find() ? dm.group(1) : null;
+        if (dm.find()) return dm.group(1);
+        List<String> f = dtLyricsFoldouts(region);
+        return f.isEmpty() ? null : f.get(0);
+    }
+
+    /** The {@code <dt>…가사…</dt><dd>…</dd>} folding boxes, in order. */
+    static List<String> dtLyricsFoldouts(String html) {
+        List<String> out = new ArrayList<>();
+        Matcher m = HTML_DT_LYRICS.matcher(html);
+        while (m.find()) {
+            String t = decodeHtmlEntities(HTML_TAG.matcher(m.group(1)).replaceAll("")).replace(" ", "");
+            if (t.contains("가사") && t.length() <= 24) out.add(m.group(2));
+        }
+        return out;
     }
 
     /** Is this Namuwiki page the article about this song by this artist? */
