@@ -500,10 +500,45 @@
     <string name="wide_mirror_full">Fill the left column</string>
     <string name="home_recent_tracks">Recently played songs</string>
     <string name="home_top_6m">Most played · 6 months</string>
+<<<<<<< HEAD
     <string name="home_new_for_you">New music for you</string>
     <string name="home_jump_back">Jump back in</string>
     <string name="home_today">Today\'s picks</string>
     <string name="home_artist_records">Records by %1$s</string>
     <string name="home_most_played">Most played</string>
     <string name="home_heard">Recently and most played</string>
+=======
+    <string name="np_info_mine">You and this song</string>
+    <string name="np_mine_plays_label">Plays</string>
+    <string name="np_mine_plays">%1$d times</string>
+    <string name="np_mine_time_label">Listened</string>
+    <string name="np_mine_hm">%1$d h %2$d min</string>
+    <string name="np_mine_m">%1$d min</string>
+    <string name="np_mine_first_label">First played</string>
+    <string name="np_mine_last_label">Last played</string>
+    <string name="np_mine_months">Last 12 months</string>
+    <string name="np_info_rank">Your rankings</string>
+    <string name="np_rank_song_month">#%1$d of your songs this month</string>
+    <string name="np_rank_song_year">#%1$d of your songs this year</string>
+    <string name="np_rank_artist_month">%1$s: #%2$d of your artists this month</string>
+    <string name="np_rank_artist_year">%1$s: #%2$d of your artists this year</string>
+    <string name="np_rank_spotify_song">Spotify: #%1$d of your top songs (%2$s)</string>
+    <string name="np_rank_spotify_artist">Spotify: %1$s #%2$d of your top artists (%3$s)</string>
+    <string name="np_range_short">4 weeks</string>
+    <string name="np_range_medium">6 months</string>
+    <string name="np_range_long">all time</string>
+    <string name="np_info_artist_top">Your most played by %1$s</string>
+    <string name="np_info_album_progress">Album progress</string>
+    <string name="np_album_heard">%1$d of %2$d songs heard</string>
+    <string name="np_album_not_yet">Not heard yet</string>
+    <string name="np_info_details">Song details</string>
+    <string name="np_detail_release">Released</string>
+    <string name="np_detail_track">Track</string>
+    <string name="np_detail_disc">Disc %1$d</string>
+    <string name="np_detail_track_of">%1$d of %2$d</string>
+    <string name="np_detail_rating">Rating</string>
+    <string name="np_detail_explicit">Explicit</string>
+    <string name="np_info_credits">Label and rights</string>
+    <string name="np_detail_label">Label</string>
+>>>>>>> u1-ui
 </resources>

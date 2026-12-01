@@ -500,10 +500,45 @@
     <string name="wide_mirror_full">左の列いっぱい</string>
     <string name="home_recent_tracks">最近聴いた曲</string>
     <string name="home_top_6m">よく聴いた曲・6か月</string>
+<<<<<<< HEAD
     <string name="home_new_for_you">あなたへの最新音楽</string>
     <string name="home_jump_back">もう一度聴く</string>
     <string name="home_today">今日のおすすめ</string>
     <string name="home_artist_records">%1$sの作品</string>
     <string name="home_most_played">よく聴いた曲</string>
     <string name="home_heard">最近・よく聴いた曲</string>
+=======
+    <string name="np_info_mine">あなたとこの曲</string>
+    <string name="np_mine_plays_label">再生</string>
+    <string name="np_mine_plays">%1$d回</string>
+    <string name="np_mine_time_label">聴いた時間</string>
+    <string name="np_mine_hm">%1$d時間%2$d分</string>
+    <string name="np_mine_m">%1$d分</string>
+    <string name="np_mine_first_label">初めて聴いた月</string>
+    <string name="np_mine_last_label">最後に聴いた日</string>
+    <string name="np_mine_months">過去12か月</string>
+    <string name="np_info_rank">あなたのランキング</string>
+    <string name="np_rank_song_month">今月の曲 %1$d位</string>
+    <string name="np_rank_song_year">今年の曲 %1$d位</string>
+    <string name="np_rank_artist_month">%1$s：今月のアーティスト %2$d位</string>
+    <string name="np_rank_artist_year">%1$s：今年のアーティスト %2$d位</string>
+    <string name="np_rank_spotify_song">Spotify トップ曲 %1$d位（%2$s）</string>
+    <string name="np_rank_spotify_artist">Spotify トップアーティスト %1$s %2$d位（%3$s）</string>
+    <string name="np_range_short">4週間</string>
+    <string name="np_range_medium">6か月</string>
+    <string name="np_range_long">全期間</string>
+    <string name="np_info_artist_top">よく聴く%1$sの曲</string>
+    <string name="np_info_album_progress">アルバムの進み具合</string>
+    <string name="np_album_heard">%2$d曲中%1$d曲を再生済み</string>
+    <string name="np_album_not_yet">まだ聴いていない曲</string>
+    <string name="np_info_details">曲の詳細</string>
+    <string name="np_detail_release">リリース日</string>
+    <string name="np_detail_track">トラック</string>
+    <string name="np_detail_disc">ディスク%1$d</string>
+    <string name="np_detail_track_of">%2$d曲中%1$d曲目</string>
+    <string name="np_detail_rating">レーティング</string>
+    <string name="np_detail_explicit">Explicit</string>
+    <string name="np_info_credits">レーベルと権利</string>
+    <string name="np_detail_label">レーベル</string>
+>>>>>>> u1-ui
 </resources>

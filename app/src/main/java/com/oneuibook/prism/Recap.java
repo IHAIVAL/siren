@@ -167,6 +167,8 @@ final class Recap {
             for (Entry e : list) {
                 // plays saved by the removed YouTube Music source ("ytm:" ids) are left out
                 if ((e.uri != null && e.uri.startsWith("ytm:")) || (e.id != null && e.id.startsWith("ytm:"))) continue;
+                // (Spotify plays are kept too since 2026-12-01, for the song info panel; the Local Recap shows device plays only)
+                if ("local".equals(source) && isSpotify(e)) continue;
                 if ("month".equals(period) && !curYm.equals(e.ym)) continue;
                 if ("year".equals(period) && (e.ym == null || !e.ym.startsWith(curY))) continue;
                 s.totalPlays += e.plays;
@@ -237,6 +239,93 @@ final class Recap {
             }
             saveLocked(c);
         }
+    }
+
+    private static boolean isSpotify(Entry e) {
+        return e.uri != null && e.uri.startsWith("spotify:");
+    }
+
+    /** The last Spotify song counted (each song is counted once when it starts playing, as device songs are). */
+    private static String lastSpotifyId;
+
+    /** Called on every playback state from Spotify: counts the song once when it is first seen playing. */
+    static void spotifyState(Player.Track t, boolean playing) {
+        if (t == null || !playing || t.id == null || t.id.startsWith("local:")) return;
+        if (t.id.equals(lastSpotifyId)) return;
+        lastSpotifyId = t.id;
+        recordPlay(Img.appContext, t);
+    }
+
+    /** Your own history of one song (all sources), for the song info panel. */
+    static final class SongStats {
+        int plays;
+        long listenedMs;
+        /** yyyy-MM of the first month with a play (null: never). */
+        String firstYm;
+        long lastPlayedAt;
+        /** Plays in each of the last 12 months, oldest first; [11] is this month. */
+        final int[] months = new int[12];
+        /** Its place among your top songs this month / this year (0: not there). */
+        int rankMonth, rankYear;
+        /** The artist's place among your top artists this month / this year (0: not there). */
+        int artistRankMonth, artistRankYear;
+        /** Your most played songs by the same artist (all time, up to 5, may include this one). */
+        final List<Entry> artistTop = new ArrayList<>();
+        /** Plays per song name on the same album (all time), by lower-case name. */
+        final Map<String, Integer> albumPlays = new LinkedHashMap<>();
+    }
+
+    static SongStats statsFor(Context c, Player.Track t) {
+        SongStats st = new SongStats();
+        if (t == null || t.id == null) return st;
+        String artist = t.artist == null ? "" : t.artist;
+        String album = t.album == null ? "" : t.album;
+        String curYm = currentYm();
+        List<String> last12 = new ArrayList<>();
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM", Locale.US);
+        cal.add(java.util.Calendar.MONTH, -11);
+        for (int i = 0; i < 12; i++) { last12.add(f.format(cal.getTime())); cal.add(java.util.Calendar.MONTH, 1); }
+        Map<String, Entry> byArtist = new LinkedHashMap<>();
+        synchronized (LOCK) {
+            for (Entry e : loadLocked(c)) {
+                if (t.id.equals(e.id)) {
+                    st.plays += e.plays;
+                    st.listenedMs += e.listenedMs;
+                    st.lastPlayedAt = Math.max(st.lastPlayedAt, e.lastPlayedAt);
+                    if (e.ym != null && (st.firstYm == null || e.ym.compareTo(st.firstYm) < 0)) st.firstYm = e.ym;
+                    int m = last12.indexOf(e.ym);
+                    if (m >= 0) st.months[m] += e.plays;
+                }
+                if (!artist.isEmpty() && artist.equals(e.artist) && e.id != null) {
+                    Entry a = byArtist.get(e.id);
+                    if (a == null) byArtist.put(e.id, copy(e)); else a.plays += e.plays;
+                }
+                if (!album.isEmpty() && album.equals(e.album) && e.name != null) {
+                    String k = e.name.toLowerCase(Locale.ROOT);
+                    Integer n = st.albumPlays.get(k);
+                    st.albumPlays.put(k, (n == null ? 0 : n) + e.plays);
+                }
+            }
+        }
+        List<Entry> at = new ArrayList<>(byArtist.values());
+        Collections.sort(at, (a, b) -> Integer.compare(b.plays, a.plays));
+        for (int i = 0; i < Math.min(5, at.size()); i++) st.artistTop.add(at.get(i));
+        Summary month = summaryForSource(c, "month", "all"), year = summaryForSource(c, "year", "all");
+        st.rankMonth = rankOf(month.topTracks, t.id, true);
+        st.rankYear = rankOf(year.topTracks, t.id, true);
+        st.artistRankMonth = rankOf(month.topArtists, artist, false);
+        st.artistRankYear = rankOf(year.topArtists, artist, false);
+        return st;
+    }
+
+    private static int rankOf(List<Entry> list, String key, boolean byId) {
+        if (key == null || key.isEmpty()) return 0;
+        for (int i = 0; i < list.size(); i++) {
+            Entry e = list.get(i);
+            if (key.equals(byId ? e.id : e.name)) return i + 1;
+        }
+        return 0;
     }
 
     private static Entry copy(Entry e) {

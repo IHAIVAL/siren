@@ -77,7 +77,11 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         clear()
         boundId = t.id
         val g = gen
+        albumNames = null
+        stats = null
+        spotifyRanks = null
         if (Player.local()) bindLocal(t, g) else bindSpotify(t, g)
+        bindMine(t, g)
         if (waiting == 0) finish(g)
     }
 
@@ -94,6 +98,9 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
     /** How many cards are shown now (tests, TalkBack summaries). */
     fun shownCards(): Int = slots.count { it.visibility == VISIBLE }
 
+    /** How many of the cards in slots [from] until [to] are shown (tests). */
+    fun shownCards(from: Int, to: Int): Int = (from until to).count { slots[it].visibility == VISIBLE }
+
     /** The card in slot [i] when it is shown (tests). */
     fun cardAt(i: Int): View? = slots[i].takeIf { it.visibility == VISIBLE }?.getChildAt(0)
 
@@ -109,8 +116,9 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
             fetch("/artists/$artistId", g) { o -> fillArtist(o) }
             fetch("/artists/$artistId/albums?include_groups=album,single&limit=10", g) { o -> fillMoreAlbums(o, t) }
         }
-        if (!t.id.isNullOrEmpty() && !t.id.startsWith("local")) fetch("/tracks/${t.id}", g) { o -> fillFeatured(o) }
-        if (albumId != null) fetch("/albums/$albumId", g) { o -> fillAlbum(o) }
+        if (!t.id.isNullOrEmpty() && !t.id.startsWith("local")) fetch("/tracks/${t.id}", g) { o -> fillFeatured(o); fillDetails(o) }
+        if (albumId != null) fetch("/albums/$albumId", g) { o -> fillAlbum(o); fillCredits(o); albumTracks(o) }
+        if (!t.id.isNullOrEmpty() && !t.id.startsWith("local")) fetchSpotifyRanks(t, g)
         val name = t.artist?.split(", ")?.firstOrNull()?.trim().orEmpty()
         if (name.isNotEmpty()) {
             waiting++
@@ -274,6 +282,9 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         // the album's other songs, from the device library (in disc and track order)
         val same = LocalMusic.songs.filter { it.albumId == t.albumId && t.albumId >= 0 && it.id != t.id }
             .sortedWith(compareBy({ it.disc }, { it.trackNo }))
+        if (t.albumId >= 0) {
+            albumNames = LocalMusic.songs.filter { it.albumId == t.albumId }.sortedWith(compareBy({ it.disc }, { it.trackNo })).map { it.name ?: "" }
+        }
         if (same.isNotEmpty()) {
             val c = card(R.string.np_info_same_album)
             val all = LocalMusic.songs.filter { it.albumId == t.albumId }.sortedWith(compareBy({ it.disc }, { it.trackNo }))
@@ -306,6 +317,274 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
                     show(SLOT_FILE, c)
                 }
                 if (waiting == 0) finish(g)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- your own history (user 2026-12-01, "다 넣고 빼보지 뭐")
+    // From the on-device Recap (device and Spotify plays) and Spotify's own top lists: you and this song (plays, time,
+    // first and last play, the last 12 months), your rankings, your most played songs by the artist, how much of the
+    // album you have heard. Each card stays out while there is nothing to show.
+    private var stats: Recap.SongStats? = null
+    /** The album's song names in order (null: not known yet). */
+    private var albumNames: List<String>? = null
+    /** Lines for Spotify's top lists (null: not answered yet). */
+    private var spotifyRanks: List<String>? = null
+    private var ranksAsked = false
+
+    private fun bindMine(t: Player.Track, g: Int) {
+        ranksAsked = !Player.local() && !Spotify.isRateLimited() && !t.id.isNullOrEmpty() && !t.id.startsWith("local")
+        waiting++
+        Spotify.IO.execute {
+            val st = try { Recap.statsFor(main, t) } catch (e: Exception) { null }
+            Spotify.MAIN.post {
+                if (g != gen) return@post
+                waiting--
+                stats = st
+                try {
+                    if (st != null) { fillMine(st); fillArtistTop(st, t) }
+                    tryRanks(); tryAlbumProgress()
+                } catch (e: Exception) { }
+                if (waiting == 0) finish(g)
+            }
+        }
+    }
+
+    private fun fillMine(st: Recap.SongStats) {
+        if (st.plays <= 0) return
+        val c = card(R.string.np_info_mine)
+        val rows = ArrayList<Pair<String, String>>()
+        rows.add(main.getString(R.string.np_mine_plays_label) to main.getString(R.string.np_mine_plays, st.plays))
+        rows.add(main.getString(R.string.np_mine_time_label) to minutes(st.listenedMs))
+        st.firstYm?.let { ym ->
+            val d = try { java.text.SimpleDateFormat("yyyy-MM", Locale.US).parse(ym) } catch (e: Exception) { null }
+            val shown = if (d != null) android.text.format.DateFormat.format(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "yMMM"), d).toString() else ym
+            rows.add(main.getString(R.string.np_mine_first_label) to shown)
+        }
+        if (st.lastPlayedAt > 0) {
+            rows.add(main.getString(R.string.np_mine_last_label) to android.text.format.DateUtils.getRelativeTimeSpanString(st.lastPlayedAt,
+                    System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString())
+        }
+        for ((l, v) in rows) c.addView(pairRow(l, v), Widgets.MW)
+        val h = line(main.getString(R.string.np_mine_months), 13f, false)
+        h.setPadding(0, Ui.dp(10f), 0, Ui.dp(6f))
+        c.addView(h, Widgets.MW)
+        c.addView(MonthBars(main, st.months), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(56f)))
+        show(SLOT_MINE, c)
+    }
+
+    private fun minutes(ms: Long): String {
+        val m = (ms / 60_000L).toInt()
+        return if (m >= 60) main.getString(R.string.np_mine_hm, m / 60, m % 60) else main.getString(R.string.np_mine_m, maxOf(1, m))
+    }
+
+    /** Your rankings: from the Recap (this month, this year) and, for Spotify songs, Spotify's top lists. */
+    private fun tryRanks() {
+        val st = stats ?: return
+        if (ranksAsked && spotifyRanks == null) return
+        val lines = ArrayList<String>()
+        if (st.rankMonth > 0) lines.add(main.getString(R.string.np_rank_song_month, st.rankMonth))
+        if (st.rankYear > 0) lines.add(main.getString(R.string.np_rank_song_year, st.rankYear))
+        val artist = Player.track?.artist.orEmpty()
+        if (st.artistRankMonth > 0) lines.add(main.getString(R.string.np_rank_artist_month, artist, st.artistRankMonth))
+        if (st.artistRankYear > 0) lines.add(main.getString(R.string.np_rank_artist_year, artist, st.artistRankYear))
+        spotifyRanks?.let { lines.addAll(it) }
+        if (lines.isEmpty()) return
+        val c = card(R.string.np_info_rank)
+        for (l in lines) {
+            val r = line(l, 15f, true)
+            r.setPadding(0, Ui.dp(4f), 0, Ui.dp(4f))
+            c.addView(r, Widgets.MW)
+        }
+        show(SLOT_RANK, c)
+    }
+
+    /** Spotify's top songs and artists over 4 weeks, 6 months and all time: where this song and its artist are. */
+    private fun fetchSpotifyRanks(t: Player.Track, g: Int) {
+        waiting++
+        val artistId = idOf(t.artistUri, "artist")
+        val ranges = arrayOf("short_term" to R.string.np_range_short, "medium_term" to R.string.np_range_medium, "long_term" to R.string.np_range_long)
+        Spotify.IO.execute {
+            val out = ArrayList<String>()
+            for ((r, label) in ranges) {
+                val o = try { Spotify.callCached("/me/top/tracks?limit=50&time_range=$r") } catch (e: Exception) { null }
+                val i = indexIn(o, t.id)
+                if (i > 0) out.add(main.getString(R.string.np_rank_spotify_song, i, main.getString(label)))
+            }
+            if (artistId != null) for ((r, label) in ranges) {
+                val o = try { Spotify.callCached("/me/top/artists?limit=50&time_range=$r") } catch (e: Exception) { null }
+                val i = indexIn(o, artistId)
+                if (i > 0) out.add(main.getString(R.string.np_rank_spotify_artist, t.artist?.split(", ")?.firstOrNull().orEmpty(), i, main.getString(label)))
+            }
+            Spotify.MAIN.post {
+                if (g != gen) return@post
+                waiting--
+                spotifyRanks = out
+                try { tryRanks() } catch (e: Exception) { }
+                if (waiting == 0) finish(g)
+            }
+        }
+    }
+
+    private fun indexIn(o: JSONObject?, id: String?): Int {
+        val items = o?.optJSONArray("items") ?: return 0
+        for (i in 0 until items.length()) if (items.optJSONObject(i)?.optString("id") == id) return i + 1
+        return 0
+    }
+
+    /** Your most played songs by the same artist (a tap plays one). */
+    private fun fillArtistTop(st: Recap.SongStats, t: Player.Track) {
+        if (st.artistTop.size < 2) return
+        val c = card(0, main.getString(R.string.np_info_artist_top, t.artist?.split(", ")?.firstOrNull().orEmpty()))
+        for ((i, e) in st.artistTop.withIndex()) {
+            val row = row()
+            row.setPadding(0, Ui.dp(6f), 0, Ui.dp(6f))
+            val n = line("${i + 1}", 15f, true)
+            row.addView(n, LinearLayout.LayoutParams(Ui.dp(24f), ViewGroup.LayoutParams.WRAP_CONTENT))
+            row.addView(line(e.name ?: "", 15f, e.id == t.id), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(line(main.getString(R.string.np_mine_plays, e.plays), 13f, false))
+            row.setOnClickListener { playEntry(e) }
+            Ui.press(row, 0.97f)
+            c.addView(row, Widgets.MW)
+        }
+        show(SLOT_ARTIST_TOP, c)
+    }
+
+    private fun playEntry(e: Recap.Entry) {
+        val uri = e.uri ?: return
+        if (uri.startsWith("spotify:")) {
+            val p = Player.Track()
+            p.id = e.id; p.uri = uri; p.name = e.name; p.artist = e.artist; p.album = e.album; p.art = e.art; p.artSmall = e.art
+            p.duration = e.durationMs
+            Player.playUris(listOf(uri), 0, p)
+        } else {
+            val all = ArrayList(LocalMusic.songs)
+            val i = all.indexOfFirst { it.id == e.id }
+            if (i >= 0) LocalMusic.play(all, i)
+        }
+    }
+
+    private fun albumTracks(o: JSONObject?) {
+        val items = o?.optJSONObject("tracks")?.optJSONArray("items") ?: return
+        albumNames = (0 until items.length()).mapNotNull { items.optJSONObject(it)?.optString("name") }
+        tryAlbumProgress()
+    }
+
+    /** How much of the album you have heard: a bar, and the songs not heard yet. */
+    private fun tryAlbumProgress() {
+        val st = stats ?: return
+        val names = albumNames ?: return
+        if (names.size < 2) return
+        val heard = names.count { (st.albumPlays[it.lowercase(Locale.ROOT)] ?: 0) > 0 }
+        if (heard == 0) return
+        val c = card(R.string.np_info_album_progress)
+        c.addView(line(main.getString(R.string.np_album_heard, heard, names.size), 15f, true), Widgets.MW)
+        val bar = View(main)
+        val track = Ui.round(0x29FFFFFF, 100f)
+        bar.background = track
+        val fill = View(main)
+        fill.background = Ui.round(0xE6FFFFFF.toInt(), 100f)
+        val frame = android.widget.FrameLayout(main)
+        frame.addView(bar, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(6f)))
+        frame.addView(fill, android.widget.FrameLayout.LayoutParams(0, Ui.dp(6f)))
+        frame.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+            val w = ((r - l) * heard / names.size.toFloat()).toInt()
+            if (fill.layoutParams.width != w) { fill.layoutParams.width = w; v.post { fill.requestLayout() } }
+        }
+        val flp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(6f))
+        flp.topMargin = Ui.dp(8f)
+        c.addView(frame, flp)
+        val not = names.filter { (st.albumPlays[it.lowercase(Locale.ROOT)] ?: 0) == 0 }
+        if (not.isNotEmpty()) {
+            val h = line(main.getString(R.string.np_album_not_yet), 13f, false)
+            h.setPadding(0, Ui.dp(12f), 0, Ui.dp(4f))
+            c.addView(h, Widgets.MW)
+            for (n in not.take(5)) {
+                val r = line(n, 14f, false)
+                r.setPadding(0, Ui.dp(3f), 0, Ui.dp(3f))
+                c.addView(r, Widgets.MW)
+            }
+        }
+        show(SLOT_ALBUM_PROGRESS, c)
+    }
+
+    // ---------------------------------------------------------------- Spotify's public song and album details
+    private fun fillDetails(o: JSONObject?) {
+        if (o == null) return
+        val rows = ArrayList<Pair<String, String>>()
+        val rel = o.optJSONObject("album")?.optString("release_date").orEmpty()
+        if (rel.isNotEmpty()) rows.add(main.getString(R.string.np_detail_release) to releaseDate(rel))
+        val tn = o.optInt("track_number", 0)
+        if (tn > 0) {
+            val dn = o.optInt("disc_number", 1)
+            val total = o.optJSONObject("album")?.optInt("total_tracks", 0) ?: 0
+            val v = (if (dn > 1) main.getString(R.string.np_detail_disc, dn) + " · " else "") +
+                    (if (total > 0) main.getString(R.string.np_detail_track_of, tn, total) else "$tn")
+            rows.add(main.getString(R.string.np_detail_track) to v)
+        }
+        val ms = o.optLong("duration_ms", 0L)
+        if (ms > 0) { val s = ms / 1000; rows.add(main.getString(R.string.np_file_length) to String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60)) }
+        if (o.optBoolean("explicit", false)) rows.add(main.getString(R.string.np_detail_rating) to main.getString(R.string.np_detail_explicit))
+        if (rows.isEmpty()) return
+        val c = card(R.string.np_info_details)
+        for ((l, v) in rows) c.addView(pairRow(l, v), Widgets.MW)
+        show(SLOT_DETAILS, c)
+    }
+
+    private fun releaseDate(raw: String): String {
+        if (raw.length < 10) return raw.take(4)
+        return try {
+            val d = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(raw)!!
+            java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, Locale.getDefault()).format(d)
+        } catch (e: Exception) { raw }
+    }
+
+    private fun fillCredits(o: JSONObject?) {
+        if (o == null) return
+        val c = card(R.string.np_info_credits)
+        val label = o.optString("label")
+        if (label.isNotEmpty()) c.addView(pairRow(main.getString(R.string.np_detail_label), label), Widgets.MW)
+        val cr = o.optJSONArray("copyrights")
+        if (cr != null) for (i in 0 until minOf(2, cr.length())) {
+            val x = cr.optJSONObject(i) ?: continue
+            var text = x.optString("text").trim()
+            if (text.isEmpty()) continue
+            val sign = if (x.optString("type") == "P") "℗" else "©"
+            if (!text.startsWith("©") && !text.startsWith("℗") && !text.startsWith("(C)") && !text.startsWith("(P)")) text = "$sign $text"
+            val v = line(text, 13f, false)
+            v.isSingleLine = false
+            v.setPadding(0, Ui.dp(4f), 0, Ui.dp(2f))
+            c.addView(v, Widgets.MW)
+        }
+        if (c.childCount > 1) show(SLOT_CREDITS, c)
+    }
+
+    private fun pairRow(label: String, value: String): LinearLayout {
+        val row = row()
+        row.setPadding(0, Ui.dp(4f), 0, Ui.dp(4f))
+        row.addView(line(label, 14f, false), LinearLayout.LayoutParams(Ui.dp(112f), ViewGroup.LayoutParams.WRAP_CONTENT))
+        val v = line(value, 14f, true)
+        v.isSingleLine = false
+        row.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return row
+    }
+
+    /** Twelve small bars, oldest month first; this month's is brighter. */
+    private class MonthBars(c: Context, private val months: IntArray) : View(c) {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private val r = android.graphics.RectF()
+        override fun onDraw(cv: android.graphics.Canvas) {
+            val max = maxOf(1, months.maxOrNull() ?: 1)
+            val gap = Ui.dpf(6f)
+            val bw = (width - gap * (months.size - 1)) / months.size
+            val h = height.toFloat()
+            val minH = Ui.dpf(3f)
+            for (i in months.indices) {
+                val bh = if (months[i] == 0) minH else maxOf(minH, h * months[i] / max)
+                val x = i * (bw + gap)
+                r.set(x, h - bh, x + bw, h)
+                p.color = if (i == months.size - 1) 0xF2FFFFFF.toInt() else if (months[i] == 0) 0x1FFFFFFF else 0x80FFFFFF.toInt()
+                cv.drawRoundRect(r, Ui.dpf(3f), Ui.dpf(3f), p)
             }
         }
     }
@@ -392,7 +671,7 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
     }
 
     companion object {
-        const val CARDS = 7
+        const val CARDS = 13
         const val SLOT_ARTIST = 0
         const val SLOT_FEATURED = 1
         const val SLOT_ALBUM = 2
@@ -400,6 +679,13 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         const val SLOT_EVENTS = 4
         const val SLOT_SAME_ALBUM = 5
         const val SLOT_FILE = 6
+        // (user 2026-12-01: under the cards above)
+        const val SLOT_DETAILS = 7
+        const val SLOT_CREDITS = 8
+        const val SLOT_MINE = 9
+        const val SLOT_RANK = 10
+        const val SLOT_ARTIST_TOP = 11
+        const val SLOT_ALBUM_PROGRESS = 12
 
         /** "spotify:artist:ID" → ID (null for other kinds or none). */
         @JvmStatic
