@@ -1297,6 +1297,7 @@ final class Settings {
             Widgets.Group cg = new Widgets.Group(m, null);
             cg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.lyrics_clear_cache), null, false, v -> {
                 LyricsTransMemory.clear(m);   // (only this button empties the kept translations)
+                LyricsTitle.clear(m);   // (and the songs' own-script titles found for Namuwiki)
                 Lyrics.clearCache(m);
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
             });
