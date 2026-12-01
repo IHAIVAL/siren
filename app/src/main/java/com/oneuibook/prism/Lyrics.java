@@ -361,8 +361,9 @@ public final class Lyrics {
         if (r != null && !wantKoSub && r.transEngine == null) {
             for (Line l : r.lines) l.trans = null;   // r is this lookup's own copy (fresh or read from disk)
         }
-        // machine translation (off unless chosen in settings), only where the source has no translation of its own
-        if (r != null && r.transEngine == null && !hasTranslations(r) && LyricsTranslate.enabled(ctx)) {
+        // machine translation (off unless chosen in settings), only for the lines the source has no translation of its
+        // own for (user 2026-12-01: original > the site's Korean translation > pronunciation > the engine for the rest)
+        if (r != null && r.transEngine == null && !allTranslated(r) && LyricsTranslate.enabled(ctx)) {
             if (LyricsTranslate.translate(ctx, r)) dirty = true;
         }
         // only results made under the current settings reach the disk cache
@@ -919,6 +920,16 @@ public final class Lyrics {
             }
         }
         return letters >= 12 && (hangul / (float) letters) < 0.15f;
+    }
+
+    /** Every line with letters has a translation (nothing left for the engine). */
+    private static boolean allTranslated(Result r) {
+        for (Line l : r.lines) {
+            if (l.trans != null && !l.trans.isEmpty()) continue;
+            String t = l.text == null ? "" : l.text.trim();
+            for (int i = 0; i < t.length(); i++) if (Character.isLetter(t.charAt(i))) return false;
+        }
+        return true;
     }
 
     private static boolean hasTranslations(Result r) {
