@@ -2881,7 +2881,7 @@ final class NowPlaying extends FrameLayout {
         // (the fold's side panel is narrower than the two-pane threshold: it gets the portrait phone layout; the tablet's
         // 70% panel is not, and gets the full-screen layout inside the panel: user 2026-12-01, "3대7 플레이어 이상함
         // 전체화면 스타일로")
-        wide = ScreenClass.twoPanePlayer(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
+        wide = ScreenClass.splitPlayerWindow(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
@@ -7540,9 +7540,7 @@ final class NowPlaying extends FrameLayout {
         if (wideHandle == null) {
             if (!want) return;
             wideHandle = Ui.text(main, main.getString(R.string.np_song_info), 13, Ui.semibold, 0xFFFFFFFF);
-            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-            g.setColor(0x8C141418);
-            g.setCornerRadius(Ui.dpf(100));
+            android.graphics.drawable.GradientDrawable g = Ui.squircle(0x8C141418);
             g.setStroke(Math.max(1, Ui.dp(1)), 0x40FFFFFF);
             wideHandle.setBackground(g);
             wideHandle.setGravity(android.view.Gravity.CENTER);
@@ -8031,7 +8029,7 @@ final class NowPlaying extends FrameLayout {
             if (flat && !isActionPill && !card) return;
             bounds.set(0, 0, w, h);
             boolean sh = sheet && isActionPill;
-            float r = capsule ? h / 2f : card ? Ui.dpf(22) : sh ? Ui.dpf(24) : h / 2f;
+            float r = capsule ? Ui.shapeR(bounds.width(), h) : card ? Ui.dpf(22) : sh ? Ui.dpf(24) : Ui.shapeR(bounds.width(), h);
             // the queue sheet reaches far past the window's bottom while it is down: only the part on screen (and the
             // round bottom corners just under it) is glass, so the glass costs no more than the strip did
             if (sh && getParent() instanceof View) {
@@ -8141,7 +8139,7 @@ final class NowPlaying extends FrameLayout {
                     float cy = pulseY;
                     lensRect.set(glideX.value - lw * 0.5f, cy - lh * 0.5f, glideX.value + lw * 0.5f, cy + lh * 0.5f);
                     if (bgRecorded && c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass) {
-                        lens.shapes(lensRect, lh * 0.5f, null, 0, null, 0);
+                        lens.shapes(lensRect, Ui.shapeR(lensRect.width(), lh), null, 0, null, 0);
                         lens.alpha = gVis;
                         lens.tint = Ui.dark ? 0x26FFFFFF : 0x20FFFFFF;
                         lens.strokeColor = Ui.alpha(0x66FFFFFF, gVis);
@@ -8149,9 +8147,9 @@ final class NowPlaying extends FrameLayout {
                         lens.draw(c, this, null);
                     } else {
                         capFill.setColor(Ui.alpha(0x38FFFFFF, 0.35f * gVis));
-                        c.drawRoundRect(lensRect, lh * 0.5f, lh * 0.5f, capFill);
+                        c.drawRoundRect(lensRect, Ui.shapeR(lensRect.width(), lh), Ui.shapeR(lensRect.width(), lh), capFill);
                         capStroke.setColor(Ui.alpha(0x78FFFFFF, 0.6f * gVis));
-                        c.drawRoundRect(lensRect, lh * 0.5f, lh * 0.5f, capStroke);
+                        c.drawRoundRect(lensRect, Ui.shapeR(lensRect.width(), lh), Ui.shapeR(lensRect.width(), lh), capStroke);
                     }
                 }
             }
@@ -8498,7 +8496,7 @@ final class NowPlaying extends FrameLayout {
                 float pad = Ui.dpf(16), padV = Ui.dpf(8.5f);
                 pill.set(dx - pad, h + dy - th - padV, dx + lw + pad, h + dy + padV);
                 pillPaint.setColor(Ui.alpha(0x52000000, ck));
-                c.drawRoundRect(pill, pill.height() / 2f, pill.height() / 2f, pillPaint);
+                c.drawRoundRect(pill, Ui.shapeR(pill.width(), pill.height()), Ui.shapeR(pill.width(), pill.height()), pillPaint);
                 int sc = c.save();
                 c.translate(dx, dy);
                 drawSwap(c, curC, oldC, tpc, h, rise, ck);
@@ -8898,6 +8896,9 @@ final class NowPlaying extends FrameLayout {
     /** Settings key: Sing (the pronunciation lines under the lyrics), off by default. */
     static final String SING_PREF = "lyr_sing";
 
+    /** The translation's and the pronunciation's size, a share of the lyric line's. */
+    static final float TRANS_SIZE_K = 0.7f;
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -8971,6 +8972,8 @@ final class NowPlaying extends FrameLayout {
             pad = Ui.dp(b ? 26 : 28);
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
+            transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
+            pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             laidW = -1;
             ensureLayouts();
             if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
@@ -8983,10 +8986,12 @@ final class NowPlaying extends FrameLayout {
             tp.setTextSize(Ui.sp(26));
             tp.setColor(0xFFFFFFFF);
             transTp.setTypeface(Ui.medium);
-            transTp.setTextSize(Ui.sp(14.5f));
+            // (user 2026-12-01, "번역 글씨 좀 키워줘 안보임": the translation and the pronunciation at 70% of the line's size,
+            // not a fixed 14.5sp, and brighter, see subColor)
+            transTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
             transTp.setColor(0xB3FFFFFF);
             pronTp.setTypeface(Ui.medium);
-            pronTp.setTextSize(Ui.sp(15f));
+            pronTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
             pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;
@@ -9204,7 +9209,7 @@ final class NowPlaying extends FrameLayout {
                         tp.setColor(i < current ? 0x45FFFFFF : 0x5CFFFFFF);
                         l.draw(c);
                     }
-                    int subColor = !res.synced ? 0x99FFFFFF : (i == current ? 0xCCFFFFFF : (i < current ? 0x36FFFFFF : 0x4AFFFFFF));
+                    int subColor = !res.synced ? 0xBFFFFFFF : (i == current ? 0xE6FFFFFF : (i < current ? 0x59FFFFFF : 0x80FFFFFF));
                     // (user 2026-12-01: the line, its Korean translation, then how it sounds)
                     float below = l.getHeight();
                     if (tl != null) {
