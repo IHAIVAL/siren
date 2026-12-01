@@ -15,6 +15,7 @@ import android.content.pm.ServiceInfo;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.MediaPlayer;
 import android.media.session.MediaSession;
@@ -361,6 +362,7 @@ final class LocalMusic {
         Player.Track cur = queue.get(index);
         if (on) shuffleRest();
         else { queue.clear(); queue.addAll(original); index = Math.max(0, queue.indexOf(cur)); }
+        queueChanged();
     }
 
     private static void start(long seekTo) {
@@ -369,7 +371,13 @@ final class LocalMusic {
         // bit-perfect / direct USB output must be set before the player opens its stream
         try { BitPerfect.prepare(app, Uri.parse(t.uri)); } catch (Exception ignored) {}
         mp = new MediaPlayer();
+        mixK = 1f;
         boolean bpBypass = BitPerfect.enabled(app) && BitPerfect.isActive();
+        if (!bpBypass) {
+            // (F1) one audio session for every on-device player: the effects stay on it, and the song fading in or
+            // following gaplessly plays through the same EQ as the one before
+            try { mp.setAudioSessionId(session()); } catch (Throwable ignored) {}
+        }
         if (bpBypass) {
             // Attaching AudioEffect (EQ/NPU) forces AudioFlinger out of BIT_PERFECT / direct USB into 48kHz mixer!
             try { Eq.release(); } catch (Throwable ignored) {}
@@ -392,16 +400,31 @@ final class LocalMusic {
         }
         mp.setOnPreparedListener(p -> {
             if (seekTo > 0) p.seekTo((int) seekTo);
-            if (requestFocus()) p.start();
+            if (requestFocus()) {
+                // (F1) a song started from a pause fades in like a resume does
+                if (fadePause(app) && canBlend() && seekTo > 0) rampIn(p);
+                p.start();
+            }
             sync();
+            prepareNext();
         });
-        mp.setOnCompletionListener(p -> onComplete());
-        mp.setOnErrorListener((p, w, x) -> { Player.toast(R.string.playback_failed); return true; });
+        wire(mp);
         mp.prepareAsync();
+        announce(t, seekTo);
+    }
+
+    /** Completion and error handling for the playing player. */
+    private static void wire(MediaPlayer p) {
+        p.setOnCompletionListener(x -> { if (x == mp) onComplete(); });
+        p.setOnErrorListener((x, w, e) -> { if (x == mp) Player.toast(R.string.playback_failed); return true; });
+    }
+
+    /** {@code t} is now the playing song: the shared state, Recap, track listeners, the notification. */
+    private static void announce(Player.Track t, long at) {
         boolean changed = Player.track == null || !t.id.equals(Player.track.id);
         Player.track = t;
         Player.playing = true;
-        Player.progress = seekTo;
+        Player.progress = at;
         Player.stamp = SystemClock.elapsedRealtime();
         Player.deviceName = app.getString(R.string.this_device);
         Player.liked = false;
@@ -411,6 +434,246 @@ final class LocalMusic {
         }
         Player.notifyAll0();
         PlaybackService.update(app);
+        FadeTicker.ensure();
+    }
+
+    // ================================================================ crossfade, gapless, soft pause (F1)
+    static final String PREF_XFADE = "crossfade_s", PREF_GAPLESS = "gapless", PREF_FADE_PAUSE = "fade_pause";
+    static final int XFADE_MAX_S = 12;
+    /** How long the pause / resume fades take. */
+    static final int PAUSE_FADE_MS = 280;
+
+    static int crossfadeMs(Context c) { return Math.max(0, Math.min(XFADE_MAX_S, MainActivity.prefs(c).getInt(PREF_XFADE, 0))) * 1000; }
+    static boolean gapless(Context c) { return MainActivity.prefs(c).getBoolean(PREF_GAPLESS, true); }
+    static boolean fadePause(Context c) { return MainActivity.prefs(c).getBoolean(PREF_FADE_PAUSE, false); }
+
+    private static int sessionId;
+
+    private static int session() {
+        if (sessionId == 0) {
+            AudioManager a = (AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+            sessionId = a.generateAudioSessionId();
+        }
+        return sessionId;
+    }
+
+    /** Two songs may overlap or follow without a gap: not with bit-perfect output (one stream, its own format each). */
+    static boolean canBlend() { return app != null && !BitPerfect.enabled(app); }
+
+    /** The playing player's own level in a crossfade or a soft pause (0..1), times the song's gains and {@link #level}. */
+    private static float mixK = 1f;
+    /** The song before, fading out under the new one (null: none). */
+    private static MediaPlayer fadingMp;
+    private static float fadingBase = 1f;
+    private static long fadeStart;
+    private static int fadeLen;
+    /** The next song, prepared and handed to the player to follow without a gap (null: none). */
+    private static MediaPlayer nextMp;
+    private static int nextIdx = -1;
+    private static boolean nextSet;
+    /** A soft pause is running: the player still plays while it fades, but it counts as paused. */
+    private static boolean pausing;
+
+    /**
+     * The song that follows the playing one by itself, or -1 when there's none to start early: the shared-playlist
+     * queue decides its own next song, repeat-one restarts the song, the sleep timer stops after this one, and the
+     * library autoplay at the end is picked when the queue runs out.
+     */
+    static int nextIndex() {
+        if (queue.isEmpty() || UnifiedPlaylist.isActive() || SleepTimer.holdsNext()) return -1;
+        if ("track".equals(Player.repeat)) return -1;
+        if (index + 1 < queue.size()) return index + 1;
+        if ("context".equals(Player.repeat)) return 0;
+        return -1;
+    }
+
+    /** Gapless: once a song plays, the next one is opened and handed over to start the moment this one ends. */
+    private static void prepareNext() {
+        dropNext();
+        if (mp == null || !canBlend() || !gapless(app) || crossfadeMs(app) > 0) return;
+        int ni = nextIndex();
+        if (ni < 0 || ni == index) return;
+        MediaPlayer n = open(queue.get(ni));
+        if (n == null) return;
+        nextMp = n;
+        nextIdx = ni;
+        n.setOnPreparedListener(p -> {
+            if (p != nextMp || mp == null) return;
+            try { mp.setNextMediaPlayer(p); nextSet = true; } catch (Exception ignored) { dropNext(); }
+        });
+        n.prepareAsync();
+    }
+
+    /** Forgets the prepared next song (the queue, the order or the repeat changed). */
+    static void dropNext() {
+        if (nextMp == null) return;
+        if (nextSet && mp != null) { try { mp.setNextMediaPlayer(null); } catch (Exception ignored) {} }
+        try { nextMp.release(); } catch (Exception ignored) {}
+        nextMp = null;
+        nextIdx = -1;
+        nextSet = false;
+    }
+
+    /** The queue or the repeat mode changed: the song prepared to follow may be the wrong one now. */
+    static void queueChanged() {
+        if (mp == null) return;
+        prepareNext();
+    }
+
+    /** A player for {@code t} on the shared session, its level set, not yet prepared (null: the file can't be opened). */
+    private static MediaPlayer open(Player.Track t) {
+        MediaPlayer p = new MediaPlayer();
+        try { p.setAudioSessionId(session()); } catch (Throwable ignored) {}
+        p.setWakeMode(app, android.os.PowerManager.PARTIAL_WAKE_LOCK);
+        p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+        float[] lr = gains(t);
+        try { p.setVolume(lr[0] * level, lr[1] * level); } catch (Throwable ignored) {}
+        try {
+            p.setDataSource(app, Uri.parse(t.uri));
+            return p;
+        } catch (Exception e) {
+            try { p.release(); } catch (Exception ignored) {}
+            return null;
+        }
+    }
+
+    /** The playing song ended and the prepared one already took over (gapless): make it the playing one. */
+    private static boolean adoptNext() {
+        if (nextMp == null || !nextSet || nextIdx < 0 || nextIdx >= queue.size() || nextIdx != nextIndex()) return false;
+        MediaPlayer old = mp;
+        mp = nextMp;
+        index = nextIdx;
+        nextMp = null;
+        nextIdx = -1;
+        nextSet = false;
+        mixK = 1f;
+        try { if (old != null) old.release(); } catch (Exception ignored) {}
+        wire(mp);
+        announce(queue.get(index), 0);
+        sync();
+        prepareNext();
+        return true;
+    }
+
+    /** Crossfade: called a few times a second while an on-device song plays; starts the next song near the end. */
+    static void crossfadeTick() {
+        if (mp == null || fadingMp != null || pausing || !canBlend() || !isLocal(Player.track)) return;
+        int xf = crossfadeMs(app);
+        if (xf <= 0) return;
+        try {
+            if (!mp.isPlaying()) return;
+            int dur = mp.getDuration(), pos = mp.getCurrentPosition();
+            // (short songs: at most a third of the song fades)
+            int len = Math.min(xf, dur / 3);
+            if (dur <= 0 || len < 1000 || dur - pos > len) return;
+            int ni = nextIndex();
+            if (ni < 0 || ni == index) return;
+            beginCrossfade(ni, Math.max(500, dur - pos));
+        } catch (IllegalStateException ignored) {}
+    }
+
+    private static void beginCrossfade(int ni, int len) {
+        Player.Track t = queue.get(ni);
+        MediaPlayer n = open(t);
+        if (n == null) return;
+        dropNext();
+        MediaPlayer old = mp;
+        fadingMp = old;
+        fadingTrack = Player.track;
+        fadingBase = mixK;
+        old.setOnCompletionListener(x -> { if (x == fadingMp) endFade(); });
+        old.setOnErrorListener((x, w, e) -> { if (x == fadingMp) endFade(); return true; });
+        mp = n;
+        index = ni;
+        mixK = 0f;
+        applyChannelBalance();
+        fadeStart = SystemClock.elapsedRealtime();
+        fadeLen = len;
+        n.setOnPreparedListener(p -> {
+            if (p != mp) return;
+            fadeStart = SystemClock.elapsedRealtime();
+            p.start();
+            sync();
+            Spotify.MAIN.post(FADE);
+        });
+        wire(n);
+        n.prepareAsync();
+        announce(t, 0);
+    }
+
+    /** The crossfade's level for the song coming in at {@code k} of the way (0..1); the old one gets 1 - this. */
+    static float fadeCurve(float k) {
+        k = Math.max(0f, Math.min(1f, k));
+        return k * k * (3f - 2f * k);
+    }
+
+    private static final Runnable FADE = new Runnable() {
+        @Override public void run() {
+            if (fadingMp == null) return;
+            float k = fadeLen <= 0 ? 1f : (SystemClock.elapsedRealtime() - fadeStart) / (float) fadeLen;
+            float in = fadeCurve(k);
+            mixK = in;
+            applyChannelBalance();
+            Player.Track was = fadingTrack;
+            float[] lr = gains(was);
+            float out = (1f - in) * fadingBase * level;
+            try { fadingMp.setVolume(lr[0] * out, lr[1] * out); } catch (Throwable ignored) {}
+            if (k >= 1f) { endFade(); return; }
+            Spotify.MAIN.postDelayed(this, 40);
+        }
+    };
+    private static Player.Track fadingTrack;
+
+    /** The old song is gone (faded out, ended, or the user moved on): release it, the new one at full level. */
+    private static void endFade() {
+        Spotify.MAIN.removeCallbacks(FADE);
+        if (fadingMp != null) { try { fadingMp.release(); } catch (Exception ignored) {} fadingMp = null; }
+        fadingTrack = null;
+        if (!pausing && mixK < 1f) { mixK = 1f; applyChannelBalance(); }
+    }
+
+    /** Soft resume: the player starts silent and comes up over {@link #PAUSE_FADE_MS}. */
+    private static void rampIn(MediaPlayer p) {
+        mixK = 0f;
+        applyChannelBalance();
+        final long t0 = SystemClock.elapsedRealtime();
+        Spotify.MAIN.post(new Runnable() {
+            @Override public void run() {
+                if (p != mp || pausing) return;
+                float k = (SystemClock.elapsedRealtime() - t0) / (float) PAUSE_FADE_MS;
+                mixK = fadeCurve(k);
+                applyChannelBalance();
+                if (k < 1f) Spotify.MAIN.postDelayed(this, 16);
+            }
+        });
+    }
+
+    /** Soft pause: down over {@link #PAUSE_FADE_MS}, then paused (it counts as paused at once). */
+    private static void rampOutAndPause() {
+        final MediaPlayer p = mp;
+        pausing = true;
+        final float from = mixK;
+        final long t0 = SystemClock.elapsedRealtime();
+        Spotify.MAIN.post(new Runnable() {
+            @Override public void run() {
+                if (p != mp || !pausing) return;
+                float k = (SystemClock.elapsedRealtime() - t0) / (float) PAUSE_FADE_MS;
+                mixK = from * (1f - fadeCurve(k));
+                applyChannelBalance();
+                if (k < 1f) { Spotify.MAIN.postDelayed(this, 16); return; }
+                pausing = false;
+                try { if (p.isPlaying()) p.pause(); } catch (IllegalStateException ignored) {}
+                mixK = 1f;
+                applyChannelBalance();
+                sync();
+            }
+        });
+    }
+
+    /** The song's gains: channel balance and its ReplayGain (bit-perfect output: untouched). */
+    static float[] gains(Player.Track t) {
+        return BitPerfect.channelGains(app);
     }
 
     /** Siren's own level over the song's gains (0..1): the sleep timer's fade-out (F1). */
@@ -424,13 +687,17 @@ final class LocalMusic {
     static void applyChannelBalance() {
         if (mp == null || app == null) return;
         if (BitPerfect.enabled(app) && BitPerfect.isActive()) return;
-        float[] lr = BitPerfect.channelGains(app);
-        try { mp.setVolume(lr[0] * level, lr[1] * level); } catch (Throwable ignored) {}
+        float[] lr = gains(Player.track);
+        float k = level * mixK;
+        try { mp.setVolume(lr[0] * k, lr[1] * k); } catch (Throwable ignored) {}
     }
 
     private static void onComplete() {
         // sleep timer set to "end of this song": stop here, nothing of the next song plays (F1)
-        if (SleepTimer.consumeEndOfSong()) { Player.playing = false; Player.progress = 0; sync(); return; }
+        if (SleepTimer.consumeEndOfSong()) { dropNext(); Player.playing = false; Player.progress = 0; sync(); return; }
+        // gapless: the next song is already playing
+        if (adoptNext()) return;
+        dropNext();
         if (UnifiedPlaylist.onBackendTrackEnded()) return;
         if ("track".equals(Player.repeat)) { start(0); return; }
         if (index + 1 < queue.size()) { index++; start(0); }
@@ -452,7 +719,10 @@ final class LocalMusic {
 
     /** Pauses the on-device song at once (headphones removed, a call came in). */
     static void pauseNow() {
+        endFade();
+        pausing = false;
         try { if (mp != null && mp.isPlaying()) mp.pause(); } catch (IllegalStateException ignored) {}
+        if (mixK < 1f) { mixK = 1f; applyChannelBalance(); }
         sync();
     }
 
@@ -471,7 +741,7 @@ final class LocalMusic {
         if (!isLocal(Player.track)) return;
         if (mp != null) {
             try {
-                Player.playing = mp.isPlaying();
+                Player.playing = mp.isPlaying() && !pausing;
                 Player.progress = mp.getCurrentPosition();
             } catch (IllegalStateException ignored) {}
         }
@@ -483,8 +753,18 @@ final class LocalMusic {
     static void toggle() {
         if (mp == null) { if (!queue.isEmpty()) start(Player.progress); return; }
         try {
-            if (mp.isPlaying()) mp.pause();
-            else if (requestFocus()) mp.start();
+            if (mp.isPlaying() && !pausing) {
+                endFade();
+                // (F1) soft pause: fades out, then pauses; it shows as paused at once
+                if (fadePause(app) && canBlend()) { rampOutAndPause(); sync(); return; }
+                mp.pause();
+            } else if (requestFocus()) {
+                boolean soft = pausing || (fadePause(app) && canBlend());
+                pausing = false;
+                if (soft) rampIn(mp);
+                if (!mp.isPlaying()) mp.start();
+                FadeTicker.ensure();
+            }
         } catch (IllegalStateException ignored) {}
         sync();
     }
@@ -509,6 +789,7 @@ final class LocalMusic {
     }
 
     static void seek(long ms) {
+        endFade();
         try { if (mp != null) mp.seekTo((int) ms); } catch (IllegalStateException ignored) {}
         Player.progress = ms;
         sync();
@@ -555,6 +836,9 @@ final class LocalMusic {
     }
 
     private static void release() {
+        endFade();
+        dropNext();
+        pausing = false;
         if (mp != null) { try { mp.release(); } catch (Exception ignored) {} mp = null; }
     }
 

@@ -564,4 +564,9 @@
     <string name="sleep_set">%1$d분 뒤 음악이 멈춥니다</string>
     <string name="sleep_set_end">이 곡이 끝나면 음악이 멈춥니다</string>
     <string name="sleep_cancelled">슬립 타이머를 껐습니다</string>
+    <string name="crossfade">크로스페이드</string>
+    <string name="crossfade_s">%1$d초</string>
+    <string name="gapless">갭리스 재생</string>
+    <string name="fade_pause">일시정지·재생할 때 페이드</string>
+    <string name="crossfade_note">크로스페이드: 기기 음악은 곡이 바뀔 때 두 곡이 겹칩니다. Siren 안의 Spotify는 한 번에 한 곡만 재생할 수 있어서 곡 끝이 줄어들고 다음 곡이 커집니다. 비트퍼펙트 출력을 켜면 크로스페이드와 갭리스는 꺼집니다.</string>
 </resources>

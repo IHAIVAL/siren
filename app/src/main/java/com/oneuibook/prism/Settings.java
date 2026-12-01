@@ -715,6 +715,20 @@ final class Settings {
                     if (tv instanceof TextView) ((TextView) tv).setText(now == null ? m.getString(R.string.eq_state_off) : now);
                 }), v);
             });
+            int xf = Math.max(0, Math.min(LocalMusic.XFADE_MAX_S, MainActivity.prefs(m).getInt(LocalMusic.PREF_XFADE, 0)));
+            java.util.function.IntFunction<String> xfLabel = s -> s <= 0 ? m.getString(R.string.eq_state_off) : m.getString(R.string.crossfade_s, s);
+            View xr = g.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.crossfade), xfLabel.apply(xf), false, null);
+            Widgets.GlassSlider xs = new Widgets.GlassSlider(m, xf / (float) LocalMusic.XFADE_MAX_S, LocalMusic.XFADE_MAX_S);
+            xs.change = v -> {
+                int sec = Math.round(v * LocalMusic.XFADE_MAX_S);
+                MainActivity.prefs(m).edit().putInt(LocalMusic.PREF_XFADE, sec).apply();
+                Object tv = xr.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(xfLabel.apply(sec));
+                LocalMusic.queueChanged();
+            };
+            g.card.addView(xs, Widgets.MW);
+            toggleRow(g, Icons.INFINITY, m.getString(R.string.gapless), LocalMusic.PREF_GAPLESS, true, LocalMusic::queueChanged);
+            toggleRow(g, Icons.VOLUME_LOW, m.getString(R.string.fade_pause), LocalMusic.PREF_FADE_PAUSE, false, null);
             toggleRow(g, Icons.HEADPHONES, m.getString(R.string.pause_on_unplug), PlaybackGuard.PREF_UNPLUG, true, null);
             toggleRow(g, Icons.PLAY, m.getString(R.string.resume_after_focus), PlaybackGuard.PREF_RESUME, true, null);
         }
@@ -746,6 +760,7 @@ final class Settings {
             listeningRows(m, li);
             content.addView(li, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.listening_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.crossfade_note)));
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);

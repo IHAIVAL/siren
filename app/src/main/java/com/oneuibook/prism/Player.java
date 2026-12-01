@@ -219,7 +219,7 @@ public final class Player {
         boolean wasPlaying = playing;
         playing = !playing;
         optimistic();
-        if (SpotifyWeb.active()) { SpotifyWeb.togglePlay(); return; }
+        if (SpotifyWeb.active()) { SpotifyWeb.togglePlay(wasPlaying); FadeTicker.ensure(); return; }
         command("PUT", wasPlaying ? "/me/player/pause" : "/me/player/play", null, null);
         followRemote(false);
     }
@@ -286,7 +286,7 @@ public final class Player {
         repeat = "off".equals(repeat) ? "context" : ("context".equals(repeat) ? "track" : "off");
         Spotify.prefs.edit().putString("repeat", repeat).apply();
         optimistic();
-        if (local()) return;
+        if (local()) { LocalMusic.queueChanged(); return; }
         command("PUT", "/me/player/repeat?state=" + repeat, null, null);
     }
 

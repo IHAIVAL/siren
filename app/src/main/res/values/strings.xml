@@ -564,4 +564,9 @@
     <string name="sleep_set">Music will stop in %1$d min</string>
     <string name="sleep_set_end">Music will stop after this song</string>
     <string name="sleep_cancelled">Sleep timer off</string>
+    <string name="crossfade">Crossfade</string>
+    <string name="crossfade_s">%1$d s</string>
+    <string name="gapless">Gapless playback</string>
+    <string name="fade_pause">Fade on pause and play</string>
+    <string name="crossfade_note">Crossfade: songs on this device overlap as they change. Spotify in Siren plays one song at a time, so the end fades out and the next song fades in. Crossfade and gapless are off while bit-perfect output is on.</string>
 </resources>
