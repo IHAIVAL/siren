@@ -4,3 +4,7 @@ side
 two_col
 tablet
 fold_full
+02_home_mini_player
+05_settings
+15_appearance
+69_g_dark_settings
