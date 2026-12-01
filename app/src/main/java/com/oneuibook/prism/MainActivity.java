@@ -134,6 +134,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         root.addView(splitter, new FrameLayout.LayoutParams(Ui.dp(24), ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        FrameStats.install(this);   // debug builds: Settings > About > Frame report
 
         // fold / unfold, rotation and split-screen resizing reach this window without a re-creation (configChanges in the
         // manifest): once it is laid out at its new size, the pages follow
@@ -166,6 +167,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // glass surfaces re-sample the backdrop every frame something changed underneath them
         root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override public boolean onPreDraw() {
+                long t0 = FrameStats.begin("predraw");
+                try { return preDraw(); } finally { FrameStats.end("predraw", t0); }
+            }
+
+            private boolean preDraw() {
                 updateScrollChrome(currentPage());
                 // heat fix: glass re-samples the page only on frames where the page actually changed
                 // (or while chrome is animating), instead of every frame anything on screen moves
@@ -610,6 +616,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
      * rebuilt for the new width at that row, the others when they are shown again. Search results stay as they are.
      */
     private void reflowPagesForInsets() {
+        long t0 = FrameStats.begin("reflow");
+        try { reflowPages(); } finally { FrameStats.end("reflow", t0); }
+    }
+
+    private void reflowPages() {
         for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
         if (searchPage != null && !searchPage.hasQuery()) searchPage.keepAnchor();
         Page front = tabs[tab].top();
@@ -949,6 +960,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
      */
     void holdReflow(long ms) {
         if ("robolectric".equals(android.os.Build.FINGERPRINT)) return;
+        if (FrameStats.enabled) FrameStats.mark("player-move");
         reflowHeld = true;
         root.removeCallbacks(reflowRelease);
         root.postDelayed(reflowRelease, ms);
@@ -1150,6 +1162,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     @Override protected void onDestroy() {
+        FrameStats.uninstall(this);
         if (Player.activity == this) Player.activity = null;
         if (isFinishing() && !Player.playing) NpuAudio.release();
         // closing the app (Recents swipe / back) while Spotify plays in-app: the player keeps running in this process

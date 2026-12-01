@@ -191,6 +191,7 @@
     <string name="upd_group">Updates</string>
     <string name="upd_check">Check for updates</string>
     <string name="upd_auto">Check for updates automatically</string>
+    <string name="frame_report">Frame report</string>
     <string name="upd_latest">You have the latest version</string>
     <string name="upd_available">New version %1$s</string>
     <string name="upd_now">Update</string>

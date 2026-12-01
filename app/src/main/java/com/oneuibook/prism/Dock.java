@@ -550,6 +550,11 @@ final class Dock extends FrameLayout {
 
     // ---- drawing ----
     @Override protected void dispatchDraw(Canvas canvas) {
+        long t0 = FrameStats.begin("dock");
+        try { drawDock(canvas); } finally { FrameStats.end("dock", t0); }
+    }
+
+    private void drawDock(Canvas canvas) {
         layoutGeometry();
         computeLens();
         float k = search;

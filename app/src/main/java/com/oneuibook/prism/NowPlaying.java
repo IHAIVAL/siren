@@ -1908,7 +1908,9 @@ final class NowPlaying extends FrameLayout {
         setMeasuredDimension(W, H);
         // the controls are laid out for the place the player is in: the side panel, or the whole window
         int fw = side ? Math.min(W, panelWidth(W)) : W;
+        long t0 = FrameStats.begin("np.measure");
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
+        FrameStats.end("np.measure", t0);
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
@@ -2929,6 +2931,11 @@ final class NowPlaying extends FrameLayout {
         }
 
         @Override protected void dispatchDraw(Canvas c) {
+            long t0 = FrameStats.begin("np.controls");
+            try { drawControls(c); } finally { FrameStats.end("np.controls", t0); }
+        }
+
+        private void drawControls(Canvas c) {
             // follow the container: uniform scale + translation (only visible when content alpha > 0), centred in the
             // place the player is heading to (side panel or whole window)
             float s = base.width() > 0 ? rect.width() / base.width() : 1f;
@@ -3722,6 +3729,11 @@ final class NowPlaying extends FrameLayout {
     private boolean bgRecorded;
 
     @Override public void draw(Canvas canvas) {
+        long t0 = FrameStats.begin("np");
+        try { drawRecorded(canvas); } finally { FrameStats.end("np", t0); }
+    }
+
+    private void drawRecorded(Canvas canvas) {
         if (!canvas.isHardwareAccelerated()) { super.draw(canvas); recorded = false; return; }
         node.setPosition(0, 0, getWidth(), getHeight());
         android.graphics.RecordingCanvas rc = node.beginRecording(getWidth(), getHeight());
@@ -3818,8 +3830,11 @@ final class NowPlaying extends FrameLayout {
             glass.blurDp = Ui.lerp(Ui.barBlur(), 16f, gk);
             glass.refractDp = Ui.lerp(17f, 10f, gk);
             glass.alpha = 1f;
+            long tg = FrameStats.begin("np.glass");
             glass.draw(c, this, main.backdrop);
+            FrameStats.end("np.glass", tg);
         }
+        long tb = FrameStats.begin("np.bg");
         if (bgMix > 0f && c.isHardwareAccelerated()) {
             bgNode.setPosition(0, 0, W, H);
             android.graphics.RecordingCanvas brc = bgNode.beginRecording(W, H);
@@ -3842,6 +3857,7 @@ final class NowPlaying extends FrameLayout {
             drawArt(c, artRadius);
             drawSheetWash(c, bgMix);
         }
+        FrameStats.end("np.bg", tb);
         c.restoreToCount(save);
         super.dispatchDraw(c);
         drawBarTextFading(c, p);
@@ -7832,6 +7848,11 @@ final class NowPlaying extends FrameLayout {
         }
 
         @Override protected void onDraw(Canvas c) {
+            long t0 = FrameStats.begin("lyrics");
+            try { drawLyrics(c); } finally { FrameStats.end("lyrics", t0); }
+        }
+
+        private void drawLyrics(Canvas c) {
             lastDrawnMs = SystemClock.uptimeMillis();
             if (res == null) {
                 tp.setShader(null);

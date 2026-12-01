@@ -277,6 +277,11 @@ final class GlassMenu extends FrameLayout {
     }
 
     @Override protected void dispatchDraw(Canvas c) {
+        long t0 = FrameStats.begin("menu");
+        try { drawMenu(c); } finally { FrameStats.end("menu", t0); }
+    }
+
+    private void drawMenu(Canvas c) {
         glass.shapes(cur, Math.min(blobRadius, Math.min(cur.width(), cur.height()) / 2f), null, 0, null, 0);
         // what the glass refracts: the player (when open over it) plus the button's own glyphs, which sink into
         // the drop and dissolve as it swells, and surface again as it shrinks back

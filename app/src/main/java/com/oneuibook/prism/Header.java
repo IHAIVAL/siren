@@ -147,6 +147,11 @@ final class Header extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
+        long t0 = FrameStats.begin("header");
+        try { drawHeader(c); } finally { FrameStats.end("header", t0); }
+    }
+
+    private void drawHeader(Canvas c) {
         layoutRects();
         if (pendingFrom != null) startPendingMorph();
         int w = getWidth(), h = getHeight();

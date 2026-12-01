@@ -37,11 +37,13 @@ final class Glass {
         @Override public void draw(Canvas canvas) {
             if (!canvas.isHardwareAccelerated()) { super.draw(canvas); recorded = false; return; }
             node.setPosition(0, 0, getWidth(), getHeight());
+            long t0 = FrameStats.begin("page");
             RecordingCanvas rc = node.beginRecording(getWidth(), getHeight());
             try {
                 super.draw(rc);
             } finally {
                 node.endRecording();
+                FrameStats.end("page", t0);
             }
             recorded = true;
             canvas.drawRenderNode(node);

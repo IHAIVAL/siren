@@ -1428,6 +1428,16 @@ final class Settings {
             holder[0] = checkRow;
             toggleRow(u, Icons.CLOCK, m.getString(R.string.upd_auto), Updater.PREF_AUTO, true, null);
             content.addView(u, Widgets.MW);
+            if (FrameStats.enabled) {
+                // debug builds: share where frames dropped since the last report (then a new recording starts)
+                Widgets.Group d = new Widgets.Group(m, null);
+                d.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.frame_report), FrameStats.summaryLine(), true, v -> {
+                    android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, FrameStats.report(true));
+                    m.startActivity(android.content.Intent.createChooser(send, m.getString(R.string.frame_report)));
+                });
+                content.addView(d, Widgets.MW);
+            }
             TextView t = (TextView) Widgets.caption(m, m.getString(R.string.about_note));
             content.addView(t);
             content.addView(Widgets.caption(m, m.getString(R.string.about_based_on)));

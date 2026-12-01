@@ -191,6 +191,7 @@
     <string name="upd_group">업데이트</string>
     <string name="upd_check">업데이트 확인</string>
     <string name="upd_auto">자동으로 업데이트 확인</string>
+    <string name="frame_report">프레임 기록</string>
     <string name="upd_latest">최신 버전이에요</string>
     <string name="upd_available">새 버전 %1$s</string>
     <string name="upd_now">업데이트</string>

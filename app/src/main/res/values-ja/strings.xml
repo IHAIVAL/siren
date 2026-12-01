@@ -191,6 +191,7 @@
     <string name="upd_group">アップデート</string>
     <string name="upd_check">アップデートを確認</string>
     <string name="upd_auto">アップデートを自動で確認</string>
+    <string name="frame_report">フレーム記録</string>
     <string name="upd_latest">最新バージョンです</string>
     <string name="upd_available">新しいバージョン %1$s</string>
     <string name="upd_now">アップデート</string>
