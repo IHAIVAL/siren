@@ -2612,6 +2612,46 @@ public class ScreenChangeTest {
         return null;
     }
 
+    /**
+     * One UI tabs (user 2026-12-01, "하단 바 애니메이션 좀 맞춰봐"): a tap moves the selection to the tab at once (no
+     * slide across the bar) and it fades in; a finger sliding off the tab chooses nothing.
+     */
+    @Test public void dockTabsSwitchAtOnceLikeOneUi() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            drawFrame(a);
+            java.lang.reflect.Method center = Dock.class.getDeclaredMethod("slotCenter", int.class);
+            center.setAccessible(true);
+            Field lensF = Dock.class.getDeclaredField("lensX");
+            lensF.setAccessible(true);
+            Ui.Spring lens = (Ui.Spring) lensF.get(a.dock);
+            Field selF = Dock.class.getDeclaredField("selA");
+            selF.setAccessible(true);
+            float exploreX = (float) center.invoke(a.dock, 1);
+            float cy = a.dock.pill.centerY();
+            long t = android.os.SystemClock.uptimeMillis();
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, exploreX, cy, 0));
+            assertEquals("nothing moves while the finger is down", 0, a.dock.selected);
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, exploreX, cy, 0));
+            assertEquals("Explore chosen", 1, a.dock.selected);
+            assertEquals("the selection is on Explore at once", exploreX, lens.value, 0.5f);
+            assertTrue("and fades in", selF.getFloat(a.dock) < 1f);
+            idle(500);
+            assertEquals("faded in", 1f, selF.getFloat(a.dock), 0.001f);
+            // a finger that slides off its tab lets go without choosing
+            float libX = (float) center.invoke(a.dock, 2);
+            t = android.os.SystemClock.uptimeMillis();
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, libX, cy, 0));
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_MOVE, exploreX, cy, 0));
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, exploreX, cy, 0));
+            idle(300);
+            assertEquals("still Explore", 1, a.dock.selected);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     private static Settings.ProviderOrder findOrder(View v) {
         if (v instanceof Settings.ProviderOrder) return (Settings.ProviderOrder) v;
         if (v instanceof ViewGroup) {

@@ -110,6 +110,14 @@ final class Dock extends FrameLayout {
     private final Ui.Spring barPress = new Ui.Spring(520f, 0.85f, 0.002f);
     private VelocityTracker vt;
     private float lensVel;
+    /**
+     * One UI tabs (user 2026-12-01, "하단 바 애니메이션 좀 맞춰봐"): a tap changes the tab at once, as SESL's bottom
+     * navigation does (its transition runs for 0 ms); the selection only fades in briefly ({@link #selA}). While the
+     * finger is down the tapped tab shows a soft press highlight ({@link #pressSlot}, SESL's recoil). No sliding lens.
+     */
+    private float selA = 1f;
+    private android.animation.ValueAnimator selAnim;
+    private int pressSlot = -1;
 
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint title = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -198,11 +206,19 @@ final class Dock extends FrameLayout {
     void setListener(Listener l) { listener = l; }
 
     void select(int i, boolean animate) {
+        boolean changed = i != selected;
         selected = i;
         layoutGeometry();
-        float cx = slotCenter(i);
-        if (animate) lensX.to(cx); else lensX.snap(cx);
+        lensX.snap(slotCenter(i));
+        if (animate && changed) fadeSelection();
         invalidate();
+    }
+
+    /** The selection appears on its new tab (One UI: no slide; a short fade so the change is seen). */
+    private void fadeSelection() {
+        if (selAnim != null) selAnim.cancel();
+        selA = 0f;
+        selAnim = Ui.animate(0f, 1f, 180, Ui.STANDARD, a -> { selA = (float) a.getAnimatedValue(); invalidate(); });
     }
 
     void setImeOffset(int px) {
@@ -214,7 +230,7 @@ final class Dock extends FrameLayout {
     // ---- state animations ----
     /** True while the dock's own animations run (redraw needed even when the page is idle). */
     boolean animating() {
-        return (morphAnim != null && morphAnim.isRunning()) || lensX.running || lift.running || miniPress.running || searchPress.running || barPress.running
+        return (morphAnim != null && morphAnim.isRunning()) || (selAnim != null && selAnim.isRunning()) || lensX.running || lift.running || miniPress.running || searchPress.running || barPress.running
                 || (searchAnim != null && searchAnim.isRunning())
                 || (miniShowAnim != null && miniShowAnim.isRunning()) || (playerAnim != null && playerAnim.isRunning()) || artPop < 1f;
     }
@@ -591,8 +607,18 @@ final class Dock extends FrameLayout {
         barGlass.draw(c, this, backdrop);
 
         // resting selection capsule
-        float restA = 1f - k;
+        float restA = (1f - k) * selA;
         if (slotOfTab(selected) < 0 && lift.value < 0.01f) restA = 0f;
+        // One UI's press highlight on the tab under the finger (SESL recoil): a soft grey of the selection's shape
+        float pa = barPress.value * (1f - k);
+        if (pa > 0.01f && pressSlot >= 0 && slotOfTab(pressSlot) >= 0) {
+            float pcx = slotCenter(pressSlot), pw = slotW(), ph = pill.height() - Ui.dpf(10);
+            tmp.set(pcx - pw / 2f, pill.centerY() - ph / 2f, pcx + pw / 2f, pill.centerY() + ph / 2f);
+            clampInside(tmp, pill, Ui.dpf(5));
+            fill.setColor(Ui.alpha(Ui.dark ? 0xFFFFFFFF : 0xFF000000, (Ui.dark ? 0.10f : 0.07f) * pa));
+            float pr = Math.min(tmp.height() / 2f, Ui.dpf(CARD_R_DP - 6f));
+            c.drawRoundRect(tmp, pr, pr, fill);
+        }
         if (restA > 0.01f) {
             // G style: One UI 8.5/9.x crisp pill capsule (soft accent tint); A style: light-grey capsule
             int capCol = Ui.alpha(Ui.ACCENT, Ui.dark ? 0.24f : 0.14f);
@@ -606,7 +632,7 @@ final class Dock extends FrameLayout {
         if (1f - k > 0.01f) {
             c.save();
             c.clipRect(lens);
-            drawTabs(c, k, Ui.ACCENT, true);
+            drawTabs(c, k, Ui.alpha(Ui.ACCENT, selA), true);
             c.restore();
         }
 
@@ -813,8 +839,7 @@ final class Dock extends FrameLayout {
                 vt = VelocityTracker.obtain();
                 vt.addMovement(e);
                 if (touch == T_TAB) {
-                    lift.to(1f);
-                    lensX.to(clampLens(x));
+                    pressSlot = slotAt(x);   // (a tab: the press highlight sits on it)
                 } else if (touch == T_MINI) {
                     miniPress.to(1f);
                 } else if (touch == T_SEARCH) {
@@ -826,9 +851,11 @@ final class Dock extends FrameLayout {
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
                 if (touch == T_TAB) {
-                    dragging |= Math.abs(x - downX) > Ui.dpf(6);
-                    lensX.to(clampLens(x));
-                    if (vt != null) { vt.computeCurrentVelocity(1000); lensVel = vt.getXVelocity(); }
+                    // (One UI: the finger leaving the tab it went down on lets the press go; nothing slides)
+                    if (pressSlot >= 0 && slotAt(x) != pressSlot || Math.abs(y - downY) > Ui.dpf(40)) {
+                        dragging = true;
+                        barPress.to(0f);
+                    }
                     invalidate();
                 } else if (touch == T_MINI && downY - y > Ui.dpf(24)) {
                     miniPress.to(0f);
@@ -847,17 +874,13 @@ final class Dock extends FrameLayout {
                 lensVel = 0;
                 barPress.to(0f);
                 if (t == T_TAB) {
-                    int target = up ? slotAt(dragging ? lensX.value : x) : selected;
+                    int target = up && !dragging ? slotAt(x) : selected;
                     if (!tablet && target == 4) {
-                        lensX.to(slotCenter(selected));
-                        postDelayed(() -> lift.to(0f), 120);
                         if (up && listener != null) listener.onSearch();
-                    } else {
+                    } else if (up && !dragging) {
                         boolean re = target == selected;
-                        selected = target;
-                        lensX.to(slotCenter(target));
-                        postDelayed(() -> lift.to(0f), dragging ? 60 : 200);
-                        if (up && listener != null) listener.onTab(target, re);
+                        if (!re) { selected = target; lensX.snap(slotCenter(target)); fadeSelection(); }
+                        if (listener != null) listener.onTab(target, re);
                     }
                 } else if (t == T_MINI) {
                     miniPress.to(0f);
