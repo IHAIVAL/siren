@@ -7197,7 +7197,18 @@ final class NowPlaying extends FrameLayout {
         }
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
+        // (F1, user 2026-12-01: share the song's link)
+        if (LyricsCard.webUrl(t.uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, t.uri, t.name, t.artist)));
+        // (F1: a card of a few lyric lines, from the line the user picks)
+        if (lyrics.res != null && lyrics.res.lines != null && !lyrics.res.lines.isEmpty()) {
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_share), Icons.LYRICS, false, () -> shareLyricsMenu(v, t)));
+        }
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));
+        e.add(new GlassMenu.Entry(c.getString(R.string.queue_save), Icons.PLAYLIST_GO, false, main::saveQueueDialog));
+        // (F1, user 2026-12-01: sleep timer; its time left beside the title while it runs)
+        String sleep = SleepTimer.status(c);
+        e.add(new GlassMenu.Entry(sleep == null ? c.getString(R.string.sleep_timer) : c.getString(R.string.sleep_timer) + " · " + sleep,
+                Icons.CLOCK, SleepTimer.active(), () -> GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.sleep_timer), GlassMenu.sleepEntries(c, null), v)));
         // (U1 3.4: not for a song found to have no lyrics)
         if (!lyricsMissing()) e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
         if (panel == 1 && t.id != null) {
@@ -7228,6 +7239,11 @@ final class NowPlaying extends FrameLayout {
                 }
             }
         }
+        // (L1-H; user 2026-12-01, "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘"): pick or link this song's lyrics by hand,
+        // with or without lyrics found, Spotify songs and files on the phone alike
+        if (t.id != null && Settings.pref(c, "lyrics", true)) {
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
+        }
         // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, the translation and the pronunciation came
         // from, and what Namuwiki answered for this song
         if (panel == 1 && t.id != null && lyrics.res != null) {
@@ -7235,6 +7251,26 @@ final class NowPlaying extends FrameLayout {
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
+    }
+
+    /** Lyrics card: the lines around the sung one; the picked line and the few after it go on the card. */
+    private void shareLyricsMenu(View v, Player.Track t) {
+        Context c = getContext();
+        Lyrics.Result r = lyrics.res;
+        if (r == null || r.lines == null || r.lines.isEmpty()) return;
+        List<String> texts = new ArrayList<>();
+        for (Lyrics.Line l : r.lines) texts.add(l.text == null ? "" : l.text);
+        int at = r.synced ? Math.max(0, Lyrics.lineAt(r, Player.position())) : 0;
+        List<GlassMenu.Entry> e = new ArrayList<>();
+        for (int i = Math.max(0, at - 2); i < texts.size() && e.size() < 10; i++) {
+            String s = texts.get(i).trim();
+            if (s.isEmpty()) continue;
+            final int from = i;
+            e.add(new GlassMenu.Entry(s.length() > 48 ? s.substring(0, 47) + "…" : s, Icons.LYRICS, i == at,
+                    () -> LyricsCard.share(main, t.name, t.artist, Img.cached(t.art), LyricsCard.pick(texts, from))));
+        }
+        if (e.isEmpty()) return;
+        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
     }
 
     private void lyricsInfo(View v, Player.Track t) {
@@ -7245,12 +7281,14 @@ final class NowPlaying extends FrameLayout {
         lines.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
         String ts = Lyrics.translationSource(r);
         lines.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
+        String linked = LyricsPick.describe(c, t);
+        if (linked != null) lines.add(c.getString(R.string.lyrics_info_pinned, linked));
         String d = Lyrics.namuDiag(t.id);
         if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         else {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
-            for (int i = 1; i < dl.length && i < 6; i++) lines.add("  " + dl[i]);
+            for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
         }
         // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
         String gd = LyricsGenius.diag(t.id);
@@ -9276,6 +9314,17 @@ final class NowPlaying extends FrameLayout {
     /** The lyrics page's scroll spring (critically damped): about 0.75 s from line to line. */
     static final float LYRIC_SCROLL_STIFFNESS = 55f;
 
+    /** F1: the "Lyrics size" setting (Settings > Lyrics), 0.8–1.5 of the usual size. */
+    static final String PREF_LYRICS_SCALE = "lyrics_scale";
+    static final float LYRICS_SCALE_MIN = 0.8f, LYRICS_SCALE_MAX = 1.5f;
+
+    static float lyricsScale(Context c) {
+        return Ui.clamp(MainActivity.prefs(c).getFloat(PREF_LYRICS_SCALE, 1f), LYRICS_SCALE_MIN, LYRICS_SCALE_MAX);
+    }
+
+    /** Settings: the lyric size changed. */
+    void lyricsSizeChanged() { if (lyrics != null) lyrics.rescale(); }
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -9404,9 +9453,11 @@ final class NowPlaying extends FrameLayout {
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
+            lastPaneW = paneWpx;
             // (user 2026-12-01, round 2: more of the lyrics in view and each line across the pane's whole width:
             // a size that puts about 22 Latin letters on a line, never bigger than the phone's 26sp)
-            float sp = b ? Ui.clamp(paneWpx / Ui.density / 22f, 22f, 26f) : 26f;
+            // (F1: times the "Lyrics size" setting)
+            float sp = (b ? Ui.clamp(paneWpx / Ui.density / 22f, 22f, 26f) : 26f) * lyricsScale(getContext());
             if (b == big && sp == baseSp) return;
             big = b;
             baseSp = sp;
@@ -9423,18 +9474,24 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
+        private float lastPaneW;
+
+        /** The "Lyrics size" setting changed: lay the lines out again at the new size. */
+        void rescale() { setBig(big, lastPaneW); }
+
         LyricsView(Context c) {
             super(c);
+            baseSp = 26f * lyricsScale(c);
             tp.setTypeface(Ui.heavy);
-            tp.setTextSize(Ui.sp(26));
+            tp.setTextSize(Ui.sp(baseSp));
             tp.setColor(0xFFFFFFFF);
             transTp.setTypeface(Ui.medium);
             // (user 2026-12-01, "번역 글씨 좀 키워줘 안보임": the translation and the pronunciation at 70% of the line's size,
             // not a fixed 14.5sp, and brighter, see subColor)
-            transTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
+            transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             transTp.setColor(0xB3FFFFFF);
             pronTp.setTypeface(Ui.medium);
-            pronTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
+            pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;

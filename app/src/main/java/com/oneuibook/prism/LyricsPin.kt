@@ -27,6 +27,20 @@ object LyricsPin {
         val none: Boolean get() = provider == NONE || result == null
     }
 
+    /**
+     * The key a song's picked lyrics are kept under: its id, or for a file on the phone (user 2026-12-01: "로컬파일들도 이
+     * 방식 하자") its artist, title and length in seconds, because the media library's id changes when it is scanned again.
+     */
+    @JvmStatic
+    fun keyOf(t: Player.Track?): String? {
+        val id = t?.id ?: return null
+        if (!id.startsWith("local:")) return id
+        val a = (t.artist ?: "").trim().lowercase()
+        val n = (t.name ?: "").trim().lowercase()
+        if (n.isEmpty()) return id
+        return "localfile:" + a + "\u0001" + n + "\u0001" + (t.duration / 1000)
+    }
+
     private fun dir(c: Context?): File? {
         val ctx = c ?: Img.appContext ?: return null
         return File(ctx.filesDir, DIR)

@@ -45,6 +45,18 @@ final class SpotifyWeb {
     static boolean active() { return web != null && ready() && deviceId.equals(Player.deviceId); }
 
     static void togglePlay() { if (web != null) web.evaluateJavascript("window.prismPlayer && window.prismPlayer.togglePlay()", null); }
+
+    /**
+     * Play / pause from Siren: with "Fade on pause and play" on (F1) it fades out before pausing and in after playing,
+     * otherwise the SDK's own toggle.
+     */
+    static void togglePlay(boolean wasPlaying) {
+        if (web == null) return;
+        if (!LocalMusic.fadePause(web.getContext())) { togglePlay(); return; }
+        endFadeId = null;
+        fadeInPending = false;
+        web.evaluateJavascript("window.prismSoft && window.prismSoft(" + wasPlaying + ", " + LocalMusic.PAUSE_FADE_MS + ")", null);
+    }
     static void nextTrack() { if (web != null) web.evaluateJavascript("window.prismPlayer && window.prismPlayer.nextTrack()", null); }
     static void prevTrack() { if (web != null) web.evaluateJavascript("window.prismPlayer && window.prismPlayer.previousTrack()", null); }
     static void seekTo(long ms) { if (web != null) web.evaluateJavascript("window.prismPlayer && window.prismPlayer.seek(" + Math.max(0, ms) + ")", null); }
@@ -127,10 +139,16 @@ final class SpotifyWeb {
             + "};\n"
             // short volume ramps: cutting a waveform mid-cycle (old song) or starting one at full level (new song)
             // is what produces the click when switching songs
-            + "window.prismVol = 1;\n"
+            // prismMul: Siren's own level on top of the fades (the sleep timer's fade-out, F1); 1 = untouched
+            + "window.prismVol = 1; window.prismMul = 1;\n"
+            + "window.prismApply = function() {\n"
+            + "  var p = window.prismPlayer; if (!p) return;\n"
+            + "  try { p.setVolume(Math.max(0.0001, window.prismVol * window.prismMul)); } catch (e) {}\n"
+            + "};\n"
+            + "window.prismSetMul = function(m) { window.prismMul = m; window.prismApply(); };\n"
             + "window.prismRestoreVol = function() {\n"
             + "  window.prismFadeId = (window.prismFadeId || 0) + 1;\n"
-            + "  if (window.prismVol < 0.99 && window.prismPlayer) { window.prismVol = 1; try { window.prismPlayer.setVolume(1.0); } catch (e) {} }\n"
+            + "  if (window.prismVol < 0.99 && window.prismPlayer) { window.prismVol = 1; window.prismApply(); }\n"
             + "};\n"
             + "window.prismFade = function(to, ms, tag) {\n"
             + "  var p = window.prismPlayer; if (!p) { Prism.faded(__N, tag); return; }\n"
@@ -140,9 +158,19 @@ final class SpotifyWeb {
             + "    var k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k), v = from + (to - from) * e;\n"
             + "    window.prismVol = v;\n"
             // fire-and-forget: waiting on each setVolume promise stretched a 120ms ramp to several hundred ms
-            + "    try { p.setVolume(Math.max(0.0001, v)); } catch (e) {}\n"
-            + "    if (k < 1) setTimeout(step, 16); else Prism.faded(__N, tag);\n"
+            + "    try { p.setVolume(Math.max(0.0001, v * window.prismMul)); } catch (e) {}\n"
+            + "    if (k < 1) { setTimeout(step, 16); return; }\n"
+            // a soft pause: paused once silent, then the level back up for whatever plays next
+            + "    if (tag === 'pause') { Promise.resolve(p.pause()).then(function() { if (id === window.prismFadeId) { window.prismVol = 1; window.prismApply(); } }); }\n"
+            + "    Prism.faded(__N, tag);\n"
             + "  })();\n"
+            + "};\n"
+            // F1: soft pause / resume (wasPlaying: fade out, then pause; else start silent, resume, fade in)
+            + "window.prismSoft = function(wasPlaying, ms) {\n"
+            + "  var p = window.prismPlayer; if (!p) return;\n"
+            + "  if (wasPlaying) { window.prismFade(0, ms, 'pause'); return; }\n"
+            + "  window.prismFadeId = (window.prismFadeId || 0) + 1; window.prismVol = 0; window.prismApply();\n"
+            + "  Promise.resolve(p.resume()).then(function() { window.prismFade(1, ms, 'in'); });\n"
             + "};\n"
             + "})();\n"
             + "</script><script src='" + SDK_URL + "'></script></head><body></body></html>";
@@ -345,9 +373,11 @@ final class SpotifyWeb {
         if (web == null || !ready() || !wasPlaying || !deviceId.equals(Player.deviceId)) {
             if (web != null && ready()) web.evaluateJavascript("window.prismRestoreVol && window.prismRestoreVol()", null);
             fadeInPending = false;
+            endFadeId = null;
             send.run();
             return;
         }
+        endFadeId = null;
         final int seq = ++fadeSeq;
         fadeFromId = lastStateId;
         fadeInPending = true;
@@ -370,6 +400,54 @@ final class SpotifyWeb {
                 }
             });
         } catch (Exception ignored) {}
+    }
+
+    /** Siren's own level for the in-app player, over its song-switch fades (0..1; the sleep timer's fade-out). */
+    static void setLevel(float k) {
+        if (web == null) return;
+        float v = Math.max(0f, Math.min(1f, k));
+        web.evaluateJavascript("window.prismSetMul && window.prismSetMul(" + v + ")", null);
+    }
+
+    // ---- F1: crossfade on the in-app player. The SDK plays one song at a time, so the songs don't overlap: the
+    // last seconds fade out and the next song fades in.
+    /** The song fading out at its end (null: none). */
+    private static String endFadeId;
+
+    /** A few times a second while the in-app player plays (FadeTicker): starts the end fade near the song's end. */
+    static void endFadeTick() {
+        if (web == null || !active() || !Player.playing || Player.track == null || Player.track.id == null) return;
+        int xf = LocalMusic.crossfadeMs(web.getContext());
+        long dur = Player.track.duration;
+        if (xf <= 0 || dur <= 0) return;
+        long len = Math.min(xf, dur / 3);
+        long left = dur - Player.position();
+        if (endFadeId != null) {
+            // seeked back out of the fade: the level back up
+            if (endFadeId.equals(Player.track.id) && left > len + 1500) {
+                endFadeId = null;
+                web.evaluateJavascript("window.prismFade && window.prismFade(1, 300, 'in')", null);
+            }
+            return;
+        }
+        if (len < 1000 || left > len || left < 300) return;
+        endFadeId = Player.track.id;
+        web.evaluateJavascript("window.prismFade && window.prismFade(0, " + Math.max(200, left - 250) + ", 'end')", null);
+    }
+
+    /** The in-app player moved on after an end fade (another song, or the same one from the top): fade in. */
+    private static void endFadeIn(String sid, boolean paused, long pos) {
+        if (endFadeId == null || web == null) return;
+        if (paused) {
+            // stopped at the end (nothing after it): the level back up for the next play, silently
+            endFadeId = null;
+            web.evaluateJavascript("window.prismRestoreVol && window.prismRestoreVol()", null);
+            return;
+        }
+        if (sid.equals(endFadeId) && pos >= 2000) return;
+        endFadeId = null;
+        int xf = LocalMusic.crossfadeMs(web.getContext());
+        web.evaluateJavascript("window.prismFade && window.prismFade(1, " + Math.max(300, Math.min(4000, xf / 2)) + ", 'in')", null);
     }
 
     static void restoreVolume() {
@@ -460,6 +538,7 @@ final class SpotifyWeb {
                     String sid = o.optString("id");
                     boolean newSong = !sid.isEmpty() && !sid.equals(fadeFromId);
                     lastStateId = sid;
+                    endFadeIn(sid, o.optBoolean("paused"), o.optLong("position"));
                     // the new song is running (a different track, or the same one restarted): bring the level back
                     if (fadeInPending && !o.optBoolean("paused") && (newSong || o.optLong("position") < 2000))
                         Spotify.MAIN.postDelayed(SpotifyWeb::fadeIn, 40);
@@ -526,6 +605,10 @@ final class SpotifyWeb {
                         boolean changed = trackChanged || durationFilled || wasPlaying != Player.playing || wasShuffle != Player.shuffle
                                 || !java.util.Objects.equals(wasContext, Player.contextUri) || !wasHasDevice
                                 || Math.abs(Player.position() - expected) > 1500L;
+                        // (F1: the in-app player holds the audio focus like the on-device one, so a call pauses it and
+                        // a short prompt ducks it, see PlaybackGuard)
+                        if (Player.playing && !wasPlaying && web != null) PlaybackGuard.requestFocus(web.getContext());
+                        if (Player.playing) FadeTicker.ensure();
                         if (changed) Player.notifyAll0();
                         UnifiedPlaylist.onSpotifyWebState(sid, o.optBoolean("paused"), o.optLong("position"), o.optLong("duration"));
                         if (changed && ctx != null && (Player.playing || wasPlaying)) {

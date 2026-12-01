@@ -39,7 +39,7 @@ final class Spotify {
     static final String SCOPES = "user-read-private user-read-email user-read-playback-state user-modify-playback-state "
             + "user-read-currently-playing user-read-recently-played user-top-read user-library-read user-library-modify "
             + "playlist-read-private playlist-read-collaborative playlist-modify-public playlist-modify-private "
-            + "ugc-image-upload user-follow-read user-follow-modify streaming";
+            + "ugc-image-upload user-follow-read user-follow-modify streaming user-read-playback-position";
     static final String API = "https://api.spotify.com/v1";
 
     static final ExecutorService IO = Executors.newFixedThreadPool(10);

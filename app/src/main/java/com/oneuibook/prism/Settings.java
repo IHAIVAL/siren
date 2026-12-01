@@ -670,6 +670,55 @@ final class Settings {
             }
         }
 
+        /** Settings > Playback > Listening: what happens around the songs (F1). */
+        private static void listeningRows(MainActivity m, Widgets.Group g) {
+            String st = SleepTimer.status(m);
+            View[] sleepRow = new View[1];
+            sleepRow[0] = g.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.sleep_timer), st == null ? m.getString(R.string.eq_state_off) : st, true, v -> {
+                float[] o = Glass.abs(v);
+                android.graphics.RectF a = new android.graphics.RectF(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+                GlassMenu.sheet(m, a, m.getString(R.string.sleep_timer), GlassMenu.sleepEntries(m, () -> {
+                    Object tv = sleepRow[0].getTag();
+                    String now = SleepTimer.status(m);
+                    if (tv instanceof TextView) ((TextView) tv).setText(now == null ? m.getString(R.string.eq_state_off) : now);
+                }), v);
+            });
+            int xf = Math.max(0, Math.min(LocalMusic.XFADE_MAX_S, MainActivity.prefs(m).getInt(LocalMusic.PREF_XFADE, 0)));
+            java.util.function.IntFunction<String> xfLabel = s -> s <= 0 ? m.getString(R.string.eq_state_off) : m.getString(R.string.crossfade_s, s);
+            View xr = g.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.crossfade), xfLabel.apply(xf), false, null);
+            Widgets.GlassSlider xs = new Widgets.GlassSlider(m, xf / (float) LocalMusic.XFADE_MAX_S, LocalMusic.XFADE_MAX_S);
+            xs.change = v -> {
+                int sec = Math.round(v * LocalMusic.XFADE_MAX_S);
+                MainActivity.prefs(m).edit().putInt(LocalMusic.PREF_XFADE, sec).apply();
+                Object tv = xr.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(xfLabel.apply(sec));
+                LocalMusic.queueChanged();
+            };
+            g.card.addView(xs, Widgets.MW);
+            toggleRow(g, Icons.INFINITY, m.getString(R.string.gapless), LocalMusic.PREF_GAPLESS, true, LocalMusic::queueChanged);
+            toggleRow(g, Icons.VOLUME_LOW, m.getString(R.string.fade_pause), LocalMusic.PREF_FADE_PAUSE, false, null);
+            // ReplayGain: the same switch as in Bit-Perfect Assist's DSP page, with per song / per album under it
+            List<View> rgRows = new ArrayList<>();
+            toggleRow(g, Icons.SLIDERS, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false, () -> {
+                LocalMusic.applyChannelBalance();
+                if (BitPerfect.replayGain(m) && Player.track != null) ReplayGain.load(m, Player.track.uri, LocalMusic::applyChannelBalance);
+                enableRows(rgRows, BitPerfect.replayGain(m));
+            });
+            int rgSel = ReplayGain.MODE_ALBUM.equals(ReplayGain.mode(m)) ? 1 : 0;
+            Widgets.Segmented rgSeg = new Widgets.Segmented(m, new String[]{m.getString(R.string.rg_mode_track), m.getString(R.string.rg_mode_album)}, rgSel, i -> {
+                MainActivity.prefs(m).edit().putString(ReplayGain.PREF_MODE, i == 1 ? ReplayGain.MODE_ALBUM : ReplayGain.MODE_TRACK).apply();
+                LocalMusic.applyChannelBalance();
+            });
+            LinearLayout rgBox = new LinearLayout(m);
+            rgBox.setPadding(Ui.dp(20), Ui.dp(2), Ui.dp(20), Ui.dp(12));
+            rgBox.addView(rgSeg, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            g.card.addView(rgBox, Widgets.MW);
+            rgRows.add(rgBox);
+            enableRows(rgRows, BitPerfect.replayGain(m));
+            toggleRow(g, Icons.HEADPHONES, m.getString(R.string.pause_on_unplug), PlaybackGuard.PREF_UNPLUG, true, null);
+            toggleRow(g, Icons.PLAY, m.getString(R.string.resume_after_focus), PlaybackGuard.PREF_RESUME, true, null);
+        }
+
         @Override void build() {
             MainActivity m = main;
             Widgets.Group g = new Widgets.Group(m, m.getString(R.string.devices));
@@ -692,6 +741,18 @@ final class Settings {
             Widgets.Group a = new Widgets.Group(m, null);
             a.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.open_spotify_app), null, true, v -> Player.openInSpotify("spotify:"));
             content.addView(a, Widgets.MW);
+            // (F1, user 2026-12-01: the listening settings a music app has)
+            Widgets.Group li = new Widgets.Group(m, m.getString(R.string.grp_listening));
+            listeningRows(m, li);
+            content.addView(li, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.listening_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.crossfade_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.rg_note)));
+            Widgets.Group sc = new Widgets.Group(m, null);
+            String who = Scrobbler.lastfmOn(m) ? "Last.fm" : null;
+            if (Scrobbler.listenBrainzOn(m)) who = who == null ? "ListenBrainz" : who + ", ListenBrainz";
+            sc.row(Icons.RECAP, Ui.ACCENT, m.getString(R.string.scrobble), who == null ? m.getString(R.string.eq_state_off) : who, true, v -> m.push(new ScrobblePage(m)));
+            content.addView(sc, Widgets.MW);
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
@@ -979,6 +1040,19 @@ final class Settings {
             toggleRow(g, Icons.GLOBE, m.getString(R.string.lyrics_ko_trans), Lyrics.PREF_KO_TRANS, true, () -> Lyrics.clearCache(m));
             // L1 (user 2026-12-01): the Hangul pronunciation line under Japanese lyrics (Korean app only)
             if (LyricsPron.wanted(m)) toggleRow(g, Icons.LYRICS, m.getString(R.string.lyrics_pron), LyricsPron.PREF, true, Lyrics::settingsChanged);
+            // (F1, user 2026-12-01: the lyric lines' size, 80–150% in 5% steps)
+            float sc = NowPlaying.lyricsScale(m);
+            float span = NowPlaying.LYRICS_SCALE_MAX - NowPlaying.LYRICS_SCALE_MIN;
+            View sr = g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_size), Math.round(sc * 100) + "%", false, null);
+            Widgets.GlassSlider ss = new Widgets.GlassSlider(m, (sc - NowPlaying.LYRICS_SCALE_MIN) / span, Math.round(span / 0.05f));
+            ss.change = v -> {
+                float x = Math.round((NowPlaying.LYRICS_SCALE_MIN + v * span) * 20f) / 20f;
+                MainActivity.prefs(m).edit().putFloat(NowPlaying.PREF_LYRICS_SCALE, x).apply();
+                Object tv = sr.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(Math.round(x * 100) + "%");
+                if (m.np != null) m.np.lyricsSizeChanged();
+            };
+            g.card.addView(ss, Widgets.MW);
             content.addView(g, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_ko_trans_note)));
             if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
@@ -1111,6 +1185,93 @@ final class Settings {
         }
     }
 
+    // ------------------------------------------------------------------ scrobbling (F1)
+    static final class ScrobblePage extends Sub {
+        ScrobblePage(MainActivity m) { super(m, R.string.scrobble); }
+
+        @Override void build() {
+            MainActivity m = main;
+            android.content.SharedPreferences p = MainActivity.prefs(m);
+            Widgets.Group lf = new Widgets.Group(m, "Last.fm");
+            if (Scrobbler.lastfmOn(m)) {
+                lf.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LF_USER, "")), null, false, null);
+                lf.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectLastfm(m); rebuild(); });
+            } else lf.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lastfm_connect), null, true, v -> lastfmDialog());
+            content.addView(lf, Widgets.MW);
+            Widgets.Group lb = new Widgets.Group(m, "ListenBrainz");
+            if (Scrobbler.listenBrainzOn(m)) {
+                lb.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LB_USER, "")), null, false, null);
+                lb.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectListenBrainz(m); rebuild(); });
+            } else lb.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lb_connect), null, true, v -> listenBrainzDialog());
+            content.addView(lb, Widgets.MW);
+            Widgets.Group o = new Widgets.Group(m, null);
+            toggleRow(o, Icons.SPOTIFY, m.getString(R.string.scrobble_spotify), Scrobbler.P_SPOTIFY, false, null);
+            int n = Scrobbler.pendingCount(m);
+            if (n > 0) o.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.scrobble_pending, n), null, false, v -> Scrobbler.flush(m));
+            content.addView(o, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.scrobble_note)));
+        }
+
+        private EditText field(LinearLayout form, int hint, boolean secret) {
+            EditText e = new EditText(main);
+            e.setSingleLine(true);
+            e.setHint(hint);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+            form.addView(e, Widgets.MW);
+            return e;
+        }
+
+        private LinearLayout form() {
+            LinearLayout f = new LinearLayout(main);
+            f.setOrientation(LinearLayout.VERTICAL);
+            f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
+            return f;
+        }
+
+        private void lastfmDialog() {
+            MainActivity m = main;
+            LinearLayout f = form();
+            EditText key = field(f, R.string.api_key, true), secret = field(f, R.string.api_secret, true);
+            EditText user = field(f, R.string.username, false), pass = field(f, R.string.password, true);
+            new AlertDialog.Builder(m)
+                    .setTitle(R.string.lastfm_connect)
+                    .setMessage(R.string.lastfm_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.connect, (d, w) -> {
+                        String k = key.getText().toString().trim(), s = secret.getText().toString().trim();
+                        String u = user.getText().toString().trim(), pw = pass.getText().toString();
+                        if (k.isEmpty() || s.isEmpty() || u.isEmpty() || pw.isEmpty()) return;
+                        Scrobbler.connectLastfm(m, k, s, u, pw, err -> {
+                            if (err != null) android.widget.Toast.makeText(m, m.getString(R.string.scrobble_failed, err), android.widget.Toast.LENGTH_LONG).show();
+                            if (isAttachedToWindow()) rebuild();
+                        });
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+
+        private void listenBrainzDialog() {
+            MainActivity m = main;
+            LinearLayout f = form();
+            EditText token = field(f, R.string.lb_token, true);
+            new AlertDialog.Builder(m)
+                    .setTitle(R.string.lb_connect)
+                    .setMessage(R.string.lb_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.connect, (d, w) -> {
+                        String t = token.getText().toString().trim();
+                        if (t.isEmpty()) return;
+                        Scrobbler.connectListenBrainz(m, t, err -> {
+                            if (err != null) android.widget.Toast.makeText(m, m.getString(R.string.scrobble_failed, err), android.widget.Toast.LENGTH_LONG).show();
+                            if (isAttachedToWindow()) rebuild();
+                        });
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+    }
+
     // ------------------------------------------------------------------ storage
     static final class StoragePage extends Sub {
         StoragePage(MainActivity m) { super(m, R.string.set_storage); }
@@ -1127,6 +1288,12 @@ final class Settings {
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
             });
             content.addView(g, Widgets.MW);
+            // settings to a file and back (F1 #29); sign-ins and keys stay out of it
+            Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
+            b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
+            b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
+            content.addView(b, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
         }
 
         static String size(File dir) {

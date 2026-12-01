@@ -16,6 +16,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -73,9 +74,32 @@ final class Widgets {
                     i.subtitle = "";
                     break;
                 case "track":
-                case "episode":
                     i.subtitle = Spotify.artists(o);
                     break;
+                case "episode":
+                case "chapter": {
+                    // podcast episode / audiobook chapter (F1 #25): the show's name, else its date
+                    JSONObject sh = o.optJSONObject("show");
+                    if (sh == null) sh = o.optJSONObject("audiobook");
+                    String a = Spotify.artists(o);
+                    i.subtitle = sh != null ? sh.optString("name") : !a.isEmpty() ? a : o.optString("release_date", "");
+                    break;
+                }
+                case "show":
+                    i.subtitle = o.optString("publisher", "");
+                    break;
+                case "audiobook": {
+                    JSONArray au = o.optJSONArray("authors");
+                    StringBuilder b = new StringBuilder();
+                    for (int k = 0; au != null && k < au.length(); k++) {
+                        String n = au.optJSONObject(k) == null ? "" : au.optJSONObject(k).optString("name");
+                        if (n.isEmpty()) continue;
+                        if (b.length() > 0) b.append(", ");
+                        b.append(n);
+                    }
+                    i.subtitle = b.length() > 0 ? b.toString() : o.optString("publisher", "");
+                    break;
+                }
             }
             return i;
         }

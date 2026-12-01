@@ -39,6 +39,15 @@ final class GlassMenu extends FrameLayout {
 
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries) { return show(m, anchor, entries, false); }
 
+    /** The sleep timer's choices (F1): Off while it runs, the minutes, End of this song (checked when chosen). */
+    static List<Entry> sleepEntries(android.content.Context c, Runnable after) {
+        List<Entry> e = new java.util.ArrayList<>();
+        if (SleepTimer.active()) e.add(new Entry(c.getString(R.string.sleep_off), Icons.CLOSE, false, () -> { SleepTimer.cancel(c); if (after != null) after.run(); }));
+        for (int m : SleepTimer.MINUTES) e.add(new Entry(c.getString(R.string.sleep_min, m), Icons.CLOCK, false, () -> { SleepTimer.start(c, m); if (after != null) after.run(); }));
+        e.add(new Entry(c.getString(R.string.sleep_end_track), Icons.NOTE, SleepTimer.getEndOfSong(), () -> { SleepTimer.stopAtEndOfSong(c); if (after != null) after.run(); }));
+        return e;
+    }
+
     /** The player's dark glass popover that grows out of the button that opened it. */
     static GlassMenu sheet(MainActivity m, RectF anchor, String title, List<Entry> entries) { return sheet(m, anchor, title, entries, null); }
 
