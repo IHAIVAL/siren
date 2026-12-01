@@ -230,6 +230,11 @@
     <string name="accent_orange">Orange</string>
     <string name="accent_pink">Pink</string>
     <string name="accent_dynamic">System</string>
+    <string name="accent_custom">Custom</string>
+    <string name="accent_album">Album</string>
+    <string name="accent_rgb_red">Red</string>
+    <string name="accent_rgb_green">Green</string>
+    <string name="accent_rgb_blue">Blue</string>
     <string name="accent_note">Changes the primary color used across tabs, buttons, sliders, and the wave seek bar.</string>
     <string name="pl_create">New playlist</string>
     <string name="pl_edit">Edit playlist</string>

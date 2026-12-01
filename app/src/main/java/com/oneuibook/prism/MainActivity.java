@@ -70,6 +70,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (p.contains("aod_on_screen_off") || p.contains("aod_auto_bright") || p.contains("aod_dim"))
             p.edit().remove("aod_on_screen_off").remove("aod_auto_bright").remove("aod_dim").apply();
         Ui.init(this, p);
+        // (accent "Album": the accent follows the playing cover)
+        AlbumAccent.attach(this);
         Spotify.init(p);
         Scrobbler.init(this);   // (F1: Last.fm / ListenBrainz, when connected)
         AudioInfo.init(this);
@@ -1498,6 +1500,23 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     void invalidateChrome() {
         header.invalidate();
         dock.invalidate();
+    }
+
+    /**
+     * The accent changed on its own (accent "Album", a new cover): the player, the bars and the chrome take it now; the
+     * pages take it the next time they are shown (rebuilding the page in front on every song would jolt it).
+     */
+    void accentChanged() {
+        // (a cover answered before the window was built: it is built with the new accent anyway)
+        if (np == null || dock == null || header == null) return;
+        np.applyStyle();
+        invalidateChrome();
+        Page cur = currentPage();
+        for (NavStack s : tabs) {
+            if (s == null) continue;
+            for (Page p : s.stack) if (p != cur) p.screenChanged(false);
+        }
+        if (searchPage != null && searchPage != cur) searchPage.screenChanged(false);
     }
 
     /** Re-applies style (A / G) or accent color across all chrome, player, and pages without losing position. */

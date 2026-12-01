@@ -208,7 +208,7 @@ final class Settings {
             LinearLayout grid = new LinearLayout(m);
             grid.setOrientation(LinearLayout.VERTICAL);
             grid.setPadding(Ui.dp(10), Ui.dp(14), Ui.dp(10), Ui.dp(10));
-            int cols = 4;
+            int cols = 5;
             LinearLayout row = null;
             for (int i = 0; i < Ui.ACCENT_KEYS.length; i++) {
                 if (i % cols == 0) {
@@ -234,9 +234,17 @@ final class Settings {
                     ring.setBackground(rg);
                 }
                 FrameLayout dot = new FrameLayout(m);
-                dot.setBackground(Ui.round(color, 100));
-                if (sel) {
-                    Icons.IconView ck = new Icons.IconView(m, Icons.CHECK, 18, 0xFFFFFFFF);
+                if ("album".equals(key) && AlbumAccent.getColor() == 0) {
+                    // (no cover read yet: a colour wheel says "from the album")
+                    android.graphics.drawable.GradientDrawable wheel = new android.graphics.drawable.GradientDrawable();
+                    wheel.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    wheel.setGradientType(android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT);
+                    wheel.setColors(new int[]{0xFFE92D44, 0xFFF2C21F, 0xFF28B457, 0xFF387AFF, 0xFF7B61FF, 0xFFE92D44});
+                    dot.setBackground(wheel);
+                } else dot.setBackground(Ui.round(color, 100));
+                int glyph = sel ? Icons.CHECK : "album".equals(key) ? Icons.ALBUM : "custom".equals(key) ? Icons.SLIDERS : 0;
+                if (glyph != 0) {
+                    Icons.IconView ck = new Icons.IconView(m, glyph, 18, 0xFFFFFFFF);
                     dot.addView(ck, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), android.view.Gravity.CENTER));
                 }
                 ring.addView(dot, new FrameLayout.LayoutParams(Ui.dp(36), Ui.dp(36), android.view.Gravity.CENTER));
@@ -244,6 +252,8 @@ final class Settings {
 
                 TextView lbl = Ui.text(m, m.getString(Ui.ACCENT_LABELS[i]), 11.5f, sel ? Ui.semibold : Ui.regular, sel ? Ui.text() : Ui.text2());
                 lbl.setGravity(android.view.Gravity.CENTER);
+                lbl.setSingleLine(true);
+                lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 llp.topMargin = Ui.dp(4);
                 cell.addView(lbl, llp);
@@ -251,14 +261,66 @@ final class Settings {
                 cell.setOnClickListener(v -> {
                     if (key.equals(Ui.accentKey(MainActivity.prefs(m)))) return;
                     MainActivity.prefs(m).edit().putString("accent_color", key).apply();
+                    if ("album".equals(key)) AlbumAccent.attach(m);
                     Ui.ACCENT = Ui.resolveAccent(m, key);
                     m.refreshAppearance();
                 });
                 Ui.press(cell, 0.92f);
                 row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
+            // fill the last row so its cells keep the same width as the ones above
+            if (row != null) for (int k = Ui.ACCENT_KEYS.length % cols; k > 0 && k < cols; k++)
+                row.addView(new View(m), new LinearLayout.LayoutParams(0, 1, 1f));
+            if ("custom".equals(curKey)) grid.addView(rgbEditor(m), Widgets.MW);
             return grid;
         }
+
+        /**
+         * The colour of "Custom" (user 2026-12-01, "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green
+         * and blue sliders. The bars and the player follow while a slider moves; the other pages take the colour when they
+         * are shown again (this one is not rebuilt under the finger).
+         */
+        private View rgbEditor(MainActivity m) {
+            LinearLayout box = new LinearLayout(m);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setTag("accent:rgb");
+            box.setPadding(0, Ui.dp(14), 0, 0);
+            final int[] rgb = new int[1];
+            rgb[0] = MainActivity.prefs(m).getInt(Ui.PREF_ACCENT_RGB, Ui.ACCENT_RGB_DEFAULT) | 0xFF000000;
+            LinearLayout head = new LinearLayout(m);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            head.setPadding(Ui.dp(10), 0, Ui.dp(10), Ui.dp(4));
+            View sw = new View(m);
+            sw.setBackground(Ui.round(rgb[0], 100));
+            head.addView(sw, new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(28)));
+            TextView hex = Ui.text(m, hexOf(rgb[0]), 15f, Ui.medium, Ui.text());
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hl.leftMargin = Ui.dp(12);
+            head.addView(hex, hl);
+            box.addView(head, Widgets.MW);
+            int[] names = {R.string.accent_rgb_red, R.string.accent_rgb_green, R.string.accent_rgb_blue};
+            for (int ch = 0; ch < 3; ch++) {
+                final int shift = 16 - ch * 8;
+                TextView lab = Ui.text(m, m.getString(names[ch]), 13f, Ui.regular, Ui.text2());
+                lab.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), 0);
+                box.addView(lab, Widgets.MW);
+                Widgets.GlassSlider s = new Widgets.GlassSlider(m, ((rgb[0] >> shift) & 0xFF) / 255f, 255);
+                s.setTag("accent:rgb" + ch);
+                s.change = v -> {
+                    int val = Math.round(v * 255);
+                    rgb[0] = (rgb[0] & ~(0xFF << shift)) | (val << shift) | 0xFF000000;
+                    MainActivity.prefs(m).edit().putInt(Ui.PREF_ACCENT_RGB, rgb[0]).apply();
+                    Ui.ACCENT = rgb[0];
+                    sw.setBackground(Ui.round(rgb[0], 100));
+                    hex.setText(hexOf(rgb[0]));
+                    m.accentChanged();
+                };
+                box.addView(s, Widgets.MW);
+            }
+            return box;
+        }
+
+        private static String hexOf(int c) { return String.format(java.util.Locale.US, "#%06X", c & 0xFFFFFF); }
     }
 
     // ------------------------------------------------------------------ content
