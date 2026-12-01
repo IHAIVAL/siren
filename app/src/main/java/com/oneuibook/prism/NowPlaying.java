@@ -10033,7 +10033,8 @@ final class NowPlaying extends FrameLayout {
             // (not over a notice: no lyrics, nothing to set or sing)
             if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
-            float r = getWidth() - Ui.dpf(12);
+            // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
+            float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (!singOffered()) {
                 singRect.setEmpty();
             } else {
