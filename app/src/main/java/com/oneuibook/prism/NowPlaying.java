@@ -3856,7 +3856,8 @@ final class NowPlaying extends FrameLayout {
             place(elapsed, cl, (int) timesY);
             place(remain, cr - remain.getMeasuredWidth(), (int) timesY);
             place(audioBadge, mid - audioBadge.getMeasuredWidth() / 2, (int) timesY - Ui.dp(3));
-            int step = Math.min(Ui.dp(86), cw / 4);
+            // (never closer than the buttons' own halves and a little air: they grew, user 2026-12-01)
+            int step = Math.max(Math.min(Ui.dp(86), cw / 4), (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2 + Ui.dp(2));
             place(shuffleBtn, cl - Ui.dp(4), cy - shuffleBtn.getMeasuredHeight() / 2);
             place(prev, mid - step - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, mid - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
@@ -4715,7 +4716,9 @@ final class NowPlaying extends FrameLayout {
             v.setTranslationX((cx - (v.getLeft() + v.getRight()) / 2f) * sk);
             v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk);
         }
-        float ts = Ui.lerp(1f, SHEET_TRANSPORT_SCALE, sk);
+        // (the compact size stays what it was when the buttons grew, user 2026-12-01: about 40dp for play)
+        float target = play.getWidth() > 0 ? Ui.dpf(Ui.cover() ? 64 : 68) * SHEET_TRANSPORT_SCALE / play.getWidth() : SHEET_TRANSPORT_SCALE;
+        float ts = Ui.lerp(1f, target, sk);
         if (ts != transportScale) {
             transportScale = ts;
             for (View v : tr) { v.animate().cancel(); v.setScaleX(ts); v.setScaleY(ts); }
@@ -6923,13 +6926,12 @@ final class NowPlaying extends FrameLayout {
             if (side && !tablet) {
                 // folded (or a tablet turned upright): the full-screen player
                 side = false;
-                sideOnWide = true;
+                // (user 2026-12-01: unfolded again from the cover screen's player, the player stays whole on the big
+                // screen; only a tablet turned back on its side gets its side panel back as before)
+                sideOnWide = !Ui.cover();
                 main.setPlayerInset(0);
             } else if (!side && tablet && sideOnWide) {
-                // (user 2026-12-01: unfolded from the cover screen's player (the phone layout until now), the player
-                // stays whole on the big screen; a tablet turned back on its side (the wide layout until now) gets its
-                // side panel back as before)
-                if (wide) side = true;
+                side = true;
                 sideOnWide = false;
             }
             if (side) main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
@@ -10028,6 +10030,8 @@ final class NowPlaying extends FrameLayout {
         private void drawSing(Canvas c, float vt) {
             // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
             // shown on the lyrics page whether Sing is offered or not)
+            // (not over a notice: no lyrics, nothing to set or sing)
+            if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
             float r = getWidth() - Ui.dpf(12);
             if (!singOffered()) {
