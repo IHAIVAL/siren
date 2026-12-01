@@ -3570,15 +3570,19 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
             Lyrics.settingsChanged(); idle(400);
             assertEquals("online lyrics off: no line", null, nowLineText(a));
+            long posOff = Player.position();
             MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
 
             // Settings clears the lyrics cache: the line is looked up again (here it is back in the cache at once)
             Lyrics.clearCache(a);
+            long posCleared = Player.position();
             cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
             idle(600);
             Object nlr = field(a.np, "nowLine");
             Lyrics.Result shownRes = (Lyrics.Result) own(nlr, "res");
-            assertEquals("reloaded after the cache was cleared (position " + Player.position() + ", offset "
+            assertEquals("reloaded after the cache was cleared (position " + Player.position() + " [lyrics off " + posOff + ", cleared "
+                    + posCleared + ", raw " + Player.progress + ", playing " + Player.playing + ", device player "
+                    + (LocalMusic.mp != null) + ", local queue " + LocalMusic.queue.size() + "], offset "
                     + Lyrics.syncOffsetMs(a, t1.id) + ", idx " + own(nlr, "idx") + ", for " + own(nlr, "forId") + ", answered "
                     + own(nlr, "answeredId") + ", track " + Player.track.id + ", lines "
                     + (shownRes == null ? "none" : shownRes.lines.size() + " from " + shownRes.lines.get(0).time + "ms, synced "
