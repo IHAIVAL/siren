@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.text.InputType;
+import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -972,6 +974,140 @@ final class Settings {
     }
 
     // ------------------------------------------------------------------ lyrics
+    /**
+     * Settings > Lyrics: every lyrics provider in the order it is asked, each with its switch (user 2026-12-01, "가사 우선순위
+     * 설정을 끌어서 재배치 하는 식으로"). A row is dragged by its handle; the rows it passes slide out of the way, and the order is
+     * stored ({@link Lyrics#setOrder}) when it is let go.
+     */
+    static final class ProviderOrder extends LinearLayout {
+        /** The rows top to bottom as they are shown (while dragging: where they will land). */
+        final List<View> rows = new ArrayList<>();
+        final int rowH = Ui.dp(58);
+        private View dragging;
+        private int from, at;
+        private float downY, pos;
+
+        ProviderOrder(MainActivity m) {
+            super(m);
+            setOrientation(VERTICAL);
+            for (String id : Lyrics.order(m)) {
+                View r = row(m, id);
+                rows.add(r);
+                addView(r, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH));
+            }
+            separators();
+        }
+
+        /** The provider ids top to bottom. */
+        List<String> ids() {
+            List<String> out = new ArrayList<>();
+            for (View r : rows) out.add((String) r.getTag());
+            return out;
+        }
+
+        private View row(MainActivity m, String id) {
+            FrameLayout f = new FrameLayout(m);
+            f.setTag(id);
+            LinearLayout r = new LinearLayout(m);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(Ui.dp(8), 0, Ui.dp(18), 0);
+            FrameLayout handle = new FrameLayout(m);
+            handle.setContentDescription(m.getString(R.string.lyrics_order_drag, Lyrics.providerName(id)));
+            handle.addView(new Icons.IconView(m, Icons.DRAG, 20, Ui.text3()), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+            handle.setOnTouchListener((v, e) -> {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: start(f, e.getRawY()); return true;
+                    case MotionEvent.ACTION_MOVE: drag(e.getRawY()); return true;
+                    case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: drop(); return true;
+                    default: return true;
+                }
+            });
+            r.addView(handle, new LinearLayout.LayoutParams(Ui.dp(48), ViewGroup.LayoutParams.MATCH_PARENT));
+            TextView t = Ui.text(m, Lyrics.providerName(id), 16.5f, Ui.medium, Ui.text());
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Widgets.Toggle tg = new Widgets.Toggle(m, Lyrics.isProviderEnabled(m, id));   // Namuwiki: on in a Korean app
+            tg.change = on -> {
+                MainActivity.prefs(m).edit().putBoolean(Lyrics.providerPrefKey(id), on).apply();
+                Lyrics.clearCache(m);
+            };
+            r.addView(tg);
+            f.addView(r, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            View sep = new View(m);
+            sep.setBackgroundColor(Ui.separator());
+            FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)), Gravity.TOP);
+            sl.leftMargin = Ui.dp(56);
+            sl.rightMargin = Ui.dp(22);
+            f.addView(sep, sl);
+            return f;
+        }
+
+        /** A line above every row but the first. */
+        private void separators() {
+            for (int i = 0; i < rows.size(); i++) ((ViewGroup) rows.get(i)).getChildAt(1).setVisibility(i == 0 ? INVISIBLE : VISIBLE);
+        }
+
+        private void start(View r, float y) {
+            if (dragging != null) return;
+            dragging = r;
+            from = at = rows.indexOf(r);
+            downY = y;
+            pos = from * rowH;
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);   // not a scroll or a swipe back
+            r.animate().cancel();
+            r.setBackgroundColor(Ui.card());
+            r.setElevation(Ui.dp(6));
+            r.setScaleX(1.02f);
+            r.setScaleY(1.02f);
+        }
+
+        private void drag(float y) {
+            if (dragging == null) return;
+            pos = Ui.clamp(from * rowH + (y - downY), 0, (rows.size() - 1) * rowH);
+            int to = Math.round(pos / rowH);
+            if (to != at) {
+                rows.remove(at);
+                rows.add(to, dragging);
+                at = to;
+                for (View r : rows) {   // the others slide to their new places
+                    if (r == dragging) continue;
+                    float ty = (rows.indexOf(r) - indexOfChild(r)) * (float) rowH;
+                    if (r.getTranslationY() != ty) r.animate().translationY(ty).setDuration(160).start();
+                }
+            }
+            dragging.setTranslationY(pos - indexOfChild(dragging) * rowH);
+        }
+
+        private void drop() {
+            View r = dragging;
+            if (r == null) return;
+            dragging = null;
+            boolean moved = at != from;
+            float rest = pos - at * rowH;
+            post(() -> {   // (not inside the touch: the views are put in their new order)
+                if (moved) {
+                    removeAllViews();
+                    for (View v : rows) {
+                        v.animate().cancel();
+                        v.setTranslationY(0);
+                        addView(v, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH));
+                    }
+                    separators();
+                }
+                r.setTranslationY(moved ? rest : r.getTranslationY());
+                r.animate().translationY(0).scaleX(1f).scaleY(1f).setDuration(180).withEndAction(() -> {
+                    r.setElevation(0);
+                    r.setBackground(null);
+                }).start();
+            });
+            if (moved) {
+                Lyrics.setOrder(getContext(), ids());
+                Lyrics.clearCache(getContext());
+            }
+        }
+    }
+
     static final class LyricsPage extends Sub {
         LyricsPage(MainActivity m) { super(m, R.string.set_lyrics); }
 
@@ -999,25 +1135,15 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_ko_trans_note)));
             if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
 
-            // 9.5.31: "Namuwiki first" became a general "ask this provider first"
-            Widgets.Group prg = new Widgets.Group(m, m.getString(R.string.lyrics_priority));
-            String prio = Lyrics.priority(m);
-            prg.row(Icons.STAR, Ui.ACCENT, m.getString(R.string.lyrics_priority),
-                    Lyrics.PRIORITY_AUTO.equals(prio) ? m.getString(R.string.lyrics_priority_auto) : Lyrics.providerName(prio), true, v -> pickPriority());
-            content.addView(prg, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
-
+            // (user 2026-12-01, "가사 우선순위 설정을 끌어서 재배치"): the providers in the order they are asked, dragged by
+            // the handle, each with its switch (was a "provider asked first" choice above a list of switches)
             Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.lyrics_providers));
-            for (int i = 0; i < Lyrics.PROVIDER_IDS.length; i++) {
-                String id = Lyrics.PROVIDER_IDS[i];
-                String label = Lyrics.PROVIDER_NAMES[i];
-                boolean def = Lyrics.isProviderEnabled(m, id);   // Namuwiki: on in a Korean app
-                toggleRow(pg, Lyrics.SRC_NAMU.equals(id) || Lyrics.SRC_GENIUS.equals(id) || Lyrics.SRC_YOUTUBE.equals(id) ? Icons.LINK : Icons.NOTE, label, Lyrics.providerPrefKey(id), def, () -> { Lyrics.clearCache(m); rebuild(); });
-            }
+            pg.addBlock(new ProviderOrder(m));
             pg.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.mxm_key),
                     Lyrics.musixmatchKeySet(m) ? m.getString(R.string.key_set) : m.getString(R.string.not_set), true,
                     v -> editSecret(m.getString(R.string.mxm_key), m.getString(R.string.mxm_key_help), Lyrics.PREF_MXM_KEY));
             content.addView(pg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.mxm_key_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_namuwiki_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_genius_note)));
@@ -1056,27 +1182,6 @@ final class Settings {
 
         private String keyState(String key) {
             return SecureVault.has(MainActivity.prefs(main), key) ? main.getString(R.string.key_set) : main.getString(R.string.not_set);
-        }
-
-        private void pickPriority() {
-            MainActivity m = main;
-            List<String> ids = new ArrayList<>(), names = new ArrayList<>();
-            ids.add(Lyrics.PRIORITY_AUTO); names.add(m.getString(R.string.lyrics_priority_auto));
-            for (int i = 0; i < Lyrics.PROVIDER_IDS.length; i++) {
-                if (!Lyrics.isProviderEnabled(m, Lyrics.PROVIDER_IDS[i])) continue;   // only providers that are switched on
-                ids.add(Lyrics.PROVIDER_IDS[i]); names.add(Lyrics.PROVIDER_NAMES[i]);
-            }
-            int cur = Math.max(0, ids.indexOf(Lyrics.priority(m)));
-            new AlertDialog.Builder(m)
-                    .setTitle(R.string.lyrics_priority)
-                    .setSingleChoiceItems(names.toArray(new String[0]), cur, (d, w) -> {
-                        MainActivity.prefs(m).edit().putString(Lyrics.PREF_PRIORITY, ids.get(w)).apply();
-                        d.dismiss();
-                        Lyrics.clearCache(m);
-                        rebuild();
-                    })
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
         }
 
         private void pickEngine() {

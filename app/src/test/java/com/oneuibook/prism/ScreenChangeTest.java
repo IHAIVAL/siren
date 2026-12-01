@@ -2485,6 +2485,71 @@ public class ScreenChangeTest {
     }
 
     /**
+     * Settings > Lyrics: the providers are dragged by their handle into the order they are asked (user 2026-12-01, "가사
+     * 우선순위 설정을 끌어서 재배치"). Without a dragged order the old "asked first" choice still leads; a dragged order is
+     * kept, replaces that choice, and decides which provider is asked first.
+     */
+    @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_PRIORITY).commit();
+        assertEquals("built-in order by default", java.util.Arrays.asList(Lyrics.PROVIDER_IDS), java.util.Arrays.asList(Lyrics.order(app)));
+        assertEquals(Lyrics.PRIORITY_AUTO, Lyrics.priority(app));
+        MainActivity.prefs(app).edit().putString(Lyrics.PREF_PRIORITY, Lyrics.SRC_QQ).commit();
+        assertEquals("the old choice leads", Lyrics.SRC_QQ, Lyrics.order(app)[0]);
+        assertEquals(Lyrics.SRC_QQ, Lyrics.priority(app));
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_PRIORITY).commit();
+
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(3, false); idle(500);
+            a.push(new Settings.LyricsPage(a)); idle(900);
+            Settings.ProviderOrder list = findOrder(a.currentPage().content);
+            assertNotNull("Settings > Lyrics has the provider list", list);
+            assertEquals("one row per provider", Lyrics.PROVIDER_IDS.length, list.getChildCount());
+            for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(list, Lyrics.providerName(id)));
+            shot(a, "settings_lyrics_order");
+
+            // drag LRCLIB (first) down past two rows
+            View handle = ((ViewGroup) ((ViewGroup) list.getChildAt(0)).getChildAt(0)).getChildAt(0);
+            long t0 = android.os.SystemClock.uptimeMillis();
+            float y = 100, h = list.rowH;
+            handle.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, 10, y, 0));
+            for (int i = 1; i <= 10; i++)
+                handle.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + i * 16, android.view.MotionEvent.ACTION_MOVE, 10, y + h * 2.2f * i / 10f, 0));
+            assertEquals("the others slid up while dragging", Lyrics.SRC_NETEASE, list.ids().get(0));
+            handle.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 200, android.view.MotionEvent.ACTION_UP, 10, y + h * 2.2f, 0));
+            idle(400);
+            List<String> want = new java.util.ArrayList<>(java.util.Arrays.asList(Lyrics.PROVIDER_IDS));
+            want.remove(Lyrics.SRC_LRCLIB);
+            want.add(2, Lyrics.SRC_LRCLIB);
+            assertEquals("stored in the dragged order", want, java.util.Arrays.asList(Lyrics.order(a)));
+            assertEquals("the rows are in that order", Lyrics.SRC_LRCLIB, list.getChildAt(2).getTag());
+            assertEquals("settled", 0f, list.getChildAt(2).getTranslationY(), 0.5f);
+            assertEquals("NetEase is asked first now", Lyrics.SRC_NETEASE, Lyrics.priority(a));
+            assertTrue("the old choice is gone", !MainActivity.prefs(a).contains(Lyrics.PREF_PRIORITY));
+            // a provider switched off is passed over
+            MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE), false).commit();
+            assertEquals(Lyrics.SRC_QQ, Lyrics.priority(a));
+            // dragged back to the built-in order: nothing is asked out of turn
+            Lyrics.setOrder(a, java.util.Arrays.asList(Lyrics.PROVIDER_IDS));
+            assertEquals(Lyrics.PRIORITY_AUTO, Lyrics.priority(a));
+        } finally {
+            MainActivity.prefs(a).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE)).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    private static Settings.ProviderOrder findOrder(View v) {
+        if (v instanceof Settings.ProviderOrder) return (Settings.ProviderOrder) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { Settings.ProviderOrder o = findOrder(g.getChildAt(i)); if (o != null) return o; }
+        }
+        return null;
+    }
+
+    /**
      * Settings > Playback > Player screen has no reflection settings any more, in English, Korean and Japanese (user
      * 2026-12-01: the reflection sliders were tuning aids): no "Reflection" block, no strength, background blur or song
      * change slider, no choice. The player always mirrors.
