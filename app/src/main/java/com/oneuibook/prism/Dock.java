@@ -422,9 +422,11 @@ final class Dock extends FrameLayout {
         float bottom = bottomY();
         // (U1 6.2: beside the player's side panel, centred in the pages' area)
         float aw = areaW(W);
-        float barW = Math.min(aw - Ui.dpf(32), Ui.dpf(420));
-        float h = Ui.lerp(Ui.dpf(60), Ui.dpf(54), search);
-        float gmh = Ui.dpf(54);
+        // (user 2026-12-01, "하단바 둘 다 조금 더 두께 주고, 가운데로 더 늘려줘. 화면 최대 활용": 10dp from the
+        // window's sides instead of 16, up to 460dp, and a little taller)
+        float barW = Math.min(aw - Ui.dpf(PHONE_BAR_SIDE_DP * 2), Ui.dpf(PHONE_BAR_MAX_DP));
+        float h = Ui.lerp(Ui.dpf(PHONE_TABS_H_DP), Ui.dpf(58), search);
+        float gmh = Ui.dpf(PHONE_MINI_H_DP);
         circle.setEmpty();
         if (phoneRow((int) W)) {
             // (user 2026-12-01: a wide window with the phone's bar, the unfolded Fold, has the music bar beside the tabs
@@ -432,7 +434,7 @@ final class Dock extends FrameLayout {
             // (user 2026-12-01: laid out as the 50:50 split already, so opening the side panel does not shrink it: the
             // tabs centred in the left half, the music bar as wide and tall in the right half, where the panel opens)
             float half = (W - Ui.dpf(SplitRatio.BAND_DP)) / 2f;
-            float bw = Math.min(half - Ui.dpf(32), Ui.dpf(420));
+            float bw = Math.min(half - Ui.dpf(PHONE_BAR_SIDE_DP * 2), Ui.dpf(PHONE_BAR_MAX_DP));
             float top = bottom - h;
             // without a song the tabs stay in the middle; beside the open panel they are centred in the pages' area
             // (user 2026-12-01: the tabs twitched as the panel opened: the music bar hides while the player is open, so
@@ -441,7 +443,7 @@ final class Dock extends FrameLayout {
             // as far as the panel has come: that one swells in the middle of the slide and the tabs bulged right and back)
             float awEnd = playerW > 0f ? W - playerW : aw;
             float lc = Ui.lerp(Ui.lerp(W / 2f, half / 2f, Math.max(miniShow, playerP)), awEnd / 2f, playerP);
-            float pw = Ui.lerp(bw, Math.min(awEnd - Ui.dpf(32), Ui.dpf(420)), playerP);
+            float pw = Ui.lerp(bw, Math.min(awEnd - Ui.dpf(PHONE_BAR_SIDE_DP * 2), Ui.dpf(PHONE_BAR_MAX_DP)), playerP);
             pill.set(lc - pw / 2f, top, lc + pw / 2f, bottom);
             float mc = W - half / 2f;
             mini.set(mc - bw / 2f, top, mc + bw / 2f, bottom);
@@ -455,6 +457,8 @@ final class Dock extends FrameLayout {
 
     /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
     static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
+    /** Phone bars: side margin, widest, the tabs' and the music bar's heights (dp). */
+    static final float PHONE_BAR_SIDE_DP = 10f, PHONE_BAR_MAX_DP = 460f, PHONE_TABS_H_DP = 66f, PHONE_MINI_H_DP = 60f;
     private boolean phoneRow(int W) { return !tablet && W / Ui.density >= PHONE_ROW_MIN_W; }
 
     private float slotPadPx() { return Ui.dpf(5f); }
