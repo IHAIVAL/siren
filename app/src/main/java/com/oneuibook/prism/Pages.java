@@ -2785,9 +2785,12 @@ final class Pages {
                 // Step 1: Compact per-group /artists/{id}/albums (album up to 20, single up to 20, appears_on+compilation combined into 1 call;
                 // stops immediately on 403/404/429 and serves instant 0-call hits from 30-min disk cache on revisits!)
                 if (!wantId.isEmpty()) {
-                    String[] groups = {"album", "single", "appears_on,compilation"};
-                    int[] maxOffsets = {20, 20, 10};
-                    int[] forcedBuckets = {0, 1, -1};
+                    // (user 2026-12-01 "아티스트 들어가면 앨범만 보여주고 싱글 ep 안나오는데": each release now goes to its rail by
+                    // what Spotify says it is (album_group, else album_type), not by the group asked for; one walk over the
+                    // artist's own albums and singles, page by page to the end (up to 100), then what they appear on)
+                    String[] groups = {"album,single", "appears_on,compilation"};
+                    int[] maxOffsets = {100, 20};
+                    int[] forcedBuckets = {-1, -2};
                     boolean stopDirect = false;
                     for (int gi = 0; gi < groups.length && !stopDirect; gi++) {
                         for (int off = 0; off < maxOffsets[gi] && !stopDirect; off += 10) {
@@ -2809,7 +2812,7 @@ final class Pages {
                             JSONArray a = o == null ? null : o.optJSONArray("items");
                             if ((a == null || a.length() == 0) && gi == 0 && off == 0 && workingMkt.isEmpty() && !mkt.isEmpty()) {
                                 try {
-                                    JSONObject p2 = Spotify.callCached("/artists/" + wantId + "/albums?include_groups=album&limit=10&offset=0" + mkt);
+                                    JSONObject p2 = Spotify.callCached("/artists/" + wantId + "/albums?include_groups=album,single&limit=10&offset=0" + mkt);
                                     JSONArray a2 = p2 == null ? null : p2.optJSONArray("items");
                                     if (a2 != null && a2.length() > 0) {
                                         o = p2;
@@ -2920,6 +2923,8 @@ final class Pages {
                 if (al == null) continue;
                 int bucket = forcedBucket;
                 if (bucket < 0) {
+                    // (-1: the artist's own releases; -2: the ones they appear on)
+                    boolean appearsGroup = bucket == -2;
                     String grp = al.optString("album_group", "").toLowerCase(java.util.Locale.ROOT);
                     if ("album".equals(grp)) bucket = 0;
                     else if ("single".equals(grp)) bucket = 1;
@@ -2927,7 +2932,7 @@ final class Pages {
                     else if ("compilation".equals(grp)) bucket = 3;
                     else {
                         int rank = artistMatchRank(al.optJSONArray("artists"), wantId, wantName);
-                        bucket = classifyBucket(al, rank == 2);
+                        bucket = classifyBucket(al, rank == 2 || (appearsGroup && rank != 1));
                     }
                 }
                 if (putDiscog(gen, bucket, al)) changed = true;
