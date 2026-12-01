@@ -2342,3 +2342,12 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - `reflectionIsSmooth` (second difference 5 across, at 274,1342: 112/114/111): since the mirrors melt into the blurred backdrop (C), the backdrop shows under the mirror's lower part; it was a 64px copy scaled ~34x, which bends at each source pixel on a busy cover. Backdrop now 128px across (`immBg`). Limits unchanged.
 - `reflectionIsSmooth` again: the 128px backdrop did not change it (same 5 at the same pixel). The debug shot shows a 2px ±1 checker on a few rows of the melt: the strips' draw paint dithered pixels that `Blur.dither` had already dithered. `reflPaint` no longer has DITHER_FLAG (backdrop stays 128px). Limits unchanged.
 - `reflectionIsSmooth`: with the double dither gone the mirror passes; the next check ("a top band to look at") had been hidden behind it and failed by one pixel (26px region, needed more than 26). Since the ratio rule the cover screen's band is 25dp, so 40% of it is exactly 10dp: the precondition is now ">= 10dp" (was "> 10dp"). The smoothness limits for the band (steps ≤ 6, second difference ≤ 4) are unchanged.
+
+### 2026-12-01 사용자 피드백 묶음 (Siren D 폐기 후 일반 빌드에 반영)
+- (a) "플레이어-미러 효과 이상한 블러(가사 강조때문에 생긴거) 원복": 폰 미리보기 가사 줄 뒤의 어두운 띠(5f61b50) 제거. 글자 그림자는 유지.
+- (m) "곡정보 패널이 모든 정보를 상실함. 내 순위만 나온다": 요청 제한(429) 중이면 카드를 영영 안 불러오던 것을 대기 시간이 끝나면 다시 불러오게. 다른 소스(Apple Music·YouTube 등)로 재생 중인 곡은 Spotify id가 없어 카드가 안 나왔으므로 제목·아티스트로 Spotify에서 찾아 채움. (실기기 원인 확인 필요)
+- (k) "sing을 누르면 현재 가사의 위치가 바뀜": Sing 전환 때 현재 줄의 화면 위치를 유지(위 줄들의 높이 변화만큼 오프셋 보정). 탭의 작은 움직임이 수동 스크롤로 잡혀 예전 오프셋이 남던 문제도 함께.
+- (b) 비트/Hz 배지: 알약 배경·테두리 없이 시간 글자와 같은 평문(12sp). Hi-Res는 글자에 무지개. 탭하면 사운드 시트(그대로).
+- (c) 이전·재생·다음 버튼 크게: 폰 재생 68→78dp, 이전/다음 56→64dp(커버화면 72/58), 와이드 카드 48/58→54/66dp.
+- (d) 더보기 메뉴에서 앨범으로 이동, 아티스트로 이동, 좋아요 삭제.
+- (f) 가사 싱크 미세조정(-/+0.25s)은 눌러도 메뉴가 닫히지 않고 현재 값이 갱신됨(`GlassMenu.Entry.stays`).

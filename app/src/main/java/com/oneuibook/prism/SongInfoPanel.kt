@@ -108,8 +108,35 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
 
     // ---------------------------------------------------------------- Spotify songs
     private fun bindSpotify(t: Player.Track, g: Int) {
-        // (rate limited: nothing is asked, the cards stay out)
-        if (Spotify.isRateLimited()) return
+        // (rate limited: nothing is asked now; the cards are asked for again once the wait is over (user 2026-12-01,
+        // "곡정보 패널이 모든 정보를 상실함. 내 순위만 나온다": after quick skips the panel stayed with "my rank" only))
+        if (Spotify.isRateLimited()) {
+            waiting++
+            postDelayed({
+                if (g != gen) return@postDelayed
+                waiting--
+                bindSpotify(t, g)
+                if (waiting == 0) finish(g)
+            }, Spotify.rateLimitLeftMs() + 500L)
+            return
+        }
+        // (a song played from another source (shared playlists play the same song from Apple Music, YouTube, ...) has
+        // no Spotify ids: the song is looked up on Spotify by its title and artist first)
+        if (idOf(t.artistUri, "artist") == null && idOf(t.albumUri, "album") == null && !t.name.isNullOrEmpty()) {
+            val q = "track:" + t.name + (if (!t.artist.isNullOrEmpty()) " artist:" + t.artist!!.split(", ").first() else "")
+            fetch("/search?type=track&limit=1&q=" + Spotify.enc(q), g) { o ->
+                val hit = o?.optJSONObject("tracks")?.optJSONArray("items")?.optJSONObject(0)
+                if (hit != null) {
+                    val st = Player.Track.from(hit)
+                    if (st != null && (idOf(st.artistUri, "artist") != null || idOf(st.albumUri, "album") != null)) bindSpotifyIds(st, g)
+                }
+            }
+            return
+        }
+        bindSpotifyIds(t, g)
+    }
+
+    private fun bindSpotifyIds(t: Player.Track, g: Int) {
         val artistId = idOf(t.artistUri, "artist")
         val albumId = idOf(t.albumUri, "album")
         if (artistId != null) {

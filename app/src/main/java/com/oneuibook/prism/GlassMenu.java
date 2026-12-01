@@ -20,6 +20,10 @@ final class GlassMenu extends FrameLayout {
         final boolean checked;
         final Runnable run;
         boolean checkable;
+        /** A tap runs it and leaves the menu open (fine adjustments: user 2026-12-01, the lyrics' sync offset). */
+        boolean stays;
+        /** With {@link #stays}: the title again after a tap (null: unchanged). */
+        java.util.function.Supplier<String> retitle;
 
         Entry(String title, int icon, boolean checked, Runnable run) {
             this.title = title;
@@ -137,7 +141,14 @@ final class GlassMenu extends FrameLayout {
                 r.addView(new Icons.IconView(m, e.icon, 19, fg), il);
             }
             r.setBackground(Widgets.ripple());
-            r.setOnClickListener(v -> { dismiss(); if (e.run != null) postDelayed(e.run, 140); });
+            if (e.stays) {
+                r.setOnClickListener(v -> {
+                    if (e.run != null) e.run.run();
+                    if (e.retitle != null) t.setText(e.retitle.get());
+                });
+            } else {
+                r.setOnClickListener(v -> { dismiss(); if (e.run != null) postDelayed(e.run, 140); });
+            }
             list.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(46)));
         }
         list.setAlpha(0f);
