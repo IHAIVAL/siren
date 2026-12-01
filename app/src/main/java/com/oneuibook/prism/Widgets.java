@@ -267,6 +267,32 @@ final class Widgets {
         addToRail(row, card, widthPx, true);
     }
 
+    /** A rail's cards made at once (more than fit on a tablet row), then this many a frame ({@link #addCardsGradually}). */
+    static final int RAIL_FIRST = 10, RAIL_STEP = 6;
+    private static final java.util.WeakHashMap<View, int[]> RAIL_GEN = new java.util.WeakHashMap<>();
+
+    /**
+     * Jank thread 2026-12-01 (frame reports: 30-80 ms on the main thread while a page's rows filled): {@code n} cards
+     * made by {@code card} go into {@code row}: the first {@link #RAIL_FIRST} at once, the rest {@link #RAIL_STEP} a
+     * frame. Filling the row again stops what is left of the last fill.
+     */
+    static void addCardsGradually(LinearLayout row, int n, java.util.function.IntFunction<View> card, int widthPx, boolean animate) {
+        int[] gen = RAIL_GEN.get(row);
+        if (gen == null) { gen = new int[1]; RAIL_GEN.put(row, gen); }
+        final int[] g = gen;
+        final int my = ++g[0];
+        final int[] next = {0};
+        Runnable batch = new Runnable() {
+            @Override public void run() {
+                if (g[0] != my) return;
+                int end = Math.min(n, next[0] + (next[0] == 0 ? RAIL_FIRST : RAIL_STEP));
+                for (; next[0] < end; next[0]++) addToRail(row, card.apply(next[0]), widthPx, animate);
+                if (next[0] < n) row.postOnAnimation(this);
+            }
+        };
+        batch.run();
+    }
+
     static void addToRail(LinearLayout row, View card, int widthPx, boolean animate) {
         row.addView(card, railLp(row, widthPx));
         // cards rise in one after another; done per card so a row can't be left half-animated

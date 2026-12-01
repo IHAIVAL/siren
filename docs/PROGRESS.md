@@ -1904,3 +1904,8 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   `Spotify.loggedIn()` → `SecureVault.has` → Android Keystore로 토큰을 복호화. 수정: 복호화되는 것으로 확인한 저장값(암호문)을 기억해
   같은 값이면 다시 복호화하지 않음(평문은 남기지 않음, 값이 바뀌거나 지워지면 다시 확인). 홈 화면 `api /me/playlists` 처리(평균 44ms):
   카드 50장을 한 번에 만들던 것을 처음 10장은 바로, 나머지는 프레임마다 6장씩. 테스트 `SecureVaultHasTest`.
+- 2026-12-01 다섯 번째 기록(caadaed, 62초, 8.0%): 첫 기록 14.9%에서 절반 가까이 줄었고 `np.bg`·헤더는 문제 구간에서 빠짐.
+  가장 긴 메시지는 탐색 탭 선반 채우기(`ExplorePage.fillShelf`, 최대 78ms, 선반 카드를 한 번에 만듦). 수정: 홈 레일과 같은 방식을
+  `Widgets.addCardsGradually`로 합쳐 탐색 선반에도 적용(처음 10장 바로, 나머지는 프레임마다 6장, 선반이 다시 채워지면 이전 작업은 멈춤).
+  남은 것: 페이지 여는 탭(PerformClick 최대 81ms), API 응답 처리(`/me/top/tracks` 평균 25ms), 접기·펴기 때 화면 크기 리스너와 배치(98ms),
+  `np.measure` 최대 36ms. 로컬 ScreenChangeTest 실패 15개는 변경 전과 같은 목록.

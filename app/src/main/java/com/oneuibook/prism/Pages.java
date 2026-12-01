@@ -603,9 +603,6 @@ final class Pages {
             }
         }
 
-        /** A rail's cards made at once (more than fit on a tablet row), then this many a frame. */
-        static final int RAIL_FIRST = 10, RAIL_STEP = 6;
-
         /** A rail of small square song tiles; a tap plays the rail from that song. */
         private void smallTrackRail(LinearLayout slot, List<Widgets.Item> songs) {
             MainActivity m = main;
@@ -627,18 +624,10 @@ final class Pages {
                     LinearLayout row = Widgets.rail(slot, 8);
                     // (jank thread 2026-12-01, frame report: 50 cards built at once held the main thread 44-61 ms while the
                     // home page filled; the ones on screen come at once, the rest a few per frame after them)
-                    final int[] next = {0};
-                    Runnable batch = new Runnable() {
-                        @Override public void run() {
-                            int end = Math.min(l.size(), next[0] + (next[0] == 0 ? RAIL_FIRST : RAIL_STEP));
-                            for (; next[0] < end; next[0]++) {
-                                Widgets.Item x = l.get(next[0]);
-                                Widgets.addToRail(row, Widgets.squareCard(m, x, Widgets.squareDp(), v -> m.openItem(x)), Ui.dp(Widgets.squareDp()));
-                            }
-                            if (next[0] < l.size()) row.postOnAnimation(this);
-                        }
-                    };
-                    batch.run();
+                    Widgets.addCardsGradually(row, l.size(), i -> {
+                        Widgets.Item x = l.get(i);
+                        return Widgets.squareCard(m, x, Widgets.squareDp(), v -> m.openItem(x));
+                    }, Ui.dp(Widgets.squareDp()), true);
                 }
                 @Override public void err(int c, String e) { slot.setVisibility(GONE); }
             });
@@ -953,14 +942,14 @@ final class Pages {
                 return;   // (the rows below move up: the layout listener loads them)
             }
             if (s.loadedTitle != null) s.head.setText(shelfTitle(shelves.indexOf(s) + 1, s.loadedTitle));
-            for (int i = 0; i < l.size(); i++) {
-                final int idx = i;
-                Widgets.Item it = l.get(i);
+            // (jank thread 2026-12-01: the first cards at once, the rest a few per frame)
+            Widgets.addCardsGradually(s.rail, l.size(), idx -> {
+                Widgets.Item it = l.get(idx);
                 View.OnClickListener click = s.tracks ? v -> m.playList(l, idx, null) : v -> m.openItem(it);
                 View card = shelfCard(m, it, s.tracks, click);
                 if (s.tracks) card.setOnLongClickListener(v -> { m.trackMenu(it, v); return true; });
-                Widgets.addToRail(s.rail, card, Ui.dp(SHELF_DP), animate);
-            }
+                return card;
+            }, Ui.dp(SHELF_DP), animate);
         }
 
         /**
