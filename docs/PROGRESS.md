@@ -2261,6 +2261,10 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 지시서와 다른 점: 5.3은 후보 5곳만 적었지만 사용자 요청대로 Genius, 브라우저, 주소, 붙여넣기를 더했습니다. 2단계(U1 병합 뒤) 조건은 사용자 요청으로 먼저 했고 `NowPlaying.java`는 메뉴 한 줄과 진단 한 줄만 고쳤습니다.
 - 테스트: `LyricsPickTest.kt` 7개, `LyricsGeniusTest.kt` 2개 추가.
 - 실기기 확인 필요: 삼성 인터넷의 Custom Tab 버튼이 보이는지와 누르면 연결되는지.
+- 테스트 정리(삭제 기능, "플레이어 버튼 뒤 동그란 배경 삭제"): `assertBleedLayout`(phonePlayerCoverFillsTheTop·bottomStripShowsWhereItPlaysFrom·gPhoneHasTheNewLayoutAndGLook·sidePanelHas… 공용)의 "prev/play/next에 둥근 배경이 있고 그려짐" → "둥근 배경 없음".
+- 테스트 변경(사용자 1안 "플래토 안 튀어나오게"): `threeStagePlayerOnTabletWindows` 1280의 "오른쪽 열이 오른쪽 반 가운데(W×0.75)" → landStage는 커버 번짐 끝과 창 끝 사이 가운데. 코드: `LAND_COL_MARGIN_DP` 24 → 32dp (가사 줄이 칸 안 16dp에 있어 칸 자체가 번짐에서 16dp 떨어지도록, `rightColumnClearsTheSeam` w1400 실패 해결).
+- 테스트 변경: `infoStageCoverAndColourBackground`의 "커버 아래 가장자리 안 흐려짐" 확인점이 카드 그림자(카드 아래 20dp) 안이면 카드 위로 옮김. `infoStageShowsTheWholeCover`의 "카드와 그림자가 창 아래까지" 확인은 카드가 미러를 덮는 경우에만(카드 위 그림자 때문에 볼 줄이 모자란 경우엔 해당 없음).
+- 사용자(목업 비교, "B괜찮네. 기본은 C로 하고 인물 인식되면 B로"): 기본 C — 창 전체의 흐린 커버 배경 하나에 미러가 녹아듦(아래 미러는 길이 70%에서 사라짐, 위 미러는 전체 길이). `MIRROR_MELT` 0.7 / `MIRROR_MELT_TOP` 1. 커버 바로 아래 4%는 블러 없이 선명(`BLUR_HOLD`). B(인물이면 LaMa로 커버 늘리기, fp32 모델 APK 포함 — 사용자 "앱 용량 너무 아끼지 마")는 다음 묶음.
 
 ### 2026-12-01 F1 음악 앱 기본 기능 16개 (사용자 "1234568111516171819202529 나머지는 일단 보류", 브랜치 `claude/project-thread-k4jjv0`)
 없는 기능 30개 목록 중 사용자가 고른 것만 만듦. 7, 9, 10, 12–14, 21–24, 26–28, 30은 보류.
