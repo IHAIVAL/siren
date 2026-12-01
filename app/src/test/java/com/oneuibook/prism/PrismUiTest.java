@@ -966,7 +966,9 @@ public class PrismUiTest {
             slotsF.setAccessible(true);
             android.widget.LinearLayout[] dSlots = (android.widget.LinearLayout[]) slotsF.get(dp);
             assertTrue("Albums rail rendered even when /albums & search?type=album blocked", dSlots[0].getChildCount() >= 2);
-            assertTrue("Singles rail rendered even when /albums & search?type=album blocked", dSlots[1].getChildCount() >= 2);
+            // (user 2026-12-01 "디스코 그래피로 합쳐": singles and EPs are in the one discography rail now, behind its own chip)
+            assertTrue("Singles in the discography even when /albums & search?type=album blocked",
+                    hasText(dSlots[0], ia.getString(R.string.singles_eps)));
             dp.scroll.scrollTo(0, Ui.dp(240));
             idle(200);
             shot(ia, "84_artist_wide_albums");
@@ -1658,5 +1660,15 @@ public class PrismUiTest {
         } finally {
             writer.dispose();
         }
+    }
+
+    /** A TextView with exactly this text somewhere under v. */
+    private static boolean hasText(android.view.View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return true;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), text)) return true;
+        }
+        return false;
     }
 }
