@@ -508,71 +508,361 @@ final class Pages {
             };
         }
 
+        /**
+         * A home shelf of covers (user 2026-12-01: home redesigned after Spotify's home, built with every row the API can
+         * give, numbered, and trimmed with the user from there). Loaded once near the screen, like explore's.
+         */
+        static final class HomeShelf {
+            final String title;
+            final boolean tracks;
+            final HomeSource src;
+            volatile String loadedTitle;
+            TextView head;
+            LinearLayout slot, rail;
+            boolean started;
+            int number;
+            HomeShelf(String title, boolean tracks, HomeSource src) { this.title = title; this.tracks = tracks; this.src = src; }
+        }
+
+        /** Fills one home row; runs on {@link Spotify#IO}. An empty list (or an exception) hides the row. */
+        interface HomeSource { List<Widgets.Item> load(HomeShelf s) throws Exception; }
+
+        private final List<HomeShelf> shelves = new ArrayList<>();
+        private boolean nearListener;
+        private int req;
+
+        /** Section title led by its number while the rows are trimmed (2026-12-01; the numbers go once the set is settled). */
+        private static TextView numbered(Context c, int n, String title) {
+            TextView t = Widgets.section(c, "");
+            t.setText(numberedTitle(n, title));
+            return t;
+        }
+
+        private static CharSequence numberedTitle(int n, String title) {
+            android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+            b.append(String.valueOf(n)).append("  ");
+            b.setSpan(new android.text.style.ForegroundColorSpan(Ui.text3()), 0, b.length(), 0);
+            b.append(title);
+            return b;
+        }
+
+        /**
+         * Every row home can show, in order: the user's five sections (in the order set in Settings → Home order) at their
+         * places, and the rows after Spotify's home between them.
+         */
+        private List<Object> homeSpecs() {
+            MainActivity m = main;
+            final String topArtists = "/me/top/artists?limit=20&time_range=medium_term";
+            final String following = "/me/following?type=artist&limit=50";
+            List<Object> l = new ArrayList<>();
+            // (user 2026-12-01 "순서 배정 필요 ... 추천순": what is played again first, then what is picked for the user, then
+            // the user's own collection, then the artists, then new and wider rows)
+            l.add("recent");
+            // (Spotify: "jump back in": albums of the songs played most over the years)
+            l.add(new HomeShelf(m.getString(R.string.home_jump_back), false,
+                    s -> ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 20)));
+            l.add("foryou");
+            // (Spotify: "today's picks": saved albums and long-time favourites, a new handful each day)
+            l.add(new HomeShelf(m.getString(R.string.home_today), false, s -> {
+                List<Widgets.Item> pool = new ArrayList<>(items(ExplorePage.page("/me/albums?limit=50", null)));
+                pool.addAll(ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 50));
+                pool = ExplorePage.distinctByName(pool);
+                java.util.Collections.shuffle(pool, new java.util.Random(java.time.LocalDate.now().toEpochDay()));
+                return pool.size() > 12 ? new ArrayList<>(pool.subList(0, 12)) : pool;
+            }));
+            // (Spotify: "new music for you": the latest releases of the artists listened to and followed)
+            l.add(new HomeShelf(m.getString(R.string.home_new_for_you), false, s -> {
+                List<JSONObject> ar = new ArrayList<>();
+                java.util.Set<String> ids = new java.util.HashSet<>();
+                JSONArray top = ExplorePage.page(topArtists, null), f = ExplorePage.page(following, "artists");
+                for (JSONArray a : new JSONArray[]{top, f})
+                    for (int i = 0; i < a.length() && ar.size() < 8; i++) {
+                        JSONObject o = a.optJSONObject(i);
+                        if (o != null && ids.add(o.optString("id"))) ar.add(o);
+                    }
+                List<JSONObject> rel = new ArrayList<>();
+                for (JSONObject o : ar) {
+                    JSONArray a = ExplorePage.page("/artists/" + o.optString("id") + "/albums?include_groups=album,single&limit=3", null);
+                    for (int j = 0; j < a.length(); j++) if (a.optJSONObject(j) != null) rel.add(a.optJSONObject(j));
+                }
+                rel.sort((x, y) -> y.optString("release_date").compareTo(x.optString("release_date")));
+                JSONArray out = new JSONArray();
+                for (JSONObject o : rel) out.put(o);
+                return ExplorePage.distinctByName(items(out));
+            }));
+            l.add("playlists");
+            l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
+            l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
+            l.add("artists");
+            l.add(artistShelf(0));
+            l.add(artistShelf(1));
+            l.add(new HomeShelf(m.getString(R.string.exp_new_albums), false, s -> ExplorePage.distinctByName(items(ExplorePage.search("album", "tag:new", 0)))));
+            l.add("charts");
+            return l;
+        }
+
+        /** The records of the {@code k}-th most played artist ("Vaundy" in Spotify's "for fans of" rows). */
+        private HomeShelf artistShelf(int k) {
+            MainActivity m = main;
+            return new HomeShelf(m.getString(R.string.home_artist_records, "…"), false, s -> {
+                JSONArray ar = ExplorePage.page("/me/top/artists?limit=20&time_range=medium_term", null);
+                JSONObject a = ar.optJSONObject(k);
+                if (a == null || a.optString("id").isEmpty()) return new ArrayList<>();
+                s.loadedTitle = m.getString(R.string.home_artist_records, a.optString("name"));
+                return ExplorePage.distinctByName(items(ExplorePage.page("/artists/" + a.optString("id") + "/albums?include_groups=album,single&limit=20", null)));
+            });
+        }
+
         @Override void build() {
             MainActivity m = main;
             if (m.isLocalSource()) { localHome(this); return; }
             if (!Spotify.loggedIn()) { connectPrompt(this, content); return; }
-            int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-            int greet = h >= 5 && h < 12 ? R.string.greet_morning : (h >= 12 && h < 18 ? R.string.greet_afternoon : R.string.greet_evening);
-            // sections in the user's order (Settings → Content → Home order)
-            Map<String, LinearLayout> slots = new java.util.HashMap<>();
-            for (String k : homeOrder(m)) slots.put(k, slot());
-            LinearLayout s1 = slots.get("recent"), s2 = slots.get("playlists"), s3 = slots.get("foryou"),
-                    s4 = slots.get("artists"), s5 = slots.get("charts");
-            s1.addView(Widgets.section(m, m.getString(greet)));
-            if (Settings.pref(m, "home_recap", true)) s1.addView(recapBanner(m, false), Widgets.MW);
-            View sp = Widgets.spinner(m, 192);
-            s1.addView(sp);
+            ++req;
+            shelves.clear();
+            // (user 2026-12-01 "인사말 삭제": no greeting; the recap card, when on, leads the page)
+            if (Settings.pref(m, "home_recap", true)) slot().addView(recapBanner(m, false), Widgets.MW);
+            // the user's five sections stand in their places here; an order set in Settings → Home order fills those five
+            // places in that order
+            boolean custom = MainActivity.prefs(m).getString("home_order", null) != null;
+            String[] order = homeOrder(m);
+            int oi = 0, n = 0;
+            for (Object spec : homeSpecs()) {
+                if (spec instanceof HomeShelf) {
+                    HomeShelf s = (HomeShelf) spec;
+                    s.number = ++n;
+                    s.slot = slot();
+                    s.head = numbered(m, s.number, s.title);
+                    s.slot.addView(s.head);
+                    s.rail = Widgets.rail(s.slot, 8);
+                    int sz = Ui.dp(Widgets.squareDp());
+                    for (int i = 0; i < 6; i++) Widgets.addToRail(s.rail, Widgets.coverCard(m, null, sz, null), sz, false);
+                    shelves.add(s);
+                    continue;
+                }
+                String key = custom ? order[oi] : (String) spec;
+                oi++;
+                LinearLayout slot = slot();
+                switch (key) {
+                    case "recent": n = recentSection(slot, n); break;
+                    case "foryou": n = forYouSection(slot, n); break;
+                    case "artists":
+                        if (Settings.pref(m, "home_artists", true))
+                            loadRail(slot, ++n, R.string.home_artists, "/me/top/artists?limit=15&time_range=medium_term", "items");
+                        break;
+                    case "playlists": loadRail(slot, ++n, R.string.home_playlists, "/me/playlists?limit=50", "items"); break;
+                    case "charts": n = chartsSection(slot, n); break;
+                }
+            }
+            // rows near the screen load once laid out, and again whenever rows above them hide or fill
+            if (!nearListener) { nearListener = true; content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> loadNearShelves()); }
+            content.post(this::loadNearShelves);
+        }
+
+        @Override void onScrolled(int y) { loadNearShelves(); }
+
+        /** Starts the rows within two screens below the visible area (the API is paced; far rows wait). */
+        private void loadNearShelves() {
+            if (shelves.isEmpty() || content.getHeight() == 0) return;
+            int viewH = scroll.getHeight() > 0 ? scroll.getHeight() : Ui.screenH;
+            int limit = scroll.getScrollY() + viewH * 2;
+            for (HomeShelf s : shelves) {
+                if (s.started || s.slot.getParent() != content) continue;
+                if (s.slot.getTop() > limit) break;
+                startShelf(s);
+            }
+        }
+
+        private void startShelf(HomeShelf s) {
+            s.started = true;
+            final int my = req;
+            Spotify.IO.execute(() -> {
+                List<Widgets.Item> got;
+                try { got = s.src.load(s); } catch (Exception e) { got = null; }
+                final List<Widgets.Item> l = got == null ? new ArrayList<>() : got;
+                Spotify.MAIN.post(() -> {
+                    if (my != req) return;
+                    fillShelf(s, l);
+                });
+            });
+        }
+
+        private void fillShelf(HomeShelf s, List<Widgets.Item> l) {
+            MainActivity m = main;
+            s.rail.removeAllViews();
+            if (l.isEmpty()) { s.slot.setVisibility(GONE); return; }
+            if (s.loadedTitle != null) s.head.setText(numberedTitle(s.number, s.loadedTitle));
+            int sz = Ui.dp(Widgets.squareDp());
+            Widgets.addCardsGradually(s.rail, l.size(), idx -> {
+                Widgets.Item it = l.get(idx);
+                View card = Widgets.coverCard(m, it, sz, s.tracks ? v -> m.playList(l, idx, null) : v -> m.openItem(it));
+                if (s.tracks) card.setOnLongClickListener(v -> { m.trackMenu(it, v); return true; });
+                return card;
+            }, sz, true);
+        }
+
+        /**
+         * Recently played (user 2026-12-01: "최근재생을 격자형으로 ... 플레이리스트, 앨범 싱글 가리지 않고"): what was
+         * played from, in a grid of small tiles (two across a phone page, four on a wide one), playlists, albums, singles,
+         * artists and the liked songs alike, then the songs played lately as small covers. The tiles' look is plain on
+         * purpose: the user will design it.
+         */
+        private int recentSection(LinearLayout s1, int n) {
+            MainActivity m = main;
+            final int nGrid = ++n, nSongs = ++n;
+            final int my = req;
+            s1.addView(numbered(m, nGrid, m.getString(R.string.home_recent)));
+            LinearLayout grid = new LinearLayout(m);
+            grid.setOrientation(LinearLayout.VERTICAL);
+            grid.setPadding(Ui.dp(Widgets.PAGE_MARGIN_DP), 0, Ui.dp(Widgets.PAGE_MARGIN_DP), 0);
+            s1.addView(grid, Widgets.MW);
+            View sp = Widgets.spinner(m, 120);
+            grid.addView(sp);
             Spotify.get("/me/player/recently-played?limit=50", new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
-                    s1.removeView(sp);
                     JSONArray a = o.optJSONArray("items");
-                    Map<String, Widgets.Item> albums = new LinkedHashMap<>();
-                    SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
-                    in.setTimeZone(TimeZone.getTimeZone("UTC"));
-                    SimpleDateFormat out = new SimpleDateFormat("MM-dd", Locale.getDefault());
-                    if (a != null) for (int i = 0; i < a.length() && albums.size() < 12; i++) {
-                        JSONObject it = a.optJSONObject(i);
-                        JSONObject tr = it == null ? null : it.optJSONObject("track");
-                        JSONObject al = tr == null ? null : tr.optJSONObject("album");
-                        if (al == null || albums.containsKey(al.optString("id"))) continue;
-                        Widgets.Item x = Widgets.Item.of(al);
-                        try {
-                            String pa = it.optString("played_at");
-                            Date d = in.parse(pa.length() > 19 ? pa.substring(0, 19) : pa);
-                            x.caption = out.format(d);
-                        } catch (Exception e) { x.caption = ""; }
-                        x.icon = Icons.CLOCK;
-                        albums.put(al.optString("id"), x);
-                    }
-                    if (albums.isEmpty()) { s1.setVisibility(GONE); return; }
-                    LinearLayout row = Widgets.rail(s1, 8);
-                    // (jank thread, frame report 6: this answer held the main thread 17 ms a time, on every rebuild)
-                    List<Widgets.Item> al = new ArrayList<>(albums.values());
-                    Widgets.addCardsGradually(row, al.size(), i -> {
-                        Widgets.Item x = al.get(i);
-                        return Widgets.posterCard(m, x, v -> m.openItem(x));
-                    }, Widgets.posterW(), true);
-                    // (user 2026-12-01, "홈화면 정보 더 추가": the songs themselves under the albums, as small tiles)
+                    if (a == null || a.length() == 0) { s1.setVisibility(GONE); return; }
+                    Spotify.IO.execute(() -> {
+                        List<Widgets.Item> tiles = recentContexts(a, 8);
+                        Spotify.MAIN.post(() -> {
+                            if (my != req) return;
+                            grid.removeView(sp);
+                            if (tiles.isEmpty()) { grid.setVisibility(GONE); return; }
+                            fillRecentGrid(grid, tiles);
+                        });
+                    });
+                    // (user 2026-12-01, "홈화면 정보 더 추가": the songs played lately, as small tiles under the grid)
                     List<Widgets.Item> songs = new ArrayList<>();
                     java.util.Set<String> seen = new java.util.HashSet<>();
-                    if (a != null) for (int i = 0; i < a.length() && songs.size() < 20; i++) {
+                    for (int i = 0; i < a.length() && songs.size() < 20; i++) {
                         JSONObject it = a.optJSONObject(i);
                         JSONObject tr = it == null ? null : it.optJSONObject("track");
                         if (tr == null || !seen.add(tr.optString("id"))) continue;
                         songs.add(Widgets.Item.of(tr));
                     }
                     if (!songs.isEmpty()) {
-                        s1.addView(Widgets.section(m, m.getString(R.string.home_recent_tracks)));
+                        s1.addView(numbered(m, nSongs, m.getString(R.string.home_recent_tracks)));
                         smallTrackRail(s1, songs);
                     }
                 }
                 @Override public void err(int code, String msg) { s1.setVisibility(GONE); }
             });
+            return n;
+        }
 
-            loadRail(s2, R.string.home_playlists, "/me/playlists?limit=50", "items", 92);
+        /**
+         * The places the recent songs were played from, newest first, each once: the playlist, album or artist of the
+         * play (looked up for its name and picture), the liked songs, or the song's album when the play has no place
+         * (or the place can't be read, as Spotify's own playlists for apps in development mode). Runs on {@link Spotify#IO}.
+         */
+        private List<Widgets.Item> recentContexts(JSONArray a, int max) {
+            MainActivity m = main;
+            List<Widgets.Item> out = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < a.length() && out.size() < max; i++) {
+                JSONObject it = a.optJSONObject(i);
+                JSONObject tr = it == null ? null : it.optJSONObject("track");
+                if (tr == null) continue;
+                JSONObject ctx = it.optJSONObject("context");
+                String type = ctx == null ? "" : ctx.optString("type");
+                String uri = ctx == null ? "" : ctx.optString("uri");
+                Widgets.Item x = null;
+                if ("collection".equals(type) || uri.endsWith(":collection")) {
+                    if (!seen.add("liked")) continue;
+                    x = new Widgets.Item();
+                    x.type = "liked";
+                    x.id = "liked";
+                    x.title = m.getString(R.string.lib_liked);
+                    x.subtitle = "";
+                    x.action = () -> m.openLibrarySection("liked");
+                } else if (("playlist".equals(type) || "artist".equals(type)) && uri.split(":").length >= 3) {
+                    if (seen.contains(uri)) continue;
+                    String id = uri.substring(uri.lastIndexOf(':') + 1);
+                    try {
+                        JSONObject o = Spotify.callCached("playlist".equals(type)
+                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                                : "/artists/" + id);
+                        if (o != null) x = Widgets.Item.of(o);
+                    } catch (Exception ignored) { }
+                    if (x != null) seen.add(uri);
+                }
+                if (x == null) {
+                    // (an album, a single, or a place that couldn't be read: the song's album)
+                    JSONObject al = tr.optJSONObject("album");
+                    if (al == null) continue;
+                    String key = "spotify:album:" + al.optString("id");
+                    if (!seen.add(key) || (!uri.isEmpty() && !uri.equals(key) && seen.contains(uri))) continue;
+                    x = Widgets.Item.of(al);
+                }
+                if (x != null && x.title != null && !x.title.isEmpty()) out.add(x);
+            }
+            return out;
+        }
 
-            s3.addView(Widgets.section(m, m.getString(R.string.home_for_you)));
+        /**
+         * The recent places in rows of equal tiles: picture, then the name. (user 2026-12-01: "사이즈를 지금의 세로반으로
+         * 하고 배치를 스포티파이처럼 커버 2×4 메인 4×2": a tile half as tall as a home cover, two across and four down on
+         * the cover screen, four across and two down on the main screen)
+         */
+        private void fillRecentGrid(LinearLayout grid, List<Widgets.Item> tiles) {
+            MainActivity m = main;
+            int cols = Widgets.contentW(m) / Ui.density >= 600 ? 4 : 2;
+            int gap = Ui.dp(8), h = recentTileH();
+            LinearLayout row = null;
+            for (int i = 0; i < tiles.size(); i++) {
+                if (i % cols == 0) {
+                    row = new LinearLayout(m);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) rl.topMargin = gap;
+                    grid.addView(row, rl);
+                }
+                Widgets.Item it = tiles.get(i);
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, h, 1f);
+                if (i % cols != 0) tl.leftMargin = gap;
+                row.addView(recentTile(m, it, h, v -> m.openItem(it)), tl);
+            }
+            // (a short last row keeps its tiles the width of the others)
+            int rest = tiles.size() % cols;
+            if (rest != 0 && row != null) for (int k = rest; k < cols; k++) {
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, h, 1f);
+                tl.leftMargin = gap;
+                row.addView(new View(m), tl);
+            }
+        }
+
+        /** Height of a recent tile: half a home cover. */
+        static int recentTileH() { return Ui.dp(Widgets.squareDp()) / 2; }
+
+        private static View recentTile(Context c, Widgets.Item it, int h, View.OnClickListener click) {
+            LinearLayout t = new LinearLayout(c);
+            t.setOrientation(LinearLayout.HORIZONTAL);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setBackground(Ui.round(Ui.chip(), 10));
+            t.setClipToOutline(true);
+            Img.ArtView art = new Img.ArtView(c, 0f);
+            art.circle = "artist".equals(it.type);
+            if ("liked".equals(it.type)) art.placeholderIcon = Icons.HEART;
+            else if (art.circle) art.placeholderIcon = Icons.ARTIST;
+            art.setUrl(it.image);
+            t.addView(art, new LinearLayout.LayoutParams(h, h));
+            TextView name = Ui.text(c, it.title, 13f, Ui.semibold, Ui.text());
+            name.setSingleLine(false);
+            name.setMaxLines(2);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            nl.leftMargin = Ui.dp(10);
+            nl.rightMargin = Ui.dp(8);
+            t.addView(name, nl);
+            t.setOnClickListener(click);
+            Ui.press(t, 0.96f);
+            t.setContentDescription(it.title);
+            return t;
+        }
+
+        /** Made for you: the songs in pages of columns, then the longer view of the most played as small covers. */
+        private int forYouSection(LinearLayout s3, int n) {
+            MainActivity m = main;
+            final int nPages = ++n, n6m = ++n;
+            s3.addView(numbered(m, nPages, m.getString(R.string.home_for_you)));
             // Share exact query string with RecapPage so Home & Recap reuse 1 cached response (zero duplicate calls!)
             Spotify.get("/me/top/tracks?limit=20&time_range=short_term", new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
@@ -584,7 +874,7 @@ final class Pages {
                         @Override public void ok(JSONObject o2) {
                             List<Widgets.Item> l2 = items(o2.optJSONArray("items"));
                             if (l2.isEmpty()) return;
-                            s3.addView(Widgets.section(m, m.getString(R.string.home_top_6m)));
+                            s3.addView(numbered(m, n6m, m.getString(R.string.home_top_6m)));
                             smallTrackRail(s3, l2);
                         }
                         @Override public void err(int c, String e) { }
@@ -592,11 +882,12 @@ final class Pages {
                 }
                 @Override public void err(int c, String e) { s3.setVisibility(GONE); }
             });
+            return n;
+        }
 
-            if (Settings.pref(m, "home_artists", true))
-                loadRail(s4, R.string.home_artists, "/me/top/artists?limit=15&time_range=medium_term", "items", 92);
-
-            s5.addView(Widgets.section(m, m.getString(R.string.home_charts)));
+        private int chartsSection(LinearLayout s5, int n) {
+            MainActivity m = main;
+            s5.addView(numbered(m, ++n, m.getString(R.string.home_charts)));
             LinearLayout charts = Widgets.rail(s5, 8);
             String[][] ranges = {{"short_term", m.getString(R.string.chart_short)}, {"medium_term", m.getString(R.string.chart_medium)}, {"long_term", m.getString(R.string.chart_long)}};
             int[][] cols = {{0xFF32D74B, 0xFF8BE36A}, {0xFF5E3BEE, 0xFF2E2A8F}, {0xFFFF375F, 0xFFFF8A65}};
@@ -605,31 +896,35 @@ final class Pages {
                 Widgets.addToRail(charts, Widgets.gradientTile(m, label, null, cols[i][0], cols[i][1], Widgets.squareDp(),
                         v -> m.push(new ListPage(m, label, "top:" + range))), Ui.dp(Widgets.squareDp()));
             }
+            return n;
         }
 
-        /** A rail of small square song tiles; a tap plays the rail from that song. */
+        /** A rail of small song covers (title on the cover); a tap plays the rail from that song. */
         private void smallTrackRail(LinearLayout slot, List<Widgets.Item> songs) {
             MainActivity m = main;
             LinearLayout row = Widgets.rail(slot, 8);
-            int sz = Widgets.smallSquareDp();
-            Widgets.addCardsGradually(row, songs.size(),
-                    i -> Widgets.squareCard(m, songs.get(i), sz, v -> m.playList(songs, i, null)), Ui.dp(sz), true);
+            int sz = Ui.dp(Widgets.smallSquareDp());
+            for (int i = 0; i < songs.size(); i++) {
+                final int idx = i;
+                Widgets.addToRail(row, Widgets.coverCard(m, songs.get(i), sz, v -> m.playList(songs, idx, null)), sz);
+            }
         }
 
-        private void loadRail(LinearLayout slot, int titleRes, String path, String key, int size) {
+        private void loadRail(LinearLayout slot, int n, int titleRes, String path, String key) {
             MainActivity m = main;
-            slot.addView(Widgets.section(m, m.getString(titleRes)));
+            slot.addView(numbered(m, n, m.getString(titleRes)));
             Spotify.get(path, new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
                     List<Widgets.Item> l = items(o.optJSONArray(key));
                     if (l.isEmpty()) { slot.setVisibility(GONE); return; }
                     LinearLayout row = Widgets.rail(slot, 8);
+                    int sz = Ui.dp(Widgets.squareDp());
                     // (jank thread 2026-12-01, frame report: 50 cards built at once held the main thread 44-61 ms while the
                     // home page filled; the ones on screen come at once, the rest a few per frame after them)
                     Widgets.addCardsGradually(row, l.size(), i -> {
                         Widgets.Item x = l.get(i);
-                        return Widgets.squareCard(m, x, Widgets.squareDp(), v -> m.openItem(x));
-                    }, Ui.dp(Widgets.squareDp()), true);
+                        return Widgets.coverCard(m, x, sz, v -> m.openItem(x));
+                    }, sz, true);
                 }
                 @Override public void err(int c, String e) { slot.setVisibility(GONE); }
             });
@@ -710,6 +1005,20 @@ final class Pages {
         /** Cover size of a shelf card. */
         // (user 2026-12-01, "탐색 너무 작다": about two and a half tiles across a phone page, was nearly four)
         static final int SHELF_DP = 136;
+
+        /**
+         * Cover size of a shelf card on a page {@code pageW} wide (user 2026-12-01, "탐색 앨범 크기 키우기(현재 5개 fit)
+         * 4개로 확대"): on a wide page four covers fill the row between its margins; on a phone page {@link #SHELF_DP}.
+         */
+        static int shelfPx(int pageW) {
+            int gap = Ui.dp(SHELF_GAP_DP + 4);   // (Widgets.rail: the gap after each card)
+            int four = (pageW - Ui.dp(Widgets.PAGE_MARGIN_DP * 2) - 3 * gap) / 4;
+            return Math.max(Ui.dp(SHELF_DP), four);
+        }
+
+        static final int SHELF_GAP_DP = 6;
+        /** The shelf card size the page was last built with ({@link #shelfPx}). */
+        private int shelfPx;
         /** Search: era shelves (decade start years). */
         static final int[] ERAS = {1980, 1990, 2000, 2010};
 
@@ -872,15 +1181,16 @@ final class Pages {
             body.removeAllViews();
             shelves.clear();
             if (shownSalt != seedSalt) { shown.clear(); shownTitles.clear(); shownSalt = seedSalt; }
+            shelfPx = shelfPx(Widgets.contentW(m));
             int n = 0;
             for (Shelf s : shelfSpecs()) {
                 n++;
                 s.head = shelfHead(m, n, s.title);
                 body.addView(s.head);
-                s.rail = Widgets.rail(body, 6);
+                s.rail = Widgets.rail(body, SHELF_GAP_DP);
                 s.scroller = (View) s.rail.getParent();
                 if (!shown.containsKey(n - 1)) {
-                    for (int i = 0; i < 8; i++) Widgets.addToRail(s.rail, shelfCard(m, null, false, null), Ui.dp(SHELF_DP), false);
+                    for (int i = 0; i < 8; i++) Widgets.addToRail(s.rail, shelfCard(m, shelfPx, null, false, null), shelfPx, false);
                 }
                 shelves.add(s);
             }
@@ -948,10 +1258,10 @@ final class Pages {
             Widgets.addCardsGradually(s.rail, l.size(), idx -> {
                 Widgets.Item it = l.get(idx);
                 View.OnClickListener click = s.tracks ? v -> m.playList(l, idx, null) : v -> m.openItem(it);
-                View card = shelfCard(m, it, s.tracks, click);
+                View card = shelfCard(m, shelfPx, it, s.tracks, click);
                 if (s.tracks) card.setOnLongClickListener(v -> { m.trackMenu(it, v); return true; });
                 return card;
-            }, Ui.dp(SHELF_DP), animate);
+            }, shelfPx, animate);
         }
 
         /**
@@ -980,8 +1290,7 @@ final class Pages {
          * A small cover card (96dp): cover, one-line title, one-line second line. {@code it == null}: an empty card of the
          * same size, held while the shelf loads, so the page does not jump when it fills.
          */
-        private static View shelfCard(Context c, Widgets.Item it, boolean track, View.OnClickListener click) {
-            int s = Ui.dp(SHELF_DP);
+        private static View shelfCard(Context c, int s, Widgets.Item it, boolean track, View.OnClickListener click) {
             float rad = 10f;
             LinearLayout v = new LinearLayout(c);
             v.setOrientation(LinearLayout.VERTICAL);

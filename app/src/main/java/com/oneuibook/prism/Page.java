@@ -12,6 +12,8 @@ abstract class Page extends FrameLayout {
     final Scroll scroll;
     final LinearLayout content;
     TextView bigTitle;
+    /** The big title sits in the header pill's row ({@link #addBigTitle}). */
+    boolean titleInHeaderRow;
     String title;
     int[] headerIcons = {Icons.QUEUE, Icons.PROFILE};
     boolean back;
@@ -163,6 +165,20 @@ abstract class Page extends FrameLayout {
         bigTitle.setSingleLine(false);
         bigTitle.setMaxLines(3);
         bigTitle.setLineSpacing(0, 1.05f);
+        titleInHeaderRow = false;
+        if (gRoot && !(this instanceof Pages.LocalListPage)) {
+            // (user 2026-12-01 "홈. 탐색 이 제목 글자들을 사용자 아이콘 열 좌측에 정렬해. 그러고 전체를 끌어올려", mock-up
+            // approved: the title sits at the left of the header pill's row, centred on it, and the page starts right
+            // under that row; it no longer centres on a phone page, so it doesn't move when the side panel opens)
+            titleInHeaderRow = true;
+            bigTitle.setGravity(android.view.Gravity.START);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            // (the header's pill: statusInset + 14dp, 46dp tall (Header.layoutRects); the content starts at its top padding)
+            int top = Ui.dp(14 + 23) - bigTitle.getLineHeight() / 2 - Ui.dp(largeTop() ? 64 : 60);
+            lp.setMargins(Ui.dp(24), top, Ui.dp(24), Ui.dp(10));
+            content.addView(bigTitle, lp);
+            return;
+        }
         if (gRoot) {
             boolean wideScreen = main.tabletUi();
             // One UI 8.5/9.x Expanding App Bar: comfortable breathing room in G style
@@ -466,7 +482,8 @@ abstract class Page extends FrameLayout {
         int y = scroll.getScrollY();
         if (back && !(this instanceof Pages.LocalListPage)) return 1f;
         if (bigTitle == null) return Ui.clamp((y - Ui.dp(140)) / (float) Ui.dp(24), 0f, 1f);
-        float start = bigTitle.getTop() - Ui.statusInset - Ui.dp(24);
+        // (a title in the header's row: the small one comes in as soon as the big one goes under the status bar)
+        float start = bigTitle.getTop() - Ui.statusInset - (titleInHeaderRow ? 0 : Ui.dp(24));
         return Ui.clamp((y - start) / (float) Ui.dp(22), 0f, 1f);
     }
 

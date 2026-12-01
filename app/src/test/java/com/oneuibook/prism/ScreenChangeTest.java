@@ -848,6 +848,58 @@ public class ScreenChangeTest {
      * centred; the cover shows the queue (lyrics are off here) beside them and hides it again; back to the side panel; close.
      */
     /**
+     * User 2026-12-01 ("hi-res 까지 같이. 이거 그냥 전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로 나오게"): the player's
+     * … menu and the Hi-Res menu are not white bottom sheets across the window but dark glass cards over the button
+     * that opened them, in both themes, with white text.
+     */
+    @Test public void playerMenusArePopoversAtTheirButton() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                int[] rl = new int[2];
+                a.root.getLocationInWindow(rl);
+                int seen = 0;
+                for (String f : new String[]{"more", "audioBadge"}) {
+                    View b = (View) field(a.np, f);
+                    if (!b.isShown() || b.getWidth() == 0) { assertTrue(q + ": the … button is there", !f.equals("more")); continue; }
+                    seen++;
+                    b.performClick(); idle(700);
+                    GlassMenu m = glassMenu(a);
+                    assertNotNull(q + " " + f + ": a menu", m);
+                    android.graphics.RectF card = (android.graphics.RectF) own(m, "target");
+                    int[] bl = new int[2];
+                    b.getLocationInWindow(bl);
+                    float bx = bl[0] - rl[0] + b.getWidth() / 2f, by = bl[1] - rl[1] + b.getHeight() / 2f;
+                    assertTrue(q + " " + f + ": over its button " + card + " / " + bx + "," + by, card.contains(bx, by));
+                    assertTrue(q + " " + f + ": not across the window " + card, card.width() <= Ui.dpf(341));
+                    assertTrue(q + " " + f + ": dark glass", android.graphics.Color.luminance(GlassMenu.popTint() | 0xFF000000) < 0.1f);
+                    assertTrue(q + " " + f + ": the dark tint as given, not the theme's frost", (boolean) own(own(m, "glass"), "rawTint"));
+                    assertTrue(q + " " + f + ": dense enough for white text", android.graphics.Color.alpha(GlassMenu.popTint()) >= 0xD0);
+                    TextView first = null;
+                    ViewGroup list = (ViewGroup) own(m, "list");
+                    for (int i = 0; i < list.getChildCount() && first == null; i++) {
+                        View r = list.getChildAt(i);
+                        if (r instanceof ViewGroup) for (int k = 0; k < ((ViewGroup) r).getChildCount(); k++)
+                            if (((ViewGroup) r).getChildAt(k) instanceof TextView) { first = (TextView) ((ViewGroup) r).getChildAt(k); break; }
+                    }
+                    assertNotNull(f + ": rows", first);
+                    assertEquals(q + " " + f + ": white text", 0xFFFFFFFF, first.getCurrentTextColor());
+                    shot(a, "player_popover_" + f + "_" + q.substring(0, q.indexOf('-')));
+                    m.dismiss(); idle(600);
+                }
+                assertTrue(q + ": a menu was checked", seen > 0);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
      * User 2026-12-01 ("전체화면 곡정보 스크롤"): on the full-window player, stage 2, a swipe up raises the song info
      * cards over the stage; back lowers them; a swipe up does nothing with lyrics beside the cover.
      */
@@ -878,19 +930,44 @@ public class ScreenChangeTest {
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
             assertTrue("the player stays", a.np.isOpen());
-            // the "Song info" tab at the bottom: laid out where it can be seen and tapped, and a tap raises the sheet
+            // (user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기": the side panel's strip at the foot, clear of the
+            // output chip; a tap on it opens the song info pane)
             idle(300);
-            drawFrame(a); idle(300);   // (the tab is synced as the player draws)
-            View tab = (View) field(a.np, "wideHandle");
-            assertEquals("tab shown", View.VISIBLE, tab.getVisibility());
-            assertTrue("tab laid out: " + tab.getWidth() + "x" + tab.getHeight(), tab.getWidth() > 0 && tab.getHeight() > 0);
-            // (top right: at the bottom it sat on the output chip, user 2026-12-01 "이 기기랑 겹침")
-            assertTrue("tab at the top right", tab.getTop() < H * 0.15f && tab.getRight() > W * 0.8f);
-            View chip = (View) field(a.np, "chip");
-            assertTrue("tab clear of the output chip", !android.graphics.RectF.intersects(boxOf(tab), boxOf(chip)));
-            tap(a.np, (tab.getLeft() + tab.getRight()) / 2f, (tab.getTop() + tab.getBottom()) / 2f);
+            drawFrame(a); idle(300);
+            View strip = (View) field(a.np, "wideStrip");
+            assertEquals("strip shown", View.VISIBLE, strip.getVisibility());
+            android.graphics.RectF sr = boxOf(strip);
+            assertTrue("strip at the foot: " + sr, sr.width() > W / 3f && sr.bottom <= H && sr.top > H * 0.8f);
+            // (user 2026-12-01: the strip as wide as the card, where the output chip was; the output (Connect) and the
+            // queue are in it, so no chip and no queue button; ♡ · … and the volume in the card)
+            assertTrue("no output chip", ((View) field(a.np, "chip")).getVisibility() != View.VISIBLE);
+            assertTrue("no queue button", ((View) field(a.np, "queueBtn")).getVisibility() != View.VISIBLE);
+            View out = (View) field(a.np, "outBtn");
+            assertEquals("the output on the strip", View.VISIBLE, out.getVisibility());
+            assertTrue("the output inside the strip " + boxOf(out) + " / " + sr, sr.contains(boxOf(out).centerX(), boxOf(out).centerY()));
+            View card = (View) field(a.np, "infoCard");
+            android.graphics.RectF cr = boxOf(card);
+            assertTrue("strip under the card", sr.top >= cr.bottom);
+            assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
+            for (String f : new String[]{"star", "more", "vol"}) {
+                android.graphics.RectF fr = boxOf((View) field(a.np, f));
+                assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
+            }
+            // (a free part of the strip: between its text and the output at its right end)
+            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "fromLabel")).right);
+            float freeX = (textR + boxOf(out).left) / 2f;
+            assertTrue("room between the text and the output", boxOf(out).left - textR > Ui.dpf(8));
+            // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays
+            // now, the queue; a swipe up from the strip the song info)
+            tap(a.np, freeX, sr.centerY());
             idle(800);
-            assertTrue("a tap on the tab raises it", a.np.wideInfoUp());
+            assertEquals("a tap on the strip: what plays now", 2, panel(a));
+            assertTrue("not the song info", !a.np.wideInfoUp());
+            a.onBackPressed(); idle(800);
+            assertEquals(0, panel(a));
+            drag(a, freeX, sr.centerY(), freeX, sr.centerY() - H * 0.4f, 200);
+            idle(800);
+            assertTrue("a swipe up from the strip: the song info", a.np.wideInfoUp());
             a.onBackPressed(); idle(800);
         } finally { c.pause().stop().destroy(); }
     }
@@ -968,7 +1045,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
                     assertTrue(n + ": the card's title not shown too", !shown(a, "infoTitle"));
                 } else {
-                    assertEquals(n + ": title centred under the cover", W / 2f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
+                    // (user 2026-12-01, plateau: the card is the same everywhere, the title at its column's left edge)
+                    float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
+                    assertEquals(n + ": the column centred under the cover", W / 2f, (float) field(a.np, "col2X"), Ui.dpf(2));
+                    assertEquals(n + ": title at the column's left edge", colL, title.getLeft(), Ui.dpf(2));
                     assertTrue(n + ": title under the cover", title.getTop() >= artBig(a).bottom);
                 }
                 assertPlaybackControls(n + " stage 2", a);
@@ -1530,7 +1610,10 @@ public class ScreenChangeTest {
                     View b = (View) field(a.np, f);
                     android.graphics.RectF r = boxOf(b);
                     float x = r.centerX(), y = r.centerY() + r.height() / 4f;
-                    assertTrue(style + " " + f + ": the hidden artist line lies under the tap", boxOf(infoArtist).contains(x, y));
+                    // (user 2026-12-01, plateau: ♡ · … moved onto the title's row in the card; either the hidden artist line
+                    // lies under the tap, or it is nowhere near the button)
+                    assertTrue(style + " " + f + ": the hidden artist line lies under the tap, or clear of the button",
+                            boxOf(infoArtist).contains(x, y) || !android.graphics.RectF.intersects(boxOf(infoArtist), r));
                     tap(a.np, x + playerLeft(a), y);
                     assertTrue(style + " " + f + ": player still open (no artist page)", a.np.isOpen());
                     assertSame(style + " " + f + ": no page opened", front, a.currentPage());
@@ -3340,12 +3423,16 @@ public class ScreenChangeTest {
                 }
                 assertTrue(n + ": the card is not announced", card.getImportantForAccessibility() == View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                 assertTrue(n + ": no hide timer left", !hasField(a.np, "CARD_HIDE_MS") && !hasField(a.np, "cardCtl"));
-                View chip = (View) field(a.np, "chip");
-                assertTrue(n + ": output chip shown", chip.isShown() && chip.getAlpha() > 0.99f);
-                assertTrue(n + ": output chip under the right half", boxOf(chip).left >= W / 2f);
-                for (String f : new String[]{"lyricsBtn", "queueBtn"}) {
+                // (user 2026-12-01: the output chip and the queue button went into the song info strip, which sits under
+                // the right half with the lyrics button beside it)
+                View chip = (View) field(a.np, "wideStrip");
+                View outB = (View) field(a.np, "outBtn");
+                assertTrue(n + ": the strip's output shown", chip.isShown() && outB.isShown() && outB.getAlpha() > 0.99f);
+                assertTrue(n + ": the output in the strip", boxOf(chip).contains(boxOf(outB).centerX(), boxOf(outB).centerY()));
+                assertTrue(n + ": the strip under the right half", boxOf(chip).left >= W / 2f);
+                for (String f : new String[]{"lyricsBtn"}) {
                     View b = (View) field(a.np, f);
-                    assertTrue(n + ": chip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
+                    assertTrue(n + ": strip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
                             && Math.abs(boxOf(chip).centerY() - boxOf(b).centerY()) < Ui.dp(12));
                 }
                 assertTrue(n + ": output named", rowsText(a.np).contains(a.getString(R.string.this_device)));
@@ -7444,7 +7531,9 @@ public class ScreenChangeTest {
                 songs.add(Widgets.Item.of(new org.json.JSONObject().put("type", "track").put("id", "t" + i).put("name", "Song " + i)));
             Widgets.trackColumns(parent, songs, i -> { });
             idle(300);
-            android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) parent.getChildAt(0);
+            // (the page dots under the title, then the columns)
+            assertTrue(parent.getChildAt(0) instanceof Widgets.PageDots);
+            android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) parent.getChildAt(1);
             int step = hs.getWidth();
             assertTrue(step > 0);
             for (int page = 1; page <= 4; page++) {
@@ -7461,6 +7550,22 @@ public class ScreenChangeTest {
                 a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 200, android.view.MotionEvent.ACTION_UP, x1, y, 0));
                 for (int f = 0; f < 80; f++) { idle(16); hs.computeScroll(); }
                 assertEquals("after swipe " + page, page * step, hs.getScrollX());
+            }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** (user 2026-12-01 "탐색 앨범 크기 키우기(현재 5개 fit) 4개로 확대") Explore covers: four across a wide page, as before on a phone. */
+    @Test public void exploreShelvesShowFourCoversOnAWidePage() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        try {
+            assertEquals(Ui.dp(Pages.ExplorePage.SHELF_DP), Pages.ExplorePage.shelfPx(Ui.dp(369)));
+            for (int pageDp : new int[]{707, 900, 1280}) {
+                int s = Pages.ExplorePage.shelfPx(Ui.dp(pageDp)), gap = Ui.dp(Pages.ExplorePage.SHELF_GAP_DP + 4);
+                int row = 4 * s + 3 * gap, between = Ui.dp(pageDp) - Ui.dp(Widgets.PAGE_MARGIN_DP * 2);
+                assertTrue(pageDp + "dp: four covers fit between the margins", row <= between);
+                assertTrue(pageDp + "dp: and fill the row", row > between - 4);
             }
         } finally {
             c.pause().stop().destroy();
