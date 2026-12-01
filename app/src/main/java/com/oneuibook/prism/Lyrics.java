@@ -359,18 +359,22 @@ public final class Lyrics {
         // stood aside for the site's own translation, because the providers are only asked when nothing is cached. Lyrics
         // whose translation came from an engine ask Namuwiki again (once per song in a run of the app); when it has
         // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
-        if (r != null && !r.pinned && r.transEngine != null && wantKoSub && useNamu && NAMU_RETRIED.add(t.id)) {
+        if (r != null && !r.pinned && wantKoSub && useNamu && (r.source == null || !r.source.contains("Namuwiki"))
+                && needsKoreanTranslation(r) && NAMU_RETRIED.add(t.id)) {
             NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
             if (nm != null && nm.pairs.size() >= 3) {
-                String[] before = new String[r.lines.size()];
-                for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
+                String[] before = new String[r.lines.size()], beforeP = new String[r.lines.size()];
+                for (int i = 0; i < before.length; i++) {
+                    before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null;
+                    beforeP[i] = r.lines.get(i).pron; r.lines.get(i).pron = null;
+                }
                 String eng = r.transEngine, src = r.source;
                 r.transEngine = null;
                 Result merged = resolveWithNamuPriority(nm, r, true);
                 if (merged == r && hasTranslations(r)) {
                     dirty = true;
                 } else {
-                    for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
+                    for (int i = 0; i < before.length; i++) { r.lines.get(i).trans = before[i]; r.lines.get(i).pron = beforeP[i]; }
                     r.transEngine = eng;
                     r.source = src;
                 }
@@ -378,8 +382,9 @@ public final class Lyrics {
         }
         // L1 (user 2026-12-01, "가사 발음"): a Hangul pronunciation line for Japanese lyrics; NetEase's romaji lines when the
         // lyrics came from elsewhere (one search and one request, once: the lines are kept in the disk cache)
-        if (r != null && LyricsPron.wanted(ctx) && LyricsPron.isJapanese(r) && !hasPron(r)) {
-            Result roma = r.synced && (r.source == null || !r.source.startsWith("NetEase")) ? netEaseRomaji(t) : null;
+        if (r != null && LyricsPron.wanted(ctx) && LyricsPron.isJapanese(r)) {
+            // (the site's pronunciation stays; the app's fills only the lines without one)
+            Result roma = !hasPron(r) && r.synced && (r.source == null || !r.source.startsWith("NetEase")) ? netEaseRomaji(t) : null;
             if (LyricsPron.fill(r, roma)) dirty = true;
         }
         if (r != null && !wantKoSub && r.transEngine == null) {
@@ -1101,9 +1106,10 @@ public final class Lyrics {
             if (other != null && other.synced && !other.lines.isEmpty()) {
                 int minNeed = Math.max(2, Math.min(other.lines.size(), nm.pairs.size()) / 4);
                 String[] before = new String[other.lines.size()];
-                for (int i = 0; i < before.length; i++) before[i] = other.lines.get(i).trans;
+                String[] beforeP = new String[other.lines.size()];
+                for (int i = 0; i < before.length; i++) { before[i] = other.lines.get(i).trans; beforeP[i] = other.lines.get(i).pron; }
                 int matched = applyNamuwikiPairs(other, nm.pairs);
-                if (matched < minNeed) for (int i = 0; i < before.length; i++) other.lines.get(i).trans = before[i];   // wrong page: undo
+                if (matched < minNeed) for (int i = 0; i < before.length; i++) { other.lines.get(i).trans = before[i]; other.lines.get(i).pron = beforeP[i]; }   // wrong page: undo
                 if (matched >= minNeed) {
                     other.source = (other.source == null || other.source.isEmpty())
                             ? "Namuwiki" : ("Namuwiki · " + other.source);
@@ -1116,7 +1122,9 @@ public final class Lyrics {
             res.synced = false;
             res.source = "Namuwiki";
             for (String[] pair : nm.pairs) {
-                res.lines.add(new Line(-1, 0, pair[0], wantKoSub ? pair[1] : null, null));
+                Line ln = new Line(-1, 0, pair[0], wantKoSub ? pair[1] : null, null);
+                if (pair.length > 2) ln.pron = pair[2];
+                res.lines.add(ln);
             }
             return res;
         }
@@ -1455,15 +1463,16 @@ public final class Lyrics {
             }
             // Collect 1..2 immediately following Hangul lines (2 lines = phonetic reading + meaning translation)
             int j = i + 1;
-            String bestKo = null;
+            String bestKo = null, pron = null;
             while (j < lines.size() && j <= i + 2) {
                 String cand = lines.get(j);
                 if (cand.length() < 2 || cand.length() > 180 || !hasHangul(cand) || isMetaLine(cand) || isJunkLine(cand)) break;
+                if (bestKo != null) pron = bestKo;   // (two Korean lines: the first is how it sounds, user 2026-12-01)
                 bestKo = cand; // overwrite phonetic line with meaning translation line when 2 Korean lines follow
                 j++;
             }
             if (bestKo != null) {
-                out.add(new String[]{a, bestKo});
+                out.add(pron != null ? new String[]{a, bestKo, pron} : new String[]{a, bestKo});
                 i = j;
             } else {
                 i++;
@@ -1494,6 +1503,8 @@ public final class Lyrics {
             }
             if (bestIdx >= 0 && bestScore >= 0.65f) {
                 l.trans = pairs.get(bestIdx)[1];
+                // (Namuwiki's own pronunciation over the app's, user 2026-12-01)
+                if (pairs.get(bestIdx).length > 2) l.pron = pairs.get(bestIdx)[2];
                 cursor = bestIdx + 1;
                 matched++;
             }

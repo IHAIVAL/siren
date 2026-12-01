@@ -571,6 +571,9 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();
         try {
+            // (the volume bar is an option since 2026-12-01, off by default: these check the layout with it)
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_VOLUME, true).commit();
+            a.np.playerOptionsChanged();
             MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
             Player.Track t1 = LocalMusic.songs.get(0);
             seedArt(t1);
@@ -999,20 +1002,28 @@ public class ScreenChangeTest {
             android.graphics.RectF cr = boxOf(card);
             assertTrue("strip under the card", sr.top >= cr.bottom);
             assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
-            for (String f : new String[]{"star", "more", "vol"}) {
+            for (String f : new String[]{"star", "more"}) {
                 android.graphics.RectF fr = boxOf((View) field(a.np, f));
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
             }
-            // (a free part of the strip: between its text and the output at its right end)
-            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "outName")).right);
-            // (user 2026-12-01: the playlist's title, the output's name small under it, no "Playing from" label)
+            // (user 2026-12-01, "볼륨은 일괄 선택사항으로 바꿔": the volume bar is an option, off by default)
+            assertTrue("no volume bar by default", !((View) field(a.np, "vol")).isShown());
+            // (user 2026-12-01, "두줄 쓰지 말고 각각 쓰되 모자라면 뭐 하나 접는 식으로": one row, the playlist's title at the
+            // left, the output's name at the right by its icon; no "Playing from" label)
             assertTrue("no label on the full window's strip", ((View) field(a.np, "fromLabel")).getVisibility() == View.GONE);
+            android.graphics.RectF fn = boxOf((View) field(a.np, "fromName"));
             View on = (View) field(a.np, "outName");
-            if (on.getVisibility() == View.VISIBLE && ((TextView) on).length() > 0) {
-                assertTrue("the output's name under the title", boxOf(on).top >= boxOf((View) field(a.np, "fromName")).bottom - 1);
+            float rightEnd = boxOf(out).left;
+            if (on.getVisibility() == View.VISIBLE && ((TextView) on).length() > 0 && on.getAlpha() > 0.5f && on.getWidth() > 0) {
+                android.graphics.RectF ob = boxOf(on);
+                assertEquals("the output's name on the title's row", fn.centerY(), ob.centerY(), Ui.dpf(3));
+                assertTrue("by its icon, right of the title " + ob + " / " + fn, ob.left >= fn.right && ob.right <= boxOf(out).left + 1);
+                rightEnd = ob.left;
             }
-            float freeX = (textR + boxOf(out).left) / 2f;
-            assertTrue("room between the text and the output", boxOf(out).left - textR > Ui.dpf(8));
+            // (a free part of the strip: between the title and the output's name)
+            float textR = fn.right;
+            float freeX = (textR + rightEnd) / 2f;
+            assertTrue("room between the title and the output", rightEnd - textR > Ui.dpf(8));
             // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays
             // now, the queue; a swipe up from the strip the song info)
             tap(a.np, freeX, sr.centerY());
@@ -1417,7 +1428,9 @@ public class ScreenChangeTest {
         assertTrue(where + ": one-column player", a.np.isOpen() && !a.np.wide && !a.np.isSide());
         assertPlaybackControls(where, a);
         List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(
-                "title", "artist", "seek", "elapsed", "remain", "prev", "play", "next", "vol"));
+                "title", "artist", "seek", "elapsed", "remain", "prev", "play", "next"));
+        // (the volume bar is an option, off by default)
+        if (((View) field(a.np, "vol")).getVisibility() == View.VISIBLE) names.add("vol");
         // (G style: shuffle / repeat / lyrics / queue on their own)
         names.addAll(java.util.Arrays.asList("shuffleBtn", "repeatBtn", "lyricsBtn", "queueBtn"));
         // (the output chip / like / more row steps aside while a pane is open)
@@ -3484,6 +3497,9 @@ public class ScreenChangeTest {
             MainActivity a = c.get();
             String n = q.substring(1, q.indexOf('d'));
             try {
+            // (the volume bar is an option since 2026-12-01, off by default: these check the layout with it)
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_VOLUME, true).commit();
+            a.np.playerOptionsChanged();
                 seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
                 enterStage3(a);
@@ -3578,6 +3594,9 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
         MainActivity a = c.get();
         try {
+            // (the volume bar is an option since 2026-12-01, off by default: these check the layout with it)
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_VOLUME, true).commit();
+            a.np.playerOptionsChanged();
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
             enterStage3(a);
