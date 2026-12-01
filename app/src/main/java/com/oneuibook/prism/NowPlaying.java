@@ -345,6 +345,8 @@ final class NowPlaying extends FrameLayout {
         infoCard = new GlassChip(m);
         infoCard.card = true;
         infoCard.setClickable(true);   // taps on the card do not reach the cover under it
+        // (a folded card opens on a tap: user 2026-12-01)
+        infoCard.setOnClickListener(v -> { if (wide && foldAmt > 0.5f) { foldOpened = true; foldWant = false; animateFold(0f); } });
         // (U1 6.5: the stage 3 card always holds every control; it is only their background)
         infoCard.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         infoCard.setVisibility(GONE);
@@ -2153,7 +2155,7 @@ final class NowPlaying extends FrameLayout {
             if (infoPane()) {
                 // (the right pane of the split: beside the left column, down to the strip)
                 // (in the content's own width: beside the split's list the player is only part of the window)
-                iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - Ui.dp(16));
+                iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - 2 * paneInset);
                 ih = Math.max(1, Math.round(wideStrip3.top - Ui.dpf(8)) - Ui.statusInset - Ui.dp(8));
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
@@ -2379,6 +2381,7 @@ final class NowPlaying extends FrameLayout {
         seekW2 = Math.min(Ui.dpf(560), W - Ui.dpf(96));
         // (v4: about 38dp narrower on each side, the strip under it with it)
         boolean v4 = WIDE_COVER_V4 && !WIDE_INLINE && !ScreenClass.twoColumnPlayer(W, H);
+        float seekFull = seekW2;
         if (v4) seekW2 = Math.max(Ui.dpf(280), seekW2 - Ui.dpf(76));
         volW2 = seekW2;
         float rowCy = bottomY - Ui.dpf(WIDE_STRIP_H_DP / 2f);
@@ -2459,7 +2462,7 @@ final class NowPlaying extends FrameLayout {
         if (v4) {
             // (v4: from just under the status bar down to the sung line's top; the line above it may lie on the cover)
             coverBottom = lines2 ? lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 2f : 1f) : title2Y - Ui.dpf(cardPadT2 + 16);
-            coverTop = top + Ui.dpf(8);
+            coverTop = top;
         }
         float size = Math.max(Ui.dpf(120), Math.min(W - Ui.dpf(48), coverBottom - coverTop));
         if ((W - size) / 2f < Ui.dpf(64)) {
@@ -2467,7 +2470,22 @@ final class NowPlaying extends FrameLayout {
             size = Math.max(Ui.dpf(120), Math.min(W - Ui.dpf(48), coverBottom - coverTop));
         }
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
+        // (v4, user 2026-12-01 "상단은 상단바만큼만 반사하고 하단 반사가 많아야해": the cover from just under the status bar,
+        // the spare height to the reflection under it)
+        if (v4) y0 = coverTop;
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
+        if (v4) {
+            // (user 2026-12-01, tablet: "플래토 정렬 안맞는건": the cover, the card and the strip share the same left and
+            // right edges: one width, the cover's where the card can take it (up to the card's width before v4 narrowed
+            // it), the cover cut down to the card's otherwise; the cover keeps its foot)
+            float rw = Math.max(Ui.dpf(STAGE_CARD_MIN_W + 48), Math.min(size, seekFull + Ui.dpf(48)));
+            if (size > rw) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
+            seekW2 = rw - Ui.dpf(48);
+            volW2 = seekW2;
+            float rl2 = col2X - rw / 2f;
+            wideStripRect.set(rl2, wideStripRect.top, rl2 + rw, wideStripRect.bottom);
+            nowLineRect.set(col2X - seekW2 / 2f, nowLineRect.top, col2X + seekW2 / 2f, nowLineRect.bottom);
+        }
         }
         // ---- stage 3: the whole cover (never cropped) at the top of the left half, under the status-bar wash and the top
         // band; its reflection fills the rest of the half (fading out at the half's right edge); a card holds song + controls
@@ -2525,7 +2543,8 @@ final class NowPlaying extends FrameLayout {
             // band gives way first, then a crop of up to 12%, then a whole square with blurred gutters)
             stageCard = false;
             float roomAll = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s;
-            float band = (float) Math.floor(Math.min(reflTop() * s, Math.max(0f, roomAll - half * 0.88f)));
+            // (user 2026-12-01: only the status bar's height mirrored above the cover; the reflection takes the room below)
+            float band = 0f;
             float h = Math.max(Ui.dpf(96), Math.min(half, roomAll - band));
             float w = h >= half * 0.88f - 0.01f ? half : h;
             float x = (half - w) / 2f;
@@ -2535,7 +2554,9 @@ final class NowPlaying extends FrameLayout {
                 // enough, from under the status bar's band; the card lies over its foot; a cover held by the window's
                 // height leaves the blurred cover beside it)
                 float hFull = half / aspect;
-                band = (float) Math.floor(Math.min(reflTop() * s, Math.max(0f, H - s - hFull)));
+                // (user 2026-12-01, tablet on its side: "상단은 상단바만큼만 반사하고 하단 반사가 많아야해": the cover starts
+                // right under the status bar, whose height alone is mirrored up; the room left goes to the reflection below)
+                band = 0f;
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
@@ -2574,11 +2595,42 @@ final class NowPlaying extends FrameLayout {
             stageGap.set(half, 0, half, H);
             stageBandH = 0f;
         }
+        if (landStage) {
+            // (user 2026-12-01, tablet: "플래토 정렬 안맞는건": on its side the card in the split keeps the preview's width
+            // and the same margins in the left column as it has in the right one; the strip, the queue and the song info
+            // in the right column line up on those edges too)
+            float rw = Math.min(half - side * 2, seekW2 + Ui.dpf(48));
+            cardW = rw;
+            cardX = (half - rw) / 2f;
+            float rr = Math.min(W - half - side * 2, seekW2 + Ui.dpf(48));
+            float l3 = (half + W) / 2f - rr / 2f;
+            wideStrip3.set(l3, wideStrip3.top, l3 + rr, wideStrip3.bottom);
+        }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
+        {
+            // (the card over the cover folds while the lyrics are open: see animateFold)
+            boolean fw = !WIDE_INLINE && panel == 1 && !foldOpened
+                    && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1);
+            if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
+            float f = foldAmt;
+            if (f > 0.001f) {
+                float bot = cardY + cardH, cH = Ui.dpf(FOLD_CARD_DP);
+                float nY = bot - Ui.lerp(cardH, cH, f);
+                float s3c = nY + Ui.dpf(62 + 8), c3c = s3c + Ui.dpf(44);
+                seek3Y = Ui.lerp(seek3Y, s3c, f);
+                ctrl3Y = Ui.lerp(ctrl3Y, c3c, f);
+                vol3Y = Ui.lerp(vol3Y, c3c, f);
+                cardH = Ui.lerp(cardH, cH, f);
+                cardY = nY;
+            }
+        }
         // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
         panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY - Ui.dpf(72));
+        // (the rows inside are 16dp in from the pane's edge: on its side they start on the strip's and the card's edges)
+        paneInset = landStage ? Math.max(Ui.dp(8), Math.round(wideStrip3.left - half - Ui.dpf(16))) : Ui.dp(8);
+        if (landStage) panelRect.set(half + paneInset, panelRect.top, W - paneInset, panelRect.bottom);
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
         if (landStage) art2.set(art3);
@@ -3398,7 +3450,8 @@ final class NowPlaying extends FrameLayout {
             actionPill.setVisibility(GONE);
             place(lyricsBtn, (int) pl, (int) (pcy - btnS / 2f));
             place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
-            vol.setVisibility(volOn() ? VISIBLE : GONE);
+            vol.setVisibility(volOn() ? (foldAmt * k > 0.5f ? INVISIBLE : VISIBLE) : GONE);
+            applyFoldAlpha();
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
             // the collapsed song info at the foot
@@ -3974,7 +4027,46 @@ final class NowPlaying extends FrameLayout {
             infoCard.setAlpha(ca);
             infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
         }
+        applyFoldAlpha();
         invalidate();
+    }
+
+    // ---------------------------------------------------------------- the card folds over the cover
+    /**
+     * (user 2026-12-01, "전체화면 가사 켜질땐 플래토 접자 ... 가릴때만 접자 ... 플래토가 앨범을 가려서 그래"): with the
+     * lyrics open beside it, a card lying over the cover folds to its title row, the progress bar and the transport
+     * (the times, the quality badge and the volume go), its foot where it was; a tap on it opens it again until the
+     * pane changes. Where it does not lie on the cover it stays whole.
+     */
+    private float foldAmt;
+    private boolean foldWant, foldOpened;
+    private ValueAnimator foldAnim;
+    static final float FOLD_CARD_DP = 62 + 8 + 44 + 34;
+
+    private void animateFold(float to) {
+        if (foldAnim != null) foldAnim.cancel();
+        if (Math.abs(foldAmt - to) < 0.001f) return;
+        if (!isOpen() || getVisibility() != VISIBLE) {
+            foldAmt = to;
+            content.requestLayout();
+            applyMode();
+            return;
+        }
+        foldAnim = Ui.animate(foldAmt, to, 420, Ui.EMPHASIZED, a -> {
+            foldAmt = (float) a.getAnimatedValue();
+            applyMode();
+            content.requestLayout();
+        });
+    }
+
+    private void applyFoldAlpha() {
+        if (!wide) return;
+        float fk = Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f);
+        if (fk <= 0.001f) return;
+        for (View v : new View[]{elapsed, remain, audioBadge, vol}) {
+            if (v.getVisibility() == GONE || GlassMenu.isSourceHidden(v)) continue;
+            v.setAlpha(v.getAlpha() * (1f - fk));
+        }
     }
 
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
@@ -5776,6 +5868,7 @@ final class NowPlaying extends FrameLayout {
         // (full-bleed: the queue is the sheet over the page under it)
         if (fullBleed && (p == 2 || old == 2)) { setSheetPanel(p, old); return; }
         panel = p;
+        if (old != p) foldOpened = false;
         // (only the lyrics page hides its controls; only the cover page turns over to the album)
         if (p != 1) resetChrome();
         if (p != 0) { flipBack(false); resetSwipe(); }
@@ -6926,7 +7019,9 @@ final class NowPlaying extends FrameLayout {
     /** How far up a swipe must go before it opens the song info pane. */
     static final float INFO_SWIPE_DP = 72f;
     /** The song info pane's left edge in the player: the content's left (the split's list beside it) plus its half. */
-    private int infoPaneLeft() { return (getWidth() - content.getMeasuredWidth()) + Math.round(stageHalf) + Ui.dp(8); }
+    private int infoPaneLeft() { return (getWidth() - content.getMeasuredWidth()) + Math.round(stageHalf) + paneInset; }
+    /** The right column's side margin for the panes (lined up with the strip on a tablet on its side). */
+    private int paneInset = Ui.dp(8);
     private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
@@ -6951,7 +7046,7 @@ final class NowPlaying extends FrameLayout {
         if (wideInfo != null && infoPane()) {
             // the right pane: beside the left column, from under the status bar down to the strip
             content.setTranslationY(0f);
-            int want = Math.max(1, content.getWidth() - Math.round(stageHalf) - Ui.dp(16));
+            int want = Math.max(1, content.getWidth() - Math.round(stageHalf) - 2 * paneInset);
             if (wideInfo.getWidth() != want || wideInfo.getLeft() != infoPaneLeft()) requestLayout();
             wideInfo.animate().cancel();
             wideInfo.setTranslationY(0f);
