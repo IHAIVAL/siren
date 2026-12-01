@@ -3130,6 +3130,9 @@ final class NowPlaying extends FrameLayout {
         }
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
+        // (the cover ends on a whole pixel where its melt runs on past it: on a half that is not a whole pixel (707dp:
+        // 927.5px) its half-covered last column let the background through as a thin line, user 2026-12-01 "좌우가 이어지도록")
+        if (outBleed()) { art3.right = (float) Math.floor(art3.right); art3.bottom = (float) Math.floor(art3.bottom); }
         if (landStage) art2.set(art3);
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
