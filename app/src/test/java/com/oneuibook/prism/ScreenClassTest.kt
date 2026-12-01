@@ -23,13 +23,13 @@ class ScreenClassTest {
         Ui.density = savedDensity; Ui.screenW = savedW; Ui.screenH = savedH
     }
 
-    /** name, width dp, height dp, tablet-sized, pages in the tablet UI (user 2026-12-01: long side 960dp), two-pane player, short cover screen */
+    /** name, width dp, height dp, tablet-sized, pages in the tablet UI (user 2026-12-01: Android's Expanded width class, 840dp), two-pane player, short cover screen */
     private val cases = listOf(
         Case("Fold6 cover", 369, 905, tablet = false, tabletUi = false, twoPane = false, cover = false),
         Case("Fold6 inner", 707, 823, tablet = true, tabletUi = false, twoPane = true, cover = false),
         Case("Fold6 inner, landscape", 823, 707, tablet = true, tabletUi = false, twoPane = true, cover = false),
         Case("Tab S10+ landscape (2.125)", 1318, 824, tablet = true, tabletUi = true, twoPane = true, cover = false),
-        Case("Tab S10+ portrait (2.125)", 824, 1318, tablet = true, tabletUi = true, twoPane = true, cover = false),
+        Case("Tab S10+ portrait (2.125)", 824, 1318, tablet = true, tabletUi = false, twoPane = true, cover = false),
         Case("Tab S10+ landscape (2.0)", 1400, 876, tablet = true, tabletUi = true, twoPane = true, cover = false),
         Case("Tab S10+ portrait (2.0)", 876, 1400, tablet = true, tabletUi = true, twoPane = true, cover = false),
         Case("phone 393", 393, 852, tablet = false, tabletUi = false, twoPane = false, cover = false),

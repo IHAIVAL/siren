@@ -322,7 +322,7 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack(); idle(700);
         a.onTab(3, false); idle(700);
-        // (user 2026-12-01: an unfolded foldable keeps the phone's pages and bar; the tablet UI needs a long side of 960dp)
+        // (user 2026-12-01: an unfolded foldable keeps the phone's pages and bar; the tablet UI needs Android's Expanded width, 840dp)
         assertTrue("unfolded foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "50_foldable_tablet");
         a.onTab(1, false); idle(900);
@@ -1701,7 +1701,7 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        // (user 2026-12-01: the phone's pages and bar below a long side of 960dp; the player is still two-pane)
+        // (user 2026-12-01: the phone's pages and bar below the Expanded width (840dp); the player is still two-pane)
         assertTrue("wide foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "9531f_wide_fold_home");
         a.onSearch(); idle(700);
@@ -1728,7 +1728,7 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        // (user 2026-12-01: the phone's pages and bar below a long side of 960dp; the player is still two-pane)
+        // (user 2026-12-01: the phone's pages and bar below the Expanded width (840dp); the player is still two-pane)
         assertTrue("portrait foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "9531l_fold_portrait_home");
         a.onSearch(); idle(700);

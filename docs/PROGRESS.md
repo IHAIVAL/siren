@@ -239,6 +239,7 @@
 | `qualityBadgeShortensInSteps` "no badge" | 기본 출력(16bit/48kHz)은 배지에 bits/rate 표시, 모를 때만 배지 없음 | 사용자 피드백 1차(어시스트 꺼도 음질 표시) |
 | `infoStageLyricsAreLarge` | 3단계 가사 30sp(1280은 36sp) 이상 → 22~26sp | 사용자 피드백 2차(가사 더 많이, 창 폭 가득) |
 | `lyricsNoticeWrapsInsideThePane` 여백 | 큰 가사(여백 8dp)에서는 오른쪽 여백 20dp → 가사 여백 | 피드백 2차 |
+| `ScreenClassTest` Tab S10+ 세로(824dp) | 태블릿 UI → 폰 페이지 | 사용자 피드백 4차(2026-12-01): 태블릿 UI는 안드로이드 창 크기 클래스 Expanded(폭 840dp 이상)에서만, 긴 변 960dp 규칙 대체 |
 
 ## M3 작업 현황 (2026-11-29~)
 

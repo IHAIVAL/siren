@@ -53,15 +53,17 @@ object ScreenClass {
         tabletBrowseWindow(wPx, hPx) && tablet(wPx - Math.max(0, playerInsetPx), hPx)
 
     /**
-     * User 2026-12-01: the pages' tablet UI only on windows whose long side is at least [TABLET_UI_MIN_LONG_DP] (a Tab
-     * S10+ either way up). The unfolded Fold (about 750 by 872dp) keeps the phone's pages and tab bar, as on its cover
-     * screen, so opening the player beside them changes nothing on their side.
+     * The pages' tablet UI (sidebar, text tabs, the wide bottom bar) only in Android's Expanded width class, a window at
+     * least [EXPANDED_MIN_W_DP] wide (developer.android.com, window size classes; user 2026-12-01: "as Google
+     * recommends"). The Fold6 inner screen upright (about 750dp) and a Tab S10+ upright (746dp) are Medium and keep the
+     * phone's pages and tab bar; either of them on its side is Expanded.
      */
     @JvmStatic
     fun tabletBrowseWindow(wPx: Int, hPx: Int): Boolean =
-        tablet(wPx, hPx) && Math.max(wPx, hPx) / Ui.density >= TABLET_UI_MIN_LONG_DP
+        tablet(wPx, hPx) && wPx / Ui.density >= EXPANDED_MIN_W_DP
 
-    const val TABLET_UI_MIN_LONG_DP = 960f
+    /** Android's window size classes by width: Compact under 600dp, Medium 600 to 840dp, Expanded from 840dp. */
+    const val EXPANDED_MIN_W_DP = 840f
 
     /** U1 7.1: the full-window player in two columns (cover left, everything else right): wide landscape windows. */
     const val TWO_COLUMN_MIN_W_DP = 960f
