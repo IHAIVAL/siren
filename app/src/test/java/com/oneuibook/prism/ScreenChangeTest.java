@@ -2561,6 +2561,35 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * One UI rows (user 2026-12-01 picked B): a row that opens something shows its current value under the title in the
+     * accent colour, with no chevron; a slider's number stays at the right.
+     */
+    @Test public void settingsRowValueUnderTitle() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Widgets.Group g = new Widgets.Group(app, null);
+        View r = g.row(Icons.PROFILE, Ui.ACCENT, "Spotify", "Not connected", true, v -> {});
+        TextView v = (TextView) r.getTag();
+        assertEquals("the value", "Not connected", String.valueOf(v.getText()));
+        assertEquals("in the accent colour", Ui.ACCENT, v.getCurrentTextColor());
+        ViewGroup col = (ViewGroup) v.getParent();
+        assertEquals("under the title", 1, col.indexOfChild(v));
+        assertEquals("the title above it", "Spotify", String.valueOf(((TextView) col.getChildAt(0)).getText()));
+        assertNull("no chevron", findIcon(r, Icons.CHEVRON));
+        View sr = g.row(Icons.LYRICS, Ui.ACCENT, "Size", "100%", false, null);
+        TextView sv = (TextView) sr.getTag();
+        assertSame("a slider's number stays in the row, at the right", sr, sv.getParent());
+    }
+
+    private static View findIcon(View v, int icon) {
+        if (v instanceof Icons.IconView && ((Icons.IconView) v).icon == icon) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View o = findIcon(g.getChildAt(i), icon); if (o != null) return o; }
+        }
+        return null;
+    }
+
     private static Settings.ProviderOrder findOrder(View v) {
         if (v instanceof Settings.ProviderOrder) return (Settings.ProviderOrder) v;
         if (v instanceof ViewGroup) {

@@ -918,21 +918,28 @@ final class Widgets {
                 r.addView(badge, il);
             }
             TextView t = Ui.text(c, title, 16.5f, Ui.medium, Ui.text());
-            r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (value != null) {
-                TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
-                v.setMaxWidth(Ui.dp(180));
-                LayoutParams vl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                vl.leftMargin = Ui.dp(8);
-                r.addView(v, vl);
+            if (value != null && click != null) {
+                // One UI (user 2026-12-01 picked B): the current value under the title in the accent colour, no chevron
+                LinearLayout col = new LinearLayout(c);
+                col.setOrientation(VERTICAL);
+                col.addView(t, MW);
+                TextView v = Ui.text(c, value, 14, Ui.regular, Ui.ACCENT);
+                v.setPadding(0, Ui.dp(2), 0, 0);
+                col.addView(v, MW);
+                r.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 r.setTag(v);
+            } else {
+                r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                if (value != null) {   // (a slider's number stays at the right, where it is read while sliding)
+                    TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
+                    v.setMaxWidth(Ui.dp(180));
+                    LayoutParams vl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    vl.leftMargin = Ui.dp(8);
+                    r.addView(v, vl);
+                    r.setTag(v);
+                }
             }
-            if (chevron) {
-                Icons.IconView ch = new Icons.IconView(c, Icons.CHEVRON, 15, Ui.text3());
-                LayoutParams cl = new LayoutParams(Ui.dp(18), Ui.dp(18));
-                cl.leftMargin = Ui.dp(6);
-                r.addView(ch, cl);
-            }
+            // (no chevron: One UI's lists have none; the parameter is kept for the callers)
             if (click != null) {
                 r.setBackground(ripple());
                 r.setOnClickListener(click);
