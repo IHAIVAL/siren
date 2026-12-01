@@ -969,6 +969,16 @@ public class ScreenChangeTest {
             // speed is the layout's)
             float k = -1f, lineA = -1f, unfold = -1f;
             StringBuilder seen = new StringBuilder();
+            // (Robolectric's clock runs ahead while things animate (CI: the glide already over at the first 16ms step):
+            // the glide itself is set part of the way, as a frame part of the way would)
+            android.animation.ValueAnimator glide = (android.animation.ValueAnimator) field(a.np, "sideAnim");
+            for (float fr : new float[]{0.3f, 0.45f, 0.6f}) {
+                if (k >= 0f || glide == null) break;
+                glide.setCurrentPlayTime((long) (glide.getDuration() * fr));
+                float sk = (float) field(a.np, "shareK");
+                seen.append("set ").append(fr).append(": ").append(Math.round(sk * 100) / 100f).append('/').append(Math.round((float) field(a.np, "sideK") * 100) / 100f).append(' ');
+                if (sk > 0.05f && sk < 0.95f) { k = sk; lineA = line.getAlpha(); unfold = (float) own(lv, "unfold"); }
+            }
             for (int f = 0; f < 50 && k < 0f; f++) {
                 idle(16);
                 float sk = (float) field(a.np, "shareK");
@@ -3829,12 +3839,19 @@ public class ScreenChangeTest {
                 // (U1 6.5: below the card with the controls where it lies there, as in infoStageShowsTheWholeCover)
                 // (beside it, still short of the fade at the half's right edge, where it lies there)
                 int reflY = (int) art.bottom + Ui.dp(24), reflX = W / 4;
-                if (card.isShown() && cardBox.contains(reflX, reflY)) reflX = (int) cardBox.right + Ui.dp(16);
+                // (the strip docked under the card, user 2026-12-01, is part of the same glass block)
+                View stripV = (View) field(a.np, "wideStrip");
+                android.graphics.RectF block = new android.graphics.RectF(cardBox);
+                if (card.isShown() && stripV.isShown()) block.union(boxOf(stripV));
+                if (card.isShown() && block.contains(reflX, reflY)) reflX = (int) block.right + Ui.dp(16);
+                // (no room beside the block either: the glass block lies over the whole mirror, nothing of it to see there)
+                if (reflX < W - Ui.dp(8)) {
                 int refl = f1.getPixel(reflX, reflY);
                 // (beside the card the cover is its light yellow part: the mirror shows that, not the darker stage colour)
                 boolean beside = reflX != W / 4;
                 assertTrue(n + ": the cover's reflection under it at " + reflX + "," + reflY + " (" + Integer.toHexString(refl) + ", card "
                         + (card.isShown() ? cardBox.toString() : "hidden") + ")", beside ? near(refl, yellow, 40) : blueish(refl));
+                }
                 }
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
@@ -4548,9 +4565,12 @@ public class ScreenChangeTest {
             float[] raw = new float[n];
             for (int y = 0; y < n; y++) raw[y] = rowSharpness(out, top + y, x0, x1);
             float[] sm = new float[n];
+            // (one period of the squares as mirrored: since user 2026-12-01 ("이건 미러하니까 보기 좀 그런데") the mirror
+            // shows the cover's rows stretched MIRROR_STRETCH times, so the 16-row period is that much longer)
+            int hw = Math.round(8 * NowPlaying.MIRROR_STRETCH);
             for (int y = 0; y < n; y++) {
                 float sum = 0; int k = 0;
-                for (int j = Math.max(0, y - 8); j < Math.min(n, y + 8); j++) { sum += raw[j]; k++; }
+                for (int j = Math.max(0, y - hw); j < Math.min(n, y + hw); j++) { sum += raw[j]; k++; }
                 sm[y] = sum / k;
             }
             float edge = sm[0];
@@ -5031,6 +5051,9 @@ public class ScreenChangeTest {
                     // card always holds the controls and with its shadow reaches the window's bottom: nothing left to see)
                     // (where it is drawn: its layout moved by its translation)
                     android.graphics.RectF cb = boxOf(card);
+                    // (with the strip docked under the card, user 2026-12-01: the two are one glass block over the mirror)
+                    View stripV = (View) field(a.np, "wideStrip");
+                    if (card.isShown() && stripV.isShown()) cb.union(boxOf(stripV));
                     boolean covered = card.isShown() && cb.top < r1 && cb.bottom + Ui.dp(20) > r0;
                     if (covered) r0 = (int) Math.ceil(cb.bottom) + Ui.dp(20);
                     // (and clear of the card's shadow above it too: the rows just over a card under the window's middle
