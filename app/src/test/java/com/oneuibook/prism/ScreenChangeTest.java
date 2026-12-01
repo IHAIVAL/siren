@@ -342,6 +342,28 @@ public class ScreenChangeTest {
     }
 
     /** Cover slot of the current layout, in window coordinates. */
+    /** Stage 3 lays out the cover above the card (user 2026-12-01, tablet: the card covered the cover's lower part). */
+    private static boolean stageCard(MainActivity a) throws Exception { return (boolean) field(a.np, "stageCard"); }
+
+    /**
+     * Stage 3 with the cover above the card (user 2026-12-01): the whole cover right above the card, as wide as it on
+     * the same left edge (or, narrower than the card's least width, centred over it), both inside the left half's margins.
+     */
+    private static void assertStageCard(String n, MainActivity a) throws Exception {
+        android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "art3");
+        android.graphics.RectF card = boxOf((View) field(a.np, "infoCard"));
+        float half = (float) field(a.np, "stageHalf");
+        assertTrue(n + ": the cover above the card (" + slot + ", card " + card + ")", slot.bottom <= card.top + 1 && slot.bottom >= card.top - Ui.dpf(24));
+        if (slot.width() >= card.width() - 2) {
+            assertEquals(n + ": the cover as wide as the card (" + slot + ", card " + card + ")", card.width(), slot.width(), 2f);
+            assertEquals(n + ": on the card's left edge (" + slot + ", card " + card + ")", card.left, slot.left, 2f);
+        } else {
+            assertEquals(n + ": centred over the card (" + slot + ", card " + card + ")", card.centerX(), slot.centerX(), 2f);
+        }
+        assertTrue(n + ": inside the left half's margins (" + slot + ", card " + card + ", half " + half + ")",
+                card.left >= Ui.dpf(16) && card.right <= half - Ui.dpf(16) + 1 && slot.top >= Ui.statusInset);
+    }
+
     private static android.graphics.RectF artBig(MainActivity a) throws Exception {
         android.graphics.RectF r = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
         r.offset(((View) field(a.np, "content")).getLeft(), 0);
@@ -878,7 +900,8 @@ public class ScreenChangeTest {
                 tapCover(a);
                 assertEquals(n + ": queue shown", 2, panel(a));
                 assertPanelShown(n + " info", a);
-                assertTrue(n + ": cover fills the left half", artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2);
+                if (stageCard(a)) assertStageCard(n, a);
+                else assertTrue(n + ": cover fills the left half", artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2);
                 View queuePane = (View) field(a.np, "panelHost");
                 assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
                 assertTrue(n + ": the queue button lit", ((View) field(a.np, "queueBtn")).getBackground() != null);
@@ -1433,7 +1456,7 @@ public class ScreenChangeTest {
             LocalMusic.setArt(t);
             LocalMusic.songs.add(t);
         }
-        String row = "Album 16";
+        String row = "Album 13";   // (at 1000dp: a row leader for 2, 3 and 4 columns)
         try {
             playFirstSong(a);
             a.openSidebar(false); idle(500);
@@ -1516,7 +1539,7 @@ public class ScreenChangeTest {
             LocalMusic.setArt(t);
             LocalMusic.songs.add(t);
         }
-        String row = "Album 16", song = "Song 20";
+        String row = "Album 13", song = "Song 20";
         try {
             playFirstSong(a);
             a.onTab(1, false); idle(600);
@@ -1527,7 +1550,7 @@ public class ScreenChangeTest {
             scrollToRow(explore, row);
             assertRowAtTop("explore scrolled", explore, row);
             assertTrue("explore scrolled down", explore.scroll.getScrollY() > a.root.getHeight() / 2);
-            assertEquals("three columns on the whole width: " + row + " leads its row", row, firstAlbum(gridRow(explore, row)));
+            assertEquals("the whole width: " + row + " leads its row", row, firstAlbum(gridRow(explore, row)));
 
             a.onTab(2, false); idle(500);
             Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
@@ -1943,7 +1966,8 @@ public class ScreenChangeTest {
             // picture's shape and is as wide as the half, or as tall as the window under the status bar)
             int W = a.np.getWidth(), H = a.np.getHeight();
             assertEquals("stage 3: the slot has the picture's shape, never cropped (" + slot + ")", 1f, slot.width() / slot.height(), 0.01f);
-            assertTrue("stage 3: as wide as the left half or as tall as the window under the status bar (" + slot + ")",
+            if (stageCard(a)) assertStageCard("stage 3", a);
+            else assertTrue("stage 3: as wide as the left half or as tall as the window under the status bar (" + slot + ")",
                     Math.abs(slot.width() - W / 2f) <= 1f || Math.abs(slot.height() - (H - Ui.statusInset)) <= 1f);
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
@@ -1960,7 +1984,8 @@ public class ScreenChangeTest {
             npFrame(a).recycle();
             slot = (android.graphics.RectF) field(a.np, "artBig");
             assertEquals("stage 3: a 4:3 cover keeps its shape (" + slot + ")", 4f / 3f, slot.width() / slot.height(), 0.01f);
-            assertEquals("stage 3: as wide as the left half (" + slot + ")", W / 2f, slot.width(), 1f);
+            if (stageCard(a)) assertStageCard("stage 3, 4:3", a);
+            else assertEquals("stage 3: as wide as the left half (" + slot + ")", W / 2f, slot.width(), 1f);
         } finally {
             c.pause().stop().destroy();
         }
@@ -3253,7 +3278,9 @@ public class ScreenChangeTest {
                 // (round 2, user item D: the whole square cover, as wide as the half, under the wash and the top band)
                 int s = Ui.statusInset;
                 float band = Math.min(2f * s, Math.max(0f, H - s - W / 2f));
-                assertTrue(n + ": the whole cover at the top of the left half " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top - (s + band)) <= 2
+                boolean onCard = stageCard(a);
+                if (onCard) assertStageCard(n, a);
+                else assertTrue(n + ": the whole cover at the top of the left half " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top - (s + band)) <= 2
                         && Math.abs(slot.right - W / 2f) <= 2 && Math.abs(slot.bottom - (s + band + W / 2f)) <= 2);
                 android.graphics.Bitmap f1 = npFrame(a);
                 int stage = (int) field(a.np, "stageColor");
@@ -3265,8 +3292,10 @@ public class ScreenChangeTest {
                 assertTrue(n + ": yellow, from the cover's right edge", isYellowish(stage));
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 int cy = (int) art.centerY();
-                int sharp = f1.getPixel(W / 4, cy);
+                int sharp = f1.getPixel(onCard ? (int) (art.left + art.width() * 0.3f) : W / 4, cy);
                 assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
+                if (!onCard) {
+                // (the old stage: the cover edge to edge, melting into the background at the half's right edge)
                 int edge = f1.getPixel(W / 2 - 2, cy), beyond = f1.getPixel(W / 2 + Ui.dp(12), cy);
                 assertTrue(n + ": the cover melts into the background at its right edge (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
                         near(edge, beyond, 40) && !near(edge, yellow, 60));
@@ -3312,6 +3341,7 @@ public class ScreenChangeTest {
                 boolean beside = reflX != W / 4;
                 assertTrue(n + ": the cover's reflection under it at " + reflX + "," + reflY + " (" + Integer.toHexString(refl) + ", card "
                         + (card.isShown() ? cardBox.toString() : "hidden") + ")", beside ? near(refl, yellow, 40) : blueish(refl));
+                }
                 idle(1000);
                 android.graphics.Bitmap f2 = npFrame(a);
                 assertEquals(n + ": not moving", Integer.toHexString(p1), Integer.toHexString(f2.getPixel((int) (W * 0.8f), (int) (H * 0.15f))));
@@ -6722,6 +6752,13 @@ public class ScreenChangeTest {
             npFrame(a).recycle();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             android.graphics.RectF gap = (android.graphics.RectF) field(a.np, "stageGap");
+            if (stageCard(a)) {
+                // (user 2026-12-01: the cover above the card inside the half's margins: no gap beside it to carry the edge across)
+                assertStageCard("1280x600", a);
+                assertTrue("no gap beside the cover " + gap, gap.width() < 1f);
+                shot(a, "round4_stage3_card_1280x600");
+                return;
+            }
             assertTrue("a gap beside the cover " + gap, gap.width() > Ui.dp(40));
             android.graphics.Bitmap f = npFrame(a);
             int xr = Math.round(art.right), worst = 0, at = -1;
