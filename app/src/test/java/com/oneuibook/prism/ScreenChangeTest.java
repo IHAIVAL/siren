@@ -7212,6 +7212,11 @@ public class ScreenChangeTest {
         AudioInfo.OutputSpec unknown = new AudioInfo.OutputSpec();
         unknown.bits = 0; unknown.khz = 0f;
         assertEquals("no badge", "", NowPlaying.badgeSteps(unknown, AudioInfo.TIER_NONE)[0]);
+        // (user 2026-12-01: NPU assist on an ordinary output keeps its bits / rate beside the grade)
+        String[] npu = NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_GOLD);
+        assertEquals("HI-RES · NPU · 16bit/48kHz", npu[0]);
+        assertEquals("HI-RES · 16bit/48kHz", npu[1]);
+        assertEquals("HI-RES", npu[2]);
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
         try {
