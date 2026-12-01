@@ -5627,7 +5627,8 @@ final class NowPlaying extends FrameLayout {
                 if (art.bottom < layerR.bottom - 1f) {
                     int sv = c.save();
                     c.clipRect(px, (float) Math.floor(art.bottom), px + landFw, layerR.bottom);
-                    c.scale(-1f, 1f, px, 0f);
+                    // (about one pixel further in: the mirror's own last column is the cover's half-covered edge)
+                    c.scale(-1f, 1f, px - 1f, 0f);
                     drawStageBelow(c, skM);
                     c.restoreToCount(sv);
                 }
@@ -5635,7 +5636,7 @@ final class NowPlaying extends FrameLayout {
                 if (art.top > layerR.top + 1f) {
                     int sv = c.save();
                     c.clipRect(px, layerR.top, px + landFw, (float) Math.ceil(art.top));
-                    c.scale(-1f, 1f, px, 0f);
+                    c.scale(-1f, 1f, px - 1f, 0f);
                     drawStageTop(c, skM);
                     c.restoreToCount(sv);
                 }
