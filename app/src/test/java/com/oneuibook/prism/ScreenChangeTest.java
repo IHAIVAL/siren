@@ -3784,11 +3784,15 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
                 if (!onCard) {
                 // (the old stage: the cover edge to edge, melting into the background at the half's right edge)
-                int edge = f1.getPixel(W / 2 - 2, cy), beyond = f1.getPixel(W / 2 + Ui.dp(12), cy);
+                // (on its side, landStage: the whole cover up to its edge, then its last stretch mirrored and melting out past
+                // it, user 2026-12-01 "앨범이 실제로 5를 잡고 블러가 그 밖으로": the melt ends 10% of the cover's width past it)
+                boolean land = (boolean) field(a.np, "landStage");
+                float meltEnd = land ? art.right + art.width() * 0.10f : W / 2f;
+                int edge = f1.getPixel((int) meltEnd - 2, cy), beyond = f1.getPixel((int) meltEnd + Ui.dp(12), cy);
                 assertTrue(n + ": the cover melts into the background at its right edge (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
                         near(edge, beyond, 40) && !near(edge, yellow, 60));
                 // no seam where the cover ends, also when the half is not a whole pixel (707dp: 927.5px)
-                int last = (int) Math.floor(art.right - 0.001f);
+                int last = (int) Math.floor((land ? meltEnd : art.right) - 0.001f);
                 for (float fy : new float[]{0.3f, 0.5f, 0.8f}) {
                     int y = (int) (H * fy);
                     int at = f1.getPixel(last, y), past = f1.getPixel(last + 2, y);
