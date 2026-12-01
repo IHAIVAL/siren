@@ -1871,9 +1871,8 @@ final class NowPlaying extends FrameLayout {
         if (bm == v4WashFor && v4Wash != null) return v4Wash;
         Bitmap s;
         try {
-            Bitmap mid = v4Soft(bm);
-            int w = 12, h = Math.max(1, Math.round(12f * mid.getHeight() / Math.max(1, mid.getWidth())));
-            s = Bitmap.createScaledBitmap(mid, w, h, true);
+            // (averaged, not sampled: a sampled 12px copy of a striped cover kept stripes, uneven ones)
+            s = Blur.downscale(bm, new android.graphics.Rect(0, 0, bm.getWidth(), bm.getHeight()), 12);
         } catch (Throwable t) { s = bm; }
         v4WashFor = bm; v4Wash = s;
         return s;
@@ -5333,9 +5332,13 @@ final class NowPlaying extends FrameLayout {
             fadeLayer = c.saveLayer(layerR, null);
         }
         float sk = bgMix * bleed;
+        // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": where the wide cover's own mirrors (v4, drawWideMirrors) are
+        // drawn, the stage's mirrors are not drawn over them as well (two mirrors, one with hard sides): they take over
+        // as the v4 ones fade, with sideK)
+        float skM = wideCover() && !fullBleed && !"never".equals(reflPref) ? sk * Ui.clamp(sideK, 0f, 1f) : sk;
         // (cover above the card: a rounded picture of its own on the stage colour)
         if (wide && stageCard) radius = Ui.lerp(radius, Ui.dpf(STAGE_CARD_RADIUS_DP), Ui.clamp(sideK, 0f, 1f));
-        if (stage) drawStageTop(c, sk);
+        if (stage) drawStageTop(c, skM);
         if (fullBleed && flipK > 0.001f) {
             // turning over to the album (or turned): under the region everything stays; in it the front turns away
             // over the bed for the first half, and the back (a view) turns in for the second
@@ -5367,7 +5370,7 @@ final class NowPlaying extends FrameLayout {
         if (fadeLayer >= 0) {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
-            drawStageBelow(c, sk);
+            drawStageBelow(c, skM);
             // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts); not
             // with the cover above the card, which keeps inside the half's margins
             float edgeR = Math.max(art.right, colRect.right);
@@ -5385,7 +5388,7 @@ final class NowPlaying extends FrameLayout {
                     int sv = c.save();
                     c.clipRect(art.right, (float) Math.floor(art.bottom), art.right + landFw, layerR.bottom);
                     c.scale(-1f, 1f, art.right, 0f);
-                    drawStageBelow(c, sk);
+                    drawStageBelow(c, skM);
                     c.restoreToCount(sv);
                 }
                 // (and the band mirrored above the cover the same way: else a dark notch beside it, over the right column)
@@ -5393,7 +5396,7 @@ final class NowPlaying extends FrameLayout {
                     int sv = c.save();
                     c.clipRect(art.right, layerR.top, art.right + landFw, (float) Math.ceil(art.top));
                     c.scale(-1f, 1f, art.right, 0f);
-                    drawStageTop(c, sk);
+                    drawStageTop(c, skM);
                     c.restoreToCount(sv);
                 }
                 edgeR = art.right + landFw;
