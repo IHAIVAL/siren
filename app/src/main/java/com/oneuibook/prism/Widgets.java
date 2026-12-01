@@ -896,11 +896,13 @@ final class Widgets {
 
         View row(int icon, int iconColor, String title, String value, boolean chevron, View.OnClickListener click) {
             Context c = getContext();
-            if (rows++ > 0) {
+            // One UI (user 2026-12-01 picked B): no line above a row with an icon (the coloured circles keep the rows
+            // apart); lists without icons keep their lines
+            if (rows++ > 0 && icon == 0) {
                 View sep = new View(c);
                 sep.setBackgroundColor(Ui.separator());
                 LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
-                sl.leftMargin = icon != 0 ? Ui.dp(68) : Ui.dp(22);
+                sl.leftMargin = Ui.dp(22);
                 sl.rightMargin = Ui.dp(22);
                 card.addView(sep, sl);
             }
