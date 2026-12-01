@@ -6104,8 +6104,8 @@ final class NowPlaying extends FrameLayout {
         actionPill.setVisibility(fullBleed ? VISIBLE : GONE);   // (the phone strip)
         if (changed) {
             // One UI 9.5: prominent play circle, softer prev/next circles, pill output chip, centred marquee title/artist
-            for (Icons.IconView v : new Icons.IconView[]{prev, next}) v.setBackground(Ui.round(0x21FFFFFF, 100));
-            play.setBackground(Ui.round(0x3BFFFFFF, 100));
+            // (user 2026-12-01, "플레이어 버튼 뒤 동그란 배경 삭제": the transport's icons stand on their own, no discs)
+            for (Icons.IconView v : new Icons.IconView[]{prev, next, play}) v.setBackground(null);
             prev.sizeDp = next.sizeDp = 26;
             play.sizeDp = 32;
             chip.setBackground(null);
