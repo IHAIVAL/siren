@@ -1686,7 +1686,10 @@ public class PrismUiTest {
         pf.setAccessible(true);
         assertTrue("two-pane player", a.np.wide);
         assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
-        assertEquals("cover centred in the window", a.np.getWidth() / 2f, ab.centerX(), Ui.dpf(4));
+        // (user 2026-12-01: a landscape fold (800x600dp) gets the left/right split: the cover centred in the left half)
+        java.lang.reflect.Field tc = NowPlaying.class.getDeclaredField("twoCol");
+        tc.setAccessible(true);
+        assertEquals("cover centred in the window (in the left half in two columns)", tc.getBoolean(a.np) ? a.np.getWidth() / 4f : a.np.getWidth() / 2f, ab.centerX(), Ui.dpf(4));
         shot(a, "9531h_wide_fold_player");
         a.np.close(); idle(400);
         Player.repeat = "off";

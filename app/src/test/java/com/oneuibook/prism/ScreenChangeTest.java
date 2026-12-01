@@ -419,6 +419,16 @@ public class ScreenChangeTest {
     }
 
     /** A cover for the screenshots: a soft two-colour picture drawn here (no image files). */
+    private static void seedSolidArt(Player.Track t, int color) throws Exception {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(color);
+        Field mf = Img.class.getDeclaredField("MEM");
+        mf.setAccessible(true);
+        @SuppressWarnings("unchecked") android.util.LruCache<String, android.graphics.Bitmap> mem = (android.util.LruCache<String, android.graphics.Bitmap>) mf.get(null);
+        if (t.art != null) mem.put(t.art, b);
+        if (t.artSmall != null) mem.put(t.artSmall, b);
+    }
+
     private static void seedArt(Player.Track t) throws Exception {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas c = new android.graphics.Canvas(b);
@@ -834,7 +844,7 @@ public class ScreenChangeTest {
             assertTrue("full window", a.np.wide && !a.np.isSide());
             assertEquals("stage 2", 0, panel(a));
             int W = a.np.getWidth(), H = a.np.getHeight();
-            drag(a, W * 0.5f, H * 0.8f, W * 0.5f, H * 0.3f, 200);
+            drag(a, W * 0.25f, H * 0.85f, W * 0.25f, H * 0.35f, 200);
             idle(800);
             assertTrue("song info up", a.np.wideInfoUp());
             View info = (View) field(a.np, "wideInfo");
@@ -881,7 +891,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": header not under the panel", rightEdgeInWindow(a.header) <= pl);
                 assertTrue(n + ": music bar hidden", a.dock.miniHidden);
                 assertTrue(n + ": header and tabs stay", a.header.getVisibility() == View.VISIBLE && a.dock.getVisibility() == View.VISIBLE && a.dock.getAlpha() > 0.99f);
-                assertEquals(n + ": cover centred in the panel", pl + (W - pl) / 2f, artBig(a).centerX(), Ui.dpf(4));
+                assertEquals(n + ": cover centred in the panel (in its left half in two columns)",
+                        pl + (W - pl) * ((boolean) field(a.np, "twoCol") ? 0.25f : 0.5f), artBig(a).centerX(), Ui.dpf(4));
                 View expand = (View) field(a.np, "expandBtn");
                 assertTrue(n + ": expand button shown", expand.getVisibility() == View.VISIBLE);
                 if (tui && roomForBoth) {
@@ -2819,6 +2830,27 @@ public class ScreenChangeTest {
                 float sx = swipeX(a);
                 assertTrue(n + ": it follows the finger (" + sx + ")", sx <= -W * 0.15f && sx >= -W * 0.25f - 1f);
                 if (n.equals("w393dp")) shot(a, "u1_phone_swipe_mid_" + n);
+                if (n.equals("w393dp")) {
+                    // (user 2026-12-01: the song coming in showed only its blurred background) a cover of its own colour:
+                    // where it is drawn shows in the picture
+                    seedSolidArt(LocalMusic.songs.get(2), 0xFF16A34A);
+                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 700, android.view.MotionEvent.ACTION_CANCEL, W * 0.55f, cy, 0));
+                    idle(900);
+                    queueThreeSongs(a);
+                    t = android.os.SystemClock.uptimeMillis();
+                    a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, W * 0.9f, cy, 0));
+                    for (int i = 1; i <= 10; i++) a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 60, android.view.MotionEvent.ACTION_MOVE, W * (0.9f - 0.05f * i), cy, 0));
+                    idle(50);
+                    drawFrame(a);
+                    shot(a, "u1_phone_swipe_mid_green_" + n);
+                    android.graphics.Bitmap f = npFrame(a);
+                    int inX = Math.round(W + swipeX(a) + W * 0.25f);
+                    if (inX < W) {
+                        int px = f.getPixel(Math.min(W - 1, inX), Math.round(art.top + art.height() * 0.5f));
+                        assertTrue(n + ": the incoming song's cover is drawn where it comes in (" + Integer.toHexString(px) + ")",
+                                android.graphics.Color.green(px) > 120 && android.graphics.Color.red(px) < 80);
+                    }
+                }
                 a.np.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 700, android.view.MotionEvent.ACTION_CANCEL, W * 0.55f, cy, 0));
                 idle(900);
                 assertEquals(n + ": let go short of the threshold: the same song", 1, LocalMusic.index);
@@ -3659,7 +3691,9 @@ public class ScreenChangeTest {
                 a.onMini(); idle(1000);
                 ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(n + ": lyrics in the side panel", 1, panel(a));
-                assertEquals(n + ": side panel: the usual size", Ui.sp(26), lyricsTextSize(a), 0.5f);
+                // (user 2026-12-01: the tablet's 70% panel has the full-screen layout, so its lyrics are the pane's size)
+                if (a.np.wide) { float s = lyricsTextSize(a); assertTrue(n + ": side panel: the pane's size", s >= Ui.sp(22) - 0.5f && s <= Ui.sp(26) + 0.5f); }
+                else assertEquals(n + ": side panel: the usual size", Ui.sp(26), lyricsTextSize(a), 0.5f);
                 a.np.expand(); idle(1000);
                 assertTrue(n + ": stage 3 with lyrics", a.np.wide && panel(a) == 1);
                 float big = lyricsTextSize(a);
@@ -3840,6 +3874,12 @@ public class ScreenChangeTest {
                 bars(a);
                 drawFrame(a);
                 int W = a.root.getWidth(), pl = playerLeft(a), panelW = W - pl;
+                if (n.equals("1280")) {
+                    // (user 2026-12-01: the tablet's 70% panel takes the full-screen layout, not the phone's)
+                    assertTrue(n + ": side panel with the full-screen layout", a.np.isOpen() && a.np.isSide() && a.np.wide && !(boolean) field(a.np, "fullBleed"));
+                    shot(a, "round2_side_panel_" + n);
+                    continue;
+                }
                 assertTrue(n + ": side panel", a.np.isOpen() && a.np.isSide() && !a.np.wide);
                 assertEquals(n + ": panel width", NowPlaying.panelWidth(W), panelW);
                 assertTrue(n + ": the side panel uses the new layout", (boolean) field(a.np, "fullBleed"));
@@ -6083,8 +6123,9 @@ public class ScreenChangeTest {
                 assertSame(n + ": the library in front", stack(a, 2).get(0), a.currentPage());
 
                 // the sidebar button at the pill's start; with the sidebar open the music bar takes the row right of it
-                tap(d, d.pill.left + Ui.dpf(23), d.pill.centerY());
-                assertTrue(n + ": the sidebar button opens the sidebar", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+                // (user 2026-12-01: the sidebar button is gone; the sidebar is opened from the header)
+                a.openSidebar(false); idle(700);
+                assertTrue(n + ": the sidebar opens", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
                 drawFrame(a);
                 assertTrue(n + ": the music bar spans the row beside the sidebar (" + d.mini + ")",
                         d.mini.left >= Sidebar.widthFor(W) + Ui.dpf(16) - 1 && d.mini.right >= W - Ui.dpf(16) - 1);
@@ -6674,7 +6715,7 @@ public class ScreenChangeTest {
      * across the width: the rows around the cover's top edge change smoothly in the gutters.
      */
     @Test public void washMeetsTheGuttersWithoutASeam() throws Exception {
-        for (String[] size : new String[][]{{"w1280dp-h800dp-xhdpi", "side1280"}, {"w412dp-h659dp-xhdpi", "w412dp"}}) {
+        for (String[] size : new String[][]{{"w412dp-h659dp-xhdpi", "w412dp"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
