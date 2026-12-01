@@ -24,6 +24,12 @@ class FrameStatsTest {
         assertTrue(again, !again.contains("test.section"))
     }
 
+    @Test fun apiSectionsAreNamedByTheRequestsShape() {
+        assertEquals("/albums/{id}/tracks", Spotify.apiShape("/albums/4aawyAB9vmqN3uQ7FjRGTy/tracks?limit=50"))
+        assertEquals("/me/player/recently-played", Spotify.apiShape("/me/player/recently-played?limit=20"))
+        assertEquals("/browse/categories/{id}/playlists", Spotify.apiShape("/browse/categories/0JQ5DAqbMKFQ00XGBls6ym/playlists"))
+    }
+
     @Test fun messageNamesDropIds() {
         assertEquals("(android.view.ViewRootImpl\$ViewRootHandler) android.view.View\$PerformClick: 0",
             FrameStats.normalize("<<<<< Finished to Handler (android.view.ViewRootImpl\$ViewRootHandler) {9f3a2b1} android.view.View\$PerformClick@4c1d2e: 0"))

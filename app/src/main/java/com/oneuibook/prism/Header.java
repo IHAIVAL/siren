@@ -156,6 +156,7 @@ final class Header extends View {
         if (pendingFrom != null) startPendingMorph();
         int w = getWidth(), h = getHeight();
         // progressive blur strip
+        long tb = FrameStats.begin("header.blur");
         if (blurAlpha > 0.01f && c.isHardwareAccelerated() && backdrop.recorded && Ui.glass) {
             int sc = c.saveLayer(0, 0, w, h, null);
             blurNode.setPosition(0, 0, w, h);
@@ -181,6 +182,7 @@ final class Header extends View {
                     null, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, wash);
         }
+        FrameStats.end("header.blur", tb);
         if (contentAlpha <= 0.01f) return;
         int fg = Ui.text();
         // back button: a clean borderless chevron (<) like One UI 9.x
@@ -198,6 +200,7 @@ final class Header extends View {
             }
         }
         // small title (20sp Bold in G style, matching One UI 9.x collapsed header / sub-page bar)
+        long tt = FrameStats.begin("header.title");
         if (titleAlpha > 0.01f && title.length() > 0) {
             titlePaint.setColor(Ui.alpha(fg, titleAlpha * contentAlpha));
             int rw = getRootView().getWidth() > 0 ? getRootView().getWidth() : Ui.screenW;
@@ -216,6 +219,8 @@ final class Header extends View {
             float baseline = rowCy + titlePaint.getTextSize() * 0.36f;
             c.drawText(t, 0, t.length(), titleX, baseline - Ui.dpf(3) * (1f - titleAlpha), titlePaint);
         }
+        FrameStats.end("header.title", tt);
+        long tp = FrameStats.begin("header.pill");
         // pill action buttons: in G style, keep a crisp frosted pill surface even at top so icons always pop cleanly
         float k = morph.value;
         RectF from = fromPill.isEmpty() ? pointAt(pill.isEmpty() ? fromPill : pill) : fromPill;
@@ -234,6 +239,7 @@ final class Header extends View {
             float inA = prevIcons.length == 0 && fromPill.isEmpty() ? Ui.clamp(k, 0f, 1f) : Ui.clamp(k * 2f - 1f, 0f, 1f);
             drawIcons(c, icons, drawn, inA, fg);
         }
+        FrameStats.end("header.pill", tp);
     }
 
     private final RectF tmpRect = new RectF(), pointRect = new RectF();

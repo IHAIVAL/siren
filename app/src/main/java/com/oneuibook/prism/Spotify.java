@@ -562,7 +562,38 @@ final class Spotify {
 
     static void getPlay(String path, Cb cb) { sendPlay("GET", path, null, cb); }
 
-    static void send(String method, String path, String body, Cb cb) {
+    /** {@code cb} timed as a frame-report section named after the request's shape (ids left out); itself when off. */
+    static Cb timed(String path, Cb cb) {
+        if (cb == null || !FrameStats.enabled) return cb;
+        final String name = "api " + apiShape(path);
+        return new Cb() {
+            @Override public void ok(JSONObject o) {
+                long t0 = FrameStats.begin(name);
+                try { cb.ok(o); } finally { FrameStats.end(name, t0); }
+            }
+            @Override public void err(int code, String message) {
+                long t0 = FrameStats.begin(name);
+                try { cb.err(code, message); } finally { FrameStats.end(name, t0); }
+            }
+        };
+    }
+
+    /** "/albums/4aawyAB9vmqN3uQ7FjRGTy/tracks?limit=50" -> "/albums/{id}/tracks". */
+    static String apiShape(String path) {
+        if (path == null) return "";
+        int q = path.indexOf('?');
+        String p = q < 0 ? path : path.substring(0, q);
+        StringBuilder sb = new StringBuilder();
+        for (String seg : p.split("/")) {
+            if (seg.isEmpty()) continue;
+            sb.append('/').append(seg.length() >= 16 || seg.matches(".*\\d.*") && seg.length() > 6 ? "{id}" : seg);
+        }
+        return sb.toString();
+    }
+
+    static void send(String method, String path, String body, Cb cb0) {
+        // (debug builds: the time each answer's handler takes on the main thread, by kind of request, in the frame report)
+        final Cb cb = timed(path, cb0);
         final boolean cache = cacheable(method, path);
         if (cache) {
             final Object[] hit = GET_CACHE.get(path);
