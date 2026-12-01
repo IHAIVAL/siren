@@ -77,8 +77,6 @@ android {
 }
 
 dependencies {
-    // L1-E2 (approved 2026-12-01): on-device lyrics translation. Version from developers.google.com/ml-kit/release-notes.
-    implementation("com.google.mlkit:translate:17.0.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
