@@ -319,11 +319,12 @@ class LyricsGeniusTest {
         r.lines.add(Lyrics.Line(1000, "その棘の道で"))
         r.lines.add(Lyrics.Line(5000, "もう この冷めきった 浅い夢に印をつけてさ"))
         r.lines.add(Lyrics.Line(9000, "約束を超えるその眩しい声で"))
+        // [original, translation, pronunciation] as parseNamuwikiHtml gives them
         val pairs = listOf(
-            arrayOf("その棘の道で", "소노 토게노 미치데", "그 가시밭길에서"),
-            arrayOf("もう この冷めきった", "모- 코노 사메킷타", "이제 이 식어버린"),
-            arrayOf("浅い夢に印をつけてさ", "아사이 유메니 시루시오 츠케테사", "얕은 꿈에 표시를 남기고"),
-            arrayOf("約束を超えるその眩しい声で", "야쿠소쿠오 코에루 소노 마부시이 코에데", "약속을 넘어서는 그 눈부신 목소리로"))
+            arrayOf("その棘の道で", "그 가시밭길에서", "소노 토게노 미치데"),
+            arrayOf("もう この冷めきった", "이제 이 식어버린", "모- 코노 사메킷타"),
+            arrayOf("浅い夢に印をつけてさ", "얕은 꿈에 표시를 남기고", "아사이 유메니 시루시오 츠케테사"),
+            arrayOf("約束を超えるその眩しい声で", "약속을 넘어서는 그 눈부신 목소리로", "야쿠소쿠오 코에루 소노 마부시이 코에데"))
         assertEquals(3, Lyrics.applyNamuwikiPairs(r, pairs))
         assertEquals("그 가시밭길에서", r.lines[0].trans)
         assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", r.lines[1].trans)
