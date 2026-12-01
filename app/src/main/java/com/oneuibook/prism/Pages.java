@@ -505,8 +505,11 @@ final class Pages {
             onPullRefresh = () -> {
                 if (main.isLocalSource()) LocalMusic.load(main, this::rebuild);
                 else {
-                    Spotify.invalidateUserCache();
-                    shown.clear();
+                    // (while Spotify asks the app to wait, a pull keeps what home shows: a reload would only fail)
+                    if (!Spotify.isRateLimited()) {
+                        Spotify.invalidateUserCache();
+                        shown.clear();
+                    }
                     rebuild();
                 }
             };
@@ -895,6 +898,21 @@ final class Pages {
          * play (looked up for its name and picture), the liked songs, or the song's album when the play has no place
          * (or the place can't be read, as Spotify's own playlists for apps in development mode). Runs on {@link Spotify#IO}.
          */
+        /**
+         * Places the API refused to read (403/404: Spotify's own playlists for apps in development mode), asked once per
+         * run, not again on every redraw of the grid (2026-12-01 rate limit: each new place redrew it and asked again).
+         * While Spotify asks the app to wait, {@link Spotify#callCached} answers from what it fetched before.
+         */
+        static final java.util.Set<String> UNREADABLE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+        private static JSONObject lookUp(String path) {
+            if (UNREADABLE.contains(path)) return null;
+            try { return Spotify.callCached(path); }
+            catch (Spotify.ApiError ae) { if (ae.code == 403 || ae.code == 404) UNREADABLE.add(path); }
+            catch (Exception ignored) { }
+            return null;
+        }
+
         private List<Widgets.Item> recentContexts(JSONArray a, int max) {
             MainActivity m = main;
             List<Widgets.Item> out = new ArrayList<>();
@@ -916,12 +934,10 @@ final class Pages {
                 } else {
                     String[] parts = uri.split(":");
                     String type = parts.length >= 3 ? parts[1] : "", id = parts.length >= 3 ? parts[2] : "";
-                    try {
-                        JSONObject o = Spotify.callCached("playlist".equals(type)
-                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
-                                : "/" + type + "s/" + id);
-                        if (o != null) x = Widgets.Item.of(o);
-                    } catch (Exception ignored) { }
+                    JSONObject o = lookUp("playlist".equals(type)
+                            ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                            : "/" + type + "s/" + id);
+                    if (o != null) x = Widgets.Item.of(o);
                     if (x == null || x.title == null || x.title.isEmpty()) {
                         // (a place the API won't read, as Spotify's own playlists for apps in development mode: the name
                         // and picture seen while it played)
@@ -957,12 +973,10 @@ final class Pages {
                 } else if (("playlist".equals(type) || "artist".equals(type)) && uri.split(":").length >= 3) {
                     if (seen.contains(uri)) continue;
                     String id = uri.substring(uri.lastIndexOf(':') + 1);
-                    try {
-                        JSONObject o = Spotify.callCached("playlist".equals(type)
-                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
-                                : "/artists/" + id);
-                        if (o != null) x = Widgets.Item.of(o);
-                    } catch (Exception ignored) { }
+                    JSONObject o = lookUp("playlist".equals(type)
+                            ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                            : "/artists/" + id);
+                    if (o != null) x = Widgets.Item.of(o);
                     if (x != null) seen.add(uri);
                 }
                 if (x == null) {
