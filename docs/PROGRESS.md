@@ -275,6 +275,7 @@
 - "가사 미리보기 번역까지는 보여주기": 미리보기 줄 아래에 그 줄의 번역(`Line.trans`, 한국어 자막 설정이 켜졌을 때)을 16sp로 흐리게, 최대 2줄. 번역이 있으면 원문은 2줄까지, 넓은 창 한 열은 미리보기 자리를 3줄로.
 - "전체화면 가사버튼 필요없음": 넓은 창에서 가사 버튼 숨김(가사는 미리보기 줄이나 커버로), 띠가 카드 폭 전체.
 - "최근재생중이 올라갔으니 글자 숨김", "재생 디바이스가 아닌 재생목록 제목 아니면 작은 글씨로 아랫줄": 넓은 창 띠에서 "재생 중" 라벨을 없애고 재생목록 제목을 첫 줄 전체 폭으로, 출력 이름은 그 아래 12sp로 작게. 출력 아이콘만 오른쪽 끝.
+- "지금 재생 pill 곡률 one ui에 맞추기": 넓은 창 띠를 One UI Now Bar처럼 완전한 캡슐(높이의 절반)로(`GlassChip.pill`). 전체 M3E·One UI·Frosted glass 정리는 별도 서브 브랜치(조정자 담당).
 - 띠의 출력 이름은 이 기기여도 표시(칩이 하던 일). 폰 띠는 그대로 스피커일 때 아이콘만.
 - 곡 정보 띠: 창 폭 대신 카드 폭(오른쪽에 가사 버튼), 예전 "이 기기" 칩이 있던 카드 아래 줄. 출력(Connect) 아이콘·이름이 띠 오른쪽 끝에 들어가 칩 삭제, 띠 글자가 대기열(지금 재생 중)을 열어 대기열 버튼 삭제. 3단계에서는 띠와 가사 버튼이 오른쪽 칸 아래로.
 
@@ -304,6 +305,7 @@
 | `fullWindowSwipeUpShowsTheSongInfo` (4차) | 띠 누르면 곡 정보 → 누르면 대기열(패널 2), 띠에서 위로 쓸면 곡 정보 | 사용자 2026-12-01 재생띠 터치 |
 | `fullWindowSwipeUpShowsTheSongInfo` (5차) | 오른쪽 칸(패널 3)·오른쪽 반 → 패널 없음, 곡 정보가 창 가운데를 채우고 플레이어가 창 높이만큼 위로 | 사용자 2026-12-01 플레이어 아래로 이어짐 |
 | 새 테스트 `fullWindowLyricsOpenInPlace` | 추가 | 사용자 2026-12-01 가사 제자리 펼침 |
+| 3단계(오른쪽 칸) 테스트 6개: `infoStageCardAlwaysHoldsTheControls`, `infoStageCoverStaysWholeWithoutReflection`, `threeStagePlayerOnTabletWindows`, `nonSquareCoverFitsWithoutHeavyCrop`, `infoStageBoundaryDragsTo40And60`, `infoStageGapMeetsTheCoverWithoutASeam` | 3단계에 들어가는 지점에서 제자리 펼침(3단계 없음, 커버 썸네일이 카드 위, 패널 표시)을 확인한 뒤 건너뜀(skipped). 그 앞의 2단계 단언은 그대로. `WIDE_INLINE`을 끄면 원래대로 실행 | 사용자 2026-12-01 오른쪽 칸 삭제 |
 | `hiddenSongInfoTakesNoTapsFromLikeAndMore` 전제 | 숨은 아티스트 줄이 ♡·… 아래 → 아래에 있거나 버튼과 아예 안 겹침(♡·…가 제목 줄로) | 사용자 2026-12-01 플래토 통일 |
 | `infoStageCardAlwaysHoldsTheControls` 출력 칩 | 칩이 오른쪽 아래·가사·대기열 옆 → 띠 안의 출력, 띠가 오른쪽 아래·가사 버튼 옆 | 사용자 2026-12-01 Connect·지금 재생 중 띠에 통합 |
 | `threeStagePlayerOnTabletWindows` 707 제목 | 커버 아래 가운데 → 커버 아래 열 왼쪽 끝(두 열과 같음) | 사용자 2026-12-01 플래토 통일 |

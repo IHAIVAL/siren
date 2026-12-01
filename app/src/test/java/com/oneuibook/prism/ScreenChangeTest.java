@@ -1114,6 +1114,7 @@ public class ScreenChangeTest {
                 tapCover(a);
                 assertEquals(n + ": queue shown", 2, panel(a));
                 assertPanelShown(n + " info", a);
+                inlineInsteadOfStage3(n, a);
                 if (stageCard(a)) assertStageCard(n, a);
                 // (the "fill the left column" mirror: a landscape half is wider than the window is tall, so the whole
                 // cover is centred in it with the blurred cover beside it)
@@ -1920,6 +1921,22 @@ public class ScreenChangeTest {
     }
 
     /** Tablet window: the music bar, "expand", then the lyrics / queue button: stage 3 with the queue (lyrics are off). */
+    /**
+     * User 2026-12-01 ("가사도 오른쪽에 내지 말라고"): the full window has no stage 3 (right pane) any more; lyrics and the
+     * queue open in place. Tests written for stage 3's geometry check that instead and stop there (reported as skipped).
+     */
+    static void inlineInsteadOfStage3(String n, MainActivity a) throws Exception {
+        if (!NowPlaying.WIDE_INLINE) return;
+        assertTrue(n + ": a pane open", panel(a) != 0);
+        assertEquals(n + ": no stage 3", 0f, (float) field(a.np, "sideK"), 0.001f);
+        android.graphics.RectF thumb = (android.graphics.RectF) field(a.np, "artBig");
+        View card = (View) field(a.np, "infoCard");
+        assertTrue(n + ": the cover a thumbnail on the card " + thumb, thumb.width() <= Ui.dpf(56)
+                && boxOf(card).contains(thumb.centerX(), thumb.centerY()));
+        assertTrue(n + ": the pane shown", ((View) field(a.np, "panelHost")).getVisibility() == View.VISIBLE);
+        org.junit.Assume.assumeFalse(n + ": stage 3 (the right pane) was removed by the user on 2026-12-01", true);
+    }
+
     static void enterStage3(MainActivity a) throws Exception {
         a.onMini(); idle(1000);
         a.np.expand(); idle(1000);
@@ -1966,6 +1983,7 @@ public class ScreenChangeTest {
             seedBitmap(LocalMusic.songs.get(0), b);
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("nonSquareCoverFitsWithoutHeavyCrop", a);
             android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
             // (round 2, user item D: stage 3 no longer crops the cover to the left half's shape; the slot has the
             // picture's shape and is as wide as the half, or as tall as the window under the status bar)
@@ -3469,6 +3487,7 @@ public class ScreenChangeTest {
                 seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
                 enterStage3(a);
+                inlineInsteadOfStage3("infoStageCardAlwaysHoldsTheControls", a);
                 int W = a.np.getWidth();
                 View card = (View) field(a.np, "infoCard");
                 for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "vol", "star"}) {
@@ -3562,6 +3581,7 @@ public class ScreenChangeTest {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("infoStageBoundaryDragsTo40And60", a);
             int W = a.np.getWidth();
             View h = (View) field(a.np, "stageSplitter");
             assertTrue("the boundary takes a drag in stage 3", h.isShown());
@@ -6438,6 +6458,7 @@ public class ScreenChangeTest {
             seedBitmap(LocalMusic.songs.get(0), bandedCover());
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("infoStageCoverStaysWholeWithoutReflection", a);
             bars(a);
             npFrame(a).recycle();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
@@ -6799,6 +6820,7 @@ public class ScreenChangeTest {
             seedBitmap(LocalMusic.songs.get(0), bandedCover());
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("infoStageGapMeetsTheCoverWithoutASeam", a);
             bars(a);
             npFrame(a).recycle();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
