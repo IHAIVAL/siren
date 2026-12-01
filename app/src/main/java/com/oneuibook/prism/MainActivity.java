@@ -1449,7 +1449,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (it == null) return;
         if (it.action != null) { it.action.run(); return; }
         if ("lalbum".equals(it.type) || "lartist".equals(it.type)) { push(new Pages.LocalListPage(this, it)); return; }
-        if ("track".equals(it.type) || "ltrack".equals(it.type)) {
+        if ("track".equals(it.type) || "ltrack".equals(it.type) || "episode".equals(it.type) || "chapter".equals(it.type)) {
             List<Widgets.Item> one = new ArrayList<>();
             one.add(it);
             playList(one, 0, null);

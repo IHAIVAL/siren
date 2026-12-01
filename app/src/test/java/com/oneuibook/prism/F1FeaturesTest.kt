@@ -194,4 +194,20 @@ class F1FeaturesTest {
         val empty = shown(null, false)
         assertEquals(c.getString(R.string.widget_empty), empty.findViewById<android.widget.TextView>(R.id.widget_title).text.toString())
     }
+    @Test fun podcastsAndAudiobooks() {
+        // /me/shows and /me/episodes wrap the object; /me/audiobooks doesn't
+        val shows = org.json.JSONArray("""[{"added_at":"x","show":{"type":"show","id":"s1","uri":"spotify:show:s1","name":"Pod","publisher":"Pub"}}]""")
+        val s = Pages.items(shows)[0]
+        assertEquals("show", s.type); assertEquals("Pod", s.title); assertEquals("Pub", s.subtitle)
+        val eps = org.json.JSONArray("""[{"added_at":"x","episode":{"type":"episode","id":"e1","uri":"spotify:episode:e1","name":"Ep","show":{"name":"Pod"}}}]""")
+        val e = Pages.items(eps)[0]
+        assertEquals("episode", e.type); assertEquals("Pod", e.subtitle)
+        val books = org.json.JSONArray("""[{"type":"audiobook","id":"b1","name":"Book","authors":[{"name":"A"},{"name":"B"}]}]""")
+        val b = Pages.items(books)[0]
+        assertEquals("spotify:audiobook:b1", b.uri); assertEquals("A, B", b.subtitle)
+        // an episode of a show's own list (no wrapper, no show): its date
+        val bare = Widgets.Item.of(org.json.JSONObject("""{"type":"episode","id":"e2","name":"E2","release_date":"2026-11-30"}"""))
+        assertEquals("2026-11-30", bare.subtitle)
+        assertTrue(Spotify.SCOPES.contains("user-read-playback-position"))
+    }
 }

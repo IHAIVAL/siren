@@ -37,7 +37,9 @@ final class Pages {
             JSONObject o = a.optJSONObject(i);
             if (o == null) continue;
             JSONObject t;
-            if (o.has("track") || o.has("item")) t = Spotify.itemTrack(o);
+            if (o.optJSONObject("episode") != null && !o.has("type")) t = o.optJSONObject("episode");
+            else if (o.optJSONObject("show") != null && !o.has("type")) t = o.optJSONObject("show");
+            else if (o.has("track") || o.has("item")) t = Spotify.itemTrack(o);
             else if (!o.has("type") && o.optJSONObject("album") != null) t = o.optJSONObject("album");
             else t = o;
             Widgets.Item it = Widgets.Item.of(t);
@@ -1728,6 +1730,10 @@ final class Pages {
             g.row(Icons.ALBUM, Ui.ACCENT, m.getString(R.string.lib_albums), null, true, v -> open(R.string.lib_albums, "albums"));
             g.row(Icons.ARTIST, Ui.ACCENT, m.getString(R.string.lib_artists), null, true, v -> open(R.string.lib_artists, "artists"));
             g.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.lib_recent), null, true, v -> open(R.string.lib_recent, "recent"));
+            // podcasts and audiobooks (F1 #25)
+            g.row(Icons.HEADPHONES, Ui.ACCENT, m.getString(R.string.lib_shows), null, true, v -> open(R.string.lib_shows, "shows"));
+            g.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.lib_episodes), null, true, v -> open(R.string.lib_episodes, "episodes"));
+            g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lib_audiobooks), null, true, v -> open(R.string.lib_audiobooks, "audiobooks"));
             content.addView(g, Widgets.MW);
             if (!Spotify.loggedIn()) {
                 View card = Widgets.messageCard(m, Icons.PROFILE, m.getString(R.string.lib_signin), m.getString(R.string.connect_spotify),
@@ -1994,6 +2000,9 @@ final class Pages {
                 case "albums": path = "/me/albums?limit=50"; break;
                 case "artists": path = "/me/following?type=artist&limit=50"; break;
                 case "recent": path = "/me/player/recently-played?limit=50"; break;
+                case "shows": path = "/me/shows?limit=50"; break;
+                case "episodes": path = "/me/episodes?limit=50"; break;
+                case "audiobooks": path = "/me/audiobooks?limit=50"; break;
                 default: path = "/me/top/tracks?limit=50&time_range=" + kind.substring(4); break;
             }
             if (isTracks()) addPlayButtons();
@@ -2009,7 +2018,7 @@ final class Pages {
             content.addView(row, 0 + (bigTitle != null ? 1 : 0));
         }
 
-        private boolean isTracks() { return kind.equals("liked") || kind.equals("recent") || kind.startsWith("top:"); }
+        private boolean isTracks() { return kind.equals("liked") || kind.equals("recent") || kind.equals("episodes") || kind.startsWith("top:"); }
 
         private void addPlayButtons() {
             LinearLayout row = new LinearLayout(main);
@@ -2055,7 +2064,9 @@ final class Pages {
                 @Override public void err(int c, String e) {
                     loading = false;
                     list.removeView(sp);
-                    list.addView(Widgets.caption(main, main.getString(R.string.load_failed)));
+                    // saved episodes need a permission older sign-ins don't have
+                    boolean scope = "episodes".equals(kind) && (c == 401 || c == 403) && !Spotify.hasScope("user-read-playback-position");
+                    list.addView(Widgets.caption(main, main.getString(scope ? R.string.lib_episodes_scope : R.string.load_failed)));
                 }
             });
         }
@@ -2176,7 +2187,23 @@ final class Pages {
             list.addView(Widgets.spinner(m, 140));
             if (isAlbumItem()) loadAlbum();
             else if ("artist".equals(item.type)) loadArtistTracks();
+            else if (isShowItem()) loadEpisodes();
             else loadPlaylist();
+        }
+
+        /** A podcast or an audiobook (F1 #25): its episodes / chapters instead of songs. */
+        private boolean isShowItem() { return "show".equals(item.type) || "audiobook".equals(item.type); }
+
+        private void loadEpisodes() {
+            boolean book = "audiobook".equals(item.type);
+            String path = book ? "/audiobooks/" + item.id + "/chapters?limit=50" : "/shows/" + item.id + "/episodes?limit=50";
+            Spotify.get(path, new Spotify.Cb() {
+                @Override public void ok(JSONObject o) {
+                    // episodes come newest first; chapters in the book's order, numbered
+                    showTracks(items(o.optJSONArray("items")), book);
+                }
+                @Override public void err(int c, String e) { failed(c, e); }
+            });
         }
 
         private boolean isAlbumItem() {
@@ -2199,7 +2226,7 @@ final class Pages {
             }
             long total = 0;
             for (Widgets.Item it : l) if (it.raw != null) total += it.raw.optLong("duration_ms");
-            list.addView(Widgets.caption(main, main.getString(R.string.n_tracks, l.size()) + " · " + main.getString(R.string.n_minutes, total / 60000)));
+            list.addView(Widgets.caption(main, main.getString(isShowItem() ? R.string.n_episodes : R.string.n_tracks, l.size()) + " · " + main.getString(R.string.n_minutes, total / 60000)));
         }
 
         /** Track menu inside a Spotify playlist: includes remove & reorder actions for owned/editable playlists. */
@@ -2276,7 +2303,7 @@ final class Pages {
                 Spotify.cooldownUntil = 0;
                 list.removeAllViews();
                 list.addView(Widgets.spinner(main, 140));
-                if (isAlbumItem()) loadAlbum(); else loadPlaylist();
+                if (isAlbumItem()) loadAlbum(); else if (isShowItem()) loadEpisodes(); else loadPlaylist();
             }));
             TextView openBtn = Ui.text(main, main.getString(R.string.open_in_spotify), 14, Ui.semibold, Ui.ACCENT);
             openBtn.setGravity(Gravity.CENTER);
@@ -2990,7 +3017,7 @@ final class Pages {
                 for (int i = from; i < to; i++) {
                     Widgets.Item it = tracks.get(i);
                     String u = it == null ? null : it.uri;
-                    if (u == null || !(u.startsWith("spotify:track:") || u.startsWith("spotify:episode:"))) continue;
+                    if (u == null || !(u.startsWith("spotify:track:") || u.startsWith("spotify:episode:") || u.startsWith("spotify:chapter:"))) continue;
                     if (i == idx) fallbackPos = fallbackUris.size();
                     fallbackUris.add(u);
                 }

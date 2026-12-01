@@ -606,4 +606,9 @@
     <string name="widget_empty_sub">Tap to open Siren</string>
     <string name="shortcut_search">Search</string>
     <string name="shortcut_local_shuffle">Shuffle music on this device</string>
+    <string name="lib_shows">Podcasts</string>
+    <string name="lib_episodes">Saved episodes</string>
+    <string name="lib_audiobooks">Audiobooks</string>
+    <string name="lib_episodes_scope">Reconnect Spotify in Settings › Account to see your saved episodes.</string>
+    <string name="n_episodes">%d episodes</string>
 </resources>

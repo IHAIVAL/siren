@@ -606,4 +606,9 @@
     <string name="widget_empty_sub">눌러서 Siren 열기</string>
     <string name="shortcut_search">검색</string>
     <string name="shortcut_local_shuffle">기기 음악 셔플</string>
+    <string name="lib_shows">팟캐스트</string>
+    <string name="lib_episodes">저장한 에피소드</string>
+    <string name="lib_audiobooks">오디오북</string>
+    <string name="lib_episodes_scope">저장한 에피소드를 보려면 설정 › 계정에서 Spotify를 다시 연결하세요.</string>
+    <string name="n_episodes">에피소드 %d개</string>
 </resources>
