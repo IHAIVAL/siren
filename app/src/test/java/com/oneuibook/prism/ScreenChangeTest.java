@@ -4925,6 +4925,9 @@ public class ScreenChangeTest {
                     android.graphics.RectF cb = boxOf(card);
                     boolean covered = card.isShown() && cb.top < r1 && cb.bottom + Ui.dp(20) > r0;
                     if (covered) r0 = (int) Math.ceil(cb.bottom) + Ui.dp(20);
+                    // (and clear of the card's shadow above it too: the rows just over a card under the window's middle
+                    // carry the shadow's edge, not the mirror)
+                    else if (card.isShown() && cb.top >= r1 && cb.top - Ui.dp(20) < r1) r1 = (int) Math.floor(cb.top) - Ui.dp(20);
                     if (!covered || r1 - r0 >= Ui.dp(12)) {
                         assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                         int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
