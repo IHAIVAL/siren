@@ -4584,9 +4584,8 @@ final class NowPlaying extends FrameLayout {
 
     /**
      * Hi-Res visual aura around the album cover:
-     * - TIER_GOLD   (1 condition):  breathing metallic gold halo ring.
-     * - TIER_BLUE   (2 conditions): luminous sapphire / cyan-blue glow halo ring.
-     * - TIER_MASTER (all 3 or USB Bit-Perfect): rotating holographic rainbow halo + prism sparkles.
+     * every tier a rotating rainbow halo (Gold 80%, Blue 90%, Master full strength); Master (all 3 or USB Bit-Perfect)
+     * adds the prism sparkles.
      */
     private void drawHiResAura(Canvas c, float radius, float alpha) {
         if (alpha <= 0.01f) return;
@@ -4594,7 +4593,11 @@ final class NowPlaying extends FrameLayout {
         float pulse = 0.78f + 0.22f * (float) Math.sin(time * 1.9);
         hiResPaint.setStyle(Paint.Style.STROKE);
 
-        if (hiResTier == AudioInfo.TIER_MASTER) {
+        // (user 2026-12-01, "하이래스 무지개 돌려줘": every Hi-Res tier gets the turning rainbow ring, not a flat gold or blue
+        // one; the tier sets how strong it is, and only Master adds the sparkles)
+        boolean master = hiResTier == AudioInfo.TIER_MASTER;
+        float tierA = master ? 1f : (hiResTier == AudioInfo.TIER_BLUE ? 0.9f : 0.8f);
+        {
             if (ultraSweep == null) ultraSweep = new android.graphics.SweepGradient(0, 0, ULTRA_RING, null);
             ultraM.setRotate((float) ((time * 36.0) % 360.0));
             ultraM.postTranslate(art.centerX(), art.centerY());
@@ -4607,14 +4610,14 @@ final class NowPlaying extends FrameLayout {
                 float sp = spreads[i];
                 auraR.set(art.left - sp, art.top - sp, art.right + sp, art.bottom + sp);
                 hiResPaint.setStrokeWidth(widths[i]);
-                hiResPaint.setAlpha((int) (255 * alpha * alphas[i] * (i == 3 ? 1f : pulse)));
+                hiResPaint.setAlpha((int) (255 * alpha * tierA * alphas[i] * (i == 3 ? 1f : pulse)));
                 c.drawRoundRect(auraR, radius + sp, radius + sp, hiResPaint);
             }
             hiResPaint.setShader(null);
             hiResPaint.setStyle(Paint.Style.FILL);
             float hw = art.width() * 0.5f + Ui.dpf(12);
             float hh = art.height() * 0.5f + Ui.dpf(12);
-            for (int i = 0; i < 12; i++) {
+            for (int i = 0; i < (master ? 12 : 0); i++) {
                 double ang = (i * Math.PI * 2.0 / 12.0) + time * 0.16;
                 float twinkle = 0.25f + 0.75f * (0.5f + 0.5f * (float) Math.sin(time * 2.6 + i * 1.7));
                 float px = art.centerX() + (float) Math.cos(ang) * hw * (0.94f + 0.08f * (float) Math.sin(time + i));
@@ -4622,36 +4625,6 @@ final class NowPlaying extends FrameLayout {
                 hiResPaint.setColor(ULTRA_RING[i % (ULTRA_RING.length - 1)]);
                 hiResPaint.setAlpha((int) (215 * alpha * twinkle));
                 c.drawCircle(px, py, Ui.dpf(1.3f + 1.1f * twinkle), hiResPaint);
-            }
-        } else if (hiResTier == AudioInfo.TIER_BLUE) {
-            // 2 conditions: luminous electric sapphire-blue glow
-            hiResPaint.setShader(null);
-            int[] blues = {0xFF2563EB, 0xFF38BDF8, 0xFF7DD3FC, 0xFFBAE6FD};
-            float[] spreads = {Ui.dpf(11), Ui.dpf(6.5f), Ui.dpf(3.2f), Ui.dpf(1.1f)};
-            float[] widths  = {Ui.dpf(11), Ui.dpf(6.5f), Ui.dpf(3.2f), Ui.dpf(1.5f)};
-            float[] alphas  = {0.16f,      0.28f,        0.46f,        0.88f};
-            for (int i = 0; i < spreads.length; i++) {
-                float sp = spreads[i];
-                auraR.set(art.left - sp, art.top - sp, art.right + sp, art.bottom + sp);
-                hiResPaint.setColor(blues[i]);
-                hiResPaint.setStrokeWidth(widths[i]);
-                hiResPaint.setAlpha((int) (255 * alpha * alphas[i] * (i == 3 ? 1f : pulse)));
-                c.drawRoundRect(auraR, radius + sp, radius + sp, hiResPaint);
-            }
-        } else {
-            // 1 condition: refined breathing gold halo
-            hiResPaint.setShader(null);
-            int gold = 0xFFFFD56B;
-            float[] spreads = {Ui.dpf(8), Ui.dpf(4), Ui.dpf(1.2f)};
-            float[] widths  = {Ui.dpf(8), Ui.dpf(4), Ui.dpf(1.4f)};
-            float[] alphas  = {0.14f,     0.26f,     0.72f};
-            for (int i = 0; i < spreads.length; i++) {
-                float sp = spreads[i];
-                auraR.set(art.left - sp, art.top - sp, art.right + sp, art.bottom + sp);
-                hiResPaint.setColor(gold);
-                hiResPaint.setStrokeWidth(widths[i]);
-                hiResPaint.setAlpha((int) (255 * alpha * alphas[i] * (i == 2 ? 1f : pulse)));
-                c.drawRoundRect(auraR, radius + sp, radius + sp, hiResPaint);
             }
         }
         hiResPaint.setShader(null);
@@ -6738,7 +6711,8 @@ final class NowPlaying extends FrameLayout {
             float pad = Ui.dpf(1);
             r.set(pad, pad, w - pad, h - pad);
             double t = SystemClock.uptimeMillis() / 1000.0;
-            if (tier == AudioInfo.TIER_MASTER) {
+            // (user 2026-12-01: every Hi-Res tier wears the moving rainbow rim, as the halo does)
+            if (tier > AudioInfo.TIER_NONE) {
                 bg.setColor(0x48100E1C);
                 c.drawRoundRect(r, rad, rad, bg);
                 LinearGradient lg = new LinearGradient(0, 0, w, 0,
@@ -6750,22 +6724,6 @@ final class NowPlaying extends FrameLayout {
                 c.drawRoundRect(r, rad, rad, stroke);
                 stroke.setShader(null);
                 tp.setColor(0xFFFFF3CC);
-            } else if (tier == AudioInfo.TIER_BLUE) {
-                bg.setColor(0x400B1D36);
-                c.drawRoundRect(r, rad, rad, bg);
-                stroke.setShader(null);
-                stroke.setColor(0xE638BDF8);
-                stroke.setStrokeWidth(Ui.dpf(1.2f));
-                c.drawRoundRect(r, rad, rad, stroke);
-                tp.setColor(0xFFBAE6FD);
-            } else if (tier == AudioInfo.TIER_GOLD) {
-                bg.setColor(0x38282008);
-                c.drawRoundRect(r, rad, rad, bg);
-                stroke.setShader(null);
-                stroke.setColor(0xD9FFD56B);
-                stroke.setStrokeWidth(Ui.dpf(1.1f));
-                c.drawRoundRect(r, rad, rad, stroke);
-                tp.setColor(0xFFFFE082);
             } else {
                 bg.setColor(0x28FFFFFF);
                 c.drawRoundRect(r, rad, rad, bg);
