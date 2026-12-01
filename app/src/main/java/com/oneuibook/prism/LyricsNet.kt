@@ -82,6 +82,15 @@ object LyricsNet {
     @Throws(IOException::class)
     fun get(url: String, readTimeoutMs: Int): String? = get(url, null, null, readTimeoutMs)
 
+    /** The HTTP status of the last request on this thread (-1: none, or a test transport); for the lyrics diagnostics. */
+    private val lastCode = ThreadLocal<Int>()
+
+    @JvmStatic
+    fun lastStatus(): Int = lastCode.get() ?: -1
+
+    @JvmStatic
+    fun clearStatus() { lastCode.set(-1) }
+
     private fun httpGet(url: String, hKey: String?, hVal: String?, timeout: Int): String? {
         val h = URL(url).openConnection() as HttpURLConnection
         h.instanceFollowRedirects = true
@@ -90,6 +99,7 @@ object LyricsNet {
         h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + " (Android)")
         if (hKey != null && hVal != null) h.setRequestProperty(hKey, hVal)
         return try {
+            lastCode.set(h.responseCode)
             if (h.responseCode != 200) null else Spotify.read(h.inputStream)
         } finally {
             h.disconnect()

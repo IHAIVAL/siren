@@ -542,4 +542,11 @@
     <string name="np_info_credits">レーベルと権利</string>
     <string name="np_detail_label">レーベル</string>
     <string name="player_volume">プレーヤーに音量バー</string>
+    <string name="lyrics_info">歌詞の出典</string>
+    <string name="lyrics_info_lyrics">歌詞：%1$s</string>
+    <string name="lyrics_info_trans">翻訳：%1$s</string>
+    <string name="lyrics_info_namu">Namuwiki：%1$s</string>
+    <string name="lyrics_info_none">なし</string>
+    <string name="lyrics_info_not_checked">この起動ではまだ確認していません</string>
+    <string name="lyrics_info_copy">この内容をコピー</string>
 </resources>

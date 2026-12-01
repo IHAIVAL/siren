@@ -6243,8 +6243,41 @@ final class NowPlaying extends FrameLayout {
                 }
             }
         }
+        // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, the translation and the pronunciation came
+        // from, and what Namuwiki answered for this song
+        if (panel == 1 && t.id != null && lyrics.res != null) {
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(v, t)));
+        }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
+    }
+
+    private void lyricsInfo(View v, Player.Track t) {
+        Context c = getContext();
+        Lyrics.Result r = lyrics.res;
+        if (r == null) return;
+        List<String> lines = new ArrayList<>();
+        lines.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
+        String ts = Lyrics.translationSource(r);
+        lines.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
+        String d = Lyrics.namuDiag(t.id);
+        if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
+        else {
+            String[] dl = d.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
+            for (int i = 1; i < dl.length && i < 6; i++) lines.add("  " + dl[i]);
+        }
+        StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
+        List<GlassMenu.Entry> e = new ArrayList<>();
+        for (String l : lines) {
+            all.append(l).append('\n');
+            e.add(new GlassMenu.Entry(l.length() > 60 ? l.substring(0, 59) + "…" : l, 0, false, null));
+        }
+        e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_copy), Icons.LINK, false, () -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lyrics", all.toString()));
+        }));
+        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_info), e, v);
     }
 
     private void goArtist() {

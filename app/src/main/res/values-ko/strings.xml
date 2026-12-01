@@ -542,4 +542,11 @@
     <string name="np_info_credits">레이블과 저작권</string>
     <string name="np_detail_label">레이블</string>
     <string name="player_volume">플레이어에 음량 막대</string>
+    <string name="lyrics_info">가사 출처</string>
+    <string name="lyrics_info_lyrics">가사: %1$s</string>
+    <string name="lyrics_info_trans">번역: %1$s</string>
+    <string name="lyrics_info_namu">나무위키: %1$s</string>
+    <string name="lyrics_info_none">없음</string>
+    <string name="lyrics_info_not_checked">이번 실행에서 아직 안 물어봄</string>
+    <string name="lyrics_info_copy">이 내용 복사</string>
 </resources>

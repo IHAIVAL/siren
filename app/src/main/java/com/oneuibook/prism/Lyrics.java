@@ -110,6 +110,34 @@ public final class Lyrics {
      * so toggling lyrics settings back and forth could leave songs stuck on "no lyrics" or wrong lyrics.
      */
     private static volatile int generation;
+    /** What the last Namuwiki lookup on this thread did, article by article (diagnostics, user 2026-12-01). */
+    static final ThreadLocal<StringBuilder> NAMU_LOG = new ThreadLocal<>();
+    /** Per song (this run of the app): what happened with Namuwiki, shown from the lyrics' … menu. */
+    static final java.util.Map<String, String> NAMU_DIAG = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static String namuDiag(String trackId) { return trackId == null ? null : NAMU_DIAG.get(trackId); }
+
+    /** Where the shown translation comes from: the engine's name, the lyrics' own source, or null for none. */
+    static String translationSource(Result r) {
+        if (r == null || !hasTranslations(r)) return null;
+        boolean namu = r.source != null && r.source.contains("Namuwiki");
+        if (r.transEngine != null) return namu ? "Namuwiki + " + r.transEngine : r.transEngine;
+        return namu ? "Namuwiki" : r.source;
+    }
+
+    private static String namuOutcome(NamuMatch nm, Result r) {
+        if (nm == null || !nm.hasLyrics()) return "asked: nothing usable found";
+        if (r != null && r.source != null && r.source.contains("Namuwiki")) return "asked: used (" + nm.pairs.size() + " translated lines)";
+        return "asked: found, but its lines did not match the synced lyrics (another version or page)";
+    }
+
+    private static void noteNamu(Player.Track t, String what) {
+        if (t == null || t.id == null) return;
+        StringBuilder l = NAMU_LOG.get();
+        NAMU_DIAG.put(t.id, what + (l != null && l.length() > 0 ? "\n" + l.toString().trim() : ""));
+        NAMU_LOG.remove();
+    }
+
     /** Songs whose engine translation already asked Namuwiki again in this run (see resolve). */
     private static final java.util.Set<String> NAMU_RETRIED = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     /** Called on the main thread after a cache clear, so an open lyrics panel reloads with the new settings. */
@@ -333,6 +361,7 @@ public final class Lyrics {
                 NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
                 Result other = lookup(ctx, t, wantKoSub, SRC_NAMU);
                 r = resolveWithNamuPriority(nm, other, wantKoSub);
+                noteNamu(t, namuOutcome(nm, r));
             } else if (!PRIORITY_AUTO.equals(prio)) {
                 // another provider asked first: its synced lyrics win; its plain lyrics win unless a synced
                 // version of the same text exists elsewhere (then that one supplies the timing)
@@ -350,6 +379,11 @@ public final class Lyrics {
             if (useNamu && !SRC_NAMU.equals(prio) && (r == null || (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)))) {
                 NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
                 if (nm != null && nm.hasLyrics()) r = r == null ? resolveWithNamuPriority(nm, null, wantKoSub) : resolveWithNamuPriority(nm, r, wantKoSub);
+                noteNamu(t, namuOutcome(nm, r));
+            } else if (!useNamu) {
+                noteNamu(t, "not asked: Namuwiki is off in the lyrics providers");
+            } else if (r != null && hasTranslations(r)) {
+                noteNamu(t, "not asked: " + r.source + " had its own translation");
             }
             // L1-F3 (user 2026-12-01: a live recording showed "no lyrics"): the same song's lyrics from another version
             if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
@@ -362,6 +396,8 @@ public final class Lyrics {
         if (r != null && !r.pinned && wantKoSub && useNamu && (r.source == null || !r.source.contains("Namuwiki"))
                 && needsKoreanTranslation(r) && NAMU_RETRIED.add(t.id)) {
             NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+            String why = nm == null ? "nothing usable found" : nm.pairs.size() < 3 ? "article has no translated lines" : null;
+            if (why != null) noteNamu(t, "asked again (saved lyrics were from " + r.source + "): " + why);
             if (nm != null && nm.pairs.size() >= 3) {
                 String[] before = new String[r.lines.size()], beforeP = new String[r.lines.size()];
                 for (int i = 0; i < before.length; i++) {
@@ -373,7 +409,9 @@ public final class Lyrics {
                 Result merged = resolveWithNamuPriority(nm, r, true);
                 if (merged == r && hasTranslations(r)) {
                     dirty = true;
+                    noteNamu(t, "asked again: Namuwiki's translation replaced the saved one");
                 } else {
+                    noteNamu(t, "asked again: Namuwiki's lines did not match these lyrics (another version or page)");
                     for (int i = 0; i < before.length; i++) { r.lines.get(i).trans = before[i]; r.lines.get(i).pron = beforeP[i]; }
                     r.transEngine = eng;
                     r.source = src;
@@ -1117,24 +1155,37 @@ public final class Lyrics {
     private static NamuMatch fetchNamuwiki(String artist, String origTitle, String clean) {
         List<String> candidates = namuCandidates(artist, origTitle, clean);
         int tried = 0;
+        StringBuilder log = new StringBuilder();
+        NAMU_LOG.set(log);
+        if (candidates.isEmpty()) log.append("no article name to try\n");
         for (String doc : candidates) {
             if (tried >= 4) break;
             tried++;
+            log.append(doc).append(": ");
             try {
                 String url = "https://namu.wiki/w/" + Spotify.enc(doc).replace("+", "%20");
+                LyricsNet.clearStatus();
                 String html = getText(url, 5500);
-                if (html == null || html.isEmpty()) continue;
+                int code = LyricsNet.lastStatus();
+                if (html == null || html.isEmpty()) { log.append(code > 0 ? "HTTP " + code : "empty answer").append('\n'); continue; }
                 // Respect anti-bot / Cloudflare challenge responses: stop immediately without bypassing.
-                if (isNamuChallengePage(html)) return null;
+                if (isNamuChallengePage(html)) {
+                    log.append(hasHangul(html) ? "challenge page (bot check)" : "page without Korean text (bot check or script-only page)")
+                            .append(", ").append(html.length()).append(" chars\n");
+                    return null;
+                }
                 // 9.5.31: only the song's own article — a bare title often lands on an unrelated article
                 // (another song, a film, an astronomy page…) whose text was being shown as "lyrics"
-                if (!isNamuSongArticle(html, artist, origTitle, clean)) continue;
+                if (!isNamuSongArticle(html, artist, origTitle, clean)) { log.append("not this song's article\n"); continue; }
                 String songTitle = clean.isEmpty() ? origTitle : clean;
                 List<String[]> pairs = parseNamuwikiHtml(html, songTitle);
                 List<String> plain = parseNamuwikiPlainLines(html, songTitle);
                 NamuMatch m = new NamuMatch(pairs, plain);
+                log.append("article found, ").append(pairs.size()).append(" translated lines, ").append(plain.size()).append(" plain lines\n");
                 if (m.hasLyrics()) return m;
-            } catch (Exception ignored) {}
+            } catch (Exception ex) {
+                log.append("no answer (").append(ex.getMessage()).append(")\n");
+            }
         }
         return null;
     }
