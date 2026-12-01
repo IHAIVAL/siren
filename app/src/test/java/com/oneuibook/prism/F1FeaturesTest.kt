@@ -235,4 +235,18 @@ class F1FeaturesTest {
     }
 
     private fun appContext(): android.content.Context = org.robolectric.RuntimeEnvironment.getApplication()
+    @Test fun mediaKeys() {
+        assertEquals("toggle", MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true))
+        assertEquals("toggle", MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, false))
+        assertNull(MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_PLAY, true))
+        assertNull(MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, false))
+        assertEquals("next", MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, false))
+        assertEquals("prev", MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, true))
+        assertNull(MediaButtons.action(android.view.KeyEvent.KEYCODE_VOLUME_UP, true))
+        // declared, so music widgets find Siren among the players
+        val pm = org.robolectric.RuntimeEnvironment.getApplication().packageManager
+        val found = pm.queryBroadcastReceivers(android.content.Intent(android.content.Intent.ACTION_MEDIA_BUTTON)
+            .setPackage(org.robolectric.RuntimeEnvironment.getApplication().packageName), 0)
+        assertTrue(found.any { it.activityInfo.name.endsWith("MediaButtons") })
+    }
 }
