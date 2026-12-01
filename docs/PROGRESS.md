@@ -2296,3 +2296,7 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   plateau equals the cover width on upright 4:3 / square inner screens (w749x832, w720x960 had the card 196dp wider than the cover).
   Phone gutter column (`bleedColW`) only from 560dp wide, so 412dp phones keep the edge-to-edge layout (fixes the w412 title margin and
   prev/star overlap regressions from ff02c03). No test changes.
+- U1-fb test changes (2026-12-01): `extremeAspectRatiosKeepThePlayerWhole` measures the cover at full size (undoes the paused
+  0.86 `artScale` shrink; the test song is paused under Robolectric, so the drawn cover was 0.86 of its slot and of the card).
+  `reflectionIsSmooth` failure message now names where the largest second difference is and saves a debug shot (diagnostics only,
+  limits unchanged).

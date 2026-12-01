@@ -4455,6 +4455,25 @@ public class ScreenChangeTest {
         return Math.round(worst);
     }
 
+    /** Where {@link #roughness}'s largest second difference lies (diagnostics only): "x,y dir channel v0/v1/v2". */
+    static String worstSecond(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
+        int best = -1; String at = "";
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+            int c = f.getPixel(x, y);
+            for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
+                int xb = x + 2 * d[0], yb = y + 2 * d[1];
+                if (xb >= x1 || yb >= y1) continue;
+                int ca = f.getPixel(x + d[0], y + d[1]), cb = f.getPixel(xb, yb);
+                for (int sh = 0; sh <= 16; sh += 8) {
+                    int v0 = (c >> sh) & 0xFF, v1 = (ca >> sh) & 0xFF, v2 = (cb >> sh) & 0xFF;
+                    int sd = Math.abs(v2 - 2 * v1 + v0);
+                    if (sd > best) { best = sd; at = x + "," + y + (d[0] == 1 ? " across " : " down ") + sh + " " + v0 + "/" + v1 + "/" + v2; }
+                }
+            }
+        }
+        return at;
+    }
+
     static int[] roughness(android.graphics.Bitmap f, int x0, int y0, int x1, int y1) {
         int step = 0, second = 0;
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
@@ -4657,10 +4676,11 @@ public class ScreenChangeTest {
             int y1 = Math.round(dotsRow(a)) - Ui.dp(10 + 4), y0 = (int) Math.ceil(art.bottom) + Math.round((y1 - art.bottom) * 0.75f);
             assertTrue("a mirror region to look at (" + y0 + ".." + y1 + ")", y1 - y0 >= Ui.dp(12));
             int[] r = roughness(f, 0, y0, W, y1);
-            if (r[0] > 6) shot(a, "u1_debug_reflection_smooth");
+            if (r[0] > 6 || r[1] > 4) shot(a, "u1_debug_reflection_smooth");
             assertTrue("mirror: no visible steps (largest neighbour step " + r[0] + "/255, second difference " + r[1]
                     + ", region " + y0 + ".." + y1 + ")", r[0] <= 6);
-            assertTrue("mirror: no blocks (largest second difference " + r[1] + ")", r[1] <= 4);
+            assertTrue("mirror: no blocks (largest second difference " + r[1] + " at " + worstSecond(f, 0, y0, W, y1)
+                    + ", region " + y0 + ".." + y1 + ", art " + art + ")", r[1] <= 4);
             int sy = Math.round(art.bottom);
             int worst = 0;
             for (int x = 2; x < W - 2; x += 5) {
@@ -4889,7 +4909,14 @@ public class ScreenChangeTest {
                 for (int i = 0; i < boxes.size(); i++) for (int j = i + 1; j < boxes.size(); j++)
                     if (android.graphics.RectF.intersects(boxes.get(i), boxes.get(j))) bad.append(n).append(": transport buttons overlap; ");
                 View card = (View) field(a.np, "infoCard");
-                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                // (the paused cover shrinks to 0.86 about its middle (artScale, the original's "paused" look); the rule is
+                // about the cover's place, so measure it at full size: the test's song is paused under Robolectric)
+                float ps = ((Ui.Spring) field(a.np, "artScale")).value;
+                if (ps > 0.5f && ps < 0.999f) {
+                    float hw = art.width() / 2f / ps, hh = art.height() / 2f / ps, cx = art.centerX(), cy = art.centerY();
+                    art.set(cx - hw, cy - hh, cx + hw, cy + hh);
+                }
                 if (card.isShown() && art.width() > 1f) {
                     android.graphics.RectF cr = boxOf(card);
                     // (the fixed rule, under the cover: as wide as it, less the margins from the window's edge)
