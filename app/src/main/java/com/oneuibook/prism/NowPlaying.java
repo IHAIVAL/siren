@@ -1417,7 +1417,7 @@ final class NowPlaying extends FrameLayout {
             dragY = 0;
             onTrack();
             onPlayer();
-            if (side) { main.holdReflow(620); main.setPlayerInset(sideInset(((View) getParent()).getWidth())); }
+            if (side) { main.holdReflow(620); main.slideInPlayer(sideInset(((View) getParent()).getWidth())); }
             requestLayout();
         }
         dock.setMiniHidden(true);
@@ -1620,8 +1620,9 @@ final class NowPlaying extends FrameLayout {
 
     private void setOpenP(float v) {
         openP = v;
-        // the side panel leaves the header and tabs on screen beside it
+        // the side panel leaves the header and tabs on screen beside it (and its band slides in with it)
         main.onPlayerProgress(v * fullK);
+        if (side && openTarget >= 1f) main.sideSlide(v);
         invalidate();
         content.invalidate();
     }

@@ -745,18 +745,124 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void syncSplit(int px) {
         int W = root.getWidth();
         if (px <= 0 || W <= 0) {
+            endSideSlide();
             splitBand.setBandLeft(-1f);
             splitter.setVisibility(View.GONE);
             return;
         }
         float band = Ui.dpf(SplitRatio.BAND_DP);
         float left = W - px;
+        // (sliding in with the panel: the slide places the band, the handle shows when it is there)
+        if (slideTo >= 0f) { slideTo = left; splitter.setVisibility(View.GONE); return; }
         splitBand.setBandLeft(left);
         boolean drag = SplitRatio.panelStops(W / Ui.density).length > 1;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
         int ml = Math.round(left + band / 2f - lp.width / 2f);
         if (lp.leftMargin != ml) { lp.leftMargin = ml; splitter.requestLayout(); }
         splitter.setVisibility(drag ? View.VISIBLE : View.GONE);
+    }
+
+    /**
+     * User 2026-12-01 (option A): the band does not fade in at its place while the panel is still rising (a black gap
+     * beside it until the panel arrives); it comes in from the window's right edge with the panel, and the pages, as
+     * they were on screen at full width, are cut back with it. Where the band ends up while the slide runs, or -1.
+     */
+    private float slideTo = -1f;
+    /** The pages at full width over the narrowed ones while the band slides in (null: none). */
+    private android.widget.ImageView slideCover;
+    private int slideClipTop, slideClipBottom;
+
+    /**
+     * The side panel opens: the pages give it {@code px} (as {@link #setPlayerInset}), the band slides in with it
+     * ({@link #sideSlide}). Without a copy of the pages (tests, no window) the inset is set at once, as before.
+     */
+    void slideInPlayer(int px) {
+        android.view.Window w = getWindow();
+        int pw = pageHost.getWidth(), ph = pageHost.getHeight(), W = root.getWidth();
+        if ("robolectric".equals(android.os.Build.FINGERPRINT) || px <= 0 || playerInset == px || w == null || pw <= 0
+                || ph <= 0 || W <= 0 || !pageHost.isAttachedToWindow()) {
+            setPlayerInset(px);
+            return;
+        }
+        endSideSlide();
+        slideTo = W - px;
+        int[] at = new int[2];
+        pageHost.getLocationInWindow(at);
+        final int left = pageHost.getLeft(), top = pageHost.getTop();
+        slideClipTop = Math.max(0, header.getBottom() - top);
+        slideClipBottom = Math.min(ph, dock.contentTop() - top);
+        android.graphics.Bitmap b;
+        try {
+            b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Throwable oom) {
+            slideTo = -1f;
+            setPlayerInset(px);
+            return;
+        }
+        // the band starts at the window's right edge (nothing of it shows yet)
+        splitBand.slideTo(W, 0f);
+        try {
+            android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
+                boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && slideClipBottom > slideClipTop
+                        && slideTo >= 0f;
+                if (ok) {
+                    android.widget.ImageView cover = new android.widget.ImageView(this);
+                    cover.setImageBitmap(b);
+                    cover.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+                    FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
+                    lp.leftMargin = left;
+                    lp.topMargin = top;
+                    backdrop.addView(cover, backdrop.indexOfChild(pageHost) + 1, lp);
+                    slideCover = cover;
+                    clipSlideCover(splitBand.bandLeft() < 0f ? W : splitBand.bandLeft(), left);
+                } else b.recycle();
+                // (now the pages narrow, under the copy)
+                setPlayerInset(px);
+                if (!ok) endSideSlide();
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (Throwable t) {
+            b.recycle();
+            slideTo = -1f;
+            setPlayerInset(px);
+        }
+    }
+
+    /** The side panel is {@code p} of the way open: the band (and the cut of the pages' copy) follows it. */
+    void sideSlide(float p) {
+        if (slideTo < 0f) return;
+        int W = root.getWidth();
+        if (W <= 0) { endSideSlide(); return; }
+        // (the panel's own curve: the band is where the panel's edge is heading, eased the same way)
+        float x = Ui.lerp(W, slideTo, Math.max(0f, Math.min(1f, p)));
+        splitBand.slideTo(x, Math.max(0f, Math.min(1f, p * 2.5f)));
+        if (slideCover != null) clipSlideCover(x, pageHost.getLeft());
+        if (p >= 1f) endSideSlide();
+    }
+
+    private void clipSlideCover(float bandX, int coverLeft) {
+        int r = Math.max(0, Math.round(bandX) - coverLeft);
+        slideCover.setClipBounds(new android.graphics.Rect(0, slideClipTop, r, slideClipBottom));
+    }
+
+    /** The slide is over (or given up): the band sits at its place, the copy goes, the handle comes back. */
+    private void endSideSlide() {
+        android.widget.ImageView c = slideCover;
+        slideCover = null;
+        if (c != null) {
+            backdrop.removeView(c);
+            android.graphics.drawable.Drawable d = c.getDrawable();
+            c.setImageDrawable(null);
+            if (d instanceof android.graphics.drawable.BitmapDrawable) {
+                android.graphics.Bitmap bm = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+                if (bm != null) bm.recycle();
+            }
+        }
+        if (slideTo < 0f) return;
+        slideTo = -1f;
+        if (playerInset > 0) {
+            splitBand.slideTo(root.getWidth() - playerInset, 1f);
+            syncSplit(playerInset);
+        }
     }
 
     /** Width the player's side panel and its band take from the right now (0: none). */
