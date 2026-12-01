@@ -6927,6 +6927,13 @@ final class NowPlaying extends FrameLayout {
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
             for (int i = 1; i < dl.length && i < 6; i++) lines.add("  " + dl[i]);
         }
+        // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
+        String gd = LyricsGenius.diag(t.id);
+        if (gd != null) {
+            String[] gl = gd.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_genius, gl[0]));
+            for (int i = 1; i < gl.length && i < 5; i++) lines.add("  " + gl[i]);
+        }
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
         List<GlassMenu.Entry> e = new ArrayList<>();
         for (String l : lines) {
