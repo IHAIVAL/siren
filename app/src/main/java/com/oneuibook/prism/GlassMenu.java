@@ -79,7 +79,9 @@ final class GlassMenu extends FrameLayout {
     /** The player's popovers are dark glass in both themes, like the player around them. */
     private final boolean popDark;
     static final int POP_TEXT = 0xFFFFFFFF, POP_TEXT2 = 0x99FFFFFF, POP_STROKE = 0x33FFFFFF;
-    static int popTint() { return Ui.glassBlend(0xF51C1C1E, 0xC71C1C1E, 0xA31C1C1E); }
+    // (user 2026-12-01, "색배치 이러면 하나도 안보여서 못씀": the glass's theme frost turned the dark tint pale under white
+    // text; the tint is now used as given (rawTint) and dense enough for white text over any cover)
+    static int popTint() { return Ui.glassBlend(0xF5161618, 0xE6161618, 0xD9161618); }
 
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle) {
         GlassMenu g = new GlassMenu(m, anchor, entries, darkStyle);
@@ -98,6 +100,7 @@ final class GlassMenu extends FrameLayout {
         // blended continuously from the button it grows out of (see onProgress) — no jump in frost or tint
         glass.blurDp = Ui.barBlur();
         glass.strokeColor = darkStyle ? POP_STROKE : Ui.glassStroke();
+        glass.rawTint = darkStyle;
         int fg = darkStyle ? POP_TEXT : Ui.text();
         boolean anyCheck = false;
         for (Entry e : entries) anyCheck |= e.checked || e.checkable;
