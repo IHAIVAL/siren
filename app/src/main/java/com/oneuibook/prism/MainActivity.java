@@ -602,7 +602,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override public void onMini() { if (splitWindow()) np.openSide(); else np.open(); }
 
     boolean splitWindow() { return ScreenClass.splitPlayer(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
-    @Override public void onMiniFull() { np.open(); }
+    @Override public void onMiniFull() { np.openFullViaSide(); }
 
     // ------------------------------------------------------------------ tablet sidebar
     private Sidebar sidebar;

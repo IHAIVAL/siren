@@ -1345,6 +1345,7 @@ final class NowPlaying extends FrameLayout {
         readPowerSave();
         if (getVisibility() != VISIBLE) {
             side = asSide && tabletWindow();
+            slideSide = side;
             sideOnWide = false;
             if (stageAnim != null) stageAnim.cancel();
             stageT = 1f;
@@ -1361,10 +1362,23 @@ final class NowPlaying extends FrameLayout {
         }
         dock.setMiniHidden(true);
         Player.setFast(true);
-        animateOpen(1f, 560, Ui.DECEL);
+        // (the side panel slides in from the right edge as the pages make room, in step with them)
+        if (slideSide) animateOpen(1f, 460, Ui.EMPHASIZED);
+        else animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
         post(ticker);
+    }
+
+    /**
+     * The music bar's full-screen button (user 2026-12-01): the same way as by hand, the split first and from there the
+     * whole window, so opening it looks the same whichever way it is done. Windows without the split open full at once.
+     */
+    void openFullViaSide() {
+        if (Player.track == null) { Player.toast(R.string.nothing_playing); return; }
+        if (getVisibility() == VISIBLE || !tabletWindow()) { open(); return; }
+        openSide();
+        postDelayed(() -> { if (isOpen() && side) expand(); }, 600);
     }
 
     /** Tablet bar's lyrics / queue buttons: open the player straight onto that pane (1 = lyrics, 2 = queue). */
@@ -1384,6 +1398,11 @@ final class NowPlaying extends FrameLayout {
     private boolean sideOnWide;
     /** Where the open player sits: 0 = the side panel's place, 1 = the whole window. */
     private float fullK = 1f;
+    /**
+     * User 2026-12-01 (like Spotify): the side panel opens and closes by sliding in from / out to the right edge, whole,
+     * instead of growing out of the music bar.
+     */
+    private boolean slideSide;
     /** Side panel ↔ whole window change in progress (1 = none): the card morphs, the controls fade in at their new place. */
     private float stageT = 1f;
     private ValueAnimator stageAnim;
@@ -1516,7 +1535,9 @@ final class NowPlaying extends FrameLayout {
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
-        animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        // (the side panel slides out to the right as the pages take the width back)
+        slideSide = side;
+        animateOpen(0f, 460, side ? Ui.EMPHASIZED : new PathInterpolator(0.3f, 0f, 0.1f, 1f));
     }
 
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
@@ -1537,6 +1558,7 @@ final class NowPlaying extends FrameLayout {
                     if (panel != 0) { panel = 0; mode = 0; updatePanelVisibility(); }
                     applyMode();
                     side = false;
+                    slideSide = false;
                     sideOnWide = false;
                     finishStage();
                 }
@@ -1666,7 +1688,8 @@ final class NowPlaying extends FrameLayout {
         seek3Y = bottomY - cardHf + Ui.dpf(62) + b + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
-        panelRect.set(half + Ui.dpf(28), top + Ui.dpf(30), W - Ui.dpf(28), bottomY - Ui.dpf(72));
+        // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
+        panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY - Ui.dpf(72));
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
@@ -2218,9 +2241,9 @@ final class NowPlaying extends FrameLayout {
         private void layoutWide(int W) {
             float k = sideK;
             int side = Ui.dp(24);
-            // "back to the split", top right: where the side panel's "expand" is (U1 6.4)
+            // "back to the split", top left (user 2026-12-01, round 2; U1 6.4 had it top right)
             int my = Ui.statusInset + Ui.dp(8);
-            place(modeSide, W - Ui.dp(12) - modeSide.getMeasuredWidth(), my);
+            place(modeSide, Ui.dp(12), my);
             // big title + artist centred under the cover (stage 2 only)
             place(title, (int) (col2X - title.getMeasuredWidth() / 2f), (int) title2Y);
             place(artist, (int) (col2X - artist.getMeasuredWidth() / 2f), (int) title2Y + Ui.dp(32));
@@ -2307,7 +2330,7 @@ final class NowPlaying extends FrameLayout {
             // place the player is heading to (side panel or whole window)
             float s = base.width() > 0 ? rect.width() / base.width() : 1f;
             float offX = base.centerX() - getWidth() / 2f - base.left;
-            float a = Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
+            float a = (slideSide ? 1f : Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f)) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             if (a <= 0.01f) return;
             View np = NowPlaying.this;
             int sc = c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
@@ -3028,7 +3051,20 @@ final class NowPlaying extends FrameLayout {
         if (!canvas.isHardwareAccelerated()) { super.draw(canvas); recorded = false; return; }
         node.setPosition(0, 0, getWidth(), getHeight());
         android.graphics.RecordingCanvas rc = node.beginRecording(getWidth(), getHeight());
-        try { super.draw(rc); } finally { node.endRecording(); }
+        try {
+            Bitmap snap = slideSnap;
+            if (snap != null && !snap.isRecycled()) {
+                // a page slide: the new page comes in from one side while the old one (a copy) goes out the other
+                float x = slideDir * (1f - slideT) * getWidth();
+                int sc = rc.save();
+                rc.translate(x, 0f);
+                super.draw(rc);
+                rc.restoreToCount(sc);
+                rc.drawBitmap(snap, x - slideDir * getWidth(), 0f, null);
+            } else {
+                super.draw(rc);
+            }
+        } finally { node.endRecording(); }
         recorded = true;
         canvas.drawRenderNode(node);
     }
@@ -3049,6 +3085,11 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
+        if (slideSide) {
+            float dx = (1f - p) * (W - full.left);
+            rect.set(full.left + dx, full.top, full.right + dx, full.bottom);
+            radius = endRadius;
+        }
 
         // artwork target in full-screen coordinates, then mapped into the (possibly dragged) container
         float sc = base.width() > 0 ? rect.width() / base.width() : 1f;
@@ -3064,7 +3105,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) flipRoot.set(rect.left + (flipRect.left + offX) * sc, rect.top + flipRect.top * sc, rect.left + (flipRect.right + offX) * sc, rect.top + flipRect.bottom * sc);
         // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
         if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
-        float ap = Ui.clamp(p * 1.08f, 0f, 1f);
+        float ap = slideSide ? 1f : Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
@@ -3080,7 +3121,7 @@ final class NowPlaying extends FrameLayout {
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
         int save = c.save();
         c.clipPath(clip);
-        float bgMix = Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
+        float bgMix = slideSide ? 1f : Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
         if (bgMix < 1f) {
             glass.shapes(rect, radius, null, 0, null, 0);
             // starts as exactly the music bar's glass and thickens as it grows, instead of switching material
@@ -3370,7 +3411,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
-        float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
+        float bgMix = slideSide ? 1f : Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
         // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
         float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
@@ -4170,11 +4211,14 @@ final class NowPlaying extends FrameLayout {
             String mid = rate.isEmpty() ? grade : grade + " · " + rate;
             return new String[]{grade + " · " + shortFmt, mid, grade};
         }
-        if (spec.external && !shortFmt.isEmpty()) {
+        if (!shortFmt.isEmpty()) {
             String mid = rate.isEmpty() ? shortFmt : rate;
             return new String[]{shortFmt, mid, mid};
         }
-        return new String[]{"", "", ""};
+        // (user 2026-12-01: with Bit-Perfect Assist off the player showed nothing about the sound; the output's
+        // bits / rate are shown whatever the device, as long as they are known)
+        String plain = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+        return new String[]{plain, plain, plain};
     }
 
     /** Inline glass sheet on tapping the codec/Hi-Res badge: quick info, Bit-Perfect Assist toggle & profiles. */
@@ -4290,6 +4334,8 @@ final class NowPlaying extends FrameLayout {
             armChrome();
             return;
         }
+        // (user 2026-12-01: the phone's cover <-> lyrics change is a plain page slide, not the cover shrinking into the corner)
+        if (fullBleed && slidePage(to)) return;
         modeAnim = Ui.animate(mode, to, 520, Ui.EMPHASIZED, a -> { mode = (float) a.getAnimatedValue(); applyMode(); });
         modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) {
@@ -4298,6 +4344,74 @@ final class NowPlaying extends FrameLayout {
                 armChrome();
             }
         });
+    }
+
+    /** The page as it looked when a slide began (null: no slide); it slides out as the new page slides in. */
+    private Bitmap slideSnap;
+    private float slideT = 1f;
+    /** 1: the new page comes in from the right (to the lyrics), -1: from the left (back to the cover). */
+    private int slideDir = 1;
+    private ValueAnimator slideAnim;
+
+    /**
+     * Full-bleed cover <-> lyrics as a page slide: the screen as it is now is copied, the new page is laid out at once,
+     * and the two slide sideways together. False when no copy can be taken (then the usual change runs).
+     */
+    private boolean slidePage(float to) {
+        if (!isAttachedToWindow() || getWidth() <= 0 || getHeight() <= 0 || openP < 0.95f) return false;
+        android.view.Window w = main.getWindow();
+        if (w == null) return false;
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        Bitmap b;
+        try {
+            b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        } catch (Throwable oom) {
+            return false;
+        }
+        final int dir = to > mode ? 1 : -1;
+        try {
+            android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + getWidth(), at[1] + getHeight()), b, res -> {
+                // (the page asked for changed again while the copy was taken: that change has its own way)
+                if ((to > 0.5f) != (panel != 0) || !fullBleed) { b.recycle(); return; }
+                if (res != android.view.PixelCopy.SUCCESS || !isAttachedToWindow()) {
+                    b.recycle();
+                    mode = to;
+                    applyMode();
+                    if (panel == 0) updatePanelVisibility();
+                    armChrome();
+                    return;
+                }
+                startSlide(b, to, dir);
+            }, getHandler());
+        } catch (Throwable t) {
+            b.recycle();
+            return false;
+        }
+        return true;
+    }
+
+    private void startSlide(Bitmap snap, float to, int dir) {
+        if (slideAnim != null) slideAnim.cancel();
+        if (slideSnap != null) slideSnap.recycle();
+        slideSnap = snap;
+        slideDir = dir;
+        mode = to;
+        applyMode();
+        if (panel == 0) updatePanelVisibility();
+        slideT = 0f;
+        slideAnim = Ui.animate(0f, 1f, 380, Ui.EMPHASIZED, a -> { slideT = (float) a.getAnimatedValue(); invalidate(); });
+        slideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) { endSlide(); armChrome(); }
+            @Override public void onAnimationCancel(android.animation.Animator a) { endSlide(); }
+        });
+        invalidate();
+    }
+
+    private void endSlide() {
+        slideT = 1f;
+        if (slideSnap != null) { slideSnap.recycle(); slideSnap = null; }
+        invalidate();
     }
 
     /**
@@ -5157,6 +5271,9 @@ final class NowPlaying extends FrameLayout {
 
     /** A drag down closes the player: not while the queue sheet is up or moving, nor with the cover turned over. */
     private boolean closeDragAllowed() {
+        // (user 2026-12-01: the full-window player on a window with the split does not close by dragging down; it
+        // goes back to the split with its button, the way it came)
+        if (!side && wide && tabletWindow()) return false;
         return !sheetDragging && sheetK <= 0.001f && flipK <= 0.001f && flipTo <= 0f;
     }
 
@@ -5271,6 +5388,8 @@ final class NowPlaying extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (slideAnim != null) slideAnim.cancel();
+        endSlide();
         removeCallbacks(hideChrome);
         // (U1 9: nothing of this window's player keeps running or holds it after it is gone)
         removeCallbacks(ticker);
@@ -5480,8 +5599,11 @@ final class NowPlaying extends FrameLayout {
             }
             float p = isActionPill ? Ui.clamp(pulse.value, 0f, 1f) : 0f;
             pill.shapes(bounds, r, null, 0, null, 0);
+            pill.rawTint = card;
             if (card || sh) {
-                pill.tint = sh ? 0x66000000 : 0x52000000;
+                // (the card's text and controls are white: its glass stays dark in the light theme too, else the theme's
+                // white frost behind white text over a light reflection leaves nothing to read)
+                pill.tint = sh ? 0x66000000 : 0x8C141416;
                 pill.blurDp = 18f;
                 pill.strokeColor = 0x30FFFFFF;
                 pill.refractDp = 12f;
@@ -5660,12 +5782,21 @@ final class NowPlaying extends FrameLayout {
         /** The lookup for {@code id} answered (with or without lyrics). */
         void answered(String id) { answeredId = id; forId = id; }
 
+        /** How far the sung line is along its words (user 2026-12-01: word sync on the cover page too); -1: no word timing. */
+        float sung = -1f;
+
         void setPosition(long rawPos) {
             if (res == null || !res.synced) return;
             Player.Track t = Player.track;
             long off = t == null ? 0L : Lyrics.syncOffsetMs(getContext(), t.id);
-            int i = Lyrics.lineAt(res, Math.max(0L, rawPos + off));
-            if (i == idx) return;
+            long at = Math.max(0L, rawPos + off);
+            int i = Lyrics.lineAt(res, at);
+            float k = i < 0 ? -1f : wordProgress(res.lines.get(i), at);
+            if (i == idx) {
+                if (Math.abs(k - sung) > 0.002f) { sung = k; if (isShown()) invalidate(); }
+                return;
+            }
+            sung = k;
             idx = i;
             String s = i < 0 ? null : res.lines.get(i).text.trim();
             text = s == null || s.isEmpty() || "♪".equals(s) ? null : s;
@@ -5699,7 +5830,8 @@ final class NowPlaying extends FrameLayout {
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             laidW = w;
             laidWide = !fullBleed;
-            Layout.Alignment al = fullBleed ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER;
+            // (user 2026-12-01: centred in the phone layout too)
+            Layout.Alignment al = Layout.Alignment.ALIGN_CENTER;
             int max = maxLines();
             if (quiet) {
                 TextPaint q = new TextPaint(tp);
@@ -5831,12 +5963,66 @@ final class NowPlaying extends FrameLayout {
                 c.save();
                 c.translate(0, h - now.getHeight() + rise * (1f - swapK));
                 int base = now.getPaint().getColor() >>> 24;
-                now.getPaint().setAlpha((int) (Math.max(base, 1) * swapK * a));
-                now.draw(c);
+                boolean fill = sung >= 0f && text != null && (now == cur || now == curC);
+                if (fill) {
+                    // the words not yet sung dimmer, the sung ones full white, row by row with a soft edge
+                    now.getPaint().setAlpha((int) (0x80 * swapK * a));
+                    now.draw(c);
+                    drawSung(c, now, sung, (int) (Math.max(base, 1) * swapK * a));
+                } else {
+                    now.getPaint().setAlpha((int) (Math.max(base, 1) * swapK * a));
+                    now.draw(c);
+                }
                 now.getPaint().setAlpha(base);
                 c.restore();
             }
         }
+
+        /** The sung part of {@code l} ({@code k} of its rows' total width, row after row) at {@code alpha}. */
+        private void drawSung(Canvas c, StaticLayout l, float k, int alpha) {
+            if (k <= 0.001f) return;
+            TextPaint p = l.getPaint();
+            int rows = l.getLineCount();
+            float total = 0f;
+            for (int r = 0; r < rows; r++) total += Math.max(1f, l.getLineWidth(r));
+            float filled = total * Ui.clamp(k, 0f, 1f), acc = 0f, feather = Ui.dpf(14);
+            p.setAlpha(alpha);
+            for (int r = 0; r < rows && filled > acc; r++) {
+                float rw = Math.max(1f, l.getLineWidth(r)), left = l.getLineLeft(r);
+                c.save();
+                if (filled >= acc + rw) {
+                    c.clipRect(left - Ui.dpf(4), l.getLineTop(r), left + rw + Ui.dpf(4), l.getLineBottom(r));
+                    l.draw(c);
+                } else {
+                    float edge = left + (filled - acc);
+                    c.clipRect(left - Ui.dpf(4), l.getLineTop(r), edge + feather * 0.45f, l.getLineBottom(r));
+                    p.setShader(new LinearGradient(edge - feather, 0, edge + feather * 0.45f, 0,
+                            new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                    l.draw(c);
+                    p.setShader(null);
+                }
+                c.restore();
+                acc += rw;
+            }
+        }
+    }
+
+    /** 0..1 along {@code line}'s words at {@code pos} (by characters, as the lyrics page fills); -1 without word timing. */
+    static float wordProgress(Lyrics.Line line, long pos) {
+        if (line.words == null || line.words.isEmpty()) return -1f;
+        int total = 0;
+        for (Lyrics.Word w : line.words) total += Math.max(1, w.text.length());
+        if (total <= 0) return -1f;
+        float filled = 0f;
+        for (Lyrics.Word w : line.words) {
+            int len = Math.max(1, w.text.length());
+            if (pos >= w.start + w.duration) filled += len;
+            else {
+                if (pos > w.start) filled += len * Ui.clamp((pos - w.start) / (float) Math.max(1L, w.duration), 0f, 1f);
+                break;
+            }
+        }
+        return Ui.clamp(filled / total, 0f, 1f);
     }
 
     // ================================================================ seek bar
@@ -6097,6 +6283,8 @@ final class NowPlaying extends FrameLayout {
         private final List<StaticLayout> layouts = new ArrayList<>();
         private final List<StaticLayout> transLayouts = new ArrayList<>();
         private int laidW = -1;
+        /** Text inset from the pane's left and right edges. */
+        private int pad = Ui.dp(28);
         private int current = -1;
         private final Ui.Spring offset = new Ui.Spring(160f, 0.9f, 0.5f);
         private float manual;
@@ -6129,11 +6317,14 @@ final class NowPlaying extends FrameLayout {
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
-            float sp = b ? Ui.clamp(paneWpx / Ui.density / 15f, 30f, 42f) : 26f;
+            // (user 2026-12-01, round 2: more of the lyrics in view and each line across the pane's whole width:
+            // a size that puts about 22 Latin letters on a line, never bigger than the phone's 26sp)
+            float sp = b ? Ui.clamp(paneWpx / Ui.density / 22f, 22f, 26f) : 26f;
             if (b == big && sp == baseSp) return;
             big = b;
             baseSp = sp;
-            gap = Ui.dpf(b ? 30 : 22);
+            gap = Ui.dpf(b ? 24 : 22);
+            pad = Ui.dp(b ? 8 : 28);
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
             laidW = -1;
@@ -6255,7 +6446,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void ensureLayouts() {
-            int w = getWidth() - Ui.dp(56);
+            int w = getWidth() - 2 * pad;
             if (w <= 0 || w == laidW || res == null) return;
             laidW = w;
             layouts.clear();
@@ -6291,11 +6482,11 @@ final class NowPlaying extends FrameLayout {
                 tp.setTextSize(Ui.sp(18));
                 tp.setColor(0x99FFFFFF);
                 // a single notice (lyrics off / loading / none): wrapped to the pane, same place and look as before
-                int w = getWidth() - Ui.dp(56);
+                int w = getWidth() - 2 * pad;
                 if (w > 0 && message != null && !message.isEmpty()) {
                     StaticLayout l = StaticLayout.Builder.obtain(message, 0, message.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
                     c.save();
-                    c.translate(Ui.dpf(28), vpTop + Ui.dpf(40) - l.getLineBaseline(0));
+                    c.translate(pad, vpTop + Ui.dpf(40) - l.getLineBaseline(0));
                     l.draw(c);
                     c.restore();
                 }
@@ -6321,7 +6512,7 @@ final class NowPlaying extends FrameLayout {
                 float bh = blockHeight(i);
                 if (y + bh > vt && y < vb) {
                     c.save();
-                    c.translate(Ui.dpf(28), y);
+                    c.translate(pad, y);
                     if (!res.synced) {
                         tp.setShader(null);
                         tp.setColor(0xE6FFFFFF);

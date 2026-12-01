@@ -852,8 +852,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
                 // (U1 6.4: only "back to the split" is left, at the top right where the side panel's "expand" was)
                 View modeSide = (View) field(a.np, "modeSide");
-                assertTrue(n + ": 'back to the split' at the top right", modeSide.isShown()
-                        && modeSide.getLeft() > W * 2 / 3 && modeSide.getTop() < Ui.dp(80));
+                assertTrue(n + ": 'back to the split' at the top left", modeSide.isShown()
+                        && modeSide.getRight() < W / 3 && modeSide.getTop() < Ui.dp(80));
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
