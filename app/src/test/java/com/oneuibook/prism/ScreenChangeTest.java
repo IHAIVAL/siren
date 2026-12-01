@@ -134,6 +134,16 @@ public class ScreenChangeTest {
     }
 
     /**
+     * Raises the phone sheet with the song info the way that is not a swipe: TalkBack's expand on the strip (a tap raises
+     * the queue since user 2026-12-01, "곡정보 터치로 올라와지는거 하지 말랬는데").
+     */
+    private static void raiseSongInfo(MainActivity a) throws Exception {
+        if (panel(a) == 2) { a.onBackPressed(); settle(); }
+        ((View) field(a.np, "actionPill")).performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_EXPAND, null);
+        settle();
+    }
+
+    /**
      * The panel is really on screen: its pane is visible and opaque, and the one-column layout is in panel mode. (Round 2,
      * user item M: in the full-bleed layout the queue is the sheet the "playing from" strip grew into, over the page under
      * it: the sheet is up, the queue is its list and shown, the strip's surface reaches the sheet's top.)
@@ -695,6 +705,81 @@ public class ScreenChangeTest {
         } finally {
             MainActivity.prefs(a).edit().remove(NowPlaying.PREF_VOLUME).remove(NowPlaying.PREF_WIDE_MIRROR).remove("reflection").putBoolean("lyrics", false).commit();
             c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-01 (Fold6 inner screen, six screenshots: "곡정보 터치로 올라와지는거 하지 말랬는데 아직 드럼 / 미러 이상함
+     * 가운데 블러때문에 가사 가려짐 약간 오른쪽으로 / 다음 재생 표시중에는 가사로 넘어가는 버튼 표시, 가사/다음 재생
+     * 나와있을때 똑같이 스크롤로 곡 정보로 / 좌우 분할 플래토 너무 길다"), upright and on its side: the queue pane has a
+     * button over to the lyrics; a swipe up on the left column with the lyrics or the queue open brings the song info, and
+     * back returns to the pane it came from; a tap never brings the song info; the lyrics start clear of the seam; the card
+     * in the split ends right under its transport row (no volume row, no empty foot).
+     */
+    @Test public void foldSplitPanesSwipeToTheSongInfo() throws Exception {
+        for (String q : new String[]{"w750dp-h872dp-xhdpi", "w900dp-h750dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                        "Fourth line of the song", "Fifth line of the song"));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                assertTrue(n + ": full window", a.np.wide && !a.np.isSide());
+                int W = a.np.getWidth(), H = a.np.getHeight();
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 2); idle(1200);
+                assertEquals(n + ": the queue", 2, panel(a));
+                View lb = (View) field(a.np, "queueLyricsBtn");
+                assertNotNull(n + ": a lyrics button in the queue", lb);
+                assertTrue(n + ": shown", lb.isShown());
+                shot(a, "u1_fold_" + n + "_queue");
+                // a swipe up on the left column (the cover): the song info, back: the queue again
+                float half = (float) field(a.np, "stageHalf");
+                drag(a, half * 0.5f, H * 0.55f, half * 0.5f, H * 0.15f, 200);
+                idle(1000);
+                assertEquals(n + ": the queue, swiped up: the song info", NowPlaying.PANEL_INFO, panel(a));
+                a.onBackPressed(); idle(1000);
+                assertEquals(n + ": back: the queue", 2, panel(a));
+                lb = (View) field(a.np, "queueLyricsBtn");
+                lb.performClick(); idle(1200);
+                assertEquals(n + ": the button: the lyrics", 1, panel(a));
+                drag(a, half * 0.5f, H * 0.55f, half * 0.5f, H * 0.15f, 200);
+                idle(1000);
+                assertEquals(n + ": the lyrics, swiped up: the song info", NowPlaying.PANEL_INFO, panel(a));
+                a.onBackPressed(); idle(1000);
+                assertEquals(n + ": back: the lyrics", 1, panel(a));
+                // the lyrics clear of the seam: their text 26dp or more right of the split
+                Object lv = field(a.np, "lyrics");
+                Field pf = lv.getClass().getDeclaredField("pad");
+                pf.setAccessible(true);
+                View lyr = (View) lv;
+                android.graphics.RectF lr = boxOf(lyr);
+                assertTrue(n + ": the lyrics start clear of the seam (" + (lr.left + pf.getInt(lv)) + " / " + half + ")",
+                        lr.left + pf.getInt(lv) >= half + Ui.dpf(26));
+                // the card: no empty foot under the transport
+                View card = (View) field(a.np, "infoCard"), play = (View) field(a.np, "play");
+                android.graphics.RectF cr = boxOf(card), pr = boxOf(play);
+                assertTrue(n + ": no volume", !shown(a, "vol"));
+                if ((float) field(a.np, "foldAmt") < 0.01f)
+                    assertTrue(n + ": the card ends under its transport (" + (cr.bottom - pr.bottom) + "px)", cr.bottom - pr.bottom <= Ui.dpf(32));
+                shot(a, "u1_fold_" + n + "_lyrics");
+                // a tap on the strip: never the song info
+                View strip = (View) field(a.np, "wideStrip");
+                android.graphics.RectF sr = boxOf(strip);
+                tap(a.np, sr.centerX(), sr.centerY());
+                idle(1000);
+                assertTrue(n + ": a tap on the strip: not the song info", panel(a) != NowPlaying.PANEL_INFO && !a.np.wideInfoUp());
+            } finally {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
         }
     }
 
@@ -5187,7 +5272,16 @@ public class ScreenChangeTest {
             assertTrue("the phone player", (boolean) field(a.np, "fullBleed"));
             assertTrue("nothing asked with the sheet down", asked.isEmpty());
 
+            // (user 2026-12-01, "곡정보 터치로 올라와지는거 하지 말랬는데": a tap on the strip raises the queue, not the song info)
             ((View) field(a.np, "fromArt")).performClick(); settle();
+            assertTrue("a tap: the queue", panel(a) == 2 && !(boolean) field(a.np, "sheetInfo"));
+            a.onBackPressed(); settle();
+            assertEquals(0, panel(a));
+            ((View) field(a.np, "actionPill")).performClick(); settle();
+            assertTrue("a tap on the strip: the queue too", panel(a) == 2 && !(boolean) field(a.np, "sheetInfo"));
+            a.onBackPressed(); settle();
+            assertEquals(0, panel(a));
+            raiseSongInfo(a);
             assertEquals(2, panel(a));
             assertTrue("the song info", (boolean) field(a.np, "sheetInfo"));
             SongInfoPanel info = songInfo(a);
@@ -5216,7 +5310,7 @@ public class ScreenChangeTest {
             shot(a, "u1_sheet_queue");
             qb.performClick(); settle();
             assertEquals("down", 0, panel(a));
-            ((View) field(a.np, "fromArt")).performClick(); settle();
+            raiseSongInfo(a);
             assertTrue("the cover: the info again", info.isShown());
             ((View) field(a.np, "fromArt")).performClick(); settle();
             assertEquals("down", 0, panel(a));
@@ -5233,7 +5327,7 @@ public class ScreenChangeTest {
             seedArt(t2);
             playTrack(t2, 0);
             answers.remove("EVENTS Prism Band");
-            ((View) field(a.np, "fromArt")).performClick(); settle();
+            raiseSongInfo(a);
             waitFor(() -> info.shownCards(0, SongInfoPanel.SLOT_FILE + 1) == 2);
             assertEquals("artist and more albums only", 2, info.shownCards(0, SongInfoPanel.SLOT_FILE + 1));
             assertNull(info.cardAt(SongInfoPanel.SLOT_ALBUM));
@@ -5259,7 +5353,7 @@ public class ScreenChangeTest {
                     new kotlin.Pair<>(R.string.np_file_rate, "96.0 kHz"), new kotlin.Pair<>(R.string.np_file_bits, "24 bit"));
             asked.clear();
             playFirstSong(a);
-            ((View) field(a.np, "fromArt")).performClick(); settle();
+            raiseSongInfo(a);
             waitFor(() -> info.shownCards(0, SongInfoPanel.SLOT_FILE + 1) == 2);
             assertNotNull("the album's other songs", info.cardAt(SongInfoPanel.SLOT_SAME_ALBUM));
             assertNotNull("the file", info.cardAt(SongInfoPanel.SLOT_FILE));
@@ -5310,7 +5404,7 @@ public class ScreenChangeTest {
             seedArt(t);
             playTrack(t, 30_000);
             a.np.open(); idle(1000);
-            ((View) field(a.np, "fromArt")).performClick(); settle();
+            raiseSongInfo(a);
             SongInfoPanel info = songInfo(a);
             waitFor(() -> info.cardAt(SongInfoPanel.SLOT_ALBUM_PROGRESS) != null && info.cardAt(SongInfoPanel.SLOT_RANK) != null);
             View mine = info.cardAt(SongInfoPanel.SLOT_MINE);
