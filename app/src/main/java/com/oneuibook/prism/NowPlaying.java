@@ -3575,8 +3575,9 @@ final class NowPlaying extends FrameLayout {
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(28), MeasureSpec.EXACTLY));
             // (short 16:10 cover screens: a little smaller, so the transport keeps clear of the output chip; G style:
             // round backgrounds behind them)
-            int ps = Ui.dp(Ui.cover() ? 64 : 68);
-            int ns = Ui.dp(Ui.cover() ? 52 : 56);
+            // (user 2026-12-01: bigger previous / play / next)
+            int ps = Ui.dp(Ui.cover() ? 72 : 78);
+            int ns = Ui.dp(Ui.cover() ? 58 : 64);
             // (a narrow side panel: prev / next a little smaller, down to 48dp, so they keep 8dp beside like / more and
             // beside play; see layoutBleed)
             ns = Math.max(Ui.dp(48), Math.min(ns, W / 2 - side - Ui.dp(48 + 16) - ps / 2));
@@ -3637,7 +3638,8 @@ final class NowPlaying extends FrameLayout {
             // (U1 6.5: a narrow card (the cover side at 40%) first takes smaller buttons, then leaves out shuffle and
             // repeat, which the queue screen has)
             boolean small = sw < Ui.dpf(44 * 4 + 40);
-            int btnS = Ui.dp(small ? 42 : 48), playS = Ui.dp(small ? 50 : 58);
+            // (user 2026-12-01: bigger previous / play / next)
+            int btnS = Ui.dp(small ? 46 : 54), playS = Ui.dp(small ? 56 : 66);
             // (v4 mock-up: the card's contents at 0.92 in the one-column stage)
             btnS = Math.round(btnS * v4Scale);
             playS = Math.round(playS * v4Scale);
@@ -7282,13 +7284,7 @@ final class NowPlaying extends FrameLayout {
         List<GlassMenu.Entry> e = new ArrayList<>();
         Player.Track t = Player.track;
         if (t == null) return;
-        if (t.albumUri != null) e.add(new GlassMenu.Entry(c.getString(R.string.go_album), Icons.ALBUM, false, () -> { close(); main.openUri(t.albumUri, t.album); }));
-        if (t.artistUri != null && !t.artistUri.isEmpty()) {
-            e.add(new GlassMenu.Entry(c.getString(R.string.go_artist), Icons.ARTIST, false, () -> { close(); main.openUri(t.artistUri, t.artist); }));
-        }
-        if (!Player.local()) {
-            e.add(new GlassMenu.Entry(c.getString(Player.liked ? R.string.unlike : R.string.like), Player.liked ? Icons.HEART_FILL : Icons.HEART, false, Player::toggleLike));
-        }
+        // (user 2026-12-01: no "Go to album", "Go to artist" or like here: the title / artist and the heart do those)
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         // (F1, user 2026-12-01: share the song's link)
@@ -7306,15 +7302,21 @@ final class NowPlaying extends FrameLayout {
         // (U1 3.4: not for a song found to have no lyrics)
         if (!lyricsMissing()) e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
         if (panel == 1 && t.id != null) {
-            long curOff = Lyrics.syncOffsetMs(c, t.id);
-            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " -0.25s (" + String.format(java.util.Locale.US, "%+.2fs", curOff / 1000f) + ")", Icons.CLOCK, false, () -> {
-                Lyrics.setSyncOffsetMs(c, t.id, curOff - 250L);
+            // (user 2026-12-01: the menu stays open while the offset is tuned, the current offset on both rows)
+            java.util.function.Supplier<String> cur = () -> " (" + String.format(java.util.Locale.US, "%+.2fs", Lyrics.syncOffsetMs(c, t.id) / 1000f) + ")";
+            GlassMenu.Entry minus = new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " -0.25s" + cur.get(), Icons.CLOCK, false, () -> {
+                Lyrics.setSyncOffsetMs(c, t.id, Lyrics.syncOffsetMs(c, t.id) - 250L);
                 lyrics.invalidate();
-            }));
-            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " +0.25s", Icons.CLOCK, false, () -> {
-                Lyrics.setSyncOffsetMs(c, t.id, curOff + 250L);
+            });
+            GlassMenu.Entry plus = new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " +0.25s" + cur.get(), Icons.CLOCK, false, () -> {
+                Lyrics.setSyncOffsetMs(c, t.id, Lyrics.syncOffsetMs(c, t.id) + 250L);
                 lyrics.invalidate();
-            }));
+            });
+            minus.stays = plus.stays = true;
+            minus.retitle = () -> c.getString(R.string.lyrics_sync_offset) + " -0.25s" + cur.get();
+            plus.retitle = () -> c.getString(R.string.lyrics_sync_offset) + " +0.25s" + cur.get();
+            e.add(minus);
+            e.add(plus);
             // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
             // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
             if (LyricsBorrow.applies(lyrics.res)) {
@@ -8311,8 +8313,8 @@ final class NowPlaying extends FrameLayout {
         AudioBadge(Context c) {
             super(c);
             stroke.setStyle(Paint.Style.STROKE);
-            tp.setTypeface(Ui.semibold);
-            tp.setTextSize(Ui.sp(9.8f));
+            tp.setTypeface(Ui.medium);
+            tp.setTextSize(Ui.sp(12));
             tp.setTextAlign(Paint.Align.CENTER);
         }
 
@@ -8329,7 +8331,7 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
-        private int widthOf(String t) { return t.isEmpty() ? 0 : (int) Math.ceil(tp.measureText(t)) + Ui.dp(18); }
+        private int widthOf(String t) { return t.isEmpty() ? 0 : (int) Math.ceil(tp.measureText(t)) + Ui.dp(8); }
 
         @Override protected void onMeasure(int ws, int hs) {
             int maxW = MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
@@ -8344,36 +8346,28 @@ final class NowPlaying extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             if (text.isEmpty() || getWidth() <= 0) return;
-            float w = getWidth(), h = getHeight(), rad = h / 2f;
-            float pad = Ui.dpf(1);
-            r.set(pad, pad, w - pad, h - pad);
-            double t = SystemClock.uptimeMillis() / 1000.0;
-            // (user 2026-12-01: every Hi-Res tier wears the moving rainbow rim, as the halo does)
+            // (user 2026-12-01: flat text like the times on its row, no pill or rim; still a button (the Sound sheet). A
+            // Hi-Res tier keeps its moving rainbow, in the letters)
+            float w = getWidth(), h = getHeight();
+            tp.setTypeface(Ui.medium);
+            tp.setTextSize(Ui.sp(12));
             if (tier > AudioInfo.TIER_NONE) {
-                bg.setColor(0x48100E1C);
-                c.drawRoundRect(r, rad, rad, bg);
+                double t = SystemClock.uptimeMillis() / 1000.0;
                 LinearGradient lg = new LinearGradient(0, 0, w, 0,
                         new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);
                 m.setTranslate((float) ((t * w * 0.45) % w), 0);
                 lg.setLocalMatrix(m);
-                stroke.setShader(lg);
-                stroke.setStrokeWidth(Ui.dpf(1.3f));
-                c.drawRoundRect(r, rad, rad, stroke);
-                stroke.setShader(null);
-                tp.setColor(0xFFFFF3CC);
+                tp.setShader(lg);
+                tp.setColor(0xFFFFFFFF);
             } else {
-                bg.setColor(0x28FFFFFF);
-                c.drawRoundRect(r, rad, rad, bg);
-                stroke.setShader(null);
-                stroke.setColor(0x33FFFFFF);
-                stroke.setStrokeWidth(Ui.dpf(0.75f));
-                c.drawRoundRect(r, rad, rad, stroke);
-                tp.setColor(0xE6FFFFFF);
+                tp.setShader(null);
+                tp.setColor(0x99FFFFFF);
             }
-            String drawText = TextUtils.ellipsize(text, tp, Math.max(0, w - Ui.dpf(14)), TextUtils.TruncateAt.END).toString();
+            String drawText = TextUtils.ellipsize(text, tp, Math.max(0, w - Ui.dpf(4)), TextUtils.TruncateAt.END).toString();
             Paint.FontMetrics fm = tp.getFontMetrics();
             float ty = h / 2f - (fm.ascent + fm.descent) / 2f;
             c.drawText(drawText, w / 2f, ty, tp);
+            tp.setShader(null);
             if (tier > AudioInfo.TIER_NONE && isShown()) postInvalidateDelayed(50);
         }
     }
@@ -9002,7 +8996,9 @@ final class NowPlaying extends FrameLayout {
                 // beside the line)
                 // (user 2026-12-01: the full window keeps the lines under the cover, so no band there: it was drawn off the
                 // cover's edges)
-                boolean overCover = !wide;
+                // (user 2026-12-01, "플레이어-미러 효과 이상한 블러(가사 강조때문에 생긴거) 원복": the dark band behind the
+                // preview line read as an odd blur over the mirror; gone again, the line keeps its text shadow)
+                boolean overCover = false;
                 // (user 2026-12-01, "이거 가사 생각보다 안보임": the line mostly lies over the bright mirror under the cover,
                 // where no band was drawn; a soft band wherever it is on the phone, a little deeper, feathered wider)
                 if (overCover) {
@@ -9921,11 +9917,24 @@ final class NowPlaying extends FrameLayout {
 
         /** Turns Sing on or off: the lines are laid out again with or without their pronunciation. */
         void toggleSing() {
+            // (user 2026-12-01, "sing을 누르면 현재 가사의 위치가 바뀜": the current line stays where it is on screen while
+            // the lines above it grow or lose their pronunciation; the tap's own small move also counted as a manual
+            // scroll, which kept the old offset over the new heights)
+            int keep = Math.max(0, current);
+            float before = lineTop(keep) - offset.value - manual;
             MainActivity.prefs(getContext()).edit().putBoolean(SING_PREF, !singOn()).apply();
             laidW = -1;
             ensureLayouts();
-            if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
+            float after = lineTop(keep) - offset.value - manual;
+            offset.snap(offset.value + (after - before));
             invalidate();
+        }
+
+        /** Top of line {@code i} in the scrolled content (no offset applied). */
+        private float lineTop(int i) {
+            float y = 0;
+            for (int k = 0; k < i && k < layouts.size(); k++) y += blockHeight(k) + gap;
+            return y;
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {

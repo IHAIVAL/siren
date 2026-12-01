@@ -203,6 +203,8 @@ final class Spotify {
     private static final Semaphore NET_SLOTS = new Semaphore(2, true);
 
     static boolean isRateLimited() { return System.currentTimeMillis() < cooldownUntil; }
+    /** How long the rate-limit wait still runs (0: none). */
+    static long rateLimitLeftMs() { return Math.max(0L, cooldownUntil - System.currentTimeMillis()); }
 
     /** Adaptive pacing: 260ms baseline, automatically widens to 700ms for 120s after any 429 response. */
     private static void paceRequest() throws InterruptedException {
