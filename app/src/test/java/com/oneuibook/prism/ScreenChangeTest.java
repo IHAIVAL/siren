@@ -891,7 +891,6 @@ public class ScreenChangeTest {
         }
     }
 
-<<<<<<< HEAD
     /** User 2026-12-01 ("번역 글씨 좀 키워줘 안보임"): the translation line is at least 65% of the lyric line's size, phone and split. */
     @Test public void translationLinesAreReadable() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w1400dp-h876dp-xhdpi"}) {
@@ -911,7 +910,9 @@ public class ScreenChangeTest {
             } finally {
                 c.pause().stop().destroy();
             }
-=======
+        }
+    }
+
     /** User 2026-12-01 ("모든 디자인요소 스퀘어클로 통일"): no pills; long elements take the collapsed bar's squircle corners, round buttons stay round. */
     @Test public void pillsBecomeSquircles() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -927,7 +928,6 @@ public class ScreenChangeTest {
             assertEquals("a card keeps its radius", Ui.dpf(14), Ui.round(0xFF000000, 14).getCornerRadius(), 0.01f);
         } finally {
             c.pause().stop().destroy();
->>>>>>> u1-ui
         }
     }
 
