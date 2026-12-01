@@ -57,7 +57,8 @@ final class BitPerfect {
 
     static boolean supportedOs() { return Build.VERSION.SDK_INT >= 34; }
 
-    static boolean enabled(Context c) { return Settings.pref(c, PREF, false); }
+    /** Bit-perfect USB output was removed (user 2026-12-01): always off, whatever was stored before. */
+    static boolean enabled(Context c) { return false; }
     static String outputMode(Context c) { return MainActivity.prefs(c).getString(PREF_OUTPUT_MODE, "auto"); }
     static int targetSampleRate(Context c) { return MainActivity.prefs(c).getInt(PREF_SAMPLE_RATE, 0); }
     static int bufferMs(Context c) { return MainActivity.prefs(c).getInt(PREF_BUFFER_MS, 45); }

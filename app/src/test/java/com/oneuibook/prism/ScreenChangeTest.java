@@ -2455,8 +2455,9 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Settings > Playback > Player screen: a "Reflection" block with its subtitle, in English, Korean and Japanese, right
-     * after "Show full length". No choice under it any more (user 2026-12-01, "반사 기본으로"): the player always mirrors.
+     * Settings > Playback > Player screen has no reflection settings any more, in English, Korean and Japanese (user
+     * 2026-12-01: the reflection sliders were tuning aids): no "Reflection" block, no strength, background blur or song
+     * change slider, no choice. The player always mirrors.
      */
     @Test public void reflectionSettingInPlayerScreenGroup() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", "ko-w393dp-h852dp-xxhdpi", "ja-w393dp-h852dp-xxhdpi"}) {
@@ -2474,17 +2475,12 @@ public class ScreenChangeTest {
                 TextView header = findText(page.content, a.getString(R.string.set_player_screen));
                 assertNotNull(lang + ": player screen group", header);
                 Widgets.Group g = (Widgets.Group) header.getParent();
-                TextView title = findText(g.card, a.getString(R.string.reflection));
-                assertNotNull(lang + ": '" + a.getString(R.string.reflection) + "' in the player screen card", title);
-                assertNotNull(lang + ": subtitle", findText(g.card, a.getString(R.string.reflection_sub)));
-                TextView total = findText(g.card, a.getString(R.string.show_total));
-                assertNotNull(total);
-                assertTrue(lang + ": right after the full-length row", rowIndex(g.card, title) > rowIndex(g.card, total));
-                TextView eq = findText(g.card, a.getString(R.string.eq_title));
-                assertTrue(lang + ": before the equalizer row", eq == null || rowIndex(g.card, title) < rowIndex(g.card, eq));
+                for (int gone : new int[]{R.string.reflection, R.string.imm_refl_alpha, R.string.imm_bg_blur, R.string.swap_ms})
+                    assertNull(lang + ": no '" + a.getString(gone) + "' row", findText(g.card, a.getString(gone)));
+                assertNotNull(lang + ": the full-length row stays", findText(g.card, a.getString(R.string.show_total)));
                 // (user 2026-12-01, "반사를 왜꺼 반사 기본으로 만들어": the Automatic / Always / Never choice is gone; always on)
                 assertNull(lang + ": no reflection choice", findByClass(g.card, "Segmented"));
-                shot(a, "redesign_settings_reflection_" + lang);
+                shot(a, "redesign_settings_player_screen_" + lang);
                 assertEquals(lang + ": the open player mirrors always", "always", (String) field(a.np, "reflPref"));
             } finally {
                 MainActivity.prefs(a).edit().remove("reflection").commit();
@@ -6351,9 +6347,8 @@ public class ScreenChangeTest {
                 TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar));
                 assertNotNull(lang + ": '" + a.getString(R.string.np_seek_bar) + "' in the player screen card", seekT);
                 assertNotNull(lang + ": its subtitle", findText(g.card, a.getString(R.string.np_seek_bar_sub)));
-                TextView total = findText(g.card, a.getString(R.string.show_total)), refl = findText(g.card, a.getString(R.string.reflection));
-                assertTrue(lang + ": after the switches, before the reflection", rowIndex(g.card, total) < rowIndex(g.card, seekT)
-                        && rowIndex(g.card, seekT) < rowIndex(g.card, refl));
+                TextView total = findText(g.card, a.getString(R.string.show_total));
+                assertTrue(lang + ": after the switches", rowIndex(g.card, total) < rowIndex(g.card, seekT));
                 ViewGroup sk = choiceCardsUnder(g, seekT);
                 assertNotNull(lang + ": seek bar choice cards", sk);
                 String[] sl = {a.getString(R.string.np_seek_wave), a.getString(R.string.np_seek_line)};
@@ -6499,25 +6494,12 @@ public class ScreenChangeTest {
                 playFirstSong(a);
                 Page page = playbackSettings(a);
                 Widgets.Group g = playerScreenGroup(a, page);
-                TextView refl = findText(g.card, a.getString(R.string.reflection));
-                TextView strT = findText(g.card, a.getString(R.string.imm_refl_alpha));
-                assertNotNull(lang + ": '" + a.getString(R.string.imm_refl_alpha) + "' in the player screen card", strT);
-                for (int gone : new int[]{R.string.reflection_top, R.string.reflection_bottom, R.string.imm_refl_height}) {
+                // (user 2026-12-01: the reflection sliders were tuning aids and are gone; the defaults are used)
+                for (int gone : new int[]{R.string.reflection, R.string.imm_refl_alpha, R.string.imm_bg_blur, R.string.swap_ms,
+                        R.string.reflection_top, R.string.reflection_bottom, R.string.imm_refl_height}) {
                     assertNull(lang + ": '" + a.getString(gone) + "' is gone", findText(g.card, a.getString(gone)));
                 }
-                assertTrue(lang + ": under Reflection", rowIndex(g.card, refl) < rowIndex(g.card, strT));
-                assertEquals(lang + ": 100% by default", "100%", rowValue(g, strT));
-                View strS = sliderUnder(g, strT);
-                assertTrue(lang + ": the slider on", strS.isEnabled() && strS.getAlpha() > 0.99f);
-                scrollTo(page, refl);
-                shot(a, "round2_settings_reflection_" + lang);
-
-                slide(strS, 0, 50);
-                assertEquals(lang + ": 0 stored", 0f, MainActivity.prefs(a).getFloat("imm_refl_alpha", 1f), 0.001f);
-                assertEquals(lang + ": 0 reads Off", a.getString(R.string.reflection_size_off), rowValue(g, strT));
-                slide(strS, 25, 50);
-                assertEquals(lang + ": 50%", "50%", rowValue(g, strT));
-                slide(strS, 50, 50);
+                a.pop(); idle(400);
                 if (!lang.equals("en")) continue;
 
                 // the open player: the automatic sizes
@@ -6537,65 +6519,6 @@ public class ScreenChangeTest {
                 MainActivity.prefs(a).edit().remove("reflection").remove("imm_refl_alpha").commit();
                 c.pause().stop().destroy();
             }
-        }
-    }
-
-    /**
-     * Round 2, user item K: dragging a reflection slider (now the one left, "Reflection strength") does not rebuild the
-     * cached reflection on every step: ten steps within 100ms keep drawing the old one, and 150ms after the last step it
-     * is built once, for the last value.
-     */
-    @Test public void reflectionBuiltOnceWhileDragging() throws Exception {
-        ActivityController<MainActivity> c = launch(FOLDED);
-        MainActivity a = c.get();
-        int st = Ui.statusInset, nav = Ui.navInset;
-        try {
-            MainActivity.prefs(a).edit().putString("reflection", "always").remove("imm_refl_alpha").commit();
-            a.np.reflectionChanged();
-            seedBitmap(LocalMusic.songs.get(0), stripedCover());
-            playFirstSong(a);
-            Page page = playbackSettings(a);
-            Widgets.Group g = playerScreenGroup(a, page);
-            View strS = sliderUnder(g, findText(g.card, a.getString(R.string.imm_refl_alpha)));
-            a.np.open(); idle(1000);
-            bars(a);
-            relayout(a);
-            for (int i = 0; i < 5; i++) npFrame(a).recycle();
-            idle(500);
-            npFrame(a).recycle();
-            int b0 = a.np.immBuilds;
-            assertEquals("full strength to start with", 1f, a.np.immReflA, 0.001f);
-            int[] ks = {40, 30, 20, 10, 20, 30, 40, 30, 20, 0};
-            long first = 0, last = 0;
-            View decor = a.getWindow().getDecorView();
-            for (int i = 0; i < ks.length; i++) {
-                slideTo(strS, ks[i], 50, i == 0 ? android.view.MotionEvent.ACTION_DOWN : android.view.MotionEvent.ACTION_MOVE);
-                last = now();
-                if (i == 0) first = last;
-                org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMillis(10));
-                decor.measure(View.MeasureSpec.makeMeasureSpec(decor.getWidth(), View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(decor.getHeight(), View.MeasureSpec.EXACTLY));
-                decor.layout(decor.getLeft(), decor.getTop(), decor.getRight(), decor.getBottom());
-                npFrame(a).recycle();
-            }
-            slideTo(strS, 0, 50, android.view.MotionEvent.ACTION_UP);
-            assertTrue("ten steps within 100ms (" + (last - first) + "ms)", last - first <= 100);
-            assertEquals("stored as it moves", 0f, MainActivity.prefs(a).getFloat("imm_refl_alpha", 1f), 0.001f);
-            assertEquals("while dragging: not built again", b0, a.np.immBuilds);
-            assertEquals("while dragging: the old strength", 1f, a.np.immReflA, 0.001f);
-            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(160));
-            idle(300);
-            for (int i = 0; i < 5; i++) npFrame(a).recycle();
-            assertEquals("150ms after the last step: the new strength", 0f, a.np.immReflA, 0.001f);
-            int b1 = a.np.immBuilds;
-            assertTrue("built at most once for it (" + b0 + " → " + b1 + ")", b1 - b0 <= 1);
-            idle(1000);
-            for (int i = 0; i < 5; i++) npFrame(a).recycle();
-            assertEquals("and not again", b1, a.np.immBuilds);
-        } finally {
-            Ui.statusInset = st; Ui.navInset = nav;
-            MainActivity.prefs(a).edit().remove("reflection").remove("imm_refl_alpha").commit();
-            c.pause().stop().destroy();
         }
     }
 
@@ -8159,14 +8082,17 @@ public class ScreenChangeTest {
             assertEquals(1f, a.np.immReflH, 0.001f);
             assertEquals(40f, a.np.immBgBlur, 0.001f);
             assertEquals(350, a.np.swapMs);
-            MainActivity.prefs(a).edit().putFloat("imm_refl_height", 0.5f).putFloat("imm_refl_alpha", 0.6f).putFloat("swap_ms", 600f).commit();
+            MainActivity.prefs(a).edit().putFloat("imm_refl_height", 0.5f).putFloat("imm_refl_alpha", 0.6f).putFloat("imm_bg_blur", 10f)
+                    .putFloat("swap_ms", 600f).commit();
             a.np.reflectionSizeChanged();
             idle(400);
+            // (user 2026-12-01: the sliders were tuning aids and are gone; a value stored before is not read)
             assertEquals("the old height setting is not read", 1f, a.np.immReflH, 0.001f);
-            assertEquals(0.6f, a.np.immReflA, 0.001f);
-            assertEquals(600, a.np.swapMs);
+            assertEquals("the old strength setting is not read", 1f, a.np.immReflA, 0.001f);
+            assertEquals("the old blur setting is not read", 40f, a.np.immBgBlur, 0.001f);
+            assertEquals("the old song change setting is not read", 350, a.np.swapMs);
         } finally {
-            MainActivity.prefs(a).edit().remove("imm_refl_height").remove("imm_refl_alpha").remove("swap_ms").commit();
+            MainActivity.prefs(a).edit().remove("imm_refl_height").remove("imm_refl_alpha").remove("imm_bg_blur").remove("swap_ms").commit();
             c.pause().stop().destroy();
         }
     }
