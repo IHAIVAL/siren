@@ -4,6 +4,7 @@
 
 ## 현재 상태 (2026-11-29, 클라우드 세션)
 
+- 2026-12-01 **브랜치 통합**(사용자 요청 "모든 브랜치 통합"): CI 브랜치 `claude/project-thread-nxjbhz`를 통합 브랜치로 씀(Actions 캐시가 브랜치별이라 이 브랜치에서만 같은 디버그 키로 APK가 덮어 설치됨). 이미 들어 있던 것: `main`, M3(`ccr-910953c9-4exz79`), `u1-ui`, `i1-icon`, 탐색 개편 `662beba`. 새로 합친 것: `l1-lyrics`(L1 1단계 + ML Kit), `demos/foldable`(폴더블 데모, 앱 빌드와 별개). 뺀 것: `claude/project-thread-fv2l95`(예전 탐색판 + CI 복사본, `662beba`로 대체), `claude/project-thread-6lgwnv`(I1 CI 복사본), `u1-shots`(APK 보관용). 충돌: `Lyrics` NetEase 검색은 U1의 관련 없는 결과 거르기(`unrelated`)를 L1의 `LyricsCandidate.artist`로 유지, PROGRESS는 두 절 모두 유지. 테스트: 합친 뒤 155개 중 16개 실패, 15개는 합치기 전(`662beba`)과 같은 실패. 새 1개(`LyricsL1Test.qqAndKugouLookupsStillWorkThroughTheSplitDownloads`)는 U1이 넣은 "곡명도 가수도 없는 결과는 버림" 규칙 때문에 Kugou 가짜 응답이 버려진 것: 가짜 응답에 실제 응답처럼 `song`·`singer`를 넣음(같은 파일 다른 Kugou 테스트와 같은 모양, 검사 내용은 그대로). `main`·`u1-ui`와 PR 브랜치는 건드리지 않음.
 - 단계: **M3 진행 중.** M1까지 `main`에 병합(사용자 승인, 2026-11-29, fast-forward `4e1d8bd`).
 - 2026-11-30: 플레이어 디자인 변경(Cider 참고, 폰 꽉 찬 표지·반사·넘김·지금 가사 줄·아래 막대, ③ 표지 색 배경·작은 카드·큰 가사) 구현, [실기기] 확인 대기(M3 "플레이어 디자인 변경").
 - 2026-11-30 2차: A(G 스타일만), BCG(옆 패널 새 배치·부드러운 흐림·위쪽 쌓기), D(③ 표지 통째로 + 반사), HI(가사 저절로 전체 화면·표지 뒤집어 앨범), M(아래 막대를 올리면 대기열 시트), JK(재생 화면 설정·반사 크기), E(태블릿 아래 한 줄), F(사이드바 토글 자리 유지·대기열 안내 여백) 모두 완료, 87개 통과·`assembleRelease` 통과, [실기기] 확인 대기(M3 "G 스타일 단일화와 2차 배치 변경").

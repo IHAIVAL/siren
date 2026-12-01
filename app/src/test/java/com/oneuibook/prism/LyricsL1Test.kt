@@ -152,7 +152,7 @@ class LyricsL1Test {
             assertEquals("QQ Music", q.source); assertEquals(2, q.lines.size)
 
             onlyProvider(Lyrics.SRC_KUGOU)
-            serve("krcs.kugou.com/search" to """{"candidates":[{"id":"5","accesskey":"k5","duration":200000}]}""",
+            serve("krcs.kugou.com/search" to """{"candidates":[{"id":"5","accesskey":"k5","song":"Made Up Song","singer":"Some Band","duration":200000}]}""",
                 "lyrics.kugou.com/download?ver=1&client=pc&id=5&accesskey=k5&" to """{"content":"${b64(lrc2)}"}""")
             val k = fetch(track("l1a-kg", "Made Up Song", "Some Band", 200000))!!
             assertEquals("Kugou", k.source); assertEquals(2, k.lines.size)
