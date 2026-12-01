@@ -498,4 +498,6 @@
     <string name="wide_mirror_short">짧은 반사</string>
     <string name="wide_mirror_none">없음</string>
     <string name="wide_mirror_full">왼쪽 칸 꽉 채우기</string>
+    <string name="home_recent_tracks">최근 들은 곡</string>
+    <string name="home_top_6m">많이 들은 곡 · 6개월</string>
 </resources>

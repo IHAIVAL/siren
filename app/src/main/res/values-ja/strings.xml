@@ -498,4 +498,6 @@
     <string name="wide_mirror_short">短い反射</string>
     <string name="wide_mirror_none">なし</string>
     <string name="wide_mirror_full">左の列いっぱい</string>
+    <string name="home_recent_tracks">最近聴いた曲</string>
+    <string name="home_top_6m">よく聴いた曲・6か月</string>
 </resources>
