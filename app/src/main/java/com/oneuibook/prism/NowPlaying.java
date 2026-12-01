@@ -532,7 +532,7 @@ final class NowPlaying extends FrameLayout {
         Lyrics.fetch(t, r -> {
             Player.Track now = Player.track;
             if (now == null || !java.util.Objects.equals(t.id, now.id)) return;
-            nowLine.set(r);
+            nowLine.set(Lyrics.forDisplay(getContext(), t.id, r));
             nowLine.answered(t.id);
             syncLyricsDoor();
         });
@@ -5417,7 +5417,7 @@ final class NowPlaying extends FrameLayout {
             // dropped the result and left the pane on "loading" for good
             Player.Track now = Player.track;
             if (now == null || t == null || !java.util.Objects.equals(t.id, now.id)) return;
-            lyrics.set(r, getContext().getString(R.string.no_lyrics));
+            lyrics.set(Lyrics.forDisplay(getContext(), t.id, r), getContext().getString(R.string.no_lyrics));
             tick();
         });
     }

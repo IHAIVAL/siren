@@ -819,4 +819,28 @@ class LyricsL1Test {
         } finally { p.edit().putString(LyricsTranslate.PREF_ENGINE, saved).commit() }
         assertFalse(fake.log.any { it.startsWith("download") })
     }
+
+    // ------------------------------------------------------------------------------------------------ device feedback 2026-12-01
+
+    @Test fun aLiveRecordingGetsTheStudioLyricsAsAnotherVersion() {
+        onlyProvider(Lyrics.SRC_LRCLIB)
+        try {
+            serve("lrclib.net/api/search?track_name=" to "[" + lrclibItem("Made Up Song", "Some Band", 200, true) + "]")
+            val t = track("l1f-live", "Made Up Song - Live at the Hall", "Some Band", 300_000)
+            val r = fetch(t)!!
+            assertTrue("found by the loose lookup", r.loose)
+            assertTrue(r.synced)
+            // shown without timing, under a note, until its sync is adjusted (forDisplay; the note is a string resource);
+            // the result itself is left as it is
+            val shown = Lyrics.withoutTiming(t.id, r, "(made-up note)")
+            assertFalse(shown.synced)
+            assertEquals("(made-up note)", shown.lines[0].text)
+            assertEquals(r.lines.size + 1, shown.lines.size)
+            assertTrue(r.synced)
+            // same length: shown as it is
+            val same = lyrics(3); same.loose = false
+            assertTrue(Lyrics.forDisplay(ctx, "l1f-same", same) === same)
+        } finally { allProviders() }
+    }
+
 }

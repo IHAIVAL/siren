@@ -346,6 +346,8 @@ public final class Lyrics {
                 NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
                 if (nm != null && nm.hasLyrics()) r = r == null ? resolveWithNamuPriority(nm, null, wantKoSub) : resolveWithNamuPriority(nm, r, wantKoSub);
             }
+            // L1-F3 (user 2026-12-01: a live recording showed "no lyrics"): the same song's lyrics from another version
+            if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             dirty = r != null;
         }
         if (r != null && !wantKoSub && r.transEngine == null) {
@@ -358,6 +360,28 @@ public final class Lyrics {
         // only results made under the current settings reach the disk cache
         if (dirty && r != null && gen == generation) writeDisk(t.id, r);
         return r;
+    }
+
+    /**
+     * L1-F4: what the lyrics screens show. Synced lyrics of another version whose length differs are shown without
+     * timing (no following, no fill) until the user has adjusted their sync, under a note saying where they are from.
+     */
+    static Result forDisplay(Context c, String trackId, Result r) {
+        if (c == null || r == null || !r.synced || !r.loose || LyricsSync.isAdjusted(c, trackId, r)) return r;
+        return withoutTiming(trackId, r, c.getString(R.string.lyr_other_version));
+    }
+
+    /** A copy of {@code r} shown without timing, {@code note} as its first line ({@code r} itself when it can't be copied). */
+    static Result withoutTiming(String trackId, Result r, String note) {
+        try {
+            Result d = fromJson(toJson(trackId == null ? "" : trackId, r));
+            if (d == null) return r;
+            d.synced = false;
+            d.lines.add(0, new Line(0, note));
+            return d;
+        } catch (Exception e) {
+            return r;
+        }
     }
 
     /** Preferred provider gave plain lyrics: keep them, unless {@code other} is a synced version of the same text. */
