@@ -2291,3 +2291,8 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   5. 앱을 나가거나 화면을 꺼도 계속 재생, 알림·잠금화면 조작
   6. 가사가 뜸
   7. 검색 결과에서 곡·앨범·재생목록 재생
+
+- U1-fb (2026-12-01, aspect check fixes): stage-2 card alignment in `wideSlots` now runs on every stage-2 layout (was v4 only) so the
+  plateau equals the cover width on upright 4:3 / square inner screens (w749x832, w720x960 had the card 196dp wider than the cover).
+  Phone gutter column (`bleedColW`) only from 560dp wide, so 412dp phones keep the edge-to-edge layout (fixes the w412 title margin and
+  prev/star overlap regressions from ff02c03). No test changes.

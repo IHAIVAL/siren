@@ -2886,7 +2886,9 @@ final class NowPlaying extends FrameLayout {
         // the spare height to the reflection under it)
         if (v4) y0 = coverTop;
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
-        if (v4) {
+        {
+            // (not only v4: user 2026-12-01, "플래토 너비 = 앨범 너비 외워", seen on upright 4:3 / square inner screens where
+            // the card stood wider than the cover above it)
             // (user 2026-12-01, tablet: "플래토 정렬 안맞는건": the cover, the card and the strip share the same left and
             // right edges: one width, the cover's where the card can take it (up to the card's width before v4 narrowed
             // it), the cover cut down to the card's otherwise; the cover keeps its foot)
@@ -3545,7 +3547,8 @@ final class NowPlaying extends FrameLayout {
         }
 
         /** Portrait phone: the controls' column (the cover's, where it is a smaller square with gutters). */
-        private int bleedColW(int W) { return gutters ? Math.min(W, Math.round(artBig.width()) + 2 * Ui.dp(12)) : W; }
+        // (phones keep the window's width less 12dp: their gutters are slight and the row needs the room)
+        private int bleedColW(int W) { return gutters && W >= Ui.dp(560) ? Math.min(W, Math.round(artBig.width()) + 2 * Ui.dp(12)) : W; }
         private int bleedColX(int W) { return (W - bleedColW(W)) / 2; }
 
         /** Portrait phone: sizes of {@link #bleedSlots}. */
