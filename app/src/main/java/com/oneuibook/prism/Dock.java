@@ -103,11 +103,11 @@ final class Dock extends FrameLayout {
     private final Glass.Surface barGlass = new Glass.Surface();
     private final Glass.Surface miniGlass = new Glass.Surface();
 
-    private final Ui.Spring lensX = Ui.spring(Design.SPATIAL, 0.4f);
-    private final Ui.Spring lift = Ui.spring(Design.SPATIAL, 0.002f);
-    private final Ui.Spring miniPress = Ui.spring(Design.STD_SPATIAL, 0.002f);
-    private final Ui.Spring searchPress = Ui.spring(Design.STD_SPATIAL, 0.002f);
-    private final Ui.Spring barPress = Ui.spring(Design.STD_SPATIAL, 0.002f);
+    private final Ui.Spring lensX = new Ui.Spring(420f, 0.72f, 0.4f);
+    private final Ui.Spring lift = new Ui.Spring(560f, 0.78f, 0.002f);
+    private final Ui.Spring miniPress = new Ui.Spring(700f, 0.9f, 0.002f);
+    private final Ui.Spring searchPress = new Ui.Spring(700f, 0.9f, 0.002f);
+    private final Ui.Spring barPress = new Ui.Spring(520f, 0.85f, 0.002f);
     private VelocityTracker vt;
     private float lensVel;
 
