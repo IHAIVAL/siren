@@ -382,7 +382,7 @@
 | `infoStageLyricsAreLarge` | 3단계 가사 30sp(1280은 36sp) 이상 → 22~26sp | 사용자 피드백 2차(가사 더 많이, 창 폭 가득) |
 | `lyricsNoticeWrapsInsideThePane` 여백 | 큰 가사(여백 8dp)에서는 오른쪽 여백 20dp → 가사 여백 | 피드백 2차 |
 | `ScreenClassTest` Tab S10+ 세로(824dp) | 태블릿 UI → 폰 페이지 | 사용자 피드백 4차(2026-12-01): 태블릿 UI는 안드로이드 창 크기 클래스 Expanded(폭 840dp 이상)에서만, 긴 변 960dp 규칙 대체 |
-<<<<<<< HEAD
+| sheetShowsSongInfoAndTheQueueButtonSwitches | 곡 정보 카드 개수를 원래 카드(슬롯 0~6)만 세도록 범위 지정, 시작할 때 리캡 기록 비움 | 사용자 2026-12-01 "다 넣고 빼보지 뭐": 곡 정보 아래 카드 8가지 추가(내 기록 카드는 리캡 기록에 따라 생김). 새 카드는 songInfoShowsYourHistoryAndDetails가 확인 |
 ## 탐색 화면 정보량 개편 (2026-12-01~)
 
 사용자 요청: 항목은 작게, 범주와 양은 많게. 한 번에 하나씩 묻고, 최대치로 만든 뒤 함께 깎아 나감.
@@ -396,9 +396,6 @@
 - 너비가 바뀌어 다시 그릴 때(옆 패널, 사이드바) 이미 채운 줄은 그 자리에서 그대로 다시 그림(`shown`, 앞선 "탐색탭 리프레쉬" 피드백과 같은 동작). 새로 추천을 누를 때만 새로 불러옴.
 - 쓰지 않는 것: 추천·관련 아티스트·카테고리·Spotify 플레이리스트(새 앱에 막힘), 팟캐스트(상세 화면이 show를 못 엶). 로컬 음원 탐색은 그대로.
 
-=======
-| sheetShowsSongInfoAndTheQueueButtonSwitches | 곡 정보 카드 개수를 원래 카드(슬롯 0~6)만 세도록 범위 지정, 시작할 때 리캡 기록 비움 | 사용자 2026-12-01 "다 넣고 빼보지 뭐": 곡 정보 아래 카드 8가지 추가(내 기록 카드는 리캡 기록에 따라 생김). 새 카드는 songInfoShowsYourHistoryAndDetails가 확인 |
->>>>>>> u1-ui
 ## I1 작업 현황 (2026-12-01, 앱 아이콘 교체)
 
 지시서 `docs/ICON_DIRECTIVE_I1.md`. 브랜치 `i1-icon`(`588cd14`에서 시작). U1(`u1-ui`)과 같은 파일(`Settings.java`, 문자열, 테스트 2개)을 고치지만 겹치는 줄은 없어 `u1-ui`(`34fe4ee`)에 충돌 없이 병합됨을 확인. U1 병합 뒤 `main` 위로 다시 올립니다.
@@ -1893,7 +1890,6 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 
 - 2026-11-29: 포크 저장소는 이미 있는 `IHAIVAL/Siren`을 그대로 씀(같은 이름으로 새 포크를 만들 수 없어서. Claude 판단, 사용자 확인 대기).
 
-<<<<<<< HEAD
 ## 폴더블 전환 데모 (2026-12-01, 브랜치 `claude/project-thread-l8vqu0`)
 
 - 사용자 결정: 지시서 "FOLDABLE TRANSITION ENGINE"을 Siren에 연결하지 않는 **독립 Compose 데모**로 만든다. 위치 `demos/foldable/`, 앱 ID `io.github.ihaival.foldabledemo`.
@@ -2005,7 +2001,6 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   어느 정도 재생된 뒤에야 올라오고 앱은 2분 캐시를 씁니다. 그래서 앱이 본 재생 장소(`Player.playingSourceUri`/`contextUri`)를
   `HomePage.RecentSeen`(최대 8개, prefs `home_seen`)에 최신순으로 적어 격자 맨 앞에 두고, 새 장소가 재생되면 격자를 곧바로 다시 그립니다.
   API가 못 읽는 장소(개발자 앱의 스포티파이 자체 플레이리스트)는 재생 중에 본 이름과 표지로 보여 줍니다.
-=======
 ### 2026-12-01 17:0x Cider 비교 정렬 검토 (7b5a8db, CI 165개 중 14개 실패 = 기존 실패 그대로, 6개 건너뜀)
 - 전체 창 커버: 너비 60% 상한과 위 64dp 여백을 없애고 좌우 24dp 안에서 남는 만큼 커짐. 위는 16dp(분할 복귀 버튼 구석에 닿으면 56dp). 가사 미리보기가 없으면 그 자리도 커버가 씀.
 - 전체 창 한 칸에서도 제목·가수는 카드 왼쪽 정렬(Cider). ♡ · … 는 제목 줄 높이에 맞춤.
@@ -2017,4 +2012,3 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 리캡이 Spotify 곡도 기록(재생 상태에서 처음 보일 때 한 번). 로컬 리캡 페이지는 기기 곡만 셈(`summaryForSource(..., "local")`가 spotify: 항목을 뺌).
 - 곡 정보 아래 새 카드(SongInfoPanel 슬롯 7~12): 곡 상세(발매일, 디스크·트랙, 길이, 19금), 레이블과 저작권, 나와 이 곡(재생 횟수, 들은 시간, 처음 들은 달, 마지막 재생, 최근 12개월 막대), 내 순위(리캡 이번 달·올해 곡/아티스트 + Spotify Top 4주·6개월·전체), 내가 많이 들은 이 아티스트 곡 Top 5(탭하면 재생), 앨범 진행도.
 - 폰 ♡ · … 위치는 사용자가 "지금처럼 재생 줄 양끝"(U1 4.3 유지)을 골랐음.
->>>>>>> u1-ui

@@ -500,14 +500,12 @@
     <string name="wide_mirror_full">Fill the left column</string>
     <string name="home_recent_tracks">Recently played songs</string>
     <string name="home_top_6m">Most played · 6 months</string>
-<<<<<<< HEAD
     <string name="home_new_for_you">New music for you</string>
     <string name="home_jump_back">Jump back in</string>
     <string name="home_today">Today\'s picks</string>
     <string name="home_artist_records">Records by %1$s</string>
     <string name="home_most_played">Most played</string>
     <string name="home_heard">Recently and most played</string>
-=======
     <string name="np_info_mine">You and this song</string>
     <string name="np_mine_plays_label">Plays</string>
     <string name="np_mine_plays">%1$d times</string>
@@ -540,5 +538,4 @@
     <string name="np_detail_explicit">Explicit</string>
     <string name="np_info_credits">Label and rights</string>
     <string name="np_detail_label">Label</string>
->>>>>>> u1-ui
 </resources>
