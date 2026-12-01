@@ -3958,7 +3958,8 @@ final class NowPlaying extends FrameLayout {
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
-            float minStep = k > 0.5f ? cardMinStep : Ui.dpf(36);
+            // (never closer than the buttons' own halves: they grew, user 2026-12-01)
+            float minStep = Math.max(k > 0.5f ? cardMinStep : Ui.dpf(36), (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2f + Ui.dpf(2));
             int step = (int) Math.min(Math.max(Ui.dpf(84), minStep), Math.max(minStep, (sw - prev.getMeasuredWidth()) / (cardTight ? 2f : 4f)));
             for (View v : new View[]{shuffleBtn, repeatBtn}) {
                 int want = cardTight ? INVISIBLE : VISIBLE;
