@@ -878,19 +878,21 @@ public class ScreenChangeTest {
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
             assertTrue("the player stays", a.np.isOpen());
-            // the "Song info" tab at the bottom: laid out where it can be seen and tapped, and a tap raises the sheet
+            // (user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기": the side panel's strip at the foot, clear of the
+            // output chip; a tap on it opens the song info pane)
             idle(300);
-            drawFrame(a); idle(300);   // (the tab is synced as the player draws)
-            View tab = (View) field(a.np, "wideHandle");
-            assertEquals("tab shown", View.VISIBLE, tab.getVisibility());
-            assertTrue("tab laid out: " + tab.getWidth() + "x" + tab.getHeight(), tab.getWidth() > 0 && tab.getHeight() > 0);
-            // (top right: at the bottom it sat on the output chip, user 2026-12-01 "이 기기랑 겹침")
-            assertTrue("tab at the top right", tab.getTop() < H * 0.15f && tab.getRight() > W * 0.8f);
+            drawFrame(a); idle(300);
+            View strip = (View) field(a.np, "wideStrip");
+            assertEquals("strip shown", View.VISIBLE, strip.getVisibility());
+            android.graphics.RectF sr = boxOf(strip);
+            assertTrue("strip at the foot: " + sr, sr.width() > W / 3f && sr.bottom <= H && sr.top > H * 0.8f);
             View chip = (View) field(a.np, "chip");
-            assertTrue("tab clear of the output chip", !android.graphics.RectF.intersects(boxOf(tab), boxOf(chip)));
-            tap(a.np, (tab.getLeft() + tab.getRight()) / 2f, (tab.getTop() + tab.getBottom()) / 2f);
+            assertTrue("strip clear of the output chip", !android.graphics.RectF.intersects(sr, boxOf(chip)));
+            View card = (View) field(a.np, "infoCard");
+            assertTrue("strip under the card", sr.top >= boxOf(card).bottom);
+            tap(a.np, sr.centerX(), sr.centerY());
             idle(800);
-            assertTrue("a tap on the tab raises it", a.np.wideInfoUp());
+            assertTrue("a tap on the strip opens it", a.np.wideInfoUp());
             a.onBackPressed(); idle(800);
         } finally { c.pause().stop().destroy(); }
     }

@@ -261,6 +261,7 @@
 
 - 폰 하단 바 둘(탭 바, 음악 바): 창 옆 여백 16→10dp, 최대 폭 420→460dp, 탭 바 높이 60→66dp, 음악 바 54→60dp(`Dock.PHONE_*`).
 - 검색 추천어: 결과 위에 최대 7줄 카드로 떠서 찾은 노래를 화면 밖으로 밀던 것을 한 줄 칩 레일로(`SearchPage.renderSuggestions`).
+- 전체화면 곡 정보 축소 패널(사용자 선택 "맨 아래, 스플릿과 같게"): 넓은 창 맨 아래에 스플릿 화면 아래 줄과 같은 유리 띠(`wideStrip`, 64dp, 최대 760dp)로 커버 썸네일·곡 이름·앨범을 보여 줌. 누르면 오른쪽 곡 정보 칸이 열리고 다시 누르면 닫힘. 플레이어 카드는 띠 위 14dp까지.
 
 ### U1 바뀐 테스트
 
@@ -282,6 +283,7 @@
 | `washMeetsTheGuttersWithoutASeam` | side1280 경우 삭제(그 화면에 거터가 더 이상 없음), w412dp는 유지 | 같음 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` | 사이드바 버튼 탭 → `openSidebar` (버튼 삭제된 기능) | 사용자 2026-12-01 스플릿뷰 전환 버튼 삭제 |
 | `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
+| `fullWindowSwipeUpShowsTheSongInfo` (2차) | 오른쪽 위 탭 → 맨 아래 축소 띠가 보이고 칩과 안 겹치며 카드 아래, 띠 누르면 열림 | 사용자 2026-12-01 축소 패널 맨 아래 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` 탭 바 여백·폭 단언 | 16dp·420dp → `Dock.PHONE_BAR_SIDE_DP`(10dp)·`PHONE_BAR_MAX_DP`(460dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |

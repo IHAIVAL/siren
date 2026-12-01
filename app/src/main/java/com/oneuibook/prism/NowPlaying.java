@@ -117,6 +117,10 @@ final class NowPlaying extends FrameLayout {
     private final TextView infoTitle, infoArtist;
     /** Full window with lyrics / queue: floating card over the cover holding the song and every playback control. */
     private final GlassChip infoCard;
+    /** Full window: the collapsed song info at the foot (see {@link #wideStripRect}). */
+    private final GlassChip wideStrip;
+    private final RectF wideStripRect = new RectF();
+    static final float WIDE_STRIP_H_DP = 64f;
     private final VolumeBar vol;
     /**
      * Portrait phone player: the cover fills the top edge to edge, the "playing from" strip ({@link #actionPill} as a
@@ -345,6 +349,15 @@ final class NowPlaying extends FrameLayout {
         infoCard.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         infoCard.setVisibility(GONE);
         content.addView(infoCard, 0);  // behind the controls it holds
+        // (user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기", picked "맨 아래, 스플릿과 같게": the full window
+        // has the side panel's strip at its foot too: the cover, "Playing from" and where; a tap opens the song info pane)
+        wideStrip = new GlassChip(m);
+        wideStrip.card = true;
+        wideStrip.setClickable(true);
+        wideStrip.setContentDescription(m.getString(R.string.np_song_info));
+        wideStrip.setOnClickListener(v -> showWideInfo(panel != PANEL_INFO));
+        wideStrip.setVisibility(GONE);
+        content.addView(wideStrip, 0);
         vol = new VolumeBar(m);
         content.addView(vol);
         // bottom strip of the phone player: where it plays from (tap / swipe up: the queue), add, lyrics, output
@@ -361,7 +374,7 @@ final class NowPlaying extends FrameLayout {
         }
         // (a tap raises the queue sheet out of the strip, and lowers it onto the page it was raised over)
         // (user 2026-12-01: the text opens what plays now, the queue; the thumbnail and the strip the song info)
-        fromArt.setOnClickListener(x -> toggleSheet());
+        fromArt.setOnClickListener(x -> { if (wide) showWideInfo(panel != PANEL_INFO); else toggleSheet(); });
         fromArt.setVisibility(GONE);
         for (View v : new View[]{fromLabel, fromName, fromCount}) {
             v.setOnClickListener(x -> queueText());
@@ -2062,7 +2075,11 @@ final class NowPlaying extends FrameLayout {
 
     private void wideSlots(int W, int H, float top) {
         float side = Ui.dpf(24);
-        bottomY = H - Ui.navInset - Ui.dpf(20);
+        // (the collapsed song info strip at the foot, as in the side panel; everything else sits above it)
+        float sw0 = Math.min(W - 2 * side, Ui.dpf(760));
+        float sb = H - Ui.navInset - Ui.dpf(12);
+        wideStripRect.set((W - sw0) / 2f, sb - Ui.dpf(WIDE_STRIP_H_DP), (W + sw0) / 2f, sb);
+        bottomY = wideStripRect.top - Ui.dpf(14);
         cornersBelow = W < Ui.dpf(900);
         // ---- stage 2: cover, title and transport centred; song info / like / more bottom left, lyrics · queue / volume right
         seekW2 = Math.min(Ui.dpf(560), cornersBelow ? W - Ui.dpf(96) : W - 2 * (Ui.dpf(260) + side));
@@ -2679,8 +2696,17 @@ final class NowPlaying extends FrameLayout {
             exact(stageSplitter, Ui.dp(48), (int) Math.max(1f, stageH - Ui.statusInset));
             // (user 2026-12-01, "가사 뜰때는 유리 안에 볼륨 들어가는데 전체화면에선 아니네": in two columns ♡ · … and the volume
             // are inside the glass too, as on the lyrics card)
-            card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(18), col2X + seekW2 / 2f + Ui.dpf(24),
-                    twoCol ? vol2Y + Ui.dpf(36 + 16) : ctrl2Y + Ui.dpf(48));
+            // (and with the strip at the foot, the row under the card (♡ · …, output, lyrics · queue, volume) is in it)
+            float c2in = cornersBelow && !twoCol ? Ui.dpf(12) : col2X - seekW2 / 2f - Ui.dpf(24);
+            card2.set(c2in, title2Y - Ui.dpf(18), cornersBelow && !twoCol ? W - Ui.dpf(12) : col2X + seekW2 / 2f + Ui.dpf(24),
+                    twoCol ? Math.max(vol2Y + Ui.dpf(36 + 16), row2Y + Ui.dpf(30))
+                            : cornersBelow ? corner2Y + Ui.dpf(30) : ctrl2Y + Ui.dpf(48));
+            // the strip: cover thumbnail, "Playing from" over where, as in the side panel
+            exact(wideStrip, (int) wideStripRect.width(), (int) wideStripRect.height());
+            int stw = Math.max(Ui.dp(40), (int) wideStripRect.width() - Ui.dp(12 + 40 + 12 + 16));
+            fromName.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
+            fromLabel.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(18), MeasureSpec.AT_MOST));
+            exact(fromArt, Ui.dp(40), Ui.dp(40));
             exact(infoCard, (int) Ui.lerp(card2.width(), cardW, k), (int) Ui.lerp(card2.height(), cardH, k));
             // (U1 3.3: between the times under the progress bar)
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), sw - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
@@ -2696,7 +2722,10 @@ final class NowPlaying extends FrameLayout {
             // the phone strip (full-bleed layout) holds where it plays from, add, lyrics and output; elsewhere the
             // shuffle / repeat / queue buttons and the volume bar are used as before
             boolean fb = fullBleed;
-            for (View v : new View[]{fromArt, fromLabel, fromName, outBtn}) v.setVisibility(fb ? VISIBLE : GONE);
+            for (View v : new View[]{fromArt, fromLabel, fromName}) v.setVisibility(fb || wide ? VISIBLE : GONE);
+            outBtn.setVisibility(fb ? VISIBLE : GONE);
+            wideStrip.setVisibility(wide ? VISIBLE : GONE);
+            if (wide) fromCount.setVisibility(GONE);
             addBtn.setVisibility(GONE);
             // (full-bleed: the output's name is in the strip, the quality badge between the times: no output chip)
             if (fb) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
@@ -2966,6 +2995,13 @@ final class NowPlaying extends FrameLayout {
             vol.setVisibility(VISIBLE);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
+            // the collapsed song info at the foot
+            place(wideStrip, (int) wideStripRect.left, (int) wideStripRect.top);
+            int scy = (int) wideStripRect.centerY(), sx0 = (int) wideStripRect.left + Ui.dp(12);
+            place(fromArt, sx0, scy - fromArt.getMeasuredHeight() / 2);
+            int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
+            place(fromLabel, sx0 + Ui.dp(40 + 12), scy - (lh + nh) / 2);
+            place(fromName, sx0 + Ui.dp(40 + 12), scy - (lh + nh) / 2 + lh);
         }
 
         @Override protected void dispatchDraw(Canvas c) {
@@ -6414,7 +6450,8 @@ final class NowPlaying extends FrameLayout {
     private TextView wideHandle;
 
     private void syncWideHandle() {
-        boolean want = wideInfoAllowed() && !side && wideInfoK < 0.01f;
+        // (the strip at the foot opens it now: user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기")
+        boolean want = false;
         if (wideHandle == null) {
             if (!want) return;
             wideHandle = Ui.text(main, main.getString(R.string.np_song_info), 13, Ui.semibold, 0xFFFFFFFF);
