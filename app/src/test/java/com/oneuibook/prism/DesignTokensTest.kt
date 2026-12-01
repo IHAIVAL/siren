@@ -82,4 +82,26 @@ class DesignTokensTest {
             assertEquals("transparent outside the switch", 0, Color.alpha(outside))
         }
     }
+
+    @Test fun exploreTintWashesTheTopOnly() {
+        Ui.density = 3f
+        Ui.dark = true
+        // a red-and-blue cover: red is the point colour, blue (farthest hue) the sub colour
+        val pc = AlbumTint.pick(intArrayOf(0xFFD03030.toInt(), 0xFF803030.toInt(), 0xFF3040C0.toInt(), 0xFF402020.toInt()))
+        assertTrue("point is red (${Integer.toHexString(pc[0])})", Color.red(pc[0]) > Color.blue(pc[0]))
+        assertTrue("sub is blue (${Integer.toHexString(pc[1])})", Color.blue(pc[1]) > Color.red(pc[1]))
+        val t = AlbumTint()
+        t.setColors(pc[0], pc[1])
+        t.finish()
+        val w = Ui.dp(400f); val h = Ui.dp(900f)
+        t.setBounds(0, 0, w, h)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        t.draw(Canvas(bmp))
+        val top = bmp.getPixel(Ui.dp(40f), Ui.dp(10f))
+        assertTrue("the top is tinted, softly (${Integer.toHexString(top)})",
+            Color.alpha(top) in 20..(255 * 0.5f).toInt())
+        assertEquals("nothing below the wash", 0, Color.alpha(bmp.getPixel(w / 2, Ui.dp(AlbumTint.HEIGHT_DP + 10f))))
+        assertTrue("fades on the way down",
+            Color.alpha(bmp.getPixel(Ui.dp(40f), Ui.dp(300f))) < Color.alpha(top))
+    }
 }

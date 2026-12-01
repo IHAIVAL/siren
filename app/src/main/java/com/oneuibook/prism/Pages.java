@@ -1159,7 +1159,25 @@ final class Pages {
         private int req;
         private int seedSalt = 0;
 
-        ExplorePage(MainActivity m) { super(m, m.getString(R.string.tab_explore), true); }
+        /** Siren D: the playing album's colours washed in at the top of the page (AlbumTint). */
+        private final AlbumTint tint = new AlbumTint();
+        private final Runnable tintListener = tint::onPlayer;
+
+        ExplorePage(MainActivity m) {
+            super(m, m.getString(R.string.tab_explore), true);
+            content.setBackground(tint);
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            Player.listeners.add(tintListener);
+            tint.onPlayer();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            Player.listeners.remove(tintListener);
+            super.onDetachedFromWindow();
+        }
 
         @Override void build() {
             MainActivity m = main;
