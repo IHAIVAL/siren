@@ -223,24 +223,11 @@ final class AudioInfo {
             s.khz = BitPerfect.activeRate / 1000f;
             return;
         }
-        s.codec = "USB PCM";
-        s.bits = maxBitsFromEncodings(d.getEncodings(), 0);
-        s.khz = maxKhzFromRates(d.getSampleRates(), 0f);
-        if (Build.VERSION.SDK_INT >= 31) {
-            try {
-                List<AudioProfile> profs = d.getAudioProfiles();
-                if (profs != null) {
-                    for (AudioProfile ap : profs) {
-                        int b = bitsFromEncoding(ap.getFormat());
-                        if (b > s.bits) s.bits = b;
-                        float r = maxKhzFromRates(ap.getSampleRates(), 0f);
-                        if (r > s.khz) s.khz = r;
-                    }
-                }
-            } catch (Throwable ignored) {}
-        }
-        if (s.bits <= 0) s.bits = 24;
-        if (s.khz <= 0f) s.khz = 48f;
+        // (2026-12-01) without Bit-Perfect the system mixer decides the format: the DAC's highest supported bits / rate
+        // (shown before) are not what it gets, so only "USB" is shown
+        s.codec = "USB";
+        s.bits = 0;
+        s.khz = 0f;
     }
 
     private static void fillBluetooth(Context c, OutputSpec s, AudioDeviceInfo d, AudioManager am) {
@@ -251,8 +238,11 @@ final class AudioInfo {
         s.deviceName = productName.isEmpty() ? "Bluetooth" : productName;
         boolean ble = d.getType() == AudioDeviceInfo.TYPE_BLE_HEADSET;
         s.codec = ble ? "LC3" : "";
-        s.bits = maxBitsFromEncodings(d.getEncodings(), 16);
-        s.khz = maxKhzFromRates(d.getSampleRates(), 48f);
+        // (user 2026-12-01, "이 앱에 들은건 의미 있나?" → "그래"): only what the link really uses. The device's supported
+        // encodings and rates are what it CAN take, not what is sent, so bits / rate stay unknown (0, not shown) until
+        // the live codec configuration gives them.
+        s.bits = 0;
+        s.khz = 0f;
 
         // 1) Always prefer the real BluetoothDevice name/alias from BluetoothA2dp / BluetoothManager
         BluetoothDevice activeDev = findConnectedA2dpDevice(c);
@@ -278,20 +268,15 @@ final class AudioInfo {
         }
 
         // 2) Public API 31+ AudioDeviceInfo.getAudioProfiles():
-        //    Read sample rates & bit depths (and LC3 for BLE), NEVER lock codec to AAC here because
-        //    Android reports ENCODING_AAC_LC as a generic supported profile even while SSC-UHQ / LDAC is active!
+        //    only LC3 for BLE: the profiles list what the device supports (their highest rate / bits are not what is
+        //    sent), and Android lists ENCODING_AAC_LC as a generic profile even while SSC-UHQ / LDAC is active
         if (Build.VERSION.SDK_INT >= 31) {
             try {
                 List<AudioProfile> profs = d.getAudioProfiles();
                 if (profs != null) {
                     for (AudioProfile ap : profs) {
-                        int fmt = ap.getFormat();
-                        String cName = encodingToCodec(fmt);
+                        String cName = encodingToCodec(ap.getFormat());
                         if ("LC3".equals(cName) && ble) s.codec = "LC3";
-                        float maxR = maxKhzFromRates(ap.getSampleRates(), 0f);
-                        if (maxR > s.khz) s.khz = maxR;
-                        int b = bitsFromEncoding(fmt);
-                        if (b > s.bits) s.bits = b;
                     }
                 }
             } catch (Throwable ignored) {}
@@ -340,23 +325,11 @@ final class AudioInfo {
     static void resolveBluetoothCodec(OutputSpec s, boolean samsungHost, String allNames, boolean buds, boolean ble) {
         String n = allNames == null ? "" : allNames.toLowerCase(Locale.US);
         if (samsungHost && buds) {
-            boolean uhqModel = isSamsungUhqModel(n);
-            boolean hiRes24Model = uhqModel || n.contains("buds2 pro") || n.contains("buds 2 pro")
-                    || n.contains("버즈2 프로") || n.contains("버즈 2 프로") || n.contains("sm-r510");
-            if (s.codec.isEmpty() || "SBC".equals(s.codec) || "AAC".equals(s.codec) || "LC3".equals(s.codec)) {
-                if (uhqModel || (s.bits >= 24 && s.khz >= 96f)) {
-                    s.codec = "SSC-UHQ";
-                    if (s.bits < 24) s.bits = 24;
-                    if (s.khz < 96f) s.khz = 96f;
-                } else {
-                    s.codec = "SSC";
-                    if (hiRes24Model && s.bits < 24) s.bits = 24;
-                }
-            } else if ("SSC".equals(s.codec) && (uhqModel || (s.bits >= 24 && s.khz >= 96f))) {
-                s.codec = "SSC-UHQ";
-                if (s.bits < 24) s.bits = 24;
-                if (s.khz < 96f) s.khz = 96f;
-            }
+            // (2026-12-01) no longer from the model name alone ("버즈3" was always shown as SSC-UHQ 24bit / 96kHz, and
+            // the bits / rate were raised to match): a codec the link did not name is Samsung's own only when its
+            // live configuration was read (bits and rate known), UHQ only at 24 bit / 96 kHz; bits / rate stay as read
+            if (s.codec.isEmpty() && s.bits > 0 && s.khz > 0f) s.codec = s.bits >= 24 && s.khz >= 96f ? "SSC-UHQ" : "SSC";
+            else if ("SSC".equals(s.codec) && s.bits >= 24 && s.khz >= 96f) s.codec = "SSC-UHQ";
             return;
         }
         // Only upgrade explicit "SSC" (never empty codec!) on non-named Samsung SSC sinks
@@ -379,9 +352,8 @@ final class AudioInfo {
                 }
             } else if (ble) {
                 s.codec = "LC3";
-            } else {
-                s.codec = "AAC";
             }
+            // (otherwise unknown: not shown, rather than "AAC" by default)
         }
     }
 
@@ -399,16 +371,6 @@ final class AudioInfo {
             }
         } catch (Throwable ignored) {}
         return false;
-    }
-
-    private static boolean isSamsungUhqModel(String lowerName) {
-        if (lowerName == null) return false;
-        return lowerName.contains("buds3") || lowerName.contains("buds 3")
-                || lowerName.contains("buds4") || lowerName.contains("buds 4")
-                || lowerName.contains("버즈3") || lowerName.contains("버즈 3")
-                || lowerName.contains("버즈4") || lowerName.contains("버즈 4")
-                || lowerName.contains("sm-r630") || lowerName.contains("sm-r530")
-                || lowerName.contains("sm-r640") || lowerName.contains("sm-r540");
     }
 
     private static BluetoothDevice findConnectedA2dpDevice(Context c) {
