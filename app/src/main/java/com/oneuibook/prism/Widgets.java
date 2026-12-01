@@ -353,6 +353,7 @@ final class Widgets {
     /** Card-framed columns of three track rows ("made for you" list; denser PC-like columns on wide tablets). */
     static void trackColumns(LinearLayout parent, List<Item> items, java.util.function.Consumer<Integer> play) {
         LinearLayout row = rail(parent, 10);
+        HorizontalScrollView hs = (HorizontalScrollView) row.getParent();
         int pw = parent.getWidth() > 0 ? parent.getWidth() : Ui.screenW;
         int colW = trackColumnW(pw);
         // (user 2026-12-01: in split screen and beside the player the page is narrower than the screen and the columns
@@ -380,7 +381,7 @@ final class Widgets {
                 col.setBackground(bg);
                 col.setClipToOutline(true);
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(colW, ViewGroup.LayoutParams.WRAP_CONTENT);
-                clp.rightMargin = Ui.dp(10);
+                clp.rightMargin = Ui.dp(COL_GAP_DP);
                 row.addView(col, clp);
             }
             final int idx = i;
@@ -394,13 +395,98 @@ final class Widgets {
             }
             col.addView(trackRow(parent.getContext(), items.get(i), 0, v -> play.accept(idx), null), MW);
         }
+        // (user 2026-12-01: "페이지 표시 추가": the columns turn one page at a time, with dots under them)
+        PageDots dots = new PageDots(parent.getContext(), row.getChildCount());
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(18));
+        dl.topMargin = Ui.dp(6);
+        parent.addView(dots, dl);
+        hs.setOnScrollChangeListener((v, x, y, ox, oy) -> dots.setPosition(columnPosition(row, x)));
+        hs.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            boolean fits = row.getWidth() <= hs.getWidth() + 1;
+            int want = fits ? View.GONE : View.VISIBLE;
+            if (dots.getVisibility() != want) v.post(() -> dots.setVisibility(want));
+            dots.setPosition(columnPosition(row, hs.getScrollX()));
+        });
+        final float[] down = new float[2];
+        hs.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) { down[0] = e.getX(); down[1] = hs.getScrollX(); }
+            else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                float step = columnStep(row);
+                if (step > 0) {
+                    float moved = hs.getScrollX() - down[1];
+                    int from = Math.round(down[1] / step);
+                    int to = Math.abs(moved) > step * 0.15f ? from + (moved > 0 ? 1 : -1) : from;
+                    to = Math.max(0, Math.min(row.getChildCount() - 1, to));
+                    final int target = Math.round(to * step);
+                    // (after the scroll view's own fling has started: this one replaces it)
+                    hs.post(() -> hs.smoothScrollTo(target, 0));
+                }
+            }
+            return false;
+        });
     }
 
-    /** A column of {@link #trackColumns} on a page {@code pagePx} wide: the next one peeks in beside it. */
-    static int trackColumnW(int pagePx) {
-        if (pagePx / Ui.density >= 840f) return Ui.dp(344);
-        return Math.min((int) (pagePx * 0.85f), Ui.dp(420));
+    static final int COL_GAP_DP = 10;
+
+    /** Distance from one column of {@link #trackColumns} to the next. */
+    private static float columnStep(LinearLayout row) {
+        if (row.getChildCount() == 0) return 0f;
+        View c = row.getChildAt(0);
+        return c.getWidth() + Ui.dp(COL_GAP_DP);
     }
+
+    private static float columnPosition(LinearLayout row, int scrollX) {
+        float step = columnStep(row);
+        return step <= 0 ? 0f : scrollX / step;
+    }
+
+    /** One dot per column; the one in view is long and accent-coloured. */
+    static final class PageDots extends View {
+        private final int count;
+        private float pos;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.RectF r = new android.graphics.RectF();
+
+        PageDots(android.content.Context c, int count) {
+            super(c);
+            this.count = count;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void setPosition(float p) {
+            p = Math.max(0f, Math.min(count - 1, p));
+            if (Math.abs(p - pos) < 0.001f) return;
+            pos = p;
+            invalidate();
+        }
+
+        @Override protected void onDraw(android.graphics.Canvas c) {
+            if (count <= 1) return;
+            float d = Ui.dpf(6), gap = Ui.dpf(6), longW = Ui.dpf(16);
+            float total = (count - 1) * (d + gap) + longW;
+            float x = (getWidth() - total) / 2f, cy = getHeight() / 2f;
+            for (int i = 0; i < count; i++) {
+                float k = Math.max(0f, 1f - Math.abs(pos - i));
+                float w = d + (longW - d) * k;
+                r.set(x, cy - d / 2f, x + w, cy + d / 2f);
+                paint.setColor(k > 0.5f ? Ui.ACCENT : (Ui.dark ? 0x40FFFFFF : 0x33000000));
+                c.drawRoundRect(r, d / 2f, d / 2f, paint);
+                x += w + gap;
+            }
+        }
+    }
+
+    /**
+     * A column of {@link #trackColumns} on a page {@code pagePx} wide (user 2026-12-01: one size, the width that fills the
+     * folded phone's page, whatever the window; the columns turn like pages).
+     */
+    static int trackColumnW(int pagePx) {
+        return Math.min(pagePx - Ui.dp(40), Ui.dp(FOLDED_PAGE_DP - 40));
+    }
+
+    /** The folded Fold's page width the columns are sized for. */
+    static final int FOLDED_PAGE_DP = 369;
 
     static GradientDrawable chipBg(int color) {
         GradientDrawable g = Ui.round(color, 100);
