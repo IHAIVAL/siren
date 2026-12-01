@@ -3588,6 +3588,8 @@ final class NowPlaying extends FrameLayout {
             int ns = Ui.dp(Ui.cover() ? 64 : 72);
             // (a narrow side panel: prev / next a little smaller, down to 48dp, so they keep 8dp beside like / more and
             // beside play; see layoutBleed)
+            // (and play too, down to its earlier 78dp, when even 48dp ones would not keep their 8dp)
+            ps = Math.max(Ui.dp(Ui.cover() ? 72 : 78), Math.min(ps, 2 * (W / 2 - side - Ui.dp(48 + 16 + 48))));
             ns = Math.max(Ui.dp(48), Math.min(ns, W / 2 - side - Ui.dp(48 + 16) - ps / 2));
             exact(prev, ns, ns);
             exact(next, ns, ns);
