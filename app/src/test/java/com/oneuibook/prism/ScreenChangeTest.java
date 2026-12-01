@@ -891,6 +891,28 @@ public class ScreenChangeTest {
         }
     }
 
+    /** User 2026-12-01 ("번역 글씨 좀 키워줘 안보임"): the translation line is at least 65% of the lyric line's size, phone and split. */
+    @Test public void translationLinesAreReadable() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w1400dp-h876dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1); idle(1200);
+                Object lv = field(a.np, "lyrics");
+                float main = ((android.text.TextPaint) own(lv, "tp")).getTextSize();
+                float tr = ((android.text.TextPaint) own(lv, "transTp")).getTextSize();
+                assertTrue(q + ": translation " + tr + "px vs line " + main + "px", tr >= main * 0.65f - 0.5f && tr >= Ui.sp(14.5f));
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** Where stage 2's cover is centred: the window's middle, or (U1 7.1, two columns) the left half's. */
     static float stage2CoverX(MainActivity a, int W) throws Exception {
         // (on its side: the cover from the left edge of the left half, see landStage)

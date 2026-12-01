@@ -8898,6 +8898,9 @@ final class NowPlaying extends FrameLayout {
     /** Settings key: Sing (the pronunciation lines under the lyrics), off by default. */
     static final String SING_PREF = "lyr_sing";
 
+    /** The translation's and the pronunciation's size, a share of the lyric line's. */
+    static final float TRANS_SIZE_K = 0.7f;
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -8971,6 +8974,8 @@ final class NowPlaying extends FrameLayout {
             pad = Ui.dp(b ? 26 : 28);
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
+            transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
+            pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             laidW = -1;
             ensureLayouts();
             if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
@@ -8983,10 +8988,12 @@ final class NowPlaying extends FrameLayout {
             tp.setTextSize(Ui.sp(26));
             tp.setColor(0xFFFFFFFF);
             transTp.setTypeface(Ui.medium);
-            transTp.setTextSize(Ui.sp(14.5f));
+            // (user 2026-12-01, "번역 글씨 좀 키워줘 안보임": the translation and the pronunciation at 70% of the line's size,
+            // not a fixed 14.5sp, and brighter, see subColor)
+            transTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
             transTp.setColor(0xB3FFFFFF);
             pronTp.setTypeface(Ui.medium);
-            pronTp.setTextSize(Ui.sp(15f));
+            pronTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
             pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;
@@ -9204,7 +9211,7 @@ final class NowPlaying extends FrameLayout {
                         tp.setColor(i < current ? 0x45FFFFFF : 0x5CFFFFFF);
                         l.draw(c);
                     }
-                    int subColor = !res.synced ? 0x99FFFFFF : (i == current ? 0xCCFFFFFF : (i < current ? 0x36FFFFFF : 0x4AFFFFFF));
+                    int subColor = !res.synced ? 0xBFFFFFFF : (i == current ? 0xE6FFFFFF : (i < current ? 0x59FFFFFF : 0x80FFFFFF));
                     // (user 2026-12-01: the line, its Korean translation, then how it sounds)
                     float below = l.getHeight();
                     if (tl != null) {
