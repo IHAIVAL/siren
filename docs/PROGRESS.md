@@ -2362,6 +2362,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 변경(설계 결정, 사용자 2026-12-01):
   - (g) 커버 화면에서 펼치면 전체 창 플레이어: `foldUnfoldKeepsPlayerStage`(큐), `foldUnfoldWithTheSidePanelBuildsThePageForItsWidth`, `sidePanelUsesTheNewLayout`(가사)에서 펼친 직후 "전체 창 + 패널 유지"를 확인하고 `collapse()` 뒤 기존 사이드 패널 검사를 그대로 함.
   - (p) 커버 화면 가사 전체화면에서 이전/재생/다음 유지: `lyricsPageGoesFullScreen` 접힘에서 늘어나는 높이 기준 100dp → 60dp(나머지 화면은 100dp 그대로, 접힘은 "재생 버튼 바로 위까지" 검사가 따로 있음), `fullScreenLyricsReachTheTop` 접힘의 아래 끝 기준을 화면 아래 → 재생 버튼 위.
+  - (n) 블러를 가사 쪽으로: `infoStageCoverAndColourBackground`, `infoStageShowsTheWholeCover`의 "오른쪽 가장자리에서 녹아듦" 검사 위치를 절반 경계 → 번짐 끝(`seamEndX`, 커버 오른쪽 + 폭 10%)으로. 색 차이 기준은 그대로.
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
