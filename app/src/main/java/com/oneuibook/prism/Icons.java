@@ -722,29 +722,27 @@ final class Icons {
                 break;
             }
             case PRISM: {
-                // Monochrome Prism logo (exact silhouette from ic_launcher_fg: rounded prism + inner facet + 3 light rays)
-                int baseAlpha = P.getAlpha();
-                stroke(1.75f);
-                P.setAlpha(Math.round(baseAlpha * 0.95f));
-                c.drawLine(14.0f, 10.2f, 21.0f, 7.8f, P);
-                P.setAlpha(Math.round(baseAlpha * 0.68f));
-                c.drawLine(14.5f, 12.1f, 21.6f, 11.8f, P);
-                P.setAlpha(Math.round(baseAlpha * 0.44f));
-                c.drawLine(14.6f, 14.1f, 21.1f, 16.2f, P);
-                P.setAlpha(baseAlpha);
+                // The local-files source: the Siren mark (same silhouette as the launcher's and the notification's
+                // ic_stat_siren), not Prism's (user 2026-12-01 "로컬 파일 재생 아이콘 아직 프리즘이더라")
                 fill();
-                P.setPathEffect(ROUND2);
-                p.setFillType(Path.FillType.EVEN_ODD);
-                p.moveTo(9.0f, 4.6f);
-                p.lineTo(15.6f, 17.4f);
-                p.lineTo(2.4f, 17.4f);
-                p.close();
-                p.moveTo(9.0f, 8.8f);
-                p.lineTo(12.5f, 15.5f);
-                p.lineTo(8.9f, 15.5f);
+                p.moveTo(9.12f, 20.40f);
+                p.cubicTo(9.60f, 17.16f, 10.20f, 14.76f, 10.56f, 12.60f);
+                p.cubicTo(7.20f, 11.64f, 3.84f, 8.28f, 3.12f, 2.52f);
+                p.cubicTo(7.20f, 3.00f, 10.56f, 5.88f, 12.00f, 9.00f);
+                p.cubicTo(13.44f, 5.88f, 16.80f, 3.00f, 20.88f, 2.52f);
+                p.cubicTo(20.16f, 8.28f, 16.80f, 11.64f, 13.44f, 12.60f);
+                p.cubicTo(13.80f, 15.00f, 14.28f, 17.64f, 14.83f, 20.52f);
+                p.cubicTo(12.96f, 19.68f, 11.04f, 19.68f, 9.12f, 20.40f);
                 p.close();
                 c.drawPath(p, P);
-                p.setFillType(Path.FillType.WINDING);
+                p.reset();
+                stroke(1.68f);
+                P.setStrokeCap(Paint.Cap.ROUND);
+                p.moveTo(2.88f, 21.72f);
+                p.cubicTo(5.28f, 20.52f, 6.24f, 22.44f, 9.12f, 21.24f);
+                p.cubicTo(12.00f, 20.04f, 12.48f, 20.04f, 15.36f, 21.24f);
+                p.cubicTo(18.24f, 22.44f, 19.20f, 22.44f, 21.12f, 21.48f);
+                c.drawPath(p, P);
                 break;
             }
             default:
