@@ -2,6 +2,7 @@ package com.oneuibook.prism
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -81,6 +82,26 @@ class ScreenClassTest {
             val w = Math.round(v.first.first * Ui.density)
             val h = Math.round(v.first.second * Ui.density)
             assertEquals("$name: split player", v.second, ScreenClass.splitPlayer(w, h))
+        }
+    }
+
+    /** User 2026-12-01 ("커버 회전도 태블릿 처럼 만들기"): a phone or the cover screen on its side gets the split player. */
+    @Test fun phoneOnItsSideGetsTheSplitPlayer() {
+        Ui.density = 2.625f
+        val cases = mapOf(
+            "Fold6 cover on its side" to Pair(905 to 369, true),
+            "phone on its side" to Pair(852 to 393, true),
+            "Fold6 cover upright" to Pair(369 to 905, false),
+            "phone upright" to Pair(393 to 852, false),
+            "narrow short window" to Pair(560 to 360, false),
+            "Tab S10+ landscape (already split)" to Pair(1400 to 876, false),
+        )
+        for ((name, v) in cases) {
+            val w = Math.round(v.first.first * Ui.density).toFloat()
+            val h = Math.round(v.first.second * Ui.density).toFloat()
+            assertEquals("$name: phone on its side", v.second, ScreenClass.phoneOnItsSide(w, h))
+            assertEquals("$name: split player window", v.second || ScreenClass.twoPanePlayer(w, h), ScreenClass.splitPlayerWindow(w, h))
+            if (v.second) assertTrue("$name: two columns", ScreenClass.twoColumnPlayer(w, h))
         }
     }
 }

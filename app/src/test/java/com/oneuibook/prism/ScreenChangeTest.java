@@ -1756,9 +1756,10 @@ public class ScreenChangeTest {
     }
 
     /**
-     * A phone turned on its side (Galaxy Z Fold6 cover screen, an ordinary phone): the window is too short for the
-     * one-column player, which then lays out the cover on the left and every control on the right. Lyrics and the queue
-     * open beside the controls. Also in the One UI player style.
+     * A phone turned on its side (Galaxy Z Fold6 cover screen, an ordinary phone). User 2026-12-01 ("커버 회전도 태블릿
+     * 처럼 만들기"): the tablet's split player instead of the one-column landscape layout: the cover from the left edge
+     * at the window's height, the card (title, seek bar, transport) inside the left column and the window, the strip under
+     * it; lyrics and the queue open in the right column, clear of the cover's melt. (Before: cover left, controls right.)
      */
     @Test public void landscapePhonePlayerFitsTheWindow() throws Exception {
         for (String q : new String[]{"w905dp-h369dp-land-420dpi", "w852dp-h393dp-land-xxhdpi"}) {
@@ -1767,43 +1768,39 @@ public class ScreenChangeTest {
             String n = q.substring(0, q.indexOf('-', q.indexOf('-') + 1));
             try {
                 assertTrue(n + ": phone UI", !a.tabletUi());
-                seedArt(LocalMusic.songs.get(0));
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
                 playFirstSong(a);
                 a.onMini(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
                 drawFrame(a);
-                assertEquals(n + ": no pane", 0, panel(a));
-                assertLandscapeFits(n, a, false);
-                shot(a, "fix_landscape_player_" + n);
-                // on a device the status bar and the gesture bar take some of the height (Robolectric reports none)
-                int st = Ui.statusInset, nav = Ui.navInset;
-                Ui.statusInset = Ui.dp(32); Ui.navInset = Ui.dp(24);
-                try {
-                    a.np.requestLayout(); idle(300);
-                    drawFrame(a);
-                    assertLandscapeFits(n + " with system bars", a, false);
-                } finally {
-                    Ui.statusInset = st; Ui.navInset = nav;
-                    a.np.requestLayout(); idle(300);
+                assertTrue(n + ": the tablet's split player", a.np.wide && (boolean) field(a.np, "landStage"));
+                int W = a.np.getWidth(), H = a.np.getHeight();
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                for (int p : new int[]{0, 1, 2}) {
+                    String w = n + (p == 0 ? " preview" : p == 1 ? " lyrics" : " queue");
+                    if (p > 0) { sp.invoke(a.np, p); idle(1500); }
+                    drawFrame(a); idle(300);
+                    assertEquals(w, p, panel(a));
+                    if (p == 0) { shot(a, "u1_phone_side_" + n); continue; }
+                    android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                    float half = (float) field(a.np, "stageHalf");
+                    assertTrue(w + ": cover from the left edge at the window's height " + art, art.left <= 0.5f && art.height() >= H * 0.6f && art.right <= half + 0.5f);
+                    for (String f : new String[]{"play", "seek", "infoCard"}) {
+                        android.graphics.RectF r = boxOf((View) field(a.np, f));
+                        assertTrue(w + ": " + f + " in the left column and the window " + r, r.left >= -0.5f && r.right <= half + 0.5f && r.top >= -0.5f && r.bottom <= H + 0.5f);
+                    }
+                    android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
+                    assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
+                    if (p == 1) assertLyricsNoticeFits(w, a);
+                    shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
-
-                ((View) field(a.np, "queueBtn")).performClick(); idle(900);
-                assertEquals(n + ": queue", 2, panel(a));
-                assertPanelShown(n + " queue", a);
-                assertTrue(n + ": queue rows", ((ViewGroup) field(a.np, "queueList")).getChildCount() > 0);
-                assertLandscapeFits(n + " queue", a, true);
-                shot(a, "fix_landscape_player_" + n + "_queue");
-
-                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
-                assertEquals(n + ": lyrics", 1, panel(a));
-                assertPanelShown(n + " lyrics", a);
-                assertLandscapeFits(n + " lyrics", a, true);
-                assertLyricsNoticeFits(n + " lyrics", a);
-                shot(a, "fix_landscape_player_" + n + "_lyrics");
-                tapCover(a);
-                assertEquals(n + ": the cover closes the pane", 0, panel(a));
-
                 a.np.close(); idle(800);
             } finally {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
                 c.pause().stop().destroy();
             }
         }
@@ -4122,7 +4119,8 @@ public class ScreenChangeTest {
             d.onMini(); idle(1000);
             drawFrame(d);
             assertTrue("on its side: not the full-bleed layout", !(boolean) field(d.np, "fullBleed"));
-            assertLandscapeFits("on its side", d, false);
+            // (user 2026-12-01: on its side the tablet's split player, see landscapePhonePlayerFitsTheWindow)
+            assertTrue("on its side: the split player", d.np.wide);
         } finally {
             l.pause().stop().destroy();
         }
