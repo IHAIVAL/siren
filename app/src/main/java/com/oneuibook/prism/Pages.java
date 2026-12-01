@@ -979,8 +979,11 @@ final class Pages {
             }
         }
 
-        /** Height of a recent tile: half a home cover. */
-        static int recentTileH() { return Ui.dp(Widgets.squareDp()) / 2; }
+        /**
+         * Height of a recent tile: 0.4 of a home cover (half of one, then "두께 약 0.8배로 하고 텍스트 영역 조금 더 확보",
+         * user 2026-12-01: the square picture narrows with it, leaving the name more room).
+         */
+        static int recentTileH() { return Math.round(Ui.dp(Widgets.squareDp()) * 0.4f); }
 
         private static View recentTile(Context c, Widgets.Item it, int h, View.OnClickListener click) {
             LinearLayout t = new LinearLayout(c);
@@ -998,8 +1001,8 @@ final class Pages {
             name.setSingleLine(false);
             name.setMaxLines(2);
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            nl.leftMargin = Ui.dp(10);
-            nl.rightMargin = Ui.dp(8);
+            nl.leftMargin = Ui.dp(8);
+            nl.rightMargin = Ui.dp(6);
             t.addView(name, nl);
             t.setOnClickListener(click);
             Ui.press(t, 0.96f);
