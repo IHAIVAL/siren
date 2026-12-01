@@ -4904,14 +4904,36 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final Paint stagePaintA = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient seamVeil;
+    private float seamVeilX = -1f, seamVeilW = -1f;
+    private int seamVeilC;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
             // (user 2026-12-01, "노래 가사 배경 버그": behind lyrics / the queue the cover blurred, as Cider does, darker
             // for the white lines, instead of a flat colour wash)
             drawImmersiveBack(c, alpha);
-            stagePaint.setColor(Ui.alpha(0xFF000000, stageScrim() * Ui.clamp(alpha, 0f, 1f)));
-            c.drawRect(rect, stagePaint);
+            float sa = stageScrim() * Ui.clamp(alpha, 0f, 1f);
+            if (wide) {
+                // (user 2026-12-01, "중간 블러 고칠거지?": the darkening for the lines comes in across the seam, from none
+                // where the cover's edge melts out to the full veil a little past it, so the cover blends into the
+                // blurred background instead of ending in a dark smear)
+                float x0 = rect.left + rect.width() * stageShare;
+                float ramp = (landStage ? art.width() * 0.10f : 0f) + Ui.dpf(64);
+                int col = Ui.alpha(0xFF000000, sa);
+                if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col) {
+                    seamVeilX = x0; seamVeilW = ramp; seamVeilC = col;
+                    seamVeil = new LinearGradient(x0, 0, x0 + ramp, 0, new int[]{col & 0x00FFFFFF, col},
+                            null, Shader.TileMode.CLAMP);
+                }
+                stagePaint.setShader(seamVeil);
+                stagePaint.setColor(0xFF000000);
+                c.drawRect(rect, stagePaint);
+                stagePaint.setShader(null);
+            } else {
+                stagePaint.setColor(Ui.alpha(0xFF000000, sa));
+                c.drawRect(rect, stagePaint);
+            }
             stageColorNow();   // (kept current: the colour the cover's edge gives, for what still reads it)
             return;
         }
