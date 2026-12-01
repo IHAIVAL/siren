@@ -208,7 +208,7 @@
 
 ### 2026-12-01 13:0x 피드백 (재생 바 카드·설정 이동·펼침 애니메이션)
 
-- 재생 바(full-bleed strip): 플래토 폭(좌우 12dp) 카드, 아래 10dp 띄움. ☰(대기열) 버튼 삭제 → "재생 중" 글자 탭이 대기열, 썸네일·바 자체는 곡 정보. + 버튼 삭제(… 메뉴에 이미 있음).
+- 재생 바(full-bleed strip): 플래토 폭(좌우 12dp) 카드, 아래 4dp 띄움. ☰(대기열) 버튼 삭제 → "재생 중" 글자 탭이 대기열, 썸네일·바 자체는 곡 정보. + 버튼 삭제(… 메뉴에 이미 있음).
 - 재생 바·시트: 플래토와 같은 어두운 유리(라이트 테마에서도). 곡 정보 글자가 보이게.
 - 전체화면 2단계: 아래 가운데 "곡 정보" 탭(누르면 곡 정보 시트). 빈 무대에서 위로 쓸어도 올라옴.
 - 스와이프 곡 넘김: 들어오는 곡의 흐린 배경이 창 높이에 맞춰 넓게 그려져 나가는 곡을 덮던 것 → 각자 자기 페이지에만.
@@ -220,6 +220,16 @@
 - 탐색 탭: 폭이 바뀌어 다시 만들 때 보던 피드를 그대로 즉시 다시 그림(새 랜덤 피드·스피너 없음).
 - 하단 탭에서 설정 제거(탭 3 스택은 유지), 우상단 프로필 메뉴 첫 항목 "설정". 사이드바에는 그대로.
 - 우상단 프로필 버튼: Spotify 프로필 사진이 있으면 원형으로 표시. 프로필은 앱 시작마다 한 번 다시 읽음.
+- 재생 바 카드의 아래 간격 10dp → 4dp(일반 폰에서 위쪽 반사 띠가 상태바 1.5배보다 작아지던 것). 태블릿 탭 알약 폭을 탭 3개 기준으로.
+- 3단계: 카드를 올린 만큼 진행 바·조작·볼륨도 같이 올라가게(볼륨이 카드 밖으로 나가던 것).
+
+### 2026-12-01 데모 분할 모션 이식 (사용자 "완벽해", 데모 3a69437)
+
+- 옆 패널 열기·닫기 400/350ms, FastOutSlowIn(폰·전체창은 그대로).
+- 재생 바 글자가 0~35% 동안 제자리에서 사라지고, 패널 글자·조작은 45%부터 제자리에서 나타남(24dp 아래에서 올라오며 0.92→1배).
+- 페이지는 패널과 함께 매 프레임 폭이 줄고 늘어남(`MainActivity.squeezePlayer`/`squeezeFrame`). 새 폭으로 한 번에 다시 만들고, 탐색 그리드 타일은 예전 칸에서 새 칸으로 미끄러짐(FLIP). 사이드바는 왼쪽으로 빠짐. 띠는 페이지 오른쪽 끝을 따라감.
+- 탐색 그리드: 열 수는 짝수만, 최대 4열(넓을 때 4, 패널 옆 2). 3열 단계 없음.
+- 테스트(Robolectric)에서는 예전처럼 바로 폭을 바꿈.
 
 ### U1 바뀐 테스트
 
@@ -257,6 +267,13 @@
 | `nothingQueuedLinesUpWithTheQueue`, 하단 바 버튼 목록 2곳 | `lyricsBtn` → `queueBtn` | 4.6 |
 | 새 테스트 `sheetShowsSongInfoAndTheQueueButtonSwitches` | 추가(카드 표시·숨김, 기기 음악 구성, 429 때 요청 없음, 전환 버튼) | 4.6, 5 |
 | `threeStagePlayerOnTabletWindows` 외 `modeFull`·`modeInfo` 클릭 9곳 | 가사·대기열 버튼(`showPane`, `centred`)으로 | 6.4 |
+| 하단 바 버튼 묶음(`assertStrip` 류, `bottomStripShowsWhereItPlaysFrom`, `otherStylesAndLayoutsKeepTheirPlayer`, `sidePanelUsesTheNewLayout`, `queueSheetFollowsTheFinger`, `lyricsPageGoesFullScreen`, `PrismUiTest.deviceMusicAndPlayerStyles`) | `queueBtn`·`addBtn` 표시 단언 → 숨김(GONE) 단언, 대기열은 `fromName` 탭, 추가는 … 메뉴 | 사용자 2026-12-01 ☰ 삭제·+ 를 … 로 |
+| `sheetShowsSongInfoAndTheQueueButtonSwitches` | 곡 정보는 썸네일(`fromArt`), 대기열은 글자(`fromName`, 대기열이 떠 있으면 내림) | 같음 |
+| `swipeCoverChangesTheSong` 대기열 옆 끌기 | 끄는 줄을 글자 줄 → 손잡이 줄(글자가 이제 대기열 토글) | 같음 |
+| `threeStagePlayerOnTabletWindows` 2단 제목 | 오른쪽 칸 가운데 → 칸 왼쪽 끝(칸 자체는 오른쪽 절반 가운데) | 사용자 2026-12-01 3:7 균형 |
+| `tabletTwoColumnsOnItsSideAndNoSplitUpright` 순서 | ♡는 조작 아래 → 제목 줄 오른쪽 | 같음 |
+| `infoStageCoverStaysWholeWithoutReflection` 무대 색 비교 | 커버 아래 24·48dp → 커버와 카드 사이 1/3·2/3 지점(최대 24·48dp) | 사용자 2026-12-01 카드 올림 |
+| `sidebarToggleKeepsEveryPagesAnchor` | 열 수가 같으면 그 줄이 그대로 맨 앞, 다르면 예전 단언 | 사용자 2026-12-01 데모(짝수 열) |
 | `threeStagePlayerOnTabletWindows` 배치 단추 단언 | 왼쪽 위 3개 → 오른쪽 위 `modeSide` 하나. 패널 최소 360 → 320dp | 6.4, 6.3 |
 | 3단계 표지 탭(조작부 보이기·숨기기) 단언 2곳 | 표지 탭 = 전체 화면으로 | 6.5 |
 | `infoStageCompactCardShowsControlsWhenTapped` → `infoStageCardAlwaysHoldsTheControls` | 접힌 카드·타이머 대신 항상 펼친 카드 | 6.5 |
