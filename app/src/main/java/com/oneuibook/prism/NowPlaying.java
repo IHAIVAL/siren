@@ -2230,7 +2230,9 @@ final class NowPlaying extends FrameLayout {
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
         // with the page dots gone it sits right above the title)
-        float lineBottom = titleBigY - Ui.dpf(10);
+        // (with the glass card option the card starts 16dp above the title: the line ends 8dp above the card, user
+        // 2026-12-01 "노래가사 미리보기 겹침")
+        float lineBottom = titleBigY - Ui.dpf(cardPref ? 16 + 8 : 10);
         nowLineRect.set(Ui.dpf(24), lineBottom - Ui.sp(22) * 1.3f * 3f, W - Ui.dpf(24), lineBottom);
         nowLineTapTop = lineBottom - Ui.dpf(48);
         coverFit(W, top, dotsY0 - Ui.dpf(c ? 40 : 64));
