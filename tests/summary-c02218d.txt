@@ -31,8 +31,8 @@ java.lang.AssertionError: mirror: no visible steps (largest neighbour step 19/25
 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
 
 ### com.oneuibook.prism.ScreenChangeTest.mirrorsAreBuiltOffTheUiThread
-java.lang.AssertionError: the first cover's mirror is there expected same:<android.graphics.Bitmap@7e8b2ba> was not:<null>
-java.lang.AssertionError: the first cover's mirror is there expected same:<android.graphics.Bitmap@7e8b2ba> was not:<null>
+java.lang.AssertionError: the first cover's mirror is there expected same:<android.graphics.Bitmap@49f0942f> was not:<null>
+java.lang.AssertionError: the first cover's mirror is there expected same:<android.graphics.Bitmap@49f0942f> was not:<null>
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.failNotSame(Assert.java:829)
 	at org.junit.Assert.assertSame(Assert.java:772)
