@@ -2728,8 +2728,10 @@ final class NowPlaying extends FrameLayout {
             // {@link #autoTopBand}, the band above it mirrored)
             float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), topShare(false),
                     Ui.dpf(SPLIT_TOP_MIN_DP), Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
-            float h = Math.max(Ui.dpf(96), Math.min(half, roomAll - band));
-            float w = h >= half * 0.88f - 0.01f ? half : h;
+            // (the fixed rule: on a wide split the cover fills the column's width and never shrinks for the card or the
+            // mirror; where the room runs short the card lies over its foot, folding while the lyrics are open)
+            float h = half;
+            float w = half;
             float x = (half - w) / 2f;
             art3.set(x, s + band, x + w, s + band + h);
             if (landStage) {
@@ -5175,6 +5177,14 @@ final class NowPlaying extends FrameLayout {
                     c.clipRect(art.right, (float) Math.floor(art.bottom), art.right + landFw, layerR.bottom);
                     c.scale(-1f, 1f, art.right, 0f);
                     drawStageBelow(c, sk);
+                    c.restoreToCount(sv);
+                }
+                // (and the band mirrored above the cover the same way: else a dark notch beside it, over the right column)
+                if (art.top > layerR.top + 1f) {
+                    int sv = c.save();
+                    c.clipRect(art.right, layerR.top, art.right + landFw, (float) Math.ceil(art.top));
+                    c.scale(-1f, 1f, art.right, 0f);
+                    drawStageTop(c, sk);
                     c.restoreToCount(sv);
                 }
                 edgeR = art.right + landFw;
