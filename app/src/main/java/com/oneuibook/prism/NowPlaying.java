@@ -2515,7 +2515,9 @@ final class NowPlaying extends FrameLayout {
         colX = artBig.right + Ui.dpf(32);
         colW = W - Ui.dpf(28) - colX;
         bottomY = bottom - Ui.dpf(28);                   // lyrics · volume · queue
-        titleBigY = top + Ui.dpf(48);                    // under the output chip row
+        // (user 2026-12-01, "커버화면 가로모드 통일성": a glass card holds the song and every control, as in the
+        // full-window player; like / more sit on the title's row, so the title starts nearer the top)
+        titleBigY = top + Ui.dpf(LAND_CARD_PAD_DP + 16);
         seekY = titleBigY + Ui.dpf(90);                  // (the wave rises above its line)
         timesY = seekY + Ui.dpf(12);
         ctrlY = timesY + Ui.dpf(16 + 8 + 29);
@@ -2524,6 +2526,9 @@ final class NowPlaying extends FrameLayout {
         titleSmallY = titleBigY;
         panelRect.set(0, top + Ui.dpf(8), artBig.right + Ui.dpf(12), bottom - Ui.dpf(8));
     }
+
+    /** Phone on its side: the glass card's top margin and its padding above the title. */
+    static final float LAND_CARD_PAD_DP = 16f;
 
     /** Lays out the controls; positions depend on {@link #mode} so the lyrics/queue morph is animated. */
     private final class Content extends FrameLayout {
@@ -2540,7 +2545,8 @@ final class NowPlaying extends FrameLayout {
             }
             int side = Ui.dp(28);
             int colWi = wide || land ? (int) colW : W - side * 2;
-            int titleW = colWi;
+            // (phone on its side: like / more at the right of the title's row)
+            int titleW = land ? colWi - Ui.dp(84) : colWi;
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
@@ -2722,7 +2728,7 @@ final class NowPlaying extends FrameLayout {
             modeSide.setVisibility(wide && !side && tabletWindow() ? VISIBLE : GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
-            if (!wide && !(cardPref && fb && !land)) infoCard.setVisibility(GONE);
+            if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
             if (land) { layoutLand(); applyMode(); return; }
@@ -2817,8 +2823,9 @@ final class NowPlaying extends FrameLayout {
             int cy = (int) ctrlY;
             // like / more, centred title, wave, shuffle · transport · repeat, lyrics · output · volume · queue
             // (U1 3.3: the output chip moved down to the bottom row)
-            int devY = (int) titleBigY - Ui.dp(24);
-            int rightX = cr;
+            // (user 2026-12-01: like / more on the title's row at the card's right, as on the full-window card)
+            int devY = (int) titleBigY + Ui.dp(26);
+            int rightX = cr + Ui.dp(4);
             place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
             rightX -= more.getMeasuredWidth() + Ui.dp(2);
             place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
@@ -2845,6 +2852,15 @@ final class NowPlaying extends FrameLayout {
             int volL = chipX + chip.getMeasuredWidth() + Ui.dp(8);
             place(vol, volL, (int) bottomY - vol.getMeasuredHeight() / 2);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
+            // the glass card behind them all (user 2026-12-01, "커버화면 가로모드. 이것도 통일성있게"): from above the
+            // title down past the bottom row, 16dp outside the column's edges and never past the window's side
+            int pad = Ui.dp(16);
+            int ct = (int) titleBigY - pad;
+            int cb = Math.min(content.getHeight() - Ui.navInset - Ui.dp(6), (int) bottomY + btnS / 2 + Ui.dp(12));
+            int cL = cl - pad, cR = Math.min(content.getWidth() - Ui.dp(10), cr + pad);
+            exact(infoCard, cR - cL, Math.max(Ui.dp(40), cb - ct));
+            place(infoCard, cL, ct);
+            if (infoCard.getVisibility() == GONE) infoCard.setVisibility(mode < 0.7f ? VISIBLE : INVISIBLE);
         }
 
         /**
@@ -3428,7 +3444,7 @@ final class NowPlaying extends FrameLayout {
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
         if (!GlassMenu.isSourceHidden(outBtn)) outBtn.setAlpha(rowA);
-        int curGrav = (!fullBleed && k < 0.35f && !(wide && twoCol)) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
+        int curGrav = (!fullBleed && !land && k < 0.35f && !(wide && twoCol)) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (title.getGravity() != curGrav) {
             title.setGravity(curGrav);
             artist.setGravity(curGrav);
@@ -3513,6 +3529,13 @@ final class NowPlaying extends FrameLayout {
         // (after applyChrome: the sheet fades some of the same controls)
         if (fullBleed) applySheetLook(sk);
         else clearSheetLook();
+        if (land) {
+            // (the cover shrinks onto the card's title row while lyrics / the queue are open: the card, drawn over it,
+            // steps aside the way the phone's card does)
+            float ca = 1f - Ui.clamp(k * 1.4f, 0f, 1f);
+            infoCard.setAlpha(ca);
+            infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
+        }
         if (fullBleed && cardPref && !land) {
             // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
             float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
