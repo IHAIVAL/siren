@@ -142,6 +142,44 @@ object LyricsGenius {
         return null
     }
 
+    // ---- lyrics the user links by hand ([LyricsPick]) ------------------------------------------------------------
+
+    /** Song hits for the user's own search words (translation pages left out). Worker thread. */
+    @JvmStatic
+    fun songHits(q: String): List<Hit> = search(q, StringBuilder()).filter { !it.translation && !it.instrumental }
+
+    private val SONG_ID = Regex("genius://songs/(\\d+)|\"song_id\"\\s*:\\s*(\\d+)")
+
+    /**
+     * The lyrics on one Genius page the user chose: its lines, with the Korean translation page's lines when [wantKo].
+     * A page of Korean lines only (a translation page) is paired line by line with [base] when the counts agree.
+     * Null when the page has no lyrics. Worker thread.
+     */
+    @JvmStatic
+    fun pageMatch(url: String, wantKo: Boolean, base: Lyrics.Result?): Lyrics.NamuMatch? {
+        val html = LyricsNet.get(url, 7000) ?: return null
+        val all = pageLines(html)
+        val lines = all.filter { !isSection(it) }
+        if (lines.size < 4) return null
+        val hangul = lines.count { Lyrics.hasHangul(it) }
+        if (hangul * 2 > lines.size) {
+            val b = base?.lines?.map { it.text ?: "" }?.filter { it.isNotBlank() }
+            if (b != null && b.size == lines.size && b.none { Lyrics.hasHangul(it) }) {
+                val pairs = ArrayList<Array<String>>()
+                for (i in b.indices) pairs.add(arrayOf(b[i], lines[i]))
+                return Lyrics.NamuMatch(pairs, b)
+            }
+            return Lyrics.NamuMatch(ArrayList(), lines)
+        }
+        var pairs: List<Array<String>> = emptyList()
+        if (wantKo) {
+            val id = SONG_ID.find(html)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toLongOrNull()
+            val ko = id?.let { koreanTranslationUrl(it) }
+            if (ko != null) pairs = pair(all, pageLines(LyricsNet.get(ko, 7000)))
+        }
+        return Lyrics.NamuMatch(ArrayList(pairs), lines)
+    }
+
     private fun note(t: Player.Track, what: String, log: StringBuilder? = null) {
         val id = t.id ?: return
         DIAG[id] = what + if (log != null && log.isNotEmpty()) "\n" + log.toString().trim() else ""

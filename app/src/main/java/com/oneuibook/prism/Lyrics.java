@@ -359,7 +359,7 @@ public final class Lyrics {
         String namuArtist = primaryArtist(t.artist);
         String namuTitle = t.name == null ? "" : t.name.trim();
         String namuClean = cleanTitle(namuTitle);
-        LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, t.id) : null;
+        LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, LyricsPin.keyOf(t)) : null;
         if (pin != null) {
             // L1-B6: lyrics the user picked (or "no lyrics for this song") win over every provider
             if (pin.getNone()) return null;
@@ -1220,6 +1220,45 @@ public final class Lyrics {
         }
         NAMU_LOG.set(all);
         return m;
+    }
+
+    /**
+     * One Namuwiki article by its exact name, for lyrics the user links by hand ({@link LyricsPick}): no check that it is
+     * this song's article, since the user chose it. Null for no answer, a bot check or an article without lyrics.
+     */
+    static NamuMatch namuDocument(String doc, StringBuilder log) {
+        if (doc == null || doc.trim().isEmpty()) return null;
+        try {
+            String html = getText("https://namu.wiki/w/" + Spotify.enc(doc.trim()).replace("+", "%20"), 7000);
+            if (html == null || html.isEmpty()) { if (log != null) log.append(doc).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); return null; }
+            if (isNamuChallengePage(html)) { if (log != null) log.append(doc).append(": bot check\n"); return null; }
+            String songTitle = cleanTitle(doc.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim());
+            NamuMatch m = new NamuMatch(parseNamuwikiHtml(html, songTitle), parseNamuwikiPlainLines(html, songTitle));
+            if (log != null) log.append(doc).append(": ").append(m.pairs.size()).append(" translated lines, ").append(m.plain.size()).append(" plain lines\n");
+            return m.hasLyrics() ? m : null;
+        } catch (Exception e) {
+            if (log != null) log.append(doc).append(": no answer (").append(e.getMessage()).append(")\n");
+            return null;
+        }
+    }
+
+    /** A separate copy of [r] (through the disk format). Null when it can't be copied. */
+    static Result copyOf(Result r) {
+        if (r == null) return null;
+        try {
+            Result c = fromJson(toJson("copy", r));
+            if (c != null) { c.pinned = r.pinned; c.loose = r.loose; }
+            return c;
+        } catch (Exception e) { return null; }
+    }
+
+    /** The lyrics this song has now (memory, then disk), as a copy; null for none. */
+    static Result current(String trackId) {
+        if (trackId == null) return null;
+        Result r;
+        synchronized (CACHE) { r = CACHE.get(trackId); }
+        if (r == null) r = readDisk(trackId);
+        return copyOf(r);
     }
 
     private static void takeNamuLog(StringBuilder into) {
