@@ -850,10 +850,24 @@ public class ScreenChangeTest {
             View info = (View) field(a.np, "wideInfo");
             assertEquals("shown", View.VISIBLE, info.getVisibility());
             assertEquals("at its place", 0f, info.getTranslationY(), 1f);
+            // (user 2026-12-01, "아직도 안 열린다": it was never laid out, 0 x 0 on the device)
+            assertTrue("laid out: " + info.getWidth() + "x" + info.getHeight(), info.getWidth() > W / 3 && info.getHeight() > H / 2);
+            assertEquals("down to the bottom edge", H, info.getBottom());
+            assertEquals("centred", W / 2f, (info.getLeft() + info.getRight()) / 2f, 2f);
             shot(a, "u1_two_col_song_info");
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
             assertTrue("the player stays", a.np.isOpen());
+            // the "Song info" tab at the bottom: laid out where it can be seen and tapped, and a tap raises the sheet
+            idle(300);
+            View tab = (View) field(a.np, "wideHandle");
+            assertEquals("tab shown", View.VISIBLE, tab.getVisibility());
+            assertTrue("tab laid out: " + tab.getWidth() + "x" + tab.getHeight(), tab.getWidth() > 0 && tab.getHeight() > 0);
+            assertTrue("tab at the bottom", tab.getBottom() <= H && tab.getTop() > H * 0.8f);
+            tap(a.np, (tab.getLeft() + tab.getRight()) / 2f, (tab.getTop() + tab.getBottom()) / 2f);
+            idle(800);
+            assertTrue("a tap on the tab raises it", a.np.wideInfoUp());
+            a.onBackPressed(); idle(800);
         } finally { c.pause().stop().destroy(); }
     }
 
@@ -7278,6 +7292,51 @@ public class ScreenChangeTest {
             assertEquals("a seek builds nothing", builds, a.np.immBuilds);
             shot(a, "mirror_directive_phone");
         } finally {
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * Jank thread 2026-12-01 (frame report: 130-320 ms draws on the Fold): the full-bleed player's mirrors for a new cover
+     * are built on the blur thread, not in a draw; the song change waits for them, then cover and mirror cross-fade
+     * together, the new cover's colour under it.
+     */
+    @Test public void immersiveMirrorsAreBuiltOffTheUiThread() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        boolean inline = NowPlaying.inlineBuilds;
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, 0xFFE0208F));
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            npFrame(a).recycle();
+            NowPlaying.inlineBuilds = false;
+            Player.track = LocalMusic.songs.get(1);
+            android.graphics.Bitmap next = solid(480, 480, 0xFF1D4ED8);
+            java.lang.reflect.Method setArt = NowPlaying.class.getDeclaredMethod("setArt", android.graphics.Bitmap.class);
+            setArt.setAccessible(true);
+            int builds = a.np.immBuilds;
+            setArt.invoke(a.np, next);
+            assertTrue("the change waits for the new mirrors", (boolean) field(a.np, "swapHeld"));
+            for (int i = 0; i < 5; i++) npFrame(a).recycle();
+            assertEquals("drawing built no mirror", builds, a.np.immBuilds);
+            for (int i = 0; i < 300 && (boolean) field(a.np, "swapHeld"); i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
+            assertTrue("built", a.np.immBuilds > builds);
+            assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
+            idle(1000);
+            assertEquals("the cross-fade ends", 1f, (float) field(a.np, "swap"), 0.001f);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int under = f.getPixel((int) art.centerX(), (int) Math.ceil(art.bottom) + Ui.dp(3));
+            f.recycle();
+            assertTrue("the new cover's blue mirrored under it (" + Integer.toHexString(under) + ")", blueish(under));
+        } finally {
+            NowPlaying.inlineBuilds = inline;
             MainActivity.prefs(a).edit().remove("reflection").commit();
             seedArt(LocalMusic.songs.get(0));
             c.pause().stop().destroy();

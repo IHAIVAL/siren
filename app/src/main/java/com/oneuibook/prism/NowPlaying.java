@@ -726,7 +726,8 @@ final class NowPlaying extends FrameLayout {
         Bitmap b = artBmp;
         if (b == null) return true;
         boolean ready = true;
-        // (the full-bleed player's background and reflection are made from the cover as it is drawn: ready at once)
+        // (the full-bleed player's reflection: built off the UI thread for the slots, waited for like the others)
+        ready &= immMirrorsReady(b);
         if (wide && sideK > 0.01f && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
@@ -1297,9 +1298,20 @@ final class NowPlaying extends FrameLayout {
 
     /** One cover's background and reflection (keyed on the cover bitmap itself: the same song by construction). */
     private static final class Imm {
-        Bitmap bg, refl, sharp, top, topSharp;
-        int bgKey, reflKey, topKey;
+        Bitmap bg;
+        int bgKey;
+        /**
+         * Mirror strips {long, sharp start} by slots and direction ({@link #immStrips}): a few sizes at once (side panel,
+         * whole window, the card's short mirror), so moving between them builds nothing again.
+         */
+        final java.util.LinkedHashMap<Integer, Bitmap[]> strips = new java.util.LinkedHashMap<Integer, Bitmap[]>(4, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(java.util.Map.Entry<Integer, Bitmap[]> e) { return size() > 4; }
+        };
+        /** The strips last put in place, down and up: drawn stretched while the ones for new slots are being built. */
+        Bitmap[] lastDown, lastUp;
     }
+    /** Strip builds on their way (cover and key). */
+    private final java.util.HashSet<Long> immPending = new java.util.HashSet<>();
     /** At most the cover on screen and the one fading out (and one spare): oldest dropped first. */
     private final java.util.LinkedHashMap<Bitmap, Imm> imm = new java.util.LinkedHashMap<Bitmap, Imm>(4, 0.75f, true) {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Imm> e) { return size() > 3; }
@@ -1338,40 +1350,156 @@ final class NowPlaying extends FrameLayout {
      * The reflection as Cider draws it (user 2026-12-01, recordings): the cover mirrored straight down from its bottom
      * edge all the way to the bottom of the player ({@link #immReflH} of that way), at first as sharp as the cover, then
      * blurring more and more ({@link #immBgBlur}dp at the end) and darkening towards black, so title and controls sit on
-     * it. Two bitmaps, both made at once from the cover bitmap itself: the whole length small and progressively blurred
-     * and darkened ({@code refl}), and its first stretch at about a pixel per dp, sharp, fading out ({@code sharp}).
+     * it. User 2026-12-01 ("미러 상단 왜 빼냐고"): with {@code up}, the cover's top mirrored upward over the band and the
+     * status bar, made the same way (shorter: it blurs to {@link #IMM_TOP_BLUR_SHARE} of the full blur and darkens a
+     * little, for the status bar's icons). Two bitmaps ({@link #mirrorStrips}): the whole length small and progressively
+     * blurred and darkened, and its first stretch at about a pixel per dp, sharp, fading out.
+     * <p>
+     * Jank thread 2026-12-01 (frame report: 130-320 ms draws on the Fold while the side panel opened or the player
+     * changed size): they are built on the blur thread, not in a draw. Until the ones for new slots are there, the last
+     * ones of this cover are drawn stretched to the new slots; a new song's cross-fade waits for its own
+     * ({@link #mirrorsReady}), so cover, reflection and background still change together.
      */
-    private Bitmap immRefl(Bitmap cover, float aw, float ah, float mh) {
+    private Bitmap[] immStrips(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         Imm m = immOf(cover);
-        int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur)});
-        if (m.refl != null && m.reflKey == key) return m.refl;
-        Bitmap[] b = mirrorStrips(cover, aw, ah, mh, false, 1f, IMM_DARK_END);
-        m.refl = b[0];
-        m.sharp = b[1];
-        m.reflKey = key;
-        immBuilds++;
-        // (the playing cover's reflection, under the names the player has always used for it)
-        if (cover == artBmp) { reflBmp = b[0]; reflBuilds++; }
-        return b[0];
+        int key = immKey(aw, ah, mh, up);
+        Bitmap[] s = m.strips.get(key);
+        if (s != null) return s;
+        final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : 1f, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
+        if (inlineBuilds) {
+            lastBuildThread = Thread.currentThread().getName();
+            s = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
+            putStrips(cover, key, up, s);
+            return s;
+        }
+        long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
+        if (immPending.add(pk)) {
+            BLUR.execute(() -> {
+                Bitmap[] r;
+                try {
+                    // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
+                    String name = coverHash(cover) + "_" + Integer.toHexString(key);
+                    r = MirrorDisk.load(name);
+                    if (r == null) {
+                        r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
+                        MirrorDisk.save(name, r);
+                    }
+                } catch (Throwable t) { r = null; }
+                String th = Thread.currentThread().getName();
+                Bitmap[] res = r;
+                post(() -> {
+                    immPending.remove(pk);
+                    if (res == null || !imm.containsKey(cover)) return;
+                    lastBuildThread = th;
+                    putStrips(cover, key, up, res);
+                    invalidate();
+                    swapWhenReady();
+                });
+            });
+        }
+        return up ? m.lastUp : m.lastDown;
     }
 
     /**
-     * User 2026-12-01 ("미러 상단 왜 빼냐고"): the cover's top mirrored upward over the band and the status bar, made the
-     * same way as the one under it (shorter: it blurs to {@link #IMM_TOP_BLUR_SHARE} of the full blur and darkens a
-     * little, for the status bar's icons).
+     * A name for the picture in {@code cover} (its size and a 16 x 16 grid of its pixels): the same cover, whichever
+     * song or bitmap it comes in, names the same mirrors on disk.
      */
-    private Imm immTop(Bitmap cover, float aw, float ah, float th) {
-        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || th < 2f) return null;
+    static String coverHash(Bitmap cover) {
+        int w = cover.getWidth(), h = cover.getHeight();
+        long x = 1125899906842597L ^ ((long) w << 20) ^ h;
+        for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) {
+            x = 31 * x + cover.getPixel(Math.min(w - 1, (2 * i + 1) * w / 32), Math.min(h - 1, (2 * j + 1) * h / 32));
+        }
+        return Long.toHexString(x);
+    }
+
+    /**
+     * The full-bleed player's mirror strips kept on disk (cache folder, {@link #DIR}): read back on the blur thread instead
+     * of built again. Bump {@link #DIR}'s version when {@link #mirrorStrips} draws them differently.
+     */
+    static final class MirrorDisk {
+        static final String DIR = "mirrors_v1";
+        static final int MAX_FILES = 240;
+        private static int writes;
+
+        static java.io.File dir() {
+            android.content.Context c = Img.appContext;
+            if (c == null) return null;
+            java.io.File d = new java.io.File(c.getCacheDir(), DIR);
+            return d.isDirectory() || d.mkdirs() ? d : null;
+        }
+
+        static Bitmap[] load(String name) {
+            java.io.File d = dir();
+            if (d == null) return null;
+            java.io.File a = new java.io.File(d, name + "_l.png"), b = new java.io.File(d, name + "_s.png");
+            if (!a.isFile() || !b.isFile()) return null;
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap l = android.graphics.BitmapFactory.decodeFile(a.getPath(), o), s = android.graphics.BitmapFactory.decodeFile(b.getPath(), o);
+            if (l == null || s == null) return null;
+            long now = System.currentTimeMillis();
+            a.setLastModified(now);
+            b.setLastModified(now);
+            return new Bitmap[]{l, s};
+        }
+
+        static void save(String name, Bitmap[] strips) {
+            java.io.File d = dir();
+            if (d == null || strips == null || strips.length < 2) return;
+            if (!write(new java.io.File(d, name + "_l.png"), strips[0]) || !write(new java.io.File(d, name + "_s.png"), strips[1])) return;
+            if (++writes % 20 == 1) trim(d);
+        }
+
+        private static boolean write(java.io.File f, Bitmap b) {
+            java.io.File tmp = new java.io.File(f.getPath() + ".tmp");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                if (!b.compress(Bitmap.CompressFormat.PNG, 100, out)) return false;
+            } catch (java.io.IOException e) {
+                tmp.delete();
+                return false;
+            }
+            return tmp.renameTo(f);
+        }
+
+        /** The oldest used first out, past {@link #MAX_FILES}. */
+        static void trim(java.io.File d) {
+            java.io.File[] fs = d.listFiles();
+            if (fs == null || fs.length <= MAX_FILES) return;
+            java.util.Arrays.sort(fs, (x, y) -> Long.compare(x.lastModified(), y.lastModified()));
+            for (int i = 0; i < fs.length - MAX_FILES; i++) fs[i].delete();
+        }
+    }
+
+    private int immKey(float aw, float ah, float mh, boolean up) {
+        return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0});
+    }
+
+    private void putStrips(Bitmap cover, int key, boolean up, Bitmap[] s) {
         Imm m = immOf(cover);
-        int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(th), Math.round(immBgBlur)});
-        if (m.top != null && m.topKey == key) return m;
-        Bitmap[] b = mirrorStrips(cover, aw, ah, th, true, IMM_TOP_BLUR_SHARE, IMM_TOP_DARK_END);
-        m.top = b[0];
-        m.topSharp = b[1];
-        m.topKey = key;
+        m.strips.put(key, s);
+        if (up) m.lastUp = s; else m.lastDown = s;
         immBuilds++;
-        return m;
+        // (the playing cover's reflection, under the names the player has always used for it)
+        if (!up && cover == artBmp) { reflBmp = s[0]; reflBuilds++; }
+    }
+
+    /** True when {@code cover}'s strips for these slots are there (asked for when not). */
+    private boolean immHas(Bitmap cover, float aw, float ah, float mh, boolean up) {
+        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return true;
+        immStrips(cover, aw, ah, mh, up);
+        return immOf(cover).strips.containsKey(immKey(aw, ah, mh, up));
+    }
+
+    /** The full-bleed player's mirrors for {@code cover} in the layout's slots are ready (asked for when not). */
+    private boolean immMirrorsReady(Bitmap cover) {
+        if (!IMMERSIVE || getVisibility() != VISIBLE || mode >= 0.99f || reflTarget <= 0.5f || immReflA <= 0.004f) return true;
+        if (artBig.width() <= 1f || artBig.height() <= 1f) return true;
+        float aw = artBig.width(), ah = artBig.height();
+        boolean ready = immHas(cover, aw, ah, Math.max(0f, (getHeight() - artBig.bottom) * immReflH), false);
+        if (reflTop() > 0f) ready &= immHas(cover, aw, ah, artBig.top, true);
+        return ready;
     }
 
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
@@ -1387,7 +1515,9 @@ final class NowPlaying extends FrameLayout {
      * to {@code darkEnd}; and its first {@link #SHARP_SHARE} at about a pixel per dp, sharp, fading out along the same
      * curve.
      */
-    private Bitmap[] mirrorStrips(Bitmap cover, float aw, float ah, float mh, boolean fromTop, float blurShare, float darkEnd) {
+    private static Bitmap[] mirrorStrips(Bitmap cover, float aw, float ah, float mh, boolean fromTop, float blurShare, float darkEnd,
+            float immBgBlur) {
+        Matrix immM = new Matrix();   // (on the blur thread: not the one the draws use)
         int bw = cover.getWidth(), bh = cover.getHeight();
         float s = Math.max(aw / bw, ah / bh);
         float cw = aw / s, ch = ah / s, cl = (bw - cw) / 2f, ct = (bh - ch) / 2f, cb = (bh + ch) / 2f;
@@ -1554,7 +1684,7 @@ final class NowPlaying extends FrameLayout {
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float th = slots ? artBig.top : art.top - rect.top;
-        Imm m = immTop(cover, aw, ah, th);
+        Bitmap[] m = immStrips(cover, aw, ah, th, true);
         if (m == null) return;
         float slotK = ah > 0 ? art.height() / ah : 1f;
         float h = th * slotK;
@@ -1563,8 +1693,8 @@ final class NowPlaying extends FrameLayout {
         int fl = featherLayer(c, art.left, b - h, art.right, b);
         int sv = c.save();
         c.scale(1f, -1f, 0f, b);
-        drawStretched(c, m.top, art.left, b, art.right, b + h, a);
-        drawStretched(c, m.topSharp, art.left, b, art.right, b + h * SHARP_SHARE, a);
+        drawStretched(c, m[0], art.left, b, art.right, b + h, a);
+        drawStretched(c, m[1], art.left, b, art.right, b + h * SHARP_SHARE, a);
         c.restoreToCount(sv);
         featherEnd(c, fl, art.left, b - h, art.right, b);
     }
@@ -1598,11 +1728,11 @@ final class NowPlaying extends FrameLayout {
         if (a <= 0.004f) return;
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
-        Bitmap r = immRefl(cover, aw, ah, ah * share);
-        if (r == null) return;
+        Bitmap[] st = immStrips(cover, aw, ah, ah * share, false);
+        if (st == null) return;
         float t = (float) Math.floor(art.bottom), h = art.height() * share;
-        drawStretched(c, r, art.left, t, art.right, t + h, a);
-        Bitmap sharp = immOf(cover).sharp;
+        drawStretched(c, st[0], art.left, t, art.right, t + h, a);
+        Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
     }
 
@@ -1612,15 +1742,15 @@ final class NowPlaying extends FrameLayout {
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float mh = Math.max(0f, (getHeight() - (slots ? artBig.bottom : art.bottom)) * immReflH);
-        Bitmap r = immRefl(cover, aw, ah, mh);
-        if (r == null) return;
+        Bitmap[] st = immStrips(cover, aw, ah, mh, false);
+        if (st == null) return;
         float slotK = ah > 0 ? art.height() / ah : 1f;
         float h = mh * slotK;
         // (from the cover's last, half-covered row: no line of background between them)
         float t = (float) Math.floor(art.bottom);
         int fl = featherLayer(c, art.left, t, art.right, t + h);
-        drawStretched(c, r, art.left, t, art.right, t + h, a);
-        Bitmap sharp = immOf(cover).sharp;
+        drawStretched(c, st[0], art.left, t, art.right, t + h, a);
+        Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
         featherEnd(c, fl, art.left, t, art.right, t + h);
     }
@@ -1911,11 +2041,26 @@ final class NowPlaying extends FrameLayout {
         long t0 = FrameStats.begin("np.measure");
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
         FrameStats.end("np.measure", t0);
+        // (user 2026-12-01, "전체화면에서 곡 정보 아직도 안 열린다": the full window's song info sheet and its tab are
+        // children of the player too; measured and laid out nowhere, they stayed 0 x 0 on the device and nothing showed)
+        for (View v : new View[]{wideInfo, wideHandle}) {
+            if (v == null || v.getVisibility() == GONE) continue;
+            LayoutParams lp = (LayoutParams) v.getLayoutParams();
+            v.measure(lp.width >= 0 ? MeasureSpec.makeMeasureSpec(lp.width, MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(W, MeasureSpec.AT_MOST),
+                    lp.height >= 0 ? MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) : MeasureSpec.makeMeasureSpec(H, MeasureSpec.AT_MOST));
+        }
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int W = r - l, H = b - t;
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
+        // (bottom centre, as their gravity says)
+        for (View v : new View[]{wideInfo, wideHandle}) {
+            if (v == null || v.getVisibility() == GONE) continue;
+            LayoutParams lp = (LayoutParams) v.getLayoutParams();
+            int w = v.getMeasuredWidth(), h = v.getMeasuredHeight(), x = (W - w) / 2, y = H - lp.bottomMargin - h;
+            v.layout(x, y, x + w, y + h);
+        }
         // (a song change waiting for its mirrors: now for the slots just laid out)
         if (swapHeld) swapWhenReady();
     }
@@ -2502,7 +2647,9 @@ final class NowPlaying extends FrameLayout {
         colX = artBig.right + Ui.dpf(32);
         colW = W - Ui.dpf(28) - colX;
         bottomY = bottom - Ui.dpf(28);                   // lyrics · volume · queue
-        titleBigY = top + Ui.dpf(48);                    // under the output chip row
+        // (user 2026-12-01, "커버화면 가로모드 통일성": a glass card holds the song and every control, as in the
+        // full-window player; like / more sit on the title's row, so the title starts nearer the top)
+        titleBigY = top + Ui.dpf(LAND_CARD_PAD_DP + 16);
         seekY = titleBigY + Ui.dpf(90);                  // (the wave rises above its line)
         timesY = seekY + Ui.dpf(12);
         ctrlY = timesY + Ui.dpf(16 + 8 + 29);
@@ -2511,6 +2658,9 @@ final class NowPlaying extends FrameLayout {
         titleSmallY = titleBigY;
         panelRect.set(0, top + Ui.dpf(8), artBig.right + Ui.dpf(12), bottom - Ui.dpf(8));
     }
+
+    /** Phone on its side: the glass card's top margin and its padding above the title. */
+    static final float LAND_CARD_PAD_DP = 16f;
 
     /** Lays out the controls; positions depend on {@link #mode} so the lyrics/queue morph is animated. */
     private final class Content extends FrameLayout {
@@ -2527,7 +2677,8 @@ final class NowPlaying extends FrameLayout {
             }
             int side = Ui.dp(28);
             int colWi = wide || land ? (int) colW : W - side * 2;
-            int titleW = colWi;
+            // (phone on its side: like / more at the right of the title's row)
+            int titleW = land ? colWi - Ui.dp(84) : colWi;
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
@@ -2709,7 +2860,7 @@ final class NowPlaying extends FrameLayout {
             modeSide.setVisibility(wide && !side && tabletWindow() ? VISIBLE : GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
-            if (!wide && !(cardPref && fb && !land)) infoCard.setVisibility(GONE);
+            if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
             if (land) { layoutLand(); applyMode(); return; }
@@ -2804,8 +2955,9 @@ final class NowPlaying extends FrameLayout {
             int cy = (int) ctrlY;
             // like / more, centred title, wave, shuffle · transport · repeat, lyrics · output · volume · queue
             // (U1 3.3: the output chip moved down to the bottom row)
-            int devY = (int) titleBigY - Ui.dp(24);
-            int rightX = cr;
+            // (user 2026-12-01: like / more on the title's row at the card's right, as on the full-window card)
+            int devY = (int) titleBigY + Ui.dp(26);
+            int rightX = cr + Ui.dp(4);
             place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
             rightX -= more.getMeasuredWidth() + Ui.dp(2);
             place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
@@ -2832,6 +2984,15 @@ final class NowPlaying extends FrameLayout {
             int volL = chipX + chip.getMeasuredWidth() + Ui.dp(8);
             place(vol, volL, (int) bottomY - vol.getMeasuredHeight() / 2);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
+            // the glass card behind them all (user 2026-12-01, "커버화면 가로모드. 이것도 통일성있게"): from above the
+            // title down past the bottom row, 16dp outside the column's edges and never past the window's side
+            int pad = Ui.dp(16);
+            int ct = (int) titleBigY - pad;
+            int cb = Math.min(content.getHeight() - Ui.navInset - Ui.dp(6), (int) bottomY + btnS / 2 + Ui.dp(12));
+            int cL = cl - pad, cR = Math.min(content.getWidth() - Ui.dp(10), cr + pad);
+            exact(infoCard, cR - cL, Math.max(Ui.dp(40), cb - ct));
+            place(infoCard, cL, ct);
+            if (infoCard.getVisibility() == GONE) infoCard.setVisibility(mode < 0.7f ? VISIBLE : INVISIBLE);
         }
 
         /**
@@ -3420,7 +3581,7 @@ final class NowPlaying extends FrameLayout {
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
         if (!GlassMenu.isSourceHidden(outBtn)) outBtn.setAlpha(rowA);
-        int curGrav = (!fullBleed && k < 0.35f && !(wide && twoCol)) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
+        int curGrav = (!fullBleed && !land && k < 0.35f && !(wide && twoCol)) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (title.getGravity() != curGrav) {
             title.setGravity(curGrav);
             artist.setGravity(curGrav);
@@ -3505,6 +3666,13 @@ final class NowPlaying extends FrameLayout {
         // (after applyChrome: the sheet fades some of the same controls)
         if (fullBleed) applySheetLook(sk);
         else clearSheetLook();
+        if (land) {
+            // (the cover shrinks onto the card's title row while lyrics / the queue are open: the card, drawn over it,
+            // steps aside the way the phone's card does)
+            float ca = 1f - Ui.clamp(k * 1.4f, 0f, 1f);
+            infoCard.setAlpha(ca);
+            infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
+        }
         if (fullBleed && cardPref && !land) {
             // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
             float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
