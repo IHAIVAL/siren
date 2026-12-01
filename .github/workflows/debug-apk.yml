@@ -46,10 +46,12 @@ jobs:
           cp /tmp/siren.apk "apk/siren-u1-debug-ci-$SHA.apk"
           git add -f "apk/siren-u1-debug-ci-$SHA.apk"
           git commit -q -m "U1: CI debug APK for $SHA"
-          git push -q origin u1-shots
+          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -64,6 +66,36 @@ jobs:
           key: gradle-test-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
       - run: chmod +x gradlew && ./gradlew --no-daemon --continue testDebugUnitTest
+      # a short summary (counts and each failure's first lines) onto u1-shots, where the session can read it with git
+      - if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          python3 - "$SHA" <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          tot = fail = skip = 0
+          out = []
+          for f in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              r = ET.parse(f).getroot()
+              tot += int(r.get('tests', 0)); skip += int(r.get('skipped', 0))
+              for tc in r.iter('testcase'):
+                  for k in ('failure', 'error'):
+                      e = tc.find(k)
+                      if e is not None:
+                          fail += 1
+                          msg = (e.get('message') or '')[:600]
+                          body = '\n'.join((e.text or '').splitlines()[:12])
+                          out.append(f"### {tc.get('classname')}.{tc.get('name')}\n{msg}\n{body}\n")
+          open('/tmp/summary.txt', 'w').write(f"{sys.argv[1]}: {tot} tests, {fail} failed, {skip} skipped\n\n" + '\n'.join(out))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin u1-shots
+          git checkout -q -B u1-shots FETCH_HEAD
+          mkdir -p tests
+          cp /tmp/summary.txt "tests/summary-$SHA.txt"
+          git add -f "tests/summary-$SHA.txt"
+          git commit -q -m "U1: CI test summary for $SHA"
+          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
