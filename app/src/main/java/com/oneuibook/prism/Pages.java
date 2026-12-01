@@ -2947,35 +2947,29 @@ final class Pages {
             suggestSlot.removeAllViews();
             if (list == null || list.isEmpty()) return;
             MainActivity m = main;
-            suggestSlot.addView(Widgets.section(m, m.getString(R.string.search_suggestions)));
-            LinearLayout card = new LinearLayout(m);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Ui.round(Ui.card(), Ui.cardRadius()));
-            card.setClipToOutline(true);
-            for (int i = 0; i < list.size(); i++) {
-                final String term = list.get(i);
-                if (i > 0) {
-                    View sep = new View(m);
-                    sep.setBackgroundColor(Ui.separator());
-                    LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1);
-                    sl.leftMargin = Ui.dp(48);
-                    card.addView(sep, sl);
-                }
-                LinearLayout row = new LinearLayout(m);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
-                row.setBackground(Widgets.ripple());
-                row.addView(new Icons.IconView(m, Icons.SEARCH, 16, Ui.text2()), new LinearLayout.LayoutParams(Ui.dp(20), Ui.dp(20)));
-                TextView tv = Ui.text(m, term, 15, Ui.medium, Ui.text());
-                tv.setPadding(Ui.dp(12), 0, Ui.dp(8), 0);
-                row.addView(tv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                row.addView(new Icons.IconView(m, Icons.CHEVRON, 14, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
-                row.setOnClickListener(v -> pickSuggestion(term));
-                card.addView(row, Widgets.MW);
+            // (user 2026-12-01, "추천검색어때문에 노래 찾아진것도 안뜨는데": a tall list of up to seven terms pushed the
+            // songs found below the screen; the terms are one row of chips above the results now)
+            LinearLayout chipRail = Widgets.rail(suggestSlot, 8);
+            ((View) chipRail.getParent()).setPadding(0, Ui.dp(10), 0, Ui.dp(4));
+            for (String term : list) {
+                LinearLayout chip = new LinearLayout(m);
+                chip.setGravity(Gravity.CENTER_VERTICAL);
+                chip.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+                chip.setBackground(Widgets.chipBg(Ui.chip()));
+                chip.addView(new Icons.IconView(m, Icons.SEARCH, 13, Ui.text2()), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
+                TextView tv = Ui.text(m, term, 13.5f, Ui.medium, Ui.text());
+                tv.setSingleLine(true);
+                tv.setMaxWidth(Ui.dp(220));
+                tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tv.setPadding(Ui.dp(6), 0, 0, 0);
+                chip.addView(tv);
+                chip.setContentDescription(m.getString(R.string.search_suggestions) + ": " + term);
+                chip.setOnClickListener(v -> pickSuggestion(term));
+                Ui.press(chip, 0.95f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.rightMargin = Ui.dp(8);
+                chipRail.addView(chip, clp);
             }
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.leftMargin = lp.rightMargin = Ui.dp(16);
-            suggestSlot.addView(card, lp);
         }
 
         private void doSearch() {
