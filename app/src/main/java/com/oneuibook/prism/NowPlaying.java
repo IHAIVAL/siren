@@ -2171,7 +2171,8 @@ final class NowPlaying extends FrameLayout {
         // moves up for it instead of the lines climbing onto it over a dark band)
         // (user 2026-12-01, "가사 띄우고 앨범아트 최대 안되는": as big as the room lets it be, up to the window's margins;
         // it starts 16dp under the status bar, or under the back-to-split button when it would reach that corner)
-        float coverBottom = lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 3f : 2f) - Ui.dpf(8);
+        boolean lines2 = nowLine != null && nowLine.hasLines;
+        float coverBottom = lines2 ? lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 3f : 2f) - Ui.dpf(8) : title2Y - Ui.dpf(18 + 24);
         float coverTop = top + Ui.dpf(16);
         float size = Math.max(Ui.dpf(120), Math.min(W - Ui.dpf(48), coverBottom - coverTop));
         if ((W - size) / 2f < Ui.dpf(64)) {
@@ -3463,7 +3464,8 @@ final class NowPlaying extends FrameLayout {
         if (wide) {
             applyTitleBoundsWidth(baseTitleW);
             // centred under the cover; beside lyrics / queue the card's small title takes over
-            int g = twoCol ? (Gravity.START | Gravity.CENTER_VERTICAL) : Gravity.CENTER;
+            // (user 2026-12-01, Cider review: at the card's left everywhere, one column too)
+            int g = Gravity.START | Gravity.CENTER_VERTICAL;
             title.setGravity(g);
             artist.setGravity(g);
             title.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
@@ -3538,7 +3540,7 @@ final class NowPlaying extends FrameLayout {
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
         if (!GlassMenu.isSourceHidden(outBtn)) outBtn.setAlpha(rowA);
-        int curGrav = (!fullBleed && !land && k < 0.35f && !(wide && twoCol)) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
+        int curGrav = (!fullBleed && !land && k < 0.35f && !wide) ? Gravity.CENTER : (Gravity.START | Gravity.CENTER_VERTICAL);
         if (title.getGravity() != curGrav) {
             title.setGravity(curGrav);
             artist.setGravity(curGrav);
