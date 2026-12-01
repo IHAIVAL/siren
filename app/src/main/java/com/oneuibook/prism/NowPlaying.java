@@ -1671,7 +1671,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
-    static final float SHARP_SHARE = 0.12f;
+    static final float SHARP_SHARE = 0.06f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
@@ -1862,6 +1862,20 @@ final class NowPlaying extends FrameLayout {
         return s;
     }
 
+    /** A tiny copy of the cover (12px across): drawn large it is only the cover's colours and light. */
+    private Bitmap v4WashFor, v4Wash;
+    private Bitmap v4Wash(Bitmap bm) {
+        if (bm == v4WashFor && v4Wash != null) return v4Wash;
+        Bitmap s;
+        try {
+            Bitmap mid = v4Soft(bm);
+            int w = 12, h = Math.max(1, Math.round(12f * mid.getHeight() / Math.max(1, mid.getWidth())));
+            s = Bitmap.createScaledBitmap(mid, w, h, true);
+        } catch (Throwable t) { s = bm; }
+        v4WashFor = bm; v4Wash = s;
+        return s;
+    }
+
     private void v4Masks() {
         if (v4Top != null && v4Key.equals(art) && v4RectKey.equals(rect)) return;
         v4Key.set(art); v4RectKey.set(rect);
@@ -1927,7 +1941,7 @@ final class NowPlaying extends FrameLayout {
      * from it ({@code len} long) over the cover's own place.
      */
     private void drawV4Flip(Canvas c, Bitmap bm, boolean top, float L, float edge, float R, float len, float h) {
-        Bitmap soft = v4Soft(bm);
+        Bitmap soft = v4Wash(bm);
         float rowsK = Math.min(1f, len / h / MIRROR_STRETCH);
         int sbh = soft.getHeight(), sbw = soft.getWidth();
         int sr = Math.max(1, Math.round(sbh * rowsK));
@@ -6496,8 +6510,9 @@ final class NowPlaying extends FrameLayout {
     /** Ends of the way, fixed when one of them is not laid out any more (the phone's page change): x, y, scale. */
     private final float[] shareA = new float[3], shareB = new float[3];
     private boolean shareAFixed, shareBFixed;
-    /** The lyrics the shared line belongs to: another song's lyrics end the shared line at once (spec 8, track guard). */
-    private Object shareRes;
+    /** The song the shared line belongs to: another song ends the shared line at once (spec 8, track guard). The
+     * song's id, not the lyrics object: opening the lyrics loads them again for the same song. */
+    private String shareTrack;
     private final int[] shareLoc = new int[2], shareLoc2 = new int[2];
 
     /** Where the preview line's text starts (x, y in this view) and its size against the lyrics'; false: nothing shown. */
@@ -6532,7 +6547,7 @@ final class NowPlaying extends FrameLayout {
         shareBFixed = fixB && lyricsSlotAt(shareB);
         if ((fixA && !shareAFixed) || (fixB && !shareBFixed)) { shareK = -1f; return false; }
         shareK = 0f;
-        shareRes = lyrics.res;
+        shareTrack = Player.track == null ? null : Player.track.id;
         return true;
     }
 
@@ -6546,7 +6561,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawSharedLine(Canvas c) {
         if (shareK < 0f) return;
-        if (lyrics.res != shareRes) { post(this::endShare); return; }
+        if (!java.util.Objects.equals(shareTrack, Player.track == null ? null : Player.track.id)) { post(this::endShare); return; }
         if (!shareAFixed && !previewTextAt(shareA)) return;
         if (!shareBFixed && !lyricsSlotAt(shareB)) return;
         float k = Ui.clamp(shareK, 0f, 1f);
