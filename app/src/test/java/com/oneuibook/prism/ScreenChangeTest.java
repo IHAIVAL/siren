@@ -6049,7 +6049,8 @@ public class ScreenChangeTest {
             int W = a.root.getWidth();
             assertTrue("phone: no search circle (one pill)", !d.tablet && d.circle.isEmpty());
             assertTrue("phone: the music bar above the pill", d.mini.bottom <= d.pill.top);
-            assertEquals("phone: the pill as wide as before", Math.min(W - Ui.dpf(32), Ui.dpf(420)), d.pill.width(), 1f);
+            // (user 2026-12-01, "하단바 ... 가운데로 더 늘려줘": 10dp margins, up to 460dp; was 16dp, 420dp)
+            assertEquals("phone: the pill across the window", Math.min(W - Ui.dpf(Dock.PHONE_BAR_SIDE_DP * 2), Ui.dpf(Dock.PHONE_BAR_MAX_DP)), d.pill.width(), 1f);
         } finally {
             c.pause().stop().destroy();
         }
