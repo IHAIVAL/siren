@@ -174,6 +174,7 @@ final class GlassMenu extends FrameLayout {
     /** One UI popup card: scales from the corner nearest its anchor and fades in. */
     private void onProgress() {
         float v = p.value;
+        if (closing) { onClosing(Ui.clamp(v, 0f, 1f)); return; }
         // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
         float sc = Ui.lerp(0.78f, 1f, Ui.clamp(v, 0f, 1.08f));
         float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
@@ -191,6 +192,31 @@ final class GlassMenu extends FrameLayout {
         list.setPivotY(py - target.top);
         list.setScaleX(sc);
         list.setScaleY(sc);
+        invalidate();
+    }
+
+    /**
+     * Closing: a short fade with a slight shrink toward the anchor corner. The glass and its rows leave together
+     * (rows first), and the button it came from fades back in during the second half, so no empty pane lingers.
+     */
+    private void onClosing(float k) {
+        float sc = Ui.lerp(0.9f, 1f, k);
+        float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
+        float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
+        float w = target.width() * sc, h = target.height() * sc;
+        float l = px == target.right ? target.right - w : target.left;
+        float t = py == target.top ? target.top : target.bottom - h;
+        cur.set(l, t, l + w, t + h);
+        blobRadius = Ui.dpf(26f) * sc;
+        applyMaterial(k);
+        glass.alpha = Ui.clamp((k - 0.1f) / 0.6f, 0f, 1f);
+        glass.shadowAlpha *= glass.alpha;
+        list.setAlpha(Ui.clamp((k - 0.4f) / 0.6f, 0f, 1f));
+        list.setPivotX(px - target.left);
+        list.setPivotY(py - target.top);
+        list.setScaleX(sc);
+        list.setScaleY(sc);
+        if (source != null && !restored) source.setAlpha(1f - Ui.clamp(k / 0.5f, 0f, 1f));
         invalidate();
     }
 
@@ -257,7 +283,7 @@ final class GlassMenu extends FrameLayout {
         float swell = Ui.clamp((v - 0.28f) / 0.72f, 0f, 1f);
         float inA = 1f - Ui.clamp(swell * 2.2f, 0f, 1f);
         boolean overNp = main.np != null && main.np.getVisibility() == VISIBLE && main.np.recorded;
-        boolean glyph = inA > 0.01f && source != null && c.isHardwareAccelerated();
+        boolean glyph = !closing && inA > 0.01f && source != null && c.isHardwareAccelerated();
         if (glyph || overNp) {
             extraNode.setPosition(0, 0, getWidth(), getHeight());
             android.graphics.RecordingCanvas rc = extraNode.beginRecording(getWidth(), getHeight());
@@ -270,7 +296,7 @@ final class GlassMenu extends FrameLayout {
         glass.draw(c, this, main.backdrop);
         // a crisp copy on top hands over to the refracted one within the first moments of the morph
         float topA = 1f - Ui.clamp(v / 0.3f, 0f, 1f);
-        if (topA > 0.01f && source != null) drawGlyph(c, topA);
+        if (!closing && topA > 0.01f && source != null) drawGlyph(c, topA);
         c.save();
         c.clipRect(cur);
         super.dispatchDraw(c);
@@ -287,8 +313,9 @@ final class GlassMenu extends FrameLayout {
     void dismiss() {
         if (closing) return;
         closing = true;
-        p.stiffness = 380f;
-        p.damping = 0.9f;
+        // critically damped and quick (~200ms): no undershoot that would leave a faint pane behind
+        p.stiffness = 900f;
+        p.damping = 1f;
         p.to(0f);
     }
 
