@@ -4927,8 +4927,9 @@ public class ScreenChangeTest {
                     if (covered) r0 = (int) Math.ceil(cb.bottom) + Ui.dp(20);
                     // (and clear of the card's shadow above it too: the rows just over a card under the window's middle
                     // carry the shadow's edge, not the mirror)
-                    else if (card.isShown() && cb.top >= r1 && cb.top - Ui.dp(20) < r1) r1 = (int) Math.floor(cb.top) - Ui.dp(20);
-                    if (!covered || r1 - r0 >= Ui.dp(12)) {
+                    boolean shadowAbove = !covered && card.isShown() && cb.top >= r1 && cb.top - Ui.dp(20) < r1;
+                    if (shadowAbove) r1 = (int) Math.floor(cb.top) - Ui.dp(20);
+                    if ((!covered && !shadowAbove) || r1 - r0 >= Ui.dp(12)) {
                         assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                         int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
                         if (r[0] > 6 || r[1] > 4) shot(a, "u1_debug_stage_mirror_" + n);
