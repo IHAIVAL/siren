@@ -675,7 +675,8 @@ public class ScreenChangeTest {
             assertTrue("on its side: the Cider-like layout", (boolean) field(a.np, "landStage"));
             android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
             assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
-            assertEquals("preview: right under the status bar " + prev, s, prev.top, 1f);
+            // (user 2026-12-01, "앨범 너무 위로 가있네 ... 여유 있으니 좀 줘도": a little room under the status bar)
+            assertTrue("preview: a little under the status bar " + prev, prev.top >= s + Ui.dpf(8) && prev.top <= s + Ui.dpf(NowPlaying.COVER_TOP_GAP_MAX_DP) + 1);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
@@ -2275,14 +2276,15 @@ public class ScreenChangeTest {
     }
 
     /**
-     * When the reflection is drawn. Automatic: only for the full-size artwork, not in battery saver, and only when the
+     * When the reflection is drawn. Automatic: only for the full-size artwork (battery saver too, since 2026-12-01), and only when the
      * picture has at least 300px on its shorter side (the reflection is blurred down from 32px, so the screen's density
      * does not matter: a 480px local cover or a 640px Spotify cover on a 1440px-wide phone is mirrored).
      * Always: always (also in battery saver). Never: never.
      */
     @Test public void reflectionFollowsSettingBatterySaverAndArtSize() throws Exception {
         assertTrue("auto: 640px art", reflectionOn("auto", false, 640, true));
-        assertTrue("auto: off in battery saver", !reflectionOn("auto", true, 640, true));
+        // (user 2026-12-01, "절전모드 미러는 일부로 끄는건가? 이상하네": kept in battery saver)
+        assertTrue("auto: kept in battery saver", reflectionOn("auto", true, 640, true));
         assertTrue("auto: 480px art (common embedded local art)", reflectionOn("auto", false, 480, true));
         assertTrue("auto: off for 120px art", !reflectionOn("auto", false, 120, true));
         assertTrue("auto: off for the thumbnail shown until the artwork loads", !reflectionOn("auto", false, 640, false));
@@ -2327,7 +2329,8 @@ public class ScreenChangeTest {
                 Shadows.shadowOf(pm).setIsPowerSaveMode(true);
                 a.sendBroadcast(new Intent(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
                 idle(600);
-                assertEquals(pref + ": battery saver on", pref.equals("auto") ? 0f : 1f, (float) field(a.np, "reflA"), 0.001f);
+                // (user 2026-12-01, "절전모드 미러는 일부로 끄는건가? 이상하네": kept in battery saver)
+                assertEquals(pref + ": battery saver on, still mirrored", 1f, (float) field(a.np, "reflA"), 0.001f);
                 if (pref.equals("auto")) shot(a, "redesign_phone_reflection_powersave");
                 a.np.close(); idle(800);
             }

@@ -575,13 +575,15 @@ final class NowPlaying extends FrameLayout {
     private boolean artIsFull;
 
     /**
-     * Whether the cover is mirrored under itself. Automatic: only for the full-size artwork, not in battery saver, and only
+     * Whether the cover is mirrored under itself. Automatic: only for the full-size artwork (battery saver too), and only
      * when the picture has at least {@link #REFLECT_MIN_PX} on its shorter side (a tiny picture looks poor even blurred).
      */
     static boolean reflectionOn(String pref, boolean powerSave, int artMinPx, boolean fullArt) {
         if ("never".equals(pref)) return false;
         if ("always".equals(pref)) return true;
-        return fullArt && !powerSave && artMinPx >= REFLECT_MIN_PX;
+        // (user 2026-12-01, "절전모드 미러는 일부로 끄는건가? 이상하네": battery saver keeps it; the mirrors are built once per
+        // cover off the UI thread and kept on disk, so drawing them costs a bitmap draw a frame)
+        return fullArt && artMinPx >= REFLECT_MIN_PX;
     }
 
     /** Settings changed the "reflection" choice: follow it at once. */
@@ -1557,6 +1559,8 @@ final class NowPlaying extends FrameLayout {
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
      */
+    /** On its side: at most this much of the room to spare goes above the cover (the rest to the mirror under it). */
+    static final float COVER_TOP_GAP_MAX_DP = 40f;
     static final float IMM_BOTTOM_BLUR_SHARE = 0.55f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
@@ -2713,7 +2717,10 @@ final class NowPlaying extends FrameLayout {
             stageCard = false;
             float roomAll = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s;
             // (user 2026-12-01: only the status bar's height mirrored above the cover; the reflection takes the room below)
-            float band = 0f;
+            // (user 2026-12-01, Fold: "앨범 너무 위로 가있네. 상단바 바로 아래 붙어있는거 아니야? 여유 있으니 좀 줘도": where
+            // the column has height to spare, the cover comes down from the status bar the way the phone's does,
+            // {@link #autoTopBand}, the band above it mirrored)
+            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), half, s));
             float h = Math.max(Ui.dpf(96), Math.min(half, roomAll - band));
             float w = h >= half * 0.88f - 0.01f ? half : h;
             float x = (half - w) / 2f;
@@ -2725,7 +2732,8 @@ final class NowPlaying extends FrameLayout {
                 float hFull = half / aspect;
                 // (user 2026-12-01, tablet on its side: "상단은 상단바만큼만 반사하고 하단 반사가 많아야해": the cover starts
                 // right under the status bar, whose height alone is mirrored up; the room left goes to the reflection below)
-                band = 0f;
+                // (and a share of the height to spare above it, as upright: user 2026-12-01, "앨범 너무 위로")
+                band = (float) Math.floor(Math.min(autoTopBand(Math.max(0f, H - s - hFull), hFull, s), Ui.dpf(COVER_TOP_GAP_MAX_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
