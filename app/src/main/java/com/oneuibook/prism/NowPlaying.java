@@ -1790,7 +1790,7 @@ final class NowPlaying extends FrameLayout {
             fullK = side ? 0f : 1f;
             // a pane open from before (fold / unfold) keeps the two-pane column on the left, otherwise it is centred
             if (sideAnim != null) sideAnim.cancel();
-            sideK = panel == 0 ? 0f : 1f;
+            setPaneK(panel != 0);
             setVisibility(VISIBLE);
             dragY = 0;
             onTrack();
@@ -1881,7 +1881,7 @@ final class NowPlaying extends FrameLayout {
         main.holdReflow(640);
         main.setPlayerInset(0);
         if (sideAnim != null) sideAnim.cancel();
-        sideK = panel == 0 ? 0f : 1f;
+        setPaneK(panel != 0);
         animateStage(1f);
         requestLayout();
     }
@@ -1926,6 +1926,10 @@ final class NowPlaying extends FrameLayout {
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
         // (user 2026-12-01, "전체화면에서 곡 정보 아직도 안 열린다": the full window's song info sheet and its tab are
         // children of the player too; measured and laid out nowhere, they stayed 0 x 0 on the device and nothing showed)
+        if (wideInfo != null) {
+            int iw = Math.min(W - Ui.dp(32), Ui.dp(760));
+            wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(1, H - Ui.statusInset - Ui.dp(8)), MeasureSpec.EXACTLY));
+        }
         for (View v : new View[]{wideHandle}) {
             if (v == null || v.getVisibility() == GONE) continue;
             LayoutParams lp = (LayoutParams) v.getLayoutParams();
@@ -1937,6 +1941,11 @@ final class NowPlaying extends FrameLayout {
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int W = r - l, H = b - t;
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
+        if (wideInfo != null) {
+            int iw = wideInfo.getMeasuredWidth(), it = Ui.statusInset + Ui.dp(8);
+            wideInfo.layout((W - iw) / 2, it, (W + iw) / 2, it + wideInfo.getMeasuredHeight());
+            placeWideInfo();
+        }
         // (the "Song info" tab: top right, across from "back to the split" at the top left; at the bottom it sat on the
         // output chip: user 2026-12-01, "이 기기랑 겹침")
         if (wideHandle != null && wideHandle.getVisibility() != GONE) {
@@ -2042,6 +2051,22 @@ final class NowPlaying extends FrameLayout {
      * with the lyrics / queue pane beside them. Animated when a pane opens or closes.
      */
     private float sideK = 1f;
+    /**
+     * User 2026-12-01 ("가사도 오른쪽에 내지 말라고 ... 가사 미리보기에서 확장되는 애니메이션!", the Cider recording): in the full
+     * window lyrics and the queue open in place, not in a right pane: the cover shrinks into a thumbnail on the card's
+     * title row and they fill the room above the card (beside it in two columns). {@link #inlineK} runs 0 → 1 for that,
+     * {@link #sideK} (the old stage 3) stays 0.
+     */
+    static final boolean WIDE_INLINE = true;
+    private float inlineK;
+    private final RectF thumbRect = new RectF();
+    /** How far the title moves right for the thumbnail on its row. */
+    static final float THUMB_DP = 48f, THUMB_SHIFT_DP = 52f;
+
+    private void setPaneK(boolean open) {
+        sideK = !WIDE_INLINE && open ? 1f : 0f;
+        inlineK = WIDE_INLINE && open ? 1f : 0f;
+    }
     private ValueAnimator sideAnim;
     private int baseTitleW;
 
@@ -2247,6 +2272,21 @@ final class NowPlaying extends FrameLayout {
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
+        if (WIDE_INLINE) {
+            // in place (Cider): the cover into a thumbnail at the left of the card's title row; lyrics / the queue fill
+            // the room above the card (one column) or the cover's half (two columns)
+            float cardL = col2X - seekW2 / 2f - Ui.dpf(24);
+            float ty = title2Y + Ui.dpf(4);
+            thumbRect.set(cardL + Ui.dpf(16), ty, cardL + Ui.dpf(16 + THUMB_DP), ty + Ui.dpf(THUMB_DP));
+            if (twoCol) panelRect.set(Ui.dpf(16), top + Ui.dpf(56), W / 2f - Ui.dpf(16), bottomY - Ui.dpf(8));
+            else {
+                float pw = Math.min(W - Ui.dpf(48), Ui.dpf(760));
+                panelRect.set((W - pw) / 2f, top + Ui.dpf(56), (W + pw) / 2f, title2Y - Ui.dpf(18 + 12));
+            }
+            float ik = inlineK;
+            artBig.set(Ui.lerp(art2.left, thumbRect.left, ik), Ui.lerp(art2.top, thumbRect.top, ik),
+                    Ui.lerp(art2.right, thumbRect.right, ik), Ui.lerp(art2.bottom, thumbRect.bottom, ik));
+        }
         artSmall.set(artBig);
         colX = art2.left;
         colW = seekW2;
@@ -2683,7 +2723,7 @@ final class NowPlaying extends FrameLayout {
         /** Full window: sizes between the centred layout and the info card follow the pane slide (sideK). */
         private void measureWide(int W) {
             float k = sideK;
-            int titleW = (int) (seekW2 - Ui.dpf(38 * 2 + 8));
+            int titleW = (int) (seekW2 - Ui.dpf(38 * 2 + 8) - Ui.dpf(THUMB_SHIFT_DP) * inlineK);
             baseTitleW = titleW;
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             exact(title, titleW, Ui.dp(30));
@@ -2744,6 +2784,7 @@ final class NowPlaying extends FrameLayout {
             // (full window: the strip holds the output too, user 2026-12-01 "커넥트 ... 거기에 통합되니 삭제")
             if (fb || wide) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
             else if (chip.getVisibility() == GONE) chip.setVisibility(VISIBLE);
+            if (!outShown().contentEquals(outName.getText())) outName.setText(outShown());
             if ((!fb && !wide) || (fb && outSpeaker)) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
@@ -2859,7 +2900,7 @@ final class NowPlaying extends FrameLayout {
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
         /** Room the output's name takes in the strip (0 when it is not shown: this phone's own speaker). */
-        private int outNameW() { return outName.length() == 0 || (fullBleed && outSpeaker) ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
+        private int outNameW() { return outName.length() == 0 ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
 
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
@@ -3427,12 +3468,14 @@ final class NowPlaying extends FrameLayout {
             }
             if (!GlassMenu.isSourceHidden(chip)) { chip.setAlpha(1f); chip.setVisibility(GONE); }
             applyCardControls();
-            lyrics.setBig(sideK > 0.5f, panelRect.width());
+            float pk = WIDE_INLINE ? inlineK : sideK;
+            if (WIDE_INLINE) for (View v : new View[]{title, artist}) v.setTranslationX(Ui.dpf(THUMB_SHIFT_DP) * inlineK);
+            lyrics.setBig(pk > 0.5f, panelRect.width());
             panelHost.setTranslationY(0);
             boolean sliding = sideAnim != null && sideAnim.isRunning();
-            if (sliding && (lineEntry || lyricsFade)) {
+            if (sliding && (WIDE_INLINE || lineEntry || lyricsFade)) {
                 // opened from the lyric line under the cover (or closing back to it): the lyrics unfold out of it
-                unfoldWide(sideK);
+                unfoldWide(pk);
             } else if (sliding) {
                 // the pane comes in from the right as the column glides over to the left (and back)
                 resetUnfold();
@@ -3443,7 +3486,7 @@ final class NowPlaying extends FrameLayout {
                 resetUnfold();
                 panelHost.setAlpha(panel == 0 ? 0f : 1f);
                 panelHost.setTranslationX(0f);
-                nowLine.setAlpha(1f);
+                nowLine.setAlpha(WIDE_INLINE && panel != 0 ? 0f : 1f);
             }
             nowLine.sync();
             applyChrome();
@@ -3897,7 +3940,7 @@ final class NowPlaying extends FrameLayout {
         tmp.set(Ui.lerp(artBig.left, artSmall.left, mode), Ui.lerp(artBig.top, artSmall.top, mode),
                 Ui.lerp(artBig.right, artSmall.right, mode), Ui.lerp(artBig.bottom, artSmall.bottom, mode));
         float ps = Ui.lerp(artScale.value, 1f, mode);
-        if (wide) ps = Ui.lerp(ps, 1f, sideK);   // full-bleed beside lyrics / queue: no "paused" shrink
+        if (wide) ps = Ui.lerp(ps, 1f, Math.max(sideK, inlineK));   // full-bleed beside lyrics / queue: no "paused" shrink
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
         RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
@@ -3908,6 +3951,8 @@ final class NowPlaying extends FrameLayout {
         float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
+        // (the full window scrolled up for the song info: the cover goes up with the controls)
+        if (wideInfoK > 0f) art.offset(0f, -wideInfoK * H);
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
@@ -4766,7 +4811,7 @@ final class NowPlaying extends FrameLayout {
         // another song: the cover (of the new song) is shown again at once
         if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
-        if (panel == PANEL_INFO && wideInfo != null) wideInfo.bind(t, false);
+        if (wideInfoK > 0.001f && wideInfo != null) wideInfo.bind(t, false);
         crossfade(title, t.name);
         crossfade(artist, t.artist);
         infoTitle.setText(t.name);
@@ -5130,14 +5175,19 @@ final class NowPlaying extends FrameLayout {
      */
     /** The output is this phone's own speaker (the phone strip shows only its icon then). */
     private boolean outSpeaker = true;
+    private String outRaw = "";
+
+    /** The phone strip: nothing for this phone's speaker (its icon only); the full window's strip: always the name. */
+    private String outShown() { return outSpeaker && !wide ? "" : outRaw; }
 
     private void setOutputName(String n) {
         chipText.setText(n);
         Context c = getContext();
         boolean speaker = n == null || n.equals(c.getString(R.string.this_phone)) || n.equals(c.getString(R.string.this_device));
         // (full window: the strip names the output always, as the chip it replaced did; user 2026-12-01)
-        String shown = n == null ? "" : n;
+        outRaw = n == null ? "" : n;
         outSpeaker = speaker;
+        String shown = outShown();
         if (!shown.contentEquals(outName.getText())) {
             outName.setText(shown);
             outName.requestLayout();
@@ -5301,8 +5351,8 @@ final class NowPlaying extends FrameLayout {
                 // (lyrics → cover: they fold back into the line under the cover, the way they came out of it)
                 lineEntry = old == 1 && p == 0 && nowLine.hasContent() && Settings.pref(getContext(), "lyrics", true);
                 if (sideAnim != null) sideAnim.cancel();
-                sideAnim = Ui.animate(sideK, to, 520, Ui.EMPHASIZED, a -> {
-                    sideK = (float) a.getAnimatedValue();
+                sideAnim = Ui.animate(WIDE_INLINE ? inlineK : sideK, to, 520, Ui.EMPHASIZED, a -> {
+                    if (WIDE_INLINE) inlineK = (float) a.getAnimatedValue(); else sideK = (float) a.getAnimatedValue();
                     applyMode();
                     content.requestLayout();
                 });
@@ -5320,7 +5370,7 @@ final class NowPlaying extends FrameLayout {
             }
             // opening onto a pane, or switching panes: no slide, the right pane cross-fades between lyrics and the queue
             if (sideAnim != null) sideAnim.cancel();
-            sideK = p == 0 ? 0f : 1f;
+            setPaneK(p != 0);
             content.requestLayout();
             updatePanelVisibility();
             panelHost.setAlpha(0f);
@@ -5504,7 +5554,7 @@ final class NowPlaying extends FrameLayout {
         holdSheet(fullBleed && panel == 2 ? 1f : 0f);
         // two-pane: with no pane open the cover and controls sit centred (not beside an empty half), else on the left
         if (sideAnim != null) sideAnim.cancel();
-        sideK = panel == 0 ? 0f : 1f;
+        setPaneK(panel != 0);
         panelHost.setTranslationX(0f);
         panelHost.animate().cancel();
         updatePanelVisibility();
@@ -5527,7 +5577,6 @@ final class NowPlaying extends FrameLayout {
         lyrics.setVisibility(page == 1 ? VISIBLE : GONE);
         queueScroll.setVisibility(fb ? (sheetInfo ? GONE : VISIBLE) : panel == 2 ? VISIBLE : GONE);
         songInfo.setVisibility(fb && sheetInfo ? VISIBLE : GONE);
-        if (wideInfo != null) wideInfo.setVisibility(!fb && panel == PANEL_INFO ? VISIBLE : GONE);
         if (fb) {
             int bv = sheetK > 0.001f || sheetDragging ? VISIBLE : INVISIBLE;
             if (sheetBody.getVisibility() != bv) sheetBody.setVisibility(bv);
@@ -6398,7 +6447,7 @@ final class NowPlaying extends FrameLayout {
     private android.animation.ValueAnimator wideInfoAnim;
 
     /** Stage 2 of the full-window player (no lyrics or queue beside the cover): a swipe up raises the song info. */
-    private boolean wideInfoAllowed() { return wide && panel == 0 && sideK < 0.01f && openP > 0.95f && !seek.scrubbing; }
+    private boolean wideInfoAllowed() { return wide && panel == 0 && sideK < 0.01f && inlineK < 0.01f && openP > 0.95f && !seek.scrubbing; }
 
     /** Right pane of the full window: the song info (user 2026-12-01: "곡 정보 펼쳐지는거 가사처럼 사이드로"). */
     static final int PANEL_INFO = 3;
@@ -6406,37 +6455,44 @@ final class NowPlaying extends FrameLayout {
     private SongInfoPanel wideInfo() {
         if (wideInfo == null) {
             wideInfo = new SongInfoPanel(main, this::close);
-            wideInfo.setBottomInset(Ui.dp(16));
+            wideInfo.setBottomInset(Ui.dp(16) + Ui.navInset);
             wideInfo.setVisibility(GONE);
-            panelHost.addView(wideInfo, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            // (user 2026-12-01: not a pane beside the cover; the player scrolls up and the song info follows under it)
+            addView(wideInfo, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         return wideInfo;
     }
 
-    /** Sheet size: centred, up to 760dp wide, three quarters of the window tall, from the bottom edge. */
+    /** The player scrolled up by k of the window's height, the song info following right under it. */
     private void placeWideInfo() {
-        // (the song info is a pane beside the cover now, laid out with the lyrics and the queue)
+        float H = getHeight(), k = wideInfoK;
+        content.setTranslationY(-k * H);
+        if (wideInfo != null) {
+            wideInfo.setTranslationY((1f - k) * H);
+            int v = k > 0.001f ? VISIBLE : GONE;
+            if (wideInfo.getVisibility() != v) wideInfo.setVisibility(v);
+        }
+        invalidate();
     }
 
     private void setWideInfoK(float k) {
         wideInfoK = Ui.clamp(k, 0f, 1f);
-        if (wideInfoK > 0.001f) wideInfo();
+        if (wideInfoK > 0.001f && wideInfo == null) { wideInfo().bind(Player.track, false); requestLayout(); }
         placeWideInfo();
-        // (the stage under it dims a little, as under the phone's sheet)
-        content.setAlpha(1f - 0.35f * wideInfoK);
+    }
+
+    private void animateWideInfo(float to) {
+        if (wideInfoAnim != null) wideInfoAnim.cancel();
+        wideInfoAnim = Ui.animate(wideInfoK, to, 420, Ui.EMPHASIZED, a -> setWideInfoK((float) a.getAnimatedValue()));
     }
 
     void showWideInfo(boolean up) {
-        if (!wide) return;
-        if (up) {
-            wideInfo().bind(Player.track, false);
-            if (panel != PANEL_INFO) setPanel(PANEL_INFO);
-        } else if (panel == PANEL_INFO) {
-            setPanel(0);
-        }
+        if (!wide && up) return;
+        if (up) wideInfo().bind(Player.track, false);
+        animateWideInfo(up ? 1f : 0f);
     }
 
-    boolean wideInfoUp() { return wide && panel == PANEL_INFO; }
+    boolean wideInfoUp() { return wide && wideInfoK > 0.5f; }
 
     /**
      * User 2026-12-01 ("전체화면도 곡 정보 카드 보여달라고"): a glass "Song info" tab at the bottom of stage 2 shows that
@@ -6493,9 +6549,10 @@ final class NowPlaying extends FrameLayout {
                     return false;
                 }
                 if (wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
-                    // (the rest of this gesture is spent: the pane opens beside the cover)
-                    wideInfoDrag = true;
-                    showWideInfo(true);
+                    // (the player scrolls up under the finger, the song info following it)
+                    wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY();
+                    if (wideInfoAnim != null) wideInfoAnim.cancel();
+                    wideInfo().bind(Player.track, false);
                     return true;
                 }
                 if (flipHolds(downX, downY)) {
@@ -6537,15 +6594,16 @@ final class NowPlaying extends FrameLayout {
                 sheetZone = sheetZoneAt(downX, downY);
                 return true;
             case MotionEvent.ACTION_MOVE:
-                if (wideInfoDrag) return true;
+                if (wideInfoDrag) { setWideInfoK(wideInfoFrom - (e.getY() - downY) / Math.max(1f, getHeight())); return true; }
                 if (wideInfoK > 0.99f) return true;
                 if (flipHolds(downX, downY)) return true;
                 // (a touch on the bare stage comes here without the intercept: a swipe up raises the song info too)
                 if (!paging && !dragging && !sheetDragging && wideInfoAllowed()) {
                     float dy = e.getY() - downY, dx = e.getX() - downX;
                     if (dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
-                        wideInfoDrag = true;
-                        showWideInfo(true);
+                        wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY();
+                        if (wideInfoAnim != null) wideInfoAnim.cancel();
+                        wideInfo().bind(Player.track, false);
                         return true;
                     }
                 }
@@ -6571,6 +6629,11 @@ final class NowPlaying extends FrameLayout {
             case MotionEvent.ACTION_CANCEL: {
                 if (wideInfoDrag) {
                     wideInfoDrag = false;
+                    float vy = 0;
+                    if (vt != null) { vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
+                    // (a flick decides; else past a quarter of the way from where it started)
+                    boolean up = vy < -900 || (vy <= 900 && (wideInfoFrom < 0.5f ? wideInfoK > 0.25f : wideInfoK > 0.75f));
+                    animateWideInfo(up ? 1f : 0f);
                     return true;
                 }
                 if (wideInfoK > 0.99f) {
