@@ -2032,6 +2032,8 @@ final class NowPlaying extends FrameLayout {
     /** Between the cover and the card (dp). */
     static final float STAGE_CARD_GAP_DP = 14f;
     static final float STAGE_CARD_MIN_W = 280f;
+    /** Tablet on its side, stage 3: progress bar → transport row and transport → volume row in the tighter card. */
+    static final float TIGHT_TRANSPORT_DP = 66f, TIGHT_VOLUME_DP = 50f;
     static final float STAGE_CARD_RADIUS_DP = 16f;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
@@ -2139,6 +2141,7 @@ final class NowPlaying extends FrameLayout {
         cardY = bottomY - cardH - Ui.dpf(24);
         stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
         boolean fullCol = IMMERSIVE && WIDE_MIRROR_FULL.equals(wideMirror);
+        boolean tightCard = false;
         if (fullCol) {
             // (user 2026-12-01, tablet on its side, "전체화면 앨범커버 이상함": where the column cannot hold the cover at
             // its full width (a smaller square cut by the top edge, its mirror showing through the card) the cover sits
@@ -2170,7 +2173,13 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
             // the cover above the card, as wide as it and on the same left edge, both inside the half's margins; the
             // reflection runs on under the glass card, and no wash or gap beside the edges
-            float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + side);
+            // (user 2026-12-01, tablet on its side: "앨범아트 크게, 그에 맞춰 플레이어 넓게": the cover is held by the
+            // window's height, so the card's rows sit closer (the badge rides between the times, no row of its own) and the
+            // cover starts nearer the top; the card follows the bigger cover's width)
+            tightCard = true;
+            cardH = Ui.dpf(62 + 18 + 10) + g + Ui.dpf(TIGHT_TRANSPORT_DP + TIGHT_VOLUME_DP + 30);
+            cardY = bottomY - cardH - Ui.dpf(16);
+            float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + Ui.dpf(8));
             // ("Short reflection": room under the cover for a short mirror above the card)
             float shortK = IMMERSIVE && WIDE_MIRROR_SHORT.equals(wideMirror) ? SHORT_REFL : 0f;
             float h3 = Math.max(Ui.dpf(80), Math.min(availH / (1f + shortK), availW / aspect)), w3 = h3 * aspect;
@@ -2185,9 +2194,9 @@ final class NowPlaying extends FrameLayout {
             stageGap.set(half, 0, half, H);
             stageBandH = 0f;
         }
-        seek3Y = cardY + Ui.dpf(62) + b + Ui.dpf(10);
-        ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
-        vol3Y = ctrl3Y + Ui.dpf(58);
+        seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
+        ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
+        vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
         // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
         panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY - Ui.dpf(72));
         // the cover glides between its two places with the pane (sideK)
@@ -3279,8 +3288,48 @@ final class NowPlaying extends FrameLayout {
         if (k >= 0.999f || k <= 0.001f) resetUnfold();
     }
 
+    /**
+     * Wide full window (user 2026-12-01, "커버화면 노래가사 미리보기<>전체화면 가사 전환 애니메이션 ... 펼쳐지는 애니메이션"):
+     * stage 2 ↔ 3 from the lyric line under the cover. The line travels to the sung line's row in the right pane, its
+     * text's left edge onto the lyrics' left edge, growing to their size, while the lyrics open up and down from the
+     * row it is passing through and take over from it near the end. Closing runs the same way back (sideK 1 → 0).
+     */
+    private void unfoldWide(float k) {
+        k = Ui.clamp(k, 0f, 1f);
+        if (!nowLine.hasContent() || nowLine.getWidth() == 0) { resetUnfold(); return; }
+        float bigSp = Ui.clamp(panelRect.width() / Ui.density / 22f, 22f, 26f);
+        float textL = Math.max(0f, (nowLine.getWidth() - nowLine.textWidth()) / 2f);
+        float midY = nowLine.getHeight() - nowLine.drawnHeight() / 2f;
+        float lh = lyrics.getHeight() > 0 ? lyrics.getHeight() : panelRect.height();
+        float vb = lyrics.vpBottom < 0f ? lh : Math.min(lyrics.vpBottom, lh);
+        float rowTop = panelHost.getTop() + lyrics.getTop() + lyrics.vpTop + (vb - lyrics.vpTop) * 0.30f;
+        float targetY = rowTop + Ui.sp(bigSp) * 0.65f;
+        float targetX = panelHost.getLeft() + lyrics.getLeft() + Ui.dpf(8);
+        float dx = targetX - (nowLine.getLeft() + textL), dy = targetY - (nowLine.getTop() + midY);
+        // (a slight arc: across a little ahead of down, so the line leaves the cover sideways before it climbs)
+        float kx = 1f - (1f - k) * (1f - k);
+        nowLine.setPivotX(textL);
+        nowLine.setPivotY(midY);
+        nowLine.setTranslationX(dx * kx);
+        nowLine.setTranslationY(dy * k);
+        float sc = Ui.lerp(1f, bigSp / 22f, k);
+        nowLine.setScaleX(sc);
+        nowLine.setScaleY(sc);
+        nowLine.setAlpha(1f - Ui.clamp((k - 0.62f) / 0.33f, 0f, 1f));
+        if (nowLine.getVisibility() != VISIBLE && k < 0.95f) nowLine.setVisibility(VISIBLE);
+        // the lyrics open about the row the line is passing through, from the pane's left edge
+        float rowY = nowLine.getTop() + midY + dy * k - panelHost.getTop();
+        panelHost.setTranslationX(0f);
+        panelHost.setTranslationY(0f);
+        panelHost.setPivotX(Ui.dpf(8));
+        panelHost.setPivotY(rowY);
+        panelHost.setScaleY(Ui.lerp(0.2f, 1f, k));
+        panelHost.setAlpha(Ui.clamp((k - 0.3f) / 0.55f, 0f, 1f));
+    }
+
     private void resetUnfold() {
         if (panelHost.getScaleY() != 1f) panelHost.setScaleY(1f);
+        if (nowLine.getTranslationX() != 0f) nowLine.setTranslationX(0f);
         if (!fullBleed || sheetK <= 0.001f) {
             if (nowLine.getScaleX() != 1f) { nowLine.setScaleX(1f); nowLine.setScaleY(1f); }
             if (sheetK <= 0.001f && nowLine.getTranslationY() != 0f) nowLine.setTranslationY(0f);
@@ -3317,14 +3366,23 @@ final class NowPlaying extends FrameLayout {
             applyCardControls();
             lyrics.setBig(sideK > 0.5f, panelRect.width());
             panelHost.setTranslationY(0);
-            if (sideAnim != null && sideAnim.isRunning()) {
+            boolean sliding = sideAnim != null && sideAnim.isRunning();
+            if (sliding && lineEntry) {
+                // opened from the lyric line under the cover (or closing back to it): the lyrics unfold out of it
+                unfoldWide(sideK);
+            } else if (sliding) {
                 // the pane comes in from the right as the column glides over to the left (and back)
+                resetUnfold();
                 panelHost.setAlpha(Ui.clamp((sideK - 0.35f) / 0.65f, 0f, 1f));
                 panelHost.setTranslationX(Ui.dpf(56) * (1f - sideK));
+                nowLine.setAlpha(Ui.clamp(1f - 2f * sideK, 0f, 1f));
             } else {
+                resetUnfold();
                 panelHost.setAlpha(panel == 0 ? 0f : 1f);
                 panelHost.setTranslationX(0f);
+                nowLine.setAlpha(1f);
             }
+            nowLine.sync();
             applyChrome();
             clearSheetLook();
             invalidate();
@@ -5190,6 +5248,8 @@ final class NowPlaying extends FrameLayout {
             if (slide && isOpen() && openP > 0.95f) {
                 // the centred cover + controls glide to the left as the pane comes in (and back to the centre)
                 float to = p == 0 ? 0f : 1f;
+                // (lyrics → cover: they fold back into the line under the cover, the way they came out of it)
+                lineEntry = old == 1 && p == 0 && nowLine.hasContent() && Settings.pref(getContext(), "lyrics", true);
                 if (sideAnim != null) sideAnim.cancel();
                 sideAnim = Ui.animate(sideK, to, 520, Ui.EMPHASIZED, a -> {
                     sideK = (float) a.getAnimatedValue();
@@ -7138,6 +7198,12 @@ final class NowPlaying extends FrameLayout {
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             return StaticLayout.Builder.obtain(s, 0, s.length(), tpc, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build();
+        }
+
+        /** Width of the widest line drawn now (0: nothing). */
+        float textWidth() {
+            StaticLayout l = cur != null ? cur : old;
+            return l == null ? 0f : widthOf(l);
         }
 
         /** Something to show: a sung line, the note between them, or the "View lyrics" hint. */
