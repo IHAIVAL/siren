@@ -186,3 +186,4 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 이전 "플레이어가 좌우로 갈라지는" 데모 코드와 테스트 10개(FoldTransitionManagerTest 4, PlayerLayoutsTest 3, FoldScreensTest 3) 삭제, 새 테스트 SplitLayoutsTest 12, SplitScreensTest 2. 합계 21개 통과(클라우드). 실기기 결과는 `demos/foldable/TEST_REPORT.md` 2절, 사용자 확인 대기.
 - 2026-12-01 사용자(녹화 첨부): "재생바에서 변신" + "같이 줄이기"를 보고 "이거에 페이드 일부 적용" → 열기 방식 "변신 + 페이드" 추가하고 기본값으로(앨범아트만 날아가고 글자·컨트롤은 패널 안에서 페이드), 홈 기본값은 "같이 줄이기". 테스트 22개.
 - 2026-12-01 사용자: 재생바 여는 움직임은 지금(변신 + 페이드)으로 확정. 홈 격자가 4→3→2열로 바뀌는 중간 단계 대신 "둘씩 이동" 요청 → 격자를 닫힘/스플릿 두 열 수(4↔2)만 쓰고 타일이 두 개씩 새 자리로 미끄러지게 바꿈(`AlbumGrid.kt`). 테스트 25개.
+- 2026-12-01 사용자(녹화 첨부, 3a69437): "완벽해" → 스플릿 움직임 확정(변신 + 페이드, 홈 같이 줄이기, 격자 4↔2열 둘씩 이동). 다음은 Siren(View 기반)으로 옮기는 별도 작업.
