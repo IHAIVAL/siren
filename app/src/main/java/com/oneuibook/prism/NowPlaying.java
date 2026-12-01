@@ -644,7 +644,9 @@ final class NowPlaying extends FrameLayout {
     private float seamShare, prevSeamShare;
     /** Reflections built so far (tests: never per frame). */
     int reflBuilds;
-    private final Paint reflPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    // (no DITHER_FLAG: the strips are dithered once when built (Blur.dither); dithering their draw again laid a second
+    // pattern over the first where the mirror melts into the backdrop, a 1-2 level checker the smoothness test reads)
+    private final Paint reflPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final android.graphics.Rect reflSrc = new android.graphics.Rect();
     private final RectF reflDst = new RectF();
     /** Readability scrim of the full-bleed phone player, rebuilt only when the cover's bottom or the height changes. */
