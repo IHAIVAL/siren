@@ -2529,7 +2529,7 @@ public class ScreenChangeTest {
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             assertTrue("paused: the cover still fills the top edge to edge " + art + " (slot " + slot + ")",
-                    art.left <= 0.5f && art.top <= 0.5f && art.right >= W - 0.5f && Math.abs(art.bottom - slot.bottom) <= 1f);
+                    art.left <= 0.5f && art.top <= (float) field(a.np, "topBandH") + Ui.statusInset + 0.5f && art.right >= W - 0.5f && Math.abs(art.bottom - slot.bottom) <= 1f);
             for (int[] p : new int[][]{{1, (int) art.bottom - 2}, {W - 2, (int) art.bottom - 2}}) {
                 int px = f.getPixel(p[0], p[1]);
                 assertTrue("square bottom corner at " + p[0] + "," + p[1] + " (" + Integer.toHexString(px) + ")", greenDominant(px));
@@ -3541,8 +3541,8 @@ public class ScreenChangeTest {
                 android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
                 // (round 2, user item D: the whole square cover, as wide as the half, under the wash and the top band)
                 int s = Ui.statusInset;
-                // (user 2026-12-01: on wide screens only the status bar is mirrored above the cover)
-                float band = 0f;
+                // (the fixed rule, user 2026-12-01: a share of the free height above the cover)
+                float band = (float) field(a.np, "stageBandH");
                 boolean onCard = stageCard(a);
                 if (onCard) assertStageCard(n, a);
                 else assertTrue(n + ": the whole cover at the top of the left half " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top - (s + band)) <= 2
@@ -3722,7 +3722,8 @@ public class ScreenChangeTest {
                 View outB = (View) field(a.np, "outBtn");
                 assertTrue(n + ": the strip's output shown", chip.isShown() && outB.isShown() && outB.getAlpha() > 0.99f);
                 assertTrue(n + ": the output in the strip", boxOf(chip).contains(boxOf(outB).centerX(), boxOf(outB).centerY()));
-                assertTrue(n + ": the strip under the right half", boxOf(chip).left >= W / 2f);
+                // (user 2026-12-01: the strip docks under the card in the left column, as wide as it)
+                assertTrue(n + ": the strip under the card", boxOf(chip).top >= card.getBottom() && Math.abs(boxOf(chip).width() - card.getWidth()) <= Ui.dpf(2));
                 for (String f : new String[]{"lyricsBtn"}) {
                     View b = (View) field(a.np, f);
                     assertTrue(n + ": strip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
@@ -3954,7 +3955,9 @@ public class ScreenChangeTest {
             drawFrame(a);
             assertTrue("G phone: the full-bleed layout", (boolean) field(a.np, "fullBleed"));
             android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
-            assertTrue("G phone: the cover from the top edge " + slot, slot.top == 0 && slot.left == 0);
+            // (the fixed rule, user 2026-12-01: a third of the free height over the cover, under the status bar)
+            assertTrue("G phone: the cover from the left edge, under the status bar and the band " + slot, slot.left == 0
+                    && Math.abs(slot.top - (Ui.statusInset + (float) field(a.np, "topBandH"))) <= 0.5f);
             // (U1 4.6: the strip's queue button replaces its lyrics button)
             assertTrue("G phone: shuffle and lyrics not on the screen", !shown(a, "shuffleBtn") && !shown(a, "lyricsBtn"));
             assertTrue("G phone: reflection built", (int) field(a.np, "reflBuilds") > 0);
