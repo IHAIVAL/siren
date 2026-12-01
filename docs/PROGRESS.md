@@ -1914,3 +1914,10 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   `Widgets.addCardsGradually`로 합쳐 탐색 선반에도 적용(처음 10장 바로, 나머지는 프레임마다 6장, 선반이 다시 채워지면 이전 작업은 멈춤).
   남은 것: 페이지 여는 탭(PerformClick 최대 81ms), API 응답 처리(`/me/top/tracks` 평균 25ms), 접기·펴기 때 화면 크기 리스너와 배치(98ms),
   `np.measure` 최대 36ms. 로컬 ScreenChangeTest 실패 15개는 변경 전과 같은 목록.
+
+## 홈·탐색·검색 피드백 (2026-12-01, CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- "추천곡 2페이지 이상 안넘어가짐": `Widgets.trackColumns`의 페이지 넘김이 시작 위치를 `ACTION_DOWN`에서만 읽었는데,
+  곡 줄 위에서 시작한 스와이프는 줄이 DOWN을 받아 스크롤 뷰의 리스너에 오지 않아 시작 위치가 늘 0이었습니다. 그래서 어디서
+  넘기든 2페이지로만 돌아갔습니다. 터치마다 리스너가 처음 받는 이벤트에서 시작 위치를 읽도록 고쳤습니다.
+  테스트 `ScreenChangeTest.madeForYouPagesTurnPastTheSecond`(곡 줄에서 시작하는 스와이프 4번 → 4페이지).

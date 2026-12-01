@@ -7425,4 +7425,45 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /**
+     * (user 2026-12-01 "추천곡 2페이지 이상 안넘어가짐") The made-for-you columns turn a page per swipe, page after page,
+     * when each swipe starts on a song row (the row takes the touch down, the rail only hears of it once it scrolls).
+     */
+    @Test public void madeForYouPagesTurnPastTheSecond() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        try {
+            MainActivity a = c.get();
+            android.widget.LinearLayout parent = new android.widget.LinearLayout(a);
+            parent.setOrientation(android.widget.LinearLayout.VERTICAL);
+            parent.setBackgroundColor(0xFF000000);
+            a.root.addView(parent, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            idle(100);
+            java.util.List<Widgets.Item> songs = new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++)
+                songs.add(Widgets.Item.of(new org.json.JSONObject().put("type", "track").put("id", "t" + i).put("name", "Song " + i)));
+            Widgets.trackColumns(parent, songs, i -> { });
+            idle(300);
+            android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) parent.getChildAt(0);
+            int step = hs.getWidth();
+            assertTrue(step > 0);
+            for (int page = 1; page <= 4; page++) {
+                int[] loc = new int[2];
+                hs.getLocationInWindow(loc);
+                float y = loc[1] + hs.getHeight() / 2f, x0 = loc[0] + step * 0.8f, x1 = loc[0] + step * 0.3f;
+                long t = android.os.SystemClock.uptimeMillis();
+                a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x0, y, 0));
+                for (int i = 1; i <= 10; i++) {
+                    a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 16, android.view.MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * i / 10f, y, 0));
+                    idle(16);
+                    hs.computeScroll();
+                }
+                a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 200, android.view.MotionEvent.ACTION_UP, x1, y, 0));
+                for (int f = 0; f < 80; f++) { idle(16); hs.computeScroll(); }
+                assertEquals("after swipe " + page, page * step, hs.getScrollX());
+            }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
 }
