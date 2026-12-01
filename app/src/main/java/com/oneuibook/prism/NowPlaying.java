@@ -3116,7 +3116,10 @@ final class NowPlaying extends FrameLayout {
             float a = fa * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             if (a <= 0.01f) return;
             View np = NowPlaying.this;
-            int sc = c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
+            // (jank thread, frame report 7: GPU-bound frames while the open player plays: this was an offscreen copy of the
+            // whole window on every controls draw, also when fully shown; only a fade needs the layer)
+            int sc = a >= 0.999f ? c.save()
+                    : c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
             if (stageT < 1f) c.clipRect(rect.left - getLeft(), rect.top - getTop(), rect.right - getLeft(), rect.bottom - getTop());
             c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - openP) * Ui.dpf(24));
             c.scale(s, s);
@@ -4214,7 +4217,9 @@ final class NowPlaying extends FrameLayout {
         }
         if (wide) {
             // (U1 8.2 A: the cover's colours on the diagonal with a glow from the cover's side)
-            int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * Ui.clamp(alpha, 0f, 1f)));
+            // (frame report 7: no offscreen layer the size of the player when nothing fades)
+            int sc = alpha >= 0.999f ? c.save()
+                    : c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * Ui.clamp(alpha, 0f, 1f)));
             Backdrops.stage(c, stagePaintA, rect, rect.left + rect.width() * stageShare, currentPalette(), stageColorNow());
             c.restoreToCount(sc);
             return;
