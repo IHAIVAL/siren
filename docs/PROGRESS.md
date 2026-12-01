@@ -9,10 +9,46 @@
 - 2026-11-30 2차: A(G 스타일만), BCG(옆 패널 새 배치·부드러운 흐림·위쪽 쌓기), D(③ 표지 통째로 + 반사), HI(가사 저절로 전체 화면·표지 뒤집어 앨범), M(아래 막대를 올리면 대기열 시트), JK(재생 화면 설정·반사 크기), E(태블릿 아래 한 줄), F(사이드바 토글 자리 유지·대기열 안내 여백) 모두 완료, 87개 통과·`assembleRelease` 통과, [실기기] 확인 대기(M3 "G 스타일 단일화와 2차 배치 변경").
 - 2026-11-30 2차 리뷰 수정: 리뷰어가 확인한 지적 중 시각·스타일·상태·성능 15개를 고침(M3 "2차 리뷰 수정"), 102개 통과, [실기기] 확인 대기.
 - 2026-11-30 2차 리뷰 수정(테스트): 테스트 렌즈 지적 3개(옆 패널 G·L·C, 이음매 검사, 좋아요·… 범위)를 테스트로 막음(M3 "2차 리뷰 수정: 테스트"), 103개 통과·`assembleRelease` 통과, [실기기] 확인 대기. 탭 S10+ 옆 패널 위 띠는 사용자 결정 필요.
+- 2026-12-01 I1(앱 아이콘 교체): `i1-icon`에서 완료, [실기기] 확인 대기("I1 작업 현황").
 - M1: 완료 기준 충족(실기기 포함).
 - M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
 - 원격 `main`: 이 세션 도중 누군가(이 세션이 아님) `2cde1c7`로 강제 갱신했습니다. 기존 `Initial commit`은 원격 `main`에서 빠졌습니다. 작업 브랜치는 `main`에서 바로 이어지므로, M0 확인 뒤 fast-forward로 병합하면 됩니다.
+
+## I1 작업 현황 (2026-12-01, 앱 아이콘 교체)
+
+지시서 `docs/ICON_DIRECTIVE_I1.md`. 브랜치 `i1-icon`(`588cd14`에서 시작). U1(`u1-ui`)과 같은 파일(`Settings.java`, 문자열, 테스트 2개)을 고치지만 겹치는 줄은 없어 `u1-ui`(`34fe4ee`)에 충돌 없이 병합됨을 확인. U1 병합 뒤 `main` 위로 다시 올립니다.
+
+| # | 작업 | 상태 |
+| --- | --- | --- |
+| 1 | 받은 파일 4개 그대로 넣기 | 완료. `drawable/ic_launcher_siren_bg·fg·mono.xml` 새 파일, `mipmap-anydpi/ic_launcher.xml` 교체. 받은 파일과 바이트 단위로 같음(`cmp`) |
+| 2 | 별칭 3개 삭제, `MAIN`+`LAUNCHER`를 `MainActivity`에 | 완료. 별칭에는 아이콘·라벨·실행 필터 말고 다른 설정이 없었음. 아이콘은 `application`의 `@mipmap/ic_launcher`, 라벨은 같은 `@string/app_name` |
+| 3 | 설정 "앱 아이콘" 항목·코드·저장 키, 문자열 6개 × 3개 언어 삭제 | 완료. `Settings.AppearancePage`의 그룹, `buildIconPicker`, `launcherAliasPrefix`, `applyAppIcon` 삭제. `app_icon` 키를 읽고 쓰는 코드 없음(이미 설치된 기기에 남은 값은 쓰이지 않음) |
+| 4 | 예전 아이콘 파일 삭제 | 완료. 지시서 목록 9개 모두, 다른 사용처 없음 확인. `ic_stat_note`는 그대로. `Icons.java` 773행 주석이 `ic_launcher_fg`를 말하지만 주석일 뿐이라 그대로 둠 |
+| 5 | 테스트 정리 | 아래 |
+
+### I1에서 정리한 테스트
+
+- 삭제: `SirenForkTest.appIconSwitchUsesNamespaceAliases`(별칭 전환 검사, 기능과 함께 삭제).
+- 삭제: `PrismUiTest.deviceMusicAndPlayerStyles`의 (b4) 블록, 아이콘 3개 미리보기 그림 `85_app_icons_preview.png`(단언 없음).
+- 수정: `PrismUiTest.iconAndLocalMode`의 층 그림(`layers_1536.png`)이 지운 `ic_launcher_bg·fg` 대신 `ic_launcher_siren_bg·fg`를 그림. `40_icon.png`는 그대로 `R.mipmap.ic_launcher`라 새 아이콘이 나옴.
+- 새 테스트: `SirenForkTest.singleLauncherEntryUsesSirenIcon` — `MAIN`+`LAUNCHER` 항목이 정확히 하나, `MainActivity`, 아이콘 `R.mipmap.ic_launcher`, 적응형 아이콘에 단색 층이 있음.
+
+### I1 빌드·테스트 (GitHub Actions)
+
+- 곁가지 `claude/project-thread-6lgwnv`(= `i1-icon` + U1과 같은 워크플로, 이 브랜치 이름으로만 바꿈), 커밋 `a5a5980`.
+- `assembleDebug` 통과. 벡터 그라디언트(`aapt:attr`) 오류 없이 빌드됨. APK: `u1-shots` 브랜치 `apk/siren-i1-debug-ci-a5a5980.apk`.
+- `testDebugUnitTest`: **103개, 실패 0, 건너뜀 0**(`u1-shots`의 `tests/summary-a5a5980.txt`). M3 기준 103개에서 1개 삭제, 1개 추가.
+- 서명: GitHub Actions 캐시는 브랜치별이라, 이 APK는 U1 시험 빌드(`claude/project-thread-nxjbhz`)와 다른 디버그 키로 서명됨(인증서 해시 다름 확인). 그래서 지금 기기에 있는 U1 빌드 위에 덮어 설치되지 않고, U1 화면 변경도 들어 있지 않음. 실기기 확인용 APK는 같은 키로 따로 만듦.
+
+### [실기기] I1 체크리스트 (폴드6, 탭 S10+) — 대기
+
+- [ ] 업데이트 설치 뒤 앱 서랍에 Siren 아이콘이 하나만, 새 모양으로 보임
+- [ ] 설정 → 화면에 "앱 아이콘" 항목이 없음
+- [ ] 홈 화면과 앱 서랍에서 아이콘이 잘리지 않고, 꼬리 끝이 가장자리에 닿지 않음
+- [ ] 테마 아이콘(배경화면 색 따라가기)을 켜면 단색 아이콘이 나옴: 밝은 테마
+- [ ] 같은 확인: 어두운 테마
+- 알려 둘 점: 별칭이 없어져 홈 화면에 꺼내 둔 아이콘은 업데이트 뒤 사라질 수 있음. 앱 서랍에서 다시 꺼내면 됨.
 
 ## M3 작업 현황 (2026-11-29~)
 
