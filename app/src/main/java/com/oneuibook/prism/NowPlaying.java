@@ -3718,6 +3718,9 @@ final class NowPlaying extends FrameLayout {
     }
 
     private void drawMovingBackground(Canvas c, float alpha) {
+        // (user 2026-12-01, "블러 어디감": the full window and the side panel have the cover blurred over the whole
+        // player too, the same layer as the phone's, changing with the cover)
+        if (IMMERSIVE && artBmp != null) { drawImmersiveBack(c, alpha); return; }
         if (drawArtBackground(c, alpha)) return;
         long t = bgClockMs();
         int[] p = new int[4];
@@ -6620,14 +6623,17 @@ final class NowPlaying extends FrameLayout {
             float th = drawnHeight();
             if ((fullBleed || wide) && th > 0f) {
                 float textTop = getTop() + h - th;
+                // the cover where it is drawn now (paused it is smaller than its slot: user 2026-12-01, a band hanging
+                // under the cover and off to one side), in this view's parent's coordinates
+                float cl = art.left - content.getLeft(), cr = art.right - content.getLeft(), cb = art.bottom - content.getTop();
                 // (wide: only where the line actually lies over the cover, and only across the cover)
-                boolean overCover = !wide || (getLeft() < artBig.right && getRight() > artBig.left);
-                if (textTop < artBig.bottom && overCover) {
+                boolean overCover = !wide || (getLeft() < cr && getRight() > cl);
+                if (textTop < cb && overCover) {
                     float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);
                     scrim.setShader(new LinearGradient(0, t0, 0, t1,
                             new int[]{0x00000000, Ui.alpha(0x73000000, fa), Ui.alpha(0x73000000, fa), 0x00000000},
                             new float[]{0f, 0.3f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-                    if (wide) c.drawRect(Math.max(0f, artBig.left - getLeft()), t0, Math.min(getWidth(), artBig.right - getLeft()), t1, scrim);
+                    if (wide) c.drawRect(Math.max(0f, cl - getLeft()), t0, Math.min(getWidth(), cr - getLeft()), Math.min(t1, cb - getTop()), scrim);
                     else c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
                 }
             }
