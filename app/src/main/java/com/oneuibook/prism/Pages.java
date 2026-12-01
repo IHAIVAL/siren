@@ -499,6 +499,9 @@ final class Pages {
     static final class HomePage extends Page {
         HomePage(MainActivity m) {
             super(m, m.getString(R.string.tab_home), true);
+            // (user 2026-12-01 "플레이리스트 두개 더 틀었는데 최근 재생에 추가 안됨": what starts playing goes to the front of
+            // the recent grid at once; Spotify's own history lists a song only after it has played a while)
+            Player.listeners.add(() -> { if (RecentSeen.note(main)) refreshRecentGrid(); });
             onPullRefresh = () -> {
                 if (main.isLocalSource()) LocalMusic.load(main, this::rebuild);
                 else {
@@ -760,8 +763,12 @@ final class Pages {
             grid.addView(sp);
             Spotify.get("/me/player/recently-played?limit=50", new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
-                    JSONArray a = o.optJSONArray("items");
-                    if (a == null || a.length() == 0) { s1.setVisibility(GONE); return; }
+                    JSONArray a0 = o.optJSONArray("items");
+                    final JSONArray a = a0 == null ? new JSONArray() : a0;
+                    RecentSeen.load(m);
+                    if (a.length() == 0 && RecentSeen.list.isEmpty()) { s1.setVisibility(GONE); return; }
+                    recentGrid = grid;
+                    recentPlays = a;
                     Spotify.IO.execute(() -> {
                         List<Widgets.Item> tiles = recentContexts(a, 8);
                         Spotify.MAIN.post(() -> {
@@ -777,6 +784,81 @@ final class Pages {
             return n;
         }
 
+        private LinearLayout recentGrid;
+        private JSONArray recentPlays;
+        private final Runnable recentRefresh = this::reloadRecentGrid;
+
+        /** A new place started playing: the grid is drawn again shortly (once, for a burst of player changes). */
+        private void refreshRecentGrid() {
+            if (recentGrid == null) return;
+            recentGrid.removeCallbacks(recentRefresh);
+            recentGrid.postDelayed(recentRefresh, 600);
+        }
+
+        private void reloadRecentGrid() {
+            final LinearLayout grid = recentGrid;
+            final JSONArray a = recentPlays;
+            if (grid == null || a == null || !grid.isAttachedToWindow()) return;
+            final int my = req;
+            Spotify.IO.execute(() -> {
+                List<Widgets.Item> tiles = recentContexts(a, 8);
+                Spotify.MAIN.post(() -> {
+                    if (my != req || grid != recentGrid || tiles.isEmpty()) return;
+                    grid.removeAllViews();
+                    grid.setVisibility(VISIBLE);
+                    ((View) grid.getParent()).setVisibility(VISIBLE);
+                    fillRecentGrid(grid, tiles);
+                });
+            });
+        }
+
+        /**
+         * Places the app has seen start playing, newest first ({uri, name, picture}), kept across launches: they lead
+         * the recent grid before Spotify's history has them.
+         */
+        static final class RecentSeen {
+            static final int MAX = 8;
+            static final List<String[]> list = new ArrayList<>();
+            private static boolean loaded;
+
+            static synchronized List<String[]> snapshot() { return new ArrayList<>(list); }
+
+            static synchronized void load(Context c) {
+                if (loaded) return;
+                loaded = true;
+                try {
+                    JSONArray a = new JSONArray(MainActivity.prefs(c).getString("home_seen", "[]"));
+                    for (int i = 0; i < a.length() && list.size() < MAX; i++) {
+                        JSONArray e = a.optJSONArray(i);
+                        if (e != null && e.length() == 3) list.add(new String[]{e.optString(0), e.optString(1), e.optString(2)});
+                    }
+                } catch (Exception ignored) { }
+            }
+
+            /** Notes the place now playing; true if it is new at the front. */
+            static synchronized boolean note(Context c) {
+                Player.Track t = Player.track;
+                if (t == null || Player.local()) return false;
+                String uri = Player.playingSourceUri;
+                if (uri == null || uri.isEmpty()) uri = Player.contextUri;
+                if (uri == null) return false;
+                boolean ok = uri.equals("liked") || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:")
+                        || uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:");
+                if (!ok) return false;
+                load(c);
+                if (!list.isEmpty() && list.get(0)[0].equals(uri)) return false;
+                for (int i = list.size() - 1; i >= 0; i--) if (list.get(i)[0].equals(uri)) list.remove(i);
+                String title = Player.playingSourceTitle;
+                if ((title == null || title.isEmpty()) && uri.startsWith("spotify:album:")) title = t.album;
+                list.add(0, new String[]{uri, title == null ? "" : title, t.art == null ? "" : t.art});
+                while (list.size() > MAX) list.remove(list.size() - 1);
+                JSONArray a = new JSONArray();
+                for (String[] e : list) a.put(new JSONArray().put(e[0]).put(e[1]).put(e[2]));
+                MainActivity.prefs(c).edit().putString("home_seen", a.toString()).apply();
+                return true;
+            }
+        }
+
         /**
          * The places the recent songs were played from, newest first, each once: the playlist, album or artist of the
          * play (looked up for its name and picture), the liked songs, or the song's album when the play has no place
@@ -786,6 +868,45 @@ final class Pages {
             MainActivity m = main;
             List<Widgets.Item> out = new ArrayList<>();
             java.util.Set<String> seen = new java.util.HashSet<>();
+            // (first what the app saw start playing, newest first)
+            for (String[] e : RecentSeen.snapshot()) {
+                if (out.size() >= max) break;
+                String uri = e[0];
+                boolean liked = "liked".equals(uri) || uri.endsWith(":collection");
+                if (!seen.add(liked ? "liked" : uri)) continue;
+                Widgets.Item x = null;
+                if (liked) {
+                    x = new Widgets.Item();
+                    x.type = "liked";
+                    x.id = "liked";
+                    x.title = m.getString(R.string.lib_liked);
+                    x.subtitle = "";
+                    x.action = () -> m.openLibrarySection("liked");
+                } else {
+                    String[] parts = uri.split(":");
+                    String type = parts.length >= 3 ? parts[1] : "", id = parts.length >= 3 ? parts[2] : "";
+                    try {
+                        JSONObject o = Spotify.callCached("playlist".equals(type)
+                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                                : "/" + type + "s/" + id);
+                        if (o != null) x = Widgets.Item.of(o);
+                    } catch (Exception ignored) { }
+                    if (x == null || x.title == null || x.title.isEmpty()) {
+                        // (a place the API won't read, as Spotify's own playlists for apps in development mode: the name
+                        // and picture seen while it played)
+                        x = new Widgets.Item();
+                        x.type = type;
+                        x.id = id;
+                        x.uri = uri;
+                        x.title = e[1];
+                        x.subtitle = "";
+                        x.image = e[2];
+                        final String u = uri, t = e[1];
+                        x.action = () -> m.openUri(u, t);
+                    }
+                }
+                if (x.title != null && !x.title.isEmpty()) out.add(x);
+            }
             for (int i = 0; i < a.length() && out.size() < max; i++) {
                 JSONObject it = a.optJSONObject(i);
                 JSONObject tr = it == null ? null : it.optJSONObject("track");
