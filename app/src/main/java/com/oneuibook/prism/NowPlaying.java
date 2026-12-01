@@ -2301,8 +2301,15 @@ final class NowPlaying extends FrameLayout {
         } else {
         // (user 2026-12-01: the lyric lines get their own room between the cover and the card (two rows), the cover
         // moves up for it instead of the lines climbing onto it over a dark band)
-        float coverTop = top + Ui.dpf(64), coverBottom = lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 3f : 2f) - Ui.dpf(8);
-        float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
+        // (user 2026-12-01, "가사 띄우고 앨범아트 최대 안되는": as big as the room lets it be, up to the window's margins;
+        // it starts 16dp under the status bar, or under the back-to-split button when it would reach that corner)
+        float coverBottom = lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 3f : 2f) - Ui.dpf(8);
+        float coverTop = top + Ui.dpf(16);
+        float size = Math.max(Ui.dpf(120), Math.min(W - Ui.dpf(48), coverBottom - coverTop));
+        if ((W - size) / 2f < Ui.dpf(64)) {
+            coverTop = top + Ui.dpf(56);
+            size = Math.max(Ui.dpf(120), Math.min(W - Ui.dpf(48), coverBottom - coverTop));
+        }
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
         }
@@ -3128,7 +3135,8 @@ final class NowPlaying extends FrameLayout {
             float r3 = cx0 + cin + Ui.dpf(4);
             // (U1 7.1: two columns: a row of their own under the transport, centred in the column)
             r2 = col2X + seekW2 / 2f + Ui.dpf(4);
-            float star2 = title2Y + Ui.dpf(26);
+            // (user 2026-12-01, Cider review: level with the title's line, not between the title and the artist)
+            float star2 = title2Y + title.getMeasuredHeight() / 2f;
             float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
             place(more, (int) (rr - bs), (int) (ry - bs / 2f));
             place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
