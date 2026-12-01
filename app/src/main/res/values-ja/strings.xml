@@ -449,7 +449,7 @@
     <string name="mt_note">初期設定はオフです。オンにすると、ソースに独自の翻訳がない歌詞だけをアプリの言語に機械翻訳して各行の下に表示します。端末内翻訳は端末の外に送信しません。DeepL・Google・Papago はご自身のキーで歌詞の文をそのサービスに送信します。</string>
     <!-- player redesign (2026-11-30) -->
     <string name="reflection">反射</string>
-    <string name="reflection_sub">すべてのカバーをその下に映します</string>
+    <string name="reflection_sub">カバーを鏡のように映します。大きさはカバーの上下の余白に合わせます</string>
     <string name="reflection_auto">自動</string>
     <string name="reflection_always">常に</string>
     <string name="reflection_never">しない</string>
@@ -542,4 +542,11 @@
     <string name="np_info_credits">レーベルと権利</string>
     <string name="np_detail_label">レーベル</string>
     <string name="player_volume">プレーヤーに音量バー</string>
+    <string name="lyrics_info">歌詞の出典</string>
+    <string name="lyrics_info_lyrics">歌詞：%1$s</string>
+    <string name="lyrics_info_trans">翻訳：%1$s</string>
+    <string name="lyrics_info_namu">Namuwiki：%1$s</string>
+    <string name="lyrics_info_none">なし</string>
+    <string name="lyrics_info_not_checked">この起動ではまだ確認していません</string>
+    <string name="lyrics_info_copy">この内容をコピー</string>
 </resources>

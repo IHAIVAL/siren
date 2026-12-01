@@ -449,7 +449,7 @@
     <string name="mt_note">기본은 꺼짐이에요. 켜면 가사 소스에 자체 번역이 없는 가사만 앱 언어로 기계 번역해 각 줄 아래에 보여줘요. 기기 내 번역은 휴대폰 밖으로 보내지 않고, DeepL·Google·파파고는 본인 키로 가사 문장을 그 서비스에 보내요.</string>
     <!-- player redesign (2026-11-30) -->
     <string name="reflection">반사</string>
-    <string name="reflection_sub">모든 커버를 그 아래에 거울처럼 비춰요</string>
+    <string name="reflection_sub">커버를 거울처럼 비춰요. 크기는 커버 위아래 남는 공간에 맞춰요</string>
     <string name="reflection_auto">자동</string>
     <string name="reflection_always">항상</string>
     <string name="reflection_never">사용 안 함</string>
@@ -492,7 +492,7 @@
     <string name="reflection_top">위쪽 반사</string>
     <string name="reflection_bottom">아래쪽 반사</string>
     <string name="reflection_size_off">끔</string>
-    <string name="imm_refl_alpha">반사 투명도</string>
+    <string name="imm_refl_alpha">반사 세기</string>
     <string name="imm_refl_height">반사 높이</string>
     <string name="imm_bg_blur">배경 블러</string>
     <string name="swap_ms">곡 전환 시간</string>
@@ -542,4 +542,11 @@
     <string name="np_info_credits">레이블과 저작권</string>
     <string name="np_detail_label">레이블</string>
     <string name="player_volume">플레이어에 음량 막대</string>
+    <string name="lyrics_info">가사 출처</string>
+    <string name="lyrics_info_lyrics">가사: %1$s</string>
+    <string name="lyrics_info_trans">번역: %1$s</string>
+    <string name="lyrics_info_namu">나무위키: %1$s</string>
+    <string name="lyrics_info_none">없음</string>
+    <string name="lyrics_info_not_checked">이번 실행에서 아직 안 물어봄</string>
+    <string name="lyrics_info_copy">이 내용 복사</string>
 </resources>
