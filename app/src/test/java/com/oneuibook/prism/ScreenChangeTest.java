@@ -565,7 +565,10 @@ public class ScreenChangeTest {
             android.graphics.RectF art = artBig(a);
             assertEquals("the cover in the left half", W / 4f, art.centerX(), Ui.dpf(4));
             assertTrue("a big square", art.width() >= Ui.dpf(500) && Math.abs(art.width() - art.height()) < 2);
-            String[] order = {"nowLine", "title", "seek", "play", "star", "vol", "queueBtn"};
+            // (user 2026-12-01, "3:7 언밸런스": ♡ and … at the title row's right end, as on the phone)
+            String[] order = {"nowLine", "title", "seek", "play", "vol", "queueBtn"};
+            assertTrue("star level with the title, at its right", topOf(a, "star") < topOf(a, "seek")
+                    && boxOf((View) field(a.np, "star")).left >= boxOf((View) field(a.np, "title")).right - 1);
             float prevTop = -1;
             for (String f : order) {
                 View v = (View) field(a.np, f);
@@ -926,7 +929,10 @@ public class ScreenChangeTest {
                 View title = (View) field(a.np, "title");
                 if ((boolean) field(a.np, "twoCol")) {
                     // (U1 7.1: the title once, in the right half's column, beside the cover)
-                    assertEquals(n + ": title centred in the right column", W * 0.75f, (title.getLeft() + title.getRight()) / 2f, Ui.dpf(2));
+                    // (user 2026-12-01, "3:7 언밸런스": the title starts at the column's left edge, over the bar)
+                    float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
+                    assertEquals(n + ": the right column centred in the right half", W * 0.75f, (float) field(a.np, "col2X"), Ui.dpf(2));
+                    assertEquals(n + ": title at the right column's left edge", colL, title.getLeft(), Ui.dpf(2));
                     assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
                     assertTrue(n + ": the card's title not shown too", !shown(a, "infoTitle"));
                 } else {
@@ -1595,6 +1601,7 @@ public class ScreenChangeTest {
             assertRowAtTop("explore scrolled", explore, row);
             assertTrue("explore scrolled down", explore.scroll.getScrollY() > a.root.getHeight() / 2);
             assertEquals("the whole width: " + row + " leads its row", row, firstAlbum(gridRow(explore, row)));
+            int colsWide = ((ViewGroup) gridRow(explore, row)).getChildCount();
 
             a.onTab(2, false); idle(500);
             Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
@@ -1625,7 +1632,11 @@ public class ScreenChangeTest {
             // row at the top, and Album 16 is still on screen)
             scrollToRow(explore, row);
             String lead = firstAlbum(gridRow(explore, row));
-            assertTrue("two columns beside the sidebar: " + row + " is not the first of its row (" + lead + ")", !row.equals(lead));
+            // (user 2026-12-01, the demo: even column counts only, so the count may stay the same beside the sidebar;
+            // where it changes, the row is regrouped)
+            int colsSide = ((ViewGroup) gridRow(explore, row)).getChildCount();
+            if (colsSide != colsWide) assertTrue("fewer columns beside the sidebar: " + row + " is not the first of its row (" + lead + ")", !row.equals(lead));
+            else assertEquals("the same columns beside the sidebar: " + row + " still leads its row", row, lead);
             a.closeSidebar(); idle(900);
             assertTrue("sidebar closed", sidebar(a).getVisibility() != View.VISIBLE);
             assertRowAtTop("sidebar closed: explore stays at its row", explore, lead);
@@ -2501,7 +2512,11 @@ public class ScreenChangeTest {
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
         String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "prev", "play", "next",
-                "queueBtn", "outBtn", "addBtn", "fromName"};
+                "outBtn", "fromName"};
+        // (user 2026-12-01: the strip's ☰ is gone (its text opens the queue) and + is in the … menu)
+        for (String f : new String[]{"queueBtn", "addBtn"}) {
+            assertTrue(where + ": no " + f + " on the strip", ((View) field(a.np, f)).getVisibility() == View.GONE);
+        }
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
             View v = (View) field(a.np, f);
@@ -2519,7 +2534,7 @@ public class ScreenChangeTest {
             boxes.add(r);
         }
         View pill = (View) field(a.np, "actionPill");
-        for (String f : new String[]{"queueBtn", "outBtn", "addBtn"}) {
+        for (String f : new String[]{"outBtn", "fromName"}) {
             View b = (View) field(a.np, f);
             assertTrue(where + ": the strip lies behind " + f, pill.getTop() < b.getTop());
             assertTrue(where + ": " + f + " clear of the gesture bar (bottom " + b.getBottom() + ")", b.getBottom() <= H - Ui.navInset - Ui.dp(6));
@@ -2691,18 +2706,17 @@ public class ScreenChangeTest {
             name.performClick(); idle(900);
             assertEquals("and hides it again", 0, panel(a));
 
-            // (U1 4.6: the strip's queue button in place of its lyrics button)
-            View queueBtn = (View) field(a.np, "queueBtn");
-            queueBtn.performClick(); settle();
-            assertEquals("queue button", 2, panel(a));
-            assertTrue("the queue, not the song info", !(boolean) field(a.np, "sheetInfo"));
-            assertTrue("queue button highlighted in the strip", capsuleOn(a, 3));
+            // (user 2026-12-01: the ☰ is gone, the text above is the way to the queue; + went into the … menu)
+            assertTrue("no ☰ on the strip", ((View) field(a.np, "queueBtn")).getVisibility() == View.GONE);
+            assertTrue("no + on the strip", ((View) field(a.np, "addBtn")).getVisibility() == View.GONE);
+            name.performClick(); settle();
+            assertTrue("the text: the queue, not the song info", panel(a) == 2 && !(boolean) field(a.np, "sheetInfo"));
             a.onBackPressed(); settle();
             assertEquals(0, panel(a));
 
-            ((View) field(a.np, "addBtn")).performClick(); idle(600);
+            ((View) field(a.np, "more")).performClick(); idle(600);
             GlassMenu menu = glassMenu(a);
-            assertNotNull("add opens a menu", menu);
+            assertNotNull("… opens a menu", menu);
             assertNotNull("add to the shared playlist", findText(menu, a.getString(R.string.upl_add_track)));
             menu.dismiss(); idle(600);
 
@@ -2894,7 +2908,9 @@ public class ScreenChangeTest {
                 ((View) field(a.np, "fromName")).performClick(); idle(900);
                 assertEquals(2, panel(a));
                 // (on the sheet's header: a sideways drag along one of its rows is that row's tap, as anywhere in Android)
-                float hy = ((View) field(a.np, "content")).getTop() + (float) field(a.np, "sheetTop") + Ui.dpf(32);
+                // (user 2026-12-01: the strip's text is now the queue's own toggle, so the drag runs along the grabber,
+                // above it, not across the text)
+                float hy = ((View) field(a.np, "content")).getTop() + (float) field(a.np, "sheetTop") + Ui.dpf(6);
                 drag(a, W * 0.8f, hy, W * 0.2f, hy, 160);
                 assertEquals(n + ": nothing sideways on the queue", 2, panel(a));
                 assertEquals(n + ": no song change from the queue", 1, LocalMusic.index);
@@ -3775,7 +3791,8 @@ public class ScreenChangeTest {
             int pl = playerLeft(b), W = b.root.getWidth();
             assertEquals("side panel: cover centred in the panel", pl + (W - pl) / 2f, artBig(b).centerX(), Ui.dpf(4));
             // (U1 4.6: the queue button where the lyrics button was)
-            assertTrue("side panel: add, queue and output on the strip", shown(b, "addBtn") && shown(b, "queueBtn") && shown(b, "outBtn"));
+            // (user 2026-12-01: ☰ and + gone from the strip; its text opens the queue)
+            assertTrue("side panel: the text and output on the strip", shown(b, "fromName") && shown(b, "outBtn") && !shown(b, "addBtn") && !shown(b, "queueBtn"));
             assertTrue("side panel: shuffle and lyrics not shown", !shown(b, "shuffleBtn") && !shown(b, "lyricsBtn"));
             shot(b, "redesign_side_panel_unchanged_707");
         } finally {
@@ -3891,7 +3908,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": cover slot inside the panel (content coordinates) " + slot, slot.left >= 0 && slot.right <= panelW + 0.5f && slot.width() > panelW * 0.6f);
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 assertTrue(n + ": cover drawn in the panel (window) " + art + " left of panel " + pl, art.left >= pl - 0.5f && art.right <= W + 0.5f);
-                for (String f : new String[]{"actionPill", "nowLine", "fromName", "addBtn", "queueBtn", "outBtn", "play"}) {
+                for (String f : new String[]{"actionPill", "nowLine", "fromName", "outBtn", "play"}) {
                     View v = (View) field(a.np, f);
                     if (f.equals("nowLine")) { int l = leftEdgeInWindow(v); assertTrue(n + ": " + f + " inside the panel", l >= pl && l + v.getWidth() <= W); continue; }
                     assertTrue(n + ": " + f + " shown", v.isShown());
@@ -4667,7 +4684,7 @@ public class ScreenChangeTest {
                 idleUntil(t0 + 4400);
                 assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
                 idleUntil(t0 + 6400);
-                for (String f : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName", "queueBtn"}) {
+                for (String f : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName"}) {
                     View v = (View) field(a.np, f);
                     assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
                 }
@@ -5078,7 +5095,7 @@ public class ScreenChangeTest {
             assertTrue("the phone player", (boolean) field(a.np, "fullBleed"));
             assertTrue("nothing asked with the sheet down", asked.isEmpty());
 
-            ((View) field(a.np, "fromName")).performClick(); settle();
+            ((View) field(a.np, "fromArt")).performClick(); settle();
             assertEquals(2, panel(a));
             assertTrue("the song info", (boolean) field(a.np, "sheetInfo"));
             SongInfoPanel info = songInfo(a);
@@ -5099,18 +5116,20 @@ public class ScreenChangeTest {
             assertTrue("shown in the sheet", info.isShown());
             shot(a, "u1_song_info");
 
-            // the queue button: to the queue, lit, and back
-            View qb = (View) field(a.np, "queueBtn");
-            assertEquals(a.getString(R.string.np_queue), String.valueOf(qb.getContentDescription()));
+            // (user 2026-12-01: the ☰ is gone, the strip's text is the way to the queue) the text: to the queue and down
+            View qb = (View) field(a.np, "fromName");
+            assertTrue("no ☰ on the strip", ((View) field(a.np, "queueBtn")).getVisibility() == View.GONE);
             qb.performClick(); idle(400);
             assertTrue("the queue", !(boolean) field(a.np, "sheetInfo") && ((View) field(a.np, "queueScroll")).isShown() && !info.isShown());
             shot(a, "u1_sheet_queue");
-            qb.performClick(); idle(400);
-            assertTrue("the info again", info.isShown());
-            ((View) field(a.np, "fromName")).performClick(); settle();
+            qb.performClick(); settle();
+            assertEquals("down", 0, panel(a));
+            ((View) field(a.np, "fromArt")).performClick(); settle();
+            assertTrue("the cover: the info again", info.isShown());
+            ((View) field(a.np, "fromArt")).performClick(); settle();
             assertEquals("down", 0, panel(a));
 
-            // down: the queue button raises it with the queue
+            // down: the text raises it with the queue
             qb.performClick(); settle();
             assertEquals(2, panel(a));
             assertTrue("raised by the queue button: the queue", !(boolean) field(a.np, "sheetInfo"));
@@ -5122,7 +5141,7 @@ public class ScreenChangeTest {
             seedArt(t2);
             playTrack(t2, 0);
             answers.remove("EVENTS Prism Band");
-            ((View) field(a.np, "fromName")).performClick(); settle();
+            ((View) field(a.np, "fromArt")).performClick(); settle();
             waitFor(() -> info.shownCards() == 2);
             assertEquals("artist and more albums only", 2, info.shownCards());
             assertNull(info.cardAt(SongInfoPanel.SLOT_ALBUM));
@@ -5141,14 +5160,14 @@ public class ScreenChangeTest {
             assertTrue("nothing asked while rate limited " + asked, asked.isEmpty());
             assertEquals(0, info.shownCards());
             Spotify.cooldownUntil = 0;
-            ((View) field(a.np, "fromName")).performClick(); settle();
+            ((View) field(a.np, "fromArt")).performClick(); settle();
 
             // device music: the album's other songs and the file only
             SongInfoPanel.probe = (ctx, tr) -> java.util.Arrays.asList(new kotlin.Pair<>(R.string.np_file_format, "FLAC"),
                     new kotlin.Pair<>(R.string.np_file_rate, "96.0 kHz"), new kotlin.Pair<>(R.string.np_file_bits, "24 bit"));
             asked.clear();
             playFirstSong(a);
-            ((View) field(a.np, "fromName")).performClick(); settle();
+            ((View) field(a.np, "fromArt")).performClick(); settle();
             waitFor(() -> info.shownCards() == 2);
             assertNotNull("the album's other songs", info.cardAt(SongInfoPanel.SLOT_SAME_ALBUM));
             assertNotNull("the file", info.cardAt(SongInfoPanel.SLOT_FILE));
@@ -5388,7 +5407,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the times under the bar, above the sheet", eb.top > cSeekY && eb.bottom <= sheetTop && rb.bottom <= sheetTop);
                 for (android.graphics.RectF r : new android.graphics.RectF[]{tb, ab, pb, yb, nb}) assertTrue(n + ": above the sheet " + r, r.bottom <= sheetTop && r.top >= Ui.statusInset);
                 for (String f : new String[]{"more", "chip"}) assertTrue(n + ": " + f + " hidden over the sheet", !((View) field(a.np, f)).isShown());
-                for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "addBtn", "queueBtn", "outBtn"})
+                for (String f : new String[]{"title", "artist", "prev", "play", "next", "seek", "fromName", "outBtn"})
                     assertTrue(n + ": " + f + " shown", shown(a, f));
                 assertTrue(n + ": no lyrics button in the phone strip (U1 4.6)", !shown(a, "lyricsBtn"));
                 if (n.equals("folded")) shot(a, "round2_sheet_open");
@@ -6494,7 +6513,11 @@ public class ScreenChangeTest {
                 }
                 // (U1 8.2 A: the stage is a soft gradient now, not one colour: under the cover it carries on as it is a
                 // little further down, with no mirror of the cover)
-                int under = f.getPixel(x, (int) art.bottom + Ui.dp(24)), further = f.getPixel(x, (int) art.bottom + Ui.dp(48));
+                // (user 2026-12-01: the card sits a little higher, so "further" stays above it)
+                float room = (float) field(a.np, "cardY") - art.bottom;
+                int yUnder = (int) (art.bottom + Math.min(Ui.dp(24), room / 3f));
+                int yFurther = (int) (art.bottom + Math.min(Ui.dp(48), room * 2f / 3f));
+                int under = f.getPixel(x, yUnder), further = f.getPixel(x, yFurther);
                 assertTrue(n + ": the stage colour under it (" + Integer.toHexString(under) + " vs " + Integer.toHexString(further) + ")", near(under, further, 12));
                 if (k[0].equals("never")) shot(a, "round2_fix_stage3_never_whole");
                 f.recycle();

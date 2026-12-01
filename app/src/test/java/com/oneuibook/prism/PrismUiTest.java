@@ -970,7 +970,8 @@ public class PrismUiTest {
             // (round 2: G only; actionPill is the phone strip, shuffle left the phone screen)
             assertTrue("Fold8 16:10 strip shown and as wide as the window (" + ap.getWidth() + ")", ap.isShown() && ap.getWidth() >= wa.np.getWidth());
             // (player redesign: the portrait phone's bottom strip holds add / queue (U1 4.6) / output; shuffle is not on it)
-            for (String f : new String[]{"queueBtn", "outBtn", "addBtn"}) {
+            // (user 2026-12-01: ☰ and + are gone from the strip; its text and output remain)
+            for (String f : new String[]{"fromName", "outBtn"}) {
                 java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
                 bf.setAccessible(true);
                 View sb = (View) bf.get(wa.np);

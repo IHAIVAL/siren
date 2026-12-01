@@ -872,6 +872,126 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
     }
 
+    // ------------------------------------------------------------------ split motion (user 2026-12-01, the demo)
+    /**
+     * The side panel opens or closes like the approved demo: the pages narrow (or widen) along with the panel instead
+     * of jumping, and the grid tiles glide from their old cells to their new ones (two at a time, there is no
+     * in-between column count). Margins and the band follow {@link #squeezeFrame}; tests set the inset at once.
+     */
+    private boolean squeezing;
+    private int squeezeFrom, squeezeTo;
+    private android.animation.ValueAnimator squeezeAnim;
+    /** Tiles by key: where they were on screen (x, y, width) before the pages took the new width. */
+    private final java.util.Map<String, float[]> squeezeOld = new java.util.HashMap<>();
+    /** The rebuilt tiles that glide (found once they are laid out). */
+    private final java.util.Map<String, View> squeezeTiles = new java.util.HashMap<>();
+    private boolean squeezeTilesFound;
+
+    static final android.view.animation.PathInterpolator FAST_OUT_SLOW_IN =
+            new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
+
+    void squeezePlayer(int px, long ms) {
+        int W = root.getWidth();
+        if ("robolectric".equals(android.os.Build.FINGERPRINT) || W <= 0 || !pageHost.isAttachedToWindow()) {
+            setPlayerInset(px);
+            return;
+        }
+        if (squeezeAnim != null) squeezeAnim.cancel();
+        endSqueeze();
+        if (px == playerInset) { syncSplit(px); return; }
+        endSideSlide();
+        dropReflowCover();
+        root.removeCallbacks(reflowRelease);
+        reflowHeld = false;
+        reflowOwed = false;
+        squeezeOld.clear();
+        Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
+        int[] at = new int[2];
+        for (java.util.Map.Entry<String, View> e : front.tiles().entrySet()) {
+            View v = e.getValue();
+            v.getLocationInWindow(at);
+            squeezeOld.put(e.getKey(), new float[]{at[0], at[1], v.getWidth() * v.getScaleX()});
+        }
+        squeezeFrom = playerInset;
+        squeezeTo = px;
+        squeezing = true;
+        squeezeTilesFound = false;
+        squeezeTiles.clear();
+        setPlayerInset(px);
+        // (the pages start at the old width and follow the panel)
+        setSqueezeMargin(squeezeFrom);
+        splitter.setVisibility(View.GONE);
+        squeezeFrame(0f);
+        final android.animation.ValueAnimator a = Ui.animate(0f, 1f, ms, FAST_OUT_SLOW_IN, v -> squeezeFrame((float) v.getAnimatedValue()));
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator an) {
+                if (squeezeAnim == a) { squeezeAnim = null; endSqueeze(); }
+            }
+        });
+        squeezeAnim = a;
+    }
+
+    private void setSqueezeMargin(int m) {
+        FrameLayout.LayoutParams pl = (FrameLayout.LayoutParams) pageHost.getLayoutParams();
+        if (pl.rightMargin != m) { pl.rightMargin = m; pageHost.requestLayout(); }
+        FrameLayout.LayoutParams hl = (FrameLayout.LayoutParams) header.getLayoutParams();
+        if (hl.rightMargin != m) { hl.rightMargin = m; header.requestLayout(); }
+    }
+
+    /** {@code e} of the way from the old width to the new one. */
+    private void squeezeFrame(float e) {
+        if (!squeezing) return;
+        int W = root.getWidth();
+        int m = Math.round(squeezeFrom + (squeezeTo - squeezeFrom) * e);
+        setSqueezeMargin(m);
+        if (m > 0 && W > 0) splitBand.setBandLeft(W - m); else splitBand.setBandLeft(-1f);
+        if (!squeezeTilesFound) {
+            Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
+            java.util.Map<String, View> now = front.tiles();
+            boolean laidOut = !now.isEmpty();
+            for (View v : now.values()) if (!v.isLaidOut()) { laidOut = false; break; }
+            if (laidOut || squeezeOld.isEmpty()) {
+                squeezeTilesFound = true;
+                for (java.util.Map.Entry<String, View> t : now.entrySet()) {
+                    if (squeezeOld.containsKey(t.getKey())) squeezeTiles.put(t.getKey(), t.getValue());
+                }
+            }
+        }
+        int[] at = new int[2];
+        for (java.util.Map.Entry<String, View> t : squeezeTiles.entrySet()) {
+            View v = t.getValue();
+            float[] o = squeezeOld.get(t.getKey());
+            if (o == null || v.getWidth() <= 0) continue;
+            v.getLocationInWindow(at);
+            // (where the tile rests in the layout of this frame: its place less what this squeeze moved it)
+            float rx = at[0] - v.getTranslationX(), ry = at[1] - v.getTranslationY();
+            float f = 1f - e;
+            v.setPivotX(0f);
+            v.setPivotY(0f);
+            v.setTranslationX((o[0] - rx) * f);
+            v.setTranslationY((o[1] - ry) * f);
+            float s = 1f + (o[2] / v.getWidth() - 1f) * f;
+            v.setScaleX(s);
+            v.setScaleY(s);
+        }
+    }
+
+    /** The squeeze is over (or cut short): the tiles sit in their cells, the pages and the band at the new width. */
+    private void endSqueeze() {
+        if (!squeezing) return;
+        squeezing = false;
+        for (View v : squeezeTiles.values()) {
+            v.setTranslationX(0f);
+            v.setTranslationY(0f);
+            v.setScaleX(1f);
+            v.setScaleY(1f);
+        }
+        squeezeTiles.clear();
+        squeezeOld.clear();
+        setSqueezeMargin(playerInset);
+        syncSplit(playerInset);
+    }
+
     /** Width the player's side panel and its band take from the right now (0: none). */
     int playerInsetPx() { return playerInset; }
 
@@ -912,7 +1032,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
         if ((changed || insetDirty) && !resizing) {
-            if (reflowHeld) reflowOwed = true; else reflowUnderCover();
+            // (squeezing: rebuilt at once for the new width; the tiles glide there from where they were)
+            if (squeezing) reflowPagesForInsets();
+            else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
         }
         insetDirty = false;
     }
@@ -1035,7 +1157,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (sidebar != null && sidebar.getVisibility() == View.VISIBLE) {
             // (user 2026-12-01, tablet: while the player opens, the menu leaves to the left and the pages, as they were on
             // screen, go with it: the whole layout moves one column over)
-            if (slideTo >= 0f && slideCover != null) { animateSidebar(0f, true); return; }
+            if ((slideTo >= 0f && slideCover != null) || squeezing) { animateSidebar(0f, true); return; }
             if (sideAnim != null) sideAnim.cancel();
             applySidebar(0f);
             finishClose();

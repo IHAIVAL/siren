@@ -1062,7 +1062,10 @@ final class Pages {
         /** Cards after the hero: 2 columns on a phone, more on unfolded / tablet screens (never stretched huge). */
         private void addGrid(LinearLayout parent, List<Widgets.Item> l, int startIdx) {
             int avail = Widgets.contentW(main) - Ui.dp(32);
-            int cols = Math.max(2, Math.min(5, avail / Ui.dp(210)));
+            // (user 2026-12-01, the demo: the wide count a multiple of the narrow one, so tiles move two at a time and
+            // there is no in-between count: 2 beside the side panel, 4 with the page wide)
+            int n = Math.max(2, avail / Ui.dp(170));
+            int cols = Math.min(4, Math.max(2, n - n % 2));
             int gap = Ui.dp(12), colW = (avail - gap * (cols - 1)) / cols;
             LinearLayout grid = null;
             for (int i = startIdx; i < l.size(); i++) {
@@ -1075,7 +1078,9 @@ final class Pages {
                 }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(colW, ViewGroup.LayoutParams.WRAP_CONTENT);
                 if (k < cols - 1) lp.rightMargin = gap;
-                grid.addView(gridCard(l.get(i), colW), lp);
+                View card = gridCard(l.get(i), colW);
+                Page.TILES.put(card, "g" + i + ":" + l.get(i).title);
+                grid.addView(card, lp);
             }
         }
 
