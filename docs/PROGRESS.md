@@ -2363,6 +2363,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   - (g) 커버 화면에서 펼치면 전체 창 플레이어: `foldUnfoldKeepsPlayerStage`(큐), `foldUnfoldWithTheSidePanelBuildsThePageForItsWidth`, `sidePanelUsesTheNewLayout`(가사)에서 펼친 직후 "전체 창 + 패널 유지"를 확인하고 `collapse()` 뒤 기존 사이드 패널 검사를 그대로 함.
   - (p) 커버 화면 가사 전체화면에서 이전/재생/다음 유지: `lyricsPageGoesFullScreen` 접힘에서 늘어나는 높이 기준 100dp → 60dp(나머지 화면은 100dp 그대로, 접힘은 "재생 버튼 바로 위까지" 검사가 따로 있음), `fullScreenLyricsReachTheTop` 접힘의 아래 끝 기준을 화면 아래 → 재생 버튼 위.
 - (p) 추가(사용자 "sing 이랑 기타 버튼도 그 위에 놓지?"): 커버 화면 가사 페이지에서 Sing·Aa(가사 설정) 버튼을 위가 아니라 가사 맨 아래, 이전/재생/다음 바로 위 한 줄에 둠. 컨트롤이 숨은 상태에서도 바로 눌림(`onTransport`). 테스트 `lyricsPageGoesFullScreen`에 "버튼이 재생 버튼 바로 위" 검사 추가.
+- (q) "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": 태블릿 하단 줄에서 음악 바를 콘텐츠 영역 오른쪽 끝(여백 16dp)에 고정. 나타나고 사라질 때도 오른쪽 끝에서 늘고 줄며, 탭·검색은 들어가는 한 가운데에 그대로. 테스트 `PrismUiTest`에 "오른쪽 끝 고정" 검사 추가.
   - (n) 블러를 가사 쪽으로: `infoStageCoverAndColourBackground`, `infoStageShowsTheWholeCover`의 "오른쪽 가장자리에서 녹아듦" 검사 위치를 절반 경계 → 번짐 끝(`seamEndX`, 커버 오른쪽 + 폭 10%)으로. 색 차이 기준은 그대로.
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
