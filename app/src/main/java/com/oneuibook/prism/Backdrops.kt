@@ -52,7 +52,8 @@ object Backdrops {
     fun forLyrics(col: Int): Int {
         var c0 = forWhite(col)
         var guard = 0
-        while (contrast(Ui.mix(c0, 0xFFFFFFFF.toInt(), DIM_LINE_ALPHA / 255f), c0) < 3.0 && guard++ < 60) {
+        // (a little over 3:1: the drawn backdrop is dithered and blended, a pixel or two can come out a shade lighter)
+        while (contrast(Ui.mix(c0, 0xFFFFFFFF.toInt(), DIM_LINE_ALPHA / 255f), c0) < 3.1 && guard++ < 60) {
             val r = (((c0 shr 16) and 0xFF) * 0.9f).toInt()
             val g = (((c0 shr 8) and 0xFF) * 0.9f).toInt()
             val b = ((c0 and 0xFF) * 0.9f).toInt()

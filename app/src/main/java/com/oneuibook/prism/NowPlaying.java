@@ -817,7 +817,7 @@ final class NowPlaying extends FrameLayout {
         int rows = Math.max(2, Math.min(ch, Math.round(mh / slotH * ch)));
         // (U1 4.2) far: the whole length at a quarter of the cover's resolution (96-256px wide), its blur growing from
         // nothing at the cover's edge to a fifth of its width at the end along MIRROR_CURVE
-        Bitmap small = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - rows, x0 + cw, y0 + ch), outW > 0 ? outW : Blur.outW(cw));
+        Bitmap small = Blur.downscale(src, new android.graphics.Rect(x0, y0 + ch - rows, x0 + cw, y0 + ch), outW > 0 ? outW : mirrorOutW(cw, slotW));
         int w = small.getWidth(), h = small.getHeight();
         int[] px = new int[w * h];
         small.getPixels(px, 0, w, 0, 0, w, h);
@@ -841,7 +841,7 @@ final class NowPlaying extends FrameLayout {
             float t = (y + 0.5f) / h;
             float u = Ui.clamp((t - hold) / (1f - hold), 0f, 1f);
             float al = 1f - u * u * (3f - 2f * u);
-            float dim = mirrorDim(t);
+            float dim = mirrorDimBelow(t);
             for (int x = 0, i = y * w; x < w; x++, i++) {
                 int c = out[i];
                 int r = Math.round(((c >> 16) & 0xFF) * dim), g = Math.round(((c >> 8) & 0xFF) * dim), b = Math.round((c & 0xFF) * dim);
@@ -971,11 +971,22 @@ final class NowPlaying extends FrameLayout {
     static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.65f, 0.1f, 1f); }
 
     /** Brightness of the mirror at {@code t} (share of its length): 1 at the cover's edge, 10% darker at its end. */
-    static float mirrorDim(float t) { float u = Ui.clamp(t, 0f, 1f); return 1f - MIRROR_DARKEN * u * (0.4f + 0.6f * u); }
+    static float mirrorDim(float t) { return 1f - 0.1f * Ui.clamp(t, 0f, 1f); }
+    /** The downward mirror's brightness: darker towards its end, sinking into the backdrop (user 2026-12-01). */
+    static float mirrorDimBelow(float t) { float u = Ui.clamp(t, 0f, 1f); return 1f - MIRROR_DARKEN * u * (0.4f + 0.6f * u); }
     /** How much darker the mirror is at its end (user 2026-12-01: it sinks into the backdrop, like the reference). */
     static final float MIRROR_DARKEN = 0.4f;
     /** The far blur's radius at its end: the mirror's width over this (it was 5: user 2026-12-01, less blur). */
-    static final float MIRROR_BLUR_DIV = 12f;
+    static final float MIRROR_BLUR_DIV = 40f;
+
+    /**
+     * The far mirror's width in pixels: half the width it is drawn at (user 2026-12-01, round 4: like the reference, a
+     * clear reflection with only a little blur, which a quarter-resolution copy cannot show without looking coarse), no
+     * wider than the cover's crop, 96 to 480.
+     */
+    static int mirrorOutW(int cropW, float drawW) {
+        return Math.max(96, Math.min(480, Math.min(cropW, Math.round(drawW / 2f))));
+    }
     /** The seam's sideways smear: over this share of the near strip, from this share of its width at the edge. */
     static final float SEAM_SMEAR_ROWS = 0.35f, SEAM_SMEAR_R = 1f / 90f;
 
@@ -1022,7 +1033,8 @@ final class NowPlaying extends FrameLayout {
             // (fading into the far part over its last three quarters: a long, gentle hand-over)
             float u = Ui.clamp(((j + 0.5f) / kh - 0.25f) / 0.75f, 0f, 1f);
             float al = 1f - u * u * (3f - 2f * u);
-            float dim = mirrorDim((j + 0.5f) * rowsPerPx / wholeRows);
+            float dt = (j + 0.5f) * rowsPerPx / wholeRows;
+            float dim = below ? mirrorDimBelow(dt) : mirrorDim(dt);
             for (int x = 0; x < sw; x++) {
                 int c = sp[j * sw + x];
                 int rr = Math.round(((c >> 16) & 0xFF) * dim), gg = Math.round(((c >> 8) & 0xFF) * dim), bb = Math.round((c & 0xFF) * dim);
@@ -1037,7 +1049,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * Right under the cover's edge the mirror's first rows are smeared sideways a little (like water's surface in the
+     * A little way under the cover's edge the mirror's first rows are smeared sideways a little (like water's surface in the
      * reference recording), fading to none over {@link #SEAM_SMEAR_ROWS} of the strip, so the edge is a soft line.
      */
     private static void seamSmear(int[] px, int w, int h) {
@@ -1046,8 +1058,10 @@ final class NowPlaying extends FrameLayout {
         if (rows < 1 || w < 3) return;
         int[] row = new int[w];
         for (int y = 0; y < rows; y++) {
+            // (none right at the edge, which stays as sharp as the cover; most a little way down; none again at the end)
             float u = (y + 0.5f) / rows;
-            float k = 1f - u * u * (3f - 2f * u);
+            float sn = (float) Math.sin(Math.PI * u);
+            float k = sn * sn;
             int base = y * w;
             long sr = 0, sg = 0, sb = 0;
             int n = 0;
@@ -2863,13 +2877,13 @@ final class NowPlaying extends FrameLayout {
         applyChrome();
         // (after applyChrome: the sheet fades some of the same controls)
         if (fullBleed) applySheetLook(sk);
+        else clearSheetLook();
         if (fullBleed && cardPref && !land) {
             // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
             float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
             infoCard.setAlpha(ca);
             infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
         }
-        else clearSheetLook();
         invalidate();
     }
 
@@ -3611,7 +3625,7 @@ final class NowPlaying extends FrameLayout {
         if (stageMir != null && stageMirFor == src && stageMirKey == key) return stageMir;
         // (a quarter of the width it is drawn at, not of the picture's: a small picture is drawn very large here)
         float aw = art3.width(), ah = art3.height(), mh2 = Math.max(2f, mh), wH = stageWashH, bH = stageBandH;
-        int outW = Blur.outW(Math.round(art3.width()));
+        int outW = mirrorOutW(Math.round(art3.width()), art3.width());
         // (off the UI thread: the old one is drawn until it is ready, see build)
         build(BUILD_STAGE, src, key, () -> timedMirror(src, aw, ah, mh2, 0.75f, wH, bH, false, true, gap, outW, SIDE_BLUR_SPEED),
                 r -> applyStageMirror((Mirror) r, src, key));
@@ -3939,10 +3953,6 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    /** A song change waits this long for its full-size cover (which has a mirror) before it shows the thumbnail. */
-    static final long FULL_ART_WAIT_MS = 900;
-    private Runnable thumbFallback = () -> {};
-
     private void onTrack() {
         Player.Track t = Player.track;
         if (t == null) return;
@@ -3955,24 +3965,17 @@ final class NowPlaying extends FrameLayout {
         infoTitle.setText(t.name);
         infoArtist.setText(t.artist);
         syncStrip();
+        // (the full-size cover when it is in memory, decoded ahead for the songs either side: prefetchNeighbors; else the
+        // thumbnail until it loads)
         Bitmap full = Img.cached(t.art);
-        Bitmap small = full != null ? null : Img.cached(t.artSmall);
-        boolean changing = artBmp != null && t.art != null && !t.art.equals(artUrl);
-        removeCallbacks(thumbFallback);
-        if (small != null && (artBmp == null || t.art == null || !t.art.equals(artUrl))) {
-            // (device music uses the same picture for both)
-            boolean same = t.art != null && t.art.equals(t.artSmall);
-            if (changing && !same && reflTarget > 0.5f) {
-                // (user 2026-12-01: the thumbnail has no mirror, so showing it took the mirror away until the artwork
-                // came; the cover before stays, with its mirror, a moment longer, and the thumbnail only if it is late)
-                Bitmap thumb = small;
-                String want = t.art;
-                thumbFallback = () -> {
-                    if (want.equals(artUrl) && artBmp != null && Img.cached(want) == null) { artIsFull = false; setArt(thumb); }
-                };
-                postDelayed(thumbFallback, FULL_ART_WAIT_MS);
-            } else {
-                artIsFull = same;
+        Bitmap small = Img.cached(t.artSmall);
+        if (artBmp == null || t.art == null || !t.art.equals(artUrl)) {
+            if (full != null) {
+                artIsFull = true;
+                setArt(full);
+            } else if (small != null) {
+                // (device music uses the same picture for both)
+                artIsFull = t.art != null && t.art.equals(t.artSmall);
                 setArt(small);
             }
         }
@@ -3980,7 +3983,6 @@ final class NowPlaying extends FrameLayout {
         artUrl = u;
         Img.load(u, b -> {
             if (u == null || !u.equals(artUrl) || b == null) return;
-            removeCallbacks(thumbFallback);
             artIsFull = true;
             setArt(b);
             palFrom = currentPalette();
