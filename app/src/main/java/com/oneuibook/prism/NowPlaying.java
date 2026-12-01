@@ -1862,7 +1862,7 @@ final class NowPlaying extends FrameLayout {
         flipBack(false);
         resetSwipe();
         // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
-        if (side) { main.holdReflow(540); main.setPlayerInset(0); if (fullK < 0.001f) main.beginSideSlideOut(); }
+        if (side) { main.holdReflow(540); main.setPlayerInset(0); }
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
@@ -1894,15 +1894,11 @@ final class NowPlaying extends FrameLayout {
         });
     }
 
-    /** The side panel opening or closing at the side panel's place: it slides along the window's right edge. */
-    private boolean sideSliding() { return side && fullK < 0.001f && dragY == 0 && stageT >= 1f; }
-
     private void setOpenP(float v) {
         openP = v;
         // the side panel leaves the header and tabs on screen beside it (and its band slides in with it)
         main.onPlayerProgress(v * fullK);
         if (side && openTarget >= 1f) main.sideSlide(v);
-        else if (side && fullK < 0.001f) main.sideSlideOut(v);
         invalidate();
         content.invalidate();
     }
@@ -3517,14 +3513,8 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
-        // (user 2026-12-01, "스플릿뷰 전환 애니메이션 이상함"): the side panel does not grow out of the music bar as a
-        // rounded card; it slides in from the window's right edge at its full height with the band, and back out again
-        boolean slideSide = sideSliding();
-        if (slideSide) {
-            float dx = (1f - p) * (W - full.left);
-            rect.set(full.left + dx, full.top, full.right + dx, full.bottom);
-            radius = endRadius;
-        }
+        // (user 2026-12-01: not from the side either. The music bar now sits where the panel opens, the right half, so the
+        // panel rises straight up out of it, as wide as it, into the panel's place)
 
         // artwork target in full-screen coordinates, then mapped into the (possibly dragged) container
         float sc = base.width() > 0 ? rect.width() / base.width() : 1f;
@@ -3543,7 +3533,6 @@ final class NowPlaying extends FrameLayout {
         float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
-        if (slideSide) art.set(mapped);
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));

@@ -799,8 +799,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             setPlayerInset(px);
             return;
         }
-        // the band starts at the window's right edge (nothing of it shows yet)
-        splitBand.slideTo(W, 0f);
+        // the band at its place, not shown yet
+        splitBand.slideTo(slideTo, 0f);
         try {
             android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
                 boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && slideClipBottom > slideClipTop
@@ -832,29 +832,12 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (slideTo < 0f) return;
         int W = root.getWidth();
         if (W <= 0) { endSideSlide(); return; }
-        // (the panel's own curve: the band is where the panel's edge is heading, eased the same way)
-        float x = Ui.lerp(W, slideTo, Math.max(0f, Math.min(1f, p)));
-        splitBand.slideTo(x, Math.max(0f, Math.min(1f, p * 2.5f)));
-        if (slideCover != null) clipSlideCover(x, pageHost.getLeft());
+        // (user 2026-12-01: the panel rises out of the music bar in the right half; the pages stay as they were on screen
+        // (the copy, whole) until it is there, and the band comes in at its place over the last stretch)
+        float k = Math.max(0f, Math.min(1f, (p - 0.7f) / 0.3f));
+        splitBand.slideTo(slideTo, k);
+        if (slideCover != null) clipSlideCover(W, pageHost.getLeft());
         if (p >= 1f) endSideSlide();
-    }
-
-    /** Where the band was when the side panel started closing (it slides out to the right with it), or -1. */
-    private float slideOutFrom = -1f;
-
-    /** The side panel closes at its place: the band leaves with it to the window's right edge instead of fading. */
-    void beginSideSlideOut() {
-        float x = splitBand.bandLeft();
-        if (x < 0f) x = root.getWidth() - Ui.dpf(SplitRatio.BAND_DP);
-        slideOutFrom = x;
-        splitBand.slideTo(x, 1f);
-    }
-
-    void sideSlideOut(float p) {
-        if (slideOutFrom < 0f) return;
-        float k = Math.max(0f, Math.min(1f, p));
-        splitBand.slideTo(Ui.lerp(root.getWidth(), slideOutFrom, k), 1f);
-        if (k <= 0f) { slideOutFrom = -1f; splitBand.slideTo(-1f, 0f); }
     }
 
     private void clipSlideCover(float bandX, int coverLeft) {
