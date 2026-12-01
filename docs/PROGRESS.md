@@ -193,6 +193,19 @@
 - 테스트: `bookAndTabletopSplitThePlayerAtTheFold`, `foldAndUnfoldMorphThePlayer`. 실기기 항목(실제 힌지 각도, 프레임)은 체크리스트로 요청합니다.
 - 2026-12-01 사용자: "힌지 모드는 필요 없어 좌우 스플릿 애니메이션만 잘 되면 되는거야". 자세 감지(`Posture.kt`), BOOK·TABLETOP 배치, 힌지 리스너를 다시 뺐습니다. 접기·펼치기 모핑(`morphLayout`)은 창 크기 변화용으로 남겼습니다. 테스트 `bookAndTabletopSplitThePlayerAtTheFold`는 없앤 기능의 테스트라 삭제했습니다.
 
+### 2026-12-01 12:2x 태블릿·폴드 피드백
+
+- 펼친 폴드 하단바: 패널이 열리고 닫힐 때 탭 묶음 가운데와 폭을 "지금까지 들어온 패널" 기준으로 계산해 중간에 오른쪽으로 부풀었다 돌아옴 → 열린 패널 기준 끝값으로 보간(`Dock.layoutGeometry0`).
+- 패널 여닫은 뒤 탐색 화면: 옛 배치 사진이 늦게(320+220ms) 사라지며 스크롤과 겹쳐 보임 → 140+160ms, 화면을 만지면 바로 치움(`MainActivity.dispatchTouchEvent`).
+- 태블릿 하단바의 사이드바(스플릿뷰) 버튼 삭제, 메뉴는 처음부터 펼침(`sidebarWanted` 기본 true). 플레이어를 열면 메뉴가 접히고 탐색:플레이어 3:7.
+- 태블릿 70% 패널은 전체화면 배치(`wide`), 폴드 5:5 패널은 폰 배치 그대로. 두 단 전체화면 조건 960dp·1.2배 → 780dp·1.1배(폴드 가로 823×707, 태블릿 패널 약 980×876 포함).
+- 두 단 ②: 가사 미리보기 3줄, 카드 위로(카드 위 끝 10dp 위에서 끝남), 어두운 띠 없음. 유리 카드에 ♡·…·볼륨 포함(가사 화면 카드와 같게).
+- ③ 왼쪽 칸 채우기: 표지가 칸보다 좁으면 카드를 표지 아래 가운데, 표지 폭(최소 카드 폭)으로.
+- 가사 검색: 제목도 아티스트도 다른 결과는 버림(LRCLIB·NetEase·QQ·Kugou·SimpMusic), 제목 정리에 tour·concert·session·acoustic 등 추가, 캐시 `lyrics_v8`.
+- 줄 단위 시간만 있는 가사도 미리보기에서 글자 수로 나눠 채움(글자당 최대 0.45초).
+- 전체화면 ②에서 위로 밀면 곡 정보 카드 시트(`SongInfoPanel` 재사용), 뒤로·아래로 끌기·위쪽 누르기로 내림. 지시서 결정 h(전체 화면에 곡 정보 없음)를 사용자 요청으로 바꿈. 테스트 `fullWindowSwipeUpShowsTheSongInfo`.
+- 바뀐 테스트: `threeStagePlayerOnTabletWindows`의 "옆 패널은 wide 아님" → 1280에서는 wide.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |

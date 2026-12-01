@@ -819,6 +819,34 @@ public class ScreenChangeTest {
      * the right with the pages still usable beside it; "expand" makes it the full-window player with cover and controls
      * centred; the cover shows the queue (lyrics are off here) beside them and hides it again; back to the side panel; close.
      */
+    /**
+     * User 2026-12-01 ("전체화면 곡정보 스크롤"): on the full-window player, stage 2, a swipe up raises the song info
+     * cards over the stage; back lowers them; a swipe up does nothing with lyrics beside the cover.
+     */
+    @Test public void fullWindowSwipeUpShowsTheSongInfo() throws Exception {
+        ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            if (a.np.isSide()) { a.np.expand(); idle(1200); }
+            assertTrue("full window", a.np.wide && !a.np.isSide());
+            assertEquals("stage 2", 0, panel(a));
+            int W = a.np.getWidth(), H = a.np.getHeight();
+            drag(a, W * 0.5f, H * 0.8f, W * 0.5f, H * 0.3f, 200);
+            idle(800);
+            assertTrue("song info up", a.np.wideInfoUp());
+            View info = (View) field(a.np, "wideInfo");
+            assertEquals("shown", View.VISIBLE, info.getVisibility());
+            assertEquals("at its place", 0f, info.getTranslationY(), 1f);
+            shot(a, "u1_two_col_song_info");
+            a.onBackPressed(); idle(800);
+            assertTrue("back lowers it", !a.np.wideInfoUp());
+            assertTrue("the player stays", a.np.isOpen());
+        } finally { c.pause().stop().destroy(); }
+    }
+
     @Test public void threeStagePlayerOnTabletWindows() throws Exception {
         for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
@@ -842,7 +870,8 @@ public class ScreenChangeTest {
                 // stage 1: the music bar opens the side panel
                 a.onMini(); idle(1000);
                 assertTrue(n + ": player open", a.np.isOpen());
-                assertTrue(n + ": as the side panel", a.np.isSide() && !a.np.wide);
+                // (user 2026-12-01: the tablet's 70% panel has the full-screen layout; the fold's panel the phone's)
+                assertTrue(n + ": as the side panel", a.np.isSide() && a.np.wide == n.equals("1280"));
                 assertEquals(n + ": no pane", 0, panel(a));
                 int pl = playerLeft(a);
                 assertEquals(n + ": panel on the right, about half the window", W - NowPlaying.panelWidth(W), pl);

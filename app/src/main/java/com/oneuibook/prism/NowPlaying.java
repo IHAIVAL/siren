@@ -1914,6 +1914,7 @@ final class NowPlaying extends FrameLayout {
 
     void close() {
         if (getVisibility() != VISIBLE) return;
+        if (wideInfoK > 0f) { if (wideInfoAnim != null) wideInfoAnim.cancel(); setWideInfoK(0f); }
         resetChrome();
         flipBack(false);
         resetSwipe();
@@ -2144,6 +2145,7 @@ final class NowPlaying extends FrameLayout {
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
+        if (wideInfo != null) post(() -> { if (!wideInfoAllowed() && wideInfoK > 0f && !wideInfoDrag) setWideInfoK(0f); else placeWideInfo(); });
         // (the fold's side panel is narrower than the two-pane threshold: it gets the portrait phone layout; the tablet's
         // 70% panel is not, and gets the full-screen layout inside the panel: user 2026-12-01, "3대7 플레이어 이상함
         // 전체화면 스타일로")
@@ -3525,6 +3527,7 @@ final class NowPlaying extends FrameLayout {
      * player closes).
      */
     boolean backStep() {
+        if (wideInfoK > 0.001f) { showWideInfo(false); return true; }
         if (fullBleed && panel == 2) { setPanel(pageUnder); return true; }
         if (flipTo > 0f || flipK > 0f) { flipBack(true); return true; }
         if (panel != 0) { setPanel(0); return true; }
@@ -4484,6 +4487,7 @@ final class NowPlaying extends FrameLayout {
         // another song: the cover (of the new song) is shown again at once
         if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
+        if (wideInfoK > 0.001f && wideInfo != null) wideInfo.bind(t, false);
         crossfade(title, t.name);
         crossfade(artist, t.artist);
         infoTitle.setText(t.name);
@@ -6092,6 +6096,63 @@ final class NowPlaying extends FrameLayout {
         c.recycle();
     }
 
+    // ---- full window, stage 2: the song info sheet a swipe up brings (user 2026-12-01, "전체화면 곡정보 스크롤") ----
+    /** The song info cards over the full-window player (null until first wanted); its 0..1 rise and the drag on it. */
+    private SongInfoPanel wideInfo;
+    private float wideInfoK;
+    private boolean wideInfoDrag;
+    private float wideInfoFrom;
+    private android.animation.ValueAnimator wideInfoAnim;
+
+    /** Stage 2 of the full-window player (no lyrics or queue beside the cover): a swipe up raises the song info. */
+    private boolean wideInfoAllowed() { return wide && panel == 0 && sideK < 0.01f && openP > 0.95f && !seek.scrubbing; }
+
+    private SongInfoPanel wideInfo() {
+        if (wideInfo == null) {
+            wideInfo = new SongInfoPanel(main, this::close);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setColor(0xD9141418);
+            float r = Ui.dpf(28);
+            g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+            g.setStroke(Ui.dp(1), 0x26FFFFFF);
+            wideInfo.setBackground(g);
+            wideInfo.setClipToOutline(true);
+            wideInfo.setPadding(0, Ui.dp(18), 0, 0);
+            wideInfo.setVisibility(GONE);
+            addView(wideInfo, new LayoutParams(1, 1));
+        }
+        return wideInfo;
+    }
+
+    /** Sheet size: centred, up to 760dp wide, three quarters of the window tall, from the bottom edge. */
+    private void placeWideInfo() {
+        if (wideInfo == null) return;
+        int W = getWidth(), H = getHeight();
+        int w = Math.min(W - Ui.dp(32), Ui.dp(760)), h = (int) (H * 0.76f);
+        LayoutParams lp = (LayoutParams) wideInfo.getLayoutParams();
+        if (lp.width != w || lp.height != h) { lp.width = w; lp.height = h; lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL; wideInfo.setLayoutParams(lp); }
+        wideInfo.setBottomInset(Ui.navInset + Ui.dp(16));
+        float hh = h > 0 ? h : H * 0.76f;
+        wideInfo.setTranslationY(hh * (1f - wideInfoK));
+        wideInfo.setVisibility(wideInfoK > 0.001f ? VISIBLE : GONE);
+    }
+
+    private void setWideInfoK(float k) {
+        wideInfoK = Ui.clamp(k, 0f, 1f);
+        if (wideInfoK > 0.001f) wideInfo();
+        placeWideInfo();
+        // (the stage under it dims a little, as under the phone's sheet)
+        content.setAlpha(1f - 0.35f * wideInfoK);
+    }
+
+    void showWideInfo(boolean up) {
+        if (up) { wideInfo().bind(Player.track, false); }
+        if (wideInfoAnim != null) wideInfoAnim.cancel();
+        wideInfoAnim = Ui.animate(wideInfoK, up ? 1f : 0f, up ? 420 : 320, Ui.EMPHASIZED, a -> setWideInfoK((float) a.getAnimatedValue()));
+    }
+
+    boolean wideInfoUp() { return wideInfoK > 0.001f; }
+
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -6100,10 +6161,25 @@ final class NowPlaying extends FrameLayout {
                 if (vt != null) vt.recycle();
                 vt = VelocityTracker.obtain();
                 vt.addMovement(e);
-                return false;
+                // (the song info up: a touch above it is for it, not for the stage's buttons under it)
+                return wideInfoK > 0.99f && wideInfo != null && downY < getHeight() - wideInfo.getHeight();
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
                 float dy = e.getY() - downY, dx = e.getX() - downX;
+                if (wideInfoDrag) return true;
+                if (wideInfoK > 0.99f && wideInfo != null) {
+                    // up: its cards scroll; at their top a drag down lowers it
+                    boolean onSheet = downY >= getHeight() - wideInfo.getHeight();
+                    if (onSheet && dy > slop * 1.5f && dy > Math.abs(dx) * 1.3f && !wideInfo.canScrollVertically(-1)) {
+                        wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY(); return true;
+                    }
+                    return false;
+                }
+                if (wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 1.3f) {
+                    wideInfoDrag = true; wideInfoFrom = wideInfoK; downY = e.getY();
+                    wideInfo().bind(Player.track, false);
+                    return true;
+                }
                 if (flipHolds(downX, downY)) {
                     if (Math.hypot(dx, dy) <= slop * 1.5f) return false;
                     // turned over: the album's songs scroll up and down there; any other drag goes nowhere (no page
@@ -6143,6 +6219,13 @@ final class NowPlaying extends FrameLayout {
                 sheetZone = sheetZoneAt(downX, downY);
                 return true;
             case MotionEvent.ACTION_MOVE:
+                if (wideInfoDrag) {
+                    if (wideInfoAnim != null) wideInfoAnim.cancel();
+                    float hh = Math.max(1f, getHeight() * 0.76f);
+                    setWideInfoK(wideInfoFrom + (downY - e.getY()) / hh);
+                    return true;
+                }
+                if (wideInfoK > 0.99f) return true;
                 if (flipHolds(downX, downY)) return true;
                 if (sheetDragging || startSheetDrag(e, e.getX() - downX, e.getY() - downY)) {
                     if (sheetDragging) dragSheet(e);
@@ -6164,6 +6247,19 @@ final class NowPlaying extends FrameLayout {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
+                if (wideInfoDrag) {
+                    wideInfoDrag = false;
+                    float vy = 0;
+                    if (vt != null) { vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
+                    boolean up = vy < -1000 || (vy <= 1000 && wideInfoK > (wideInfoFrom > 0.5f ? 0.7f : 0.3f));
+                    showWideInfo(up);
+                    return true;
+                }
+                if (wideInfoK > 0.99f) {
+                    // up: a tap above it lowers it
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.hypot(e.getX() - downX, e.getY() - downY) < slop) showWideInfo(false);
+                    return true;
+                }
                 boolean sheetUp = fullBleed && (sheetK > 0.001f || panel == 2);
                 if (sheetDragging) {
                     releaseSheet();
