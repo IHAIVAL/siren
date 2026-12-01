@@ -500,7 +500,7 @@ final class NowPlaying extends FrameLayout {
         artScale.value = artScale.target = 1f;
         artScale.onUpdate = this::invalidate;
 
-        reflPref = MainActivity.prefs(m).getString("reflection", "auto");
+        reflPref = REFLECTION_PREF;
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
@@ -566,8 +566,12 @@ final class NowPlaying extends FrameLayout {
      * blurred down from a 32px copy, so a 480px or 640px cover looks the same mirrored at 1080px and 1440px wide.
      */
     static final int REFLECT_MIN_PX = 300;
-    /** "auto" | "always" | "never" (Settings > Playback > Player screen > Reflection). */
+    /**
+     * Always "always" (user 2026-12-01, "반사를 왜꺼 반사 기본으로 만들어": the Automatic / Always / Never choice is gone and
+     * the mirrors are always on; a stored choice is not read).
+     */
     String reflPref;
+    static final String REFLECTION_PREF = "always";
     /** Battery saver is on (followed with {@link #powerRx}, never polled per frame). */
     boolean powerSave;
     /** Reflection shown: 0..1, faded in and out. */
@@ -588,9 +592,9 @@ final class NowPlaying extends FrameLayout {
         return fullArt && artMinPx >= REFLECT_MIN_PX;
     }
 
-    /** Settings changed the "reflection" choice: follow it at once. */
+    /** Follows the reflection's setting again (always on: {@link #REFLECTION_PREF}). */
     void reflectionChanged() {
-        reflPref = MainActivity.prefs(getContext()).getString("reflection", "auto");
+        reflPref = REFLECTION_PREF;
         updateReflection();
     }
 

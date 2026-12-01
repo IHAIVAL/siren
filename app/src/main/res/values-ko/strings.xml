@@ -457,9 +457,6 @@
     <!-- player redesign (2026-11-30) -->
     <string name="reflection">반사</string>
     <string name="reflection_sub">커버를 거울처럼 비춰요. 크기는 커버 위아래 남는 공간에 맞춰요</string>
-    <string name="reflection_auto">자동</string>
-    <string name="reflection_always">항상</string>
-    <string name="reflection_never">사용 안 함</string>
     <string name="np_playing_from">재생 중</string>
     <string name="np_album_none">이 곡의 앨범 정보가 없습니다</string>
     <string name="np_show_album">앨범 보기</string>

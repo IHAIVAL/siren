@@ -2300,3 +2300,5 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   0.86 `artScale` shrink; the test song is paused under Robolectric, so the drawn cover was 0.86 of its slot and of the card).
   `reflectionIsSmooth` failure message now names where the largest second difference is and saves a debug shot (diagnostics only,
   limits unchanged).
+- 사용자 2026-12-01 ("반사를 왜꺼 반사 기본으로 만들어"): 반사 설정의 자동/항상/사용 안 함 선택을 없앰. 플레이어는 항상 반사(`NowPlaying.REFLECTION_PREF = "always"`, 저장된 값은 읽지 않음). 작은 커버(300px 미만)도 반사함. "반사" 제목·설명과 세기 슬라이더는 그대로. 문자열 `reflection_auto/always/never` 3개 언어에서 삭제.
+- 테스트 정리(삭제 기능): `reflectionSettingInPlayerScreenGroup` — 3단 선택 확인 삭제, 선택이 없는지와 플레이어가 항상 반사하는지 확인으로. `reflectionIsBuiltOnceAndDrawnBelowTheCover` — Never 부분 삭제, 자동의 "120px 커버는 반사 안 함"을 "120px 커버도 반사"로. `topStackOrder` — Never 띠 확인 삭제(이전 실패 "the band is the wash"). 스테이지3 반사 테스트의 Never 블록 삭제. `reflectionSizesSettings` — Never 회색 처리/Always 복귀 확인 삭제. `infoStageCoverStaysWholeWithoutReflection` — Never 경우 루프 삭제(Always 부분은 유지).

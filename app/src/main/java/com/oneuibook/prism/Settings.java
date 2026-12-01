@@ -564,8 +564,6 @@ final class Settings {
     static final class PlaybackPage extends Sub {
         PlaybackPage(MainActivity m) { super(m, R.string.set_playback); }
 
-        /** Values of the "reflection" setting, in the order of its choices. */
-        static final String[] REFLECTION = {"auto", "always", "never"};
         /** Values of the "seek_style" setting (the player's progress bar), in the order of its choices. */
         static final String[] SEEK_STYLE = {"wave", "line"};
 
@@ -603,30 +601,17 @@ final class Settings {
             g.addBlock(seek);
         }
 
-        /** Player screen: "Reflection" with its subtitle over an Automatic / Always / Never choice. */
+        /** Player screen: "Reflection" with its subtitle and its strength (always on: user 2026-12-01, "반사 기본으로"). */
         private static void reflectionBlock(MainActivity m, Widgets.Group g) {
             LinearLayout block = titledBlock(m, R.string.reflection, R.string.reflection_sub);
-            String cur = MainActivity.prefs(m).getString("reflection", "auto");
-            int sel = Math.max(0, java.util.Arrays.asList(REFLECTION).indexOf(cur));
-            // the size rows under it, greyed out with Never
-            List<View> sizes = new ArrayList<>();
-            Widgets.Segmented seg = new Widgets.Segmented(m, new String[]{m.getString(R.string.reflection_auto),
-                    m.getString(R.string.reflection_always), m.getString(R.string.reflection_never)}, sel, i -> {
-                MainActivity.prefs(m).edit().putString("reflection", REFLECTION[i]).apply();
-                if (m.np != null) m.np.reflectionChanged();
-                enableRows(sizes, !"never".equals(REFLECTION[i]));
-            });
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sl.topMargin = Ui.dp(10);
-            block.addView(seg, sl);
             g.addBlock(block);
+            List<View> sizes = new ArrayList<>();
             String off = m.getString(R.string.reflection_size_off);
             // (user 2026-12-01, "반사 비율 설정은 상하 여유공간을 보고 정해야": the reflection's sizes follow the room above
             // and below the cover (NowPlaying.autoTopBand); "Top reflection", "Bottom reflection" and "Reflection height"
             // are gone, and one strength slider stays)
             sizeRow(m, g, R.string.imm_refl_alpha, "imm_refl_alpha", NowPlaying.IMM_REFL_A_DEFAULT, 1f, 50,
                     v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
-            enableRows(sizes, !"never".equals(cur));
             List<View> always = new ArrayList<>();
             sizeRow(m, g, R.string.imm_bg_blur, "imm_bg_blur", NowPlaying.IMM_BG_BLUR_DEFAULT, 80f, 16,
                     v -> Math.round(v) + "dp", always);
