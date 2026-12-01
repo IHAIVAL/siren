@@ -350,6 +350,7 @@
     <string name="artist_releases_partial">一部のリリースのみ表示 (%1$s) · タップしてすべて読み込む</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
     <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするには上の「優先する歌詞ソース」で選んでください。</string>
+    <string name="lyrics_genius_note">Genius：韓国語アプリでは初期設定でオンで、ナムウィキの次に問い合わせます。翻訳のない歌詞にGeniusのユーザーが書いた韓国語訳を付け、他のソースに歌詞がないときはGeniusの歌詞（同期なし）を表示します。見つかった結果は歌詞と一緒に保存し、Geniusになかった曲は14日間問い合わせません。Geniusの利用規約はページの自動取得を認めていません。気になる場合はオフにしてください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>
     <string name="bp_active_direct">USB ダイレクト · %1$s / %2$s</string>
     <string name="pl_cover_pick">カバー画像を選択</string>
@@ -546,6 +547,7 @@
     <string name="lyrics_info_lyrics">歌詞：%1$s</string>
     <string name="lyrics_info_trans">翻訳：%1$s</string>
     <string name="lyrics_info_namu">Namuwiki：%1$s</string>
+    <string name="lyrics_info_genius">Genius：%1$s</string>
     <string name="lyrics_info_none">なし</string>
     <string name="lyrics_info_not_checked">この起動ではまだ確認していません</string>
     <string name="lyrics_info_copy">この内容をコピー</string>
