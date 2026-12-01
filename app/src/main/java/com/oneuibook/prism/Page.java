@@ -247,6 +247,12 @@ abstract class Page extends FrameLayout {
      */
     boolean rebuildsInstantly() { return false; }
 
+    /**
+     * The page's layout depends on its width (grids, two panes). One that is only rows and horizontal rails follows a
+     * new width by itself, so the side panel's squeeze leaves it as it is (user 2026-12-01: explore "refreshing").
+     */
+    boolean rebuildsForWidth() { return true; }
+
     /** How many times the content was built (tests: a width change builds the page in front once). */
     int builds;
 

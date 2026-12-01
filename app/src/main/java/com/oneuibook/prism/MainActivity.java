@@ -786,6 +786,12 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private final java.util.Map<String, View> squeezeTiles = new java.util.HashMap<>();
     private boolean squeezeTilesFound, squeezeReflowOwed;
 
+    /** Every page but {@code front} is rebuilt for the new width when it is shown again. */
+    private void markOthersStale(Page front) {
+        for (NavStack st : tabs) for (Page p : st.stack) if (p != front) p.screenChanged(false);
+        if (searchPage != null && searchPage != front && !searchPage.hasQuery()) searchPage.screenChanged(false);
+    }
+
     private Page squeezeFront() { return searching && searchPage != null ? searchPage : tabs[tab].top(); }
 
     static final android.view.animation.PathInterpolator FAST_OUT_SLOW_IN =
@@ -941,7 +947,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             if (squeezing) {
                 // (user 2026-12-01, "스플릿 전환 버벅임": a page that would load again (spinners, blank rows) is rebuilt
                 // under a still when the squeeze is over; one that redraws at once is rebuilt now so its tiles glide)
-                if (squeezeFront().rebuildsInstantly()) reflowPagesForInsets(); else squeezeReflowOwed = true;
+                Page f = squeezeFront();
+                if (!f.rebuildsForWidth() && tabletUi() == wasTabletUi) markOthersStale(f);
+                else if (f.rebuildsInstantly()) reflowPagesForInsets();
+                else squeezeReflowOwed = true;
             }
             else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
         }
