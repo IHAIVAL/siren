@@ -56,6 +56,8 @@ final class Glass {
         /** Extra room around the shapes sampled from the backdrop (it was the A style's refraction reach; round 2 kept the room). */
         float refractDp = 9f;
         int tint = Ui.glassTint();
+        /** Use {@link #tint} as given (a dark card over a light backdrop), not the theme's frosted glass colour. */
+        boolean rawTint;
         float alpha = 1f;
         /** Optional node (in host-local coordinates) composited over the backdrop before refraction. */
         RenderNode extra;
@@ -141,10 +143,10 @@ final class Glass {
                 node.setAlpha(alpha);
                 canvas.drawRenderNode(node);
                 canvas.restore();
-                fill.setColor(Ui.alpha(Ui.gTint(tint), alpha));
+                fill.setColor(Ui.alpha(rawTint ? tint : Ui.gTint(tint), alpha));
                 canvas.drawPath(path, fill);
             } else {
-                int base = Ui.mix(Ui.bg(), tint | 0xFF000000, 0.55f);
+                int base = rawTint ? (tint | 0xFF000000) : Ui.mix(Ui.bg(), tint | 0xFF000000, 0.55f);
                 fill.setColor(Ui.alpha(base, 0.96f * alpha));
                 canvas.drawPath(path, fill);
             }

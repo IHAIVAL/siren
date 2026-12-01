@@ -1666,7 +1666,8 @@ final class NowPlaying extends FrameLayout {
         seek3Y = bottomY - cardHf + Ui.dpf(62) + b + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
-        panelRect.set(half + Ui.dpf(28), top + Ui.dpf(30), W - Ui.dpf(28), bottomY - Ui.dpf(72));
+        // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
+        panelRect.set(half + Ui.dpf(12), top + Ui.dpf(30), W - Ui.dpf(12), bottomY - Ui.dpf(72));
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
@@ -5480,8 +5481,11 @@ final class NowPlaying extends FrameLayout {
             }
             float p = isActionPill ? Ui.clamp(pulse.value, 0f, 1f) : 0f;
             pill.shapes(bounds, r, null, 0, null, 0);
+            pill.rawTint = card;
             if (card || sh) {
-                pill.tint = sh ? 0x66000000 : 0x52000000;
+                // (the card's text and controls are white: its glass stays dark in the light theme too, else the theme's
+                // white frost behind white text over a light reflection leaves nothing to read)
+                pill.tint = sh ? 0x66000000 : 0x8C141416;
                 pill.blurDp = 18f;
                 pill.strokeColor = 0x30FFFFFF;
                 pill.refractDp = 12f;
@@ -5660,12 +5664,21 @@ final class NowPlaying extends FrameLayout {
         /** The lookup for {@code id} answered (with or without lyrics). */
         void answered(String id) { answeredId = id; forId = id; }
 
+        /** How far the sung line is along its words (user 2026-12-01: word sync on the cover page too); -1: no word timing. */
+        float sung = -1f;
+
         void setPosition(long rawPos) {
             if (res == null || !res.synced) return;
             Player.Track t = Player.track;
             long off = t == null ? 0L : Lyrics.syncOffsetMs(getContext(), t.id);
-            int i = Lyrics.lineAt(res, Math.max(0L, rawPos + off));
-            if (i == idx) return;
+            long at = Math.max(0L, rawPos + off);
+            int i = Lyrics.lineAt(res, at);
+            float k = i < 0 ? -1f : wordProgress(res.lines.get(i), at);
+            if (i == idx) {
+                if (Math.abs(k - sung) > 0.002f) { sung = k; if (isShown()) invalidate(); }
+                return;
+            }
+            sung = k;
             idx = i;
             String s = i < 0 ? null : res.lines.get(i).text.trim();
             text = s == null || s.isEmpty() || "♪".equals(s) ? null : s;
@@ -5699,7 +5712,8 @@ final class NowPlaying extends FrameLayout {
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             laidW = w;
             laidWide = !fullBleed;
-            Layout.Alignment al = fullBleed ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER;
+            // (user 2026-12-01: centred in the phone layout too)
+            Layout.Alignment al = Layout.Alignment.ALIGN_CENTER;
             int max = maxLines();
             if (quiet) {
                 TextPaint q = new TextPaint(tp);
@@ -5831,12 +5845,66 @@ final class NowPlaying extends FrameLayout {
                 c.save();
                 c.translate(0, h - now.getHeight() + rise * (1f - swapK));
                 int base = now.getPaint().getColor() >>> 24;
-                now.getPaint().setAlpha((int) (Math.max(base, 1) * swapK * a));
-                now.draw(c);
+                boolean fill = sung >= 0f && text != null && (now == cur || now == curC);
+                if (fill) {
+                    // the words not yet sung dimmer, the sung ones full white, row by row with a soft edge
+                    now.getPaint().setAlpha((int) (0x80 * swapK * a));
+                    now.draw(c);
+                    drawSung(c, now, sung, (int) (Math.max(base, 1) * swapK * a));
+                } else {
+                    now.getPaint().setAlpha((int) (Math.max(base, 1) * swapK * a));
+                    now.draw(c);
+                }
                 now.getPaint().setAlpha(base);
                 c.restore();
             }
         }
+
+        /** The sung part of {@code l} ({@code k} of its rows' total width, row after row) at {@code alpha}. */
+        private void drawSung(Canvas c, StaticLayout l, float k, int alpha) {
+            if (k <= 0.001f) return;
+            TextPaint p = l.getPaint();
+            int rows = l.getLineCount();
+            float total = 0f;
+            for (int r = 0; r < rows; r++) total += Math.max(1f, l.getLineWidth(r));
+            float filled = total * Ui.clamp(k, 0f, 1f), acc = 0f, feather = Ui.dpf(14);
+            p.setAlpha(alpha);
+            for (int r = 0; r < rows && filled > acc; r++) {
+                float rw = Math.max(1f, l.getLineWidth(r)), left = l.getLineLeft(r);
+                c.save();
+                if (filled >= acc + rw) {
+                    c.clipRect(left - Ui.dpf(4), l.getLineTop(r), left + rw + Ui.dpf(4), l.getLineBottom(r));
+                    l.draw(c);
+                } else {
+                    float edge = left + (filled - acc);
+                    c.clipRect(left - Ui.dpf(4), l.getLineTop(r), edge + feather * 0.45f, l.getLineBottom(r));
+                    p.setShader(new LinearGradient(edge - feather, 0, edge + feather * 0.45f, 0,
+                            new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0x00FFFFFF}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                    l.draw(c);
+                    p.setShader(null);
+                }
+                c.restore();
+                acc += rw;
+            }
+        }
+    }
+
+    /** 0..1 along {@code line}'s words at {@code pos} (by characters, as the lyrics page fills); -1 without word timing. */
+    static float wordProgress(Lyrics.Line line, long pos) {
+        if (line.words == null || line.words.isEmpty()) return -1f;
+        int total = 0;
+        for (Lyrics.Word w : line.words) total += Math.max(1, w.text.length());
+        if (total <= 0) return -1f;
+        float filled = 0f;
+        for (Lyrics.Word w : line.words) {
+            int len = Math.max(1, w.text.length());
+            if (pos >= w.start + w.duration) filled += len;
+            else {
+                if (pos > w.start) filled += len * Ui.clamp((pos - w.start) / (float) Math.max(1L, w.duration), 0f, 1f);
+                break;
+            }
+        }
+        return Ui.clamp(filled / total, 0f, 1f);
     }
 
     // ================================================================ seek bar
@@ -6097,6 +6165,8 @@ final class NowPlaying extends FrameLayout {
         private final List<StaticLayout> layouts = new ArrayList<>();
         private final List<StaticLayout> transLayouts = new ArrayList<>();
         private int laidW = -1;
+        /** Text inset from the pane's left and right edges. */
+        private int pad = Ui.dp(28);
         private int current = -1;
         private final Ui.Spring offset = new Ui.Spring(160f, 0.9f, 0.5f);
         private float manual;
@@ -6129,11 +6199,12 @@ final class NowPlaying extends FrameLayout {
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
-            float sp = b ? Ui.clamp(paneWpx / Ui.density / 15f, 30f, 42f) : 26f;
+            float sp = b ? Ui.clamp(paneWpx / Ui.density / 17f, 26f, 36f) : 26f;
             if (b == big && sp == baseSp) return;
             big = b;
             baseSp = sp;
-            gap = Ui.dpf(b ? 30 : 22);
+            gap = Ui.dpf(b ? 24 : 22);
+            pad = Ui.dp(b ? 16 : 28);
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
             laidW = -1;
@@ -6255,7 +6326,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void ensureLayouts() {
-            int w = getWidth() - Ui.dp(56);
+            int w = getWidth() - 2 * pad;
             if (w <= 0 || w == laidW || res == null) return;
             laidW = w;
             layouts.clear();
@@ -6291,11 +6362,11 @@ final class NowPlaying extends FrameLayout {
                 tp.setTextSize(Ui.sp(18));
                 tp.setColor(0x99FFFFFF);
                 // a single notice (lyrics off / loading / none): wrapped to the pane, same place and look as before
-                int w = getWidth() - Ui.dp(56);
+                int w = getWidth() - 2 * pad;
                 if (w > 0 && message != null && !message.isEmpty()) {
                     StaticLayout l = StaticLayout.Builder.obtain(message, 0, message.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
                     c.save();
-                    c.translate(Ui.dpf(28), vpTop + Ui.dpf(40) - l.getLineBaseline(0));
+                    c.translate(pad, vpTop + Ui.dpf(40) - l.getLineBaseline(0));
                     l.draw(c);
                     c.restore();
                 }
@@ -6321,7 +6392,7 @@ final class NowPlaying extends FrameLayout {
                 float bh = blockHeight(i);
                 if (y + bh > vt && y < vb) {
                     c.save();
-                    c.translate(Ui.dpf(28), y);
+                    c.translate(pad, y);
                     if (!res.synced) {
                         tp.setShader(null);
                         tp.setColor(0xE6FFFFFF);
