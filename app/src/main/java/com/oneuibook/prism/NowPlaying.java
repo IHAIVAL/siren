@@ -470,6 +470,7 @@ final class NowPlaying extends FrameLayout {
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
         cardPref = MainActivity.prefs(m).getBoolean(PREF_CARD, false);
+        wideMirror = MainActivity.prefs(m).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
@@ -1520,6 +1521,19 @@ final class NowPlaying extends FrameLayout {
         c.restoreToCount(sv);
     }
 
+    /** A mirror {@code share} of the cover's height long (the slots' cover), drawn under the cover where it is now. */
+    private void drawImmReflLen(Canvas c, Bitmap cover, float a, float share) {
+        if (a <= 0.004f) return;
+        boolean slots = artBig.width() > 1f && artBig.height() > 1f;
+        float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
+        Bitmap r = immRefl(cover, aw, ah, ah * share);
+        if (r == null) return;
+        float t = (float) Math.floor(art.bottom), h = art.height() * share;
+        drawStretched(c, r, art.left, t, art.right, t + h, a);
+        Bitmap sharp = immOf(cover).sharp;
+        if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
+    }
+
     private void drawImmRefl(Canvas c, Bitmap cover, float a) {
         if (a <= 0.004f) return;
         // (built for the layout's slots, drawn in the cover's place now: the same picture while it morphs)
@@ -2024,18 +2038,36 @@ final class NowPlaying extends FrameLayout {
         cardH = cardHf;
         cardY = bottomY - cardH;
         stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
-        if (stageCard) {
+        boolean fullCol = IMMERSIVE && WIDE_MIRROR_FULL.equals(wideMirror);
+        if (fullCol) {
+            // (Settings > Full-screen mirror, "Fill the left column": the cover from the top edge across the whole column,
+            // under the status bar and its band mirrored up, the long mirror down behind the card; as on the phone, the
+            // band gives way first, then a crop of up to 12%, then a whole square with blurred gutters)
+            stageCard = false;
+            float roomAll = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s;
+            float band = (float) Math.floor(Math.min(reflTop() * s, Math.max(0f, roomAll - half * 0.88f)));
+            float h = Math.max(Ui.dpf(96), Math.min(half, roomAll - band));
+            float w = h >= half * 0.88f - 0.01f ? half : h;
+            float x = (half - w) / 2f;
+            art3.set(x, s + band, x + w, s + band + h);
+            stageFill.set(0, art3.bottom, half, H);
+            stageGap.set(half, 0, half, H);
+            stageBandH = band;
+        } else if (stageCard) {
             // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
             // the cover above the card, as wide as it and on the same left edge, both inside the half's margins; the
             // reflection runs on under the glass card, and no wash or gap beside the edges
             float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + side);
-            float h3 = Math.max(Ui.dpf(80), Math.min(availH, availW / aspect)), w3 = h3 * aspect;
+            // ("Short reflection": room under the cover for a short mirror above the card)
+            float shortK = IMMERSIVE && WIDE_MIRROR_SHORT.equals(wideMirror) ? SHORT_REFL : 0f;
+            float h3 = Math.max(Ui.dpf(80), Math.min(availH / (1f + shortK), availW / aspect)), w3 = h3 * aspect;
             float cw = Math.min(availW, Math.max(w3, Ui.dpf(STAGE_CARD_MIN_W)));
             float x3 = (half - cw) / 2f;
             cardW = cw;
             cardX = x3;
             float cx = x3 + cw / 2f;
-            art3.set(cx - w3 / 2f, cardY - Ui.dpf(STAGE_CARD_GAP_DP) - h3, cx + w3 / 2f, cardY - Ui.dpf(STAGE_CARD_GAP_DP));
+            float b3 = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - h3 * shortK;
+            art3.set(cx - w3 / 2f, b3 - h3, cx + w3 / 2f, b3);
             stageFill.set(art3.left, art3.bottom, art3.right, H);
             stageGap.set(half, 0, half, H);
             stageBandH = 0f;
@@ -2287,8 +2319,21 @@ final class NowPlaying extends FrameLayout {
     static final String PREF_CARD = "player_card";
     private boolean cardPref;
 
+    /**
+     * Setting (user 2026-12-01, "세가지 모두 미리보기"): the full window's mirror with lyrics / the queue beside it: a
+     * short reflection under the cover card, none, or the cover filling the left column with the long mirror.
+     */
+    static final String PREF_WIDE_MIRROR = "wide_mirror";
+    static final String WIDE_MIRROR_SHORT = "short", WIDE_MIRROR_NONE = "none", WIDE_MIRROR_FULL = "full";
+    static final String[] WIDE_MIRRORS = {WIDE_MIRROR_SHORT, WIDE_MIRROR_NONE, WIDE_MIRROR_FULL};
+    /** The short reflection's length, a share of the cover's height. */
+    static final float SHORT_REFL = 0.25f;
+    private String wideMirror = WIDE_MIRROR_FULL;
+
     void playerOptionsChanged() {
         cardPref = MainActivity.prefs(getContext()).getBoolean(PREF_CARD, false);
+        wideMirror = MainActivity.prefs(getContext()).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
+        requestLayout();
         syncBleedLook();
         content.requestLayout();
         invalidate();
@@ -4060,7 +4105,12 @@ final class NowPlaying extends FrameLayout {
      */
     private void drawStageBelow(Canvas c, float k) {
         if (k <= 0.01f || reflA <= 0.01f) return;
-        if (IMMERSIVE) { drawStageImmMirror(c, k); return; }
+        if (IMMERSIVE) {
+            if (WIDE_MIRROR_NONE.equals(wideMirror) && stageCard) return;
+            if (WIDE_MIRROR_SHORT.equals(wideMirror) && stageCard) { drawShortMirror(c, k); return; }
+            drawStageImmMirror(c, k);
+            return;
+        }
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
         float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
@@ -4100,6 +4150,29 @@ final class NowPlaying extends FrameLayout {
         fadePaint.setShader(null);
         c.restoreToCount(sl);
     }
+    /** Under the cover card: a short mirror ({@link #SHORT_REFL} of its height), fading out fast. */
+    private void drawShortMirror(Canvas c, float k) {
+        float a = reflA * k * immReflA;
+        if (a <= 0.004f) return;
+        float t = (float) Math.floor(art.bottom), len = art.height() * SHORT_REFL;
+        if (len < 1f) return;
+        int sl = c.saveLayer(art.left - 1f, t, art.right + 1f, t + len, null);
+        boolean fading = prevBmp != null && swap < 1f;
+        if (fading) drawImmReflLen(c, prevBmp, a * (1f - swap), SHORT_REFL);
+        drawImmReflLen(c, artBmp, fading ? a * swap : a, SHORT_REFL);
+        if (shortFade == null || shortFadeT != t || shortFadeL != len) {
+            shortFadeT = t; shortFadeL = len;
+            shortFade = new LinearGradient(0, t, 0, t + len, new int[]{0x8C000000, 0x33000000, 0x00000000},
+                    new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+        }
+        fadePaint.setShader(shortFade);
+        c.drawRect(art.left - 1f, t, art.right + 1f, t + len, fadePaint);
+        fadePaint.setShader(null);
+        c.restoreToCount(sl);
+    }
+    private LinearGradient shortFade;
+    private float shortFadeT = -1, shortFadeL = -1;
+
     private LinearGradient stageSideFade;
     private float stageSideL = -1, stageSideW = -1;
 

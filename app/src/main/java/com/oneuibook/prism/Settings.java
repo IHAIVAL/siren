@@ -358,6 +358,66 @@ final class Settings {
          * lift the title, bar and transport (the cover gets smaller, between soft gutters, as in the player); 2 adds the
          * volume bar under the transport. {@code accent} (0: not chosen) colours the transport.
          */
+        /**
+         * The full window with lyrics beside the player: 0 a cover card with a short reflection, 1 a cover card alone,
+         * 2 the cover filling the left column from the top with the long mirror behind the card.
+         */
+        static void wideMirror(android.graphics.Canvas c, android.graphics.RectF r, int kind, int accent) {
+            android.graphics.Paint p = P;
+            int fg = Ui.text();
+            float h = r.height(), w = Math.min(r.width(), h * 1.5f);
+            float l = r.centerX() - w / 2f, t = r.top, rt = l + w, b = r.bottom;
+            float u = h / 100f, rad = 8 * u;
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            R.set(l, t, rt, b);
+            p.setColor(Ui.alpha(fg, 0.05f));
+            c.drawRoundRect(R, rad, rad, p);
+            int save = c.save();
+            PATH.reset();
+            PATH.addRoundRect(R, rad, rad, android.graphics.Path.Direction.CW);
+            c.clipPath(PATH);
+            float half = w / 2f, cl = l, cr = l + half;
+            // the card at the bottom of the left column
+            float cardT = b - 34 * u, cardL = cl + 5 * u, cardR = cr - 5 * u;
+            float cs, cx0, cy0;
+            if (kind == 2) {
+                cs = Math.min(half, cardT - 3 * u - t);
+                cx0 = cl + (half - cs) / 2f; cy0 = t;
+                if (cs < half) { p.setColor(Ui.alpha(fg, 0.08f)); c.drawRect(cl, t, cr, t + cs, p); }
+            } else {
+                float room = cardT - 4 * u - (t + 8 * u);
+                cs = kind == 0 ? room / 1.25f : room;
+                cx0 = cl + (half - cs) / 2f; cy0 = cardT - 4 * u - cs - (kind == 0 ? cs * 0.25f : 0f);
+            }
+            p.setColor(Ui.alpha(fg, 0.26f));
+            R.set(cx0, cy0, cx0 + cs, cy0 + cs);
+            if (kind == 2) c.drawRect(R, p); else c.drawRoundRect(R, 2.5f * u, 2.5f * u, p);
+            // the mirror
+            float mt = cy0 + cs, mb = kind == 0 ? mt + cs * 0.25f : (kind == 2 ? b : mt);
+            int steps = 6;
+            for (int i = 0; i < steps && mb > mt; i++) {
+                p.setColor(Ui.alpha(fg, (kind == 0 ? 0.14f : 0.12f) * (1f - i / (float) steps)));
+                c.drawRect(cx0, mt + (mb - mt) * i / steps, cx0 + cs, mt + (mb - mt) * (i + 1) / steps, p);
+            }
+            // the glass card with title and transport
+            p.setColor(Ui.alpha(fg, 0.16f));
+            R.set(cardL, cardT, cardR, b - 4 * u);
+            c.drawRoundRect(R, 3 * u, 3 * u, p);
+            p.setColor(accent != 0 ? accent : Ui.alpha(fg, 0.5f));
+            c.drawCircle((cardL + cardR) / 2f, b - 14 * u, 4.5f * u, p);
+            p.setColor(Ui.alpha(fg, 0.6f));
+            R.set(cardL + 3 * u, cardT + 4 * u, cardL + (cardR - cardL) * 0.5f, cardT + 7 * u);
+            c.drawRoundRect(R, 1.5f * u, 1.5f * u, p);
+            // lyrics on the right
+            for (int i = 0; i < 6; i++) {
+                p.setColor(Ui.alpha(fg, i == 2 ? 0.6f : 0.22f));
+                float y = t + 20 * u + i * 12 * u;
+                R.set(cr + 8 * u, y, cr + 8 * u + half * (i % 2 == 0 ? 0.62f : 0.48f), y + 4 * u);
+                c.drawRoundRect(R, 2 * u, 2 * u, p);
+            }
+            c.restoreToCount(save);
+        }
+
         static void player(android.graphics.Canvas c, android.graphics.RectF r, int pos, int accent) {
             android.graphics.Paint p = P;
             int fg = Ui.text();
@@ -532,6 +592,21 @@ final class Settings {
          * choice cards with a small picture of the player; a pick is stored and the open player follows it at once.
          */
         private static void playerChoiceBlocks(MainActivity m, Widgets.Group g) {
+            // (user 2026-12-01: the full window's mirror, three ways to try)
+            LinearLayout wm = titledBlock(m, R.string.wide_mirror, R.string.wide_mirror_sub);
+            int curW = Math.max(0, java.util.Arrays.asList(NowPlaying.WIDE_MIRRORS).indexOf(
+                    MainActivity.prefs(m).getString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRROR_FULL)));
+            Widgets.ChoiceCards.Preview[] wp = new Widgets.ChoiceCards.Preview[NowPlaying.WIDE_MIRRORS.length];
+            for (int i = 0; i < wp.length; i++) {
+                final int k = i;
+                wp[i] = (c, r, sel, acc) -> PlayerPictures.wideMirror(c, r, k, sel ? acc : 0);
+            }
+            wm.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.wide_mirror_short), m.getString(R.string.wide_mirror_none),
+                    m.getString(R.string.wide_mirror_full)}, wp, curW, 124, i -> {
+                MainActivity.prefs(m).edit().putString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRRORS[i]).apply();
+                if (m.np != null) m.np.playerOptionsChanged();
+            }), Widgets.MW);
+            g.addBlock(wm);
             LinearLayout pos = titledBlock(m, R.string.np_controls_position, R.string.np_controls_position_sub);
             int cur = Math.max(0, java.util.Arrays.asList(CTRL_POS).indexOf(MainActivity.prefs(m).getString("np_ctrl_pos", CTRL_POS[0])));
             Widgets.ChoiceCards.Preview[] pp = new Widgets.ChoiceCards.Preview[CTRL_POS.length];
