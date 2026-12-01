@@ -332,8 +332,10 @@ final class LocalMusic {
     static void play(List<Player.Track> list, int idx, String sourceUri, String sourceTitle) {
         if (list.isEmpty()) return;
         UnifiedPlaylist.clearActive();
+        boolean fromApple = AppleMusic.owns();
+        AppleMusic.yieldToOther();
         // switching from Spotify: pause it so two engines never play together
-        if (!Player.local() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
+        if (!fromApple && !Player.local() && Player.playing && Spotify.loggedIn()) Spotify.send("PUT", "/me/player/pause", null, null);
         Player.playingSourceUri = sourceUri;
         Player.playingSourceTitle = sourceTitle;
         Player.playingSourceCount = list.size();
@@ -937,7 +939,7 @@ final class LocalMusic {
         static PlaybackService running;
 
         /** Spotify playing through Prism's own in-app device. */
-        static boolean inApp() { return SpotifyWeb.ready() && (SpotifyWeb.deviceId.equals(Player.deviceId) || Player.deviceId == null); }
+        static boolean inApp() { return AppleMusic.owns() || SpotifyWeb.ready() && (SpotifyWeb.deviceId.equals(Player.deviceId) || Player.deviceId == null); }
 
         private android.os.PowerManager.WakeLock wake;
 
@@ -1158,6 +1160,7 @@ final class LocalMusic {
         static void shutDown() {
             try { if (isLocal(Player.track)) { stopForOther(); Player.playing = false; } } catch (Exception ignored) {}
             if (SpotifyWeb.web != null && !uiOpen()) SpotifyWeb.stop();
+            if (AppleMusic.getWeb() != null && !uiOpen()) AppleMusic.stop();
             stopNow();
         }
 

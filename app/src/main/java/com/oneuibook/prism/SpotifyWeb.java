@@ -542,7 +542,7 @@ final class SpotifyWeb {
                     // the new song is running (a different track, or the same one restarted): bring the level back
                     if (fadeInPending && !o.optBoolean("paused") && (newSong || o.optLong("position") < 2000))
                         Spotify.MAIN.postDelayed(SpotifyWeb::fadeIn, 40);
-                    if (Player.local() || !ready()) return;
+                    if (Player.local() || !ready() || AppleMusic.owns()) return;
                     if (Player.deviceId == null || deviceId.equals(Player.deviceId)) {
                         boolean wasHasDevice = Player.hasDevice;
                         Player.deviceId = deviceId;
