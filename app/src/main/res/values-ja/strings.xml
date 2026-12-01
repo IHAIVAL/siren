@@ -604,4 +604,6 @@
     <string name="widget_pause">一時停止</string>
     <string name="widget_empty">再生中の曲はありません</string>
     <string name="widget_empty_sub">タップしてSirenを開く</string>
+    <string name="shortcut_search">検索</string>
+    <string name="shortcut_local_shuffle">端末の音楽をシャッフル</string>
 </resources>

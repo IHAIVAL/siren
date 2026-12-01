@@ -604,4 +604,6 @@
     <string name="widget_pause">일시정지</string>
     <string name="widget_empty">재생 중인 곡 없음</string>
     <string name="widget_empty_sub">눌러서 Siren 열기</string>
+    <string name="shortcut_search">검색</string>
+    <string name="shortcut_local_shuffle">기기 음악 셔플</string>
 </resources>

@@ -604,4 +604,6 @@
     <string name="widget_pause">Pause</string>
     <string name="widget_empty">Nothing playing</string>
     <string name="widget_empty_sub">Tap to open Siren</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_local_shuffle">Shuffle music on this device</string>
 </resources>

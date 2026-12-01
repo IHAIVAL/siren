@@ -233,6 +233,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleIntent(getIntent());
         // new release on GitHub? (at most once a day, can be turned off in Settings → About)
         if (state == null) root.postDelayed(() -> Updater.autoCheck(this), 3000);
+        if (state == null) root.postDelayed(() -> AppShortcuts.publish(this), 2500);
         if (state != null) {
             final Bundle st0 = state;
             root.post(() -> {
@@ -409,6 +410,23 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     private void handleIntent(Intent i) {
+        // (F1) the app icon's long-press shortcuts
+        if (i != null && AppShortcuts.ACTION.equals(i.getAction())) {
+            String what = i.getStringExtra(AppShortcuts.EXTRA);
+            i.setAction(Intent.ACTION_MAIN);   // handled once (a re-created window gets the intent again)
+            if (AppShortcuts.SEARCH.equals(what)) root.post(this::onSearch);
+            else if (AppShortcuts.LIKED.equals(what)) root.post(() -> openLibrarySection("liked"));
+            else if (AppShortcuts.LOCAL_SHUFFLE.equals(what)) {
+                Runnable go = () -> {
+                    if (LocalMusic.songs.isEmpty()) return;
+                    List<Player.Track> l = new ArrayList<>(LocalMusic.songs);
+                    java.util.Collections.shuffle(l);
+                    LocalMusic.play(l, 0, null, getString(R.string.shortcut_local_shuffle));
+                };
+                if (LocalMusic.loaded) go.run(); else if (LocalMusic.hasPermission(this)) LocalMusic.load(this, go);
+            }
+            return;
+        }
         Uri d = i == null ? null : i.getData();
         if (d == null || !BuildConfig.REDIRECT_SCHEME.equals(d.getScheme())) return;
         Spotify.handleRedirect(d, () -> {

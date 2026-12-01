@@ -67,14 +67,16 @@ class NowPlayingWidget : AppWidgetProvider() {
         @JvmStatic
         fun update(c: Context?) {
             if (c == null) return
-            val m = AppWidgetManager.getInstance(c) ?: return
-            val ids = try { m.getAppWidgetIds(ComponentName(c, NowPlayingWidget::class.java)) } catch (_: Exception) { return }
-            if (ids.isEmpty()) return
             val t = Player.track
             val art = t?.let { Img.cached(it.art) }
             val shown = if (t == null) "-" else "${t.id}|${t.name}|${t.artist}|${Player.playing}|${System.identityHashCode(art)}"
             if (shown == lastShown) return
             lastShown = shown
+            // the Quick Settings tile shows the same (F1): it asks for its state when it's on screen
+            try { android.service.quicksettings.TileService.requestListeningState(c, ComponentName(c, PlayTile::class.java)) } catch (_: Exception) {}
+            val m = AppWidgetManager.getInstance(c) ?: return
+            val ids = try { m.getAppWidgetIds(ComponentName(c, NowPlayingWidget::class.java)) } catch (_: Exception) { return }
+            if (ids.isEmpty()) return
             if (t != null && art == null && t.art != null) Img.load(t.art) { b -> if (b != null && Player.track === t) { lastShown = null; update(c) } }
             push(c, m, ids)
         }
