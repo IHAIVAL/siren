@@ -500,4 +500,8 @@
     <string name="wide_mirror_full">Fill the left column</string>
     <string name="home_recent_tracks">Recently played songs</string>
     <string name="home_top_6m">Most played · 6 months</string>
+    <string name="home_new_for_you">New music for you</string>
+    <string name="home_jump_back">Jump back in</string>
+    <string name="home_today">Today\'s picks</string>
+    <string name="home_artist_records">Records by %1$s</string>
 </resources>

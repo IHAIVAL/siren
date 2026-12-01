@@ -215,6 +215,67 @@ final class Widgets {
     }
 
     /** Square artwork with subtle framed border & refined title / subtitle / count (playlist & album rails). */
+    /**
+     * A square cover with its title and second line on it, over a dark fade at its foot, and nothing under it (user
+     * 2026-12-01, home: "앨범아트로 ... 앨범안에 글자넣어 정보압축"). Artists keep their round picture with the name under
+     * it ({@link #squareCard}). {@code it == null}: an empty card of the same size, held while a row loads.
+     */
+    static View coverCard(Context c, Item it, int sizePx, View.OnClickListener click) {
+        if (it != null && ("artist".equals(it.type) || "lartist".equals(it.type)))
+            return squareCard(c, it, Math.round(sizePx / Ui.density), click);
+        final float rad = 16f;
+        FrameLayout f = new FrameLayout(c);
+        f.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dpf(rad));
+            }
+        });
+        f.setClipToOutline(true);
+        if (it == null) {
+            f.setBackground(Ui.round(Ui.chip(), rad));
+            f.addView(new View(c), new FrameLayout.LayoutParams(sizePx, sizePx));
+            return f;
+        }
+        Img.ArtView art = new Img.ArtView(c, rad);
+        art.setUrl(it.image);
+        f.addView(art, new FrameLayout.LayoutParams(sizePx, sizePx));
+        View shade = new View(c);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000, 0x00000000, 0x59000000, 0xD9000000}));
+        f.addView(shade, new FrameLayout.LayoutParams(sizePx, sizePx));
+        View border = new View(c);
+        GradientDrawable bd = Ui.round(0x00000000, rad);
+        bd.setStroke(Math.max(1, Ui.dp(0.7f)), Ui.dark ? 0x1EFFFFFF : 0x12000000);
+        border.setBackground(bd);
+        f.addView(border, new FrameLayout.LayoutParams(sizePx, sizePx));
+        boolean small = sizePx < Ui.dp(130);
+        LinearLayout txt = new LinearLayout(c);
+        txt.setOrientation(LinearLayout.VERTICAL);
+        int pad = Ui.dp(small ? 8 : 11);
+        txt.setPadding(pad, 0, pad, pad - Ui.dp(1));
+        TextView t = Ui.text(c, it.title, small ? 12f : 13.5f, Ui.bold, 0xFFFFFFFF);
+        t.setSingleLine(false);
+        t.setMaxLines(2);
+        t.setLetterSpacing(-0.01f);
+        t.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(0.5f), 0x66000000);
+        txt.addView(t, MW);
+        String sub = it.subtitle == null ? "" : it.subtitle;
+        if (!sub.isEmpty()) {
+            TextView st = Ui.text(c, sub, small ? 10.5f : 11.5f, Ui.medium, 0xCCFFFFFF);
+            st.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(0.5f), 0x66000000);
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sl.topMargin = Ui.dp(2);
+            txt.addView(st, sl);
+        }
+        f.addView(txt, new FrameLayout.LayoutParams(sizePx, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        if (click != null) {
+            f.setOnClickListener(click);
+            Ui.press(f, 0.95f);
+        }
+        f.setContentDescription(it.title + (sub.isEmpty() ? "" : ", " + sub));
+        return f;
+    }
+
     static View squareCard(Context c, Item it, int sizeDp, View.OnClickListener click) {
         int s = Ui.dp(sizeDp);
         float rad = 20f;

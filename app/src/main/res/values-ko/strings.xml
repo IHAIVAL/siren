@@ -500,4 +500,8 @@
     <string name="wide_mirror_full">왼쪽 칸 꽉 채우기</string>
     <string name="home_recent_tracks">최근 들은 곡</string>
     <string name="home_top_6m">많이 들은 곡 · 6개월</string>
+    <string name="home_new_for_you">회원님을 위한 최신 음악</string>
+    <string name="home_jump_back">다시 들어보세요</string>
+    <string name="home_today">오늘의 추천</string>
+    <string name="home_artist_records">%1$s의 음반</string>
 </resources>
