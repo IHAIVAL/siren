@@ -1388,6 +1388,8 @@ final class NowPlaying extends FrameLayout {
         m.sharp = sharp;
         m.reflKey = key;
         immBuilds++;
+        // (the playing cover's reflection, under the names the player has always used for it)
+        if (cover == artBmp) { reflBmp = small; reflBuilds++; }
         return small;
     }
 
@@ -6302,9 +6304,10 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01: the card read as a dark slab: less tint, more blur, so the reflection shows through)
                 pill.tint = sh ? 0x66000000 : 0x4A141416;
                 pill.blurDp = card ? 28f : 18f;
-                pill.strokeColor = 0x30FFFFFF;
+                // (user 2026-12-01, "정보카드 눈에 안뵘": a clearer rim and shadow set the card off the background)
+                pill.strokeColor = card ? 0x5CFFFFFF : 0x30FFFFFF;
                 pill.refractDp = 12f;
-                pill.shadowAlpha = 0.16f;
+                pill.shadowAlpha = card ? 0.30f : 0.16f;
             } else if (isActionPill) {
                 // Crystal-clear transparent Liquid Glass over the vivid blurred player backdrop
                 pill.tint = Ui.alpha(0xFFFFFFFF, Ui.dark ? 0.06f : 0.12f);
