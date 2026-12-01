@@ -2241,9 +2241,9 @@ final class NowPlaying extends FrameLayout {
         private void layoutWide(int W) {
             float k = sideK;
             int side = Ui.dp(24);
-            // "back to the split", top right: where the side panel's "expand" is (U1 6.4)
+            // "back to the split", top left (user 2026-12-01, round 2; U1 6.4 had it top right)
             int my = Ui.statusInset + Ui.dp(8);
-            place(modeSide, W - Ui.dp(12) - modeSide.getMeasuredWidth(), my);
+            place(modeSide, Ui.dp(12), my);
             // big title + artist centred under the cover (stage 2 only)
             place(title, (int) (col2X - title.getMeasuredWidth() / 2f), (int) title2Y);
             place(artist, (int) (col2X - artist.getMeasuredWidth() / 2f), (int) title2Y + Ui.dp(32));

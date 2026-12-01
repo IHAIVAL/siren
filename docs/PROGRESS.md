@@ -228,6 +228,7 @@
 | `topStackOrder` 반사 선명도 | 표지 아래 60dp → 44dp(60dp에서는 이미 다 흐림) | 4.2 |
 | `sidePanelUsesTheNewLayout` 반사 만든 횟수 | 3 → 3+2(넘김 두 번이 곡을 바꿔 표지마다 새 반사) | 4.4 |
 | `infoStageCoverAndColourBackground` 반사 위치 | 카드가 덮으면 카드 오른쪽 옆에서 확인 | 6.5 |
+| `ScreenChangeTest.threeStagePlayerOnTabletWindows` "back to the split" 자리 | 오른쪽 위 → 왼쪽 위 | 사용자 피드백 2차(2026-12-01) |
 
 ## M3 작업 현황 (2026-11-29~)
 
