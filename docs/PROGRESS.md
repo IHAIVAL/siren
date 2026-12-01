@@ -342,13 +342,15 @@
 | 2 | 별칭 3개 삭제, `MAIN`+`LAUNCHER`를 `MainActivity`에 | 완료. 별칭에는 아이콘·라벨·실행 필터 말고 다른 설정이 없었음. 아이콘은 `application`의 `@mipmap/ic_launcher`, 라벨은 같은 `@string/app_name` |
 | 3 | 설정 "앱 아이콘" 항목·코드·저장 키, 문자열 6개 × 3개 언어 삭제 | 완료. `Settings.AppearancePage`의 그룹, `buildIconPicker`, `launcherAliasPrefix`, `applyAppIcon` 삭제. `app_icon` 키를 읽고 쓰는 코드 없음(이미 설치된 기기에 남은 값은 쓰이지 않음) |
 | 4 | 예전 아이콘 파일 삭제 | 완료. 지시서 목록 9개 모두, 다른 사용처 없음 확인. `ic_stat_note`는 그대로. `Icons.java` 773행 주석이 `ic_launcher_fg`를 말하지만 주석일 뿐이라 그대로 둠 |
-| 5 | 테스트 정리 | 아래 |
+| 5 | 재생 알림 작은 아이콘(지시서 개정판) | 완료. `drawable/ic_stat_siren.xml` 그대로 넣음(`cmp` 같음), `LocalMusic.PlaybackService.post()`의 `setSmallIcon`을 `ic_stat_siren`으로. 알림을 만드는 곳은 이 한 곳뿐이고, 앱 안 Spotify 재생도 `Player.listeners`(`MainActivity`)와 `SpotifyWeb`의 `claimControl`로 같은 알림을 씀. 다른 기기에서 재생 중인 Spotify(Connect)는 Spotify 앱의 알림이라 해당 없음. `ic_stat_prism`은 다른 사용처가 없어 삭제. 이전·재생·다음·셔플·반복 아이콘은 그대로 |
+| 6 | 테스트 정리 | 아래 |
 
 ### I1에서 정리한 테스트
 
 - 삭제: `SirenForkTest.appIconSwitchUsesNamespaceAliases`(별칭 전환 검사, 기능과 함께 삭제).
 - 삭제: `PrismUiTest.deviceMusicAndPlayerStyles`의 (b4) 블록, 아이콘 3개 미리보기 그림 `85_app_icons_preview.png`(단언 없음).
 - 수정: `PrismUiTest.iconAndLocalMode`의 층 그림(`layers_1536.png`)이 지운 `ic_launcher_bg·fg` 대신 `ic_launcher_siren_bg·fg`를 그림. `40_icon.png`는 그대로 `R.mipmap.ic_launcher`라 새 아이콘이 나옴.
+- 수정: `PrismUiTest.deviceMusicAndPlayerStyles` 끝의 알림 아이콘 그림(`62_notification_icon.png`)이 `ic_stat_prism` 대신 `ic_stat_siren`을 그림(같은 방식, 약하게 하지 않음).
 - 새 테스트: `SirenForkTest.singleLauncherEntryUsesSirenIcon` — `MAIN`+`LAUNCHER` 항목이 정확히 하나, `MainActivity`, 아이콘 `R.mipmap.ic_launcher`, 적응형 아이콘에 단색 층이 있음.
 
 ### I1 빌드·테스트 (GitHub Actions)
@@ -365,6 +367,7 @@
 - [ ] 홈 화면과 앱 서랍에서 아이콘이 잘리지 않고, 꼬리 끝이 가장자리에 닿지 않음
 - [ ] 테마 아이콘(배경화면 색 따라가기)을 켜면 단색 아이콘이 나옴: 밝은 테마
 - [ ] 같은 확인: 어두운 테마
+- [ ] 음악을 틀면 알림 창과 상단 재생 패널에서 제목 옆 아이콘이 꼬리 모양, 상태 표시줄의 작은 아이콘도 같음(기기 음악, 앱 안 Spotify 재생 둘 다)
 - 알려 둘 점: 별칭이 없어져 홈 화면에 꺼내 둔 아이콘은 업데이트 뒤 사라질 수 있음. 앱 서랍에서 다시 꺼내면 됨.
 
 ## L1 가사 작업 현황 (2026-11-30~)
