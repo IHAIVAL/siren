@@ -549,4 +549,5 @@
     <string name="lyrics_info_none">없음</string>
     <string name="lyrics_info_not_checked">이번 실행에서 아직 안 물어봄</string>
     <string name="lyrics_info_copy">이 내용 복사</string>
+    <string name="lyrics_sing">Sing</string>
 </resources>

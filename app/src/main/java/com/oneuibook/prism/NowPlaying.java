@@ -8845,6 +8845,9 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ================================================================ lyrics
+    /** Settings key: Sing (the pronunciation lines under the lyrics), off by default. */
+    static final String SING_PREF = "lyr_sing";
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -9053,7 +9056,8 @@ final class NowPlaying extends FrameLayout {
             transLayouts.clear();
             pronLayouts.clear();
             boolean showKoTrans = Lyrics.showKoreanSubtitles(getContext());
-            boolean showPron = LyricsPron.shown(getContext());
+            // (user 2026-12-01, "발음은 sing 버튼 만들어서 눌렀을때만": the pronunciation only with Sing on)
+            boolean showPron = LyricsPron.shown(getContext()) && singOn();
             for (Lyrics.Line l : res.lines) {
                 String s = l.text.isEmpty() ? "♪" : l.text;
                 layouts.add(StaticLayout.Builder.obtain(s, 0, s.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.05f).build());
@@ -9198,7 +9202,49 @@ final class NowPlaying extends FrameLayout {
             fade.setShader(fadeShader);
             c.drawRect(0, vt, getWidth(), vb, fade);
             c.restoreToCount(sc);
+            drawSing(c, vt);
             if (res.synced && Player.playing && isShown()) postInvalidateOnAnimation();
+        }
+
+        // ---- Sing (user 2026-12-01, "가사 번역 규칙 추가. 발음은 sing 버튼 만들어서 눌렀을때만. sing은 노래가사 전체확장 모드에서만
+        // 표시되는 버튼"): the pronunciation lines show only while Sing is on; the button is on the lyrics page only (this
+        // view), at its top right, and only for lyrics that have a pronunciation
+        private final RectF singRect = new RectF();
+        private final Paint singBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint singTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+        boolean singOn() { return MainActivity.prefs(getContext()).getBoolean(SING_PREF, false); }
+
+        /** The lyrics have a pronunciation line anywhere and the setting allows it: Sing is offered. */
+        boolean singOffered() {
+            if (res == null || !LyricsPron.shown(getContext())) return false;
+            for (Lyrics.Line l : res.lines) if (l.pron != null && !l.pron.isEmpty()) return true;
+            return false;
+        }
+
+        private void drawSing(Canvas c, float vt) {
+            if (!singOffered()) { singRect.setEmpty(); return; }
+            boolean on = singOn();
+            singTp.setTypeface(Ui.semibold);
+            singTp.setTextSize(Ui.sp(13));
+            String label = getContext().getString(R.string.lyrics_sing);
+            float tw = singTp.measureText(label), h = Ui.dpf(30), w = tw + Ui.dpf(28);
+            float r = getWidth() - Ui.dpf(12), t = Math.max(0f, vt) + Ui.dpf(8);
+            singRect.set(r - w, t, r, t + h);
+            singBg.setColor(on ? 0xEBFFFFFF : 0x33FFFFFF);
+            c.drawRoundRect(singRect, h * 0.32f, h * 0.32f, singBg);
+            singTp.setColor(on ? 0xFF1C1C1E : 0xFFFFFFFF);
+            Paint.FontMetrics fm = singTp.getFontMetrics();
+            c.drawText(label, singRect.centerX() - tw / 2f, singRect.centerY() - (fm.ascent + fm.descent) / 2f, singTp);
+        }
+
+        /** Turns Sing on or off: the lines are laid out again with or without their pronunciation. */
+        void toggleSing() {
+            MainActivity.prefs(getContext()).edit().putBoolean(SING_PREF, !singOn()).apply();
+            laidW = -1;
+            ensureLayouts();
+            if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
+            invalidate();
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -9225,6 +9271,11 @@ final class NowPlaying extends FrameLayout {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !singRect.isEmpty()
+                            && singRect.contains(e.getX(), e.getY()) && singRect.contains(e.getX(), startY)) {
+                        toggleSing();
+                        return true;
+                    }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
                         float y = -offset.value - manual + Ui.dpf(16);
                         for (int i = 0; i < layouts.size(); i++) {
