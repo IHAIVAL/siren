@@ -798,8 +798,35 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
         // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
-        if ((changed || insetDirty) && !resizing) reflowUnderCover();
+        if ((changed || insetDirty) && !resizing) {
+            if (reflowHeld) reflowOwed = true; else reflowUnderCover();
+        }
         insetDirty = false;
+    }
+
+    /** The pages' rebuild for a new width waits ({@link #holdReflow}); one is owed when the wait ends. */
+    private boolean reflowHeld, reflowOwed;
+    private final Runnable reflowRelease = this::releaseReflow;
+
+    /**
+     * The player is about to move for {@code ms} (side panel opening / closing, side panel and whole window): the pages
+     * take their new width at once (one layout pass) but are rebuilt for it only when the move is over, so the rebuild
+     * (new views, pictures) costs the animation no frames (user 2026-12-01: stutter, the pages "refreshing"). Tests
+     * rebuild at once, as before.
+     */
+    void holdReflow(long ms) {
+        if ("robolectric".equals(android.os.Build.FINGERPRINT)) return;
+        reflowHeld = true;
+        root.removeCallbacks(reflowRelease);
+        root.postDelayed(reflowRelease, ms);
+    }
+
+    private void releaseReflow() {
+        root.removeCallbacks(reflowRelease);
+        reflowHeld = false;
+        if (!reflowOwed) return;
+        reflowOwed = false;
+        if (!resizing) reflowUnderCover();
     }
 
     /** A still of the pages over them while they are rebuilt for the side panel's new width (null: none). */
@@ -814,7 +841,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void reflowUnderCover() {
         android.view.Window w = getWindow();
         int pw = pageHost.getWidth(), ph = pageHost.getHeight();
-        if ("robolectric".equals(android.os.Build.FINGERPRINT) || w == null || pw <= 0 || ph <= 0 || !pageHost.isAttachedToWindow()) {
+        // (the player over the whole window: nothing of the pages on screen to copy, and nobody sees them rebuilt)
+        boolean hidden = np != null && np.getVisibility() == View.VISIBLE && !np.isSide();
+        if ("robolectric".equals(android.os.Build.FINGERPRINT) || hidden || w == null || pw <= 0 || ph <= 0 || !pageHost.isAttachedToWindow()) {
             reflowPagesForInsets();
             return;
         }

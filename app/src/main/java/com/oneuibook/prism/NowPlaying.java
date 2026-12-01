@@ -1345,7 +1345,6 @@ final class NowPlaying extends FrameLayout {
         readPowerSave();
         if (getVisibility() != VISIBLE) {
             side = asSide && tabletWindow();
-            slideSide = side;
             sideOnWide = false;
             if (stageAnim != null) stageAnim.cancel();
             stageT = 1f;
@@ -1357,15 +1356,12 @@ final class NowPlaying extends FrameLayout {
             dragY = 0;
             onTrack();
             onPlayer();
-            if (side) main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
+            if (side) { main.holdReflow(620); main.setPlayerInset(sideInset(((View) getParent()).getWidth())); }
             requestLayout();
         }
         dock.setMiniHidden(true);
         Player.setFast(true);
-        if (sideClosing) { sideClosing = false; setAlpha(1f); }
-        // (the side panel: an empty card grows up from the music bar's corner, then what is on it fades in; see slideSide)
-        if (slideSide) animateOpen(1f, 400, new android.view.animation.LinearInterpolator());
-        else animateOpen(1f, 560, Ui.DECEL);
+        animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
         post(ticker);
@@ -1379,7 +1375,7 @@ final class NowPlaying extends FrameLayout {
         if (Player.track == null) { Player.toast(R.string.nothing_playing); return; }
         if (getVisibility() == VISIBLE || !tabletWindow()) { open(); return; }
         openSide();
-        postDelayed(() -> { if (isOpen() && side) expand(); }, 450);
+        postDelayed(() -> { if (isOpen() && side) expand(); }, 600);
     }
 
     /** Tablet bar's lyrics / queue buttons: open the player straight onto that pane (1 = lyrics, 2 = queue). */
@@ -1399,20 +1395,6 @@ final class NowPlaying extends FrameLayout {
     private boolean sideOnWide;
     /** Where the open player sits: 0 = the side panel's place, 1 = the whole window. */
     private float fullK = 1f;
-    /**
-     * The side panel's own open / close (user 2026-12-01, round 2, from a Spotify recording): opening, the pages take their
-     * narrower width at once, an empty card grows up from the bottom right (where the music bar was) to the whole panel in
-     * ~270ms (decelerating), then the cover, song and controls fade in over ~130ms ({@link #openP} runs linearly over
-     * 400ms). Closing ({@link #sideClosing}), the whole panel shrinks toward the bottom right corner and fades out, then the
-     * pages take the width back and the music bar returns.
-     */
-    private boolean slideSide;
-    private boolean sideClosing;
-    /** Opening share of {@link #slideSide}'s time that the card's growth takes; the rest is the fade-in. */
-    private static final float SIDE_GROW = 0.675f;
-    /** What is on the side panel, faded in after the card has grown (1 otherwise). */
-    private float sideContentA = 1f;
-    private final Paint sideCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Side panel ↔ whole window change in progress (1 = none): the card morphs, the controls fade in at their new place. */
     private float stageT = 1f;
     private ValueAnimator stageAnim;
@@ -1440,7 +1422,7 @@ final class NowPlaying extends FrameLayout {
 
     /** U1 6.3: the band was dragged to another place: the panel and the pages beside it are laid out once, again. */
     void sideRatioChanged() {
-        if (!side || sideClosing || getVisibility() != VISIBLE) return;
+        if (!side || getVisibility() != VISIBLE) return;
         main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
         requestLayout();
         content.requestLayout();
@@ -1452,6 +1434,7 @@ final class NowPlaying extends FrameLayout {
         if (!side || getVisibility() != VISIBLE) return;
         side = false;
         sideOnWide = false;
+        main.holdReflow(640);
         main.setPlayerInset(0);
         if (sideAnim != null) sideAnim.cancel();
         sideK = panel == 0 ? 0f : 1f;
@@ -1463,6 +1446,7 @@ final class NowPlaying extends FrameLayout {
     void collapse() {
         if (side || !isOpen() || !tabletWindow()) return;
         side = true;
+        main.holdReflow(640);
         main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
         animateStage(0f);
         requestLayout();
@@ -1540,14 +1524,12 @@ final class NowPlaying extends FrameLayout {
         resetChrome();
         flipBack(false);
         resetSwipe();
-        // (the side panel keeps its place while it shrinks away; the pages take the width back once it is gone)
+        // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
+        if (side) { main.holdReflow(540); main.setPlayerInset(0); }
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
-        slideSide = side;
-        sideClosing = side;
-        if (side) animateOpen(0f, 600, new PathInterpolator(0.4f, 0f, 0.2f, 1f));
-        else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
     }
 
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
@@ -1561,8 +1543,6 @@ final class NowPlaying extends FrameLayout {
                 if (canceled) return;
                 if (to == 0f) {
                     setVisibility(GONE);
-                    if (sideClosing) { sideClosing = false; setAlpha(1f); }
-                    if (side) main.setPlayerInset(0);
                     dock.setMiniHidden(false);
                     dragY = 0;
                     holdSheet(0f);
@@ -1570,7 +1550,6 @@ final class NowPlaying extends FrameLayout {
                     if (panel != 0) { panel = 0; mode = 0; updatePanelVisibility(); }
                     applyMode();
                     side = false;
-                    slideSide = false;
                     sideOnWide = false;
                     finishStage();
                 }
@@ -1580,7 +1559,6 @@ final class NowPlaying extends FrameLayout {
 
     private void setOpenP(float v) {
         openP = v;
-        if (sideClosing) setAlpha(Ui.clamp(v / 0.5f, 0f, 1f));
         // the side panel leaves the header and tabs on screen beside it
         main.onPlayerProgress(v * fullK);
         invalidate();
@@ -2343,7 +2321,7 @@ final class NowPlaying extends FrameLayout {
             // place the player is heading to (side panel or whole window)
             float s = base.width() > 0 ? rect.width() / base.width() : 1f;
             float offX = base.centerX() - getWidth() / 2f - base.left;
-            float a = (slideSide ? sideContentA : Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f)) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
+            float a = Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             if (a <= 0.01f) return;
             View np = NowPlaying.this;
             int sc = c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
@@ -3098,22 +3076,6 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
-        sideContentA = 1f;
-        if (slideSide) {
-            float corner = Ui.dpf(20);
-            if (sideClosing) {
-                // the whole panel shrinks toward its bottom right corner (and fades: see setOpenP)
-                float k = Ui.lerp(0.4f, 1f, p);
-                rect.set(full.right - full.width() * k, full.bottom - full.height() * k, full.right, full.bottom);
-                radius = Ui.lerp(corner, endRadius, p);
-            } else {
-                float g = Ui.DECEL.getInterpolation(Ui.clamp(p / SIDE_GROW, 0f, 1f));
-                float h0 = Math.min(full.height(), Math.max(Ui.dpf(56), miniR.height()));
-                rect.set(full.left, Ui.lerp(full.bottom - h0, full.top, g), full.right, full.bottom);
-                sideContentA = Ui.clamp((p - SIDE_GROW) / (1f - SIDE_GROW), 0f, 1f);
-                radius = p >= 0.999f ? endRadius : Ui.lerp(corner, endRadius, sideContentA);
-            }
-        }
 
         // artwork target in full-screen coordinates, then mapped into the (possibly dragged) container
         float sc = base.width() > 0 ? rect.width() / base.width() : 1f;
@@ -3129,7 +3091,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) flipRoot.set(rect.left + (flipRect.left + offX) * sc, rect.top + flipRect.top * sc, rect.left + (flipRect.right + offX) * sc, rect.top + flipRect.bottom * sc);
         // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
         if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
-        float ap = slideSide ? 1f : Ui.clamp(p * 1.08f, 0f, 1f);
+        float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
@@ -3145,13 +3107,7 @@ final class NowPlaying extends FrameLayout {
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
         int save = c.save();
         c.clipPath(clip);
-        if (slideSide && sideContentA < 1f) {
-            // the empty card that grows first
-            sideCardPaint.setColor(Ui.dark ? 0xFF1F1F21 : 0xFFE9E9EC);
-            c.drawRect(rect, sideCardPaint);
-            c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, Math.round(255 * sideContentA));
-        }
-        float bgMix = slideSide ? 1f : Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
         if (bgMix < 1f) {
             glass.shapes(rect, radius, null, 0, null, 0);
             // starts as exactly the music bar's glass and thickens as it grows, instead of switching material
@@ -3441,7 +3397,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
-        float bgMix = slideSide ? 1f : Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
         // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
         float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
