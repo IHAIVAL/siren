@@ -21,3 +21,6 @@ u1_unfold
 u1_cover_fill
 u1_aspect_
 u1_debug_reflection
+explore_album_wash
+settings_lyrics_order
+settings_content_home_rows

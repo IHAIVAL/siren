@@ -150,6 +150,8 @@
     <string name="show_all">Show all</string>
     <string name="set_interface">Interface</string>
     <string name="raise_controls">Raise bottom floating controls</string>
+    <string name="explore_wash">Album colours on Explore</string>
+    <string name="explore_wash_note">A soft gradient of the playing album\'s colours at the top of the Explore page.</string>
     <string name="raise_note">Moves the tab bar, search and music bar further from the bottom edge.</string>
     <string name="continue_playing">Continue playing</string>
     <string name="autoplay">Autoplay</string>

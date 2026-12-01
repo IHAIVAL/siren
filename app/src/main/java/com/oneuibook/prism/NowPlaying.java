@@ -2156,7 +2156,7 @@ final class NowPlaying extends FrameLayout {
     static final float MIRROR_MELT = 0.7f, MIRROR_MELT_TOP = 1f;
 
     /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
-    static final float LAND_COVER_SCALE = 0.92f;
+    static final float LAND_COVER_SCALE = 1f;
 
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
@@ -3103,7 +3103,7 @@ final class NowPlaying extends FrameLayout {
         {
             // (user 2026-12-01, "뮤직 가사 등등 블러에 안가려지지? 우측 안전영역을 조금 희생해도 됨": nothing in the right
             // column starts under the cover's melt; past it by SEAM_CLEAR_DP, the right margin given up for it)
-            float seam = landStage ? art3.right + art3.width() * 0.10f : half;
+            float seam = outBleed() ? art3.right + art3.width() * 0.10f : half;
             int need = (int) Math.ceil(seam + Ui.dpf(SEAM_CLEAR_DP) - half);
             if (need > paneInset) { paneInset = need; paneInsetR = Ui.dp(8); }
         }
@@ -3958,7 +3958,8 @@ final class NowPlaying extends FrameLayout {
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
-            float minStep = k > 0.5f ? cardMinStep : Ui.dpf(36);
+            // (never closer than the buttons' own halves: they grew, user 2026-12-01)
+            float minStep = Math.max(k > 0.5f ? cardMinStep : Ui.dpf(36), (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2f + Ui.dpf(2));
             int step = (int) Math.min(Math.max(Ui.dpf(84), minStep), Math.max(minStep, (sw - prev.getMeasuredWidth()) / (cardTight ? 2f : 4f)));
             for (View v : new View[]{shuffleBtn, repeatBtn}) {
                 int want = cardTight ? INVISIBLE : VISIBLE;
@@ -4248,7 +4249,7 @@ final class NowPlaying extends FrameLayout {
      * The lyrics page's full screen keeps previous / play / next at its foot (user 2026-12-01), on the cover screen only
      * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐").
      */
-    private boolean keepTransport() { return Ui.cover() && !side; }
+    private boolean keepTransport() { return !side && !wide; }
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
@@ -5273,13 +5274,13 @@ final class NowPlaying extends FrameLayout {
 
     /** Where the cover's melt into the right column ends (on its side the mirrored edge past the cover, else the half). */
     private float seamEndX() {
-        if (landStage) return art.right + landBleedW();
+        if (outBleed()) return art.right + landBleedW();
         return Math.max(art.right, colRect.right);
     }
 
     /** How wide the cover's melt is ({@link #seamEndX} minus where it starts). */
     private float seamFadeW() {
-        if (landStage) return landBleedW();
+        if (outBleed()) return landBleedW();
         float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
         return Math.max(art.width(), colRect.width()) * 0.12f * bleed;
     }
@@ -5545,7 +5546,7 @@ final class NowPlaying extends FrameLayout {
             layerR.set((float) Math.floor(Math.min(art.left, colRect.left)) - 1f, (float) Math.floor(Math.min(art.top, colRect.top)) - 1f,
                     (float) Math.ceil(Math.max(art.right, colRect.right)) + 1f, (float) Math.ceil(Math.max(art.bottom, colRect.bottom)) + 1f);
             // (on its side: room right of the cover for its edge running on past it)
-            if (landStage) layerR.right = Math.max(layerR.right, (float) Math.ceil(art.right + landBleedW()) + 1f);
+            if (outBleed()) layerR.right = Math.max(layerR.right, (float) Math.ceil(art.right + landBleedW()) + 1f);
             fadeLayer = c.saveLayer(layerR, null);
         }
         float sk = bgMix * bleed;
@@ -5592,7 +5593,7 @@ final class NowPlaying extends FrameLayout {
             // with the cover above the card, which keeps inside the half's margins
             float edgeR = Math.max(art.right, colRect.right);
             float landFw = -1f;
-            if (landStage) {
+            if (outBleed()) {
                 // (user 2026-12-01, "5:5인데 실제론 5:5 아님. 앨범이 실제로 5를 잡고 블러가 그 밖으로": the whole cover up to
                 // its edge (the middle of the window); past it the cover's last stretch mirrored and melting out over the
                 // other half, instead of the cover's own last part fading inside the half)
@@ -5659,8 +5660,16 @@ final class NowPlaying extends FrameLayout {
     private final RectF landDst = new RectF();
     private final Paint landPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
 
-    /** On its side: how far the cover's edge runs on past it (a tenth of its width). */
-    private float landBleedW() { return art.width() * 0.10f; }
+    /**
+     * How far the cover's edge runs on past it (a tenth of its width): on its side, and (user 2026-12-01, "5대5여도 블러가
+     * 앨범쪽으로 가니까 좁아 보이는거야. 반대로 가사쪽으로 블러를 보내. 앨범쪽은 가려지는거 없이 5를 모두 사용") upright too,
+     * where the cover fills the left half: the whole cover up to the middle, the melt over the lyrics' side. While the
+     * cover glides from stage 2 it grows with the glide.
+     */
+    private float landBleedW() { return art.width() * 0.10f * (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)); }
+
+    /** The cover's melt runs on past its right edge (over the right column) instead of over its own last part. */
+    private boolean outBleed() { return landStage || (wide && !stageCard && !twoCol); }
 
     /** The cover's last {@code w} of width mirrored past its right edge (the fade over it is the stage layer's). */
     private void drawLandBleed(Canvas c, float w) {
@@ -6928,7 +6937,7 @@ final class NowPlaying extends FrameLayout {
                 side = false;
                 // (user 2026-12-01: unfolded again from the cover screen's player, the player stays whole on the big
                 // screen; only a tablet turned back on its side gets its side panel back as before)
-                sideOnWide = !Ui.cover();
+                sideOnWide = Ui.screenW / Ui.density >= ScreenClass.WIDE_MIN_W_DP;
                 main.setPlayerInset(0);
             } else if (!side && tablet && sideOnWide) {
                 side = true;
@@ -10040,7 +10049,8 @@ final class NowPlaying extends FrameLayout {
             // (not over a notice: no lyrics, nothing to set or sing)
             if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
-            float r = getWidth() - Ui.dpf(12);
+            // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
+            float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (!singOffered()) {
                 singRect.setEmpty();
             } else {

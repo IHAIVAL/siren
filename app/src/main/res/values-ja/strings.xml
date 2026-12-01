@@ -150,6 +150,8 @@
     <string name="show_all">すべて表示</string>
     <string name="set_interface">インターフェース</string>
     <string name="raise_controls">下部コントロールの高さ</string>
+    <string name="explore_wash">探索画面にアルバムの色</string>
+    <string name="explore_wash_note">探索画面の上部に、再生中のアルバムから取った色でやわらかなグラデーションを敷きます。</string>
     <string name="raise_note">下部のタブバー・検索・ミュージックバーを画面下端からどれだけ浮かせるかを決めます。</string>
     <string name="continue_playing">続けて再生</string>
     <string name="autoplay">自動再生</string>

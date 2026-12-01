@@ -896,11 +896,13 @@ final class Widgets {
 
         View row(int icon, int iconColor, String title, String value, boolean chevron, View.OnClickListener click) {
             Context c = getContext();
-            if (rows++ > 0) {
+            // One UI (user 2026-12-01 picked B): no line above a row with an icon (the coloured circles keep the rows
+            // apart); lists without icons keep their lines
+            if (rows++ > 0 && icon == 0) {
                 View sep = new View(c);
                 sep.setBackgroundColor(Ui.separator());
                 LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)));
-                sl.leftMargin = icon != 0 ? Ui.dp(68) : Ui.dp(22);
+                sl.leftMargin = Ui.dp(22);
                 sl.rightMargin = Ui.dp(22);
                 card.addView(sep, sl);
             }
@@ -909,30 +911,38 @@ final class Widgets {
             r.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(18), Ui.dp(6));
             r.setMinimumHeight(Ui.dp(60));
             if (icon != 0) {
+                // One UI (user 2026-12-01 picked B): a full circle in the item's own colour with a white icon
                 FrameLayout badge = new FrameLayout(c);
-                badge.setBackground(Ui.round(Ui.alpha(iconColor, Ui.dark ? 0.22f : 0.12f), 100));
-                Icons.IconView iv = new Icons.IconView(c, icon, 18, iconColor);
+                badge.setBackground(Ui.round(Icons.settingsColor(icon), 100));
+                Icons.IconView iv = new Icons.IconView(c, icon, 18, 0xFFFFFFFF);
                 badge.addView(iv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
                 LayoutParams il = new LayoutParams(Ui.dp(34), Ui.dp(34));
                 il.rightMargin = Ui.dp(12);
                 r.addView(badge, il);
             }
             TextView t = Ui.text(c, title, 16.5f, Ui.medium, Ui.text());
-            r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (value != null) {
-                TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
-                v.setMaxWidth(Ui.dp(180));
-                LayoutParams vl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                vl.leftMargin = Ui.dp(8);
-                r.addView(v, vl);
+            if (value != null && click != null) {
+                // One UI (user 2026-12-01 picked B): the current value under the title in the accent colour, no chevron
+                LinearLayout col = new LinearLayout(c);
+                col.setOrientation(VERTICAL);
+                col.addView(t, MW);
+                TextView v = Ui.text(c, value, 14, Ui.regular, Ui.ACCENT);
+                v.setPadding(0, Ui.dp(2), 0, 0);
+                col.addView(v, MW);
+                r.addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 r.setTag(v);
+            } else {
+                r.addView(t, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                if (value != null) {   // (a slider's number stays at the right, where it is read while sliding)
+                    TextView v = Ui.text(c, value, 15, Ui.regular, Ui.text2());
+                    v.setMaxWidth(Ui.dp(180));
+                    LayoutParams vl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    vl.leftMargin = Ui.dp(8);
+                    r.addView(v, vl);
+                    r.setTag(v);
+                }
             }
-            if (chevron) {
-                Icons.IconView ch = new Icons.IconView(c, Icons.CHEVRON, 15, Ui.text3());
-                LayoutParams cl = new LayoutParams(Ui.dp(18), Ui.dp(18));
-                cl.leftMargin = Ui.dp(6);
-                r.addView(ch, cl);
-            }
+            // (no chevron: One UI's lists have none; the parameter is kept for the callers)
             if (click != null) {
                 r.setBackground(ripple());
                 r.setOnClickListener(click);
@@ -958,18 +968,16 @@ final class Widgets {
     }
 
     /**
-     * Faithful port of Kyant0/AndroidLiquidGlass {@code LiquidToggle.kt}:
-     * - 64dp × 28dp capsule track (accent #34C759 light / #30D158 dark; track #787878@20% light / #787880@36% dark)
-     * - 40dp × 24dp horizontal capsule thumb (2dp padding, 20dp drag travel)
-     * - Damped drag physics (initialScale=1f, pressedScale=1.45f, critically damped non-bouncy settle) with velocity droplet stretch
-     * - Optical Liquid Glass thumb: opaque white at rest (alpha = 1 - progress) morphing into clear refractive lens
-     *   (refract 5dp, edge 10dp, chromatic aberration, ambient highlight, inner & outer shadow) over the live track.
+     * The One UI switch (user 2026-12-01, "원ui 실제 토글 사용", with a One UI 8 settings screenshot): a 32 × 20dp capsule
+     * track (accent when on; #636368 dark / #A3A3A7 light when off) and a plain 16dp light thumb 2dp inside it, no ring,
+     * no shadow. Sizes from SESL (`sesl_switch_track_*`, `sesl_switch_thumb_*`, tribalfs/sesl-androidx, values only) and
+     * matched to the screenshot (track 79 × 50px, thumb 40px at 2.5x). The view stays 64 × 36dp so it is easy to hit.
+     * (A capsule although other elements are squircles: the person asked for the real One UI switch.)
      */
     static final class Toggle extends View {
         boolean on;
         float pos;
         final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Paint rimP = new Paint(Paint.ANTI_ALIAS_FLAG);
         final RectF r = new RectF(), knob = new RectF();
         java.util.function.Consumer<Boolean> change;
         private final Ui.Spring press = new Ui.Spring(460f, 1.0f, 0.002f);
@@ -985,7 +993,6 @@ final class Widgets {
             press.snap(0f);
             press.onUpdate = this::invalidate;
             move.onUpdate = () -> { pos = move.value; invalidate(); };
-            rimP.setStyle(Paint.Style.STROKE);
         }
 
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(Ui.dp(64), Ui.dp(36)); }
@@ -997,7 +1004,7 @@ final class Widgets {
             invalidate();
         }
 
-        /** Test seam for capturing mid-press Liquid Glass refractive capsule frames in Robolectric. */
+        /** Test seam: a frame at thumb position {@code fraction} with the finger down by {@code pressProgress}. */
         void setPreviewState(float fraction, float pressProgress) {
             pos = Ui.clamp(fraction, 0f, 1f);
             move.snap(pos);
@@ -1006,7 +1013,7 @@ final class Widgets {
         }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent e) {
-            float dragWidth = Math.max(1f, Ui.dpf(20));
+            float dragWidth = Math.max(1f, travel());
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
@@ -1035,37 +1042,24 @@ final class Widgets {
             return true;
         }
 
-        private void drawTrack(Canvas c) {
-            float trackH = Ui.dpf(28);
-            float top = (getHeight() - trackH) * 0.5f;
-            r.set(0f, top, getWidth(), top + trackH);
-            int off = Ui.dark ? 0x5C787880 : 0x33787878;
-            int onCol = Ui.ACCENT;
-            p.setColor(Ui.mix(off, onCol, Ui.clamp(pos, 0f, 1f)));
-            c.drawRoundRect(r, trackH * 0.5f, trackH * 0.5f, p);
-        }
+        static final float TRACK_W_DP = 32f, TRACK_H_DP = 20f, THUMB_DP = 16f, INSET_DP = 2f;
+
+        private float travel() { return Ui.dpf(TRACK_W_DP - THUMB_DP - INSET_DP * 2f); }
 
         @Override protected void onDraw(Canvas c) {
-            float pr = Ui.clamp(press.value, 0f, 1f);
-            float pad = Ui.dpf(2);
-            float baseW = Ui.dpf(40), baseH = Ui.dpf(24);
-            float dragW = Math.max(0f, getWidth() - baseW - pad * 2f);
-            float cx = pad + baseW * 0.5f + dragW * Ui.clamp(pos, 0f, 1f);
-            float cy = getHeight() * 0.5f;
-
-            // (user 2026-12-01, no Apple-style glass: the thumb no longer swells into a liquid drop or stretches with its
-            // speed; a press only dims it a little)
-            float kw = baseW;
-            float kh = baseH;
-            knob.set(cx - kw * 0.5f, cy - kh * 0.5f, cx + kw * 0.5f, cy + kh * 0.5f);
-
-            drawTrack(c);
-            // Software / G-style fallback matching Kyant0 capsule geometry + translucent refractive preview when pressed
-            int fillCol = Ui.mix(0xFFFFFFFF, 0xFFE6E6EA, pr);
-            p.setColor(fillCol);
-            p.setShadowLayer(Ui.dpf(3.5f), 0, Ui.dpf(1.2f), 0x24000000);
-            c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, p);
-            p.clearShadowLayer();
+            float k = Ui.clamp(pos, 0f, 1f);
+            float tw = Ui.dpf(TRACK_W_DP), th = Ui.dpf(TRACK_H_DP);
+            float right = getWidth() - Ui.dpf(2), top = (getHeight() - th) / 2f;
+            r.set(right - tw, top, right, top + th);
+            int offTrack = Ui.dark ? 0xFF636368 : 0xFFA3A3A7;
+            p.setColor(Ui.mix(offTrack, Ui.ACCENT, k));
+            c.drawRoundRect(r, th / 2f, th / 2f, p);
+            float ts = Ui.dpf(THUMB_DP), in = Ui.dpf(INSET_DP);
+            float cx = r.left + in + ts / 2f + travel() * k, cy = r.centerY();
+            float fr = ts / 2f * (1f - 0.08f * Ui.clamp(press.value, 0f, 1f));   // a press dips the thumb a little
+            knob.set(cx - fr, cy - fr, cx + fr, cy + fr);
+            p.setColor(0xFFFCFCFF);
+            c.drawCircle(cx, cy, fr, p);
         }
     }
 

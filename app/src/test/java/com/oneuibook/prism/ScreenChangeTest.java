@@ -1612,6 +1612,9 @@ public class ScreenChangeTest {
             assertEquals("folded: queue kept", 2, panel(a));
             assertPanelShown("folded", a);
             resize(c, UNFOLDED_SIZE);
+            // (user 2026-12-01: unfolded from the cover screen's player, the whole window first; the split is a tap away)
+            assertTrue("unfolded: the whole window with the queue", a.np.isOpen() && !a.np.isSide() && a.np.wide && panel(a) == 2);
+            a.np.collapse(); idle(1000);
             assertTrue("unfolded: side panel with the queue", a.np.isSide() && panel(a) == 2);
             assertPanelShown("unfolded side", a);
 
@@ -1968,6 +1971,9 @@ public class ScreenChangeTest {
             assertTrue("folded: the explore page behind waits to be rebuilt", explore.stale);
 
             resize(c, UNFOLDED_SIZE);
+            // (user 2026-12-01: unfolded from the cover screen's player, the whole window first; the split is a tap away)
+            assertTrue("unfolded again: the whole window", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+            a.np.collapse(); idle(1000);
             assertTrue("unfolded again: side panel", a.np.isOpen() && a.np.isSide());
             assertTrue("unfolded again: page beside the panel", rightEdgeInWindow(list) <= playerLeft(a));
             assertBuiltForPageWidth("unfolded again beside the panel", list);
@@ -2538,6 +2544,72 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE)).commit();
             c.pause().stop().destroy();
         }
+    }
+
+    /** The Explore page's album-colour wash is on screen at the top of the page (user 2026-12-01: "없음"); picture for CI. */
+    @Test public void exploreAlbumWashShows() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(1, false); idle(600);
+            Page page = a.currentPage();
+            assertTrue("Explore is shown: " + page.getClass().getSimpleName(), page instanceof Pages.ExplorePage);
+            Field f = Pages.ExplorePage.class.getDeclaredField("tint");
+            f.setAccessible(true);
+            AlbumTint tint = (AlbumTint) f.get(page);
+            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            tint.setColors(0xFFC83C78, 0xFF3C78C8);
+            tint.finish();
+            page.content.invalidate(); idle(100);
+            shot(a, "explore_album_wash");
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * One UI rows (user 2026-12-01 picked B): a row that opens something shows its current value under the title in the
+     * accent colour, with no chevron; a slider's number stays at the right.
+     */
+    @Test public void settingsRowValueUnderTitle() throws Exception {
+        android.content.Context app = RuntimeEnvironment.getApplication();
+        Widgets.Group g = new Widgets.Group(app, null);
+        View r = g.row(Icons.PROFILE, Ui.ACCENT, "Spotify", "Not connected", true, v -> {});
+        TextView v = (TextView) r.getTag();
+        assertEquals("the value", "Not connected", String.valueOf(v.getText()));
+        assertEquals("in the accent colour", Ui.ACCENT, v.getCurrentTextColor());
+        ViewGroup col = (ViewGroup) v.getParent();
+        assertEquals("under the title", 1, col.indexOfChild(v));
+        assertEquals("the title above it", "Spotify", String.valueOf(((TextView) col.getChildAt(0)).getText()));
+        assertNull("no chevron", findIcon(r, Icons.CHEVRON));
+        // One UI icons (user 2026-12-01 picked B): the item's own colour as a full circle, the icon white
+        Icons.IconView iv = (Icons.IconView) findIcon(r, Icons.PROFILE);
+        assertEquals("a white icon", 0xFFFFFFFF, iv.color);
+        android.graphics.drawable.Drawable bg = ((View) iv.getParent()).getBackground();
+        assertEquals("a full circle in the account blue", Icons.settingsColor(Icons.PROFILE),
+                ((android.graphics.drawable.GradientDrawable) bg).getColor().getDefaultColor());
+        assertTrue("sound and lyrics differ", Icons.settingsColor(Icons.HEADPHONES) != Icons.settingsColor(Icons.LYRICS));
+        // (user 2026-12-01 picked B): no line between rows with icons; rows without icons keep theirs
+        Widgets.Group ig = new Widgets.Group(app, null);
+        ig.row(Icons.SETTINGS, Ui.ACCENT, "General", null, true, x -> {});
+        ig.row(Icons.APPEARANCE, Ui.ACCENT, "Display", null, true, x -> {});
+        assertEquals("two icon rows, no line between", 2, ig.card.getChildCount());
+        Widgets.Group tg = new Widgets.Group(app, null);
+        tg.row(0, 0, "SIM", null, false, x -> {});
+        tg.row(0, 0, "Mobile networks", null, false, x -> {});
+        assertEquals("two text rows and the line between", 3, tg.card.getChildCount());
+        View sr = g.row(Icons.LYRICS, Ui.ACCENT, "Size", "100%", false, null);
+        TextView sv = (TextView) sr.getTag();
+        assertSame("a slider's number stays in the row, at the right", sr, sv.getParent());
+    }
+
+    private static View findIcon(View v, int icon) {
+        if (v instanceof Icons.IconView && ((Icons.IconView) v).icon == icon) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { View o = findIcon(g.getChildAt(i), icon); if (o != null) return o; }
+        }
+        return null;
     }
 
     private static Settings.ProviderOrder findOrder(View v) {
@@ -4499,6 +4571,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": folded: lyrics kept", 1, panel(a));
                 resize(c, UNFOLDED_SIZE);
                 bars(a);
+                // (user 2026-12-01: unfolded from the cover screen's player, the whole window first; the split is a tap away)
+                assertTrue(n + ": unfolded: the whole window", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+                assertEquals(n + ": unfolded: lyrics kept in the whole window", 1, panel(a));
+                a.np.collapse(); idle(1000);
+                bars(a);
                 assertTrue(n + ": unfolded: side layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": unfolded: lyrics kept", 1, panel(a));
                 // (U1 4.4: the two swipes above change the song, each one's cover with its own mirror)
@@ -5366,7 +5443,8 @@ public class ScreenChangeTest {
                 if (keep) for (String f : new String[]{"prev", "play", "next"}) assertTrue(n + ": " + f + " stays at the foot", shown(a, f));
                 assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
                 float vb1 = lyricsViewportBottom(a);
-                assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(100));
+                // (cover screen: the transport stays at the foot, so the lyrics gain the seek row and the pill only)
+                assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(keep ? 60 : 100));
                 View lv = (View) field(a.np, "lyrics");
                 // (cover screen: down to just above the transport that stays, user 2026-12-01; elsewhere the bottom of the
                 // screen)
@@ -7137,7 +7215,9 @@ public class ScreenChangeTest {
                 float want = Ui.statusInset + Ui.dp(n.startsWith("side") ? 52 : 24);
                 assertTrue(n + ": the lyrics reach up to under the grabber (" + top1 + ", want <= " + want + "; was " + top0 + ")", top1 <= want);
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
-                assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
+                // (cover screen: down to just above the transport that stays there, user 2026-12-01)
+                float foot = n.equals("folded") ? topIn((View) field(a.np, "play"), a.np) : a.np.getHeight() - Ui.navInset;
+                assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
                 android.graphics.Bitmap f = npFrame(a);
                 int pl = playerLeft(a), edges = 0;
