@@ -46,52 +46,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="${redirectScheme}" android:host="callback" />
             </intent-filter>
+            <!-- Home screen entry: the one Siren icon (application icon @mipmap/ic_launcher) -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
         </activity>
 
-        <!-- Default Classic Prism launcher icon -->
-        <activity-alias
-            android:name=".LauncherClassic"
-            android:targetActivity=".MainActivity"
-            android:exported="true"
-            android:enabled="true"
-            android:icon="@mipmap/ic_launcher_classic"
-            android:roundIcon="@mipmap/ic_launcher_classic"
-            android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <!-- Option #3: Obsidian Neon Frame launcher icon -->
-        <activity-alias
-            android:name=".LauncherNeon"
-            android:targetActivity=".MainActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_neon"
-            android:roundIcon="@mipmap/ic_launcher_neon"
-            android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <!-- Option #5: Omnidirectional Spectrum Bloom launcher icon -->
-        <activity-alias
-            android:name=".LauncherBloom"
-            android:targetActivity=".MainActivity"
-            android:exported="true"
-            android:enabled="false"
-            android:icon="@mipmap/ic_launcher_bloom"
-            android:roundIcon="@mipmap/ic_launcher_bloom"
-            android:label="@string/app_name">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
         <service
             android:name=".LocalMusic$PlaybackService"
             android:exported="false"
