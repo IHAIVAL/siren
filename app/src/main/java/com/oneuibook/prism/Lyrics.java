@@ -50,10 +50,12 @@ public final class Lyrics {
     static final String SRC_YOUTUBE = "youtube";
     /** Blogs and other web pages a web search finds (user 2026-12-01), see {@link LyricsWeb}. */
     static final String SRC_WEB = "web";
+    /** yure.me's Korean translations (user 2026-12-01), see {@link LyricsYure}. */
+    static final String SRC_YURE = "yure";
 
     // 9.5.31: Musixmatch added; Namuwiki is now one of the providers (a toggle in the list, off by default)
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_YOUTUBE, SRC_GENIUS, SRC_WEB, SRC_LYRICSOVH};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "YouTube", "Genius", "블로그·웹", "lyrics.ovh"};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_YURE, SRC_YOUTUBE, SRC_GENIUS, SRC_WEB, SRC_LYRICSOVH};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "yure.me", "YouTube", "Genius", "블로그·웹", "lyrics.ovh"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -65,13 +67,13 @@ public final class Lyrics {
 
     static boolean isProviderEnabled(Context c, String id) {
         if (c == null) c = Img.appContext;
-        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id) && !SRC_WEB.equals(id);
+        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id) && !SRC_WEB.equals(id) && !SRC_YURE.equals(id);
         android.content.SharedPreferences p = MainActivity.prefs(c);
         // Namuwiki: on by default in a Korean app (user 2026-12-01); elsewhere off unless 9.5.30's "Namuwiki first" was on
         // Genius (2026-12-01, web fallback after Namuwiki): the same, on by default in a Korean app
         // YouTube's official captions (user 2026-12-01, "지인배포용이니까 약관 무시"): also on by default in a Korean app
         // blogs and other web pages (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): the same
-        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) || SRC_WEB.equals(id) ? isKoreanApp(c)
+        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) || SRC_WEB.equals(id) || SRC_YURE.equals(id) ? isKoreanApp(c)
                 : !SRC_NAMU.equals(id) || isKoreanApp(c) || p.getBoolean(PREF_NAMUWIKI, false);
         return p.getBoolean(providerPrefKey(id), def);
     }
@@ -178,7 +180,7 @@ public final class Lyrics {
     /** Where the shown translation comes from: the engine's name, the lyrics' own source, or null for none. */
     static String translationSource(Result r) {
         if (r == null || !hasTranslations(r)) return null;
-        String web = r.source == null ? null : r.source.contains("Namuwiki") ? "Namuwiki" : r.source.startsWith("YouTube") ? "YouTube"
+        String web = r.source == null ? null : r.source.contains("Namuwiki") ? "Namuwiki" : r.source.startsWith("yure.me") ? "yure.me" : r.source.startsWith("YouTube") ? "YouTube"
                 : r.source.startsWith("Genius") ? "Genius" : r.source.startsWith("Web") ? "Web" : null;
         if (r.transEngine != null) return web != null ? web + " + " + r.transEngine : r.transEngine;
         return web != null ? web : r.source;
@@ -212,6 +214,7 @@ public final class Lyrics {
         LyricsGenius.clear(ctx);
         LyricsYouTube.clear(ctx);
         LyricsWeb.clear(ctx);
+        LyricsYure.clear(ctx);
         if (ctx != null) {
             for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8", "lyrics_v9", "lyrics_v10"}) {
                 File d = new File(ctx.getCacheDir(), dirName);
@@ -417,6 +420,7 @@ public final class Lyrics {
         boolean useGenius = LyricsGenius.enabled(ctx);
         boolean useYouTube = LyricsYouTube.enabled(ctx);
         boolean useWeb = LyricsWeb.enabled(ctx);
+        boolean useYure = LyricsYure.enabled(ctx);
         String prio = priority(ctx);
         boolean dirty = false;
         String namuArtist = primaryArtist(t.artist);
@@ -469,6 +473,13 @@ public final class Lyrics {
             looseDone = true;
             break;
               }
+              case SRC_YURE:
+            // (user 2026-12-01, "https://www.yure.me/translation/vaundy-replica 여기꺼 쓰고싶어"): yure.me
+            if (useYure) {
+                if (r == null) { if (!SRC_YURE.equals(prio)) r = LyricsYure.lookupPlain(t, wantKoSub); }
+                else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsYure.addTranslation(t, r);
+            }
+            break;
             // (user 2026-12-01, "나무위키 말고도 웹 가사들 좀 긁어봐"): Genius after Namuwiki: its Korean translation for
             // lyrics that have none, or its plain lyrics when nothing else had any (asked first: already done above)
             // (user 2026-12-01, "유튜브에 공식이 있고 거기에 자막이 있잖아"): the official video's own captions after
@@ -530,8 +541,25 @@ public final class Lyrics {
                 }
             }
         }
+        // the same for yure.me (once per song in a run, after Namuwiki); its lines may replace the saved ones (retimed)
+        if (r != null && !r.pinned && wantKoSub && useYure && r.source != null && !r.source.contains("Namuwiki")
+                && !r.source.startsWith("yure.me") && (r.transEngine != null || !hasTranslations(r))
+                && needsKoreanTranslation(r) && LyricsYure.firstRetry(t.id)) {
+            List<Line> saved = new ArrayList<>(r.lines);
+            String[] before = new String[r.lines.size()];
+            for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
+            String eng = r.transEngine;
+            r.transEngine = null;
+            if (LyricsYure.addTranslation(t, r)) dirty = true;
+            else {
+                r.lines.clear();
+                r.lines.addAll(saved);
+                for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
+                r.transEngine = eng;
+            }
+        }
         // the same for YouTube's official captions, then Genius (once per song in a run, after Namuwiki)
-        if (r != null && !r.pinned && wantKoSub && useYouTube && r.source != null && !r.source.contains("Namuwiki")
+        if (r != null && !r.pinned && wantKoSub && useYouTube && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("yure.me")
                 && !r.source.startsWith("YouTube") && !r.source.startsWith("Genius") && (r.transEngine != null || !hasTranslations(r))
                 && needsKoreanTranslation(r) && LyricsYouTube.firstRetry(t.id)) {
             String[] before = new String[r.lines.size()];
@@ -545,7 +573,7 @@ public final class Lyrics {
             }
         }
         // the same for Genius (once per song in a run, after Namuwiki): saved lyrics translated by an engine, or not at all
-        if (r != null && !r.pinned && wantKoSub && useGenius && r.source != null && !r.source.contains("Namuwiki")
+        if (r != null && !r.pinned && wantKoSub && useGenius && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("yure.me")
                 && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && (r.transEngine != null || !hasTranslations(r))
                 && needsKoreanTranslation(r) && LyricsGenius.firstRetry(t.id)) {
             String[] before = new String[r.lines.size()];
@@ -560,7 +588,7 @@ public final class Lyrics {
         }
         // the same for blogs (once per song in a run, after Genius): their lines may replace the saved ones (retimed), so
         // the saved lines are put back as they were when nothing matched
-        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki")
+        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("yure.me")
                 && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && !r.source.startsWith("Web")
                 && (r.transEngine != null || !hasTranslations(r)) && needsKoreanTranslation(r) && LyricsWeb.firstRetry(t.id)) {
             List<Line> saved = new ArrayList<>(r.lines);
@@ -592,6 +620,7 @@ public final class Lyrics {
             if (LyricsTranslate.translate(ctx, r)) dirty = true;
         }
         // only results made under the current settings reach the disk cache
+        cleanEntities(r);   // (user 2026-12-01, 美電球: "&lsquo;" shown) whatever the source, before it is shown or saved
         if (dirty && r != null && gen == generation) writeDisk(t.id, r);
         return r;
     }
@@ -656,6 +685,7 @@ public final class Lyrics {
                 case SRC_GENIUS: r = LyricsGenius.lookupPlain(t, wantKoSub); break;
                 case SRC_YOUTUBE: r = LyricsYouTube.lookupTimed(t, wantKoSub); break;
                 case SRC_WEB: r = LyricsWeb.lookupPlain(t, wantKoSub); break;
+                case SRC_YURE: r = LyricsYure.lookupPlain(t, wantKoSub); break;
                 default: return null;
             }
         } catch (Exception ignored) {}
@@ -2048,27 +2078,90 @@ public final class Lyrics {
         return out;
     }
 
+    /** Named entities a page may write (user 2026-12-01, Vaundy 美電球: "&lsquo;정말 부족해&rsquo;" was shown as is). */
+    private static final java.util.Map<String, String> HTML_NAMED = new HashMap<>();
+    static {
+        String[] kv = {"amp", "&", "lt", "<", "gt", ">", "quot", "\"", "apos", "'", "nbsp", " ", "ensp", " ", "emsp", " ",
+                "thinsp", " ", "zwnj", "", "zwj", "", "shy", "", "lsquo", "\u2018", "rsquo", "\u2019", "sbquo", "\u201A",
+                "ldquo", "\u201C", "rdquo", "\u201D", "bdquo", "\u201E", "laquo", "\u00AB", "raquo", "\u00BB",
+                "lsaquo", "\u2039", "rsaquo", "\u203A", "hellip", "\u2026", "middot", "\u00B7", "bull", "\u2022",
+                "ndash", "\u2013", "mdash", "\u2014", "horbar", "\u2015", "prime", "\u2032", "Prime", "\u2033",
+                "tilde", "~", "sim", "~", "times", "\u00D7", "divide", "\u00F7", "deg", "\u00B0", "plusmn", "\u00B1",
+                "hearts", "\u2665", "spades", "\u2660", "clubs", "\u2663", "diams", "\u2666", "copy", "\u00A9",
+                "reg", "\u00AE", "trade", "\u2122", "iexcl", "\u00A1", "iquest", "\u00BF", "sect", "\u00A7",
+                "para", "\u00B6", "cent", "\u00A2", "pound", "\u00A3", "yen", "\u00A5", "euro", "\u20AC",
+                "larr", "\u2190", "rarr", "\u2192", "uarr", "\u2191", "darr", "\u2193", "harr", "\u2194",
+                "frasl", "\u2044", "micro", "\u00B5", "infin", "\u221E", "hearts", "\u2665", "star", "\u2606",
+                "agrave", "\u00E0", "aacute", "\u00E1", "acirc", "\u00E2", "auml", "\u00E4", "ccedil", "\u00E7",
+                "egrave", "\u00E8", "eacute", "\u00E9", "ecirc", "\u00EA", "euml", "\u00EB", "iacute", "\u00ED",
+                "iuml", "\u00EF", "ntilde", "\u00F1", "oacute", "\u00F3", "ocirc", "\u00F4", "ouml", "\u00F6",
+                "uacute", "\u00FA", "ugrave", "\u00F9", "uuml", "\u00FC", "szlig", "\u00DF", "Eacute", "\u00C9",
+                "Agrave", "\u00C0", "Ouml", "\u00D6", "Uuml", "\u00DC", "Auml", "\u00C4"};
+        for (int i = 0; i + 1 < kv.length; i += 2) HTML_NAMED.put(kv[i], kv[i + 1]);
+    }
+    private static final Pattern HTML_ENTITY_ANY = Pattern.compile("&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[A-Za-z][A-Za-z0-9]{1,8});");
+
+    /**
+     * Named and numeric entities decoded. A page that escapes its text twice ("&amp;lsquo;") is decoded again (at most
+     * three times); an unknown name stays as written.
+     */
     static String decodeHtmlEntities(String s) {
-        if (s == null || s.indexOf('&') < 0) return s == null ? "" : s;
-        String r = s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&nbsp;", " ")
-                // (user 2026-12-01 screenshot: a translation line read "&lsquo;정말 부족해&rsquo;")
-                .replace("&lsquo;", "\u2018").replace("&rsquo;", "\u2019").replace("&ldquo;", "\u201C").replace("&rdquo;", "\u201D")
-                .replace("&hellip;", "\u2026").replace("&middot;", "\u00B7").replace("&ndash;", "\u2013").replace("&mdash;", "\u2014")
-                .replace("&laquo;", "\u00AB").replace("&raquo;", "\u00BB").replace("&sim;", "~").replace("&tilde;", "~");
-        Matcher m = HTML_ENTITY_NUM.matcher(r);
-        StringBuffer sb = new StringBuffer();
-        while (m.find()) {
-            try {
-                String g = m.group(1);
-                int cp = g.startsWith("x") || g.startsWith("X") ? Integer.parseInt(g.substring(1), 16) : Integer.parseInt(g);
-                m.appendReplacement(sb, Matcher.quoteReplacement(new String(Character.toChars(cp))));
-            } catch (Exception e) {
-                m.appendReplacement(sb, "");
+        if (s == null) return "";
+        String cur = s;
+        for (int pass = 0; pass < 3 && cur.indexOf('&') >= 0; pass++) {
+            Matcher m = HTML_ENTITY_ANY.matcher(cur);
+            StringBuffer sb = new StringBuffer();
+            boolean changed = false;
+            while (m.find()) {
+                String g = m.group(1), rep = null;
+                if (g.charAt(0) == '#') {
+                    try {
+                        int cp = g.charAt(1) == 'x' || g.charAt(1) == 'X' ? Integer.parseInt(g.substring(2), 16) : Integer.parseInt(g.substring(1));
+                        rep = cp == 0xA0 ? " " : new String(Character.toChars(cp));
+                    } catch (Exception e) { rep = ""; }
+                } else {
+                    rep = HTML_NAMED.get(g);
+                }
+                if (rep == null) rep = m.group();
+                else changed = true;
+                m.appendReplacement(sb, Matcher.quoteReplacement(rep));
+            }
+            m.appendTail(sb);
+            cur = sb.toString();
+            if (!changed) break;
+        }
+        return cur;
+    }
+
+    /** A line's text as shown: entities a source left in it decoded (lyrics saved before 2026-12-02 too). */
+    static String cleanText(String s) {
+        return s == null || s.indexOf('&') < 0 || s.indexOf(';') < 0 ? s : decodeHtmlEntities(s);
+    }
+
+    /** Every line of [r] through {@link #cleanText}. */
+    static void cleanEntities(Result r) {
+        if (r == null) return;
+        for (int i = 0; i < r.lines.size(); i++) {
+            Line l = r.lines.get(i);
+            String x = cleanText(l.text), tr = cleanText(l.trans), pr = cleanText(l.pron);
+            if (x != null && !x.equals(l.text)) {
+                Line n = new Line(l.time, l.explicitEnd ? l.endTime : 0, x, tr, l.words);
+                n.pron = pr;
+                r.lines.set(i, n);
+            } else {
+                l.trans = tr;
+                l.pron = pr;
+            }
+            if (l.words != null) {
+                try {
+                    for (int j = 0; j < l.words.size(); j++) {
+                        Word w = l.words.get(j);
+                        String wt = cleanText(w.text);
+                        if (wt != null && !wt.equals(w.text)) l.words.set(j, new Word(w.start, w.duration, wt));
+                    }
+                } catch (UnsupportedOperationException ignored) {}
             }
         }
-        m.appendTail(sb);
-        return sb.toString();
     }
 
     private static boolean majorityHangul(List<String> lines) {
@@ -2177,9 +2270,10 @@ public final class Lyrics {
                 }
             }
             String tr = lo.optString("tr", null);
-            Line line = new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words);
+            // (2026-12-02) entities a source left in lyrics saved earlier are decoded when read
+            Line line = new Line(lo.optLong("t"), lo.optLong("e"), cleanText(lo.optString("x")), (tr == null || tr.isEmpty()) ? null : cleanText(tr), words);
             String pr = lo.optString("pr", "");
-            if (!pr.isEmpty()) line.pron = pr;
+            if (!pr.isEmpty()) line.pron = cleanText(pr);
             r.lines.add(line);
         }
         return r;

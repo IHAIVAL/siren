@@ -3130,6 +3130,9 @@ final class NowPlaying extends FrameLayout {
         }
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
+        // (the cover ends on a whole pixel where its melt runs on past it: on a half that is not a whole pixel (707dp:
+        // 927.5px) its half-covered last column let the background through as a thin line, user 2026-12-01 "좌우가 이어지도록")
+        if (outBleed()) { art3.right = (float) Math.floor(art3.right); art3.bottom = (float) Math.floor(art3.bottom); }
         if (landStage) art2.set(art3);
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
@@ -3588,6 +3591,8 @@ final class NowPlaying extends FrameLayout {
             int ns = Ui.dp(Ui.cover() ? 64 : 72);
             // (a narrow side panel: prev / next a little smaller, down to 48dp, so they keep 8dp beside like / more and
             // beside play; see layoutBleed)
+            // (and play too, down to its earlier 78dp, when even 48dp ones would not keep their 8dp)
+            ps = Math.max(Ui.dp(Ui.cover() ? 72 : 78), Math.min(ps, 2 * (W / 2 - side - Ui.dp(48 + 16 + 48))));
             ns = Math.max(Ui.dp(48), Math.min(ns, W / 2 - side - Ui.dp(48 + 16) - ps / 2));
             exact(prev, ns, ns);
             exact(next, ns, ns);
@@ -7442,6 +7447,13 @@ final class NowPlaying extends FrameLayout {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
             for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
+        }
+        // (2026-12-01) yure.me's translations: what it answered, when it was asked
+        String ud = LyricsYure.diag(t.id);
+        if (ud != null) {
+            String[] ul = ud.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_yure, ul[0]));
+            for (int i = 1; i < ul.length && i < 5; i++) lines.add("  " + ul[i]);
         }
         // (2026-12-01) the official video's captions: what YouTube answered, when it was asked
         String yd = LyricsYouTube.diag(t.id);
