@@ -7171,7 +7171,7 @@ final class NowPlaying extends FrameLayout {
         else {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
-            for (int i = 1; i < dl.length && i < 6; i++) lines.add("  " + dl[i]);
+            for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
         }
         // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
         String gd = LyricsGenius.diag(t.id);

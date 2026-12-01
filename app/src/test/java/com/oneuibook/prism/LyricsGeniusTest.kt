@@ -310,4 +310,65 @@ class LyricsGeniusTest {
             dir.deleteRecursively()
         }
     }
+
+    // the device case (user 2026-12-01: "이바라 나무위키 아닌데?"): the title came from Genius, the synced lyrics run two of
+    // the article's lines together, and those lines were left to the translation engine. Made-up lines in the same shape.
+    @Test fun aSyncedLineMadeOfTwoArticleLinesGetsBothTranslations() {
+        val r = Lyrics.Result()
+        r.synced = true
+        r.lines.add(Lyrics.Line(1000, "その棘の道で"))
+        r.lines.add(Lyrics.Line(5000, "もう この冷めきった 浅い夢に印をつけてさ"))
+        r.lines.add(Lyrics.Line(9000, "約束を超えるその眩しい声で"))
+        val pairs = listOf(
+            arrayOf("その棘の道で", "소노 토게노 미치데", "그 가시밭길에서"),
+            arrayOf("もう この冷めきった", "모- 코노 사메킷타", "이제 이 식어버린"),
+            arrayOf("浅い夢に印をつけてさ", "아사이 유메니 시루시오 츠케테사", "얕은 꿈에 표시를 남기고"),
+            arrayOf("約束を超えるその眩しい声で", "야쿠소쿠오 코에루 소노 마부시이 코에데", "약속을 넘어서는 그 눈부신 목소리로"))
+        assertEquals(3, Lyrics.applyNamuwikiPairs(r, pairs))
+        assertEquals("그 가시밭길에서", r.lines[0].trans)
+        assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", r.lines[1].trans)
+        assertEquals("모- 코노 사메킷타 아사이 유메니 시루시오 츠케테사", r.lines[1].pron)
+        assertEquals("약속을 넘어서는 그 눈부신 목소리로", r.lines[2].trans)
+    }
+
+    @Config(qualifiers = "ko")
+    @Test fun ibaraFromGeniusTitleGetsNamuwikiTranslationOnSyncedLyrics() {
+        val dir = Files.createTempDirectory("titles").toFile()
+        LyricsTitle.dirForTest = dir
+        try {
+            only(Lyrics.SRC_LRCLIB, Lyrics.SRC_NAMU, Lyrics.SRC_GENIUS)
+            val article = """<html><head><title>いばら(Ado) - 나무위키</title></head><body>
+                <h1>いばら(Ado)</h1><h2><a>1.</a> 개요</h2><div>Ado의 싱글. 작사 작곡 누군가. 발매 2026년.</div>
+                <h2><a>2.</a> <span id="가사">가사</span></h2>
+                <div><table><tbody><tr><td><div>
+                  その棘の道で<br>소노 토게노 미치데<br>그 가시밭길에서<br><br>
+                  願いをひとつ聞いてくれよ<br>네가이오 히토츠 키이테쿠레요<br>소원을 하나 들어줘<br><br>
+                  もう この冷めきった<br>모- 코노 사메킷타<br>이제 이 식어버린<br><br>
+                  浅い夢に印をつけてさ<br>아사이 유메니 시루시오 츠케테사<br>얕은 꿈에 표시를 남기고<br><br>
+                  約束を超えるその眩しい声で<br>야쿠소쿠오 코에루 소노 마부시이 코에데<br>약속을 넘어서는 그 눈부신 목소리로<br>
+                </div></td></tr></tbody></table></div></body></html>"""
+            val lrcIbara = "[00:01.00]その棘の道で\n[00:05.00]願いをひとつ聞いてくれよ\n" +
+                "[00:09.00]もう この冷めきった 浅い夢に印をつけてさ\n[00:14.00]約束を超えるその眩しい声で"
+            serve("lrclib.net/api/search" to """[{"id":1,"trackName":"Ibara","artistName":"Ado","albumName":"","duration":200,
+                    "instrumental":false,"plainLyrics":"x","syncedLyrics":${org.json.JSONObject.quote(lrcIbara)}}]""",
+                "genius.com/api/search/multi" to search(hit(3, "いばら (Ibara)", "Ado", "Ado-ibara-lyrics")),
+                "namu.wiki/w/" + Spotify.enc("いばら(Ado)").replace("+", "%20") to article)
+            val t = track("ibara2", "Ibara", "Ado", 200_000L)
+            val r = fetch(t)
+            assertNotNull(r)
+            assertTrue(r!!.synced)
+            assertEquals("Namuwiki · LRCLIB", r.source)
+            assertEquals("Namuwiki", Lyrics.translationSource(r))
+            assertEquals("소원을 하나 들어줘", r.lines[1].trans)
+            assertEquals("이제 이 식어버린 얕은 꿈에 표시를 남기고", r.lines[2].trans)
+            assertEquals("약속을 넘어서는 그 눈부신 목소리로", r.lines[3].trans)
+            val diag = Lyrics.namuDiag("ibara2")!!
+            assertTrue(diag, diag.lines()[1].startsWith("title: Ibara → いばら (Genius)"))
+            assertTrue(diag, diag.lines()[2].startsWith("いばら(Ado): article found"))
+        } finally {
+            LyricsTitle.clear(null)
+            LyricsTitle.dirForTest = null
+            dir.deleteRecursively()
+        }
+    }
 }

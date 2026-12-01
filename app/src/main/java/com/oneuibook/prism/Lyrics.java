@@ -1209,11 +1209,14 @@ public final class Lyrics {
             takeNamuLog(all);
         }
         if (m == null && alt == null && LyricsTitle.isLatinOnly(clean)) {
-            alt = LyricsTitle.resolve(t, all);
+            // the title found now and the article names it tried go first in the diagnostic, which shows a few lines only
+            StringBuilder head = new StringBuilder();
+            alt = LyricsTitle.resolve(t, head);
             if (alt != null) {
                 m = fetchNamuwiki(artist, alt, cleanTitle(alt));
-                takeNamuLog(all);
+                takeNamuLog(head);
             }
+            all.insert(0, head);
         }
         NAMU_LOG.set(all);
         return m;
@@ -1704,21 +1707,36 @@ public final class Lyrics {
             if (l.text == null || l.text.isEmpty() || hasHangul(l.text)) continue;
             String nl = norm(l.text);
             if (nl.length() < 2) continue;
-            int bestIdx = -1;
+            int bestIdx = -1, bestSpan = 1;
             float bestScore = 0f;
             for (int i = 0; i < pairs.size(); i++) {
                 String np = normPairs[i];
                 if (np.length() < 2) continue;
-                float sc = lineSimilarity(nl, np);
-                // Small locality boost for sequential lines so repeated choruses align naturally
-                if (i >= cursor && i <= cursor + 6) sc += 0.08f;
-                if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+                // (user 2026-12-01, Ado "いばら": "もう この甘ったれた 浅い眠りに傷をつけてさ" is one synced line and two
+                // Namuwiki lines) a synced line may be two or three of the article's lines in a row: their translations join
+                StringBuilder joined = new StringBuilder(np);
+                for (int span = 1; span <= 3 && i + span <= pairs.size(); span++) {
+                    if (span > 1) joined.append(normPairs[i + span - 1]);
+                    if (span > 1 && joined.length() > nl.length() + 2) break;
+                    float sc = lineSimilarity(nl, span == 1 ? np : joined.toString());
+                    // Small locality boost for sequential lines so repeated choruses align naturally
+                    if (i >= cursor && i <= cursor + 6) sc += 0.08f;
+                    if (sc > bestScore) { bestScore = sc; bestIdx = i; bestSpan = span; }
+                }
             }
             if (bestIdx >= 0 && bestScore >= 0.65f) {
-                l.trans = pairs.get(bestIdx)[1];
+                StringBuilder tr = new StringBuilder(), pr = new StringBuilder();
+                boolean allPron = true;
+                for (int k = bestIdx; k < bestIdx + bestSpan; k++) {
+                    String[] p = pairs.get(k);
+                    if (p[1] != null && !p[1].isEmpty()) tr.append(tr.length() > 0 ? " " : "").append(p[1]);
+                    if (p.length > 2 && p[2] != null && !p[2].isEmpty()) pr.append(pr.length() > 0 ? " " : "").append(p[2]);
+                    else allPron = false;
+                }
+                l.trans = tr.toString();
                 // (Namuwiki's own pronunciation over the app's, user 2026-12-01)
-                if (pairs.get(bestIdx).length > 2) l.pron = pairs.get(bestIdx)[2];
-                cursor = bestIdx + 1;
+                if (allPron) l.pron = pr.toString();
+                cursor = bestIdx + bestSpan;
                 matched++;
             }
         }
