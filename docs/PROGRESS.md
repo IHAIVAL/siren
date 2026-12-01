@@ -173,3 +173,12 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 2026-11-29: 클라우드 빌드용 개인 환경 `siren` 생성(사용자 승인).
 
 - 2026-11-29: 포크 저장소는 이미 있는 `IHAIVAL/Siren`을 그대로 씀(같은 이름으로 새 포크를 만들 수 없어서. Claude 판단, 사용자 확인 대기).
+
+## 폴더블 전환 데모 (2026-12-01, 브랜치 `claude/project-thread-l8vqu0`)
+
+- 사용자 결정: 지시서 "FOLDABLE TRANSITION ENGINE"을 Siren에 연결하지 않는 **독립 Compose 데모**로 만든다. 위치 `demos/foldable/`, 앱 ID `io.github.ihaival.foldabledemo`.
+- Siren 규칙(Compose 금지, 외부 라이브러리 승인)은 Siren 앱 모듈에만 적용되고 이 데모에는 적용하지 않음. Siren 빌드에는 영향 없음(별도 Gradle 루트).
+- 다른 앱 APK 분석·디컴파일은 하지 않음. Android 공식 문서와 사용자 녹화만 참고.
+- 지시서와 다른 점: (1) 레이아웃 전체를 AnimatedContent로 바꾸지 않고, 공유 요소를 하나씩만 두고 위치만 모프(앨범아트 재생성·재로딩 방지). AnimatedContent는 사이드 패널 내용에만. (2) SharedTransitionLayout 대신 단일 요소 + 경계 애니메이션. (3) `res/xml/fold_*_scene.xml`은 MotionLayout 장면이 아니라 전환 시간값 파일(MotionLayout은 View용이라 Compose 데모에 맞지 않음). (4) 재생은 음원 없이 시계로 흉내. 자세한 이유는 `demos/foldable/README.md`.
+- 빌드: Compose BOM 2026.11.01이 compileSdk 37.1을 요구해 데모만 37.1로 컴파일. CI는 `.github/workflows/foldable-demo.yml`(이 브랜치 push 시), APK는 `u1-shots` 브랜치 `apk/foldable-demo-debug-ci-<커밋>.apk`.
+- 테스트 23개 통과(클라우드). 실기기 결과는 `demos/foldable/TEST_REPORT.md` 2절, 사용자 확인 대기.
