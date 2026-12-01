@@ -653,15 +653,10 @@ final class Settings {
             block.addView(seg, sl);
             g.addBlock(block);
             String off = m.getString(R.string.reflection_size_off);
-            // the band mirrored up over the cover, in status-bar heights (0 to 4 in halves), and how far down the mirror
-            // under it reaches towards the controls (0 to 100% in tenths)
-            sizeRow(m, g, R.string.reflection_top, "refl_top", 2f, 4f, 8, v -> v < 0.001f ? off : times(v), sizes);
-            sizeRow(m, g, R.string.reflection_bottom, "refl_bottom", 1f, 1f, 10, v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
-            // mirror directive 2026-12-01 (11): the full-screen player's reflection strength and height, its background
-            // blur, and how long a song change takes
+            // (user 2026-12-01, "반사 비율 설정은 상하 여유공간을 보고 정해야": the reflection's sizes follow the room above
+            // and below the cover (NowPlaying.autoTopBand); "Top reflection", "Bottom reflection" and "Reflection height"
+            // are gone, and one strength slider stays)
             sizeRow(m, g, R.string.imm_refl_alpha, "imm_refl_alpha", NowPlaying.IMM_REFL_A_DEFAULT, 1f, 50,
-                    v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
-            sizeRow(m, g, R.string.imm_refl_height, "imm_refl_height", NowPlaying.IMM_REFL_H_DEFAULT, 1f, 50,
                     v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
             enableRows(sizes, !"never".equals(cur));
             List<View> always = new ArrayList<>();

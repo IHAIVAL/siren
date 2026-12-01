@@ -429,7 +429,7 @@
     <string name="mt_note">初期設定はオフです。オンにすると、ソースに独自の翻訳がない歌詞だけをアプリの言語に機械翻訳して各行の下に表示します。端末内翻訳は端末の外に送信しません。DeepL・Google・Papago はご自身のキーで歌詞の文をそのサービスに送信します。</string>
     <!-- player redesign (2026-11-30) -->
     <string name="reflection">反射</string>
-    <string name="reflection_sub">すべてのカバーをその下に映します</string>
+    <string name="reflection_sub">カバーを鏡のように映します。大きさはカバーの上下の余白に合わせます</string>
     <string name="reflection_auto">自動</string>
     <string name="reflection_always">常に</string>
     <string name="reflection_never">しない</string>
