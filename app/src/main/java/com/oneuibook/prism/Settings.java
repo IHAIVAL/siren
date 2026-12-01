@@ -618,7 +618,8 @@ final class Settings {
                     m.getString(R.string.np_controls_raised_volume)}, pp, cur, 124, i -> {
                 MainActivity.prefs(m).edit().putString("np_ctrl_pos", CTRL_POS[i]).apply();
                 // ("Raised, volume" turns the volume bar setting on; it is one switch for every layout now)
-                if ("raised_vol".equals(CTRL_POS[i])) MainActivity.prefs(m).edit().putBoolean(NowPlaying.PREF_VOLUME, true).apply();
+                // (and the other two turn it off, so a choice there shows what its picture shows)
+                MainActivity.prefs(m).edit().putBoolean(NowPlaying.PREF_VOLUME, "raised_vol".equals(CTRL_POS[i])).apply();
                 if (m.np != null) m.np.playerOptionsChanged();
             }), Widgets.MW);
             g.addBlock(pos);
