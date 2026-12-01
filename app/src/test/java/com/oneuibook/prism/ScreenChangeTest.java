@@ -848,6 +848,56 @@ public class ScreenChangeTest {
      * centred; the cover shows the queue (lyrics are off here) beside them and hides it again; back to the side panel; close.
      */
     /**
+     * User 2026-12-01 ("hi-res 까지 같이. 이거 그냥 전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로 나오게"): the player's
+     * … menu and the Hi-Res menu are not white bottom sheets across the window but dark glass cards over the button
+     * that opened them, in both themes, with white text.
+     */
+    @Test public void playerMenusArePopoversAtTheirButton() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                int[] rl = new int[2];
+                a.root.getLocationInWindow(rl);
+                int seen = 0;
+                for (String f : new String[]{"more", "audioBadge"}) {
+                    View b = (View) field(a.np, f);
+                    if (!b.isShown() || b.getWidth() == 0) { assertTrue(q + ": the … button is there", !f.equals("more")); continue; }
+                    seen++;
+                    b.performClick(); idle(700);
+                    GlassMenu m = glassMenu(a);
+                    assertNotNull(q + " " + f + ": a menu", m);
+                    android.graphics.RectF card = (android.graphics.RectF) own(m, "target");
+                    int[] bl = new int[2];
+                    b.getLocationInWindow(bl);
+                    float bx = bl[0] - rl[0] + b.getWidth() / 2f, by = bl[1] - rl[1] + b.getHeight() / 2f;
+                    assertTrue(q + " " + f + ": over its button " + card + " / " + bx + "," + by, card.contains(bx, by));
+                    assertTrue(q + " " + f + ": not across the window " + card, card.width() <= Ui.dpf(341));
+                    assertTrue(q + " " + f + ": dark glass", android.graphics.Color.luminance(GlassMenu.popTint() | 0xFF000000) < 0.1f);
+                    TextView first = null;
+                    ViewGroup list = (ViewGroup) own(m, "list");
+                    for (int i = 0; i < list.getChildCount() && first == null; i++) {
+                        View r = list.getChildAt(i);
+                        if (r instanceof ViewGroup) for (int k = 0; k < ((ViewGroup) r).getChildCount(); k++)
+                            if (((ViewGroup) r).getChildAt(k) instanceof TextView) { first = (TextView) ((ViewGroup) r).getChildAt(k); break; }
+                    }
+                    assertNotNull(f + ": rows", first);
+                    assertEquals(q + " " + f + ": white text", 0xFFFFFFFF, first.getCurrentTextColor());
+                    shot(a, "player_popover_" + f + "_" + q.substring(0, q.indexOf('-')));
+                    m.dismiss(); idle(600);
+                }
+                assertTrue(q + ": a menu was checked", seen > 0);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
      * User 2026-12-01 ("전체화면 곡정보 스크롤"): on the full-window player, stage 2, a swipe up raises the song info
      * cards over the stage; back lowers them; a swipe up does nothing with lyrics beside the cover.
      */

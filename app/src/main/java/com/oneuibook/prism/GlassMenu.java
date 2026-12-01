@@ -39,7 +39,7 @@ final class GlassMenu extends FrameLayout {
 
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries) { return show(m, anchor, entries, false); }
 
-    /** Bottom glass sheet that grows out of the button that opened it. */
+    /** The player's dark glass popover that grows out of the button that opened it. */
     static GlassMenu sheet(MainActivity m, RectF anchor, String title, List<Entry> entries) { return sheet(m, anchor, title, entries, null); }
 
     /** Sources currently hidden because a sheet/menu morphed out of them; callers must not reset their alpha. */
@@ -60,21 +60,26 @@ final class GlassMenu extends FrameLayout {
             source.setScaleX(1f);
             source.setScaleY(1f);
         }
-        TextView t = Ui.text(m, title, 17, Ui.semibold, Ui.text());
-        t.setGravity(Gravity.CENTER);
-        g.list.addView(t, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(52)));
-        View grip = new View(m);
-        grip.setBackground(Ui.round(Ui.text3(), 3));
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(Ui.dp(36), Ui.dp(5));
-        gl.gravity = Gravity.CENTER_HORIZONTAL;
-        gl.topMargin = Ui.dp(4);
-        g.list.addView(grip, 0, gl);
+        // (user 2026-12-01, "전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로": no white bottom sheet with a grip any more,
+        // a dark glass card over the button with a small heading lined up with the rows' text)
+        TextView t = Ui.text(m, title, 13, Ui.semibold, POP_TEXT2);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(Ui.dp(g.textStartDp), 0, Ui.dp(18), 0);
+        g.list.addView(t, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(36)));
         m.root.addView(g, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return g;
     }
 
     private boolean sheet;
     private View source;
+    /** Where a row's text starts (dp): after the check column when the menu has one. */
+    private int textStartDp;
+    /** The player's popovers are dark glass in both themes, like the player around them. */
+    private final boolean popDark;
+    static final int POP_TEXT = 0xFFFFFFFF, POP_TEXT2 = 0x99FFFFFF, POP_STROKE = 0x33FFFFFF;
+    static int popTint() { return Ui.glassBlend(0xF51C1C1E, 0xC71C1C1E, 0xA31C1C1E); }
 
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle) {
         GlassMenu g = new GlassMenu(m, anchor, entries, darkStyle);
@@ -86,15 +91,17 @@ final class GlassMenu extends FrameLayout {
         super(m);
         main = m;
         dark = Ui.dark;
+        popDark = darkStyle;
         this.anchor = new RectF(anchor);
         setWillNotDraw(false);
         // one material from the first frame to the last: the same blur as the bars, and every optical value
         // blended continuously from the button it grows out of (see onProgress) — no jump in frost or tint
         glass.blurDp = Ui.barBlur();
-        glass.strokeColor = Ui.glassStroke();
-        int fg = Ui.text();
+        glass.strokeColor = darkStyle ? POP_STROKE : Ui.glassStroke();
+        int fg = darkStyle ? POP_TEXT : Ui.text();
         boolean anyCheck = false;
         for (Entry e : entries) anyCheck |= e.checked || e.checkable;
+        textStartDp = anyCheck ? 12 + 22 + 8 : 18;
 
         list = new LinearLayout(m);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -140,33 +147,23 @@ final class GlassMenu extends FrameLayout {
 
     @Override protected void onMeasure(int w, int h) {
         super.onMeasure(w, h);
-        if (sheet) {
-            int sw = Math.min(getMeasuredWidth() - Ui.dp(24), Ui.dp(560));
-            list.measure(MeasureSpec.makeMeasureSpec(sw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            return;
-        }
-        int maxW = Math.min(Ui.dp(280), getMeasuredWidth() - Ui.dp(32));
+        int maxW = Math.min(Ui.dp(sheet ? 340 : 280), getMeasuredWidth() - Ui.dp(sheet ? 24 : 32));
         list.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int mw = Math.max(Ui.dp(200), Math.min(maxW, list.getMeasuredWidth()));
+        int mw = Math.min(maxW, Math.max(Ui.dp(sheet ? 248 : 200), list.getMeasuredWidth()));
         list.measure(MeasureSpec.makeMeasureSpec(mw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(list.getMeasuredHeight(), MeasureSpec.EXACTLY));
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int w = list.getMeasuredWidth(), h = list.getMeasuredHeight();
         float W = getWidth(), H = getHeight();
-        if (sheet) {
-            float left = (W - w) / 2f, bottom = H - Ui.navInset - Ui.dpf(12);
-            target.set(left, bottom - h, left + w, bottom);
-            list.layout((int) target.left, (int) target.top, (int) target.right, (int) target.bottom);
-            if (!closing && p.target == 0f && p.value == 0f) p.to(1f);
-            return;
-        }
         boolean below = anchor.centerY() < H * 0.55f;
         boolean alignRight = anchor.centerX() > W / 2f;
         float left = alignRight ? Math.min(anchor.right, W - Ui.dpf(16)) - w : Math.max(anchor.left, Ui.dpf(16));
+        // a player popover from a button in the middle (the Hi-Res badge) opens centred on it
+        if (sheet && Math.abs(anchor.centerX() - W / 2f) < W / 6f) left = anchor.centerX() - w / 2f;
         left = Ui.clamp(left, Ui.dpf(12), W - Ui.dpf(12) - w);
         float top = below ? anchor.top : anchor.bottom - h;
-        top = Ui.clamp(top, Ui.statusInset + Ui.dpf(4), H - Ui.dpf(12) - h);
+        top = Ui.clamp(top, Ui.statusInset + Ui.dpf(4), H - (sheet ? Ui.navInset : 0) - Ui.dpf(12) - h);
         target.set(left, top, left + w, top + h);
         list.layout((int) left, (int) top, (int) left + w, (int) top + h);
         if (!closing && p.target == 0f && p.value == 0f) p.to(1f);
@@ -178,12 +175,10 @@ final class GlassMenu extends FrameLayout {
         if (closing) { onClosing(Ui.clamp(v, 0f, 1f)); return; }
         // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
         float sc = Ui.lerp(0.9f, 1f, Ui.clamp(v, 0f, 1f));
-        float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
+        float px = pivotX();
         float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
-        float w = target.width() * sc, h = target.height() * sc;
-        float l = px == target.right ? target.right - w : target.left;
-        float t = py == target.top ? target.top : target.bottom - h;
-        cur.set(l, t, l + w, t + h);
+        float l = px - (px - target.left) * sc, t = py - (py - target.top) * sc;
+        cur.set(l, t, l + target.width() * sc, t + target.height() * sc);
         blobRadius = Ui.dpf(26f) * sc;
         applyMaterial(Ui.clamp(v, 0f, 1f));
         glass.alpha = Ui.clamp(v * 1.4f, 0f, 1f);
@@ -202,12 +197,10 @@ final class GlassMenu extends FrameLayout {
      */
     private void onClosing(float k) {
         float sc = Ui.lerp(0.9f, 1f, k);
-        float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
+        float px = pivotX();
         float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
-        float w = target.width() * sc, h = target.height() * sc;
-        float l = px == target.right ? target.right - w : target.left;
-        float t = py == target.top ? target.top : target.bottom - h;
-        cur.set(l, t, l + w, t + h);
+        float l = px - (px - target.left) * sc, t = py - (py - target.top) * sc;
+        cur.set(l, t, l + target.width() * sc, t + target.height() * sc);
         blobRadius = Ui.dpf(26f) * sc;
         applyMaterial(k);
         glass.alpha = Ui.clamp((k - 0.1f) / 0.6f, 0f, 1f);
@@ -221,6 +214,12 @@ final class GlassMenu extends FrameLayout {
         invalidate();
     }
 
+    /** The card grows from the side of its button: a corner, or the button's middle for a centred popover. */
+    private float pivotX() {
+        if (sheet) return Ui.clamp(anchor.centerX(), target.left, target.right);
+        return anchor.centerX() > getWidth() / 2f ? target.right : target.left;
+    }
+
     private float blobRadius;
     private boolean restored;
     private final android.graphics.RenderNode extraNode = new android.graphics.RenderNode("menu-extra");
@@ -230,9 +229,12 @@ final class GlassMenu extends FrameLayout {
         if (a <= 0.01f) return;
         float s = Ui.clamp(Math.min(cur.width() / Math.max(1f, anchor.width()), cur.height() / Math.max(1f, anchor.height())), 0.7f, 1.12f);
         c.save();
-        c.translate(cur.centerX(), cur.centerY());
-        c.scale(s, s);
-        c.translate(-anchor.centerX(), -anchor.centerY());
+        // a popover covers its button, so the button sinks into the glass where it stands
+        if (!sheet) {
+            c.translate(cur.centerX(), cur.centerY());
+            c.scale(s, s);
+            c.translate(-anchor.centerX(), -anchor.centerY());
+        }
         if (source != null) {
             float[] o = Glass.abs(source), me = Glass.abs(this);
             int sc = c.saveLayerAlpha(null, (int) (255 * a));
@@ -266,7 +268,7 @@ final class GlassMenu extends FrameLayout {
      */
     private void applyMaterial(float k) {
         // one material for the whole life of the menu: the same frost and tint folded, unfolding and open
-        glass.tint = overPlayer() ? Ui.menuTint() : Ui.barTint();
+        glass.tint = popDark ? popTint() : overPlayer() ? Ui.menuTint() : Ui.barTint();
         glass.blurDp = Ui.barBlur();
         // header pill optics → menu optics
         glass.refractDp = Ui.lerp(15f, 17f, k);
