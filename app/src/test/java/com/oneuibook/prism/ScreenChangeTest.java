@@ -5507,16 +5507,20 @@ public class ScreenChangeTest {
                 // (cover screen: down to just above the transport that stays, user 2026-12-01; elsewhere the bottom of the
                 // screen)
                 View playV = (View) field(a.np, "play");
+                // (where it is drawn: on the cover screen it came down to the foot, user 2026-12-01 "플레이어 버튼 맨 아래로")
+                float playTopNow = topIn(playV, a.np) + playV.getTranslationY();
+                if (keep) assertTrue(n + ": play down at the foot (" + (playTopNow + playV.getHeight()) + " of " + a.np.getHeight() + ")",
+                        playTopNow + playV.getHeight() >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
                 // (the lines end above the lyrics' buttons' row there, user 2026-12-01: the buttons covered the last lines)
                 float row = Ui.dpf(NowPlaying.SING_ROW_DP);
-                if (keep) assertTrue(n + ": down to just above the buttons over the transport", topIn(lv, a.np) + vb1 >= topIn(playV, a.np) - Ui.dp(24) - row
-                        && topIn(lv, a.np) + vb1 <= topIn(playV, a.np) - row + 1);
+                if (keep) assertTrue(n + ": down to just above the buttons over the transport", topIn(lv, a.np) + vb1 >= playTopNow - Ui.dp(24) - row
+                        && topIn(lv, a.np) + vb1 <= playTopNow - row + 1);
                 else assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
                 if (keep) {
                     // (user 2026-12-01 "sing 이랑 기타 버튼도 그 위에": the lyrics' buttons in a row just above the transport)
                     npFrame(a);   // (the buttons are placed as the lyrics are drawn)
                     android.graphics.RectF sr = (android.graphics.RectF) own(lv, "setRect");
-                    float sTop = topIn(lv, a.np) + sr.top, sBot = topIn(lv, a.np) + sr.bottom, pTop = topIn(playV, a.np);
+                    float sTop = topIn(lv, a.np) + sr.top, sBot = topIn(lv, a.np) + sr.bottom, pTop = playTopNow;
                     assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
                             !sr.isEmpty() && sBot <= pTop && sBot >= pTop - Ui.dp(48));
                     assertTrue(n + ": the lines end above the buttons (" + (topIn(lv, a.np) + vb1) + ", buttons from " + sTop + ")", topIn(lv, a.np) + vb1 <= sTop);
@@ -7288,7 +7292,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the lyrics reach up to under the grabber (" + top1 + ", want <= " + want + "; was " + top0 + ")", top1 <= want);
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
                 // (cover screen: down to just above the transport that stays there, user 2026-12-01)
-                float foot = n.equals("folded") ? topIn((View) field(a.np, "play"), a.np) : a.np.getHeight() - Ui.navInset;
+                View pv = (View) field(a.np, "play");
+                float foot = n.equals("folded") ? topIn(pv, a.np) + pv.getTranslationY() : a.np.getHeight() - Ui.navInset;
                 if (n.equals("folded")) foot -= Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
                 assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)

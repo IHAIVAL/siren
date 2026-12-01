@@ -3453,7 +3453,8 @@ final class NowPlaying extends FrameLayout {
         // (the v4 card's 0.92 is put on again by the next applyMode, from these sizes)
         if (v4Scale != 1f) { if (artistBaseSp > 0f) artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, artistBaseSp); v4Scale = 1f; }
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, b ? 24 : 22);
-        play.sizeDp = b ? (Ui.cover() ? 34 : 40) : 38;   // (bigger: user 2026-12-01)
+        // (bigger: user 2026-12-01, and again "버튼 크기 좀 더 커도 되지 않아?")
+        play.sizeDp = b ? (Ui.cover() ? 42 : 48) : 44;
         play.invalidate();
         // the G wave, or the flat line (Settings > Seek bar), in every layout
         seek.thin = !seekWave();
@@ -3582,8 +3583,9 @@ final class NowPlaying extends FrameLayout {
             // (short 16:10 cover screens: a little smaller, so the transport keeps clear of the output chip; G style:
             // round backgrounds behind them)
             // (user 2026-12-01: bigger previous / play / next)
-            int ps = Ui.dp(Ui.cover() ? 72 : 78);
-            int ns = Ui.dp(Ui.cover() ? 58 : 64);
+            // (and bigger again, user 2026-12-01 "버튼 크기 좀 더 커도 되지 않아?")
+            int ps = Ui.dp(Ui.cover() ? 80 : 88);
+            int ns = Ui.dp(Ui.cover() ? 64 : 72);
             // (a narrow side panel: prev / next a little smaller, down to 48dp, so they keep 8dp beside like / more and
             // beside play; see layoutBleed)
             ns = Math.max(Ui.dp(48), Math.min(ns, W / 2 - side - Ui.dp(48 + 16) - ps / 2));
@@ -4223,7 +4225,8 @@ final class NowPlaying extends FrameLayout {
     private boolean onTransport(MotionEvent e) {
         float x = e.getX() - content.getLeft() - content.getTranslationX(), y = e.getY() - content.getTop() - content.getTranslationY();
         for (View v : new View[]{prev, play, next}) {
-            if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x <= v.getRight() && y >= v.getTop() && y <= v.getBottom()) return true;
+            float ty = v.getTranslationY();
+            if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x <= v.getRight() && y >= v.getTop() + ty && y <= v.getBottom() + ty) return true;
         }
         // (and the lyrics' buttons in the row just above them, user 2026-12-01: pressed at once, also while hidden)
         if (panel == 1 && lyrics != null && lyrics.isShown()) {
@@ -4258,6 +4261,8 @@ final class NowPlaying extends FrameLayout {
      * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐").
      */
     private boolean keepTransport() { return !side && !wide; }
+    /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
+    private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
     static final float SING_ROW_DP = 46f;
 
@@ -4350,7 +4355,12 @@ final class NowPlaying extends FrameLayout {
         float fullB = Math.max(normB, H - Ui.navInset - Ui.dpf(16) - host);
         // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함": previous / play / next stay at the foot while
         // the rest hides, so the lyrics run down only to just above them)
-        if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() - Ui.dpf(8) - host));
+        // (user 2026-12-01 "미리보기 상태에서 플레이어 버튼 맨 아래로 내리기": as the rest hides they glide down to the foot,
+        // just above the gesture bar, and the lyrics follow them down)
+        float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(12) - play.getBottom()) : 0f;
+        transportDrop = drop * (1f - k);
+        if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
+        if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(8) - host));
         float vt = Ui.lerp(Math.min(normT, paneHostTop() - host), normT, k), vb = Ui.lerp(fullB, normB, k);
         lyrics.setViewport(vt, vb);
         paneTouchTop = vt;
@@ -4725,7 +4735,7 @@ final class NowPlaying extends FrameLayout {
             View v = tr[i];
             float cx = W - Ui.dpf(24 + 22 + 44 * i);
             v.setTranslationX((cx - (v.getLeft() + v.getRight()) / 2f) * sk);
-            v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk);
+            v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk + transportDrop * (1f - sk));
         }
         // (the compact size stays what it was when the buttons grew, user 2026-12-01: about 40dp for play)
         float target = play.getWidth() > 0 ? Ui.dpf(Ui.cover() ? 64 : 68) * SHEET_TRANSPORT_SCALE / play.getWidth() : SHEET_TRANSPORT_SCALE;
@@ -4788,6 +4798,7 @@ final class NowPlaying extends FrameLayout {
         if (!sheetLook && sheetHidden.isEmpty()) return;
         sheetLook = false;
         for (View v : sheetViews()) v.setTranslationY(0f);
+        transportDrop = 0f;
         for (View v : new View[]{prev, play, next}) { v.setTranslationX(0f); v.setTranslationY(0f); }
         if (transportScale != 1f) {
             transportScale = 1f;
@@ -6308,8 +6319,8 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, "플레이어 버튼 뒤 동그란 배경 삭제": the transport's icons stand on their own, no discs)
             for (Icons.IconView v : new Icons.IconView[]{prev, next, play}) v.setBackground(null);
             // (user 2026-12-01: bigger previous / play / next)
-            prev.sizeDp = next.sizeDp = 30;
-            play.sizeDp = 38;
+            prev.sizeDp = next.sizeDp = 36;
+            play.sizeDp = 44;
             chip.setBackground(null);
             chip.setPadding(Ui.dp(13), Ui.dp(5), Ui.dp(14), Ui.dp(5));
             chip.getChildAt(0).setVisibility(VISIBLE);
@@ -7374,61 +7385,17 @@ final class NowPlaying extends FrameLayout {
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         // (F1, user 2026-12-01: share the song's link)
         if (LyricsCard.webUrl(t.uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, t.uri, t.name, t.artist)));
-        // (F1: a card of a few lyric lines, from the line the user picks)
-        if (lyrics.res != null && lyrics.res.lines != null && !lyrics.res.lines.isEmpty()) {
-            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_share), Icons.LYRICS, false, () -> shareLyricsMenu(v, t)));
-        }
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));
         e.add(new GlassMenu.Entry(c.getString(R.string.queue_save), Icons.PLAYLIST_GO, false, main::saveQueueDialog));
         // (F1, user 2026-12-01: sleep timer; its time left beside the title while it runs)
         String sleep = SleepTimer.status(c);
         e.add(new GlassMenu.Entry(sleep == null ? c.getString(R.string.sleep_timer) : c.getString(R.string.sleep_timer) + " · " + sleep,
                 Icons.CLOCK, SleepTimer.active(), () -> GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.sleep_timer), GlassMenu.sleepEntries(c, null), v)));
-        // (U1 3.4: not for a song found to have no lyrics)
-        if (!lyricsMissing()) e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
-        if (panel == 1 && t.id != null) {
-            // (user 2026-12-01: the menu stays open while the offset is tuned, the current offset on both rows)
-            java.util.function.Supplier<String> cur = () -> " (" + String.format(java.util.Locale.US, "%+.2fs", Lyrics.syncOffsetMs(c, t.id) / 1000f) + ")";
-            GlassMenu.Entry minus = new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " -0.25s" + cur.get(), Icons.CLOCK, false, () -> {
-                Lyrics.setSyncOffsetMs(c, t.id, Lyrics.syncOffsetMs(c, t.id) - 250L);
-                lyrics.invalidate();
-            });
-            GlassMenu.Entry plus = new GlassMenu.Entry(c.getString(R.string.lyrics_sync_offset) + " +0.25s" + cur.get(), Icons.CLOCK, false, () -> {
-                Lyrics.setSyncOffsetMs(c, t.id, Lyrics.syncOffsetMs(c, t.id) + 250L);
-                lyrics.invalidate();
-            });
-            minus.stays = plus.stays = true;
-            minus.retitle = () -> c.getString(R.string.lyrics_sync_offset) + " -0.25s" + cur.get();
-            plus.retitle = () -> c.getString(R.string.lyrics_sync_offset) + " +0.25s" + cur.get();
-            e.add(minus);
-            e.add(plus);
-            // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
-            // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
-            if (LyricsBorrow.applies(lyrics.res)) {
-                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, () -> {
-                    if (LyricsBorrow.setStartHere(c, t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
-                        loadLyrics();
-                        reloadNowLine();
-                    }
-                }));
-                if (LyricsBorrow.savedStart(c, t.id) >= 0) {
-                    e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_guess), Icons.CLOCK, false, () -> {
-                        LyricsBorrow.clearStart(c, t.id);
-                        loadLyrics();
-                        reloadNowLine();
-                    }));
-                }
-            }
-        }
-        // (L1-H; user 2026-12-01, "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘"): pick or link this song's lyrics by hand,
-        // with or without lyrics found, Spotify songs and files on the phone alike
-        if (t.id != null && Settings.pref(c, "lyrics", true)) {
+        // (user 2026-12-01 "더보기에서 가사기능 빼야지": the lyrics' own actions are in the lyrics' Aa menu; only linking
+        // lyrics by hand stays here while there are no lines, as there is no Aa button then)
+        boolean hasLines = lyrics.res != null && lyrics.res.lines != null && !lyrics.res.lines.isEmpty();
+        if (!hasLines && t.id != null && Settings.pref(c, "lyrics", true)) {
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
-        }
-        // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, the translation and the pronunciation came
-        // from, and what Namuwiki answered for this song
-        if (panel == 1 && t.id != null && lyrics.res != null) {
-            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(v, t)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
@@ -9578,6 +9545,36 @@ final class NowPlaying extends FrameLayout {
                 s.retitle = () -> name + cur.get();
                 e.add(s);
             }
+        }
+        // (moved from the player's more menu, user 2026-12-01 "더보기에서 가사기능 빼야지")
+        if (t != null) {
+            View v = lyrics;
+            // (F1: a card of a few lyric lines, from the line the user picks)
+            if (lyrics.res != null && lyrics.res.lines != null && !lyrics.res.lines.isEmpty())
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_share), Icons.LYRICS, false, () -> shareLyricsMenu(v, t)));
+            // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
+            // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
+            if (t.id != null && LyricsBorrow.applies(lyrics.res)) {
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, () -> {
+                    if (LyricsBorrow.setStartHere(c, t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
+                        loadLyrics();
+                        reloadNowLine();
+                    }
+                }));
+                if (LyricsBorrow.savedStart(c, t.id) >= 0) {
+                    e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_guess), Icons.CLOCK, false, () -> {
+                        LyricsBorrow.clearStart(c, t.id);
+                        loadLyrics();
+                        reloadNowLine();
+                    }));
+                }
+            }
+            // (L1-H; user 2026-12-01, "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘"): pick or link this song's lyrics by hand
+            if (t.id != null && Settings.pref(c, "lyrics", true))
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
+            // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, translation and pronunciation came from
+            if (t.id != null && lyrics.res != null)
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(v, t)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> { close(); main.push(new Settings.LyricsPage(main)); }));
         GlassMenu.sheet(main, anchor, c.getString(R.string.set_lyrics), e, null);
