@@ -549,6 +549,19 @@ final class Pages {
                     LinearLayout row = Widgets.rail(s1, 8);
                     for (Widgets.Item x : albums.values())
                         Widgets.addToRail(row, Widgets.posterCard(m, x, v -> m.openItem(x)), Widgets.posterW());
+                    // (user 2026-12-01, "홈화면 정보 더 추가": the songs themselves under the albums, as small tiles)
+                    List<Widgets.Item> songs = new ArrayList<>();
+                    java.util.Set<String> seen = new java.util.HashSet<>();
+                    if (a != null) for (int i = 0; i < a.length() && songs.size() < 20; i++) {
+                        JSONObject it = a.optJSONObject(i);
+                        JSONObject tr = it == null ? null : it.optJSONObject("track");
+                        if (tr == null || !seen.add(tr.optString("id"))) continue;
+                        songs.add(Widgets.Item.of(tr));
+                    }
+                    if (!songs.isEmpty()) {
+                        s1.addView(Widgets.section(m, m.getString(R.string.home_recent_tracks)));
+                        smallTrackRail(s1, songs);
+                    }
                 }
                 @Override public void err(int code, String msg) { s1.setVisibility(GONE); }
             });
@@ -562,6 +575,16 @@ final class Pages {
                     List<Widgets.Item> l = items(o.optJSONArray("items"));
                     if (l.isEmpty()) { s3.setVisibility(GONE); return; }
                     Widgets.trackColumns(s3, l, i -> m.playList(l, i, null));
+                    // (user 2026-12-01, "홈화면 정보 더 추가": the longer view of what is played most, as small tiles)
+                    Spotify.get("/me/top/tracks?limit=20&time_range=medium_term", new Spotify.Cb() {
+                        @Override public void ok(JSONObject o2) {
+                            List<Widgets.Item> l2 = items(o2.optJSONArray("items"));
+                            if (l2.isEmpty()) return;
+                            s3.addView(Widgets.section(m, m.getString(R.string.home_top_6m)));
+                            smallTrackRail(s3, l2);
+                        }
+                        @Override public void err(int c, String e) { }
+                    });
                 }
                 @Override public void err(int c, String e) { s3.setVisibility(GONE); }
             });
@@ -577,6 +600,17 @@ final class Pages {
                 final String range = ranges[i][0], label = ranges[i][1];
                 Widgets.addToRail(charts, Widgets.gradientTile(m, label, null, cols[i][0], cols[i][1], Widgets.squareDp(),
                         v -> m.push(new ListPage(m, label, "top:" + range))), Ui.dp(Widgets.squareDp()));
+            }
+        }
+
+        /** A rail of small square song tiles; a tap plays the rail from that song. */
+        private void smallTrackRail(LinearLayout slot, List<Widgets.Item> songs) {
+            MainActivity m = main;
+            LinearLayout row = Widgets.rail(slot, 8);
+            int sz = Widgets.smallSquareDp();
+            for (int i = 0; i < songs.size(); i++) {
+                final int idx = i;
+                Widgets.addToRail(row, Widgets.squareCard(m, songs.get(i), sz, v -> m.playList(songs, idx, null)), Ui.dp(sz));
             }
         }
 

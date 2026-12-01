@@ -481,4 +481,6 @@
     <string name="wide_mirror_short">Short reflection</string>
     <string name="wide_mirror_none">None</string>
     <string name="wide_mirror_full">Fill the left column</string>
+    <string name="home_recent_tracks">Recently played songs</string>
+    <string name="home_top_6m">Most played · 6 months</string>
 </resources>

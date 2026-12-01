@@ -143,6 +143,11 @@ final class Widgets {
         return (int) (Math.min(Ui.screenH * 0.25f, Math.min(Ui.dp(capDp), Math.min(Ui.screenW, Ui.dp(760)) * ratioW)) / Ui.density);
     }
 
+    /** Small song tiles on home (about three and a half across a phone page). */
+    static int smallSquareDp() {
+        return Math.max(96, Math.round(squareDp() * 0.72f));
+    }
+
     /** Tall poster card with cinematic multi-stop bottom gradient, translucent date pill, and crisp rim (home "greeting" row). */
     static View posterCard(Context c, Item it, View.OnClickListener click) {
         int w = posterW(), h = (int) (w * (Ui.cover() ? 1.08f : 1.30f));
