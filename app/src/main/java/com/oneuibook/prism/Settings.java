@@ -191,11 +191,6 @@ final class Settings {
             cg.card.addView(buildAccentPicker(m), Widgets.MW);
             content.addView(cg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.accent_note)));
-            // app launcher icon switcher (new Rainbow Prism default vs Classic Prism)
-            Widgets.Group ig = new Widgets.Group(m, m.getString(R.string.set_app_icon));
-            ig.card.addView(buildIconPicker(m), Widgets.MW);
-            content.addView(ig, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.app_icon_note)));
             Widgets.Group ui = new Widgets.Group(m, m.getString(R.string.set_interface));
             int raise = MainActivity.prefs(m).getInt("raise_dp", Dock.RAISE_DEFAULT);
             View rr = ui.row(Icons.CHEVRON_UP, Ui.ACCENT, m.getString(R.string.raise_controls), raise + " dp", false, null);
@@ -229,100 +224,6 @@ final class Settings {
             toggleRow(fx, Icons.APPEARANCE, m.getString(R.string.glass_effect), "glass", true, () -> { Ui.glass = pref(m, "glass", true); m.invalidateChrome(); });
             content.addView(fx, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.glass_note)));
-        }
-
-        private View buildIconPicker(MainActivity m) {
-            String cur = MainActivity.prefs(m).getString("app_icon", "classic");
-            if (!"classic".equals(cur) && !"neon".equals(cur) && !"bloom".equals(cur)) cur = "classic";
-            LinearLayout row = new LinearLayout(m);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(Ui.dp(12), Ui.dp(14), Ui.dp(12), Ui.dp(14));
-            String[][] icons = {
-                    {"classic", m.getString(R.string.app_icon_classic)},
-                    {"neon", m.getString(R.string.app_icon_neon)},
-                    {"bloom", m.getString(R.string.app_icon_bloom)}
-            };
-            int[] resIds = {R.mipmap.ic_launcher_classic, R.mipmap.ic_launcher_neon, R.mipmap.ic_launcher_bloom};
-            for (int i = 0; i < icons.length; i++) {
-                final String key = icons[i][0];
-                final boolean sel = key.equals(cur);
-                LinearLayout card = new LinearLayout(m);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-                card.setPadding(Ui.dp(8), Ui.dp(13), Ui.dp(8), Ui.dp(11));
-                android.graphics.drawable.GradientDrawable bg = Ui.round(sel ? Ui.alpha(Ui.ACCENT, 0.11f) : Ui.chip(), 18);
-                bg.setStroke(Ui.dp(sel ? 2f : 0.8f), sel ? Ui.ACCENT : Ui.separator());
-                card.setBackground(bg);
-
-                android.widget.ImageView iv = new android.widget.ImageView(m);
-                iv.setImageResource(resIds[i]);
-                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-                iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                    @Override public void getOutline(View v, android.graphics.Outline o) {
-                        o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dpf(16));
-                    }
-                });
-                iv.setClipToOutline(true);
-                iv.setElevation(Ui.dpf(4));
-                card.addView(iv, new LinearLayout.LayoutParams(Ui.dp(56), Ui.dp(56)));
-
-                TextView lbl = Ui.text(m, icons[i][1], 12.5f, sel ? Ui.semibold : Ui.medium, sel ? Ui.ACCENT : Ui.text());
-                lbl.setGravity(android.view.Gravity.CENTER);
-                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                llp.topMargin = Ui.dp(8);
-                card.addView(lbl, llp);
-
-                card.setOnClickListener(v -> {
-                    String saved = MainActivity.prefs(m).getString("app_icon", "classic");
-                    if (key.equals(saved)) return;
-                    applyAppIcon(m, key);
-                    rebuild();
-                });
-                Ui.press(card, 0.96f);
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                if (i < icons.length - 1) clp.rightMargin = Ui.dp(8);
-                row.addView(card, clp);
-            }
-            return row;
-        }
-
-        /** Namespace the launcher aliases live in (the package of MainActivity). */
-        static String launcherAliasPrefix() {
-            String n = MainActivity.class.getName();
-            return n.substring(0, n.lastIndexOf('.'));
-        }
-
-        static void applyAppIcon(Context c, String key) {
-            if (!"neon".equals(key) && !"bloom".equals(key)) key = "classic";
-            MainActivity.prefs(c).edit().putString("app_icon", key).apply();
-            try {
-                android.content.pm.PackageManager pm = c.getPackageManager();
-                String pkg = c.getPackageName();
-                // The aliases are declared as ".Launcher…" in the manifest, so their class names follow the
-                // namespace (source package), not the applicationId (io.github.ihaival.siren).
-                String ns = launcherAliasPrefix();
-                String[][] map = {
-                        {"classic", ns + ".LauncherClassic"},
-                        {"neon", ns + ".LauncherNeon"},
-                        {"bloom", ns + ".LauncherBloom"}
-                };
-                // Enable target alias FIRST before disabling the others so Android never sees 0 launcher activities
-                for (String[] m : map) {
-                    if (m[0].equals(key)) {
-                        pm.setComponentEnabledSetting(new android.content.ComponentName(pkg, m[1]),
-                                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                                android.content.pm.PackageManager.DONT_KILL_APP);
-                    }
-                }
-                for (String[] m : map) {
-                    if (!m[0].equals(key)) {
-                        pm.setComponentEnabledSetting(new android.content.ComponentName(pkg, m[1]),
-                                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                                android.content.pm.PackageManager.DONT_KILL_APP);
-                    }
-                }
-                Toast.makeText(c, R.string.app_icon_changed, Toast.LENGTH_SHORT).show();
-            } catch (Throwable ignored) {}
         }
 
         private View buildAccentPicker(MainActivity m) {

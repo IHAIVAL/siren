@@ -331,12 +331,6 @@
     <string name="retry">再試行</string>
     <string name="playback_failed_code">再生を開始できませんでした (%1$s)</string>
     <string name="artist_releases_partial">一部のリリースのみ表示 (%1$s) · タップしてすべて読み込む</string>
-    <string name="set_app_icon">アプリアイコン</string>
-    <string name="app_icon_classic">クラシックプリズム</string>
-    <string name="app_icon_neon">オブシディアンネオン</string>
-    <string name="app_icon_bloom">スペクトラムブルーム</string>
-    <string name="app_icon_note">既定のクラシックプリズムアイコンと、滑らかな虹色グラデーションアイコン（オブシディアンネオン・スペクトラムブルーム）を切り替えられます。</string>
-    <string name="app_icon_changed">アプリアイコンを変更しました。ホーム画面の反映まで少し時間がかかる場合があります。</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
     <string name="lyrics_namuwiki_note">ナムウィキ：初期設定はオフです。オンにすると、その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするには上の「優先する歌詞ソース」で選んでください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>

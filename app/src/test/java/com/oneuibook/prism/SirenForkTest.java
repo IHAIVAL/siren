@@ -46,21 +46,19 @@ public class SirenForkTest {
         c.pause().stop().destroy();
     }
 
-    /** applicationId differs from the namespace: the icon switch must name the aliases by namespace. */
-    @Test public void appIconSwitchUsesNamespaceAliases() {
+    /** I1: one home screen entry, MainActivity itself, showing the Siren icon (no launcher aliases left). */
+    @Test public void singleLauncherEntryUsesSirenIcon() {
         android.content.Context app = RuntimeEnvironment.getApplication();
-        android.content.pm.PackageManager pm = app.getPackageManager();
-        assertEquals("io.github.ihaival.siren", app.getPackageName());
-        assertEquals("com.oneuibook.prism", Settings.AppearancePage.launcherAliasPrefix());
-        for (String key : new String[]{"neon", "bloom", "classic"}) {
-            Settings.AppearancePage.applyAppIcon(app, key);
-            for (String[] a : new String[][]{{"classic", "LauncherClassic"}, {"neon", "LauncherNeon"}, {"bloom", "LauncherBloom"}}) {
-                int want = a[0].equals(key) ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                assertEquals(key + " → " + a[1], want, pm.getComponentEnabledSetting(
-                        new android.content.ComponentName(app.getPackageName(), "com.oneuibook.prism." + a[1])));
-            }
-        }
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(app.getPackageName());
+        java.util.List<android.content.pm.ResolveInfo> entries = app.getPackageManager().queryIntentActivities(launcher, 0);
+        assertEquals("exactly one MAIN + LAUNCHER entry", 1, entries.size());
+        android.content.pm.ActivityInfo ai = entries.get(0).activityInfo;
+        assertEquals(MainActivity.class.getName(), ai.name);
+        assertEquals("launcher entry icon", R.mipmap.ic_launcher, ai.getIconResource());
+        assertEquals("application icon", R.mipmap.ic_launcher, ai.applicationInfo.icon);
+        android.graphics.drawable.Drawable d = app.getDrawable(R.mipmap.ic_launcher);
+        assertTrue("adaptive icon", d instanceof android.graphics.drawable.AdaptiveIconDrawable);
+        assertTrue("themed icon layer", ((android.graphics.drawable.AdaptiveIconDrawable) d).getMonochrome() != null);
     }
 
     /** Search suggestions no longer go through YouTube Music: own class, canned transport. */
