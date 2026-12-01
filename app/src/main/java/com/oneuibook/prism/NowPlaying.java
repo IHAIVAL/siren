@@ -3958,7 +3958,8 @@ final class NowPlaying extends FrameLayout {
             place(chip, (int) Ui.lerp(c2x, rowL, k), (int) Ui.lerp(c2y, rowCy - chh / 2f, k));
             // transport, centred under the progress bar
             int cy = (int) ctrlY, mid = (int) (sx + sw / 2f);
-            float minStep = k > 0.5f ? cardMinStep : Ui.dpf(36);
+            // (never closer than the buttons' own halves: they grew, user 2026-12-01)
+            float minStep = Math.max(k > 0.5f ? cardMinStep : Ui.dpf(36), (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2f + Ui.dpf(2));
             int step = (int) Math.min(Math.max(Ui.dpf(84), minStep), Math.max(minStep, (sw - prev.getMeasuredWidth()) / (cardTight ? 2f : 4f)));
             for (View v : new View[]{shuffleBtn, repeatBtn}) {
                 int want = cardTight ? INVISIBLE : VISIBLE;
@@ -10033,7 +10034,8 @@ final class NowPlaying extends FrameLayout {
             // (not over a notice: no lyrics, nothing to set or sing)
             if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
-            float r = getWidth() - Ui.dpf(12);
+            // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
+            float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (!singOffered()) {
                 singRect.setEmpty();
             } else {
