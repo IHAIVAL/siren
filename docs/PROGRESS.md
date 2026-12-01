@@ -11,6 +11,7 @@
 - 2026-11-30 2차 리뷰 수정(테스트): 테스트 렌즈 지적 3개(옆 패널 G·L·C, 이음매 검사, 좋아요·… 범위)를 테스트로 막음(M3 "2차 리뷰 수정: 테스트"), 103개 통과·`assembleRelease` 통과, [실기기] 확인 대기. 탭 S10+ 옆 패널 위 띠는 사용자 결정 필요.
 - 2026-11-30 **U1 진행 중** (`docs/UI_DIRECTIVE_U1.md`, 브랜치 `u1-ui`, `588cd14`에서 시작). 아래 "U1 작업 현황".
 - 2026-12-01 I1(앱 아이콘 교체): `i1-icon`에서 완료, [실기기] 확인 대기("I1 작업 현황").
+- 2026-11-30: **L1 시작**(가사 지시서 `docs/LYRICS_DIRECTIVE_L1.md`, 브랜치 `l1-lyrics`, `588cd14`에서 시작). 아래 "L1 가사 작업 현황".
 - M1: 완료 기준 충족(실기기 포함).
 - M0: 완료 기준 충족(실기기 포함). 사용자가 "시작"으로 M1 진행을 지시(2026-11-29).
 - 작업 브랜치: `ccr-910953c9-4exz79` (태그 `fork-base` = `2cde1c7`에서 시작). 클라우드 세션은 이 이름의 브랜치에만 push할 수 있어 지시서의 `m0-gradle` 대신 이 이름을 씁니다.
@@ -364,6 +365,74 @@
 - [ ] 테마 아이콘(배경화면 색 따라가기)을 켜면 단색 아이콘이 나옴: 밝은 테마
 - [ ] 같은 확인: 어두운 테마
 - 알려 둘 점: 별칭이 없어져 홈 화면에 꺼내 둔 아이콘은 업데이트 뒤 사라질 수 있음. 앱 서랍에서 다시 꺼내면 됨.
+
+## L1 가사 작업 현황 (2026-11-30~)
+
+지시서: `docs/LYRICS_DIRECTIVE_L1.md`. 1단계(L1-A~E)는 U1과 따로 진행, 2단계(L1-F~J)는 U1 병합 뒤.
+
+| 배치 | 상태 |
+| --- | --- |
+| L1-A | 완료(클라우드, 아래 "테스트") |
+| L1-B | 완료(화면 없이 동작만) |
+| L1-C | 완료(지어낸 응답으로만 확인, 실제 응답 미확인) |
+| L1-D | 완료(계산과 저장만) |
+| L1-E | 완료(E2는 화면 없이 동작만. PC에서 `assembleRelease`·전체 테스트 확인, APK 크기는 사용자 결정으로 그대로) |
+| L1-F~J | U1 병합 대기 |
+
+### 테스트 (2026-11-30, 클라우드 기본 환경)
+
+- 새 테스트 `LyricsL1Test.kt` 39개 모두 통과(E2 4개 포함). 클라우드 기본 환경에서 Robolectric을 직접 돌렸습니다(Google Maven이 막혀 `androidx.test:monitor` 대신 손으로 만든 대체 클래스를 썼고, 앱 리소스 병합이 없음). 이 방식은 저장소에 넣지 않았습니다.
+- 2026-12-01 PC(별도 worktree `C:\siren-l1`, `2c64a0b`): `testDebugUnitTest` 142개 중 141 통과, 1 실패(`PrismUiTest.securityHardeningChecks`, 1479행 SecureVault 평문→암호화 이전 확인). 같은 테스트가 ML Kit 전 `a96fe35`에서도 같은 자리에서 실패하므로 L1 변경 때문이 아님(원래 있던 실패 또는 Windows 환경 차이, 원인 미조사). 전체 실행 47분 55초.
+- 같은 날 `assembleRelease`: ML Kit 전 5,029,255 바이트 → 후 73,448,119 바이트(+68.4 MB). `libtranslate_jni.so`가 4개 ABI용으로 비압축(합계 62.6 MB, arm64-v8a 16.4 MB), `classes.dex` 3.1→8.2 MB. 8 MB 기준을 넘어 사용자에게 물었고, 2026-12-01 사용자 결정: **4개 ABI 그대로 둠**(abiFilters 없음, 약 73 MB).
+- 병합된 매니페스트에 추가된 것: `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`(signature), `MlKitComponentDiscoveryService`, `MlKitInitProvider`, androidx.startup `InitializationProvider`, datatransport(CCT) 서비스·리시버, `JobInfoSchedulerService`, `GoogleApiActivity`, gms 버전 meta-data. 모두 `exported=false`. `allowBackup=false`, 평문 통신 금지, `networkSecurityConfig`는 그대로. datatransport는 구글 사용 통계 전송 라이브러리라, ML Kit이 사용 기록을 보내는지 실기기 확인 필요.
+- 테스트는 모두 가짜 통로(`LyricsNet.transport`)와 지어낸 가사·응답만 씁니다.
+
+### 한 일
+
+- **L1-A1** `LyricsNet.kt`: 가사 요청이 모두 이곳을 지납니다(`Lyrics.getTextWithHeader()`가 위임). 연결 설정은 그대로(연결 4.5초, User-Agent, 200 외 null, 리디렉션 따름).
+  스레드별로 "응답 받은 수/연결 실패 수"를 셉니다. 실패 예외는 URL 없이 다시 던집니다(키가 URL에 들어가므로).
+- **L1-A2** `netEaseLyrics()`, `qqLyrics()`, `kugouLyrics()`를 동작 변경 없이 떼어 냄(별도 커밋).
+- **L1-A3** `LyricsSearch.netEaseSongs()`: `api/search/get/web` → `result`가 객체가 아니거나 `songs`가 없으면 `api/cloudsearch/pc` 한 번. `duration`/`dt`, `artists`/`ar` 둘 다 읽음.
+  첫 요청이 응답 없이 실패하면 두 번째를 부르지 않습니다(실패 요청 반복 금지). 디버그 빌드에서만 `SirenLyrics` 태그로 어느 주소였는지 한 줄(검색어·가사 없음).
+- **L1-A4** 조회가 결과 없이 끝났고 응답이 하나도 없이 연결 실패만 있었으면 `MISSING`에 넣지 않고 `Lyrics.lastFailed(id)`가 참. 응답이 하나라도 있으면 지금처럼 10분 "없음".
+- **L1-B1** `Result`에 `loose`, `pinned`, `srcDurationMs`, `copyright`, `trackingUrl`(디스크 키 `lz`, `pn`, `sd`, `cr`, `tk`, 값이 있을 때만 씀). 폴더 이름은 그대로 `lyrics_v7`, 예전 파일 읽힘.
+  직렬화를 `Lyrics.toJson()`/`fromJson()`으로 모아 고른 가사 파일도 같은 형식을 씁니다.
+- **L1-B2·B3** `LyricsSearch.searchNow()`/`search()`: LRCLIB, NetEase, QQ, Kugou, Musixmatch(키가 있을 때) 중 켜진 곳을 동시에(각 6초) 부르고 B3 점수로 정렬. 후보 클래스는 `LyricsCandidate`. `load()`가 후보 하나의 가사를 받아 `srcDurationMs`를 채웁니다.
+- **L1-B4** `LyricsSearch.baseTitle()`, `isInstrumentalTitle()`, `loose()`. 설정 키 `lyr_loose`(기본 켬). 조회 흐름 연결은 L1-F.
+- **L1-B5** `LyricsPin.kt`: `files/lyrics_pin/`에 저장. 읽기·쓰기·"표시 안 함"·지우기·있는지·개수·모두 지우기. 캐시 비우기 뒤에도 남는 것을 테스트로 고정.
+- **L1-B6** `resolve()`가 디스크 캐시 다음에 고른 가사를 봄("표시 안 함"이면 제공처를 부르지 않고 null). `Lyrics.forget(ctx, id)` 추가.
+- **L1-C** `Musixmatch.kt`로 옮김. ISRC(`Player.Track.isrc`, 없으면 스포티파이 곡만 `/tracks/<id>` 한 번, 앱 실행 동안 기억)로 `track_isrc` 호출, 404면 제목·가수로 한 번 더.
+  상태 코드 401(키 오류, 키가 바뀔 때까지 중지)·402(6시간 중지)·자막 401/403+가사 200(싱크 권한 없음 7일)·404 구분, `mxm_state`에 키 SHA-256 앞 8자리와 함께 저장.
+  곡당 최대 4번, 싱크 권한 없음을 안 뒤 최대 2번(보통 1번). `lyrics_copyright`→`copyright`, `pixel_tracking_url`→`trackingUrl`(http→https).
+  후보(`track.search`)와 후보 가사(`track.subtitle.get`/`track.lyrics.get`), 키 확인(`checkNow`, 최대 2번). 무료 키 안내 줄 제거와 "Musixmatch (일부)" 표시는 그대로.
+- **L1-D** `LyricsSync.kt`: 미세 조정(±60초로 넓힘, `Lyrics.setSyncOffsetMs()` 주석의 부호 설명 고침), 속도, 기준점(16개), 지문, 그대로 쓰기, 되돌리기(메모리, 50단계), 초기화, 조정됨 판정, 요약 문자열, 조정한 곡 수·모두 초기화.
+  매 프레임 호출되는 `lyricsPos()`는 곡별 상태를 메모리에 두고 가사가 바뀔 때만 지문을 만듭니다. D6 표 전부를 테스트로 넣음.
+- **L1-E1** `LocalTranslate.kt`(`LocalTranslator` 인터페이스, 줄 언어 판정, 언어별 묶음 번역). `LyricsTranslate`의 "기기 내" 엔진만 이 경로를 씀. DeepL·Google·Papago는 그대로.
+- **L1-E2** `com.google.mlkit:translate:17.0.3`(릴리스 노트의 최신, minSdk 23) 추가(별도 커밋). `LyricsMlKit.kt`: 받은 모델 목록, 사용자 동작으로만 받기(설정 `mlkit_wifi_only`, 기본 Wi-Fi만), 지우기, 번역기. 묶음의 언어나 목표 언어의 모델이 없으면 그 묶음은 번역하지 않고 아무것도 받지 않습니다. 엔진 값 `mlkit`은 `LyricsTranslate`에 있지만 `ENGINES` 목록에는 L1-I(설정 화면, 모델 관리)에서 넣습니다. 실제 ML Kit는 Robolectric에서 돌지 않아 `LyricsMlKit.backend`를 가짜로 바꿔 테스트.
+
+### 지시서와 다르게 한 것 / 결정
+
+1. **클래스 공개 범위**: Kotlin은 Java의 패키지 범위 타입을 공개 함수의 매개변수로 받을 수 없어서 `Lyrics`, `Lyrics.Result`, `Player`, `Player.Track`을 `public`으로 넓혔습니다(이름은 그대로, 별도 커밋). 0.2절 표의 "`Player.java`(필드 1개)"보다 한 줄 더 고친 셈입니다.
+2. **`Lyrics.forget()`**이 세대 번호를 올립니다. 그때 진행 중이던 다른 곡의 조회도 버리고 다시 합니다(고르기 직전에 돌던 조회가 고른 가사를 덮어쓰지 않게).
+3. **번역 요청**(DeepL·Google·Papago의 POST)은 `LyricsNet`을 지나지 않습니다. A1의 "가사에 관한 요청"을 가사 조회 요청으로 읽었습니다.
+4. **NetEase 검색 결과**에서 `id`가 없는 항목은 목록에서 빠지므로, 순서 가산점(`i * 150`)의 순번이 그만큼 당겨집니다. 실제 응답에서는 생기지 않는 경우로 봅니다.
+5. **Kugou 후보**: 제목·가수를 `song`·`singer` 필드에서 읽고 제목이 없는 후보는 뺍니다. 클라우드에서는 Kugou·NetEase·QQ·LRCLIB·Musixmatch 모두 접속이 막혀 **실제 응답을 확인하지 못했습니다**(PC 확인 필요).
+6. **Musixmatch 키 확인**에서 재생 중인 곡이 없으면 `track.search`의 검색어로 "love"를 씁니다.
+7. **요약 문자열**의 단위 낱말("초", "기준점")은 부르는 쪽이 넘깁니다. 문자열 파일은 1단계에서 고치지 않으므로 L1-J에서 세 언어로 넣습니다.
+8. **ML Kit 출처 표기(L1-I에서 지킬 것)**: ML Kit 번역 지침(developers.google.com/ml-kit/language/translation/translation-terms)이 Cloud Translation 표기 요건(cloud.google.com/translate/attribution)을 따르라고 합니다. 번역 결과 옆에 "powered by Google Translate" 그림(공식 배지 zip), 이름은 "Google Translate"만, 번역 버튼 문구는 "Translate with Google", 앱 설명·도움말에 Google Translate 사용을 적고 면책 문구를 넣습니다. 그래서 L1-I의 엔진 이름과 가사 아래 표기는 이 요건대로 만듭니다(지시서의 표기 문구와 다르면 보고).
+
+### 사용자 답
+
+- 2026-12-01: 대기 3 → 폴드6·탭 S10+에 **시스템 번역 서비스 없음**("기기 내 번역" 엔진은 동작하지 않음). ML Kit(대기 1)은 이 결과를 보고 정하기로 함.
+- 2026-12-01: 대기 1 → **ML Kit 넣기 승인**(E2 진행).
+- 2026-12-01: ML Kit으로 APK +68.4 MB → **4개 ABI 그대로 두기**(arm64만 넣기 대신).
+- 2026-12-01: 대기 2·4 → 사용자에게 Musixmatch 키가 없고 서비스를 잘 모름. Musixmatch는 선택 기능으로 두고 기본 꺼짐(키가 없으면 부르지 않음), 지시서 기본값 유지. 2단계는 이것 때문에 기다리지 않음.
+
+### 실제 응답으로 확인하지 못한 것 (PC나 실기기에서 확인)
+
+- NetEase 검색이 앱에서 어느 모양으로 오는지(실기기 체크리스트 2, `adb logcat -s SirenLyrics`).
+- Kugou 검색 응답의 제목·가수 필드 이름.
+- Musixmatch 전체(상태 코드, `lyrics_copyright`, `pixel_tracking_url`, `track_list`, `has_subtitles`). 사용자 키가 없어 지어낸 응답으로만 테스트.
 
 ## M3 작업 현황 (2026-11-29~)
 

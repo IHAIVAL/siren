@@ -7,8 +7,6 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -32,7 +30,7 @@ import java.util.regex.Pattern;
  * ONLY when the lyric source itself includes a native Korean translation track or dual-language LRC
  * (and only when the app language is Korean and the setting is enabled).
  */
-final class Lyrics {
+public final class Lyrics {
     private Lyrics() {}
 
     static final String PREF_KO_TRANS = "lyrics_ko_trans";
@@ -115,7 +113,7 @@ final class Lyrics {
     static Runnable onCleared;
 
     static void clearCache(Context c) {
-        synchronized (CACHE) { CACHE.clear(); MISSING.clear(); generation++; }
+        synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); generation++; }
         Context ctx = c != null ? c : Img.appContext;
         if (ctx != null) {
             for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8"}) {
@@ -124,6 +122,20 @@ final class Lyrics {
                 if (fs != null) for (File f : fs) f.delete();
             }
         }
+        settingsChanged();
+    }
+
+    /**
+     * L1-B6: drops one song's lyrics from the memory cache, "no lyrics" memory and disk cache, then tells an open lyrics
+     * pane to reload. Used after lyrics are picked or set back to automatic. A lookup still running is thrown away.
+     */
+    static void forget(Context c, String trackId) {
+        if (trackId == null) return;
+        synchronized (CACHE) { CACHE.remove(trackId); MISSING.remove(trackId); FAILED.remove(trackId); generation++; }
+        try {
+            File f = file(trackId);
+            if (f != null) f.delete();
+        } catch (Exception ignored) {}
         settingsChanged();
     }
 
@@ -155,12 +167,22 @@ final class Lyrics {
         }
     }
 
-    static final class Result {
+    public static final class Result {
         final List<Line> lines = new ArrayList<>();
         boolean synced;
         String source = "";
         /** Machine translation engine that filled {@code trans} (null: the source's own translations or none). */
         String transEngine;
+        /** L1-B1: from another version of the song whose length doesn't match (disk key "lz"). */
+        boolean loose;
+        /** L1-B1: lyrics the user picked by hand (disk key "pn"). */
+        boolean pinned;
+        /** L1-B1: length in ms of the recording these lyrics belong to, 0 when unknown (disk key "sd"). */
+        long srcDurationMs;
+        /** L1-B1: the provider's copyright line (disk key "cr"). */
+        String copyright;
+        /** L1-B1: URL the provider asks to be called when the lyrics are shown (disk key "tk"). */
+        String trackingUrl;
     }
 
     /** Index of the line sung at {@code pos} (ms, sync offset already applied), or -1 before the first one / no lines. */
@@ -175,6 +197,8 @@ final class Lyrics {
     /** track id → time it was found to have no lyrics; retried after {@link #MISSING_TTL_MS} (a network blip isn't forever) */
     private static final Map<String, Long> MISSING = new HashMap<>();
     private static final long MISSING_TTL_MS = 10 * 60_000L;
+    /** track id whose last lookup reached no server at all (L1-A4): not remembered as "no lyrics", looked up again */
+    private static final java.util.Set<String> FAILED = new java.util.HashSet<>();
     private static final Map<String, List<Consumer<Result>>> PENDING = new HashMap<>();
     private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(3);
     private static final Pattern TAG = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]");
@@ -193,7 +217,10 @@ final class Lyrics {
         } catch (Throwable t) { return false; }
     }
 
-    /** Per-track fine sync offset in ms (negative = earlier, positive = later). */
+    /**
+     * Per-track fine sync offset ("nudge") in ms. Positive = the lyrics show earlier (the shown lyrics time is the
+     * playback position plus this), negative = later. Up to ±60 s (L1-D1); see {@link LyricsSync} for rate and anchors.
+     */
     static long syncOffsetMs(Context c, String trackId) {
         if (c == null || trackId == null) return 0L;
         return MainActivity.prefs(c).getLong("lyr_off_" + trackId, 0L);
@@ -201,7 +228,8 @@ final class Lyrics {
 
     static void setSyncOffsetMs(Context c, String trackId, long ms) {
         if (c == null || trackId == null) return;
-        MainActivity.prefs(c).edit().putLong("lyr_off_" + trackId, Math.max(-5000L, Math.min(5000L, ms))).apply();
+        MainActivity.prefs(c).edit().putLong("lyr_off_" + trackId, Math.max(-LyricsSync.MAX_NUDGE_MS, Math.min(LyricsSync.MAX_NUDGE_MS, ms))).apply();
+        LyricsSync.invalidate(trackId);
     }
 
     private static boolean missingNow(String id) {
@@ -209,6 +237,12 @@ final class Lyrics {
         if (at == null) return false;
         if (System.currentTimeMillis() - at > MISSING_TTL_MS) { MISSING.remove(id); return false; }
         return true;
+    }
+
+    /** True when this song's last lookup failed because no lyrics server could be reached (L1-A4). */
+    static boolean lastFailed(String trackId) {
+        if (trackId == null) return false;
+        synchronized (CACHE) { return FAILED.contains(trackId); }
     }
 
     static void prefetch(Player.Track t) {
@@ -237,13 +271,18 @@ final class Lyrics {
         POOL.execute(() -> {
             Result r = null;
             boolean failed = false;
+            boolean offline;
+            LyricsNet.begin();
             try {
                 r = resolve(ctx, t, gen);
             } catch (Throwable e) {
                 failed = true;   // a broken provider response must not wedge this song's lyrics
             }
+            // L1-A4: nothing found, no server answered and a connection failed → a failed lookup, not "no lyrics"
+            offline = r == null && LyricsNet.offline();
             final Result res = r;
-            final boolean err = failed;
+            final boolean err = failed || offline;
+            final boolean netFailed = offline;
             Spotify.MAIN.post(() -> {
                 List<Consumer<Result>> cbs = PENDING.remove(t.id);
                 if (gen != generation) {
@@ -259,6 +298,7 @@ final class Lyrics {
                 synchronized (CACHE) {
                     if (res != null) CACHE.put(t.id, res);
                     else if (!err) MISSING.put(t.id, System.currentTimeMillis());
+                    if (netFailed) FAILED.add(t.id); else FAILED.remove(t.id);
                 }
                 if (cbs != null) for (Consumer<Result> k : cbs) k.accept(res);
             });
@@ -275,7 +315,14 @@ final class Lyrics {
         String namuArtist = primaryArtist(t.artist);
         String namuTitle = t.name == null ? "" : t.name.trim();
         String namuClean = cleanTitle(namuTitle);
-        if (r == null) {
+        LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, t.id) : null;
+        if (pin != null) {
+            // L1-B6: lyrics the user picked (or "no lyrics for this song") win over every provider
+            if (pin.getNone()) return null;
+            r = pin.getResult();
+            r.pinned = true;
+            dirty = true;
+        } else if (r == null) {
             if (SRC_NAMU.equals(prio)) {
                 // Namuwiki asked first: its lyrics / translations win when they belong to this song
                 NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
@@ -336,7 +383,7 @@ final class Lyrics {
                 case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
                 case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
-                case SRC_MUSIXMATCH: r = lookupMusixmatch(c, artist, clean, t.duration); break;
+                case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;
                 case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;
                 default: return null;
             }
@@ -347,55 +394,9 @@ final class Lyrics {
     }
 
     // ---- Provider: Musixmatch (official developer API with the user's own key) ----
-    /**
-     * matcher.subtitle.get (synced; needs a Musixmatch plan that includes subtitles), then matcher.lyrics.get.
-     * The free plan returns only part of the lyrics plus a notice line — that notice is removed and the source is
-     * marked "Musixmatch (일부)".
-     */
-    private static Result lookupMusixmatch(Context c, String artist, String title, long durMs) {
-        if (c == null) c = Img.appContext;
-        if (c == null) return null;
-        String key = SecureVault.get(MainActivity.prefs(c), PREF_MXM_KEY);
-        if (key == null || key.trim().isEmpty() || artist.isEmpty() || title.isEmpty()) return null;
-        String base = "https://api.musixmatch.com/ws/1.1/";
-        String q = "q_track=" + Spotify.enc(title) + "&q_artist=" + Spotify.enc(artist) + "&apikey=" + Spotify.enc(key.trim());
-        try {
-            String sub = base + "matcher.subtitle.get?" + q + "&subtitle_format=lrc"
-                    + (durMs > 0 ? "&f_subtitle_length=" + (durMs / 1000L) + "&f_subtitle_length_max_deviation=4" : "");
-            JSONObject o = getObj(sub, 5500);
-            JSONObject body = mxmBody(o);
-            JSONObject st = body == null ? null : body.optJSONObject("subtitle");
-            if (st != null) {
-                Result r = parse(st.optString("subtitle_body", ""), "");
-                if (r != null && r.synced) { r.source = "Musixmatch"; return r; }
-            }
-        } catch (Exception ignored) {}
-        try {
-            JSONObject o = getObj(base + "matcher.lyrics.get?" + q, 5500);
-            JSONObject body = mxmBody(o);
-            JSONObject ly = body == null ? null : body.optJSONObject("lyrics");
-            if (ly == null) return null;
-            String text = ly.optString("lyrics_body", "");
-            boolean partial = text.contains("NOT for Commercial use") || text.contains("*******");
-            StringBuilder sb = new StringBuilder();
-            for (String line : text.split("\n")) {
-                String s = line.trim();
-                if (s.startsWith("*******") || s.matches("^\\(\\d+\\)$")) continue;
-                sb.append(line).append('\n');
-            }
-            Result r = parse("", sb.toString().trim());
-            if (r != null) r.source = partial ? "Musixmatch (일부)" : "Musixmatch";
-            return r;
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    private static JSONObject mxmBody(JSONObject o) {
-        JSONObject msg = o == null ? null : o.optJSONObject("message");
-        if (msg == null) return null;
-        JSONObject h = msg.optJSONObject("header");
-        if (h == null || h.optInt("status_code") != 200) return null;
-        return msg.optJSONObject("body");
+    /** L1-C1: the requests, ISRC matching, status handling and call budget live in {@link Musixmatch}. */
+    private static Result lookupMusixmatch(Context c, Player.Track t, String artist, String title, long durMs) {
+        return Musixmatch.lookup(c, t, artist, title, durMs);
     }
 
     /** All enabled providers in list order; {@code skip} = a provider already asked (null for none). */
@@ -469,7 +470,7 @@ final class Lyrics {
 
         // 6) Musixmatch (the user's own API key)
         if (isProviderEnabled(c, SRC_MUSIXMATCH) && !SRC_MUSIXMATCH.equals(skip)) {
-            Result r = lookupMusixmatch(c, artist, clean, t.duration);
+            Result r = lookupMusixmatch(c, t, artist, clean, t.duration);
             if (r != null) {
                 if (wantKoSub) extractDualKoreanLines(r);
                 if (r.synced) return finish(r, t.duration, wantKoSub);
@@ -487,12 +488,12 @@ final class Lyrics {
         return null;
     }
 
-    private static Result finish(Result r, long trackDurationMs, boolean wantKoSub) {
+    static Result finish(Result r, long trackDurationMs, boolean wantKoSub) {
         if (!wantKoSub) for (Line l : r.lines) l.trans = null;
         return finalizeEndTimes(r, trackDurationMs);
     }
 
-    private static String primaryArtist(String a) {
+    static String primaryArtist(String a) {
         if (a == null) return "";
         int i = a.indexOf(',');
         if (i > 0) a = a.substring(0, i);
@@ -512,7 +513,7 @@ final class Lyrics {
         return false;
     }
 
-    private static String norm(String s) {
+    static String norm(String s) {
         if (s == null) return "";
         return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
@@ -613,28 +614,33 @@ final class Lyrics {
         try {
             String kw = (artist + " " + clean).trim();
             if (kw.isEmpty()) return null;
-            JSONObject s = getObj("https://music.163.com/api/search/get/web?s=" + Spotify.enc(kw) + "&type=1&limit=10", 5500);
-            if (s == null) return null;
-            JSONObject res = s.optJSONObject("result");
-            JSONArray songs = res == null ? null : res.optJSONArray("songs");
-            if (songs == null || songs.length() == 0) return null;
+            // L1-A3: the web search sometimes answers with an encrypted result; LyricsSearch falls back to cloudsearch
+            List<LyricsCandidate> songs = LyricsSearch.netEaseSongs(kw);
+            if (songs.isEmpty()) return null;
             long bestId = -1, bestScore = Long.MAX_VALUE;
             String nTitle = norm(clean);
-            for (int i = 0; i < songs.length(); i++) {
-                JSONObject item = songs.optJSONObject(i);
-                if (item == null) continue;
-                String cname = item.optString("name", "");
+            for (int i = 0; i < songs.size(); i++) {
+                LyricsCandidate item = songs.get(i);
+                String cname = item.title;
                 if (isVersionMismatch(origTitle, cname)) continue;
-                if (unrelated(artist, clean, cname, names(item.optJSONArray("artists")))) continue;
-                long d = item.optLong("duration", 0);
+                if (unrelated(artist, clean, cname, item.artist)) continue;
+                long d = item.durationMs;
                 long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
                 if (durMs > 0 && d > 0 && diff > 4500) continue;
                 long score = diff + i * 150L;
                 if (!nTitle.isEmpty() && !norm(cleanTitle(cname)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(cname)))) score += 3000;
-                if (score < bestScore) { bestScore = score; bestId = item.optLong("id", -1); }
+                if (score < bestScore) { bestScore = score; bestId = Long.parseLong(item.id); }
             }
             if (bestId <= 0) return null;
-            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + bestId + "&lv=1&yv=1&tv=1", 5500);
+            return netEaseLyrics(bestId, wantKoSub);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** NetEase lyrics of one song id: YRC word-sync, else LRC, plus its Korean tlyric when wanted. Null if none. */
+    static Result netEaseLyrics(long id, boolean wantKoSub) {
+        try {
+            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&yv=1&tv=1", 5500);
             if (lyr == null) return null;
             Result out = null;
             JSONObject yrc = lyr.optJSONObject("yrc");
@@ -689,7 +695,15 @@ final class Lyrics {
                 if (score < bestScore) { bestScore = score; bestMid = item.optString("songmid", null); }
             }
             if (bestMid == null || bestMid.isEmpty()) return null;
-            String lyrUrl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Spotify.enc(bestMid) + "&format=json&nobase64=0";
+            return qqLyrics(bestMid, wantKoSub);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** QQ Music lyrics of one songmid (LRC), plus its Korean trans track when wanted. Null if none. */
+    static Result qqLyrics(String songmid, boolean wantKoSub) {
+        try {
+            String lyrUrl = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=" + Spotify.enc(songmid) + "&format=json&nobase64=0";
             JSONObject lyr = getObjWithHeader(lyrUrl, "Referer", "https://y.qq.com/", 5500);
             if (lyr == null) return null;
             String b64 = lyr.optString("lyric", "");
@@ -738,8 +752,16 @@ final class Lyrics {
             String id = best.optString("id", "");
             String key = best.optString("accesskey", "");
             if (id.isEmpty() || key.isEmpty()) return null;
+            return kugouLyrics(id, key);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** Kugou lyrics download for one search candidate (id + accesskey). Null if none. */
+    static Result kugouLyrics(String id, String accesskey) {
+        try {
             JSONObject dl = getObj("https://lyrics.kugou.com/download?ver=1&client=pc&id=" + Spotify.enc(id)
-                    + "&accesskey=" + Spotify.enc(key) + "&fmt=lrc&charset=utf8", 5500);
+                    + "&accesskey=" + Spotify.enc(accesskey) + "&fmt=lrc&charset=utf8", 5500);
             if (dl == null) return null;
             String b64 = dl.optString("content", "");
             if (b64.isEmpty()) return null;
@@ -1469,17 +1491,9 @@ final class Lyrics {
         return getTextWithHeader(url, null, null, timeout);
     }
 
+    /** Every lyrics request goes through {@link LyricsNet} (same connection settings as before, L1-A1). */
     private static String getTextWithHeader(String url, String hKey, String hVal, int timeout) throws Exception {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setInstanceFollowRedirects(true);
-        h.setConnectTimeout(4500);
-        h.setReadTimeout(timeout);
-        h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + " (Android)");
-        if (hKey != null && hVal != null) h.setRequestProperty(hKey, hVal);
-        try {
-            if (h.getResponseCode() != 200) return null;
-            return Spotify.read(h.getInputStream());
-        } finally { h.disconnect(); }
+        return LyricsNet.get(url, hKey, hVal, timeout);
     }
 
     private static JSONObject getObj(String url, int timeout) throws Exception {
@@ -1492,12 +1506,15 @@ final class Lyrics {
         return s == null ? null : new JSONObject(s);
     }
 
+    /** Cache (and picked lyrics) file name for a track id. */
+    static String fileName(String id) { return Integer.toHexString(id.hashCode()) + "_" + id.length() + ".json"; }
+
     // ---- disk cache (v5: Namuwiki top-priority lyrics + native translation tracks) ----
     private static File file(String id) {
         if (Img.appContext == null) return null;
         File d = new File(Img.appContext.getCacheDir(), "lyrics_v8");
         d.mkdirs();
-        return new File(d, Integer.toHexString(id.hashCode()) + "_" + id.length() + ".json");
+        return new File(d, fileName(id));
     }
 
     private static Result readDisk(String id) {
@@ -1506,50 +1523,72 @@ final class Lyrics {
             if (f == null || !f.exists()) return null;
             JSONObject o = new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
             if (!id.equals(o.optString("id"))) return null;
-            Result r = new Result();
-            r.synced = o.optBoolean("synced", false);
-            r.source = o.optString("src", "");
-            String te = o.optString("te", "");
-            r.transEngine = te.isEmpty() ? null : te;
-            JSONArray la = o.optJSONArray("lines");
-            if (la == null) return null;
-            for (int i = 0; i < la.length(); i++) {
-                JSONObject lo = la.getJSONObject(i);
-                List<Word> words = null;
-                JSONArray wa = lo.optJSONArray("w");
-                if (wa != null && wa.length() > 0) {
-                    words = new ArrayList<>(wa.length());
-                    for (int j = 0; j < wa.length(); j++) {
-                        JSONObject wo = wa.getJSONObject(j);
-                        words.add(new Word(wo.optLong("s"), wo.optLong("d"), wo.optString("t")));
-                    }
-                }
-                String tr = lo.optString("tr", null);
-                r.lines.add(new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words));
-            }
-            return r.lines.isEmpty() ? null : r;
+            Result r = fromJson(o);
+            return r == null || r.lines.isEmpty() ? null : r;
         } catch (Exception e) { return null; }
+    }
+
+    /** A result as stored in the disk cache (also the format of picked lyrics, LyricsPin). Null if it has no lines array. */
+    static Result fromJson(JSONObject o) throws Exception {
+        Result r = new Result();
+        r.synced = o.optBoolean("synced", false);
+        r.source = o.optString("src", "");
+        String te = o.optString("te", "");
+        r.transEngine = te.isEmpty() ? null : te;
+        r.loose = o.optBoolean("lz", false);
+        r.pinned = o.optBoolean("pn", false);
+        r.srcDurationMs = o.optLong("sd", 0L);
+        String cr = o.optString("cr", "");
+        r.copyright = cr.isEmpty() ? null : cr;
+        String tk = o.optString("tk", "");
+        r.trackingUrl = tk.isEmpty() ? null : tk;
+        JSONArray la = o.optJSONArray("lines");
+        if (la == null) return null;
+        for (int i = 0; i < la.length(); i++) {
+            JSONObject lo = la.getJSONObject(i);
+            List<Word> words = null;
+            JSONArray wa = lo.optJSONArray("w");
+            if (wa != null && wa.length() > 0) {
+                words = new ArrayList<>(wa.length());
+                for (int j = 0; j < wa.length(); j++) {
+                    JSONObject wo = wa.getJSONObject(j);
+                    words.add(new Word(wo.optLong("s"), wo.optLong("d"), wo.optString("t")));
+                }
+            }
+            String tr = lo.optString("tr", null);
+            r.lines.add(new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words));
+        }
+        return r;
     }
 
     private static void writeDisk(String id, Result r) {
         try {
             File f = file(id);
             if (f == null) return;
-            JSONArray la = new JSONArray();
-            for (Line l : r.lines) {
-                JSONObject lo = new JSONObject().put("t", l.time).put("e", l.endTime).put("x", l.text);
-                if (l.trans != null && !l.trans.isEmpty()) lo.put("tr", l.trans);
-                if (l.words != null && !l.words.isEmpty()) {
-                    JSONArray wa = new JSONArray();
-                    for (Word w : l.words) wa.put(new JSONObject().put("s", w.start).put("d", w.duration).put("t", w.text));
-                    lo.put("w", wa);
-                }
-                la.put(lo);
-            }
-            JSONObject o = new JSONObject().put("id", id).put("synced", r.synced).put("src", r.source).put("lines", la);
-            if (r.transEngine != null) o.put("te", r.transEngine);
-            java.nio.file.Files.write(f.toPath(), o.toString().getBytes(StandardCharsets.UTF_8));
+            java.nio.file.Files.write(f.toPath(), toJson(id, r).toString().getBytes(StandardCharsets.UTF_8));
         } catch (Exception ignored) {}
+    }
+
+    static JSONObject toJson(String id, Result r) throws Exception {
+        JSONArray la = new JSONArray();
+        for (Line l : r.lines) {
+            JSONObject lo = new JSONObject().put("t", l.time).put("e", l.endTime).put("x", l.text);
+            if (l.trans != null && !l.trans.isEmpty()) lo.put("tr", l.trans);
+            if (l.words != null && !l.words.isEmpty()) {
+                JSONArray wa = new JSONArray();
+                for (Word w : l.words) wa.put(new JSONObject().put("s", w.start).put("d", w.duration).put("t", w.text));
+                lo.put("w", wa);
+            }
+            la.put(lo);
+        }
+        JSONObject o = new JSONObject().put("id", id).put("synced", r.synced).put("src", r.source).put("lines", la);
+        if (r.transEngine != null) o.put("te", r.transEngine);
+        if (r.loose) o.put("lz", true);
+        if (r.pinned) o.put("pn", true);
+        if (r.srcDurationMs > 0) o.put("sd", r.srcDurationMs);
+        if (r.copyright != null && !r.copyright.isEmpty()) o.put("cr", r.copyright);
+        if (r.trackingUrl != null && !r.trackingUrl.isEmpty()) o.put("tk", r.trackingUrl);
+        return o;
     }
 
     /** Estimates natural vocal duration for a sung lyric line so instrumental interludes never drag out the fill. */
