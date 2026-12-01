@@ -2912,7 +2912,9 @@ final class NowPlaying extends FrameLayout {
     private void bleedSlots(int W, int H, float top) {
         boolean c = Ui.cover();
         STRIP_IN = Ui.dpf(STRIP_IN_DP);
-        stripTop = H - Ui.navInset - Ui.dpf(STRIP_GAP_DP + STRIP_H_DP);
+        // (user 2026-12-01, "맨 하단 필 제스처랑 위치 겹치니 올리기": clear of the gesture handle too, which a Galaxy with
+        // the gesture hint shown reports as a gesture area while the nav bar inset is 0)
+        stripTop = H - Math.max(Ui.navInset, Ui.gestureInset) - Ui.dpf(STRIP_GAP_DP + STRIP_H_DP);
         bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
