@@ -24,7 +24,8 @@ final class Sidebar extends FrameLayout {
     private final Icons.IconView libChevron;
     private boolean libOpen = true;
 
-    static float widthFor(int W) { return Ui.clamp(W * 0.23f, Ui.dpf(232), Ui.dpf(276)); }
+    /** User 2026-12-01: menu 3 : pages 7 on a tablet (at least 232dp, at most 420dp). */
+    static float widthFor(int W) { return Ui.clamp(W * 0.3f, Ui.dpf(232), Ui.dpf(420)); }
 
     Sidebar(MainActivity m) {
         super(m);

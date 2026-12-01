@@ -191,6 +191,7 @@
 - BOOK: 표지·반사·배경이 왼쪽 반, 제목·진행바·조작부가 오른쪽 반. TABLETOP: 표지가 접는 선 위, 제목·조작부가 아래. 접는 선 양쪽 24dp에는 아무것도 두지 않습니다(`NowPlaying.bookSlots`, `tabletopSlots`).
 - 모핑(`NowPlaying.morphLayout`): 창 크기(접기·펼치기)나 자세가 바뀌면, 표지가 이전 자리(새 창 비율로 환산)에서 새 자리로 400ms 동안 움직이고, 조작부는 마지막 250ms에 페이드·슬라이드로 들어옵니다. 같은 비트맵을 계속 쓰고, 연속 변경은 그 순간 표지 위치에서 다시 시작합니다. 시스템 애니메이션이 꺼져 있으면 바로 바뀝니다. 탭 바·헤더는 기존 `morphFrom`을 그대로 씁니다.
 - 테스트: `bookAndTabletopSplitThePlayerAtTheFold`, `foldAndUnfoldMorphThePlayer`. 실기기 항목(실제 힌지 각도, 프레임)은 체크리스트로 요청합니다.
+- 2026-12-01 사용자: "힌지 모드는 필요 없어 좌우 스플릿 애니메이션만 잘 되면 되는거야". 자세 감지(`Posture.kt`), BOOK·TABLETOP 배치, 힌지 리스너를 다시 뺐습니다. 접기·펼치기 모핑(`morphLayout`)은 창 크기 변화용으로 남겼습니다. 테스트 `bookAndTabletopSplitThePlayerAtTheFold`는 없앤 기능의 테스트라 삭제했습니다.
 
 ### U1 바뀐 테스트
 

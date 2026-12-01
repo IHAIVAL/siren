@@ -1862,7 +1862,7 @@ final class NowPlaying extends FrameLayout {
         flipBack(false);
         resetSwipe();
         // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
-        if (side) { main.holdReflow(540); main.setPlayerInset(0); if (fullK < 0.001f) main.beginSideSlideOut(); }
+        if (side) { main.holdReflow(540); main.setPlayerInset(0); }
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
@@ -1894,15 +1894,11 @@ final class NowPlaying extends FrameLayout {
         });
     }
 
-    /** The side panel opening or closing at the side panel's place: it slides along the window's right edge. */
-    private boolean sideSliding() { return side && fullK < 0.001f && dragY == 0 && stageT >= 1f; }
-
     private void setOpenP(float v) {
         openP = v;
         // the side panel leaves the header and tabs on screen beside it (and its band slides in with it)
         main.onPlayerProgress(v * fullK);
         if (side && openTarget >= 1f) main.sideSlide(v);
-        else if (side && fullK < 0.001f) main.sideSlideOut(v);
         invalidate();
         content.invalidate();
     }
@@ -2065,10 +2061,8 @@ final class NowPlaying extends FrameLayout {
         float top = Ui.statusInset;
         boolean wasWide = wide;
         // (the side panel is narrower than the two-pane threshold anyway: it always gets the portrait phone layout)
-        // (foldable directive 2026-12-01: half opened, the fold splits the player: cover on one side, controls on the other)
-        posture = side ? Posture.FLAT : Posture.of(W, H, fillsDisplay());
-        wide = posture == Posture.FLAT && !side && ScreenClass.twoPanePlayer(W, H);
-        land = !wide && !side && (posture != Posture.FLAT || ScreenClass.landscapePlayer(W, H));
+        wide = !side && ScreenClass.twoPanePlayer(W, H);
+        land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
         fullBleed = !wide && !land;
@@ -2091,76 +2085,11 @@ final class NowPlaying extends FrameLayout {
             wideSlots(W, H, top);
             return;
         }
-        if (posture == Posture.BOOK) { bookSlots(W, H, top); return; }
-        if (posture == Posture.TABLETOP) { tabletopSlots(W, H, top); return; }
         landSlots(W, H, top);
     }
 
-    /** {@link Posture}: FLAT, BOOK or TABLETOP, for the layout laid out last. */
-    int posture = Posture.FLAT;
-
-    /** The window is the whole display (not split screen, not a pop-up): only then does the fold run through its middle. */
-    private boolean fillsDisplay() {
-        try {
-            android.view.WindowManager wm = main.getWindowManager();
-            android.graphics.Rect cur = wm.getCurrentWindowMetrics().getBounds(), max = wm.getMaximumWindowMetrics().getBounds();
-            return cur.width() >= max.width() - 2 && cur.height() >= max.height() - 2;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    /** Space kept clear either side of the fold (nothing is drawn across it). */
-    static final float HINGE_GAP_DP = 24f;
-
-    /**
-     * BOOK (foldable directive 11): the fold runs top to bottom through the middle. The cover, its reflection and the
-     * background fill the left half; title, progress, transport and the bottom row stack in a column in the right half.
-     */
-    private void bookSlots(int W, int H, float top) {
-        float bottom = H - Ui.navInset, hinge = W / 2f, gap = Ui.dpf(HINGE_GAP_DP);
-        float leftW = hinge - gap - Ui.dpf(24);
-        float size = Math.max(Ui.dpf(96), Math.min(leftW, bottom - top - Ui.dpf(80)));
-        float ax = Ui.dpf(24) + (leftW - size) / 2f, ay = top + (bottom - top - size) / 2f;
-        artBig.set(ax, ay, ax + size, ay + size);
-        colX = hinge + gap + Ui.dpf(8);
-        colW = W - Ui.dpf(28) - colX;
-        bottomY = bottom - Ui.dpf(28);
-        // (the column centred on the cover's height)
-        float colH = Ui.dpf(48 + 90 + 12 + 16 + 8 + 29);
-        titleBigY = Math.max(top + Ui.dpf(48), ay + (size - colH) / 2f);
-        seekY = titleBigY + Ui.dpf(90);
-        timesY = seekY + Ui.dpf(12);
-        ctrlY = timesY + Ui.dpf(16 + 8 + 29);
-        float sm = Ui.dpf(54);
-        artSmall.set(colX, titleBigY, colX + sm, titleBigY + sm);
-        titleSmallY = titleBigY;
-        panelRect.set(0, top + Ui.dpf(8), hinge - gap, bottom - Ui.dpf(8));
-    }
-
-    /**
-     * TABLETOP (foldable directive 12): the fold runs across the middle. The cover (with its background) sits above it,
-     * as large as the top half allows; title, progress, transport and the bottom row sit below it in a centred column.
-     */
-    private void tabletopSlots(int W, int H, float top) {
-        float bottom = H - Ui.navInset, hinge = H / 2f, gap = Ui.dpf(HINGE_GAP_DP);
-        float size = Math.max(Ui.dpf(96), Math.min(hinge - gap - top - Ui.dpf(16), W - Ui.dpf(48)));
-        float ax = (W - size) / 2f, ay = hinge - gap - size;
-        artBig.set(ax, ay, ax + size, ay + size);
-        colW = Math.min(W - Ui.dpf(56), Ui.dpf(560));
-        colX = (W - colW) / 2f;
-        titleBigY = hinge + gap + Ui.dpf(28);
-        seekY = titleBigY + Ui.dpf(90);
-        timesY = seekY + Ui.dpf(12);
-        ctrlY = timesY + Ui.dpf(16 + 8 + 29);
-        bottomY = Math.max(ctrlY + Ui.dpf(48), bottom - Ui.dpf(28));
-        float sm = Ui.dpf(54);
-        artSmall.set(colX, titleBigY, colX + sm, titleBigY + sm);
-        titleSmallY = titleBigY;
-        panelRect.set(Ui.dpf(12), top + Ui.dpf(8), W - Ui.dpf(12), hinge - gap);
-    }
-
-    // ---- foldable directive 2026-12-01 (7-10, 14): fold / unfold / posture changes morph rather than jump ----
+    // ---- foldable directive 2026-12-01 (7-10, 14): fold / unfold morphs rather than jumps (user 2026-12-01: no hinge
+    // postures; book / tabletop were taken out again) ----
     static final long MORPH_MS = 400, MORPH_FADE_MS = 250;
     /** The cover's last drawn place and the player's size then (the morph starts from there, scaled to the new size). */
     private final RectF lastArt = new RectF();
@@ -2170,7 +2099,7 @@ final class NowPlaying extends FrameLayout {
     int morphs;
 
     /**
-     * The layout changed under an open player (window size, posture): the cover glides from where it was (scaled into
+     * The layout changed under an open player (window size): the cover glides from where it was (scaled into
      * the new window) to its new place, with its reflection and background as they are drawn from it, and the controls
      * fade and slide in at their new places. The same bitmap throughout: nothing is loaded or built again. A new change
      * while one runs starts from where the cover is then; with animations off it is simply there.
@@ -2193,22 +2122,9 @@ final class NowPlaying extends FrameLayout {
         content.animate().alpha(1f).translationY(0f).setStartDelay(MORPH_MS - MORPH_FADE_MS).setDuration(MORPH_FADE_MS).start();
     }
 
-    /** A posture change waits for its first frame in the new layout; the cover then morphs from {@link #morphFrom}. */
+    /** A size change waits for its first frame in the new layout; the cover then morphs from {@link #morphFrom}. */
     private boolean morphPending;
     private final RectF morphFrom = new RectF();
-
-    /** The hinge crossed into or out of half opened: lay out for the new posture and morph to it. */
-    void postureChanged() {
-        if (getVisibility() != VISIBLE) { requestLayout(); content.requestLayout(); return; }
-        int was = posture;
-        int W = getWidth(), H = getHeight();
-        int now = side || W <= 0 ? Posture.FLAT : Posture.of(W, H, fillsDisplay());
-        if (now == was) return;
-        morphFrom.set(lastArt);
-        morphPending = true;
-        requestLayout();
-        content.requestLayout();
-    }
 
     /**
      * Portrait phone ({@link #fullBleed}), laid out from the bottom up: the strip, the transport, the times
@@ -3597,14 +3513,8 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
-        // (user 2026-12-01, "스플릿뷰 전환 애니메이션 이상함"): the side panel does not grow out of the music bar as a
-        // rounded card; it slides in from the window's right edge at its full height with the band, and back out again
-        boolean slideSide = sideSliding();
-        if (slideSide) {
-            float dx = (1f - p) * (W - full.left);
-            rect.set(full.left + dx, full.top, full.right + dx, full.bottom);
-            radius = endRadius;
-        }
+        // (user 2026-12-01: not from the side either. The music bar now sits where the panel opens, the right half, so the
+        // panel rises straight up out of it, as wide as it, into the panel's place)
 
         // artwork target in full-screen coordinates, then mapped into the (possibly dragged) container
         float sc = base.width() > 0 ? rect.width() / base.width() : 1f;
@@ -3623,11 +3533,10 @@ final class NowPlaying extends FrameLayout {
         float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
-        if (slideSide) art.set(mapped);
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
-        // (foldable directive: the window's size or the posture changed since the last frame: glide from there)
+        // (foldable directive: the window's size changed since the last frame: glide from there)
         if (lastW > 0 && (W != lastW || H != lastH) && lastArt.width() > 1f) {
             float sx = (float) W / lastW, sy = (float) H / lastH;
             morphFrom.set(lastArt.left * sx, lastArt.top * sy, lastArt.right * sx, lastArt.bottom * sy);
@@ -4098,6 +4007,8 @@ final class NowPlaying extends FrameLayout {
      */
     private void drawStageTop(Canvas c, float k) {
         if (k <= 0.01f || reflA <= 0.01f || stageCard) return;
+        // (user 2026-12-01, "펼친화면 미러 개선": the wide stage has the same mirrors as the phone, one even blur curve)
+        if (IMMERSIVE) { drawImmersiveTop(c, k); return; }
         // build only while it is wanted; a fading-out one keeps what it has
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
@@ -4149,6 +4060,7 @@ final class NowPlaying extends FrameLayout {
      */
     private void drawStageBelow(Canvas c, float k) {
         if (k <= 0.01f || reflA <= 0.01f) return;
+        if (IMMERSIVE) { drawStageImmMirror(c, k); return; }
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
         float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
@@ -4163,6 +4075,33 @@ final class NowPlaying extends FrameLayout {
             if (sn > 0f) drawStageGap(c, m, a * sn);
         }
     }
+
+    /**
+     * The wide stage's mirror under the cover, as the phone's ({@link #drawImmersiveMirror}). Narrower than the half (the
+     * cover above the card, or a landscape half), its sides melt into the blurred background instead of ending in a hard
+     * edge (user 2026-12-01: a lighter column under the cover down the whole window).
+     */
+    private void drawStageImmMirror(Canvas c, float k) {
+        boolean narrow = art.left - colRect.left > 0.5f || colRect.right - art.right > 0.5f;
+        if (!narrow) { drawImmersiveMirror(c, k); return; }
+        float t = (float) Math.floor(art.bottom), b = rect.bottom;
+        if (b - t < 1f) return;
+        int sl = c.saveLayer(art.left - 1f, t, art.right + 1f, b, null);
+        drawImmersiveMirror(c, k);
+        float w = art.width(), fw = w * 0.14f;
+        if (stageSideFade == null || stageSideL != art.left || stageSideW != w) {
+            stageSideL = art.left; stageSideW = w;
+            stageSideFade = new LinearGradient(art.left, 0, art.right, 0,
+                    new int[]{0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
+                    new float[]{0f, fw / w, 1f - fw / w, 1f}, Shader.TileMode.CLAMP);
+        }
+        fadePaint.setShader(stageSideFade);
+        c.drawRect(art.left - 1f, t, art.right + 1f, b, fadePaint);
+        fadePaint.setShader(null);
+        c.restoreToCount(sl);
+    }
+    private LinearGradient stageSideFade;
+    private float stageSideL = -1, stageSideW = -1;
 
     private void drawStageMirror(Canvas c, Mirror m, float mirrorH, float a) {
         if (m == null || m.refl == null) return;
@@ -6719,7 +6658,11 @@ final class NowPlaying extends FrameLayout {
                 float textTop = getTop() + h - th;
                 // the cover where it is drawn now (paused it is smaller than its slot: user 2026-12-01, a band hanging
                 // under the cover and off to one side), in this view's parent's coordinates
-                float cl = art.left - content.getLeft(), cr = art.right - content.getLeft(), cb = art.bottom - content.getTop();
+                // (in the controls' own coordinates, as the container draws them: user 2026-12-01, the wide stage drew the
+                // band off to the left by the controls' centring offset)
+                float cs = base.width() > 0 ? rect.width() / base.width() : 1f;
+                float ox = rect.left + (base.centerX() - content.getWidth() / 2f - base.left) * cs;
+                float cl = (art.left - ox) / cs, cr = (art.right - ox) / cs, cb = (art.bottom - rect.top) / cs;
                 // (wide: only where the line actually lies over the cover, and only across the cover)
                 boolean overCover = !wide || (getLeft() < cr && getRight() > cl);
                 if (textTop < cb && overCover) {
