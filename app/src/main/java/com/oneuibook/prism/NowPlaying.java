@@ -3447,7 +3447,7 @@ final class NowPlaying extends FrameLayout {
         // (the v4 card's 0.92 is put on again by the next applyMode, from these sizes)
         if (v4Scale != 1f) { if (artistBaseSp > 0f) artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, artistBaseSp); v4Scale = 1f; }
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, b ? 24 : 22);
-        play.sizeDp = b ? (Ui.cover() ? 30 : 34) : 32;
+        play.sizeDp = b ? (Ui.cover() ? 34 : 40) : 38;   // (bigger: user 2026-12-01)
         play.invalidate();
         // the G wave, or the flat line (Settings > Seek bar), in every layout
         seek.thin = !seekWave();
@@ -6201,11 +6201,40 @@ final class NowPlaying extends FrameLayout {
         paint.setAlpha(255);
     }
 
+    /** The text each faded label is going to (the latest song's), read when its fade lands. */
+    private final java.util.Map<TextView, String> fadeTo = new java.util.HashMap<>();
+    private final java.util.Map<TextView, Long> fadeAt = new java.util.HashMap<>();
+
+    /** A fade is under way on {@code v} (one cancelled elsewhere is forgotten after a second). */
+    private boolean fadingLabel(TextView v) {
+        Long at = fadeAt.get(v);
+        if (at == null || SystemClock.uptimeMillis() - at > 1000L) { fadeTo.remove(v); fadeAt.remove(v); return false; }
+        return true;
+    }
+
     private void crossfade(TextView v, String s) {
-        if (s == null || s.contentEquals(v.getText())) return;
+        if (s == null) return;
+        // (user 2026-12-01, a recording of quick skips: the title of one song over the artist of another. A fade that
+        // landed late wrote the song it started for over a newer one set meanwhile; now every fade lands on the latest)
+        if (fadingLabel(v)) { fadeTo.put(v, s); return; }
+        if (s.contentEquals(v.getText())) return;
         // (not over the lyrics page's hidden controls: they would come back with the new song's title)
         if (getVisibility() != VISIBLE || openP < 0.5f || (fullBleed && chromeK < 1f)) { v.setText(s); v.setSelected(true); return; }
-        v.animate().alpha(0f).setDuration(120).withEndAction(() -> { v.setText(s); v.setSelected(true); v.animate().alpha(1f).setDuration(220).start(); }).start();
+        fadeTo.put(v, s);
+        fadeAt.put(v, SystemClock.uptimeMillis());
+        v.animate().alpha(0f).setDuration(120).withEndAction(() -> {
+            String to = fadeTo.remove(v);
+            fadeAt.remove(v);
+            if (to != null) v.setText(to);
+            v.setSelected(true);
+            v.animate().alpha(1f).setDuration(220).start();
+        }).start();
+    }
+
+    /** Sets a label at once, unless a fade is taking it somewhere: then that fade lands on this text. */
+    private void setLabel(TextView v, String s) {
+        if (fadingLabel(v)) { if (s != null) fadeTo.put(v, s); return; }
+        v.setText(s);
     }
 
     /** Foreground colour on the liquid-glass device chip, keeping contrast across light/dark and glassT. */
@@ -6225,8 +6254,9 @@ final class NowPlaying extends FrameLayout {
             // One UI 9.5: prominent play circle, softer prev/next circles, pill output chip, centred marquee title/artist
             // (user 2026-12-01, "플레이어 버튼 뒤 동그란 배경 삭제": the transport's icons stand on their own, no discs)
             for (Icons.IconView v : new Icons.IconView[]{prev, next, play}) v.setBackground(null);
-            prev.sizeDp = next.sizeDp = 26;
-            play.sizeDp = 32;
+            // (user 2026-12-01: bigger previous / play / next)
+            prev.sizeDp = next.sizeDp = 30;
+            play.sizeDp = 38;
             chip.setBackground(null);
             chip.setPadding(Ui.dp(13), Ui.dp(5), Ui.dp(14), Ui.dp(5));
             chip.getChildAt(0).setVisibility(VISIBLE);
@@ -6245,7 +6275,7 @@ final class NowPlaying extends FrameLayout {
                 tv.setSelected(true);
             }
             Player.Track t = Player.track;
-            if (t != null) { title.setText(t.name); artist.setText(t.artist); }
+            if (t != null) { setLabel(title, t.name); setLabel(artist, t.artist); }
             syncBleedLook();
             content.requestLayout();
         }
@@ -6317,7 +6347,7 @@ final class NowPlaying extends FrameLayout {
         if (!wide && (mode > 0.01f || sheetK > 0f)) applyMode();
         else if (wide) applyCardControls();
         if (Player.track != null) {
-            artist.setText(Player.track.artist);
+            setLabel(artist, Player.track.artist);
             artist.setTextColor(0xB3FFFFFF);
             infoTitle.setText(Player.track.name);
             infoArtist.setText(Player.track.artist);
@@ -9447,6 +9477,55 @@ final class NowPlaying extends FrameLayout {
     /** Settings: the lyric size changed. */
     void lyricsSizeChanged() { if (lyrics != null) lyrics.rescale(); }
 
+    /**
+     * The lyrics' own settings, opened from the button beside Sing (user 2026-12-01): size, the Korean translation and
+     * the sync offset tuned in place (the menu stays open), and the whole lyrics settings page.
+     */
+    private void lyricsQuickMenu(RectF anchor) {
+        Context c = getContext();
+        Player.Track t = Player.track;
+        List<GlassMenu.Entry> e = new ArrayList<>();
+        java.util.function.Supplier<String> size = () -> " (" + Math.round(lyricsScale(c) * 100) + "%)";
+        for (int d : new int[]{-1, 1}) {
+            String name = c.getString(R.string.lyrics_size) + (d < 0 ? " −" : " +");
+            GlassMenu.Entry s = new GlassMenu.Entry(name + size.get(), Icons.LYRICS, false, () -> {
+                float x = Math.round((lyricsScale(c) + d * 0.05f) * 20f) / 20f;
+                x = Math.max(LYRICS_SCALE_MIN, Math.min(LYRICS_SCALE_MAX, x));
+                MainActivity.prefs(c).edit().putFloat(PREF_LYRICS_SCALE, x).apply();
+                lyricsSizeChanged();
+            });
+            s.stays = true;
+            s.retitle = () -> name + size.get();
+            e.add(s);
+        }
+        if (Lyrics.isKoreanApp(c)) {
+            boolean on = MainActivity.prefs(c).getBoolean(Lyrics.PREF_KO_TRANS, true);
+            GlassMenu.Entry tr = new GlassMenu.Entry(c.getString(R.string.lyrics_ko_trans), Icons.GLOBE, on, () -> {
+                MainActivity.prefs(c).edit().putBoolean(Lyrics.PREF_KO_TRANS, !on).apply();
+                Lyrics.clearCache(c);
+                loadLyrics();
+                reloadNowLine();
+            });
+            tr.checkable = true;
+            e.add(tr);
+        }
+        if (t != null && t.id != null) {
+            java.util.function.Supplier<String> cur = () -> " (" + String.format(java.util.Locale.US, "%+.2fs", Lyrics.syncOffsetMs(c, t.id) / 1000f) + ")";
+            for (int d : new int[]{-1, 1}) {
+                String name = c.getString(R.string.lyrics_sync_offset) + (d < 0 ? " -0.25s" : " +0.25s");
+                GlassMenu.Entry s = new GlassMenu.Entry(name + cur.get(), Icons.CLOCK, false, () -> {
+                    Lyrics.setSyncOffsetMs(c, t.id, Lyrics.syncOffsetMs(c, t.id) + d * 250L);
+                    lyrics.invalidate();
+                });
+                s.stays = true;
+                s.retitle = () -> name + cur.get();
+                e.add(s);
+            }
+        }
+        e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> { close(); main.push(new Settings.LyricsPage(main)); }));
+        GlassMenu.sheet(main, anchor, c.getString(R.string.set_lyrics), e, null);
+    }
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -9907,6 +9986,10 @@ final class NowPlaying extends FrameLayout {
         // 표시되는 버튼"): the pronunciation lines show only while Sing is on; the button is on the lyrics page only (this
         // view), at its top right, and only for lyrics that have a pronunciation
         private final RectF singRect = new RectF();
+        /** The lyrics' settings button, left of Sing. */
+        final RectF setRect = new RectF();
+        /** Beside the cover: the way over to the queue, left of the settings button. */
+        final RectF queueRect = new RectF();
         private final Paint singBg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint singTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
@@ -9920,14 +10003,41 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void drawSing(Canvas c, float vt) {
-            if (!singOffered()) { singRect.setEmpty(); return; }
-            boolean on = singOn();
+            // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
+            // shown on the lyrics page whether Sing is offered or not)
+            float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
+            float r = getWidth() - Ui.dpf(12);
+            if (!singOffered()) {
+                singRect.setEmpty();
+            } else {
+                singTp.setTypeface(Ui.semibold);
+                singTp.setTextSize(Ui.sp(13));
+                float tw0 = singTp.measureText(getContext().getString(R.string.lyrics_sing));
+                singRect.set(r - tw0 - Ui.dpf(28), t, r, t + h);
+                r = singRect.left - Ui.dpf(8);
+            }
+            setRect.set(r - h, t, r, t + h);
+            singBg.setColor(0x33FFFFFF);
+            c.drawRoundRect(setRect, h * 0.32f, h * 0.32f, singBg);
             singTp.setTypeface(Ui.semibold);
             singTp.setTextSize(Ui.sp(13));
+            singTp.setColor(0xFFFFFFFF);
+            Paint.FontMetrics fm0 = singTp.getFontMetrics();
+            float aw = singTp.measureText("Aa");
+            c.drawText("Aa", setRect.centerX() - aw / 2f, setRect.centerY() - (fm0.ascent + fm0.descent) / 2f, singTp);
+            // (user 2026-12-01: beside the cover, the lyrics' way over to what plays next, as the queue has its way to
+            // the lyrics)
+            if (wide && !fullBleed) {
+                float qr = setRect.left - Ui.dpf(8);
+                queueRect.set(qr - h, t, qr, t + h);
+                singBg.setColor(0x33FFFFFF);
+                c.drawRoundRect(queueRect, h * 0.32f, h * 0.32f, singBg);
+                Icons.draw(c, Icons.LIST, queueRect.centerX(), queueRect.centerY(), Ui.dpf(18), 0xFFFFFFFF);
+            } else queueRect.setEmpty();
+            if (singRect.isEmpty()) return;
+            boolean on = singOn();
             String label = getContext().getString(R.string.lyrics_sing);
-            float tw = singTp.measureText(label), h = Ui.dpf(30), w = tw + Ui.dpf(28);
-            float r = getWidth() - Ui.dpf(12), t = Math.max(0f, vt) + Ui.dpf(8);
-            singRect.set(r - w, t, r, t + h);
+            float tw = singTp.measureText(label);
             singBg.setColor(on ? 0xEBFFFFFF : 0x33FFFFFF);
             c.drawRoundRect(singRect, h * 0.32f, h * 0.32f, singBg);
             singTp.setColor(on ? 0xFF1C1C1E : 0xFFFFFFFF);
@@ -9984,6 +10094,17 @@ final class NowPlaying extends FrameLayout {
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !singRect.isEmpty()
                             && singRect.contains(e.getX(), e.getY()) && singRect.contains(e.getX(), startY)) {
                         toggleSing();
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !queueRect.isEmpty()
+                            && queueRect.contains(e.getX(), e.getY()) && queueRect.contains(e.getX(), startY)) {
+                        if (panel == 1) setPanel(2);
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !setRect.isEmpty()
+                            && setRect.contains(e.getX(), e.getY()) && setRect.contains(e.getX(), startY)) {
+                        float[] o = Glass.abs(this);
+                        lyricsQuickMenu(new RectF(o[0] + setRect.left, o[1] + setRect.top, o[0] + setRect.right, o[1] + setRect.bottom));
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
