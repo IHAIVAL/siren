@@ -107,6 +107,7 @@ final class LocalMusic {
                 songs.addAll(l);
                 loaded = true;
                 loading = false;
+                restoreState();
                 List<Runnable> cbs = new ArrayList<>(afterLoad);
                 afterLoad.clear();
                 for (Runnable r : cbs) r.run();
@@ -440,6 +441,7 @@ final class LocalMusic {
         Player.notifyAll0();
         PlaybackService.update(app);
         FadeTicker.ensure();
+        saveState(true);
     }
 
     // ================================================================ crossfade, gapless, soft pause (F1)
@@ -738,6 +740,8 @@ final class LocalMusic {
     /** Copies MediaPlayer state into the shared Player fields and refreshes UI + notification. */
     /** Hand-off to Spotify: stop the device player completely and give up audio focus. */
     static void stopForOther() {
+        // Spotify plays now: the next start of the app shouldn't bring the on-device queue back over it (F1)
+        if (app != null && isLocal(Player.track)) MainActivity.prefs(app).edit().putBoolean(LQ_ACTIVE, false).apply();
         if (mp == null) return;
         release();
         PlaybackGuard.abandonFocus();
@@ -757,6 +761,84 @@ final class LocalMusic {
         Player.stamp = SystemClock.elapsedRealtime();
         Player.notifyAll0();
         PlaybackService.update(app);
+        long now = SystemClock.elapsedRealtime();
+        if (!Player.playing || now - lastSave > 3000) saveState(false);
+    }
+
+    // ================================================================ queue kept across restarts (F1)
+    static final String LQ_IDS = "lq_ids", LQ_ORIG = "lq_orig", LQ_INDEX = "lq_index", LQ_POS = "lq_pos", LQ_ACTIVE = "lq_active",
+            LQ_SRC = "lq_src", LQ_SRC_TITLE = "lq_src_title", LQ_SHUFFLE = "lq_shuffle";
+    /** At most this many songs of the queue are kept (around the playing one). */
+    static final int LQ_MAX = 2000;
+    private static long lastSave;
+
+    /** The ids (MediaStore numbers) of {@code l} from {@code from} on, at most {@link #LQ_MAX}, comma-separated. */
+    static String idList(List<Player.Track> l, int from) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, from), n = 0; i < l.size() && n < LQ_MAX; i++, n++) {
+            String id = l.get(i).id;
+            if (id == null || !id.startsWith("local:")) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(id, 6, id.length());
+        }
+        return sb.toString();
+    }
+
+    /** The songs of {@code ids} (from {@link #idList}) found in {@code byId}, in order; songs no longer there are left out. */
+    static List<Player.Track> fromIds(String ids, Map<String, Player.Track> byId) {
+        List<Player.Track> l = new ArrayList<>();
+        if (ids == null || ids.isEmpty()) return l;
+        for (String s : ids.split(",")) {
+            Player.Track t = byId.get("local:" + s.trim());
+            if (t != null) l.add(t);
+        }
+        return l;
+    }
+
+    /** Keeps the on-device queue and where it is, so the next start of the app picks up there (paused). */
+    static void saveState(boolean full) {
+        if (app == null || queue.isEmpty() || !isLocal(Player.track) || UnifiedPlaylist.isActive()) return;
+        lastSave = SystemClock.elapsedRealtime();
+        android.content.SharedPreferences.Editor e = MainActivity.prefs(app).edit();
+        e.putLong(LQ_POS, Player.position()).putBoolean(LQ_ACTIVE, true);
+        if (full) {
+            int from = Math.max(0, index - LQ_MAX / 4);
+            e.putString(LQ_IDS, idList(queue, from)).putInt(LQ_INDEX, index - from)
+                    .putString(LQ_ORIG, Player.shuffle ? idList(original, 0) : "")
+                    .putBoolean(LQ_SHUFFLE, Player.shuffle)
+                    .putString(LQ_SRC, Player.playingSourceUri).putString(LQ_SRC_TITLE, Player.playingSourceTitle);
+        }
+        e.apply();
+    }
+
+    /** After the library is read: nothing playing yet and the last thing played was on the device: bring it back, paused. */
+    private static void restoreState() {
+        if (app == null || Player.track != null || Player.playing || !queue.isEmpty()) return;
+        android.content.SharedPreferences p = MainActivity.prefs(app);
+        if (!p.getBoolean(LQ_ACTIVE, false)) return;
+        Map<String, Player.Track> byId = new java.util.HashMap<>();
+        for (Player.Track t : songs) byId.put(t.id, t);
+        List<Player.Track> q = fromIds(p.getString(LQ_IDS, ""), byId);
+        if (q.isEmpty()) return;
+        int i = Math.max(0, Math.min(p.getInt(LQ_INDEX, 0), q.size() - 1));
+        queue.addAll(q);
+        List<Player.Track> o = fromIds(p.getString(LQ_ORIG, ""), byId);
+        original.addAll(o.isEmpty() ? q : o);
+        index = i;
+        Player.Track t = q.get(i);
+        long pos = Math.max(0L, p.getLong(LQ_POS, 0L));
+        Player.track = t;
+        Player.playing = false;
+        Player.progress = t.duration > 0 && pos >= t.duration - 1000 ? 0 : pos;
+        Player.stamp = SystemClock.elapsedRealtime();
+        Player.shuffle = p.getBoolean(LQ_SHUFFLE, false);
+        Player.repeat = Spotify.prefs != null ? Spotify.prefs.getString("repeat", "off") : "off";
+        Player.deviceName = app.getString(R.string.this_device);
+        Player.playingSourceUri = p.getString(LQ_SRC, null);
+        Player.playingSourceTitle = p.getString(LQ_SRC_TITLE, null);
+        Player.playingSourceCount = q.size();
+        for (Runnable r : new ArrayList<>(Player.trackListeners)) r.run();
+        Player.notifyAll0();
     }
 
     static void toggle() {

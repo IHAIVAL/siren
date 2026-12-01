@@ -107,4 +107,19 @@ class F1FeaturesTest {
         assertEquals(1f, LocalMusic.fadeCurve(2f), 0f)
         assertTrue(LocalMusic.fadeCurve(0.25f) < 0.25f)
     }
+
+    // ---------------------------------------------------------------- the on-device queue across restarts
+    private fun song(n: Int) = Player.Track().apply { id = "local:$n"; uri = "content://media/external/audio/media/$n"; name = "S$n" }
+
+    @Test fun queueIdsRoundTrip() {
+        val q = listOf(song(5), song(12), song(7))
+        val ids = LocalMusic.idList(q, 0)
+        assertEquals("5,12,7", ids)
+        assertEquals("12,7", LocalMusic.idList(q, 1))
+        // a song deleted since: left out, the rest in order
+        val byId = mapOf("local:5" to q[0], "local:7" to q[2])
+        val back = LocalMusic.fromIds(ids, byId)
+        assertEquals(listOf("local:5", "local:7"), back.map { it.id })
+        assertTrue(LocalMusic.fromIds("", byId).isEmpty())
+    }
 }
