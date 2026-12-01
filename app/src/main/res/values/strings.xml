@@ -549,4 +549,5 @@
     <string name="lyrics_info_none">none</string>
     <string name="lyrics_info_not_checked">not asked yet in this run</string>
     <string name="lyrics_info_copy">Copy these details</string>
+    <string name="lyrics_sing">Sing</string>
 </resources>

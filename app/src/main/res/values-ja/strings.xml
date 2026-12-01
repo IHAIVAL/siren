@@ -549,4 +549,5 @@
     <string name="lyrics_info_none">なし</string>
     <string name="lyrics_info_not_checked">この起動ではまだ確認していません</string>
     <string name="lyrics_info_copy">この内容をコピー</string>
+    <string name="lyrics_sing">Sing</string>
 </resources>

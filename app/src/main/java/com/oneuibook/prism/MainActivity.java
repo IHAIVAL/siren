@@ -154,6 +154,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Ui.statusInset = st;
             Ui.navInset = nav;
             Ui.imeInset = ime;
+            int gest = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom;
+            if (gest != Ui.gestureInset) { Ui.gestureInset = gest; changed = true; }
             dock.setImeOffset(ime);
             fitHeader();
             if (changed) {

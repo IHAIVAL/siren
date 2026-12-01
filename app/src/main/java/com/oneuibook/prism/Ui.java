@@ -27,6 +27,8 @@ final class Ui {
     static boolean glass = true;
     static int screenW, screenH;
     static int statusInset, navInset, imeInset;
+    /** The bottom system-gesture area (the gesture handle), which some devices report though the nav bar inset is 0. */
+    static int gestureInset;
 
     static final int ACCENT_DEFAULT = 0xFFE92D44;
     static int ACCENT = ACCENT_DEFAULT;
