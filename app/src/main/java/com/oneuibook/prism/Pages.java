@@ -3564,7 +3564,18 @@ final class Pages {
                 @Override public void err(int c, String e) {
                     if (my != req) return;
                     results.removeAllViews();
-                    results.addView(Widgets.caption(m, m.getString(Spotify.loggedIn() ? R.string.load_failed : R.string.login_needed)));
+                    if (!Spotify.loggedIn()) { results.addView(Widgets.caption(m, m.getString(R.string.login_needed))); return; }
+                    // (user 2026-12-01: "hero" gave "check the connection" while music played fine. Spotify's "wait" (429)
+                    // is said as such and the search runs again by itself when the wait is over; any other refusal shows
+                    // its code, so the next screenshot says what it was)
+                    long wait = Spotify.cooldownUntil - System.currentTimeMillis();
+                    if (c == 429 && wait > 0) {
+                        results.addView(Widgets.caption(m, m.getString(R.string.search_rate_limited, (int) Math.ceil(wait / 1000.0))));
+                        results.postDelayed(() -> { if (my == req && q.equals(pending) && isAttachedToWindow()) doSearch(); }, wait + 500);
+                        return;
+                    }
+                    String why = c > 0 ? " (" + c + (e == null || e.isEmpty() || e.equals("null") ? "" : " " + e) + ")" : "";
+                    results.addView(Widgets.caption(m, m.getString(R.string.load_failed) + why));
                 }
             });
         }

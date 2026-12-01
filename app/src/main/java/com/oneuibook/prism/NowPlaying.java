@@ -1558,7 +1558,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 3;
+    static final int MIRROR_LOOK = 4;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1615,7 +1615,10 @@ final class NowPlaying extends FrameLayout {
         small.setPixels(px, 0, outW, 0, 0, outW, outH);
         // the sharp start: the first SHARP_SHARE of it, a pixel per dp, fading out as the blur comes in
         float sharpH = mh * SHARP_SHARE;
-        int sw = Math.max(8, Math.round(aw / Ui.density)), sh = Math.max(2, Math.round(sw * sharpH / aw));
+        // (user 2026-12-01, "전체화면 이음매들 눈에 안띄게": at a pixel per dp the sharp start was softer than the cover
+        // it hangs off, so its first rows stood apart from the cover's last; at the screen's own resolution (up to
+        // 1440px across) they continue it)
+        int sw = Math.max(8, Math.min(1440, Math.round(aw))), sh = Math.max(2, Math.round(sw * sharpH / aw));
         Bitmap sharp = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888);
         Canvas sc = new Canvas(sharp);
         immM.reset();

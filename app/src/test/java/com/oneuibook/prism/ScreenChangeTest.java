@@ -961,15 +961,24 @@ public class ScreenChangeTest {
             View line = (View) field(a.np, "nowLine");
             Object lv = field(a.np, "lyrics");
             assertTrue("the preview line shows", line.isShown() && line.getAlpha() > 0.9f);
+            float side0 = (float) field(a.np, "sideK");
             line.performClick();
-            idle(240);
-            float k = (float) field(a.np, "shareK");
-            assertTrue("halfway: the shared line on its way (" + k + "; wide " + a.np.wide + ", lineEntry " + field(a.np, "lineEntry")
-                    + ", sideK " + field(a.np, "sideK") + ", panel " + panel(a) + ", lyrics " + ((View) lv).getWidth() + "px wide, "
-                    + (own(lv, "res") != null ? "loaded" : "not loaded") + ", " + ((java.util.List<?>) own(lv, "layouts")).size()
-                    + " lines laid out, slot " + own(lv, "slotY") + ")", k > 0.05f && k < 0.95f);
-            assertEquals("halfway: the preview line itself hidden", 0f, line.getAlpha(), 0.01f);
-            assertEquals("halfway: the lyrics unfold with it", k, (float) own(lv, "unfold"), 0.05f);
+            // (the first frame of the way where the shared line is between its ends: not a fixed time, the slide's
+            // speed is the layout's)
+            float k = -1f, lineA = -1f, unfold = -1f;
+            StringBuilder seen = new StringBuilder();
+            for (int f = 0; f < 50 && k < 0f; f++) {
+                idle(16);
+                float sk = (float) field(a.np, "shareK");
+                if (f % 5 == 0) seen.append(Math.round(sk * 100) / 100f).append('/').append(Math.round((float) field(a.np, "sideK") * 100) / 100f).append(' ');
+                if (sk > 0.05f && sk < 0.95f) { k = sk; lineA = line.getAlpha(); unfold = (float) own(lv, "unfold"); }
+            }
+            assertTrue("on the way: the shared line between its ends (shareK/sideK every 80ms: " + seen + "; sideK before " + side0
+                    + ", wide " + a.np.wide + ", lineEntry " + field(a.np, "lineEntry") + ", panel " + panel(a) + ", lyrics "
+                    + ((View) lv).getWidth() + "px wide, " + (own(lv, "res") != null ? "loaded" : "not loaded") + ", "
+                    + ((java.util.List<?>) own(lv, "layouts")).size() + " lines laid out)", k > 0f);
+            assertEquals("on the way: the preview line itself hidden", 0f, lineA, 0.01f);
+            assertEquals("on the way: the lyrics unfold with it", k, unfold, 0.05f);
             drawFrame(a);
             line.performClick();   // (a second tap during the change)
             idle(1200);
@@ -3775,11 +3784,15 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
                 if (!onCard) {
                 // (the old stage: the cover edge to edge, melting into the background at the half's right edge)
-                int edge = f1.getPixel(W / 2 - 2, cy), beyond = f1.getPixel(W / 2 + Ui.dp(12), cy);
+                // (on its side, landStage: the whole cover up to its edge, then its last stretch mirrored and melting out past
+                // it, user 2026-12-01 "앨범이 실제로 5를 잡고 블러가 그 밖으로": the melt ends 10% of the cover's width past it)
+                boolean land = (boolean) field(a.np, "landStage");
+                float meltEnd = land ? art.right + art.width() * 0.10f : W / 2f;
+                int edge = f1.getPixel((int) meltEnd - 2, cy), beyond = f1.getPixel((int) meltEnd + Ui.dp(12), cy);
                 assertTrue(n + ": the cover melts into the background at its right edge (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
                         near(edge, beyond, 40) && !near(edge, yellow, 60));
                 // no seam where the cover ends, also when the half is not a whole pixel (707dp: 927.5px)
-                int last = (int) Math.floor(art.right - 0.001f);
+                int last = (int) Math.floor((land ? meltEnd : art.right) - 0.001f);
                 for (float fy : new float[]{0.3f, 0.5f, 0.8f}) {
                     int y = (int) (H * fy);
                     int at = f1.getPixel(last, y), past = f1.getPixel(last + 2, y);
@@ -4784,9 +4797,12 @@ public class ScreenChangeTest {
             android.graphics.Canvas cc = new android.graphics.Canvas(cover);
             // (the red top 24px of 640 (15dp here): the band (the fixed share rule) mirrors on past it into
             // the stripes, so it is less red towards the wash; with 128px the whole band mirrored only red)
-            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 576, paint(0xFFF4F4F4));
-            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 576, paint(0xFF181818));
-            cc.drawRect(0, 576, 640, 640, paint(BLUE));
+            // (the blue bottom 4px (about 2dp here): since the mirror shows the cover's rows stretched MIRROR_STRETCH
+            // times and blurs fast from its short sharp start (user 2026-12-01, "이건 미러하니까 보기 좀 그런데"), the
+            // stripes have to start right at the edge to be seen sharp in it; with 64px the sharp part was all blue)
+            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 636, paint(0xFFF4F4F4));
+            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 636, paint(0xFF181818));
+            cc.drawRect(0, 636, 640, 640, paint(BLUE));
             seedBitmap(LocalMusic.songs.get(0), cover);
             playFirstSong(a);
             a.np.open(); idle(1000);
@@ -4811,8 +4827,8 @@ public class ScreenChangeTest {
             View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play");
             int gx0 = prev.getRight() + Ui.dp(2), gx1 = play.getLeft() - Ui.dp(2);
             // (U1 4.2: sharp at the cover's edge, fully blurred well before the controls: just past the mirrored blue
-            // band, 44dp down, where the stripes show)
-            int yUnder = (int) art.bottom + Ui.dp(44), yCtrl = (play.getTop() + play.getBottom()) / 2;
+            // band, in the mirror's sharp start (8dp down; 44dp before the fast blur, user 2026-12-01), where the stripes show)
+            int yUnder = (int) art.bottom + Ui.dp(8), yCtrl = (play.getTop() + play.getBottom()) / 2;
             int cUnder = rowSpread(f, yUnder, gx0, gx1), cCtrl = rowSpread(f, yCtrl, gx0, gx1);
             assertTrue("the mirror is sharper right under the cover than by the controls (" + cUnder + " vs " + cCtrl + ")", cUnder >= 20 && cCtrl * 2 < cUnder);
             f.recycle();
@@ -4913,7 +4929,11 @@ public class ScreenChangeTest {
                     android.graphics.RectF cb = boxOf(card);
                     boolean covered = card.isShown() && cb.top < r1 && cb.bottom + Ui.dp(20) > r0;
                     if (covered) r0 = (int) Math.ceil(cb.bottom) + Ui.dp(20);
-                    if (!covered || r1 - r0 >= Ui.dp(12)) {
+                    // (and clear of the card's shadow above it too: the rows just over a card under the window's middle
+                    // carry the shadow's edge, not the mirror)
+                    boolean shadowAbove = !covered && card.isShown() && cb.top >= r1 && cb.top - Ui.dp(20) < r1;
+                    if (shadowAbove) r1 = (int) Math.floor(cb.top) - Ui.dp(20);
+                    if ((!covered && !shadowAbove) || r1 - r0 >= Ui.dp(12)) {
                         assertTrue(n + ": a reflection to look at (" + r0 + ".." + r1 + ")", r1 - r0 >= Ui.dp(12));
                         int[] r = roughness(f, Ui.dp(8), r0, (int) (half * 0.7f), r1);
                         if (r[0] > 6 || r[1] > 4) shot(a, "u1_debug_stage_mirror_" + n);
@@ -7569,7 +7589,9 @@ public class ScreenChangeTest {
                 a.onMini(); idle(1000);
                 bars(a);
                 relayout(a);
-                assertTrue(n + ": the side panel with the new layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
+                assertTrue(n + ": the side panel with the new layout (open " + a.np.isOpen() + ", side " + a.np.isSide() + ", full-bleed "
+                        + field(a.np, "fullBleed") + ", wide " + a.np.wide + ", tablet UI " + a.tabletUi() + ")",
+                        a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 int X0 = playerLeft(a), W = ((View) field(a.np, "content")).getWidth(), s = Ui.statusInset;
                 assertTrue(n + ": the panel at the right " + X0 + " + " + W, X0 > 0 && X0 + W == a.np.getWidth());
                 assertBleedLayout(n, a);
