@@ -1596,6 +1596,10 @@ public class ScreenChangeTest {
             assertEquals("folded: page has the whole width", a.root.getWidth(), rightEdgeInWindow(a.currentPage()));
             assertTrue("folded: no header / tabs over it", a.dock.getVisibility() != View.VISIBLE);
             resize(c, UNFOLDED_SIZE);
+            // (user 2026-12-01: unfolded from the cover screen's player, the player stays whole on the big screen; the
+            // split is a tap away)
+            assertTrue("unfolded again: the whole window", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+            a.np.collapse(); idle(1000);
             assertTrue("unfolded again: the side panel again", a.np.isOpen() && a.np.isSide());
             assertTrue("unfolded again: page beside it", rightEdgeInWindow(a.currentPage()) <= playerLeft(a));
             assertTrue("unfolded again: tabs shown beside it", a.dock.getVisibility() == View.VISIBLE);
@@ -6279,6 +6283,9 @@ public class ScreenChangeTest {
                     assertEquals("folded: the queue", 2, panel(a));
                     assertPanelShown("folded", a);
                     resize(c, UNFOLDED_SIZE);
+                    // (user 2026-12-01: unfolded from the cover screen's player, the player stays whole; back to the split)
+                    assertTrue("unfolded: the whole window", a.np.isOpen() && !a.np.isSide());
+                    a.np.collapse(); settle();
                     assertTrue("unfolded: the side panel again", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                     assertEquals("unfolded: the queue", 2, panel(a));
                     assertPanelShown("unfolded side", a);
