@@ -177,6 +177,8 @@ abstract class Page extends FrameLayout {
             int top = Ui.dp(14 + 23) - bigTitle.getLineHeight() / 2 - Ui.dp(largeTop() ? 64 : 60);
             lp.setMargins(Ui.dp(24), top, Ui.dp(24), Ui.dp(10));
             content.addView(bigTitle, lp);
+            // (the title reaches up into the content's top padding: drawn there, not cut away by it)
+            content.setClipToPadding(false);
             return;
         }
         if (gRoot) {
