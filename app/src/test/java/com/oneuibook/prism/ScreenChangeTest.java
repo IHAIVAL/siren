@@ -264,9 +264,10 @@ public class ScreenChangeTest {
             shot(a, "m3_fold_0_player_lyrics");
 
             // size, name, tablet UI, at least 600dp wide ("this device"), two-pane player (user 2026-12-01: the unfolded
-            // Fold keeps the phone's pages and bar; its player is still two-pane)
+            // Fold keeps the phone's pages and bar; its player is still two-pane; the folded Fold on its side has the
+            // split player too since the landscape split, ScreenClass.phoneOnItsSide)
             String[][] steps = {{UNFOLDED_SIZE, "1_unfolded", "", "wide", "two"}, {FOLDED_SIZE, "2_folded", "", "", ""},
-                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide", ""}, {"+w369dp-h905dp-port", "4_folded_upright", "", "", ""}};
+                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide", "two"}, {"+w369dp-h905dp-port", "4_folded_upright", "", "", ""}};
             for (String[] s : steps) {
                 resize(c, s[0]);
                 String w = s[1];
@@ -783,7 +784,12 @@ public class ScreenChangeTest {
                 assertEquals(n + ": right under the card", cr.bottom + Ui.dpf(NowPlaying.STRIP_DOCK_GAP_DP), sr.top, Ui.dpf(3));
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
-                assertEquals(n + ": the card as wide as the cover", cov.width(), cr.width(), Ui.dpf(2));
+                // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
+                // from both of its sides, centred under it)
+                float m = cov.left <= 0.5f ? Ui.dpf(NowPlaying.CARD_SIDE_DP) : 0f;
+                assertEquals(n + ": the card as wide as the cover, less its margins", cov.width() - 2 * m, cr.width(), Ui.dpf(2));
+                assertEquals(n + ": centred under the cover", cov.centerX(), cr.centerX(), Ui.dpf(2));
+                assertTrue(n + ": a margin from the window's edge " + cr, cr.left >= Ui.dpf(NowPlaying.CARD_SIDE_DP) - 1f);
                 // a tap on the strip: never the song info
                 tap(a.np, sr.centerX(), sr.centerY());
                 idle(1000);
@@ -927,6 +933,50 @@ public class ScreenChangeTest {
             assertEquals("a pill background follows the rule", r, g.getCornerRadius(), 1f);
             assertEquals("a card keeps its radius", Ui.dpf(14), Ui.round(0xFF000000, 14).getCornerRadius(), 0.01f);
         } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-01, the lyrics expand spec (and "cider 재 참조"): from the preview line the lyrics unfold as one piece.
+     * On the wide window, halfway: the preview line itself is hidden and its words are the shared line on its way
+     * (shareK between 0 and 1, the lyrics unfolding with it); at the end the lyrics rest (no shared line, unfold 1); back
+     * to the cover the same way, the preview line shown again at the end. A tap during the change breaks nothing.
+     */
+    @Test public void lyricsUnfoldOutOfThePreviewLine() throws Exception {
+        ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                    "Fourth line of the song", "Fifth line of the song"));
+            playTrack(t1, 6000);
+            a.np.open(); idle(1200);
+            if (panel(a) != 0) centred(a);
+            View line = (View) field(a.np, "nowLine");
+            Object lv = field(a.np, "lyrics");
+            assertTrue("the preview line shows", line.isShown() && line.getAlpha() > 0.9f);
+            line.performClick();
+            idle(240);
+            float k = (float) field(a.np, "shareK");
+            assertTrue("halfway: the shared line on its way (" + k + ")", k > 0.05f && k < 0.95f);
+            assertEquals("halfway: the preview line itself hidden", 0f, line.getAlpha(), 0.01f);
+            assertEquals("halfway: the lyrics unfold with it", k, (float) own(lv, "unfold"), 0.05f);
+            drawFrame(a);
+            line.performClick();   // (a second tap during the change)
+            idle(1200);
+            assertEquals("lyrics open", 1, panel(a));
+            assertTrue("at rest: no shared line", (float) field(a.np, "shareK") < 0f);
+            assertEquals("at rest: the lyrics whole", 1f, (float) own(lv, "unfold"), 0.001f);
+            shot(a, "u1_unfold_wide_lyrics");
+            centred(a); idle(1200);
+            assertEquals("back on the cover", 0, panel(a));
+            assertTrue("no shared line left", (float) field(a.np, "shareK") < 0f);
+            assertTrue("the preview line shows again", line.getAlpha() > 0.9f);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
             c.pause().stop().destroy();
         }
     }
