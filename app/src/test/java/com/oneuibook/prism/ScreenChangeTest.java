@@ -1006,8 +1006,14 @@ public class ScreenChangeTest {
             assertTrue("the output inside the strip " + boxOf(out) + " / " + sr, sr.contains(boxOf(out).centerX(), boxOf(out).centerY()));
             View card = (View) field(a.np, "infoCard");
             android.graphics.RectF cr = boxOf(card);
-            assertTrue("strip under the card", sr.top >= cr.bottom);
-            assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
+            if ((boolean) field(a.np, "landStage")) {
+                // (on its side the card is over the cover's foot in the left half; the strip stays under the right half)
+                assertTrue("card in the left half " + cr, cr.right <= half + 1);
+                assertTrue("strip in the right half " + sr, sr.left >= half - 1);
+            } else {
+                assertTrue("strip under the card", sr.top >= cr.bottom);
+                assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
+            }
             for (String f : new String[]{"star", "more"}) {
                 android.graphics.RectF fr = boxOf((View) field(a.np, f));
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));

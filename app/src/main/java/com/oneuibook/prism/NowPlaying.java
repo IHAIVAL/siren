@@ -4520,6 +4520,9 @@ final class NowPlaying extends FrameLayout {
             // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts); not
             // with the cover above the card, which keeps inside the half's margins
             float edgeR = Math.max(art.right, colRect.right);
+            // (on its side with the cover narrower than the half: the cover itself melts into the blurred cover beside it,
+            // no edge where it ends)
+            if (landStage && art.right < colRect.right - 0.5f) edgeR = art.right;
             // (user 2026-12-01, "앨범쪽이 약해서 5:5로 안보임": a shorter melt, so the cover's column holds to near the middle)
             float fw = Math.max(art.width(), colRect.width()) * 0.12f * bleed;
             // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
