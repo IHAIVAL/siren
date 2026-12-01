@@ -763,9 +763,11 @@ public class ScreenChangeTest {
                 Field pf = lv.getClass().getDeclaredField("pad");
                 pf.setAccessible(true);
                 View lyr = (View) lv;
-                android.graphics.RectF lr = boxOf(lyr);
-                assertTrue(n + ": the lyrics start clear of the seam (" + (lr.left + pf.getInt(lv)) + " / " + half + ")",
-                        lr.left + pf.getInt(lv) >= half + Ui.dpf(26));
+                int[] ll = new int[2], nl = new int[2];
+                lyr.getLocationInWindow(ll); a.np.getLocationInWindow(nl);
+                float textL = ll[0] - nl[0] + pf.getInt(lv);
+                float ox = a.np.getWidth() - ((View) field(a.np, "content")).getWidth();
+                assertTrue(n + ": the lyrics start clear of the seam (" + textL + " / " + (ox + half) + ")", textL >= ox + half + Ui.dpf(26));
                 // the card: no empty foot under the transport
                 View card = (View) field(a.np, "infoCard"), play = (View) field(a.np, "play");
                 android.graphics.RectF cr = boxOf(card), pr = boxOf(play);
@@ -773,9 +775,16 @@ public class ScreenChangeTest {
                 if ((float) field(a.np, "foldAmt") < 0.01f)
                     assertTrue(n + ": the card ends under its transport (" + (cr.bottom - pr.bottom) + "px)", cr.bottom - pr.bottom <= Ui.dpf(32));
                 shot(a, "u1_fold_" + n + "_lyrics");
-                // a tap on the strip: never the song info
+                // (user 2026-12-01: the strip docked right under the card, as wide as it)
                 View strip = (View) field(a.np, "wideStrip");
                 android.graphics.RectF sr = boxOf(strip);
+                assertEquals(n + ": the strip as wide as the card", cr.width(), sr.width(), Ui.dpf(2));
+                assertEquals(n + ": on the card's left edge", cr.left, sr.left, Ui.dpf(2));
+                assertEquals(n + ": right under the card", cr.bottom + Ui.dpf(NowPlaying.STRIP_DOCK_GAP_DP), sr.top, Ui.dpf(3));
+                // (the fixed rule: the card as wide as the cover)
+                android.graphics.RectF cov = artBig(a);
+                assertEquals(n + ": the card as wide as the cover", cov.width(), cr.width(), Ui.dpf(2));
+                // a tap on the strip: never the song info
                 tap(a.np, sr.centerX(), sr.centerY());
                 idle(1000);
                 assertTrue(n + ": a tap on the strip: not the song info", panel(a) != NowPlaying.PANEL_INFO && !a.np.wideInfoUp());
@@ -4636,8 +4645,8 @@ public class ScreenChangeTest {
                 float half = W / 2f;
                 android.graphics.RectF art3 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art3"));
                 float wantW = Math.min(half, H - s);
-                // (user 2026-12-01: on wide screens only the status bar is mirrored above the cover)
-                float band = 0f;
+                // (the fixed rule, user 2026-12-01: a share of the free height above the cover, mirrored)
+                float band = (float) field(a.np, "stageBandH");
                 assertEquals(n + ": the whole cover, square like the picture " + art3, 1f, art3.width() / art3.height(), 0.01f);
                 assertEquals(n + ": as wide as the half, or as tall as the window under the status bar " + art3, wantW, art3.width(), 1f);
                 assertEquals(n + ": at the left edge " + art3, 0f, art3.left, 0.5f);
