@@ -264,9 +264,10 @@ public class ScreenChangeTest {
             shot(a, "m3_fold_0_player_lyrics");
 
             // size, name, tablet UI, at least 600dp wide ("this device"), two-pane player (user 2026-12-01: the unfolded
-            // Fold keeps the phone's pages and bar; its player is still two-pane)
+            // Fold keeps the phone's pages and bar; its player is still two-pane; the folded Fold on its side has the
+            // split player too since the landscape split, ScreenClass.phoneOnItsSide)
             String[][] steps = {{UNFOLDED_SIZE, "1_unfolded", "", "wide", "two"}, {FOLDED_SIZE, "2_folded", "", "", ""},
-                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide", ""}, {"+w369dp-h905dp-port", "4_folded_upright", "", "", ""}};
+                    {"+w905dp-h369dp-land", "3_folded_rotated", "", "wide", "two"}, {"+w369dp-h905dp-port", "4_folded_upright", "", "", ""}};
             for (String[] s : steps) {
                 resize(c, s[0]);
                 String w = s[1];

@@ -1584,7 +1584,8 @@ final class NowPlaying extends FrameLayout {
         float s = Math.max(aw / bw, ah / bh);
         float cw = aw / s, ch = ah / s, cl = (bw - cw) / 2f, ct = (bh - ch) / 2f, cb = (bh + ch) / 2f;
         // as many of the cover's rows as the mirror is long (1:1), all of them at most (then drawn a little stretched)
-        float rows = Math.min(ch, mh / s);
+        // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
+        float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
         int outW = 160, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
@@ -1660,14 +1661,17 @@ final class NowPlaying extends FrameLayout {
         return new Bitmap[]{small, sharp};
     }
 
-    /** How far the blur (and the darkening) has come at {@code t} of the mirror's length: a slow, even ease in. */
+    /** How far the blur (and the darkening) has come at {@code t} of the mirror's length: fast at first, then levelling off. */
     static float blurCurve(float t) {
         t = Math.max(0f, Math.min(1f, t));
-        return (float) Math.pow(t, 1.5);
+        // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast past the first dp at the edge, so the
+        // mirror reads as colour and light, not as the cover's picture upside down)
+        float u = 1f - t;
+        return 1f - u * u * u;
     }
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
-    static final float SHARP_SHARE = 0.3f;
+    static final float SHARP_SHARE = 0.12f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
@@ -1862,8 +1866,8 @@ final class NowPlaying extends FrameLayout {
         if (v4Top != null && v4Key.equals(art) && v4RectKey.equals(rect)) return;
         v4Key.set(art); v4RectKey.set(rect);
         float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = v4SideW();
-        v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, rect.top), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
-        v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, rect.bottom), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, T - (T - rect.top) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, B + (rect.bottom - B) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Left = new LinearGradient(L, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Right = new LinearGradient(R, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         // (the mirrors above and below melt into the sides the same way, so their corners have no edge either)
@@ -1881,11 +1885,9 @@ final class NowPlaying extends FrameLayout {
         float th = Math.min(T - rect.top, h);
         if (th >= 1f) {
             int sc = c.saveLayerAlpha(L - sw, T - th, R + sw, T, al);
-            v4Src.set(0, 0, bw, Math.max(1, Math.round(bh * th / h)));
-            v4Dst.set(L, T, R, T + th);
             int sv = c.save();
             c.scale(1f, -1f, 0f, T);
-            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+            drawV4Flip(c, bm, true, L, T, R, th, h);
             c.restoreToCount(sv);
             v4Mask.setShader(v4Top); c.drawRect(L - sw, T - th, R + sw, T, v4Mask);
             v4Mask.setShader(v4SideL); c.drawRect(L - sw, T - th, L + sw, T, v4Mask);
@@ -1896,11 +1898,9 @@ final class NowPlaying extends FrameLayout {
         float bh2 = Math.min(rect.bottom - B, h);
         if (bh2 >= 1f) {
             int sc = c.saveLayerAlpha(L - sw, B, R + sw, B + bh2, al);
-            v4Src.set(0, Math.min(bh - 1, Math.round(bh * (1f - bh2 / h))), bw, bh);
-            v4Dst.set(L, B - bh2, R, B);
             int sv = c.save();
             c.scale(1f, -1f, 0f, B);
-            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+            drawV4Flip(c, bm, false, L, B, R, bh2, h);
             c.restoreToCount(sv);
             v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
             v4Mask.setShader(v4SideL); c.drawRect(L - sw, B, L + sw, B + bh2, v4Mask);
@@ -1918,6 +1918,46 @@ final class NowPlaying extends FrameLayout {
         }
         v4Mask.setShader(null);
     }
+
+    /**
+     * User 2026-12-01 ("이건 미러하니까 보기 좀 그런데", a person's neck and chest upside down under the cover): a mirror
+     * above / below the cover reads as colour and light, not as a picture. Only {@link #MIRROR_EDGE_DP} at the cover's
+     * edge keep the sharp cover (fading out quickly); the rest is the soft cover, its rows stretched
+     * {@link #MIRROR_STRETCH} times. Drawn in the flipped canvas: the edge is at {@code edge}, the mirror runs back
+     * from it ({@code len} long) over the cover's own place.
+     */
+    private void drawV4Flip(Canvas c, Bitmap bm, boolean top, float L, float edge, float R, float len, float h) {
+        Bitmap soft = v4Soft(bm);
+        float rowsK = Math.min(1f, len / h / MIRROR_STRETCH);
+        int sbh = soft.getHeight(), sbw = soft.getWidth();
+        int sr = Math.max(1, Math.round(sbh * rowsK));
+        if (top) v4Src.set(0, 0, sbw, sr); else v4Src.set(0, sbh - sr, sbw, sbh);
+        if (top) v4Dst.set(L, edge, R, edge + len); else v4Dst.set(L, edge - len, R, edge);
+        c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
+        float e = Math.min(len, Ui.dpf(MIRROR_EDGE_DP));
+        if (e < 1f) return;
+        int bw = bm.getWidth(), bh = bm.getHeight();
+        int rows = Math.max(1, Math.round(bh * e / h));
+        if (top) v4Src.set(0, 0, bw, rows); else v4Src.set(0, bh - rows, bw, bh);
+        float a0 = top ? edge : edge - e, a1 = top ? edge + e : edge;
+        int sc = c.saveLayer(L, a0, R, a1, null);
+        v4Dst.set(L, a0, R, a1);
+        c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+        // (in the flipped canvas the edge is at {@code edge}: fully there at it, gone e away)
+        v4Edge.setShader(new LinearGradient(0, edge, 0, top ? edge + e : edge - e, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP));
+        c.drawRect(L, a0, R, a1, v4Edge);
+        v4Edge.setShader(null);
+        c.restoreToCount(sc);
+    }
+    private final Paint v4Edge = new Paint();
+    { v4Edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
+
+    /** The sharp start of a mirror under / over the cover (user 2026-12-01: colour and light, not a picture). */
+    static final float MIRROR_EDGE_DP = 18f;
+    /** The mirrors above / below fade out over this share of their room (user 2026-12-01: a faster fade). */
+    static final float MIRROR_FADE_K = 0.7f;
+    /** A mirror shows this many times fewer of the cover's rows than it is long (stretched: no recognisable shapes). */
+    static final float MIRROR_STRETCH = 2.2f;
 
     /** One side of the v4 mirror: the soft cover's border flipped outward, beside the cover and its top / bottom mirrors. */
     private void drawV4Side(Canvas c, Bitmap soft, boolean left, float sw, float top, float bot, float th, float bh2, int al) {
@@ -6456,6 +6496,8 @@ final class NowPlaying extends FrameLayout {
     /** Ends of the way, fixed when one of them is not laid out any more (the phone's page change): x, y, scale. */
     private final float[] shareA = new float[3], shareB = new float[3];
     private boolean shareAFixed, shareBFixed;
+    /** The lyrics the shared line belongs to: another song's lyrics end the shared line at once (spec 8, track guard). */
+    private Object shareRes;
     private final int[] shareLoc = new int[2], shareLoc2 = new int[2];
 
     /** Where the preview line's text starts (x, y in this view) and its size against the lyrics'; false: nothing shown. */
@@ -6490,6 +6532,7 @@ final class NowPlaying extends FrameLayout {
         shareBFixed = fixB && lyricsSlotAt(shareB);
         if ((fixA && !shareAFixed) || (fixB && !shareBFixed)) { shareK = -1f; return false; }
         shareK = 0f;
+        shareRes = lyrics.res;
         return true;
     }
 
@@ -6503,6 +6546,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawSharedLine(Canvas c) {
         if (shareK < 0f) return;
+        if (lyrics.res != shareRes) { post(this::endShare); return; }
         if (!shareAFixed && !previewTextAt(shareA)) return;
         if (!shareBFixed && !lyricsSlotAt(shareB)) return;
         float k = Ui.clamp(shareK, 0f, 1f);
