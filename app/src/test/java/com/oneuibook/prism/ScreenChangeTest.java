@@ -803,7 +803,7 @@ public class ScreenChangeTest {
             MainActivity a = c.get();
             String n = size[1];
             try {
-                // (user 2026-12-01: the tablet UI only with a long side of 960dp; the unfolded Fold keeps the phone's, no sidebar)
+                // (user 2026-12-01: the tablet UI only from 840dp wide (Expanded); the unfolded Fold keeps the phone's, no sidebar)
                 boolean tui = a.tabletUi();
                 assertEquals(n + ": tablet UI", n.equals("1280"), tui);
                 a.onTab(2, false); idle(500);
@@ -5958,7 +5958,7 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Round 2, user item E: on tablet-sized windows (since feedback 1 those with a long side of 960dp or more: a 1000x800 window, the Tab S10+ in landscape, a small 960x600 tablet)
+     * Round 2, user item E: on tablet-sized windows (since feedback 4 those at least 840dp wide, Android's Expanded class: a 1000x800 window, the Tab S10+ in landscape, a small 960x600 tablet)
      * one row at the bottom holds the tab pill (sidebar button and the four tabs), the search circle and the music bar
      * (cover, title, artist, play / pause, next and a hairline of progress), like the reference; the header's row keeps only
      * the title and its own pill. Every part works: a tab, the sidebar button, search (the field in the row, rising with the
