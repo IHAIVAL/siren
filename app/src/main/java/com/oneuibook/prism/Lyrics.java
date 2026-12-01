@@ -110,6 +110,8 @@ public final class Lyrics {
      * so toggling lyrics settings back and forth could leave songs stuck on "no lyrics" or wrong lyrics.
      */
     private static volatile int generation;
+    /** Songs whose engine translation already asked Namuwiki again in this run (see resolve). */
+    private static final java.util.Set<String> NAMU_RETRIED = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     /** Called on the main thread after a cache clear, so an open lyrics panel reloads with the new settings. */
     static Runnable onCleared;
 
@@ -352,6 +354,27 @@ public final class Lyrics {
             // L1-F3 (user 2026-12-01: a live recording showed "no lyrics"): the same song's lyrics from another version
             if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             dirty = r != null;
+        }
+        // (user 2026-12-01, "가사번역 꼬라지. 나무위키 가져온거 맞나?"): a machine translation kept in the disk cache never
+        // stood aside for the site's own translation, because the providers are only asked when nothing is cached. Lyrics
+        // whose translation came from an engine ask Namuwiki again (once per song in a run of the app); when it has
+        // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
+        if (r != null && !r.pinned && r.transEngine != null && wantKoSub && useNamu && NAMU_RETRIED.add(t.id)) {
+            NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+            if (nm != null && nm.pairs.size() >= 3) {
+                String[] before = new String[r.lines.size()];
+                for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
+                String eng = r.transEngine, src = r.source;
+                r.transEngine = null;
+                Result merged = resolveWithNamuPriority(nm, r, true);
+                if (merged == r && hasTranslations(r)) {
+                    dirty = true;
+                } else {
+                    for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
+                    r.transEngine = eng;
+                    r.source = src;
+                }
+            }
         }
         // L1 (user 2026-12-01, "가사 발음"): a Hangul pronunciation line for Japanese lyrics; NetEase's romaji lines when the
         // lyrics came from elsewhere (one search and one request, once: the lines are kept in the disk cache)
