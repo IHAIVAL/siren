@@ -4,6 +4,8 @@ name: release
 #   SIREN_KEYSTORE_B64       the release keystore (siren-release-2026-12-01.jks), base64 in one line
 #   SIREN_KEYSTORE_PASSWORD  its password (store and key password are the same; alias "siren")
 # A push to the release-setup branch only does a dry run: it signs with a throwaway key and publishes nothing.
+# Tags are cut on the integration branch claude/project-thread-nxjbhz, which carries the Siren D design since
+# 2026-12-01 (user: "이제 siren d가 기본이다"); package io.github.ihaival.siren, name "Siren", so updates line up.
 on:
   push:
     tags: ['v*']
@@ -84,6 +86,10 @@ jobs:
           "$BT/aapt2" dump badging "$APK" | head -1 | tee /tmp/badging.txt
           grep -q "versionName='$VER'" /tmp/badging.txt || { echo "::error::APK versionName is not $VER"; exit 1; }
           grep -q "name='io.github.ihaival.siren'" /tmp/badging.txt || { echo "::error::wrong package"; exit 1; }
+          # the release is the normal app "Siren" (the design branch's CI renames its test builds to "Siren D")
+          LABEL=$("$BT/aapt2" dump badging "$APK" | grep -m1 "^application-label:" | cut -d"'" -f2)
+          echo "label: $LABEL"
+          [ "$LABEL" = "Siren" ] || { echo "::error::app label is '$LABEL', expected 'Siren'"; exit 1; }
           if [ "$PUBLISH" = 1 ] && [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
             echo "::error::signed with $CERT, expected the release key $RELEASE_CERT_SHA256"; exit 1
           fi

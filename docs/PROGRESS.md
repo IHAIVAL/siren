@@ -2293,3 +2293,6 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   디버그 빌드는 하루 1회 자동 확인을 건너뜀(디버그 키라 배포 APK가 덮어 설치되지 않음). 설정의 수동 확인은 그대로.
 - 남은 것: 사용자 시크릿 입력, U1·가사·홈·Apple Music 작업이 통합 브랜치에 들어간 뒤 이 브랜치를 `claude/project-thread-nxjbhz`에 병합하고 `v0.1.0-alpha.1` 태그.
 - 주의: 저장소가 공개라 GitHub 릴리스도 누구나 볼 수 있음(지인 한정은 링크를 아는 사람 기준).
+- 2026-12-01 15:1x 사용자 "이제 siren d가 기본이다": 알파는 Siren D 디자인으로 나감. 디자인 브랜치(`claude/project-thread-1dj7zq`)를
+  통합 브랜치에 병합하고(통합 브랜치의 `debug-apk.yml` 유지, D 쪽 이름 바꾸기 단계는 들어오지 않음) 태그는 통합 브랜치에서 찍음.
+  앱 ID `io.github.ihaival.siren`, 이름 "Siren" 그대로. `release.yml`이 패키지와 앱 이름("Siren")을 확인하고 다르면 올리지 않음.
