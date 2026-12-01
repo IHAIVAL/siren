@@ -2148,14 +2148,17 @@ final class NowPlaying extends FrameLayout {
         }
         // the strip and the lyrics button beside it, centred under the card ("좌우 조금 줄여서": the card's width, not
         // the window's)
-        float rowW = seekW2 + Ui.dpf(48), stripW = rowW - Ui.dpf(44 + 12);
+        // (user 2026-12-01, "전체화면 가사버튼 필요없음": the lyrics open from the preview line or the cover; the strip takes
+        // the card's whole width)
+        float rowW = seekW2 + Ui.dpf(48), stripW = rowW;
         float rl = col2X - rowW / 2f, sh = Ui.dpf(WIDE_STRIP_H_DP);
         wideStripRect.set(rl, corner2Y - sh / 2f, rl + stripW, corner2Y + sh / 2f);
         // (U1 6.4 / 3.4: the live lyric line between the cover and the title, centred, up to two lines growing upward;
         // the cover keeps its size, a second line climbs onto it over a dark band)
         // (user 2026-12-01: the line sat on the top of the stage card; it ends above the card, card2's top less 10dp)
         float lineBottom2 = title2Y - Ui.dpf(18 + 10);
-        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
+        boolean tr3 = nowLine != null && nowLine.hasTrans;
+        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol || tr3 ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
         if (twoCol) {
             // (U1 7.1: a big square as tall as the window lets it be, in the middle of the left half)
             float m = Ui.dpf(32);
@@ -2165,7 +2168,7 @@ final class NowPlaying extends FrameLayout {
         } else {
         // (user 2026-12-01: the lyric lines get their own room between the cover and the card (two rows), the cover
         // moves up for it instead of the lines climbing onto it over a dark band)
-        float coverTop = top + Ui.dpf(64), coverBottom = lineBottom2 - Ui.sp(22) * 1.3f * 2f - Ui.dpf(8);
+        float coverTop = top + Ui.dpf(64), coverBottom = lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 3f : 2f) - Ui.dpf(8);
         float size = Math.max(Ui.dpf(120), Math.min(W * 0.6f, coverBottom - coverTop));
         float y0 = Math.max(coverTop, coverBottom - size - Math.max(0f, (coverBottom - coverTop - size) / 2f));
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
@@ -2195,7 +2198,7 @@ final class NowPlaying extends FrameLayout {
         stageH = H;
         {
             // stage 3: the strip and the lyrics button under the right pane
-            float rowW3 = Math.min(W - half - 2 * side, Ui.dpf(520)), sw3 = rowW3 - Ui.dpf(44 + 12);
+            float rowW3 = Math.min(W - half - 2 * side, Ui.dpf(520)), sw3 = rowW3;
             float l3 = (half + W) / 2f - rowW3 / 2f, cy3 = bottomY - Ui.dpf(WIDE_STRIP_H_DP / 2f);
             wideStrip3.set(l3, cy3 - Ui.dpf(WIDE_STRIP_H_DP / 2f), l3 + sw3, cy3 + Ui.dpf(WIDE_STRIP_H_DP / 2f));
         }
@@ -2793,8 +2796,8 @@ final class NowPlaying extends FrameLayout {
             // (full window: the strip's text opens what plays now, the queue, as on the phone strip)
             if ((fb || wide) && queueBtn.getVisibility() != GONE) { queueBtn.setVisibility(GONE); chromeHidden.remove(queueBtn); sheetHidden.remove(queueBtn); }
             else if (!fb && !wide && queueBtn.getVisibility() == GONE) queueBtn.setVisibility(VISIBLE);
-            if (fb && lyricsBtn.getVisibility() != GONE) { lyricsBtn.setVisibility(GONE); chromeHidden.remove(lyricsBtn); sheetHidden.remove(lyricsBtn); }
-            else if (!fb && lyricsBtn.getVisibility() == GONE) lyricsBtn.setVisibility(VISIBLE);
+            if ((fb || wide) && lyricsBtn.getVisibility() != GONE) { lyricsBtn.setVisibility(GONE); chromeHidden.remove(lyricsBtn); sheetHidden.remove(lyricsBtn); }
+            else if (!fb && !wide && lyricsBtn.getVisibility() == GONE) lyricsBtn.setVisibility(VISIBLE);
             if (!fb) songInfo.setVisibility(GONE);
             // (full-bleed: the volume bar only with Raised, volume; hidden by the lyrics page or the sheet, it stays hidden)
             if (fb && !bleedVolume()) { vol.setVisibility(GONE); chromeHidden.remove(vol); sheetHidden.remove(vol); }
@@ -7141,6 +7144,7 @@ final class NowPlaying extends FrameLayout {
             setContentDescription(null);
             cur = old = curC = oldC = null;
             nextText = null; nextL = null;
+            transText = null; transL = null;
             if (swapAnim != null) swapAnim.cancel();
             swapK = 1f;
             if (res != null && !res.synced) {
@@ -7157,11 +7161,47 @@ final class NowPlaying extends FrameLayout {
             // (two columns: the card and the lines above it are centred together on the cover, so the card moves when
             // the song gets or loses its lines)
             boolean lines = res != null && res.synced;
-            if (lines != hasLines) { hasLines = lines; NowPlaying.this.requestLayout(); }
+            boolean tr = lines && Lyrics.showKoreanSubtitles(getContext()) && anyTrans(res);
+            if (lines != hasLines || tr != hasTrans) { hasLines = lines; hasTrans = tr; NowPlaying.this.requestLayout(); }
         }
 
         /** The song has timed lines (the preview shows up to three rows). */
         boolean hasLines;
+        /** Its lines carry translations, shown under the sung line (user 2026-12-01, "가사 미리보기 번역까지는 보여주기"). */
+        boolean hasTrans;
+
+        private boolean anyTrans(Lyrics.Result r) {
+            for (Lyrics.Line l : r.lines) if (l.trans != null && !l.trans.trim().isEmpty()) return true;
+            return false;
+        }
+
+        /** The sung line's translation, under it, quieter (null: none). */
+        private String transText;
+        private StaticLayout transL;
+
+        private String transOf(int i) {
+            if (res == null || i < 0 || !Lyrics.showKoreanSubtitles(getContext())) return null;
+            Lyrics.Line l = res.lines.get(i);
+            String t = l.trans == null ? "" : l.trans.trim();
+            return t.isEmpty() || t.equalsIgnoreCase(l.text == null ? "" : l.text.trim()) ? null : t;
+        }
+
+        private StaticLayout layoutTrans() {
+            if (transText == null || text == null) return null;
+            int left = Math.max(1, 3 - (cur != null ? cur.getLineCount() : 0));
+            int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
+            TextPaint p = new TextPaint(tp);
+            p.setTextSize(Ui.sp(16));
+            p.setTypeface(Ui.medium);
+            p.setColor(0xB3FFFFFF);
+            return StaticLayout.Builder.obtain(transText, 0, transText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_CENTER)
+                    .setMaxLines(Math.min(2, left)).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
+        }
+
+        /** Rows under the sung line: its translation, then (two columns) the lines coming. */
+        private float belowH() {
+            return (transL != null ? transL.getHeight() + Ui.dpf(2) : 0f) + (nextL != null && previewNext() ? nextL.getHeight() : 0f);
+        }
 
         /** The lookup for {@code id} answered (with or without lyrics). */
         void answered(String id) { answeredId = id; forId = id; }
@@ -7195,6 +7235,8 @@ final class NowPlaying extends FrameLayout {
             oldC = curC;
             cur = layout(shown, false);
             curC = layoutCompact(shown);
+            transText = transOf(i);
+            transL = layoutTrans();
             nextText = upcoming(i);
             nextL = layoutNext();
             sync();
@@ -7232,7 +7274,7 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutNext() {
             if (!previewNext() || nextText == null) return null;
-            int left = 3 - (cur != null ? cur.getLineCount() : 0);
+            int left = 3 - (cur != null ? cur.getLineCount() : 0) - (transL != null ? transL.getLineCount() : 0);
             if (left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
@@ -7242,7 +7284,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         /** Lines the line may wrap to: three in the phone layout, two on wide screens. */
-        private int maxLines() { return fullBleed || (wide && twoCol) ? 3 : 2; }
+        private int maxLines() { return transText != null && text != null ? 2 : fullBleed || (wide && twoCol) ? 3 : 2; }
 
         /**
          * The line laid out: 22sp up to {@link #maxLines} lines; longer (phone layout), 19sp, then 17sp, and an ellipsis
@@ -7320,7 +7362,7 @@ final class NowPlaying extends FrameLayout {
         /** Height of what is drawn now (0: nothing), from the view's bottom up. */
         float drawnHeight() {
             StaticLayout l = cur != null ? cur : old;
-            return l == null ? 0f : l.getHeight() + (nextL != null && previewNext() ? nextL.getHeight() : 0);
+            return l == null ? 0f : l.getHeight() + belowH();
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -7328,6 +7370,7 @@ final class NowPlaying extends FrameLayout {
                 String shown = text != null ? text : hint;
                 cur = layout(shown, text == null && hint != null && !"♪".equals(hint));
                 curC = layoutCompact(shown);
+                transL = layoutTrans();
                 nextL = layoutNext();
                 old = oldC = null;
             }
@@ -7386,20 +7429,26 @@ final class NowPlaying extends FrameLayout {
                     else c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
                 }
             }
-            if (previewNext() && nextL != null && text != null) {
-                // the sung line above the ones coming, the block bottom-aligned
-                float nh = nextL.getHeight();
+            float bh = belowH();
+            if (bh > 0f && text != null) {
+                // the sung line above its translation and the ones coming, the block bottom-aligned
                 int sc = c.save();
-                c.translate(0, -nh);
+                c.translate(0, -bh);
                 drawSwap(c, cur, old, tp, h, rise, fa);
                 c.restoreToCount(sc);
-                sc = c.save();
-                c.translate(0, h - nh + rise * (1f - swapK));
-                int base = nextL.getPaint().getColor() >>> 24;
-                nextL.getPaint().setAlpha((int) (base * swapK * fa));
-                nextL.draw(c);
-                nextL.getPaint().setAlpha(base);
-                c.restoreToCount(sc);
+                float y = h - bh + rise * (1f - swapK);
+                for (StaticLayout l : new StaticLayout[]{transL, previewNext() ? nextL : null}) {
+                    if (l == null) continue;
+                    if (l == transL) y += Ui.dpf(2);
+                    sc = c.save();
+                    c.translate(0, y);
+                    int base = l.getPaint().getColor() >>> 24;
+                    l.getPaint().setAlpha((int) (base * swapK * fa));
+                    l.draw(c);
+                    l.getPaint().setAlpha(base);
+                    c.restoreToCount(sc);
+                    y += l.getHeight();
+                }
                 return;
             }
             drawSwap(c, cur, old, tp, h, rise, fa);
