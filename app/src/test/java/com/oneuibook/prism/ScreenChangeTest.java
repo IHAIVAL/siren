@@ -5507,8 +5507,10 @@ public class ScreenChangeTest {
                 // (cover screen: down to just above the transport that stays, user 2026-12-01; elsewhere the bottom of the
                 // screen)
                 View playV = (View) field(a.np, "play");
-                if (keep) assertTrue(n + ": down to just above the transport", topIn(lv, a.np) + vb1 >= topIn(playV, a.np) - Ui.dp(24)
-                        && topIn(lv, a.np) + vb1 <= topIn(playV, a.np) + 1);
+                // (the lines end above the lyrics' buttons' row there, user 2026-12-01: the buttons covered the last lines)
+                float row = Ui.dpf(NowPlaying.SING_ROW_DP);
+                if (keep) assertTrue(n + ": down to just above the buttons over the transport", topIn(lv, a.np) + vb1 >= topIn(playV, a.np) - Ui.dp(24) - row
+                        && topIn(lv, a.np) + vb1 <= topIn(playV, a.np) - row + 1);
                 else assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
                 if (keep) {
                     // (user 2026-12-01 "sing 이랑 기타 버튼도 그 위에": the lyrics' buttons in a row just above the transport)
@@ -5517,6 +5519,7 @@ public class ScreenChangeTest {
                     float sTop = topIn(lv, a.np) + sr.top, sBot = topIn(lv, a.np) + sr.bottom, pTop = topIn(playV, a.np);
                     assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
                             !sr.isEmpty() && sBot <= pTop && sBot >= pTop - Ui.dp(48));
+                    assertTrue(n + ": the lines end above the buttons (" + (topIn(lv, a.np) + vb1) + ", buttons from " + sTop + ")", topIn(lv, a.np) + vb1 <= sTop);
                 }
                 if (n.equals("folded")) shot(a, "round2_lyrics_full");
                 if (n.equals("side707")) shot(a, "round2_lyrics_full_side_707");
@@ -7286,6 +7289,7 @@ public class ScreenChangeTest {
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
                 // (cover screen: down to just above the transport that stays there, user 2026-12-01)
                 float foot = n.equals("folded") ? topIn((View) field(a.np, "play"), a.np) : a.np.getHeight() - Ui.navInset;
+                if (n.equals("folded")) foot -= Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
                 assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
                 android.graphics.Bitmap f = npFrame(a);

@@ -2051,7 +2051,11 @@ public final class Lyrics {
     static String decodeHtmlEntities(String s) {
         if (s == null || s.indexOf('&') < 0) return s == null ? "" : s;
         String r = s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&nbsp;", " ");
+                .replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'").replace("&nbsp;", " ")
+                // (user 2026-12-01 screenshot: a translation line read "&lsquo;정말 부족해&rsquo;")
+                .replace("&lsquo;", "\u2018").replace("&rsquo;", "\u2019").replace("&ldquo;", "\u201C").replace("&rdquo;", "\u201D")
+                .replace("&hellip;", "\u2026").replace("&middot;", "\u00B7").replace("&ndash;", "\u2013").replace("&mdash;", "\u2014")
+                .replace("&laquo;", "\u00AB").replace("&raquo;", "\u00BB").replace("&sim;", "~").replace("&tilde;", "~");
         Matcher m = HTML_ENTITY_NUM.matcher(r);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {

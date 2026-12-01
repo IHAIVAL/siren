@@ -4258,6 +4258,8 @@ final class NowPlaying extends FrameLayout {
      * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐").
      */
     private boolean keepTransport() { return !side && !wide; }
+    /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
+    static final float SING_ROW_DP = 46f;
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
@@ -9689,7 +9691,16 @@ final class NowPlaying extends FrameLayout {
          */
         private float vpTop, vpBottom = -1f;
 
-        private float vpBottom() { return vpBottom < 0f ? getHeight() : Math.min(vpBottom, getHeight()); }
+        private float vpBottom() { return rawBottom() - footRow(); }
+        /** The pane's bottom, the buttons' row included. */
+        private float rawBottom() { return vpBottom < 0f ? getHeight() : Math.min(vpBottom, getHeight()); }
+        /**
+         * The row the lyrics' buttons take at the foot (user 2026-12-01, phone screenshot: Aa / Sing lay over the last
+         * lines): where they sit at the foot, the lines end above that row.
+         */
+        private float footRow() {
+            return fullBleed && keepTransport() && res != null && res.lines != null && !res.lines.isEmpty() ? Ui.dpf(SING_ROW_DP) : 0f;
+        }
 
         void setViewport(float top, float bottom) {
             if (top == vpTop && bottom == vpBottom) return;
@@ -9760,6 +9771,9 @@ final class NowPlaying extends FrameLayout {
         }
 
         void set(Lyrics.Result r, String msg) {
+            // (a translation kept from a source that left HTML entities in it, user 2026-12-01: "&lsquo;…&rsquo;")
+            if (r != null && r.lines != null) for (Lyrics.Line l : r.lines)
+                if (l.trans != null && l.trans.indexOf('&') >= 0 && l.trans.indexOf(';') > 0) l.trans = Lyrics.decodeHtmlEntities(l.trans);
             res = r;
             message = msg;
             laidW = -1;
@@ -10033,7 +10047,7 @@ final class NowPlaying extends FrameLayout {
             fade.setShader(fadeShader);
             c.drawRect(0, vt, getWidth(), vb, fade);
             c.restoreToCount(sc);
-            drawSing(c, vt, vb);
+            drawSing(c, vt, rawBottom());
             if (res.synced && Player.playing && isShown()) postInvalidateOnAnimation();
         }
 

@@ -2367,6 +2367,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - (q) 테스트 변경: `tabletBottomRowHoldsTabsSearchAndMusicBar`의 "줄 전체가 창 가운데" → "음악 바 오른쪽 끝(16dp), 탭·검색은 왼쪽에서 바와 겹치지 않게"(설계 결정).
 - (r) "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬": 화면 녹화에서 사이드 패널이 열리고 닫힐 때 페이지가 한 번 검게 비었다가 다시 나타남(정지 화면 → 검정 → 페이드 인, `fadeThrough`). 데이터를 다시 받는 게 아니라 이 검은 전환이 새로고침처럼 보인 것. 이제 다시 만든 페이지로 한 프레임에 바로 바뀜(검정·페이드 없음).
 - (i) "스플릿에서 전체화면 플레이어로 전환 … 미러 좌우 블러 이상함. 전체화면 느낌, 좌우가 이어지도록"(펼친 화면 전체화면 플레이어): (n)으로 커버가 절반을 다 쓰고 번짐이 가사 쪽으로 이어짐. 707dp처럼 절반이 정수 픽셀이 아닐 때 커버와 번짐 사이에 보이던 1px 세로선을 없앰(번짐을 커버의 마지막 온전한 픽셀 기준으로 뒤집음, `bleedPivot`). 테스트에 "커버와 번짐 사이 선 없음" 검사 추가.
+- (p) 추가(사용자 폰 스크린샷: Aa·Sing이 마지막 가사 줄을 가림): 버튼이 아래에 있을 때 가사 줄은 버튼 줄(46dp, `SING_ROW_DP`) 위에서 끝남. 테스트 `lyricsPageGoesFullScreen`(접힘: 가사 끝 = 재생 버튼 위 − 버튼 줄, 가사가 버튼 위에서 끝남), `fullScreenLyricsReachTheTop`(접힘 아래 끝 기준에서 버튼 줄만큼 뺌).
+- 같은 스크린샷: 번역 줄에 "&lsquo;…&rsquo;"가 그대로 보임. `Lyrics.decodeHtmlEntities`에 따옴표·말줄임표 등 이름 있는 엔티티 추가, 이미 저장된 번역도 표시할 때 풀어줌. 새 테스트 `LyricsEntitiesTest`.
   - (n) 블러를 가사 쪽으로: `infoStageCoverAndColourBackground`, `infoStageShowsTheWholeCover`의 "오른쪽 가장자리에서 녹아듦" 검사 위치를 절반 경계 → 번짐 끝(`seamEndX`, 커버 오른쪽 + 폭 10%)으로. 색 차이 기준은 그대로.
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
