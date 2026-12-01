@@ -421,14 +421,17 @@ final class Dock extends FrameLayout {
             float mv = miniShow * (1f - playerP);
             float pw = ld + ROW_TABS * rowTabW(cw, ld, mv);
             float mw = Ui.clamp(cw - 2f * m - pw - h - 2f * gap, 0f, Ui.dpf(MINI_MAX));
-            float group = pw + gap + h + (gap + mw) * mv;
-            float left = group < cw - 2f * m ? cl + (cw - group) / 2f : cl + m;
+            // (user 2026-12-01 "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar keeps
+            // to the content area's right end, growing and shrinking there; the tabs and search stay centred while they
+            // fit beside it, else they keep clear of it)
+            float mRight = cl + cw - m, mLeft = mRight - mw * mv;
+            float group = pw + gap + h;
+            float left = Math.max(cl + m, Math.min(cl + (cw - group) / 2f, mLeft - gap * mv - group));
             float cRight = left + pw + gap + h;
             // search: the tab pill grows over the search circle into one field; the music bar stays on the right
             pill.set(left, top, Ui.lerp(left + pw, cRight, search), bottom);
             circle.set(Ui.lerp(left + pw + gap, left, search), top, cRight, bottom);
-            float ml = cRight + gap * mv;
-            mini.set(ml, top, ml + mw * mv, bottom);
+            mini.set(mLeft, top, mRight, bottom);
             miniCompact = mw < Ui.dpf(MINI_FULL);
             return;
         }
