@@ -1612,6 +1612,9 @@ public class ScreenChangeTest {
             assertEquals("folded: queue kept", 2, panel(a));
             assertPanelShown("folded", a);
             resize(c, UNFOLDED_SIZE);
+            // (user 2026-12-01: unfolded from the cover screen's player, the whole window first; the split is a tap away)
+            assertTrue("unfolded: the whole window with the queue", a.np.isOpen() && !a.np.isSide() && a.np.wide && panel(a) == 2);
+            a.np.collapse(); idle(1000);
             assertTrue("unfolded: side panel with the queue", a.np.isSide() && panel(a) == 2);
             assertPanelShown("unfolded side", a);
 
@@ -1968,6 +1971,9 @@ public class ScreenChangeTest {
             assertTrue("folded: the explore page behind waits to be rebuilt", explore.stale);
 
             resize(c, UNFOLDED_SIZE);
+            // (user 2026-12-01: unfolded from the cover screen's player, the whole window first; the split is a tap away)
+            assertTrue("unfolded again: the whole window", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+            a.np.collapse(); idle(1000);
             assertTrue("unfolded again: side panel", a.np.isOpen() && a.np.isSide());
             assertTrue("unfolded again: page beside the panel", rightEdgeInWindow(list) <= playerLeft(a));
             assertBuiltForPageWidth("unfolded again beside the panel", list);
@@ -4556,6 +4562,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": folded: lyrics kept", 1, panel(a));
                 resize(c, UNFOLDED_SIZE);
                 bars(a);
+                // (user 2026-12-01: unfolded from the cover screen's player, the whole window first; the split is a tap away)
+                assertTrue(n + ": unfolded: the whole window", a.np.isOpen() && !a.np.isSide() && a.np.wide);
+                assertEquals(n + ": unfolded: lyrics kept in the whole window", 1, panel(a));
+                a.np.collapse(); idle(1000);
+                bars(a);
                 assertTrue(n + ": unfolded: side layout", a.np.isOpen() && a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": unfolded: lyrics kept", 1, panel(a));
                 // (U1 4.4: the two swipes above change the song, each one's cover with its own mirror)
@@ -5423,7 +5434,8 @@ public class ScreenChangeTest {
                 if (keep) for (String f : new String[]{"prev", "play", "next"}) assertTrue(n + ": " + f + " stays at the foot", shown(a, f));
                 assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
                 float vb1 = lyricsViewportBottom(a);
-                assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(100));
+                // (cover screen: the transport stays at the foot, so the lyrics gain the seek row and the pill only)
+                assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(keep ? 60 : 100));
                 View lv = (View) field(a.np, "lyrics");
                 // (cover screen: down to just above the transport that stays, user 2026-12-01; elsewhere the bottom of the
                 // screen)
@@ -7194,7 +7206,9 @@ public class ScreenChangeTest {
                 float want = Ui.statusInset + Ui.dp(n.startsWith("side") ? 52 : 24);
                 assertTrue(n + ": the lyrics reach up to under the grabber (" + top1 + ", want <= " + want + "; was " + top0 + ")", top1 <= want);
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
-                assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
+                // (cover screen: down to just above the transport that stays there, user 2026-12-01)
+                float foot = n.equals("folded") ? topIn((View) field(a.np, "play"), a.np) : a.np.getHeight() - Ui.navInset;
+                assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
                 android.graphics.Bitmap f = npFrame(a);
                 int pl = playerLeft(a), edges = 0;

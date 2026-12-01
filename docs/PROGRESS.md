@@ -2359,7 +2359,9 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - (o) 전체화면에서 앨범·아티스트로 이동(곡정보 카드, 아티스트 탭): 플레이어를 닫지 않고 스플릿으로 돌아가 왼쪽에 페이지를 엶(`leaveForPage`). 이미 스플릿이면 플레이어는 그대로.
 - (g) 접기/펴기: 커버화면 플레이어에서 펴면 전체화면 플레이어(전에는 접기 전 스플릿으로 돌아감). 태블릿을 세웠다 다시 눕힌 경우는 전처럼 스플릿 복귀. 테스트 변경(설계 결정): `foldUnfold…`의 "unfolded again: side panel again"과 큐 시트 테스트의 "unfolded: the side panel again" 앞에 전체화면 확인 + `collapse()`로 스플릿 복귀를 넣음(이후 확인은 그대로).
 - (p) "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" + "커버화면만": 커버화면에서 가사 페이지가 전체화면이 될 때 이전·재생·다음은 숨기지 않고 아래에 남김(`KEEP_TRANSPORT`), 가사는 그 바로 위까지. 숨김 상태에서도 버튼은 바로 눌림. 테스트 변경(설계 결정): `lyricsPageGoesFullScreen` — 숨김 목록에서 prev/play/next 제외하고 남아 있는지 확인, 가사 끝을 "화면 아래"에서 "전송 버튼 바로 위"로, 컨트롤을 되돌리는 탭 위치를 재생 버튼에서 숨겨진 탐색 막대 자리로.
-
+- 테스트 변경(설계 결정, 사용자 2026-12-01):
+  - (g) 커버 화면에서 펼치면 전체 창 플레이어: `foldUnfoldKeepsPlayerStage`(큐), `foldUnfoldWithTheSidePanelBuildsThePageForItsWidth`, `sidePanelUsesTheNewLayout`(가사)에서 펼친 직후 "전체 창 + 패널 유지"를 확인하고 `collapse()` 뒤 기존 사이드 패널 검사를 그대로 함.
+  - (p) 커버 화면 가사 전체화면에서 이전/재생/다음 유지: `lyricsPageGoesFullScreen` 접힘에서 늘어나는 높이 기준 100dp → 60dp(나머지 화면은 100dp 그대로, 접힘은 "재생 버튼 바로 위까지" 검사가 따로 있음), `fullScreenLyricsReachTheTop` 접힘의 아래 끝 기준을 화면 아래 → 재생 버튼 위.
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
