@@ -110,7 +110,6 @@
     <string name="devices">Spotify Connect devices</string>
     <string name="no_devices">No devices found. Open Spotify on a device first.</string>
     <string name="set_player_screen">Player screen</string>
-    <string name="player_card">Controls on a glass card</string>
     <string name="shrink_paused">Shrink artwork when paused</string>
     <string name="devices_note">Playback runs in Spotify (on this phone or any Spotify Connect device); this app is the remote and library browser.</string>
     <string name="lyrics_online">Online synced lyrics</string>

@@ -110,7 +110,6 @@
     <string name="devices">Spotify Connect 기기</string>
     <string name="no_devices">기기를 찾지 못했어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
     <string name="set_player_screen">재생 화면</string>
-    <string name="player_card">조작부를 유리 카드에</string>
     <string name="shrink_paused">일시정지하면 앨범 아트 축소</string>
     <string name="devices_note">재생은 Spotify(이 휴대전화 또는 Spotify Connect 기기)에서 이루어지고, 이 앱은 리모컨이자 보관함 탐색기 역할을 해요.</string>
     <string name="lyrics_online">온라인 싱크 가사</string>

@@ -501,7 +501,6 @@ final class NowPlaying extends FrameLayout {
         artScale.onUpdate = this::invalidate;
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
-        cardPref = MainActivity.prefs(m).getBoolean(PREF_CARD, false);
         wideMirror = MainActivity.prefs(m).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
@@ -3312,8 +3311,11 @@ final class NowPlaying extends FrameLayout {
 
     /** Settings changed the controls position or the seek bar: the open player follows at once. */
     /** Setting: the phone player's song info and controls on a glass card, as in the full window (user 2026-12-01). */
-    static final String PREF_CARD = "player_card";
-    private boolean cardPref;
+    /**
+     * The phone's controls on the glass card ("plateau"). User 2026-12-01 ("플래토 이제 옵션이 아니라 기본으로 만들어서
+     * 선택기능 빼"): always on; the setting is gone.
+     */
+    private final boolean cardPref = true;
     /** The full window's strip: the output's name folded away, its icon alone (too narrow for both on one row). */
     private boolean wideOutFolded;
     /** Setting (user 2026-12-01, "볼륨은 일괄 선택사항으로 바꿔. 난 필요없네"): the volume bar on every player layout; off by default. */
@@ -3338,7 +3340,6 @@ final class NowPlaying extends FrameLayout {
     private String wideMirror = WIDE_MIRROR_FULL;
 
     void playerOptionsChanged() {
-        cardPref = MainActivity.prefs(getContext()).getBoolean(PREF_CARD, false);
         wideMirror = MainActivity.prefs(getContext()).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         requestLayout();
         syncBleedLook();

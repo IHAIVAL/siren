@@ -110,7 +110,6 @@
     <string name="devices">Spotify Connectデバイス</string>
     <string name="no_devices">デバイスが見つかりません。先にデバイスでSpotifyを開いてください。</string>
     <string name="set_player_screen">再生画面</string>
-    <string name="player_card">操作部をガラスカードに</string>
     <string name="shrink_paused">一時停止中はアルバムアートを縮小</string>
     <string name="devices_note">再生はSpotify（このスマートフォンまたはSpotify Connectデバイス）で行われ、このアプリはリモコン兼ライブラリブラウザとして動作します。</string>
     <string name="lyrics_online">オンライン同期歌詞</string>
