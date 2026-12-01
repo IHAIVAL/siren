@@ -598,7 +598,7 @@ final class Dock extends FrameLayout {
             // G style: One UI 8.5/9.x crisp pill capsule (soft accent tint); A style: light-grey capsule
             int capCol = Ui.alpha(Ui.ACCENT, Ui.dark ? 0.24f : 0.14f);
             fill.setColor(Ui.alpha(capCol, restA));
-            float lr = Design.capsuleR(lens.height());
+            float lr = Math.min(lens.height() / 2f, Ui.dpf(CARD_R_DP - 6f));
             c.drawRoundRect(lens, lr, lr, fill);
         }
 
@@ -674,8 +674,7 @@ final class Dock extends FrameLayout {
     }
 
     /** Left edge of the cover in the music bar — the player opens out of / closes into exactly this square. */
-    /** (tablet 8 -> 12dp with the capsule ends: the cover's corner keeps about the gap it has above and below) */
-    private float miniArtX() { return mini.left + Ui.dpf(tablet ? 12 : 15); }
+    private float miniArtX() { return mini.left + Ui.dpf(tablet ? 8 : 15); }
     /** Side of the music bar's cover for a bar {@code h} tall. */
     private float miniArtSize(float h) { return h - Ui.dpf(tablet ? 16 : 20); }
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
@@ -686,12 +685,11 @@ final class Dock extends FrameLayout {
     private float miniBtnCx(float before) { return mini.right - Ui.dpf(14) - Ui.dpf(40) * (0.5f + before); }
 
     /**
-     * User 2026-12-01: the bottom bar in the look of the player's glass card (the music bar over its song's cover, deeply
-     * blurred and darkened, with white text). Later the same day: "지금 재생 pill 곡률 one ui에 맞추기": the tab bar and
-     * the music bar take One UI 8.5's floating-component corner ({@link Design#FLOATING_R_DP}, a full capsule) instead
-     * of the 20dp card corner.
+     * User 2026-12-01: the bottom bar in the look of the player's glass card (card corners instead of capsules; the music
+     * bar over its song's cover, deeply blurred and darkened, with white text).
      */
-    private float cardR(RectF r) { return Design.capsuleR(r.height()); }
+    static final float CARD_R_DP = 20f;
+    private float cardR(RectF r) { return Math.min(r.height() / 2f, Ui.dpf(CARD_R_DP)); }
     /** The song's cover, tiny and blurred: the music bar's background (null: none). */
     private Bitmap miniWash;
     private final Paint washPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
