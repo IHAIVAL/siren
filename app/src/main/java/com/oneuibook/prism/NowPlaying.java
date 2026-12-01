@@ -2649,7 +2649,8 @@ final class NowPlaying extends FrameLayout {
         Bitmap ab = artBmp;
         float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
         float cw3 = half, ch3 = half / aspect;
-        float band3 = Math.min(reflTop() * s, Math.max(0f, H - s - ch3));
+        // (wide: only the status bar's height above the cover, the rest under it: user 2026-12-01)
+        float band3 = 0f;
         float top3 = s + band3;
         if (top3 + ch3 > H) {
             // wider than the window is tall under the status bar (a landscape half): as tall as that, a gap beside it
@@ -2946,17 +2947,14 @@ final class NowPlaying extends FrameLayout {
      * </ul>
      */
     private void coverFit(int W, float s, float limit) {
-        float want = reflTop() * s, room = limit - s;
+        float room = limit - s;
         washH = s;
         gutters = false;
-        float band;
-        if (want + W <= room) {
-            band = want;
-        } else if (reflTop() <= REFL_TOP_DEFAULT + 0.001f) {
-            band = Math.min(want, Math.max(0f, room - W * 0.88f));
-        } else {
-            band = Math.min(want, Math.max(0f, room - W * 0.6f));
-        }
+        // (user 2026-12-01, "반사 비율 설정은 상하 여유공간을 보고 ... 상단 최소=상단바 두께고 증감에 따른 비율 변화는
+        // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
+        // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
+        // mirror under it. No spare height: no band, the cover cropped by up to 12%, then a whole square with gutters)
+        float band = autoTopBand(Math.max(0f, room - W), W, s);
         // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
         // as a light line)
         band = (float) Math.floor(band);
@@ -2968,6 +2966,16 @@ final class NowPlaying extends FrameLayout {
             artBig.set((W - h) / 2f, s + band, (W + h) / 2f, s + band + h);
         }
         topBandH = band;
+    }
+
+    /**
+     * The band mirrored up over the cover beyond the status bar's wash, from the height a whole-width cover leaves free
+     * ({@code spare}): a third of it, at most 3 status bars and never more than 60% of the cover; the other two thirds
+     * stay under the cover for its reflection, which then always gets the larger share (docs/PROGRESS.md 2026-12-01 20:xx).
+     */
+    static float autoTopBand(float spare, float coverH, float statusH) {
+        if (spare <= 0f) return 0f;
+        return Math.max(0f, Math.min(spare / 3f, Math.min(3f * statusH, coverH * 0.6f)));
     }
 
     /** The Top reflection setting's default: 2x the status bar's height. */
@@ -3002,8 +3010,11 @@ final class NowPlaying extends FrameLayout {
         immReflH = Ui.clamp(p.getFloat("imm_refl_height", IMM_REFL_H_DEFAULT), 0f, 1f);
         immBgBlur = Ui.clamp(p.getFloat("imm_bg_blur", IMM_BG_BLUR_DEFAULT), 0f, 80f);
         swapMs = Math.round(Ui.clamp(p.getFloat("swap_ms", SWAP_MS_DEFAULT), 0f, 1000f));
-        reflTopX = Ui.clamp(p.getFloat("refl_top", 2f), 0f, 4f);
-        reflBottomX = Ui.clamp(p.getFloat("refl_bottom", 1f), 0f, 1f);
+        // (user 2026-12-01: the sizes follow the room around the cover; "Top / Bottom reflection" and "Reflection height"
+        // are gone from Settings, and a value stored before is not read)
+        reflTopX = REFL_TOP_DEFAULT;
+        reflBottomX = 1f;
+        immReflH = IMM_REFL_H_DEFAULT;
     }
 
     /**
@@ -5048,7 +5059,8 @@ final class NowPlaying extends FrameLayout {
         } else {
             drawFront(c, radius, bgMix);
         }
-        if (wideCover() && !fullBleed) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)));
+        // (Settings > Reflection > Never: no mirrors on any layout, user 2026-12-01)
+        if (wideCover() && !fullBleed && !"never".equals(reflPref)) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)));
         if (fadeLayer >= 0) {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
