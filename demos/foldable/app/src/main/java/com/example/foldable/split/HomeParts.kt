@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,12 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -52,58 +48,34 @@ import com.example.foldable.ui.drawControlIcon
 
 private val Surface = Color(0xFF17171D)
 
-/** Demo home page: settings chips for the comparison, then a grid of albums (made-up). */
+/**
+ * Demo home page: settings chips for the comparison, then a grid of albums (made-up).
+ * [wide] and [narrow] are the home's width (px) with the panel closed and in split; see [AlbumGrid].
+ */
 @Composable
 fun HomePage(
-    state: LazyGridState,
+    scroll: ScrollState,
     tracks: List<Track>,
     controller: ShellController,
     status: String,
+    wide: Float,
+    narrow: Float,
     onAlbum: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp),
-        state = state,
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.tab_home), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(status, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp, maxLines = 1)
-                ChipRow(stringResource(R.string.setting_entry), PanelEntry.entries, controller.entry, { it.label }) { controller.entry = it }
-                ChipRow(stringResource(R.string.setting_home), HomeMotion.entries, controller.homeMotion, { it.label }) { controller.homeMotion = it }
-                ChipRow(stringResource(R.string.setting_speed), Speed.entries, controller.speed, { it.label }) { controller.speed = it }
-            }
+    Column(modifier.verticalScroll(scroll)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.tab_home), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(status, color = Color.White.copy(alpha = 0.5f), fontSize = 11.sp, maxLines = 1)
+            ChipRow(stringResource(R.string.setting_entry), PanelEntry.entries, controller.entry, { it.label }) { controller.entry = it }
+            ChipRow(stringResource(R.string.setting_home), HomeMotion.entries, controller.homeMotion, { it.label }) { controller.homeMotion = it }
+            ChipRow(stringResource(R.string.setting_speed), Speed.entries, controller.speed, { it.label }) { controller.speed = it }
         }
-        items(ALBUMS) { i ->
-            val t = tracks[i % tracks.size]
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onAlbum(i % tracks.size) },
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.linearGradient(listOf(Color(t.colorA), Color(t.colorB)), Offset.Zero, Offset(300f + i * 7f, 300f))),
-                )
-                Text(
-                    "${t.album} ${i + 1}", color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-                Text(t.artist, color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1)
-            }
-        }
+        AlbumGrid(ALBUMS, tracks, wide, narrow, onAlbum, Modifier.fillMaxWidth())
     }
 }
 
-private val ALBUMS = (0 until 24).toList()
+private const val ALBUMS = 24
 
 @Composable
 private fun <T> ChipRow(label: String, values: List<T>, selected: T, text: (T) -> Int, onPick: (T) -> Unit) {

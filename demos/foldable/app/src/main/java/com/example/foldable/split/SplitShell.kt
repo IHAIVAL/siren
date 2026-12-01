@@ -1,5 +1,6 @@
 package com.example.foldable.split
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -9,7 +10,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -147,7 +147,8 @@ fun SplitShell(
     }
     val fr = { frameState.value }
     val panelShown by remember { derivedStateOf { open.value > 0.01f || target != PanelState.CLOSED } }
-    val grid = rememberLazyGridState()
+    val homeScroll = rememberScrollState()
+    val homeWidths = remember(geometry) { SplitLayouts.closed(geometry).home.width to SplitLayouts.split(geometry).home.width }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF0E0E12))) {
         // Home: laid out at homeContent, shown through homeClip.
@@ -161,7 +162,7 @@ fun SplitShell(
                     }
                 },
             ) {
-                HomePage(grid, ui.tracks, controller, status, onAlbum = { i ->
+                HomePage(homeScroll, ui.tracks, controller, status, homeWidths.first, homeWidths.second, onAlbum = { i ->
                     player.playAt(i)
                     controller.open(compact)
                 })
