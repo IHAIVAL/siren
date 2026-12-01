@@ -674,6 +674,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         float dx = -sw * (1f - p);
         pageHost.setTranslationX(dx);
         header.setTranslationX(dx);
+        if (slideCover != null) slideCover.setTranslationX(dx);
         dock.setSidebar(sw, p);
     }
 
@@ -1018,6 +1019,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void parkSidebar() {
         sidebarParked = true;
         if (sidebar != null && sidebar.getVisibility() == View.VISIBLE) {
+            // (user 2026-12-01, tablet: while the player opens, the menu leaves to the left and the pages, as they were on
+            // screen, go with it: the whole layout moves one column over)
+            if (slideTo >= 0f && slideCover != null) { animateSidebar(0f, true); return; }
             if (sideAnim != null) sideAnim.cancel();
             applySidebar(0f);
             finishClose();

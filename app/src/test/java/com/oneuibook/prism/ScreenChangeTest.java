@@ -739,8 +739,8 @@ public class ScreenChangeTest {
                 }
             }
             MainActivity.prefs(app).edit().putString("theme", "system").commit();
-            // one place only: no handle
-            for (String[] q : new String[][]{{"w707dp-h823dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.4"}}) {
+            // one place only: no handle (user 2026-12-01: the tablet is pages 3 : player 7)
+            for (String[] q : new String[][]{{"w707dp-h823dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.7"}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
                 MainActivity a = c.get();
                 try {
