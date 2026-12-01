@@ -900,8 +900,54 @@ public class ScreenChangeTest {
     }
 
     /**
-     * User 2026-12-01 ("전체화면 곡정보 스크롤"): on the full-window player, stage 2, a swipe up raises the song info
-     * cards over the stage; back lowers them; a swipe up does nothing with lyrics beside the cover.
+     * User 2026-12-01 ("가사도 오른쪽에 내지 말라고", "가사 미리보기에서 확장되는 애니메이션!", the Cider recording): in the full
+     * window lyrics open in place, not in a right pane: the cover becomes a thumbnail on the card's title row, the card
+     * stays where it was, and the lyrics fill the room above it (the cover's half in two columns).
+     */
+    @Test public void fullWindowLyricsOpenInPlace() throws Exception {
+        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                assertTrue(q + ": full window", a.np.wide && !a.np.isSide());
+                View card = (View) field(a.np, "infoCard");
+                android.graphics.RectF card0 = boxOf(card);
+                android.graphics.RectF cover0 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "artBig"));
+                a.np.openPanel(1); idle(1200);
+                assertEquals(q + ": lyrics", 1, panel(a));
+                assertEquals(q + ": no right pane (no stage 3)", 0f, (float) field(a.np, "sideK"), 0.001f);
+                android.graphics.RectF card1 = boxOf(card);
+                assertEquals(q + ": the card stays", card0.top, card1.top, Ui.dpf(2));
+                assertEquals(q + ": the card stays", card0.left, card1.left, Ui.dpf(2));
+                android.graphics.RectF thumb = (android.graphics.RectF) field(a.np, "artBig");
+                assertTrue(q + ": the cover shrank into a thumbnail " + thumb, thumb.width() <= Ui.dpf(56) && thumb.width() < cover0.width() / 3f);
+                assertTrue(q + ": the thumbnail on the card " + thumb + " / " + card1, card1.contains(thumb.centerX(), thumb.centerY()));
+                View title = (View) field(a.np, "title");
+                assertTrue(q + ": the title beside the thumbnail", title.getLeft() + title.getTranslationX() >= thumb.right);
+                View host = (View) field(a.np, "panelHost");
+                android.graphics.RectF hb = boxOf(host);
+                assertTrue(q + ": lyrics shown", host.getVisibility() == View.VISIBLE && host.getAlpha() > 0.99f);
+                assertTrue(q + ": lyrics above the card or beside it " + hb + " / " + card1, hb.bottom <= card1.top + 1 || hb.right <= card1.left + 1);
+                int W = a.np.getWidth();
+                if (!(boolean) field(a.np, "twoCol")) assertEquals(q + ": lyrics centred", W / 2f, hb.centerX(), Ui.dpf(2));
+                shot(a, "u1_inline_lyrics_" + q.substring(0, q.indexOf('-')));
+                a.onBackPressed(); idle(1200);
+                assertEquals(q + ": back to the cover", 0, panel(a));
+                android.graphics.RectF cover2 = (android.graphics.RectF) field(a.np, "artBig");
+                assertEquals(q + ": the cover back at its size", cover0.width(), cover2.width(), Ui.dpf(2));
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /**
+     * User 2026-12-01 ("전체화면 곡정보 스크롤", later "플레이어 스크롤"): on the full-window player a swipe up scrolls the
+     * player up and the song info cards follow under it; back scrolls back.
      */
     @Test public void fullWindowSwipeUpShowsTheSongInfo() throws Exception {
         ActivityController<MainActivity> c = launch("w1280dp-h800dp-xhdpi");
@@ -919,13 +965,17 @@ public class ScreenChangeTest {
             assertTrue("song info up", a.np.wideInfoUp());
             View info = (View) field(a.np, "wideInfo");
             assertEquals("shown", View.VISIBLE, info.getVisibility());
-            // (user 2026-12-01, "곡 정보 펼쳐지는거 가사처럼 사이드로": the right pane beside the cover, as the lyrics)
-            assertEquals("the song info pane", 3, panel(a));
+            // (user 2026-12-01, "가사도 오른쪽에 내지 말라고", "플레이어 스크롤": no pane beside the cover; the player scrolls up and
+            // the song info follows under it, filling the window)
+            assertEquals("no pane opened", 0, panel(a));
             int[] il = new int[2], nl = new int[2];
             info.getLocationInWindow(il); a.np.getLocationInWindow(nl);
             android.graphics.RectF ib = new android.graphics.RectF(il[0] - nl[0], il[1] - nl[1], il[0] - nl[0] + info.getWidth(), il[1] - nl[1] + info.getHeight());
-            assertTrue("laid out: " + ib, ib.width() > W / 3f && ib.height() > H / 2f);
-            assertTrue("in the right half beside the cover: " + ib, ib.left >= W * 0.4f && ib.right <= W + 1);
+            assertTrue("laid out: " + ib, ib.width() > W / 2f && ib.height() > H * 0.8f);
+            assertTrue("in the window, centred, under the status bar: " + ib, ib.top >= Ui.statusInset - 1 && ib.bottom <= H + 1
+                    && Math.abs(ib.centerX() - W / 2f) < Ui.dpf(2));
+            View content = (View) field(a.np, "content");
+            assertEquals("the player scrolled up out of the window", -H, content.getTranslationY(), 2f);
             shot(a, "u1_two_col_song_info");
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
@@ -954,7 +1004,13 @@ public class ScreenChangeTest {
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
             }
             // (a free part of the strip: between its text and the output at its right end)
-            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "fromLabel")).right);
+            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "outName")).right);
+            // (user 2026-12-01: the playlist's title, the output's name small under it, no "Playing from" label)
+            assertTrue("no label on the full window's strip", ((View) field(a.np, "fromLabel")).getVisibility() == View.GONE);
+            View on = (View) field(a.np, "outName");
+            if (on.getVisibility() == View.VISIBLE && ((TextView) on).length() > 0) {
+                assertTrue("the output's name under the title", boxOf(on).top >= boxOf((View) field(a.np, "fromName")).bottom - 1);
+            }
             float freeX = (textR + boxOf(out).left) / 2f;
             assertTrue("room between the text and the output", boxOf(out).left - textR > Ui.dpf(8));
             // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays
@@ -1058,6 +1114,7 @@ public class ScreenChangeTest {
                 tapCover(a);
                 assertEquals(n + ": queue shown", 2, panel(a));
                 assertPanelShown(n + " info", a);
+                inlineInsteadOfStage3(n, a);
                 if (stageCard(a)) assertStageCard(n, a);
                 // (the "fill the left column" mirror: a landscape half is wider than the window is tall, so the whole
                 // cover is centred in it with the blurred cover beside it)
@@ -1864,6 +1921,22 @@ public class ScreenChangeTest {
     }
 
     /** Tablet window: the music bar, "expand", then the lyrics / queue button: stage 3 with the queue (lyrics are off). */
+    /**
+     * User 2026-12-01 ("가사도 오른쪽에 내지 말라고"): the full window has no stage 3 (right pane) any more; lyrics and the
+     * queue open in place. Tests written for stage 3's geometry check that instead and stop there (reported as skipped).
+     */
+    static void inlineInsteadOfStage3(String n, MainActivity a) throws Exception {
+        if (!NowPlaying.WIDE_INLINE) return;
+        assertTrue(n + ": a pane open", panel(a) != 0);
+        assertEquals(n + ": no stage 3", 0f, (float) field(a.np, "sideK"), 0.001f);
+        android.graphics.RectF thumb = (android.graphics.RectF) field(a.np, "artBig");
+        View card = (View) field(a.np, "infoCard");
+        assertTrue(n + ": the cover a thumbnail on the card " + thumb, thumb.width() <= Ui.dpf(56)
+                && boxOf(card).contains(thumb.centerX(), thumb.centerY()));
+        assertTrue(n + ": the pane shown", ((View) field(a.np, "panelHost")).getVisibility() == View.VISIBLE);
+        org.junit.Assume.assumeFalse(n + ": stage 3 (the right pane) was removed by the user on 2026-12-01", true);
+    }
+
     static void enterStage3(MainActivity a) throws Exception {
         a.onMini(); idle(1000);
         a.np.expand(); idle(1000);
@@ -1910,6 +1983,7 @@ public class ScreenChangeTest {
             seedBitmap(LocalMusic.songs.get(0), b);
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("nonSquareCoverFitsWithoutHeavyCrop", a);
             android.graphics.RectF slot = (android.graphics.RectF) field(a.np, "artBig");
             // (round 2, user item D: stage 3 no longer crops the cover to the left half's shape; the slot has the
             // picture's shape and is as wide as the half, or as tall as the window under the status bar)
@@ -3413,6 +3487,7 @@ public class ScreenChangeTest {
                 seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
                 enterStage3(a);
+                inlineInsteadOfStage3("infoStageCardAlwaysHoldsTheControls", a);
                 int W = a.np.getWidth();
                 View card = (View) field(a.np, "infoCard");
                 for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "vol", "star"}) {
@@ -3506,6 +3581,7 @@ public class ScreenChangeTest {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("infoStageBoundaryDragsTo40And60", a);
             int W = a.np.getWidth();
             View h = (View) field(a.np, "stageSplitter");
             assertTrue("the boundary takes a drag in stage 3", h.isShown());
@@ -6382,6 +6458,7 @@ public class ScreenChangeTest {
             seedBitmap(LocalMusic.songs.get(0), bandedCover());
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("infoStageCoverStaysWholeWithoutReflection", a);
             bars(a);
             npFrame(a).recycle();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
@@ -6743,6 +6820,7 @@ public class ScreenChangeTest {
             seedBitmap(LocalMusic.songs.get(0), bandedCover());
             playFirstSong(a);
             enterStage3(a);
+            inlineInsteadOfStage3("infoStageGapMeetsTheCoverWithoutASeam", a);
             bars(a);
             npFrame(a).recycle();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));

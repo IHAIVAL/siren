@@ -386,7 +386,7 @@ final class Pages {
     // ------------------------------------------------------------------ Home
     /** Default home order: "My playlists" sits right above "My charts". */
     static final String[] HOME_DEFAULT = {"recent", "foryou", "artists", "playlists", "charts"};
-    static final int[] HOME_TITLES = {R.string.home_recent, R.string.home_for_you, R.string.home_artists, R.string.home_playlists, R.string.home_charts};
+    static final int[] HOME_TITLES = {R.string.home_recent, R.string.home_heard, R.string.home_artists, R.string.home_playlists, R.string.home_charts};
 
     /** The saved order, or the default if it is missing / from an older version (all six keys, each once). */
     static String[] homeOrder(Context c) {
@@ -499,6 +499,9 @@ final class Pages {
     static final class HomePage extends Page {
         HomePage(MainActivity m) {
             super(m, m.getString(R.string.tab_home), true);
+            // (user 2026-12-01 "플레이리스트 두개 더 틀었는데 최근 재생에 추가 안됨": what starts playing goes to the front of
+            // the recent grid at once; Spotify's own history lists a song only after it has played a while)
+            Player.listeners.add(() -> { if (RecentSeen.note(main)) refreshRecentGrid(); });
             onPullRefresh = () -> {
                 if (main.isLocalSource()) LocalMusic.load(main, this::rebuild);
                 else {
@@ -555,13 +558,10 @@ final class Pages {
             final String topArtists = "/me/top/artists?limit=20&time_range=medium_term";
             final String following = "/me/following?type=artist&limit=50";
             List<Object> l = new ArrayList<>();
-            // (user 2026-12-01 "순서 배정 필요 ... 추천순": what is played again first, then what is picked for the user, then
-            // the user's own collection, then the artists, then new and wider rows)
+            // (user 2026-12-01 "순서 배정 필요 ... 추천순", then "최근 들, 다시들어보세요, 많이 들은 추천도 내 플레이 리스트
+            // 아래로": the places played from, today's picks and new music, the user's playlists, then what was heard lately
+            // and most, the user's collection, the artists, new and wider rows)
             l.add("recent");
-            // (Spotify: "jump back in": albums of the songs played most over the years)
-            l.add(new HomeShelf(m.getString(R.string.home_jump_back), false,
-                    s -> ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 20)));
-            l.add("foryou");
             // (Spotify: "today's picks": saved albums and long-time favourites, a new handful each day)
             l.add(new HomeShelf(m.getString(R.string.home_today), false, s -> {
                 List<Widgets.Item> pool = new ArrayList<>(items(ExplorePage.page("/me/albums?limit=50", null)));
@@ -591,6 +591,8 @@ final class Pages {
                 return ExplorePage.distinctByName(items(out));
             }));
             l.add("playlists");
+            // (the songs heard lately, most and over the years: one row, see forYouSection)
+            l.add("foryou");
             l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
             l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
             l.add("artists");
@@ -619,8 +621,10 @@ final class Pages {
             if (!Spotify.loggedIn()) { connectPrompt(this, content); return; }
             ++req;
             shelves.clear();
-            // (user 2026-12-01 "인사말 삭제": no greeting; the recap card, when on, leads the page)
-            if (Settings.pref(m, "home_recap", true)) slot().addView(recapBanner(m, false), Widgets.MW);
+            // (user 2026-12-01 "인사말 삭제": no greeting; then "리캡 제목열 에 pill로 만들어서 넣어": the recap, when on,
+            // is a pill in the title's row, after the title)
+            recapPill = null;
+            if (Settings.pref(m, "home_recap", true)) addRecapPill();
             // the user's five sections stand in their places here; an order set in Settings → Home order fills those five
             // places in that order
             boolean custom = MainActivity.prefs(m).getString("home_order", null) != null;
@@ -657,6 +661,46 @@ final class Pages {
             if (!nearListener) { nearListener = true; content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> loadNearShelves()); }
             content.post(this::loadNearShelves);
         }
+
+        /** The recap pill, in the big title's row just after the title (it overlaps that row; see Page#addBigTitle). */
+        private void addRecapPill() {
+            MainActivity m = main;
+            if (bigTitle == null || !titleInHeaderRow) { slot().addView(recapBanner(m, false), Widgets.MW); return; }
+            LinearLayout pill = new LinearLayout(m);
+            pill.setOrientation(LinearLayout.HORIZONTAL);
+            pill.setGravity(Gravity.CENTER_VERTICAL);
+            pill.setPadding(Ui.dp(12), 0, Ui.dp(14), 0);
+            pill.setBackground(Ui.round(Ui.alpha(Ui.ACCENT, Ui.dark ? 0.22f : 0.12f), 100));
+            pill.addView(new Icons.IconView(m, Icons.RECAP, 15, Ui.ACCENT), new LinearLayout.LayoutParams(Ui.dp(17), Ui.dp(17)));
+            TextView t = Ui.text(m, m.getString(R.string.recap_spotify), 13, Ui.semibold, Ui.ACCENT);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tl.leftMargin = Ui.dp(5);
+            pill.addView(t, tl);
+            pill.setOnClickListener(v -> m.push(new RecapPage(m, 0)));
+            Ui.press(pill, 0.94f);
+            pill.setContentDescription(m.getString(R.string.recap_spotify));
+            int h = Ui.dp(32);
+            LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) bigTitle.getLayoutParams();
+            int titleH = bigTitle.getLineHeight();
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h);
+            // (up into the title's row, centred on it, 12dp after the title's text)
+            lp.leftMargin = tlp.leftMargin + Math.round(bigTitle.getPaint().measureText(title)) + Ui.dp(12);
+            lp.topMargin = -(tlp.bottomMargin + titleH) + (titleH - h) / 2;
+            lp.bottomMargin = tlp.bottomMargin + (titleH - h) / 2;
+            // (straight into the page, after the title: a row inside a slot would cut it off above the slot's top)
+            content.addView(pill, lp);
+            recapPill = pill;
+            // (the title fades as it scrolls under the header: the pill with it)
+            if (!pillListener) {
+                pillListener = true;
+                scroll.getViewTreeObserver().addOnScrollChangedListener(() -> {
+                    if (recapPill != null && bigTitle != null) recapPill.setAlpha(bigTitle.getAlpha());
+                });
+            }
+        }
+
+        private View recapPill;
+        private boolean pillListener;
 
         @Override void onScrolled(int y) { loadNearShelves(); }
 
@@ -703,12 +747,12 @@ final class Pages {
         /**
          * Recently played (user 2026-12-01: "최근재생을 격자형으로 ... 플레이리스트, 앨범 싱글 가리지 않고"): what was
          * played from, in a grid of small tiles (two across a phone page, four on a wide one), playlists, albums, singles,
-         * artists and the liked songs alike, then the songs played lately as small covers. The tiles' look is plain on
-         * purpose: the user will design it.
+         * artists and the liked songs alike. The tiles' look is plain on purpose: the user will design it. (The songs
+         * played lately are a row of their own further down.)
          */
         private int recentSection(LinearLayout s1, int n) {
             MainActivity m = main;
-            final int nGrid = ++n, nSongs = ++n;
+            final int nGrid = ++n;
             final int my = req;
             s1.addView(numbered(m, nGrid, m.getString(R.string.home_recent)));
             LinearLayout grid = new LinearLayout(m);
@@ -719,8 +763,12 @@ final class Pages {
             grid.addView(sp);
             Spotify.get("/me/player/recently-played?limit=50", new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
-                    JSONArray a = o.optJSONArray("items");
-                    if (a == null || a.length() == 0) { s1.setVisibility(GONE); return; }
+                    JSONArray a0 = o.optJSONArray("items");
+                    final JSONArray a = a0 == null ? new JSONArray() : a0;
+                    RecentSeen.load(m);
+                    if (a.length() == 0 && RecentSeen.list.isEmpty()) { s1.setVisibility(GONE); return; }
+                    recentGrid = grid;
+                    recentPlays = a;
                     Spotify.IO.execute(() -> {
                         List<Widgets.Item> tiles = recentContexts(a, 8);
                         Spotify.MAIN.post(() -> {
@@ -730,23 +778,85 @@ final class Pages {
                             fillRecentGrid(grid, tiles);
                         });
                     });
-                    // (user 2026-12-01, "홈화면 정보 더 추가": the songs played lately, as small tiles under the grid)
-                    List<Widgets.Item> songs = new ArrayList<>();
-                    java.util.Set<String> seen = new java.util.HashSet<>();
-                    for (int i = 0; i < a.length() && songs.size() < 20; i++) {
-                        JSONObject it = a.optJSONObject(i);
-                        JSONObject tr = it == null ? null : it.optJSONObject("track");
-                        if (tr == null || !seen.add(tr.optString("id"))) continue;
-                        songs.add(Widgets.Item.of(tr));
-                    }
-                    if (!songs.isEmpty()) {
-                        s1.addView(numbered(m, nSongs, m.getString(R.string.home_recent_tracks)));
-                        smallTrackRail(s1, songs);
-                    }
                 }
                 @Override public void err(int code, String msg) { s1.setVisibility(GONE); }
             });
             return n;
+        }
+
+        private LinearLayout recentGrid;
+        private JSONArray recentPlays;
+        private final Runnable recentRefresh = this::reloadRecentGrid;
+
+        /** A new place started playing: the grid is drawn again shortly (once, for a burst of player changes). */
+        private void refreshRecentGrid() {
+            if (recentGrid == null) return;
+            recentGrid.removeCallbacks(recentRefresh);
+            recentGrid.postDelayed(recentRefresh, 600);
+        }
+
+        private void reloadRecentGrid() {
+            final LinearLayout grid = recentGrid;
+            final JSONArray a = recentPlays;
+            if (grid == null || a == null || !grid.isAttachedToWindow()) return;
+            final int my = req;
+            Spotify.IO.execute(() -> {
+                List<Widgets.Item> tiles = recentContexts(a, 8);
+                Spotify.MAIN.post(() -> {
+                    if (my != req || grid != recentGrid || tiles.isEmpty()) return;
+                    grid.removeAllViews();
+                    grid.setVisibility(VISIBLE);
+                    ((View) grid.getParent()).setVisibility(VISIBLE);
+                    fillRecentGrid(grid, tiles);
+                });
+            });
+        }
+
+        /**
+         * Places the app has seen start playing, newest first ({uri, name, picture}), kept across launches: they lead
+         * the recent grid before Spotify's history has them.
+         */
+        static final class RecentSeen {
+            static final int MAX = 8;
+            static final List<String[]> list = new ArrayList<>();
+            private static boolean loaded;
+
+            static synchronized List<String[]> snapshot() { return new ArrayList<>(list); }
+
+            static synchronized void load(Context c) {
+                if (loaded) return;
+                loaded = true;
+                try {
+                    JSONArray a = new JSONArray(MainActivity.prefs(c).getString("home_seen", "[]"));
+                    for (int i = 0; i < a.length() && list.size() < MAX; i++) {
+                        JSONArray e = a.optJSONArray(i);
+                        if (e != null && e.length() == 3) list.add(new String[]{e.optString(0), e.optString(1), e.optString(2)});
+                    }
+                } catch (Exception ignored) { }
+            }
+
+            /** Notes the place now playing; true if it is new at the front. */
+            static synchronized boolean note(Context c) {
+                Player.Track t = Player.track;
+                if (t == null || Player.local()) return false;
+                String uri = Player.playingSourceUri;
+                if (uri == null || uri.isEmpty()) uri = Player.contextUri;
+                if (uri == null) return false;
+                boolean ok = uri.equals("liked") || uri.endsWith(":collection") || uri.startsWith("spotify:playlist:")
+                        || uri.startsWith("spotify:album:") || uri.startsWith("spotify:artist:");
+                if (!ok) return false;
+                load(c);
+                if (!list.isEmpty() && list.get(0)[0].equals(uri)) return false;
+                for (int i = list.size() - 1; i >= 0; i--) if (list.get(i)[0].equals(uri)) list.remove(i);
+                String title = Player.playingSourceTitle;
+                if ((title == null || title.isEmpty()) && uri.startsWith("spotify:album:")) title = t.album;
+                list.add(0, new String[]{uri, title == null ? "" : title, t.art == null ? "" : t.art});
+                while (list.size() > MAX) list.remove(list.size() - 1);
+                JSONArray a = new JSONArray();
+                for (String[] e : list) a.put(new JSONArray().put(e[0]).put(e[1]).put(e[2]));
+                MainActivity.prefs(c).edit().putString("home_seen", a.toString()).apply();
+                return true;
+            }
         }
 
         /**
@@ -758,6 +868,45 @@ final class Pages {
             MainActivity m = main;
             List<Widgets.Item> out = new ArrayList<>();
             java.util.Set<String> seen = new java.util.HashSet<>();
+            // (first what the app saw start playing, newest first)
+            for (String[] e : RecentSeen.snapshot()) {
+                if (out.size() >= max) break;
+                String uri = e[0];
+                boolean liked = "liked".equals(uri) || uri.endsWith(":collection");
+                if (!seen.add(liked ? "liked" : uri)) continue;
+                Widgets.Item x = null;
+                if (liked) {
+                    x = new Widgets.Item();
+                    x.type = "liked";
+                    x.id = "liked";
+                    x.title = m.getString(R.string.lib_liked);
+                    x.subtitle = "";
+                    x.action = () -> m.openLibrarySection("liked");
+                } else {
+                    String[] parts = uri.split(":");
+                    String type = parts.length >= 3 ? parts[1] : "", id = parts.length >= 3 ? parts[2] : "";
+                    try {
+                        JSONObject o = Spotify.callCached("playlist".equals(type)
+                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                                : "/" + type + "s/" + id);
+                        if (o != null) x = Widgets.Item.of(o);
+                    } catch (Exception ignored) { }
+                    if (x == null || x.title == null || x.title.isEmpty()) {
+                        // (a place the API won't read, as Spotify's own playlists for apps in development mode: the name
+                        // and picture seen while it played)
+                        x = new Widgets.Item();
+                        x.type = type;
+                        x.id = id;
+                        x.uri = uri;
+                        x.title = e[1];
+                        x.subtitle = "";
+                        x.image = e[2];
+                        final String u = uri, t = e[1];
+                        x.action = () -> m.openUri(u, t);
+                    }
+                }
+                if (x.title != null && !x.title.isEmpty()) out.add(x);
+            }
             for (int i = 0; i < a.length() && out.size() < max; i++) {
                 JSONObject it = a.optJSONObject(i);
                 JSONObject tr = it == null ? null : it.optJSONObject("track");
@@ -830,8 +979,11 @@ final class Pages {
             }
         }
 
-        /** Height of a recent tile: half a home cover. */
-        static int recentTileH() { return Ui.dp(Widgets.squareDp()) / 2; }
+        /**
+         * Height of a recent tile: 0.4 of a home cover (half of one, then "두께 약 0.8배로 하고 텍스트 영역 조금 더 확보",
+         * user 2026-12-01: the square picture narrows with it, leaving the name more room).
+         */
+        static int recentTileH() { return Math.round(Ui.dp(Widgets.squareDp()) * 0.4f); }
 
         private static View recentTile(Context c, Widgets.Item it, int h, View.OnClickListener click) {
             LinearLayout t = new LinearLayout(c);
@@ -849,8 +1001,8 @@ final class Pages {
             name.setSingleLine(false);
             name.setMaxLines(2);
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            nl.leftMargin = Ui.dp(10);
-            nl.rightMargin = Ui.dp(8);
+            nl.leftMargin = Ui.dp(8);
+            nl.rightMargin = Ui.dp(6);
             t.addView(name, nl);
             t.setOnClickListener(click);
             Ui.press(t, 0.96f);
@@ -858,32 +1010,39 @@ final class Pages {
             return t;
         }
 
-        /** Made for you: the songs in pages of columns, then the longer view of the most played as small covers. */
+        /**
+         * The songs heard lately and most, in pages of columns (user 2026-12-01: "추천곡 이거 많이 들은 노래랑 같은거면
+         * 합치기" (the made-for-you pages were the last four weeks' most played), then on the card "한 줄로 합치기": the
+         * recently heard songs, the most played (four weeks, six months) and the jump-back-in ones (over the years) in one
+         * row, each song once, in that order).
+         */
         private int forYouSection(LinearLayout s3, int n) {
             MainActivity m = main;
-            final int nPages = ++n, n6m = ++n;
-            s3.addView(numbered(m, nPages, m.getString(R.string.home_for_you)));
-            // Share exact query string with RecapPage so Home & Recap reuse 1 cached response (zero duplicate calls!)
-            Spotify.get("/me/top/tracks?limit=20&time_range=short_term", new Spotify.Cb() {
-                @Override public void ok(JSONObject o) {
-                    List<Widgets.Item> l = items(o.optJSONArray("items"));
+            final int my = req;
+            s3.addView(numbered(m, ++n, m.getString(R.string.home_heard)));
+            Spotify.IO.execute(() -> {
+                List<Widgets.Item> l = new ArrayList<>();
+                java.util.Set<String> ids = new java.util.HashSet<>();
+                // (the four weeks' query is the one RecapPage asks: one cached answer for both)
+                String[] paths = {"/me/player/recently-played?limit=50", "/me/top/tracks?limit=20&time_range=short_term",
+                        "/me/top/tracks?limit=20&time_range=medium_term", "/me/top/tracks?limit=50&time_range=long_term"};
+                for (String path : paths) {
+                    try {
+                        for (Widgets.Item it : ExplorePage.tracksOf(ExplorePage.page(path, null), 50))
+                            if (l.size() < HEARD_MAX && ids.add(it.id)) l.add(it);
+                    } catch (Exception ignored) { }
+                }
+                Spotify.MAIN.post(() -> {
+                    if (my != req) return;
                     if (l.isEmpty()) { s3.setVisibility(GONE); return; }
                     Widgets.trackColumns(s3, l, i -> m.playList(l, i, null));
-                    // (user 2026-12-01, "홈화면 정보 더 추가": the longer view of what is played most, as small tiles)
-                    Spotify.get("/me/top/tracks?limit=20&time_range=medium_term", new Spotify.Cb() {
-                        @Override public void ok(JSONObject o2) {
-                            List<Widgets.Item> l2 = items(o2.optJSONArray("items"));
-                            if (l2.isEmpty()) return;
-                            s3.addView(numbered(m, n6m, m.getString(R.string.home_top_6m)));
-                            smallTrackRail(s3, l2);
-                        }
-                        @Override public void err(int c, String e) { }
-                    });
-                }
-                @Override public void err(int c, String e) { s3.setVisibility(GONE); }
+                });
             });
             return n;
         }
+
+        /** The most songs in the heard row (15 columns of three). */
+        static final int HEARD_MAX = 45;
 
         private int chartsSection(LinearLayout s5, int n) {
             MainActivity m = main;
