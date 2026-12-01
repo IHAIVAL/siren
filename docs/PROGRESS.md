@@ -381,6 +381,8 @@
 | `lyricsNoticeWrapsInsideThePane` 여백 | 큰 가사(여백 8dp)에서는 오른쪽 여백 20dp → 가사 여백 | 피드백 2차 |
 | `ScreenClassTest` Tab S10+ 세로(824dp) | 태블릿 UI → 폰 페이지 | 사용자 피드백 4차(2026-12-01): 태블릿 UI는 안드로이드 창 크기 클래스 Expanded(폭 840dp 이상)에서만, 긴 변 960dp 규칙 대체 |
 | sheetShowsSongInfoAndTheQueueButtonSwitches | 곡 정보 카드 개수를 원래 카드(슬롯 0~6)만 세도록 범위 지정, 시작할 때 리캡 기록 비움 | 사용자 2026-12-01 "다 넣고 빼보지 뭐": 곡 정보 아래 카드 8가지 추가(내 기록 카드는 리캡 기록에 따라 생김). 새 카드는 songInfoShowsYourHistoryAndDetails가 확인 |
+| fullWindowSwipeUpShowsTheSongInfo 띠·음량 | 출력 이름이 제목 아래 → 같은 줄 오른쪽(아이콘 옆), 카드 안 vol 확인 → 기본 꺼짐 확인 | 사용자 2026-12-01 "두줄 쓰지 말고 각각", "볼륨은 일괄 선택사항으로. 난 필요없네" |
+| tabletTwoColumns…, infoStageCardAlwaysHoldsTheControls, infoStageBoundaryDragsTo40And60, assertLandscapeFits | 음량 막대 검사는 옵션을 켠 상태에서(앞의 셋), 보일 때만(assertLandscapeFits) | 같은 이유(음량 막대 기본 꺼짐) |
 ## I1 작업 현황 (2026-12-01, 앱 아이콘 교체)
 
 지시서 `docs/ICON_DIRECTIVE_I1.md`. 브랜치 `i1-icon`(`588cd14`에서 시작). U1(`u1-ui`)과 같은 파일(`Settings.java`, 문자열, 테스트 2개)을 고치지만 겹치는 줄은 없어 `u1-ui`(`34fe4ee`)에 충돌 없이 병합됨을 확인. U1 병합 뒤 `main` 위로 다시 올립니다.
@@ -1802,3 +1804,10 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 리캡이 Spotify 곡도 기록(재생 상태에서 처음 보일 때 한 번). 로컬 리캡 페이지는 기기 곡만 셈(`summaryForSource(..., "local")`가 spotify: 항목을 뺌).
 - 곡 정보 아래 새 카드(SongInfoPanel 슬롯 7~12): 곡 상세(발매일, 디스크·트랙, 길이, 19금), 레이블과 저작권, 나와 이 곡(재생 횟수, 들은 시간, 처음 들은 달, 마지막 재생, 최근 12개월 막대), 내 순위(리캡 이번 달·올해 곡/아티스트 + Spotify Top 4주·6개월·전체), 내가 많이 들은 이 아티스트 곡 Top 5(탭하면 재생), 앨범 진행도.
 - 폰 ♡ · … 위치는 사용자가 "지금처럼 재생 줄 양끝"(U1 4.3 유지)을 골랐음.
+
+### 2026-12-01 17:2x 기기 피드백 (가사 꼬임, 음량, 재생 띠)
+- 전체 창에서 가사·대기열이 제자리에서 열릴 때 커버(썸네일)를 카드 위에 그림. 전엔 카드의 유리 흐림 아래에 그려져 흐린 덩어리로 보였음. 가사·대기열은 커버가 반쯤 줄어든 뒤 나타남.
+- 음량 막대: 설정 > 플레이어 화면 "플레이어에 음량 막대" 하나로 모든 레이아웃에 적용, 기본 꺼짐. 예전 "올림, 음량"을 고른 사람은 켜진 것으로 봄. 꺼지면 전체 창 카드가 음량 줄만큼 짧아짐.
+- 전체 창 재생 띠: 재생목록 제목 왼쪽, 출력 이름은 오른쪽 아이콘 옆, 한 줄. 둘 다 안 들어가면 출력 이름을 접고 아이콘만.
+- 폰·옆 패널: 가사가 미리보기 줄에서 펼쳐지는 전환(둥근 창이 줄에서 전체로). 실기기 확인 필요.
+- 재생 띠의 "replica"는 지금 재생 중인 앨범(컨텍스트) 이름. 1リッター分の愛をこめて가 replica 앨범 수록곡이라 맞는 값.
