@@ -223,6 +223,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             serviceHooked = true;
             Context app = getApplicationContext();
             Player.listeners.add(() -> LocalMusic.PlaybackService.update(app));
+            // (F1 / M5: the home screen widget follows too, also for Spotify played elsewhere; it redraws only on a change)
+            Player.listeners.add(() -> NowPlayingWidget.update(app));
+            Player.trackListeners.add(() -> NowPlayingWidget.update(app));
         }
         // A re-created window (fold / unfold / rotation) or a launch from Recents gets the original intent again.
         // Only a fresh launch may handle the one-time Spotify callback: its PKCE state is already used up, so a

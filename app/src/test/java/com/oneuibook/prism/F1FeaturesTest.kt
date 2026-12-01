@@ -178,4 +178,20 @@ class F1FeaturesTest {
         assertTrue(!Scrobbler.isAllowedUrl("http://ws.audioscrobbler.com/2.0/"))
         assertTrue(!Scrobbler.isAllowedUrl("https://ws.audioscrobbler.com.evil.example/2.0/"))
     }
+
+    // ---------------------------------------------------------------- home screen widget (M5)
+    @Test fun widgetContent() {
+        val c = org.robolectric.RuntimeEnvironment.getApplication()
+        fun shown(t: Player.Track?, playing: Boolean): android.view.View =
+            NowPlayingWidget.build(c, t, playing, null).apply(c, android.widget.FrameLayout(c))
+        val t = song(3).apply { artist = "Artist" }
+        val playing = shown(t, true)
+        assertEquals("S3", playing.findViewById<android.widget.TextView>(R.id.widget_title).text.toString())
+        assertEquals("Artist", playing.findViewById<android.widget.TextView>(R.id.widget_artist).text.toString())
+        assertEquals(c.getString(R.string.widget_pause), playing.findViewById<android.view.View>(R.id.widget_play).contentDescription)
+        val paused = shown(t, false)
+        assertEquals(c.getString(R.string.widget_play), paused.findViewById<android.view.View>(R.id.widget_play).contentDescription)
+        val empty = shown(null, false)
+        assertEquals(c.getString(R.string.widget_empty), empty.findViewById<android.widget.TextView>(R.id.widget_title).text.toString())
+    }
 }

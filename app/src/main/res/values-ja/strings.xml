@@ -597,4 +597,11 @@
     <string name="scrobble_pending">未送信の記録 %1$d件</string>
     <string name="scrobble_failed">接続できませんでした: %1$s</string>
     <string name="connect">接続</string>
+    <string name="widget_desc">再生中の曲と再生・前へ・次へボタン</string>
+    <string name="widget_prev">前の曲</string>
+    <string name="widget_next">次の曲</string>
+    <string name="widget_play">再生</string>
+    <string name="widget_pause">一時停止</string>
+    <string name="widget_empty">再生中の曲はありません</string>
+    <string name="widget_empty_sub">タップしてSirenを開く</string>
 </resources>

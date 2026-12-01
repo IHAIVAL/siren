@@ -1015,6 +1015,16 @@ final class LocalMusic {
 
         @Override public int onStartCommand(Intent intent, int flags, int startId) {
             String a = intent == null ? null : intent.getAction();
+            // (F1 / M5) a widget button with nothing loaded (the app's process was gone): a started foreground
+            // service must show a notification, so a short one, then stop; the widget shows the empty state
+            if (Player.track == null) {
+                Notification n = new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat_siren)
+                        .setContentTitle(getString(R.string.widget_empty)).build();
+                try { startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); } catch (Exception ignored) {}
+                NowPlayingWidget.update(this);
+                stopNow();
+                return START_NOT_STICKY;
+            }
             if ("toggle".equals(a)) Player.toggle();
             else if ("next".equals(a)) Player.next();
             else if ("prev".equals(a)) Player.prev();
@@ -1027,6 +1037,8 @@ final class LocalMusic {
                 return START_NOT_STICKY;
             }
             post();
+            // Spotify played on another device (a widget button): Siren's notification isn't for it
+            if (!(isLocal(Player.track) || inApp())) stopNow();
             return START_NOT_STICKY;
         }
 
@@ -1052,6 +1064,7 @@ final class LocalMusic {
         private String lastPosted;
 
         void post() {
+            NowPlayingWidget.update(this);   // (M5: with the notification)
             Player.Track t = Player.track;
             if (t == null) return;
             Bitmap art = Img.cached(t.art);

@@ -597,4 +597,11 @@
     <string name="scrobble_pending">보내지 못한 기록 %1$d개</string>
     <string name="scrobble_failed">연결하지 못했습니다: %1$s</string>
     <string name="connect">연결</string>
+    <string name="widget_desc">재생 중인 곡과 재생·이전·다음 버튼</string>
+    <string name="widget_prev">이전 곡</string>
+    <string name="widget_next">다음 곡</string>
+    <string name="widget_play">재생</string>
+    <string name="widget_pause">일시정지</string>
+    <string name="widget_empty">재생 중인 곡 없음</string>
+    <string name="widget_empty_sub">눌러서 Siren 열기</string>
 </resources>
