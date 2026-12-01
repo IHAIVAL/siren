@@ -1,0 +1,31 @@
+5a84206: 266 tests, 2 failed, 1 skipped
+
+### com.oneuibook.prism.AccentTest.albumAccentIsReadableAndSkipsGrey
+java.lang.AssertionError: bright enough on a dark theme (0.7490196)
+java.lang.AssertionError: bright enough on a dark theme (0.7490196)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.AccentTest.albumAccentIsReadableAndSkipsGrey(AccentTest.kt:44)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.tabletBottomRowHoldsTabsSearchAndMusicBar
+java.lang.AssertionError: 1000: the row centred in the whole window, no room kept for a sidebar (RectF(211.68, 1816.5, 897.75, 1989.75) RectF(1113.0, 1816.5, 2583.0, 1989.75)) expected:<1312.5> but was:<1397.34>
+java.lang.AssertionError: 1000: the row centred in the whole window, no room kept for a sidebar (RectF(211.68, 1816.5, 897.75, 1989.75) RectF(1113.0, 1816.5, 2583.0, 1989.75)) expected:<1312.5> but was:<1397.34>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:577)
+	at com.oneuibook.prism.ScreenChangeTest.tabletBottomRowHoldsTabsSearchAndMusicBar(ScreenChangeTest.java:6878)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
