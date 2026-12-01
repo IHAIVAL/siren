@@ -850,10 +850,24 @@ public class ScreenChangeTest {
             View info = (View) field(a.np, "wideInfo");
             assertEquals("shown", View.VISIBLE, info.getVisibility());
             assertEquals("at its place", 0f, info.getTranslationY(), 1f);
+            // (user 2026-12-01, "아직도 안 열린다": it was never laid out, 0 x 0 on the device)
+            assertTrue("laid out: " + info.getWidth() + "x" + info.getHeight(), info.getWidth() > W / 3 && info.getHeight() > H / 2);
+            assertEquals("down to the bottom edge", H, info.getBottom());
+            assertEquals("centred", W / 2f, (info.getLeft() + info.getRight()) / 2f, 2f);
             shot(a, "u1_two_col_song_info");
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
             assertTrue("the player stays", a.np.isOpen());
+            // the "Song info" tab at the bottom: laid out where it can be seen and tapped, and a tap raises the sheet
+            idle(300);
+            View tab = (View) field(a.np, "wideHandle");
+            assertEquals("tab shown", View.VISIBLE, tab.getVisibility());
+            assertTrue("tab laid out: " + tab.getWidth() + "x" + tab.getHeight(), tab.getWidth() > 0 && tab.getHeight() > 0);
+            assertTrue("tab at the bottom", tab.getBottom() <= H && tab.getTop() > H * 0.8f);
+            tap(a.np, (tab.getLeft() + tab.getRight()) / 2f, (tab.getTop() + tab.getBottom()) / 2f);
+            idle(800);
+            assertTrue("a tap on the tab raises it", a.np.wideInfoUp());
+            a.onBackPressed(); idle(800);
         } finally { c.pause().stop().destroy(); }
     }
 

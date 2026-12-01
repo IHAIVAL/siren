@@ -202,23 +202,36 @@ object LyricsPron {
     private fun macron(ch: Char) = when (ch) { 'ā' -> "aa"; 'ī' -> "ii"; 'ū' -> "uu"; 'ē' -> "ee"; 'ō' -> "ou"; 'â' -> "aa"; 'î' -> "ii"; 'û' -> "uu"; 'ê' -> "ee"; 'ô' -> "ou"; else -> null }
 
     /**
-     * Hepburn romaji (NetEase `romalrc`, lower or upper case, words split by spaces) to Hangul, word by word with the
-     * spaces kept. Null when a word is not romaji (English words in a Japanese song stay out: the whole line gets none).
+     * Hepburn romaji (NetEase `romalrc`) to Hangul. NetEase often splits it syllable by syllable ("me n do u"), so the
+     * romaji tokens of a run are read together ("멘도우"); a token that is not romaji (an English word) is kept as it is
+     * and ends the run. Null when nothing could be read.
      */
     @JvmStatic
     fun romajiToHangul(text: String?): String? {
         if (text.isNullOrBlank()) return null
-        val words = text.trim().lowercase().split(Regex("\\s+"))
         val out = ArrayList<String>()
-        for (raw in words) {
+        val run = StringBuilder()
+        var any = false
+        fun flush() {
+            if (run.isEmpty()) return
+            val h = kanaToHangul(run.toString())
+            if (h != null) { out.add(h); any = true }
+            run.setLength(0)
+        }
+        val tokens = text.trim().split(Regex("\\s+"))
+        // split syllable by syllable (most tokens one kana long): read the run together; else word by word
+        val syllables = tokens.count { it.length <= 3 } * 5 >= tokens.size * 4 && tokens.size > 2
+        for (raw in tokens) {
             val w0 = StringBuilder()
-            for (ch in raw) w0.append(macron(ch) ?: ch.toString())
+            for (ch in raw.lowercase()) w0.append(macron(ch) ?: ch.toString())
             val w = w0.toString().trim { !it.isLetter() && it != '\'' && it != '-' }
             if (w.isEmpty()) continue
-            val kana = romajiWordToKana(w) ?: return null
-            out.add(kanaToHangul(kana) ?: return null)
+            val kana = romajiWordToKana(w)
+            if (kana != null) { run.append(kana); if (!syllables) flush() }
+            else { flush(); out.add(raw) }
         }
-        return if (out.isEmpty()) null else out.joinToString(" ")
+        flush()
+        return if (any) out.joinToString(" ") else null
     }
 
     private fun romajiWordToKana(w: String): String? {
