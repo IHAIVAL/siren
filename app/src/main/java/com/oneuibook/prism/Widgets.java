@@ -353,8 +353,22 @@ final class Widgets {
     /** Card-framed columns of three track rows ("made for you" list; denser PC-like columns on wide tablets). */
     static void trackColumns(LinearLayout parent, List<Item> items, java.util.function.Consumer<Integer> play) {
         LinearLayout row = rail(parent, 10);
-        boolean desktopTablet = Ui.screenW / Ui.density >= 840f;
-        int colW = desktopTablet ? Ui.dp(344) : Math.min((int) (Ui.screenW * 0.85f), Ui.dp(420));
+        int pw = parent.getWidth() > 0 ? parent.getWidth() : Ui.screenW;
+        int colW = trackColumnW(pw);
+        // (user 2026-12-01: in split screen and beside the player the page is narrower than the screen and the columns
+        // were cut; they follow the page's own width)
+        parent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l <= 0 || r - l == or - ol) return;
+            int cw = trackColumnW(r - l);
+            v.post(() -> {
+                boolean changed = false;
+                for (int i = 0; i < row.getChildCount(); i++) {
+                    ViewGroup.LayoutParams lp = row.getChildAt(i).getLayoutParams();
+                    if (lp.width != cw) { lp.width = cw; changed = true; }
+                }
+                if (changed) row.requestLayout();
+            });
+        });
         LinearLayout col = null;
         for (int i = 0; i < items.size(); i++) {
             if (i % 3 == 0) {
@@ -380,6 +394,12 @@ final class Widgets {
             }
             col.addView(trackRow(parent.getContext(), items.get(i), 0, v -> play.accept(idx), null), MW);
         }
+    }
+
+    /** A column of {@link #trackColumns} on a page {@code pagePx} wide: the next one peeks in beside it. */
+    static int trackColumnW(int pagePx) {
+        if (pagePx / Ui.density >= 840f) return Ui.dp(344);
+        return Math.min((int) (pagePx * 0.85f), Ui.dp(420));
     }
 
     static GradientDrawable chipBg(int color) {

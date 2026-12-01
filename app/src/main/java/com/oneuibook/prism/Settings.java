@@ -742,6 +742,8 @@ final class Settings {
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
             toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
+            // (user 2026-12-01: the full window's glass card on the phone player too, as an option)
+            toggleRow(fx, Icons.APPEARANCE, m.getString(R.string.player_card), NowPlaying.PREF_CARD, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
             playerChoiceBlocks(m, fx);
             reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));

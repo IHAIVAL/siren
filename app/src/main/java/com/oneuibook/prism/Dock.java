@@ -309,6 +309,7 @@ final class Dock extends FrameLayout {
                 }
                 artBmp = b;
                 if (b != null) art.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                miniWash = b == null ? null : washOf(b);
                 invalidate();
             });
         }
@@ -582,7 +583,7 @@ final class Dock extends FrameLayout {
     private void drawBar(Canvas c, float k, float l) {
         // glass: pill + search bubble (+ lens bulge while lifted), smooth-unioned only while lifted
         RectF second = circle.isEmpty() ? null : circle;
-        barGlass.shapes(pill, pill.height() / 2f, second, second == null ? 0 : circle.height() / 2f, null, lens.height() / 2f);
+        barGlass.shapes(pill, cardR(pill), second, second == null ? 0 : circle.height() / 2f, null, lens.height() / 2f);
         barGlass.tint = Ui.barTint();
         barGlass.blurDp = Ui.barBlur();
         barGlass.draw(c, this, backdrop);
@@ -593,7 +594,8 @@ final class Dock extends FrameLayout {
             // G style: One UI 8.5/9.x crisp pill capsule (soft accent tint); A style: light-grey capsule
             int capCol = Ui.alpha(Ui.ACCENT, Ui.dark ? 0.24f : 0.14f);
             fill.setColor(Ui.alpha(capCol, restA));
-            c.drawRoundRect(lens, lens.height() / 2f, lens.height() / 2f, fill);
+            float lr = Math.min(lens.height() / 2f, Ui.dpf(CARD_R_DP - 6f));
+            c.drawRoundRect(lens, lr, lr, fill);
         }
 
         drawTabs(c, k, Ui.text(), false);
@@ -684,16 +686,61 @@ final class Dock extends FrameLayout {
     /** Centre of the music bar's {@code i}-th button counted from the right end, after {@code before} buttons. */
     private float miniBtnCx(float before) { return mini.right - Ui.dpf(14) - Ui.dpf(40) * (0.5f + before); }
 
+    /**
+     * User 2026-12-01: the bottom bar in the look of the player's glass card (card corners instead of capsules; the music
+     * bar over its song's cover, deeply blurred and darkened, with white text).
+     */
+    static final float CARD_R_DP = 20f;
+    private float cardR(RectF r) { return Math.min(r.height() / 2f, Ui.dpf(CARD_R_DP)); }
+    /** The song's cover, tiny and blurred: the music bar's background (null: none). */
+    private Bitmap miniWash;
+    private final Paint washPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final android.graphics.Rect washSrc = new android.graphics.Rect();
+    private final android.graphics.Path miniClip = new android.graphics.Path();
+
+    private static Bitmap washOf(Bitmap b) {
+        try {
+            Bitmap small = Blur.downscale(b, new android.graphics.Rect(0, 0, b.getWidth(), b.getHeight()), 32);
+            int w = small.getWidth(), h = small.getHeight();
+            int[] px = new int[w * h];
+            small.getPixels(px, 0, w, 0, 0, w, h);
+            small.recycle();
+            Blur.box3(px, w, h, Math.max(2, w / 6));
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            out.setPixels(px, 0, w, 0, 0, w, h);
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private void drawMini(Canvas c) {
         float show = miniShow;
         if (show <= 0.01f || miniHidden || mini.width() < 1f) { progressLine.hide(); return; }
-        miniGlass.shapes(mini, mini.height() / 2f, null, 0, null, 0);
+        float mr = cardR(mini);
+        miniGlass.shapes(mini, mr, null, 0, null, 0);
         miniGlass.alpha = show;
         miniGlass.tint = Ui.barTint();
         miniGlass.blurDp = Ui.barBlur();
         miniGlass.draw(c, this, backdrop);
         int save = c.save();
-        c.clipRect(mini);
+        miniClip.reset();
+        miniClip.addRoundRect(mini, mr, mr, android.graphics.Path.Direction.CW);
+        c.clipPath(miniClip);
+        Bitmap wash = miniWash;
+        boolean onArt = wash != null && !wash.isRecycled();
+        if (onArt) {
+            // the cover's middle band across the bar, blurred, under a dark film for the white text
+            int ww = wash.getWidth(), wh = wash.getHeight();
+            int bandH = Math.max(1, Math.round(ww * mini.height() / Math.max(1f, mini.width())));
+            int y0 = Math.max(0, (wh - bandH) / 2);
+            washSrc.set(0, y0, ww, Math.min(wh, y0 + bandH));
+            washPaint.setAlpha((int) (255 * show * 0.9f));
+            c.drawBitmap(wash, washSrc, mini, washPaint);
+            fill.setColor(Ui.alpha(0xFF101012, 0.42f * show));
+            c.drawRect(mini, fill);
+        }
+        int fg = onArt ? 0xFFFFFFFF : Ui.text(), fg2 = onArt ? 0xB3FFFFFF : Ui.text2();
         float artS = miniArtSize(mini.height());
         float ax = miniArtX(), ay = mini.centerY() - artS / 2f;
         float artR = Ui.dpf(tablet ? 8 : 7);
@@ -718,16 +765,16 @@ final class Dock extends FrameLayout {
         float playCx = miniBtnCx(fullA + nextA);
         float nextCx = miniBtnCx(fullA);
         boolean playing = Player.playing;
-        Icons.draw(c, playing ? Icons.PAUSE : Icons.PLAY, playCx, mini.centerY(), Ui.dpf(playing ? 22 : 21), Ui.alpha(Ui.text(), show));
-        if (nextA > 0.01f) Icons.draw(c, Icons.NEXT, nextCx, mini.centerY(), Ui.dpf(25), Ui.alpha(Ui.text(), show * nextA));
-        if (fullA > 0.01f) Icons.draw(c, Icons.EXPAND, miniBtnCx(0f), mini.centerY(), Ui.dpf(20), Ui.alpha(Ui.text(), show * fullA));
+        Icons.draw(c, playing ? Icons.PAUSE : Icons.PLAY, playCx, mini.centerY(), Ui.dpf(playing ? 22 : 21), Ui.alpha(fg, show));
+        if (nextA > 0.01f) Icons.draw(c, Icons.NEXT, nextCx, mini.centerY(), Ui.dpf(25), Ui.alpha(fg, show * nextA));
+        if (fullA > 0.01f) Icons.draw(c, Icons.EXPAND, miniBtnCx(0f), mini.centerY(), Ui.dpf(20), Ui.alpha(fg, show * fullA));
         float tx = ax + artS + Ui.dpf(10);
         float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
         if (avail > Ui.dpf(20) && Player.track != null && !(tablet && miniCompact)) {
             title.setTextSize(Ui.sp(tablet ? 14.5f : 14f));
             sub.setTextSize(Ui.sp(tablet ? 12.5f : 12f));
-            title.setColor(Ui.alpha(Ui.text(), show));
-            sub.setColor(Ui.alpha(Ui.text2(), show));
+            title.setColor(Ui.alpha(fg, show));
+            sub.setColor(Ui.alpha(fg2, show));
             CharSequence t = TextUtils.ellipsize(Player.track.name, title, avail, TextUtils.TruncateAt.END);
             CharSequence s = TextUtils.ellipsize(Player.track.artist, sub, avail, TextUtils.TruncateAt.END);
             c.drawText(t, 0, t.length(), tx, mini.centerY() - Ui.dpf(tablet ? 3f : 2.5f), title);
@@ -744,7 +791,7 @@ final class Dock extends FrameLayout {
         }
         if (miniPress.value > 0.01f && !Glass.shadersOk) {
             fill.setColor(Ui.alpha(Ui.pressed(), miniPress.value));
-            c.drawRoundRect(mini, mini.height() / 2f, mini.height() / 2f, fill);
+            c.drawRoundRect(mini, mr, mr, fill);
         }
         c.restoreToCount(save);
     }

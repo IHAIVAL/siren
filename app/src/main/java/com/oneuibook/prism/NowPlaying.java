@@ -469,6 +469,7 @@ final class NowPlaying extends FrameLayout {
         artScale.onUpdate = this::invalidate;
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
+        cardPref = MainActivity.prefs(m).getBoolean(PREF_CARD, false);
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
@@ -822,7 +823,8 @@ final class NowPlaying extends FrameLayout {
         small.getPixels(px, 0, w, 0, 0, w, h);
         small.recycle();
         px = Blur.flipped(px, w, h);
-        float rMax = Math.max(4f, w / 5f);
+        // (user 2026-12-01, like the reference recording: a lake rather than frosted glass; shapes stay readable far down)
+        float rMax = Math.max(3f, w / MIRROR_BLUR_DIV);
         // (the blur is full where the fade into the backdrop is 65% done: the part one sees blurs all the way, rather
         // than fading out while still nearly sharp)
         float reach = Ui.clamp(blurReach(hold) / Math.max(1f, speed), 0.05f, 1f);
@@ -969,7 +971,13 @@ final class NowPlaying extends FrameLayout {
     static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.65f, 0.1f, 1f); }
 
     /** Brightness of the mirror at {@code t} (share of its length): 1 at the cover's edge, 10% darker at its end. */
-    static float mirrorDim(float t) { return 1f - 0.1f * Ui.clamp(t, 0f, 1f); }
+    static float mirrorDim(float t) { float u = Ui.clamp(t, 0f, 1f); return 1f - MIRROR_DARKEN * u * (0.4f + 0.6f * u); }
+    /** How much darker the mirror is at its end (user 2026-12-01: it sinks into the backdrop, like the reference). */
+    static final float MIRROR_DARKEN = 0.4f;
+    /** The far blur's radius at its end: the mirror's width over this (it was 5: user 2026-12-01, less blur). */
+    static final float MIRROR_BLUR_DIV = 12f;
+    /** The seam's sideways smear: over this share of the near strip, from this share of its width at the edge. */
+    static final float SEAM_SMEAR_ROWS = 0.35f, SEAM_SMEAR_R = 1f / 90f;
 
     /**
      * Share of the mirror's length drawn at full resolution: until the far part's blur ({@code rMax} at its end, in its
@@ -1005,6 +1013,7 @@ final class NowPlaying extends FrameLayout {
             r[j] = rEnd * (below ? growth(u) : curve(u));
         }
         sp = Blur.progressive(sp, sw, sh, r);
+        if (below) seamSmear(sp, sw, sh);
         Blur.dither(sp, sw);
         int kh = Math.max(1, Math.min(sh, Math.round(keepRows / rowsPerPx)));
         float[] side = sideFeather(sw, feather);
@@ -1025,6 +1034,34 @@ final class NowPlaying extends FrameLayout {
         Bitmap out = Bitmap.createBitmap(sw, kh, Bitmap.Config.ARGB_8888);
         out.setPixels(kp, 0, sw, 0, 0, sw, kh);
         return out;
+    }
+
+    /**
+     * Right under the cover's edge the mirror's first rows are smeared sideways a little (like water's surface in the
+     * reference recording), fading to none over {@link #SEAM_SMEAR_ROWS} of the strip, so the edge is a soft line.
+     */
+    private static void seamSmear(int[] px, int w, int h) {
+        int rows = Math.min(h, Math.round(h * SEAM_SMEAR_ROWS));
+        int rad = Math.max(1, Math.round(w * SEAM_SMEAR_R));
+        if (rows < 1 || w < 3) return;
+        int[] row = new int[w];
+        for (int y = 0; y < rows; y++) {
+            float u = (y + 0.5f) / rows;
+            float k = 1f - u * u * (3f - 2f * u);
+            int base = y * w;
+            long sr = 0, sg = 0, sb = 0;
+            int n = 0;
+            for (int x = -rad; x <= rad; x++) { int c = px[base + Math.max(0, Math.min(w - 1, x))]; sr += (c >> 16) & 0xFF; sg += (c >> 8) & 0xFF; sb += c & 0xFF; n++; }
+            for (int x = 0; x < w; x++) {
+                int avg = 0xFF000000 | ((int) (sr / n) << 16) | ((int) (sg / n) << 8) | (int) (sb / n);
+                row[x] = Blur.mix(px[base + x], avg, k * 0.85f);
+                int out = px[base + Math.max(0, Math.min(w - 1, x - rad))], in = px[base + Math.max(0, Math.min(w - 1, x + rad + 1))];
+                sr += ((in >> 16) & 0xFF) - ((out >> 16) & 0xFF);
+                sg += ((in >> 8) & 0xFF) - ((out >> 8) & 0xFF);
+                sb += (in & 0xFF) - (out & 0xFF);
+            }
+            System.arraycopy(row, 0, px, base, w);
+        }
     }
 
     /** Per column of a mirror {@code w} wide: 1, or ({@code feather}: gutters) a smoothstep fade over its outer 12% on each side. */
@@ -1601,6 +1638,15 @@ final class NowPlaying extends FrameLayout {
      */
     private final RectF stageFill = new RectF(), stageGap = new RectF();
     private float stageWashH, stageBandH, stageHalf, stageH;
+    /**
+     * Stage 3 with the cover above the card (both the same width, user 2026-12-01): set when the whole cover at the
+     * half's width would reach under the card. Rounded cover, no wash, band or gap around it.
+     */
+    boolean stageCard;
+    /** Between the cover and the card (dp). */
+    static final float STAGE_CARD_GAP_DP = 14f;
+    static final float STAGE_CARD_MIN_W = 280f;
+    static final float STAGE_CARD_RADIUS_DP = 16f;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
     /** Narrower full-window player: the corner controls get their own row under the transport. */
@@ -1686,6 +1732,23 @@ final class NowPlaying extends FrameLayout {
         float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
         cardH = cardHf;
         cardY = bottomY - cardH;
+        stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
+        if (stageCard) {
+            // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
+            // the cover above the card, as wide as it and on the same left edge, both inside the half's margins; the
+            // reflection runs on under the glass card, and no wash or gap beside the edges
+            float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + side);
+            float h3 = Math.max(Ui.dpf(80), Math.min(availH, availW / aspect)), w3 = h3 * aspect;
+            float cw = Math.min(availW, Math.max(w3, Ui.dpf(STAGE_CARD_MIN_W)));
+            float x3 = (half - cw) / 2f;
+            cardW = cw;
+            cardX = x3;
+            float cx = x3 + cw / 2f;
+            art3.set(cx - w3 / 2f, cardY - Ui.dpf(STAGE_CARD_GAP_DP) - h3, cx + w3 / 2f, cardY - Ui.dpf(STAGE_CARD_GAP_DP));
+            stageFill.set(art3.left, art3.bottom, art3.right, H);
+            stageGap.set(half, 0, half, H);
+            stageBandH = 0f;
+        }
         seek3Y = bottomY - cardHf + Ui.dpf(62) + b + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
@@ -1877,7 +1940,12 @@ final class NowPlaying extends FrameLayout {
     private boolean bleedVolume() { return fullBleed && "raised_vol".equals(ctrlPos()); }
 
     /** Settings changed the controls position or the seek bar: the open player follows at once. */
+    /** Setting: the phone player's song info and controls on a glass card, as in the full window (user 2026-12-01). */
+    static final String PREF_CARD = "player_card";
+    private boolean cardPref;
+
     void playerOptionsChanged() {
+        cardPref = MainActivity.prefs(getContext()).getBoolean(PREF_CARD, false);
         syncBleedLook();
         content.requestLayout();
         invalidate();
@@ -2118,7 +2186,7 @@ final class NowPlaying extends FrameLayout {
             modeSide.setVisibility(wide && tabletWindow() ? VISIBLE : GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
-            if (!wide) infoCard.setVisibility(GONE);
+            if (!wide && !(cardPref && fb && !land)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
             if (land) { layoutLand(); applyMode(); return; }
@@ -2158,6 +2226,15 @@ final class NowPlaying extends FrameLayout {
             place(more, W - side - mw, cy - more.getMeasuredHeight() / 2);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, side, cy + Ui.dp(52));
+            if (cardPref) {
+                // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
+                int cl = Ui.dp(12), ct = ty - Ui.dp(16);
+                int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
+                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
+                exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
+                place(infoCard, cl, ct);
+                if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
+            }
             // the strip: a sheet from its top edge down past the window's bottom (only its round top corners show)
             actionPill.setVisibility(VISIBLE);
             place(actionPill, -1, (int) stripTop);
@@ -2786,6 +2863,12 @@ final class NowPlaying extends FrameLayout {
         applyChrome();
         // (after applyChrome: the sheet fades some of the same controls)
         if (fullBleed) applySheetLook(sk);
+        if (fullBleed && cardPref && !land) {
+            // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
+            float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
+            infoCard.setAlpha(ca);
+            infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
+        }
         else clearSheetLook();
         invalidate();
     }
@@ -3431,6 +3514,8 @@ final class NowPlaying extends FrameLayout {
             fadeLayer = c.saveLayer(layerR, null);
         }
         float sk = bgMix * bleed;
+        // (cover above the card: a rounded picture of its own on the stage colour)
+        if (wide && stageCard) radius = Ui.lerp(radius, Ui.dpf(STAGE_CARD_RADIUS_DP), Ui.clamp(sideK, 0f, 1f));
         if (stage) drawStageTop(c, sk);
         if (fullBleed && flipK > 0.001f) {
             // turning over to the album (or turned): under the region everything stays; in it the front turns away
@@ -3461,7 +3546,8 @@ final class NowPlaying extends FrameLayout {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
             drawStageBelow(c, sk);
-            // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts)
+            // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts); not
+            // with the cover above the card, which keeps inside the half's margins
             float edgeR = Math.max(art.right, colRect.right);
             float fw = Math.max(art.width(), colRect.width()) * 0.25f * bleed;
             // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
@@ -3473,9 +3559,11 @@ final class NowPlaying extends FrameLayout {
                 edgeFadeR = edgeR; edgeFadeW = fw;
                 edgeFade = new LinearGradient(fEnd - fw, 0, fEnd, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
             }
-            fadePaint.setShader(edgeFade);
-            c.drawRect(fEnd - fw, layerR.top, fR, layerR.bottom, fadePaint);
-            fadePaint.setShader(null);
+            if (!stageCard) {
+                fadePaint.setShader(edgeFade);
+                c.drawRect(fEnd - fw, layerR.top, fR, layerR.bottom, fadePaint);
+                fadePaint.setShader(null);
+            }
             c.restoreToCount(fadeLayer);
         }
     }
@@ -3544,7 +3632,7 @@ final class NowPlaying extends FrameLayout {
      * beside the cover, the wash at its right edge).
      */
     private void drawStageTop(Canvas c, float k) {
-        if (k <= 0.01f || reflA <= 0.01f) return;
+        if (k <= 0.01f || reflA <= 0.01f || stageCard) return;
         // build only while it is wanted; a fading-out one keeps what it has
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
@@ -3605,7 +3693,7 @@ final class NowPlaying extends FrameLayout {
             if (x) drawStageMirror(c, prevStageMir, mirrorH, a * (1f - swap));
             drawStageMirror(c, m, mirrorH, x ? a * swap : a);
         }
-        if (colRect.right - art.right > 0.5f) {
+        if (colRect.right - art.right > 0.5f && !stageCard) {
             if (x) drawStageGap(c, prevStageMir, a * (1f - swap));
             drawStageGap(c, m, x ? a * swap : a);
         }
@@ -5101,7 +5189,7 @@ final class NowPlaying extends FrameLayout {
         if (swipeAnim != null) swipeAnim.cancel();
         incoming(dir);
         float to = dir > 0 ? -content.getWidth() : content.getWidth();
-        swipeAnim = Ui.animate(0f, to, 320, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
+        swipeAnim = Ui.animate(0f, to, 200, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
         swipeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             boolean cancelled;
             @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
@@ -5130,7 +5218,7 @@ final class NowPlaying extends FrameLayout {
             return;
         }
         float to = dir > 0 ? -W : W;
-        long ms = Math.max(120L, Math.round(280 * (1f - Math.abs(swipeX) / W)));
+        long ms = Math.max(100L, Math.round(200 * (1f - Math.abs(swipeX) / W)));   // (user 2026-12-01: quick, like the reference)
         swipeAnim = Ui.animate(swipeX, to, ms, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
         swipeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             boolean cancelled;
