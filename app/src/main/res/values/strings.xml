@@ -346,7 +346,7 @@
     <string name="playback_failed_code">Couldn’t start playback (%1$s)</string>
     <string name="artist_releases_partial">Showing partial releases (%1$s) · Tap to load all</string>
     <string name="lyrics_namuwiki">Prioritize Namuwiki lyrics first</string>
-    <string name="lyrics_namuwiki_note">Namuwiki: off by default. When on, it is used only for the song\'s own article (title = the song, artist and credits on the page); it fills in when no other provider has lyrics, and adds its Korean translation to synced lyrics of the same song. Choose it as the provider asked first to make it win.</string>
+    <string name="lyrics_namuwiki_note">Namuwiki: on by default in the Korean app. It is used only for the song\'s own article (title = the song, artist and credits on the page); it fills in when no other provider has lyrics, and adds its Korean translation to synced lyrics of the same song. Choose it as the provider asked first to make it win.</string>
     <string name="bp_ready_direct">%1$s · USB Direct ready</string>
     <string name="bp_active_direct">USB Direct · %1$s / %2$s</string>
     <string name="pl_cover_pick">Choose cover image</string>

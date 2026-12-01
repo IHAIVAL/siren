@@ -61,8 +61,8 @@ public final class Lyrics {
         if (c == null) c = Img.appContext;
         if (c == null) return !SRC_NAMU.equals(id);
         android.content.SharedPreferences p = MainActivity.prefs(c);
-        // Namuwiki: off by default; a 9.5.30 user who had switched on "Namuwiki first" keeps it on
-        boolean def = !SRC_NAMU.equals(id) || p.getBoolean(PREF_NAMUWIKI, false);
+        // Namuwiki: on by default in a Korean app (user 2026-12-01); elsewhere off unless 9.5.30's "Namuwiki first" was on
+        boolean def = !SRC_NAMU.equals(id) || isKoreanApp(c) || p.getBoolean(PREF_NAMUWIKI, false);
         return p.getBoolean(providerPrefKey(id), def);
     }
 
@@ -93,14 +93,15 @@ public final class Lyrics {
     static boolean showKoreanSubtitles(Context c) {
         if (c == null) c = Img.appContext;
         if (c == null) return false;
-        return (namuwikiEnabled(c) && isKoreanApp(c)) || (isKoreanApp(c) && MainActivity.prefs(c).getBoolean(PREF_KO_TRANS, true))
+        // the "Korean translation" switch decides (Namuwiki is on by default now, so it must not override it)
+        return (isKoreanApp(c) && MainActivity.prefs(c).getBoolean(PREF_KO_TRANS, true))
                 || LyricsTranslate.enabled(c);
     }
 
     /** Only the source's own Korean translations (never machine translation): kept for a Korean app. */
     static boolean wantNativeKorean(Context c) {
         if (c == null) c = Img.appContext;
-        return c != null && isKoreanApp(c) && (MainActivity.prefs(c).getBoolean(PREF_KO_TRANS, true) || namuwikiEnabled(c));
+        return c != null && isKoreanApp(c) && MainActivity.prefs(c).getBoolean(PREF_KO_TRANS, true);
     }
 
     /**
