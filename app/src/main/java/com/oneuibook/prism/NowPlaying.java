@@ -4248,7 +4248,7 @@ final class NowPlaying extends FrameLayout {
      * The lyrics page's full screen keeps previous / play / next at its foot (user 2026-12-01), on the cover screen only
      * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐").
      */
-    private boolean keepTransport() { return Ui.cover() && !side; }
+    private boolean keepTransport() { return !side && !wide; }
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
@@ -6928,7 +6928,7 @@ final class NowPlaying extends FrameLayout {
                 side = false;
                 // (user 2026-12-01: unfolded again from the cover screen's player, the player stays whole on the big
                 // screen; only a tablet turned back on its side gets its side panel back as before)
-                sideOnWide = !Ui.cover();
+                sideOnWide = Ui.screenW / Ui.density >= ScreenClass.WIDE_MIN_W_DP;
                 main.setPlayerInset(0);
             } else if (!side && tablet && sideOnWide) {
                 side = true;
