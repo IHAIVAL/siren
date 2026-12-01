@@ -268,7 +268,7 @@ class LyricsPickTest {
     @Test fun savedLyricsWithEngineLinesAskNamuwikiAgain() {
         only(Lyrics.SRC_LRCLIB, Lyrics.SRC_NAMU)
         val article = """<html><head><title>夕焼け(Someone) - 나무위키</title></head><body>
-            <h1>夕焼け(Someone)</h1><h2><a>1.</a> 개요</h2><div>Someone의 싱글.</div>
+            <h1>夕焼け(Someone)</h1><h2><a>1.</a> 개요</h2><div>Someone의 싱글. 작사 작곡 누군가. 발매 2026년.</div>
             <h2><a>2.</a> <span id="가사">가사</span></h2>
             <div><table><tbody><tr><td><div>""" + yuyake.joinToString("<br><br>") { "${it[0]}<br>${it[2]}<br>${it[1]}" } +
             "</div></td></tr></tbody></table></div></body></html>"
