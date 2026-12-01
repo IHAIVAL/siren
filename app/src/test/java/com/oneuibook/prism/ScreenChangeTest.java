@@ -3953,7 +3953,11 @@ public class ScreenChangeTest {
                 // (the old stage: the cover edge to edge, melting into the background at the half's right edge)
                 // (on its side, landStage: the whole cover up to its edge, then its last stretch mirrored and melting out past
                 // it, user 2026-12-01 "앨범이 실제로 5를 잡고 블러가 그 밖으로": the melt ends 10% of the cover's width past it)
-                boolean land = (boolean) field(a.np, "landStage");
+                // (user 2026-12-01 "반대로 가사쪽으로 블러를 보내. 앨범쪽은 가려지는거 없이 5를 모두 사용": upright too, the
+                // melt goes past the cover over the right half; the cover keeps its whole half)
+                java.lang.reflect.Method ob = NowPlaying.class.getDeclaredMethod("outBleed");
+                ob.setAccessible(true);
+                boolean land = (boolean) ob.invoke(a.np);
                 float meltEnd = land ? art.right + art.width() * 0.10f : W / 2f;
                 int edge = f1.getPixel((int) meltEnd - 2, cy), beyond = f1.getPixel((int) meltEnd + Ui.dp(12), cy);
                 assertTrue(n + ": the cover melts into the background at its right edge (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
@@ -5261,7 +5265,11 @@ public class ScreenChangeTest {
                         assertTrue(n + ": the card and its shadow reach the window's dark bottom edge (" + cb.bottom + " of " + H + ")", cb.bottom + Ui.dp(20 + 12) > H - Ui.dp(24));
                     }
                     // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)
-                    int re = f.getPixel((int) half - 2, ry), rb = f.getPixel((int) half + Ui.dp(12), ry);
+                    // (the melt goes past the half when the cover takes the whole half, user 2026-12-01)
+                    java.lang.reflect.Method se = NowPlaying.class.getDeclaredMethod("seamEndX");
+                    se.setAccessible(true);
+                    float meltEnd = Math.max(half, (float) se.invoke(a.np));
+                    int re = f.getPixel((int) meltEnd - 2, ry), rb = f.getPixel((int) meltEnd + Ui.dp(12), ry);
                     assertTrue(n + ": the reflection melts into the stage colour at the right edge too (" + Integer.toHexString(re) + " vs " + Integer.toHexString(rb) + ")", near(re, rb, 40));
                 } else if ((boolean) field(a.np, "landStage")) {
                     // (on its side, user 2026-12-01 "앨범이 실제로 5를 잡고 블러가 그 밖으로": past the cover its last stretch
