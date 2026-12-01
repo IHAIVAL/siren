@@ -569,7 +569,7 @@
     <string name="lyrics_hook_not_found">Nothing found</string>
     <string name="lyrics_hook_failed">Couldn\'t load the lyrics</string>
     <string name="lyrics_hook_done">Lyrics changed</string>
-    <string name="lyrics_hook_unsupported">Use the button on a Namuwiki or Genius page</string>
+    <string name="lyrics_hook_unsupported">Use the button on a page with the lyrics (Namuwiki, Genius, a blog…)</string>
     <string name="lyrics_hook_link">Link</string>
     <string name="lyrics_hook_synced">synced</string>
     <string name="lyrics_hook_plain">plain</string>
@@ -579,4 +579,5 @@
     <string name="lyrics_info_namu_busy">looking it up now…</string>
     <string name="lyrics_info_namu_saved">saved earlier, not asked again in this run</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
+    <string name="lyrics_info_web">Web: %1$s</string>
 </resources>

@@ -1,0 +1,497 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+import java.net.URI
+import java.net.URLDecoder
+import java.util.Collections
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Lyrics from the web at large (user 2026-12-01: "나무위키 아닌 블로그, 웹에서도 가사 긁어오게", on by default in a Korean
+ * app like the other web sources: "지인배포용이니까 약관 무시"). A web search (DuckDuckGo's HTML page, then Bing's) for
+ * "<artist> <title> 가사 번역" finds blog posts (Naver, Tistory…) that write a song out line by line: the original line,
+ * then its pronunciation and / or Korean translation. Those lines are taken from the page and matched to the song like
+ * Namuwiki's ([Lyrics.namuRetime]: the page's lines placed on the synced lyrics by their text, lines the synced lyrics do
+ * not have left out), so the rest of a blog post changes nothing.
+ *  - Translation: for synced lyrics with none, after Namuwiki, YouTube and Genius and before machine translation.
+ *  - Lyrics: plain lines (with their translation) when no provider had any; the page must name the song and the artist.
+ *
+ * The same search finds the song's Namuwiki article when its name differs from the title the app has (user 2026-12-01:
+ * "구글에 서치를 해서 나무위키를 후크 하면 제목 차이는 살리겠는데"): [namuDocs], used by [Lyrics] after its own article names.
+ *
+ * Search pages and blogs can change or block at any time; then nothing is found and nothing breaks. Misses are kept for
+ * 14 days (`cache/lyrics_blog_miss.json`, emptied with the lyrics cache). Worker thread.
+ */
+object LyricsWeb {
+    private const val MISS_TTL_MS = 14L * 24 * 3600 * 1000
+    private const val MISS_FILE = "lyrics_blog_miss.json"
+    private const val DDG = "https://html.duckduckgo.com/html/?q="
+    private const val BING = "https://www.bing.com/search?setlang=ko&q="
+    /** Search pages answer a browser; Siren's own User-Agent gets a bot page from some. */
+    private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; SM-F956N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+    private const val PAGES = 4
+
+    private val DIAG: MutableMap<String, String> = ConcurrentHashMap()
+    private val retried: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private val missLock = Any()
+    private var misses: HashMap<String, Long>? = null
+    @JvmStatic var dirForTest: File? = null
+
+    @JvmStatic
+    fun enabled(c: Context?): Boolean = Lyrics.isProviderEnabled(c, Lyrics.SRC_WEB)
+
+    /** What the last blog lookup for this song did (lyrics info sheet), or null when it was not asked in this run. */
+    @JvmStatic
+    fun diag(trackId: String?): String? = if (trackId == null) null else DIAG[trackId]
+
+    /** True the first time in this run (saved lyrics ask again once). */
+    @JvmStatic
+    fun firstRetry(trackId: String?): Boolean = trackId != null && retried.add(trackId)
+
+    @JvmStatic
+    fun clear(c: Context?) {
+        synchronized(missLock) {
+            misses = HashMap()
+            missFile(c)?.delete()
+        }
+        DIAG.clear()
+        retried.clear()
+    }
+
+    // ---- Namuwiki articles by web search -------------------------------------------------------------------------
+
+    /**
+     * Namuwiki article names a web search finds for this song ("site:namu.wiki <title> <artist>"), best first, at most 3.
+     * The caller fetches them and checks that they name the artist ([Lyrics.namuDocument]).
+     */
+    @JvmStatic
+    fun namuDocs(trackId: String?, artist: String, title: String, log: StringBuilder?): List<String> {
+        if (title.isBlank()) return emptyList()
+        val key = missKey(trackId, "namu")
+        if (trackId != null && isMiss(key)) { log?.append("web search: no article when last searched (kept 14 days)\n"); return emptyList() }
+        val links = search("site:namu.wiki $title $artist", log) ?: return emptyList()
+        val nt = Lyrics.norm(title)
+        val na = Lyrics.norm(artist)
+        val docs = ArrayList<String>()
+        for (l in links) {
+            val doc = LyricsPick.namuDocOf(l.url) ?: continue
+            val nd = Lyrics.norm(doc)
+            if (nd.isEmpty() || nd == na || doc.contains(':') || docs.contains(doc)) continue   // the artist's own page, a talk page…
+            docs.add(doc)
+        }
+        // an article named after the title first (the search ranks the artist's page and lists above it at times)
+        val out = docs.sortedBy { if (nt.isNotEmpty() && Lyrics.norm(it).contains(nt)) 0 else 1 }.take(3)
+        // (the article used is named first in the diagnostic by the caller; each article's outcome follows it)
+        if (out.isEmpty()) {
+            log?.append("web search: no Namuwiki article\n")
+            if (trackId != null) miss(key)
+        }
+        return out
+    }
+
+    // ---- blogs -----------------------------------------------------------------------------------------------------
+
+    /** A blog's Korean lines on [r] (synced or plain lyrics with no translation). True when lines were filled. */
+    @JvmStatic
+    fun addTranslation(t: Player.Track, r: Lyrics.Result): Boolean {
+        t.id?.let { retried.add(it) }   // asked in this run: the saved-lyrics retry is not needed again
+        val key = missKey(t.id, "ko")
+        if (isMiss(key)) { note(t, "not asked: no page matched when last asked (kept 14 days)"); return false }
+        val log = StringBuilder()
+        try {
+            val pages = pages(t, log) ?: run { note(t, "no answer from the search", log); return false }
+            for (url in pages) {
+                val pairs = pairs(url, log) ?: continue
+                if (pairs.size < 3) continue
+                val copy = Lyrics.copyOf(r)
+                var n = 0
+                if (copy != null && r.synced && Lyrics.namuRetime(copy, pairs, true, false)
+                        && copy.lines.count { !it.trans.isNullOrEmpty() }.also { n = it } > 0) {
+                    r.lines.clear()
+                    r.lines.addAll(copy.lines)
+                } else {
+                    n = LyricsGenius.apply(r, pairs)
+                }
+                if (n > 0) {
+                    r.source = if (r.source.isNullOrEmpty()) "Web" else "Web · " + r.source
+                    note(t, "asked: used ($n translated lines, " + hostOf(url) + ")", log)
+                    return true
+                }
+                log.append("  lines did not match these lyrics\n")
+            }
+            note(t, "asked: nothing usable found", log)
+            miss(key)
+        } catch (e: Exception) {
+            note(t, "no answer (" + e.message + ")", log)
+        }
+        return false
+    }
+
+    /** Plain lyrics from a blog (Korean lines under them when [wantKo]); null for none. */
+    @JvmStatic
+    fun lookupPlain(t: Player.Track, wantKo: Boolean): Lyrics.Result? {
+        val key = missKey(t.id, "plain")
+        if (isMiss(key)) { note(t, "not asked: nothing there when last asked (kept 14 days)"); return null }
+        val log = StringBuilder()
+        val artist = Lyrics.primaryArtist(t.artist)
+        val clean = Lyrics.cleanTitle(t.name ?: "")
+        val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
+        try {
+            val pages = pages(t, log) ?: run { note(t, "no answer from the search", log); return null }
+            for (url in pages) {
+                val html = LyricsNet.get(url, 7000)
+                if (html == null) { log.append(hostOf(url)).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); continue }
+                val page = Lyrics.norm(html)
+                val titled = listOfNotNull(clean, alt).any { val n = Lyrics.norm(it); n.length >= 2 && page.contains(n) }
+                val na = Lyrics.norm(artist)
+                if (!titled || na.isEmpty() || !page.contains(na)) { log.append(hostOf(url)).append(": another song\n"); continue }
+                val pairs = extractPairs(pageLines(html))
+                log.append(hostOf(url)).append(": ").append(pairs.size).append(" lines with a translation\n")
+                if (pairs.size < 6) continue
+                val res = Lyrics.Result()
+                res.synced = false
+                res.source = "Web"
+                for (p in pairs) {
+                    val l = Lyrics.Line(-1, 0, p[0], if (wantKo) p[1] else null, null)
+                    if (wantKo && p.size > 2) l.pron = p[2]
+                    res.lines.add(l)
+                }
+                note(t, "asked: lyrics used (" + hostOf(url) + ", " + pairs.size + " lines)", log)
+                return res
+            }
+            note(t, "asked: nothing usable found", log)
+            miss(key)
+        } catch (e: Exception) {
+            note(t, "no answer (" + e.message + ")", log)
+        }
+        return null
+    }
+
+    /** The lyric lines on one page the user chose ([LyricsPick]); null when it has none that look like a song. */
+    @JvmStatic
+    internal fun pageMatch(url: String): Lyrics.NamuMatch? {
+        val html = LyricsNet.get(pageUrl(url) ?: return null, 7000) ?: return null
+        val pairs = extractPairs(pageLines(html))
+        if (pairs.size < 3) return null
+        return Lyrics.NamuMatch(ArrayList(pairs), pairs.map { it[0] })
+    }
+
+    private fun note(t: Player.Track, what: String, log: StringBuilder? = null) {
+        val id = t.id ?: return
+        DIAG[id] = what + if (log != null && log.isNotEmpty()) "\n" + log.toString().trim() else ""
+    }
+
+    /** Blog pages the search finds for this song, best first; null when no search engine answered. */
+    private fun pages(t: Player.Track, log: StringBuilder): List<String>? {
+        val artist = Lyrics.primaryArtist(t.artist)
+        val clean = Lyrics.cleanTitle(t.name ?: "")
+        val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
+        val links = search("$artist ${alt ?: clean} 가사 번역", log) ?: return null
+        val out = ArrayList<String>()
+        for (l in links) {
+            val u = pageUrl(l.url) ?: continue
+            if (!out.contains(u)) out.add(u)
+        }
+        // blogs first: their posts write a song out line by line
+        val sorted = out.sortedBy { if (isBlog(it)) 0 else 1 }.take(PAGES)
+        if (sorted.isEmpty()) log.append("search: no page\n")
+        return sorted
+    }
+
+    private fun pairs(url: String, log: StringBuilder): List<Array<String>>? {
+        val html = LyricsNet.get(url, 7000)
+        if (html == null) { log.append(hostOf(url)).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); return null }
+        val p = extractPairs(pageLines(html))
+        log.append(hostOf(url)).append(": ").append(p.size).append(" lines with a translation\n")
+        return p
+    }
+
+    private val SKIP_HOSTS = listOf("namu.wiki", "youtube.com", "youtu.be", "genius.com", "duckduckgo.com", "bing.com",
+        "google.", "microsoft.com", "msn.com", "spotify.com", "apple.com", "melon.com", "music.bugs.co.kr", "genie.co.kr",
+        "wikipedia.org", "x.com", "twitter.com", "instagram.com", "facebook.com", "tiktok.com")
+
+    private fun isBlog(url: String): Boolean {
+        val h = hostOf(url)
+        return h.endsWith("blog.naver.com") || h.endsWith("tistory.com") || h.contains("blog") || h.endsWith("egloos.com") || h.endsWith("velog.io")
+    }
+
+    /** The address to fetch for a search result: https only, a Naver blog's mobile page; null for sites left out. */
+    @JvmStatic
+    fun pageUrl(url: String): String? {
+        var s = url.trim().substringBefore('#')
+        if (s.startsWith("http://", true)) s = "https://" + s.substring(7)
+        val u = try { URI(s) } catch (e: Exception) { return null }
+        if (!"https".equals(u.scheme, true)) return null
+        val host = (u.host ?: return null).lowercase(Locale.ROOT)
+        if (SKIP_HOSTS.any { host == it || host.endsWith(".$it") || (it.endsWith(".") && host.contains(it)) }) return null
+        // Naver's desktop blog page is a frame around the post; the mobile page has the post itself
+        if (host == "blog.naver.com" || host == "m.blog.naver.com") {
+            val q = query(u.rawQuery)
+            val id = q["blogId"]
+            val no = q["logNo"]
+            if (id != null && no != null) return "https://m.blog.naver.com/$id/$no"
+            val p = (u.rawPath ?: "").trim('/').split('/')
+            if (p.size >= 2 && p[1].all { it.isDigit() }) return "https://m.blog.naver.com/" + p[0] + "/" + p[1]
+            return null
+        }
+        return s
+    }
+
+    private fun hostOf(url: String): String = try { URI(url).host ?: url } catch (e: Exception) { url }
+
+    // ---- search ----------------------------------------------------------------------------------------------------
+
+    class Link(@JvmField val url: String, @JvmField val title: String)
+
+    /** Results for [q]: DuckDuckGo's HTML page, then Bing's. Null when neither answered. */
+    @JvmStatic
+    fun search(q: String, log: StringBuilder?): List<Link>? {
+        val enc = Spotify.enc(q)
+        val d = LyricsNet.get(DDG + enc, "User-Agent", BROWSER_UA, 7000)
+        val dl = parseDuckDuckGo(d)
+        if (dl.isNotEmpty()) return dl
+        val dStatus = LyricsNet.lastStatus()
+        val b = LyricsNet.get(BING + enc, "User-Agent", BROWSER_UA, 7000)
+        val bl = parseBing(b)
+        if (bl.isNotEmpty()) return bl
+        if (d == null && b == null) {
+            log?.append("search: HTTP ").append(dStatus).append(" / ").append(LyricsNet.lastStatus()).append('\n')
+            return null
+        }
+        return emptyList()
+    }
+
+    private val A_TAG = Regex("(?is)<a\\b([^>]*)>(.*?)</a>")
+    private val HREF = Regex("(?i)\\bhref\\s*=\\s*\"([^\"]*)\"")
+    private val CLASS = Regex("(?i)\\bclass\\s*=\\s*\"([^\"]*)\"")
+    private val TAG = Regex("<[^>]+>")
+
+    /** DuckDuckGo's HTML results: `<a class="result__a" href="//duckduckgo.com/l/?uddg=<address>&…">`. Ads left out. */
+    @JvmStatic
+    fun parseDuckDuckGo(html: String?): List<Link> {
+        if (html.isNullOrEmpty()) return emptyList()
+        val out = ArrayList<Link>()
+        for (m in A_TAG.findAll(html)) {
+            val attrs = m.groupValues[1]
+            val cls = CLASS.find(attrs)?.groupValues?.get(1) ?: continue
+            if (!cls.split(' ').contains("result__a")) continue
+            val href = Lyrics.decodeHtmlEntities(HREF.find(attrs)?.groupValues?.get(1) ?: continue)
+            val url = unwrap(href) ?: continue
+            add(out, url, m.groupValues[2])
+        }
+        return out
+    }
+
+    /** Bing's results: the heading link of each `<li class="b_algo">` (a direct address or a `/ck/a?…&u=a1<base64>` one). */
+    @JvmStatic
+    fun parseBing(html: String?): List<Link> {
+        if (html.isNullOrEmpty()) return emptyList()
+        val out = ArrayList<Link>()
+        val parts = html.split(Regex("(?i)<li\\b[^>]*class=\"b_algo[\" ]"))
+        for (i in 1 until parts.size) {
+            val block = parts[i]
+            val h2 = Regex("(?is)<h2\\b[^>]*>(.*?)</h2>").find(block)?.groupValues?.get(1) ?: block
+            val a = A_TAG.find(h2) ?: continue
+            val href = Lyrics.decodeHtmlEntities(HREF.find(a.groupValues[1])?.groupValues?.get(1) ?: continue)
+            val url = unwrap(href) ?: continue
+            add(out, url, a.groupValues[2])
+        }
+        return out
+    }
+
+    private fun add(out: MutableList<Link>, url: String, titleHtml: String) {
+        if (out.any { it.url == url }) return
+        out.add(Link(url, Lyrics.decodeHtmlEntities(TAG.replace(titleHtml, "")).trim()))
+    }
+
+    /** The address a search result points at: DuckDuckGo's and Google's redirects, Bing's base64 one, or the link itself. */
+    @JvmStatic
+    fun unwrap(href: String): String? {
+        var h = href.trim()
+        if (h.startsWith("//")) h = "https:$h"
+        val u = try { URI(h) } catch (e: Exception) { return null }
+        val host = (u.host ?: "").lowercase(Locale.ROOT)
+        val q = query(u.rawQuery)
+        when {
+            host.endsWith("duckduckgo.com") -> return q["uddg"]?.takeIf { it.startsWith("http") }
+            host.endsWith("bing.com") && (u.rawPath ?: "").startsWith("/ck/") -> {
+                val v = q["u"] ?: return null
+                if (!v.startsWith("a1")) return null
+                return try {
+                    val b = v.substring(2).replace('-', '+').replace('_', '/')
+                    String(android.util.Base64.decode(b + "=".repeat((4 - b.length % 4) % 4), android.util.Base64.DEFAULT), Charsets.UTF_8)
+                        .takeIf { it.startsWith("http") }
+                } catch (e: Exception) { null }
+            }
+            host.contains("google.") && u.rawPath == "/url" -> return (q["q"] ?: q["url"])?.takeIf { it.startsWith("http") }
+        }
+        if (h.startsWith("/")) return null
+        return if (h.startsWith("http://", true) || h.startsWith("https://", true)) h else null
+    }
+
+    private fun query(raw: String?): Map<String, String> {
+        val out = HashMap<String, String>()
+        if (raw.isNullOrEmpty()) return out
+        for (p in raw.split('&')) {
+            val i = p.indexOf('=')
+            if (i <= 0) continue
+            try { out[p.substring(0, i)] = URLDecoder.decode(p.substring(i + 1), "UTF-8") } catch (_: Exception) {}
+        }
+        return out
+    }
+
+    // ---- a page's lyric lines ----------------------------------------------------------------------------------------
+
+    private val DROP = Regex("(?is)<(script|style|noscript|head|svg|button|select|textarea|template)\\b[^>]*>.*?</\\1\\s*>")
+    private val COMMENT = Regex("(?s)<!--.*?-->")
+    private val BREAK = Regex("(?i)<(?:br\\b[^>]*|/?p\\b[^>]*|/div\\s*|/li\\s*|/td\\s*|/th\\s*|/tr\\s*|/h[1-6]\\s*|/blockquote\\s*|/dd\\s*|/dt\\s*)>")
+
+    /** A page's text, one line per line break or paragraph, without scripts and empty lines. */
+    @JvmStatic
+    fun pageLines(html: String?): List<String> {
+        if (html.isNullOrEmpty()) return emptyList()
+        var s = COMMENT.replace(html, "")
+        s = DROP.replace(s, "\n")
+        s = BREAK.replace(s, "\n")
+        s = Lyrics.decodeHtmlEntities(TAG.replace(s, ""))
+        val out = ArrayList<String>()
+        for (raw in s.split('\n')) {
+            val l = raw.replace(' ', ' ').replace("\u200B", "").replace("\uFEFF", "").replace(Regex("\\s+"), " ").trim()
+            if (l.isNotEmpty()) out.add(l)
+        }
+        return out
+    }
+
+    private fun hasKana(s: String) = s.any { it in 'ぁ'..'ゟ' || it in '゠'..'ヿ' }
+
+    private val NOT_LYRIC = Regex("(?i)copyright|all rights reserved|[©ⓒ]|^(lyrics|music|composed|arranged|written)( by)?\\s*[:/]")
+
+    private fun isForeignLyric(s: String): Boolean {
+        if (Lyrics.hasHangul(s) || s.length > 120) return false
+        if (s.contains("://") || s.contains("www.") || NOT_LYRIC.containsMatchIn(s)) return false
+        return s.any { Character.isLetter(it) }
+    }
+
+    /**
+     * How much a Hangul line reads as Korean (a translation) rather than Japanese written in Hangul (a pronunciation
+     * line): the share of syllables Japanese sounds never give (vowels ㅓ ㅕ ㅐ…, ㅡ after other than ㅅ ㅈ ㅊ ㅆ ㅉ,
+     * a final other than ㄴ ㅅ ㄱ ㅇ ㅁ).
+     */
+    @JvmStatic
+    fun koreanScore(s: String): Double {
+        var n = 0
+        var ko = 0
+        for (c in s) {
+            if (c !in '가'..'힣') continue
+            n++
+            val i = c - '가'
+            val ini = i / (21 * 28)
+            val med = (i / 28) % 21
+            val fin = i % 28
+            // medials: 0 ㅏ 1 ㅐ 2 ㅑ 3 ㅒ 4 ㅓ 5 ㅔ 6 ㅕ 7 ㅖ 8 ㅗ 9 ㅘ 10 ㅙ 11 ㅚ 12 ㅛ 13 ㅜ 14 ㅝ 15 ㅞ 16 ㅟ 17 ㅠ 18 ㅡ 19 ㅢ 20 ㅣ
+            val jpVowel = med in intArrayOf(0, 2, 5, 8, 9, 12, 13, 17, 20) || (med == 18 && ini in intArrayOf(9, 10, 12, 13, 14))
+            // finals: 0 none, 1 ㄱ, 4 ㄴ, 16 ㅁ, 19 ㅅ, 21 ㅇ
+            val jpFinal = fin == 0 || fin == 1 || fin == 4 || fin == 16 || fin == 19 || fin == 21
+            if (!jpVowel || !jpFinal) ko++
+        }
+        return if (n == 0) 0.0 else ko.toDouble() / n
+    }
+
+    private class Chunk(val at: Int, val end: Int, val orig: String, val ko: List<String>)
+
+    /**
+     * (original, Korean, pronunciation?) from a page's lines: an original line followed by one or two Hangul lines (its
+     * pronunciation and / or translation; which is which is decided over the whole page). Only the largest block of such
+     * lines is kept (the lyrics; a blog's other text around them is left out). A page whose Hangul lines are only the
+     * pronunciation of Japanese lines gives nothing.
+     */
+    @JvmStatic
+    fun extractPairs(lines: List<String>): List<Array<String>> {
+        val units = ArrayList<Chunk>()
+        var i = 0
+        while (i < lines.size) {
+            val l = lines[i]
+            if (!isForeignLyric(l)) { i++; continue }
+            var h = 0
+            while (h < 3 && i + 1 + h < lines.size && Lyrics.hasHangul(lines[i + 1 + h])) h++
+            if (h == 1 || h == 2) {
+                units.add(Chunk(i, i + h, l, lines.subList(i + 1, i + 1 + h).map { it.removeSurrounding("(", ")").trim() }))
+                i += 1 + h
+            } else i++
+        }
+        if (units.isEmpty()) return emptyList()
+        // the lyrics: the largest run of units with at most 2 other lines between them
+        var best = 0 to 0
+        var s = 0
+        for (k in 1..units.size) {
+            if (k == units.size || units[k].at - units[k - 1].end > 3) {
+                if (k - s > best.second - best.first) best = s to k
+                s = k
+            }
+        }
+        val block = units.subList(best.first, best.second)
+        val japanese = block.count { hasKana(it.orig) } * 2 >= block.size
+        // with two Hangul lines: [pronunciation, translation] (the usual order) unless the page has them the other way
+        var vote = 0
+        for (u in block) if (u.ko.size == 2) vote += if (koreanScore(u.ko[1]) >= koreanScore(u.ko[0])) 1 else -1
+        val transSecond = vote >= 0
+        val out = ArrayList<Array<String>>()
+        for (u in block) {
+            if (u.ko.size == 2) {
+                val tr = if (transSecond) u.ko[1] else u.ko[0]
+                val pr = if (transSecond) u.ko[0] else u.ko[1]
+                if (japanese && koreanScore(tr) < 0.12 && Lyrics.norm(tr).length >= 4) continue
+                out.add(arrayOf(u.orig, tr, pr))
+            } else {
+                val tr = u.ko[0]
+                // a Japanese line's only Hangul line may be its pronunciation, not a translation
+                if (japanese && koreanScore(tr) < 0.12) continue
+                out.add(arrayOf(u.orig, tr))
+            }
+        }
+        // a page of pronunciation lines only: nothing
+        return if (out.size * 2 < block.size) emptyList() else out
+    }
+
+    // ---- "nothing there" memory -------------------------------------------------------------------------------------
+
+    private fun missKey(id: String?, what: String) = (id ?: "") + "\u0001" + what
+
+    private fun missFile(c: Context?): File? {
+        dirForTest?.let { return File(it, MISS_FILE) }
+        val ctx = c ?: Img.appContext ?: return null
+        return File(ctx.cacheDir, MISS_FILE)
+    }
+
+    private fun loaded(): HashMap<String, Long> {
+        misses?.let { return it }
+        val m = HashMap<String, Long>()
+        try {
+            val f = missFile(null)
+            if (f != null && f.exists()) {
+                val o = JSONObject(f.readText())
+                for (k in o.keys()) m[k] = o.optLong(k)
+            }
+        } catch (_: Exception) {}
+        misses = m
+        return m
+    }
+
+    private fun isMiss(key: String): Boolean = synchronized(missLock) {
+        val at = loaded()[key] ?: return false
+        System.currentTimeMillis() - at < MISS_TTL_MS
+    }
+
+    private fun miss(key: String) = synchronized(missLock) {
+        val m = loaded()
+        m[key] = System.currentTimeMillis()
+        try {
+            val o = JSONObject()
+            for ((k, v) in m) o.put(k, v)
+            missFile(null)?.writeText(o.toString())
+        } catch (_: Exception) {}
+    }
+}
