@@ -1412,6 +1412,10 @@ final class NowPlaying extends FrameLayout {
         int key = immKey(aw, ah, mh, up);
         Bitmap[] s = m.strips.get(key);
         if (s != null) return s;
+        // (while the cover glides between its two places on the wide screen its slots change every frame: the last
+        // strips are drawn stretched until it lands, instead of a build for every frame)
+        Bitmap[] last = up ? m.lastUp : m.lastDown;
+        if (last != null && wide && sideK > 0.001f && sideK < 0.999f) return last;
         final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
