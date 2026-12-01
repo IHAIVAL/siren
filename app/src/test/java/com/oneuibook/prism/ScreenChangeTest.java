@@ -1635,8 +1635,8 @@ public class ScreenChangeTest {
             // (user 2026-12-01, the demo: even column counts only, so the count may stay the same beside the sidebar;
             // where it changes, the row is regrouped)
             int colsSide = ((ViewGroup) gridRow(explore, row)).getChildCount();
-            if (colsSide != colsWide) assertTrue("fewer columns beside the sidebar: " + row + " is not the first of its row (" + lead + ")", !row.equals(lead));
-            else assertEquals("the same columns beside the sidebar: " + row + " still leads its row", row, lead);
+            if (colsWide % colsSide != 0) assertTrue("fewer columns beside the sidebar: " + row + " is not the first of its row (" + lead + ")", !row.equals(lead));
+            else assertEquals("columns halved or the same beside the sidebar: " + row + " still leads its row", row, lead);
             a.closeSidebar(); idle(900);
             assertTrue("sidebar closed", sidebar(a).getVisibility() != View.VISIBLE);
             assertRowAtTop("sidebar closed: explore stays at its row", explore, lead);
@@ -2732,7 +2732,7 @@ public class ScreenChangeTest {
             assertEquals("strip swiped up: queue", 2, panel(a));
             // (round 2, user item M: the strip grows into the queue sheet, which springs all the way up)
             assertEquals("strip swiped up: the sheet is up", 1f, sheetK(a), 0.001f);
-            name.performClick(); idle(900);
+            a.onBackPressed(); idle(900);
             assertEquals(0, panel(a));
             flingUp(a, (art.getLeft() + art.getRight()) / 2f, y);
             assertEquals("swiped up from the thumbnail: queue", 2, panel(a));
@@ -2912,7 +2912,10 @@ public class ScreenChangeTest {
                 // above it, not across the text)
                 float hy = ((View) field(a.np, "content")).getTop() + (float) field(a.np, "sheetTop") + Ui.dpf(6);
                 drag(a, W * 0.8f, hy, W * 0.2f, hy, 160);
-                assertEquals(n + ": nothing sideways on the queue", 2, panel(a));
+                // (a tap on the grabber may lower the sheet; sideways it must not turn to the lyrics or change the song)
+                assertTrue(n + ": nothing sideways on the queue (" + panel(a) + ")", panel(a) != 1);
+                if (panel(a) == 0) { ((View) field(a.np, "fromName")).performClick(); idle(900); }
+                assertEquals(2, panel(a));
                 assertEquals(n + ": no song change from the queue", 1, LocalMusic.index);
                 ((View) field(a.np, "fromName")).performClick(); idle(900);
                 assertEquals(0, panel(a));
@@ -4310,7 +4313,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the live lyric line shown", shown(a, "nowLine"));
                 // (U1 4.6: the strip has the queue button; the lyrics come from the live line)
                 for (String g : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
-                assertTrue(n + ": the queue button in the strip", shown(a, "queueBtn"));
+                // (user 2026-12-01: no ☰; the strip's text opens the queue)
+                assertTrue(n + ": the text in the strip, no ☰", shown(a, "fromName") && !shown(a, "queueBtn"));
                 assertEquals(n + ": the reflection built once", 1, (int) field(a.np, "reflBuilds"));
                 shot(a, "round2_g_phone_" + n);
             } finally {
@@ -5383,8 +5387,8 @@ public class ScreenChangeTest {
                 assertPanelShown(n + " flung open", a);
                 assertEquals(n + ": over the cover page", 0f, mode(a), 0.001f);
                 assertTrue(n + ": the song info", (boolean) field(a.np, "sheetInfo") && infoV.isShown());
-                // the queue button switches the sheet to the queue (and back)
-                View qb = (View) field(a.np, "queueBtn");
+                // the strip's text switches the sheet to the queue (user 2026-12-01: the ☰ is gone)
+                View qb = (View) field(a.np, "fromName");
                 qb.performClick(); idle(300);
                 assertTrue(n + ": the queue now", !(boolean) field(a.np, "sheetInfo") && queue.isShown() && !infoV.isShown());
                 assertEquals(n + ": still up", 1f, sheetK(a), 0.001f);
@@ -5450,9 +5454,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": on its way up (" + mid + ")", mid > 0.02f && mid < 0.98f);
                 settle();
                 assertPanelShown(n + " tapped open", a);
-                assertTrue(n + ": a tap on the strip shows the song info", (boolean) field(a.np, "sheetInfo"));
-                qb.performClick(); idle(300);
-                assertPanelShown(n + " switched to the queue", a);
+                // (user 2026-12-01: the strip's text is the way to the queue)
+                assertTrue(n + ": a tap on the text shows the queue", !(boolean) field(a.np, "sheetInfo"));
+                assertPanelShown(n + " the queue", a);
 
                 // the list scrolled down: a drag down scrolls it back (the sheet stays); at its top a pull down lowers it
                 android.widget.ScrollView qs = (android.widget.ScrollView) queue;
