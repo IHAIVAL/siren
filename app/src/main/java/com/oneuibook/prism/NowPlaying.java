@@ -1315,6 +1315,10 @@ final class NowPlaying extends FrameLayout {
     private static final class Imm {
         Bitmap bg, refl, sharp, top, topSharp;
         int bgKey, reflKey, topKey;
+        /** v4 sides: the cover's two main colours (0 until worked out). */
+        int c1, c2;
+        LinearGradient sideV, sideV2;
+        float sideKeyT = -1, sideKeyB = -1;
     }
     /** At most the cover on screen and the one fading out (and one spare): oldest dropped first. */
     private final java.util.LinkedHashMap<Bitmap, Imm> imm = new java.util.LinkedHashMap<Bitmap, Imm>(4, 0.75f, true) {
@@ -1525,6 +1529,128 @@ final class NowPlaying extends FrameLayout {
         drawImmDark(c, k);
     }
 
+    /** v4: both sides the cover's two main colours (old and new cross-fading), then the phone's darkening. */
+    private void drawSides(Canvas c, float k) {
+        boolean fading = prevBmp != null && swap < 1f;
+        if (fading) drawSideGradient(c, prevBmp, k);
+        drawSideGradient(c, artBmp, fading ? k * swap : k);
+        drawImmDark(c, k);
+    }
+
+    private final Paint sidePaint = new Paint(Paint.DITHER_FLAG);
+    private static final int[] SIDE_MASK_COLS = new int[9];
+    private static final float[] SIDE_MASK_POS = new float[9];
+    static {
+        for (int i = 0; i < 9; i++) {
+            float t = i / 8f;
+            SIDE_MASK_POS[i] = t;
+            SIDE_MASK_COLS[i] = Ui.alpha(0xFF000000, t * t * (3f - 2f * t));
+        }
+    }
+
+    /** Left column c1 → c2 top to bottom, right column c2 → c1, the two blended across the width along a smoothstep. */
+    private void drawSideGradient(Canvas c, Bitmap cover, float a) {
+        if (a <= 0.004f || cover == null || cover.isRecycled()) return;
+        Imm m = immOf(cover);
+        if (m.c1 == 0 && m.c2 == 0) {
+            int[] two = twoColours(cover);
+            m.c1 = two[0]; m.c2 = two[1];
+        }
+        float t = rect.top, b = rect.bottom;
+        if (m.sideV == null || m.sideKeyT != t || m.sideKeyB != b) {
+            m.sideKeyT = t; m.sideKeyB = b;
+            m.sideV = new LinearGradient(0, t, 0, b, m.c1, m.c2, Shader.TileMode.CLAMP);
+            m.sideV2 = new LinearGradient(0, t, 0, b, m.c2, m.c1, Shader.TileMode.CLAMP);
+        }
+        int al = (int) (255 * Ui.clamp(a, 0f, 1f));
+        sidePaint.setShader(m.sideV);
+        sidePaint.setAlpha(al);
+        c.drawRect(rect, sidePaint);
+        // the right column's gradient over it, coming in across the width
+        LinearGradient mask = new LinearGradient(rect.left, 0, rect.right, 0, SIDE_MASK_COLS, SIDE_MASK_POS, Shader.TileMode.CLAMP);
+        sidePaint.setShader(new android.graphics.ComposeShader(m.sideV2, mask, PorterDuff.Mode.DST_IN));
+        c.drawRect(rect, sidePaint);
+        sidePaint.setShader(null);
+    }
+
+    /**
+     * The cover's two main colours (v4 mock-up): five clusters of a 48 x 48 copy, the biggest and most colourful first,
+     * white / paper and near black held back; the second one clearly apart from the first (else a deeper shade of it).
+     * Both made colourful enough (saturation at least 0.45 where there is colour) and neither too dark nor too light.
+     */
+    static int[] twoColours(Bitmap cover) {
+        int n = 48;
+        Bitmap sm;
+        try { sm = Bitmap.createScaledBitmap(cover, n, n, true); } catch (Throwable t) { return new int[]{0xFF303038, 0xFF18181C}; }
+        int[] px = new int[n * n];
+        sm.getPixels(px, 0, n, 0, 0, n, n);
+        if (sm != cover) sm.recycle();
+        int k = 5;
+        float[][] cent = new float[k][3];
+        java.util.Random rnd = new java.util.Random(3);
+        for (int i = 0; i < k; i++) {
+            int p = px[rnd.nextInt(px.length)];
+            cent[i][0] = (p >> 16) & 255; cent[i][1] = (p >> 8) & 255; cent[i][2] = p & 255;
+        }
+        int[] lab = new int[px.length];
+        int[] cnt = new int[k];
+        for (int it = 0; it < 20; it++) {
+            float[][] sum = new float[k][3];
+            java.util.Arrays.fill(cnt, 0);
+            for (int j = 0; j < px.length; j++) {
+                int p = px[j];
+                float r = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255;
+                int best = 0; float bd = Float.MAX_VALUE;
+                for (int i = 0; i < k; i++) {
+                    float dr = r - cent[i][0], dg = g - cent[i][1], db = bl - cent[i][2];
+                    float d = dr * dr + dg * dg + db * db;
+                    if (d < bd) { bd = d; best = i; }
+                }
+                lab[j] = best; cnt[best]++;
+                sum[best][0] += r; sum[best][1] += g; sum[best][2] += bl;
+            }
+            for (int i = 0; i < k; i++) if (cnt[i] > 0) for (int q = 0; q < 3; q++) cent[i][q] = sum[i][q] / cnt[i];
+        }
+        float[] score = new float[k];
+        float[][] hsv = new float[k][3];
+        for (int i = 0; i < k; i++) {
+            android.graphics.Color.RGBToHSV(Math.round(cent[i][0]), Math.round(cent[i][1]), Math.round(cent[i][2]), hsv[i]);
+            float ok = 1f;
+            if (hsv[i][2] < 0.08f) ok = 0.3f;
+            if (hsv[i][1] < 0.12f && hsv[i][2] > 0.85f) ok = 0.15f;
+            score[i] = cnt[i] * (0.2f + hsv[i][1]) * ok;
+        }
+        Integer[] order = {0, 1, 2, 3, 4};
+        java.util.Arrays.sort(order, (x, y) -> Float.compare(score[y], score[x]));
+        int i1 = order[0], i2 = -1;
+        for (int o = 1; o < k; o++) {
+            int i = order[o];
+            float dr = cent[i][0] - cent[i1][0], dg = cent[i][1] - cent[i1][1], db = cent[i][2] - cent[i1][2];
+            if (Math.sqrt(dr * dr + dg * dg + db * db) > 70 && score[i] > 0.15f * score[i1]) { i2 = i; break; }
+        }
+        float[] h1 = hsv[i1].clone(), h2;
+        if (i2 >= 0) h2 = hsv[i2].clone();
+        else h2 = new float[]{(h1[0] + 14.4f) % 360f, Math.min(1f, h1[1] * 1.05f), h1[2] * 0.45f};
+        return new int[]{sideColour(h1), sideColour(h2)};
+    }
+
+    private static int sideColour(float[] h) {
+        float[] q = h.clone();
+        if (q[1] > 0.12f) q[1] = Math.max(q[1], 0.45f);
+        q[2] = Math.min(Math.max(q[2], 0.22f), 0.78f);
+        return android.graphics.Color.HSVToColor(q);
+    }
+
+    /** v4: the phone's mirrors above and below the cover, as wide as it (sides feathered), fading out with stage 3. */
+    private void drawWideMirrors(Canvas c, float k) {
+        float a = k * immReflA;
+        if (a <= 0.004f || artBmp == null) return;
+        boolean fading = prevBmp != null && swap < 1f;
+        if (fading) { drawImmRefl(c, prevBmp, a * (1f - swap)); drawImmTop(c, prevBmp, a * (1f - swap)); }
+        drawImmRefl(c, artBmp, fading ? a * swap : a);
+        drawImmTop(c, artBmp, fading ? a * swap : a);
+    }
+
     private void drawImmDark(Canvas c, float k) {
         float t = rect.top, b = rect.bottom;
         if (immDark == null || immDarkT != t || immDarkB != b) {
@@ -1593,7 +1719,7 @@ final class NowPlaying extends FrameLayout {
      * the blurred cover beside it), its mirrors above and below would stand as a lighter column; their sides fade into
      * the background instead.
      */
-    private boolean featherMirrors() { return fullBleed && art.width() < rect.width() - Ui.dpf(8); }
+    private boolean featherMirrors() { return (fullBleed || wideCover()) && art.width() < rect.width() - Ui.dpf(8); }
     private final Paint featherPaint = new Paint();
 
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
@@ -2084,6 +2210,18 @@ final class NowPlaying extends FrameLayout {
      */
     boolean landStage;
 
+    /**
+     * User 2026-12-01 evening, the approved v4 mock-up ("플레이어 플래토를 조금 눌러서 짧게 만들고 좌우도 조금 줄이자. 그리고 앨범 커버는
+     * 키우고 (가사가 약간 침범해도 ㄱㅊ) 상하 미러는 커버화면거 그대로, 좌우는 메인 컬러 두개쯤 그라데이션 블러", then "ㄱㄱ"): the
+     * one-column full window (unfolded upright, the tablet's panel) with only the cover: a bigger square cover from under the
+     * status bar to the lyric line, the phone's mirrors above and below it, the cover's two main colours as a gradient on
+     * both sides under the phone's darkening, and a shorter, narrower card.
+     */
+    static final boolean WIDE_COVER_V4 = true;
+    private boolean wideCover() { return WIDE_COVER_V4 && wide && !twoCol && !landStage && !WIDE_INLINE; }
+    /** v4 card: top padding (dp) above the title. */
+    private float cardPadT2 = 18f;
+
     private void setPaneK(boolean open) {
         sideK = !WIDE_INLINE && (open || landStage) ? 1f : 0f;
         inlineK = WIDE_INLINE && open ? 1f : 0f;
@@ -2129,18 +2267,23 @@ final class NowPlaying extends FrameLayout {
         // lyrics card and in two columns: title · artist with ♡ · … on their row, the progress bar, the transport and
         // the volume. Under it the song info strip (where it plays from, the output) with the lyrics button beside it.
         seekW2 = Math.min(Ui.dpf(560), W - Ui.dpf(96));
+        // (v4: about 38dp narrower on each side, the strip under it with it)
+        boolean v4 = WIDE_COVER_V4 && !WIDE_INLINE && !ScreenClass.twoColumnPlayer(W, H);
+        if (v4) seekW2 = Math.max(Ui.dpf(280), seekW2 - Ui.dpf(76));
         volW2 = seekW2;
         float rowCy = bottomY - Ui.dpf(WIDE_STRIP_H_DP / 2f);
         vol2Y = rowCy - Ui.dpf(WIDE_STRIP_H_DP / 2f + 14 + 52);
         ctrl2Y = vol2Y - Ui.dpf(56);
         if (!volOn()) {
             // (no volume row: the card ends 44dp under the transport's middle; vol2Y + 52 stays the card's bottom)
-            ctrl2Y = rowCy - Ui.dpf(WIDE_STRIP_H_DP / 2f + 14 + 44);
-            vol2Y = ctrl2Y - Ui.dpf(8);
+            ctrl2Y = rowCy - Ui.dpf(WIDE_STRIP_H_DP / 2f + 14 + (v4 ? 40 : 44));
+            vol2Y = ctrl2Y - Ui.dpf(v4 ? 12 : 8);
         }
         corner2Y = rowCy;
-        seek2Y = ctrl2Y - Ui.dpf(82);
-        title2Y = seek2Y - Ui.dpf(TITLE_TO_SEEK_DP);
+        // (v4: the rows closer and the paddings smaller, the bottom edge where it was: about 15% shorter)
+        seek2Y = ctrl2Y - Ui.dpf(v4 ? 68 : 82);
+        title2Y = seek2Y - Ui.dpf(v4 ? 72 : TITLE_TO_SEEK_DP);
+        cardPadT2 = v4 ? 13f : 18f;
         star2Y = title2Y;
         twoCol = ScreenClass.twoColumnPlayer(W, H);
         boolean wasLand = landStage;
@@ -2170,6 +2313,7 @@ final class NowPlaying extends FrameLayout {
             float cardTop = coverCy + cover2 / 2f - cardH2;
             cardTop = Math.max(cardTop, top + Ui.dpf(24) + lineH + Ui.dpf(10));
             cardTop = Math.min(cardTop, row2Y - Ui.dpf(40) - cardH2);
+            cardPadT2 = 18f;
             title2Y = cardTop + Ui.dpf(18);
             seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP);
             ctrl2Y = seek2Y + Ui.dpf(82);
@@ -2187,7 +2331,7 @@ final class NowPlaying extends FrameLayout {
         // (U1 6.4 / 3.4: the live lyric line between the cover and the title, centred, up to two lines growing upward;
         // the cover keeps its size, a second line climbs onto it over a dark band)
         // (user 2026-12-01: the line sat on the top of the stage card; it ends above the card, card2's top less 10dp)
-        float lineBottom2 = title2Y - Ui.dpf(18 + 10);
+        float lineBottom2 = title2Y - Ui.dpf(cardPadT2 + 10);
         boolean tr3 = nowLine != null && nowLine.hasTrans;
         nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol || tr3 ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
         if (twoCol) {
@@ -2204,6 +2348,11 @@ final class NowPlaying extends FrameLayout {
         boolean lines2 = nowLine != null && nowLine.hasLines;
         float coverBottom = lines2 ? lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 3f : 2f) - Ui.dpf(8) : title2Y - Ui.dpf(18 + 24);
         float coverTop = top + Ui.dpf(16);
+        if (v4) {
+            // (v4: from just under the status bar down to the sung line's top; the line above it may lie on the cover)
+            coverBottom = lines2 ? lineBottom2 - Ui.sp(22) * 1.3f * (tr3 ? 2f : 1f) : title2Y - Ui.dpf(cardPadT2 + 16);
+            coverTop = top + Ui.dpf(8);
+        }
         float size = Math.max(Ui.dpf(120), Math.min(W - Ui.dpf(48), coverBottom - coverTop));
         if ((W - size) / 2f < Ui.dpf(64)) {
             coverTop = top + Ui.dpf(56);
@@ -2818,7 +2967,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, "가사 뜰때는 유리 안에 볼륨 들어가는데 전체화면에선 아니네": in two columns ♡ · … and the volume
             // are inside the glass too, as on the lyrics card)
             // (and with the strip at the foot, the row under the card (♡ · …, output, lyrics · queue, volume) is in it)
-            card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(18), col2X + seekW2 / 2f + Ui.dpf(24), vol2Y + Ui.dpf(36 + 16));
+            card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(cardPadT2), col2X + seekW2 / 2f + Ui.dpf(24), vol2Y + Ui.dpf(36 + 16));
             // the strip: cover thumbnail, "Playing from" over where, the output at its right end (as on the phone strip)
             float stW = Ui.lerp(wideStripRect.width(), wideStrip3.width(), k);
             exact(wideStrip, (int) stW, (int) wideStripRect.height());
@@ -4103,6 +4252,8 @@ final class NowPlaying extends FrameLayout {
         lastH = H;
         float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
         if (wide) artRadius *= 1f - sideK;
+        // (v4: a square cover with crisp edges between its mirrors)
+        if (wideCover()) artRadius = 0f;
         // full-bleed phone cover: square corners at the edges (also when paused); rounded only as the panel thumbnail
         if (fullBleed) artRadius = Ui.lerp(Ui.dpf(7), Ui.lerp(0f, Ui.dpf(8), mode), ap);
 
@@ -4317,6 +4468,7 @@ final class NowPlaying extends FrameLayout {
     private void drawMovingBackground(Canvas c, float alpha) {
         // (user 2026-12-01, "블러 어디감": the full window and the side panel have the cover blurred over the whole
         // player too, the same layer as the phone's, changing with the cover)
+        if (IMMERSIVE && artBmp != null && wideCover()) { drawSides(c, alpha); return; }
         if (IMMERSIVE && artBmp != null) { drawImmersiveBack(c, alpha); return; }
         if (drawArtBackground(c, alpha)) return;
         long t = bgClockMs();
@@ -4466,7 +4618,7 @@ final class NowPlaying extends FrameLayout {
         float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
         float edge = fullBleed ? Ui.clamp((mode - 0.5f) * 2f, 0f, 1f) : 1f;
-        if (bgMix > 0.01f && mode < 0.99f && bleed < 0.99f && edge > 0.01f) {
+        if (bgMix > 0.01f && mode < 0.99f && bleed < 0.99f && edge > 0.01f && !wideCover()) {
             if (hiResTier > AudioInfo.TIER_NONE && NpuAudio.glowEnabled(getContext())) {
                 drawHiResAura(c, radius, bgMix * (1f - mode) * (1f - bleed) * edge);
             }
@@ -4513,6 +4665,7 @@ final class NowPlaying extends FrameLayout {
         } else {
             drawFront(c, radius, bgMix);
         }
+        if (wideCover() && !fullBleed) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)));
         if (fadeLayer >= 0) {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
@@ -7560,7 +7713,18 @@ final class NowPlaying extends FrameLayout {
          * and the title of the wide full-window player, U1 6.4), and on top of the
          * compact player over the queue sheet (from either page). Hidden as INVISIBLE: showing it again lays nothing out.
          */
+        private boolean strongShadow;
+
         void sync() {
+            // (v4 mock-up: over a cover white at its foot the line needs a stronger, softer shadow)
+            if (strongShadow != wide) {
+                strongShadow = wide;
+                for (TextPaint p : new TextPaint[]{tp, tpc}) {
+                    if (wide) p.setShadowLayer(Ui.dpf(12), 0, Ui.dpf(1), 0xB3000000);
+                    else p.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
+                }
+                invalidate();
+            }
             boolean show = hasContent() && Settings.pref(getContext(), "lyrics", true)
                     && (fullBleed ? sheetK > 0.001f || (panel != 2 && (mode < 0.5f || (lineEntry && mode < 0.95f)))
                     : wide && (landStage ? panel == 0 : lineEntry ? sideK < 0.95f : mode < 0.5f && sideK < 0.5f));
