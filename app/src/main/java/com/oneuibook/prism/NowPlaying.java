@@ -4171,11 +4171,14 @@ final class NowPlaying extends FrameLayout {
             String mid = rate.isEmpty() ? grade : grade + " · " + rate;
             return new String[]{grade + " · " + shortFmt, mid, grade};
         }
-        if (spec.external && !shortFmt.isEmpty()) {
+        if (!shortFmt.isEmpty()) {
             String mid = rate.isEmpty() ? shortFmt : rate;
             return new String[]{shortFmt, mid, mid};
         }
-        return new String[]{"", "", ""};
+        // (user 2026-12-01: with Bit-Perfect Assist off the player showed nothing about the sound; the output's
+        // bits / rate are shown whatever the device, as long as they are known)
+        String plain = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+        return new String[]{plain, plain, plain};
     }
 
     /** Inline glass sheet on tapping the codec/Hi-Res badge: quick info, Bit-Perfect Assist toggle & profiles. */
