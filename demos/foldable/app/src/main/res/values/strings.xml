@@ -1,15 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Fold Demo</string>
-    <string name="tab_now_playing">Playing</string>
-    <string name="tab_queue">Queue</string>
     <string name="tab_library">Library</string>
-    <string name="up_next">Up next</string>
-    <string name="playlist_info">%1$s · %2$d songs</string>
     <string name="cd_play">Play</string>
     <string name="cd_pause">Pause</string>
     <string name="cd_next">Next</string>
     <string name="cd_previous">Previous</string>
     <string name="cd_shuffle">Shuffle</string>
     <string name="cd_repeat">Repeat</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_search">Search</string>
+    <string name="menu_playlists">Playlists</string>
+    <string name="setting_entry">Open</string>
+    <string name="setting_home">Home page</string>
+    <string name="setting_speed">Speed</string>
+    <string name="entry_morph">Morph from bar</string>
+    <string name="entry_rise">Rise</string>
+    <string name="entry_fade">Fade</string>
+    <string name="entry_slide">Slide in</string>
+    <string name="home_hold">Hold, then fit</string>
+    <string name="home_squeeze">Shrink along</string>
+    <string name="speed_normal">Normal</string>
+    <string name="speed_slow">Slow ×5</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_expand">Full screen</string>
+    <string name="cd_restore">Back to split</string>
 </resources>
