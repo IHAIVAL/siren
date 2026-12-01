@@ -1384,10 +1384,12 @@ final class NowPlaying extends FrameLayout {
         if (cover == null || cover.isRecycled()) return null;
         Imm m = immOf(cover);
         float W = Math.max(1f, rect.width()), H = Math.max(1f, rect.height());
-        int key = Math.round(immBgBlur) * 31 + Math.round(Math.max(W, H) / 64f);
+        int key = Math.round(immBgBlur) * 31 + Math.round(Math.max(W, H) / 128f);
         if (m.bg != null && m.bgKey == key) return m.bg;
-        // 64px across the cover; drawn cropped to fill the player, one of its pixels covers max(W, H) / 64 of the screen
-        int outW = 64;
+        // 128px across the cover; drawn cropped to fill the player, one of its pixels covers max(W, H) / 128 of the screen
+        // (was 64: since the mirrors melt into this backdrop (C, 2026-12-01) it shows under the mirror's lower part, where a
+        // 64px copy scaled up ~34x bends at every source pixel, read as faint lines on a busy cover)
+        int outW = 128;
         float px = Math.max(W, H) / outW;
         int r = Math.max(0, Math.round(immBgBlur * Ui.density / px));
         m.bg = r > 0 ? Blur.soft(cover, outW, r) : Blur.downscale(cover, new android.graphics.Rect(0, 0, cover.getWidth(), cover.getHeight()), outW);
