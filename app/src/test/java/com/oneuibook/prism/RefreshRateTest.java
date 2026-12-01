@@ -17,11 +17,12 @@ import org.robolectric.shadows.ShadowLooper;
 
 
 /**
- * User 2026-12-01 ("애니메이션들 120프레임 기준 맞아?"): frames coming one after another ask the window for the display's
- * highest rate; a slow drift does not, and the ask goes away once the frames stop.
+ * User 2026-12-01 ("애니메이션들 120프레임 기준 맞아?"): frames coming one after another make the screen's views ask
+ * for the high frame-rate category; a slow drift does not, and the ask goes away once the frames stop. The window's own
+ * settings are left alone (changing them lays the window out again).
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 35)
 public class RefreshRateTest {
     @Test public void backToBackFramesAskForTheHighestRateUntilTheyStop() {
         MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putString("source", "local").putBoolean("lyrics", false).commit();
@@ -29,8 +30,9 @@ public class RefreshRateTest {
         MainActivity a = c.get();
         try {
             ShadowLooper.idleMainLooper(1000, java.util.concurrent.TimeUnit.MILLISECONDS);
-            float top = a.highestRefreshRate();
-            assertTrue("the display reports a rate", top > 0f);
+            float before = a.getWindow().getAttributes().preferredRefreshRate;
+            android.view.View root = a.np.getRootView().findViewById(android.R.id.content);
+            root = ((android.view.ViewGroup) root).getChildAt(0);
             assertFalse("a still screen asks for nothing", a.rateFast);
 
             // the player's background drift: one frame in 66 ms
@@ -38,17 +40,20 @@ public class RefreshRateTest {
             a.noteFrameForRate(t);
             a.noteFrameForRate(t + 66);
             assertFalse("a slow drift asks for nothing", a.rateFast);
-            assertEquals(0f, a.getWindow().getAttributes().preferredRefreshRate, 0f);
+            assertTrue(Float.isNaN(root.getRequestedFrameRate()));
 
             // an animation: frames 8 ms apart
             a.noteFrameForRate(t + 74);
             assertTrue("frames back to back ask for the highest rate", a.rateFast);
-            assertEquals(top, a.getWindow().getAttributes().preferredRefreshRate, 0f);
+            assertEquals(android.view.View.REQUESTED_FRAME_RATE_CATEGORY_HIGH, root.getRequestedFrameRate(), 0f);
+            assertEquals("the player too", android.view.View.REQUESTED_FRAME_RATE_CATEGORY_HIGH, a.np.getRequestedFrameRate(), 0f);
+            assertEquals("the window's settings left alone", before, a.getWindow().getAttributes().preferredRefreshRate, 0f);
 
             // the frames stop: the ask goes away
             ShadowLooper.idleMainLooper(MainActivity.RATE_IDLE_MS * 3, java.util.concurrent.TimeUnit.MILLISECONDS);
             assertFalse("no frames for a while: the ask goes away", a.rateFast);
-            assertEquals(0f, a.getWindow().getAttributes().preferredRefreshRate, 0f);
+            assertTrue(Float.isNaN(root.getRequestedFrameRate()));
+            assertTrue(Float.isNaN(a.np.getRequestedFrameRate()));
         } finally {
             c.pause().stop().destroy();
         }

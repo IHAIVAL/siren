@@ -1954,8 +1954,10 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 2026-12-01 사용자 질문 "애니메이션들 120프레임 기준 맞아?": 애니메이션은 `Ui.Spring`(Choreographer, 실제 프레임 간격)·`postInvalidateOnAnimation`·
   ValueAnimator로 움직여 화면 주사율을 그대로 따름. 고정 60fps 타이머는 없음(일부러 낮춘 것: 멈춘 플레이어 배경 흐름 15fps, 대기열 막대 30fps,
   Hi-Res 빛 20fps). 앱은 주사율을 요청하지 않았고, 기록 7의 프레임 기한(16~33ms)을 보면 폰의 가변 주사율이 앱을 30~60Hz로 자주 돌림.
-  수정: 프레임이 45ms 안에 이어서 오면(애니메이션·드래그·스크롤) 창이 화면의 최고 주사율을 요청하고, 400ms 동안 끊기면 요청을 거둠
-  (`MainActivity.noteFrameForRate`). 멈춘 화면과 15fps 배경 흐름은 요청하지 않아 발열은 그대로. 테스트 `RefreshRateTest`.
+  수정: 프레임이 45ms 안에 이어서 오면(애니메이션·드래그·스크롤) 화면의 뷰들이 높은 프레임 속도 범주를 요청하고(Android 15+
+  `setRequestedFrameRate`), 400ms 동안 끊기면 요청을 거둠(`MainActivity.noteFrameForRate`). 멈춘 화면과 15fps 배경 흐름은 요청하지 않아
+  발열은 그대로. 처음엔 창 설정 `preferredRefreshRate`를 바꿨는데, 창 설정을 바꾸면 창이 다시 배치되고 인셋이 다시 와서(CI에서
+  `gPhoneHasTheNewLayoutAndGLook`이 상태 표시줄 높이 0으로 실패) 뷰 단위 요청으로 바꿈. 테스트 `RefreshRateTest`(SDK 35).
 
 ## 홈·탐색·검색 피드백 (2026-12-01, CI 브랜치 `claude/project-thread-nxjbhz`)
 

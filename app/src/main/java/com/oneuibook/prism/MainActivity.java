@@ -511,9 +511,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /**
      * User 2026-12-01 ("애니메이션들 120프레임 기준 맞아?"): the animations step by real frame time, so they follow the
      * display, but the phone's adaptive refresh ran the app at 30-60 Hz much of the time (frame report 7: frame deadlines
-     * 16-33 ms). While frames come one after another (an animation, a drag, a scroll) the window asks for the display's
-     * highest rate; once they stop for {@link #RATE_IDLE_MS} it asks for nothing again, so a still screen and the
-     * player's slow background drift (one frame in 66 ms) still let the display slow down.
+     * 16-33 ms). While frames come one after another (an animation, a drag, a scroll) the screen's views ask for the
+     * high frame-rate category (Android 15+); once they stop for {@link #RATE_IDLE_MS} they ask for nothing again, so a
+     * still screen and the player's slow background drift (one frame in 66 ms) still let the display slow down.
      */
     static final long RATE_GAP_MS = 45L, RATE_IDLE_MS = 400L;
     private long rateLastFrameMs, rateBusyMs;
@@ -538,28 +538,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void setFastRate(boolean on) {
         if (on) rateBusyMs = Math.max(rateBusyMs, android.os.SystemClock.uptimeMillis());
         rateFast = on;
-        Window w = getWindow();
-        if (w == null) return;
-        android.view.WindowManager.LayoutParams lp = w.getAttributes();
-        float want = on ? highestRefreshRate() : 0f;
-        if (lp.preferredRefreshRate != want) {
-            lp.preferredRefreshRate = want;
-            w.setAttributes(lp);
+        // (a vote on the views that draw, not a window setting: changing the window's attributes lays the window out
+        // and hands out its insets again, which is the very hitch this is meant to avoid)
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            float want = on ? View.REQUESTED_FRAME_RATE_CATEGORY_HIGH : View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT;
+            root.setRequestedFrameRate(want);
+            for (int i = 0; i < root.getChildCount(); i++) root.getChildAt(i).setRequestedFrameRate(want);
+            if (pageHost != null) for (int i = 0; i < pageHost.getChildCount(); i++) pageHost.getChildAt(i).setRequestedFrameRate(want);
         }
         root.removeCallbacks(rateIdle);
         if (on) root.postDelayed(rateIdle, RATE_IDLE_MS);
-    }
-
-    /** The highest refresh rate the display offers at its current resolution (0: unknown). */
-    float highestRefreshRate() {
-        android.view.Display d = getWindowManager().getDefaultDisplay();
-        if (d == null) return 0f;
-        android.view.Display.Mode cur = d.getMode();
-        float best = 0f;
-        for (android.view.Display.Mode m : d.getSupportedModes())
-            if (m.getPhysicalWidth() == cur.getPhysicalWidth() && m.getPhysicalHeight() == cur.getPhysicalHeight())
-                best = Math.max(best, m.getRefreshRate());
-        return best;
     }
 
     /**
