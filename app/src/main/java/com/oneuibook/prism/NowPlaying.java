@@ -494,7 +494,6 @@ final class NowPlaying extends FrameLayout {
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
         cardPref = MainActivity.prefs(m).getBoolean(PREF_CARD, false);
-        volPref = MainActivity.prefs(m).getBoolean(PREF_VOLUME, false) || "raised_vol".equals(MainActivity.prefs(m).getString("np_ctrl_pos", ""));
         wideMirror = MainActivity.prefs(m).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
@@ -2246,7 +2245,7 @@ final class NowPlaying extends FrameLayout {
         float rowCy = bottomY - Ui.dpf(WIDE_STRIP_H_DP / 2f);
         vol2Y = rowCy - Ui.dpf(WIDE_STRIP_H_DP / 2f + 14 + 52);
         ctrl2Y = vol2Y - Ui.dpf(56);
-        if (!volPref) {
+        if (!volOn()) {
             // (no volume row: the card ends 44dp under the transport's middle; vol2Y + 52 stays the card's bottom)
             ctrl2Y = rowCy - Ui.dpf(WIDE_STRIP_H_DP / 2f + 14 + 44);
             vol2Y = ctrl2Y - Ui.dpf(8);
@@ -2268,7 +2267,7 @@ final class NowPlaying extends FrameLayout {
             float lineH = Ui.sp(22) * 1.3f * 3f;
             // (user 2026-12-01, "구성요소 언밸런스": the card as compact as the lyrics card, ♡ · … on the title's row, and
             // centred on the cover's middle; the lyric lines above it)
-            float cardH2 = Ui.dpf(18 + TITLE_TO_SEEK_DP + 82 + (volPref ? 56 + 52 : 44));
+            float cardH2 = Ui.dpf(18 + TITLE_TO_SEEK_DP + 82 + (volOn() ? 56 + 52 : 44));
             float m2 = Ui.dpf(32);
             float cover2 = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m2, bottomY - top - 2 * m2));
             float coverCy = (top + bottomY) / 2f;
@@ -2282,7 +2281,7 @@ final class NowPlaying extends FrameLayout {
             seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP);
             ctrl2Y = seek2Y + Ui.dpf(82);
             star2Y = title2Y;
-            vol2Y = ctrl2Y + Ui.dpf(volPref ? 56 : -8);
+            vol2Y = ctrl2Y + Ui.dpf(volOn() ? 56 : -8);
             corner2Y = row2Y;
         }
         // the strip and the lyrics button beside it, centred under the card ("좌우 조금 줄여서": the card's width, not
@@ -2671,10 +2670,10 @@ final class NowPlaying extends FrameLayout {
 
     /** How far Raised lifts the full-bleed controls (0 at the bottom). */
     // (the volume bar needs the raised room under the transport: with it on, the controls are raised)
-    private float ctrlRaise() { return "bottom".equals(ctrlPos()) && !volPref ? 0f : Ui.dpf(72); }
+    private float ctrlRaise() { return "bottom".equals(ctrlPos()) && !volOn() ? 0f : Ui.dpf(72); }
 
     /** Full-bleed with Raised, volume: the volume bar sits under the transport. */
-    private boolean bleedVolume() { return fullBleed && volPref; }
+    private boolean bleedVolume() { return fullBleed && volOn(); }
 
     /** Settings changed the controls position or the seek bar: the open player follows at once. */
     /** Setting: the phone player's song info and controls on a glass card, as in the full window (user 2026-12-01). */
@@ -2684,7 +2683,11 @@ final class NowPlaying extends FrameLayout {
     private boolean wideOutFolded;
     /** Setting (user 2026-12-01, "볼륨은 일괄 선택사항으로 바꿔. 난 필요없네"): the volume bar on every player layout; off by default. */
     static final String PREF_VOLUME = "player_volume";
-    private boolean volPref;
+    /** Read as it is now (as the controls position is): the setting, or 9.5's "Raised, volume" choice. */
+    private boolean volOn() {
+        android.content.SharedPreferences p = MainActivity.prefs(getContext());
+        return p.getBoolean(PREF_VOLUME, false) || "raised_vol".equals(p.getString("np_ctrl_pos", ""));
+    }
 
     /**
      * Setting (user 2026-12-01, "세가지 모두 미리보기"): the full window's mirror with lyrics / the queue beside it: a
@@ -2699,7 +2702,6 @@ final class NowPlaying extends FrameLayout {
 
     void playerOptionsChanged() {
         cardPref = MainActivity.prefs(getContext()).getBoolean(PREF_CARD, false);
-        volPref = MainActivity.prefs(getContext()).getBoolean(PREF_VOLUME, false) || "raised_vol".equals(MainActivity.prefs(getContext()).getString("np_ctrl_pos", ""));
         wideMirror = MainActivity.prefs(getContext()).getString(PREF_WIDE_MIRROR, WIDE_MIRROR_FULL);
         requestLayout();
         syncBleedLook();
@@ -3111,7 +3113,7 @@ final class NowPlaying extends FrameLayout {
             place(queueBtn, cr - queueBtn.getMeasuredWidth() + Ui.dp(4), by);
             int chipX = cl - Ui.dp(4) + btnS + Ui.dp(4);
             place(chip, chipX, (int) bottomY - chip.getMeasuredHeight() / 2);
-            vol.setVisibility(volPref ? VISIBLE : GONE);
+            vol.setVisibility(volOn() ? VISIBLE : GONE);
             int volL = chipX + chip.getMeasuredWidth() + Ui.dp(8);
             place(vol, volL, (int) bottomY - vol.getMeasuredHeight() / 2);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
@@ -3225,7 +3227,7 @@ final class NowPlaying extends FrameLayout {
             actionPill.setVisibility(GONE);
             place(lyricsBtn, (int) pl, (int) (pcy - btnS / 2f));
             place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
-            vol.setVisibility(volPref ? VISIBLE : GONE);
+            vol.setVisibility(volOn() ? VISIBLE : GONE);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
             // the collapsed song info at the foot
