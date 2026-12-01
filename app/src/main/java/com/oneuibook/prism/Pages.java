@@ -1170,10 +1170,14 @@ final class Pages {
             content.setBackground(tint);
         }
 
-        @Override protected void onAttachedToWindow() {
-            super.onAttachedToWindow();
-            Player.listeners.add(tintListener);
-            tint.onPlayer();
+        /** Follows the song only while the page is on screen (no cover loads for a hidden tab); catches up when shown. */
+        @Override public void onVisibilityAggregated(boolean isVisible) {
+            super.onVisibilityAggregated(isVisible);
+            Player.listeners.remove(tintListener);
+            if (isVisible && isAttachedToWindow()) {
+                Player.listeners.add(tintListener);
+                tint.onPlayer();
+            }
         }
 
         @Override protected void onDetachedFromWindow() {
