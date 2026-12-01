@@ -70,14 +70,6 @@ final class Icons {
                 c.drawPath(p, P);
                 break;
             }
-            case SIDEBAR: {
-                // window with a left pane (sidebar toggle)
-                stroke(1.9f);
-                R.set(2.8f, 4.6f, 21.2f, 19.4f);
-                c.drawRoundRect(R, 3.6f, 3.6f, P);
-                c.drawLine(9.2f, 5f, 9.2f, 19f, P);
-                break;
-            }
             case HOME: {
                 fill();
                 P.setPathEffect(ROUND1);

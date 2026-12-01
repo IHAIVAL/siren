@@ -169,26 +169,6 @@ public class SirenForkTest {
         c.pause().stop().destroy();
     }
 
-    /** The tablet sidebar's library rows show no YouTube Music. */
-    @Test public void sidebarHasNoYtmText() {
-        android.content.Context app = RuntimeEnvironment.getApplication();
-        MainActivity.prefs(app).edit().putString("source", "ytm").commit();
-        ActivityController<MainActivity> c = launch("w1280dp-h800dp-mdpi");
-        MainActivity a = c.get();
-        try {
-            a.openSidebar(false); idle(900);
-            Sidebar sb = null;
-            for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof Sidebar) sb = (Sidebar) a.root.getChildAt(i);
-            assertTrue("sidebar is open", sb != null && sb.getVisibility() == android.view.View.VISIBLE);
-            String t = allText(sb);
-            assertNoYtmText("sidebar", t);
-            assertTrue("sidebar lists the on-device library:\n" + t, t.contains(a.getString(R.string.recap_local)));
-        } finally {
-            a.closeSidebar(); idle(900);
-        }
-        c.pause().stop().destroy();
-    }
-
     /** Shared playlists and Recap saved while YouTube Music existed load without its songs. */
     @Test public void savedYtmDataIsSkipped() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();

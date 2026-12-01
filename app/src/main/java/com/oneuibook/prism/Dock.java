@@ -42,22 +42,10 @@ final class Dock extends FrameLayout {
         void onSearch();
         void onExitSearch();
         void onQuery(String q, boolean submit);
-        /** Tablet: the sidebar button at the start of the tab pill. */
-        default void onSidebar() {}
     }
 
-    // ---- tablet sidebar ----
-    /** Width the open sidebar takes from the left, and its 0..1 progress (content area = [sideW·sideP, W]). */
-    private float sideW, sideP;
-
-    void setSidebar(float widthPx, float progress) {
-        sideW = widthPx;
-        sideP = progress;
-        keepLensOnTab();   // the row moves over with the content area
-        invalidate();
-    }
-
-    private float contentLeft() { return tablet ? sideW * sideP : 0f; }
+    /** (user 2026-12-01: no sidebar any more; the tablet row starts at the window's left) */
+    private float contentLeft() { return 0f; }
 
     // ---- player side panel (tablet): it takes the right-hand part, the chrome stays in the rest ----
     /** Width of the player's side panel and its 0..1 progress (content area = [left, W - playerW·playerP]). */
@@ -95,20 +83,8 @@ final class Dock extends FrameLayout {
 
     private float contentRight() { return tablet ? playerW * playerP : 0f; }
 
-    /**
-     * Tablet tab pill: room for the sidebar button before the four tabs. It folds away in search mode, and beside a side
-     * panel that leaves no room for the sidebar (the rule of {@code MainActivity.roomForSidebar}): there the button would
-     * have nothing to open.
-     */
-    private float lead() {
-        // (user 2026-12-01, tablet: "스플릿뷰 전환 버튼 필요없음": the menu is beside the pages from the start and parks
-        // for the player's panel, so the bar has no button for it)
-        if (true) return 0f;
-        if (!tablet) return 0f;
-        int W = getWidth();
-        boolean noRoom = playerW > 0 && W - Sidebar.widthFor(W) - playerW < Ui.dpf(360);
-        return Ui.dpf(46) * (1f - search) * (noRoom ? 1f - playerP : 1f);
-    }
+    /** Tablet tab pill: no button before the tabs (user 2026-12-01: the sidebar is gone). */
+    private float lead() { return 0f; }
 
     static final int[] TAB_ICONS = {Icons.HOME, Icons.EXPLORE, Icons.LIBRARY, Icons.SETTINGS};
 
@@ -151,8 +127,7 @@ final class Dock extends FrameLayout {
     private ValueAnimator miniShowAnim;
 
     // touch
-    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7,
-            T_SIDE = 10;
+    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7;
     private int touch = T_NONE;
     private float downX, downY;
     private boolean dragging;
@@ -439,13 +414,6 @@ final class Dock extends FrameLayout {
             circle.set(Ui.lerp(left + pw + gap, left, search), top, cRight, bottom);
             float ml = cRight + gap * mv;
             mini.set(ml, top, ml + mw * mv, bottom);
-            // the sidebar has its own tabs and search: the pill and circle fade there (barA), the music bar takes the row
-            if (sideP > 0f) {
-                float span = (cw - 2f * m) * (1f - playerP);
-                mini.left = Ui.lerp(mini.left, cl + m, sideP);
-                mini.right = Ui.lerp(mini.right, cl + m + span, sideP);
-                mw = Ui.lerp(mw, span, sideP);
-            }
             miniCompact = mw < Ui.dpf(MINI_FULL);
             return;
         }
@@ -547,12 +515,12 @@ final class Dock extends FrameLayout {
      * content area beside the sidebar / the player's side panel, as {@link #layoutGeometry0} lays it out.
      */
     private float tabletFieldSpan(int W) {
-        float cw = W - sideW * sideP - (playerTarget > 0f ? playerW : 0f);
+        float cw = W - (playerTarget > 0f ? playerW : 0f);
         float mv = miniVisible && playerTarget <= 0f ? 1f : 0f;
         return ROW_TABS * rowTabW(cw, 0f, mv) + Ui.dpf(ROW_GAP + ROW_H);
     }
     private int fieldLeft(int W, int H) {
-        if (areaTablet(W, H)) return (int) (sideW * sideP) + Ui.dp(ROW_M + 46);
+        if (areaTablet(W, H)) return Ui.dp(ROW_M + 46);
         int aw = (int) areaW(W);
         int barW = Math.min(aw - Ui.dp(32), Ui.dp(420));
         return (aw - barW) / 2 + Ui.dp(46);
@@ -595,12 +563,7 @@ final class Dock extends FrameLayout {
 
         drawMini(canvas);
 
-        // tablet sidebar open: its own tab list and search replace the tab pill and circle, which fade out in place
-        float barA = tablet ? 1f - Ui.clamp(sideP * 1.6f, 0f, 1f) : 1f;
-        if (barA <= 0.01f) { super.dispatchDraw(canvas); return; }
-        int barSave = barA < 0.99f ? canvas.saveLayerAlpha(0, Math.max(0f, pill.top - Ui.dpf(40)), getWidth(), pill.bottom + Ui.dpf(40), (int) (255 * barA)) : -1;
         drawBarAndLens(canvas, k);
-        if (barSave >= 0) canvas.restoreToCount(barSave);
         super.dispatchDraw(canvas);
     }
 
@@ -637,13 +600,6 @@ final class Dock extends FrameLayout {
             c.clipRect(lens);
             drawTabs(c, k, Ui.ACCENT, true);
             c.restore();
-        }
-
-        // tablet: sidebar button at the start of the tab pill (fading with its room)
-        float ld = lead();
-        if (ld > 1f) {
-            float a = Ui.clamp(1f - search * 2.2f, 0f, 1f) * Ui.clamp(ld / Ui.dpf(46), 0f, 1f);
-            Icons.draw(c, Icons.SIDEBAR, pill.left + Ui.dpf(23), pill.centerY(), Ui.dpf(21), Ui.alpha(Ui.text(), a));
         }
 
         if (!tablet) {
@@ -904,8 +860,6 @@ final class Dock extends FrameLayout {
                     Player.next();
                 } else if (t == T_MINI_FULL && up && listener != null) {
                     listener.onMiniFull();
-                } else if (t == T_SIDE && up && listener != null) {
-                    listener.onSidebar();
                 } else if (t == T_SEARCH) {
                     searchPress.to(0f);
                     if (up && !inSearch() && listener != null) listener.onSearch();
@@ -939,11 +893,6 @@ final class Dock extends FrameLayout {
             if (x >= playL && x < playL + btnW) return T_MINI_PLAY;
             return T_MINI;
         }
-        // tablet with the sidebar open: the pill and circle are hidden, so they take no touches
-        if (tablet && sideP > 0.5f) return T_NONE;
-        // (beside a side panel that leaves no room for the sidebar the pill has no sidebar button: the tabs take the tap)
-        if (tablet && !inSearch() && lead() > 1f && y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x < pill.left + lead() + Ui.dpf(6))
-            return T_SIDE;
         if (!tablet && inSearch() && (pill.contains(x, y) || (y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x <= pill.right))) {
             return x >= pill.right - Ui.dpf(48) ? T_HOME_CIRCLE : T_NONE;
         }
