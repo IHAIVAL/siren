@@ -5610,18 +5610,19 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, Fold on its side: "미러 이상함", the edge ran on past the cover only beside the cover, a
                 // light block with a hard foot at the cover's bottom: the mirror under the cover runs on past the edge
                 // the same way, so the melt is one piece from top to bottom)
+                float px = bleedPivot();
                 if (art.bottom < layerR.bottom - 1f) {
                     int sv = c.save();
-                    c.clipRect(art.right, (float) Math.floor(art.bottom), art.right + landFw, layerR.bottom);
-                    c.scale(-1f, 1f, art.right, 0f);
+                    c.clipRect(px, (float) Math.floor(art.bottom), px + landFw, layerR.bottom);
+                    c.scale(-1f, 1f, px, 0f);
                     drawStageBelow(c, skM);
                     c.restoreToCount(sv);
                 }
                 // (and the band mirrored above the cover the same way: else a dark notch beside it, over the right column)
                 if (art.top > layerR.top + 1f) {
                     int sv = c.save();
-                    c.clipRect(art.right, layerR.top, art.right + landFw, (float) Math.ceil(art.top));
-                    c.scale(-1f, 1f, art.right, 0f);
+                    c.clipRect(px, layerR.top, px + landFw, (float) Math.ceil(art.top));
+                    c.scale(-1f, 1f, px, 0f);
                     drawStageTop(c, skM);
                     c.restoreToCount(sv);
                 }
@@ -5677,6 +5678,8 @@ final class NowPlaying extends FrameLayout {
     private float landBleedW() { return art.width() * 0.10f * (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)); }
 
     /** The cover's melt runs on past its right edge (over the right column) instead of over its own last part. */
+    /** Where the melt past the cover is mirrored: the cover's last whole pixel column's right edge. */
+    private float bleedPivot() { return (float) Math.floor(art.right + 0.001f); }
     private boolean outBleed() { return landStage || (wide && !stageCard && !twoCol); }
 
     /** The cover's last {@code w} of width mirrored past its right edge (the fade over it is the stage layer's). */
@@ -5685,9 +5688,12 @@ final class NowPlaying extends FrameLayout {
         if (bm == null || bm.isRecycled() || w < 1f || art.width() < 2f) return;
         int bw = bm.getWidth(), bh = bm.getHeight();
         landSrc.set(Math.max(0, Math.round(bw * (1f - w / art.width()))), 0, bw, bh);
-        landDst.set(art.right - w, art.top, art.right, art.bottom);
+        // (mirrored about the cover's last whole pixel: on a half that is not a whole pixel (707dp: 927.5px) the cover's
+        // half-covered last column showed as a thin line through the melt, user 2026-12-01 "좌우가 이어지도록")
+        float px = bleedPivot();
+        landDst.set(px - w, art.top, px, art.bottom);
         int sv = c.save();
-        c.scale(-1f, 1f, art.right, 0f);
+        c.scale(-1f, 1f, px, 0f);
         c.drawBitmap(bm, landSrc, landDst, landPaint);
         c.restoreToCount(sv);
     }

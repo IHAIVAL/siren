@@ -4010,6 +4010,15 @@ public class ScreenChangeTest {
                     int at = f1.getPixel(last, y), past = f1.getPixel(last + 2, y);
                     assertTrue(n + ": the cover's last column (x " + last + " of " + art.right + ") is the background at y " + y + " ("
                             + Integer.toHexString(at) + " vs " + Integer.toHexString(past) + ")", near(at, past, 8));
+                    if (land) {
+                        // (user 2026-12-01 "좌우가 이어지도록": no thin line where the cover meets its mirrored melt, also on
+                        // a half that is not a whole pixel)
+                        int ex = (int) Math.floor(art.right - 0.001f);
+                        int in = f1.getPixel(ex - 1, y), on = f1.getPixel(ex, y), out = f1.getPixel(ex + 1, y);
+                        assertTrue(n + ": no line where the cover meets its melt (x " + ex + " of " + art.right + ", y " + y + ": "
+                                + Integer.toHexString(in) + " " + Integer.toHexString(on) + " " + Integer.toHexString(out) + ")",
+                                near(on, in, 16) && near(on, out, 16));
+                    }
                 }
                 // the fade takes only the last quarter of the cover, and starts gently (no hard line where it starts)
                 float cw = Math.min(480f, 480f * art.width() / art.height()), x0 = (480f - cw) / 2f;
