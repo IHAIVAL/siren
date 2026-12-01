@@ -2889,9 +2889,9 @@ final class NowPlaying extends FrameLayout {
             // the strip: cover thumbnail, "Playing from" over where, the output at its right end (as on the phone strip)
             float stW = Ui.lerp(wideStripRect.width(), wideStrip3.width(), k);
             exact(wideStrip, (int) stW, (int) wideStripRect.height());
-            outName.measure(MeasureSpec.makeMeasureSpec(Ui.dp(120), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(44), MeasureSpec.EXACTLY));
             exact(outBtn, Ui.dp(44), Ui.dp(44));
-            int stw = Math.max(Ui.dp(40), (int) stW - Ui.dp(12 + 40 + 12 + 8 + 44 + 12) - outNameW());
+            int stw = Math.max(Ui.dp(40), (int) stW - Ui.dp(12 + 40 + 12 + 8 + 44 + 8));
+            outName.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(18), MeasureSpec.AT_MOST));
             fromName.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
             fromLabel.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(18), MeasureSpec.AT_MOST));
             exact(fromArt, Ui.dp(40), Ui.dp(40));
@@ -2910,7 +2910,13 @@ final class NowPlaying extends FrameLayout {
             // the phone strip (full-bleed layout) holds where it plays from, add, lyrics and output; elsewhere the
             // shuffle / repeat / queue buttons and the volume bar are used as before
             boolean fb = fullBleed;
-            for (View v : new View[]{fromArt, fromLabel, fromName}) v.setVisibility(fb || wide ? VISIBLE : GONE);
+            for (View v : new View[]{fromArt, fromName}) v.setVisibility(fb || wide ? VISIBLE : GONE);
+            // (user 2026-12-01, "최근재생중이 올라갔으니 글자 숨김", "재생 디바이스가 아닌 재생목록 제목 아니면 작은 글씨로 아랫줄": the
+            // full window's strip has no "Playing from" label: the playlist's title, the output's name small under it)
+            fromLabel.setVisibility(fb ? VISIBLE : GONE);
+            float onSz = wide ? 12f : 13f;
+            if (outName.getTextSize() != Ui.sp(onSz)) outName.setTextSize(onSz);
+            outName.setTextColor(wide ? 0xB3FFFFFF : 0xE6FFFFFF);
             outBtn.setVisibility(fb || wide ? VISIBLE : GONE);
             wideStrip.setVisibility(wide ? VISIBLE : GONE);
             if (wide) fromCount.setVisibility(GONE);
@@ -3188,13 +3194,14 @@ final class NowPlaying extends FrameLayout {
             place(wideStrip, (int) stL, (int) stT);
             int scy = (int) stCy, sx0 = (int) stL + Ui.dp(12);
             place(fromArt, sx0, scy - fromArt.getMeasuredHeight() / 2);
-            int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
-            place(fromLabel, sx0 + Ui.dp(40 + 12), scy - (lh + nh) / 2);
-            place(fromName, sx0 + Ui.dp(40 + 12), scy - (lh + nh) / 2 + lh);
-            // the output (Spotify Connect) at the strip's right end: its icon, then its name
-            int ox = (int) stR - Ui.dp(8) - outNameW() - outBtn.getMeasuredWidth();
+            // the playlist's title, the output's name small under it; the output's icon (Spotify Connect) at the right end
+            boolean two = outName.length() > 0;
+            int nh = fromName.getMeasuredHeight(), oh = two ? outName.getMeasuredHeight() : 0;
+            int ty0 = scy - (nh + oh) / 2;
+            place(fromName, sx0 + Ui.dp(40 + 12), ty0);
+            place(outName, sx0 + Ui.dp(40 + 12), ty0 + nh);
+            int ox = (int) stR - Ui.dp(8) - outBtn.getMeasuredWidth();
             place(outBtn, ox, scy - outBtn.getMeasuredHeight() / 2);
-            place(outName, ox + outBtn.getMeasuredWidth(), scy - outName.getMeasuredHeight() / 2);
         }
 
         @Override protected void dispatchDraw(Canvas c) {
