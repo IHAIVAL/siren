@@ -2101,7 +2101,8 @@ final class NowPlaying extends FrameLayout {
             // tablet UI: "expand" at the top right of the side panel, "back to the split" in the same corner of the full
             // player (U1 6.4)
             expandBtn.setVisibility(side ? VISIBLE : GONE);
-            place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
+            // (top left, where full screen's "back to the split" is: user 2026-12-01)
+            place(expandBtn, Ui.dp(12), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             // (U1 7.2: no "back to the split" where there is no split)
             modeSide.setVisibility(wide && tabletWindow() ? VISIBLE : GONE);

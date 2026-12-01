@@ -3786,8 +3786,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": page beside the panel", rightEdgeInWindow(list) <= pl);
                 assertTrue(n + ": reflection shown", (float) field(a.np, "reflA") > 0.99f);
                 View expand = (View) field(a.np, "expandBtn");
-                assertTrue(n + ": expand at the top right, over the cover", expand.isShown() && leftEdgeInWindow(expand) > pl + panelW / 2
-                        && expand.getTop() >= Ui.statusInset);
+                assertTrue(n + ": expand at the top left, over the cover", expand.isShown() && leftEdgeInWindow(expand) >= pl
+                        && rightEdgeInWindow(expand) < pl + panelW / 2 && expand.getTop() >= Ui.statusInset);
                 shot(a, "round2_side_panel_" + n);
 
                 // a swipe in the panel changes the song (U1 4.4); back again
