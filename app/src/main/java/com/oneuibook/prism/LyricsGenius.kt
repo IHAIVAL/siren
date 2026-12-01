@@ -156,7 +156,7 @@ object LyricsGenius {
      * Null when the page has no lyrics. Worker thread.
      */
     @JvmStatic
-    fun pageMatch(url: String, wantKo: Boolean, base: Lyrics.Result?): Lyrics.NamuMatch? {
+    internal fun pageMatch(url: String, wantKo: Boolean, base: Lyrics.Result?): Lyrics.NamuMatch? {
         val html = LyricsNet.get(url, 7000) ?: return null
         val all = pageLines(html)
         val lines = all.filter { !isSection(it) }

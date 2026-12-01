@@ -53,7 +53,7 @@ object LyricsPick {
      * taken as plain lines.
      */
     @JvmStatic
-    fun parsePasted(text: String?): Lyrics.NamuMatch {
+    internal fun parsePasted(text: String?): Lyrics.NamuMatch {
         val lines = (text ?: "").replace("\r", "").split("\n")
             .map { it.replace(' ', ' ').replace(Regex("\\[[0-9]+]"), "").trim() }
             .filter { it.isNotEmpty() }
