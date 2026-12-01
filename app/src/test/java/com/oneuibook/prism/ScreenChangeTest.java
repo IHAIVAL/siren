@@ -878,6 +878,8 @@ public class ScreenChangeTest {
                     assertTrue(q + " " + f + ": over its button " + card + " / " + bx + "," + by, card.contains(bx, by));
                     assertTrue(q + " " + f + ": not across the window " + card, card.width() <= Ui.dpf(341));
                     assertTrue(q + " " + f + ": dark glass", android.graphics.Color.luminance(GlassMenu.popTint() | 0xFF000000) < 0.1f);
+                    assertTrue(q + " " + f + ": the dark tint as given, not the theme's frost", (boolean) own(own(m, "glass"), "rawTint"));
+                    assertTrue(q + " " + f + ": dense enough for white text", android.graphics.Color.alpha(GlassMenu.popTint()) >= 0xD0);
                     TextView first = null;
                     ViewGroup list = (ViewGroup) own(m, "list");
                     for (int i = 0; i < list.getChildCount() && first == null; i++) {
@@ -936,10 +938,21 @@ public class ScreenChangeTest {
             assertEquals("strip shown", View.VISIBLE, strip.getVisibility());
             android.graphics.RectF sr = boxOf(strip);
             assertTrue("strip at the foot: " + sr, sr.width() > W / 3f && sr.bottom <= H && sr.top > H * 0.8f);
-            View chip = (View) field(a.np, "chip");
-            assertTrue("strip clear of the output chip", !android.graphics.RectF.intersects(sr, boxOf(chip)));
+            // (user 2026-12-01: the strip as wide as the card, where the output chip was; the output (Connect) and the
+            // queue are in it, so no chip and no queue button; ♡ · … and the volume in the card)
+            assertTrue("no output chip", ((View) field(a.np, "chip")).getVisibility() != View.VISIBLE);
+            assertTrue("no queue button", ((View) field(a.np, "queueBtn")).getVisibility() != View.VISIBLE);
+            View out = (View) field(a.np, "outBtn");
+            assertEquals("the output on the strip", View.VISIBLE, out.getVisibility());
+            assertTrue("the output inside the strip " + boxOf(out) + " / " + sr, sr.contains(boxOf(out).centerX(), boxOf(out).centerY()));
             View card = (View) field(a.np, "infoCard");
-            assertTrue("strip under the card", sr.top >= boxOf(card).bottom);
+            android.graphics.RectF cr = boxOf(card);
+            assertTrue("strip under the card", sr.top >= cr.bottom);
+            assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
+            for (String f : new String[]{"star", "more", "vol"}) {
+                android.graphics.RectF fr = boxOf((View) field(a.np, f));
+                assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
+            }
             tap(a.np, sr.centerX(), sr.centerY());
             idle(800);
             assertTrue("a tap on the strip opens it", a.np.wideInfoUp());

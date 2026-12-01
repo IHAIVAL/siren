@@ -267,6 +267,12 @@
 - 플레이어 메뉴(더 보기 …, Hi-Res 오디오 배지, 이 기기/Spotify Connect) "전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로": 창 아래 흰 시트(손잡이·가운데 제목) 대신 누른 버튼 위에 겹쳐 열리는 어두운 유리 카드(라이트 테마에서도, 흰 글자, 폭 248~340dp, 작은 제목은 글자 줄에 맞춤). 가운데 버튼(Hi-Res 배지)은 그 가운데에서, 가장자리 버튼은 그 모서리에서 자람(`GlassMenu.sheet`, `popTint`). 새 테스트 `playerMenusArePopoversAtTheirButton`.
 - "하이래스 무지개 돌려줘": 커버 둘레 빛과 배지 테두리가 등급마다 금색·파란색 단색이던 것을 모든 Hi-Res 등급에서 도는 무지개로(세기만 금 80%, 파랑 90%, 마스터 100%, 반짝이는 마스터만). 등급 계산(`AudioInfo.evaluateHiResTier`)은 그대로.
 
+### 2026-12-01 16:1x 기기 피드백 (229d5c6)
+
+- 팝업이 밝은 유리 + 흰 글자로 안 보이던 것: `Glass.Surface`가 테마의 서리 색을 섞어 어두운 색이 옅어졌음. 팝업은 색을 그대로 쓰고(`rawTint`) 더 짙게(`popTint`).
+- "플레이어 안 구성요소 어디든 통일. 그게 플래토 디자인의 핵심": 넓은 창 2단계(한 열)도 가사 카드·두 열과 같은 카드 하나로: 제목·아티스트 왼쪽, ♡·…는 제목 줄 오른쪽, 진행바, 조작, 볼륨(카드 안). 
+- 곡 정보 띠: 창 폭 대신 카드 폭(오른쪽에 가사 버튼), 예전 "이 기기" 칩이 있던 카드 아래 줄. 출력(Connect) 아이콘·이름이 띠 오른쪽 끝에 들어가 칩 삭제, 띠 글자가 대기열(지금 재생 중)을 열어 대기열 버튼 삭제. 3단계에서는 띠와 가사 버튼이 오른쪽 칸 아래로.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
@@ -288,6 +294,7 @@
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` | 사이드바 버튼 탭 → `openSidebar` (버튼 삭제된 기능) | 사용자 2026-12-01 스플릿뷰 전환 버튼 삭제 |
 | `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
 | `fullWindowSwipeUpShowsTheSongInfo` (2차) | 오른쪽 위 탭 → 맨 아래 축소 띠가 보이고 칩과 안 겹치며 카드 아래, 띠 누르면 열림 | 사용자 2026-12-01 축소 패널 맨 아래 |
+| `fullWindowSwipeUpShowsTheSongInfo` (3차) | 띠가 칩과 안 겹침 → 칩·대기열 버튼 없음, 출력이 띠 안, 띠가 카드 폭 안, ♡·…·볼륨이 카드 안 | 사용자 2026-12-01 플래토 통일 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` 탭 바 여백·폭 단언 | 16dp·420dp → `Dock.PHONE_BAR_SIDE_DP`(10dp)·`PHONE_BAR_MAX_DP`(460dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |
