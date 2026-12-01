@@ -322,8 +322,12 @@ final class Dock extends FrameLayout {
     /** Tablet-sized window: one bottom row (tab pill, search circle, music bar) instead of the phone's pill and bar. */
     boolean tablet;
 
-    /** Tablet bottom row: its height, the gap between its parts and the margin to the content area's edges (dp). */
-    static final float ROW_H = 52f, ROW_GAP = 8f, ROW_M = 16f;
+    /**
+     * Tablet bottom row: its height, the gap between its parts and the margin to the content area's edges (dp).
+     * (user 2026-12-01, "태블릿 모드 하단바 크기변경하지 말고 큰채로 고정": as tall as the phone's tab bar, the big one the
+     * row used to turn into beside the player's side panel, and it stays this row and size when the panel opens)
+     */
+    static final float ROW_H = 66f, ROW_GAP = 8f, ROW_M = 16f;
     /** Tablet music bar: the most it takes, and below what width it shows only the cover and play / pause (dp). */
     static final float MINI_MAX = 560f, MINI_FULL = 220f;
     /** The tablet music bar is too narrow for the title: cover and play / pause only. */
@@ -335,16 +339,20 @@ final class Dock extends FrameLayout {
      */
     private static float rowTabW(float cw, float ld, float mv) {
         float m = Ui.dpf(ROW_M), gap = Ui.dpf(ROW_GAP), h = Ui.dpf(ROW_H), full = Ui.dpf(MINI_FULL);
-        float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(56), Ui.dpf(96));
+        float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(76), Ui.dpf(112));
         float room = cw - 2f * m - ld - ROW_TABS * tw - h - 2f * gap;
-        if (room < full) tw = Math.max(Ui.dpf(52), tw - mv * (full - room) / ROW_TABS);
+        if (room < full) tw = Math.max(Ui.dpf(68), tw - mv * (full - room) / ROW_TABS);
         return tw;
     }
 
     static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tabletBrowseWindow(wPx, hPx); }
 
-    /** U1 6.2: the tablet row only where the pages' area (beside an open side panel) is tablet-sized. */
-    private boolean areaTablet(int wPx, int hPx) { return ScreenClass.browseTablet(wPx, hPx, playerTarget > 0f ? (int) playerW : 0); }
+    /**
+     * The tablet row in a tablet-sized window, whether or not the player's side panel is open (user 2026-12-01,
+     * "태블릿 모드 하단바 크기변경하지 말고 큰채로 고정"; was U1 6.2: the phone's bar where the pages' area beside the panel
+     * is phone-sized, so the bar changed shape and size as the panel opened). The pages still follow their own area.
+     */
+    private boolean areaTablet(int wPx, int hPx) { return tabletFor(wPx, hPx); }
 
     /** The pages' width now (the window less the side panel as far as it has come in). */
     private float areaW(float W) { return W - playerW * playerP; }
@@ -644,7 +652,7 @@ final class Dock extends FrameLayout {
 
     private void drawTabs(Canvas c, float k, int color, boolean accentPass) {
         int count = slotCount();
-        float iconSize = Ui.dpf(tablet ? 22 : 23);
+        float iconSize = Ui.dpf(23);
         float labelA = Ui.clamp(1f - k * 2.2f, 0f, 1f);
         fitTabLabels();
         for (int si = 0; si < count; si++) {
