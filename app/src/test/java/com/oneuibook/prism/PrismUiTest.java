@@ -322,8 +322,8 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack(); idle(700);
         a.onTab(3, false); idle(700);
-        // an unfolded foldable uses the tablet UI (the foldable tab rail was dropped, docs/PLAN.md section 7)
-        assertTrue("unfolded foldable uses the tablet UI", a.tabletUi() && a.dock.tablet);
+        // (user 2026-12-01: an unfolded foldable keeps the phone's pages and bar; the tablet UI needs a long side of 960dp)
+        assertTrue("unfolded foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "50_foldable_tablet");
         a.onTab(1, false); idle(900);
         shot(a, "50b_foldable_explore");
@@ -380,9 +380,15 @@ public class PrismUiTest {
         ActivityController<MainActivity> c = launch("ko-w690dp-h841dp-xhdpi");
         MainActivity a = c.get();
         fakeTrack(); idle(700);
-        assertTrue("unfolded screen uses the tablet UI", a.tabletUi());
+        // (user 2026-12-01: the unfolded screen keeps the phone's pages; the sidebar part below runs on a tablet window)
+        assertTrue("unfolded screen keeps the phone's pages", !a.tabletUi());
         // cover cards leave room for the rows below on this short-and-wide screen
         assertTrue("poster height within 41% of the screen", Widgets.posterW() * 1.33f <= Ui.screenH * 0.41f);
+        c.pause().stop().destroy();
+        c = launch("ko-w1280dp-h800dp-mdpi");
+        a = c.get();
+        fakeTrack(); idle(700);
+        assertTrue("tablet window: the tablet UI", a.tabletUi());
         // the in-app Spotify player WebView sits at index 0 of root: the sidebar must still land above the page
         a.root.addView(new View(a), 0, new android.widget.FrameLayout.LayoutParams(1, 1));
         a.openSidebar(false); idle(600);
@@ -1695,7 +1701,8 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        assertTrue("wide foldable uses the tablet UI", a.tabletUi() && a.dock.tablet);
+        // (user 2026-12-01: the phone's pages and bar below a long side of 960dp; the player is still two-pane)
+        assertTrue("wide foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "9531f_wide_fold_home");
         a.onSearch(); idle(700);
         shot(a, "9531g_wide_fold_search");
@@ -1721,7 +1728,8 @@ public class PrismUiTest {
         MainActivity a = c.get();
         fakeTrack();
         idle(800);
-        assertTrue("portrait foldable uses the tablet UI", a.tabletUi() && a.dock.tablet);
+        // (user 2026-12-01: the phone's pages and bar below a long side of 960dp; the player is still two-pane)
+        assertTrue("portrait foldable keeps the phone's pages and bar", !a.tabletUi() && !a.dock.tablet);
         shot(a, "9531l_fold_portrait_home");
         a.onSearch(); idle(700);
         shot(a, "9531m_fold_portrait_search");
