@@ -700,47 +700,40 @@ final class Pages {
             }, sz, true);
         }
 
-        /** Recently played: the albums as tall posters (title on the cover), then the songs as small covers. */
+        /**
+         * Recently played (user 2026-12-01: "최근재생을 격자형으로 ... 플레이리스트, 앨범 싱글 가리지 않고"): what was
+         * played from, in a grid of small tiles (two across a phone page, four on a wide one), playlists, albums, singles,
+         * artists and the liked songs alike, then the songs played lately as small covers. The tiles' look is plain on
+         * purpose: the user will design it.
+         */
         private int recentSection(LinearLayout s1, int n) {
             MainActivity m = main;
-            final int nAlbums = ++n, nSongs = ++n;
-            s1.addView(numbered(m, nAlbums, m.getString(R.string.home_recent)));
-            View sp = Widgets.spinner(m, 192);
-            s1.addView(sp);
+            final int nGrid = ++n, nSongs = ++n;
+            final int my = req;
+            s1.addView(numbered(m, nGrid, m.getString(R.string.home_recent)));
+            LinearLayout grid = new LinearLayout(m);
+            grid.setOrientation(LinearLayout.VERTICAL);
+            grid.setPadding(Ui.dp(Widgets.PAGE_MARGIN_DP), 0, Ui.dp(Widgets.PAGE_MARGIN_DP), 0);
+            s1.addView(grid, Widgets.MW);
+            View sp = Widgets.spinner(m, 120);
+            grid.addView(sp);
             Spotify.get("/me/player/recently-played?limit=50", new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
-                    s1.removeView(sp);
                     JSONArray a = o.optJSONArray("items");
-                    Map<String, Widgets.Item> albums = new LinkedHashMap<>();
-                    SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
-                    in.setTimeZone(TimeZone.getTimeZone("UTC"));
-                    SimpleDateFormat out = new SimpleDateFormat("MM-dd", Locale.getDefault());
-                    if (a != null) for (int i = 0; i < a.length() && albums.size() < 12; i++) {
-                        JSONObject it = a.optJSONObject(i);
-                        JSONObject tr = it == null ? null : it.optJSONObject("track");
-                        JSONObject al = tr == null ? null : tr.optJSONObject("album");
-                        if (al == null || albums.containsKey(al.optString("id"))) continue;
-                        Widgets.Item x = Widgets.Item.of(al);
-                        try {
-                            String pa = it.optString("played_at");
-                            Date d = in.parse(pa.length() > 19 ? pa.substring(0, 19) : pa);
-                            x.caption = out.format(d);
-                        } catch (Exception e) { x.caption = ""; }
-                        x.icon = Icons.CLOCK;
-                        albums.put(al.optString("id"), x);
-                    }
-                    if (albums.isEmpty()) { s1.setVisibility(GONE); return; }
-                    LinearLayout row = Widgets.rail(s1, 8);
-                    // (jank thread, frame report 6: this answer held the main thread 17 ms a time, on every rebuild)
-                    List<Widgets.Item> al = new ArrayList<>(albums.values());
-                    Widgets.addCardsGradually(row, al.size(), i -> {
-                        Widgets.Item x = al.get(i);
-                        return Widgets.posterCard(m, x, v -> m.openItem(x));
-                    }, Widgets.posterW(), true);
-                    // (user 2026-12-01, "홈화면 정보 더 추가": the songs played lately, as small tiles under the albums)
+                    if (a == null || a.length() == 0) { s1.setVisibility(GONE); return; }
+                    Spotify.IO.execute(() -> {
+                        List<Widgets.Item> tiles = recentContexts(a, 8);
+                        Spotify.MAIN.post(() -> {
+                            if (my != req) return;
+                            grid.removeView(sp);
+                            if (tiles.isEmpty()) { grid.setVisibility(GONE); return; }
+                            fillRecentGrid(grid, tiles);
+                        });
+                    });
+                    // (user 2026-12-01, "홈화면 정보 더 추가": the songs played lately, as small tiles under the grid)
                     List<Widgets.Item> songs = new ArrayList<>();
                     java.util.Set<String> seen = new java.util.HashSet<>();
-                    if (a != null) for (int i = 0; i < a.length() && songs.size() < 20; i++) {
+                    for (int i = 0; i < a.length() && songs.size() < 20; i++) {
                         JSONObject it = a.optJSONObject(i);
                         JSONObject tr = it == null ? null : it.optJSONObject("track");
                         if (tr == null || !seen.add(tr.optString("id"))) continue;
@@ -754,6 +747,108 @@ final class Pages {
                 @Override public void err(int code, String msg) { s1.setVisibility(GONE); }
             });
             return n;
+        }
+
+        /**
+         * The places the recent songs were played from, newest first, each once: the playlist, album or artist of the
+         * play (looked up for its name and picture), the liked songs, or the song's album when the play has no place
+         * (or the place can't be read, as Spotify's own playlists for apps in development mode). Runs on {@link Spotify#IO}.
+         */
+        private List<Widgets.Item> recentContexts(JSONArray a, int max) {
+            MainActivity m = main;
+            List<Widgets.Item> out = new ArrayList<>();
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < a.length() && out.size() < max; i++) {
+                JSONObject it = a.optJSONObject(i);
+                JSONObject tr = it == null ? null : it.optJSONObject("track");
+                if (tr == null) continue;
+                JSONObject ctx = it.optJSONObject("context");
+                String type = ctx == null ? "" : ctx.optString("type");
+                String uri = ctx == null ? "" : ctx.optString("uri");
+                Widgets.Item x = null;
+                if ("collection".equals(type) || uri.endsWith(":collection")) {
+                    if (!seen.add("liked")) continue;
+                    x = new Widgets.Item();
+                    x.type = "liked";
+                    x.id = "liked";
+                    x.title = m.getString(R.string.lib_liked);
+                    x.subtitle = "";
+                    x.action = () -> m.openLibrarySection("liked");
+                } else if (("playlist".equals(type) || "artist".equals(type)) && uri.split(":").length >= 3) {
+                    if (seen.contains(uri)) continue;
+                    String id = uri.substring(uri.lastIndexOf(':') + 1);
+                    try {
+                        JSONObject o = Spotify.callCached("playlist".equals(type)
+                                ? "/playlists/" + id + "?fields=id,uri,type,name,images,owner(display_name),description"
+                                : "/artists/" + id);
+                        if (o != null) x = Widgets.Item.of(o);
+                    } catch (Exception ignored) { }
+                    if (x != null) seen.add(uri);
+                }
+                if (x == null) {
+                    // (an album, a single, or a place that couldn't be read: the song's album)
+                    JSONObject al = tr.optJSONObject("album");
+                    if (al == null) continue;
+                    String key = "spotify:album:" + al.optString("id");
+                    if (!seen.add(key) || (!uri.isEmpty() && !uri.equals(key) && seen.contains(uri))) continue;
+                    x = Widgets.Item.of(al);
+                }
+                if (x != null && x.title != null && !x.title.isEmpty()) out.add(x);
+            }
+            return out;
+        }
+
+        /** The recent places in rows of two (four on a wide page) equal tiles: picture, then the name. */
+        private void fillRecentGrid(LinearLayout grid, List<Widgets.Item> tiles) {
+            MainActivity m = main;
+            int cols = Widgets.contentW(m) / Ui.density >= 600 ? 4 : 2;
+            int gap = Ui.dp(8);
+            LinearLayout row = null;
+            for (int i = 0; i < tiles.size(); i++) {
+                if (i % cols == 0) {
+                    row = new LinearLayout(m);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    if (i > 0) rl.topMargin = gap;
+                    grid.addView(row, rl);
+                }
+                Widgets.Item it = tiles.get(i);
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, Ui.dp(56), 1f);
+                if (i % cols != 0) tl.leftMargin = gap;
+                row.addView(recentTile(m, it, v -> m.openItem(it)), tl);
+            }
+            // (a short last row keeps its tiles the width of the others)
+            int rest = tiles.size() % cols;
+            if (rest != 0 && row != null) for (int k = rest; k < cols; k++) {
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, Ui.dp(56), 1f);
+                tl.leftMargin = gap;
+                row.addView(new View(m), tl);
+            }
+        }
+
+        private static View recentTile(Context c, Widgets.Item it, View.OnClickListener click) {
+            LinearLayout t = new LinearLayout(c);
+            t.setOrientation(LinearLayout.HORIZONTAL);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setBackground(Ui.round(Ui.chip(), 10));
+            t.setClipToOutline(true);
+            Img.ArtView art = new Img.ArtView(c, 0f);
+            art.circle = "artist".equals(it.type);
+            if ("liked".equals(it.type)) art.placeholderIcon = Icons.HEART;
+            else if (art.circle) art.placeholderIcon = Icons.ARTIST;
+            art.setUrl(it.image);
+            t.addView(art, new LinearLayout.LayoutParams(Ui.dp(56), Ui.dp(56)));
+            TextView name = Ui.text(c, it.title, 13f, Ui.semibold, Ui.text());
+            name.setSingleLine(false);
+            name.setMaxLines(2);
+            LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            nl.leftMargin = Ui.dp(10);
+            nl.rightMargin = Ui.dp(8);
+            t.addView(name, nl);
+            t.setOnClickListener(click);
+            Ui.press(t, 0.96f);
+            t.setContentDescription(it.title);
+            return t;
         }
 
         /** Made for you: the songs in pages of columns, then the longer view of the most played as small covers. */
