@@ -166,7 +166,10 @@ abstract class Page extends FrameLayout {
         if (gRoot) {
             boolean wideScreen = main.tabletUi();
             // One UI 8.5/9.x Expanding App Bar: comfortable breathing room in G style
-            bigTitle.setGravity(wideScreen ? android.view.Gravity.START : android.view.Gravity.CENTER);
+            // (user 2026-12-01, "홈 글자 옮겨다니는거": beside the side panel the title stays at the left as on the
+            // whole window, instead of centring and sliding across while the panel opens and closes)
+            boolean left = wideScreen || main.playerInsetPx() > 0;
+            bigTitle.setGravity(left ? android.view.Gravity.START : android.view.Gravity.CENTER);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             int topM = Ui.dp(wideScreen ? 14 : (Ui.cover() ? 20 : 34));
             int botM = Ui.dp(wideScreen ? 10 : (Ui.cover() ? 14 : 20));
@@ -237,6 +240,12 @@ abstract class Page extends FrameLayout {
         }
         return m;
     }
+
+    /**
+     * The page can be built again for a new width at once from what it already shows (no loading, no spinner): the side
+     * panel's squeeze rebuilds such a page at its start so its tiles glide; any other page is rebuilt when it ends.
+     */
+    boolean rebuildsInstantly() { return false; }
 
     /** How many times the content was built (tests: a width change builds the page in front once). */
     int builds;

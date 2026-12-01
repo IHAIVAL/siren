@@ -219,8 +219,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleIntent(getIntent());
         // new release on GitHub? (at most once a day, can be turned off in Settings → About)
         if (state == null) root.postDelayed(() -> Updater.autoCheck(this), 3000);
-        // tablet: the sidebar stays open across rotation / fold re-creation (only where the tablet UI applies)
-        if (sidebarWanted) root.post(() -> { if (tabletUi()) openSidebar(false); });
         if (state != null) {
             final Bundle st0 = state;
             root.post(() -> {
@@ -279,7 +277,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (from here the sidebar and the player only change the insets: the pages are rebuilt once, at the end)
         resizing = true;
         try {
-            keepSidebar();
             for (NavStack s : tabs) s.applyInsets();
             if (searchPage != null) searchPage.applyInsets();
             // the player first: its stage (side panel or not) sets the width the pages are rebuilt for
@@ -295,21 +292,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (g != null && (Math.abs(w - ow) > ow * 0.08f || Math.abs(h - oh) > oh * 0.08f)) {
             dock.morphFrom(g);
             if (hg != null) header.morphFrom(hg);
-        }
-    }
-
-    /** Sidebar after a resize: hidden on a phone-sized window (still wanted), back at the new width on a tablet-sized one. */
-    private void keepSidebar() {
-        boolean wanted = sidebarWanted;
-        if (!tabletUi()) {
-            if (sidebar != null && sidebar.getVisibility() == View.VISIBLE) {
-                if (sideAnim != null) sideAnim.cancel();
-                applySidebar(0f);
-                finishClose();
-            }
-            sidebarWanted = wanted;
-        } else if (wanted && !searching) {
-            openSidebar(false);
         }
     }
 
@@ -584,7 +566,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         to.setScaleY(0.985f);
         to.top().show();
         to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60).setDuration(300).setInterpolator(Ui.EMPHASIZED).start();
-        if (sidebar != null) sidebar.setSelected(i);
         syncHeader();
     }
 
@@ -606,15 +587,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     boolean splitWindow() { return ScreenClass.splitPlayer(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
     @Override public void onMiniFull() { np.openFullViaSide(); }
 
-    // ------------------------------------------------------------------ tablet sidebar
-    private Sidebar sidebar;
-    /** Survives fold / rotation re-creation so the sidebar comes back where the user left it. */
-    /** (User 2026-12-01: the tablet opens with the menu beside the pages, 3:7; the bar has no button for it.) */
-    private static boolean sidebarWanted = true;
+    // (user 2026-12-01, "사이드 탭 완전삭제": the tablet's left sidebar is gone; the bottom row holds the tabs)
     /** The Spotify profile was read in this process (name, picture). */
     private static boolean profileRead;
-    private float sideP;
-    private android.animation.ValueAnimator sideAnim;
 
     /**
      * The pages' screen kind (U1 6.2): the area beside the player's side panel decides, so a narrow area beside it is
@@ -625,95 +600,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
 
-    @Override public void onSidebar() {
-        if (sideP > 0.5f) { closeSidebar(); return; }
-        // no room for the sidebar beside the player's side panel: the sidebar asked for wins, the panel closes
-        sidebarParked = false;
-        if (playerInset > 0 && !roomForSidebar()) np.close();
-        openSidebar(true);
-    }
-
-    void openSidebar(boolean animate) {
-        if (!tabletUi()) return;
-        if (playerInset > 0 && !roomForSidebar()) { sidebarWanted = true; parkSidebar(); return; }
-        if (searching) onExitSearch();
-        sidebarWanted = true;
-        int W = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
-        float sw = Sidebar.widthFor(W);
-        if (sidebar == null) {
-            sidebar = new Sidebar(this);
-            // above the page, below the header / dock / player
-            // right above the page backdrop (the in-app player WebView may sit before it at index 0)
-            root.addView(sidebar, root.indexOfChild(backdrop) + 1, new FrameLayout.LayoutParams((int) sw, ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        sidebar.getLayoutParams().width = (int) sw;
-        sidebar.setSelected(tab);
-        sidebar.setVisibility(View.VISIBLE);
-        // content re-flows once into the narrower area, then slides over to its new place
-        setContentInset((int) sw);
-        animateSidebar(1f, animate);
-    }
-
-    void closeSidebar() {
-        sidebarWanted = false;
-        if (sidebar == null || sideP <= 0f) return;
-        animateSidebar(0f, true);
-    }
-
-    private void animateSidebar(float to, boolean animate) {
-        if (sideAnim != null) sideAnim.cancel();
-        if (!animate) { applySidebar(to); if (to == 0f) finishClose(); return; }
-        sideAnim = Ui.animate(sideP, to, to > 0 ? 460 : 380, Ui.EMPHASIZED, a -> applySidebar((float) a.getAnimatedValue()));
-        sideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
-            boolean canceled;
-            @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
-            @Override public void onAnimationEnd(android.animation.Animator a) { if (!canceled && to == 0f) finishClose(); }
-        });
-    }
-
-    /** One frame of the open / close slide: sidebar in from the left, content (already inset) slides along. */
-    private void applySidebar(float p) {
-        sideP = p;
-        float sw = sidebar == null ? 0 : sidebar.getLayoutParams().width;
-        if (sidebar != null) sidebar.setTranslationX(-sw * (1f - p));
-        float dx = -sw * (1f - p);
-        pageHost.setTranslationX(dx);
-        header.setTranslationX(dx);
-        if (slideCover != null) slideCover.setTranslationX(dx);
-        dock.setSidebar(sw, p);
-    }
-
-    /** Closed: hide the sidebar and give the content its full width back. */
-    private void finishClose() {
-        sideP = 0f;
-        if (sidebar != null) sidebar.setVisibility(View.GONE);
-        setContentInset(0);
-        pageHost.setTranslationX(0);
-        header.setTranslationX(0);
-        dock.setSidebar(0, 0);
-    }
-
-    private int contentInset = -1;
-    /** Inside {@link #setPlayerInset}: a sidebar parked or brought back there waits for its one page reflow. */
+    /** Inside {@link #setPlayerInset}: the reflow waits for the end of the batch. */
     private int insetBatch;
     /** The content width changed while the reflow waited (inside {@link #setPlayerInset} or a window resize). */
     private boolean insetDirty;
-
-    private void setContentInset(int px) {
-        if (px == contentInset) return;
-        // (-1: never set, the same width as 0)
-        boolean widthChanged = px != Math.max(0, contentInset);
-        contentInset = px;
-        ((FrameLayout.LayoutParams) pageHost.getLayoutParams()).leftMargin = px;
-        pageHost.requestLayout();
-        ((FrameLayout.LayoutParams) header.getLayoutParams()).leftMargin = px;
-        header.requestLayout();
-        if (!widthChanged) return;
-        // the pages are built for the content width: as for the side panel, every page keeps its place (the layout at
-        // the new margin comes later, so the rows are still where the reader sees them)
-        if (resizing || insetBatch > 0) insetDirty = true;
-        else reflowPagesForInsets();
-    }
 
     /**
      * The content width changed (sidebar, side panel): every page remembers the row at its top, the page in front is
@@ -727,14 +617,12 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
     }
 
-    /** Width the content area gives up: the sidebar on the left plus the player's side panel on the right. */
-    int contentInsetPx() { return Math.max(0, contentInset) + playerInset; }
+    /** Width the content area gives up: the player's side panel on the right. */
+    int contentInsetPx() { return playerInset; }
 
     // ------------------------------------------------------------------ player side panel (tablet UI)
     /** Width of the player's side panel on the right (0 = none): pages, header and tabs stay in the area beside it. */
     private int playerInset;
-    /** The sidebar is still wanted but hidden while the side panel leaves too little room beside it. */
-    private boolean sidebarParked;
 
     /** U1 6.3: the band between the pages and the player's side panel, and its handle. */
     SplitBand splitBand;
@@ -885,7 +773,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private final java.util.Map<String, float[]> squeezeOld = new java.util.HashMap<>();
     /** The rebuilt tiles that glide (found once they are laid out). */
     private final java.util.Map<String, View> squeezeTiles = new java.util.HashMap<>();
-    private boolean squeezeTilesFound;
+    private boolean squeezeTilesFound, squeezeReflowOwed;
+
+    private Page squeezeFront() { return searching && searchPage != null ? searchPage : tabs[tab].top(); }
 
     static final android.view.animation.PathInterpolator FAST_OUT_SLOW_IN =
             new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
@@ -916,6 +806,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         squeezeTo = px;
         squeezing = true;
         squeezeTilesFound = false;
+        squeezeReflowOwed = false;
         squeezeTiles.clear();
         setPlayerInset(px);
         // (the pages start at the old width and follow the panel)
@@ -990,6 +881,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         squeezeOld.clear();
         setSqueezeMargin(playerInset);
         syncSplit(playerInset);
+        if (squeezeReflowOwed) {
+            squeezeReflowOwed = false;
+            if (!resizing) reflowUnderCover();
+        }
     }
 
     /** Width the player's side panel and its band take from the right now (0: none). */
@@ -1016,7 +911,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         insetBatch++;
         try {
             dock.setPlayerInset(px);
-            fitSidebarBesidePlayer();
         } finally { insetBatch--; }
         if (tabletUi() != wasTabletUi && !resizing) {
             // phone pages beside the panel (or tablet ones again): header and page insets as on a fold / unfold; the pages
@@ -1033,7 +927,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
         if ((changed || insetDirty) && !resizing) {
             // (squeezing: rebuilt at once for the new width; the tiles glide there from where they were)
-            if (squeezing) reflowPagesForInsets();
+            if (squeezing) {
+                // (user 2026-12-01, "스플릿 전환 버벅임": a page that would load again (spinners, blank rows) is rebuilt
+                // under a still when the squeeze is over; one that redraws at once is rebuilt now so its tiles glide)
+                if (squeezeFront().rebuildsInstantly()) reflowPagesForInsets(); else squeezeReflowOwed = true;
+            }
             else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
         }
         insetDirty = false;
@@ -1145,47 +1043,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
     }
 
-    /** Room for the sidebar and a usable page between it and the player's side panel. */
-    private boolean roomForSidebar() {
-        int W = root.getWidth() > 0 ? root.getWidth() : Ui.screenW;
-        return W - Sidebar.widthFor(W) - playerInset >= Ui.dpf(360);
-    }
-
-    /** Hides the sidebar without forgetting that it is wanted. */
-    private void parkSidebar() {
-        sidebarParked = true;
-        if (sidebar != null && sidebar.getVisibility() == View.VISIBLE) {
-            // (user 2026-12-01, tablet: while the player opens, the menu leaves to the left and the pages, as they were on
-            // screen, go with it: the whole layout moves one column over)
-            if ((slideTo >= 0f && slideCover != null) || squeezing) { animateSidebar(0f, true); return; }
-            if (sideAnim != null) sideAnim.cancel();
-            applySidebar(0f);
-            finishClose();
-        }
-    }
-
-    /** Side panel opened: park the sidebar if it leaves too little room. Closed (or room again): bring it back. */
-    private void fitSidebarBesidePlayer() {
-        if (playerInset > 0 && !roomForSidebar()) {
-            if (sidebarWanted && (sidebarParked || (sidebar != null && sidebar.getVisibility() == View.VISIBLE))) parkSidebar();
-        } else if (sidebarParked && !searching) {
-            // (closed while searching: it comes back when search ends)
-            sidebarParked = false;
-            if (sidebarWanted && tabletUi()) openSidebar(true);
-        }
-    }
-
-    void sidebarSearch() {
-        closeSidebar();
-        root.postDelayed(this::onSearch, 300);
-    }
-
-    void sidebarTab(int i) {
-        if (i == tab) { NavStack s = tabs[i]; if (s.stack.size() > 1) s.popToRoot(); else s.top().scrollToTop(); return; }
-        onTab(i, false);
-    }
-
-    /** Sidebar library shortcuts: library tab, back to its root, then that list. */
+    /** Library shortcuts: library tab, back to its root, then that list. */
     void openLibrarySection(String kind) {
         if (tab != 2) onTab(2, false);
         tabs[2].popToRoot();
@@ -1226,8 +1084,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Pages.SearchPage s = searchPage;
             s.animate().alpha(0f).setDuration(200).withEndAction(() -> s.setVisibility(View.GONE)).start();
         }
-        // a sidebar parked for a side panel that closed during the search
-        fitSidebarBesidePlayer();
         header.post(this::syncHeader);
     }
 
@@ -1436,7 +1292,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.invalidate();
     }
 
-    /** Re-applies style (A / G) or accent color across all chrome, sidebar, player, and pages without losing position. */
+    /** Re-applies style (A / G) or accent color across all chrome, player, and pages without losing position. */
     void refreshAppearance() {
         getWindow().getDecorView().setBackgroundColor(Ui.bg());
         backdrop.setBackgroundColor(Ui.bg());
@@ -1444,12 +1300,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.select(tab, false);
         dock.requestLayout();
         invalidateChrome();
-        if (sidebar != null) {
-            boolean wasOpen = sidebar.getVisibility() == View.VISIBLE && sideP > 0.5f;
-            root.removeView(sidebar);
-            sidebar = null;
-            if (wasOpen && tabletUi()) openSidebar(false);
-        }
         Page cur = currentPage();
         int keepY = cur == null ? 0 : cur.scroll.getScrollY();
         for (NavStack s : tabs) {
@@ -1473,7 +1323,6 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             s.top().setAlpha(1f);
             s.top().rebuild();
         }
-        if (sidebar != null) sidebar.buildLibrary();
         syncHeader();
     }
 

@@ -818,6 +818,9 @@ final class Pages {
         }
 
         /** Lays out every shelf (title + a row of empty cards the size of real ones), then loads the ones near the screen. */
+        /** (the filled rows are redrawn at once from what was shown, so the squeeze can rebuild it at its start) */
+        @Override boolean rebuildsInstantly() { return !shown.isEmpty() && shownSalt == seedSalt; }
+
         private void buildShelves() {
             MainActivity m = main;
             ++req;

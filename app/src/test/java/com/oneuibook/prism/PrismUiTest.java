@@ -358,21 +358,10 @@ public class PrismUiTest {
         b.np.close(); idle(220);
         shot(b, "52b_tablet_player_closing");
         idle(900);
-        // sidebar: opens from the tab pill's sidebar button, content moves to its right
+        // (user 2026-12-01, "사이드 탭 완전삭제": no sidebar; the library shortcuts still open their lists)
         b.onTab(0, false); idle(500);
-        b.onSidebar(); idle(160);
-        shot(b, "55_sidebar_opening");
-        idle(900);
-        shot(b, "55b_sidebar_home");
-        assertTrue("sidebar shown", b.root.getChildAt(1) instanceof Sidebar && b.root.getChildAt(1).getVisibility() == View.VISIBLE);
-        android.graphics.RectF mr2 = b.dock.miniRect();
-        assertTrue("bar centred right of the sidebar", mr2.left > Sidebar.widthFor(b.root.getWidth()));
         b.openLibrarySection("liked"); idle(900);
-        shot(b, "55c_sidebar_library");
-        b.onTab(3, false); idle(700);
-        shot(b, "55d_sidebar_settings");
-        b.closeSidebar(); idle(900);
-        shot(b, "55e_sidebar_closed");
+        shot(b, "55c_library_liked");
     }
 
     @Test public void foldableAsTablet() throws Exception {
@@ -389,14 +378,6 @@ public class PrismUiTest {
         a = c.get();
         fakeTrack(); idle(700);
         assertTrue("tablet window: the tablet UI", a.tabletUi());
-        // the in-app Spotify player WebView sits at index 0 of root: the sidebar must still land above the page
-        a.root.addView(new View(a), 0, new android.widget.FrameLayout.LayoutParams(1, 1));
-        a.openSidebar(false); idle(600);
-        int si = -1;
-        for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof Sidebar) si = i;
-        assertTrue("sidebar above the page backdrop", si > a.root.indexOfChild(a.backdrop));
-        shot(a, "56b_foldable_sidebar_with_player");
-        a.closeSidebar(); idle(700);
         shot(a, "56_foldable_tablet_ui");
         a.onTab(3, false); idle(500);
         a.push(new Settings.AppearancePage(a)); idle(800);
@@ -1232,9 +1213,7 @@ public class PrismUiTest {
             MainActivity gta = gTabC.get();
             fakeTrack();
             for (int i = 0; i < 30; i++) { idle(50); Thread.sleep(15); }
-            gta.openSidebar(false); idle(600);
             shot(gta, "88_tablet_pc_g_style");
-            gta.closeSidebar(); idle(500);
         } finally {
             Spotify.fixtures = null;
             MainActivity.prefs(app).edit().remove("refresh_token").remove("client_id").commit();

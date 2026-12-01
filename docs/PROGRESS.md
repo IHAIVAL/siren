@@ -233,6 +233,16 @@
 - 탐색 그리드: 열 수는 짝수만, 최대 4열(넓을 때 4, 패널 옆 2). 3열 단계 없음.
 - 테스트(Robolectric)에서는 예전처럼 바로 폭을 바꿈.
 
+### 2026-12-01 14:1x 기기 피드백 (d3a72b4)
+
+- 스플릿 전환 버벅임: 영상에서 홈이 전환 중 빈 칸·스피너로 다시 불러오던 것이 원인. 이제 그 자리에서 바로 다시 그릴 수 있는 페이지(탐색)만 전환 시작에 새 폭으로 만들고(타일 이동), 나머지는 전환이 끝난 뒤 정지 화면 아래에서 다시 만듦.
+- 2단(폴드 가로·태블릿): 가사 미리보기가 있으면 가사 줄과 카드를 합쳐서 커버 가운데에 맞춤. 곡이 가사를 얻거나 잃을 때 한 번 다시 배치.
+- 전체화면 2단계(1단): 카드의 제목 줄–진행 바 간격 100 → 76dp. 커버 아래에 가사 두 줄 자리를 두고 커버를 위로. 전체화면에서는 커버 위 어두운 띠를 그리지 않음(커버 밖으로 삐져나오던 띠).
+- 가사 기능(라이브 음원 가사, 단어 미리보기 버벅임, 발음, 번역)은 L1 스레드 담당.
+- "홈" 큰 제목: 패널 옆(폰 UI)에서도 왼쪽 정렬(패널이 열리고 닫힐 때 가운데↔왼쪽으로 옮겨다니던 것).
+- 태블릿 가로 3단계: "왼쪽 칸 채우기" 미러에서 커버가 칸 폭을 못 채우면(위가 잘린 작은 정사각형, 카드 뒤로 반사) 커버를 카드 위에 통째로.
+- 사용자 결정(카드, 2026-12-01 14:16): "사이드 탭 완전삭제" = 왼쪽 사이드바. `Sidebar.java` 삭제, `MainActivity`의 열기·닫기·주차·폭 인셋(`contentInset`) 코드, `Dock`의 사이드바 폭·버튼·터치 영역, `Icons.SIDEBAR` 삭제. 태블릿은 아래 탭 줄만. 보관함 바로가기(`openLibrarySection`)는 메뉴에서 계속 씀.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
@@ -277,6 +287,9 @@
 | `tabletTwoColumnsOnItsSideAndNoSplitUpright` 순서 | ♡는 조작 아래 → 제목 줄 오른쪽 | 같음 |
 | `infoStageCoverStaysWholeWithoutReflection` 무대 색 비교 | 커버 아래 24·48dp → 커버와 카드 사이 1/3·2/3 지점(최대 24·48dp) | 사용자 2026-12-01 카드 올림 |
 | `sidebarToggleKeepsEveryPagesAnchor` | 열 수가 같거나 절반이면 그 줄이 그대로 맨 앞, 아니면 예전 단언 | 사용자 2026-12-01 데모(짝수 열) |
+| 사이드바 테스트 `sidebarFollowsTheWindow`, `sidebarToggleKeepsEveryPagesAnchor`, `sidePanelWithTheSidebarKeepsTheExploreRow`, `parkedSidebarComesBackAfterSearch`, `SirenForkTest.sidebarHasNoYtmText` | 삭제 | 사용자 2026-12-01 사이드바 완전 삭제 |
+| 사이드바 열기·닫기 호출과 사이드바 단언(`pagesBesideTheSidePanelFollowTheirOwnWidth`, `threeStagePlayerOnTabletWindows`, `foldUnfoldKeepsSearch`, `tabletBottomRowHoldsTabsSearchAndMusicBar`, `bottomRowTabsHaveNoHiddenSidebarButton`, `assertNoPlayerInset`, `PrismUiTest.screensWide`·`foldableAsTablet`·G 태블릿 그림) | 사이드바 부분만 삭제. 아래 줄이 창 왼쪽부터인지, 사이드바 클래스가 없는지 확인 추가 | 같음 |
+| `pagesBesideTheSidePanelFollowTheirOwnWidth` 큰 제목 정렬 | 패널 옆 가운데 → 태블릿과 같은 왼쪽 | 사용자 2026-12-01 "홈 글자 옮겨다니는거" |
 | `threeStagePlayerOnTabletWindows` 배치 단추 단언 | 왼쪽 위 3개 → 오른쪽 위 `modeSide` 하나. 패널 최소 360 → 320dp | 6.4, 6.3 |
 | 3단계 표지 탭(조작부 보이기·숨기기) 단언 2곳 | 표지 탭 = 전체 화면으로 | 6.5 |
 | `infoStageCompactCardShowsControlsWhenTapped` → `infoStageCardAlwaysHoldsTheControls` | 접힌 카드·타이머 대신 항상 펼친 카드 | 6.5 |
