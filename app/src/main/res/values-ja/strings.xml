@@ -580,4 +580,5 @@
     <string name="lyrics_info_namu_saved">以前に取得して保存した歌詞、この起動では再確認していません</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
     <string name="lyrics_info_web">ブログ・Web: %1$s</string>
+    <string name="lyrics_info_yure">yure.me: %1$s</string>
 </resources>

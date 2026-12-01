@@ -580,4 +580,5 @@
     <string name="lyrics_info_namu_saved">saved earlier, not asked again in this run</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
     <string name="lyrics_info_web">Web: %1$s</string>
+    <string name="lyrics_info_yure">yure.me: %1$s</string>
 </resources>
