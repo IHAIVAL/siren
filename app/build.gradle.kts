@@ -30,6 +30,10 @@ android {
         manifestPlaceholders["redirectScheme"] = redirectScheme
         buildConfigField("String", "REDIRECT_SCHEME", "\"$redirectScheme\"")
 
+        // (ONNX Runtime brings native code for four CPU kinds, 150MB in a debug APK: only the 64-bit ARM one, which the
+        // Fold6 and the Tab S10+ use, so the APK stays under GitHub's 100MB file limit for the download link)
+        ndk { abiFilters += listOf("arm64-v8a") }
+
         // In-app updates come from this repository's GitHub Releases
         buildConfigField("String", "UPDATE_REPO", "\"IHAIVAL/siren\"")
     }
