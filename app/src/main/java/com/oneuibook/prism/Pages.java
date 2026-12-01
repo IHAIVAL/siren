@@ -547,8 +547,12 @@ final class Pages {
                     }
                     if (albums.isEmpty()) { s1.setVisibility(GONE); return; }
                     LinearLayout row = Widgets.rail(s1, 8);
-                    for (Widgets.Item x : albums.values())
-                        Widgets.addToRail(row, Widgets.posterCard(m, x, v -> m.openItem(x)), Widgets.posterW());
+                    // (jank thread, frame report 6: this answer held the main thread 17 ms a time, on every rebuild)
+                    List<Widgets.Item> al = new ArrayList<>(albums.values());
+                    Widgets.addCardsGradually(row, al.size(), i -> {
+                        Widgets.Item x = al.get(i);
+                        return Widgets.posterCard(m, x, v -> m.openItem(x));
+                    }, Widgets.posterW(), true);
                     // (user 2026-12-01, "홈화면 정보 더 추가": the songs themselves under the albums, as small tiles)
                     List<Widgets.Item> songs = new ArrayList<>();
                     java.util.Set<String> seen = new java.util.HashSet<>();
@@ -608,10 +612,8 @@ final class Pages {
             MainActivity m = main;
             LinearLayout row = Widgets.rail(slot, 8);
             int sz = Widgets.smallSquareDp();
-            for (int i = 0; i < songs.size(); i++) {
-                final int idx = i;
-                Widgets.addToRail(row, Widgets.squareCard(m, songs.get(i), sz, v -> m.playList(songs, idx, null)), Ui.dp(sz));
-            }
+            Widgets.addCardsGradually(row, songs.size(),
+                    i -> Widgets.squareCard(m, songs.get(i), sz, v -> m.playList(songs, i, null)), Ui.dp(sz), true);
         }
 
         private void loadRail(LinearLayout slot, int titleRes, String path, String key, int size) {

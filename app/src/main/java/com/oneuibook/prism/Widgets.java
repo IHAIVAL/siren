@@ -273,8 +273,8 @@ final class Widgets {
 
     /**
      * Jank thread 2026-12-01 (frame reports: 30-80 ms on the main thread while a page's rows filled): {@code n} cards
-     * made by {@code card} go into {@code row}: the first {@link #RAIL_FIRST} at once, the rest {@link #RAIL_STEP} a
-     * frame. Filling the row again stops what is left of the last fill.
+     * made by {@code card} go into {@code row}: as many as a screen width holds (at most {@link #RAIL_FIRST}) at once,
+     * the rest {@link #RAIL_STEP} a frame. Filling the row again stops what is left of the last fill.
      */
     static void addCardsGradually(LinearLayout row, int n, java.util.function.IntFunction<View> card, int widthPx, boolean animate) {
         int[] gen = RAIL_GEN.get(row);
@@ -282,10 +282,12 @@ final class Widgets {
         final int[] g = gen;
         final int my = ++g[0];
         final int[] next = {0};
+        // (frame report 6: the cards a screen width holds, and one more, at once; never more than RAIL_FIRST)
+        final int first = Math.max(1, Math.min(RAIL_FIRST, Ui.screenW / Math.max(1, widthPx) + 2));
         Runnable batch = new Runnable() {
             @Override public void run() {
                 if (g[0] != my) return;
-                int end = Math.min(n, next[0] + (next[0] == 0 ? RAIL_FIRST : RAIL_STEP));
+                int end = Math.min(n, next[0] + (next[0] == 0 ? first : RAIL_STEP));
                 for (; next[0] < end; next[0]++) addToRail(row, card.apply(next[0]), widthPx, animate);
                 if (next[0] < n) row.postOnAnimation(this);
             }

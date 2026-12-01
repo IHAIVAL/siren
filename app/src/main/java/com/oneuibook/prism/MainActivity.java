@@ -172,6 +172,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             }
 
             private boolean preDraw() {
+                if (FrameStats.enabled) FrameStats.mark(sceneTag());
                 updateScrollChrome(currentPage());
                 // heat fix: glass re-samples the page only on frames where the page actually changed
                 // (or while chrome is animating), instead of every frame anything on screen moves
@@ -504,6 +505,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     private boolean searching;
+
+    /**
+     * Jank thread 2026-12-01 (frame report 6: 432 janky frames with no heavy section, RenderThread-bound): what is on
+     * screen, recorded with every frame so the report says which screen those frames were on.
+     */
+    private String sceneTag() {
+        String where = np == null || np.getVisibility() != View.VISIBLE ? "@pages" : (np.isSide() ? "@side" : "@player");
+        if (np != null && np.getVisibility() == View.VISIBLE && !np.isSide()) return where + (Player.playing ? " playing" : " paused");
+        Page p = currentPage();
+        return where + (p == null ? "" : " " + p.getClass().getSimpleName()) + (Player.playing ? " playing" : " paused");
+    }
 
     Page currentPage() {
         if (searchPage != null && searching) return searchPage;
