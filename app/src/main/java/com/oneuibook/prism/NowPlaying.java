@@ -1857,8 +1857,9 @@ final class NowPlaying extends FrameLayout {
         if (bm == v4SoftFor2 && v4Soft2 != null) return v4Soft2;
         Bitmap s;
         try {
-            int w = 40, h = Math.max(1, Math.round(40f * bm.getHeight() / Math.max(1, bm.getWidth())));
-            s = Bitmap.createScaledBitmap(bm, w, h, true);
+            // (user 2026-12-01, "전체화면 이음매들": a plain 40px copy drawn large showed stair steps on diagonal edges;
+            // blurred a little at 48px, it melts instead)
+            s = Blur.soft(bm, 48, 2);
         } catch (Throwable t) { s = bm; }
         v4SoftFor2 = v4SoftFor; v4Soft2 = v4Soft;
         v4SoftFor = bm; v4Soft = s;
@@ -1894,7 +1895,9 @@ final class NowPlaying extends FrameLayout {
     private void drawV4Mirror(Canvas c, Bitmap bm, float a) {
         if (bm == null || bm.isRecycled() || a <= 0.004f || art.width() < 2f || art.height() < 2f) return;
         v4Masks();
-        float L = art.left, T = (float) Math.floor(art.top), R = art.right, B = (float) Math.ceil(art.bottom);
+        // (user 2026-12-01, "전체화면 이음매들 눈에 안띄게": the mirrors start half a pixel inside the cover (they are drawn
+        // after it, the cover's own edge row mirrored), so no line of background shows at its fractional edges)
+        float L = art.left, T = art.top + 0.5f, R = art.right, B = art.bottom - 0.5f;
         float w = art.width(), h = art.height(), sw = v4SideW();
         int bw = bm.getWidth(), bh = bm.getHeight(), al = Math.round(255 * Ui.clamp(a, 0f, 1f));
         // above: the cover's top rows, flipped
@@ -1977,14 +1980,15 @@ final class NowPlaying extends FrameLayout {
 
     /** One side of the v4 mirror: the soft cover's border flipped outward, beside the cover and its top / bottom mirrors. */
     private void drawV4Side(Canvas c, Bitmap soft, boolean left, float sw, float top, float bot, float th, float bh2, int al) {
-        float L = art.left, R = art.right, T = (float) Math.floor(art.top), B = (float) Math.ceil(art.bottom), w = art.width(), h = art.height();
+        float L = art.left + 0.5f, R = art.right - 0.5f, T = art.top + 0.5f, B = art.bottom - 0.5f, w = art.width(), h = art.height();
         int bw = soft.getWidth(), bh = soft.getHeight();
         int sws = Math.max(1, Math.round(bw * sw / w));
         float x0 = left ? L - sw : R, x1 = left ? L : R + sw, edge = left ? L : R;
         int sc = c.saveLayerAlpha(x0, top, x1, bot, al);
         if (left) v4Src.set(0, 0, sws, bh); else v4Src.set(bw - sws, 0, bw, bh);
         // beside the cover
-        v4Dst.set(left ? L : R - sw, art.top, left ? L + sw : R, art.bottom);
+        // (from T to B, the same rows the flips above and below mirror about: no gap between the three)
+        v4Dst.set(left ? L : R - sw, T, left ? L + sw : R, B);
         int sv = c.save();
         c.scale(-1f, 1f, edge, 0f);
         c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
@@ -2479,7 +2483,12 @@ final class NowPlaying extends FrameLayout {
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { chromeSwallow = false; armChrome(); }
             return true;
         }
-        if (flipPressGate(e)) return true;
+        // (a touch the cover's flip took ends a touch too: the lyrics page waits again from it, else the controls hid
+        // early, timed from an earlier touch)
+        if (flipPressGate(e)) {
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) armChrome();
+            return true;
+        }
         boolean r = super.dispatchTouchEvent(e);
         // (the lyrics page waits again from the end of each touch)
         if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) armChrome();

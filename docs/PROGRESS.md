@@ -2201,3 +2201,5 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   - 가로 폰 분할(`phoneOnItsSide`)이 1280x800dp 가로 태블릿까지 잡아 옆 패널 대신 분할이 되던 문제(`sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` side1280 실패 원인) → 높이 480dp 이하만(`SIDE_SPLIT_MAX_H_DP`). 테스트에 1280x800 사례 추가.
 - 사용자("가사배경 겁나 이상함", 밝은 커버): 폰 미리보기 줄 뒤 띠가 30dp 만에 55% 검정까지 올라가 위쪽 경계가 딱 보였음 → 줄 위 90dp부터 부드러운 곡선(smoothstep 7단계)으로 짙어지고 글자 아래 40dp에서 다시 0으로(카드 뒤), 경계 없음.
 - 테스트 변경(미러 개편 반영): `reflectionReachesTheTitleRow` — 예전 미러의 불투명도(점 줄 0.6, 제목 0.3, 재생 버튼 0) 대신 Cider식 미러 기준(재생 버튼 뒤까지 그려짐, 점 줄에서 밝기 유지, 재생 버튼 옆이 커버 바로 아래보다 어두움). `reflectionIsSharpAtTheEdgeAndBlursWithoutSteps` — 더 이상 만들지 않는 reflBmp+seamBmp 대신 `drawImmRefl`로 그림, 규칙 (3) 계단 없음은 가장자리 24dp 안에서만 4dp당 45%까지(빠르게 흐려지라는 요청), 그 아래는 그대로 20%.
+- 사용자("전체화면 이음매들 눈에 안띄게", 폴드 미리보기): 커버 아래 가로 1px 선, 커버 좌우 세로 선 → v4 미러가 커버 가장자리를 반 픽셀 덮도록(올림/내림한 경계 사이 틈). 옆 미러는 커버 옆 띠를 T~B로 맞춰 위·아래 뒤집은 띠와 틈 없이. 옆 미러 계단 → 작은 커버를 그냥 줄인 40px 대신 48px에서 살짝 블러(`Blur.soft`). 위아래 미러가 두 겹이던 것은 ffa09c8에서 정리.
+- `lyricsPageGoesFullScreen` 원인: 커버 길게 누르기 판정(`flipPressGate`)이 터치를 먹으면 손을 뗄 때 컨트롤 숨김 타이머를 다시 걸지 않았음(앞선 터치 기준으로 일찍 숨음) → 그 경우에도 다시 검.

@@ -964,7 +964,10 @@ public class ScreenChangeTest {
             line.performClick();
             idle(240);
             float k = (float) field(a.np, "shareK");
-            assertTrue("halfway: the shared line on its way (" + k + ")", k > 0.05f && k < 0.95f);
+            assertTrue("halfway: the shared line on its way (" + k + "; wide " + a.np.wide + ", lineEntry " + field(a.np, "lineEntry")
+                    + ", sideK " + field(a.np, "sideK") + ", panel " + panel(a) + ", lyrics " + ((View) lv).getWidth() + "px wide, "
+                    + (own(lv, "res") != null ? "loaded" : "not loaded") + ", " + ((java.util.List<?>) own(lv, "layouts")).size()
+                    + " lines laid out, slot " + own(lv, "slotY") + ")", k > 0.05f && k < 0.95f);
             assertEquals("halfway: the preview line itself hidden", 0f, line.getAlpha(), 0.01f);
             assertEquals("halfway: the lyrics unfold with it", k, (float) own(lv, "unfold"), 0.05f);
             drawFrame(a);
