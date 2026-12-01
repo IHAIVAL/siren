@@ -470,7 +470,7 @@ final class NowPlaying extends FrameLayout {
         sheetBody = new SheetBody(m);
         sheetBody.setVisibility(GONE);
         content.addView(sheetBody);
-        songInfo = new SongInfoPanel(m, this::close);
+        songInfo = new SongInfoPanel(m, this::leaveForPage);
         songInfo.setVisibility(GONE);
         sheetBody.addView(songInfo, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         for (View v : new View[]{actionPill, sheetBody, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName}) v.bringToFront();
@@ -2155,6 +2155,9 @@ final class NowPlaying extends FrameLayout {
      */
     static final float MIRROR_MELT = 0.7f, MIRROR_MELT_TOP = 1f;
 
+    /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
+    static final float LAND_COVER_SCALE = 0.92f;
+
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
         return c.saveLayer(l, t, r, b, null);
@@ -2926,6 +2929,9 @@ final class NowPlaying extends FrameLayout {
             ch3 = Math.max(1f, H - s);
             cw3 = ch3 * aspect;
         }
+        // (user 2026-12-01, "가운데 분할 블러 ... 지금은 앨범이 조금 넘어감. 약간 앨범이 작아지게(처음처럼 너무 작아지면
+        // 안됨)": on its side the cover, with its melt, crossed the middle; 8% smaller, from the same top left corner)
+        if (landStage) { cw3 *= LAND_COVER_SCALE; ch3 *= LAND_COVER_SCALE; }
         art3.set(0, top3, cw3, top3 + ch3);
         stageFill.set(0, art3.bottom, half, H);
         stageGap.set(Math.min(half, art3.right), 0, half, H);
@@ -7451,9 +7457,24 @@ final class NowPlaying extends FrameLayout {
         Player.Track t = Player.track;
         if (t == null) return;
         if (t.artistUri != null && !t.artistUri.isEmpty()) {
-            close();
+            leaveForPage();
             main.openUri(t.artistUri, t.artist);
         }
+    }
+
+    /**
+     * Makes room for a page opened from the player (an album, an artist): on a window with the split (user 2026-12-01,
+     * "전체화면에서 탐색기로 이동시 ... 스플릿 뷰로 바뀌면서 왼쪽에만 탐색기 띄울것") the whole window goes back to the split
+     * and the page opens on the left, the player staying on the right; elsewhere the player closes as before.
+     */
+    void leaveForPage() {
+        if (wide && !side && isOpen() && tabletWindow()) {
+            if (panel != 0) setPanel(0);
+            collapse();
+            return;
+        }
+        if (side && isOpen()) return;   // (already beside the pages)
+        close();
     }
 
     /** Output-device chip opens the same glass sheet, growing out of the chip itself. */
@@ -7973,7 +7994,7 @@ final class NowPlaying extends FrameLayout {
 
     private SongInfoPanel wideInfo() {
         if (wideInfo == null) {
-            wideInfo = new SongInfoPanel(main, this::close);
+            wideInfo = new SongInfoPanel(main, this::leaveForPage);
             wideInfo.setBottomInset(Ui.dp(16) + Ui.navInset);
             wideInfo.setVisibility(GONE);
             // (user 2026-12-01: not a pane beside the cover; the player scrolls up and the song info follows under it)
