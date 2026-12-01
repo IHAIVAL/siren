@@ -543,4 +543,26 @@
     <string name="lyrics_info_not_checked">この起動ではまだ確認していません</string>
     <string name="lyrics_info_copy">この内容をコピー</string>
     <string name="lyrics_sing">Sing</string>
+    <string name="lyrics_hook">歌詞を手動で設定</string>
+    <string name="lyrics_hook_hint">アーティストと曲名</string>
+    <string name="lyrics_hook_search">歌詞サービスで探す</string>
+    <string name="lyrics_hook_browser">ブラウザで探す</string>
+    <string name="lyrics_hook_browser_button">この歌詞を使う</string>
+    <string name="lyrics_hook_address">Namuwikiの記事名またはページのアドレス</string>
+    <string name="lyrics_hook_paste">歌詞を貼り付け</string>
+    <string name="lyrics_hook_paste_hint">原文・読み・訳を1行ずつ貼り付けてください</string>
+    <string name="lyrics_hook_auto">自動に戻す</string>
+    <string name="lyrics_hook_none">この曲は歌詞を表示しない</string>
+    <string name="lyrics_hook_searching">検索中…</string>
+    <string name="lyrics_hook_loading">読み込み中…</string>
+    <string name="lyrics_hook_not_found">見つかりませんでした</string>
+    <string name="lyrics_hook_failed">歌詞を読み込めませんでした</string>
+    <string name="lyrics_hook_done">歌詞を変更しました</string>
+    <string name="lyrics_hook_unsupported">NamuwikiかGeniusのページで押してください</string>
+    <string name="lyrics_hook_link">設定</string>
+    <string name="lyrics_hook_synced">同期</string>
+    <string name="lyrics_hook_plain">通常</string>
+    <string name="lyrics_hook_search_word">歌詞</string>
+    <string name="lyrics_info_pinned">手動で設定: %1$s</string>
+    <string name="lyrics_src_pasted">貼り付け</string>
 </resources>

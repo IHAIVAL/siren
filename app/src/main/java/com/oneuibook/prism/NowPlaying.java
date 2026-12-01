@@ -7225,6 +7225,11 @@ final class NowPlaying extends FrameLayout {
                 }
             }
         }
+        // (L1-H; user 2026-12-01, "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘"): pick or link this song's lyrics by hand,
+        // with or without lyrics found, Spotify songs and files on the phone alike
+        if (t.id != null && Settings.pref(c, "lyrics", true)) {
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
+        }
         // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, the translation and the pronunciation came
         // from, and what Namuwiki answered for this song
         if (panel == 1 && t.id != null && lyrics.res != null) {
@@ -7242,12 +7247,14 @@ final class NowPlaying extends FrameLayout {
         lines.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
         String ts = Lyrics.translationSource(r);
         lines.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
+        String linked = LyricsPick.describe(c, t);
+        if (linked != null) lines.add(c.getString(R.string.lyrics_info_pinned, linked));
         String d = Lyrics.namuDiag(t.id);
         if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         else {
             String[] dl = d.split("\n");
             lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
-            for (int i = 1; i < dl.length && i < 6; i++) lines.add("  " + dl[i]);
+            for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
         }
         // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
         String gd = LyricsGenius.diag(t.id);
