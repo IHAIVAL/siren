@@ -383,6 +383,7 @@
 | sheetShowsSongInfoAndTheQueueButtonSwitches | 곡 정보 카드 개수를 원래 카드(슬롯 0~6)만 세도록 범위 지정, 시작할 때 리캡 기록 비움 | 사용자 2026-12-01 "다 넣고 빼보지 뭐": 곡 정보 아래 카드 8가지 추가(내 기록 카드는 리캡 기록에 따라 생김). 새 카드는 songInfoShowsYourHistoryAndDetails가 확인 |
 | fullWindowSwipeUpShowsTheSongInfo 띠·음량 | 출력 이름이 제목 아래 → 같은 줄 오른쪽(아이콘 옆), 카드 안 vol 확인 → 기본 꺼짐 확인 | 사용자 2026-12-01 "두줄 쓰지 말고 각각", "볼륨은 일괄 선택사항으로. 난 필요없네" |
 | tabletTwoColumns…, infoStageCardAlwaysHoldsTheControls, infoStageBoundaryDragsTo40And60, assertLandscapeFits | 음량 막대 검사는 옵션을 켠 상태에서(앞의 셋), 보일 때만(assertLandscapeFits) | 같은 이유(음량 막대 기본 꺼짐) |
+| playerChoiceCards 언어별 초기화 | np_ctrl_pos·seek_style과 함께 player_volume도 지움(앞 언어에서 "올림, 음량"을 고른 값이 남지 않게) | 음량 막대가 별도 설정이 됨(2026-12-01) |
 ## I1 작업 현황 (2026-12-01, 앱 아이콘 교체)
 
 지시서 `docs/ICON_DIRECTIVE_I1.md`. 브랜치 `i1-icon`(`588cd14`에서 시작). U1(`u1-ui`)과 같은 파일(`Settings.java`, 문자열, 테스트 2개)을 고치지만 겹치는 줄은 없어 `u1-ui`(`34fe4ee`)에 충돌 없이 병합됨을 확인. U1 병합 뒤 `main` 위로 다시 올립니다.

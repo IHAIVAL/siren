@@ -5738,7 +5738,7 @@ public class ScreenChangeTest {
             ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
             MainActivity a = c.get();
             try {
-                MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+                MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").remove(NowPlaying.PREF_VOLUME).commit();
                 playFirstSong(a);
                 Page page = playbackSettings(a);
                 Widgets.Group g = playerScreenGroup(a, page);
