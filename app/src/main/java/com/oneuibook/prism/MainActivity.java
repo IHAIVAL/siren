@@ -215,6 +215,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // on-device library is read once in the background even while Spotify is the source, so switching is instant
         if (!LocalMusic.loaded && LocalMusic.hasPermission(this)) LocalMusic.load(this, () -> { if (isLocalSource()) reloadAll(); });
         root.postDelayed(this::startSpotifyPlayer, 220);
+        // Apple Music's web player only once it has been chosen as a source (it loads a whole web app)
+        if (isAppleSource() || AppleMusic.used(this)) root.postDelayed(() -> AppleMusic.start(this, root), 600);
         // keep the media session / foreground service in step with every playback change
         LocalMusic.app = getApplicationContext();
         LocalMusic.artChanged = this::onAlbumArtChanged;
@@ -603,6 +605,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Monochrome header source icon matching the currently active music source (Local=Prism, Spotify). */
     int sourceIcon() {
         if (isLocalSource()) return Icons.PRISM;
+        if (isAppleSource()) return Icons.SOURCE_APPLE;
         return Icons.SPOTIFY;
     }
 
@@ -1285,11 +1288,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     // ------------------------------------------------------------------ Header.Listener
     @Override public void onHeaderButton(int icon, RectF anchor) {
-        if (icon == Icons.QUEUE || icon == Icons.SPOTIFY || icon == Icons.PRISM) {
-            // music source picker: Local / Spotify
+        if (icon == Icons.QUEUE || icon == Icons.SPOTIFY || icon == Icons.PRISM || icon == Icons.SOURCE_APPLE) {
+            // music source picker: Local / Spotify / Apple Music
             List<GlassMenu.Entry> e = new ArrayList<>();
             e.add(new GlassMenu.Entry(getString(R.string.source_local), Icons.PRISM, isLocalSource(), () -> setSource("local")));
             e.add(new GlassMenu.Entry("Spotify", Icons.SPOTIFY, isSpotifySource(), () -> setSource("spotify")));
+            e.add(new GlassMenu.Entry("Apple Music", Icons.SOURCE_APPLE, isAppleSource(), () -> setSource("apple")));
+            if (isAppleSource() && AppleMusic.getAuthorized())
+                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
             if (isSpotifySource() && Spotify.loggedIn())
                 e.add(new GlassMenu.Entry(getString(R.string.choose_device), Icons.DEVICE, false, () -> np.deviceMenuAt(anchor)));
             GlassMenu.show(this, anchor, e);
@@ -1352,6 +1358,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         } else {
             SpotifyWeb.detach(this);
         }
+        // the Apple page lives on while it plays (the media service holds it), like the in-app Spotify player
+        if (isFinishing() && !(Player.playing && AppleMusic.owns())) AppleMusic.stop();
+        else AppleMusic.detach(this);
         super.onDestroy();
     }
 
@@ -1364,7 +1373,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     static boolean isLocalSource(Context c) { return "local".equals(source(c)); }
 
     boolean isLocalSource() { return isLocalSource(this); }
-    boolean isSpotifySource() { return !isLocalSource(); }
+    /** Apple Music through Apple's web player (AppleMusic). */
+    static boolean isAppleSource(Context c) { return "apple".equals(source(c)); }
+    boolean isAppleSource() { return isAppleSource(this); }
+    boolean isSpotifySource() { return !isLocalSource() && !isAppleSource(); }
 
     // ------------------------------------------------------------------ custom album & playlist covers
     private String coverAlbum;
@@ -1419,6 +1431,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if ("local".equals(s) && !LocalMusic.hasPermission(this)) LocalMusic.requestPermission(this);
         // not read yet (e.g. permission granted after start): read it now and show it as soon as it is in
         else if ("local".equals(s) && !LocalMusic.loaded) LocalMusic.load(this, () -> { if (isLocalSource()) reloadAll(); });
+        if ("apple".equals(s)) AppleMusic.start(this, root);
         reloadAll();
     }
 

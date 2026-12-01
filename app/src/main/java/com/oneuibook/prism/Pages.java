@@ -651,6 +651,7 @@ final class Pages {
         @Override void build() {
             MainActivity m = main;
             if (m.isLocalSource()) { localHome(this); return; }
+            if (m.isAppleSource()) { ApplePages.home(this); return; }
             if (!Spotify.loggedIn()) { connectPrompt(this, content); return; }
             ++req;
             shelves.clear();
@@ -1234,6 +1235,7 @@ final class Pages {
         @Override void build() {
             MainActivity m = main;
             if (m.isLocalSource()) { buildLocal(); return; }
+            if (m.isAppleSource()) { ApplePages.home(this); return; }
             if (!Spotify.loggedIn()) { connectPrompt(this, content); return; }
 
             LinearLayout topBar = new LinearLayout(m);
@@ -1790,6 +1792,7 @@ final class Pages {
                 if (!localBlocked(this, s)) s.addView(Widgets.caption(m, m.getString(R.string.n_tracks, LocalMusic.songs.size())));
                 return;
             }
+            if (m.isAppleSource()) { ApplePages.home(this); return; }
             Widgets.Group g = new Widgets.Group(m, null);
             g.row(Icons.RECAP, Ui.ACCENT, m.getString(R.string.recap_spotify), null, true, v -> m.push(new RecapPage(m, false)));
             g.row(Icons.LIST, Ui.ACCENT, m.getString(R.string.upl_title), uplBadge, true, v -> m.push(new UnifiedPlaylistsPage(m)));
@@ -3623,6 +3626,7 @@ final class Pages {
                 }
                 return;
             }
+            if (m.isAppleSource()) { ApplePages.search(this, results, q, () -> my == req); return; }
             results.addView(Widgets.spinner(m, 160));
             Spotify.get("/search?type=track,artist,album,playlist&limit=8&q=" + Spotify.enc(q), new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {

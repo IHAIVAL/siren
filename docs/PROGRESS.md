@@ -2300,3 +2300,24 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - APK는 64비트 ARM 네이티브만(ONNX Runtime이 네 가지 CPU용을 넣어 150MB가 되어 GitHub 100MB 제한에 걸림, 실기기 폴드6·탭 S10+는 arm64). 43MB.
 - 테스트 변경: `lyricsUnfoldOutOfThePreviewLine` — Robolectric 시계가 앞서 뛰어 첫 16ms 단계에 이미 미끄러짐이 끝나 있음(진단: sliding true, sideK 1.0) → 미끄러짐 애니메이터를 중간(30/45/60%)으로 직접 놓고 확인. `reflectionIsSharp…` — 체커 한 주기(16줄)로 평균하던 것을 미러 늘림(`MIRROR_STRETCH`, 사용자 "이건 미러하니까 보기 좀 그런데")만큼 긴 주기로. `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover` — 카드 아래 붙은 스트립(사용자 결정)을 카드와 한 덩어리로 보고 그 아래·옆에서 미러 확인, 덩어리가 창 끝까지 덮으면 볼 미러 없음.
 - 새 테스트 `extremeAspectRatiosKeepThePlayerWhole`(사용자 "폴드8같은 극단적 화면비"): 21:9·22:9 커버 화면, 정사각·4:3 안쪽 화면, 가로·세로 8가지에서 컨트롤이 창 안, 버튼 안 겹침, 커버 아래 카드 = 커버 폭, 그림 `u1_aspect_*`.
+
+
+## Apple Music 비공식 연동 (2026-12-01, 브랜치 `claude/project-thread-l4xlmq` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- 배경: 폴드8 실기 테스터가 Apple Music만 씀. Apple 개발자 계정(연 $99)이 없어 공식 MusicKit 토큰을 만들 수 없음. 사용자가 프로젝트 채팅에서 "웹 버전이라도" 되는 비공식 방식을 개인 테스트용으로 받아들임(코디네이터 전달, 2026-12-01 23:25 KST 스레드 시작).
+- **규칙과 다른 점(보고)**: `CLAUDE.md`·`PLAN.md`의 "남의 토큰 사용(Apple Music 웹 플레이어) 금지"와 "M2 보류"에 어긋나는 사용자 예외입니다. 그 대신 토큰을 페이지 밖으로 꺼내지 않습니다. Siren은 music.apple.com 페이지가 스스로 만든 MusicKit 인스턴스의 공개 함수(play, pause, setQueue, api.music …)만 부르고, 토큰·음원은 읽지도 저장하지도 않습니다. DRM 우회 없음(재생은 Apple 페이지가 WebView의 Widevine으로 함).
+- 구조: `AppleMusic.kt`(숨긴 WebView, 브리지, 상태), `ApplePages.kt`(로그인 카드, 보관함, 최근 재생, 재생목록·앨범, 검색). `SpotifyWeb`과 같은 보안 수준: 최상위 이동은 https `apple.com`과 하위 도메인만, 보호 미디어(Widevine) 권한도 apple.com에만, 브리지는 세션 nonce가 맞는 호출만 받음. 페이지의 `navigator.mediaSession`은 막고 Siren의 미디어 세션이 잠금화면·알림을 맡음.
+- UA: WebView 엔진 버전 그대로의 데스크톱 Chrome(Linux). MusicKit이 Android에서는 전곡 플레이어 대신 앱 연결로 빠지기 때문(같은 방식의 공개 Android TV 앱들 확인).
+- 로그인: 소스 메뉴(오른쪽 위 소스 아이콘) → Apple Music → 로그인 카드. Apple 페이지를 전체 화면으로 띄우고 MusicKit `authorize()`의 Apple ID 창을 자식 WebView로 그 위에 띄움. 로그인되면 저절로 닫힘. 로그인은 페이지 저장소에 남아 다음 실행에도 유지.
+- 재생: 목록의 곡 → `setQueue`(재생목록·앨범은 그 묶음 그대로, 검색·최근 재생은 곡 목록). 플래토의 재생·이전·다음·탐색·셔플·반복, 좋아요(= Apple의 "사랑해요" 평가), 대기열 목록과 넘김 미리보기, 알림·잠금화면이 Apple 재생을 따름. 다른 소스(Spotify, 기기 음악)를 틀면 Apple은 멈춤.
+- 가사: 곡 제목·가수·길이(카탈로그 곡은 ISRC까지)로 기존 가사 찾기를 그대로 씀.
+- 빠진 것: 크로스페이드·잠자기 타이머 페이드(Apple 페이지 볼륨 미연결), 다른 기기로 보내기, Apple 라디오 외 스테이션 목록, 음질 배지(웹은 AAC 256).
+- 테스트: `AppleMusicTest`(호스트 허용 목록, nonce, UA, 곡 변환, 대기열 형식). 클라우드 세션에서는 Maven Central 429로 로컬 실행이 막혀 CI에서 돌림.
+- [실기기] 체크리스트(폴드8 테스터 또는 폴드6): 아래가 모두 되어야 완료로 표시합니다.
+  1. 소스 메뉴에 Apple Music이 있고, 고르면 로그인 카드가 나옴
+  2. 로그인 카드 → Apple ID 로그인(2단계 인증 포함) → 창이 닫히고 보관함이 보임
+  3. 보관함 노래를 누르면 소리가 남(30초 미리듣기가 아니라 전곡)
+  4. 플래토의 재생/일시정지, 다음/이전, 진행 막대 끌기, 좋아요
+  5. 앱을 나가거나 화면을 꺼도 계속 재생, 알림·잠금화면 조작
+  6. 가사가 뜸
+  7. 검색 결과에서 곡·앨범·재생목록 재생
