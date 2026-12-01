@@ -822,7 +822,8 @@ final class NowPlaying extends FrameLayout {
         small.getPixels(px, 0, w, 0, 0, w, h);
         small.recycle();
         px = Blur.flipped(px, w, h);
-        float rMax = Math.max(4f, w / 5f);
+        // (user 2026-12-01, like the reference recording: a lake rather than frosted glass; shapes stay readable far down)
+        float rMax = Math.max(3f, w / MIRROR_BLUR_DIV);
         // (the blur is full where the fade into the backdrop is 65% done: the part one sees blurs all the way, rather
         // than fading out while still nearly sharp)
         float reach = Ui.clamp(blurReach(hold) / Math.max(1f, speed), 0.05f, 1f);
@@ -969,7 +970,13 @@ final class NowPlaying extends FrameLayout {
     static float blurReach(float hold) { return Ui.clamp(hold + (1f - hold) * 0.65f, 0.1f, 1f); }
 
     /** Brightness of the mirror at {@code t} (share of its length): 1 at the cover's edge, 10% darker at its end. */
-    static float mirrorDim(float t) { return 1f - 0.1f * Ui.clamp(t, 0f, 1f); }
+    static float mirrorDim(float t) { float u = Ui.clamp(t, 0f, 1f); return 1f - MIRROR_DARKEN * u * (0.4f + 0.6f * u); }
+    /** How much darker the mirror is at its end (user 2026-12-01: it sinks into the backdrop, like the reference). */
+    static final float MIRROR_DARKEN = 0.4f;
+    /** The far blur's radius at its end: the mirror's width over this (it was 5: user 2026-12-01, less blur). */
+    static final float MIRROR_BLUR_DIV = 12f;
+    /** The seam's sideways smear: over this share of the near strip, from this share of its width at the edge. */
+    static final float SEAM_SMEAR_ROWS = 0.35f, SEAM_SMEAR_R = 1f / 90f;
 
     /**
      * Share of the mirror's length drawn at full resolution: until the far part's blur ({@code rMax} at its end, in its
@@ -1005,6 +1012,7 @@ final class NowPlaying extends FrameLayout {
             r[j] = rEnd * (below ? growth(u) : curve(u));
         }
         sp = Blur.progressive(sp, sw, sh, r);
+        if (below) seamSmear(sp, sw, sh);
         Blur.dither(sp, sw);
         int kh = Math.max(1, Math.min(sh, Math.round(keepRows / rowsPerPx)));
         float[] side = sideFeather(sw, feather);
@@ -1025,6 +1033,34 @@ final class NowPlaying extends FrameLayout {
         Bitmap out = Bitmap.createBitmap(sw, kh, Bitmap.Config.ARGB_8888);
         out.setPixels(kp, 0, sw, 0, 0, sw, kh);
         return out;
+    }
+
+    /**
+     * Right under the cover's edge the mirror's first rows are smeared sideways a little (like water's surface in the
+     * reference recording), fading to none over {@link #SEAM_SMEAR_ROWS} of the strip, so the edge is a soft line.
+     */
+    private static void seamSmear(int[] px, int w, int h) {
+        int rows = Math.min(h, Math.round(h * SEAM_SMEAR_ROWS));
+        int rad = Math.max(1, Math.round(w * SEAM_SMEAR_R));
+        if (rows < 1 || w < 3) return;
+        int[] row = new int[w];
+        for (int y = 0; y < rows; y++) {
+            float u = (y + 0.5f) / rows;
+            float k = 1f - u * u * (3f - 2f * u);
+            int base = y * w;
+            long sr = 0, sg = 0, sb = 0;
+            int n = 0;
+            for (int x = -rad; x <= rad; x++) { int c = px[base + Math.max(0, Math.min(w - 1, x))]; sr += (c >> 16) & 0xFF; sg += (c >> 8) & 0xFF; sb += c & 0xFF; n++; }
+            for (int x = 0; x < w; x++) {
+                int avg = 0xFF000000 | ((int) (sr / n) << 16) | ((int) (sg / n) << 8) | (int) (sb / n);
+                row[x] = Blur.mix(px[base + x], avg, k * 0.85f);
+                int out = px[base + Math.max(0, Math.min(w - 1, x - rad))], in = px[base + Math.max(0, Math.min(w - 1, x + rad + 1))];
+                sr += ((in >> 16) & 0xFF) - ((out >> 16) & 0xFF);
+                sg += ((in >> 8) & 0xFF) - ((out >> 8) & 0xFF);
+                sb += (in & 0xFF) - (out & 0xFF);
+            }
+            System.arraycopy(row, 0, px, base, w);
+        }
     }
 
     /** Per column of a mirror {@code w} wide: 1, or ({@code feather}: gutters) a smoothstep fade over its outer 12% on each side. */
@@ -5132,7 +5168,7 @@ final class NowPlaying extends FrameLayout {
         if (swipeAnim != null) swipeAnim.cancel();
         incoming(dir);
         float to = dir > 0 ? -content.getWidth() : content.getWidth();
-        swipeAnim = Ui.animate(0f, to, 320, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
+        swipeAnim = Ui.animate(0f, to, 200, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
         swipeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             boolean cancelled;
             @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
@@ -5161,7 +5197,7 @@ final class NowPlaying extends FrameLayout {
             return;
         }
         float to = dir > 0 ? -W : W;
-        long ms = Math.max(120L, Math.round(280 * (1f - Math.abs(swipeX) / W)));
+        long ms = Math.max(100L, Math.round(200 * (1f - Math.abs(swipeX) / W)));   // (user 2026-12-01: quick, like the reference)
         swipeAnim = Ui.animate(swipeX, to, ms, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
         swipeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             boolean cancelled;
