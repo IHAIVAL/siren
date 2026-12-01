@@ -2065,6 +2065,14 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   보여 주고 대기가 끝나면 같은 검색을 다시 합니다. 다른 거절은 메시지 뒤에 코드를 붙여(예: "(400 ...)") 원인이 보이게 했습니다.
 - 로컬 파일 소스 아이콘(사용자 2026-12-01 "로컬 파일 재생 아이콘 아직 프리즘이더라"): 헤더의 소스 버튼과 소스 메뉴에 그리던
   `Icons.PRISM`을 Siren 마크(런처·알림 `ic_stat_siren`과 같은 모양)로 다시 그렸습니다. 테스트가 이름을 쓰므로 상수 이름은 그대로.
+- 통합 플레이리스트·홈 개선(2026-12-01 제안 중 사용자 승인 "ㄱㄱ": 통합 1번, 홈 1·2번):
+  - 공용 플레이리스트: 앨범·플레이리스트 화면 메뉴에 "공용 플레이리스트에 모두 추가", 플레이리스트 곡 메뉴에도 추가(다른 곡 메뉴에는
+    이미 있었음). 곡에 ISRC를 저장. 재생할 때 기기 음악 파일이 없으면 Spotify의 같은 곡(ISRC, 없으면 곡명+첫 가수)으로, 로그아웃
+    상태의 Spotify 곡은 기기 음악의 같은 곡으로 재생(`UnifiedPlaylist.sameSong/findLocal/findOnSpotify`, 테스트 `UnifiedMatchTest`).
+    곡별 소스 표시는 이미 있었음.
+  - 홈 최근 재생 격자에 공용 플레이리스트(`upl:`)와 기기 음악 앨범·아티스트도 들어감(`RecentSeen`).
+  - 마지막 홈 바로 띄우기: 홈의 요청은 `Spotify.QUICK`/`getQuick`으로 저장된 마지막 답(메모리·디스크, 오래돼도)을 곧바로 쓰고 새 답을
+    뒤에서 받음. 새 답이 다르면 맨 위에 있을 때 홈을 다시 그림(`HomePage.freshArrived`). 오프라인·429 대기 중에도 마지막 홈이 보임.
 ### 2026-12-01 17:0x Cider 비교 정렬 검토 (7b5a8db, CI 165개 중 14개 실패 = 기존 실패 그대로, 6개 건너뜀)
 - 전체 창 커버: 너비 60% 상한과 위 64dp 여백을 없애고 좌우 24dp 안에서 남는 만큼 커짐. 위는 16dp(분할 복귀 버튼 구석에 닿으면 56dp). 가사 미리보기가 없으면 그 자리도 커버가 씀.
 - 전체 창 한 칸에서도 제목·가수는 카드 왼쪽 정렬(Cider). ♡ · … 는 제목 줄 높이에 맞춤.
@@ -2288,3 +2296,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 넓은 화면에서 커버가 두 자리 사이를 미끄러지는 동안(sideK 0~1) 미러를 매 프레임 다시 만들던 것 → 마지막 것을 늘려 그림(`infoStageShowsTheWholeCover` "not rebuilt while gliding" 8회 → 해결 기대).
 - 미러 보정: 선명한 시작 띠의 마스크가 블러가 시작되는 지점(`BLUR_HOLD`)까지는 불투명(`reflectionIsSharp…` (2) 위로 갈수록 덜 선명해야 함), 녹아듦 그라디언트 32단계(`reflectionIsSmooth` 2차 차분), 카드가 가까운 짧은 미러는 전체 길이에 걸쳐 녹음(커버 폭 3/4까지).
 - 테스트 변경(사용자 "3대7 플레이어 이상함 전체화면 스타일로"): `sidePanelHasTheTopStack…`의 side1280 — 태블릿 70% 패널은 전체 창 레이아웃(wide)이므로 그것만 확인하고 폰 레이아웃 확인은 side707에서만.
+- LaMa 모델 고정(CI lama-probe 확인): Carve/LaMa-ONNX 리비전 c3c0c9e4…, `lama_fp32.onnx` 208,044,816바이트, SHA-256 1faef530…68d6, Apache-2.0, 입력 image/mask 512², 출력 0..255, CI CPU에서 2.5초. 이제 사람 얼굴이 있는 커버는 Wi-Fi에서 모델을 한 번 받은 뒤 B로 그림.
+- APK는 64비트 ARM 네이티브만(ONNX Runtime이 네 가지 CPU용을 넣어 150MB가 되어 GitHub 100MB 제한에 걸림, 실기기 폴드6·탭 S10+는 arm64). 43MB.
+- 테스트 변경: `lyricsUnfoldOutOfThePreviewLine` — Robolectric 시계가 앞서 뛰어 첫 16ms 단계에 이미 미끄러짐이 끝나 있음(진단: sliding true, sideK 1.0) → 미끄러짐 애니메이터를 중간(30/45/60%)으로 직접 놓고 확인. `reflectionIsSharp…` — 체커 한 주기(16줄)로 평균하던 것을 미러 늘림(`MIRROR_STRETCH`, 사용자 "이건 미러하니까 보기 좀 그런데")만큼 긴 주기로. `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover` — 카드 아래 붙은 스트립(사용자 결정)을 카드와 한 덩어리로 보고 그 아래·옆에서 미러 확인, 덩어리가 창 끝까지 덮으면 볼 미러 없음.
+- 새 테스트 `extremeAspectRatiosKeepThePlayerWhole`(사용자 "폴드8같은 극단적 화면비"): 21:9·22:9 커버 화면, 정사각·4:3 안쪽 화면, 가로·세로 8가지에서 컨트롤이 창 안, 버튼 안 겹침, 커버 아래 카드 = 커버 폭, 그림 `u1_aspect_*`.

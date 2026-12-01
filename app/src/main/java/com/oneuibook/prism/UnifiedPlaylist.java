@@ -38,6 +38,8 @@ final class UnifiedPlaylist {
         String art = "";
         String artistUri = "";
         String albumUri = "";
+        /** The recording's ISRC when Spotify gave one: finds the same song in another source exactly. */
+        String isrc = "";
         long durationMs;
 
         static Entry fromTrack(Player.Track t) {
@@ -52,6 +54,7 @@ final class UnifiedPlaylist {
             e.art = nz(t.art != null && !t.art.isEmpty() ? t.art : t.artSmall);
             e.artistUri = nz(t.artistUri);
             e.albumUri = nz(t.albumUri);
+            e.isrc = nz(t.isrc);
             e.durationMs = t.duration;
             return e;
         }
@@ -85,6 +88,7 @@ final class UnifiedPlaylist {
             t.artSmall = art;
             t.artistUri = artistUri.isEmpty() ? null : artistUri;
             t.albumUri = albumUri.isEmpty() ? null : albumUri;
+            t.isrc = isrc.isEmpty() ? null : isrc;
             t.duration = durationMs > 0 ? durationMs : 210_000L;
             return t;
         }
@@ -113,6 +117,7 @@ final class UnifiedPlaylist {
                     .put("art", art)
                     .put("artistUri", artistUri)
                     .put("albumUri", albumUri)
+                    .put("isrc", isrc)
                     .put("durationMs", durationMs);
         }
 
@@ -128,6 +133,7 @@ final class UnifiedPlaylist {
             e.art = o.optString("art", "");
             e.artistUri = o.optString("artistUri", "");
             e.albumUri = o.optString("albumUri", "");
+            e.isrc = o.optString("isrc", "");
             e.durationMs = o.optLong("durationMs", 0L);
             if (e.uri.isEmpty()) return null;
             // saved songs of the removed YouTube Music source can no longer play: leave them out
@@ -484,29 +490,143 @@ final class UnifiedPlaylist {
             Player.playingSourceTitle = srcTitle;
             Player.playingSourceCount = queue.size();
             if (SRC_LOCAL.equals(src)) {
-                spotifyExpectedId = "";
-                spotifySawPlaying = false;
-                List<Player.Track> one = new ArrayList<>(1);
-                one.add(t);
-                LocalMusic.play(one, 0, srcUri, srcTitle);
-                Player.playingSourceCount = queue.size();   // (LocalMusic.play counted the one song it was given)
+                if (!localPlayable(t)) {
+                    // (the file is gone or can't be read: the same song on Spotify, when there is one)
+                    playOnSpotifyInstead(t, playGen, srcUri, srcTitle);
+                    return;
+                }
+                playLocal(t, srcUri, srcTitle);
             } else {
                 // Spotify track inside unified playlist
-                spotifyStartStampMs = SystemClock.elapsedRealtime();
-                spotifyExpectedId = t.id == null ? "" : t.id;
-                spotifySawPlaying = false;
                 if (!Spotify.loggedIn()) {
+                    // (signed out: the same song among the device's music, when it is there)
+                    Player.Track same = findLocal(t);
+                    if (same != null) {
+                        Player.toast(R.string.upl_fallback_local);
+                        playLocal(same, srcUri, srcTitle);
+                        return;
+                    }
                     Player.toast(R.string.login_needed);
                     return;
                 }
-                List<String> oneUri = Collections.singletonList(t.uri);
-                Player.playUris(oneUri, 0, t);
-                Player.playingSourceUri = srcUri;
-                Player.playingSourceTitle = srcTitle;
-                Player.playingSourceCount = queue.size();
+                playSpotify(t, srcUri, srcTitle);
             }
         } finally {
             dispatching = false;
         }
+    }
+
+    private static void playLocal(Player.Track t, String srcUri, String srcTitle) {
+        spotifyExpectedId = "";
+        spotifySawPlaying = false;
+        List<Player.Track> one = new ArrayList<>(1);
+        one.add(t);
+        LocalMusic.play(one, 0, srcUri, srcTitle);
+        Player.playingSourceCount = queue.size();   // (LocalMusic.play counted the one song it was given)
+    }
+
+    private static void playSpotify(Player.Track t, String srcUri, String srcTitle) {
+        spotifyStartStampMs = SystemClock.elapsedRealtime();
+        spotifyExpectedId = t.id == null ? "" : t.id;
+        spotifySawPlaying = false;
+        List<String> oneUri = Collections.singletonList(t.uri);
+        Player.playUris(oneUri, 0, t);
+        Player.playingSourceUri = srcUri;
+        Player.playingSourceTitle = srcTitle;
+        Player.playingSourceCount = queue.size();
+    }
+
+    // ---- the same song in another source (user 2026-12-01, approved plan: a song one source can't play is played
+    // from another: by ISRC when Spotify gave one, else by title and first artist)
+
+    private static List<Player.Track> localSongs() {
+        try { return new ArrayList<>(LocalMusic.songs); } catch (RuntimeException e) { return new ArrayList<>(); }
+    }
+
+    /** A device song still in the library (once the library has loaded; before that it is taken as there). */
+    static boolean localPlayable(Player.Track t) {
+        if (t == null || t.uri == null) return false;
+        List<Player.Track> songs = localSongs();
+        if (songs.isEmpty()) return true;
+        for (Player.Track x : songs) if (t.uri.equals(x.uri)) return true;
+        return false;
+    }
+
+    /** Title or artist without brackets, "feat." parts, " - Remastered" tails, case, spaces and punctuation. */
+    static String norm(String s) {
+        if (s == null) return "";
+        String x = s.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[(\\[（【][^)\\]）】]*[)\\]）】]", " ");
+        int dash = x.indexOf(" - ");
+        if (dash > 0) x = x.substring(0, dash);
+        x = x.replaceAll("\\b(feat|ft)\\.?\\s.*$", "");
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < x.length(); i++) {
+            char c = x.charAt(i);
+            if (Character.isLetterOrDigit(c)) b.append(c);
+        }
+        return b.toString();
+    }
+
+    private static String firstArtist(String a) {
+        if (a == null) return "";
+        String x = a.split("\\s*(,|&|;|/|×| x | feat\\.? | ft\\.? |、)\\s*")[0];
+        return norm(x);
+    }
+
+    static boolean sameSong(String title1, String artist1, String title2, String artist2) {
+        String t1 = norm(title1), t2 = norm(title2);
+        if (t1.isEmpty() || !t1.equals(t2)) return false;
+        String a1 = firstArtist(artist1), a2 = firstArtist(artist2);
+        if (a1.isEmpty() || a2.isEmpty()) return false;
+        return a1.equals(a2) || a1.contains(a2) || a2.contains(a1)
+                || norm(artist1).contains(a2) || norm(artist2).contains(a1);
+    }
+
+    /** The same song among the device's music, or null. */
+    static Player.Track findLocal(Player.Track t) {
+        if (t == null) return null;
+        for (Player.Track x : localSongs()) if (sameSong(t.name, t.artist, x.name, x.artist)) return x;
+        return null;
+    }
+
+    /** The same song on Spotify, or null (network: call off the main thread). */
+    static Player.Track findOnSpotify(Player.Track t) {
+        if (t == null || !Spotify.loggedIn()) return null;
+        try {
+            String q = t.isrc != null && !t.isrc.isEmpty() ? "isrc:" + t.isrc
+                    : "track:\"" + nz(t.name) + "\" artist:\"" + nz(t.artist).split("\\s*[,&;/]\\s*")[0] + "\"";
+            JSONObject o = Spotify.callCached("/search?type=track&limit=10&q=" + Spotify.enc(q));
+            JSONObject tr = o == null ? null : o.optJSONObject("tracks");
+            JSONArray a = tr == null ? null : tr.optJSONArray("items");
+            if (a == null) return null;
+            for (int i = 0; i < a.length(); i++) {
+                Player.Track x = Player.Track.from(a.optJSONObject(i));
+                if (x == null || x.uri == null || x.uri.isEmpty()) continue;
+                if (t.isrc != null && !t.isrc.isEmpty() && t.isrc.equalsIgnoreCase(nz(x.isrc))) return x;
+                if (sameSong(t.name, t.artist, x.name, x.artist)) return x;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private static void playOnSpotifyInstead(Player.Track t, int gen, String srcUri, String srcTitle) {
+        Spotify.IO.execute(() -> {
+            Player.Track same = findOnSpotify(t);
+            Spotify.MAIN.post(() -> {
+                if (gen != playGen || !isActive()) return;
+                if (same == null) { Player.toast(R.string.upl_not_found); return; }
+                Player.toast(R.string.upl_fallback_spotify);
+                dispatching = true;
+                try {
+                    Player.playingSourceUri = srcUri;
+                    Player.playingSourceTitle = srcTitle;
+                    Player.playingSourceCount = queue.size();
+                    playSpotify(same, srcUri, srcTitle);
+                } finally {
+                    dispatching = false;
+                }
+            });
+        });
     }
 }

@@ -430,6 +430,10 @@
     <string name="upl_create">New shared playlist</string>
     <string name="upl_add_track">Add to shared playlist</string>
     <string name="upl_added">Added to shared playlist</string>
+    <string name="upl_add_all">Add all to a shared playlist</string>
+    <string name="upl_fallback_local">Playing the same song from your device music</string>
+    <string name="upl_fallback_spotify">Playing the same song from Spotify</string>
+    <string name="upl_not_found">This song wasn\'t found in any source</string>
     <string name="upl_delete">Delete shared playlist</string>
     <string name="upl_empty">Create a shared playlist to mix Spotify and on-device songs together.</string>
     <string name="lyrics_priority">Lyrics provider asked first</string>

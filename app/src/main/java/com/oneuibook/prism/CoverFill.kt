@@ -33,9 +33,10 @@ object CoverFill {
     /** At most this much (model units) is filled above or below: the rest of the square is the cover, as context. */
     const val MAX_EXTRA = 384
 
-    // (pinned: the revision and the file's SHA-256 as checked by CI's lama-probe job)
-    const val MODEL_REV = "main"
-    const val MODEL_SHA256 = ""
+    // (pinned: the revision and the file's SHA-256 as checked by CI's lama-probe job, 2026-12-01: 208,044,816 bytes,
+    // inputs image [1,3,512,512] 0..1 and mask [1,1,512,512], output [1,3,512,512] 0..255, opset 17, 2.5 s on CI's CPU)
+    const val MODEL_REV = "c3c0c9e468934d62e79c329e35d82dd09ff8c444"
+    const val MODEL_SHA256 = "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
     private const val MODEL_HOST = "huggingface.co"
     @JvmStatic val modelUrl: String get() = "https://$MODEL_HOST/Carve/LaMa-ONNX/resolve/$MODEL_REV/lama_fp32.onnx"
 
