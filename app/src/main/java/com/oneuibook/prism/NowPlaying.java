@@ -2374,6 +2374,23 @@ final class NowPlaying extends FrameLayout {
      */
     static final boolean WIDE_COVER_V4 = true;
     private boolean wideCover() { return WIDE_COVER_V4 && wide && !twoCol && !landStage && !WIDE_INLINE; }
+    /** v4 card: its contents (buttons, title and artist) at 0.92 in the one-column stage; 1 elsewhere. */
+    private float v4Scale = 1f;
+    private float titleBaseSp = -1f, artistBaseSp = -1f;
+
+    private void syncV4Scale() {
+        float sc = wideCover() && sideK < 0.5f ? 0.92f : 1f;
+        if (sc == v4Scale) return;
+        float sd = getResources().getDisplayMetrics().scaledDensity;
+        if (v4Scale == 1f) { titleBaseSp = title.getTextSize() / sd; artistBaseSp = artist.getTextSize() / sd; }
+        v4Scale = sc;
+        if (titleBaseSp > 0f) {
+            title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, titleBaseSp * sc);
+            artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, artistBaseSp * sc);
+        }
+        content.requestLayout();
+    }
+
     /** v4 card: top padding (dp) above the title. */
     private float cardPadT2 = 18f;
 
@@ -2925,6 +2942,8 @@ final class NowPlaying extends FrameLayout {
     /** Title size, play button size and the like icon of the layout in use (full-bleed or not). */
     private void syncBleedLook() {
         boolean b = fullBleed;
+        // (the v4 card's 0.92 is put on again by the next applyMode, from these sizes)
+        if (v4Scale != 1f) { if (artistBaseSp > 0f) artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, artistBaseSp); v4Scale = 1f; }
         title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, b ? 24 : 22);
         play.sizeDp = b ? (Ui.cover() ? 30 : 34) : 32;
         play.invalidate();
@@ -3111,13 +3130,18 @@ final class NowPlaying extends FrameLayout {
             // repeat, which the queue screen has)
             boolean small = sw < Ui.dpf(44 * 4 + 40);
             int btnS = Ui.dp(small ? 42 : 48), playS = Ui.dp(small ? 50 : 58);
+            // (v4 mock-up: the card's contents at 0.92 in the one-column stage)
+            btnS = Math.round(btnS * v4Scale);
+            playS = Math.round(playS * v4Scale);
+            if (v4Scale < 1f) for (View v : new View[]{star, more}) exact(v, Math.round(Ui.dp(38) * v4Scale), Math.round(Ui.dp(38) * v4Scale));
             // (the row needs prev and play apart: four such steps and an end button, or it drops shuffle and repeat)
             cardMinStep = (btnS + playS) / 2f + Ui.dpf(4);
             cardTight = k > 0.5f && sw < cardMinStep * 4 + Ui.dpf(small ? 36 : 40);
             exact(prev, btnS, btnS);
             exact(play, playS, playS);
             exact(next, btnS, btnS);
-            for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, Ui.dp(small ? 36 : 40), Ui.dp(small ? 36 : 40));
+            int smallB = Math.round(Ui.dp(small ? 36 : 40) * v4Scale);
+            for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) exact(v, smallB, smallB);
             exact(stageSplitter, Ui.dp(48), (int) Math.max(1f, stageH - Ui.statusInset));
             // (user 2026-12-01, "가사 뜰때는 유리 안에 볼륨 들어가는데 전체화면에선 아니네": in two columns ♡ · … and the volume
             // are inside the glass too, as on the lyrics card)
@@ -3844,7 +3868,9 @@ final class NowPlaying extends FrameLayout {
     }
 
     private void applyMode() {
+        if (!wide && v4Scale != 1f) syncV4Scale();
         if (wide) {
+            syncV4Scale();
             applyTitleBoundsWidth(baseTitleW);
             // centred under the cover; beside lyrics / queue the card's small title takes over
             // (user 2026-12-01, Cider review: at the card's left everywhere, one column too)
