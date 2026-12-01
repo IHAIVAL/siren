@@ -639,6 +639,8 @@ public class ScreenChangeTest {
 
     /** Where stage 2's cover is centred: the window's middle, or (U1 7.1, two columns) the left half's. */
     static float stage2CoverX(MainActivity a, int W) throws Exception {
+        // (on its side: the cover from the left edge of the left half, see landStage)
+        if ((boolean) field(a.np, "landStage")) return artBig(a).width() / 2f;
         return (boolean) field(a.np, "twoCol") ? W / 4f : W / 2f;
     }
 
@@ -1107,7 +1109,17 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
-                if ((boolean) field(a.np, "twoCol")) {
+                if ((boolean) field(a.np, "landStage")) {
+                    // (user 2026-12-01 evening, Cider landscape picture, "돌렸을때 앨범 왜 자꾸 작게 나와 ... 가사 안나올때도": on
+                    // its side the full window keeps the split's left column with no pane open: the cover across the left
+                    // half, the card's title over its foot, no centred title)
+                    assertEquals(n + ": no pane yet", 0, panel(a));
+                    assertTrue(n + ": the cover in the left half " + artBig(a), artBig(a).left >= -1 && artBig(a).right <= W / 2f + 1);
+                    assertEquals(n + ": as wide as the half or as tall as the window", 1f, Math.max(artBig(a).width() / (W / 2f),
+                            artBig(a).height() / (a.np.getHeight() - Ui.statusInset)), 0.02f);
+                    assertTrue(n + ": the card's title shown", shown(a, "infoTitle"));
+                    assertTrue(n + ": the centred title hidden", !title.isShown());
+                } else if ((boolean) field(a.np, "twoCol")) {
                     // (U1 7.1: the title once, in the right half's column, beside the cover)
                     // (user 2026-12-01, "3:7 언밸런스": the title starts at the column's left edge, over the bar)
                     float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
