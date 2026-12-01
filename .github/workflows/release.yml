@@ -90,6 +90,8 @@ jobs:
           LABEL=$("$BT/aapt2" dump badging "$APK" | grep -m1 "^application-label:" | cut -d"'" -f2)
           echo "label: $LABEL"
           [ "$LABEL" = "Siren" ] || { echo "::error::app label is '$LABEL', expected 'Siren'"; exit 1; }
+          # (a dry run uses the release secrets when they are set: this line tells whether they are in and right)
+          if [ "$CERT" = "$RELEASE_CERT_SHA256" ]; then echo "release key: OK (secrets set and match)"; else echo "release key: NOT used"; fi
           if [ "$PUBLISH" = 1 ] && [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
             echo "::error::signed with $CERT, expected the release key $RELEASE_CERT_SHA256"; exit 1
           fi
