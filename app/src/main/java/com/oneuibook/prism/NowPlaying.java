@@ -1860,8 +1860,8 @@ final class NowPlaying extends FrameLayout {
         Bitmap s;
         try {
             // (user 2026-12-01, "전체화면 이음매들": a plain 40px copy drawn large showed stair steps on diagonal edges;
-            // blurred a little at 48px, it melts instead)
-            s = Blur.soft(bm, 48, 2);
+            // blurred at 96px (radius 5px, about 12dp on the cover), it melts instead)
+            s = Blur.soft(bm, 96, 5);
         } catch (Throwable t) { s = bm; }
         v4SoftFor2 = v4SoftFor; v4Soft2 = v4Soft;
         v4SoftFor = bm; v4Soft = s;
@@ -5151,12 +5151,14 @@ final class NowPlaying extends FrameLayout {
         float[] h = new float[3];
         android.graphics.Color.colorToHSV(sc, h);
         h[1] = h[1] < 0.08f ? h[1] : Math.max(h[1], 0.55f);
-        h[2] = 0.13f;
+        h[2] = VEIL_V;
         veilFor = sc;
         veilCol = android.graphics.Color.HSVToColor(h);
         return veilCol;
     }
     private int veilFor = 1, veilCol = 0xFF000000;
+    /** The veil's value (HSV): the cover's colour made this dark. */
+    static final float VEIL_V = 0.13f;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
@@ -5364,8 +5366,11 @@ final class NowPlaying extends FrameLayout {
             if (t != b) t.recycle();
             // (luminance 0.022 at most: the current line (white) 4.5:1 and the next lines (white at 36%) 3:1, U1 8.2; 0.03
             // left a vivid cover's blurred background at 2.8:1 for the next lines)
-            float need = maxL <= 0.022 ? 0f : 1f - (float) Math.pow(0.022 / maxL, 1 / 2.2);
-            scrimA = Math.max(0.38f, Math.min(0.9f, need));
+            // (in the sRGB values the veil is blended in, over the veil's own colour: wide, the cover's colour at value
+            // VEIL_V, not black; the old formula took black and a gamma guess, and left 2.8:1 under the tinted veil)
+            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(0.022, 1 / 2.2), tS = wide ? VEIL_V : 0f;
+            float need = bgS <= targetS ? 0f : (bgS - targetS) / Math.max(0.05f, bgS - tS);
+            scrimA = Math.max(0.38f, Math.min(0.97f, need));
         }
         return scrimA;
     }
