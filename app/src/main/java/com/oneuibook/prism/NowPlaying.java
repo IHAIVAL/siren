@@ -1601,6 +1601,15 @@ final class NowPlaying extends FrameLayout {
      */
     private final RectF stageFill = new RectF(), stageGap = new RectF();
     private float stageWashH, stageBandH, stageHalf, stageH;
+    /**
+     * Stage 3 with the cover above the card (both the same width, user 2026-12-01): set when the whole cover at the
+     * half's width would reach under the card. Rounded cover, no wash, band or gap around it.
+     */
+    boolean stageCard;
+    /** Between the cover and the card (dp). */
+    static final float STAGE_CARD_GAP_DP = 14f;
+    static final float STAGE_CARD_MIN_W = 280f;
+    static final float STAGE_CARD_RADIUS_DP = 16f;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
     /** Narrower full-window player: the corner controls get their own row under the transport. */
@@ -1686,6 +1695,23 @@ final class NowPlaying extends FrameLayout {
         float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + 58 + 18);
         cardH = cardHf;
         cardY = bottomY - cardH;
+        stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
+        if (stageCard) {
+            // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
+            // the cover above the card, as wide as it and on the same left edge, both inside the half's margins; the
+            // reflection runs on under the glass card, and no wash or gap beside the edges
+            float availW = half - side * 2, availH = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - (s + side);
+            float h3 = Math.max(Ui.dpf(80), Math.min(availH, availW / aspect)), w3 = h3 * aspect;
+            float cw = Math.min(availW, Math.max(w3, Ui.dpf(STAGE_CARD_MIN_W)));
+            float x3 = (half - cw) / 2f;
+            cardW = cw;
+            cardX = x3;
+            float cx = x3 + cw / 2f;
+            art3.set(cx - w3 / 2f, cardY - Ui.dpf(STAGE_CARD_GAP_DP) - h3, cx + w3 / 2f, cardY - Ui.dpf(STAGE_CARD_GAP_DP));
+            stageFill.set(art3.left, art3.bottom, art3.right, H);
+            stageGap.set(half, 0, half, H);
+            stageBandH = 0f;
+        }
         seek3Y = bottomY - cardHf + Ui.dpf(62) + b + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
@@ -3431,6 +3457,8 @@ final class NowPlaying extends FrameLayout {
             fadeLayer = c.saveLayer(layerR, null);
         }
         float sk = bgMix * bleed;
+        // (cover above the card: a rounded picture of its own on the stage colour)
+        if (wide && stageCard) radius = Ui.lerp(radius, Ui.dpf(STAGE_CARD_RADIUS_DP), Ui.clamp(sideK, 0f, 1f));
         if (stage) drawStageTop(c, sk);
         if (fullBleed && flipK > 0.001f) {
             // turning over to the album (or turned): under the region everything stays; in it the front turns away
@@ -3461,7 +3489,8 @@ final class NowPlaying extends FrameLayout {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
             drawStageBelow(c, sk);
-            // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts)
+            // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts); not
+            // with the cover above the card, which keeps inside the half's margins
             float edgeR = Math.max(art.right, colRect.right);
             float fw = Math.max(art.width(), colRect.width()) * 0.25f * bleed;
             // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
@@ -3473,9 +3502,11 @@ final class NowPlaying extends FrameLayout {
                 edgeFadeR = edgeR; edgeFadeW = fw;
                 edgeFade = new LinearGradient(fEnd - fw, 0, fEnd, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
             }
-            fadePaint.setShader(edgeFade);
-            c.drawRect(fEnd - fw, layerR.top, fR, layerR.bottom, fadePaint);
-            fadePaint.setShader(null);
+            if (!stageCard) {
+                fadePaint.setShader(edgeFade);
+                c.drawRect(fEnd - fw, layerR.top, fR, layerR.bottom, fadePaint);
+                fadePaint.setShader(null);
+            }
             c.restoreToCount(fadeLayer);
         }
     }
@@ -3544,7 +3575,7 @@ final class NowPlaying extends FrameLayout {
      * beside the cover, the wash at its right edge).
      */
     private void drawStageTop(Canvas c, float k) {
-        if (k <= 0.01f || reflA <= 0.01f) return;
+        if (k <= 0.01f || reflA <= 0.01f || stageCard) return;
         // build only while it is wanted; a fading-out one keeps what it has
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
@@ -3605,7 +3636,7 @@ final class NowPlaying extends FrameLayout {
             if (x) drawStageMirror(c, prevStageMir, mirrorH, a * (1f - swap));
             drawStageMirror(c, m, mirrorH, x ? a * swap : a);
         }
-        if (colRect.right - art.right > 0.5f) {
+        if (colRect.right - art.right > 0.5f && !stageCard) {
             if (x) drawStageGap(c, prevStageMir, a * (1f - swap));
             drawStageGap(c, m, x ? a * swap : a);
         }
