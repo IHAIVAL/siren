@@ -1641,14 +1641,102 @@ final class NowPlaying extends FrameLayout {
         return android.graphics.Color.HSVToColor(q);
     }
 
-    /** v4: the phone's mirrors above and below the cover, as wide as it (sides feathered), fading out with stage 3. */
+    /**
+     * v4, user 2026-12-01 ("상하 미러는 커버 그대로 쓰고, 좌우로 반사하되 테두리부분만. 그후 앨범 주요컬러로 그라데이션 블러"): the
+     * cover itself mirrored straight up to the top of the player and down to its foot, each melting out along its length;
+     * at its sides only a thin border mirrored outward and melting out; beyond that the two-colour gradient. Fades with
+     * stage 3.
+     */
     private void drawWideMirrors(Canvas c, float k) {
-        float a = k * immReflA;
-        if (a <= 0.004f || artBmp == null) return;
+        if (k <= 0.004f || artBmp == null) return;
         boolean fading = prevBmp != null && swap < 1f;
-        if (fading) { drawImmRefl(c, prevBmp, a * (1f - swap)); drawImmTop(c, prevBmp, a * (1f - swap)); }
-        drawImmRefl(c, artBmp, fading ? a * swap : a);
-        drawImmTop(c, artBmp, fading ? a * swap : a);
+        if (fading) drawV4Mirror(c, prevBmp, k * (1f - swap));
+        drawV4Mirror(c, artBmp, fading ? k * swap : k);
+    }
+
+    private final android.graphics.Rect v4Src = new android.graphics.Rect();
+    private final RectF v4Dst = new RectF();
+    private final Paint v4Paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Paint v4Mask = new Paint();
+    { v4Mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
+    private LinearGradient v4Top, v4Bottom, v4Left, v4Right, v4SideL, v4SideR;
+    private final RectF v4Key = new RectF(), v4RectKey = new RectF();
+
+    /** The thin border mirrored at the cover's sides. */
+    private float v4SideW() { return Math.min(art.width() * 0.06f, Ui.dpf(28)); }
+
+    private void v4Masks() {
+        if (v4Top != null && v4Key.equals(art) && v4RectKey.equals(rect)) return;
+        v4Key.set(art); v4RectKey.set(rect);
+        float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = v4SideW();
+        v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, rect.top), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, rect.bottom), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Left = new LinearGradient(L, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Right = new LinearGradient(R, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        // (the mirrors above and below melt into the sides the same way, so their corners have no edge either)
+        v4SideL = new LinearGradient(L + sw, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4SideR = new LinearGradient(R - sw, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+    }
+
+    private void drawV4Mirror(Canvas c, Bitmap bm, float a) {
+        if (bm == null || bm.isRecycled() || a <= 0.004f || art.width() < 2f || art.height() < 2f) return;
+        v4Masks();
+        float L = art.left, T = (float) Math.floor(art.top), R = art.right, B = (float) Math.ceil(art.bottom);
+        float w = art.width(), h = art.height(), sw = v4SideW();
+        int bw = bm.getWidth(), bh = bm.getHeight(), al = Math.round(255 * Ui.clamp(a, 0f, 1f));
+        // above: the cover's top rows, flipped
+        float th = Math.min(T - rect.top, h);
+        if (th >= 1f) {
+            int sc = c.saveLayerAlpha(L - sw, T - th, R + sw, T, al);
+            v4Src.set(0, 0, bw, Math.max(1, Math.round(bh * th / h)));
+            v4Dst.set(L, T, R, T + th);
+            int sv = c.save();
+            c.scale(1f, -1f, 0f, T);
+            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+            c.restoreToCount(sv);
+            v4Mask.setShader(v4Top); c.drawRect(L - sw, T - th, R + sw, T, v4Mask);
+            v4Mask.setShader(v4SideL); c.drawRect(L - sw, T - th, L + sw, T, v4Mask);
+            v4Mask.setShader(v4SideR); c.drawRect(R - sw, T - th, R + sw, T, v4Mask);
+            c.restoreToCount(sc);
+        }
+        // below: the cover's bottom rows, flipped, down to the player's foot (behind the card)
+        float bh2 = Math.min(rect.bottom - B, h);
+        if (bh2 >= 1f) {
+            int sc = c.saveLayerAlpha(L - sw, B, R + sw, B + bh2, al);
+            v4Src.set(0, Math.min(bh - 1, Math.round(bh * (1f - bh2 / h))), bw, bh);
+            v4Dst.set(L, B - bh2, R, B);
+            int sv = c.save();
+            c.scale(1f, -1f, 0f, B);
+            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+            c.restoreToCount(sv);
+            v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
+            v4Mask.setShader(v4SideL); c.drawRect(L - sw, B, L + sw, B + bh2, v4Mask);
+            v4Mask.setShader(v4SideR); c.drawRect(R - sw, B, R + sw, B + bh2, v4Mask);
+            c.restoreToCount(sc);
+        }
+        // the sides: a thin border of the cover mirrored outward, melting into the gradient
+        if (sw >= 1f) {
+            int sws = Math.max(1, Math.round(bw * sw / w));
+            int sc = c.saveLayerAlpha(L - sw, T, L, B, al);
+            v4Src.set(0, 0, sws, bh);
+            v4Dst.set(L, art.top, L + sw, art.bottom);
+            int sv = c.save();
+            c.scale(-1f, 1f, L, 0f);
+            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+            c.restoreToCount(sv);
+            v4Mask.setShader(v4Left); c.drawRect(L - sw, T, L, B, v4Mask);
+            c.restoreToCount(sc);
+            sc = c.saveLayerAlpha(R, T, R + sw, B, al);
+            v4Src.set(bw - sws, 0, bw, bh);
+            v4Dst.set(R - sw, art.top, R, art.bottom);
+            sv = c.save();
+            c.scale(-1f, 1f, R, 0f);
+            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
+            c.restoreToCount(sv);
+            v4Mask.setShader(v4Right); c.drawRect(R, T, R + sw, B, v4Mask);
+            c.restoreToCount(sc);
+        }
+        v4Mask.setShader(null);
     }
 
     private void drawImmDark(Canvas c, float k) {
@@ -4656,6 +4744,8 @@ final class NowPlaying extends FrameLayout {
         if (stage) {
             layerR.set((float) Math.floor(Math.min(art.left, colRect.left)) - 1f, (float) Math.floor(Math.min(art.top, colRect.top)) - 1f,
                     (float) Math.ceil(Math.max(art.right, colRect.right)) + 1f, (float) Math.ceil(Math.max(art.bottom, colRect.bottom)) + 1f);
+            // (on its side: room right of the cover for its edge running on past it)
+            if (landStage) layerR.right = Math.max(layerR.right, (float) Math.ceil(art.right + landBleedW()) + 1f);
             fadeLayer = c.saveLayer(layerR, null);
         }
         float sk = bgMix * bleed;
@@ -4696,11 +4786,17 @@ final class NowPlaying extends FrameLayout {
             // the half's last quarter melts out, with a smoothstep ramp (no visible line where the fade starts); not
             // with the cover above the card, which keeps inside the half's margins
             float edgeR = Math.max(art.right, colRect.right);
-            // (on its side with the cover narrower than the half: the cover itself melts into the blurred cover beside it,
-            // no edge where it ends)
-            if (landStage && art.right < colRect.right - 0.5f) edgeR = art.right;
+            float landFw = -1f;
+            if (landStage) {
+                // (user 2026-12-01, "5:5인데 실제론 5:5 아님. 앨범이 실제로 5를 잡고 블러가 그 밖으로": the whole cover up to
+                // its edge (the middle of the window); past it the cover's last stretch mirrored and melting out over the
+                // other half, instead of the cover's own last part fading inside the half)
+                landFw = landBleedW();
+                drawLandBleed(c, landFw);
+                edgeR = art.right + landFw;
+            }
             // (user 2026-12-01, "앨범쪽이 약해서 5:5로 안보임": a shorter melt, so the cover's column holds to near the middle)
-            float fw = Math.max(art.width(), colRect.width()) * 0.12f * bleed;
+            float fw = landFw >= 0f ? landFw : Math.max(art.width(), colRect.width()) * 0.12f * bleed;
             // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
             // last column (the half of an odd width) is cleared too instead of showing as a thin seam
             float fEnd = edgeR - 1f;
@@ -4736,6 +4832,25 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final RectF layerR = new RectF();
+    private final android.graphics.Rect landSrc = new android.graphics.Rect();
+    private final RectF landDst = new RectF();
+    private final Paint landPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+
+    /** On its side: how far the cover's edge runs on past it (a tenth of its width). */
+    private float landBleedW() { return art.width() * 0.10f; }
+
+    /** The cover's last {@code w} of width mirrored past its right edge (the fade over it is the stage layer's). */
+    private void drawLandBleed(Canvas c, float w) {
+        Bitmap bm = artBmp;
+        if (bm == null || bm.isRecycled() || w < 1f || art.width() < 2f) return;
+        int bw = bm.getWidth(), bh = bm.getHeight();
+        landSrc.set(Math.max(0, Math.round(bw * (1f - w / art.width()))), 0, bw, bh);
+        landDst.set(art.right - w, art.top, art.right, art.bottom);
+        int sv = c.save();
+        c.scale(-1f, 1f, art.right, 0f);
+        c.drawBitmap(bm, landSrc, landDst, landPaint);
+        c.restoreToCount(sv);
+    }
 
     // ---- stage 3: the whole cover's mirrors in the left half, built once per cover and stage slots ----
     /** Length of stage 3's mirror in its slots: the rest of the left half, times {@link #reflBottom()}. */
