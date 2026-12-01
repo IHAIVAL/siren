@@ -110,7 +110,6 @@
     <string name="devices">Spotify Connect devices</string>
     <string name="no_devices">No devices found. Open Spotify on a device first.</string>
     <string name="set_player_screen">Player screen</string>
-    <string name="player_card">Controls on a glass card</string>
     <string name="shrink_paused">Shrink artwork when paused</string>
     <string name="devices_note">Playback runs in Spotify (on this phone or any Spotify Connect device); this app is the remote and library browser.</string>
     <string name="lyrics_online">Online synced lyrics</string>
@@ -262,6 +261,8 @@
     <string name="npu_unsupported">Unsupported SoC (%1$s) · Requires Snapdragon 8 Gen 2 / Dimensity 8400·9300 / Exynos 2400 / Tensor G4 or newer</string>
     <string name="npu_active">Active · %1$s (%2$s)</string>
     <string name="npu_note">Enhances clarity with multi-band high-frequency restoration and dynamic range processing on Snapdragon 8 Gen 2+, Dimensity 8400/9300+, Exynos 2400+, and Tensor G4+ devices.</string>
+    <string name="sound_title">Sound</string>
+    <string name="sound_more">More sound settings</string>
     <string name="bpa_title">Bit-Perfect Assist</string>
     <string name="bpa_sub_on">On · %1$s</string>
     <string name="bpa_sub_off">Off</string>
@@ -481,11 +482,6 @@
     <string name="np_file_size">Size</string>
     <string name="np_file_folder">Folder</string>
     <!-- player screen choices (round 2) -->
-    <string name="np_controls_position">Controls position</string>
-    <string name="np_controls_position_sub">Raised sits them higher, with volume or nothing underneath</string>
-    <string name="np_controls_bottom">Bottom</string>
-    <string name="np_controls_raised">Raised</string>
-    <string name="np_controls_raised_volume">Raised, volume</string>
     <string name="np_seek_bar">Seek bar</string>
     <string name="np_seek_bar_sub">A wave while it plays, or a flat line</string>
     <string name="np_seek_wave">Wave</string>
@@ -497,11 +493,6 @@
     <string name="imm_refl_height">Reflection height</string>
     <string name="imm_bg_blur">Background blur</string>
     <string name="swap_ms">Song change</string>
-    <string name="wide_mirror">Full-screen mirror</string>
-    <string name="wide_mirror_sub">With lyrics or the queue beside the player</string>
-    <string name="wide_mirror_short">Short reflection</string>
-    <string name="wide_mirror_none">None</string>
-    <string name="wide_mirror_full">Fill the left column</string>
     <string name="home_recent_tracks">Recently played songs</string>
     <string name="home_top_6m">Most played · 6 months</string>
     <string name="home_new_for_you">New music for you</string>

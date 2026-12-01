@@ -189,6 +189,30 @@ object LyricsGenius {
         return out.distinctBy { it.id }
     }
 
+    /**
+     * This song's title in Japanese when Spotify writes it in Latin letters ([LyricsTitle]): Genius titles Japanese songs
+     * "原題 (Romanized)". Null when no hit of the same artist has such a title.
+     */
+    @JvmStatic
+    fun originalTitle(artist: String, title: String): String? = originalTitleIn(artist, title, search("$artist $title", StringBuilder()))
+
+    private val BRACKETED = Regex("^(.*?)\\s*[(（]([^()（）]+)[)）]\\s*$")
+
+    @JvmStatic
+    fun originalTitleIn(artist: String, title: String, hits: List<Hit>): String? {
+        val want = Lyrics.norm(title)
+        for (h in hits) {
+            if (h.translation || !Lyrics.sameArtist(artist, h.artists)) continue
+            val m = BRACKETED.find(h.title.trim())
+            if (m != null) {
+                val own = m.groupValues[1].trim()
+                val inside = m.groupValues[2].trim()
+                if (LyricsTitle.isJapaneseTitle(own) && (Lyrics.norm(inside) == want || LyricsTitle.readsSame(title, own))) return own
+            } else if (LyricsTitle.isJapaneseTitle(h.title) && LyricsTitle.readsSame(title, h.title.trim())) return h.title.trim()
+        }
+        return null
+    }
+
     /** A long line from the start of the lyrics (short shouts find every song). */
     @JvmStatic
     fun sampleLine(r: Lyrics.Result): String? =

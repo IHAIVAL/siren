@@ -246,4 +246,68 @@ class LyricsGeniusTest {
         assertFalse(LyricsGenius.enabled(ctx))
         assertTrue(Lyrics.PROVIDER_IDS.contains(Lyrics.SRC_GENIUS))
     }
+
+    // ---- a Latin Spotify title, a Japanese Namuwiki article (user 2026-12-01: Ado "Ibara") ---------------------------
+
+    @Test fun latinTitlesReadLikeTheirKana() {
+        assertTrue(LyricsTitle.isLatinOnly("Ibara"))
+        assertFalse(LyricsTitle.isLatinOnly("イバラ"))
+        assertTrue(LyricsTitle.readsSame("Ibara", "イバラ"))
+        assertFalse(LyricsTitle.readsSame("Ibara", "イバラギ"))
+        assertFalse("kanji can't be read", LyricsTitle.readsSame("Ibara", "茨"))
+    }
+
+    @Test fun ownScriptTitleNeedsTheSameArtistAndTheSameReadingOrLength() {
+        fun c(title: String, artist: String, dur: Long) = LyricsCandidate(Lyrics.SRC_NETEASE, "1", title, artist, "", dur, LyricsCandidate.SYNC_UNKNOWN)
+        assertEquals("イバラ", LyricsTitle.pick("Ibara", "Ado", 200_000L, listOf(c("ハナタバ", "Ado", 150_000L), c("イバラ", "Ado", 0L))))
+        assertEquals("kanji title by length", "茨の道", LyricsTitle.pick("Ibara no Michi", "Ado", 200_000L, listOf(c("茨の道", "Ado", 201_500L))))
+        assertNull("another artist", LyricsTitle.pick("Ibara", "Ado", 200_000L, listOf(c("イバラ", "Someone", 200_000L))))
+        assertNull("another length, another reading", LyricsTitle.pick("Ibara", "Ado", 200_000L, listOf(c("唱", "Ado", 189_000L))))
+        assertNull("a Latin hit is no help", LyricsTitle.pick("Ibara", "Ado", 200_000L, listOf(c("Ibara", "Ado", 200_000L))))
+    }
+
+    @Test fun geniusGivesTheTitleInBrackets() {
+        val hits = LyricsGenius.parseSearch(search(
+            hit(1, "Ado - イバラ (Ibara) (한국어 번역)", "Genius Korean Translations (한국어 번역)", "Genius-korean-ado-ibara"),
+            hit(2, "唱 (Show)", "Ado", "Ado-show-lyrics"),
+            hit(3, "イバラ (Ibara)", "Ado", "Ado-ibara-lyrics")))
+        assertEquals("イバラ", LyricsGenius.originalTitleIn("Ado", "Ibara", hits))
+        assertEquals("唱", LyricsGenius.originalTitleIn("Ado", "Show", hits))
+        assertNull(LyricsGenius.originalTitleIn("Someone", "Ibara", hits))
+    }
+
+    @Config(qualifiers = "ko")
+    @Test fun namuwikiIsAskedByTheJapaneseTitle() {
+        val dir = Files.createTempDirectory("titles").toFile()
+        LyricsTitle.dirForTest = dir
+        try {
+            only(Lyrics.SRC_NAMU)
+            val article = """<html><head><title>イバラ(Ado) - 나무위키</title></head><body>
+                <h1>イバラ(Ado)</h1><h2><a>1.</a> 개요</h2><div>Ado의 싱글. 작사 작곡 누군가. 발매 2026년.</div>
+                <h2><a>2.</a> <span id="가사">가사</span></h2>
+                <div><table><tbody><tr><td><div>
+                  棘の道を行く<br>이바라노 미치오 유쿠<br>가시밭길을 걸어가<br><br>
+                  声を枯らしても<br>코에오 카라시테모<br>목이 쉬어도<br><br>
+                  夜が明けるまで<br>요루가 아케루마데<br>밤이 밝을 때까지<br><br>
+                  歌い続ける<br>우타이츠즈케루<br>계속 노래해<br>
+                </div></td></tr></tbody></table></div></body></html>"""
+            serve("music.163.com/api/search/get/web" to
+                    """{"result":{"songs":[{"id":7,"name":"イバラ","duration":200000,"artists":[{"name":"Ado"}],"album":{"name":"x"}}]},"code":200}""",
+                "namu.wiki/w/" + Spotify.enc("イバラ(Ado)").replace("+", "%20") to article)
+            val t = track("ibara1", "Ibara", "Ado", 200_000L)
+            val r = fetch(t)
+            assertNotNull(r)
+            assertEquals("Namuwiki", r!!.source)
+            assertEquals("棘の道を行く", r.lines[0].text)
+            assertEquals("가시밭길을 걸어가", r.lines[0].trans)
+            assertEquals("イバラ", LyricsTitle.cached("ibara1"))
+            assertEquals("NetEase", LyricsTitle.cachedSource("ibara1"))
+            assertTrue(Lyrics.namuDiag("ibara1")!!, Lyrics.namuDiag("ibara1")!!.contains("title: Ibara → イバラ (NetEase)"))
+            assertTrue("the Latin title was tried first", asked.any { it.contains("namu.wiki/w/Ibara") })
+        } finally {
+            LyricsTitle.clear(null)
+            LyricsTitle.dirForTest = null
+            dir.deleteRecursively()
+        }
+    }
 }
