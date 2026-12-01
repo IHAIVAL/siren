@@ -1062,9 +1062,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 // (user 2026-12-01, "스플릿 전환 버벅임": a page that would load again (spinners, blank rows) is rebuilt
                 // under a still when the squeeze is over; one that redraws at once is rebuilt now so its tiles glide)
                 Page f = squeezeFront();
+                // (user 2026-12-01 "움직이는 애니메이션들 다 어디가고": every page is rebuilt at the start and moves with
+                // the panel; nothing waits for a still at the end)
                 if (!f.rebuildsForWidth() && tabletUi() == wasTabletUi) markOthersStale(f);
-                else if (f.rebuildsInstantly()) reflowPagesForInsets();
-                else squeezeReflowOwed = true;
+                else reflowPagesForInsets();
             }
             else if (underStill) reflowPagesForInsets();
             else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
@@ -1166,7 +1167,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     /** Split motion with a still of the pages (see {@link #squeezePlayer}); false: the tile glide of the demo. */
-    static final boolean STILL_SPLIT = true;
+    // (user 2026-12-01 "아니 움직이는 애니메이션들 다 어디가고 이런거만 남았니?": the moving split is back, the pages
+    // narrowing and widening along with the panel and their tiles gliding; the still-based handover is kept for reference)
+    static final boolean STILL_SPLIT = false;
     /** setPlayerInset is called with a still of the pages over them: they are rebuilt at once, under it. */
     private boolean underStill;
 
