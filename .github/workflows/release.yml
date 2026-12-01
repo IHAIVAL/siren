@@ -1,0 +1,108 @@
+name: release
+# Alpha channel for friends (2026-12-01). Push a tag like v0.1.0-alpha.1 to build a signed release APK and publish it
+# as a GitHub pre-release (tags without "-", like v0.1.0, become full releases). Signing needs two repository secrets:
+#   SIREN_KEYSTORE_B64       the release keystore (siren-release-2026-12-01.jks), base64 in one line
+#   SIREN_KEYSTORE_PASSWORD  its password (store and key password are the same; alias "siren")
+# A push to the release-setup branch only does a dry run: it signs with a throwaway key and publishes nothing.
+on:
+  push:
+    tags: ['v*']
+    branches: [claude/project-thread-3i0urn]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  # SHA-256 of the release certificate (public value): a tag build signed with anything else is not published
+  RELEASE_CERT_SHA256: 21ee1b8dc60d1f7763e16dca4a1cc0c8e6b62c9b0e2d9bc52d43129ea8eeb747
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-release-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - name: Version from the tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+            VER="${TAG#v}"
+            echo "$VER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' || { echo "::error::tag $TAG is not vX.Y.Z or vX.Y.Z-pre.N"; exit 1; }
+            echo "PUBLISH=1" >> "$GITHUB_ENV"
+          else
+            TAG="dry-run"; VER="0.1.0-alpha.0"
+            echo "PUBLISH=0" >> "$GITHUB_ENV"
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          # every run of this workflow has a higher number, so each published APK installs over the one before
+          echo "CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Signing key (never printed, removed after the build)
+        env:
+          KS_B64: ${{ secrets.SIREN_KEYSTORE_B64 }}
+          KS_PW: ${{ secrets.SIREN_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/siren-release.jks"
+          if [ -n "$KS_B64" ] && [ -n "$KS_PW" ]; then
+            printf '%s' "$KS_B64" | tr -d ' \r\n' | base64 -d > "$KS"
+            PW="$KS_PW"
+          elif [ "$PUBLISH" = 1 ]; then
+            echo "::error::SIREN_KEYSTORE_B64 / SIREN_KEYSTORE_PASSWORD secrets are missing: nothing is published unsigned"; exit 1
+          else
+            echo "dry run without the release secrets: throwaway key"
+            PW="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$PW" -keypass "$PW" -alias siren \
+              -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Siren dry run" > /dev/null 2>&1
+          fi
+          echo "::add-mask::$PW"
+          umask 077
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=siren\nkeyPassword=%s\n' "$KS" "$PW" "$PW" > keystore.properties
+      # dry run only: the update-channel tests (the full suite runs in debug-apk)
+      - if: env.PUBLISH == '0'
+        run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest --tests 'com.oneuibook.prism.UpdaterChannelTest'
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleRelease -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
+      - name: Check the APK (signature, certificate, version)
+        run: |
+          rm -f keystore.properties "$RUNNER_TEMP/siren-release.jks"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          APK=app/build/outputs/apk/release/app-release.apk
+          [ -f "$APK" ] || { echo "::error::no signed app-release.apk (unsigned build?)"; ls app/build/outputs/apk/release/; exit 1; }
+          "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/certs.txt
+          CERT=$(grep -m1 'certificate SHA-256 digest' /tmp/certs.txt | awk '{print $NF}')
+          "$BT/aapt2" dump badging "$APK" | head -1 | tee /tmp/badging.txt
+          grep -q "versionName='$VER'" /tmp/badging.txt || { echo "::error::APK versionName is not $VER"; exit 1; }
+          grep -q "name='io.github.ihaival.siren'" /tmp/badging.txt || { echo "::error::wrong package"; exit 1; }
+          if [ "$PUBLISH" = 1 ] && [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error::signed with $CERT, expected the release key $RELEASE_CERT_SHA256"; exit 1
+          fi
+          mkdir -p dist
+          cp "$APK" "dist/siren-$VER.apk"
+          (cd dist && sha256sum "siren-$VER.apk" > "siren-$VER.apk.sha256" && cat "siren-$VER.apk.sha256")
+          ls -l dist
+      - name: Publish the GitHub release
+        if: env.PUBLISH == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="docs/release-notes/$TAG.md"
+          { if [ -f "$NOTES" ]; then cat "$NOTES"; else echo "Siren $VER"; fi
+            echo
+            echo "---"
+            echo "APK SHA-256: \`$(cut -d' ' -f1 "dist/siren-$VER.apk.sha256")\`  "
+            echo "서명 인증서 SHA-256: \`$RELEASE_CERT_SHA256\`"
+          } > /tmp/notes.md
+          PRE=""; case "$VER" in *-*) PRE="--prerelease";; esac
+          gh release create "$TAG" "dist/siren-$VER.apk" "dist/siren-$VER.apk.sha256" \
+            --verify-tag $PRE --title "Siren $VER" --notes-file /tmp/notes.md
