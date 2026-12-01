@@ -41,7 +41,7 @@ final class Header extends View {
 
     final RectF pill = new RectF(), backRect = new RectF();
     private int pressed = -1; // index into icons, or 99 for back
-    private final Ui.Spring press = new Ui.Spring(700f, 0.9f, 0.002f);
+    private final Ui.Spring press = Ui.spring(Design.STD_SPATIAL, 0.002f);
 
     Header(Context c, Glass.Backdrop backdrop) {
         super(c);
@@ -63,8 +63,8 @@ final class Header extends View {
     // ---- morph between pages: pill reshapes (2 icons <-> 1 <-> none), back button pops in/out ----
     private int[] prevIcons = new int[0];
     private final RectF fromPill = new RectF(), drawn = new RectF();
-    private final Ui.Spring morph = new Ui.Spring(340f, 0.74f, 0.002f);
-    private final Ui.Spring backP = new Ui.Spring(420f, 0.72f, 0.002f);
+    private final Ui.Spring morph = Ui.spring(Design.SPATIAL, 0.002f);
+    private final Ui.Spring backP = Ui.spring(Design.SPATIAL, 0.002f);
     private boolean configured;
 
     void configure(String t, int[] ic, boolean b) {
