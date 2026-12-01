@@ -5156,7 +5156,9 @@ public class ScreenChangeTest {
                 assertEquals(n + ": that tap did not press play", 0, clicks[0]);
                 assertEquals(n + ": viewport back above the controls", vb0, lyricsViewportBottom(a), 1f);
                 long t1u = now();
+                long armBefore = (long) field(a.np, "chromeArmAt");
                 tap(a.np, bx, by);
+                long armAfter = (long) field(a.np, "chromeArmAt"), armWait = (long) field(a.np, "chromeArmWait");
                 assertEquals(n + ": with the controls shown a tap presses play", 1, clicks[0]);
                 // (where it went, if it went too soon: the first step the controls began to fade)
                 long fadeAt = -1;
@@ -5166,7 +5168,9 @@ public class ScreenChangeTest {
                 }
                 assertEquals(n + ": shown 4.4 s after the last tap (began to fade at " + fadeAt + " ms, wait "
                         + lyricsHideMs(-1) + " ms, hand scroll until " + (long) (Long) own(field(a.np, "lyrics"), "manualUntil")
-                        + " now " + now() + ")", 1f, chromeK(a), 0.001f);
+                        + " now " + now() + ", tap at " + t1u + ", armed before " + armBefore + ", after " + armAfter + " for " + armWait
+                        + ", last armed " + field(a.np, "chromeArmAt") + " for " + field(a.np, "chromeArmWait") + ", hid at " + field(a.np, "chromeHideAt")
+                        + ")", 1f, chromeK(a), 0.001f);
                 idleUntil(t1u + 5900);
                 assertEquals(n + ": and hidden again after 5 s", 0f, chromeK(a), 0.001f);
 

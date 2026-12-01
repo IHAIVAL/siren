@@ -4093,6 +4093,7 @@ final class NowPlaying extends FrameLayout {
         if (!chromeEligible()) return;
         // scrubbing, a menu from the controls, or the lyrics scrolled by hand a moment ago: not yet
         if (seek.scrubbing || menuOpen() || SystemClock.uptimeMillis() < lyrics.manualUntil) { armChrome(); return; }
+        chromeHideAt = SystemClock.uptimeMillis();
         animateChrome(0f);
     }
     /** Controls the lyrics page hid (INVISIBLE: no taps, TalkBack skips them); only these are shown again. */
@@ -4132,10 +4133,15 @@ final class NowPlaying extends FrameLayout {
     /** (Re)starts the wait before the lyrics page hides its controls; not while the lyrics were just scrolled by hand. */
     private void armChrome() {
         removeCallbacks(hideChrome);
+        chromeArmAt = SystemClock.uptimeMillis();
+        chromeArmWait = -1L;
         if (!chromeEligible()) return;
         long wait = Math.max(hideDelayMs(LYRICS_HIDE_MS), lyrics.manualUntil - SystemClock.uptimeMillis() + 1000L);
+        chromeArmWait = wait;
         postDelayed(hideChrome, wait);
     }
+    /** When the wait was last (re)started and how long it was (-1: not eligible); when the controls last began to hide. */
+    long chromeArmAt, chromeArmWait, chromeHideAt;
 
     private void animateChrome(float to) {
         if (chromeAnim != null) chromeAnim.cancel();
