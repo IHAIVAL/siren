@@ -7015,7 +7015,8 @@ final class NowPlaying extends FrameLayout {
             // its start to its end, or the next line's start; a long gap is not sung through: at most 0.45 s a letter)
             if (k < 0f && i >= 0) k = estimatedProgress(res, i, at);
             if (i == idx) {
-                if (Math.abs(k - sung) > 0.002f) { sung = k; if (isShown()) invalidate(); }
+                // (forward only, unless the song jumped back: see onDraw)
+                if (k > sung + 0.002f || sung - k > 0.15f) { sung = k; if (isShown()) invalidate(); }
                 return;
             }
             sung = k;
@@ -7169,7 +7170,24 @@ final class NowPlaying extends FrameLayout {
             return super.onTouchEvent(e);
         }
 
+        /** {@link #sung} for the line shown now at {@code rawPos} (-1: no fill), as {@link #setPosition} works it out. */
+        private float sungAt(long rawPos) {
+            if (res == null || !res.synced || idx < 0 || idx >= res.lines.size()) return -1f;
+            Player.Track t = Player.track;
+            long at = Math.max(0L, rawPos + (t == null ? 0L : Lyrics.syncOffsetMs(getContext(), t.id)));
+            float k = wordProgress(res.lines.get(idx), at);
+            return k < 0f ? estimatedProgress(res, idx, at) : k;
+        }
+
         @Override protected void onDraw(Canvas c) {
+            // L1 (user 2026-12-01, "단어단위 미리보기 조금 버벅임"): the 100 ms ticker moved the fill in steps; while a line is
+            // being sung it follows the clock every frame, as the lyrics page does. Small steps back (the position being
+            // corrected from the player) are not drawn, so the fill does not shiver
+            if (sung >= 0f && sung < 1f && text != null && Player.playing && isShown()) {
+                float k = sungAt(Player.position());
+                if (k >= 0f && (k > sung || sung - k > 0.15f)) sung = k;
+                if (sung < 1f) postInvalidateOnAnimation();
+            }
             float h = getHeight(), rise = Ui.dpf(8);
             // over the queue sheet: a dark pill behind the single compact line, centred in it (only an offset)
             float ck = fullBleed ? Ui.clamp(sheetK, 0f, 1f) : 0f;
