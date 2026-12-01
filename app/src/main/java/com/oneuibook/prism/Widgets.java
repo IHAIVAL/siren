@@ -442,15 +442,20 @@ final class Widgets {
             v.post(fit);
         });
         hs.setOnScrollChangeListener((v, x, y, ox, oy) -> dots.setPosition(hs.getWidth() > 0 ? x / (float) hs.getWidth() : 0f));
-        final float[] down = new float[2];
+        // (user 2026-12-01 "추천곡 2페이지 이상 안넘어가짐": a drag that starts on a song row gives ACTION_DOWN to that row,
+        // and the scroll view's listener first hears of it at the move it takes over, so the start is taken from the first
+        // event of each touch, whichever it is, not from ACTION_DOWN)
+        final float[] start = {0f};
+        final boolean[] touching = {false};
         hs.setOnTouchListener((v, e) -> {
             int a = e.getActionMasked();
-            if (a == android.view.MotionEvent.ACTION_DOWN) { down[0] = e.getX(); down[1] = hs.getScrollX(); }
-            else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+            if (!touching[0] || a == android.view.MotionEvent.ACTION_DOWN) { start[0] = hs.getScrollX(); touching[0] = true; }
+            if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                touching[0] = false;
                 float step = hs.getWidth();
                 if (step > 0) {
-                    float moved = hs.getScrollX() - down[1];
-                    int from = Math.round(down[1] / step);
+                    float moved = hs.getScrollX() - start[0];
+                    int from = Math.round(start[0] / step);
                     int pages = (row.getChildCount() + perPage[0] - 1) / perPage[0];
                     int to = Math.abs(moved) > step * 0.15f ? from + (moved > 0 ? 1 : -1) : from;
                     to = Math.max(0, Math.min(pages - 1, to));

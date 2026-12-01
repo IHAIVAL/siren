@@ -6049,7 +6049,8 @@ public class ScreenChangeTest {
             int W = a.root.getWidth();
             assertTrue("phone: no search circle (one pill)", !d.tablet && d.circle.isEmpty());
             assertTrue("phone: the music bar above the pill", d.mini.bottom <= d.pill.top);
-            assertEquals("phone: the pill as wide as before", Math.min(W - Ui.dpf(32), Ui.dpf(420)), d.pill.width(), 1f);
+            // (user 2026-12-01, "하단바 ... 가운데로 더 늘려줘": 10dp margins, up to 460dp; was 16dp, 420dp)
+            assertEquals("phone: the pill across the window", Math.min(W - Ui.dpf(Dock.PHONE_BAR_SIDE_DP * 2), Ui.dpf(Dock.PHONE_BAR_MAX_DP)), d.pill.width(), 1f);
         } finally {
             c.pause().stop().destroy();
         }
@@ -7420,6 +7421,47 @@ public class ScreenChangeTest {
             assertEquals("fold: settled", 1f, (float) field(a.np, "stageT"), 0.001f);
             assertSame("fold: the same cover bitmap", bmp, field(a.np, "artBmp"));
             assertSame("fold: the same song", t, Player.track);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * (user 2026-12-01 "추천곡 2페이지 이상 안넘어가짐") The made-for-you columns turn a page per swipe, page after page,
+     * when each swipe starts on a song row (the row takes the touch down, the rail only hears of it once it scrolls).
+     */
+    @Test public void madeForYouPagesTurnPastTheSecond() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        try {
+            MainActivity a = c.get();
+            android.widget.LinearLayout parent = new android.widget.LinearLayout(a);
+            parent.setOrientation(android.widget.LinearLayout.VERTICAL);
+            parent.setBackgroundColor(0xFF000000);
+            a.root.addView(parent, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            idle(100);
+            java.util.List<Widgets.Item> songs = new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++)
+                songs.add(Widgets.Item.of(new org.json.JSONObject().put("type", "track").put("id", "t" + i).put("name", "Song " + i)));
+            Widgets.trackColumns(parent, songs, i -> { });
+            idle(300);
+            android.widget.HorizontalScrollView hs = (android.widget.HorizontalScrollView) parent.getChildAt(0);
+            int step = hs.getWidth();
+            assertTrue(step > 0);
+            for (int page = 1; page <= 4; page++) {
+                int[] loc = new int[2];
+                hs.getLocationInWindow(loc);
+                float y = loc[1] + hs.getHeight() / 2f, x0 = loc[0] + step * 0.8f, x1 = loc[0] + step * 0.3f;
+                long t = android.os.SystemClock.uptimeMillis();
+                a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x0, y, 0));
+                for (int i = 1; i <= 10; i++) {
+                    a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + i * 16, android.view.MotionEvent.ACTION_MOVE, x0 + (x1 - x0) * i / 10f, y, 0));
+                    idle(16);
+                    hs.computeScroll();
+                }
+                a.root.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 200, android.view.MotionEvent.ACTION_UP, x1, y, 0));
+                for (int f = 0; f < 80; f++) { idle(16); hs.computeScroll(); }
+                assertEquals("after swipe " + page, page * step, hs.getScrollX());
+            }
         } finally {
             c.pause().stop().destroy();
         }

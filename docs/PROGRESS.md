@@ -284,7 +284,7 @@
 | `washMeetsTheGuttersWithoutASeam` | side1280 경우 삭제(그 화면에 거터가 더 이상 없음), w412dp는 유지 | 같음 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` | 사이드바 버튼 탭 → `openSidebar` (버튼 삭제된 기능) | 사용자 2026-12-01 스플릿뷰 전환 버튼 삭제 |
 | `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
-| `ScreenChangeTest` 탭 바 옆 여백 단언(6024) | 16dp → `Dock.PHONE_BAR_SIDE_DP`(10dp) | 사용자 2026-12-01 하단바 넓게 |
+| `tabletBottomRowHoldsTabsSearchAndMusicBar` 탭 바 여백·폭 단언 | 16dp·420dp → `Dock.PHONE_BAR_SIDE_DP`(10dp)·`PHONE_BAR_MAX_DP`(460dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |
 | `PrismUiTest` 긴 제목(99a) | ♡ 왼쪽 대신 오른쪽 여백·♡와 겹치지 않음 | 4.3 |
@@ -1919,3 +1919,10 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   카드를 수십 장 만듦. 수정: 최근 재생 앨범과 작은 곡 타일 레일도 `addCardsGradually`로, 처음 만드는 수는 화면 폭에 들어가는 만큼+1(최대 10).
   무거운 구간 없이 RenderThread(issue·GPU)만 늦은 프레임 432개는 어느 화면인지 알 수 없어, 기록기에 프레임마다 화면 표시
   (`@player`/`@side`/`@pages` + 앞 페이지 + 재생 여부)를 더함. 다음 기록으로 그 화면을 확인해 고침.
+
+## 홈·탐색·검색 피드백 (2026-12-01, CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- "추천곡 2페이지 이상 안넘어가짐": `Widgets.trackColumns`의 페이지 넘김이 시작 위치를 `ACTION_DOWN`에서만 읽었는데,
+  곡 줄 위에서 시작한 스와이프는 줄이 DOWN을 받아 스크롤 뷰의 리스너에 오지 않아 시작 위치가 늘 0이었습니다. 그래서 어디서
+  넘기든 2페이지로만 돌아갔습니다. 터치마다 리스너가 처음 받는 이벤트에서 시작 위치를 읽도록 고쳤습니다.
+  테스트 `ScreenChangeTest.madeForYouPagesTurnPastTheSecond`(곡 줄에서 시작하는 스와이프 4번 → 4페이지).
