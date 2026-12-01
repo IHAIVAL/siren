@@ -34,7 +34,22 @@ object SplitRatio {
     const val TABLET_PANEL = 0.7f
 
     @JvmStatic
-    fun tabletSplit(windowWdp: Float): Boolean = windowWdp >= ScreenClass.EXPANDED_MIN_W_DP
+    fun tabletSplit(windowWdp: Float): Boolean = windowWdp >= ScreenClass.EXPANDED_MIN_W_DP && !nearSquareScreen()
+
+    /**
+     * User 2026-12-01 ("폴더블 돌렸을때 5:5로"): a foldable's inner screen turned on its side can be as wide as a small
+     * tablet (with a smaller display size), but it is nearly square; it keeps the phone-sized 50 : 50 split instead of
+     * the tablet's pages 3 : player 7. Tablets are at least 16:10.
+     */
+    const val NEAR_SQUARE_MAX = 1.22f
+
+    @JvmStatic
+    fun nearSquareScreen(): Boolean {
+        val dm = app?.resources?.displayMetrics ?: return false
+        val lo = minOf(dm.widthPixels, dm.heightPixels)
+        if (lo <= 0) return false
+        return maxOf(dm.widthPixels, dm.heightPixels).toFloat() / lo < NEAR_SQUARE_MAX
+    }
 
     @JvmStatic
     fun panelStops(windowWdp: Float): FloatArray {

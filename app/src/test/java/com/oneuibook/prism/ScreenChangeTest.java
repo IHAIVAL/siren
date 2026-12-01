@@ -549,6 +549,24 @@ public class ScreenChangeTest {
      * the music bar opens the full window, with no "back to the split" and no full-screen button on the bar; a side panel
      * open on its side becomes the full window upright and the side panel again on its side.
      */
+    /**
+     * User 2026-12-01 ("폴더블 돌렸을때 5:5로"): the Fold6 inner screen on its side with a smaller display size is wider
+     * than 840dp but nearly square: the player panel takes half, not the tablet's 70%. A 16:10 tablet keeps 70%.
+     */
+    @Test public void nearlySquareFoldSplitsHalfAndHalf() throws Exception {
+        ActivityController<MainActivity> c = launch("w864dp-h742dp");
+        try {
+            assertTrue("nearly square", SplitRatio.nearSquareScreen());
+            assertTrue("not the tablet split", !SplitRatio.tabletSplit(864f));
+            assertEquals("half and half", 0.5f, SplitRatio.panelShare(Ui.dp(864)), 0.001f);
+        } finally { c.pause().stop().destroy(); }
+        ActivityController<MainActivity> t = launch("w1280dp-h800dp");
+        try {
+            assertTrue("tablet: not square", !SplitRatio.nearSquareScreen());
+            assertTrue("tablet split", SplitRatio.tabletSplit(1280f));
+        } finally { t.pause().stop().destroy(); }
+    }
+
     @Test public void tabletTwoColumnsOnItsSideAndNoSplitUpright() throws Exception {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();
@@ -849,11 +867,11 @@ public class ScreenChangeTest {
             assertTrue("song info up", a.np.wideInfoUp());
             View info = (View) field(a.np, "wideInfo");
             assertEquals("shown", View.VISIBLE, info.getVisibility());
-            assertEquals("at its place", 0f, info.getTranslationY(), 1f);
-            // (user 2026-12-01, "아직도 안 열린다": it was never laid out, 0 x 0 on the device)
-            assertTrue("laid out: " + info.getWidth() + "x" + info.getHeight(), info.getWidth() > W / 3 && info.getHeight() > H / 2);
-            assertEquals("down to the bottom edge", H, info.getBottom());
-            assertEquals("centred", W / 2f, (info.getLeft() + info.getRight()) / 2f, 2f);
+            // (user 2026-12-01, "곡 정보 펼쳐지는거 가사처럼 사이드로": the right pane beside the cover, as the lyrics)
+            assertEquals("the song info pane", 3, panel(a));
+            android.graphics.RectF ib = boxOf(info);
+            assertTrue("laid out: " + ib, ib.width() > W / 3f && ib.height() > H / 2f);
+            assertTrue("in the right half beside the cover: " + ib, ib.left >= W * 0.4f && ib.right <= W + 1);
             shot(a, "u1_two_col_song_info");
             a.onBackPressed(); idle(800);
             assertTrue("back lowers it", !a.np.wideInfoUp());
@@ -864,7 +882,10 @@ public class ScreenChangeTest {
             View tab = (View) field(a.np, "wideHandle");
             assertEquals("tab shown", View.VISIBLE, tab.getVisibility());
             assertTrue("tab laid out: " + tab.getWidth() + "x" + tab.getHeight(), tab.getWidth() > 0 && tab.getHeight() > 0);
-            assertTrue("tab at the bottom", tab.getBottom() <= H && tab.getTop() > H * 0.8f);
+            // (top right: at the bottom it sat on the output chip, user 2026-12-01 "이 기기랑 겹침")
+            assertTrue("tab at the top right", tab.getTop() < H * 0.15f && tab.getRight() > W * 0.8f);
+            View chip = (View) field(a.np, "chip");
+            assertTrue("tab clear of the output chip", !android.graphics.RectF.intersects(boxOf(tab), boxOf(chip)));
             tap(a.np, (tab.getLeft() + tab.getRight()) / 2f, (tab.getTop() + tab.getBottom()) / 2f);
             idle(800);
             assertTrue("a tap on the tab raises it", a.np.wideInfoUp());
