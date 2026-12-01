@@ -787,7 +787,10 @@ class LyricsL1Test {
         assertEquals("키미 토 보쿠", LyricsPron.romajiToHangul("kimi to boku"))
         assertEquals("신분", LyricsPron.romajiToHangul("shimbun"))
         assertEquals("콘야", LyricsPron.romajiToHangul("kon'ya"))
-        assertNull("an English word: no pronunciation for the line", LyricsPron.romajiToHangul("I love you"))
+        assertEquals("NetEase's syllable-split romaji is read together", "멘도우요리모", LyricsPron.romajiToHangul("me n do u yo ri mo"))
+        assertEquals("타베레나이유에니", LyricsPron.romajiToHangul("ta be re na i yu e ni"))
+        assertEquals("an English word stays as it is", "키미 love", LyricsPron.romajiToHangul("kimi love"))
+        assertNull("nothing readable", LyricsPron.romajiToHangul("..."))
     }
 
     @Test fun pronunciationLinesComeFromRomajiOrKanaOnly() {
