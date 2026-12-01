@@ -821,6 +821,9 @@ final class Pages {
         /** (the filled rows are redrawn at once from what was shown, so the squeeze can rebuild it at its start) */
         @Override boolean rebuildsInstantly() { return !shown.isEmpty() && shownSalt == seedSalt; }
 
+        /** (Spotify: rows of rails, which follow a new width by themselves; device music has a grid) */
+        @Override boolean rebuildsForWidth() { return main.isLocalSource(); }
+
         private void buildShelves() {
             MainActivity m = main;
             ++req;
@@ -989,12 +992,17 @@ final class Pages {
             renderLocalBody();
         }
 
+        private long localSeed;
+        private int localSeedSalt = -1;
+
         private void renderLocalBody() {
             MainActivity m = main;
             body.removeAllViews();
             List<Widgets.Item> l = new ArrayList<>(localGroups(true));
             if (l.isEmpty()) { body.addView(Widgets.caption(m, m.getString(R.string.empty))); return; }
-            java.util.Random rng = new java.util.Random(System.nanoTime() ^ ((long) (seedSalt + 1) * 0x9E3779B97F4A7C15L));
+            // (user 2026-12-01: a rebuild for a new width shows the same picks; only the refresh chip draws new ones)
+            if (localSeedSalt != seedSalt) { localSeedSalt = seedSalt; localSeed = System.nanoTime(); }
+            java.util.Random rng = new java.util.Random(localSeed ^ ((long) (seedSalt + 1) * 0x9E3779B97F4A7C15L));
             if (seedSalt > 0) java.util.Collections.shuffle(l, rng);
             body.addView(hero(l.get(0)));
             if (!LocalMusic.songs.isEmpty()) {
