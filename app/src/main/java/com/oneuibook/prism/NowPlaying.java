@@ -1676,7 +1676,8 @@ final class NowPlaying extends FrameLayout {
     /** Ends a running side panel ↔ whole window change at once (the window size changed under it). */
     private void finishStage() {
         if (stageAnim != null) stageAnim.cancel();
-        stageT = 1f;
+        // (a fold / unfold morph already on its way keeps going)
+        if (morphAnim == null || !morphAnim.isRunning()) stageT = 1f;
         fullK = side ? 0f : 1f;
     }
 
@@ -1931,8 +1932,10 @@ final class NowPlaying extends FrameLayout {
         float top = Ui.statusInset;
         boolean wasWide = wide;
         // (the side panel is narrower than the two-pane threshold anyway: it always gets the portrait phone layout)
-        wide = !side && ScreenClass.twoPanePlayer(W, H);
-        land = !wide && !side && ScreenClass.landscapePlayer(W, H);
+        // (foldable directive 2026-12-01: half opened, the fold splits the player: cover on one side, controls on the other)
+        posture = side ? Posture.FLAT : Posture.of(W, H, fillsDisplay());
+        wide = posture == Posture.FLAT && !side && ScreenClass.twoPanePlayer(W, H);
+        land = !wide && !side && (posture != Posture.FLAT || ScreenClass.landscapePlayer(W, H));
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
         fullBleed = !wide && !land;
@@ -1955,7 +1958,123 @@ final class NowPlaying extends FrameLayout {
             wideSlots(W, H, top);
             return;
         }
+        if (posture == Posture.BOOK) { bookSlots(W, H, top); return; }
+        if (posture == Posture.TABLETOP) { tabletopSlots(W, H, top); return; }
         landSlots(W, H, top);
+    }
+
+    /** {@link Posture}: FLAT, BOOK or TABLETOP, for the layout laid out last. */
+    int posture = Posture.FLAT;
+
+    /** The window is the whole display (not split screen, not a pop-up): only then does the fold run through its middle. */
+    private boolean fillsDisplay() {
+        try {
+            android.view.WindowManager wm = main.getWindowManager();
+            android.graphics.Rect cur = wm.getCurrentWindowMetrics().getBounds(), max = wm.getMaximumWindowMetrics().getBounds();
+            return cur.width() >= max.width() - 2 && cur.height() >= max.height() - 2;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Space kept clear either side of the fold (nothing is drawn across it). */
+    static final float HINGE_GAP_DP = 24f;
+
+    /**
+     * BOOK (foldable directive 11): the fold runs top to bottom through the middle. The cover, its reflection and the
+     * background fill the left half; title, progress, transport and the bottom row stack in a column in the right half.
+     */
+    private void bookSlots(int W, int H, float top) {
+        float bottom = H - Ui.navInset, hinge = W / 2f, gap = Ui.dpf(HINGE_GAP_DP);
+        float leftW = hinge - gap - Ui.dpf(24);
+        float size = Math.max(Ui.dpf(96), Math.min(leftW, bottom - top - Ui.dpf(80)));
+        float ax = Ui.dpf(24) + (leftW - size) / 2f, ay = top + (bottom - top - size) / 2f;
+        artBig.set(ax, ay, ax + size, ay + size);
+        colX = hinge + gap + Ui.dpf(8);
+        colW = W - Ui.dpf(28) - colX;
+        bottomY = bottom - Ui.dpf(28);
+        // (the column centred on the cover's height)
+        float colH = Ui.dpf(48 + 90 + 12 + 16 + 8 + 29);
+        titleBigY = Math.max(top + Ui.dpf(48), ay + (size - colH) / 2f);
+        seekY = titleBigY + Ui.dpf(90);
+        timesY = seekY + Ui.dpf(12);
+        ctrlY = timesY + Ui.dpf(16 + 8 + 29);
+        float sm = Ui.dpf(54);
+        artSmall.set(colX, titleBigY, colX + sm, titleBigY + sm);
+        titleSmallY = titleBigY;
+        panelRect.set(0, top + Ui.dpf(8), hinge - gap, bottom - Ui.dpf(8));
+    }
+
+    /**
+     * TABLETOP (foldable directive 12): the fold runs across the middle. The cover (with its background) sits above it,
+     * as large as the top half allows; title, progress, transport and the bottom row sit below it in a centred column.
+     */
+    private void tabletopSlots(int W, int H, float top) {
+        float bottom = H - Ui.navInset, hinge = H / 2f, gap = Ui.dpf(HINGE_GAP_DP);
+        float size = Math.max(Ui.dpf(96), Math.min(hinge - gap - top - Ui.dpf(16), W - Ui.dpf(48)));
+        float ax = (W - size) / 2f, ay = hinge - gap - size;
+        artBig.set(ax, ay, ax + size, ay + size);
+        colW = Math.min(W - Ui.dpf(56), Ui.dpf(560));
+        colX = (W - colW) / 2f;
+        titleBigY = hinge + gap + Ui.dpf(28);
+        seekY = titleBigY + Ui.dpf(90);
+        timesY = seekY + Ui.dpf(12);
+        ctrlY = timesY + Ui.dpf(16 + 8 + 29);
+        bottomY = Math.max(ctrlY + Ui.dpf(48), bottom - Ui.dpf(28));
+        float sm = Ui.dpf(54);
+        artSmall.set(colX, titleBigY, colX + sm, titleBigY + sm);
+        titleSmallY = titleBigY;
+        panelRect.set(Ui.dpf(12), top + Ui.dpf(8), W - Ui.dpf(12), hinge - gap);
+    }
+
+    // ---- foldable directive 2026-12-01 (7-10, 14): fold / unfold / posture changes morph rather than jump ----
+    static final long MORPH_MS = 400, MORPH_FADE_MS = 250;
+    /** The cover's last drawn place and the player's size then (the morph starts from there, scaled to the new size). */
+    private final RectF lastArt = new RectF();
+    private int lastW, lastH;
+    private ValueAnimator morphAnim;
+    /** Morphs started (tests). */
+    int morphs;
+
+    /**
+     * The layout changed under an open player (window size, posture): the cover glides from where it was (scaled into
+     * the new window) to its new place, with its reflection and background as they are drawn from it, and the controls
+     * fade and slide in at their new places. The same bitmap throughout: nothing is loaded or built again. A new change
+     * while one runs starts from where the cover is then; with animations off it is simply there.
+     */
+    private void morphLayout(RectF from) {
+        if (getVisibility() != VISIBLE || from.width() <= 1f || openP < 0.999f || !ValueAnimator.areAnimatorsEnabled()) return;
+        stageFromArt.set(from);
+        if (morphAnim != null) morphAnim.cancel();
+        if (stageAnim != null) stageAnim.cancel();
+        morphs++;
+        stageT = 0f;
+        morphAnim = Ui.animate(0f, 1f, MORPH_MS, new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f), a -> {
+            stageT = (float) a.getAnimatedValue();
+            invalidate();
+            content.invalidate();
+        });
+        content.animate().cancel();
+        content.setAlpha(0f);
+        content.setTranslationY(Ui.dpf(12));
+        content.animate().alpha(1f).translationY(0f).setStartDelay(MORPH_MS - MORPH_FADE_MS).setDuration(MORPH_FADE_MS).start();
+    }
+
+    /** A posture change waits for its first frame in the new layout; the cover then morphs from {@link #morphFrom}. */
+    private boolean morphPending;
+    private final RectF morphFrom = new RectF();
+
+    /** The hinge crossed into or out of half opened: lay out for the new posture and morph to it. */
+    void postureChanged() {
+        if (getVisibility() != VISIBLE) { requestLayout(); content.requestLayout(); return; }
+        int was = posture;
+        int W = getWidth(), H = getHeight();
+        int now = side || W <= 0 ? Posture.FLAT : Posture.of(W, H, fillsDisplay());
+        if (now == was) return;
+        morphFrom.set(lastArt);
+        morphPending = true;
+        requestLayout();
+        content.requestLayout();
     }
 
     /**
@@ -3364,6 +3483,21 @@ final class NowPlaying extends FrameLayout {
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
+        // (foldable directive: the window's size or the posture changed since the last frame: glide from there)
+        if (lastW > 0 && (W != lastW || H != lastH) && lastArt.width() > 1f) {
+            float sx = (float) W / lastW, sy = (float) H / lastH;
+            morphFrom.set(lastArt.left * sx, lastArt.top * sy, lastArt.right * sx, lastArt.bottom * sy);
+            morphPending = true;
+        }
+        if (morphPending) {
+            morphPending = false;
+            morphLayout(morphFrom);
+            if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
+                    Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
+        }
+        lastArt.set(art);
+        lastW = W;
+        lastH = H;
         float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
         if (wide) artRadius *= 1f - sideK;
         // full-bleed phone cover: square corners at the edges (also when paused); rounded only as the panel thumbnail

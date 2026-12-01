@@ -178,6 +178,14 @@
 - 태블릿 3단계(펼친 전체 창) 미러는 아직 예전 방식입니다.
 - 테스트: `immersiveCoverMirrorAndBackgroundChangeTogether`(최초 재생, 다음·이전, 빠른 연속 변경, 표지 지연, 앨범아트 없음, seek), `immersiveSettingsRows`. 실기기 항목(화면 회전, 저사양 프레임)은 체크리스트로 요청합니다.
 
+### 폴더블 지시서 (2026-12-01, "Compose 말고 지금 있는 것에 적용")
+
+- Compose 데모는 별도 스레드에서 따로 진행 중이고, 여기서는 Siren의 View 플레이어에만 적용했습니다. 라이브러리는 추가하지 않았습니다. Spotify APK는 규칙대로 분석하지 않았습니다.
+- 자세 감지(`Posture.kt`): 플랫폼 힌지 각도 센서(`Sensor.TYPE_HINGE_ANGLE`)로 반쯤 접힘(30~150°)을 읽고, 창이 화면 전체를 채우는 안쪽 화면(짧은 변 600dp 이상)에서만 접는 선을 화면 가운데로 봅니다. 세로로 세운 안쪽 화면이면 BOOK, 눕히면 TABLETOP입니다. AndroidX WindowManager가 주는 정확한 힌지 좌표는 쓰지 않으므로, 접는 선이 가운데가 아닌 기기는 평평한 것으로 처리됩니다.
+- BOOK: 표지·반사·배경이 왼쪽 반, 제목·진행바·조작부가 오른쪽 반. TABLETOP: 표지가 접는 선 위, 제목·조작부가 아래. 접는 선 양쪽 24dp에는 아무것도 두지 않습니다(`NowPlaying.bookSlots`, `tabletopSlots`).
+- 모핑(`NowPlaying.morphLayout`): 창 크기(접기·펼치기)나 자세가 바뀌면, 표지가 이전 자리(새 창 비율로 환산)에서 새 자리로 400ms 동안 움직이고, 조작부는 마지막 250ms에 페이드·슬라이드로 들어옵니다. 같은 비트맵을 계속 쓰고, 연속 변경은 그 순간 표지 위치에서 다시 시작합니다. 시스템 애니메이션이 꺼져 있으면 바로 바뀝니다. 탭 바·헤더는 기존 `morphFrom`을 그대로 씁니다.
+- 테스트: `bookAndTabletopSplitThePlayerAtTheFold`, `foldAndUnfoldMorphThePlayer`. 실기기 항목(실제 힌지 각도, 프레임)은 체크리스트로 요청합니다.
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
