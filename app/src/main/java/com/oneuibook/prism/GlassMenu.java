@@ -123,8 +123,9 @@ final class GlassMenu extends FrameLayout {
         }
         list.setAlpha(0f);
         addView(list, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        p.stiffness = 320f;
-        p.damping = 0.78f;
+        // (critically damped: it comes to rest once, with no overshoot that reads as a tremble; user 2026-12-01)
+        p.stiffness = 520f;
+        p.damping = 1f;
         p.onUpdate = this::onProgress;
         p.onEnd = () -> {
             if (closing) {
@@ -176,7 +177,7 @@ final class GlassMenu extends FrameLayout {
         float v = p.value;
         if (closing) { onClosing(Ui.clamp(v, 0f, 1f)); return; }
         // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
-        float sc = Ui.lerp(0.78f, 1f, Ui.clamp(v, 0f, 1.08f));
+        float sc = Ui.lerp(0.9f, 1f, Ui.clamp(v, 0f, 1f));
         float px = anchor.centerX() > getWidth() / 2f ? target.right : target.left;
         float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
         float w = target.width() * sc, h = target.height() * sc;

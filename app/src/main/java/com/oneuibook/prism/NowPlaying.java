@@ -273,9 +273,9 @@ final class NowPlaying extends FrameLayout {
         audioBadge.setVisibility(GONE);
         content.addView(audioBadge);
 
-        prev = icon(Icons.PREV, 40, 0xFFFFFFFF, v -> Player.prev());
+        prev = icon(Icons.PREV, 40, 0xFFFFFFFF, v -> skipByButton(-1));
         play = icon(Icons.PAUSE, 46, 0xFFFFFFFF, v -> Player.toggle());
-        next = icon(Icons.NEXT, 40, 0xFFFFFFFF, v -> Player.next());
+        next = icon(Icons.NEXT, 40, 0xFFFFFFFF, v -> skipByButton(1));
         actionPill = new GlassChip(m);
         actionPill.isActionPill = true;
         actionPill.setClickable(false);
@@ -1345,7 +1345,6 @@ final class NowPlaying extends FrameLayout {
         readPowerSave();
         if (getVisibility() != VISIBLE) {
             side = asSide && tabletWindow();
-            slideSide = side;
             sideOnWide = false;
             if (stageAnim != null) stageAnim.cancel();
             stageT = 1f;
@@ -1357,15 +1356,12 @@ final class NowPlaying extends FrameLayout {
             dragY = 0;
             onTrack();
             onPlayer();
-            if (side) main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
+            if (side) { main.holdReflow(620); main.setPlayerInset(sideInset(((View) getParent()).getWidth())); }
             requestLayout();
         }
         dock.setMiniHidden(true);
         Player.setFast(true);
-        if (sideClosing) { sideClosing = false; setAlpha(1f); }
-        // (the side panel: an empty card grows up from the music bar's corner, then what is on it fades in; see slideSide)
-        if (slideSide) animateOpen(1f, 400, new android.view.animation.LinearInterpolator());
-        else animateOpen(1f, 560, Ui.DECEL);
+        animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
         post(ticker);
@@ -1379,7 +1375,7 @@ final class NowPlaying extends FrameLayout {
         if (Player.track == null) { Player.toast(R.string.nothing_playing); return; }
         if (getVisibility() == VISIBLE || !tabletWindow()) { open(); return; }
         openSide();
-        postDelayed(() -> { if (isOpen() && side) expand(); }, 450);
+        postDelayed(() -> { if (isOpen() && side) expand(); }, 600);
     }
 
     /** Tablet bar's lyrics / queue buttons: open the player straight onto that pane (1 = lyrics, 2 = queue). */
@@ -1399,20 +1395,6 @@ final class NowPlaying extends FrameLayout {
     private boolean sideOnWide;
     /** Where the open player sits: 0 = the side panel's place, 1 = the whole window. */
     private float fullK = 1f;
-    /**
-     * The side panel's own open / close (user 2026-12-01, round 2, from a Spotify recording): opening, the pages take their
-     * narrower width at once, an empty card grows up from the bottom right (where the music bar was) to the whole panel in
-     * ~270ms (decelerating), then the cover, song and controls fade in over ~130ms ({@link #openP} runs linearly over
-     * 400ms). Closing ({@link #sideClosing}), the whole panel shrinks toward the bottom right corner and fades out, then the
-     * pages take the width back and the music bar returns.
-     */
-    private boolean slideSide;
-    private boolean sideClosing;
-    /** Opening share of {@link #slideSide}'s time that the card's growth takes; the rest is the fade-in. */
-    private static final float SIDE_GROW = 0.675f;
-    /** What is on the side panel, faded in after the card has grown (1 otherwise). */
-    private float sideContentA = 1f;
-    private final Paint sideCardPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Side panel ↔ whole window change in progress (1 = none): the card morphs, the controls fade in at their new place. */
     private float stageT = 1f;
     private ValueAnimator stageAnim;
@@ -1440,7 +1422,7 @@ final class NowPlaying extends FrameLayout {
 
     /** U1 6.3: the band was dragged to another place: the panel and the pages beside it are laid out once, again. */
     void sideRatioChanged() {
-        if (!side || sideClosing || getVisibility() != VISIBLE) return;
+        if (!side || getVisibility() != VISIBLE) return;
         main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
         requestLayout();
         content.requestLayout();
@@ -1452,6 +1434,7 @@ final class NowPlaying extends FrameLayout {
         if (!side || getVisibility() != VISIBLE) return;
         side = false;
         sideOnWide = false;
+        main.holdReflow(640);
         main.setPlayerInset(0);
         if (sideAnim != null) sideAnim.cancel();
         sideK = panel == 0 ? 0f : 1f;
@@ -1463,6 +1446,7 @@ final class NowPlaying extends FrameLayout {
     void collapse() {
         if (side || !isOpen() || !tabletWindow()) return;
         side = true;
+        main.holdReflow(640);
         main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
         animateStage(0f);
         requestLayout();
@@ -1540,14 +1524,12 @@ final class NowPlaying extends FrameLayout {
         resetChrome();
         flipBack(false);
         resetSwipe();
-        // (the side panel keeps its place while it shrinks away; the pages take the width back once it is gone)
+        // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
+        if (side) { main.holdReflow(540); main.setPlayerInset(0); }
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
-        slideSide = side;
-        sideClosing = side;
-        if (side) animateOpen(0f, 600, new PathInterpolator(0.4f, 0f, 0.2f, 1f));
-        else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
     }
 
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
@@ -1561,8 +1543,6 @@ final class NowPlaying extends FrameLayout {
                 if (canceled) return;
                 if (to == 0f) {
                     setVisibility(GONE);
-                    if (sideClosing) { sideClosing = false; setAlpha(1f); }
-                    if (side) main.setPlayerInset(0);
                     dock.setMiniHidden(false);
                     dragY = 0;
                     holdSheet(0f);
@@ -1570,7 +1550,6 @@ final class NowPlaying extends FrameLayout {
                     if (panel != 0) { panel = 0; mode = 0; updatePanelVisibility(); }
                     applyMode();
                     side = false;
-                    slideSide = false;
                     sideOnWide = false;
                     finishStage();
                 }
@@ -1580,7 +1559,6 @@ final class NowPlaying extends FrameLayout {
 
     private void setOpenP(float v) {
         openP = v;
-        if (sideClosing) setAlpha(Ui.clamp(v / 0.5f, 0f, 1f));
         // the side panel leaves the header and tabs on screen beside it
         main.onPlayerProgress(v * fullK);
         invalidate();
@@ -2123,7 +2101,8 @@ final class NowPlaying extends FrameLayout {
             // tablet UI: "expand" at the top right of the side panel, "back to the split" in the same corner of the full
             // player (U1 6.4)
             expandBtn.setVisibility(side ? VISIBLE : GONE);
-            place(expandBtn, W - Ui.dp(12) - expandBtn.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
+            // (top left, where full screen's "back to the split" is: user 2026-12-01)
+            place(expandBtn, Ui.dp(12), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             // (U1 7.2: no "back to the split" where there is no split)
             modeSide.setVisibility(wide && tabletWindow() ? VISIBLE : GONE);
@@ -2343,7 +2322,7 @@ final class NowPlaying extends FrameLayout {
             // place the player is heading to (side panel or whole window)
             float s = base.width() > 0 ? rect.width() / base.width() : 1f;
             float offX = base.centerX() - getWidth() / 2f - base.left;
-            float a = (slideSide ? sideContentA : Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f)) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
+            float a = Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             if (a <= 0.01f) return;
             View np = NowPlaying.this;
             int sc = c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
@@ -3098,22 +3077,6 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
-        sideContentA = 1f;
-        if (slideSide) {
-            float corner = Ui.dpf(20);
-            if (sideClosing) {
-                // the whole panel shrinks toward its bottom right corner (and fades: see setOpenP)
-                float k = Ui.lerp(0.4f, 1f, p);
-                rect.set(full.right - full.width() * k, full.bottom - full.height() * k, full.right, full.bottom);
-                radius = Ui.lerp(corner, endRadius, p);
-            } else {
-                float g = Ui.DECEL.getInterpolation(Ui.clamp(p / SIDE_GROW, 0f, 1f));
-                float h0 = Math.min(full.height(), Math.max(Ui.dpf(56), miniR.height()));
-                rect.set(full.left, Ui.lerp(full.bottom - h0, full.top, g), full.right, full.bottom);
-                sideContentA = Ui.clamp((p - SIDE_GROW) / (1f - SIDE_GROW), 0f, 1f);
-                radius = p >= 0.999f ? endRadius : Ui.lerp(corner, endRadius, sideContentA);
-            }
-        }
 
         // artwork target in full-screen coordinates, then mapped into the (possibly dragged) container
         float sc = base.width() > 0 ? rect.width() / base.width() : 1f;
@@ -3129,7 +3092,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) flipRoot.set(rect.left + (flipRect.left + offX) * sc, rect.top + flipRect.top * sc, rect.left + (flipRect.right + offX) * sc, rect.top + flipRect.bottom * sc);
         // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
         if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
-        float ap = slideSide ? 1f : Ui.clamp(p * 1.08f, 0f, 1f);
+        float ap = Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
@@ -3145,13 +3108,7 @@ final class NowPlaying extends FrameLayout {
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
         int save = c.save();
         c.clipPath(clip);
-        if (slideSide && sideContentA < 1f) {
-            // the empty card that grows first
-            sideCardPaint.setColor(Ui.dark ? 0xFF1F1F21 : 0xFFE9E9EC);
-            c.drawRect(rect, sideCardPaint);
-            c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, Math.round(255 * sideContentA));
-        }
-        float bgMix = slideSide ? 1f : Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
         if (bgMix < 1f) {
             glass.shapes(rect, radius, null, 0, null, 0);
             // starts as exactly the music bar's glass and thickens as it grows, instead of switching material
@@ -3441,7 +3398,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
-        float bgMix = slideSide ? 1f : Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
         // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
         float bleed = wide ? Ui.clamp(sideK, 0f, 1f) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
@@ -3486,7 +3443,7 @@ final class NowPlaying extends FrameLayout {
             c.translate(swipeX, 0f);
             drawFront(c, radius, bgMix);
             c.restoreToCount(s1);
-            drawSwipeIn(c, radius);
+            drawSwipeIn(c, radius, bgMix);
         } else {
             drawFront(c, radius, bgMix);
         }
@@ -3661,8 +3618,14 @@ final class NowPlaying extends FrameLayout {
     private void drawCoverImage(Canvas c, float radius) {
         if (artBmp != null) {
             if (swap < 1f && prevBmp != null && prevPaint.getShader() != null) {
-                drawCover(c, prevBmp, prevPaint, Ui.lerp(1f, 0.88f, swap), 1f - swap, radius);
-                drawCover(c, artBmp, artPaint, Ui.lerp(1.08f, 1f, swap), swap, radius);
+                // (edge to edge there is no card to sink back or settle in: the old cover stays put under the new one)
+                if (fullBleed && mode < 0.5f) {
+                    drawCover(c, prevBmp, prevPaint, 1f, 1f, radius);
+                    drawCover(c, artBmp, artPaint, 1f, swap, radius);
+                } else {
+                    drawCover(c, prevBmp, prevPaint, Ui.lerp(1f, 0.88f, swap), 1f - swap, radius);
+                    drawCover(c, artBmp, artPaint, Ui.lerp(1.08f, 1f, swap), swap, radius);
+                }
             } else {
                 drawCover(c, artBmp, artPaint, 1f, 1f, radius);
             }
@@ -3849,9 +3812,20 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- state
+    /**
+     * The next song is asked for once per song while the player is shown (Spotify's queue; Player.queue keeps the answer
+     * for the song), so a swipe or ⏭ knows which cover comes in instead of showing a placeholder.
+     */
+    private void knowNextSong() {
+        if (getVisibility() != VISIBLE || Player.track == null || Player.local() || UnifiedPlaylist.isActive() || !Spotify.loggedIn()) return;
+        if (Player.neighbor(1) != null) return;
+        Player.queue(null);
+    }
+
     private void onTrack() {
         Player.Track t = Player.track;
         if (t == null) return;
+        knowNextSong();
         // another song: the cover (of the new song) is shown again at once
         if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
@@ -5036,7 +5010,6 @@ final class NowPlaying extends FrameLayout {
     private String swipeOutId;
     private ValueAnimator swipeAnim;
     private final Runnable swipeHoldTimeout = this::endSwipeHold;
-    private Bitmap swipeDimFor, swipeDim;
     private final Paint swipePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final android.graphics.Rect swipeSrc = new android.graphics.Rect();
     private final RectF swipeDst = new RectF();
@@ -5045,18 +5018,46 @@ final class NowPlaying extends FrameLayout {
     private void dragSwipe(MotionEvent e) {
         float raw = pageFrom + (e.getX() - downX);
         int dir = raw < 0 ? 1 : -1;
-        if (dir != swipeDir) {
-            swipeDir = dir;
-            swipeIn = Player.neighbor(dir);
-            swipeInBmp = swipeIn == null ? null : Img.cached(swipeIn.art);
-            if (swipeInBmp == null && swipeIn != null) swipeInBmp = Img.cached(swipeIn.artSmall);
-            final Player.Track want = swipeIn;
-            if (want != null && want.art != null && (swipeInBmp == null || !java.util.Objects.equals(want.art, want.artSmall))) {
-                Img.load(want.art, b -> { if (b != null && swipeIn == want) { swipeInBmp = b; invalidate(); } });
-            }
-        }
+        if (dir != swipeDir) incoming(dir);
         swipeX = Player.noNeighbor(dir) ? rubber(raw) : raw;
         invalidate();
+    }
+
+    /** The song that comes in from {@code dir} and its cover (asked for when it is not in memory). */
+    private void incoming(int dir) {
+        swipeDir = dir;
+        swipeIn = Player.neighbor(dir);
+        swipeInBmp = swipeIn == null ? null : Img.cached(swipeIn.art);
+        if (swipeInBmp == null && swipeIn != null) swipeInBmp = Img.cached(swipeIn.artSmall);
+        final Player.Track want = swipeIn;
+        if (want != null && want.art != null && (swipeInBmp == null || !java.util.Objects.equals(want.art, want.artSmall))) {
+            Img.load(want.art, b -> { if (b != null && swipeIn == want) { swipeInBmp = b; invalidate(); } });
+        }
+    }
+
+    /**
+     * ⏮ / ⏭ (user 2026-12-01): on the full-bleed cover page the song changes the way a swipe changes it, the cover
+     * sliding out and the next one in (before: the old cover shrank and faded under the new one, which showed its edges
+     * on an edge-to-edge cover). Elsewhere, and where ⏮ only starts the song again, the buttons act at once as before.
+     */
+    private void skipByButton(int dir) {
+        boolean restarts = dir < 0 && (UnifiedPlaylist.isActive() || Player.local() || Player.position() > 3000);
+        boolean slide = !restarts && fullBleed && panel == 0 && mode < 0.01f && openP >= 0.95f && getVisibility() == VISIBLE
+                && sheetK <= 0.001f && flipK <= 0.001f && flipTo <= 0f && !swipeHold && !paging && !dragging && swipeX == 0f
+                && !Player.noNeighbor(dir) && content.getWidth() > 0;
+        if (!slide) {
+            if (dir > 0) Player.next(); else Player.prev();
+            return;
+        }
+        if (swipeAnim != null) swipeAnim.cancel();
+        incoming(dir);
+        float to = dir > 0 ? -content.getWidth() : content.getWidth();
+        swipeAnim = Ui.animate(0f, to, 320, Ui.EMPHASIZED, a -> { swipeX = (float) a.getAnimatedValue(); invalidate(); });
+        swipeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator a) { if (!cancelled) changeSong(dir); }
+        });
     }
 
     /** A pull toward nothing: it gives at most an eighth of the width, less and less the further the finger goes. */
@@ -5106,6 +5107,9 @@ final class NowPlaying extends FrameLayout {
         swipeDir = 0;
         swipeIn = null;
         swipeInBmp = null;
+        inFor = inPendingFor = null;
+        inMir = null;
+        inWash = null;
         invalidate();
     }
 
@@ -5116,38 +5120,130 @@ final class NowPlaying extends FrameLayout {
         if (swipeX != 0f || swipeHold) endSwipeHold();
     }
 
+    // ---- the song coming in: its own wash and mirrors, built once when its cover is known ----
+    private Bitmap inFor, inPendingFor;
+    private int inKey, inPendingKey;
+    private Mirror inMir;
+    private Bitmap[] inWash;
+
     /**
-     * The song coming in, beside the pulled cover: its cover, or (not known, or not loaded yet) the cover now, blurred and
-     * dimmed. Its reflection comes once the song has changed, as with any new song.
+     * The wash and mirrors of the song a swipe brings in ({@code src}: its cover), for the slots on screen: built off the
+     * UI thread the same way as the playing song's ({@link #reflect}, {@link #washes}), so the page coming in looks as it
+     * will once it is the playing song (user 2026-12-01: the incoming cover had no mirror).
      */
-    private void drawSwipeIn(Canvas c, float radius) {
+    private void incomingMirrors(Bitmap src) {
+        if (src == null || src.isRecycled() || artBig.width() <= 0 || artBig.height() <= 0) return;
+        float hold = mirrorHold(), mh = mirrorSlotH(), mh2 = Math.max(2f, mh);
+        float aw = artBig.width(), ah = artBig.height(), wH = washH, bH = topBandH, regionW = content.getWidth(), topH = washH + topBandH;
+        boolean g = gutters, refl = reflTarget > 0.5f;
+        float speed = side ? SIDE_BLUR_SPEED : 1f;
+        int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(hold * 50f), Math.round(mh),
+                Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
+                Math.round(wH), Math.round(bH), g ? 1 : 0, refl ? 1 : 0, Math.round(regionW), side ? 1 : 0});
+        if ((inFor == src && inKey == key) || (inPendingFor == src && inPendingKey == key)) return;
+        inPendingFor = src;
+        inPendingKey = key;
+        Runnable job = () -> {
+            Mirror m = null;
+            Bitmap[] w = null;
+            try {
+                if (refl) m = timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0, speed);
+                w = buildWashes(src, aw, ah, g, regionW, mh, hold, topH);
+            } catch (Throwable ignored) { }
+            final Mirror fm = m;
+            final Bitmap[] fw = w;
+            Runnable apply = () -> {
+                if (inPendingFor != src || inPendingKey != key) return;
+                inPendingFor = null;
+                inMir = fm;
+                inWash = fw;
+                inFor = src;
+                inKey = key;
+                invalidate();
+            };
+            if (inlineBuilds) apply.run(); else post(apply);
+        };
+        if (inlineBuilds) job.run(); else BLUR.execute(job);
+    }
+
+    /**
+     * The song coming in, beside the pulled cover, as a whole page like the one leaving: its wash and upward band, its
+     * cover, its mirror and the scrim over it ({@link #incomingMirrors}; until they are built, the cover alone). A song
+     * that is not known (or whose cover is not loaded yet) is a plain placeholder: the note on a dim tile.
+     */
+    private void drawSwipeIn(Canvas c, float radius, float bgMix) {
         float W = rect.width();
         float off = swipeX + (swipeX < 0 ? W : -W);
-        swipeDst.set(art.left + off, art.top, art.right + off, art.bottom);
         Bitmap b = swipeInBmp;
-        boolean dim = b == null || b.isRecycled();
-        if (dim) {
-            Bitmap a = artBmp;
-            if (a == null || a.isRecycled()) return;
-            if (swipeDimFor != a || swipeDim == null) {
-                // (a tiny copy drawn large is the blur; made once per cover, not per frame)
-                swipeDim = Bitmap.createScaledBitmap(a, 12, Math.max(1, Math.round(12f * a.getHeight() / Math.max(1, a.getWidth()))), true);
-                swipeDimFor = a;
-            }
-            b = swipeDim;
-            swipePaint.setColorFilter(new android.graphics.LightingColorFilter(0xFF6E6E6E, 0));
-        } else {
-            swipePaint.setColorFilter(null);
-        }
-        // centre-crop, as the cover itself
-        float s = Math.max(swipeDst.width() / b.getWidth(), swipeDst.height() / b.getHeight());
-        float sw = swipeDst.width() / s, sh = swipeDst.height() / s;
-        int sx = Math.round((b.getWidth() - sw) / 2f), sy = Math.round((b.getHeight() - sh) / 2f);
-        swipeSrc.set(Math.max(0, sx), Math.max(0, sy), Math.min(b.getWidth(), sx + Math.round(sw)), Math.min(b.getHeight(), sy + Math.round(sh)));
+        boolean known = b != null && !b.isRecycled();
+        float k = (1f - mode) * bgMix;
         int save = c.save();
-        if (radius > 0.5f) { clip2.reset(); clip2.addRoundRect(swipeDst, radius, radius, Path.Direction.CW); c.clipPath(clip2); }
-        c.drawBitmap(b, swipeSrc, swipeDst, swipePaint);
-        c.restoreToCount(save);
+        c.clipRect(rect);
+        art.offset(off, 0f);
+        rect.offset(off, 0f);
+        try {
+            if (!known) {
+                bgPaint.setShader(null);
+                bgPaint.setColor(0x24000000);
+                c.drawRect(rect, bgPaint);
+                bgPaint.setColor(0x33FFFFFF);
+                c.drawRoundRect(art, radius, radius, bgPaint);
+                Icons.draw(c, Icons.NOTE, art.centerX(), art.centerY(), Math.min(art.width(), art.height()) * 0.4f, 0x99FFFFFF);
+                return;
+            }
+            incomingMirrors(b);
+            boolean ready = inFor == b;
+            float slotK = artBig.height() > 0 ? art.height() / artBig.height() : 1f;
+            float topH = (washH + topBandH) * slotK;
+            Bitmap wash = ready && inWash != null ? inWash[0] : null, gutter = ready && inWash != null ? inWash[1] : null;
+            if (k > 0.01f) {
+                if (gutters && gutter != null) {
+                    float gh = (washH + topBandH + artBig.height() + mirrorSlotH()) * slotK;
+                    drawStretched(c, gutter, rect.left, art.top - topH, rect.right, Math.min(getHeight(), art.top - topH + gh), k);
+                } else if (topH > 0.5f && wash != null) {
+                    drawStretched(c, wash, gutters ? rect.left : art.left, art.top - topH, gutters ? rect.right : art.right, art.top, k);
+                }
+                if (ready && inMir != null && topH > 0.5f && reflA > 0.01f && topBandH >= 1f && inMir.top != null) {
+                    drawStretched(c, inMir.top, art.left, art.top - topH, art.right, art.top, reflA * k);
+                    if (inMir.topSeam != null) {
+                        float sh = Math.min(topBandH * slotK, inMir.topSeamShare * art.height());
+                        drawStretched(c, inMir.topSeam, art.left, art.top - sh, art.right, art.top, reflA * k);
+                    }
+                }
+            }
+            // the cover, centre-cropped as the playing one
+            swipeDst.set(art);
+            swipePaint.setColorFilter(null);
+            float s = Math.max(swipeDst.width() / b.getWidth(), swipeDst.height() / b.getHeight());
+            float sw = swipeDst.width() / s, sh = swipeDst.height() / s;
+            int sx = Math.round((b.getWidth() - sw) / 2f), sy = Math.round((b.getHeight() - sh) / 2f);
+            swipeSrc.set(Math.max(0, sx), Math.max(0, sy), Math.min(b.getWidth(), sx + Math.round(sw)), Math.min(b.getHeight(), sy + Math.round(sh)));
+            int cs = c.save();
+            if (radius > 0.5f) { clip2.reset(); clip2.addRoundRect(swipeDst, radius, radius, Path.Direction.CW); c.clipPath(clip2); }
+            c.drawBitmap(b, swipeSrc, swipeDst, swipePaint);
+            c.restoreToCount(cs);
+            if (k > 0.01f) {
+                int H = getHeight();
+                if (ready && inMir != null && inMir.refl != null && reflA > 0.01f) {
+                    float mirrorH = Math.min(H - art.bottom, mirrorSlotH() * slotK);
+                    if (mirrorH > 1f) drawReflBitmap(c, inMir.refl, inMir.seam, inMir.seamShare, mirrorH, reflA * k);
+                }
+                // the same scrim as over the playing song's mirror (drawReflection)
+                float bTop = art.bottom - art.height() * 0.2f;
+                if (bottomScrim == null || bottomScrimKey != bTop || bottomScrimH != H) {
+                    bottomScrimKey = bTop; bottomScrimH = H;
+                    bottomScrim = new LinearGradient(0, bTop, 0, H, 0x00000000, 0x80000000, Shader.TileMode.CLAMP);
+                }
+                scrimPaint.setShader(bottomScrim);
+                scrimPaint.setAlpha((int) (255 * k));
+                c.drawRect(rect.left, bTop, rect.right, H, scrimPaint);
+                scrimPaint.setShader(null);
+            }
+        } finally {
+            art.offset(-off, 0f);
+            rect.offset(-off, 0f);
+            c.restoreToCount(save);
+        }
     }
     private final Path clip2 = new Path();
 
