@@ -3358,11 +3358,11 @@ final class NowPlaying extends FrameLayout {
     int swapMs = SWAP_MS_DEFAULT;
 
     private void readReflSizes() {
-        android.content.SharedPreferences p = MainActivity.prefs(getContext());
-        immReflA = Ui.clamp(p.getFloat("imm_refl_alpha", IMM_REFL_A_DEFAULT), 0f, 1f);
-        immReflH = Ui.clamp(p.getFloat("imm_refl_height", IMM_REFL_H_DEFAULT), 0f, 1f);
-        immBgBlur = Ui.clamp(p.getFloat("imm_bg_blur", IMM_BG_BLUR_DEFAULT), 0f, 80f);
-        swapMs = Math.round(Ui.clamp(p.getFloat("swap_ms", SWAP_MS_DEFAULT), 0f, 1000f));
+        // (user 2026-12-01: the reflection strength, background blur and song change sliders were tuning aids and are gone
+        // from Settings; the defaults are used and a value stored before is not read)
+        immReflA = IMM_REFL_A_DEFAULT;
+        immBgBlur = IMM_BG_BLUR_DEFAULT;
+        swapMs = SWAP_MS_DEFAULT;
         // (user 2026-12-01: the sizes follow the room around the cover; "Top / Bottom reflection" and "Reflection height"
         // are gone from Settings, and a value stored before is not read)
         reflTopX = REFL_TOP_DEFAULT;
@@ -6371,8 +6371,8 @@ final class NowPlaying extends FrameLayout {
      * edge with square corners (no inset card).
      */
     private void syncArtScale() {
-        boolean shrink = Settings.pref(getContext(), "shrink_paused", true);
-        artScale.to(Player.playing || !shrink || fullBleed ? 1f : 0.86f);
+        // (user 2026-12-01: the paused cover no longer shrinks; the setting is gone)
+        artScale.to(1f);
     }
 
     /** Bottom strip: where the song plays from and how many songs that has. */
@@ -6564,26 +6564,6 @@ final class NowPlaying extends FrameLayout {
 
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title) + " · " + c.getString(Eq.on(c) ? R.string.eq_state_on : R.string.eq_state_off),
                 Icons.SLIDERS, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
-        android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        if (BitPerfect.supportedOs() && am != null && BitPerfect.usbOut(am) != null) {
-            boolean bpOn = BitPerfect.enabled(c);
-            GlassMenu.Entry bp = new GlassMenu.Entry(c.getString(R.string.bp_title), Icons.DAC, bpOn, () -> {
-                MainActivity.prefs(c).edit().putBoolean(BitPerfect.PREF, !bpOn).apply();
-                if (bpOn) BitPerfect.clear(c);
-                LocalMusic.reopen();
-                refreshAudioBadge();
-            });
-            bp.checkable = true;
-            e.add(bp);
-        }
-        boolean glowOn = AudioInfo.glowEnabled(c);
-        GlassMenu.Entry glowE = new GlassMenu.Entry(c.getString(R.string.bpa_hires_glow), Icons.APPEARANCE, glowOn, () -> {
-            MainActivity.prefs(c).edit().putBoolean(AudioInfo.PREF_HIRES_GLOW, !glowOn).apply();
-            refreshAudioBadge();
-            invalidate();
-        });
-        glowE.checkable = true;
-        e.add(glowE);
         e.add(new GlassMenu.Entry(c.getString(R.string.sound_more), Icons.SETTINGS, false, () -> {
             close();
             main.push(new Settings.BitPerfectAssistPage(main));

@@ -578,52 +578,6 @@ final class Settings {
             g.addBlock(seek);
         }
 
-        /** Player screen: "Reflection" with its subtitle and its strength (always on: user 2026-12-01, "반사 기본으로"). */
-        private static void reflectionBlock(MainActivity m, Widgets.Group g) {
-            LinearLayout block = titledBlock(m, R.string.reflection, R.string.reflection_sub);
-            g.addBlock(block);
-            List<View> sizes = new ArrayList<>();
-            String off = m.getString(R.string.reflection_size_off);
-            // (user 2026-12-01, "반사 비율 설정은 상하 여유공간을 보고 정해야": the reflection's sizes follow the room above
-            // and below the cover (NowPlaying.autoTopBand); "Top reflection", "Bottom reflection" and "Reflection height"
-            // are gone, and one strength slider stays)
-            sizeRow(m, g, R.string.imm_refl_alpha, "imm_refl_alpha", NowPlaying.IMM_REFL_A_DEFAULT, 1f, 50,
-                    v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
-            List<View> always = new ArrayList<>();
-            sizeRow(m, g, R.string.imm_bg_blur, "imm_bg_blur", NowPlaying.IMM_BG_BLUR_DEFAULT, 80f, 16,
-                    v -> Math.round(v) + "dp", always);
-            sizeRow(m, g, R.string.swap_ms, "swap_ms", NowPlaying.SWAP_MS_DEFAULT, 1000f, 40,
-                    v -> Math.round(v) + "ms", always);
-        }
-
-        /** "2×", "1.5×". */
-        private static String times(float v) {
-            float h = Math.round(v * 2f) / 2f;
-            return (h == (int) h ? String.valueOf((int) h) : String.valueOf(h)) + "×";
-        }
-
-        /**
-         * A reflection size: a row with its value over a slider from 0 to {@code max} in {@code steps}, stored as
-         * {@code key} as it moves; the open player builds its reflection again once the slider rests
-         * ({@link NowPlaying#reflectionSizeChanged}). The row and the slider are added to {@code rows}.
-         */
-        private static void sizeRow(MainActivity m, Widgets.Group g, int title, String key, float def, float max, int steps,
-                                    java.util.function.Function<Float, String> label, List<View> rows) {
-            float cur = Ui.clamp(MainActivity.prefs(m).getFloat(key, def), 0f, max);
-            View r = g.row(0, 0, m.getString(title), label.apply(cur), false, null);
-            Widgets.GlassSlider s = new Widgets.GlassSlider(m, cur / max, steps);
-            s.change = v -> {
-                float x = v * max;
-                MainActivity.prefs(m).edit().putFloat(key, x).apply();
-                Object tv = r.getTag();
-                if (tv instanceof TextView) ((TextView) tv).setText(label.apply(x));
-                if (m.np != null) m.np.reflectionSizeChanged();
-            };
-            g.card.addView(s, Widgets.MW);
-            rows.add(r);
-            rows.add(s);
-        }
-
         /** Greys {@code rows} out (40%, no touches) or brings them back. */
         private static void enableRows(List<View> rows, boolean on) {
             for (View v : rows) {
@@ -716,27 +670,16 @@ final class Settings {
             sc.row(Icons.RECAP, Ui.ACCENT, m.getString(R.string.scrobble), who == null ? m.getString(R.string.eq_state_off) : who, true, v -> m.push(new ScrobblePage(m)));
             content.addView(sc, Widgets.MW);
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
-            toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
             // (user 2026-12-01: the full window's glass card on the phone player too, as an option)
             // (user 2026-12-01: one switch for the volume bar on every player layout, off by default)
             toggleRow(fx, Icons.VOLUME, m.getString(R.string.player_volume), NowPlaying.PREF_VOLUME, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
             playerChoiceBlocks(m, fx);
-            reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             content.addView(fx, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.devices_note)));
-            Widgets.Group bp = new Widgets.Group(m, m.getString(R.string.bp_group));
-            View bpRow = toggleRow(bp, Icons.DEVICE, m.getString(R.string.bp_title), BitPerfect.PREF, false, () -> {
-                if (!BitPerfect.enabled(m)) BitPerfect.clear(m);
-                // the open stream keeps its format: reopen the current song where it is
-                LocalMusic.reopen();
-                // refresh the status line once the switch has finished its own animation
-                Spotify.MAIN.postDelayed(() -> { if (isAttachedToWindow()) rebuild(); }, 450);
-            });
-            bp.row(0, 0, BitPerfect.status(m), null, false, null);
-            content.addView(bp, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.bp_note)));
+            // (user 2026-12-01: "일시정지 앨범 아트 축소", the reflection sliders and bit-perfect output are gone: the first
+            // two were tuning aids, the player uses their defaults)
         }
     }
 
@@ -760,10 +703,7 @@ final class Settings {
 
             Widgets.Group subG = new Widgets.Group(m, m.getString(R.string.bpa_categories));
             subG.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
-            String dacSub = BitPerfect.enabled(m) ? m.getString(R.string.eq_state_on) : m.getString(R.string.eq_state_off);
-            subG.row(Icons.DAC, Ui.ACCENT, m.getString(R.string.bpa_dac_section), dacSub, true, v -> m.push(new BitPerfectDacPage(m)));
             subG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_dsp_section), formatDspSummary(m), true, v -> m.push(new BitPerfectDspPage(m)));
-            toggleRow(subG, Icons.APPEARANCE, m.getString(R.string.bpa_hires_glow), AudioInfo.PREF_HIRES_GLOW, true, Player::notifyAll0);
             content.addView(subG, Widgets.MW);
         }
 
@@ -896,41 +836,6 @@ final class Settings {
     }
 
     // ---- Sub-page 1: USB DAC & Hardware Output ----
-    static final class BitPerfectDacPage extends Sub {
-        BitPerfectDacPage(MainActivity m) { super(m, R.string.bpa_dac_section); }
-
-        @Override void build() {
-            MainActivity m = main;
-            Widgets.Group dacG = new Widgets.Group(m, m.getString(R.string.bpa_dac_section));
-            dacG.row(Icons.DAC, Ui.ACCENT, m.getString(R.string.bpa_dac_specs), BitPerfect.dacProfileSummary(m), false, null);
-            toggleRow(dacG, Icons.DEVICE, m.getString(R.string.bp_title), BitPerfect.PREF, false, () -> {
-                if (!BitPerfect.enabled(m)) BitPerfect.clear(m);
-                LocalMusic.reopen();
-                Spotify.MAIN.postDelayed(() -> { if (isAttachedToWindow()) rebuild(); }, 400);
-            });
-            content.addView(dacG, Widgets.MW);
-
-            Widgets.Group cfgG = new Widgets.Group(m, m.getString(R.string.bpa_output_mode));
-            cfgG.card.addView(BitPerfectAssistPage.pillSectionLabel(m, m.getString(R.string.bpa_output_mode)), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.pillSelectorRow(m, BitPerfect.OUTPUT_MODES, BitPerfect.OUTPUT_MODE_LABELS, BitPerfect.outputMode(m), true, val -> {
-                MainActivity.prefs(m).edit().putString(BitPerfect.PREF_OUTPUT_MODE, val).apply();
-                LocalMusic.reopen();
-                rebuild();
-            }), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.pillSectionLabel(m, m.getString(R.string.bpa_sample_rate)), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.sampleRateRow(m, this::rebuild), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.pillSectionLabel(m, m.getString(R.string.bpa_buffer)), Widgets.MW);
-            String[] bufKeys = {"20", "45", "90"};
-            cfgG.card.addView(BitPerfectAssistPage.pillSelectorRow(m, bufKeys, BitPerfect.BUFFER_LABELS, String.valueOf(BitPerfect.bufferMs(m)), true, val -> {
-                MainActivity.prefs(m).edit().putInt(BitPerfect.PREF_BUFFER_MS, Integer.parseInt(val)).apply();
-                rebuild();
-            }), Widgets.MW);
-            content.addView(cfgG, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.bp_note)));
-        }
-    }
-
-    // ---- Sub-page 2: Sound Fine-Tuning (DSP & Filters) ----
     static final class BitPerfectDspPage extends Sub {
         BitPerfectDspPage(MainActivity m) { super(m, R.string.bpa_dsp_section); }
 

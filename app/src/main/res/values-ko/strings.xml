@@ -108,7 +108,6 @@
     <string name="devices">Spotify Connect 기기</string>
     <string name="no_devices">기기를 찾지 못했어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
     <string name="set_player_screen">재생 화면</string>
-    <string name="shrink_paused">일시정지하면 앨범 아트 축소</string>
     <string name="devices_note">재생은 Spotify(이 휴대전화 또는 Spotify Connect 기기)에서 이루어지고, 이 앱은 리모컨이자 보관함 탐색기 역할을 해요.</string>
     <string name="lyrics_online">온라인 싱크 가사</string>
     <string name="lyrics_note">켜면 가사를 찾기 위해 곡 제목·아티스트·앨범·길이가 선택한 온라인 가사 소스(LRCLIB 등)로 전송돼요.</string>
@@ -171,9 +170,6 @@
         <item>발라드</item>
         <item>일렉트로닉</item>
     </string-array>
-<string name="bp_group">비트퍼펙트</string>
-    <string name="bp_title">비트퍼펙트 재생 (USB DAC)</string>
-    <string name="bp_note">기기 음악을 원본 샘플레이트·비트 깊이 그대로, 리샘플링·믹싱·효과 없이 USB DAC로 보내요. Android 14 이상과 이를 지원하는 DAC가 필요해요. 켜져 있는 동안 다른 소리가 나지 않을 수 있고, 볼륨은 DAC에서 조절해요. Spotify는 비트퍼펙트로 재생할 수 없어요.</string>
     <string name="bp_needs_14">Android 14 이상 필요</string>
     <string name="bp_no_dac">연결된 USB DAC 없음</string>
     <string name="bp_unsupported">%1$s은(는) 비트퍼펙트를 지원하지 않아요</string>
@@ -288,7 +284,6 @@
     <string name="bpa_family">%1$s 계열</string>
     <string name="bpa_family_unknown">모델명 미공개</string>
     <string name="bpa_current_device">현재 기기</string>
-    <string name="bpa_hires_glow">Hi-Res 커버 글로우</string>
     <string name="bpa_hires_glow_note">Hi-Res 재생 시 커버 외곽 글로우와 마스터 배경 효과를 표시해요.</string>
     <string name="bpa_engine_attached">DSP 엔진 활성 · %1$s</string>
     <string name="bpa_space">스테레오 공간감 확장</string>
@@ -383,13 +378,10 @@
     <string name="mv_unavailable">이 곡의 뮤직비디오를 찾지 못했어요</string>
     <string name="auto_mv">뮤직비디오가 있으면 자동으로 전환</string>
     <string name="bpa_signal_path">오디오 신호 경로</string>
-    <string name="bpa_dac_section">USB DAC 및 하드웨어 출력</string>
-    <string name="bpa_output_mode">출력 모드</string>
     <string name="bpa_mode_auto">자동 (비트퍼펙트)</string>
     <string name="bpa_mode_direct">USB 다이렉트</string>
     <string name="bpa_mode_fixed">고정 볼륨</string>
     <string name="bpa_mode_float">고해상도 32-bit Float</string>
-    <string name="bpa_sample_rate">목표 샘플레이트</string>
     <string name="bpa_rate_auto">원본 자동</string>
     <string name="bpa_buffer">USB 버퍼 지연 시간</string>
     <string name="bpa_buf_low">저지연 (20 ms)</string>
@@ -409,7 +401,6 @@
     <string name="bpa_mono">모노 다운믹스</string>
     <string name="bpa_balance">좌/우 채널 밸런스</string>
     <string name="bpa_balance_center">중앙</string>
-    <string name="bpa_dac_specs">DAC 하드웨어</string>
     <string name="bpa_step_source">소스</string>
     <string name="bpa_step_engine">오디오 처리</string>
     <string name="bpa_step_output">출력 기기</string>
@@ -450,7 +441,6 @@
     <string name="mt_note">기본은 꺼짐이에요. 켜면 가사 소스에 자체 번역이 없는 가사만 앱 언어로 기계 번역해 각 줄 아래에 보여줘요. 기기 내 번역은 휴대폰 밖으로 보내지 않고, DeepL·Google·파파고는 본인 키로 가사 문장을 그 서비스에 보내요.</string>
     <!-- player redesign (2026-11-30) -->
     <string name="reflection">반사</string>
-    <string name="reflection_sub">커버를 거울처럼 비춰요. 크기는 커버 위아래 남는 공간에 맞춰요</string>
     <string name="np_playing_from">재생 중</string>
     <string name="np_album_none">이 곡의 앨범 정보가 없습니다</string>
     <string name="np_show_album">앨범 보기</string>
@@ -484,7 +474,6 @@
     <string name="np_seek_line">선</string>
     <string name="reflection_top">위쪽 반사</string>
     <string name="reflection_bottom">아래쪽 반사</string>
-    <string name="reflection_size_off">끔</string>
     <string name="imm_refl_alpha">반사 세기</string>
     <string name="imm_refl_height">반사 높이</string>
     <string name="imm_bg_blur">배경 블러</string>

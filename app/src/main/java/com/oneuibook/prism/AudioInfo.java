@@ -35,7 +35,8 @@ final class AudioInfo {
 
     /** The player's Hi-Res glow and backdrop (on by default; was NpuAudio's, same key). */
     static final String PREF_HIRES_GLOW = "hires_glow";
-    static boolean glowEnabled(Context c) { return MainActivity.prefs(c).getBoolean(PREF_HIRES_GLOW, true); }
+    /** The Hi-Res cover glow was removed (user 2026-12-01, "커버 글로우 삭제"): always off. */
+    static boolean glowEnabled(Context c) { return false; }
 
     static final class OutputSpec {
         String deviceName = "";

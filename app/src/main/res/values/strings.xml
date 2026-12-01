@@ -108,7 +108,6 @@
     <string name="devices">Spotify Connect devices</string>
     <string name="no_devices">No devices found. Open Spotify on a device first.</string>
     <string name="set_player_screen">Player screen</string>
-    <string name="shrink_paused">Shrink artwork when paused</string>
     <string name="devices_note">Playback runs in Spotify (on this phone or any Spotify Connect device); this app is the remote and library browser.</string>
     <string name="lyrics_online">Online synced lyrics</string>
     <string name="lyrics_note">Spotify\'s Web API has no lyrics. When on, the song title, artist, album and length are sent to LRCLIB (lrclib.net) to find lyrics.</string>
@@ -171,9 +170,6 @@
         <item>Ballad</item>
         <item>Electronic</item>
     </string-array>
-<string name="bp_group">Bit-perfect</string>
-    <string name="bp_title">Bit-perfect playback (USB DAC)</string>
-    <string name="bp_note">Sends on-device songs to a USB DAC at their own sample rate and bit depth, with no resampling, mixing or effects. Needs Android 14 or later and a DAC that supports it. While it is on, other sounds may be muted and volume is set on the DAC. Spotify can\'t play bit-perfect.</string>
     <string name="bp_needs_14">Needs Android 14 or later</string>
     <string name="bp_no_dac">No USB DAC connected</string>
     <string name="bp_unsupported">%1$s doesn\'t support bit-perfect</string>
@@ -288,7 +284,6 @@
     <string name="bpa_family">%1$s family</string>
     <string name="bpa_family_unknown">Model number not public</string>
     <string name="bpa_current_device">This device</string>
-    <string name="bpa_hires_glow">Hi-Res 3-tier glow effects</string>
     <string name="bpa_hires_glow_note">Shows the cover glow aura (Gold / Blue / Rainbow) and luxury Master backdrop during Hi-Res playback.</string>
     <string name="bpa_engine_attached">DSP engine active · %1$s</string>
     <string name="bpa_space">Stereo soundstage width</string>
@@ -383,13 +378,10 @@
     <string name="mv_unavailable">No music video found for this song</string>
     <string name="auto_mv">Auto-switch to music video when available</string>
     <string name="bpa_signal_path">Audio signal path</string>
-    <string name="bpa_dac_section">USB DAC &amp; Hardware output</string>
-    <string name="bpa_output_mode">Output mode</string>
     <string name="bpa_mode_auto">Auto (Bit-Perfect)</string>
     <string name="bpa_mode_direct">USB Direct</string>
     <string name="bpa_mode_fixed">Fixed Volume</string>
     <string name="bpa_mode_float">Hi-Res 32-bit Float</string>
-    <string name="bpa_sample_rate">Target sample rate</string>
     <string name="bpa_rate_auto">Source native</string>
     <string name="bpa_buffer">USB buffer latency</string>
     <string name="bpa_buf_low">Low (20 ms)</string>
@@ -409,7 +401,6 @@
     <string name="bpa_mono">Mono downmix</string>
     <string name="bpa_balance">Channel balance (L / R)</string>
     <string name="bpa_balance_center">Center</string>
-    <string name="bpa_dac_specs">DAC hardware</string>
     <string name="bpa_step_source">Source</string>
     <string name="bpa_step_engine">Audio processing</string>
     <string name="bpa_step_output">Output device</string>
@@ -450,7 +441,6 @@
     <string name="mt_note">Off by default. When on, lyrics lines whose source has no translation of their own are machine-translated into the app\'s language and shown under each line. On-device translation keeps everything on the phone; DeepL, Google and Papago send the lyrics text to that service with your own key.</string>
     <!-- player redesign (2026-11-30) -->
     <string name="reflection">Reflection</string>
-    <string name="reflection_sub">Mirror the cover. Its size follows the room above and below the cover</string>
     <string name="np_playing_from">Playing from</string>
     <string name="np_album_none">No album info for this song</string>
     <string name="np_show_album">Show album</string>
@@ -484,7 +474,6 @@
     <string name="np_seek_line">Line</string>
     <string name="reflection_top">Top reflection</string>
     <string name="reflection_bottom">Bottom reflection</string>
-    <string name="reflection_size_off">Off</string>
     <string name="imm_refl_alpha">Reflection strength</string>
     <string name="imm_refl_height">Reflection height</string>
     <string name="imm_bg_blur">Background blur</string>
