@@ -48,10 +48,12 @@ public final class Lyrics {
     static final String SRC_GENIUS = "genius";
     /** Official videos' own captions (user 2026-12-01), see {@link LyricsYouTube}. */
     static final String SRC_YOUTUBE = "youtube";
+    /** Blogs and other web pages a web search finds (user 2026-12-01), see {@link LyricsWeb}. */
+    static final String SRC_WEB = "web";
 
     // 9.5.31: Musixmatch added; Namuwiki is now one of the providers (a toggle in the list, off by default)
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_YOUTUBE, SRC_GENIUS, SRC_LYRICSOVH};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "YouTube", "Genius", "lyrics.ovh"};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_YOUTUBE, SRC_GENIUS, SRC_WEB, SRC_LYRICSOVH};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "YouTube", "Genius", "블로그·웹", "lyrics.ovh"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -63,12 +65,13 @@ public final class Lyrics {
 
     static boolean isProviderEnabled(Context c, String id) {
         if (c == null) c = Img.appContext;
-        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id);
+        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id) && !SRC_WEB.equals(id);
         android.content.SharedPreferences p = MainActivity.prefs(c);
         // Namuwiki: on by default in a Korean app (user 2026-12-01); elsewhere off unless 9.5.30's "Namuwiki first" was on
         // Genius (2026-12-01, web fallback after Namuwiki): the same, on by default in a Korean app
         // YouTube's official captions (user 2026-12-01, "지인배포용이니까 약관 무시"): also on by default in a Korean app
-        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) ? isKoreanApp(c)
+        // blogs and other web pages (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): the same
+        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) || SRC_WEB.equals(id) ? isKoreanApp(c)
                 : !SRC_NAMU.equals(id) || isKoreanApp(c) || p.getBoolean(PREF_NAMUWIKI, false);
         return p.getBoolean(providerPrefKey(id), def);
     }
@@ -176,7 +179,7 @@ public final class Lyrics {
     static String translationSource(Result r) {
         if (r == null || !hasTranslations(r)) return null;
         String web = r.source == null ? null : r.source.contains("Namuwiki") ? "Namuwiki" : r.source.startsWith("YouTube") ? "YouTube"
-                : r.source.startsWith("Genius") ? "Genius" : null;
+                : r.source.startsWith("Genius") ? "Genius" : r.source.startsWith("Web") ? "Web" : null;
         if (r.transEngine != null) return web != null ? web + " + " + r.transEngine : r.transEngine;
         return web != null ? web : r.source;
     }
@@ -208,6 +211,7 @@ public final class Lyrics {
         Context ctx = c != null ? c : Img.appContext;
         LyricsGenius.clear(ctx);
         LyricsYouTube.clear(ctx);
+        LyricsWeb.clear(ctx);
         if (ctx != null) {
             for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8", "lyrics_v9", "lyrics_v10"}) {
                 File d = new File(ctx.getCacheDir(), dirName);
@@ -412,6 +416,7 @@ public final class Lyrics {
         boolean useNamu = namuwikiEnabled(ctx);
         boolean useGenius = LyricsGenius.enabled(ctx);
         boolean useYouTube = LyricsYouTube.enabled(ctx);
+        boolean useWeb = LyricsWeb.enabled(ctx);
         String prio = priority(ctx);
         boolean dirty = false;
         String namuArtist = primaryArtist(t.artist);
@@ -480,6 +485,13 @@ public final class Lyrics {
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsGenius.addTranslation(t, r);
             }
             break;
+              case SRC_WEB:
+            // (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): blogs a web search finds
+            if (useWeb) {
+                if (r == null) { if (!SRC_WEB.equals(prio)) r = LyricsWeb.lookupPlain(t, wantKoSub); }
+                else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsWeb.addTranslation(t, r);
+            }
+            break;
               default: break;
               }
             }
@@ -542,6 +554,24 @@ public final class Lyrics {
             r.transEngine = null;
             if (LyricsGenius.addTranslation(t, r)) dirty = true;
             else {
+                for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
+                r.transEngine = eng;
+            }
+        }
+        // the same for blogs (once per song in a run, after Genius): their lines may replace the saved ones (retimed), so
+        // the saved lines are put back as they were when nothing matched
+        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki")
+                && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && !r.source.startsWith("Web")
+                && (r.transEngine != null || !hasTranslations(r)) && needsKoreanTranslation(r) && LyricsWeb.firstRetry(t.id)) {
+            List<Line> saved = new ArrayList<>(r.lines);
+            String[] before = new String[r.lines.size()];
+            for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
+            String eng = r.transEngine;
+            r.transEngine = null;
+            if (LyricsWeb.addTranslation(t, r)) dirty = true;
+            else {
+                r.lines.clear();
+                r.lines.addAll(saved);
                 for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
                 r.transEngine = eng;
             }
@@ -625,6 +655,7 @@ public final class Lyrics {
                 case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;
                 case SRC_GENIUS: r = LyricsGenius.lookupPlain(t, wantKoSub); break;
                 case SRC_YOUTUBE: r = LyricsYouTube.lookupTimed(t, wantKoSub); break;
+                case SRC_WEB: r = LyricsWeb.lookupPlain(t, wantKoSub); break;
                 default: return null;
             }
         } catch (Exception ignored) {}
@@ -1283,6 +1314,13 @@ public final class Lyrics {
             }
             all.insert(0, head);
         }
+        // (user 2026-12-01, "구글에 서치를 해서 나무위키를 후크 하면 제목 차이는 살리겠는데"): the article a web search finds
+        if (m == null && LyricsWeb.enabled(Img.appContext)) {
+            for (String doc : LyricsWeb.namuDocs(t.id, artist, alt != null && !alt.isEmpty() ? alt : clean, all)) {
+                m = namuDocument(doc, artist, all);
+                if (m != null) { all.insert(0, "web search: " + doc + "\n"); break; }
+            }
+        }
         NAMU_LOG.set(all);
         return m;
     }
@@ -1291,12 +1329,21 @@ public final class Lyrics {
      * One Namuwiki article by its exact name, for lyrics the user links by hand ({@link LyricsPick}): no check that it is
      * this song's article, since the user chose it. Null for no answer, a bot check or an article without lyrics.
      */
-    static NamuMatch namuDocument(String doc, StringBuilder log) {
+    static NamuMatch namuDocument(String doc, StringBuilder log) { return namuDocument(doc, null, log); }
+
+    /** The same, and when [artist] is given the article must name the artist (an article a web search found). */
+    static NamuMatch namuDocument(String doc, String artist, StringBuilder log) {
         if (doc == null || doc.trim().isEmpty()) return null;
         try {
             String html = getText("https://namu.wiki/w/" + Spotify.enc(doc.trim()).replace("+", "%20"), 7000);
             if (html == null || html.isEmpty()) { if (log != null) log.append(doc).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); return null; }
             if (isNamuChallengePage(html)) { if (log != null) log.append(doc).append(": bot check\n"); return null; }
+            if (artist != null && !artist.isEmpty()) {
+                String lower = html.toLowerCase(Locale.ROOT);
+                boolean named = false;
+                for (String a : artistAliases(artist)) if (a.length() >= 2 && lower.contains(a.toLowerCase(Locale.ROOT))) { named = true; break; }
+                if (!named) { if (log != null) log.append(doc).append(": not this artist's article\n"); return null; }
+            }
             String songTitle = cleanTitle(doc.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim());
             NamuMatch m = new NamuMatch(parseNamuwikiHtml(html, songTitle), parseNamuwikiPlainLines(html, songTitle));
             if (log != null) log.append(doc).append(": ").append(m.pairs.size()).append(" translated lines, ").append(m.plain.size()).append(" plain lines\n");
@@ -1813,7 +1860,10 @@ public final class Lyrics {
      * in Korean) stay as they were. False, and {@code r} untouched, when too little of the article is found in the
      * synced lyrics (another version or page).
      */
-    static boolean namuRetime(Result r, List<String[]> pairs, boolean wantKoSub) {
+    static boolean namuRetime(Result r, List<String[]> pairs, boolean wantKoSub) { return namuRetime(r, pairs, wantKoSub, true); }
+
+    /** [keepMissing] false: article lines not found in the synced lyrics are left out (a blog's other text). */
+    static boolean namuRetime(Result r, List<String[]> pairs, boolean wantKoSub, boolean keepMissing) {
         if (r == null || !r.synced || r.lines.isEmpty() || pairs == null || pairs.size() < 3) return false;
         int ns = r.lines.size();
         StringBuilder sb = new StringBuilder();
@@ -1880,6 +1930,7 @@ public final class Lyrics {
         }
         List<Line> out = new ArrayList<>();
         for (int j = 0; j < np; j++) {
+            if (!keepMissing && at[j] < 0) continue;
             String[] pr = pairs.get(j);
             Line same = null;
             // a line that is exactly one synced line keeps its word timing and end

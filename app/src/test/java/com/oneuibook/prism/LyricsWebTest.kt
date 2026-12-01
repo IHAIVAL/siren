@@ -1,0 +1,262 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import android.os.Looper
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.net.URLEncoder
+import java.nio.file.Files
+import java.time.Duration
+import java.util.Collections
+
+/**
+ * Lyrics from blogs a web search finds, and the Namuwiki article a web search finds (user 2026-12-01: "나무위키 아닌
+ * 블로그, 웹에서도 가사 긁어오게", "구글에 서치를 해서 나무위키를 후크 하면 제목 차이는 살리겠는데"). No real network: a fake
+ * [LyricsNet.transport] answers with pages shaped like DuckDuckGo's and Bing's results and a Naver blog post.
+ * All lyrics are made-up lines.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ko")
+class LyricsWebTest {
+    private lateinit var ctx: Context
+    private val savedTransport = LyricsNet.transport
+    private val savedAppContext = Img.appContext
+    private val asked: MutableList<String> = Collections.synchronizedList(ArrayList())
+
+    @Before fun setUp() {
+        ctx = RuntimeEnvironment.getApplication()
+        Img.appContext = ctx
+        LyricsWeb.dirForTest = Files.createTempDirectory("web").toFile()
+        asked.clear()
+    }
+
+    @After fun tearDown() {
+        LyricsNet.transport = savedTransport
+        Lyrics.clearCache(ctx)
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.remove(Lyrics.providerPrefKey(p))
+        e.commit()
+        LyricsWeb.dirForTest = null
+        Img.appContext = savedAppContext
+    }
+
+    private fun serve(vararg routes: Pair<String, String?>) {
+        LyricsNet.transport = LyricsNet.Transport { url, _, _, _ ->
+            asked.add(url)
+            routes.firstOrNull { url.contains(it.first) }?.second
+        }
+    }
+
+    private fun only(vararg ids: String) {
+        val e = MainActivity.prefs(ctx).edit()
+        for (p in Lyrics.PROVIDER_IDS) e.putBoolean(Lyrics.providerPrefKey(p), p in ids)
+        e.commit()
+    }
+
+    private fun track(id: String, name: String, artist: String, durMs: Long): Player.Track {
+        val t = Player.Track()
+        t.id = id; t.name = name; t.artist = artist; t.album = ""; t.duration = durMs
+        return t
+    }
+
+    private fun fetch(t: Player.Track): Lyrics.Result? {
+        var got: Lyrics.Result? = null
+        var done = false
+        Lyrics.fetch(t) { r -> got = r; done = true }
+        var i = 0
+        while (!done && i++ < 500) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+        assertTrue("lookup finished", done)
+        return got
+    }
+
+    // ---- made-up pages ---------------------------------------------------------------------------------------------
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+
+    private fun ddgResult(url: String, title: String) =
+        """<div class="result results_links"><h2 class="result__title"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=${enc(url)}&amp;rut=abc">$title</a></h2>
+           <a class="result__url" href="//duckduckgo.com/l/?uddg=${enc(url)}&amp;rut=abc">$url</a></div>"""
+
+    private fun ddgPage(vararg results: String) = """<html><body><div class="results">
+        <div class="result result--ad"><a class="result__a" href="https://duckduckgo.com/y.js?ad_domain=shop.example&amp;u3=x">광고</a></div>""" +
+        results.joinToString("\n") + "</div></body></html>"
+
+    private val namuPath = "https://namu.wiki/w/" + Spotify.enc("夕焼け(Someone)").replace("+", "%20")
+
+    private val lines = listOf(
+        Triple("夕焼けの色を覚えている", "유우야케노 이로오 오보에테이루", "노을빛을 기억하고 있어"),
+        Triple("空っぽの箱を満たすような何か", "카랏포노 하코오 미타스요-나 나니카", "빈 상자를 채우는 듯한 무언가"),
+        Triple("窓の外の無数の何か", "마도노 소토노 무스-노 나니카", "창밖의 무수한 무언가"),
+        Triple("差し出した手のひらの上で", "사시다시타 테노히라노 우에데", "내민 손바닥 위에서"),
+        Triple("まだ知らない明日へ", "마다 시라나이 아시타에", "아직 모르는 내일로"))
+
+    /** A Naver blog post: a greeting, the song written out (original, pronunciation, translation), a copyright line. */
+    private val blogPost = """<html><head><title>Someone - 夕焼け 가사 번역</title>
+        <script>var x = "<p>夕焼けの色を覚えている</p><p>가짜 줄</p>";</script></head><body>
+        <div class="se-main-container">
+        <p class="se-text-paragraph"><span>Someone - 夕焼け</span></p>
+        <p class="se-text-paragraph"><span>오늘 소개할 노래는 정말 좋아하는 곡이에요</span></p>
+        <p class="se-text-paragraph"><span>뮤비도 꼭 보세요</span></p>
+        <p>&#8203;</p><p>♪</p><p>♪</p><p>♪</p><p>♪</p>
+        """ + lines.joinToString("\n") { "<p class=\"se-text-paragraph\"><span>${it.first}</span><br><span>${it.second}</span><br><span>${it.third}</span></p><p>​</p>" } +
+        """
+        <p>Thanks for reading</p><p>읽어 주셔서 감사합니다</p>
+        <p>Copyright Someone Records</p><p>저작권은 소속사에 있습니다</p>
+        </div><div class="comments"><p>공감 3</p></div></body></html>"""
+
+    // the recording's synced lines break differently from the blog's
+    private val lrc = "[00:01.00]夕焼けの色を覚えている\n[00:05.00]空っぽの箱を満たすような何か 窓の外の無数の何か\n" +
+        "[00:10.00]差し出した\n[00:12.00]手のひらの上で\n[00:15.00]まだ知らない明日へ"
+
+    private fun lrclib(name: String) = """[{"id":1,"trackName":"$name","artistName":"Someone","albumName":"","duration":200,"instrumental":false,
+        "plainLyrics":"x","syncedLyrics":${org.json.JSONObject.quote(lrc)}}]"""
+
+    // ---- parsing -------------------------------------------------------------------------------------------------
+
+    @Test fun searchResultsAreUnwrapped() {
+        val d = LyricsWeb.parseDuckDuckGo(ddgPage(ddgResult("https://blog.naver.com/someone_fan/223344", "夕焼け 가사"),
+            ddgResult("https://www.youtube.com/watch?v=vid1", "MV")))
+        assertEquals(listOf("https://blog.naver.com/someone_fan/223344", "https://www.youtube.com/watch?v=vid1"), d.map { it.url })
+        assertEquals("夕焼け 가사", d[0].title)
+
+        val tistory = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("https://someone.tistory.com/12".toByteArray())
+        val bing = """<html><body><ol id="b_results">
+            <li class="b_algo" data-id=""><h2><a href="https://www.bing.com/ck/a?!&amp;&amp;p=abc&amp;u=a1$tistory&amp;ntb=1">夕焼け</a></h2></li>
+            <li class="b_algo"><div class="b_title"><h2><a href="$namuPath">夕焼け(Someone) - 나무위키</a></h2></div></li>
+            <li class="b_ad"><a href="https://ads.example/x">ad</a></li></ol></body></html>"""
+        assertEquals(listOf("https://someone.tistory.com/12", namuPath), LyricsWeb.parseBing(bing).map { it.url })
+
+        assertEquals("https://example.com/a", LyricsWeb.unwrap("https://www.google.com/url?q=https%3A%2F%2Fexample.com%2Fa&sa=U"))
+        assertEquals("https://m.blog.naver.com/someone_fan/223344", LyricsWeb.pageUrl("https://blog.naver.com/someone_fan/223344"))
+        assertEquals("https://m.blog.naver.com/someone_fan/223344",
+            LyricsWeb.pageUrl("http://blog.naver.com/PostView.naver?blogId=someone_fan&logNo=223344"))
+        assertNull(LyricsWeb.pageUrl("https://www.youtube.com/watch?v=vid1"))
+        assertNull(LyricsWeb.pageUrl(namuPath))
+        assertEquals("https://someone.tistory.com/12", LyricsWeb.pageUrl("http://someone.tistory.com/12#comment"))
+    }
+
+    @Test fun aBlogsLyricsLinesAreFoundAmongItsOtherText() {
+        val pairs = LyricsWeb.extractPairs(LyricsWeb.pageLines(blogPost))
+        assertEquals("the greeting is not a lyric line: ${pairs.map { it[0] }}", "夕焼けの色を覚えている", pairs[0][0])
+        assertEquals(6, pairs.size)   // the five lines and the line of thanks right under them (not the copyright line)
+        assertEquals("Thanks for reading", pairs[5][0])
+        assertEquals("노을빛을 기억하고 있어", pairs[0][1])
+        assertEquals("유우야케노 이로오 오보에테이루", pairs[0][2])
+        assertTrue("the script's text is not read", pairs.none { it[1] == "가짜 줄" })
+
+        // translation first, pronunciation second
+        val swapped = lines.flatMap { listOf(it.first, it.third, it.second) }
+        val p2 = LyricsWeb.extractPairs(swapped)
+        assertEquals("빈 상자를 채우는 듯한 무언가", p2[1][1])
+        assertEquals("카랏포노 하코오 미타스요-나 나니카", p2[1][2])
+
+        // Japanese lines with their pronunciation only: no translation there
+        assertTrue(LyricsWeb.extractPairs(lines.flatMap { listOf(it.first, it.second) }).isEmpty())
+        // an English song with its translation
+        val en = LyricsWeb.extractPairs(listOf("I remember the sunset", "노을을 기억해", "Something to fill the empty box", "빈 상자를 채울 무언가",
+            "Over my open hand", "내민 손 위에서"))
+        assertEquals(3, en.size)
+        assertEquals("내민 손 위에서", en[2][1])
+        assertTrue(LyricsWeb.koreanScore("노을빛을 기억하고 있어") > 0.3)
+        assertEquals(0.0, LyricsWeb.koreanScore("유우야케노 이로오 오보에테이루"), 0.0)
+    }
+
+    // ---- lookups -------------------------------------------------------------------------------------------------
+
+    @Test fun aBlogsTranslationGoesOnTheSyncedLyrics() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        serve("lrclib.net/api/search" to lrclib("夕焼け"),
+            "html.duckduckgo.com" to ddgPage(ddgResult("https://www.youtube.com/watch?v=vid1", "MV"),
+                ddgResult("https://blog.naver.com/someone_fan/223344", "Someone - 夕焼け 가사 번역")),
+            "m.blog.naver.com/someone_fan/223344" to blogPost)
+        val r = fetch(track("web1", "夕焼け", "Someone", 200_000L))
+        assertNotNull(r)
+        assertTrue(r!!.synced)
+        assertEquals("Web · LRCLIB", r.source)
+        assertEquals("Web", Lyrics.translationSource(r))
+        assertEquals(listOf("夕焼けの色を覚えている", "空っぽの箱を満たすような何か", "窓の外の無数の何か", "差し出した手のひらの上で", "まだ知らない明日へ"),
+            r.lines.map { it.text })
+        assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
+        assertEquals(10000L, r.lines[3].time)
+        assertEquals("유우야케노 이로오 오보에테이루", r.lines[0].pron)
+        assertTrue("the blog's own line is left out", r.lines.none { (it.text ?: "").contains("Thanks") })
+        assertTrue(LyricsWeb.diag("web1")!!, LyricsWeb.diag("web1")!!.startsWith("asked: used (5 translated lines, m.blog.naver.com)"))
+        assertTrue("the video site is not read: $asked", asked.none { it.contains("youtube.com/watch") })
+    }
+
+    @Test fun aBlogsLinesAreTheLyricsWhenNothingElseHasAny() {
+        only(Lyrics.SRC_WEB)
+        serve("html.duckduckgo.com" to ddgPage(ddgResult("https://blog.naver.com/someone_fan/223344", "Someone - 夕焼け 가사 번역")),
+            "m.blog.naver.com/someone_fan/223344" to blogPost)
+        val r = fetch(track("web2", "夕焼け", "Someone", 200_000L))
+        assertNotNull(r)
+        assertFalse(r!!.synced)
+        assertEquals("Web", r.source)
+        assertEquals("夕焼けの色を覚えている", r.lines[0].text)
+        assertEquals("노을빛을 기억하고 있어", r.lines[0].trans)
+    }
+
+    @Test fun theNamuwikiArticleAWebSearchFinds() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_NAMU, Lyrics.SRC_WEB)
+        val article = """<html><head><title>夕焼け(Someone) - 나무위키</title></head><body>
+            <h1>夕焼け(Someone)</h1><h2><a>1.</a> 개요</h2><div>Someone의 싱글. 작사 작곡 누군가. 발매 2026년.</div>
+            <h2><a>2.</a> <span id="가사">가사</span></h2>
+            <div><table><tbody><tr><td><div>""" + lines.joinToString("<br><br>") { "${it.first}<br>${it.second}<br>${it.third}" } +
+            "</div></td></tr></tbody></table></div></body></html>"
+        serve("lrclib.net/api/search" to lrclib("Yuyake"),
+            "q=site%3Anamu.wiki" to ddgPage(ddgResult("https://namu.wiki/w/Someone", "Someone - 나무위키"),
+                ddgResult(namuPath, "夕焼け(Someone) - 나무위키")),
+            namuPath.removePrefix("https://") to article)
+        // Spotify has the song under its title in Latin letters; the article is named in Japanese
+        val r = fetch(track("web3", "Yuyake", "Someone", 200_000L))
+        assertNotNull(r)
+        assertTrue(r!!.source, r.source.startsWith("Namuwiki"))
+        assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
+        val d = Lyrics.namuDiag("web3")!!
+        assertTrue(d, d.contains("web search: 夕焼け(Someone)"))
+        assertTrue("the artist's own page is not read: $asked", asked.none { it.endsWith("namu.wiki/w/Someone") })
+    }
+
+    @Test fun nothingFoundIsNotAskedAgainSoon() {
+        serve("html.duckduckgo.com" to "<html><body>no results</body></html>", "www.bing.com" to "<html><body></body></html>")
+        val log = StringBuilder()
+        assertTrue(LyricsWeb.namuDocs("web4", "Someone", "Yuyake", log).isEmpty())
+        assertEquals(2, asked.size)
+        asked.clear()
+        val again = StringBuilder()
+        assertTrue(LyricsWeb.namuDocs("web4", "Someone", "Yuyake", again).isEmpty())
+        assertTrue(asked.toString(), asked.isEmpty())
+        assertTrue(again.toString(), again.contains("kept 14 days"))
+
+        val t = track("web5", "夕焼け", "Someone", 200_000L)
+        val r = Lyrics.Result()
+        r.synced = true
+        r.lines.add(Lyrics.Line(1000, "夕焼けの色を覚えている"))
+        assertFalse(LyricsWeb.addTranslation(t, r))
+        asked.clear()
+        assertFalse(LyricsWeb.addTranslation(t, r))
+        assertTrue(asked.toString(), asked.isEmpty())
+        assertTrue(LyricsWeb.diag("web5")!!, LyricsWeb.diag("web5")!!.startsWith("not asked"))
+    }
+
+    @Test fun blogsAreOnByDefaultInAKoreanApp() {
+        assertTrue(LyricsWeb.enabled(ctx))
+        Img.appContext = null
+        try {
+            assertFalse("no app to ask: off", Lyrics.isProviderEnabled(null, Lyrics.SRC_WEB))
+        } finally {
+            Img.appContext = ctx
+        }
+    }
+}

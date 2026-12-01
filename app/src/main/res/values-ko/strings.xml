@@ -616,7 +616,7 @@
     <string name="lyrics_hook_not_found">찾지 못했어요</string>
     <string name="lyrics_hook_failed">가사를 불러오지 못했어요</string>
     <string name="lyrics_hook_done">가사를 바꿨어요</string>
-    <string name="lyrics_hook_unsupported">나무위키나 Genius 페이지에서 눌러 주세요</string>
+    <string name="lyrics_hook_unsupported">가사가 있는 페이지(나무위키, Genius, 블로그 등)에서 눌러 주세요</string>
     <string name="lyrics_hook_link">연결</string>
     <string name="lyrics_hook_synced">싱크</string>
     <string name="lyrics_hook_plain">일반</string>
@@ -639,4 +639,5 @@
     <string name="lyrics_info_namu_saved">예전에 받아 저장한 가사, 이번 실행에서는 다시 안 물어봄</string>
     <string name="lyrics_info_youtube">유튜브: %1$s</string>
     <string name="apple_restoring">Apple Music 로그인 복원 중…</string>
+    <string name="lyrics_info_web">블로그·웹: %1$s</string>
 </resources>

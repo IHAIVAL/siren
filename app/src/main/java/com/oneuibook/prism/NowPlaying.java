@@ -7473,6 +7473,13 @@ final class NowPlaying extends FrameLayout {
             lines.add(c.getString(R.string.lyrics_info_genius, gl[0]));
             for (int i = 1; i < gl.length && i < 5; i++) lines.add("  " + gl[i]);
         }
+        // (2026-12-01) blogs and other web pages: what the web search found, when it was asked
+        String wd = LyricsWeb.diag(t.id);
+        if (wd != null) {
+            String[] wl = wd.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_web, wl[0]));
+            for (int i = 1; i < wl.length && i < 6; i++) lines.add("  " + wl[i]);
+        }
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
         List<GlassMenu.Entry> e = new ArrayList<>();
         for (String l : lines) {

@@ -95,7 +95,11 @@ object LyricsPick {
         return "https".equals(u.scheme, true) && (host == "genius.com" || host.endsWith(".genius.com"))
     }
 
-    /** Links the lyrics on a Namuwiki or Genius page; [UNSUPPORTED] for another site. */
+    /**
+     * Links the lyrics on a Namuwiki or Genius page, or on a blog or other page that writes the song out line by line
+     * with its translation ([LyricsWeb], user 2026-12-01: "나무위키 아닌 블로그, 웹에서도"); [UNSUPPORTED] for an address
+     * that can't be read (not https, a search or video site).
+     */
     @JvmStatic
     fun linkUrl(ctx: Context, t: Player.Track, url: String, base: Lyrics.Result?): Int {
         val wantKo = Lyrics.wantNativeKorean(ctx)
@@ -109,7 +113,9 @@ object LyricsPick {
             val nm = LyricsGenius.pageMatch(clean, wantKo, base) ?: return NOTHING
             return if (link(ctx, t, base, nm, Lyrics.SRC_GENIUS, clean, "Genius")) OK else NOTHING
         }
-        return UNSUPPORTED
+        val page = LyricsWeb.pageUrl(url) ?: return UNSUPPORTED
+        val nm = LyricsWeb.pageMatch(page) ?: return NOTHING
+        return if (link(ctx, t, base, nm, Lyrics.SRC_WEB, page, "Web")) OK else NOTHING
     }
 
     /** An address, or a Namuwiki article name. */
@@ -145,7 +151,7 @@ object LyricsPick {
         if (!nm.hasLyrics()) return false
         val wantKo = Lyrics.wantNativeKorean(ctx)
         val b = base?.takeIf { it.synced && it.lines.isNotEmpty() }?.let { Lyrics.copyOf(it) }
-        val prev = (b?.source ?: "").replace(Regex("^((Namuwiki|Genius|" + Regex.escape(ctx.getString(R.string.lyrics_src_pasted)) + ") · )+"), "")
+        val prev = (b?.source ?: "").replace(Regex("^((Namuwiki|Genius|Web|" + Regex.escape(ctx.getString(R.string.lyrics_src_pasted)) + ") · )+"), "")
         if (b != null && nm.pairs.size >= 3) {
             for (l in b.lines) { l.trans = null; l.pron = null }
             b.transEngine = null
@@ -190,7 +196,8 @@ object LyricsPick {
             SRC_PASTE -> return ctx.getString(R.string.lyrics_src_pasted)
             else -> Lyrics.PROVIDER_IDS.indexOf(e.provider).let { if (it >= 0) Lyrics.PROVIDER_NAMES[it] else e.provider }
         }
-        val what = if (e.provider == Lyrics.SRC_NAMU) e.id else if (e.provider == Lyrics.SRC_GENIUS) e.id.substringAfterLast('/') else e.title
+        val what = if (e.provider == Lyrics.SRC_NAMU) e.id else if (e.provider == Lyrics.SRC_GENIUS) e.id.substringAfterLast('/')
+            else if (e.provider == Lyrics.SRC_WEB) (try { java.net.URI(e.id).host } catch (x: Exception) { null }) ?: e.id else e.title
         return if (what.isEmpty()) name else "$name · $what"
     }
 
