@@ -1560,7 +1560,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 2;
+    static final int MIRROR_LOOK = 3;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1669,12 +1669,14 @@ final class NowPlaying extends FrameLayout {
         t = Math.max(0f, Math.min(1f, t));
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast past the first dp at the edge, so the
         // mirror reads as colour and light, not as the cover's picture upside down)
+        // (user 2026-12-01, "자연스러움이 너무 없어": 1-(1-t)^3 blurred so fast that the cover's edge read as a line;
+        // 1-(1-t)^2 keeps the first stretch close to the cover while the far end still melts)
         float u = 1f - t;
-        return 1f - u * u * u;
+        return 1f - u * u;
     }
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
-    static final float SHARP_SHARE = 0.06f;
+    static final float SHARP_SHARE = 0.1f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
@@ -2068,13 +2070,13 @@ final class NowPlaying extends FrameLayout {
         float h = th * slotK;
         // (to the cover's first, half-covered row: no line of background between them)
         float b = (float) Math.ceil(art.top);
-        int fl = featherLayer(c, art.left, b - h, art.right, b);
+        int fl = mirrorLayer(c, art.left, b - h, art.right, b);
         int sv = c.save();
         c.scale(1f, -1f, 0f, b);
         drawStretched(c, m[0], art.left, b, art.right, b + h, a);
         drawStretched(c, m[1], art.left, b, art.right, b + h * SHARP_SHARE, a);
         c.restoreToCount(sv);
-        featherEnd(c, fl, art.left, b - h, art.right, b);
+        mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h);
     }
 
     /**
@@ -2085,20 +2087,61 @@ final class NowPlaying extends FrameLayout {
     private boolean featherMirrors() { return (fullBleed || wideCover()) && art.width() < rect.width() - Ui.dpf(8); }
     private final Paint featherPaint = new Paint();
 
+    /**
+     * User 2026-12-01 ("미러 이 세팅은 자연스러움이 너무 없어": the mirror read as a block pasted under the cover): a mirror
+     * melts into the blurred cover behind it along its length (opaque at the cover's edge, gone by
+     * {@link #MIRROR_MELT} of its length, a smooth ease), and at its sides where it is narrower than the player.
+     */
+    private int mirrorLayer(Canvas c, float l, float t, float r, float b) {
+        if (r - l < 2f || b - t < 2f) return -1;
+        return c.saveLayer(l, t, r, b, null);
+    }
+
+    private void mirrorEnd(Canvas c, int layer, float l, float t, float r, float b, float edgeY, float farY) {
+        if (layer < 0) return;
+        if (MIRROR_MELT >= 1f) {
+            if (featherMirrors()) featherEnd(c, -2, l, t, r, b);
+            c.restoreToCount(layer);
+            return;
+        }
+        float endY = edgeY + (farY - edgeY) * MIRROR_MELT;
+        int n = 8;
+        int[] cols = new int[n + 1];
+        float[] at = new float[n + 1];
+        for (int i = 0; i <= n; i++) {
+            float u = i / (float) n;
+            at[i] = u;
+            float e = 1f - u * u * (3f - 2f * u);
+            cols[i] = Ui.alpha(0xFF000000, e);
+        }
+        featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
+        featherPaint.setShader(new LinearGradient(0, edgeY, 0, endY, cols, at, Shader.TileMode.CLAMP));
+        c.drawRect(l, t, r, b, featherPaint);
+        featherPaint.setShader(null);
+        if (featherMirrors()) featherEnd(c, -2, l, t, r, b);
+        c.restoreToCount(layer);
+    }
+
+    /**
+     * A mirror is gone (melted into the blurred cover) at this share of its length; 1 or more: no melt. Off until the
+     * user picks the mirror / fill approach from the mockups (edge extension, outpaint, one blurred backdrop).
+     */
+    static final float MIRROR_MELT = 1f;
+
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
         return c.saveLayer(l, t, r, b, null);
     }
 
     private void featherEnd(Canvas c, int layer, float l, float t, float r, float b) {
-        if (layer < 0) return;
+        if (layer < 0 && layer != -2) return;
         float f = (r - l) * 0.22f;
         featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
         featherPaint.setShader(new LinearGradient(l, 0, r, 0, new int[]{0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
                 new float[]{0f, f / (r - l), 1f - f / (r - l), 1f}, Shader.TileMode.CLAMP));
         c.drawRect(l, t, r, b, featherPaint);
         featherPaint.setShader(null);
-        c.restoreToCount(layer);
+        if (layer >= 0) c.restoreToCount(layer);
     }
 
     /** A mirror {@code share} of the cover's height long (the slots' cover), drawn under the cover where it is now. */
@@ -2126,11 +2169,11 @@ final class NowPlaying extends FrameLayout {
         float h = mh * slotK;
         // (from the cover's last, half-covered row: no line of background between them)
         float t = (float) Math.floor(art.bottom);
-        int fl = featherLayer(c, art.left, t, art.right, t + h);
+        int fl = mirrorLayer(c, art.left, t, art.right, t + h);
         drawStretched(c, st[0], art.left, t, art.right, t + h, a);
         Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
-        featherEnd(c, fl, art.left, t, art.right, t + h);
+        mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h);
     }
 
     private void drawStretched(Canvas c, Bitmap b, float l, float t, float r, float bt, float alpha) {
@@ -2959,6 +3002,26 @@ final class NowPlaying extends FrameLayout {
             if (need > paneInset) { paneInset = need; paneInsetR = Ui.dp(8); }
         }
         panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
+        if (landStage) {
+            // (user 2026-12-01, "플래토 안 튀어나오게", option 1 picked: the card, the strip and the live lines stay inside
+            // the right column, from past the cover's melt to the window's edge with the same margin on both sides,
+            // the lyrics' rows on the same edges; the cover keeps its size. The rule "card as wide as the cover" is for
+            // a card under the cover, not this one beside it)
+            float seam = art3.right + art3.width() * 0.10f;
+            float m = Ui.dpf(LAND_COL_MARGIN_DP);
+            float l = seam + m, r = W - m;
+            float rw = Math.max(Ui.dpf(160), Math.min(r - l, Ui.dpf(520 + 48)));
+            col2X = (l + r) / 2f;
+            seekW2 = rw - Ui.dpf(48);
+            volW2 = seekW2;
+            colW = seekW2;
+            wideStripRect.set(col2X - rw / 2f, wideStripRect.top, col2X + rw / 2f, wideStripRect.bottom);
+            nowLineRect.set(col2X - seekW2 / 2f, nowLineRect.top, col2X + seekW2 / 2f, nowLineRect.bottom);
+            // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
+            paneInset = Math.max(Ui.dp(8), Math.round(col2X - rw / 2f - Ui.dpf(16) - half));
+            paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
+            panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
+        }
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
         if (landStage) art2.set(art3);
@@ -7720,6 +7783,8 @@ final class NowPlaying extends FrameLayout {
     private int paneInsetR = Ui.dp(8);
     /** The right column's content starts this far past the cover's melt. */
     static final float SEAM_CLEAR_DP = 16f;
+    /** On its side (landStage): the right column's card keeps this margin from the cover's melt and from the window's edge. */
+    static final float LAND_COL_MARGIN_DP = 24f;
     private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
