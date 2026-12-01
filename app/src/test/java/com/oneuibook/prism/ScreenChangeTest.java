@@ -5924,7 +5924,8 @@ public class ScreenChangeTest {
 
                 // (user 2026-12-01, "사이드 탭 완전삭제": no sidebar; the row starts at the window's left)
                 drawFrame(a);
-                assertTrue(n + ": the row from the window's left (" + d.pill + ")", d.pill.left < Ui.dpf(160));
+                assertEquals(n + ": the row centred in the whole window, no room kept for a sidebar (" + d.pill + " " + d.mini + ")",
+                        W / 2f, (d.pill.left + d.mini.right) / 2f, Ui.dpf(2));
 
                 // the search circle: the field opens in the row (the pill grows over the circle), the music bar stays
                 float rowCy = d.pill.centerY();
