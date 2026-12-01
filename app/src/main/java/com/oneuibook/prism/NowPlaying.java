@@ -1406,8 +1406,8 @@ final class NowPlaying extends FrameLayout {
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
      */
-    /** On its side: at most this much of the room to spare goes above the cover (the rest to the mirror under it). */
-    static final float COVER_TOP_GAP_MAX_DP = 40f;
+    /** The wide card's margin from its column's edges (upright split) and its content's inset inside it. */
+    static final float CARD_SIDE_DP = 16f, CARD_IN_DP = 12f;
     static final float IMM_BOTTOM_BLUR_SHARE = 0.55f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
@@ -2529,8 +2529,11 @@ final class NowPlaying extends FrameLayout {
             float l3 = (half + W) / 2f - rowW3 / 2f, cy3 = bottomY - Ui.dpf(WIDE_STRIP_H_DP / 2f);
             wideStrip3.set(l3, cy3 - Ui.dpf(WIDE_STRIP_H_DP / 2f), l3 + sw3, cy3 + Ui.dpf(WIDE_STRIP_H_DP / 2f));
         }
-        cardW = Math.min(half - side * 2, Ui.dpf(420));
-        cardX = side;
+        // (user 2026-12-01, Fold split: "플래토 여백 너무 크지 않아? ... 좌우 ... 플래토 자체 크기도": 16dp from the column's
+        // edges, not 24, with 12dp inside)
+        float cardSide = landStage ? side : Ui.dpf(CARD_SIDE_DP);
+        cardW = Math.min(half - cardSide * 2, Ui.dpf(420));
+        cardX = cardSide;
         // (the quality badge's row; without it still room enough that the progress bar's view clears the artist line)
         float b = audioBadge.hasText() ? Ui.dpf(28) : Ui.dpf(18);
         float g = Ui.dpf(10);   // One UI: the round play button needs more room under the output chip
@@ -2563,7 +2566,8 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, Fold: "앨범 너무 위로 가있네. 상단바 바로 아래 붙어있는거 아니야? 여유 있으니 좀 줘도": where
             // the column has height to spare, the cover comes down from the status bar the way the phone's does,
             // {@link #autoTopBand}, the band above it mirrored)
-            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), half, s));
+            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), topShare(false),
+                    Ui.dpf(SPLIT_TOP_MIN_DP), Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
             float h = Math.max(Ui.dpf(96), Math.min(half, roomAll - band));
             float w = h >= half * 0.88f - 0.01f ? half : h;
             float x = (half - w) / 2f;
@@ -2576,7 +2580,8 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, tablet on its side: "상단은 상단바만큼만 반사하고 하단 반사가 많아야해": the cover starts
                 // right under the status bar, whose height alone is mirrored up; the room left goes to the reflection below)
                 // (and a share of the height to spare above it, as upright: user 2026-12-01, "앨범 너무 위로")
-                band = (float) Math.floor(Math.min(autoTopBand(Math.max(0f, H - s - hFull), hFull, s), Ui.dpf(COVER_TOP_GAP_MAX_DP)));
+                // (the rule: on its side 1:1; the cover keeps the half's width, never shrunk for the mirror)
+                band = (float) Math.floor(autoTopBand(Math.max(0f, H - s - hFull), topShare(true), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
@@ -2584,7 +2589,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
             // left margin; the card is centred under it, as wide as the cover where that leaves its controls room)
             if (w < half - 0.5f && !landStage) {
-                cardW = Math.min(half - side * 2, Math.max(w, Ui.dpf(STAGE_CARD_MIN_W)));
+                cardW = Math.min(half - cardSide * 2, Math.max(w, Ui.dpf(STAGE_CARD_MIN_W)));
                 cardX = (half - cardW) / 2f;
             }
             stageFill.set(0, art3.bottom, half, H);
@@ -2627,6 +2632,14 @@ final class NowPlaying extends FrameLayout {
             float rr = Math.min(W - half - side * 2, seekW2 + Ui.dpf(48));
             float l3 = (half + W) / 2f - rr / 2f;
             wideStrip3.set(l3, wideStrip3.top, l3 + rr, wideStrip3.bottom);
+        }
+        {
+            // (user 2026-12-01, a standing rule: "플래토 크기는 앨범 좌우폭에 맞추는거야 외워": the card is exactly as wide as
+            // the cover above it, on its edges, on every layout; a cover narrower than the card's least width has the card
+            // centred under it at that width)
+            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width());
+            cardW = Math.min(cw, half);
+            cardX = Ui.clamp(art3.centerX() - cardW / 2f, 0f, Math.max(0f, half - cardW));
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
@@ -2822,11 +2835,14 @@ final class NowPlaying extends FrameLayout {
         // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
         // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
         // mirror under it. No spare height: no band, the cover cropped by up to 12%, then a whole square with gutters)
-        float band = autoTopBand(Math.max(0f, room - W), W, s);
+        float band = autoTopBand(Math.max(0f, room - W), topShare(Ui.cover()), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
         // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
         // as a light line)
         band = (float) Math.floor(band);
         float h = Math.max(Ui.dpf(96), Math.min(W, room - band));
+        // (the rule: the reflection keeps a least height; the cover gives way for it, by a crop of 12% at most)
+        float minRefl = Ui.dpf(MIN_REFLECTION_DP);
+        if (room - band - h < minRefl) h = Math.max(Math.min(h, W * 0.88f), room - band - minRefl);
         if (h >= W * 0.88f - 0.01f) {
             artBig.set(0, s + band, W, s + band + h);
         } else {
@@ -2837,14 +2853,25 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
-     * The band mirrored up over the cover beyond the status bar's wash, from the height a whole-width cover leaves free
-     * ({@code spare}): a third of it, at most 3 status bars and never more than 60% of the cover; the other two thirds
-     * stay under the cover for its reflection, which then always gets the larger share (docs/PROGRESS.md 2026-12-01 20:xx).
+     * The fixed rule for the room around the cover (user 2026-12-01, approved "그래 머"; docs/PROGRESS.md "반사 비율 규칙"):
+     * the status bar is always kept; of the free height {@code free} left beside the cover (between the status bar and the
+     * card / the controls under it), {@code share} goes above the cover (1/3 phone portrait and the wide split, 1/2 the
+     * cover screen and landscape), at least {@code minTop}, the rest to the reflection under it. Under
+     * {@code threshold} (48dp) of free height: nothing above, all of it below.
      */
-    static float autoTopBand(float spare, float coverH, float statusH) {
-        if (spare <= 0f) return 0f;
-        return Math.max(0f, Math.min(spare / 3f, Math.min(3f * statusH, coverH * 0.6f)));
+    static float autoTopBand(float free, float share, float minTop, float threshold) {
+        if (free < threshold || free <= 0f) return 0f;
+        return Math.min(free, Math.max(minTop, free * share));
     }
+
+    /** The free height under which the cover sits right under the status bar ({@link #autoTopBand}). */
+    static final float TOP_SHARE_MIN_FREE_DP = 48f;
+    /** The least reflection height under the cover; the cover gives up to 12% of its height (a crop) for it. */
+    static final float MIN_REFLECTION_DP = 40f;
+    /** The wide split's least room above the cover (beyond the status bar) once there is free height. */
+    static final float SPLIT_TOP_MIN_DP = 24f;
+    /** Share of the free height above the cover: phone portrait and the wide split 1:2, cover screen and landscape 1:1. */
+    static float topShare(boolean coverScreenOrLandscape) { return coverScreenOrLandscape ? 0.5f : 1f / 3f; }
 
     /** The Top reflection setting's default: 2x the status bar's height. */
     static final float REFL_TOP_DEFAULT = 2f;
@@ -3141,7 +3168,7 @@ final class NowPlaying extends FrameLayout {
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
-            int cin = (int) cardW - Ui.dp(32);
+            int cin = (int) cardW - 2 * Ui.dp(CARD_IN_DP);
             int infoW = (int) Ui.lerp(Ui.dp(200), cin - Ui.dp(124), k);
             exact(infoTitle, Math.max(Ui.dp(60), infoW), Ui.dp(24));
             exact(infoArtist, Math.max(Ui.dp(60), infoW), Ui.dp(20));
@@ -3412,7 +3439,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01: "전체화면에서도 정보카드": in stage 2 too, behind the title, progress bar and transport;
             // it glides to its stage 3 place with the pane)
             place(infoCard, (int) Ui.lerp(card2.left, cardX, k), (int) Ui.lerp(card2.top, cardY, k));
-            float cx0 = cardX + Ui.dpf(16), cin = cardW - Ui.dpf(32);
+            float cx0 = cardX + Ui.dpf(CARD_IN_DP), cin = cardW - 2 * Ui.dpf(CARD_IN_DP);
             // song info: bottom left → top of the card
             float it2x = side, it2y = corner2Y - Ui.dpf(23);
             float it3x = cx0, it3y = cardY + Ui.dpf(14);
