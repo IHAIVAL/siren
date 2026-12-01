@@ -1869,3 +1869,4 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 새 테스트 `foldSplitPanesSwipeToTheSongInfo`(750x872dp, 900x750dp).
 - 테스트 변경: `songInfo...`(5190 근처)에서 곡 정보를 썸네일 탭으로 열던 곳 → `raiseSongInfo`(TalkBack 펼치기)로, 그 앞에 "탭은 대기열" 확인 추가.
 - 327a27e CI: 183개 중 9개 실패, 전부 기존 실패 목록 안(새 실패 없음).
+- 사용자(커버 화면): "나무위키 가사는 잘 작동함. 근데 가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게". 고침: 가사 줄이 없을 때도 그 자리(줄 칸 아래 56dp) 탭 → 가사 화면("가사 없음" 표시). `currentLyricLineShowsBeforeOpeningLyrics`에 확인 추가.

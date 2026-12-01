@@ -402,7 +402,9 @@ final class NowPlaying extends FrameLayout {
             }
         });
         nowLine = new NowLine(m);
-        nowLine.setOnClickListener(v -> { if (nowLine.hasContent()) { setPanel(1); lineEntry = true; applyMode(); } });
+        // (user 2026-12-01, "가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게": a tap where the line would be opens the
+        // lyrics page even with no line shown; it says when there are none)
+        nowLine.setOnClickListener(v -> { setPanel(1); lineEntry = nowLine.hasContent(); applyMode(); });
         content.addView(nowLine);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
@@ -7254,6 +7256,17 @@ final class NowPlaying extends FrameLayout {
         return false;
     }
 
+    /** Is (x, y) where the live lyric line goes, with no line shown there (none yet, or the song has none)? */
+    private boolean emptyLineHit(float x, float y) {
+        if (nowLine.getVisibility() == VISIBLE || !Settings.pref(getContext(), "lyrics", true)) return false;
+        if (!fullBleed && !wide) return false;
+        if (nowLineRect.width() < 1f || nowLineRect.height() < 1f) return false;
+        float cx = x - content.getLeft() - content.getTranslationX(), cy = y - content.getTop() - content.getTranslationY();
+        // (the bottom two rows of it: where the line sits, not the cover above it)
+        float top = Math.max(nowLineRect.top, nowLineRect.bottom - Ui.dpf(56));
+        return cx >= nowLineRect.left && cx <= nowLineRect.right && cy >= top && cy <= nowLineRect.bottom;
+    }
+
     /** Is (x, y) in the right pane (lyrics / the queue) of the wide split? */
     private boolean inPaneAt(float x, float y) {
         float ox = getWidth() - content.getMeasuredWidth();
@@ -7350,6 +7363,11 @@ final class NowPlaying extends FrameLayout {
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())) {
                     // a tap while it turns turns it back (turned over, the back's own views take the taps)
                     toggleFlip();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp && panel == 0
+                        && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && emptyLineHit(downX, downY)) {
+                    // (user 2026-12-01, "가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게": where the live line would be,
+                    // a tap opens the lyrics page though no line is shown; it says when the song has none)
+                    setPanel(1);
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHit(downX, downY)) {
                     // full-bleed cover page: a tap on the cover does nothing (U1 4.5: a long press turns it over; the

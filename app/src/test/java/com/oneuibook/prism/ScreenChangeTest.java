@@ -3317,6 +3317,16 @@ public class ScreenChangeTest {
                     + own(nl, "answeredId") + ", has lyrics " + (own(nl, "res") != null) + ")", null, nowLineText(a));
             assertTrue("no lyrics: nothing shown", !shown(a, "nowLine"));
             assertTrue("no lyrics: known to be missing", a.np.lyricsMissing());
+            // (user 2026-12-01, "가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게")
+            {
+                View content = (View) field(a.np, "content");
+                android.graphics.RectF lr = (android.graphics.RectF) field(a.np, "nowLineRect");
+                tap(a.np, content.getLeft() + lr.centerX(), content.getTop() + lr.bottom - Ui.dpf(20));
+                idle(900);
+                assertEquals("no lyrics: a tap where the line goes opens the lyrics page", 1, panel(a));
+                a.onBackPressed(); idle(900);
+                assertEquals(0, panel(a));
+            }
 
             playTrack(t1, 6000);
             assertEquals("Second line of the song", nowLineText(a));
