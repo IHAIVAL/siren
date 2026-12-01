@@ -846,6 +846,24 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (p >= 1f) endSideSlide();
     }
 
+    /** Where the band was when the side panel started closing (it slides out to the right with it), or -1. */
+    private float slideOutFrom = -1f;
+
+    /** The side panel closes at its place: the band leaves with it to the window's right edge instead of fading. */
+    void beginSideSlideOut() {
+        float x = splitBand.bandLeft();
+        if (x < 0f) x = root.getWidth() - Ui.dpf(SplitRatio.BAND_DP);
+        slideOutFrom = x;
+        splitBand.slideTo(x, 1f);
+    }
+
+    void sideSlideOut(float p) {
+        if (slideOutFrom < 0f) return;
+        float k = Math.max(0f, Math.min(1f, p));
+        splitBand.slideTo(Ui.lerp(root.getWidth(), slideOutFrom, k), 1f);
+        if (k <= 0f) { slideOutFrom = -1f; splitBand.slideTo(-1f, 0f); }
+    }
+
     private void clipSlideCover(float bandX, int coverLeft) {
         int r = Math.max(0, Math.round(bandX) - coverLeft);
         slideCover.setClipBounds(new android.graphics.Rect(0, slideClipTop, r, slideClipBottom));

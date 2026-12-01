@@ -13,7 +13,7 @@ object SplitRatio {
     @JvmField val STOPS = floatArrayOf(0.4f, 0.5f, 0.6f)
 
     /** Width of the black band between the pages and the player panel (U1 6.3). */
-    const val BAND_DP = 8f
+    const val BAND_DP = 4f
 
     /** Each side of the split stays a phone-sized screen at least this wide, and the panel at most [PANEL_MAX_DP]. */
     const val SIDE_MIN_DP = 320f

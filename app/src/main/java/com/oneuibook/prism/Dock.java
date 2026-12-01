@@ -448,12 +448,17 @@ final class Dock extends FrameLayout {
         if (phoneRow((int) W)) {
             // (user 2026-12-01: a wide window with the phone's bar, the unfolded Fold, has the music bar beside the tabs
             // in one row, not above them; it gives its room up as the player's side panel opens)
-            float mv = miniShow * (1f - playerP);
-            float mw = Ui.clamp(aw - Ui.dpf(32) - barW - gap, 0f, Ui.dpf(PHONE_ROW_MINI));
-            float group = barW + (gap + mw) * mv;
-            float left = (aw - group) / 2f, top = bottom - h, cy = (top + bottom) / 2f;
-            pill.set(left, top, left + barW, bottom);
-            mini.set(pill.right + gap, cy - gmh / 2f, pill.right + gap + mw, cy + gmh / 2f);
+            // (user 2026-12-01: laid out as the 50:50 split already, so opening the side panel does not shrink it: the
+            // tabs centred in the left half, the music bar as wide and tall in the right half, where the panel opens)
+            float half = (W - Ui.dpf(SplitRatio.BAND_DP)) / 2f;
+            float bw = Math.min(half - Ui.dpf(32), Ui.dpf(420));
+            float top = bottom - h;
+            // without a song the tabs stay in the middle; beside the open panel they are centred in the pages' area
+            float lc = Ui.lerp(Ui.lerp(W / 2f, half / 2f, miniShow), aw / 2f, playerP);
+            float pw = Ui.lerp(bw, barW, playerP);
+            pill.set(lc - pw / 2f, top, lc + pw / 2f, bottom);
+            float mc = W - half / 2f;
+            mini.set(mc - bw / 2f, top, mc + bw / 2f, bottom);
             return;
         }
         float left = (aw - barW) / 2f, top = bottom - h;
@@ -770,21 +775,27 @@ final class Dock extends FrameLayout {
         if (fullA > 0.01f) Icons.draw(c, Icons.EXPAND, miniBtnCx(0f), mini.centerY(), Ui.dpf(20), Ui.alpha(fg, show * fullA));
         float tx = ax + artS + Ui.dpf(10);
         float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
+        // (user 2026-12-01: the remaining time beside the artist, and the progress line, on the music bar)
+        boolean timed = Player.track != null && Player.track.duration > 0 && !(tablet && miniCompact) && avail > Ui.dpf(120);
+        float timeW = timed ? Ui.dpf(48) : 0f;
         if (avail > Ui.dpf(20) && Player.track != null && !(tablet && miniCompact)) {
             title.setTextSize(Ui.sp(tablet ? 14.5f : 14f));
             sub.setTextSize(Ui.sp(tablet ? 12.5f : 12f));
             title.setColor(Ui.alpha(fg, show));
             sub.setColor(Ui.alpha(fg2, show));
             CharSequence t = TextUtils.ellipsize(Player.track.name, title, avail, TextUtils.TruncateAt.END);
-            CharSequence s = TextUtils.ellipsize(Player.track.artist, sub, avail, TextUtils.TruncateAt.END);
+            CharSequence s = TextUtils.ellipsize(Player.track.artist, sub, avail - timeW, TextUtils.TruncateAt.END);
             c.drawText(t, 0, t.length(), tx, mini.centerY() - Ui.dpf(tablet ? 3f : 2.5f), title);
             c.drawText(s, 0, s.length(), tx, mini.centerY() + Ui.dpf(13.5f), sub);
         }
-        if (tablet && Player.track != null && Player.track.duration > 0) {
-            // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine)
+        if (Player.track != null && Player.track.duration > 0 && true) {
+            // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine), and the time
+            // left at the right end of the artist's line (drawn by the same view, so it ticks without the dock)
             float px0 = mini.left + mini.height() * 0.45f, px1 = mini.right - mini.height() * 0.45f;
             float py = mini.bottom - Ui.dpf(3.2f);
             tmp.set(px0, py, px1, py + Ui.dpf(2.2f));
+            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(4) : -1f, mini.centerY() + Ui.dpf(13.5f), Ui.sp(tablet ? 12.5f : 12f),
+                    Ui.alpha(fg2, show));
             progressLine.set(tmp, show);
         } else {
             progressLine.hide();
@@ -932,7 +943,10 @@ final class Dock extends FrameLayout {
     static final class ProgressLine extends View {
         private final RectF line = new RectF(), tmp = new RectF();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float show;
+        /** Right end and baseline of the time left (x negative: none). */
+        private float timeX = -1f, timeY;
         private boolean scheduled;
         /** Redraws it asked for by itself (tests). */
         int ticks;
@@ -957,6 +971,18 @@ final class Dock extends FrameLayout {
                 invalidate();
             }
             sync();
+        }
+
+        void time(float x, float y, float size, int color) {
+            if (x != timeX || y != timeY || tp.getTextSize() != size || tp.getColor() != color) {
+                timeX = x;
+                timeY = y;
+                tp.setTextSize(size);
+                tp.setColor(color);
+                tp.setTextAlign(Paint.Align.RIGHT);
+                tp.setFontFeatureSettings("tnum");
+                invalidate();
+            }
         }
 
         void hide() {
@@ -997,7 +1023,9 @@ final class Dock extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             Player.Track t = Player.track;
             if (show <= 0.01f || line.width() < 1f || t == null || t.duration <= 0) return;
-            float frac = Ui.clamp(Player.position() / (float) t.duration, 0f, 1f);
+            long pos = Player.position();
+            float frac = Ui.clamp(pos / (float) t.duration, 0f, 1f);
+            if (timeX >= 0f) c.drawText("-" + Ui.time(Math.max(0L, t.duration - pos)), timeX, timeY, tp);
             float r = line.height() / 2f;
             p.setColor(Ui.alpha(Ui.dark ? 0xFFFFFFFF : 0xFF000000, show * 0.12f));
             c.drawRoundRect(line, r, r, p);
