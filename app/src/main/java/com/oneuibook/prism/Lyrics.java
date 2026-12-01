@@ -46,10 +46,12 @@ public final class Lyrics {
     static final String SRC_NAMU = "namuwiki";
     /** Web fallback after Namuwiki (user 2026-12-01): Korean translations and plain lyrics, see {@link LyricsGenius}. */
     static final String SRC_GENIUS = "genius";
+    /** Official videos' own captions (user 2026-12-01), see {@link LyricsYouTube}. */
+    static final String SRC_YOUTUBE = "youtube";
 
     // 9.5.31: Musixmatch added; Namuwiki is now one of the providers (a toggle in the list, off by default)
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_GENIUS, SRC_LYRICSOVH};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "Genius", "lyrics.ovh"};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_YOUTUBE, SRC_GENIUS, SRC_LYRICSOVH};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "YouTube", "Genius", "lyrics.ovh"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -61,11 +63,12 @@ public final class Lyrics {
 
     static boolean isProviderEnabled(Context c, String id) {
         if (c == null) c = Img.appContext;
-        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id);
+        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id);
         android.content.SharedPreferences p = MainActivity.prefs(c);
         // Namuwiki: on by default in a Korean app (user 2026-12-01); elsewhere off unless 9.5.30's "Namuwiki first" was on
         // Genius (2026-12-01, web fallback after Namuwiki): the same, on by default in a Korean app
-        boolean def = SRC_GENIUS.equals(id) ? isKoreanApp(c)
+        // YouTube's official captions (user 2026-12-01, "지인배포용이니까 약관 무시"): also on by default in a Korean app
+        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) ? isKoreanApp(c)
                 : !SRC_NAMU.equals(id) || isKoreanApp(c) || p.getBoolean(PREF_NAMUWIKI, false);
         return p.getBoolean(providerPrefKey(id), def);
     }
@@ -121,17 +124,27 @@ public final class Lyrics {
 
     static String namuDiag(String trackId) { return trackId == null ? null : NAMU_DIAG.get(trackId); }
 
+    /** Songs whose Namuwiki lookup is running now (the lyrics info sheet says "looking" instead of "not asked"). */
+    private static final java.util.Set<String> NAMU_BUSY = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static boolean namuBusy(String trackId) { return trackId != null && NAMU_BUSY.contains(trackId); }
+
     /** Where the shown translation comes from: the engine's name, the lyrics' own source, or null for none. */
     static String translationSource(Result r) {
         if (r == null || !hasTranslations(r)) return null;
-        String web = r.source == null ? null : r.source.contains("Namuwiki") ? "Namuwiki" : r.source.startsWith("Genius") ? "Genius" : null;
+        String web = r.source == null ? null : r.source.contains("Namuwiki") ? "Namuwiki" : r.source.startsWith("YouTube") ? "YouTube"
+                : r.source.startsWith("Genius") ? "Genius" : null;
         if (r.transEngine != null) return web != null ? web + " + " + r.transEngine : r.transEngine;
         return web != null ? web : r.source;
     }
 
     private static String namuOutcome(NamuMatch nm, Result r) {
         if (nm == null || !nm.hasLyrics()) return "asked: nothing usable found";
-        if (r != null && r.source != null && r.source.contains("Namuwiki")) return "asked: used (" + nm.pairs.size() + " translated lines)";
+        if (r != null && r.source != null && r.source.contains("Namuwiki")) {
+            int tr = 0;
+            for (Line l : r.lines) if (l.trans != null && !l.trans.isEmpty()) tr++;
+            return "asked: used (" + tr + " of " + r.lines.size() + " lines translated, article has " + nm.pairs.size() + ")";
+        }
         return "asked: found, but its lines did not match the synced lyrics (another version or page)";
     }
 
@@ -151,8 +164,9 @@ public final class Lyrics {
         synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); generation++; }
         Context ctx = c != null ? c : Img.appContext;
         LyricsGenius.clear(ctx);
+        LyricsYouTube.clear(ctx);
         if (ctx != null) {
-            for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8", "lyrics_v9"}) {
+            for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8", "lyrics_v9", "lyrics_v10"}) {
                 File d = new File(ctx.getCacheDir(), dirName);
                 File[] fs = d.listFiles();
                 if (fs != null) for (File f : fs) f.delete();
@@ -354,6 +368,7 @@ public final class Lyrics {
         boolean wantKoSub = wantNativeKorean(ctx);
         boolean useNamu = namuwikiEnabled(ctx);
         boolean useGenius = LyricsGenius.enabled(ctx);
+        boolean useYouTube = LyricsYouTube.enabled(ctx);
         String prio = priority(ctx);
         boolean dirty = false;
         String namuArtist = primaryArtist(t.artist);
@@ -400,6 +415,12 @@ public final class Lyrics {
             if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             // (user 2026-12-01, "나무위키 말고도 웹 가사들 좀 긁어봐"): Genius after Namuwiki: its Korean translation for
             // lyrics that have none, or its plain lyrics when nothing else had any (asked first: already done above)
+            // (user 2026-12-01, "유튜브에 공식이 있고 거기에 자막이 있잖아"): the official video's own captions after
+            // Namuwiki and before Genius: its Korean captions as the translation, or its timed lines when nothing had any
+            if (useYouTube) {
+                if (r == null) { if (!SRC_YOUTUBE.equals(prio)) r = LyricsYouTube.lookupTimed(t, wantKoSub); }
+                else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsYouTube.addTranslation(t, r);
+            }
             if (useGenius) {
                 if (r == null) { if (!SRC_GENIUS.equals(prio)) r = LyricsGenius.lookupPlain(t, wantKoSub); }
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsGenius.addTranslation(t, r);
@@ -410,7 +431,9 @@ public final class Lyrics {
         // stood aside for the site's own translation, because the providers are only asked when nothing is cached. Lyrics
         // whose translation came from an engine ask Namuwiki again (once per song in a run of the app); when it has
         // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
-        if (r != null && !r.pinned && wantKoSub && useNamu && (r.source == null || !r.source.contains("Namuwiki"))
+        // (user 2026-12-01, Vaundy 呼び声: "나무위키 맞아?") also Namuwiki lyrics whose other lines an engine translated
+        if (r != null && !r.pinned && wantKoSub && useNamu
+                && (r.source == null || !r.source.contains("Namuwiki") || (r.synced && r.transEngine != null))
                 && needsKoreanTranslation(r) && NAMU_RETRIED.add(t.id)) {
             NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
             String why = nm == null ? "nothing usable found" : nm.pairs.size() < 3 ? "article has no translated lines" : null;
@@ -423,6 +446,7 @@ public final class Lyrics {
                 }
                 String eng = r.transEngine, src = r.source;
                 r.transEngine = null;
+                if (src != null) r.source = src.replaceFirst("^(Namuwiki · )+", "");
                 Result merged = resolveWithNamuPriority(nm, r, true);
                 if (merged == r && hasTranslations(r)) {
                     dirty = true;
@@ -435,9 +459,23 @@ public final class Lyrics {
                 }
             }
         }
+        // the same for YouTube's official captions, then Genius (once per song in a run, after Namuwiki)
+        if (r != null && !r.pinned && wantKoSub && useYouTube && r.source != null && !r.source.contains("Namuwiki")
+                && !r.source.startsWith("YouTube") && !r.source.startsWith("Genius") && (r.transEngine != null || !hasTranslations(r))
+                && needsKoreanTranslation(r) && LyricsYouTube.firstRetry(t.id)) {
+            String[] before = new String[r.lines.size()];
+            for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
+            String eng = r.transEngine;
+            r.transEngine = null;
+            if (LyricsYouTube.addTranslation(t, r)) dirty = true;
+            else {
+                for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
+                r.transEngine = eng;
+            }
+        }
         // the same for Genius (once per song in a run, after Namuwiki): saved lyrics translated by an engine, or not at all
         if (r != null && !r.pinned && wantKoSub && useGenius && r.source != null && !r.source.contains("Namuwiki")
-                && !r.source.startsWith("Genius") && (r.transEngine != null || !hasTranslations(r))
+                && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && (r.transEngine != null || !hasTranslations(r))
                 && needsKoreanTranslation(r) && LyricsGenius.firstRetry(t.id)) {
             String[] before = new String[r.lines.size()];
             for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
@@ -527,6 +565,7 @@ public final class Lyrics {
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;
                 case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;
                 case SRC_GENIUS: r = LyricsGenius.lookupPlain(t, wantKoSub); break;
+                case SRC_YOUTUBE: r = LyricsYouTube.lookupTimed(t, wantKoSub); break;
                 default: return null;
             }
         } catch (Exception ignored) {}
@@ -1196,6 +1235,15 @@ public final class Lyrics {
      * the remembered title first, then the title as given, then a title looked up now. The diagnostic shows the title used.
      */
     private static NamuMatch fetchNamuFor(Player.Track t, String artist, String title, String clean) {
+        if (t.id != null) NAMU_BUSY.add(t.id);
+        try {
+            return fetchNamuForNow(t, artist, title, clean);
+        } finally {
+            if (t.id != null) NAMU_BUSY.remove(t.id);
+        }
+    }
+
+    private static NamuMatch fetchNamuForNow(Player.Track t, String artist, String title, String clean) {
         StringBuilder all = new StringBuilder();
         String alt = LyricsTitle.cached(t.id);
         NamuMatch m = null;
@@ -1319,6 +1367,10 @@ public final class Lyrics {
     static Result resolveWithNamuPriority(NamuMatch nm, Result other, boolean wantKoSub) {
         if (nm == null || !nm.hasLyrics()) return other;
         if (nm.pairs.size() >= 3) {
+            if (other != null && other.synced && !other.lines.isEmpty() && namuRetime(other, nm.pairs, wantKoSub)) {
+                other.source = (other.source == null || other.source.isEmpty()) ? "Namuwiki" : ("Namuwiki · " + other.source);
+                return other;
+            }
             if (other != null && other.synced && !other.lines.isEmpty()) {
                 int minNeed = Math.max(2, Math.min(other.lines.size(), nm.pairs.size()) / 4);
                 String[] before = new String[other.lines.size()];
@@ -1735,6 +1787,117 @@ public final class Lyrics {
         }
     }
 
+    /**
+     * (user 2026-12-01, "어차피 줄바꿈 문제니까 대충 맞는것만 싱크 찾아서 나무위키껄 통째로 때려박으면 되잖아") Puts Namuwiki's
+     * own lines, translations and pronunciations on the synced lyrics' times, whatever the line breaks: both texts are
+     * laid end to end without spaces and punctuation, each Namuwiki line is found in the synced text in order, and its
+     * time is where it starts there (inside a synced line, in proportion to the characters before it). Lines not found
+     * get times between their neighbours. Synced lines Namuwiki has no text for (a repeated chorus it leaves out, lines
+     * in Korean) stay as they were. False, and {@code r} untouched, when too little of the article is found in the
+     * synced lyrics (another version or page).
+     */
+    static boolean namuRetime(Result r, List<String[]> pairs, boolean wantKoSub) {
+        if (r == null || !r.synced || r.lines.isEmpty() || pairs == null || pairs.size() < 3) return false;
+        int ns = r.lines.size();
+        StringBuilder sb = new StringBuilder();
+        int[] start = new int[ns + 1];
+        for (int k = 0; k < ns; k++) { start[k] = sb.length(); sb.append(norm(r.lines.get(k).text)); }
+        start[ns] = sb.length();
+        String S = sb.toString();
+        if (S.isEmpty()) return false;
+        boolean[] covered = new boolean[S.length()];
+        int np = pairs.size();
+        int[] at = new int[np], len = new int[np];
+        int cursor = 0, foundChars = 0, totalChars = 0, foundLines = 0;
+        for (int j = 0; j < np; j++) {
+            String n = norm(pairs.get(j)[0]);
+            len[j] = n.length();
+            at[j] = -1;
+            totalChars += n.length();
+            if (n.length() < 2) continue;
+            int window = Math.min(S.length(), cursor + n.length() * 3 + 60);
+            int p = S.indexOf(n, cursor);
+            // far ahead (the synced lyrics repeat a part the article leaves out) only for a line long enough to be sure
+            if (p > window && n.length() < 6) p = -1;
+            if (p < 0) {
+                // a small difference in writing: the start of the line, then its end
+                int k = Math.min(6, n.length());
+                int q = S.indexOf(n.substring(0, k), cursor);
+                if (q >= 0 && q <= window) p = q;
+                else {
+                    q = S.indexOf(n.substring(n.length() - k), cursor);
+                    p = q >= 0 && q <= window + n.length() ? Math.max(cursor, q - (n.length() - k)) : -1;
+                }
+            }
+            if (p < 0) continue;
+            at[j] = p;
+            int end = Math.min(S.length(), p + n.length());
+            for (int c = p; c < end; c++) covered[c] = true;
+            cursor = end;
+            foundChars += n.length();
+            foundLines++;
+        }
+        if (foundLines < 3 || foundChars * 2 < totalChars) return false;
+        // times of the lines found
+        long[] t = new long[np];
+        java.util.Arrays.fill(t, -1L);
+        for (int j = 0; j < np; j++) {
+            if (at[j] < 0) continue;
+            int k = 0;
+            while (k + 1 < ns && start[k + 1] <= at[j]) k++;
+            long t0 = r.lines.get(k).time;
+            long t1 = k + 1 < ns ? r.lines.get(k + 1).time : t0 + 4000L;
+            int l = Math.max(1, start[k + 1] - start[k]);
+            t[j] = t0 + Math.round((double) (at[j] - start[k]) / l * Math.max(0L, t1 - t0));
+        }
+        // lines not found: evenly between the found ones around them
+        for (int j = 0; j < np; j++) {
+            if (t[j] >= 0) continue;
+            int a = j - 1, b = j + 1;
+            while (b < np && t[b] < 0) b++;
+            long ta = a >= 0 ? t[a] : r.lines.get(0).time;
+            long tb = b < np ? t[b] : ta + 4000L * (b - j);
+            int gap = b - a;
+            for (int x = j; x < b; x++) t[x] = ta + (tb - ta) * (x - a) / gap;
+            j = b - 1;
+        }
+        List<Line> out = new ArrayList<>();
+        for (int j = 0; j < np; j++) {
+            String[] pr = pairs.get(j);
+            Line same = null;
+            // a line that is exactly one synced line keeps its word timing and end
+            if (at[j] >= 0) for (int k = 0; k < ns; k++) if (start[k] == at[j] && start[k + 1] - start[k] == len[j]) { same = r.lines.get(k); break; }
+            Line ln = same != null
+                    ? new Line(same.time, same.explicitEnd ? same.endTime : 0, pr[0], wantKoSub ? pr[1] : null, same.words)
+                    : new Line(t[j], 0, pr[0], wantKoSub ? pr[1] : null, null);
+            if (pr.length > 2) ln.pron = pr[2];
+            out.add(ln);
+        }
+        // synced lines with no Namuwiki text over them stay (their translation from the article's lines when they match)
+        Result rest = new Result();
+        for (int k = 0; k < ns; k++) {
+            int c = 0, l = start[k + 1] - start[k];
+            for (int x = start[k]; x < start[k + 1]; x++) if (covered[x]) c++;
+            if (l >= 2 && c * 10 < l * 3) rest.lines.add(r.lines.get(k));
+        }
+        if (!rest.lines.isEmpty()) {
+            if (wantKoSub) applyNamuwikiPairs(rest, pairs);
+            out.addAll(rest.lines);
+        }
+        java.util.Collections.sort(out, (x, y) -> Long.compare(x.time, y.time));
+        for (int i = 1; i < out.size(); i++) {
+            if (out.get(i).time <= out.get(i - 1).time) {
+                Line o = out.get(i);
+                Line f = new Line(out.get(i - 1).time + 1, o.explicitEnd ? o.endTime : 0, o.text, o.trans, o.words);
+                f.pron = o.pron;
+                out.set(i, f);
+            }
+        }
+        r.lines.clear();
+        r.lines.addAll(out);
+        return true;
+    }
+
     /** Matches extracted Namuwiki (original, Korean) pairs to synced Result lines and returns match count. */
     static int applyNamuwikiPairs(Result r, List<String[]> pairs) {
         if (r == null || pairs == null || pairs.isEmpty()) return 0;
@@ -1898,7 +2061,7 @@ public final class Lyrics {
     // ---- disk cache (v5: Namuwiki top-priority lyrics + native translation tracks) ----
     private static File file(String id) {
         if (Img.appContext == null) return null;
-        File d = new File(Img.appContext.getCacheDir(), "lyrics_v9");
+        File d = new File(Img.appContext.getCacheDir(), "lyrics_v10");
         d.mkdirs();
         return new File(d, fileName(id));
     }
