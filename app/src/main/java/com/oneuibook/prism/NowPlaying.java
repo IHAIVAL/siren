@@ -4064,7 +4064,44 @@ final class NowPlaying extends FrameLayout {
         android.graphics.RecordingCanvas rc = node.beginRecording(getWidth(), getHeight());
         try {
             Bitmap snap = slideSnap;
-            if (snap != null && !snap.isRecycled()) {
+            if (snap != null && !snap.isRecycled() && slideExpand) {
+                // (user 2026-12-01, "가사 애니메이션 어디. 확장형으로"): the lyrics page grows out of the live lyric line
+                // (a rounded window opening from the line to the whole player) over the cover page, which sinks back a
+                // little; closing runs it backwards, the lyrics folding into the line
+                float t = slideT, k = slideDir > 0 ? t : 1f - t;
+                float W0 = getWidth(), H0 = getHeight();
+                RectF from = expandFrom;
+                expandCur.set(Ui.lerp(from.left, 0f, k), Ui.lerp(from.top, 0f, k), Ui.lerp(from.right, W0, k), Ui.lerp(from.bottom, H0, k));
+                float rad = Ui.lerp(Ui.dpf(20), 0f, k);
+                float under = 1f - 0.06f * k;
+                if (slideDir > 0) {
+                    // the cover page (the copy) under, the lyrics page in the growing window
+                    int s0 = rc.save();
+                    rc.scale(under, under, W0 / 2f, expandFrom.centerY());
+                    rc.drawBitmap(snap, 0f, 0f, null);
+                    rc.restoreToCount(s0);
+                    rc.drawColor(((int) (0x66 * k) << 24));
+                    expandPath.reset();
+                    expandPath.addRoundRect(expandCur, rad, rad, android.graphics.Path.Direction.CW);
+                    int s1 = rc.save();
+                    rc.clipPath(expandPath);
+                    super.draw(rc);
+                    rc.restoreToCount(s1);
+                } else {
+                    // the cover page (live) under, the lyrics (the copy) folding into the line and fading at the end
+                    int s0 = rc.save();
+                    rc.scale(under, under, W0 / 2f, expandFrom.centerY());
+                    super.draw(rc);
+                    rc.restoreToCount(s0);
+                    rc.drawColor(((int) (0x66 * k) << 24));
+                    expandPath.reset();
+                    expandPath.addRoundRect(expandCur, rad, rad, android.graphics.Path.Direction.CW);
+                    int s1 = rc.saveLayerAlpha(null, (int) (255 * Ui.clamp(k / 0.35f, 0f, 1f)));
+                    rc.clipPath(expandPath);
+                    rc.drawBitmap(snap, 0f, 0f, null);
+                    rc.restoreToCount(s1);
+                }
+            } else if (snap != null && !snap.isRecycled()) {
                 // a page slide: the new page comes in from one side while the old one (a copy) goes out the other
                 float x = slideDir * (1f - slideT) * getWidth();
                 int sc = rc.save();
@@ -5569,6 +5606,7 @@ final class NowPlaying extends FrameLayout {
             return;
         }
         // (user 2026-12-01: the phone's cover <-> lyrics change is a plain page slide, not the cover shrinking into the corner)
+        pageWasLyrics = old == 1;
         if (fullBleed && slidePage(to)) return;
         modeAnim = Ui.animate(mode, to, 520, Ui.EMPHASIZED, a -> { mode = (float) a.getAnimatedValue(); applyMode(); });
         modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
@@ -5625,16 +5663,32 @@ final class NowPlaying extends FrameLayout {
         return true;
     }
 
+    /** The cover ↔ lyrics change grows out of / folds into the live lyric line instead of sliding (user 2026-12-01). */
+    private boolean slideExpand;
+    private final RectF expandFrom = new RectF(), expandCur = new RectF();
+    private final android.graphics.Path expandPath = new android.graphics.Path();
+
+    private boolean pageWasLyrics;
+
     private void startSlide(Bitmap snap, float to, int dir) {
         if (slideAnim != null) slideAnim.cancel();
         if (slideSnap != null) slideSnap.recycle();
         slideSnap = snap;
         slideDir = dir;
+        // (cover ↔ lyrics: from the live lyric line; the line's room when it is empty, the title row's otherwise)
+        slideExpand = panel == 1 || (to < 0.5f && pageWasLyrics);
+        if (slideExpand) {
+            if (nowLineRect.width() > 1f && nowLineRect.height() > 1f) expandFrom.set(nowLineRect);
+            else expandFrom.set(Ui.dpf(24), titleBigY - Ui.dpf(8), getWidth() - Ui.dpf(24), titleBigY + Ui.dpf(56));
+            // (only the line's last rows: where the sung line is)
+            float rowH = Ui.sp(22) * 1.3f;
+            if (expandFrom.height() > rowH * 1.6f) expandFrom.top = expandFrom.bottom - rowH * 1.6f;
+        }
         mode = to;
         applyMode();
         if (panel == 0) updatePanelVisibility();
         slideT = 0f;
-        slideAnim = Ui.animate(0f, 1f, 380, Ui.EMPHASIZED, a -> { slideT = (float) a.getAnimatedValue(); invalidate(); });
+        slideAnim = Ui.animate(0f, 1f, slideExpand ? 520 : 380, Ui.EMPHASIZED, a -> { slideT = (float) a.getAnimatedValue(); invalidate(); });
         slideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) { endSlide(); armChrome(); }
             @Override public void onAnimationCancel(android.animation.Animator a) { endSlide(); }
@@ -5644,6 +5698,7 @@ final class NowPlaying extends FrameLayout {
 
     private void endSlide() {
         slideT = 1f;
+        slideExpand = false;
         if (slideSnap != null) { slideSnap.recycle(); slideSnap = null; }
         invalidate();
     }
