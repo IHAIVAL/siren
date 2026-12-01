@@ -889,6 +889,8 @@ final class Pages {
          * panel, the sidebar); it drew the shown feed again from the songs it had, not a new random one behind a spinner.
          */
         private Runnable shownRender;
+
+        @Override boolean rebuildsInstantly() { return shownRender != null && shownIdx == currentIdx && shownSalt == seedSalt; }
         private int shownIdx = -1, shownSalt;
         private boolean instant;
 
