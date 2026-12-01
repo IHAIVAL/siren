@@ -2254,3 +2254,23 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 넓은 화면에서 커버가 두 자리 사이를 미끄러지는 동안(sideK 0~1) 미러를 매 프레임 다시 만들던 것 → 마지막 것을 늘려 그림(`infoStageShowsTheWholeCover` "not rebuilt while gliding" 8회 → 해결 기대).
 - 미러 보정: 선명한 시작 띠의 마스크가 블러가 시작되는 지점(`BLUR_HOLD`)까지는 불투명(`reflectionIsSharp…` (2) 위로 갈수록 덜 선명해야 함), 녹아듦 그라디언트 32단계(`reflectionIsSmooth` 2차 차분), 카드가 가까운 짧은 미러는 전체 길이에 걸쳐 녹음(커버 폭 3/4까지).
 - 테스트 변경(사용자 "3대7 플레이어 이상함 전체화면 스타일로"): `sidePanelHasTheTopStack…`의 side1280 — 태블릿 70% 패널은 전체 창 레이아웃(wide)이므로 그것만 확인하고 폰 레이아웃 확인은 side707에서만.
+
+## Apple Music 비공식 연동 (2026-12-01, 브랜치 `claude/project-thread-l4xlmq` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- 배경: 폴드8 실기 테스터가 Apple Music만 씀. Apple 개발자 계정(연 $99)이 없어 공식 MusicKit 토큰을 만들 수 없음. 사용자가 프로젝트 채팅에서 "웹 버전이라도" 되는 비공식 방식을 개인 테스트용으로 받아들임(코디네이터 전달, 2026-12-01 23:25 KST 스레드 시작).
+- **규칙과 다른 점(보고)**: `CLAUDE.md`·`PLAN.md`의 "남의 토큰 사용(Apple Music 웹 플레이어) 금지"와 "M2 보류"에 어긋나는 사용자 예외입니다. 그 대신 토큰을 페이지 밖으로 꺼내지 않습니다. Siren은 music.apple.com 페이지가 스스로 만든 MusicKit 인스턴스의 공개 함수(play, pause, setQueue, api.music …)만 부르고, 토큰·음원은 읽지도 저장하지도 않습니다. DRM 우회 없음(재생은 Apple 페이지가 WebView의 Widevine으로 함).
+- 구조: `AppleMusic.kt`(숨긴 WebView, 브리지, 상태), `ApplePages.kt`(로그인 카드, 보관함, 최근 재생, 재생목록·앨범, 검색). `SpotifyWeb`과 같은 보안 수준: 최상위 이동은 https `apple.com`과 하위 도메인만, 보호 미디어(Widevine) 권한도 apple.com에만, 브리지는 세션 nonce가 맞는 호출만 받음. 페이지의 `navigator.mediaSession`은 막고 Siren의 미디어 세션이 잠금화면·알림을 맡음.
+- UA: WebView 엔진 버전 그대로의 데스크톱 Chrome(Linux). MusicKit이 Android에서는 전곡 플레이어 대신 앱 연결로 빠지기 때문(같은 방식의 공개 Android TV 앱들 확인).
+- 로그인: 소스 메뉴(오른쪽 위 소스 아이콘) → Apple Music → 로그인 카드. Apple 페이지를 전체 화면으로 띄우고 MusicKit `authorize()`의 Apple ID 창을 자식 WebView로 그 위에 띄움. 로그인되면 저절로 닫힘. 로그인은 페이지 저장소에 남아 다음 실행에도 유지.
+- 재생: 목록의 곡 → `setQueue`(재생목록·앨범은 그 묶음 그대로, 검색·최근 재생은 곡 목록). 플래토의 재생·이전·다음·탐색·셔플·반복, 좋아요(= Apple의 "사랑해요" 평가), 대기열 목록과 넘김 미리보기, 알림·잠금화면이 Apple 재생을 따름. 다른 소스(Spotify, 기기 음악)를 틀면 Apple은 멈춤.
+- 가사: 곡 제목·가수·길이(카탈로그 곡은 ISRC까지)로 기존 가사 찾기를 그대로 씀.
+- 빠진 것: 크로스페이드·잠자기 타이머 페이드(Apple 페이지 볼륨 미연결), 다른 기기로 보내기, Apple 라디오 외 스테이션 목록, 음질 배지(웹은 AAC 256).
+- 테스트: `AppleMusicTest`(호스트 허용 목록, nonce, UA, 곡 변환, 대기열 형식). 클라우드 세션에서는 Maven Central 429로 로컬 실행이 막혀 CI에서 돌림.
+- [실기기] 체크리스트(폴드8 테스터 또는 폴드6): 아래가 모두 되어야 완료로 표시합니다.
+  1. 소스 메뉴에 Apple Music이 있고, 고르면 로그인 카드가 나옴
+  2. 로그인 카드 → Apple ID 로그인(2단계 인증 포함) → 창이 닫히고 보관함이 보임
+  3. 보관함 노래를 누르면 소리가 남(30초 미리듣기가 아니라 전곡)
+  4. 플래토의 재생/일시정지, 다음/이전, 진행 막대 끌기, 좋아요
+  5. 앱을 나가거나 화면을 꺼도 계속 재생, 알림·잠금화면 조작
+  6. 가사가 뜸
+  7. 검색 결과에서 곡·앨범·재생목록 재생
