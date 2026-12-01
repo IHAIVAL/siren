@@ -63,6 +63,15 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- media keys from other apps (music widgets such as KWGT list the apps that have this receiver) -->
+        <receiver
+            android:name=".MediaButtons"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
         <!-- F1 / M5: home screen widget -->
         <receiver
             android:name=".NowPlayingWidget"
