@@ -8463,4 +8463,38 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /**
+     * (user 2026-12-01 "아티스트 들어가면 앨범만 보여주고 싱글 ep 안나오는데") an artist's singles and EPs go to their own rail by
+     * what each release is, even when Spotify leaves out album_group, and the list is walked page by page.
+     */
+    @Test public void artistPageShowsSinglesAndEpsByTheirOwnType() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            org.json.JSONArray by = new org.json.JSONArray().put(new org.json.JSONObject().put("id", "pb").put("name", "Prism Band").put("uri", "spotify:artist:pb"));
+            org.json.JSONArray p1 = new org.json.JSONArray(), p2 = new org.json.JSONArray();
+            p1.put(new org.json.JSONObject().put("id", "al1").put("uri", "spotify:album:al1").put("name", "Long Player").put("album_type", "album").put("artists", by).put("images", new org.json.JSONArray()));
+            for (int i = 0; i < 9; i++)
+                p1.put(new org.json.JSONObject().put("id", "sg" + i).put("uri", "spotify:album:sg" + i).put("name", "Single " + i).put("album_type", "single").put("artists", by).put("images", new org.json.JSONArray()));
+            p2.put(new org.json.JSONObject().put("id", "ep1").put("uri", "spotify:album:ep1").put("name", "Five Songs").put("album_type", "single").put("total_tracks", 5).put("artists", by).put("images", new org.json.JSONArray()));
+            java.util.Map<String, org.json.JSONObject> answers = new java.util.HashMap<>();
+            answers.put("GET /artists/pb", new org.json.JSONObject().put("id", "pb").put("uri", "spotify:artist:pb").put("name", "Prism Band").put("type", "artist").put("images", new org.json.JSONArray()));
+            answers.put("GET /artists/pb/albums?include_groups=album,single&limit=10&offset=0", new org.json.JSONObject().put("items", p1).put("next", "more"));
+            answers.put("GET /artists/pb/albums?include_groups=album,single&limit=10&offset=10", new org.json.JSONObject().put("items", p2));
+            Spotify.fixtures = answers::get;
+            a.openItem(Widgets.Item.of(answers.get("GET /artists/pb")));
+            idle(300);
+            Page page = a.currentPage();
+            assertTrue("the artist page", page instanceof Pages.DetailPage);
+            @SuppressWarnings("unchecked") java.util.List<java.util.LinkedHashMap<String, org.json.JSONObject>> b =
+                    (java.util.List<java.util.LinkedHashMap<String, org.json.JSONObject>>) own(page, "discogBuckets");
+            waitFor(() -> b.size() >= 2 && b.get(1).size() == 10);
+            assertEquals("albums", 1, b.get(0).size());
+            assertEquals("singles and EPs, the second page too", 10, b.get(1).size());
+        } finally {
+            Spotify.fixtures = null;
+            c.pause().stop().destroy();
+        }
+    }
 }

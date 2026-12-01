@@ -2785,9 +2785,12 @@ final class Pages {
                 // Step 1: Compact per-group /artists/{id}/albums (album up to 20, single up to 20, appears_on+compilation combined into 1 call;
                 // stops immediately on 403/404/429 and serves instant 0-call hits from 30-min disk cache on revisits!)
                 if (!wantId.isEmpty()) {
-                    String[] groups = {"album", "single", "appears_on,compilation"};
-                    int[] maxOffsets = {20, 20, 10};
-                    int[] forcedBuckets = {0, 1, -1};
+                    // (user 2026-12-01 "아티스트 들어가면 앨범만 보여주고 싱글 ep 안나오는데": each release now goes to its rail by
+                    // what Spotify says it is (album_group, else album_type), not by the group asked for; one walk over the
+                    // artist's own albums and singles, page by page to the end (up to 100), then what they appear on)
+                    String[] groups = {"album,single", "appears_on,compilation"};
+                    int[] maxOffsets = {100, 20};
+                    int[] forcedBuckets = {-1, -2};
                     boolean stopDirect = false;
                     for (int gi = 0; gi < groups.length && !stopDirect; gi++) {
                         for (int off = 0; off < maxOffsets[gi] && !stopDirect; off += 10) {
@@ -2809,7 +2812,7 @@ final class Pages {
                             JSONArray a = o == null ? null : o.optJSONArray("items");
                             if ((a == null || a.length() == 0) && gi == 0 && off == 0 && workingMkt.isEmpty() && !mkt.isEmpty()) {
                                 try {
-                                    JSONObject p2 = Spotify.callCached("/artists/" + wantId + "/albums?include_groups=album&limit=10&offset=0" + mkt);
+                                    JSONObject p2 = Spotify.callCached("/artists/" + wantId + "/albums?include_groups=album,single&limit=10&offset=0" + mkt);
                                     JSONArray a2 = p2 == null ? null : p2.optJSONArray("items");
                                     if (a2 != null && a2.length() > 0) {
                                         o = p2;
@@ -2833,11 +2836,14 @@ final class Pages {
                     }
                 }
 
-                // Step 2: Free-text album search (only when direct endpoint failed/blocked and not rate-limited)
-                if (!rateLimited && !Spotify.isRateLimited() && !directWorked && item.title != null && !item.title.trim().isEmpty()) {
-                    for (int off = 0; off < 10 && !rateLimited; off += 10) {
+                // Step 2: Free-text album search: when the direct endpoint failed, and to top up a short list (user 2026-12-01
+                // "앨범이라도 돔투어 앨범이 있어야 하는데": the direct list can come back short of the artist's releases)
+                boolean topUp = directWorked && discogCount(gen) < 24;
+                if (!rateLimited && !Spotify.isRateLimited() && (!directWorked || topUp) && item.title != null && !item.title.trim().isEmpty()) {
+                    String q = topUp ? "artist:\"" + item.title.trim() + "\"" : item.title;
+                    for (int off = 0; off < (topUp ? 50 : 10) && !rateLimited; off += 10) {
                         try {
-                            JSONObject s = Spotify.callCached("/search?type=album&limit=10&offset=" + off + "&q=" + Spotify.enc(item.title));
+                            JSONObject s = Spotify.callCached("/search?type=album&limit=10&offset=" + off + "&q=" + Spotify.enc(q));
                             JSONObject albObj = s == null ? null : s.optJSONObject("albums");
                             JSONArray a = albObj == null ? null : albObj.optJSONArray("items");
                             if (a == null || a.length() == 0) break;
@@ -2920,6 +2926,8 @@ final class Pages {
                 if (al == null) continue;
                 int bucket = forcedBucket;
                 if (bucket < 0) {
+                    // (-1: the artist's own releases; -2: the ones they appear on)
+                    boolean appearsGroup = bucket == -2;
                     String grp = al.optString("album_group", "").toLowerCase(java.util.Locale.ROOT);
                     if ("album".equals(grp)) bucket = 0;
                     else if ("single".equals(grp)) bucket = 1;
@@ -2927,7 +2935,7 @@ final class Pages {
                     else if ("compilation".equals(grp)) bucket = 3;
                     else {
                         int rank = artistMatchRank(al.optJSONArray("artists"), wantId, wantName);
-                        bucket = classifyBucket(al, rank == 2);
+                        bucket = classifyBucket(al, rank == 2 || (appearsGroup && rank != 1));
                     }
                 }
                 if (putDiscog(gen, bucket, al)) changed = true;
@@ -2955,10 +2963,16 @@ final class Pages {
             return changed;
         }
 
+        /** The discography's filter chip: 0 all, 1 albums, 2 singles and EPs, 3 compilations. */
+        private int discogFilter;
+
+        /**
+         * (user 2026-12-01 "디스코 그래피로 합쳐") the artist's own releases (albums with live albums, singles and EPs,
+         * compilations) are one "Discography" rail, newest first, with chips to narrow it, as Spotify's; what the artist
+         * appears on stays a rail of its own.
+         */
         private void renderDiscogBuckets(int gen) {
             if (gen != discogGen || discogSlots == null || discogSlots.length < 4) return;
-            String[] titles = {main.getString(R.string.albums), main.getString(R.string.singles_eps),
-                    main.getString(R.string.appears_on), main.getString(R.string.compilations)};
             JSONArray[] snaps = new JSONArray[4];
             int total = 0;
             synchronized (discogLock) {
@@ -2971,16 +2985,84 @@ final class Pages {
                 }
             }
             if (total > 0 && discogStatusSlot != null) discogStatusSlot.removeAllViews();
-            for (int bi = 0; bi < 4; bi++) {
+            List<Widgets.Item> own = new ArrayList<>();
+            java.util.Map<Widgets.Item, Integer> kind = new java.util.IdentityHashMap<>();
+            int[] counts = new int[4];
+            for (int bi : new int[]{0, 1, 3}) {
                 List<Widgets.Item> l = items(snaps[bi]);
-                if (l.isEmpty()) continue;
-                // Newest releases first (YYYY-MM-DD lexicographical descending)
-                java.util.Collections.sort(l, (a, b) -> {
-                    String da = a.raw == null ? "" : a.raw.optString("release_date", "");
-                    String db = b.raw == null ? "" : b.raw.optString("release_date", "");
-                    return db.compareTo(da);
+                counts[bi] = l.size();
+                for (Widgets.Item x : l) { kind.put(x, bi); own.add(x); }
+            }
+            newestFirst(own);
+            renderDiscography(discogSlots[0], own, kind, counts);
+            discogSlots[1].removeAllViews();
+            discogSlots[3].removeAllViews();
+            List<Widgets.Item> appears = items(snaps[2]);
+            newestFirst(appears);
+            render957Rail(discogSlots[2], main.getString(R.string.appears_on), appears);
+        }
+
+        private static void newestFirst(List<Widgets.Item> l) {
+            // (YYYY-MM-DD compares as text)
+            java.util.Collections.sort(l, (a, b) -> {
+                String da = a.raw == null ? "" : a.raw.optString("release_date", "");
+                String db = b.raw == null ? "" : b.raw.optString("release_date", "");
+                return db.compareTo(da);
+            });
+        }
+
+        private void renderDiscography(LinearLayout slot, List<Widgets.Item> all, java.util.Map<Widgets.Item, Integer> kind, int[] counts) {
+            if (all.isEmpty()) return;
+            int f = discogFilter;
+            if (f != 0 && counts[f == 1 ? 0 : f == 2 ? 1 : 3] == 0) f = discogFilter = 0;
+            List<Widgets.Item> l = new ArrayList<>();
+            int want = f == 1 ? 0 : f == 2 ? 1 : 3;
+            for (Widgets.Item x : all) if (f == 0 || kind.get(x) == want) l.add(x);
+            StringBuilder sig = new StringBuilder("f").append(f).append('|');
+            for (Widgets.Item x : all) sig.append(x.id).append(kind.get(x)).append('|');
+            String s = sig.toString();
+            if (s.equals(slot.getTag())) return;
+            boolean animate = slot.getChildCount() == 0;
+            slot.setTag(s);
+            slot.removeAllViews();
+            slot.addView(Widgets.section(main, main.getString(R.string.discography) + "  " + all.size()));
+            // (the chips: all, and each kind there is)
+            LinearLayout chips = Widgets.rail(slot, 8);
+            int[] labels = {R.string.discog_all, R.string.albums, R.string.singles_eps, R.string.compilations};
+            int[] n = {all.size(), counts[0], counts[1], counts[3]};
+            for (int ci = 0; ci < 4; ci++) {
+                if (ci > 0 && n[ci] == 0) continue;
+                final int pick = ci;
+                boolean on = ci == f;
+                TextView chip = Ui.text(main, main.getString(labels[ci]), 13.5f, Ui.medium, on ? 0xFFFFFFFF : Ui.text());
+                chip.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+                chip.setBackground(Widgets.chipBg(on ? Ui.ACCENT : Ui.chip()));
+                chip.setSelected(on);
+                chip.setOnClickListener(v -> {
+                    if (discogFilter == pick) return;
+                    discogFilter = pick;
+                    renderDiscography(slot, all, kind, counts);
                 });
-                render957Rail(discogSlots[bi], titles[bi], l);
+                Ui.press(chip, 0.95f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.rightMargin = Ui.dp(8);
+                chips.addView(chip, clp);
+            }
+            ((View) chips.getParent()).setPadding(0, 0, 0, Ui.dp(8));
+            LinearLayout row = Widgets.rail(slot, 10);
+            int size = Widgets.squareDp();
+            for (Widgets.Item x : l) {
+                if (x.type == null || x.type.isEmpty()) x.type = "album";
+                if ((x.uri == null || x.uri.isEmpty()) && x.id != null && !x.id.isEmpty()) x.uri = "spotify:album:" + x.id;
+                String date = x.raw == null ? "" : x.raw.optString("release_date", "");
+                String year = date.length() >= 4 ? date.substring(0, 4) : "";
+                // (all: the year and what it is, as Spotify's "2023 · Single")
+                int k = kind.get(x);
+                String what = k == 1 ? main.getString(x.raw != null && x.raw.optInt("total_tracks", 1) > 3 ? R.string.discog_ep : R.string.discog_single)
+                        : k == 3 ? main.getString(R.string.compilations) : main.getString(R.string.discog_album);
+                x.subtitle = f == 0 && !year.isEmpty() ? year + " · " + what : year;
+                x.count = -1;
+                Widgets.addToRail(row, Widgets.squareCard(main, x, size, v -> main.openItem(x)), Ui.dp(size), animate);
             }
         }
 
