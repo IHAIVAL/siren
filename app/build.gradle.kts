@@ -77,6 +77,9 @@ android {
 }
 
 dependencies {
+    // Cover fill B (user 2026-12-01, "인물 인식되면 B로", approved with that pick): runs the LaMa model the app downloads
+    // on first use (CoverFill). Version from Maven Central's release metadata (1.32.0, 2026-11-13).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

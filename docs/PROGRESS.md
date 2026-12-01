@@ -2247,3 +2247,5 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 29 설정 백업·불러오기(저장공간 설정): 토큰·API 키·SecureVault 값·계정·client_id·대기열 상태는 내보내지도 받아들이지도 않음. 불러오기는 병합.
 - 아직: 모노 스위치가 실제로 적용되지 않는 버그(감사에서 발견) 미수정, 추적 중.
 - 테스트: `F1FeaturesTest`(Robolectric) 추가. 로컬은 Maven Central 429로 못 돌려 CI로 확인.
+- 커버 채우기 B(사용자 "인물 인식되면 B로", ONNX Runtime·LaMa 승인은 그 선택으로): `CoverFill.kt` — 안드로이드 기본 `FaceDetector`로 얼굴이 있으면 LaMa(Carve/LaMa-ONNX fp32, Apache-2.0)로 커버 위·아래 여백을 늘려 그림(512 정사각 두 번: 위쪽, 아래쪽). 모델은 APK에 넣지 않고(사용자 "별도로 빼") 처음 필요할 때 Wi-Fi(비종량 네트워크)에서 한 번 내려받고 고정 SHA-256으로 확인. 결과는 앨범·크기별 캐시. 모델이 없거나 얼굴이 없으면 C. 그리기: 위 띠는 미러 대신 채운 그림, 아래는 커버 폭 60%까지 채운 그림이 미러 위로 녹아듦(`FILL_BELOW`, `FILL_FADE`). 의존성 추가: `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`(Maven Central 최신, 2026-11-13). CI `lama-probe` 작업이 모델의 해시·입출력·연산자를 확인해 u1-shots `lama/probe.txt`에 기록 → 그 값으로 `MODEL_REV`/`MODEL_SHA256` 고정(고정 전에는 내려받지 않음).
+- 새 테스트: `coverFillReplacesTheMirrorsWhereThereIsOne`(채운 그림이 있으면 커버 위·아래에 그것, 없으면 미러).
