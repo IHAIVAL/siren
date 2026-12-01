@@ -5089,7 +5089,10 @@ public class ScreenChangeTest {
             int under = f.getPixel(W / 2, (int) art.bottom + Ui.dp(4));
             assertTrue("below the cover: its blue bottom mirrored (" + Integer.toHexString(under) + ")", blue(under) > red(under) + 40);
             View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play");
-            int gx0 = prev.getRight() + Ui.dp(2), gx1 = play.getLeft() - Ui.dp(2);
+            // (between the drawn icons, not the touch areas: since the buttons grew (user 2026-12-01) their touch areas
+            // leave only a few dp between them on the cover screen; the icons, 30dp and 38dp, leave the stripes room)
+            float pi = Ui.dpf(((Icons.IconView) prev).sizeDp) / 2f, yi = Ui.dpf(((Icons.IconView) play).sizeDp) / 2f;
+            int gx0 = Math.round((prev.getLeft() + prev.getRight()) / 2f + pi) + Ui.dp(2), gx1 = Math.round((play.getLeft() + play.getRight()) / 2f - yi) - Ui.dp(2);
             // (U1 4.2: sharp at the cover's edge, fully blurred well before the controls: just past the mirrored blue
             // band, in the mirror's sharp start (8dp down; 44dp before the fast blur, user 2026-12-01), where the stripes show)
             int yUnder = (int) art.bottom + Ui.dp(8), yCtrl = (play.getTop() + play.getBottom()) / 2;
@@ -7059,7 +7062,8 @@ public class ScreenChangeTest {
                 TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar)), reflT = findText(g.card, a.getString(R.string.reflection));
                 scrollTo(page, seekT);
                 boolean twoLines = false;
-                for (ViewGroup cards : new ViewGroup[]{choiceCardsUnder(g, seekT), choiceCardsUnder(g, reflT)}) {
+                // (the reflection block is gone from Settings (user 2026-12-01: reflection always on, its sliders removed))
+                for (ViewGroup cards : new ViewGroup[]{choiceCardsUnder(g, seekT), reflT == null ? null : choiceCardsUnder(g, reflT)}) {
                     if (cards == null) continue;
                     int h0 = cards.getChildAt(0).getHeight();
                     for (int i = 0; i < cards.getChildCount(); i++) {
