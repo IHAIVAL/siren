@@ -678,7 +678,18 @@ final class Settings {
             // under it reaches towards the controls (0 to 100% in tenths)
             sizeRow(m, g, R.string.reflection_top, "refl_top", 2f, 4f, 8, v -> v < 0.001f ? off : times(v), sizes);
             sizeRow(m, g, R.string.reflection_bottom, "refl_bottom", 1f, 1f, 10, v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
+            // mirror directive 2026-12-01 (11): the full-screen player's reflection strength and height, its background
+            // blur, and how long a song change takes
+            sizeRow(m, g, R.string.imm_refl_alpha, "imm_refl_alpha", NowPlaying.IMM_REFL_A_DEFAULT, 1f, 50,
+                    v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
+            sizeRow(m, g, R.string.imm_refl_height, "imm_refl_height", NowPlaying.IMM_REFL_H_DEFAULT, 1f, 50,
+                    v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
             enableRows(sizes, !"never".equals(cur));
+            List<View> always = new ArrayList<>();
+            sizeRow(m, g, R.string.imm_bg_blur, "imm_bg_blur", NowPlaying.IMM_BG_BLUR_DEFAULT, 80f, 16,
+                    v -> Math.round(v) + "dp", always);
+            sizeRow(m, g, R.string.swap_ms, "swap_ms", NowPlaying.SWAP_MS_DEFAULT, 1000f, 40,
+                    v -> Math.round(v) + "ms", always);
         }
 
         /** "2×", "1.5×". */

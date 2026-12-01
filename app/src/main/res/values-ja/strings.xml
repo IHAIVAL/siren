@@ -478,4 +478,8 @@
     <string name="reflection_top">上の反射</string>
     <string name="reflection_bottom">下の反射</string>
     <string name="reflection_size_off">オフ</string>
+    <string name="imm_refl_alpha">反射の濃さ</string>
+    <string name="imm_refl_height">反射の高さ</string>
+    <string name="imm_bg_blur">背景のぼかし</string>
+    <string name="swap_ms">曲の切り替え時間</string>
 </resources>

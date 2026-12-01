@@ -42,6 +42,11 @@ internal class SplitBand(context: Context) : View(context) {
         if (show) leftPx = px
         val to = if (show) 1f else 0f
         anim?.cancel()
+        if (alphaK == to) {
+            if (!show) leftPx = -1f
+            invalidate()
+            return
+        }
         if (!isAttachedToWindow || !isShown) {
             alphaK = to
             if (!show) leftPx = -1f
@@ -53,6 +58,18 @@ internal class SplitBand(context: Context) : View(context) {
             if (alphaK <= 0f && !show) leftPx = -1f
             invalidate()
         }
+    }
+
+    /**
+     * The band placed by hand at [px] with [alpha] (no fade): it slides in with the side panel. A later
+     * [setBandLeft] at the same place keeps it where it is.
+     */
+    fun slideTo(px: Float, alpha: Float) {
+        anim?.cancel()
+        anim = null
+        leftPx = px
+        alphaK = alpha
+        invalidate()
     }
 
     /** Where the band starts now (negative: none). */

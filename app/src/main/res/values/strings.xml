@@ -478,4 +478,8 @@
     <string name="reflection_top">Top reflection</string>
     <string name="reflection_bottom">Bottom reflection</string>
     <string name="reflection_size_off">Off</string>
+    <string name="imm_refl_alpha">Reflection strength</string>
+    <string name="imm_refl_height">Reflection height</string>
+    <string name="imm_bg_blur">Background blur</string>
+    <string name="swap_ms">Song change</string>
 </resources>
