@@ -957,9 +957,17 @@ public class ScreenChangeTest {
             float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "fromLabel")).right);
             float freeX = (textR + boxOf(out).left) / 2f;
             assertTrue("room between the text and the output", boxOf(out).left - textR > Ui.dpf(8));
+            // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays
+            // now, the queue; a swipe up from the strip the song info)
             tap(a.np, freeX, sr.centerY());
             idle(800);
-            assertTrue("a tap on the strip opens it", a.np.wideInfoUp());
+            assertEquals("a tap on the strip: what plays now", 2, panel(a));
+            assertTrue("not the song info", !a.np.wideInfoUp());
+            a.onBackPressed(); idle(800);
+            assertEquals(0, panel(a));
+            drag(a, freeX, sr.centerY(), freeX, sr.centerY() - H * 0.4f, 200);
+            idle(800);
+            assertTrue("a swipe up from the strip: the song info", a.np.wideInfoUp());
             a.onBackPressed(); idle(800);
         } finally { c.pause().stop().destroy(); }
     }

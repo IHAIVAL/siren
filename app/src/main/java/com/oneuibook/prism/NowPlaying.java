@@ -355,7 +355,9 @@ final class NowPlaying extends FrameLayout {
         wideStrip.card = true;
         wideStrip.setClickable(true);
         wideStrip.setContentDescription(m.getString(R.string.np_song_info));
-        wideStrip.setOnClickListener(v -> showWideInfo(panel != PANEL_INFO));
+        // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays now (the
+        // queue), only a swipe up brings the song info)
+        wideStrip.setOnClickListener(v -> queueText());
         wideStrip.setVisibility(GONE);
         content.addView(wideStrip, 0);
         vol = new VolumeBar(m);
@@ -374,7 +376,7 @@ final class NowPlaying extends FrameLayout {
         }
         // (a tap raises the queue sheet out of the strip, and lowers it onto the page it was raised over)
         // (user 2026-12-01: the text opens what plays now, the queue; the thumbnail and the strip the song info)
-        fromArt.setOnClickListener(x -> { if (wide) showWideInfo(panel != PANEL_INFO); else toggleSheet(); });
+        fromArt.setOnClickListener(x -> { if (wide) queueText(); else toggleSheet(); });
         fromArt.setVisibility(GONE);
         for (View v : new View[]{fromLabel, fromName, fromCount}) {
             v.setOnClickListener(x -> queueText());
