@@ -106,15 +106,7 @@ object LyricsWeb {
             for (url in pages) {
                 val pairs = pairs(url, log) ?: continue
                 if (pairs.size < 3) continue
-                val copy = Lyrics.copyOf(r)
-                var n = 0
-                if (copy != null && r.synced && Lyrics.namuRetime(copy, pairs, true, false)
-                        && copy.lines.count { !it.trans.isNullOrEmpty() }.also { n = it } > 0) {
-                    r.lines.clear()
-                    r.lines.addAll(copy.lines)
-                } else {
-                    n = LyricsGenius.apply(r, pairs)
-                }
+                val n = applyPairs(r, pairs)
                 if (n > 0) {
                     r.source = if (r.source.isNullOrEmpty()) "Web" else "Web · " + r.source
                     note(t, "asked: used ($n translated lines, " + hostOf(url) + ")", log)
@@ -128,6 +120,25 @@ object LyricsWeb {
             note(t, "no answer (" + e.message + ")", log)
         }
         return false
+    }
+
+    /**
+     * Puts a page's (original, Korean, pronunciation?) lines on [r]: retimed onto synced lyrics like Namuwiki's (the page's
+     * lines that the synced lyrics do not have left out), or matched by text. The number of translated lines; 0 and [r]
+     * unchanged when the page is another song or version.
+     */
+    @JvmStatic
+    fun applyPairs(r: Lyrics.Result, pairs: List<Array<String>>): Int {
+        val copy = Lyrics.copyOf(r)
+        if (copy != null && r.synced && Lyrics.namuRetime(copy, pairs, true, false)) {
+            val n = copy.lines.count { !it.trans.isNullOrEmpty() }
+            if (n > 0) {
+                r.lines.clear()
+                r.lines.addAll(copy.lines)
+                return n
+            }
+        }
+        return LyricsGenius.apply(r, pairs)
     }
 
     /** Plain lyrics from a blog (Korean lines under them when [wantKo]); null for none. */

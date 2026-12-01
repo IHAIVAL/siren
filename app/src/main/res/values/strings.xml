@@ -645,4 +645,5 @@
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
     <string name="apple_restoring">Signing back in to Apple Music…</string>
     <string name="lyrics_info_web">Web: %1$s</string>
+    <string name="lyrics_info_yure">yure.me: %1$s</string>
 </resources>
