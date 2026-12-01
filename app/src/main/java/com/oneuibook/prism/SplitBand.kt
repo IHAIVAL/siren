@@ -11,13 +11,13 @@ import android.view.View
  * U1 6.3: the black band between the pages and the player's side panel, drawn over both so they read as two cards with
  * round corners. Draws only (touches go through); [SplitHandle] takes the drag.
  *
- * The user's pick (2026-11-30, 나): both cards round at all four corners, with a thin black margin along the window's
- * edges too.
+ * The user's pick (2026-11-30, 나) rounded both cards at all four corners with a black margin along the window's edges;
+ * the user then asked (2026-12-01) not to force the outer rounding (the device's own screen corners stay as they are),
+ * a thinner band, and gentler corners: only the four corners along the band are rounded now.
  */
 internal class SplitBand(context: Context) : View(context) {
     companion object {
-        const val RADIUS_DP = 22f
-        const val FRAME_DP = 4f
+        const val RADIUS_DP = 10f
     }
 
     /** The handle that drags the band: while it does, only it draws the band (at the finger). */
@@ -77,7 +77,6 @@ internal class SplitBand(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         if (leftPx < 0f || alphaK <= 0.001f || handle?.dragging == true) return
-        val w = width.toFloat()
         val h = height.toFloat()
         val band = Ui.dpf(SplitRatio.BAND_DP)
         val r = Ui.dpf(RADIUS_DP)
@@ -85,20 +84,11 @@ internal class SplitBand(context: Context) : View(context) {
         val x1 = leftPx + band
         paint.alpha = (255 * alphaK).toInt()
         c.drawRect(x0, 0f, x1, h, paint)
-        val m = Ui.dpf(FRAME_DP)
-        c.drawRect(0f, 0f, w, m, paint)
-        c.drawRect(0f, h - m, w, h, paint)
-        c.drawRect(0f, 0f, m, h, paint)
-        c.drawRect(w - m, 0f, w, h, paint)
-        // pages card [m, m, x0, h - m], player card [x1, m, w - m, h - m]
-        corner(c, m, m, 1f, 1f, r)
-        corner(c, m, h - m, 1f, -1f, r)
-        corner(c, x0, m, -1f, 1f, r)
-        corner(c, x0, h - m, -1f, -1f, r)
-        corner(c, x1, m, 1f, 1f, r)
-        corner(c, x1, h - m, 1f, -1f, r)
-        corner(c, w - m, m, -1f, 1f, r)
-        corner(c, w - m, h - m, -1f, -1f, r)
+        // pages [0, x0], player [x1, w]: only the corners along the band
+        corner(c, x0, 0f, -1f, 1f, r)
+        corner(c, x0, h, -1f, -1f, r)
+        corner(c, x1, 0f, 1f, 1f, r)
+        corner(c, x1, h, 1f, -1f, r)
     }
 
     /** Fills the outside of a round corner at ([x], [y]) of a card that lies towards ([dx], [dy]). */
