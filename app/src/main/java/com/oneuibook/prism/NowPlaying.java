@@ -3029,7 +3029,20 @@ final class NowPlaying extends FrameLayout {
         if (!canvas.isHardwareAccelerated()) { super.draw(canvas); recorded = false; return; }
         node.setPosition(0, 0, getWidth(), getHeight());
         android.graphics.RecordingCanvas rc = node.beginRecording(getWidth(), getHeight());
-        try { super.draw(rc); } finally { node.endRecording(); }
+        try {
+            Bitmap snap = slideSnap;
+            if (snap != null && !snap.isRecycled()) {
+                // a page slide: the new page comes in from one side while the old one (a copy) goes out the other
+                float x = slideDir * (1f - slideT) * getWidth();
+                int sc = rc.save();
+                rc.translate(x, 0f);
+                super.draw(rc);
+                rc.restoreToCount(sc);
+                rc.drawBitmap(snap, x - slideDir * getWidth(), 0f, null);
+            } else {
+                super.draw(rc);
+            }
+        } finally { node.endRecording(); }
         recorded = true;
         canvas.drawRenderNode(node);
     }
@@ -4294,6 +4307,8 @@ final class NowPlaying extends FrameLayout {
             armChrome();
             return;
         }
+        // (user 2026-12-01: the phone's cover <-> lyrics change is a plain page slide, not the cover shrinking into the corner)
+        if (fullBleed && slidePage(to)) return;
         modeAnim = Ui.animate(mode, to, 520, Ui.EMPHASIZED, a -> { mode = (float) a.getAnimatedValue(); applyMode(); });
         modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) {
@@ -4302,6 +4317,74 @@ final class NowPlaying extends FrameLayout {
                 armChrome();
             }
         });
+    }
+
+    /** The page as it looked when a slide began (null: no slide); it slides out as the new page slides in. */
+    private Bitmap slideSnap;
+    private float slideT = 1f;
+    /** 1: the new page comes in from the right (to the lyrics), -1: from the left (back to the cover). */
+    private int slideDir = 1;
+    private ValueAnimator slideAnim;
+
+    /**
+     * Full-bleed cover <-> lyrics as a page slide: the screen as it is now is copied, the new page is laid out at once,
+     * and the two slide sideways together. False when no copy can be taken (then the usual change runs).
+     */
+    private boolean slidePage(float to) {
+        if (!isAttachedToWindow() || getWidth() <= 0 || getHeight() <= 0 || openP < 0.95f) return false;
+        android.view.Window w = main.getWindow();
+        if (w == null) return false;
+        int[] at = new int[2];
+        getLocationInWindow(at);
+        Bitmap b;
+        try {
+            b = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        } catch (Throwable oom) {
+            return false;
+        }
+        final int dir = to > mode ? 1 : -1;
+        try {
+            android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + getWidth(), at[1] + getHeight()), b, res -> {
+                // (the page asked for changed again while the copy was taken: that change has its own way)
+                if ((to > 0.5f) != (panel != 0) || !fullBleed) { b.recycle(); return; }
+                if (res != android.view.PixelCopy.SUCCESS || !isAttachedToWindow()) {
+                    b.recycle();
+                    mode = to;
+                    applyMode();
+                    if (panel == 0) updatePanelVisibility();
+                    armChrome();
+                    return;
+                }
+                startSlide(b, to, dir);
+            }, getHandler());
+        } catch (Throwable t) {
+            b.recycle();
+            return false;
+        }
+        return true;
+    }
+
+    private void startSlide(Bitmap snap, float to, int dir) {
+        if (slideAnim != null) slideAnim.cancel();
+        if (slideSnap != null) slideSnap.recycle();
+        slideSnap = snap;
+        slideDir = dir;
+        mode = to;
+        applyMode();
+        if (panel == 0) updatePanelVisibility();
+        slideT = 0f;
+        slideAnim = Ui.animate(0f, 1f, 380, Ui.EMPHASIZED, a -> { slideT = (float) a.getAnimatedValue(); invalidate(); });
+        slideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) { endSlide(); armChrome(); }
+            @Override public void onAnimationCancel(android.animation.Animator a) { endSlide(); }
+        });
+        invalidate();
+    }
+
+    private void endSlide() {
+        slideT = 1f;
+        if (slideSnap != null) { slideSnap.recycle(); slideSnap = null; }
+        invalidate();
     }
 
     /**
@@ -5275,6 +5358,8 @@ final class NowPlaying extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        if (slideAnim != null) slideAnim.cancel();
+        endSlide();
         removeCallbacks(hideChrome);
         // (U1 9: nothing of this window's player keeps running or holds it after it is gone)
         removeCallbacks(ticker);
