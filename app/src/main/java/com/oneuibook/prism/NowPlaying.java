@@ -2755,9 +2755,11 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, tablet: "플래토 정렬 안맞는건": on its side the card in the split keeps the preview's width
             // and the same margins in the left column as it has in the right one; the strip, the queue and the song info
             // in the right column line up on those edges too)
-            float rw = Math.min(half - side * 2, seekW2 + Ui.dpf(48));
+            // (on the cover: a cover narrower than the half (a short window) has the card centred under it, inside it)
+            float colR = Math.max(Ui.dpf(STAGE_CARD_MIN_W) + side * 2, Math.min(half, art3.right));
+            float rw = Math.min(colR - side * 2, seekW2 + Ui.dpf(48));
             cardW = rw;
-            cardX = (half - rw) / 2f;
+            cardX = (colR - rw) / 2f;
             float rr = Math.min(W - half - side * 2, seekW2 + Ui.dpf(48));
             float l3 = (half + W) / 2f - rr / 2f;
             wideStrip3.set(l3, wideStrip3.top, l3 + rr, wideStrip3.bottom);
