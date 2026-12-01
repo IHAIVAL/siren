@@ -556,4 +556,12 @@
     <string name="pause_on_unplug">イヤホンを外したら一時停止</string>
     <string name="resume_after_focus">通話や案内が終わったら再開</string>
     <string name="listening_note">端末の音楽と、Siren内で再生するSpotify(この端末)に適用されます。ほかの端末やSpotifyアプリで再生するときは、そのアプリの設定に従います。</string>
+    <string name="sleep_timer">スリープタイマー</string>
+    <string name="sleep_off">オフにする</string>
+    <string name="sleep_min">%1$d分</string>
+    <string name="sleep_end_track">この曲が終わったら</string>
+    <string name="sleep_left">残り%1$d分</string>
+    <string name="sleep_set">%1$d分後に音楽が止まります</string>
+    <string name="sleep_set_end">この曲が終わったら音楽が止まります</string>
+    <string name="sleep_cancelled">スリープタイマーをオフにしました</string>
 </resources>

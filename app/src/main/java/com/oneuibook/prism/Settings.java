@@ -704,6 +704,17 @@ final class Settings {
 
         /** Settings > Playback > Listening: what happens around the songs (F1). */
         private static void listeningRows(MainActivity m, Widgets.Group g) {
+            String st = SleepTimer.status(m);
+            View[] sleepRow = new View[1];
+            sleepRow[0] = g.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.sleep_timer), st == null ? m.getString(R.string.eq_state_off) : st, true, v -> {
+                float[] o = Glass.abs(v);
+                android.graphics.RectF a = new android.graphics.RectF(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+                GlassMenu.sheet(m, a, m.getString(R.string.sleep_timer), GlassMenu.sleepEntries(m, () -> {
+                    Object tv = sleepRow[0].getTag();
+                    String now = SleepTimer.status(m);
+                    if (tv instanceof TextView) ((TextView) tv).setText(now == null ? m.getString(R.string.eq_state_off) : now);
+                }), v);
+            });
             toggleRow(g, Icons.HEADPHONES, m.getString(R.string.pause_on_unplug), PlaybackGuard.PREF_UNPLUG, true, null);
             toggleRow(g, Icons.PLAY, m.getString(R.string.resume_after_focus), PlaybackGuard.PREF_RESUME, true, null);
         }

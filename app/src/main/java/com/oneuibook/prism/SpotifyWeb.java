@@ -127,10 +127,16 @@ final class SpotifyWeb {
             + "};\n"
             // short volume ramps: cutting a waveform mid-cycle (old song) or starting one at full level (new song)
             // is what produces the click when switching songs
-            + "window.prismVol = 1;\n"
+            // prismMul: Siren's own level on top of the fades (the sleep timer's fade-out, F1); 1 = untouched
+            + "window.prismVol = 1; window.prismMul = 1;\n"
+            + "window.prismApply = function() {\n"
+            + "  var p = window.prismPlayer; if (!p) return;\n"
+            + "  try { p.setVolume(Math.max(0.0001, window.prismVol * window.prismMul)); } catch (e) {}\n"
+            + "};\n"
+            + "window.prismSetMul = function(m) { window.prismMul = m; window.prismApply(); };\n"
             + "window.prismRestoreVol = function() {\n"
             + "  window.prismFadeId = (window.prismFadeId || 0) + 1;\n"
-            + "  if (window.prismVol < 0.99 && window.prismPlayer) { window.prismVol = 1; try { window.prismPlayer.setVolume(1.0); } catch (e) {} }\n"
+            + "  if (window.prismVol < 0.99 && window.prismPlayer) { window.prismVol = 1; window.prismApply(); }\n"
             + "};\n"
             + "window.prismFade = function(to, ms, tag) {\n"
             + "  var p = window.prismPlayer; if (!p) { Prism.faded(__N, tag); return; }\n"
@@ -140,7 +146,7 @@ final class SpotifyWeb {
             + "    var k = Math.min(1, (performance.now() - t0) / ms), e = k * k * (3 - 2 * k), v = from + (to - from) * e;\n"
             + "    window.prismVol = v;\n"
             // fire-and-forget: waiting on each setVolume promise stretched a 120ms ramp to several hundred ms
-            + "    try { p.setVolume(Math.max(0.0001, v)); } catch (e) {}\n"
+            + "    try { p.setVolume(Math.max(0.0001, v * window.prismMul)); } catch (e) {}\n"
             + "    if (k < 1) setTimeout(step, 16); else Prism.faded(__N, tag);\n"
             + "  })();\n"
             + "};\n"
@@ -370,6 +376,13 @@ final class SpotifyWeb {
                 }
             });
         } catch (Exception ignored) {}
+    }
+
+    /** Siren's own level for the in-app player, over its song-switch fades (0..1; the sleep timer's fade-out). */
+    static void setLevel(float k) {
+        if (web == null) return;
+        float v = Math.max(0f, Math.min(1f, k));
+        web.evaluateJavascript("window.prismSetMul && window.prismSetMul(" + v + ")", null);
     }
 
     static void restoreVolume() {

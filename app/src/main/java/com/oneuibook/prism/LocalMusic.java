@@ -413,14 +413,24 @@ final class LocalMusic {
         PlaybackService.update(app);
     }
 
+    /** Siren's own level over the song's gains (0..1): the sleep timer's fade-out (F1). */
+    static float level = 1f;
+
+    static void setLevel(float k) {
+        level = Math.max(0f, Math.min(1f, k));
+        applyChannelBalance();
+    }
+
     static void applyChannelBalance() {
         if (mp == null || app == null) return;
         if (BitPerfect.enabled(app) && BitPerfect.isActive()) return;
         float[] lr = BitPerfect.channelGains(app);
-        try { mp.setVolume(lr[0], lr[1]); } catch (Throwable ignored) {}
+        try { mp.setVolume(lr[0] * level, lr[1] * level); } catch (Throwable ignored) {}
     }
 
     private static void onComplete() {
+        // sleep timer set to "end of this song": stop here, nothing of the next song plays (F1)
+        if (SleepTimer.consumeEndOfSong()) { Player.playing = false; Player.progress = 0; sync(); return; }
         if (UnifiedPlaylist.onBackendTrackEnded()) return;
         if ("track".equals(Player.repeat)) { start(0); return; }
         if (index + 1 < queue.size()) { index++; start(0); }

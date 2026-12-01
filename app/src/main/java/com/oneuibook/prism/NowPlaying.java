@@ -7126,6 +7126,10 @@ final class NowPlaying extends FrameLayout {
         e.addAll(addEntries(t));
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));
+        // (F1, user 2026-12-01: sleep timer; its time left beside the title while it runs)
+        String sleep = SleepTimer.status(c);
+        e.add(new GlassMenu.Entry(sleep == null ? c.getString(R.string.sleep_timer) : c.getString(R.string.sleep_timer) + " · " + sleep,
+                Icons.CLOCK, SleepTimer.active(), () -> GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.sleep_timer), GlassMenu.sleepEntries(c, null), v)));
         // (U1 3.4: not for a song found to have no lyrics)
         if (!lyricsMissing()) e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> setPanel(1)));
         if (panel == 1 && t.id != null) {

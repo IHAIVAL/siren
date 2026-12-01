@@ -556,4 +556,12 @@
     <string name="pause_on_unplug">Pause when headphones are removed</string>
     <string name="resume_after_focus">Resume after calls and prompts</string>
     <string name="listening_note">These apply to songs on this device and to Spotify played in Siren (This device). Spotify on another device or in the Spotify app follows that app\'s settings.</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_off">Turn off</string>
+    <string name="sleep_min">%1$d min</string>
+    <string name="sleep_end_track">End of this song</string>
+    <string name="sleep_left">%1$d min left</string>
+    <string name="sleep_set">Music will stop in %1$d min</string>
+    <string name="sleep_set_end">Music will stop after this song</string>
+    <string name="sleep_cancelled">Sleep timer off</string>
 </resources>
