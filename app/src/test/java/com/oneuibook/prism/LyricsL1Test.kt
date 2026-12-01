@@ -844,4 +844,35 @@ class LyricsL1Test {
             dir.deleteRecursively()
         }
     }
+
+    /**
+     * User 2026-12-01 (Namuwiki's own lines over the app's): a Japanese song on Namuwiki is written in threes, the
+     * original, how it sounds in Hangul, the Korean translation. Both Korean lines are kept: the translation as the
+     * line's translation and the first one as its pronunciation, which then wins over the app's own.
+     */
+    @Test fun namuwikiThreeLineBlocksKeepPronunciationAndTranslation() {
+        val lines = listOf(
+            "ねぇ今日はどうかな", "네- 쿄-와 도-카나", "있잖아, 오늘은 어떨까",
+            "そう少しだけ眠い", "소- 스코시다케 네무이", "그래, 조금 졸려",
+            "空はまだ青いまま", "소라와 마다 아오이 마마", "하늘은 아직 파란 채",
+            "えっ？", "엣?", "어?",
+            "歩いていこう", "아루이테 이코-", "걸어가자")
+        assertTrue("a translated layout", Lyrics.isTranslationLayout(lines))
+        val m = Lyrics::class.java.getDeclaredMethod("extractPairsFromSequentialLines", List::class.java, List::class.java)
+        m.isAccessible = true
+        val pairs = ArrayList<Array<String>>()
+        m.invoke(null, lines, pairs)
+        assertEquals(5, pairs.size)
+        assertEquals("있잖아, 오늘은 어떨까", pairs[0][1])
+        assertEquals("네- 쿄-와 도-카나", pairs[0][2])
+        val r = Lyrics.Result()
+        r.synced = true
+        r.lines.add(Lyrics.Line(1000, "ねぇ今日はどうかな"))
+        r.lines.add(Lyrics.Line(4000, "そう少しだけ眠い"))
+        r.lines[0].pron = "네에쿄우와도우카나"   // the app's own, made before
+        assertEquals(2, Lyrics.applyNamuwikiPairs(r, pairs))
+        assertEquals("있잖아, 오늘은 어떨까", r.lines[0].trans)
+        assertEquals("Namuwiki's pronunciation wins", "네- 쿄-와 도-카나", r.lines[0].pron)
+        assertEquals("소- 스코시다케 네무이", r.lines[1].pron)
+    }
 }
