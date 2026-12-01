@@ -263,6 +263,9 @@
 
 - 폰 하단 바 둘(탭 바, 음악 바): 창 옆 여백 16→10dp, 최대 폭 420→460dp, 탭 바 높이 60→66dp, 음악 바 54→60dp(`Dock.PHONE_*`).
 - 검색 추천어: 결과 위에 최대 7줄 카드로 떠서 찾은 노래를 화면 밖으로 밀던 것을 한 줄 칩 레일로(`SearchPage.renderSuggestions`).
+- 전체화면 곡 정보 축소 패널(사용자 선택 "맨 아래, 스플릿과 같게"): 넓은 창 맨 아래에 스플릿 화면 아래 줄과 같은 유리 띠(`wideStrip`, 64dp, 최대 760dp)로 커버 썸네일·곡 이름·앨범을 보여 줌. 누르면 오른쪽 곡 정보 칸이 열리고 다시 누르면 닫힘. 플레이어 카드는 띠 위 14dp까지.
+- 플레이어 메뉴(더 보기 …, Hi-Res 오디오 배지, 이 기기/Spotify Connect) "전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로": 창 아래 흰 시트(손잡이·가운데 제목) 대신 누른 버튼 위에 겹쳐 열리는 어두운 유리 카드(라이트 테마에서도, 흰 글자, 폭 248~340dp, 작은 제목은 글자 줄에 맞춤). 가운데 버튼(Hi-Res 배지)은 그 가운데에서, 가장자리 버튼은 그 모서리에서 자람(`GlassMenu.sheet`, `popTint`). 새 테스트 `playerMenusArePopoversAtTheirButton`.
+- "하이래스 무지개 돌려줘": 커버 둘레 빛과 배지 테두리가 등급마다 금색·파란색 단색이던 것을 모든 Hi-Res 등급에서 도는 무지개로(세기만 금 80%, 파랑 90%, 마스터 100%, 반짝이는 마스터만). 등급 계산(`AudioInfo.evaluateHiResTier`)은 그대로.
 
 ### U1 바뀐 테스트
 
@@ -284,6 +287,7 @@
 | `washMeetsTheGuttersWithoutASeam` | side1280 경우 삭제(그 화면에 거터가 더 이상 없음), w412dp는 유지 | 같음 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` | 사이드바 버튼 탭 → `openSidebar` (버튼 삭제된 기능) | 사용자 2026-12-01 스플릿뷰 전환 버튼 삭제 |
 | `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
+| `fullWindowSwipeUpShowsTheSongInfo` (2차) | 오른쪽 위 탭 → 맨 아래 축소 띠가 보이고 칩과 안 겹치며 카드 아래, 띠 누르면 열림 | 사용자 2026-12-01 축소 패널 맨 아래 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` 탭 바 여백·폭 단언 | 16dp·420dp → `Dock.PHONE_BAR_SIDE_DP`(10dp)·`PHONE_BAR_MAX_DP`(460dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |
