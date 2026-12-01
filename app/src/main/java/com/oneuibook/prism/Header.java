@@ -254,9 +254,47 @@ final class Header extends View {
                     float r = Math.min(pill.width(), pill.height()) / 2f - Ui.dpf(3);
                     c.drawCircle(cx, cy, r, fill);
                 }
+                if (set[i] == Icons.PROFILE && drawAvatar(c, cx, cy, Ui.dpf(27) * s / 2f, contentAlpha * a)) continue;
                 Icons.draw(c, set[i], cx, cy, Ui.dpf(set[i] == Icons.PROFILE ? 27 : 25) * s, Ui.alpha(fg, contentAlpha * a));
             }
         }
+    }
+
+    /**
+     * User 2026-12-01 ("스포티파이 유저 이미지? 아이콘 왜 안불러와지지?"): the account button shows the Spotify profile
+     * picture when the account has one (else the person icon).
+     */
+    private String avatarUrl;
+    private android.graphics.Bitmap avatar;
+    private final android.graphics.Paint avatarPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+    private final android.graphics.Path avatarClip = new android.graphics.Path();
+    private final android.graphics.Rect avatarSrc = new android.graphics.Rect();
+    private final RectF avatarDst = new RectF();
+
+    private boolean drawAvatar(Canvas c, float cx, float cy, float r, float a) {
+        String url = Spotify.loggedIn() ? Spotify.userImage : null;
+        if (url == null || url.isEmpty()) { avatar = null; avatarUrl = null; return false; }
+        if (!url.equals(avatarUrl)) {
+            avatarUrl = url;
+            avatar = Img.cached(url);
+            if (avatar == null) {
+                final String want = url;
+                Img.load(url, b -> { if (want.equals(avatarUrl) && b != null) { avatar = b; invalidate(); } });
+            }
+        }
+        android.graphics.Bitmap b = avatar;
+        if (b == null || b.isRecycled() || a <= 0.01f) return false;
+        int side = Math.min(b.getWidth(), b.getHeight());
+        avatarSrc.set((b.getWidth() - side) / 2, (b.getHeight() - side) / 2, (b.getWidth() + side) / 2, (b.getHeight() + side) / 2);
+        avatarDst.set(cx - r, cy - r, cx + r, cy + r);
+        int sv = c.save();
+        avatarClip.reset();
+        avatarClip.addCircle(cx, cy, r, android.graphics.Path.Direction.CW);
+        c.clipPath(avatarClip);
+        avatarPaint.setAlpha((int) (255 * Math.min(1f, a)));
+        c.drawBitmap(b, avatarSrc, avatarDst, avatarPaint);
+        c.restoreToCount(sv);
+        return true;
     }
 
     private int hit(float x, float y) {
