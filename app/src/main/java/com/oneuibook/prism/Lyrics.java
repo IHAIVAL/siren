@@ -2065,7 +2065,7 @@ public final class Lyrics {
                 "ldquo", "\u201C", "rdquo", "\u201D", "bdquo", "\u201E", "laquo", "\u00AB", "raquo", "\u00BB",
                 "lsaquo", "\u2039", "rsaquo", "\u203A", "hellip", "\u2026", "middot", "\u00B7", "bull", "\u2022",
                 "ndash", "\u2013", "mdash", "\u2014", "horbar", "\u2015", "prime", "\u2032", "Prime", "\u2033",
-                "tilde", "~", "sim", "\u223C", "times", "\u00D7", "divide", "\u00F7", "deg", "\u00B0", "plusmn", "\u00B1",
+                "tilde", "~", "sim", "~", "times", "\u00D7", "divide", "\u00F7", "deg", "\u00B0", "plusmn", "\u00B1",
                 "hearts", "\u2665", "spades", "\u2660", "clubs", "\u2663", "diams", "\u2666", "copy", "\u00A9",
                 "reg", "\u00AE", "trade", "\u2122", "iexcl", "\u00A1", "iquest", "\u00BF", "sect", "\u00A7",
                 "para", "\u00B6", "cent", "\u00A2", "pound", "\u00A3", "yen", "\u00A5", "euro", "\u20AC",
