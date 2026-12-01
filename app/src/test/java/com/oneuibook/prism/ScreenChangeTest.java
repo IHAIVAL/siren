@@ -527,17 +527,20 @@ public class ScreenChangeTest {
                     ph.setVisibility(View.VISIBLE);
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     double worstCur = 99, worstDim = 99;
+                    String worstAt = "";
                     for (int gy = 0; gy < 12; gy++) for (int gx = 0; gx < 12; gx++) {
                         int x = (int) (pr.left + pr.width() * (gx + 0.5f) / 12f), y = (int) (pr.top + pr.height() * (gy + 0.5f) / 12f);
                         if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
                         int bg = f.getPixel(x, y) | 0xFF000000;
                         worstCur = Math.min(worstCur, Backdrops.contrast(0xFFFFFFFF, bg));
-                        worstDim = Math.min(worstDim, Backdrops.contrast(Ui.mix(bg, 0xFFFFFFFF, Backdrops.DIM_LINE_ALPHA / 255f), bg));
+                        double dim = Backdrops.contrast(Ui.mix(bg, 0xFFFFFFFF, Backdrops.DIM_LINE_ALPHA / 255f), bg);
+                        if (dim < worstDim) worstAt = x + "," + y + " " + Integer.toHexString(bg);
+                        worstDim = Math.min(worstDim, dim);
                     }
                     f.recycle();
                     String w = n + " 8.2 " + coverNames[i];
                     assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
-                    assertTrue(w + ": the next lines 3:1 (" + worstDim + ")", worstDim >= 3.0);
+                    assertTrue(w + ": the next lines 3:1 (" + worstDim + " at " + worstAt + ", pane " + pr + ")", worstDim >= 3.0);
                     shot(a, "u1_h_stage_" + n + "_" + coverNames[i]);
                     centred(a);
                 }
@@ -2685,6 +2688,13 @@ public class ScreenChangeTest {
                 c.pause().stop().destroy();
             }
         }
+    }
+
+    /** The full-bleed player's blurred background for {@code cover} (null: not made). */
+    static android.graphics.Bitmap immBgOf(NowPlaying np, android.graphics.Bitmap cover) throws Exception {
+        java.util.Map<?, ?> m = (java.util.Map<?, ?>) field(np, "imm");
+        Object e = m.get(cover);
+        return e == null ? null : (android.graphics.Bitmap) own(e, "bg");
     }
 
     /** Opacity of the reflection bitmap {@code b}, drawn into {@code dst}, at height {@code y} (0 outside it). */
@@ -5101,8 +5111,15 @@ public class ScreenChangeTest {
                 long t1u = now();
                 tap(a.np, bx, by);
                 assertEquals(n + ": with the controls shown a tap presses play", 1, clicks[0]);
-                idleUntil(t1u + 4400);
-                assertEquals(n + ": shown 4.4 s after the last tap", 1f, chromeK(a), 0.001f);
+                // (where it went, if it went too soon: the first step the controls began to fade)
+                long fadeAt = -1;
+                for (long u = 400; u <= 4400; u += 200) {
+                    idleUntil(t1u + u);
+                    if (fadeAt < 0 && chromeK(a) < 0.999f) fadeAt = u;
+                }
+                assertEquals(n + ": shown 4.4 s after the last tap (began to fade at " + fadeAt + " ms, wait "
+                        + lyricsHideMs(-1) + " ms, hand scroll until " + (long) (Long) own(field(a.np, "lyrics"), "manualUntil")
+                        + " now " + now() + ")", 1f, chromeK(a), 0.001f);
                 idleUntil(t1u + 5900);
                 assertEquals(n + ": and hidden again after 5 s", 0f, chromeK(a), 0.001f);
 
@@ -7491,10 +7508,13 @@ public class ScreenChangeTest {
             // built on the blur thread, then put in place on the UI thread
             for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
             assertSame("the new mirror", next, field(a.np, "reflFor"));
-            assertSame("the new wash", next, field(a.np, "washFor"));
+            // (the full-bleed player has no washes since its Cider-style redesign: its background is the blurred cover,
+            // which the new cover's first frame makes, 64px across)
+            npFrame(a).recycle();
+            assertNotNull("the new background", immBgOf(a.np, next));
             assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
             assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
-            assertEquals(washes + 1, (int) field(a.np, "washBuilds"));
+            assertEquals("no wash: the background is the blurred cover", washes, (int) field(a.np, "washBuilds"));
             assertTrue("then the cross-fade starts", !(boolean) field(a.np, "swapHeld"));
             idle(800);
             assertEquals("and ends", 1f, (float) field(a.np, "swap"), 0.001f);

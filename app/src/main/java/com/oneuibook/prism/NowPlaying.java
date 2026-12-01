@@ -1537,7 +1537,7 @@ final class NowPlaying extends FrameLayout {
         if (up) m.lastUp = s; else m.lastDown = s;
         immBuilds++;
         // (the playing cover's reflection, under the names the player has always used for it)
-        if (!up && cover == artBmp) { reflBmp = s[0]; reflBuilds++; }
+        if (!up && cover == artBmp) { reflBmp = s[0]; reflFor = cover; reflBuilds++; }
     }
 
     /** True when {@code cover}'s strips for these slots are there (asked for when not). */
@@ -9229,6 +9229,8 @@ final class NowPlaying extends FrameLayout {
 
         /** The sung line can be shared with the preview line (timed lyrics, a sung line, laid out). */
         boolean canShare() {
+            // (the lyrics may not have been drawn yet when they open from the preview line: lay the lines out now)
+            ensureLayouts();
             if (res == null || !res.synced || layouts.isEmpty()) return false;
             int i = Lyrics.lineAt(res, effectivePos(Player.position()));
             return i >= 0 && i < layouts.size();
