@@ -1991,3 +1991,28 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   어느 정도 재생된 뒤에야 올라오고 앱은 2분 캐시를 씁니다. 그래서 앱이 본 재생 장소(`Player.playingSourceUri`/`contextUri`)를
   `HomePage.RecentSeen`(최대 8개, prefs `home_seen`)에 최신순으로 적어 격자 맨 앞에 두고, 새 장소가 재생되면 격자를 곧바로 다시 그립니다.
   API가 못 읽는 장소(개발자 앱의 스포티파이 자체 플레이리스트)는 재생 중에 본 이름과 표지로 보여 줍니다.
+
+## 디자인 정렬: M3 Expressive + One UI (2026-12-01, 브랜치 `claude/project-thread-1dj7zq`, `nxjbhz`에서 나눔)
+
+사용자 2026-12-01: "지금 재생 pill 곡률 one ui에 맞추기. 전체 디자인 m3e, 원ui 맞추는 서브 브랜치 열기. 유리라는건 리퀴드 글라스가 아닌
+Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화면은 One UI 모양, M3E는 색 역할·글자·스프링)을 따르고, 플레이어
+(`NowPlaying`, U1 담당)와 메뉴(`GlassMenu`, U1 담당)의 모양은 건드리지 않았습니다.
+
+값의 출처(2026-12-01 읽음):
+- One UI: SESL 오픈소스 이식 `tribalfs/sesl-androidx`(Apache 2.0)의 `appcompat/res/values/dimens.xml`, `colors.xml`, 스위치 drawable.
+  값만 옮겼고 코드·그림은 쓰지 않았습니다. 떠 있는 부품 반경 `sesl_figma_floating_component_background_radius` = 999dp(완전한 알약),
+  카드·대화상자·메뉴 26dp, 버튼 18dp, 흐림 없는 표면 불투명도 0.88/0.92/0.96/0.98, 스위치 트랙 32×20dp·손잡이 20dp(2dp 테두리 + 16dp 채움).
+- M3E: androidx compose material3 `tokens/ShapeTokens.kt`, `ExpressiveMotionTokens.kt`, `StandardMotionTokens.kt`(토큰 버전 41.1.19).
+
+| 커밋 | 내용 |
+|---|---|
+| D0 | `Design.kt`: One UI 모서리·스위치·선 굵기, M3E 모양 단계와 스프링, 유리 단계. `Ui.spring(token, precision)` |
+| D5 | `Glass`: 위쪽 반사광 그라데이션 테두리 삭제(리퀴드 글라스처럼 보임), 0.5dp 가는 선만. 흐림은 배경을 1/4 크기로 그려서 흐린 뒤 늘림(GPU 채움 1/16). 절전 모드·유리 끔·소프트웨어 캔버스는 0.96 불투명 표면. `Ui.gOutlineTop` 삭제 |
+| D3 | 음악 막대·탭 막대 모서리 20dp 카드 → One UI 떠 있는 부품 알약(높이의 절반). 선택 표시도 알약. 태블릿 음악 막대 표지 왼쪽 여백 8 → 12dp(알약 끝에서 표지 모서리 간격 유지) |
+| D3 | `Dock`, `Header` 스프링을 M3E 토큰으로: 움직임은 Expressive spatial(380, 0.8), 누름은 Standard spatial(700, 0.9) |
+| D3 | `Widgets.Toggle`: Kyant0 리퀴드 토글 → One UI 스위치(뷰 크기 64×36dp는 그대로, 스위치는 끝에 붙음). `GlassSlider` 확장 스프링도 토큰 |
+| CI | 이 브랜치는 `Siren D`(`io.github.ihaival.siren.design`)로 빌드: 통합 빌드 옆에 따로 설치(브랜치마다 CI 키가 달라서). APK 이름 `siren-design-debug-ci-<sha>.apk` |
+
+테스트: `DesignTokensTest`(알약 반경, 카드 26dp, M3E 스프링 값, 스위치 그림). 로컬은 Maven Central 429로 Robolectric을 받지 못해 CI 결과로 확인.
+
+남은 일(다음 묶음 후보): M3E 글자 단계(강조 스타일), 목록·설정 묶음 카드의 One UI 여백, 버튼 18dp, 대화상자 26dp 확인, 색 역할(C1 결정 뒤).
