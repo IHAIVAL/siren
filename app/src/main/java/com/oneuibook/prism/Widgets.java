@@ -909,9 +909,10 @@ final class Widgets {
             r.setPadding(Ui.dp(20), Ui.dp(6), Ui.dp(18), Ui.dp(6));
             r.setMinimumHeight(Ui.dp(60));
             if (icon != 0) {
+                // One UI (user 2026-12-01 picked B): a full circle in the item's own colour with a white icon
                 FrameLayout badge = new FrameLayout(c);
-                badge.setBackground(Ui.round(Ui.alpha(iconColor, Ui.dark ? 0.22f : 0.12f), 100));
-                Icons.IconView iv = new Icons.IconView(c, icon, 18, iconColor);
+                badge.setBackground(Ui.round(Icons.settingsColor(icon), 100));
+                Icons.IconView iv = new Icons.IconView(c, icon, 18, 0xFFFFFFFF);
                 badge.addView(iv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.CENTER));
                 LayoutParams il = new LayoutParams(Ui.dp(34), Ui.dp(34));
                 il.rightMargin = Ui.dp(12);

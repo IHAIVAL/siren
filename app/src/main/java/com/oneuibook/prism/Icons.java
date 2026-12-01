@@ -24,6 +24,32 @@ final class Icons {
             /** The Apple Music source in the source menu and header (a plain note: no Apple artwork). */
             SOURCE_APPLE = 71;
 
+    /**
+     * The colour of a settings row's icon circle, One UI style (user 2026-12-01 picked "항목별 색 원 + 흰 아이콘"): each
+     * kind of item keeps its own colour, like One UI's settings (sound violet, display green, notifications orange…).
+     */
+    static int settingsColor(int icon) {
+        switch (icon) {
+            case PROFILE: case SPOTIFY: return 0xFF3E82F7;                        // account: blue
+            case SETTINGS: case CHEVRON_UP: return 0xFF6B7A90;                    // general: slate
+            case APPEARANCE: return 0xFF7CB342;                                   // display: green
+            case EXPLORE: return 0xFFE5508A;                                      // album colours: pink
+            case CONTENT: case LIST: case QUEUE: return 0xFF1FAF9F;               // content: teal
+            case WAVE: case PLAY: case REPEAT: case INFINITY: return 0xFF8B5CF6;  // playback: purple
+            case HEADPHONES: case VOLUME: case VOLUME_LOW: return 0xFF6E5CF2;     // sound: violet
+            case SLIDERS: return 0xFF4F6BED;                                      // tuning: indigo
+            case LYRICS: case NOTE: return 0xFFF48A1F;                            // lyrics: orange
+            case GLOBE: case LINK: return 0xFF2E9BEF;                             // web: sky blue
+            case KEY: return 0xFFE0A100;                                          // keys: amber
+            case STORAGE: case DOWNLOAD: case CHECK: return 0xFF34B565;           // storage: green
+            case CLOCK: case RECAP: return 0xFFF4671F;                            // history: orange red
+            case ALBUM: case ARTIST: case HEART: return 0xFFEF4F6B;               // library: rose
+            case CLOSE: case LOGOUT: return 0xFFE5484D;                           // clear, sign out: red
+            case INFO: return 0xFF8E8E93;                                         // about: grey
+            default: return Ui.ACCENT;
+        }
+    }
+
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
     private static final CornerPathEffect ROUND1 = new CornerPathEffect(1.2f);

@@ -2576,6 +2576,13 @@ public class ScreenChangeTest {
         assertEquals("under the title", 1, col.indexOfChild(v));
         assertEquals("the title above it", "Spotify", String.valueOf(((TextView) col.getChildAt(0)).getText()));
         assertNull("no chevron", findIcon(r, Icons.CHEVRON));
+        // One UI icons (user 2026-12-01 picked B): the item's own colour as a full circle, the icon white
+        Icons.IconView iv = (Icons.IconView) findIcon(r, Icons.PROFILE);
+        assertEquals("a white icon", 0xFFFFFFFF, iv.color);
+        android.graphics.drawable.Drawable bg = ((View) iv.getParent()).getBackground();
+        assertEquals("a full circle in the account blue", Icons.settingsColor(Icons.PROFILE),
+                ((android.graphics.drawable.GradientDrawable) bg).getColor().getDefaultColor());
+        assertTrue("sound and lyrics differ", Icons.settingsColor(Icons.HEADPHONES) != Icons.settingsColor(Icons.LYRICS));
         View sr = g.row(Icons.LYRICS, Ui.ACCENT, "Size", "100%", false, null);
         TextView sv = (TextView) sr.getTag();
         assertSame("a slider's number stays in the row, at the right", sr, sv.getParent());
