@@ -1780,12 +1780,14 @@ final class NowPlaying extends FrameLayout {
             dragY = 0;
             onTrack();
             onPlayer();
-            if (side) { main.holdReflow(620); main.slideInPlayer(sideInset(((View) getParent()).getWidth())); }
+            // (user 2026-12-01, the approved demo: the pages narrow along with the panel, the tiles glide)
+            if (side) main.squeezePlayer(sideInset(((View) getParent()).getWidth()), SPLIT_OPEN_MS);
             requestLayout();
         }
         dock.setMiniHidden(true);
         Player.setFast(true);
-        animateOpen(1f, 560, Ui.DECEL);
+        if (side) animateOpen(1f, SPLIT_OPEN_MS, MainActivity.FAST_OUT_SLOW_IN);
+        else animateOpen(1f, 560, Ui.DECEL);
         tickerRunning = true;
         removeCallbacks(ticker);
         post(ticker);
@@ -1842,6 +1844,9 @@ final class NowPlaying extends FrameLayout {
     static int panelWidth(int W) { return Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * SplitRatio.panelShare(W)); }
 
     /** What the side panel takes from the pages: the panel and the band beside it. */
+    /** The demo's timing for the side panel (user 2026-12-01: "완벽해"). */
+    static final long SPLIT_OPEN_MS = 400, SPLIT_CLOSE_MS = 350;
+
     static int sideInset(int W) { return panelWidth(W) + Math.round(Ui.dpf(SplitRatio.BAND_DP)); }
 
     /** U1 6.3: the band was dragged to another place: the panel and the pages beside it are laid out once, again. */
@@ -1951,11 +1956,12 @@ final class NowPlaying extends FrameLayout {
         flipBack(false);
         resetSwipe();
         // the pages take the whole width back right away; the panel shrinks into the music bar at its usual place
-        if (side) { main.holdReflow(540); main.setPlayerInset(0); }
+        if (side) main.squeezePlayer(0, SPLIT_CLOSE_MS);
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
         Player.setFast(false);
-        animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        if (side) animateOpen(0f, SPLIT_CLOSE_MS, MainActivity.FAST_OUT_SLOW_IN);
+        else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
     }
 
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
@@ -2912,13 +2918,20 @@ final class NowPlaying extends FrameLayout {
             // place the player is heading to (side panel or whole window)
             float s = base.width() > 0 ? rect.width() / base.width() : 1f;
             float offX = base.centerX() - getWidth() / 2f - base.left;
-            float a = Ui.clamp((openP - 0.55f) / 0.45f, 0f, 1f) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
+            // (demo, approved 2026-12-01: text and controls fade in at their places in the growing panel from 45% of
+            // the way, drifting up 24dp and growing from 92%)
+            float fa = smoothstep(0.45f, 1f, openP);
+            float a = fa * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             if (a <= 0.01f) return;
             View np = NowPlaying.this;
             int sc = c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
             if (stageT < 1f) c.clipRect(rect.left - getLeft(), rect.top - getTop(), rect.right - getLeft(), rect.bottom - getTop());
-            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - a) * Ui.dpf(26));
+            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - openP) * Ui.dpf(24));
             c.scale(s, s);
+            if (openP < 1f) {
+                float k = Ui.lerp(0.92f, 1f, openP);
+                c.scale(k, k, getWidth() / 2f, getHeight() / 2f);
+            }
             super.dispatchDraw(c);
             c.restoreToCount(sc);
         }
@@ -3816,9 +3829,47 @@ final class NowPlaying extends FrameLayout {
         }
         c.restoreToCount(save);
         super.dispatchDraw(c);
+        drawBarTextFading(c, p);
         // morphing: every frame; fully open: gentle ~15 fps drift
         if (p > 0 && p < 1 || dragY > 0) postInvalidateOnAnimation();
         else if (bgMix > 0 && animatesBackground()) postInvalidateDelayed(66);
+    }
+
+    /**
+     * The split's opening as approved in the foldable demo (user 2026-12-01, "완벽해": morph with part of the fade): the
+     * music bar grows into the panel and its cover flies to its place, while the bar's title and artist stay where they
+     * were and fade out over the first part of the way; the panel's own text and controls then fade in at their places.
+     */
+    private final TextPaint barTitleP = new TextPaint(Paint.ANTI_ALIAS_FLAG), barSubP = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+    private void drawBarTextFading(Canvas c, float p) {
+        if (openTarget < 1f || p <= 0f || p >= BAR_TEXT_GONE || miniR.width() < 1f) return;
+        Player.Track t = Player.track;
+        if (t == null) return;
+        float a = 1f - smoothstep(0f, BAR_TEXT_GONE, p);
+        if (a <= 0.01f) return;
+        boolean tablet = dock.tablet;
+        barTitleP.setTypeface(Ui.semibold);
+        barTitleP.setTextSize(Ui.sp(tablet ? 14.5f : 14f));
+        barSubP.setTypeface(Ui.regular);
+        barSubP.setTextSize(Ui.sp(tablet ? 12.5f : 12f));
+        barTitleP.setColor(Ui.alpha(0xFFFFFFFF, a));
+        barSubP.setColor(Ui.alpha(0xB3FFFFFF, a));
+        float tx = miniArt.right + Ui.dpf(10);
+        float avail = miniR.right - Ui.dpf(96) - tx;
+        if (avail < Ui.dpf(20)) return;
+        CharSequence ti = TextUtils.ellipsize(t.name, barTitleP, avail, TextUtils.TruncateAt.END);
+        CharSequence ar = TextUtils.ellipsize(t.artist == null ? "" : t.artist, barSubP, avail, TextUtils.TruncateAt.END);
+        c.drawText(ti, 0, ti.length(), tx, miniR.centerY() - Ui.dpf(tablet ? 3f : 2.5f), barTitleP);
+        c.drawText(ar, 0, ar.length(), tx, miniR.centerY() + Ui.dpf(13.5f), barSubP);
+    }
+
+    /** Share of the opening by which the bar's text has faded out (the demo's FADE_SWAP). */
+    static final float BAR_TEXT_GONE = 0.35f;
+
+    static float smoothstep(float from, float to, float x) {
+        float t = Ui.clamp((x - from) / (to - from), 0f, 1f);
+        return t * t * (3f - 2f * t);
     }
 
     private final Paint sheetWashPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);

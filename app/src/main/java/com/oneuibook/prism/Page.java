@@ -219,6 +219,25 @@ abstract class Page extends FrameLayout {
         }
     }
 
+    /**
+     * Grid tiles that glide to their new cells when the side panel opens or closes (user 2026-12-01, the demo's "tiles
+     * move in pairs"): each tile's key (its item) so the same tile is found again after the page is rebuilt.
+     */
+    static final java.util.WeakHashMap<android.view.View, String> TILES = new java.util.WeakHashMap<>();
+
+    /** The tiles of this page now shown, by key. */
+    java.util.Map<String, android.view.View> tiles() {
+        java.util.Map<String, android.view.View> m = new java.util.HashMap<>();
+        for (java.util.Map.Entry<android.view.View, String> e : TILES.entrySet()) {
+            android.view.View v = e.getKey();
+            if (v == null || !v.isAttachedToWindow() || v.getVisibility() != VISIBLE) continue;
+            for (android.view.ViewParent q = v.getParent(); q != null; q = q.getParent()) {
+                if (q == this) { m.put(e.getValue(), v); break; }
+            }
+        }
+        return m;
+    }
+
     /** How many times the content was built (tests: a width change builds the page in front once). */
     int builds;
 
