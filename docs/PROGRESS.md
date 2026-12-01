@@ -181,4 +181,5 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 다른 앱 APK 분석·디컴파일은 하지 않음. Android 공식 문서와 사용자 녹화만 참고.
 - 지시서와 다른 점: (1) 레이아웃 전체를 AnimatedContent로 바꾸지 않고, 공유 요소를 하나씩만 두고 위치만 모프(앨범아트 재생성·재로딩 방지). AnimatedContent는 사이드 패널 내용에만. (2) SharedTransitionLayout 대신 단일 요소 + 경계 애니메이션. (3) `res/xml/fold_*_scene.xml`은 MotionLayout 장면이 아니라 전환 시간값 파일(MotionLayout은 View용이라 Compose 데모에 맞지 않음). (4) 재생은 음원 없이 시계로 흉내. 자세한 이유는 `demos/foldable/README.md`.
 - 빌드: Compose BOM 2026.11.01이 compileSdk 37.1을 요구해 데모만 37.1로 컴파일. CI는 `.github/workflows/foldable-demo.yml`(이 브랜치 push 시), APK는 `u1-shots` 브랜치 `apk/foldable-demo-debug-ci-<커밋>.apk`.
-- 테스트 23개 통과(클라우드). 실기기 결과는 `demos/foldable/TEST_REPORT.md` 2절, 사용자 확인 대기.
+- 2026-12-01 사용자: 힌지 모드(책·테이블탑)는 필요 없고 좌우 스플릿 애니메이션만 잘 되면 됨 → BOOK/TABLETOP 레이아웃·판별 제거, 관련 테스트 6개 삭제·2개 통합(목록은 `demos/foldable/TEST_REPORT.md`). 레이아웃은 너비만으로 정함.
+- 테스트 17개 통과(클라우드). 실기기 결과는 `demos/foldable/TEST_REPORT.md` 2절, 사용자 확인 대기.

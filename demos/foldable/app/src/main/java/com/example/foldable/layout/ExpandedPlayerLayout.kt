@@ -2,10 +2,10 @@ package com.example.foldable.layout
 
 import androidx.compose.ui.geometry.Rect
 import com.example.foldable.fold.PlayerLayoutMode
-import com.example.foldable.layout.HingeAwareLayout.BLOCK
-import com.example.foldable.layout.HingeAwareLayout.MIRROR
-import com.example.foldable.layout.HingeAwareLayout.NAV_RAIL
-import com.example.foldable.layout.HingeAwareLayout.PAD
+import com.example.foldable.layout.LayoutMetrics.BLOCK
+import com.example.foldable.layout.LayoutMetrics.MIRROR
+import com.example.foldable.layout.LayoutMetrics.NAV_RAIL
+import com.example.foldable.layout.LayoutMetrics.PAD
 
 /**
  * Unfolded / tablet (MEDIUM and EXPANDED): navigation rail on the start side, artwork and info side by side with the
@@ -24,24 +24,24 @@ object ExpandedPlayerLayout {
         val sideW = if (expanded) (content.width * 0.3f).coerceIn(g.dp(280f), g.dp(400f))
         else (content.width * 0.38f).coerceIn(g.dp(240f), g.dp(320f))
         val side = if (showSide) Rect(content.right - g.dp(PAD) - sideW, content.top + g.dp(PAD), content.right - g.dp(PAD), content.bottom - g.dp(PAD))
-        else HingeAwareLayout.foldedAt(content.right, content.center.y)
+        else LayoutMetrics.foldedAt(content.right, content.center.y)
         val main = if (showSide) Rect(content.left, content.top, side.left, content.bottom) else content
         val mode = if (expanded) PlayerLayoutMode.EXPANDED else PlayerLayoutMode.MEDIUM
 
         if (main.width < g.dp(TWO_COLUMN_MIN_DP)) {
             val blockTop = main.bottom - g.dp(PAD) - g.dp(BLOCK)
-            val (info, progress, controls) = HingeAwareLayout.block(g, main.left + g.dp(PAD), main.right - g.dp(PAD), blockTop)
+            val (info, progress, controls) = LayoutMetrics.block(g, main.left + g.dp(PAD), main.right - g.dp(PAD), blockTop)
             return PlayerLayoutSpec(
-                mode, HingeAwareLayout.artwork(g, Rect(main.left, main.top, main.right, blockTop), MIRROR), MIRROR,
-                info, progress, controls, 0f, nav, 1f, side, if (showSide) 1f else 0f, null,
+                mode, LayoutMetrics.artwork(g, Rect(main.left, main.top, main.right, blockTop), MIRROR), MIRROR,
+                info, progress, controls, 0f, nav, 1f, side, if (showSide) 1f else 0f,
             )
         }
 
         val split = main.left + main.width * 0.5f
-        val art = HingeAwareLayout.artwork(g, Rect(main.left, main.top, split, main.bottom), MIRROR)
+        val art = LayoutMetrics.artwork(g, Rect(main.left, main.top, split, main.bottom), MIRROR)
         val left = split + g.dp(8f)
         val right = minOf(main.right - g.dp(PAD), left + g.dp(440f))
-        val (info, progress, controls) = HingeAwareLayout.block(g, left, right, main.center.y - g.dp(BLOCK) / 2f)
+        val (info, progress, controls) = LayoutMetrics.block(g, left, right, main.center.y - g.dp(BLOCK) / 2f)
         return PlayerLayoutSpec(
             mode = mode,
             artwork = art,
@@ -54,7 +54,6 @@ object ExpandedPlayerLayout {
             navRail = 1f,
             side = side,
             sideAlpha = if (showSide) 1f else 0f,
-            hinge = null,
         )
     }
 }

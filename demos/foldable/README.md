@@ -1,7 +1,7 @@
 # FoldableMusicPlayer (폴더블 전환 데모)
 
-폴더블 기기에서 접기·펴기·책 자세·테이블탑 자세에 따라 음악 플레이어 화면이 **이어지는 모프 애니메이션**으로
-바뀌는 독립 데모 앱입니다. Siren 앱과는 연결되지 않은 별도 Gradle 프로젝트이고, 앱 ID가 달라
+폴더블 기기를 펴면 한 화면짜리 플레이어가 좌우(앨범아트 | 곡 정보)로 갈라지고, 접으면 다시 합쳐지는
+**이어지는 모프 애니메이션** 독립 데모 앱입니다. 책·테이블탑 같은 힌지 모드는 사용자 결정(2026-12-01)으로 뺐습니다. Siren 앱과는 연결되지 않은 별도 Gradle 프로젝트이고, 앱 ID가 달라
 (`io.github.ihaival.foldabledemo`) Siren 옆에 함께 설치됩니다.
 
 참고 자료는 Android 공식 문서(WindowManager, 폴더블 자세, 창 크기 클래스)와 사용자 화면 녹화뿐입니다.
@@ -34,7 +34,7 @@ APK를 `u1-shots` 브랜치 `apk/foldable-demo-debug-ci-<커밋>.apk`에 올립�
 ```
 fold/        FoldableObserver (WindowInfoTracker), FoldableLayoutInfo (FoldingFeature → 순수 값),
              FoldableLayoutResolver (자세·레이아웃 판별), FoldableState
-layout/      HingeAwareLayout (힌지 기준 분할, 공통 치수), Compact/Expanded/Book/TabletopPlayerLayout (요소별 위치),
+layout/      LayoutMetrics (공통 치수, 배치 도우미), Compact/ExpandedPlayerLayout (요소별 위치),
              PlayerLayouts (모드 → 레이아웃)
 transition/  FoldTransitionManager (전환 상태, 중복 방지, 최신 목표로 수렴, 시간값), LayoutMorphTransition (모프),
              SharedArtworkTransition (앨범아트·반사·블러 배경), NavigationTransition (하단 바 ↔ 레일)
@@ -45,7 +45,7 @@ res/xml/     fold_expand_scene.xml, fold_collapse_scene.xml (전환 시간값, F
 
 ## 폴더블 API 사용과 힌지 감지
 
-- `FoldableObserver.observe()`가 `WindowInfoTracker.windowLayoutInfo(activity)`를 반환하고, `MainActivity`가
+- 접힘 정보는 상태 표시와 커버 화면 판별에만 씁니다. `FoldableObserver.observe()`가 `WindowInfoTracker.windowLayoutInfo(activity)`를 반환하고, `MainActivity`가
   `repeatOnLifecycle(STARTED)` 안에서 수집합니다.
 - `FoldingFeature`의 `state`, `orientation`, `isSeparating`, `occlusionType`, `bounds`를 `HingeInfo`로 복사합니다.
   `bounds`는 창 좌표라서 플레이어 루트의 창 위치(`positionInWindow`)를 빼서 플레이어 좌표로 바꿉니다.
@@ -56,20 +56,9 @@ res/xml/     fold_expand_scene.xml, fold_collapse_scene.xml (전환 시간값, F
 
 ## 레이아웃 변경 기준 (`FoldableLayoutResolver`)
 
-| 조건 | 자세 | 레이아웃 |
-|---|---|---|
-| 접힘 정보 없음, 힌지 기기, 디스플레이 짧은 변 < 600dp | FOLDED | 너비 기준 |
-| 접힘 정보 있음, FLAT | NORMAL | 너비 기준 (단, 분리형 세로 힌지는 BOOK) |
-| HALF_OPENED, 세로, 창을 실제로 나눔 | BOOK | BOOK |
-| HALF_OPENED, 가로, 창을 실제로 나눔 | TABLETOP | TABLETOP |
-| HALF_OPENED지만 창을 나누지 않음 | HALF_OPENED | 너비 기준 |
-| 너비 0–599 / 600–839 / 840dp+ | — | COMPACT / MEDIUM / EXPANDED |
-
-"창을 실제로 나눔" = `isSeparating`(또는 `OcclusionType.FULL`)이고, 힌지 양쪽에 각각 200dp 이상이 남는 경우입니다.
-너비만으로 BOOK/TABLETOP이 되는 일은 없습니다(테스트 `widthAloneNeverGivesBookOrTabletop`).
-
-BOOK/TABLETOP의 분할 위치는 고정 비율이 아니라 `bounds`의 실제 좌표입니다. `OcclusionType.FULL`이면 가려지는 영역을
-그대로 비우고, `NONE`(이음매만 있는 화면)이면 양쪽에 12dp 여백을 더 둡니다.
+창 너비만 봅니다(공식 창 크기 클래스): 0–599dp COMPACT, 600–839dp MEDIUM, 840dp 이상 EXPANDED.
+폴드를 펴면 창이 넓어지므로 COMPACT → MEDIUM이 곧 좌우 스플릿 전환입니다. 반쯤 접은 자세는 상태 표시줄에만 나오고
+레이아웃은 바꾸지 않습니다.
 
 ## 애니메이션 구조
 

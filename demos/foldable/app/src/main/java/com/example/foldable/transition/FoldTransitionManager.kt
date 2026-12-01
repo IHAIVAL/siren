@@ -16,8 +16,6 @@ import org.xmlpull.v1.XmlPullParser
 enum class TransitionDirection {
     EXPAND,
     COLLAPSE,
-    BOOK,
-    TABLETOP,
 }
 
 /**
@@ -66,18 +64,8 @@ class FoldTransitionManager(initial: PlayerLayoutMode) {
     }
 
     companion object {
-        private fun size(mode: PlayerLayoutMode) = when (mode) {
-            PlayerLayoutMode.COMPACT -> 0
-            PlayerLayoutMode.MEDIUM, PlayerLayoutMode.TABLETOP -> 1
-            PlayerLayoutMode.EXPANDED, PlayerLayoutMode.BOOK -> 2
-        }
-
-        fun directionOf(from: PlayerLayoutMode, to: PlayerLayoutMode): TransitionDirection = when {
-            to == PlayerLayoutMode.BOOK -> TransitionDirection.BOOK
-            to == PlayerLayoutMode.TABLETOP -> TransitionDirection.TABLETOP
-            size(to) >= size(from) -> TransitionDirection.EXPAND
-            else -> TransitionDirection.COLLAPSE
-        }
+        fun directionOf(from: PlayerLayoutMode, to: PlayerLayoutMode): TransitionDirection =
+            if (to.ordinal >= from.ordinal) TransitionDirection.EXPAND else TransitionDirection.COLLAPSE
     }
 }
 

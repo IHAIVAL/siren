@@ -144,7 +144,7 @@ private fun FoldableApp(
                 rootSize.width - insets.getRight(density, direction).toFloat(),
                 rootSize.height - insets.getBottom(density).toFloat(),
             )
-            val geometry = LayoutGeometry(rootSize.width.toFloat(), rootSize.height.toFloat(), density.density, safe, info.hinge)
+            val geometry = LayoutGeometry(rootSize.width.toFloat(), rootSize.height.toFloat(), density.density, safe)
             val spec = PlayerLayouts.spec(state.layoutMode, geometry, sidePanel = tab != NavTab.NOW_PLAYING)
             val size = Size(rootSize.width.toFloat(), rootSize.height.toFloat())
 
@@ -171,8 +171,7 @@ private fun FoldableApp(
 private fun StatusChip(state: FoldableState, info: FoldableLayoutInfo, transition: FoldTransitionState, artworkLoads: Int, modifier: Modifier) {
     val hinge = state.hingeBounds?.let { h ->
         " · fold ${(h.left / info.density).roundToInt()},${(h.top / info.density).roundToInt()} " +
-            "${(h.width / info.density).roundToInt()}×${(h.height / info.density).roundToInt()}dp" +
-            if (state.isSeparating) " split" else ""
+            "${(h.width / info.density).roundToInt()}×${(h.height / info.density).roundToInt()}dp"
     } ?: ""
     val moving = if (transition.isAnimating) " ⇢" else ""
     Text(

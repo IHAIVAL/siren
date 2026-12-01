@@ -61,9 +61,7 @@ class FoldScreensTest {
 
     private val cover = Win("cover", 391f, 860f, displaySmallest = 391f)
     private val inner = Win("inner", 750f, 860f, vHinge(375f, 860f, HingeState.FLAT))
-    private val book = Win("book", 750f, 860f, vHinge(375f, 860f, HingeState.HALF_OPENED))
     private val landscape = Win("inner_landscape", 860f, 750f, hHinge(375f, 860f, HingeState.FLAT))
-    private val tabletop = Win("tabletop", 860f, 750f, hHinge(375f, 860f, HingeState.HALF_OPENED))
     private val tablet = Win("tablet", 1280f, 800f, displaySmallest = 800f)
 
     private fun vHinge(x: Float, h: Float, s: HingeState) =
@@ -73,7 +71,7 @@ class FoldScreensTest {
         HingeInfo(Rect(0f, y, w, y), HingeOrientation.HORIZONTAL, s, s == HingeState.HALF_OPENED, HingeOcclusion.NONE)
 
     // mdpi: 1dp = 1px, so the dp values above are the px values the layouts get.
-    private fun geometry(win: Win) = LayoutGeometry(win.w, win.h, 1f, Rect(0f, 24f + 30f, win.w, win.h - 24f), win.hinge)
+    private fun geometry(win: Win) = LayoutGeometry(win.w, win.h, 1f, Rect(0f, 24f + 30f, win.w, win.h - 24f))
 
     private fun mode(win: Win) = FoldableLayoutResolver.resolve(
         FoldableLayoutInfo(win.w.toInt(), win.h.toInt(), 1f, win.hinge, deviceHasHinge = true, displaySmallestDp = win.displaySmallest),
@@ -111,14 +109,12 @@ class FoldScreensTest {
     @Test
     fun everyLayout() {
         start(cover)
-        for (win in listOf(cover, inner, landscape, book, tabletop, tablet)) {
+        for (win in listOf(cover, inner, landscape, tablet)) {
             current = win
             rule.mainClock.advanceTimeBy(1_000)
             rule.waitForIdle()
             shot("layout_${win.name}_${mode(win).name.lowercase()}")
         }
-        assertEquals("BOOK", mode(book).name)
-        assertEquals("TABLETOP", mode(tabletop).name)
         assertEquals("MEDIUM", mode(inner).name)
         assertEquals("COMPACT", mode(cover).name)
     }
@@ -131,12 +127,12 @@ class FoldScreensTest {
         shot("layout_cover_queue")
     }
 
-    /** Frames 0, 100, 200, 300 ms and settled, for unfold, fold, and unfold-then-book. */
+    /** Frames 0, 100, 200, 300 ms and settled, for unfold and fold. */
     @Test
     fun morphFrames() {
         start(cover)
         rule.mainClock.autoAdvance = false
-        for ((name, from, to) in listOf(Triple("unfold", cover, inner), Triple("fold", inner, cover), Triple("book", inner, book), Triple("tabletop", landscape, tabletop))) {
+        for ((name, from, to) in listOf(Triple("unfold", cover, inner), Triple("fold", inner, cover))) {
             current = from
             rule.mainClock.advanceTimeBy(1_000)
             current = to

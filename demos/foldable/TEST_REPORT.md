@@ -6,12 +6,15 @@
 
 | 테스트 클래스 | 수 | 결과 | 확인 내용 |
 |---|---:|---|---|
-| FoldableLayoutResolverTest | 10 | 통과 | 커버 화면 = FOLDED/COMPACT, 안쪽 분할 화면은 FOLDED 아님, 너비 경계 600/840dp, 평평하게 편 폴드 = MEDIUM, 세로 반접힘 = BOOK, 가로 반접힘 = TABLETOP, 너비만으로 BOOK/TABLETOP 안 됨, 가장자리 힌지는 분할 안 함, 분리형 듀얼 스크린 = BOOK |
+| FoldableLayoutResolverTest | 7 | 통과 | 커버 화면 = FOLDED/COMPACT, 안쪽 분할 화면은 FOLDED 아님, 일반 폰, 너비 경계 600/840dp, 편 폴드 = MEDIUM, 반쯤 접어도 레이아웃 유지, 펼침 = COMPACT→MEDIUM |
 | FoldTransitionManagerTest | 4 | 통과 | 같은 목표 중복 무시, 이전/현재 상태 유지, 빠른 연속 변경이 마지막 목표로 수렴(늦게 온 이전 완료 보고 무시), 방향 판정 |
-| PlayerLayoutsTest | 6 | 통과 | 컴팩트 가운데 정렬, 펼침 시 좌우 배치·시작 정렬·레일, BOOK/TABLETOP에서 모든 요소가 실제 힌지 좌표(여러 위치)를 피함, 힌지가 사라지면 EXPANDED로 대체, 앨범아트 가운데 크롭 |
-| FoldScreensTest (Robolectric) | 3 | 통과 | 실제 화면을 6개 창(커버, 안쪽, 안쪽 가로, 책, 테이블탑, 태블릿)과 대기열 패널로 렌더링, 펼침·접힘·책·테이블탑 모프의 0/100/200/300/600ms 프레임 저장 |
+| PlayerLayoutsTest | 3 | 통과 | 컴팩트 가운데 정렬, 펼침 시 좌우 배치·시작 정렬·레일, 앨범아트 가운데 크롭 |
+| FoldScreensTest (Robolectric) | 3 | 통과 | 실제 화면을 4개 창(커버, 안쪽, 안쪽 가로, 태블릿)과 대기열 패널로 렌더링, 펼침·접힘 모프의 0/100/200/300/600ms 프레임 저장 |
 
-합계 23개, 실패 0. 화면 PNG는 `app/build/outputs/fold-screens/`(프로젝트 파일 `foldable/screens/`에도 복사).
+합계 17개, 실패 0. 힌지 모드를 빼면서 지운 테스트 6개: bookKeepsEverythingOffTheFold, tabletopUsesTheRealFoldPosition,
+bookWithoutFoldFallsBackToExpanded, foldNearTheEdgeDoesNotSplit, flatDualScreenWithGapUsesSplitLayout,
+widthAloneNeverGivesBookOrTabletop. halfOpenedVerticalIsBook·halfOpenedHorizontalIsTabletop은 "반쯤 접어도 레이아웃 유지"
+테스트 하나로 바꿈. 화면 PNG는 `app/build/outputs/fold-screens/`(프로젝트 파일 `foldable/screens/`에도 복사).
 
 ## 2. 실기기 테스트 (대기)
 
@@ -20,8 +23,6 @@
 | 접힌 상태(커버)에서 실행 | COMPACT, 상단 칩 `FOLDED · COMPACT` | | — |
 | 펼치기 | 앨범아트 확대·이동, 제목이 가운데→왼쪽, 하단 바→세로 레일 | | — |
 | 다시 접기 | 반대로 자연스럽게 축소 | | — |
-| 책 자세(세로로 반쯤 접기) | 왼쪽 앨범아트, 오른쪽 정보·컨트롤·대기열, 힌지에 내용 없음 | | — |
-| 테이블탑(가로로 놓고 반쯤 접기) | 위 앨범아트, 아래 정보·컨트롤 | | — |
 | 애니메이션 중 다시 접기/펴기 | 멈추지 않고 마지막 자세로 이어짐 | | — |
 | 화면 회전 | 탭·재생 위치 유지 | | |
 | 곡 재생 중 전환 | 재생 시간이 끊기지 않음 | | |

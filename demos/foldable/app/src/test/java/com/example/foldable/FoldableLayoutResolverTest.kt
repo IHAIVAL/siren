@@ -10,8 +10,6 @@ import com.example.foldable.fold.HingeOrientation
 import com.example.foldable.fold.HingeState
 import com.example.foldable.fold.PlayerLayoutMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FoldableLayoutResolverTest {
@@ -56,49 +54,26 @@ class FoldableLayoutResolverTest {
     }
 
     @Test
-    fun flatUnfoldedUsesWidthNotPosture() {
+    fun flatUnfoldedUsesWidth() {
         val s = FoldableLayoutResolver.resolve(info(750f, 872f, vertical(375f, HingeState.FLAT)))
         assertEquals(FoldPosture.NORMAL, s.posture)
         assertEquals(PlayerLayoutMode.MEDIUM, s.layoutMode)
-        assertFalse(s.isSeparating)
     }
 
     @Test
-    fun halfOpenedVerticalIsBook() {
-        val s = FoldableLayoutResolver.resolve(info(750f, 872f, vertical(375f, HingeState.HALF_OPENED)))
-        assertEquals(FoldPosture.BOOK, s.posture)
-        assertEquals(PlayerLayoutMode.BOOK, s.layoutMode)
-        assertTrue(s.isSeparating)
+    fun halfOpenedKeepsTheWidthLayout() {
+        // Book and tabletop postures are reported but do not change the layout (no hinge modes).
+        val book = FoldableLayoutResolver.resolve(info(750f, 872f, vertical(375f, HingeState.HALF_OPENED)))
+        assertEquals(FoldPosture.HALF_OPENED, book.posture)
+        assertEquals(PlayerLayoutMode.MEDIUM, book.layoutMode)
+        val tabletop = FoldableLayoutResolver.resolve(info(872f, 750f, horizontal(375f, HingeState.HALF_OPENED)))
+        assertEquals(FoldPosture.HALF_OPENED, tabletop.posture)
+        assertEquals(PlayerLayoutMode.EXPANDED, tabletop.layoutMode)
     }
 
     @Test
-    fun halfOpenedHorizontalIsTabletop() {
-        val s = FoldableLayoutResolver.resolve(info(872f, 750f, horizontal(375f, HingeState.HALF_OPENED)))
-        assertEquals(FoldPosture.TABLETOP, s.posture)
-        assertEquals(PlayerLayoutMode.TABLETOP, s.layoutMode)
-    }
-
-    @Test
-    fun widthAloneNeverGivesBookOrTabletop() {
-        for (w in listOf(300f, 700f, 1200f)) {
-            val m = FoldableLayoutResolver.resolve(info(w, 800f)).layoutMode
-            assertTrue(m != PlayerLayoutMode.BOOK && m != PlayerLayoutMode.TABLETOP)
-        }
-    }
-
-    @Test
-    fun foldNearTheEdgeDoesNotSplit() {
-        // Window mostly on one side of the fold (e.g. a pop-up window): half open, but no usable split.
-        val s = FoldableLayoutResolver.resolve(info(750f, 872f, vertical(60f, HingeState.HALF_OPENED)))
-        assertEquals(FoldPosture.HALF_OPENED, s.posture)
-        assertEquals(PlayerLayoutMode.MEDIUM, s.layoutMode)
-    }
-
-    @Test
-    fun flatDualScreenWithGapUsesSplitLayout() {
-        val gap = HingeInfo(Rect(540 * d, 0f, 574 * d, 720 * d), HingeOrientation.VERTICAL, HingeState.FLAT, true, HingeOcclusion.FULL)
-        val s = FoldableLayoutResolver.resolve(info(1114f, 720f, gap))
-        assertEquals(FoldPosture.NORMAL, s.posture)
-        assertEquals(PlayerLayoutMode.BOOK, s.layoutMode)
+    fun unfoldingGoesFromCompactToSplit() {
+        assertEquals(PlayerLayoutMode.COMPACT, FoldableLayoutResolver.resolve(info(391f, 905f, displaySmallestDp = 391f)).layoutMode)
+        assertEquals(PlayerLayoutMode.MEDIUM, FoldableLayoutResolver.resolve(info(750f, 872f, vertical(375f, HingeState.FLAT))).layoutMode)
     }
 }

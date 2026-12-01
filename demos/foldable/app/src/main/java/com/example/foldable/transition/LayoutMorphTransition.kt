@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.AnimationVector4D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.VectorConverter
@@ -13,7 +12,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -25,8 +23,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -89,9 +85,9 @@ class MorphState(initial: PlayerLayoutSpec) {
         sideAlpha.go(target.sideAlpha, t.fade, if (target.sideAlpha > 0f && !collapsing) 80 else 0)
     }
 
-    fun snapshot(mode: PlayerLayoutMode, hinge: Rect?) = PlayerLayoutSpec(
+    fun snapshot(mode: PlayerLayoutMode) = PlayerLayoutSpec(
         mode, artwork.value, mirror.value, info.value, progress.value, controls.value, bias.value,
-        navigation.value, rail.value, side.value, sideAlpha.value, hinge,
+        navigation.value, rail.value, side.value, sideAlpha.value,
     )
 
     private companion object {
@@ -136,16 +132,6 @@ fun LayoutMorphTransition(
     val fadeMs = motion.timing(TransitionDirection.EXPAND).fade
     Box(Modifier.fillMaxSize()) {
         SharedArtworkTransition(artwork, { morph.artwork.value }, { morph.mirror.value }, window, motion.lowEnd, fadeMs)
-
-        spec.hinge?.let { h ->
-            // Keeps the fold visibly clear (a soft shadow on the crease) in BOOK / TABLETOP.
-            Canvas(Modifier.placeAt { h }) {
-                val vertical = size.height > size.width
-                val brush = if (vertical) Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f), Color.Transparent))
-                else Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f), Color.Transparent))
-                drawRect(brush)
-            }
-        }
 
         PlayerInformation(ui, { morph.bias.value }, Modifier.placeAt { morph.info.value })
         PlayerProgress(ui, player::seekTo, Modifier.placeAt { morph.progress.value })

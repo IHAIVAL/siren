@@ -1,23 +1,18 @@
 package com.example.foldable.layout
 
 import androidx.compose.ui.geometry.Rect
-import com.example.foldable.fold.HingeInfo
-import com.example.foldable.fold.HingeOcclusion
-import com.example.foldable.fold.HingeOrientation
 import com.example.foldable.fold.PlayerLayoutMode
 
 /**
  * What a layout needs to place the player (all px, in the player's own coordinates).
  *
  * @param safe the area free of system bars and cutouts (and of the status chip at the top).
- * @param hinge the fold crossing the window, if any (bounds already in the player's coordinates).
  */
 data class LayoutGeometry(
     val width: Float,
     val height: Float,
     val density: Float,
     val safe: Rect,
-    val hinge: HingeInfo?,
 ) {
     fun dp(v: Float): Float = v * density
 }
@@ -30,7 +25,6 @@ data class LayoutGeometry(
  * @param contentBias horizontal alignment of title, artist, progress labels and controls: 0 centered, -1 start.
  * @param navRail 0 = bottom bar, 1 = side rail. In between, the items glide between the two arrangements.
  * @param side the side panel (queue / library). [sideAlpha] 0 means it is folded away at [side].
- * @param hinge fold area to keep clear, for layouts that split around it.
  */
 data class PlayerLayoutSpec(
     val mode: PlayerLayoutMode,
@@ -44,22 +38,10 @@ data class PlayerLayoutSpec(
     val navRail: Float,
     val side: Rect,
     val sideAlpha: Float,
-    val hinge: Rect?,
 )
 
-/** Two panes on both sides of a fold. */
-data class Panes(val first: Rect, val second: Rect, val hinge: Rect, val orientation: HingeOrientation)
-
-/**
- * Splits the safe area around the real fold coordinates (never a fixed half).
- *
- * - The fold's own bounds are always left out.
- * - [HingeOcclusion.FULL]: the bounds already cover the hidden strip; nothing else is added.
- * - [HingeOcclusion.NONE]: the screen continues across the crease, so a small gutter keeps text off it.
- */
-object HingeAwareLayout {
-
-    const val GUTTER_DP = 12f
+/** Sizes shared by the layouts, and helpers that place the shared elements. */
+object LayoutMetrics {
 
     // Shared sizes (dp)
     const val PAD = 24f
@@ -72,23 +54,6 @@ object HingeAwareLayout {
     const val GAP_PROGRESS = 8f
     const val BLOCK = INFO + GAP_INFO + PROGRESS + GAP_PROGRESS + CONTROLS
     const val MIRROR = 0.2f
-
-    fun panes(g: LayoutGeometry): Panes? {
-        val h = g.hinge ?: return null
-        val s = g.safe
-        val gutter = if (h.occlusion == HingeOcclusion.NONE) g.dp(GUTTER_DP) else 0f
-        val b = h.bounds
-        return if (h.orientation == HingeOrientation.VERTICAL) {
-            val l = (b.left - gutter).coerceIn(s.left, s.right)
-            val r = (b.right + gutter).coerceIn(s.left, s.right)
-            Panes(Rect(s.left, s.top, l, s.bottom), Rect(r, s.top, s.right, s.bottom), Rect(b.left, 0f, b.right, g.height), h.orientation)
-        } else {
-            val t = (b.top - gutter).coerceIn(s.top, s.bottom)
-            val bo = (b.bottom + gutter).coerceIn(s.top, s.bottom)
-            Panes(Rect(s.left, s.top, s.right, t), Rect(s.left, bo, s.right, s.bottom), Rect(0f, b.top, g.width, b.bottom), h.orientation)
-        }
-    }
-
     /** Title, progress and controls stacked from [top] between [left] and [right]. */
     fun block(g: LayoutGeometry, left: Float, right: Float, top: Float): Triple<Rect, Rect, Rect> {
         val info = Rect(left, top, right, top + g.dp(INFO))

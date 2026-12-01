@@ -10,23 +10,15 @@ enum class FoldPosture {
     /** A foldable showing its cover screen (no folding feature on this display, small display). */
     FOLDED,
 
-    /** Half open, but the fold does not split this window (for example it lies outside it). */
+    /** Half open. Shown in the status chip only: the layout still follows the window width. */
     HALF_OPENED,
-
-    /** Half open with a vertical fold that splits the window into left and right. */
-    BOOK,
-
-    /** Half open with a horizontal fold that splits the window into top and bottom. */
-    TABLETOP,
 }
 
-/** Which player layout is shown. Posture layouts win over the width classes. */
+/** Which player layout is shown. Chosen from the window width only. */
 enum class PlayerLayoutMode {
     COMPACT,
     MEDIUM,
     EXPANDED,
-    BOOK,
-    TABLETOP,
 }
 
 /**
@@ -39,7 +31,6 @@ enum class PlayerLayoutMode {
 data class FoldableState(
     val posture: FoldPosture,
     val layoutMode: PlayerLayoutMode,
-    val isSeparating: Boolean,
     val hingeBounds: Rect?,
     val screenWidth: Int,
     val screenHeight: Int,
