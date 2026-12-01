@@ -4673,8 +4673,10 @@ public class ScreenChangeTest {
             int RED = 0xFFE11D2E, BLUE = 0xFF1D4ED8;
             android.graphics.Bitmap cover = solid(640, 640, RED);
             android.graphics.Canvas cc = new android.graphics.Canvas(cover);
-            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 128, x + 40, 576, paint(0xFFF4F4F4));
-            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 128, x + 40, 576, paint(0xFF181818));
+            // (the red top 24px of 640 (15dp here): the band (the fixed share rule) mirrors on past it into
+            // the stripes, so it is less red towards the wash; with 128px the whole band mirrored only red)
+            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 576, paint(0xFFF4F4F4));
+            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 576, paint(0xFF181818));
             cc.drawRect(0, 576, 640, 640, paint(BLUE));
             seedBitmap(LocalMusic.songs.get(0), cover);
             playFirstSong(a);
