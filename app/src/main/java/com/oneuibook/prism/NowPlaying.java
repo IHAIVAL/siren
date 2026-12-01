@@ -404,7 +404,11 @@ final class NowPlaying extends FrameLayout {
         nowLine = new NowLine(m);
         // (user 2026-12-01, "가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게": a tap where the line would be opens the
         // lyrics page even with no line shown; it says when there are none)
-        nowLine.setOnClickListener(v -> { setPanel(1); lineEntry = nowLine.hasContent(); applyMode(); });
+        // (the lyrics expand spec: a tap while the lyrics unfold or fold is ignored, and so is one on lyrics already open)
+        nowLine.setOnClickListener(v -> {
+            if (lyricsChanging() || panel == 1) return;
+            setPanel(1); lineEntry = nowLine.hasContent(); applyMode();
+        });
         content.addView(nowLine);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
@@ -4114,6 +4118,29 @@ final class NowPlaying extends FrameLayout {
      */
     private void lyricsIn(float k) {
         k = Ui.clamp(k, 0f, 1f);
+        if (wide && lineEntry) {
+            // (the shared line on the wide window: the preview line under the cover travels to its row in the right
+            // pane, growing, while the other lines unfold out of it; both ends are laid out the whole way)
+            if (k > 0.001f && k < 0.999f) {
+                if (shareK < 0f && !beginShare(false, false)) { lyricsFade(k); return; }
+                shareK = k;
+                lyrics.setUnfold(k, true);
+                nowLine.setTranslationY(0f);
+                nowLine.setAlpha(0f);
+                panelHost.setScaleY(1f);
+                panelHost.setTranslationX(0f);
+                panelHost.setTranslationY(0f);
+                panelHost.setAlpha(Ui.clamp(k / 0.15f, 0f, 1f));
+                invalidate();
+                return;
+            }
+            if (shareK >= 0f) { shareK = -1f; lyrics.setUnfold(1f, false); }
+        }
+        lyricsFade(k);
+    }
+
+    /** The plain way: the preview line lifts and fades, then the lyrics rise into place as they fade in. */
+    private void lyricsFade(float k) {
         float out = Ui.clamp(k / 0.3f, 0f, 1f);
         nowLine.setPivotX(nowLine.getWidth() / 2f);
         nowLine.setScaleX(1f);
@@ -4144,6 +4171,12 @@ final class NowPlaying extends FrameLayout {
     }
 
     private void applyMode() {
+        applyModeInner();
+        // (the shared lyric line is drawn by the player while it travels: the preview line itself stays hidden)
+        if (shareK >= 0f && nowLine.getAlpha() != 0f) nowLine.setAlpha(0f);
+    }
+
+    private void applyModeInner() {
         if (!wide && v4Scale != 1f) syncV4Scale();
         if (wide) {
             syncV4Scale();
@@ -4663,7 +4696,10 @@ final class NowPlaying extends FrameLayout {
                 float W0 = getWidth(), H0 = getHeight();
                 RectF from = expandFrom;
                 expandCur.set(Ui.lerp(from.left, 0f, k), Ui.lerp(from.top, 0f, k), Ui.lerp(from.right, W0, k), Ui.lerp(from.bottom, H0, k));
-                float rad = Ui.lerp(Ui.dpf(20), 0f, k);
+                // (the lyrics expand spec: the corners square off over the first three quarters, the dim comes in over
+                // the first 60%)
+                float rad = Ui.lerp(Ui.dpf(20), 0f, Ui.clamp(k / 0.75f, 0f, 1f));
+                float dim = Ui.clamp(k / 0.6f, 0f, 1f);
                 float under = 1f - 0.06f * k;
                 if (slideDir > 0) {
                     // the cover page (the copy) under, the lyrics page in the growing window
@@ -4671,7 +4707,7 @@ final class NowPlaying extends FrameLayout {
                     rc.scale(under, under, W0 / 2f, expandFrom.centerY());
                     rc.drawBitmap(snap, 0f, 0f, null);
                     rc.restoreToCount(s0);
-                    rc.drawColor(((int) (0x66 * k) << 24));
+                    rc.drawColor(((int) (0x66 * dim) << 24));
                     expandPath.reset();
                     expandPath.addRoundRect(expandCur, rad, rad, android.graphics.Path.Direction.CW);
                     int s1 = rc.save();
@@ -4684,7 +4720,7 @@ final class NowPlaying extends FrameLayout {
                     rc.scale(under, under, W0 / 2f, expandFrom.centerY());
                     super.draw(rc);
                     rc.restoreToCount(s0);
-                    rc.drawColor(((int) (0x66 * k) << 24));
+                    rc.drawColor(((int) (0x66 * dim) << 24));
                     expandPath.reset();
                     expandPath.addRoundRect(expandCur, rad, rad, android.graphics.Path.Direction.CW);
                     int s1 = rc.saveLayerAlpha(null, (int) (255 * Ui.clamp(k / 0.35f, 0f, 1f)));
@@ -4703,6 +4739,7 @@ final class NowPlaying extends FrameLayout {
             } else {
                 super.draw(rc);
             }
+            drawSharedLine(rc);
         } finally { node.endRecording(); }
         recorded = true;
         canvas.drawRenderNode(node);
@@ -6409,6 +6446,79 @@ final class NowPlaying extends FrameLayout {
         return true;
     }
 
+    // ---- the shared lyric line (user 2026-12-01, "가사 펼치는 애니메이션 아직도 많이 아쉬운데. 이거 cider 재 참조"): the
+    // preview line under the cover does not fade out while the lyrics fade in somewhere else; it is the sung line of the
+    // lyrics, travelling and growing from its place to its row in the lyrics (and back), and the other lines unfold
+    // out of it around it (LyricsView.unfold)
+
+    /** 0 (the preview's place) .. 1 (its row in the lyrics); below 0: no shared line now. */
+    private float shareK = -1f;
+    /** Ends of the way, fixed when one of them is not laid out any more (the phone's page change): x, y, scale. */
+    private final float[] shareA = new float[3], shareB = new float[3];
+    private boolean shareAFixed, shareBFixed;
+    private final int[] shareLoc = new int[2], shareLoc2 = new int[2];
+
+    /** Where the preview line's text starts (x, y in this view) and its size against the lyrics'; false: nothing shown. */
+    private boolean previewTextAt(float[] out) {
+        StaticLayout l = nowLine.cur;
+        if (l == null || nowLine.text == null || nowLine.getWidth() <= 0) return false;
+        getLocationInWindow(shareLoc);
+        nowLine.getLocationInWindow(shareLoc2);
+        float ty = nowLine.getTranslationY();
+        out[0] = shareLoc2[0] - shareLoc[0] + l.getLineLeft(0);
+        out[1] = shareLoc2[1] - shareLoc[1] - ty + nowLine.getHeight() - nowLine.drawnHeight();
+        out[2] = l.getPaint().getTextSize() / Math.max(1f, lyrics.lineTextSize());
+        return true;
+    }
+
+    /** Where the lyrics' sung line rests (x, y in this view, scale 1.03 about its middle); false: not laid out. */
+    private boolean lyricsSlotAt(float[] out) {
+        if (Float.isNaN(lyrics.slotY) || lyrics.getWidth() <= 0) return false;
+        getLocationInWindow(shareLoc);
+        lyrics.getLocationInWindow(shareLoc2);
+        float k = 1.03f;
+        out[0] = shareLoc2[0] - shareLoc[0] + lyrics.slotX();
+        out[1] = shareLoc2[1] - shareLoc[1] + lyrics.slotY - lyrics.lineTextSize() * 0.6f * (k - 1f);
+        out[2] = k;
+        return true;
+    }
+
+    /** Starts the shared line: {@code fixA} / {@code fixB} take that end as it is now and keep it. */
+    private boolean beginShare(boolean fixA, boolean fixB) {
+        if (!Settings.pref(getContext(), "lyrics", true) || !lyrics.canShare()) { shareK = -1f; return false; }
+        shareAFixed = fixA && previewTextAt(shareA);
+        shareBFixed = fixB && lyricsSlotAt(shareB);
+        if ((fixA && !shareAFixed) || (fixB && !shareBFixed)) { shareK = -1f; return false; }
+        shareK = 0f;
+        return true;
+    }
+
+    private void endShare() {
+        if (shareK < 0f) return;
+        shareK = -1f;
+        lyrics.setUnfold(1f, false);
+        applyMode();
+        invalidate();
+    }
+
+    private void drawSharedLine(Canvas c) {
+        if (shareK < 0f) return;
+        if (!shareAFixed && !previewTextAt(shareA)) return;
+        if (!shareBFixed && !lyricsSlotAt(shareB)) return;
+        float k = Ui.clamp(shareK, 0f, 1f);
+        float x = Ui.lerp(shareA[0], shareB[0], k), y = Ui.lerp(shareA[1], shareB[1], k), sc = Ui.lerp(shareA[2], shareB[2], k);
+        lyrics.drawShared(c, x, y, sc);
+        if (k > 0f && k < 1f) postInvalidateOnAnimation();
+    }
+
+    /** The lyrics are unfolding out of the preview line or folding back into it now. */
+    private boolean lyricsChanging() {
+        return shareK >= 0f || (slideAnim != null && slideAnim.isRunning()) || (sideAnim != null && sideAnim.isRunning());
+    }
+
+    /** The shared line's way between the preview and the lyrics. */
+    static final long SHARE_MS = 420;
+
     /** The cover ↔ lyrics change grows out of / folds into the live lyric line instead of sliding (user 2026-12-01). */
     private boolean slideExpand;
     private final RectF expandFrom = new RectF(), expandCur = new RectF();
@@ -6429,13 +6539,28 @@ final class NowPlaying extends FrameLayout {
             // (only the line's last rows: where the sung line is)
             float rowH = Ui.sp(22) * 1.3f;
             if (expandFrom.height() > rowH * 1.6f) expandFrom.top = expandFrom.bottom - rowH * 1.6f;
+            // (the shared line: opening, the preview's place is taken now, before the page changes; closing, the lyrics'
+            // row is taken now and the preview's is followed as the cover page lays out)
+            if (panel == 1) beginShare(true, false); else beginShare(false, true);
+            if (shareK >= 0f && panel != 1) shareK = 1f;
+        } else {
+            shareK = -1f;
         }
         mode = to;
         applyMode();
         if (panel == 0) updatePanelVisibility();
         if (slideExpand && panel == 1) lyrics.settle();
         slideT = 0f;
-        slideAnim = Ui.animate(0f, 1f, slideExpand ? 520 : 380, Ui.EMPHASIZED, a -> { slideT = (float) a.getAnimatedValue(); invalidate(); });
+        if (shareK >= 0f) lyrics.setUnfold(dir > 0 ? 0f : 1f, true);
+        // (user 2026-12-01, the lyrics expand spec: the whole change 350–450 ms, the same way both ways)
+        slideAnim = Ui.animate(0f, 1f, slideExpand ? SHARE_MS : 380, Ui.EMPHASIZED, a -> {
+            slideT = (float) a.getAnimatedValue();
+            if (shareK >= 0f) {
+                shareK = slideDir > 0 ? slideT : 1f - slideT;
+                lyrics.setUnfold(shareK, true);
+            }
+            invalidate();
+        });
         slideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) { endSlide(); armChrome(); }
             @Override public void onAnimationCancel(android.animation.Animator a) { endSlide(); }
@@ -6448,6 +6573,7 @@ final class NowPlaying extends FrameLayout {
         // (the lyrics stay where the opening window showed them: no catching up once it is open)
         if (slideExpand && panel == 1) lyrics.settle();
         slideExpand = false;
+        endShare();
         if (slideSnap != null) { slideSnap.recycle(); slideSnap = null; }
         invalidate();
     }
@@ -8240,6 +8366,9 @@ final class NowPlaying extends FrameLayout {
      * without timing a quiet "View lyrics". Nothing while the lyrics are looked up, none were found or they are off. A
      * tap opens the lyrics. A new line rises in as the old one rises out and fades (240 ms); it redraws only then.
      */
+    /** The phone preview line's soft band behind it (its middle). */
+    static final int PREVIEW_SCRIM = 0x8C000000;
+
     private final class NowLine extends View {
         private Lyrics.Result res;
         /** The song {@link #res} belongs to (null: none yet, or still being looked up). */
@@ -8267,7 +8396,7 @@ final class NowPlaying extends FrameLayout {
             for (TextPaint p : new TextPaint[]{tp, tpc}) {
                 p.setTypeface(Ui.semibold);
                 p.setColor(0xFFFFFFFF);
-                p.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
+                p.setShadowLayer(Ui.dpf(8), 0, Ui.dpf(1), 0x99000000);
             }
             tp.setTextSize(Ui.sp(22));
             tpc.setTextSize(Ui.sp(17));
@@ -8341,7 +8470,7 @@ final class NowPlaying extends FrameLayout {
             TextPaint p = new TextPaint(tp);
             p.setTextSize(Ui.sp(16));
             p.setTypeface(Ui.medium);
-            p.setColor(0xB3FFFFFF);
+            p.setColor(0xE6FFFFFF);
             return StaticLayout.Builder.obtain(transText, 0, transText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .setMaxLines(Math.min(2, left)).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
@@ -8496,7 +8625,7 @@ final class NowPlaying extends FrameLayout {
                 strongShadow = wide;
                 for (TextPaint p : new TextPaint[]{tp, tpc}) {
                     if (wide) p.setShadowLayer(Ui.dpf(12), 0, Ui.dpf(1), 0xB3000000);
-                    else p.setShadowLayer(Ui.dpf(6), 0, Ui.dpf(1), 0x66000000);
+                    else p.setShadowLayer(Ui.dpf(8), 0, Ui.dpf(1), 0x99000000);
                 }
                 invalidate();
             }
@@ -8597,11 +8726,13 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01: the full window keeps the lines under the cover, so no band there: it was drawn off the
                 // cover's edges)
                 boolean overCover = !wide;
-                if (textTop < cb && overCover) {
-                    float t0 = h - th - Ui.dpf(18), t1 = h + Ui.dpf(6);
+                // (user 2026-12-01, "이거 가사 생각보다 안보임": the line mostly lies over the bright mirror under the cover,
+                // where no band was drawn; a soft band wherever it is on the phone, a little deeper, feathered wider)
+                if (overCover) {
+                    float t0 = h - th - Ui.dpf(30), t1 = h + Ui.dpf(14);
                     scrim.setShader(new LinearGradient(0, t0, 0, t1,
-                            new int[]{0x00000000, Ui.alpha(0x73000000, fa), Ui.alpha(0x73000000, fa), 0x00000000},
-                            new float[]{0f, 0.3f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+                            new int[]{0x00000000, Ui.alpha(PREVIEW_SCRIM, fa), Ui.alpha(PREVIEW_SCRIM, fa), 0x00000000},
+                            new float[]{0f, 0.35f, 0.72f, 1f}, Shader.TileMode.CLAMP));
                     if (wide) c.drawRect(Math.max(0f, cl - getLeft()), t0, Math.min(getWidth(), cr - getLeft()), Math.min(t1, cb - getTop()), scrim);
                     else c.drawRect(-getLeft(), t0, getWidth() + getLeft(), t1, scrim);
                 }
@@ -8672,8 +8803,8 @@ final class NowPlaying extends FrameLayout {
 
         /** The line's shadow at {@code k} of its strength (a shadow colour with its own alpha ignores the paint's). */
         private void fadeShadow(TextPaint p, float k) {
-            float r = strongShadow ? Ui.dpf(12) : Ui.dpf(6);
-            int col = strongShadow ? 0xB3000000 : 0x66000000;
+            float r = strongShadow ? Ui.dpf(12) : Ui.dpf(8);
+            int col = strongShadow ? 0xB3000000 : 0x99000000;
             p.setShadowLayer(r, 0, Ui.dpf(1), Ui.alpha(col, k));
         }
 
@@ -8991,6 +9122,11 @@ final class NowPlaying extends FrameLayout {
     /** The translation's and the pronunciation's size, a share of the lyric line's. */
     static final float TRANS_SIZE_K = 0.7f;
 
+    /** Unfolding lyrics: each line this much of the way later per line away from the sung one, at most the max. */
+    static final float UNFOLD_STAGGER = 0.07f, UNFOLD_STAGGER_MAX = 0.4f;
+    /** How far the lines start towards the sung line as they unfold. */
+    static final float UNFOLD_SLIDE_DP = 34f;
+
     /** The lyrics page's scroll spring (critically damped): about 0.75 s from line to line. */
     static final float LYRIC_SCROLL_STIFFNESS = 55f;
 
@@ -9011,6 +9147,60 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "가사 전체화면시 다음 가사로 넘어갈때 너무 훅훅 넘어감": a softer spring, about 0.75 s with an
         // eased start and no overshoot, instead of 0.35 s; the lines below the sung one follow a little later, see lagY)
         private final Ui.Spring offset = new Ui.Spring(LYRIC_SCROLL_STIFFNESS, 1f, 0.5f);
+
+        /** 0..1: the lines unfolding out of the preview line (1: at rest); see drawShared. */
+        float unfold = 1f;
+        /** The sung line is drawn by the player while unfolding (it is the preview line on its way), not here. */
+        boolean sharing;
+        /** Top of the sung line's block as last drawn, in this view (NaN: none yet). */
+        float slotY = Float.NaN;
+
+        boolean unfolding() { return unfold < 0.999f && res != null && res.synced && current >= 0 && current < layouts.size(); }
+
+        void setUnfold(float u, boolean share) {
+            u = Ui.clamp(u, 0f, 1f);
+            if (u == unfold && share == sharing) return;
+            unfold = u;
+            sharing = share;
+            invalidate();
+        }
+
+        /** The sung line can be shared with the preview line (timed lyrics, a sung line, laid out). */
+        boolean canShare() {
+            if (res == null || !res.synced || layouts.isEmpty()) return false;
+            int i = Lyrics.lineAt(res, effectivePos(Player.position()));
+            return i >= 0 && i < layouts.size();
+        }
+
+        /** The lyric size the sung line is laid out at. */
+        float lineTextSize() { return tp.getTextSize(); }
+
+        /** The sung line's left / top in this view, where it rests (the 1.03 of the sung line included). */
+        float slotX() { return pad; }
+
+        /**
+         * The sung line and its translation with their top-left at {@code x, y} (the canvas's coordinates), at {@code s}
+         * of their size: the preview line growing into the lyrics' sung line, or shrinking back.
+         */
+        void drawShared(Canvas c, float x, float y, float s) {
+            if (res == null || !res.synced || layouts.isEmpty()) return;
+            long pos = effectivePos(Player.position());
+            int i = current >= 0 && current < layouts.size() ? current : Lyrics.lineAt(res, pos);
+            if (i < 0 || i >= layouts.size()) return;
+            StaticLayout l = layouts.get(i);
+            StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
+            int sc = c.save();
+            c.translate(x, y);
+            c.scale(s, s);
+            drawFillingLine(c, l, lineProgress(res.lines.get(i), i, pos));
+            tp.setShader(null);
+            if (tl != null) {
+                c.translate(0, l.getHeight() + transGap);
+                transTp.setColor(0xE6FFFFFF);
+                tl.draw(c);
+            }
+            c.restoreToCount(sc);
+        }
 
         /** Lines below the sung one trail the scroll a little more each (up to 30% of what is left), a soft wave. */
         private float lagY(int i) {
@@ -9288,8 +9478,27 @@ final class NowPlaying extends FrameLayout {
                 StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
                 float bh = blockHeight(i);
                 float ly = y + lagY(i);
-                if (ly + bh > vt && ly < vb) {
-                    c.save();
+                // (user 2026-12-01, "가사 펼치는 애니메이션 ... cider 재 참조": unfolding out of the preview line, the sung
+                // line is the preview line itself, drawn by the player on its way (drawShared); the others come out of
+                // it, each a little later the further it is, sliding apart from it as they fade in)
+                float ua = 1f;
+                if (i == current) slotY = ly;
+                if (unfolding()) {
+                    int d = i - current;
+                    if (d == 0) {
+                        if (sharing) ua = 0f;
+                    } else {
+                        float delay = Math.min(Math.abs(d) * UNFOLD_STAGGER, UNFOLD_STAGGER_MAX);
+                        float e = Ui.clamp((unfold - delay) / (1f - delay), 0f, 1f);
+                        e = 1f - (1f - e) * (1f - e) * (1f - e);
+                        ua = e;
+                        ly -= Math.signum(d) * Ui.dpf(UNFOLD_SLIDE_DP) * (1f - e);
+                    }
+                }
+                if (ua > 0.004f && ly + bh > vt && ly < vb) {
+                    int lsc = ua < 0.999f
+                            ? c.saveLayerAlpha(0f, ly - Ui.dpf(12), getWidth(), ly + bh + Ui.dpf(12), Math.round(255 * ua))
+                            : c.save();
                     c.translate(pad, ly);
                     if (!res.synced) {
                         tp.setShader(null);
@@ -9330,11 +9539,11 @@ final class NowPlaying extends FrameLayout {
                         pronTp.setColor(subColor);
                         pl.draw(c);
                     }
-                    c.restore();
+                    c.restoreToCount(lsc);
                 }
                 y += bh + gap;
                 // Animated 3-dot instrumental interlude indicator (• • •) between sung line and next line
-                if (res.synced && i == current && i + 1 < res.lines.size()) {
+                if (res.synced && i == current && i + 1 < res.lines.size() && !unfolding()) {
                     Lyrics.Line curLine = res.lines.get(i);
                     long nextTime = res.lines.get(i + 1).time;
                     long gapLen = nextTime - curLine.endTime;

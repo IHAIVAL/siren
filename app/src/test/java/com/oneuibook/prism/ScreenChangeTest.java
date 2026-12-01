@@ -936,6 +936,50 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-01, the lyrics expand spec (and "cider 재 참조"): from the preview line the lyrics unfold as one piece.
+     * On the wide window, halfway: the preview line itself is hidden and its words are the shared line on its way
+     * (shareK between 0 and 1, the lyrics unfolding with it); at the end the lyrics rest (no shared line, unfold 1); back
+     * to the cover the same way, the preview line shown again at the end. A tap during the change breaks nothing.
+     */
+    @Test public void lyricsUnfoldOutOfThePreviewLine() throws Exception {
+        ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                    "Fourth line of the song", "Fifth line of the song"));
+            playTrack(t1, 6000);
+            a.np.open(); idle(1200);
+            if (panel(a) != 0) centred(a);
+            View line = (View) field(a.np, "nowLine");
+            Object lv = field(a.np, "lyrics");
+            assertTrue("the preview line shows", line.isShown() && line.getAlpha() > 0.9f);
+            line.performClick();
+            idle(240);
+            float k = (float) field(a.np, "shareK");
+            assertTrue("halfway: the shared line on its way (" + k + ")", k > 0.05f && k < 0.95f);
+            assertEquals("halfway: the preview line itself hidden", 0f, line.getAlpha(), 0.01f);
+            assertEquals("halfway: the lyrics unfold with it", k, (float) own(lv, "unfold"), 0.05f);
+            drawFrame(a);
+            line.performClick();   // (a second tap during the change)
+            idle(1200);
+            assertEquals("lyrics open", 1, panel(a));
+            assertTrue("at rest: no shared line", (float) field(a.np, "shareK") < 0f);
+            assertEquals("at rest: the lyrics whole", 1f, (float) own(lv, "unfold"), 0.001f);
+            shot(a, "u1_unfold_wide_lyrics");
+            centred(a); idle(1200);
+            assertEquals("back on the cover", 0, panel(a));
+            assertTrue("no shared line left", (float) field(a.np, "shareK") < 0f);
+            assertTrue("the preview line shows again", line.getAlpha() > 0.9f);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     /** Where stage 2's cover is centred: the window's middle, or (U1 7.1, two columns) the left half's. */
     static float stage2CoverX(MainActivity a, int W) throws Exception {
         // (on its side: the cover from the left edge of the left half, see landStage)
