@@ -4,8 +4,8 @@ name: release
 #   SIREN_KEYSTORE_B64       the release keystore (siren-release-2026-12-01.jks), base64 in one line
 #   SIREN_KEYSTORE_PASSWORD  its password (store and key password are the same; alias "siren")
 # A push to the release-setup branch only does a dry run: it signs with a throwaway key and publishes nothing.
-# Tags are cut on the integration branch claude/project-thread-nxjbhz, which carries the Siren D design since
-# 2026-12-01 (user: "이제 siren d가 기본이다"); package io.github.ihaival.siren, name "Siren", so updates line up.
+# Tags are cut on the integration branch claude/project-thread-nxjbhz: the regular app, package io.github.ihaival.siren,
+# name "Siren", so updates line up (2026-12-01: no separate "Siren D" build; its improvements go into the regular one).
 on:
   push:
     tags: ['v*']

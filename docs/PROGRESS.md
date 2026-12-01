@@ -2296,3 +2296,5 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 2026-12-01 15:1x 사용자 "이제 siren d가 기본이다": 알파는 Siren D 디자인으로 나감. 디자인 브랜치(`claude/project-thread-1dj7zq`)를
   통합 브랜치에 병합하고(통합 브랜치의 `debug-apk.yml` 유지, D 쪽 이름 바꾸기 단계는 들어오지 않음) 태그는 통합 브랜치에서 찍음.
   앱 ID `io.github.ihaival.siren`, 이름 "Siren" 그대로. `release.yml`이 패키지와 앱 이름("Siren")을 확인하고 다르면 올리지 않음.
+- 2026-12-01 15:4x 사용자 "그럼 D빌드 다 ditch 하고 일반 빌드에 개선점 넣어": 따로 된 "Siren D" 빌드는 없앰. 알파는 통합 브랜치의 일반 Siren 빌드.
+  `release.yml`의 이름("Siren")·패키지 확인은 그대로 둠.
