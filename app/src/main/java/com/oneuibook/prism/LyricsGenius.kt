@@ -67,6 +67,7 @@ object LyricsGenius {
      */
     @JvmStatic
     fun addTranslation(t: Player.Track, r: Lyrics.Result): Boolean {
+        t.id?.let { retried.add(it) }   // asked in this run: the saved-lyrics retry is not needed again
         val key = missKey(t.id, "ko")
         if (isMiss(key)) { note(t, "not asked: no Korean translation there when last asked (kept 14 days)"); return false }
         val log = StringBuilder()

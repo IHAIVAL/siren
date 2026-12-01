@@ -648,4 +648,7 @@
     <string name="apple_recent_added">最近追加した項目</string>
     <string name="apple_recent_played">最近再生した曲</string>
     <string name="apple_for_you">おすすめ</string>
+    <string name="lyrics_info_namu_busy">確認中…</string>
+    <string name="lyrics_info_namu_saved">以前に取得して保存した歌詞、この起動では再確認していません</string>
+    <string name="lyrics_info_youtube">YouTube: %1$s</string>
 </resources>
