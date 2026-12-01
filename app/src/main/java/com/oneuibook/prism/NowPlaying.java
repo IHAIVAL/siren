@@ -1479,7 +1479,21 @@ final class NowPlaying extends FrameLayout {
         boolean fading = prevBmp != null && swap < 1f;
         if (fading) drawImmBg(c, prevBmp, k);
         drawImmBg(c, artBmp, fading ? k * swap : k);
+        drawImmHiRes(c, k);
         drawImmDark(c, k);
+    }
+
+    /**
+     * User 2026-12-01 ("hi-res 화면 ... 덜 화려해진"): the blurred-cover background had replaced the moving one, and with
+     * it the spectrum wash, the light shafts and the Master aurora that a Hi-Res song (with the Hi-Res glow on) brought.
+     * They come back over the blurred cover for those songs; an ordinary song keeps the plain blurred cover.
+     */
+    private void drawImmHiRes(Canvas c, float k) {
+        if (k <= 0.01f || hiResTier <= AudioInfo.TIER_NONE || !NpuAudio.glowEnabled(getContext())) return;
+        int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * Ui.clamp(k, 0f, 1f)));
+        c.clipRect(rect);
+        drawPrismLight(c, bgClockMs() / 1000.0);
+        c.restoreToCount(sc);
     }
 
     /** The same for one cover only (the song a swipe brings in). */
@@ -4884,6 +4898,10 @@ final class NowPlaying extends FrameLayout {
         if (grade != null) {
             if (shortFmt.isEmpty()) {
                 String only = tier == AudioInfo.TIER_MASTER ? "HI-RES MASTER" : grade + " · NPU";
+                // (user 2026-12-01, "비트레이트 표시도 사라지고": an ordinary output under NPU assist kept only the grade;
+                // its bits / rate stay beside it as they did with the assist off)
+                String plainRate = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+                if (!plainRate.isEmpty()) return new String[]{only + " · " + plainRate, grade + " · " + plainRate, grade};
                 return new String[]{only, only, grade};
             }
             String mid = rate.isEmpty() ? grade : grade + " · " + rate;
