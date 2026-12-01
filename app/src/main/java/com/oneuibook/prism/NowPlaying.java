@@ -2041,7 +2041,7 @@ final class NowPlaying extends FrameLayout {
     private boolean cornersBelow;
 
     /** Stage 2's card: the title row to the progress bar (user 2026-12-01: a little closer than the 100dp it was). */
-    static final float TITLE_TO_SEEK_DP = 76f;
+    static final float TITLE_TO_SEEK_DP = 82f;
 
     private void wideSlots(int W, int H, float top) {
         float side = Ui.dpf(24);
