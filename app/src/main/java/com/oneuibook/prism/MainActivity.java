@@ -806,7 +806,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     lp.topMargin = top;
                     backdrop.addView(cover, backdrop.indexOfChild(pageHost) + 1, lp);
                     slideCover = cover;
-                    clipSlideCover(splitBand.bandLeft() < 0f ? W : splitBand.bandLeft(), left);
+                    clipSlideCover(slideTo, left);
                 } else b.recycle();
                 // (now the pages narrow, under the copy, and are rebuilt for it there)
                 underStill = ok;
@@ -829,13 +829,18 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (the copy, whole) until it is there, and the band comes in at its place over the last stretch)
         float k = Math.max(0f, Math.min(1f, (p - 0.7f) / 0.3f));
         splitBand.slideTo(slideTo, k);
-        if (slideCover != null) clipSlideCover(W, pageHost.getLeft());
+        if (slideCover != null) clipSlideCover(slideTo, pageHost.getLeft());
         if (p >= 1f) endSideSlide();
     }
 
+    /**
+     * User 2026-12-01 ("아티스트 화면 전환 개 븅신같은거", recording: the artist page's left half of the wide layout stayed
+     * until the panel was there, then jumped to the narrow layout): the pages take their new layout at once where they
+     * will be; only the part the panel is coming over keeps the copy of the old pages, until the panel covers it.
+     */
     private void clipSlideCover(float bandX, int coverLeft) {
-        int r = Math.max(0, Math.round(bandX) - coverLeft);
-        slideCover.setClipBounds(new android.graphics.Rect(0, slideClipTop, r, slideClipBottom));
+        int l = Math.max(0, Math.round(bandX) - coverLeft);
+        slideCover.setClipBounds(new android.graphics.Rect(l, slideClipTop, Math.max(l + 1, root.getWidth()), slideClipBottom));
     }
 
     /** The slide is over (or given up): the band sits at its place, the copy goes, the handle comes back. */
@@ -843,8 +848,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         android.widget.ImageView c = slideCover;
         slideCover = null;
         if (c != null && STILL_SPLIT && slideTo >= 0f && !isFinishing()) {
-            // (the panel is there: the copy gives way to the pages as they are now, through black)
-            c.setClipBounds(new android.graphics.Rect(0, slideClipTop, c.getWidth(), slideClipBottom));
+            // (the panel is there and covers what is left of the copy: it goes)
             dropReflowCover();
             reflowCover = c;
             fadeThrough(c);
