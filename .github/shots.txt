@@ -4,6 +4,10 @@ side
 two_col
 tablet
 fold_full
+02_home_mini_player
+05_settings
+15_appearance
+69_g_dark_settings
 11_player
 9531n_fold_portrait_player
 song_info_history
