@@ -5503,6 +5503,7 @@ public class ScreenChangeTest {
                 else assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
                 if (keep) {
                     // (user 2026-12-01 "sing 이랑 기타 버튼도 그 위에": the lyrics' buttons in a row just above the transport)
+                    npFrame(a);   // (the buttons are placed as the lyrics are drawn)
                     android.graphics.RectF sr = (android.graphics.RectF) own(lv, "setRect");
                     float sTop = topIn(lv, a.np) + sr.top, sBot = topIn(lv, a.np) + sr.bottom, pTop = topIn(playV, a.np);
                     assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
@@ -6874,8 +6875,11 @@ public class ScreenChangeTest {
 
                 // (user 2026-12-01, "사이드 탭 완전삭제": no sidebar; the row starts at the window's left)
                 drawFrame(a);
-                assertEquals(n + ": the row centred in the whole window, no room kept for a sidebar (" + d.pill + " " + d.mini + ")",
-                        W / 2f, (d.pill.left + d.mini.right) / 2f, Ui.dpf(2));
+                // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar at the window's right
+                // end, the tabs and search left of it, no room kept for a sidebar)
+                assertEquals(n + ": the music bar at the right end (" + d.pill + " " + d.mini + ")", W - Ui.dpf(Dock.ROW_M), d.mini.right, Ui.dpf(2));
+                assertTrue(n + ": the tabs from the window's left, clear of the music bar (" + d.pill + " " + d.circle + " " + d.mini + ")",
+                        d.pill.left >= Ui.dpf(Dock.ROW_M) - 1 && d.pill.left < W / 2f && d.circle.right < d.mini.left);
 
                 // the search circle: the field opens in the row (the pill grows over the circle), the music bar stays
                 float rowCy = d.pill.centerY();
