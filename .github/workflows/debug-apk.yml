@@ -1,7 +1,7 @@
 name: debug-apk
 on:
   push:
-    branches: [claude/project-thread-nxjbhz]
+    branches: [claude/project-thread-nxjbhz, claude/project-thread-1dj7zq]
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,6 +35,13 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
+      # a side branch (the design branch) builds as a second app, "Siren D", that installs beside the integration build
+      # (its CI key differs: Actions caches are per branch); the integration branch builds Siren as before
+      - if: github.ref_name != 'claude/project-thread-nxjbhz'
+        run: |
+          sed -i 's/applicationId = "io.github.ihaival.siren"/applicationId = "io.github.ihaival.siren.design"/' app/build.gradle.kts
+          sed -i 's|<string name="app_name">Siren</string>|<string name="app_name">Siren D</string>|' app/src/main/res/values*/strings.xml
+          grep -q 'io.github.ihaival.siren.design' app/build.gradle.kts
       - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -44,14 +51,17 @@ jobs:
       # (also onto the u1-shots branch, where the session can fetch it with git)
       - run: |
           SHA=$(git rev-parse --short HEAD)
+          NAME=siren-u1-debug-ci
+          [ "$GITHUB_REF_NAME" = "claude/project-thread-nxjbhz" ] || NAME=siren-design-debug-ci
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/siren.apk
+          git checkout -- app/build.gradle.kts app/src/main/res
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --depth=1 origin u1-shots
           git checkout -q -B u1-shots FETCH_HEAD
           mkdir -p apk
-          cp /tmp/siren.apk "apk/siren-u1-debug-ci-$SHA.apk"
-          git add -f "apk/siren-u1-debug-ci-$SHA.apk"
+          cp /tmp/siren.apk "apk/$NAME-$SHA.apk"
+          git add -f "apk/$NAME-$SHA.apk"
           git commit -q -m "U1: CI debug APK for $SHA"
           for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
   test:
