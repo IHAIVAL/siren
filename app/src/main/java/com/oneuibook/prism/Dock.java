@@ -483,12 +483,11 @@ final class Dock extends FrameLayout {
         float sw = slotW();
         float l = lift.value;
         float thick = pill.height();
-        float stretch = Math.min(Math.abs(lensVel) / 5000f, 0.22f) * l;
         // capsule matches one exact slot width so every tab sits dead-centre with symmetric margins
-        float restLen = sw;
-        float restThick = thick - Ui.dpf(10);
-        float len = Ui.lerp(restLen, sw + Ui.dpf(6), l) * (1f + stretch);
-        float th = Ui.lerp(restThick, thick + Ui.dpf(16), l) * (1f - stretch * 0.35f);
+        // (user 2026-12-01, frosted glass, not Apple's: the capsule no longer swells out of the bar or stretches like a
+        // liquid drop while dragged; it slides at its resting size)
+        float len = sw;
+        float th = thick - Ui.dpf(10);
         // the selection rides along with the morphing bar
         float a = morph < 1f && lift.value < 0.01f ? slotCenter(selected) : lensX.value;
         float cy = pill.centerY();

@@ -1053,18 +1053,15 @@ final class Widgets {
             float cx = pad + baseW * 0.5f + dragW * Ui.clamp(pos, 0f, 1f);
             float cy = getHeight() * 0.5f;
 
-            // Kyant0 DampedDragAnimation pressScale (1.0 -> 1.45) + horizontal velocity droplet stretch
-            float sc = Ui.lerp(1f, 1.42f, pr);
-            float vel = Ui.clamp(move.velocity * 0.04f, -0.2f, 0.2f);
-            float sx = sc / (1f - Math.abs(vel) * 0.75f);
-            float sy = sc * (1f - Math.abs(vel) * 0.25f);
-            float kw = baseW * sx;
-            float kh = baseH * sy;
+            // (user 2026-12-01, no Apple-style glass: the thumb no longer swells into a liquid drop or stretches with its
+            // speed; a press only dims it a little)
+            float kw = baseW;
+            float kh = baseH;
             knob.set(cx - kw * 0.5f, cy - kh * 0.5f, cx + kw * 0.5f, cy + kh * 0.5f);
 
             drawTrack(c);
             // Software / G-style fallback matching Kyant0 capsule geometry + translucent refractive preview when pressed
-            int fillCol = 0xFFFFFFFF;
+            int fillCol = Ui.mix(0xFFFFFFFF, 0xFFE6E6EA, pr);
             p.setColor(fillCol);
             p.setShadowLayer(Ui.dpf(3.5f), 0, Ui.dpf(1.2f), 0x24000000);
             c.drawRoundRect(knob, kh * 0.5f, kh * 0.5f, p);

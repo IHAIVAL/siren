@@ -20,8 +20,8 @@ import android.widget.FrameLayout;
  * {@link Backdrop} records everything behind the floating chrome into a {@link RenderNode}. Each glass
  * element re-draws that node blurred ({@link RenderEffect}, API 31+) and clipped to its rounded shape, under a frosted
  * tint and a One UI hairline: no refraction, lens, rim light or specular highlight. The blur runs on a copy
- * {@link Design#BLUR_DOWNSAMPLE} times smaller per side to keep GPU fill low. Software canvases, the glass setting off
- * and battery saver get a flat, nearly opaque fill instead.
+ * {@link Design#BLUR_DOWNSAMPLE} times smaller per side to keep GPU fill low. It is always on (no setting); software
+ * canvases and battery saver get a flat, nearly opaque fill instead.
  */
 final class Glass {
     private Glass() {}

@@ -104,9 +104,6 @@
     <string name="theme_system">システムのデフォルト</string>
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
-    <string name="set_effects">エフェクト</string>
-    <string name="glass_effect">グラス効果</string>
-    <string name="glass_note">タブバー・ヘッダー・メニューの後ろの画面をぼかして映します。オフにするとシンプルな半透明の塗りになります。</string>
     <string name="set_home_sections">ホームのセクション</string>
     <string name="devices">Spotify Connectデバイス</string>
     <string name="no_devices">デバイスが見つかりません。先にデバイスでSpotifyを開いてください。</string>
@@ -158,10 +155,7 @@
     <string name="continue_playing">続けて再生</string>
     <string name="autoplay">自動再生</string>
     <string name="more_actions">その他</string>
-    <string name="glass_level">グラスの透明度</string>
-    <string name="glass_high">高（透明）</string>
     <string name="glass_medium">中</string>
-    <string name="glass_opaque">不透明</string>
     <string name="glass_default">デフォルト</string>
     <string-array name="genres">
         <item>すべて</item>

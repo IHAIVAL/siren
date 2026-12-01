@@ -104,9 +104,6 @@
     <string name="theme_system">System default</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="set_effects">Effects</string>
-    <string name="glass_effect">Glass effect</string>
-    <string name="glass_note">Blurs the page behind the tab bar, the header and menus. Turn this off to use a plain frosted fill.</string>
     <string name="set_home_sections">Home sections</string>
     <string name="devices">Spotify Connect devices</string>
     <string name="no_devices">No devices found. Open Spotify on a device first.</string>
@@ -158,10 +155,7 @@
     <string name="continue_playing">Continue playing</string>
     <string name="autoplay">Autoplay</string>
     <string name="more_actions">More actions</string>
-    <string name="glass_level">Glass transparency</string>
-    <string name="glass_high">High (clear)</string>
     <string name="glass_medium">Medium</string>
-    <string name="glass_opaque">Opaque</string>
     <string name="glass_default">Default</string>
     <string-array name="genres">
         <item>All</item>
