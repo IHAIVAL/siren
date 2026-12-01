@@ -76,7 +76,23 @@ object ScreenClass {
      */
     @JvmStatic
     fun twoColumnPlayer(wPx: Float, hPx: Float): Boolean =
-        wide(wPx, hPx) && wPx / Ui.density >= TWO_COLUMN_MIN_W_DP && wPx >= 1.1f * hPx
+        (wide(wPx, hPx) && wPx / Ui.density >= TWO_COLUMN_MIN_W_DP && wPx >= 1.1f * hPx) || phoneOnItsSide(wPx, hPx)
+
+    /** A phone (or the Fold's cover screen) on its side at least this wide gets the tablet's split player. */
+    const val SIDE_SPLIT_MIN_W_DP = 640f
+
+    /**
+     * User 2026-12-01 ("커버 회전도 태블릿 처럼 만들기"): a phone or the Fold's cover screen on its side gets the tablet's
+     * split player (the cover on the left with the card over it, lyrics / queue on the right) instead of the one-column
+     * landscape layout; narrower short windows (split-screen) keep [landscapePlayer].
+     */
+    @JvmStatic
+    fun phoneOnItsSide(wPx: Float, hPx: Float): Boolean =
+        landscapePlayer(wPx, hPx) && wPx / Ui.density >= SIDE_SPLIT_MIN_W_DP && wPx >= 1.5f * hPx
+
+    /** The full-window split player: tablet-sized windows, or a phone on its side ([phoneOnItsSide]). */
+    @JvmStatic
+    fun splitPlayerWindow(wPx: Float, hPx: Float): Boolean = twoPanePlayer(wPx, hPx) || phoneOnItsSide(wPx, hPx)
 
     private fun wide(wPx: Float, hPx: Float): Boolean =
         wPx / Ui.density >= WIDE_MIN_W_DP && hPx / Ui.density >= WIDE_MIN_H_DP

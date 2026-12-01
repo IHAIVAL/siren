@@ -2122,6 +2122,9 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 새 테스트 `bottomMirrorShowsWithADetailedCover`: 흰·빨강 체커 커버로 폰, 폴드 분할(미리보기·가사), 태블릿 가로(미리보기·가사)에서 커버 바로 아래 줄에 체커가 반사돼 보이는지(카드가 덮지 않은 곳) 확인, 사진 u1_mirror_check_*.
 - 사용자("뮤직 가사 등등 블러에 안가려지지? 우측 안전영역을 조금 희생해도 됨"): 넓은 화면 분할에서 가사·대기열·곡 정보 칸이 경계 번짐에 걸리던 것. 고침: 어둡게 하기는 앨범이 녹아드는 폭(가로는 커버 오른쪽으로 이어 그린 10%, 세로 분할은 반쪽 안쪽 12%) 안에서 다 차오르게 해 경계 너머 밝은 세로 띠를 없앰. 오른쪽 칸은 번짐 끝에서 16dp 뒤에서 시작(`SEAM_CLEAR_DP`), 그만큼 오른쪽 여백을 8dp로 줄임(`paneInsetR`). 새 테스트 `rightColumnClearsTheSeam`(폴드 분할, 태블릿 가로 두 크기, 가사·대기열), 사진 u1_seam_clear_*.
 - cd2317e CI 정리. 테스트 변경: `bottomMirrorShowsWithADetailedCover`의 reflA 확인은 넓은 미리보기에서 뺌(그 미러는 reflA 없이 drawWideMirrors가 그림, 픽셀 확인은 유지). `pausedPhoneCoverStaysEdgeToEdge` 두 번째 확인도 커버 위 = 상태바 + topBandH. `infoStageGapMeetsTheCoverWithoutASeam`: 가로에서 카드가 커버 아래쪽 위에 커버와 같은 폭으로 놓이므로(플래토 폭 규칙) 카드 자신의 가장자리를 경계로 잘못 잼 → 카드 위 줄까지만 재고, 그 줄이 80dp 이상인지 확인 추가.
+- 사용자("모든 디자인요소 스퀘어클로 통일"): 필(높이의 절반 반경) 대신 접힌 하단 바 모양. 공통 규칙 `Ui.shapeR(w, h)` = 높이의 34%, 최대 20dp. 정사각형(둥근 아이콘 버튼)은 원 유지. `Ui.round(색, 40dp 이상)`(필 뜻)은 크기에 맞춰 반경을 정하는 `Ui.squircle`로. 바꾼 곳: 플레이어 아래 재생띠·액션 필, 곡 정보 탭, 가사 캡슐 렌즈, Sing 필, 헤더 아이콘 필, 그리고 Ui.round(…, 100)을 쓰던 칩·버튼·배지 전부. 하단 탭 바·뮤직 바(Dock)는 Siren D 디자인 스레드 담당이라 손대지 않음. 진행 막대·페이지 점·그랩 핸들 같은 선/점 표시는 그대로. 새 테스트 `pillsBecomeSquircles`.
+- 사용자("커버 회전도 태블릿 처럼 만들기"): 폰·폴드 커버 화면 가로(640dp 이상, 가로가 세로의 1.5배 이상)는 한 칸짜리 가로 플레이어 대신 태블릿 가로와 같은 분할 플레이어(왼쪽 커버+카드+재생띠, 오른쪽 가사·대기열). `ScreenClass.phoneOnItsSide`, `splitPlayerWindow`, `twoColumnPlayer`에 포함. 더 좁은 짧은 창(분할 화면)은 기존 가로 플레이어 유지. 테스트 변경: `landscapePhonePlayerFitsTheWindow`는 옛 배치(커버 왼쪽, 컨트롤 오른쪽)를 확인하던 것을 새 배치 확인으로 바꿈(커버 왼쪽 끝·창 높이, 카드·재생 버튼·진행 막대가 왼쪽 칸 안, 가사·대기열 칸이 커버 오른쪽), 사진 u1_phone_side_*. 사이드 패널 테스트의 "가로 = 옛 가로 배치" 확인 → "가로 = 분할 플레이어". 새 테스트 `ScreenClassTest.phoneOnItsSideGetsTheSplitPlayer`.
+
 
 
 
