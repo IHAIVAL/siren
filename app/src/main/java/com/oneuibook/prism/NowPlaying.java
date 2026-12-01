@@ -4018,6 +4018,8 @@ final class NowPlaying extends FrameLayout {
      */
     private void drawStageTop(Canvas c, float k) {
         if (k <= 0.01f || reflA <= 0.01f || stageCard) return;
+        // (user 2026-12-01, "펼친화면 미러 개선": the wide stage has the same mirrors as the phone, one even blur curve)
+        if (IMMERSIVE) { drawImmersiveTop(c, k); return; }
         // build only while it is wanted; a fading-out one keeps what it has
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
@@ -4069,6 +4071,7 @@ final class NowPlaying extends FrameLayout {
      */
     private void drawStageBelow(Canvas c, float k) {
         if (k <= 0.01f || reflA <= 0.01f) return;
+        if (IMMERSIVE) { drawStageImmMirror(c, k); return; }
         Mirror m = reflTarget > 0.5f ? stageMirror() : stageMir;
         float a = reflA * k;
         float slotK = art3.height() > 0 ? art.height() / art3.height() : 1f;
@@ -4083,6 +4086,33 @@ final class NowPlaying extends FrameLayout {
             if (sn > 0f) drawStageGap(c, m, a * sn);
         }
     }
+
+    /**
+     * The wide stage's mirror under the cover, as the phone's ({@link #drawImmersiveMirror}). Narrower than the half (the
+     * cover above the card, or a landscape half), its sides melt into the blurred background instead of ending in a hard
+     * edge (user 2026-12-01: a lighter column under the cover down the whole window).
+     */
+    private void drawStageImmMirror(Canvas c, float k) {
+        boolean narrow = art.left - colRect.left > 0.5f || colRect.right - art.right > 0.5f;
+        if (!narrow) { drawImmersiveMirror(c, k); return; }
+        float t = (float) Math.floor(art.bottom), b = rect.bottom;
+        if (b - t < 1f) return;
+        int sl = c.saveLayer(art.left - 1f, t, art.right + 1f, b, null);
+        drawImmersiveMirror(c, k);
+        float w = art.width(), fw = w * 0.14f;
+        if (stageSideFade == null || stageSideL != art.left || stageSideW != w) {
+            stageSideL = art.left; stageSideW = w;
+            stageSideFade = new LinearGradient(art.left, 0, art.right, 0,
+                    new int[]{0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
+                    new float[]{0f, fw / w, 1f - fw / w, 1f}, Shader.TileMode.CLAMP);
+        }
+        fadePaint.setShader(stageSideFade);
+        c.drawRect(art.left - 1f, t, art.right + 1f, b, fadePaint);
+        fadePaint.setShader(null);
+        c.restoreToCount(sl);
+    }
+    private LinearGradient stageSideFade;
+    private float stageSideL = -1, stageSideW = -1;
 
     private void drawStageMirror(Canvas c, Mirror m, float mirrorH, float a) {
         if (m == null || m.refl == null) return;
@@ -6639,7 +6669,11 @@ final class NowPlaying extends FrameLayout {
                 float textTop = getTop() + h - th;
                 // the cover where it is drawn now (paused it is smaller than its slot: user 2026-12-01, a band hanging
                 // under the cover and off to one side), in this view's parent's coordinates
-                float cl = art.left - content.getLeft(), cr = art.right - content.getLeft(), cb = art.bottom - content.getTop();
+                // (in the controls' own coordinates, as the container draws them: user 2026-12-01, the wide stage drew the
+                // band off to the left by the controls' centring offset)
+                float cs = base.width() > 0 ? rect.width() / base.width() : 1f;
+                float ox = rect.left + (base.centerX() - content.getWidth() / 2f - base.left) * cs;
+                float cl = (art.left - ox) / cs, cr = (art.right - ox) / cs, cb = (art.bottom - rect.top) / cs;
                 // (wide: only where the line actually lies over the cover, and only across the cover)
                 boolean overCover = !wide || (getLeft() < cr && getRight() > cl);
                 if (textTop < cb && overCover) {
