@@ -4833,6 +4833,61 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-01 ("폴드8같은 극단적 화면비 동작도 체크해줘"): the player on extreme shapes, both ways round: a 21:9 and a
+     * 22:9 cover screen, a nearly square inner screen and a 4:3 one. The controls are all there, inside the window and not
+     * on top of each other, the card is as wide as the cover where it lies under it, and pictures are kept to look at.
+     */
+    @Test public void extremeAspectRatiosKeepThePlayerWhole() throws Exception {
+        String[] sizes = {"w411dp-h960dp-420dpi", "w960dp-h411dp-420dpi", "w352dp-h880dp-420dpi", "w880dp-h352dp-420dpi",
+                "w832dp-h749dp-420dpi", "w749dp-h832dp-420dpi", "w960dp-h720dp-420dpi", "w720dp-h960dp-420dpi"};
+        StringBuilder bad = new StringBuilder();
+        for (String q : sizes) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.lastIndexOf('-'));
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1200);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                drawFrame(a); idle(300);
+                shot(a, "u1_aspect_" + n);
+                int W = a.np.getWidth(), H = a.np.getHeight();
+                java.util.List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
+                for (String f : new String[]{"prev", "play", "next", "title", "seek"}) {
+                    View v = (View) field(a.np, f);
+                    android.graphics.RectF r = boxOf(v);
+                    if (!v.isShown()) { bad.append(n).append(": ").append(f).append(" not shown; "); continue; }
+                    if (r.left < -0.5f || r.top < -0.5f || r.right > W + 0.5f || r.bottom > H + 0.5f)
+                        bad.append(n).append(": ").append(f).append(" outside the window ").append(r).append("; ");
+                    if (!f.equals("title") && !f.equals("seek")) boxes.add(r);
+                }
+                for (int i = 0; i < boxes.size(); i++) for (int j = i + 1; j < boxes.size(); j++)
+                    if (android.graphics.RectF.intersects(boxes.get(i), boxes.get(j))) bad.append(n).append(": transport buttons overlap; ");
+                View card = (View) field(a.np, "infoCard");
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                if (card.isShown() && art.width() > 1f) {
+                    android.graphics.RectF cr = boxOf(card);
+                    // (the fixed rule, under the cover: as wide as it, less the margins from the window's edge)
+                    boolean under = cr.top >= art.bottom - Ui.dpf(2) && cr.centerX() > art.left && cr.centerX() < art.right;
+                    float m = art.left <= 0.5f ? Ui.dpf(NowPlaying.CARD_SIDE_DP) : 0f;
+                    if (under && Math.abs(cr.width() - (art.width() - 2 * m)) > Ui.dpf(2) && Math.abs(cr.width() - art.width()) > Ui.dpf(2))
+                        bad.append(n).append(": card ").append(cr.width()).append(" vs cover ").append(art.width()).append("; ");
+                    if (cr.bottom > H + 0.5f) bad.append(n).append(": card past the bottom ").append(cr).append("; ");
+                }
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1); idle(1500);
+                drawFrame(a); idle(300);
+                shot(a, "u1_aspect_" + n + "_lyrics");
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+        assertTrue("extreme shapes: " + bad, bad.length() == 0);
+    }
+
     @Test public void topStackOrder() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
