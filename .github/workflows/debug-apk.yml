@@ -17,10 +17,17 @@ jobs:
           distribution: temurin
           java-version: '21'
       # one debug key for every CI build, so each new APK installs over the last one
+      # (AGP 9 does not put its debug key in ~/.android by itself, so the cache had nothing to keep and every build
+      # signed with a new key: the key is made here once, kept in the cache, and AGP is pointed at that folder)
       - uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
-          key: siren-ci-debug-keystore-v1
+          key: siren-ci-debug-keystore-v2
+      - run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: |
