@@ -2119,6 +2119,8 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 테스트 변경: `infoStageShowsTheWholeCover` 커버 위치 기대 s → s + stageBandH(고정 규칙), `foldSplitPanesSwipeToTheSongInfo` 가사 시작 위치를 창 좌표로(첫 실행은 부모 좌표를 써서 잘못 실패), 재생띠·카드·커버 폭 확인 추가.
 - 93caaa7 CI: 새 실패 6개 정리. 앱 수정: 넓은 분할에서 앨범은 왼쪽 칸 폭을 항상 채움(카드가 올라간 만큼 앨범이 줄던 것, 경계 이음새 원인), 가로에서 커버 위 띠도 오른쪽으로 이어 그림(오른쪽 칸 위 어두운 홈). 테스트 변경(규칙 반영): `pausedPhoneCoverStaysEdgeToEdge`·`otherStylesAndLayoutsKeepTheirPlayer` 커버 위 = 상태바 + topBandH, `infoStageCoverAndColourBackground` 띠 = stageBandH, `infoStageCardAlwaysHoldsTheControls` 재생띠 = 카드 아래 같은 폭.
 - 사용자("중간 블러 고칠거지? 아래 미러 고칠거지?", 태블릿 가로 예상 이미지): 가사·대기열 뒤 어둡게 하기를 화면 전체에 같은 세기로 깔던 것 → 넓은 화면에서는 분할 경계에서 0으로 시작해 커버 끝 번짐 폭 + 64dp에 걸쳐 차오르게(경계의 검은 번짐 제거). 아래 미러: 테스트 그림(아래쪽이 남색 띠인 커버)의 반사가 남색이라 비어 보인 것. 실기기 커버로는 반사가 보임(고정 규칙의 1:1 높이).
+- 새 테스트 `bottomMirrorShowsWithADetailedCover`: 흰·빨강 체커 커버로 폰, 폴드 분할(미리보기·가사), 태블릿 가로(미리보기·가사)에서 커버 바로 아래 줄에 체커가 반사돼 보이는지(카드가 덮지 않은 곳) 확인, 사진 u1_mirror_check_*.
+
 
 
 

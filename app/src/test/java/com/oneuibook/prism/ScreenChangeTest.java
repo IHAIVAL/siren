@@ -795,6 +795,61 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-01 (coordinator: "the person has also seen it missing on real devices"): with a high-contrast checker
+     * cover the bottom mirror is plainly there under the cover, on the phone, the Fold split (preview and lyrics) and a
+     * tablet on its side (preview and lyrics): right under the cover's foot the row shows the checker's light and dark
+     * squares, mirrored. Pictures u1_mirror_check_*.
+     */
+    @Test public void bottomMirrorShowsWithADetailedCover() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w750dp-h872dp-xhdpi", "w1400dp-h876dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.indexOf('-'));
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").putBoolean("lyrics", true).commit();
+                a.np.reflectionChanged();
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedBitmap(t1, checker(640, 64, 0xFFF2F2F2, 0xFFD0202A));
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+                playFirstSong(a);
+                a.np.open(); idle(1000);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                for (int stage = 0; stage < 2; stage++) {
+                    if (stage == 1) {
+                        if (!a.np.wide) break;
+                        java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                        sp.setAccessible(true);
+                        sp.invoke(a.np, 1); idle(1500);
+                    }
+                    idle(1200);
+                    drawFrame(a); idle(600);
+                    android.graphics.Bitmap f = npFrame(a);
+                    android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                    float ox = a.np.getWidth() - ((View) field(a.np, "content")).getWidth();
+                    String w = n + (stage == 0 ? " preview" : " lyrics") + " " + art;
+                    assertTrue(w + ": mirrored", (float) field(a.np, "reflA") > 0.9f);
+                    int y = Math.min(f.getHeight() - 1, Math.round(art.bottom + Ui.dpf(3)));
+                    int lo = 255, hi = 0;
+                    for (int x = Math.round(ox + art.left + Ui.dpf(4)); x < Math.round(ox + art.right - Ui.dpf(4)); x += 2) {
+                        int b = bright(f.getPixel(x, y));
+                        lo = Math.min(lo, b); hi = Math.max(hi, b);
+                    }
+                    shot(a, "u1_mirror_check_" + n + (stage == 0 ? "_preview" : "_lyrics"));
+                    // (where nothing lies over it: the checker's squares plain right under the foot)
+                    View card = (View) field(a.np, "infoCard");
+                    android.graphics.RectF cr = boxOf(card);
+                    boolean covered = cr.top + ox * 0 <= art.bottom + Ui.dpf(4) && cr.bottom >= art.bottom + Ui.dpf(4) && cr.left < art.right && cr.right > art.left;
+                    if (!covered) assertTrue(w + ": the checker mirrored under the cover (brightness " + lo + ".." + hi + ")", hi - lo >= 40);
+                    f.recycle();
+                }
+            } finally {
+                MainActivity.prefs(a).edit().remove("reflection").putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** Where stage 2's cover is centred: the window's middle, or (U1 7.1, two columns) the left half's. */
     static float stage2CoverX(MainActivity a, int W) throws Exception {
         // (on its side: the cover from the left edge of the left half, see landStage)
