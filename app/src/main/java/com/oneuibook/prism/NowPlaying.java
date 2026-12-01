@@ -2170,7 +2170,7 @@ final class NowPlaying extends FrameLayout {
             stageGap.set(half, 0, half, H);
             stageBandH = 0f;
         }
-        seek3Y = bottomY - cardHf + Ui.dpf(62) + b + Ui.dpf(10);
+        seek3Y = cardY + Ui.dpf(62) + b + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(58);
         // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view)
@@ -3435,8 +3435,8 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
-     * above the navigation bar. */
-    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 64f, STRIP_GAP_DP = 10f;
+     * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
+    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 64f, STRIP_GAP_DP = 4f;
     private static float STRIP_IN = Ui.dpf(STRIP_IN_DP);
 
     /** The compact block's title scale, and half the height of its title + artist (centred on the title row). */

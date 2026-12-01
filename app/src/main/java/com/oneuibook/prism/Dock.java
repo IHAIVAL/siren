@@ -249,6 +249,8 @@ final class Dock extends FrameLayout {
      * right; its page is still tab 3. The slots show home, explore, library (and search on the phone).
      */
     private int slotCount() { return !tablet ? 4 : 3; }
+    /** Tabs in the tablet row's pill (home, explore, library; search is the circle beside it). */
+    private static final float ROW_TABS = 3f;
     /** The tab a slot shows (4: search). */
     private static int tabOfSlot(int s) { return s < 3 ? s : 4; }
     /** The slot that shows tab {@code t} (-1: Settings, which has none). */
@@ -352,8 +354,8 @@ final class Dock extends FrameLayout {
     private static float rowTabW(float cw, float ld, float mv) {
         float m = Ui.dpf(ROW_M), gap = Ui.dpf(ROW_GAP), h = Ui.dpf(ROW_H), full = Ui.dpf(MINI_FULL);
         float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(56), Ui.dpf(96));
-        float room = cw - 2f * m - ld - 4f * tw - h - 2f * gap;
-        if (room < full) tw = Math.max(Ui.dpf(52), tw - mv * (full - room) / 4f);
+        float room = cw - 2f * m - ld - ROW_TABS * tw - h - 2f * gap;
+        if (room < full) tw = Math.max(Ui.dpf(52), tw - mv * (full - room) / ROW_TABS);
         return tw;
     }
 
@@ -427,7 +429,7 @@ final class Dock extends FrameLayout {
             float ld = lead();
             // the music bar: with a song, and not while the player is open beside the pages (it is the player)
             float mv = miniShow * (1f - playerP);
-            float pw = ld + 4f * rowTabW(cw, ld, mv);
+            float pw = ld + ROW_TABS * rowTabW(cw, ld, mv);
             float mw = Ui.clamp(cw - 2f * m - pw - h - 2f * gap, 0f, Ui.dpf(MINI_MAX));
             float group = pw + gap + h + (gap + mw) * mv;
             float left = group < cw - 2f * m ? cl + (cw - group) / 2f : cl + m;
@@ -547,7 +549,7 @@ final class Dock extends FrameLayout {
     private float tabletFieldSpan(int W) {
         float cw = W - sideW * sideP - (playerTarget > 0f ? playerW : 0f);
         float mv = miniVisible && playerTarget <= 0f ? 1f : 0f;
-        return 4f * rowTabW(cw, 0f, mv) + Ui.dpf(ROW_GAP + ROW_H);
+        return ROW_TABS * rowTabW(cw, 0f, mv) + Ui.dpf(ROW_GAP + ROW_H);
     }
     private int fieldLeft(int W, int H) {
         if (areaTablet(W, H)) return (int) (sideW * sideP) + Ui.dp(ROW_M + 46);
