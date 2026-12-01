@@ -402,7 +402,9 @@ final class NowPlaying extends FrameLayout {
             }
         });
         nowLine = new NowLine(m);
-        nowLine.setOnClickListener(v -> { if (nowLine.hasContent()) { setPanel(1); lineEntry = true; applyMode(); } });
+        // (user 2026-12-01, "가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게": a tap where the line would be opens the
+        // lyrics page even with no line shown; it says when there are none)
+        nowLine.setOnClickListener(v -> { setPanel(1); lineEntry = nowLine.hasContent(); applyMode(); });
         content.addView(nowLine);
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
@@ -1406,7 +1408,7 @@ final class NowPlaying extends FrameLayout {
         int key = immKey(aw, ah, mh, up);
         Bitmap[] s = m.strips.get(key);
         if (s != null) return s;
-        final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : 1f, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
+        final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
             s = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
@@ -1518,7 +1520,9 @@ final class NowPlaying extends FrameLayout {
     }
 
     private int immKey(float aw, float ah, float mh, boolean up) {
-        return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0});
+        return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
+                // (the bottom's blur share: mirrors kept on disk from before it changed are not used)
+                Math.round(IMM_BOTTOM_BLUR_SHARE * 100)});
     }
 
     private void putStrips(Bitmap cover, int key, boolean up, Bitmap[] s) {
@@ -1549,6 +1553,11 @@ final class NowPlaying extends FrameLayout {
 
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 0.6f, IMM_TOP_DARK_END = 0.35f;
+    /**
+     * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
+     * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
+     */
+    static final float IMM_BOTTOM_BLUR_SHARE = 0.55f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
 
@@ -5108,6 +5117,16 @@ final class NowPlaying extends FrameLayout {
                 // other half, instead of the cover's own last part fading inside the half)
                 landFw = landBleedW();
                 drawLandBleed(c, landFw);
+                // (user 2026-12-01, Fold on its side: "미러 이상함", the edge ran on past the cover only beside the cover, a
+                // light block with a hard foot at the cover's bottom: the mirror under the cover runs on past the edge
+                // the same way, so the melt is one piece from top to bottom)
+                if (art.bottom < layerR.bottom - 1f) {
+                    int sv = c.save();
+                    c.clipRect(art.right, (float) Math.floor(art.bottom), art.right + landFw, layerR.bottom);
+                    c.scale(-1f, 1f, art.right, 0f);
+                    drawStageBelow(c, sk);
+                    c.restoreToCount(sv);
+                }
                 edgeR = art.right + landFw;
             }
             // (user 2026-12-01, "앨범쪽이 약해서 5:5로 안보임": a shorter melt, so the cover's column holds to near the middle)
@@ -7493,6 +7512,17 @@ final class NowPlaying extends FrameLayout {
         return false;
     }
 
+    /** Is (x, y) where the live lyric line goes, with no line shown there (none yet, or the song has none)? */
+    private boolean emptyLineHit(float x, float y) {
+        if (nowLine.getVisibility() == VISIBLE || !Settings.pref(getContext(), "lyrics", true)) return false;
+        if (!fullBleed && !wide) return false;
+        if (nowLineRect.width() < 1f || nowLineRect.height() < 1f) return false;
+        float cx = x - content.getLeft() - content.getTranslationX(), cy = y - content.getTop() - content.getTranslationY();
+        // (the bottom two rows of it: where the line sits, not the cover above it)
+        float top = Math.max(nowLineRect.top, nowLineRect.bottom - Ui.dpf(56));
+        return cx >= nowLineRect.left && cx <= nowLineRect.right && cy >= top && cy <= nowLineRect.bottom;
+    }
+
     /** Is (x, y) in the right pane (lyrics / the queue) of the wide split? */
     private boolean inPaneAt(float x, float y) {
         float ox = getWidth() - content.getMeasuredWidth();
@@ -7589,6 +7619,11 @@ final class NowPlaying extends FrameLayout {
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())) {
                     // a tap while it turns turns it back (turned over, the back's own views take the taps)
                     toggleFlip();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp && panel == 0
+                        && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && emptyLineHit(downX, downY)) {
+                    // (user 2026-12-01, "가사 없어도 가사 나올부분 누르면 가사모드로 넘어가게": where the live line would be,
+                    // a tap opens the lyrics page though no line is shown; it says when the song has none)
+                    setPanel(1);
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHit(downX, downY)) {
                     // full-bleed cover page: a tap on the cover does nothing (U1 4.5: a long press turns it over; the
