@@ -1168,14 +1168,13 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** The still gives way: it fades out, then the pages (rebuilt under it) fade in; never both at once. */
     private void fadeThrough(android.widget.ImageView still) {
+        // (user 2026-12-01 "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건": through black the pages looked reloaded each
+        // time; now the still gives way to the rebuilt pages in one frame, no black and no fade in)
         pageHost.animate().cancel();
-        pageHost.setAlpha(0f);
-        still.animate().alpha(0f).setStartDelay(0).setDuration(90).withEndAction(() -> {
-            if (reflowCover != still) return;   // (a touch took it away already, and showed the pages)
-            dropReflowCover();
-            pageHost.setAlpha(0f);
-            pageHost.animate().alpha(1f).setDuration(170).setInterpolator(FAST_OUT_SLOW_IN).start();
-        }).start();
+        pageHost.setAlpha(1f);
+        still.postOnAnimation(() -> {
+            if (reflowCover == still) dropReflowCover();
+        });
     }
 
     /**
