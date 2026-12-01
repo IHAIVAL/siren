@@ -783,7 +783,12 @@ public class ScreenChangeTest {
                 assertEquals(n + ": right under the card", cr.bottom + Ui.dpf(NowPlaying.STRIP_DOCK_GAP_DP), sr.top, Ui.dpf(3));
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
-                assertEquals(n + ": the card as wide as the cover", cov.width(), cr.width(), Ui.dpf(2));
+                // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
+                // from both of its sides, centred under it)
+                float m = cov.left <= 0.5f ? Ui.dpf(NowPlaying.CARD_SIDE_DP) : 0f;
+                assertEquals(n + ": the card as wide as the cover, less its margins", cov.width() - 2 * m, cr.width(), Ui.dpf(2));
+                assertEquals(n + ": centred under the cover", cov.centerX(), cr.centerX(), Ui.dpf(2));
+                assertTrue(n + ": a margin from the window's edge " + cr, cr.left >= Ui.dpf(NowPlaying.CARD_SIDE_DP) - 1f);
                 // a tap on the strip: never the song info
                 tap(a.np, sr.centerX(), sr.centerY());
                 idle(1000);

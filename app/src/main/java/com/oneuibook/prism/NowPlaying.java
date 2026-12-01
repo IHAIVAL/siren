@@ -1835,7 +1835,24 @@ final class NowPlaying extends FrameLayout {
     private final RectF v4Key = new RectF(), v4RectKey = new RectF();
 
     /** The thin border mirrored at the cover's sides. */
-    private float v4SideW() { return Math.min(art.width() * 0.06f, Ui.dpf(28)); }
+    // (user 2026-12-01, "블러된 좌우 반사 좀 짧음. 그라데이션 더 자연스럽게": a fifth of the cover, up to 120dp, instead of
+    // 6% up to 28dp)
+    private float v4SideW() { return Math.min(art.width() * 0.2f, Ui.dpf(120)); }
+
+    /** A small copy of the cover: drawn large it is the soft (blurred) side mirror. */
+    private Bitmap v4SoftFor, v4Soft, v4SoftFor2, v4Soft2;
+    private Bitmap v4Soft(Bitmap bm) {
+        if (bm == v4SoftFor && v4Soft != null) return v4Soft;
+        if (bm == v4SoftFor2 && v4Soft2 != null) return v4Soft2;
+        Bitmap s;
+        try {
+            int w = 40, h = Math.max(1, Math.round(40f * bm.getHeight() / Math.max(1, bm.getWidth())));
+            s = Bitmap.createScaledBitmap(bm, w, h, true);
+        } catch (Throwable t) { s = bm; }
+        v4SoftFor2 = v4SoftFor; v4Soft2 = v4Soft;
+        v4SoftFor = bm; v4Soft = s;
+        return s;
+    }
 
     private void v4Masks() {
         if (v4Top != null && v4Key.equals(art) && v4RectKey.equals(rect)) return;
@@ -1886,29 +1903,51 @@ final class NowPlaying extends FrameLayout {
             v4Mask.setShader(v4SideR); c.drawRect(R - sw, B, R + sw, B + bh2, v4Mask);
             c.restoreToCount(sc);
         }
-        // the sides: a thin border of the cover mirrored outward, melting into the gradient
+        // the sides (user 2026-12-01, "앨범커버에만 먹힌 좌우 블러를 모두 먹이기"): the cover's border softened and mirrored
+        // outward over the whole height, beside the cover and beside its mirrors above and below, melting into the
+        // blurred background
         if (sw >= 1f) {
-            int sws = Math.max(1, Math.round(bw * sw / w));
-            int sc = c.saveLayerAlpha(L - sw, T, L, B, al);
-            v4Src.set(0, 0, sws, bh);
-            v4Dst.set(L, art.top, L + sw, art.bottom);
-            int sv = c.save();
-            c.scale(-1f, 1f, L, 0f);
-            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
-            c.restoreToCount(sv);
-            v4Mask.setShader(v4Left); c.drawRect(L - sw, T, L, B, v4Mask);
-            c.restoreToCount(sc);
-            sc = c.saveLayerAlpha(R, T, R + sw, B, al);
-            v4Src.set(bw - sws, 0, bw, bh);
-            v4Dst.set(R - sw, art.top, R, art.bottom);
-            sv = c.save();
-            c.scale(-1f, 1f, R, 0f);
-            c.drawBitmap(bm, v4Src, v4Dst, v4Paint);
-            c.restoreToCount(sv);
-            v4Mask.setShader(v4Right); c.drawRect(R, T, R + sw, B, v4Mask);
-            c.restoreToCount(sc);
+            Bitmap soft = v4Soft(bm);
+            float top = T - Math.max(0f, th), bot = B + Math.max(0f, bh2);
+            drawV4Side(c, soft, true, sw, top, bot, th, bh2, al);
+            drawV4Side(c, soft, false, sw, top, bot, th, bh2, al);
         }
         v4Mask.setShader(null);
+    }
+
+    /** One side of the v4 mirror: the soft cover's border flipped outward, beside the cover and its top / bottom mirrors. */
+    private void drawV4Side(Canvas c, Bitmap soft, boolean left, float sw, float top, float bot, float th, float bh2, int al) {
+        float L = art.left, R = art.right, T = (float) Math.floor(art.top), B = (float) Math.ceil(art.bottom), w = art.width(), h = art.height();
+        int bw = soft.getWidth(), bh = soft.getHeight();
+        int sws = Math.max(1, Math.round(bw * sw / w));
+        float x0 = left ? L - sw : R, x1 = left ? L : R + sw, edge = left ? L : R;
+        int sc = c.saveLayerAlpha(x0, top, x1, bot, al);
+        if (left) v4Src.set(0, 0, sws, bh); else v4Src.set(bw - sws, 0, bw, bh);
+        // beside the cover
+        v4Dst.set(left ? L : R - sw, art.top, left ? L + sw : R, art.bottom);
+        int sv = c.save();
+        c.scale(-1f, 1f, edge, 0f);
+        c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
+        // beside the mirror above and the one below: the same strip flipped up / down too
+        if (th >= 1f) {
+            int s2 = c.save();
+            c.scale(1f, -1f, 0f, T);
+            c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
+            c.restoreToCount(s2);
+        }
+        if (bh2 >= 1f) {
+            int s2 = c.save();
+            c.scale(1f, -1f, 0f, B);
+            c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
+            c.restoreToCount(s2);
+        }
+        c.restoreToCount(sv);
+        // melting outward, and along the mirrors' length as they do
+        v4Mask.setShader(left ? v4Left : v4Right); c.drawRect(x0, top, x1, bot, v4Mask);
+        if (th >= 1f) { v4Mask.setShader(v4Top); c.drawRect(x0, top, x1, T, v4Mask); }
+        if (bh2 >= 1f) { v4Mask.setShader(v4Bottom); c.drawRect(x0, B, x1, bot, v4Mask); }
+        v4Mask.setShader(null);
+        c.restoreToCount(sc);
     }
 
     private void drawImmDark(Canvas c, float k) {
@@ -2802,6 +2841,13 @@ final class NowPlaying extends FrameLayout {
             float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width());
             cardW = Math.min(cw, half);
             cardX = Ui.clamp(art3.centerX() - cardW / 2f, 0f, Math.max(0f, half - cardW));
+            // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
+            // keeps a margin on both sides of it, centred under the cover)
+            if (cardX <= 0.5f) {
+                float m = Ui.dpf(CARD_SIDE_DP);
+                cardX += m;
+                cardW = Math.max(Ui.dpf(STAGE_CARD_MIN_W) - 2 * m, cardW - 2 * m);
+            }
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
@@ -2956,11 +3002,13 @@ final class NowPlaying extends FrameLayout {
         STRIP_IN = Ui.dpf(STRIP_IN_DP);
         // (user 2026-12-01, "맨 하단 필 제스처랑 위치 겹치니 올리기": clear of the gesture handle too, which a Galaxy with
         // the gesture hint shown reports as a gesture area while the nav bar inset is 0)
-        stripTop = H - Math.max(Ui.navInset, Ui.gestureInset) - Ui.dpf(STRIP_GAP_DP + STRIP_H_DP);
+        // (user 2026-12-01, cover screen: "플래토랑 필 바 조금 내리고 간격 좁히기": the whole gesture area was more than the
+        // handle needs; clear of the handle (at most 18dp of it), and the card 6dp closer to the strip)
+        stripTop = H - Math.max(Ui.navInset, Math.min(Ui.gestureInset, Ui.dpf(STRIP_GESTURE_MAX_DP))) - Ui.dpf(STRIP_GAP_DP + STRIP_H_DP);
         bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
-        ctrlY = stripTop - Ui.dpf(c ? 52 : 68) - ctrlRaise();
+        ctrlY = stripTop - Ui.dpf(c ? 46 : 68) - ctrlRaise();
         timesY = ctrlY - Ui.dpf(c ? 62 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
@@ -4321,6 +4369,8 @@ final class NowPlaying extends FrameLayout {
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
     static final float STRIP_IN_DP = 12f, STRIP_H_DP = 64f, STRIP_GAP_DP = 4f;
+    /** The most of the system gesture area the phone strip keeps clear of (the handle's own height and a margin). */
+    static final float STRIP_GESTURE_MAX_DP = 18f;
     private static float STRIP_IN = Ui.dpf(STRIP_IN_DP);
 
     /** The compact block's title scale, and half the height of its title + artist (centred on the title row). */
@@ -4929,6 +4979,20 @@ final class NowPlaying extends FrameLayout {
         return Math.max(art.width(), colRect.width()) * 0.12f * bleed;
     }
 
+    /** The cover's colour (its edge's, {@link #stageColorNow}) at a luminance near 0.012: a dark tint for the veil. */
+    private int veilTint() {
+        int sc = stageColorNow();
+        if (sc == veilFor) return veilCol;
+        float[] h = new float[3];
+        android.graphics.Color.colorToHSV(sc, h);
+        h[1] = h[1] < 0.08f ? h[1] : Math.max(h[1], 0.55f);
+        h[2] = 0.13f;
+        veilFor = sc;
+        veilCol = android.graphics.Color.HSVToColor(h);
+        return veilCol;
+    }
+    private int veilFor = 1, veilCol = 0xFF000000;
+
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
             // (user 2026-12-01, "노래 가사 배경 버그": behind lyrics / the queue the cover blurred, as Cider does, darker
@@ -4944,7 +5008,9 @@ final class NowPlaying extends FrameLayout {
                 // column)
                 float x0 = seamEndX() - seamFadeW();
                 float ramp = Math.max(1f, seamFadeW());
-                int col = Ui.alpha(0xFF000000, sa);
+                // (user 2026-12-01, "가사 펼침: 배경 색이 없으니까 이상함": the veil is the cover's own colour made very dark,
+                // not black, so the lyrics' side keeps the cover's tint at the same darkness for the lines)
+                int col = Ui.alpha(veilTint(), sa);
                 if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col) {
                     seamVeilX = x0; seamVeilW = ramp; seamVeilC = col;
                     seamVeil = new LinearGradient(x0, 0, x0 + ramp, 0, new int[]{col & 0x00FFFFFF, col},
@@ -4978,7 +5044,9 @@ final class NowPlaying extends FrameLayout {
     private void drawMovingBackground(Canvas c, float alpha) {
         // (user 2026-12-01, "블러 어디감": the full window and the side panel have the cover blurred over the whole
         // player too, the same layer as the phone's, changing with the cover)
-        if (IMMERSIVE && artBmp != null && wideCover()) { drawSides(c, alpha); return; }
+        // (user 2026-12-01, "맨 바깥 단색 아니고 블러 단색으로": past the side mirrors the blurred cover, not the flat
+        // two-colour gradient)
+        if (IMMERSIVE && artBmp != null && wideCover()) { drawImmersiveBack(c, alpha); return; }
         if (IMMERSIVE && artBmp != null) { drawImmersiveBack(c, alpha); return; }
         if (drawArtBackground(c, alpha)) return;
         long t = bgClockMs();
@@ -8553,7 +8621,9 @@ final class NowPlaying extends FrameLayout {
                     c.translate(0, y);
                     int base = l.getPaint().getColor() >>> 24;
                     l.getPaint().setAlpha((int) (base * swapK * fa));
+                    fadeShadow((TextPaint) l.getPaint(), swapK * fa);
                     l.draw(c);
+                    fadeShadow((TextPaint) l.getPaint(), 1f);
                     l.getPaint().setAlpha(base);
                     c.restoreToCount(sc);
                     y += l.getHeight();
@@ -8570,7 +8640,12 @@ final class NowPlaying extends FrameLayout {
                 c.translate(0, h - before.getHeight() - rise * swapK);
                 int base0 = before.getPaint().getColor() >>> 24;
                 before.getPaint().setAlpha((int) (Math.max(base0, 1) * (1f - swapK) * a));
+                // (user 2026-12-01, "가사 미리보기 사라질때 그림자? 이상한거 지나가는거": a see-through shadow colour keeps
+                // its own alpha whatever the paint's, so the outgoing line's shadow rose away at full strength, a dark
+                // ghost of the line; the shadow fades with the line now)
+                fadeShadow(before.getPaint(), (1f - swapK) * a);
                 before.draw(c);
+                fadeShadow(before.getPaint(), 1f);
                 before.getPaint().setAlpha(base0);
                 c.restore();
             }
@@ -8579,6 +8654,7 @@ final class NowPlaying extends FrameLayout {
                 c.translate(0, h - now.getHeight() + rise * (1f - swapK));
                 int base = now.getPaint().getColor() >>> 24;
                 boolean fill = sung >= 0f && text != null && (now == cur || now == curC);
+                fadeShadow(now.getPaint(), swapK * a);
                 if (fill) {
                     // the words not yet sung dimmer, the sung ones full white, row by row with a soft edge
                     now.getPaint().setAlpha((int) (0x80 * swapK * a));
@@ -8589,8 +8665,16 @@ final class NowPlaying extends FrameLayout {
                     now.draw(c);
                 }
                 now.getPaint().setAlpha(base);
+                fadeShadow(now.getPaint(), 1f);
                 c.restore();
             }
+        }
+
+        /** The line's shadow at {@code k} of its strength (a shadow colour with its own alpha ignores the paint's). */
+        private void fadeShadow(TextPaint p, float k) {
+            float r = strongShadow ? Ui.dpf(12) : Ui.dpf(6);
+            int col = strongShadow ? 0xB3000000 : 0x66000000;
+            p.setShadowLayer(r, 0, Ui.dpf(1), Ui.alpha(col, k));
         }
 
         /** The sung part of {@code l} ({@code k} of its rows' total width, row after row) at {@code alpha}. */
@@ -8907,6 +8991,9 @@ final class NowPlaying extends FrameLayout {
     /** The translation's and the pronunciation's size, a share of the lyric line's. */
     static final float TRANS_SIZE_K = 0.7f;
 
+    /** The lyrics page's scroll spring (critically damped): about 0.75 s from line to line. */
+    static final float LYRIC_SCROLL_STIFFNESS = 55f;
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -8921,7 +9008,17 @@ final class NowPlaying extends FrameLayout {
         /** Text inset from the pane's left and right edges. */
         private int pad = Ui.dp(28);
         private int current = -1;
-        private final Ui.Spring offset = new Ui.Spring(160f, 0.9f, 0.5f);
+        // (user 2026-12-01, "가사 전체화면시 다음 가사로 넘어갈때 너무 훅훅 넘어감": a softer spring, about 0.75 s with an
+        // eased start and no overshoot, instead of 0.35 s; the lines below the sung one follow a little later, see lagY)
+        private final Ui.Spring offset = new Ui.Spring(LYRIC_SCROLL_STIFFNESS, 1f, 0.5f);
+
+        /** Lines below the sung one trail the scroll a little more each (up to 30% of what is left), a soft wave. */
+        private float lagY(int i) {
+            if (!offset.running || manual != 0f) return 0f;
+            int d = i - current;
+            if (d <= 0) return 0f;
+            return (offset.target - offset.value) * Math.min(0.07f * d, 0.3f);
+        }
         private float manual;
         private long manualUntil;
         private float lastY, startY;
@@ -9190,9 +9287,10 @@ final class NowPlaying extends FrameLayout {
                 StaticLayout l = layouts.get(i);
                 StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
                 float bh = blockHeight(i);
-                if (y + bh > vt && y < vb) {
+                float ly = y + lagY(i);
+                if (ly + bh > vt && ly < vb) {
                     c.save();
-                    c.translate(pad, y);
+                    c.translate(pad, ly);
                     if (!res.synced) {
                         tp.setShader(null);
                         tp.setColor(0xE6FFFFFF);
