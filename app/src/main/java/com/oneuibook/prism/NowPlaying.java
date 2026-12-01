@@ -353,7 +353,7 @@ final class NowPlaying extends FrameLayout {
         // has the side panel's strip at its foot too: the cover, "Playing from" and where; a tap opens the song info pane)
         wideStrip = new GlassChip(m);
         wideStrip.card = true;
-        wideStrip.pill = true;
+        wideStrip.capsule = true;
         wideStrip.setClickable(true);
         wideStrip.setContentDescription(m.getString(R.string.np_song_info));
         // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays now (the
@@ -6901,7 +6901,7 @@ final class NowPlaying extends FrameLayout {
         /** Full-window info card: rounded card of darker frosted glass, so white text stays legible over the cover. */
         boolean card;
         /** A full capsule (h / 2), as One UI's Now Bar: the full window's song strip (user 2026-12-01, "pill 곡률 one ui"). */
-        boolean pill;
+        boolean capsule;
         /** Phone strip (full-bleed layout): a dark sheet with round top corners and a grabber, past the window's bottom. */
         boolean sheet;
         /** No glass behind it: only its icon and text (the output name on the full-bleed phone player). */
@@ -6967,7 +6967,7 @@ final class NowPlaying extends FrameLayout {
             if (flat && !isActionPill && !card) return;
             bounds.set(0, 0, w, h);
             boolean sh = sheet && isActionPill;
-            float r = pill ? h / 2f : card ? Ui.dpf(22) : sh ? Ui.dpf(24) : h / 2f;
+            float r = capsule ? h / 2f : card ? Ui.dpf(22) : sh ? Ui.dpf(24) : h / 2f;
             // the queue sheet reaches far past the window's bottom while it is down: only the part on screen (and the
             // round bottom corners just under it) is glass, so the glass costs no more than the strip did
             if (sh && getParent() instanceof View) {
