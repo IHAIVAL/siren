@@ -469,6 +469,7 @@ final class NowPlaying extends FrameLayout {
         artScale.onUpdate = this::invalidate;
 
         reflPref = MainActivity.prefs(m).getString("reflection", "auto");
+        cardPref = MainActivity.prefs(m).getBoolean(PREF_CARD, false);
         readReflSizes();
         // settings changes clear the lyrics cache: reload the live line and an open lyrics pane right away
         Lyrics.onCleared = () -> {
@@ -1939,7 +1940,12 @@ final class NowPlaying extends FrameLayout {
     private boolean bleedVolume() { return fullBleed && "raised_vol".equals(ctrlPos()); }
 
     /** Settings changed the controls position or the seek bar: the open player follows at once. */
+    /** Setting: the phone player's song info and controls on a glass card, as in the full window (user 2026-12-01). */
+    static final String PREF_CARD = "player_card";
+    private boolean cardPref;
+
     void playerOptionsChanged() {
+        cardPref = MainActivity.prefs(getContext()).getBoolean(PREF_CARD, false);
         syncBleedLook();
         content.requestLayout();
         invalidate();
@@ -2180,7 +2186,7 @@ final class NowPlaying extends FrameLayout {
             modeSide.setVisibility(wide && tabletWindow() ? VISIBLE : GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
-            if (!wide) infoCard.setVisibility(GONE);
+            if (!wide && !(cardPref && fb && !land)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
             if (wide) { layoutWide(W); applyMode(); return; }
             if (land) { layoutLand(); applyMode(); return; }
@@ -2220,6 +2226,15 @@ final class NowPlaying extends FrameLayout {
             place(more, W - side - mw, cy - more.getMeasuredHeight() / 2);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, side, cy + Ui.dp(52));
+            if (cardPref) {
+                // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
+                int cl = Ui.dp(12), ct = ty - Ui.dp(16);
+                int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
+                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
+                exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
+                place(infoCard, cl, ct);
+                if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
+            }
             // the strip: a sheet from its top edge down past the window's bottom (only its round top corners show)
             actionPill.setVisibility(VISIBLE);
             place(actionPill, -1, (int) stripTop);
@@ -2848,6 +2863,12 @@ final class NowPlaying extends FrameLayout {
         applyChrome();
         // (after applyChrome: the sheet fades some of the same controls)
         if (fullBleed) applySheetLook(sk);
+        if (fullBleed && cardPref && !land) {
+            // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
+            float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
+            infoCard.setAlpha(ca);
+            infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
+        }
         else clearSheetLook();
         invalidate();
     }
