@@ -359,7 +359,7 @@ public final class Lyrics {
         String namuArtist = primaryArtist(t.artist);
         String namuTitle = t.name == null ? "" : t.name.trim();
         String namuClean = cleanTitle(namuTitle);
-        LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, t.id) : null;
+        LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, LyricsPin.keyOf(t)) : null;
         if (pin != null) {
             // L1-B6: lyrics the user picked (or "no lyrics for this song") win over every provider
             if (pin.getNone()) return null;
@@ -369,7 +369,7 @@ public final class Lyrics {
         } else if (r == null) {
             if (SRC_NAMU.equals(prio)) {
                 // Namuwiki asked first: its lyrics / translations win when they belong to this song
-                NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+                NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
                 Result other = lookup(ctx, t, wantKoSub, SRC_NAMU);
                 r = resolveWithNamuPriority(nm, other, wantKoSub);
                 noteNamu(t, namuOutcome(nm, r));
@@ -388,7 +388,7 @@ public final class Lyrics {
             // Namuwiki in the list (not first): fills in when nothing else had lyrics, or adds its Korean
             // translation to synced lyrics of the same song
             if (useNamu && !SRC_NAMU.equals(prio) && (r == null || (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)))) {
-                NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+                NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
                 if (nm != null && nm.hasLyrics()) r = r == null ? resolveWithNamuPriority(nm, null, wantKoSub) : resolveWithNamuPriority(nm, r, wantKoSub);
                 noteNamu(t, namuOutcome(nm, r));
             } else if (!useNamu) {
@@ -412,7 +412,7 @@ public final class Lyrics {
         // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
         if (r != null && !r.pinned && wantKoSub && useNamu && (r.source == null || !r.source.contains("Namuwiki"))
                 && needsKoreanTranslation(r) && NAMU_RETRIED.add(t.id)) {
-            NamuMatch nm = fetchNamuwiki(namuArtist, namuTitle, namuClean);
+            NamuMatch nm = fetchNamuFor(t, namuArtist, namuTitle, namuClean);
             String why = nm == null ? "nothing usable found" : nm.pairs.size() < 3 ? "article has no translated lines" : null;
             if (why != null) noteNamu(t, "asked again (saved lyrics were from " + r.source + "): " + why);
             if (nm != null && nm.pairs.size() >= 3) {
@@ -1190,6 +1190,83 @@ public final class Lyrics {
         if (v != null && !v.isEmpty() && !list.contains(v)) list.add(v);
     }
 
+    /**
+     * Namuwiki for this song. A song Spotify titles in Latin letters while its article is named in Japanese (user
+     * 2026-12-01: Ado "Ibara") is looked up by its own-script title as well ({@link LyricsTitle}, remembered per song):
+     * the remembered title first, then the title as given, then a title looked up now. The diagnostic shows the title used.
+     */
+    private static NamuMatch fetchNamuFor(Player.Track t, String artist, String title, String clean) {
+        StringBuilder all = new StringBuilder();
+        String alt = LyricsTitle.cached(t.id);
+        NamuMatch m = null;
+        if (alt != null && !alt.isEmpty()) {
+            all.append("title: ").append(clean).append(" → ").append(alt).append(" (").append(LyricsTitle.cachedSource(t.id)).append(", saved)\n");
+            m = fetchNamuwiki(artist, alt, cleanTitle(alt));
+            takeNamuLog(all);
+        }
+        if (m == null) {
+            m = fetchNamuwiki(artist, title, clean);
+            takeNamuLog(all);
+        }
+        if (m == null && alt == null && LyricsTitle.isLatinOnly(clean)) {
+            // the title found now and the article names it tried go first in the diagnostic, which shows a few lines only
+            StringBuilder head = new StringBuilder();
+            alt = LyricsTitle.resolve(t, head);
+            if (alt != null) {
+                m = fetchNamuwiki(artist, alt, cleanTitle(alt));
+                takeNamuLog(head);
+            }
+            all.insert(0, head);
+        }
+        NAMU_LOG.set(all);
+        return m;
+    }
+
+    /**
+     * One Namuwiki article by its exact name, for lyrics the user links by hand ({@link LyricsPick}): no check that it is
+     * this song's article, since the user chose it. Null for no answer, a bot check or an article without lyrics.
+     */
+    static NamuMatch namuDocument(String doc, StringBuilder log) {
+        if (doc == null || doc.trim().isEmpty()) return null;
+        try {
+            String html = getText("https://namu.wiki/w/" + Spotify.enc(doc.trim()).replace("+", "%20"), 7000);
+            if (html == null || html.isEmpty()) { if (log != null) log.append(doc).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); return null; }
+            if (isNamuChallengePage(html)) { if (log != null) log.append(doc).append(": bot check\n"); return null; }
+            String songTitle = cleanTitle(doc.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim());
+            NamuMatch m = new NamuMatch(parseNamuwikiHtml(html, songTitle), parseNamuwikiPlainLines(html, songTitle));
+            if (log != null) log.append(doc).append(": ").append(m.pairs.size()).append(" translated lines, ").append(m.plain.size()).append(" plain lines\n");
+            return m.hasLyrics() ? m : null;
+        } catch (Exception e) {
+            if (log != null) log.append(doc).append(": no answer (").append(e.getMessage()).append(")\n");
+            return null;
+        }
+    }
+
+    /** A separate copy of [r] (through the disk format). Null when it can't be copied. */
+    static Result copyOf(Result r) {
+        if (r == null) return null;
+        try {
+            Result c = fromJson(toJson("copy", r));
+            if (c != null) { c.pinned = r.pinned; c.loose = r.loose; }
+            return c;
+        } catch (Exception e) { return null; }
+    }
+
+    /** The lyrics this song has now (memory, then disk), as a copy; null for none. */
+    static Result current(String trackId) {
+        if (trackId == null) return null;
+        Result r;
+        synchronized (CACHE) { r = CACHE.get(trackId); }
+        if (r == null) r = readDisk(trackId);
+        return copyOf(r);
+    }
+
+    private static void takeNamuLog(StringBuilder into) {
+        StringBuilder l = NAMU_LOG.get();
+        if (l != null) into.append(l);
+        NAMU_LOG.remove();
+    }
+
     /** Queries Namuwiki public song articles (honest app UA, stops immediately on Cloudflare/challenge pages). */
     private static NamuMatch fetchNamuwiki(String artist, String origTitle, String clean) {
         List<String> candidates = namuCandidates(artist, origTitle, clean);
@@ -1669,21 +1746,36 @@ public final class Lyrics {
             if (l.text == null || l.text.isEmpty() || hasHangul(l.text)) continue;
             String nl = norm(l.text);
             if (nl.length() < 2) continue;
-            int bestIdx = -1;
+            int bestIdx = -1, bestSpan = 1;
             float bestScore = 0f;
             for (int i = 0; i < pairs.size(); i++) {
                 String np = normPairs[i];
                 if (np.length() < 2) continue;
-                float sc = lineSimilarity(nl, np);
-                // Small locality boost for sequential lines so repeated choruses align naturally
-                if (i >= cursor && i <= cursor + 6) sc += 0.08f;
-                if (sc > bestScore) { bestScore = sc; bestIdx = i; }
+                // (user 2026-12-01, Ado "いばら": "もう この甘ったれた 浅い眠りに傷をつけてさ" is one synced line and two
+                // Namuwiki lines) a synced line may be two or three of the article's lines in a row: their translations join
+                StringBuilder joined = new StringBuilder(np);
+                for (int span = 1; span <= 3 && i + span <= pairs.size(); span++) {
+                    if (span > 1) joined.append(normPairs[i + span - 1]);
+                    if (span > 1 && joined.length() > nl.length() + 2) break;
+                    float sc = lineSimilarity(nl, span == 1 ? np : joined.toString());
+                    // Small locality boost for sequential lines so repeated choruses align naturally
+                    if (i >= cursor && i <= cursor + 6) sc += 0.08f;
+                    if (sc > bestScore) { bestScore = sc; bestIdx = i; bestSpan = span; }
+                }
             }
             if (bestIdx >= 0 && bestScore >= 0.65f) {
-                l.trans = pairs.get(bestIdx)[1];
+                StringBuilder tr = new StringBuilder(), pr = new StringBuilder();
+                boolean allPron = true;
+                for (int k = bestIdx; k < bestIdx + bestSpan; k++) {
+                    String[] p = pairs.get(k);
+                    if (p[1] != null && !p[1].isEmpty()) tr.append(tr.length() > 0 ? " " : "").append(p[1]);
+                    if (p.length > 2 && p[2] != null && !p[2].isEmpty()) pr.append(pr.length() > 0 ? " " : "").append(p[2]);
+                    else allPron = false;
+                }
+                l.trans = tr.toString();
                 // (Namuwiki's own pronunciation over the app's, user 2026-12-01)
-                if (pairs.get(bestIdx).length > 2) l.pron = pairs.get(bestIdx)[2];
-                cursor = bestIdx + 1;
+                if (allPron) l.pron = pr.toString();
+                cursor = bestIdx + bestSpan;
                 matched++;
             }
         }

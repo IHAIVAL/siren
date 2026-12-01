@@ -53,6 +53,11 @@
             </intent-filter>
         </activity>
 
+        <!-- the browser tab's "link these lyrics" button (LyricsPick): only our own PendingIntent reaches it -->
+        <receiver
+            android:name=".LyricsPick$HookReceiver"
+            android:exported="false" />
+
         <service
             android:name=".LocalMusic$PlaybackService"
             android:exported="false"

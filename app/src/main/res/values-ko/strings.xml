@@ -110,7 +110,6 @@
     <string name="devices">Spotify Connect 기기</string>
     <string name="no_devices">기기를 찾지 못했어요. 먼저 기기에서 Spotify를 열어 주세요.</string>
     <string name="set_player_screen">재생 화면</string>
-    <string name="player_card">조작부를 유리 카드에</string>
     <string name="shrink_paused">일시정지하면 앨범 아트 축소</string>
     <string name="devices_note">재생은 Spotify(이 휴대전화 또는 Spotify Connect 기기)에서 이루어지고, 이 앱은 리모컨이자 보관함 탐색기 역할을 해요.</string>
     <string name="lyrics_online">온라인 싱크 가사</string>
@@ -262,6 +261,8 @@
     <string name="npu_unsupported">미지원 칩셋 (%1$s) · 스냅드래곤 8 2세대 / 디멘시티 8400·9300 / 엑시노스 2400 / 텐서 G4 이상 필요</string>
     <string name="npu_active">활성화됨 · %1$s (%2$s)</string>
     <string name="npu_note">스냅드래곤 8 2세대(SM8550), 디멘시티 8400·9300, 엑시노스 2400(S5E9945), 구글 텐서 G4 이상 기기에서 다중대역 고역 복원·다이내믹 레인지 확장을 적용해 선명도를 높여요.</string>
+    <string name="sound_title">소리</string>
+    <string name="sound_more">소리 설정 더 보기</string>
     <string name="bpa_title">비트퍼펙트 어시스트</string>
     <string name="bpa_sub_on">켜짐 · %1$s</string>
     <string name="bpa_sub_off">꺼짐</string>
@@ -481,11 +482,6 @@
     <string name="np_file_size">파일 크기</string>
     <string name="np_file_folder">폴더</string>
     <!-- player screen choices (round 2) -->
-    <string name="np_controls_position">컨트롤 위치</string>
-    <string name="np_controls_position_sub">올림을 고르면 더 높은 곳에 놓이고, 아래에는 볼륨이 오거나 비워 둡니다</string>
-    <string name="np_controls_bottom">아래</string>
-    <string name="np_controls_raised">올림</string>
-    <string name="np_controls_raised_volume">올림, 볼륨</string>
     <string name="np_seek_bar">탐색 막대</string>
     <string name="np_seek_bar_sub">재생 중 물결 모양 또는 평평한 선</string>
     <string name="np_seek_wave">물결</string>
@@ -497,11 +493,6 @@
     <string name="imm_refl_height">반사 높이</string>
     <string name="imm_bg_blur">배경 블러</string>
     <string name="swap_ms">곡 전환 시간</string>
-    <string name="wide_mirror">전체 화면 미러</string>
-    <string name="wide_mirror_sub">가사나 대기열을 옆에 열었을 때</string>
-    <string name="wide_mirror_short">짧은 반사</string>
-    <string name="wide_mirror_none">없음</string>
-    <string name="wide_mirror_full">왼쪽 칸 꽉 채우기</string>
     <string name="home_recent_tracks">최근 들은 곡</string>
     <string name="home_top_6m">많이 들은 곡 · 6개월</string>
     <string name="home_new_for_you">회원님을 위한 최신 음악</string>
@@ -618,4 +609,26 @@
     <string name="backup_saved">설정을 저장했습니다</string>
     <string name="backup_restored">설정 %d개를 불러왔습니다</string>
     <string name="backup_bad_file">Siren 설정 파일이 아닙니다</string>
+    <string name="lyrics_hook">가사 직접 연결</string>
+    <string name="lyrics_hook_hint">가수와 제목</string>
+    <string name="lyrics_hook_search">가사 제공처에서 찾기</string>
+    <string name="lyrics_hook_browser">브라우저로 찾기</string>
+    <string name="lyrics_hook_browser_button">이 가사 연결</string>
+    <string name="lyrics_hook_address">나무위키 문서 이름이나 페이지 주소</string>
+    <string name="lyrics_hook_paste">가사 붙여넣기</string>
+    <string name="lyrics_hook_paste_hint">원문, 발음, 번역을 한 줄씩 붙여넣으세요</string>
+    <string name="lyrics_hook_auto">자동으로 되돌리기</string>
+    <string name="lyrics_hook_none">이 곡은 가사 표시 안 함</string>
+    <string name="lyrics_hook_searching">찾는 중…</string>
+    <string name="lyrics_hook_loading">불러오는 중…</string>
+    <string name="lyrics_hook_not_found">찾지 못했어요</string>
+    <string name="lyrics_hook_failed">가사를 불러오지 못했어요</string>
+    <string name="lyrics_hook_done">가사를 바꿨어요</string>
+    <string name="lyrics_hook_unsupported">나무위키나 Genius 페이지에서 눌러 주세요</string>
+    <string name="lyrics_hook_link">연결</string>
+    <string name="lyrics_hook_synced">싱크</string>
+    <string name="lyrics_hook_plain">일반</string>
+    <string name="lyrics_hook_search_word">가사</string>
+    <string name="lyrics_info_pinned">직접 연결: %1$s</string>
+    <string name="lyrics_src_pasted">직접 입력</string>
 </resources>

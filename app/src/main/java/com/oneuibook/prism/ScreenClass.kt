@@ -80,6 +80,8 @@ object ScreenClass {
 
     /** A phone (or the Fold's cover screen) on its side at least this wide gets the tablet's split player. */
     const val SIDE_SPLIT_MIN_W_DP = 640f
+    /** ... and at most this tall: a phone's height on its side, not a tablet in landscape (1280x800dp keeps its side panel). */
+    const val SIDE_SPLIT_MAX_H_DP = 480f
 
     /**
      * User 2026-12-01 ("커버 회전도 태블릿 처럼 만들기"): a phone or the Fold's cover screen on its side gets the tablet's
@@ -88,7 +90,7 @@ object ScreenClass {
      */
     @JvmStatic
     fun phoneOnItsSide(wPx: Float, hPx: Float): Boolean =
-        landscapePlayer(wPx, hPx) && wPx / Ui.density >= SIDE_SPLIT_MIN_W_DP && wPx >= 1.5f * hPx
+        landscapePlayer(wPx, hPx) && wPx / Ui.density >= SIDE_SPLIT_MIN_W_DP && hPx / Ui.density <= SIDE_SPLIT_MAX_H_DP && wPx >= 1.5f * hPx
 
     /** The full-window split player: tablet-sized windows, or a phone on its side ([phoneOnItsSide]). */
     @JvmStatic

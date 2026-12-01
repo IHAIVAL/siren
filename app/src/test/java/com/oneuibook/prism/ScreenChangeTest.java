@@ -527,17 +527,20 @@ public class ScreenChangeTest {
                     ph.setVisibility(View.VISIBLE);
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     double worstCur = 99, worstDim = 99;
+                    String worstAt = "";
                     for (int gy = 0; gy < 12; gy++) for (int gx = 0; gx < 12; gx++) {
                         int x = (int) (pr.left + pr.width() * (gx + 0.5f) / 12f), y = (int) (pr.top + pr.height() * (gy + 0.5f) / 12f);
                         if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
                         int bg = f.getPixel(x, y) | 0xFF000000;
                         worstCur = Math.min(worstCur, Backdrops.contrast(0xFFFFFFFF, bg));
-                        worstDim = Math.min(worstDim, Backdrops.contrast(Ui.mix(bg, 0xFFFFFFFF, Backdrops.DIM_LINE_ALPHA / 255f), bg));
+                        double dim = Backdrops.contrast(Ui.mix(bg, 0xFFFFFFFF, Backdrops.DIM_LINE_ALPHA / 255f), bg);
+                        if (dim < worstDim) worstAt = x + "," + y + " " + Integer.toHexString(bg);
+                        worstDim = Math.min(worstDim, dim);
                     }
                     f.recycle();
                     String w = n + " 8.2 " + coverNames[i];
                     assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
-                    assertTrue(w + ": the next lines 3:1 (" + worstDim + ")", worstDim >= 3.0);
+                    assertTrue(w + ": the next lines 3:1 (" + worstDim + " at " + worstAt + ", pane " + pr + ")", worstDim >= 3.0);
                     shot(a, "u1_h_stage_" + n + "_" + coverNames[i]);
                     centred(a);
                 }
@@ -661,7 +664,7 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();
         try {
-            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_VOLUME, true).putString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRROR_SHORT)
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_VOLUME, true)
                     .putString("reflection", "always").putBoolean("lyrics", true).commit();
             a.np.playerOptionsChanged();
             a.np.reflectionChanged();
@@ -707,7 +710,7 @@ public class ScreenChangeTest {
             assertTrue("song info: the card no taller than the preview's (" + card.getHeight() + " vs " + card2H + ")", card.getHeight() <= card2H + Ui.dp(40));
             shot(a, "u1_tab_side_info_short_setting");
         } finally {
-            MainActivity.prefs(a).edit().remove(NowPlaying.PREF_VOLUME).remove(NowPlaying.PREF_WIDE_MIRROR).remove("reflection").putBoolean("lyrics", false).commit();
+            MainActivity.prefs(a).edit().remove(NowPlaying.PREF_VOLUME).remove("reflection").putBoolean("lyrics", false).commit();
             c.pause().stop().destroy();
         }
     }
@@ -961,7 +964,10 @@ public class ScreenChangeTest {
             line.performClick();
             idle(240);
             float k = (float) field(a.np, "shareK");
-            assertTrue("halfway: the shared line on its way (" + k + ")", k > 0.05f && k < 0.95f);
+            assertTrue("halfway: the shared line on its way (" + k + "; wide " + a.np.wide + ", lineEntry " + field(a.np, "lineEntry")
+                    + ", sideK " + field(a.np, "sideK") + ", panel " + panel(a) + ", lyrics " + ((View) lv).getWidth() + "px wide, "
+                    + (own(lv, "res") != null ? "loaded" : "not loaded") + ", " + ((java.util.List<?>) own(lv, "layouts")).size()
+                    + " lines laid out, slot " + own(lv, "slotY") + ")", k > 0.05f && k < 0.95f);
             assertEquals("halfway: the preview line itself hidden", 0f, line.getAlpha(), 0.01f);
             assertEquals("halfway: the lyrics unfold with it", k, (float) own(lv, "unfold"), 0.05f);
             drawFrame(a);
@@ -2643,9 +2649,11 @@ public class ScreenChangeTest {
     }
 
     /**
-     * The phone reflection (like the reference) stays visible behind the page dots and the title row and fades out only
-     * towards the controls: the mirror is drawn down behind the transport (round 2), and its opacity is at least 0.6 beside
-     * the page dots and 0.3 beside the title, and next to nothing by the transport.
+     * The phone reflection (like the reference) stays visible behind the page dots and the title row and goes on behind
+     * the controls. Since the Cider-style mirror (user 2026-12-01, "미러 상단 왜 빼냐고" / "이건 미러하니까 보기 좀 그런데"):
+     * the full-bleed mirror is opaque the whole way down to the player's foot and darkens instead of fading out, so the
+     * test checks that it is drawn down behind the transport, is there (bright) by the page dots' row and beside the title,
+     * and is darker by the transport than right under the cover. (Before: the old mirror's opacity, 0.6 / 0.3 / gone.)
      */
     @Test public void reflectionReachesTheTitleRow() throws Exception {
         for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED}) {
@@ -2663,21 +2671,25 @@ public class ScreenChangeTest {
                 a.np.open(); idle(1000);
                 npFrame(a).recycle();
                 android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp");
-                android.graphics.RectF dst = new android.graphics.RectF((android.graphics.RectF) field(a.np, "reflDst"));
-                View title = (View) field(a.np, "title"), seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
+                assertNotNull(n + ": a mirror", rb);
+                assertSame(n + ": built for this cover", field(a.np, "artBmp"), field(a.np, "reflFor"));
+                // (where drawImmRefl draws it: from the cover's bottom edge, the slots' way down scaled to the cover now)
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art"), slot = (android.graphics.RectF) field(a.np, "artBig");
+                float immH = (float) field(a.np, "immReflH");
+                float t = (float) Math.floor(art.bottom), len = Math.max(0f, (a.np.getHeight() - slot.bottom) * immH) * art.height() / slot.height();
+                android.graphics.RectF dst = new android.graphics.RectF(art.left, t, art.right, t + len);
+                View title = (View) field(a.np, "title"), play = (View) field(a.np, "play");
                 float reflA = (float) field(a.np, "reflA");
                 assertEquals(n + ": shown", 1f, reflA, 0.001f);
-                // (round 2, user item G: the mirror reaches the controls, blurred deeply there and fading out behind the
-                // transport; before, it ended at the progress bar)
                 assertTrue(n + ": drawn down behind the transport (" + dst + ", play " + play.getTop() + ".." + play.getBottom() + ")",
-                        dst.bottom >= (play.getTop() + play.getBottom()) / 2f && dst.bottom <= play.getBottom() + Ui.dp(24));
-                // (U1 4.4 took the page dots out; the mirror keeps its strength down to their row, dotsY0)
-                float atDots = mirrorAlpha(rb, dst, dotsRow(a));
-                float atTitle = mirrorAlpha(rb, dst, (title.getTop() + title.getBottom()) / 2f);
-                float atPlay = mirrorAlpha(rb, dst, (play.getTop() + play.getBottom()) / 2f);
-                assertTrue(n + ": strong down to the page dots' row (" + atDots + ")", atDots >= 0.6f);
-                assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle >= 0.3f);
-                assertTrue(n + ": all but gone by the transport (" + atPlay + ")", atPlay <= 0.06f);
+                        dst.bottom >= (play.getTop() + play.getBottom()) / 2f);
+                float atEdge = mirrorLight(rb, dst, dst.top + 1f);
+                float atDots = mirrorLight(rb, dst, dotsRow(a));
+                float atTitle = mirrorLight(rb, dst, (title.getTop() + title.getBottom()) / 2f);
+                float atPlay = mirrorLight(rb, dst, (play.getTop() + play.getBottom()) / 2f);
+                assertTrue(n + ": there by the page dots' row (" + atDots + " of " + atEdge + ")", atDots >= atEdge * 0.45f);
+                assertTrue(n + ": still there beside the title (" + atTitle + ")", atTitle > 0.05f);
+                assertTrue(n + ": darker by the transport than under the cover (" + atPlay + " vs " + atEdge + ")", atPlay <= atEdge * 0.8f);
                 if (n.equals("w393dp")) shot(a, "redesign_phone_reflection_reach");
                 a.np.close(); idle(800);
             } finally {
@@ -2685,6 +2697,25 @@ public class ScreenChangeTest {
                 c.pause().stop().destroy();
             }
         }
+    }
+
+    /** The full-bleed player's blurred background for {@code cover} (null: not made). */
+    static android.graphics.Bitmap immBgOf(NowPlaying np, android.graphics.Bitmap cover) throws Exception {
+        java.util.Map<?, ?> m = (java.util.Map<?, ?>) field(np, "imm");
+        Object e = m.get(cover);
+        return e == null ? null : (android.graphics.Bitmap) own(e, "bg");
+    }
+
+    /** Mean brightness (0..1, the brightest channel) of the reflection bitmap {@code b} drawn into {@code dst} at {@code y}. */
+    static float mirrorLight(android.graphics.Bitmap b, android.graphics.RectF dst, float y) {
+        if (y < dst.top || y >= dst.bottom) return 0f;
+        int row = Math.min(b.getHeight() - 1, (int) ((y - dst.top) / dst.height() * b.getHeight()));
+        float sum = 0f;
+        for (int x = 0; x < b.getWidth(); x++) {
+            int p = b.getPixel(x, row);
+            sum += Math.max((p >> 16) & 0xFF, Math.max((p >> 8) & 0xFF, p & 0xFF)) / 255f;
+        }
+        return sum / b.getWidth();
     }
 
     /** Opacity of the reflection bitmap {@code b}, drawn into {@code dst}, at height {@code y} (0 outside it). */
@@ -4472,24 +4503,30 @@ public class ScreenChangeTest {
             seedBitmap(t, cover);
             playTrack(t, 0);
             npFrame(a).recycle(); idle(800); npFrame(a).recycle();
-            android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp"), seam = (android.graphics.Bitmap) field(a.np, "seamBmp");
-            assertNotNull("a mirror", rb);
-            assertNotNull("its full-resolution start", seam);
-            assertTrue("built for this cover", field(a.np, "reflFor") == field(a.np, "artBmp"));
+            // (since the Cider-style mirror the full-bleed player draws its mirror with drawImmRefl: the long, progressively
+            // blurred strip and its sharp start; the old reflBmp + seamBmp pair is not built any more)
+            boolean inline = NowPlaying.inlineBuilds;
+            NowPlaying.inlineBuilds = true;
+            android.graphics.Bitmap rb = (android.graphics.Bitmap) field(a.np, "reflBmp");
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
-            java.lang.reflect.Method msh = NowPlaying.class.getDeclaredMethod("mirrorSlotH");
-            msh.setAccessible(true);
-            float mirrorH = (float) msh.invoke(a.np) * art.height() / slot.height();
+            float immH = (float) field(a.np, "immReflH");
+            float mirrorH = Math.max(0f, (a.np.getHeight() - slot.bottom) * immH) * art.height() / slot.height();
             assertTrue("a mirror long enough to measure (" + mirrorH + ")", mirrorH > Ui.dp(120));
             int W = a.np.getWidth(), H = a.np.getHeight();
             android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
             android.graphics.Canvas cv = new android.graphics.Canvas(out);
             cv.drawColor(0xFF000000);
             cv.drawBitmap(cover, null, art, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
-            java.lang.reflect.Method draw = NowPlaying.class.getDeclaredMethod("drawReflBitmap", android.graphics.Canvas.class,
-                    android.graphics.Bitmap.class, android.graphics.Bitmap.class, float.class, float.class, float.class);
+            java.lang.reflect.Method draw = NowPlaying.class.getDeclaredMethod("drawImmRefl", android.graphics.Canvas.class,
+                    android.graphics.Bitmap.class, float.class);
             draw.setAccessible(true);
-            draw.invoke(a.np, cv, rb, seam, (float) field(a.np, "seamShare"), mirrorH, 1f);
+            try {
+                draw.invoke(a.np, cv, field(a.np, "artBmp"), 1f);
+            } finally {
+                NowPlaying.inlineBuilds = inline;
+            }
+            assertNotNull("a mirror", rb);
+            assertTrue("built for this cover", field(a.np, "reflFor") == field(a.np, "artBmp"));
             int x0 = Math.max(0, Math.round(art.left)) + 2, x1 = Math.min(W, Math.round(art.right)) - 2;
             int top = (int) Math.ceil(art.bottom), n = Math.min(H - top, (int) Math.floor(mirrorH)) - 1;
             float coverRow = rowSharpness(out, top - 2, x0, x1);
@@ -4508,14 +4545,14 @@ public class ScreenChangeTest {
             for (int y = 1; y < n; y++) {
                 assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * 0.02f);
             }
+            // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast from the edge, so over the first
+            // 24dp a 4dp stretch may lose up to 45% of the edge's sharpness; past them 20%, as before)
             for (int y = 0; y + step < n; y++) {
-                if (Math.abs(sm[y] - sm[y + step]) > edge * 0.2f) {
+                if (Math.abs(sm[y] - sm[y + step]) > edge * (y < Ui.dp(24) ? 0.45f : 0.2f)) {
                     StringBuilder prof = new StringBuilder();
                     for (int j = 0; j < Math.min(n, 160); j += 6) prof.append(j).append(':').append(Math.round(sm[j] * 10) / 10f).append(' ');
-                    java.lang.reflect.Field sf = NowPlaying.class.getDeclaredField("seamShare");
-                    sf.setAccessible(true);
                     fail("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge
-                            + "; near part ends at row " + Math.round((float) sf.get(a.np) * art.height()) + "; profile " + prof + ")");
+                            + "; sharp start " + Math.round(mirrorH * NowPlaying.SHARP_SHARE) + " rows; profile " + prof + ")");
                 }
             }
             float bCover = 0, bMirror = 0;
@@ -5101,8 +5138,15 @@ public class ScreenChangeTest {
                 long t1u = now();
                 tap(a.np, bx, by);
                 assertEquals(n + ": with the controls shown a tap presses play", 1, clicks[0]);
-                idleUntil(t1u + 4400);
-                assertEquals(n + ": shown 4.4 s after the last tap", 1f, chromeK(a), 0.001f);
+                // (where it went, if it went too soon: the first step the controls began to fade)
+                long fadeAt = -1;
+                for (long u = 400; u <= 4400; u += 200) {
+                    idleUntil(t1u + u);
+                    if (fadeAt < 0 && chromeK(a) < 0.999f) fadeAt = u;
+                }
+                assertEquals(n + ": shown 4.4 s after the last tap (began to fade at " + fadeAt + " ms, wait "
+                        + lyricsHideMs(-1) + " ms, hand scroll until " + (long) (Long) own(field(a.np, "lyrics"), "manualUntil")
+                        + " now " + now() + ")", 1f, chromeK(a), 0.001f);
                 idleUntil(t1u + 5900);
                 assertEquals(n + ": and hidden again after 5 s", 0f, chromeK(a), 0.001f);
 
@@ -6129,94 +6173,59 @@ public class ScreenChangeTest {
     }
 
     /**
-     * Round 2, user item J: Settings > Playback > Player screen has "Controls position" (Bottom / Raised / Raised, volume)
-     * and "Seek bar" (Wave / Line), each with a subtitle over choice cards with small pictures drawn in code, in English,
-     * Korean and Japanese, after the switches and before the reflection. The chosen card is outlined in the accent
-     * colour, the others are not. A pick is stored and the open player follows it at once (not opened again): Raised
-     * lifts the progress bar and the transport by 72dp, Raised, volume puts the volume bar between the transport and the
-     * strip, Line draws the flat line in every player layout (phone, side panel, stage 2, stage 3's card). The choices
-     * outlast the activity being re-created.
+     * Round 2, user item J, after user 2026-12-01 ("전체화면 미러 선택창이랑 컨트롤 위치 선택창도 제거"): Settings > Playback >
+     * Player screen has no "Controls position" any more (nor the full window's mirror choice), only "Seek bar" (Wave /
+     * Line) with its subtitle over choice cards with small pictures drawn in code, in English, Korean and Japanese, after
+     * the switches and before the reflection. The chosen card is outlined in the accent colour, the others are not. A
+     * pick is stored and the open player follows it at once (not opened again): Line draws the flat line in every player
+     * layout (phone, side panel, stage 2, stage 3's card). The choice outlasts the activity being re-created.
      */
     @Test public void playerChoiceCards() throws Exception {
         for (String lang : new String[]{"en", "ko", "ja"}) {
             ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
             MainActivity a = c.get();
             try {
-                MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").remove(NowPlaying.PREF_VOLUME).commit();
+                MainActivity.prefs(a).edit().remove("seek_style").remove(NowPlaying.PREF_VOLUME).commit();
                 playFirstSong(a);
                 Page page = playbackSettings(a);
                 Widgets.Group g = playerScreenGroup(a, page);
-                TextView posT = findText(g.card, a.getString(R.string.np_controls_position));
-                assertNotNull(lang + ": '" + a.getString(R.string.np_controls_position) + "' in the player screen card", posT);
-                assertNotNull(lang + ": its subtitle", findText(g.card, a.getString(R.string.np_controls_position_sub)));
+                assertNull(lang + ": no controls position setting", findText(g.card, "Controls position"));
                 TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar));
                 assertNotNull(lang + ": '" + a.getString(R.string.np_seek_bar) + "' in the player screen card", seekT);
                 assertNotNull(lang + ": its subtitle", findText(g.card, a.getString(R.string.np_seek_bar_sub)));
                 TextView total = findText(g.card, a.getString(R.string.show_total)), refl = findText(g.card, a.getString(R.string.reflection));
-                assertTrue(lang + ": after the switches, before the reflection", rowIndex(g.card, total) < rowIndex(g.card, posT)
-                        && rowIndex(g.card, posT) < rowIndex(g.card, seekT) && rowIndex(g.card, seekT) < rowIndex(g.card, refl));
-                ViewGroup pos = choiceCardsUnder(g, posT), sk = choiceCardsUnder(g, seekT);
-                assertNotNull(lang + ": controls position choice cards", pos);
+                assertTrue(lang + ": after the switches, before the reflection", rowIndex(g.card, total) < rowIndex(g.card, seekT)
+                        && rowIndex(g.card, seekT) < rowIndex(g.card, refl));
+                ViewGroup sk = choiceCardsUnder(g, seekT);
                 assertNotNull(lang + ": seek bar choice cards", sk);
-                String[] pl = {a.getString(R.string.np_controls_bottom), a.getString(R.string.np_controls_raised), a.getString(R.string.np_controls_raised_volume)};
                 String[] sl = {a.getString(R.string.np_seek_wave), a.getString(R.string.np_seek_line)};
-                assertEquals(lang + ": three positions", 3, pos.getChildCount());
                 assertEquals(lang + ": two seek bars", 2, sk.getChildCount());
-                for (int i = 0; i < 3; i++) {
-                    assertNotNull(lang + ": card " + pl[i], findText(pos.getChildAt(i), pl[i]));
-                    assertEquals(lang + ": " + pl[i] + " chosen by default only for Bottom", i == 0, pos.getChildAt(i).isSelected());
-                    assertEquals(lang + ": TalkBack reads " + pl[i], pl[i], String.valueOf(pos.getChildAt(i).getContentDescription()));
-                    assertEquals(lang + ": a radio button for TalkBack", "android.widget.RadioButton", String.valueOf(pos.getChildAt(i).getAccessibilityClassName()));
-                }
                 for (int i = 0; i < 2; i++) {
                     assertNotNull(lang + ": card " + sl[i], findText(sk.getChildAt(i), sl[i]));
                     assertEquals(lang + ": " + sl[i] + " chosen by default only for Wave", i == 0, sk.getChildAt(i).isSelected());
-                }
-                for (int i = 0; i < 3; i++) {
-                    int e = cardEdge(pos, i);
-                    assertEquals(lang + ": " + pl[i] + " outlined in the accent colour only when chosen (" + Integer.toHexString(e) + ")",
-                            i == 0, near(e, Ui.ACCENT, 10));
+                    assertEquals(lang + ": TalkBack reads " + sl[i], sl[i], String.valueOf(sk.getChildAt(i).getContentDescription()));
+                    assertEquals(lang + ": a radio button for TalkBack", "android.widget.RadioButton", String.valueOf(sk.getChildAt(i).getAccessibilityClassName()));
                 }
                 for (int i = 0; i < 2; i++) assertEquals(lang + ": " + sl[i] + " outline", i == 0, near(cardEdge(sk, i), Ui.ACCENT, 10));
-                scrollTo(page, posT);
+                scrollTo(page, seekT);
                 shot(a, "round2_settings_player_" + lang);
 
                 // picks reach the open player at once
                 a.np.open(); idle(1000);
                 NowPlaying np = a.np;
-                View seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play"), vol = (View) field(a.np, "vol"), pill = (View) field(a.np, "actionPill");
-                int seek0 = seek.getTop(), play0 = play.getTop();
-                assertTrue(lang + ": no volume bar at the bottom position", !vol.isShown());
-                pick(pos, 1);
-                assertEquals(lang + ": stored", "raised", MainActivity.prefs(a).getString("np_ctrl_pos", "bottom"));
-                assertTrue(lang + ": Raised chosen", pos.getChildAt(1).isSelected() && !pos.getChildAt(0).isSelected());
-                assertTrue(lang + ": Raised outlined now", near(cardEdge(pos, 1), Ui.ACCENT, 10) && !near(cardEdge(pos, 0), Ui.ACCENT, 10));
-                assertTrue(lang + ": the same open player", a.np == np && a.np.isOpen());
-                assertTrue(lang + ": Raised: the progress bar 60dp+ higher (" + seek0 + " -> " + seek.getTop() + ")", seek.getTop() <= seek0 - Ui.dp(60));
-                assertTrue(lang + ": Raised: the transport 60dp+ higher (" + play0 + " -> " + play.getTop() + ")", play.getTop() <= play0 - Ui.dp(60));
-                assertTrue(lang + ": Raised: nothing under the transport", !vol.isShown());
-                assertTrue(lang + ": the strip stays", pill.isShown());
-                pick(pos, 2);
-                assertEquals(lang + ": stored", "raised_vol", MainActivity.prefs(a).getString("np_ctrl_pos", "bottom"));
-                assertTrue(lang + ": Raised, volume: the volume bar shown", vol.isShown());
-                assertTrue(lang + ": the volume bar between the transport and the strip (" + play.getBottom() + " <= " + vol.getTop() + ".." + vol.getBottom()
-                        + " <= " + pill.getTop() + ")", vol.getTop() >= play.getBottom() && vol.getBottom() <= pill.getTop());
-                assertTrue(lang + ": Raised, volume: as high as Raised", play.getTop() <= play0 - Ui.dp(60));
-                if (lang.equals("en")) shot(a, "round2_player_raised_vol");
-                pick(pos, 0);
-                assertEquals(lang + ": Bottom: the progress bar back", seek0, seek.getTop());
-                assertEquals(lang + ": Bottom: the transport back", play0, play.getTop());
-                assertTrue(lang + ": Bottom: no volume bar", !vol.isShown());
+                View vol = (View) field(a.np, "vol");
+                assertTrue(lang + ": no volume bar", !vol.isShown());
                 assertTrue(lang + ": the phone: the wave by default", !thin(a));
                 pick(sk, 1);
                 assertEquals(lang + ": stored", "line", MainActivity.prefs(a).getString("seek_style", "wave"));
+                assertTrue(lang + ": Line chosen", sk.getChildAt(1).isSelected() && !sk.getChildAt(0).isSelected());
+                assertTrue(lang + ": Line outlined now", near(cardEdge(sk, 1), Ui.ACCENT, 10) && !near(cardEdge(sk, 0), Ui.ACCENT, 10));
+                assertTrue(lang + ": the same open player", a.np == np && a.np.isOpen());
                 assertTrue(lang + ": the phone: the flat line", thin(a));
                 pick(sk, 0);
                 assertTrue(lang + ": the phone: the wave again", !thin(a));
-
                 if (lang.equals("en")) {
-                    // the choices outlast the activity being re-created
-                    pick(pos, 2);
+                    // the choice outlasts the activity being re-created
                     pick(sk, 1);
                     a.np.close(); idle(800);
                     c.recreate();
@@ -6228,17 +6237,15 @@ public class ScreenChangeTest {
                     a = b;
                     playFirstSong(a);
                     a.np.open(); idle(1000);
-                    assertTrue("after re-creation: the volume bar under the transport", ((View) field(a.np, "vol")).isShown());
                     assertTrue("after re-creation: the flat line", thin(a));
                     a.np.close(); idle(800);
                     Page p2 = playbackSettings(a);
                     Widgets.Group g2 = playerScreenGroup(a, p2);
-                    ViewGroup pos2 = choiceCardsUnder(g2, findText(g2.card, a.getString(R.string.np_controls_position)));
                     ViewGroup sk2 = choiceCardsUnder(g2, findText(g2.card, a.getString(R.string.np_seek_bar)));
-                    assertTrue("after re-creation: Raised, volume and Line chosen", pos2.getChildAt(2).isSelected() && sk2.getChildAt(1).isSelected());
+                    assertTrue("after re-creation: Line chosen", sk2.getChildAt(1).isSelected());
                 }
             } finally {
-                MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+                MainActivity.prefs(a).edit().remove("seek_style").commit();
                 c.pause().stop().destroy();
             }
         }
@@ -6246,23 +6253,17 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
         MainActivity a = t.get();
         try {
-            MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+            MainActivity.prefs(a).edit().remove("seek_style").commit();
             playFirstSong(a);
             Page page = playbackSettings(a);
             Widgets.Group g = playerScreenGroup(a, page);
-            ViewGroup pos = choiceCardsUnder(g, findText(g.card, a.getString(R.string.np_controls_position)));
             ViewGroup sk = choiceCardsUnder(g, findText(g.card, a.getString(R.string.np_seek_bar)));
             a.onMini(); idle(1000);
             assertTrue("side panel", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
-            View seek = (View) field(a.np, "seek"), play = (View) field(a.np, "play");
-            int seek0 = seek.getTop(), play0 = play.getTop();
+            View seek = (View) field(a.np, "seek");
             assertTrue("side panel: the wave", !thin(a));
             pick(sk, 1);
             assertTrue("side panel: the flat line", thin(a));
-            pick(pos, 1);
-            assertTrue("side panel: Raised lifts the progress bar and the transport (" + seek0 + " -> " + seek.getTop() + ")",
-                    seek.getTop() <= seek0 - Ui.dp(60) && play.getTop() <= play0 - Ui.dp(60));
-            pick(pos, 0);
             a.np.expand(); idle(1000);
             assertTrue("stage 2", a.np.wide && panel(a) == 0);
             assertTrue("stage 2: the flat line", thin(a));
@@ -6274,7 +6275,7 @@ public class ScreenChangeTest {
             pick(sk, 0);
             assertTrue("stage 3 card: the wave again, at once", !thin(a));
         } finally {
-            MainActivity.prefs(a).edit().remove("np_ctrl_pos").remove("seek_style").commit();
+            MainActivity.prefs(a).edit().remove("seek_style").commit();
             t.pause().stop().destroy();
         }
     }
@@ -6853,10 +6854,12 @@ public class ScreenChangeTest {
             try {
                 Page page = playbackSettings(a);
                 Widgets.Group g = playerScreenGroup(a, page);
-                TextView posT = findText(g.card, a.getString(R.string.np_controls_position)), seekT = findText(g.card, a.getString(R.string.np_seek_bar));
-                scrollTo(page, posT);
+                // (the controls position row, whose "Raised, volume" took two lines, is gone (user 2026-12-01): the rows left)
+                TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar)), reflT = findText(g.card, a.getString(R.string.reflection));
+                scrollTo(page, seekT);
                 boolean twoLines = false;
-                for (ViewGroup cards : new ViewGroup[]{choiceCardsUnder(g, posT), choiceCardsUnder(g, seekT)}) {
+                for (ViewGroup cards : new ViewGroup[]{choiceCardsUnder(g, seekT), choiceCardsUnder(g, reflT)}) {
+                    if (cards == null) continue;
                     int h0 = cards.getChildAt(0).getHeight();
                     for (int i = 0; i < cards.getChildCount(); i++) {
                         Widgets.ChoiceCard card = (Widgets.ChoiceCard) cards.getChildAt(i);
@@ -6865,10 +6868,7 @@ public class ScreenChangeTest {
                         assertEquals(lang + ": card " + i + " fills its row", cards.getHeight() - cards.getPaddingTop() - cards.getPaddingBottom(), card.getHeight());
                     }
                 }
-                if (lang.equals("en")) {
-                    assertTrue("en: a label on two lines (the case this is about)", twoLines);
-                    shot(a, "round2_fix_choice_cards_en");
-                }
+                if (lang.equals("en")) shot(a, "round2_fix_choice_cards_en");
             } finally {
                 c.pause().stop().destroy();
             }
@@ -7491,10 +7491,13 @@ public class ScreenChangeTest {
             // built on the blur thread, then put in place on the UI thread
             for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
             assertSame("the new mirror", next, field(a.np, "reflFor"));
-            assertSame("the new wash", next, field(a.np, "washFor"));
+            // (the full-bleed player has no washes since its Cider-style redesign: its background is the blurred cover,
+            // which the new cover's first frame makes, 64px across)
+            npFrame(a).recycle();
+            assertNotNull("the new background", immBgOf(a.np, next));
             assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
             assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
-            assertEquals(washes + 1, (int) field(a.np, "washBuilds"));
+            assertEquals("no wash: the background is the blurred cover", washes, (int) field(a.np, "washBuilds"));
             assertTrue("then the cross-fade starts", !(boolean) field(a.np, "swapHeld"));
             idle(800);
             assertEquals("and ends", 1f, (float) field(a.np, "swap"), 0.001f);
