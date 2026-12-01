@@ -466,9 +466,15 @@ final class SpotifyWeb {
                         Spotify.MAIN.postDelayed(SpotifyWeb::fadeIn, 40);
                     if (Player.local() || !ready()) return;
                     if (Player.deviceId == null || deviceId.equals(Player.deviceId)) {
+                        boolean wasHasDevice = Player.hasDevice;
                         Player.deviceId = deviceId;
                         Player.hasDevice = true;
-                        boolean wasPlaying = Player.playing;
+                        boolean wasPlaying = Player.playing, wasShuffle = Player.shuffle;
+                        String wasContext = Player.contextUri;
+                        // (where the song would be by now if nothing happened: a state that only moves it along that line
+                        // changes nothing on screen)
+                        long expected = Player.position();
+                        boolean durationFilled = false;
                         Player.playing = !o.optBoolean("paused");
                         Player.progress = o.optLong("position");
                         Player.stamp = android.os.SystemClock.elapsedRealtime();
@@ -508,14 +514,22 @@ final class SpotifyWeb {
                             trackChanged = true;
                         } else if (Player.track != null && o.optLong("duration", 0) > 0 && Player.track.duration <= 0) {
                             Player.track.duration = o.optLong("duration");
+                            durationFilled = true;
                         }
                         if (trackChanged) {
                             for (Runnable r : new ArrayList<>(Player.trackListeners)) r.run();
                             Spotify.MAIN.postDelayed(Player::checkLiked, 800);
                         }
-                        Player.notifyAll0();
+                        // (jank thread 2026-12-01, frame report: the SDK sends a state about three times a second while
+                        // playing, and each one redrew and re-laid out the whole player and re-posted the notification
+                        // with its picture: 19 ms each on the main thread. Only a state that changes something does now;
+                        // the position in between is worked out from the last one, as before.)
+                        boolean changed = trackChanged || durationFilled || wasPlaying != Player.playing || wasShuffle != Player.shuffle
+                                || !java.util.Objects.equals(wasContext, Player.contextUri) || !wasHasDevice
+                                || Math.abs(Player.position() - expected) > 1500L;
+                        if (changed) Player.notifyAll0();
                         UnifiedPlaylist.onSpotifyWebState(sid, o.optBoolean("paused"), o.optLong("position"), o.optLong("duration"));
-                        if (ctx != null && (Player.playing || wasPlaying)) {
+                        if (changed && ctx != null && (Player.playing || wasPlaying)) {
                             LocalMusic.PlaybackService.claimControl(ctx.getApplicationContext());
                         }
                     }
