@@ -1367,6 +1367,17 @@ final class NowPlaying extends FrameLayout {
         post(ticker);
     }
 
+    /**
+     * The music bar's full-screen button (user 2026-12-01): the same way as by hand, the split first and from there the
+     * whole window, so opening it looks the same whichever way it is done. Windows without the split open full at once.
+     */
+    void openFullViaSide() {
+        if (Player.track == null) { Player.toast(R.string.nothing_playing); return; }
+        if (getVisibility() == VISIBLE || !tabletWindow()) { open(); return; }
+        openSide();
+        postDelayed(() -> { if (isOpen() && side) expand(); }, 600);
+    }
+
     /** Tablet bar's lyrics / queue buttons: open the player straight onto that pane (1 = lyrics, 2 = queue). */
     void openPanel(int p) {
         boolean wasOpen = isOpen();
@@ -5244,6 +5255,9 @@ final class NowPlaying extends FrameLayout {
 
     /** A drag down closes the player: not while the queue sheet is up or moving, nor with the cover turned over. */
     private boolean closeDragAllowed() {
+        // (user 2026-12-01: the full-window player on a window with the split does not close by dragging down; it
+        // goes back to the split with its button, the way it came)
+        if (!side && wide && tabletWindow()) return false;
         return !sheetDragging && sheetK <= 0.001f && flipK <= 0.001f && flipTo <= 0f;
     }
 
