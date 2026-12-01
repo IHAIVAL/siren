@@ -6902,12 +6902,15 @@ final class NowPlaying extends FrameLayout {
         if (isOpen()) {
             boolean tablet = tabletWindow();
             if (side && !tablet) {
-                // folded: the full-screen phone player; unfolded again it goes back to being the side panel
+                // folded (or a tablet turned upright): the full-screen player
                 side = false;
                 sideOnWide = true;
                 main.setPlayerInset(0);
             } else if (!side && tablet && sideOnWide) {
-                side = true;
+                // (user 2026-12-01: unfolded from the cover screen's player (the phone layout until now), the player
+                // stays whole on the big screen; a tablet turned back on its side (the wide layout until now) gets its
+                // side panel back as before)
+                if (wide) side = true;
                 sideOnWide = false;
             }
             if (side) main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
