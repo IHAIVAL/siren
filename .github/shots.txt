@@ -1,0 +1,6 @@
+swipe_mid
+stage
+side
+two_col
+tablet
+fold_full
