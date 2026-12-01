@@ -1370,7 +1370,7 @@ final class NowPlaying extends FrameLayout {
         Imm m = immOf(cover);
         int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur)});
         if (m.refl != null && m.reflKey == key) return m.refl;
-        Bitmap[] b = mirrorStrips(cover, aw, ah, mh, false, 1f, IMM_DARK_END);
+        Bitmap[] b = mirrorStrips(cover, aw, ah, mh, false, IMM_BOTTOM_BLUR_SHARE, IMM_DARK_END);
         m.refl = b[0];
         m.sharp = b[1];
         m.reflKey = key;
@@ -1400,6 +1400,11 @@ final class NowPlaying extends FrameLayout {
 
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 0.6f, IMM_TOP_DARK_END = 0.35f;
+    /**
+     * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
+     * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
+     */
+    static final float IMM_BOTTOM_BLUR_SHARE = 0.55f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
 
@@ -4936,6 +4941,16 @@ final class NowPlaying extends FrameLayout {
                 // other half, instead of the cover's own last part fading inside the half)
                 landFw = landBleedW();
                 drawLandBleed(c, landFw);
+                // (user 2026-12-01, Fold on its side: "미러 이상함", the edge ran on past the cover only beside the cover, a
+                // light block with a hard foot at the cover's bottom: the mirror under the cover runs on past the edge
+                // the same way, so the melt is one piece from top to bottom)
+                if (art.bottom < layerR.bottom - 1f) {
+                    int sv = c.save();
+                    c.clipRect(art.right, (float) Math.floor(art.bottom), art.right + landFw, layerR.bottom);
+                    c.scale(-1f, 1f, art.right, 0f);
+                    drawStageBelow(c, sk);
+                    c.restoreToCount(sv);
+                }
                 edgeR = art.right + landFw;
             }
             // (user 2026-12-01, "앨범쪽이 약해서 5:5로 안보임": a shorter melt, so the cover's column holds to near the middle)
