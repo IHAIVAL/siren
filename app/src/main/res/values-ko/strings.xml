@@ -476,4 +476,9 @@
     <string name="imm_refl_height">반사 높이</string>
     <string name="imm_bg_blur">배경 블러</string>
     <string name="swap_ms">곡 전환 시간</string>
+    <string name="wide_mirror">전체 화면 미러</string>
+    <string name="wide_mirror_sub">가사나 대기열을 옆에 열었을 때</string>
+    <string name="wide_mirror_short">짧은 반사</string>
+    <string name="wide_mirror_none">없음</string>
+    <string name="wide_mirror_full">왼쪽 칸 꽉 채우기</string>
 </resources>

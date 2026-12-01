@@ -476,4 +476,9 @@
     <string name="imm_refl_height">Reflection height</string>
     <string name="imm_bg_blur">Background blur</string>
     <string name="swap_ms">Song change</string>
+    <string name="wide_mirror">Full-screen mirror</string>
+    <string name="wide_mirror_sub">With lyrics or the queue beside the player</string>
+    <string name="wide_mirror_short">Short reflection</string>
+    <string name="wide_mirror_none">None</string>
+    <string name="wide_mirror_full">Fill the left column</string>
 </resources>

@@ -476,4 +476,9 @@
     <string name="imm_refl_height">反射の高さ</string>
     <string name="imm_bg_blur">背景のぼかし</string>
     <string name="swap_ms">曲の切り替え時間</string>
+    <string name="wide_mirror">全画面のミラー</string>
+    <string name="wide_mirror_sub">歌詞やキューを横に開いたとき</string>
+    <string name="wide_mirror_short">短い反射</string>
+    <string name="wide_mirror_none">なし</string>
+    <string name="wide_mirror_full">左の列いっぱい</string>
 </resources>
