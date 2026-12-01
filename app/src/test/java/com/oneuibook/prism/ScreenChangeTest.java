@@ -860,6 +860,7 @@ public class ScreenChangeTest {
             assertTrue("the player stays", a.np.isOpen());
             // the "Song info" tab at the bottom: laid out where it can be seen and tapped, and a tap raises the sheet
             idle(300);
+            drawFrame(a); idle(300);   // (the tab is synced as the player draws)
             View tab = (View) field(a.np, "wideHandle");
             assertEquals("tab shown", View.VISIBLE, tab.getVisibility());
             assertTrue("tab laid out: " + tab.getWidth() + "x" + tab.getHeight(), tab.getWidth() > 0 && tab.getHeight() > 0);
