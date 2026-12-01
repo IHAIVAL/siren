@@ -318,7 +318,7 @@ final class Dock extends FrameLayout {
     /** Height of the chrome above the bottom edge, for page bottom padding. */
     int chromeHeight() {
         int W = getWidth() > 0 ? getWidth() : Ui.screenW, H = getHeight() > 0 ? getHeight() : Ui.screenH;
-        int row = areaTablet(W, H) ? Ui.dp(ROW_H + ROW_M) : Ui.dp(64 + 7 + 50 + 16);
+        int row = areaTablet(W, H) ? Ui.dp(ROW_H + ROW_M) : W / Ui.density >= PHONE_ROW_MIN_W ? Ui.dp(64 + 16) : Ui.dp(64 + 7 + 50 + 16);
         return Ui.navInset + (int) raise() + row;
     }
 
@@ -442,13 +442,28 @@ final class Dock extends FrameLayout {
         float aw = areaW(W);
         float barW = Math.min(aw - Ui.dpf(32), Ui.dpf(420));
         float h = Ui.lerp(Ui.dpf(60), Ui.dpf(54), search);
+        float gmh = Ui.dpf(54);
+        circle.setEmpty();
+        if (phoneRow((int) W)) {
+            // (user 2026-12-01: a wide window with the phone's bar, the unfolded Fold, has the music bar beside the tabs
+            // in one row, not above them; it gives its room up as the player's side panel opens)
+            float mv = miniShow * (1f - playerP);
+            float mw = Ui.clamp(aw - Ui.dpf(32) - barW - gap, 0f, Ui.dpf(PHONE_ROW_MINI));
+            float group = barW + (gap + mw) * mv;
+            float left = (aw - group) / 2f, top = bottom - h, cy = (top + bottom) / 2f;
+            pill.set(left, top, left + barW, bottom);
+            mini.set(pill.right + gap, cy - gmh / 2f, pill.right + gap + mw, cy + gmh / 2f);
+            return;
+        }
         float left = (aw - barW) / 2f, top = bottom - h;
         pill.set(left, top, left + barW, bottom);
-        circle.setEmpty();
-        float gmh = Ui.dpf(54);
         float expBottom = top - Ui.dpf(8);
         mini.set(left, expBottom - gmh, left + barW, expBottom);
     }
+
+    /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
+    static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
+    private boolean phoneRow(int W) { return !tablet && W / Ui.density >= PHONE_ROW_MIN_W; }
 
     private float slotPadPx() { return Ui.dpf(5f); }
     private float axisStart() { return pill.left + lead(); }
@@ -665,7 +680,7 @@ final class Dock extends FrameLayout {
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
     private float miniNextA() { return tablet && miniCompact ? 0f : 1f; }
     /** The full-screen button at the bar's right end: only where the bar's tap opens the split player (U1 6.1). */
-    private float miniFullA() { return tablet && ScreenClass.splitPlayer(getWidth(), getHeight()) ? 1f : 0f; }
+    private float miniFullA() { return (tablet || phoneRow(getWidth())) && ScreenClass.splitPlayer(getWidth(), getHeight()) ? 1f : 0f; }
     /** Centre of the music bar's {@code i}-th button counted from the right end, after {@code before} buttons. */
     private float miniBtnCx(float before) { return mini.right - Ui.dpf(14) - Ui.dpf(40) * (0.5f + before); }
 
