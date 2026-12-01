@@ -59,7 +59,7 @@ object AlbumAccent {
         Color.colorToHSV(c, hsv)
         if (hsv[1] < 0.12f) return 0
         hsv[1] = Ui.clamp(hsv[1], 0.5f, 0.9f)
-        hsv[2] = if (Ui.dark) Ui.clamp(hsv[2], 0.75f, 0.95f) else Ui.clamp(hsv[2], 0.5f, 0.78f)
+        hsv[2] = if (Ui.dark) Ui.clamp(hsv[2], 0.75f, 0.95f) else Ui.clamp(hsv[2], 0.5f, 0.775f)   // (0.775: stays under 0.78 after 8-bit rounding)
         return Color.HSVToColor(hsv)
     }
 }
