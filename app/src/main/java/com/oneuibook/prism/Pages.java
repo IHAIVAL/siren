@@ -580,6 +580,9 @@ final class Pages {
             }
         }
 
+        /** A rail's cards made at once (more than fit on a tablet row), then this many a frame. */
+        static final int RAIL_FIRST = 10, RAIL_STEP = 6;
+
         private void loadRail(LinearLayout slot, int titleRes, String path, String key, int size) {
             MainActivity m = main;
             slot.addView(Widgets.section(m, m.getString(titleRes)));
@@ -588,7 +591,20 @@ final class Pages {
                     List<Widgets.Item> l = items(o.optJSONArray(key));
                     if (l.isEmpty()) { slot.setVisibility(GONE); return; }
                     LinearLayout row = Widgets.rail(slot, 8);
-                    for (Widgets.Item x : l) Widgets.addToRail(row, Widgets.squareCard(m, x, Widgets.squareDp(), v -> m.openItem(x)), Ui.dp(Widgets.squareDp()));
+                    // (jank thread 2026-12-01, frame report: 50 cards built at once held the main thread 44-61 ms while the
+                    // home page filled; the ones on screen come at once, the rest a few per frame after them)
+                    final int[] next = {0};
+                    Runnable batch = new Runnable() {
+                        @Override public void run() {
+                            int end = Math.min(l.size(), next[0] + (next[0] == 0 ? RAIL_FIRST : RAIL_STEP));
+                            for (; next[0] < end; next[0]++) {
+                                Widgets.Item x = l.get(next[0]);
+                                Widgets.addToRail(row, Widgets.squareCard(m, x, Widgets.squareDp(), v -> m.openItem(x)), Ui.dp(Widgets.squareDp()));
+                            }
+                            if (next[0] < l.size()) row.postOnAnimation(this);
+                        }
+                    };
+                    batch.run();
                 }
                 @Override public void err(int c, String e) { slot.setVisibility(GONE); }
             });
