@@ -385,6 +385,8 @@
 | sheetShowsSongInfoAndTheQueueButtonSwitches | 곡 정보 카드 개수를 원래 카드(슬롯 0~6)만 세도록 범위 지정, 시작할 때 리캡 기록 비움 | 사용자 2026-12-01 "다 넣고 빼보지 뭐": 곡 정보 아래 카드 8가지 추가(내 기록 카드는 리캡 기록에 따라 생김). 새 카드는 songInfoShowsYourHistoryAndDetails가 확인 |
 | fullWindowSwipeUpShowsTheSongInfo 띠·음량 | 출력 이름이 제목 아래 → 같은 줄 오른쪽(아이콘 옆), 카드 안 vol 확인 → 기본 꺼짐 확인 | 사용자 2026-12-01 "두줄 쓰지 말고 각각", "볼륨은 일괄 선택사항으로. 난 필요없네" |
 | tabletTwoColumns…, infoStageCardAlwaysHoldsTheControls, infoStageBoundaryDragsTo40And60, assertLandscapeFits | 음량 막대 검사는 옵션을 켠 상태에서(앞의 셋), 보일 때만(assertLandscapeFits) | 같은 이유(음량 막대 기본 꺼짐) |
+| playerChoiceCards 언어별 초기화 | np_ctrl_pos·seek_style과 함께 player_volume도 지움(앞 언어에서 "올림, 음량"을 고른 값이 남지 않게) | 음량 막대가 별도 설정이 됨(2026-12-01) |
+
 ## 탐색 화면 정보량 개편 (2026-12-01~)
 
 사용자 요청: 항목은 작게, 범주와 양은 많게. 한 번에 하나씩 묻고, 최대치로 만든 뒤 함께 깎아 나감.
