@@ -4700,7 +4700,9 @@ public class ScreenChangeTest {
             // the grabber, above the sharp seam at the cover's top edge)
             // (U1 4.2: sharp next to the cover, deep by the wash: the part towards the wash)
             int s = Ui.statusInset, ty0 = s + Ui.dp(2), ty1 = ty0 + Math.round((art.top - ty0) * 0.4f);
-            assertTrue("a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 > Ui.dp(10));
+            // (>= 10dp: with the ratio rule (cover screen 1:1, "상단 최소=상단바 두께") the band here is 25dp, so 40% of it
+            // comes to exactly 10dp; the smoothness limits below are unchanged)
+            assertTrue("a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 >= Ui.dp(10));
             int[] tr = roughness(f, 0, ty0, W / 2 - Ui.dp(30), ty1);
             assertTrue("top band: no visible steps (" + tr[0] + "/255)", tr[0] <= 6);
             assertTrue("top band: no blocks (second difference " + tr[1] + ")", tr[1] <= 4);
