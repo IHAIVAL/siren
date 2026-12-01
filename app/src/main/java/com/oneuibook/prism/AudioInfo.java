@@ -33,6 +33,10 @@ final class AudioInfo {
     static final int TIER_BLUE = 2;
     static final int TIER_MASTER = 3;
 
+    /** The player's Hi-Res glow and backdrop (on by default; was NpuAudio's, same key). */
+    static final String PREF_HIRES_GLOW = "hires_glow";
+    static boolean glowEnabled(Context c) { return MainActivity.prefs(c).getBoolean(PREF_HIRES_GLOW, true); }
+
     static final class OutputSpec {
         String deviceName = "";
         String codec = "";
@@ -86,8 +90,6 @@ final class AudioInfo {
                 @Override public void onServiceConnected(int profile, BluetoothProfile proxy) {
                     if (profile == BluetoothProfile.A2DP && proxy instanceof BluetoothA2dp) {
                         a2dpProxy = (BluetoothA2dp) proxy;
-                        NpuAudio.syncPerDevice(c.getApplicationContext());
-                        NpuAudio.apply(c.getApplicationContext(), true);
                         Player.notifyAll0();
                     }
                 }
@@ -109,9 +111,9 @@ final class AudioInfo {
 
     static int hiResTier(Context c, OutputSpec spec) {
         if (spec == null) spec = current(c);
-        boolean assist = NpuAudio.enabled(c);
+        // (2026-12-01) the NPU "Bit-Perfect Assist" is gone (user: "비트퍼펙트 보정 기능 빼지?"): only the output counts
         boolean bp = spec.isBitPerfect || BitPerfect.activeRate > 0;
-        return evaluateHiResTier(assist, spec.bits, spec.khz, bp);
+        return evaluateHiResTier(false, spec.bits, spec.khz, bp);
     }
 
     static int deviceIcon(OutputSpec spec) {
