@@ -386,7 +386,7 @@ final class Pages {
     // ------------------------------------------------------------------ Home
     /** Default home order: "My playlists" sits right above "My charts". */
     static final String[] HOME_DEFAULT = {"recent", "foryou", "artists", "playlists", "charts"};
-    static final int[] HOME_TITLES = {R.string.home_recent, R.string.home_most_played, R.string.home_artists, R.string.home_playlists, R.string.home_charts};
+    static final int[] HOME_TITLES = {R.string.home_recent, R.string.home_heard, R.string.home_artists, R.string.home_playlists, R.string.home_charts};
 
     /** The saved order, or the default if it is missing / from an older version (all six keys, each once). */
     static String[] homeOrder(Context c) {
@@ -588,12 +588,7 @@ final class Pages {
                 return ExplorePage.distinctByName(items(out));
             }));
             l.add("playlists");
-            // (the songs played lately: cards like the other rows)
-            l.add(new HomeShelf(m.getString(R.string.home_recent_tracks), true,
-                    s -> ExplorePage.tracksOf(ExplorePage.page("/me/player/recently-played?limit=50", null), 20)));
-            // (Spotify: "jump back in": albums of the songs played most over the years)
-            l.add(new HomeShelf(m.getString(R.string.home_jump_back), false,
-                    s -> ExplorePage.albumsOf(ExplorePage.page("/me/top/tracks?limit=50&time_range=long_term", null), 20)));
+            // (the songs heard lately, most and over the years: one row, see forYouSection)
             l.add("foryou");
             l.add(new HomeShelf(m.getString(R.string.lib_liked), true, s -> ExplorePage.tracksOf(ExplorePage.page("/me/tracks?limit=50", null), 30)));
             l.add(new HomeShelf(m.getString(R.string.exp_saved_albums), false, s -> items(ExplorePage.page("/me/albums?limit=50", null))));
@@ -892,24 +887,27 @@ final class Pages {
         }
 
         /**
-         * The songs played most, in pages of columns (user 2026-12-01 "추천곡 이거 많이 들은 노래랑 같은거면 합치기": the
-         * made-for-you pages were the last four weeks' most played, so the six months' row is merged into them): the
-         * last four weeks first, then the six months' songs not among them.
+         * The songs heard lately and most, in pages of columns (user 2026-12-01: "추천곡 이거 많이 들은 노래랑 같은거면
+         * 합치기" (the made-for-you pages were the last four weeks' most played), then on the card "한 줄로 합치기": the
+         * recently heard songs, the most played (four weeks, six months) and the jump-back-in ones (over the years) in one
+         * row, each song once, in that order).
          */
         private int forYouSection(LinearLayout s3, int n) {
             MainActivity m = main;
             final int my = req;
-            s3.addView(numbered(m, ++n, m.getString(R.string.home_most_played)));
+            s3.addView(numbered(m, ++n, m.getString(R.string.home_heard)));
             Spotify.IO.execute(() -> {
                 List<Widgets.Item> l = new ArrayList<>();
-                try {
-                    // (the four weeks' query is the one RecapPage asks: one cached answer for both)
-                    l.addAll(ExplorePage.tracksOf(ExplorePage.page("/me/top/tracks?limit=20&time_range=short_term", null), 20));
-                    java.util.Set<String> ids = new java.util.HashSet<>();
-                    for (Widgets.Item it : l) ids.add(it.id);
-                    for (Widgets.Item it : ExplorePage.tracksOf(ExplorePage.page("/me/top/tracks?limit=20&time_range=medium_term", null), 20))
-                        if (ids.add(it.id)) l.add(it);
-                } catch (Exception ignored) { }
+                java.util.Set<String> ids = new java.util.HashSet<>();
+                // (the four weeks' query is the one RecapPage asks: one cached answer for both)
+                String[] paths = {"/me/player/recently-played?limit=50", "/me/top/tracks?limit=20&time_range=short_term",
+                        "/me/top/tracks?limit=20&time_range=medium_term", "/me/top/tracks?limit=50&time_range=long_term"};
+                for (String path : paths) {
+                    try {
+                        for (Widgets.Item it : ExplorePage.tracksOf(ExplorePage.page(path, null), 50))
+                            if (l.size() < HEARD_MAX && ids.add(it.id)) l.add(it);
+                    } catch (Exception ignored) { }
+                }
                 Spotify.MAIN.post(() -> {
                     if (my != req) return;
                     if (l.isEmpty()) { s3.setVisibility(GONE); return; }
@@ -918,6 +916,9 @@ final class Pages {
             });
             return n;
         }
+
+        /** The most songs in the heard row (15 columns of three). */
+        static final int HEARD_MAX = 45;
 
         private int chartsSection(LinearLayout s5, int n) {
             MainActivity m = main;
