@@ -7619,7 +7619,7 @@ final class NowPlaying extends FrameLayout {
         private final TextPaint transTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final List<StaticLayout> layouts = new ArrayList<>();
         private final List<StaticLayout> transLayouts = new ArrayList<>();
-        /** L1: the Hangul pronunciation under a Japanese line (LyricsPron), between the line and its translation. */
+        /** L1: the Hangul pronunciation under a Japanese line (LyricsPron), below its translation. */
         private final TextPaint pronTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final List<StaticLayout> pronLayouts = new ArrayList<>();
         private int laidW = -1;
@@ -7894,18 +7894,19 @@ final class NowPlaying extends FrameLayout {
                         l.draw(c);
                     }
                     int subColor = !res.synced ? 0x99FFFFFF : (i == current ? 0xCCFFFFFF : (i < current ? 0x36FFFFFF : 0x4AFFFFFF));
+                    // (user 2026-12-01: the line, its Korean translation, then how it sounds)
                     float below = l.getHeight();
+                    if (tl != null) {
+                        c.translate(0, below + transGap);
+                        transTp.setColor(subColor);
+                        tl.draw(c);
+                        below = tl.getHeight();
+                    }
                     StaticLayout pl = i < pronLayouts.size() ? pronLayouts.get(i) : null;
                     if (pl != null) {
                         c.translate(0, below + transGap);
                         pronTp.setColor(subColor);
                         pl.draw(c);
-                        below = pl.getHeight();
-                    }
-                    if (tl != null) {
-                        c.translate(0, below + transGap);
-                        transTp.setColor(subColor);
-                        tl.draw(c);
                     }
                     c.restore();
                 }

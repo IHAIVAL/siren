@@ -79,6 +79,8 @@ final class LyricsTranslate {
         Map<String, String> todo = new LinkedHashMap<>();
         for (Lyrics.Line l : r.lines) {
             String t = l.text == null ? "" : l.text.trim();
+            // (user 2026-12-01: the lyrics site's own translation first; the engine only fills the lines without one)
+            if (l.trans != null && !l.trans.trim().isEmpty()) continue;
             if (t.length() < 2 || alreadyIn(t, target) || !hasLetters(t)) continue;
             todo.put(t, null);
         }
@@ -105,6 +107,7 @@ final class LyricsTranslate {
         for (int i = 0; i < src.size(); i++) todo.put(src.get(i), out.get(i));
         boolean any = false;
         for (Lyrics.Line l : r.lines) {
+            if (l.trans != null && !l.trans.trim().isEmpty()) continue;
             String t = l.text == null ? "" : l.text.trim();
             String tr = todo.get(t);
             if (tr != null && !tr.trim().isEmpty() && !tr.trim().equalsIgnoreCase(t)) { l.trans = tr.trim(); any = true; }
