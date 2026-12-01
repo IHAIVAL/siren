@@ -2589,6 +2589,15 @@ public class ScreenChangeTest {
         assertEquals("a full circle in the account blue", Icons.settingsColor(Icons.PROFILE),
                 ((android.graphics.drawable.GradientDrawable) bg).getColor().getDefaultColor());
         assertTrue("sound and lyrics differ", Icons.settingsColor(Icons.HEADPHONES) != Icons.settingsColor(Icons.LYRICS));
+        // (user 2026-12-01 picked B): no line between rows with icons; rows without icons keep theirs
+        Widgets.Group ig = new Widgets.Group(app, null);
+        ig.row(Icons.SETTINGS, Ui.ACCENT, "General", null, true, x -> {});
+        ig.row(Icons.APPEARANCE, Ui.ACCENT, "Display", null, true, x -> {});
+        assertEquals("two icon rows, no line between", 2, ig.card.getChildCount());
+        Widgets.Group tg = new Widgets.Group(app, null);
+        tg.row(0, 0, "SIM", null, false, x -> {});
+        tg.row(0, 0, "Mobile networks", null, false, x -> {});
+        assertEquals("two text rows and the line between", 3, tg.card.getChildCount());
         View sr = g.row(Icons.LYRICS, Ui.ACCENT, "Size", "100%", false, null);
         TextView sv = (TextView) sr.getTag();
         assertSame("a slider's number stays in the row, at the right", sr, sv.getParent());
