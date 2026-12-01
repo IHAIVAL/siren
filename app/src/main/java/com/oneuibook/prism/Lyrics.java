@@ -406,12 +406,17 @@ public final class Lyrics {
     }
 
     /**
-     * L1-F4: what the lyrics screens show. Synced lyrics of another version whose length differs are shown without
-     * timing (no following, no fill) until the user has adjusted their sync, under a note saying where they are from.
+     * What the lyrics screens show. Synced lyrics of another version whose length differs (L1-F4) are shown with borrowed
+     * timing (user 2026-12-01, "시작부만 맞추면 엥간한건 맞고든"): their first sung line moved to where this recording's
+     * singing starts, guessed or marked by the user, under a note that the timing is approximate; see {@link LyricsBorrow}.
+     * Until then (L1-F4) they were shown without timing until the user adjusted their sync.
      */
     static Result forDisplay(Context c, String trackId, Result r) {
-        if (c == null || r == null || !r.synced || !r.loose || LyricsSync.isAdjusted(c, trackId, r)) return r;
-        return withoutTiming(trackId, r, c.getString(R.string.lyr_other_version));
+        if (c == null || r == null || !r.synced || !r.loose || LyricsSync.hasCurve(c, trackId, r)) return r;
+        Player.Track t = Player.track;
+        boolean same = t != null && trackId != null && trackId.equals(t.id);
+        return LyricsBorrow.forTrack(c, trackId, same ? t.name : null, same ? t.duration : 0L, r,
+                c.getString(R.string.lyr_other_version_timed));
     }
 
     /** A copy of {@code r} shown without timing, {@code note} as its first line ({@code r} itself when it can't be copied). */

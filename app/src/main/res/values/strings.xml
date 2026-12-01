@@ -336,6 +336,9 @@
     <string name="lyrics_pron">Show pronunciation (Japanese)</string>
     <string name="lyrics_pron_note">Shows a Hangul pronunciation line under Japanese lyrics: from the provider\'s romaji when it has them, else only for lines written in kana.</string>
     <string name="lyr_other_version">(Lyrics from another version)</string>
+    <string name="lyr_other_version_timed">(Lyrics from another version · timing approximate)</string>
+    <string name="lyrics_start_here">Lyrics start now</string>
+    <string name="lyrics_start_guess">Lyrics start: back to the guess</string>
     <string name="lyrics_providers">Lyrics sources</string>
     <string name="lyrics_clear_cache">Clear lyrics cache</string>
     <string name="artist_releases_retry">Couldn’t load releases (%1$s) · Tap to retry</string>

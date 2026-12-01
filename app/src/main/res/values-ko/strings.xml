@@ -336,6 +336,9 @@
     <string name="lyrics_pron">발음 표시 (일본어)</string>
     <string name="lyrics_pron_note">일본어 가사 아래에 한글 발음을 보여 줘요. 제공처에 로마자 가사가 있으면 그걸로, 없으면 가나로만 쓰인 줄에만 붙어요.</string>
     <string name="lyr_other_version">(다른 버전의 가사예요)</string>
+    <string name="lyr_other_version_timed">(다른 버전 가사 · 시간은 대략)</string>
+    <string name="lyrics_start_here">지금부터 가사 시작</string>
+    <string name="lyrics_start_guess">가사 시작 추정값으로 되돌리기</string>
     <string name="lyrics_providers">가사 조회 소스</string>
     <string name="lyrics_clear_cache">가사 캐시 비우기</string>
     <string name="artist_releases_retry">발매 목록을 불러오지 못했어요 (%1$s) · 탭하여 다시 시도</string>
