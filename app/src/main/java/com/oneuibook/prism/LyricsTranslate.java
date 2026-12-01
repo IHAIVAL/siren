@@ -85,7 +85,13 @@ final class LyricsTranslate {
             todo.put(t, null);
         }
         if (todo.isEmpty()) return false;
-        List<String> src = new ArrayList<>(todo.keySet());
+        // lines this engine already translated (another song, or before a settings change emptied the lyrics cache)
+        List<String> src = new ArrayList<>();
+        for (String t : todo.keySet()) {
+            String kept = LyricsTransMemory.get(c, e, target, t);
+            if (kept != null) todo.put(t, kept); else src.add(t);
+        }
+        if (src.isEmpty()) return apply(c, r, e, todo);
         List<String> out;
         try {
             switch (e) {
@@ -113,9 +119,20 @@ final class LyricsTranslate {
                 case PAPAGO: out = papago(c, src, target); break;
                 default: return false;
             }
-        } catch (Throwable t) { return false; }
-        if (out == null || out.size() != src.size()) return false;
-        for (int i = 0; i < src.size(); i++) todo.put(src.get(i), out.get(i));
+        } catch (Throwable t) { return apply(c, r, e, todo); }   // (the kept lines still count)
+        if (out == null || out.size() != src.size()) return apply(c, r, e, todo);
+        Map<String, String> made = new LinkedHashMap<>();
+        for (int i = 0; i < src.size(); i++) {
+            String tr = out.get(i);
+            todo.put(src.get(i), tr);
+            if (tr != null && !tr.trim().isEmpty() && !tr.trim().equalsIgnoreCase(src.get(i))) made.put(src.get(i), tr.trim());
+        }
+        LyricsTransMemory.putAll(c, e, target, made);
+        return apply(c, r, e, todo);
+    }
+
+    /** Puts the translations in {@code todo} (text → translation, null = none) on the lines that have none yet. */
+    private static boolean apply(Context c, Lyrics.Result r, String e, Map<String, String> todo) {
         boolean any = false;
         for (Lyrics.Line l : r.lines) {
             if (l.trans != null && !l.trans.trim().isEmpty()) continue;

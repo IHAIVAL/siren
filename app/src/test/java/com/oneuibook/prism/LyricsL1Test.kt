@@ -813,4 +813,35 @@ class LyricsL1Test {
         val en = lyrics(3)
         assertFalse(LyricsPron.fill(en, null))
     }
+
+    @Test fun keptTranslationsSurviveAndStayBounded() {
+        val dir = java.nio.file.Files.createTempDirectory("tm").toFile()
+        LyricsTransMemory.dirForTest = dir
+        try {
+            LyricsTransMemory.clear(null)
+            LyricsTransMemory.putAll(null, "google", "ko", mapOf("Made up line" to "지어낸 줄", "Blank" to " "))
+            assertEquals("지어낸 줄", LyricsTransMemory.get(null, "google", "ko", "Made up line"))
+            assertNull("another engine is asked again", LyricsTransMemory.get(null, "deepl", "ko", "Made up line"))
+            assertNull("another language too", LyricsTransMemory.get(null, "google", "ja", "Made up line"))
+            assertNull("an empty answer is not kept", LyricsTransMemory.get(null, "google", "ko", "Blank"))
+            // read again from the file (as after the app restarts)
+            LyricsTransMemory.dropLoaded()
+            assertEquals("지어낸 줄", LyricsTransMemory.get(null, "google", "ko", "Made up line"))
+            // bounded: the oldest go first, a line just used stays
+            val many = LinkedHashMap<String, String>()
+            for (i in 0 until LyricsTransMemory.MAX) many["line $i"] = "줄 $i"
+            LyricsTransMemory.get(null, "google", "ko", "Made up line")
+            LyricsTransMemory.putAll(null, "google", "ko", many)
+            assertEquals(LyricsTransMemory.MAX, LyricsTransMemory.size(null))
+            assertNull(LyricsTransMemory.get(null, "google", "ko", "Made up line"))
+            assertEquals("줄 0", LyricsTransMemory.get(null, "google", "ko", "line 0"))
+            LyricsTransMemory.clear(null)
+            LyricsTransMemory.dropLoaded()
+            assertEquals(0, LyricsTransMemory.size(null))
+        } finally {
+            LyricsTransMemory.clear(null)
+            LyricsTransMemory.dirForTest = null
+            dir.deleteRecursively()
+        }
+    }
 }
