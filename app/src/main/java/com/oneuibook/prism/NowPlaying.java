@@ -1517,6 +1517,10 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, the unfolded screen on its side: "배경 ... 너무 뜬금없고, 앨범까지 강한 블러": the full
         // window's background is the blurred cover alone; the Hi-Res colours stay on the badge)
         if (wide) return;
+        // (user 2026-12-01, "가사 배경도 이거 그냥 강한 블러 주던가 하자": the phone's lyrics page too: the light streaks and
+        // the spectrum wash go as the page turns to the lyrics)
+        if (fullBleed) k *= 1f - Ui.clamp(mode, 0f, 1f);
+        if (k <= 0.01f) return;
         int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * Ui.clamp(k, 0f, 1f)));
         c.clipRect(rect);
         drawPrismLight(c, bgClockMs() / 1000.0);
