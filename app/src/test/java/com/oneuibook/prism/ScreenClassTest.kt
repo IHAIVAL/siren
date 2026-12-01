@@ -95,6 +95,7 @@ class ScreenClassTest {
             "phone upright" to Pair(393 to 852, false),
             "narrow short window" to Pair(560 to 360, false),
             "Tab S10+ landscape (already split)" to Pair(1400 to 876, false),
+            "1280x800 landscape tablet (keeps its side panel)" to Pair(1280 to 800, false),
         )
         for ((name, v) in cases) {
             val w = Math.round(v.first.first * Ui.density).toFloat()
