@@ -617,6 +617,9 @@ final class Settings {
             pos.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.np_controls_bottom), m.getString(R.string.np_controls_raised),
                     m.getString(R.string.np_controls_raised_volume)}, pp, cur, 124, i -> {
                 MainActivity.prefs(m).edit().putString("np_ctrl_pos", CTRL_POS[i]).apply();
+                // ("Raised, volume" turns the volume bar setting on; it is one switch for every layout now)
+                // (and the other two turn it off, so a choice there shows what its picture shows)
+                MainActivity.prefs(m).edit().putBoolean(NowPlaying.PREF_VOLUME, "raised_vol".equals(CTRL_POS[i])).apply();
                 if (m.np != null) m.np.playerOptionsChanged();
             }), Widgets.MW);
             g.addBlock(pos);
@@ -731,6 +734,8 @@ final class Settings {
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
             // (user 2026-12-01: the full window's glass card on the phone player too, as an option)
             toggleRow(fx, Icons.APPEARANCE, m.getString(R.string.player_card), NowPlaying.PREF_CARD, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
+            // (user 2026-12-01: one switch for the volume bar on every player layout, off by default)
+            toggleRow(fx, Icons.VOLUME, m.getString(R.string.player_volume), NowPlaying.PREF_VOLUME, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
             playerChoiceBlocks(m, fx);
             reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));

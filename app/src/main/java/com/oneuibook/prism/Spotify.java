@@ -139,7 +139,10 @@ final class Spotify {
                         + "&client_id=" + enc(clientId()) + "&code_verifier=" + enc(fv);
                 JSONObject t = tokenRequest(body);
                 storeToken(t);
-                loadProfileSync();
+                // (2026-12-01, "Spotify 로그인 실패: rate limited" with home left on the local layout: the token was already
+                // stored but a rate-limit wait on /me failed the whole login, so the pages were never rebuilt for Spotify.
+                // The profile is only a name and a picture: signed in either way, it loads again on a later call.)
+                try { loadProfileSync(); } catch (ApiError ae) { if (ae.code != 429) throw ae; }
                 MAIN.post(done);
             } catch (Exception e) {
                 MAIN.post(() -> fail.accept(e.getMessage() == null ? e.toString() : e.getMessage()));
