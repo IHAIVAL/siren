@@ -6949,7 +6949,9 @@ public class ScreenChangeTest {
                 drawFrame(a);
                 int pl = playerLeft(a);
                 assertTrue(n + ": the music bar hides (the player is open)", d.miniHidden);
-                if (a.tabletUi()) {
+                // (user 2026-12-01 "태블릿 모드 하단바 크기변경하지 말고 큰채로 고정": a tablet window keeps its own row beside
+                // the panel even where the area left is phone-sized, as assertBottomRowBesidePanel)
+                if (d.tablet) {
                     assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
                             d.circle.right <= pl - Ui.dpf(16) + 1 && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
                 } else {

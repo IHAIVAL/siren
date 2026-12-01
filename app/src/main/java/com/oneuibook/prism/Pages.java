@@ -1481,6 +1481,40 @@ final class Pages {
         /** (Spotify: rows of rails, which follow a new width by themselves; device music has a grid) */
         @Override boolean rebuildsForWidth() { return main.isLocalSource(); }
 
+        /**
+         * (user 2026-12-01 "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건") the side panel opening or closing never builds the
+         * Spotify rows again (no placeholders, no rows starting over at their first card): the covers already shown take
+         * their size for the new width where they are.
+         */
+        @Override void insetChanged(boolean now) {
+            if (rebuildsForWidth() || body == null || shelves.isEmpty()) { super.insetChanged(now); return; }
+            removeCallbacks(resizeShelves);
+            postDelayed(resizeShelves, 60);
+        }
+
+        private final Runnable resizeShelves = () -> {
+            int px = shelfPx(Widgets.contentW(main));
+            if (px == shelfPx) return;
+            shelfPx = px;
+            for (Shelf s : shelves) for (int i = 0; i < s.rail.getChildCount(); i++) sizeShelfCard(s.rail.getChildAt(i), px);
+        };
+
+        /** A {@link #shelfCard} made {@code s} wide: the card, its square cover and its two lines. */
+        private static void sizeShelfCard(View card, int s) {
+            ViewGroup.LayoutParams lp = card.getLayoutParams();
+            if (lp != null && lp.width != s) { lp.width = s; card.setLayoutParams(lp); }
+            if (!(card instanceof ViewGroup)) return;
+            ViewGroup g = (ViewGroup) card;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View ch = g.getChildAt(i);
+                ViewGroup.LayoutParams cl = ch.getLayoutParams();
+                if (cl == null) continue;
+                cl.width = s;
+                if (i == 0) cl.height = s;
+                ch.setLayoutParams(cl);
+            }
+        }
+
         private void buildShelves() {
             MainActivity m = main;
             ++req;

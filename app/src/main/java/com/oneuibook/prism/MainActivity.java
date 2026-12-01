@@ -711,8 +711,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
         if (searchPage != null && !searchPage.hasQuery()) searchPage.keepAnchor();
         Page front = tabs[tab].top();
-        for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
-        if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
+        // (a new inset, not a new window: pages that follow a width by themselves only resize, user 2026-12-01
+        // "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건")
+        for (NavStack s : tabs) for (Page p : s.stack) p.insetChanged(p == front);
+        if (searchPage != null && !searchPage.hasQuery()) searchPage.insetChanged(searching);
     }
 
     /** Width the content area gives up: the player's side panel on the right. */
@@ -888,8 +890,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** Every page but {@code front} is rebuilt for the new width when it is shown again. */
     private void markOthersStale(Page front) {
-        for (NavStack st : tabs) for (Page p : st.stack) if (p != front) p.screenChanged(false);
-        if (searchPage != null && searchPage != front && !searchPage.hasQuery()) searchPage.screenChanged(false);
+        for (NavStack st : tabs) for (Page p : st.stack) if (p != front) p.insetChanged(false);
+        if (searchPage != null && searchPage != front && !searchPage.hasQuery()) searchPage.insetChanged(false);
     }
 
     private Page squeezeFront() { return searching && searchPage != null ? searchPage : tabs[tab].top(); }
@@ -1064,7 +1066,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 Page f = squeezeFront();
                 // (user 2026-12-01 "움직이는 애니메이션들 다 어디가고": every page is rebuilt at the start and moves with
                 // the panel; nothing waits for a still at the end)
-                if (!f.rebuildsForWidth() && tabletUi() == wasTabletUi) markOthersStale(f);
+                if (!f.rebuildsForWidth() && tabletUi() == wasTabletUi) { markOthersStale(f); f.insetChanged(true); }
                 else reflowPagesForInsets();
             }
             else if (underStill) reflowPagesForInsets();

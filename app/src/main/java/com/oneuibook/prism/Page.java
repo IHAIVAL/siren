@@ -385,6 +385,12 @@ abstract class Page extends FrameLayout {
     }
 
     /** The window size changed: rebuild now (the page in front) or the next time it is shown. */
+    /**
+     * The width beside the player's side panel or the sidebar changed (not the window): by default as
+     * {@link #screenChanged}; a page whose layout follows a new width by itself can just resize what it shows.
+     */
+    void insetChanged(boolean now) { screenChanged(now); }
+
     void screenChanged(boolean now) {
         if (!started) return;
         keepAnchor();
