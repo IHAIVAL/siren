@@ -798,8 +798,78 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
         // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
-        if ((changed || insetDirty) && !resizing) reflowPagesForInsets();
+        if ((changed || insetDirty) && !resizing) reflowUnderCover();
         insetDirty = false;
+    }
+
+    /** A still of the pages over them while they are rebuilt for the side panel's new width (null: none). */
+    private android.widget.ImageView reflowCover;
+
+    /**
+     * User 2026-12-01 (like Spotify): the pages change width beside the side panel without a blank page or a loading
+     * spinner. The pages as they are on screen are copied, the copy is laid over them, the pages are rebuilt under it,
+     * and the copy fades away once they have had time to fill in. Without a copy (tests, no window) they are rebuilt
+     * at once, as before.
+     */
+    private void reflowUnderCover() {
+        android.view.Window w = getWindow();
+        int pw = pageHost.getWidth(), ph = pageHost.getHeight();
+        if ("robolectric".equals(android.os.Build.FINGERPRINT) || w == null || pw <= 0 || ph <= 0 || !pageHost.isAttachedToWindow()) {
+            reflowPagesForInsets();
+            return;
+        }
+        int[] at = new int[2];
+        pageHost.getLocationInWindow(at);
+        final int left = pageHost.getLeft(), top = pageHost.getTop();
+        // (only the part between the header and the tabs: those two stay live glass over the pages)
+        final int clipTop = Math.max(0, header.getBottom() - top), clipBottom = Math.min(ph, dock.contentTop() - top);
+        android.graphics.Bitmap b;
+        try {
+            b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Throwable oom) {
+            reflowPagesForInsets();
+            return;
+        }
+        try {
+            android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
+                if (res != android.view.PixelCopy.SUCCESS || isFinishing() || clipBottom <= clipTop) {
+                    b.recycle();
+                    reflowPagesForInsets();
+                    return;
+                }
+                dropReflowCover();
+                android.widget.ImageView cover = new android.widget.ImageView(this);
+                cover.setImageBitmap(b);
+                cover.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+                cover.setClipBounds(new android.graphics.Rect(0, clipTop, pw, clipBottom));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
+                lp.leftMargin = left;
+                lp.topMargin = top;
+                backdrop.addView(cover, backdrop.indexOfChild(pageHost) + 1, lp);
+                reflowCover = cover;
+                reflowPagesForInsets();
+                cover.animate().alpha(0f).setStartDelay(320).setDuration(220).withEndAction(() -> {
+                    if (reflowCover == cover) dropReflowCover();
+                }).start();
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (Throwable t) {
+            b.recycle();
+            reflowPagesForInsets();
+        }
+    }
+
+    private void dropReflowCover() {
+        android.widget.ImageView c = reflowCover;
+        if (c == null) return;
+        reflowCover = null;
+        c.animate().cancel();
+        backdrop.removeView(c);
+        android.graphics.drawable.Drawable d = c.getDrawable();
+        c.setImageDrawable(null);
+        if (d instanceof android.graphics.drawable.BitmapDrawable) {
+            android.graphics.Bitmap bm = ((android.graphics.drawable.BitmapDrawable) d).getBitmap();
+            if (bm != null) bm.recycle();
+        }
     }
 
     /** Room for the sidebar and a usable page between it and the player's side panel. */

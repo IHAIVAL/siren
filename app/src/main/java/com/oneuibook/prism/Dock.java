@@ -947,6 +947,13 @@ final class Dock extends FrameLayout {
         }
     }
 
+    /** Top of what the dock draws (tabs, music bar), in the window's coordinates; its height when it draws nothing. */
+    int contentTop() {
+        float t = getHeight();
+        for (RectF r : new RectF[]{pill, circle, mini}) if (r.height() > 0f) t = Math.min(t, r.top);
+        return Math.round(getTop() + getTranslationY() + t);
+    }
+
     /** The music bar where it comes to rest (after a side-panel slide that is still running). */
     RectF miniRect() { return miniRects()[0]; }
     RectF miniArtRect() { return miniRects()[1]; }
