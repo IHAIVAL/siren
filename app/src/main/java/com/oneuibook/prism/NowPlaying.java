@@ -2615,7 +2615,7 @@ final class NowPlaying extends FrameLayout {
         if (act == MotionEvent.ACTION_DOWN) {
             chromeSwallow = false;
             removeCallbacks(hideChrome);
-            if (fullBleed && chromeK < 0.5f) {
+            if (fullBleed && chromeK < 0.5f && !(KEEP_TRANSPORT && onTransport(e))) {
                 // lyrics page with the controls hidden: this touch only brings them back (it presses nothing under it)
                 animateChrome(1f);
                 chromeSwallow = true;
@@ -4216,6 +4216,15 @@ final class NowPlaying extends FrameLayout {
     private final java.util.Set<View> chromeHidden = new java.util.HashSet<>();
     /** This touch only brings the hidden controls back: the rest of the gesture goes nowhere. */
     private boolean chromeSwallow;
+
+    /** The touch lands on previous / play / next (kept on the lyrics page's full screen: they take it as usual). */
+    private boolean onTransport(MotionEvent e) {
+        float x = e.getX() - content.getLeft() - content.getTranslationX(), y = e.getY() - content.getTop() - content.getTranslationY();
+        for (View v : new View[]{prev, play, next}) {
+            if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x <= v.getRight() && y >= v.getTop() && y <= v.getBottom()) return true;
+        }
+        return false;
+    }
     /** Below this (in the pane's coordinates) touches on the pane go to the controls under it (-1: the whole pane). */
     private float paneTouchBottom = -1f, paneTouchTop;
 
@@ -4229,9 +4238,13 @@ final class NowPlaying extends FrameLayout {
     private final android.graphics.Rect paneClip = new android.graphics.Rect();
 
     private View[] chromeViews() {
+        if (KEEP_TRANSPORT) return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, vol,
+                actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
         return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
+    /** The lyrics page's full screen keeps previous / play / next at its foot (user 2026-12-01). */
+    static final boolean KEEP_TRANSPORT = true;
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
@@ -4302,7 +4315,7 @@ final class NowPlaying extends FrameLayout {
         float k = chromeK;
         // (only while they are faded, or once on the way back: title / artist cross-fade on a song change by themselves)
         if (k < 1f || chromeFaded) {
-            for (View v : new View[]{title, artist, seek, elapsed, remain, prev, play, next, vol, actionPill, fromArt, fromLabel, fromName,
+            for (View v : new View[]{title, artist, seek, elapsed, remain, vol, actionPill, fromArt, fromLabel, fromName,
                     fromCount, addBtn, lyricsBtn, queueBtn, outName}) {
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
@@ -4320,6 +4333,9 @@ final class NowPlaying extends FrameLayout {
         float H = content.getHeight(), host = (int) paneHostTop();
         float normT = panelRect.top - host, normB = panelRect.bottom - host;
         float fullB = Math.max(normB, H - Ui.navInset - Ui.dpf(16) - host);
+        // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함": previous / play / next stay at the foot while
+        // the rest hides, so the lyrics run down only to just above them)
+        if (KEEP_TRANSPORT && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() - Ui.dpf(8) - host));
         float vt = Ui.lerp(Math.min(normT, paneHostTop() - host), normT, k), vb = Ui.lerp(fullB, normB, k);
         lyrics.setViewport(vt, vb);
         paneTouchTop = vt;
