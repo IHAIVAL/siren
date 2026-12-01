@@ -687,7 +687,7 @@ final class NowPlaying extends FrameLayout {
             invalidate();
             return;
         }
-        swapAnim = Ui.animate(swap, 1f, 520, Ui.EMPHASIZED, a -> {
+        swapAnim = Ui.animate(swap, 1f, swapMs, Ui.EMPHASIZED, a -> {
             swap = (float) a.getAnimatedValue();
             if (swap >= 1f) dropPrevious();
             invalidate();
@@ -717,11 +717,7 @@ final class NowPlaying extends FrameLayout {
         Bitmap b = artBmp;
         if (b == null) return true;
         boolean ready = true;
-        if (fullBleed && artBig.width() > 0) {
-            washes();
-            ready = washFor == b;
-            if (reflTarget > 0.5f) { reflect(); ready &= reflFor == b; }
-        }
+        // (the full-bleed player's background and reflection are made from the cover as it is drawn: ready at once)
         if (wide && sideK > 0.01f && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
@@ -1238,6 +1234,7 @@ final class NowPlaying extends FrameLayout {
     private void drawTopStack(Canvas c, float bgMix) {
         float k = (1f - mode) * bgMix;
         if (k <= 0.01f) return;
+        if (IMMERSIVE) { drawImmersiveBack(c, k); return; }
         washes();
         if (washBmp == null) return;
         float slotK = artBig.height() > 0 ? art.height() / artBig.height() : 1f;
@@ -1276,6 +1273,141 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
+    // ---- mirror directive 2026-12-01: the immersive full-bleed player (phone, side panel) ----
+    /**
+     * The full-bleed player as the user's mirror directive asks (2026-12-01, modelled on the Cider screenshots): the cover,
+     * its bottom mirrored straight under it for {@link #immReflH} of its height (strength {@link #immReflA} at the edge,
+     * half of it half way, none at the end; about 1dp of blur), over the cover blurred {@link #immBgBlur}dp across the
+     * whole player and darkened 8% at the top, 25% in the middle and 85% at the bottom. Both are made from the very bitmap
+     * drawn as the cover, at once (no build on another thread to wait for), so cover, reflection and background always
+     * change together; on a song change the old three fade out under the new three ({@link #swapMs}).
+     */
+    static final boolean IMMERSIVE = true;
+    static final float IMM_REFL_BLUR_DP = 1f;
+    static final float IMM_DARK_TOP = 0.08f, IMM_DARK_MID = 0.25f, IMM_DARK_BOTTOM = 0.85f;
+
+    /** One cover's background and reflection (keyed on the cover bitmap itself: the same song by construction). */
+    private static final class Imm {
+        Bitmap bg, refl;
+        int bgKey, reflKey;
+    }
+    /** At most the cover on screen and the one fading out (and one spare): oldest dropped first. */
+    private final java.util.LinkedHashMap<Bitmap, Imm> imm = new java.util.LinkedHashMap<Bitmap, Imm>(4, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Imm> e) { return size() > 3; }
+    };
+    /** Immersive backgrounds and reflections made so far (tests: once per cover, never per frame). */
+    int immBuilds;
+    private LinearGradient immDark;
+    private float immDarkT = -1, immDarkB = -1;
+    private final Paint immPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Matrix immM = new Matrix();
+
+    private Imm immOf(Bitmap cover) {
+        Imm m = imm.get(cover);
+        if (m == null) { m = new Imm(); imm.put(cover, m); }
+        return m;
+    }
+
+    /** The cover blurred for the whole player: small, so the blur is cheap and the bitmap scaled up smooths it. */
+    private Bitmap immBg(Bitmap cover) {
+        if (cover == null || cover.isRecycled()) return null;
+        Imm m = immOf(cover);
+        float W = Math.max(1f, rect.width()), H = Math.max(1f, rect.height());
+        int key = Math.round(immBgBlur) * 31 + Math.round(Math.max(W, H) / 64f);
+        if (m.bg != null && m.bgKey == key) return m.bg;
+        // 64px across the cover; drawn cropped to fill the player, one of its pixels covers max(W, H) / 64 of the screen
+        int outW = 64;
+        float px = Math.max(W, H) / outW;
+        int r = Math.max(0, Math.round(immBgBlur * Ui.density / px));
+        m.bg = r > 0 ? Blur.soft(cover, outW, r) : Blur.downscale(cover, new android.graphics.Rect(0, 0, cover.getWidth(), cover.getHeight()), outW);
+        m.bgKey = key;
+        immBuilds++;
+        return m.bg;
+    }
+
+    /**
+     * The cover's last {@link #immReflH} rows as they are drawn in the slot {@link #art} (centre-cropped to its shape),
+     * flipped, at about one pixel per {@link #IMM_REFL_BLUR_DP}dp (drawn scaled up: that soft), with the fade baked in:
+     * full at the cover's edge, half at the middle, none at the end (times {@link #immReflA} when drawn).
+     */
+    private Bitmap immRefl(Bitmap cover, float aw, float ah) {
+        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || immReflH <= 0.001f) return null;
+        Imm m = immOf(cover);
+        int key = java.util.Arrays.hashCode(new int[]{Math.round(aw / ah * 1000f), Math.round(immReflH * 1000f), Math.round(aw / Ui.density)});
+        if (m.refl != null && m.reflKey == key) return m.refl;
+        int bw = cover.getWidth(), bh = cover.getHeight();
+        float s = Math.max(aw / bw, ah / bh);
+        float cw = aw / s, ch = ah / s, cl = (bw - cw) / 2f, cb = (bh + ch) / 2f, rows = ch * immReflH;
+        int outW = Math.max(8, Math.round(aw / Ui.density / IMM_REFL_BLUR_DP));
+        int outH = Math.max(2, Math.round(outW * (ah * immReflH) / aw));
+        Bitmap out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        immM.reset();
+        // source rows [cb - rows, cb] → output, the cover's last row at the top
+        immM.postTranslate(-cl, -cb);
+        immM.postScale(outW / cw, -outH / rows);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        cv.drawBitmap(cover, immM, p);
+        Paint mask = new Paint();
+        mask.setShader(new LinearGradient(0, 0, 0, outH, new int[]{0xFF000000, 0x80000000, 0x00000000}, new float[]{0f, 0.5f, 1f},
+                Shader.TileMode.CLAMP));
+        mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        cv.drawRect(0, 0, outW, outH, mask);
+        m.refl = out;
+        m.reflKey = key;
+        immBuilds++;
+        return out;
+    }
+
+    /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
+    private void drawImmersiveBack(Canvas c, float k) {
+        boolean fading = prevBmp != null && swap < 1f;
+        if (fading) drawImmBg(c, prevBmp, k);
+        drawImmBg(c, artBmp, fading ? k * swap : k);
+        float t = rect.top, b = rect.bottom;
+        if (immDark == null || immDarkT != t || immDarkB != b) {
+            immDarkT = t; immDarkB = b;
+            immDark = new LinearGradient(0, t, 0, b, new int[]{Ui.alpha(0xFF000000, IMM_DARK_TOP), Ui.alpha(0xFF000000, IMM_DARK_MID),
+                    Ui.alpha(0xFF000000, IMM_DARK_BOTTOM)}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+        }
+        scrimPaint.setShader(immDark);
+        scrimPaint.setAlpha((int) (255 * Ui.clamp(k, 0f, 1f)));
+        c.drawRect(rect, scrimPaint);
+        scrimPaint.setShader(null);
+    }
+
+    private void drawImmBg(Canvas c, Bitmap cover, float a) {
+        if (a <= 0.004f) return;
+        Bitmap bg = immBg(cover);
+        if (bg == null) return;
+        float W = rect.width(), H = rect.height();
+        float s = Math.max(W / bg.getWidth(), H / bg.getHeight());
+        immM.setScale(s, s);
+        immM.postTranslate(rect.left + (W - bg.getWidth() * s) / 2f, rect.top + (H - bg.getHeight() * s) / 2f);
+        immPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+        c.drawBitmap(bg, immM, immPaint);
+    }
+
+    /** Under the cover's bottom edge: its reflection (old and new cross-fading with the covers). */
+    private void drawImmersiveMirror(Canvas c, float k) {
+        float a = reflA * k * immReflA;
+        if (a <= 0.004f) return;
+        boolean fading = prevBmp != null && swap < 1f;
+        if (fading) drawImmRefl(c, prevBmp, a * (1f - swap));
+        drawImmRefl(c, artBmp, fading ? a * swap : a);
+    }
+
+    private void drawImmRefl(Canvas c, Bitmap cover, float a) {
+        if (a <= 0.004f) return;
+        // (built for the layout's slot, drawn in the cover's place now: the same picture while it morphs)
+        Bitmap r = immRefl(cover, artBig.width() > 1f ? artBig.width() : art.width(), artBig.height() > 1f ? artBig.height() : art.height());
+        if (r == null) return;
+        float h = art.height() * immReflH;
+        // (from the cover's last, half-covered row: no line of background between them)
+        float t = (float) Math.floor(art.bottom);
+        drawStretched(c, r, art.left, t, art.right, t + h, a);
+    }
+
     private void drawStretched(Canvas c, Bitmap b, float l, float t, float r, float bt, float alpha) {
         if (b == null || alpha <= 0.004f || r - l < 0.5f || bt - t < 0.5f) return;
         reflSrc.set(0, 0, b.getWidth(), b.getHeight());
@@ -1303,6 +1435,7 @@ final class NowPlaying extends FrameLayout {
     private void drawReflection(Canvas c, float bgMix) {
         float k = (1f - mode) * bgMix;
         if (k <= 0.01f) return;
+        if (IMMERSIVE) { drawImmersiveMirror(c, k); return; }
         int H = getHeight();
         if (reflA > 0.01f) {
             // build only while it is wanted; a fading-out one keeps the bitmap it has
@@ -1923,8 +2056,19 @@ final class NowPlaying extends FrameLayout {
     /** The two reflection sizes in use: read when the player is made, and once a size slider rests ({@link #rebuildRefl}). */
     private float reflTopX = 2f, reflBottomX = 1f;
 
+    // mirror directive 2026-12-01 (11): the immersive player's settings and their defaults
+    static final float IMM_REFL_A_DEFAULT = 0.32f, IMM_REFL_H_DEFAULT = 0.32f, IMM_BG_BLUR_DEFAULT = 40f;
+    static final int SWAP_MS_DEFAULT = 350;
+    /** Reflection strength at the cover's edge, reflection height (share of the cover's), background blur (dp), song change (ms). */
+    float immReflA = IMM_REFL_A_DEFAULT, immReflH = IMM_REFL_H_DEFAULT, immBgBlur = IMM_BG_BLUR_DEFAULT;
+    int swapMs = SWAP_MS_DEFAULT;
+
     private void readReflSizes() {
         android.content.SharedPreferences p = MainActivity.prefs(getContext());
+        immReflA = Ui.clamp(p.getFloat("imm_refl_alpha", IMM_REFL_A_DEFAULT), 0f, 1f);
+        immReflH = Ui.clamp(p.getFloat("imm_refl_height", IMM_REFL_H_DEFAULT), 0f, 1f);
+        immBgBlur = Ui.clamp(p.getFloat("imm_bg_blur", IMM_BG_BLUR_DEFAULT), 0f, 80f);
+        swapMs = Math.round(Ui.clamp(p.getFloat("swap_ms", SWAP_MS_DEFAULT), 0f, 1000f));
         reflTopX = Ui.clamp(p.getFloat("refl_top", 2f), 0f, 4f);
         reflBottomX = Ui.clamp(p.getFloat("refl_bottom", 1f), 0f, 1f);
     }
@@ -1937,6 +2081,7 @@ final class NowPlaying extends FrameLayout {
 
     private void reflectionSizesNow() {
         readReflSizes();
+        imm.clear();
         content.requestLayout();
         invalidate();
     }

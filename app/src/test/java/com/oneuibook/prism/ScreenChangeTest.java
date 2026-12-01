@@ -7289,4 +7289,144 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    // ------------------------------------------------------------ mirror directive 2026-12-01 (13)
+    private static void switchSong(MainActivity a, Player.Track t) {
+        Player.track = t;
+        Player.notifyAll0();
+        for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+    }
+
+    /** Red's share of red + blue at {@code (x, y)} of {@code f}: magenta covers ~0.6, blue ones ~0.13. */
+    private static float redness(android.graphics.Bitmap f, int x, int y) {
+        int p = f.getPixel(x, y);
+        float r = (p >> 16) & 0xFF, b = p & 0xFF;
+        return r / Math.max(1f, r + b);
+    }
+
+    /**
+     * Mirror directive 13: first play, next and previous song, a fast run of changes, a late cover, no artwork and a seek.
+     * The cover, its reflection right under it and the blurred background beside the controls are always the same song's
+     * (also half way through the cross-fade: the reflection is as far through it as the cover above it), the last song
+     * asked for is the one that stays, a song without artwork shows the default picture, and a seek builds nothing.
+     */
+    @Test public void immersiveCoverMirrorAndBackgroundChangeTogether() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            Player.Track s0 = LocalMusic.songs.get(0), s1 = LocalMusic.songs.get(1), s2 = LocalMusic.songs.get(2);
+            seedBitmap(s0, solid(640, 640, 0xFFE0208F));
+            seedBitmap(s1, solid(640, 640, 0xFF2050E0));
+            seedBitmap(s2, solid(640, 640, 0xFFE02040));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int W = a.np.getWidth(), H = a.np.getHeight();
+            int x = W / 2, yc = Math.round(art.bottom) - Ui.dp(8), ym = (int) Math.ceil(art.bottom) + Ui.dp(3);
+            int xb = Ui.dp(3), yb = Math.round((art.bottom + art.height() * a.np.immReflH + H) / 2f);
+            assertTrue("a background row under the reflection (" + yb + " of " + H + ")", yb < H - Ui.dp(8));
+
+            android.graphics.Bitmap f = npFrame(a);
+            assertTrue("first play: magenta cover", redness(f, x, yc) > 0.5f);
+            assertTrue("first play: magenta reflection (" + redness(f, x, ym) + ")", redness(f, x, ym) > 0.5f);
+            assertTrue("first play: magenta background (" + redness(f, xb, yb) + ")", redness(f, xb, yb) > 0.5f);
+            assertTrue("the reflection is fainter than the cover", bright(f.getPixel(x, ym)) < bright(f.getPixel(x, yc)));
+            f.recycle();
+            int builds = a.np.immBuilds;
+            for (int i = 0; i < 30; i++) npFrame(a).recycle();
+            assertEquals("nothing is built per frame", builds, a.np.immBuilds);
+
+            // next song: half way through the change the reflection is as far through it as the cover
+            switchSong(a, s1);
+            idle(a.np.swapMs / 2);
+            f = npFrame(a);
+            float rc = redness(f, x, yc), rm = redness(f, x, ym);
+            f.recycle();
+            assertTrue("half way: cover " + rc + ", reflection " + rm, Math.abs(rc - rm) < 0.15f);
+            idle(1000);
+            f = npFrame(a);
+            assertTrue("next: blue cover", redness(f, x, yc) < 0.25f);
+            assertTrue("next: blue reflection (" + redness(f, x, ym) + ")", redness(f, x, ym) < 0.25f);
+            assertTrue("next: blue background (" + redness(f, xb, yb) + ")", redness(f, xb, yb) < 0.25f);
+            f.recycle();
+
+            // previous song
+            switchSong(a, s0);
+            idle(1000);
+            f = npFrame(a);
+            assertTrue("previous: magenta cover, reflection and background", redness(f, x, yc) > 0.5f && redness(f, x, ym) > 0.5f
+                    && redness(f, xb, yb) > 0.5f);
+            f.recycle();
+
+            // a fast run of changes ends on the last one asked for
+            switchSong(a, s2); idle(40);
+            switchSong(a, s0); idle(40);
+            switchSong(a, s1);
+            idle(1500);
+            f = npFrame(a);
+            assertTrue("fast changes: the last song's cover, reflection and background", redness(f, x, yc) < 0.25f
+                    && redness(f, x, ym) < 0.25f && redness(f, xb, yb) < 0.25f);
+            f.recycle();
+            assertTrue("fast changes: no older cover kept fading", field(a.np, "prevBmp") == null);
+
+            // a cover that is not loaded yet: the screen stays as it was (the old song's cover, reflection and background)
+            Player.Track late = new Player.Track();
+            late.id = "late"; late.name = "Late"; late.artist = "Artist"; late.art = "content://siren-test/late"; late.duration = 200000;
+            switchSong(a, late);
+            idle(1000);
+            f = npFrame(a);
+            assertTrue("late cover: the previous screen stays", redness(f, x, yc) < 0.25f && redness(f, x, ym) < 0.25f);
+            f.recycle();
+
+            // no artwork: the default picture, with its own reflection and background
+            Player.Track none = new Player.Track();
+            none.id = "none"; none.name = "No art"; none.artist = "Artist"; none.duration = 200000;
+            switchSong(a, none);
+            idle(1000);
+            assertTrue("no artwork: the default picture", field(a.np, "artBmp") == NowPlaying.noArt());
+            f = npFrame(a);
+            int pc = f.getPixel(x, yc);
+            assertTrue("no artwork: grey, no colour of the song before (" + Integer.toHexString(pc) + ")",
+                    Math.abs(((pc >> 16) & 0xFF) - (pc & 0xFF)) < 24);
+            f.recycle();
+
+            // a seek redraws, builds nothing
+            switchSong(a, s1); idle(1000);
+            builds = a.np.immBuilds;
+            Player.progress = 60000;
+            Player.stamp = android.os.SystemClock.elapsedRealtime();
+            Player.notifyAll0();
+            idle(300);
+            for (int i = 0; i < 10; i++) npFrame(a).recycle();
+            assertEquals("a seek builds nothing", builds, a.np.immBuilds);
+            shot(a, "mirror_directive_phone");
+        } finally {
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** Mirror directive 11: the four new rows are in Settings with their defaults, and moving one reaches the player. */
+    @Test public void immersiveSettingsRows() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            assertEquals(0.32f, a.np.immReflA, 0.001f);
+            assertEquals(0.32f, a.np.immReflH, 0.001f);
+            assertEquals(40f, a.np.immBgBlur, 0.001f);
+            assertEquals(350, a.np.swapMs);
+            MainActivity.prefs(a).edit().putFloat("imm_refl_height", 0.5f).putFloat("swap_ms", 600f).commit();
+            a.np.reflectionSizeChanged();
+            idle(400);
+            assertEquals(0.5f, a.np.immReflH, 0.001f);
+            assertEquals(600, a.np.swapMs);
+        } finally {
+            MainActivity.prefs(a).edit().remove("imm_refl_height").remove("swap_ms").commit();
+            c.pause().stop().destroy();
+        }
+    }
 }

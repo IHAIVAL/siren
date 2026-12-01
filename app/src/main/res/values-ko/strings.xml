@@ -478,4 +478,8 @@
     <string name="reflection_top">위쪽 반사</string>
     <string name="reflection_bottom">아래쪽 반사</string>
     <string name="reflection_size_off">끔</string>
+    <string name="imm_refl_alpha">반사 투명도</string>
+    <string name="imm_refl_height">반사 높이</string>
+    <string name="imm_bg_blur">배경 블러</string>
+    <string name="swap_ms">곡 전환 시간</string>
 </resources>
