@@ -4225,6 +4225,14 @@ final class NowPlaying extends FrameLayout {
         for (View v : new View[]{prev, play, next}) {
             if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x <= v.getRight() && y >= v.getTop() && y <= v.getBottom()) return true;
         }
+        // (and the lyrics' buttons in the row just above them, user 2026-12-01: pressed at once, also while hidden)
+        if (panel == 1 && lyrics != null && lyrics.isShown()) {
+            int[] me = new int[2], lv = new int[2];
+            getLocationInWindow(me); lyrics.getLocationInWindow(lv);
+            float lx = e.getX() + me[0] - lv[0], ly = e.getY() + me[1] - lv[1];
+            for (RectF r : new RectF[]{lyrics.singRect, lyrics.setRect, lyrics.queueRect})
+                if (!r.isEmpty() && r.contains(lx, ly)) return true;
+        }
         return false;
     }
     /** Below this (in the pane's coordinates) touches on the pane go to the controls under it (-1: the whole pane). */
@@ -10019,14 +10027,14 @@ final class NowPlaying extends FrameLayout {
             fade.setShader(fadeShader);
             c.drawRect(0, vt, getWidth(), vb, fade);
             c.restoreToCount(sc);
-            drawSing(c, vt);
+            drawSing(c, vt, vb);
             if (res.synced && Player.playing && isShown()) postInvalidateOnAnimation();
         }
 
         // ---- Sing (user 2026-12-01, "가사 번역 규칙 추가. 발음은 sing 버튼 만들어서 눌렀을때만. sing은 노래가사 전체확장 모드에서만
         // 표시되는 버튼"): the pronunciation lines show only while Sing is on; the button is on the lyrics page only (this
         // view), at its top right, and only for lyrics that have a pronunciation
-        private final RectF singRect = new RectF();
+        final RectF singRect = new RectF();
         /** The lyrics' settings button, left of Sing. */
         final RectF setRect = new RectF();
         /** Beside the cover: the way over to the queue, left of the settings button. */
@@ -10043,12 +10051,15 @@ final class NowPlaying extends FrameLayout {
             return false;
         }
 
-        private void drawSing(Canvas c, float vt) {
+        private void drawSing(Canvas c, float vt, float vb) {
             // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
             // shown on the lyrics page whether Sing is offered or not)
             // (not over a notice: no lyrics, nothing to set or sing)
             if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
+            // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
+            // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
+            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(8) - h;
             // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
             float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (!singOffered()) {
