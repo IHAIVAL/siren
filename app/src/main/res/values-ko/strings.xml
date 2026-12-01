@@ -230,6 +230,11 @@
     <string name="accent_orange">오렌지</string>
     <string name="accent_pink">핑크</string>
     <string name="accent_dynamic">시스템</string>
+    <string name="accent_custom">직접 선택</string>
+    <string name="accent_album">앨범 색</string>
+    <string name="accent_rgb_red">빨강</string>
+    <string name="accent_rgb_green">초록</string>
+    <string name="accent_rgb_blue">파랑</string>
     <string name="accent_note">버튼, 탭 선택, 슬라이더, 웨이브 재생 바 등 앱의 주요 색상을 바꿔요.</string>
     <string name="pl_create">새 플레이리스트</string>
     <string name="pl_edit">플레이리스트 편집</string>
