@@ -1244,8 +1244,11 @@ final class Settings {
             Widgets.Group g = new Widgets.Group(m, null);
             toggleRow(g, Icons.LYRICS, m.getString(R.string.lyrics_online), "lyrics", true, Lyrics::settingsChanged);
             toggleRow(g, Icons.GLOBE, m.getString(R.string.lyrics_ko_trans), Lyrics.PREF_KO_TRANS, true, () -> Lyrics.clearCache(m));
+            // L1 (user 2026-12-01): the Hangul pronunciation line under Japanese lyrics (Korean app only)
+            if (LyricsPron.wanted(m)) toggleRow(g, Icons.LYRICS, m.getString(R.string.lyrics_pron), LyricsPron.PREF, true, Lyrics::settingsChanged);
             content.addView(g, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_ko_trans_note)));
+            if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
 
             // 9.5.31: "Namuwiki first" became a general "ask this provider first"
             Widgets.Group prg = new Widgets.Group(m, m.getString(R.string.lyrics_priority));

@@ -332,6 +332,8 @@
     <string name="lyrics_sync_offset">싱크 미세 조정</string>
     <string name="lyrics_ko_trans">한국어 번역 자막 표시</string>
     <string name="lyrics_ko_trans_note">기계 번역 대신, 자막 소스에 한국어 번역 자막이 함께 포함된 경우에만 원문 아래에 작게 표시해요.</string>
+    <string name="lyrics_pron">발음 표시 (일본어)</string>
+    <string name="lyrics_pron_note">일본어 가사 아래에 한글 발음을 보여 줘요. 제공처에 로마자 가사가 있으면 그걸로, 없으면 가나로만 쓰인 줄에만 붙어요.</string>
     <string name="lyr_other_version">(다른 버전의 가사예요)</string>
     <string name="lyrics_providers">가사 조회 소스</string>
     <string name="lyrics_clear_cache">가사 캐시 비우기</string>

@@ -843,4 +843,45 @@ class LyricsL1Test {
         } finally { allProviders() }
     }
 
+    @Test fun kanaBecomesHangul() {
+        assertEquals("츠쿳타 우타", LyricsPron.kanaToHangul("つくった うた"))
+        assertEquals("샤신", LyricsPron.kanaToHangul("しゃしん"))
+        assertEquals("쿄우", LyricsPron.kanaToHangul("きょう"))
+        assertEquals("촛토", LyricsPron.kanaToHangul("ちょっと"))
+        assertEquals("판", LyricsPron.kanaToHangul("ファン"))
+        assertEquals("티", LyricsPron.kanaToHangul("ティ"))
+        assertEquals("라라라, 나나", LyricsPron.kanaToHangul("ららら、なな"))
+        assertNull("kanji: the reading is unknown", LyricsPron.kanaToHangul("世界のうた"))
+        assertNull("no kana", LyricsPron.kanaToHangul("Made up line"))
+    }
+
+    @Test fun romajiBecomesHangul() {
+        assertEquals("츠쿳타 우타", LyricsPron.romajiToHangul("tsukutta uta"))
+        assertEquals("콘나 세카이", LyricsPron.romajiToHangul("Konna sekai"))
+        assertEquals("키미 토 보쿠", LyricsPron.romajiToHangul("kimi to boku"))
+        assertEquals("신분", LyricsPron.romajiToHangul("shimbun"))
+        assertEquals("콘야", LyricsPron.romajiToHangul("kon'ya"))
+        assertNull("an English word: no pronunciation for the line", LyricsPron.romajiToHangul("I love you"))
+    }
+
+    @Test fun pronunciationLinesComeFromRomajiOrKanaOnly() {
+        val r = Lyrics.Result(); r.synced = true
+        r.lines.add(Lyrics.Line(1000L, "世界のうた"))          // kanji: from the romaji line
+        r.lines.add(Lyrics.Line(5000L, "ららら"))              // kana only
+        r.lines.add(Lyrics.Line(9000L, "Made up line"))       // English: none
+        r.lines.add(Lyrics.Line(13000L, "空のうた"))           // kanji with no romaji near it: none
+        val roma = Lyrics.Result(); roma.synced = true
+        roma.lines.add(Lyrics.Line(1100L, "sekai no uta"))
+        roma.lines.add(Lyrics.Line(5000L, "rarara"))
+        roma.lines.add(Lyrics.Line(9000L, "Made up line"))
+        assertTrue(LyricsPron.fill(r, roma))
+        assertEquals(listOf("세카이 노 우타", "라라라", null, null), r.lines.map { it.pron })
+        // kept in the disk format
+        val back = Lyrics.fromJson(Lyrics.toJson("x", r))!!
+        assertEquals("세카이 노 우타", back.lines[0].pron)
+        assertNull(back.lines[2].pron)
+        // not Japanese: nothing
+        val en = lyrics(3)
+        assertFalse(LyricsPron.fill(en, null))
+    }
 }

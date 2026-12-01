@@ -158,6 +158,8 @@ public final class Lyrics {
         boolean explicitEnd;
         final String text;
         String trans; // native Korean translation line from lyric source (never machine-translated)
+        /** L1: how the line sounds, in Hangul (Japanese lyrics only, see LyricsPron; disk key "pr"). */
+        String pron;
         final List<Word> words;
 
         Line(long t, String s) { this(t, 0, s, null, null); }
@@ -350,6 +352,12 @@ public final class Lyrics {
             if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             dirty = r != null;
         }
+        // L1 (user 2026-12-01, "가사 발음"): a Hangul pronunciation line for Japanese lyrics; NetEase's romaji lines when the
+        // lyrics came from elsewhere (one search and one request, once: the lines are kept in the disk cache)
+        if (r != null && LyricsPron.wanted(ctx) && LyricsPron.isJapanese(r) && !hasPron(r)) {
+            Result roma = r.synced && (r.source == null || !r.source.startsWith("NetEase")) ? netEaseRomaji(t) : null;
+            if (LyricsPron.fill(r, roma)) dirty = true;
+        }
         if (r != null && !wantKoSub && r.transEngine == null) {
             for (Line l : r.lines) l.trans = null;   // r is this lookup's own copy (fresh or read from disk)
         }
@@ -360,6 +368,11 @@ public final class Lyrics {
         // only results made under the current settings reach the disk cache
         if (dirty && r != null && gen == generation) writeDisk(t.id, r);
         return r;
+    }
+
+    private static boolean hasPron(Result r) {
+        for (Line l : r.lines) if (l.pron != null) return true;
+        return false;
     }
 
     /**
@@ -636,35 +649,67 @@ public final class Lyrics {
     // ---- Provider 2: NetEase Cloud Music (YRC + LRC + native Korean tlyric) ----
     private static Result lookupNetEase(String artist, String origTitle, String clean, long durMs, boolean wantKoSub) {
         try {
-            String kw = (artist + " " + clean).trim();
-            if (kw.isEmpty()) return null;
-            // L1-A3: the web search sometimes answers with an encrypted result; LyricsSearch falls back to cloudsearch
-            List<LyricsCandidate> songs = LyricsSearch.netEaseSongs(kw);
-            if (songs.isEmpty()) return null;
-            long bestId = -1, bestScore = Long.MAX_VALUE;
-            String nTitle = norm(clean);
-            for (int i = 0; i < songs.size(); i++) {
-                LyricsCandidate item = songs.get(i);
-                String cname = item.title;
-                if (isVersionMismatch(origTitle, cname)) continue;
-                if (unrelated(artist, clean, cname, item.artist)) continue;
-                long d = item.durationMs;
-                long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
-                if (durMs > 0 && d > 0 && diff > 4500) continue;
-                long score = diff + i * 150L;
-                if (!nTitle.isEmpty() && !norm(cleanTitle(cname)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(cname)))) score += 3000;
-                if (score < bestScore) { bestScore = score; bestId = Long.parseLong(item.id); }
-            }
+            long bestId = pickNetEase(artist, origTitle, clean, durMs);
             if (bestId <= 0) return null;
             return netEaseLyrics(bestId, wantKoSub);
         } catch (Exception ignored) {}
         return null;
     }
 
+    /** The NetEase song that is this track (same checks as the lyrics lookup), or -1. */
+    static long pickNetEase(String artist, String origTitle, String clean, long durMs) {
+        String kw = (artist + " " + clean).trim();
+        if (kw.isEmpty()) return -1;
+        // L1-A3: the web search sometimes answers with an encrypted result; LyricsSearch falls back to cloudsearch
+        List<LyricsCandidate> songs = LyricsSearch.netEaseSongs(kw);
+        if (songs.isEmpty()) return -1;
+        long bestId = -1, bestScore = Long.MAX_VALUE;
+        String nTitle = norm(clean);
+        for (int i = 0; i < songs.size(); i++) {
+            LyricsCandidate item = songs.get(i);
+            String cname = item.title;
+            if (isVersionMismatch(origTitle, cname)) continue;
+            if (unrelated(artist, clean, cname, item.artist)) continue;
+            long d = item.durationMs;
+            long diff = (durMs > 0 && d > 0) ? Math.abs(d - durMs) : 0;
+            if (durMs > 0 && d > 0 && diff > 4500) continue;
+            long score = diff + i * 150L;
+            if (!nTitle.isEmpty() && !norm(cleanTitle(cname)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(cname)))) score += 3000;
+            try {
+                if (score < bestScore) { bestScore = score; bestId = Long.parseLong(item.id); }
+            } catch (NumberFormatException ignored) {}
+        }
+        return bestId;
+    }
+
+    /**
+     * L1 (pronunciation): the romaji lyrics NetEase keeps for a Japanese song ({@code romalrc}), as timed lines, for a
+     * result that came from another provider. Null when the song or its romaji is not there.
+     */
+    static Result netEaseRomaji(Player.Track t) {
+        try {
+            String clean = cleanTitle(t.name == null ? "" : t.name.trim());
+            long id = pickNetEase(primaryArtist(t.artist), t.name == null ? "" : t.name.trim(), clean, t.duration);
+            if (id <= 0) return null;
+            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&rv=1", 5500);
+            return lyr == null ? null : romajiOf(lyr);
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static Result romajiOf(JSONObject lyr) {
+        JSONObject roma = lyr.optJSONObject("romalrc");
+        String s = roma == null ? "" : roma.optString("lyric", "");
+        if (s.trim().isEmpty()) return null;
+        Result r = parse(s, "");
+        return r != null && r.synced ? r : null;
+    }
+
     /** NetEase lyrics of one song id: YRC word-sync, else LRC, plus its Korean tlyric when wanted. Null if none. */
     static Result netEaseLyrics(long id, boolean wantKoSub) {
         try {
-            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&yv=1&tv=1", 5500);
+            // (rv: NetEase's romaji lines for Japanese songs, for the pronunciation line)
+            JSONObject lyr = getObj("https://music.163.com/api/song/lyric?id=" + id + "&lv=1&yv=1&tv=1&rv=1", 5500);
             if (lyr == null) return null;
             Result out = null;
             JSONObject yrc = lyr.optJSONObject("yrc");
@@ -687,6 +732,7 @@ public final class Lyrics {
                     if (tr != null && tr.synced) mergeTranslationByTime(out, tr);
                 }
             }
+            if (out != null) LyricsPron.fill(out, romajiOf(lyr));
             return out;
         } catch (Exception ignored) {}
         return null;
@@ -1580,7 +1626,10 @@ public final class Lyrics {
                 }
             }
             String tr = lo.optString("tr", null);
-            r.lines.add(new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words));
+            Line line = new Line(lo.optLong("t"), lo.optLong("e"), lo.optString("x"), (tr == null || tr.isEmpty()) ? null : tr, words);
+            String pr = lo.optString("pr", "");
+            if (!pr.isEmpty()) line.pron = pr;
+            r.lines.add(line);
         }
         return r;
     }
@@ -1598,6 +1647,7 @@ public final class Lyrics {
         for (Line l : r.lines) {
             JSONObject lo = new JSONObject().put("t", l.time).put("e", l.endTime).put("x", l.text);
             if (l.trans != null && !l.trans.isEmpty()) lo.put("tr", l.trans);
+            if (l.pron != null && !l.pron.isEmpty()) lo.put("pr", l.pron);
             if (l.words != null && !l.words.isEmpty()) {
                 JSONArray wa = new JSONArray();
                 for (Word w : l.words) wa.put(new JSONObject().put("s", w.start).put("d", w.duration).put("t", w.text));

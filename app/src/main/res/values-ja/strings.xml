@@ -332,6 +332,8 @@
     <string name="lyrics_sync_offset">同期微調整</string>
     <string name="lyrics_ko_trans">韓国語訳字幕を表示</string>
     <string name="lyrics_ko_trans_note">機械翻訳は使わず、歌詞ソース自体に韓国語訳トラックが含まれている場合のみ原詞の下に表示します。</string>
+    <string name="lyrics_pron">発音を表示（日本語）</string>
+    <string name="lyrics_pron_note">日本語の歌詞の下にハングルの発音を表示します。提供元にローマ字歌詞があればそれを使い、なければかなだけの行にのみ表示します。</string>
     <string name="lyr_other_version">（別バージョンの歌詞です）</string>
     <string name="lyrics_providers">歌詞ソース</string>
     <string name="lyrics_clear_cache">歌詞キャッシュを消去</string>

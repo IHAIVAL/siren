@@ -7595,6 +7595,9 @@ final class NowPlaying extends FrameLayout {
         private final TextPaint transTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         private final List<StaticLayout> layouts = new ArrayList<>();
         private final List<StaticLayout> transLayouts = new ArrayList<>();
+        /** L1: the Hangul pronunciation under a Japanese line (LyricsPron), between the line and its translation. */
+        private final TextPaint pronTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final List<StaticLayout> pronLayouts = new ArrayList<>();
         private int laidW = -1;
         /** Text inset from the pane's left and right edges. */
         private int pad = Ui.dp(28);
@@ -7659,6 +7662,9 @@ final class NowPlaying extends FrameLayout {
             transTp.setTypeface(Ui.medium);
             transTp.setTextSize(Ui.sp(14.5f));
             transTp.setColor(0xB3FFFFFF);
+            pronTp.setTypeface(Ui.medium);
+            pronTp.setTextSize(Ui.sp(15f));
+            pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;
         }
@@ -7769,10 +7775,15 @@ final class NowPlaying extends FrameLayout {
             laidW = w;
             layouts.clear();
             transLayouts.clear();
+            pronLayouts.clear();
             boolean showKoTrans = Lyrics.showKoreanSubtitles(getContext());
+            boolean showPron = LyricsPron.shown(getContext());
             for (Lyrics.Line l : res.lines) {
                 String s = l.text.isEmpty() ? "♪" : l.text;
                 layouts.add(StaticLayout.Builder.obtain(s, 0, s.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.05f).build());
+                pronLayouts.add(showPron && l.pron != null && !l.pron.isEmpty()
+                        ? StaticLayout.Builder.obtain(l.pron, 0, l.pron.length(), pronTp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.05f).build()
+                        : null);
                 if (showKoTrans && l.trans != null && !l.trans.isEmpty()) {
                     transLayouts.add(StaticLayout.Builder.obtain(l.trans, 0, l.trans.length(), transTp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.05f).build());
                 } else {
@@ -7783,6 +7794,8 @@ final class NowPlaying extends FrameLayout {
 
         private float blockHeight(int i) {
             float h = layouts.get(i).getHeight();
+            StaticLayout pl = i < pronLayouts.size() ? pronLayouts.get(i) : null;
+            if (pl != null) h += transGap + pl.getHeight();
             StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
             if (tl != null) h += transGap + tl.getHeight();
             return h;
@@ -7856,9 +7869,18 @@ final class NowPlaying extends FrameLayout {
                         tp.setColor(i < current ? 0x45FFFFFF : 0x5CFFFFFF);
                         l.draw(c);
                     }
+                    int subColor = !res.synced ? 0x99FFFFFF : (i == current ? 0xCCFFFFFF : (i < current ? 0x36FFFFFF : 0x4AFFFFFF));
+                    float below = l.getHeight();
+                    StaticLayout pl = i < pronLayouts.size() ? pronLayouts.get(i) : null;
+                    if (pl != null) {
+                        c.translate(0, below + transGap);
+                        pronTp.setColor(subColor);
+                        pl.draw(c);
+                        below = pl.getHeight();
+                    }
                     if (tl != null) {
-                        c.translate(0, l.getHeight() + transGap);
-                        transTp.setColor(!res.synced ? 0x99FFFFFF : (i == current ? 0xCCFFFFFF : (i < current ? 0x36FFFFFF : 0x4AFFFFFF)));
+                        c.translate(0, below + transGap);
+                        transTp.setColor(subColor);
                         tl.draw(c);
                     }
                     c.restore();
