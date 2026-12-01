@@ -461,7 +461,7 @@ public class ScreenChangeTest {
     /** No side panel: pages and header have the whole width (beside the sidebar, if it is open). */
     private static void assertNoPlayerInset(String where, MainActivity a) {
         assertEquals(where + ": page reaches the right edge", a.root.getWidth(), rightEdgeInWindow(a.currentPage()));
-        assertEquals(where + ": content inset only for the sidebar", 0, a.contentInsetPx() - (sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE ? sidebar(a).getLayoutParams().width : 0));
+        assertEquals(where + ": no content inset", 0, a.contentInsetPx());
     }
 
     /** A cover in two strong colours, split on the diagonal (a "saturated" cover for the background pictures). */
@@ -642,7 +642,6 @@ public class ScreenChangeTest {
             seedArt(LocalMusic.songs.get(0));
             playFirstSong(a);
             a.onTab(0, false); idle(600);
-            a.openSidebar(false); idle(500);
             assertTrue("tablet UI with the panel closed", a.tabletUi() && a.dock.tablet);
             int tabletGravity = bigTitleGravity(a.currentPage());
             a.onMini(); idle(1200);
@@ -650,10 +649,10 @@ public class ScreenChangeTest {
             assertTrue("the pages' area is phone-sized: phone UI", !a.tabletUi());
             drawFrame(a);
             assertBottomRowBesidePanel("1000 side", a);
-            assertTrue("no sidebar beside the panel", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
             assertBuiltForPageWidth("phone page beside the panel", a.currentPage());
             int g = bigTitleGravity(a.currentPage());
-            if (tabletGravity >= 0) assertTrue("the phone page's big title (" + g + " vs " + tabletGravity + ")", g == android.view.Gravity.CENTER_HORIZONTAL);
+            // (user 2026-12-01, "홈 글자 옮겨다니는거": beside the panel the big title stays at the left, as on the tablet)
+            if (tabletGravity >= 0) assertEquals("the big title stays where it was (" + g + " vs " + tabletGravity + ")", tabletGravity, g);
             shot(a, "u1_f_phone_beside_panel_1000");
             // the phone's tabs work there
             Page home = a.currentPage();
@@ -665,11 +664,9 @@ public class ScreenChangeTest {
             a.np.close(); idle(1200);
             assertTrue("closed: the tablet UI again", a.tabletUi() && a.dock.tablet);
             drawFrame(a);
-            assertTrue("the sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
             if (tabletGravity >= 0) assertEquals("the tablet page again", tabletGravity, bigTitleGravity(a.currentPage()));
             shot(a, "u1_f_tablet_after_panel_1000");
         } finally {
-            a.closeSidebar(); idle(500);
             c.pause().stop().destroy();
         }
         ActivityController<MainActivity> c2 = launch("w1400dp-h876dp-xhdpi");
@@ -875,9 +872,8 @@ public class ScreenChangeTest {
                 Page list = a.currentPage();
                 seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
-                a.openSidebar(false); idle(500);
                 int W = a.root.getWidth();
-                int sideW = (int) Sidebar.widthFor(W);
+                int sideW = 0;   // (user 2026-12-01: no sidebar any more)
                 boolean roomForBoth = W - sideW - NowPlaying.sideInset(W) >= Ui.dpf(360);
 
                 // stage 1: the music bar opens the side panel
@@ -899,10 +895,8 @@ public class ScreenChangeTest {
                 View expand = (View) field(a.np, "expandBtn");
                 assertTrue(n + ": expand button shown", expand.getVisibility() == View.VISIBLE);
                 if (tui && roomForBoth) {
-                    assertTrue(n + ": sidebar kept beside the panel", sidebar(a).getVisibility() == View.VISIBLE);
-                    assertTrue(n + ": page beside the sidebar", leftEdgeInWindow(list) >= sideW);
+                    assertTrue(n + ": page from the window's left (no sidebar)", leftEdgeInWindow(list) >= sideW);
                 } else {
-                    assertTrue(n + ": sidebar parked (too little room)", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
                     // (round 2, user item E: the tabs are in the bottom row, which fits the area beside the panel)
                     assertBottomRowBesidePanel(n, a);
                 }
@@ -982,13 +976,11 @@ public class ScreenChangeTest {
                 assertTrue(n + ": music bar back", !a.dock.miniHidden);
                 assertNoPlayerInset(n + " closed", a);
                 assertBuiltForPageWidth(n + " closed", list);
-                if (tui) assertTrue(n + ": sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
                 // (round 2, user item E: the bottom row, with the music bar again; user 2026-12-01: on the phone's bar too, beside the tabs)
                 drawFrame(a);
                 assertTrue(n + ": bottom row with the music bar shown again (" + a.dock.mini + ")", !a.dock.miniHidden
                         && a.dock.mini.width() > Ui.dpf(200) && Math.abs(a.dock.mini.centerY() - a.dock.pill.centerY()) <= Ui.dpf(1));
             } finally {
-                a.closeSidebar(); idle(500);
                 c.pause().stop().destroy();
             }
         }
@@ -1101,41 +1093,6 @@ public class ScreenChangeTest {
         }
     }
 
-    /** The tablet sidebar hides on the folded screen and comes back, at the new width, when unfolded again. */
-    @Test public void sidebarFollowsTheWindow() throws Exception {
-        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
-        MainActivity a = c.get();
-        Field wf = MainActivity.class.getDeclaredField("sidebarWanted");
-        wf.setAccessible(true);
-        try {
-            a.openSidebar(false); idle(700);
-            assertTrue("sidebar open", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-            resize(c, FOLDED_SIZE);
-            assertTrue("folded: phone UI", !a.tabletUi());
-            assertTrue("folded: no sidebar", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
-            assertTrue("folded: the sidebar is still wanted", wf.getBoolean(null));
-            shot(a, "m3_fold_sidebar_folded");
-            resize(c, "+w1000dp-h760dp");
-            assertTrue("unfolded landscape: sidebar back", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-            assertEquals("at the new width", (int) Sidebar.widthFor(a.root.getWidth()), sidebar(a).getLayoutParams().width);
-            shot(a, "m3_fold_sidebar_unfolded_land");
-            // (1000dp gives the narrowest sidebar, 232dp: a window whose sidebar is wider shows it follows)
-            int before = sidebar(a).getLayoutParams().width;
-            resize(c, "+w1100dp-h800dp");
-            int want = (int) Sidebar.widthFor(a.root.getWidth());
-            assertTrue("1100dp: a wider sidebar than before (" + want + " > " + before + ")", want > before);
-            assertTrue("1100dp: sidebar shown", sidebar(a).getVisibility() == View.VISIBLE);
-            assertEquals("1100dp: at the new width", want, sidebar(a).getLayoutParams().width);
-        } finally {
-            a.closeSidebar(); idle(700);
-            c.pause().stop().destroy();
-        }
-    }
-
-    private static Sidebar sidebar(MainActivity a) {
-        for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof Sidebar) return (Sidebar) a.root.getChildAt(i);
-        return null;
-    }
 
     // ---------------------------------------------------------------- M3 step 7 findings (problems from the original Prism)
 
@@ -1487,68 +1444,6 @@ public class ScreenChangeTest {
                 top <= viewTop + Ui.dp(24) && bottom > viewTop);
     }
 
-    /**
-     * Unfolded Fold6 with the sidebar open: opening the side panel parks the sidebar and closing it brings the sidebar
-     * back. Both change the width of the pages (and rebuild the explore page for the sidebar's inset on the way), but an
-     * explore page scrolled down to its album grid stays at the row that was at the top: in another tab when it is shown
-     * again, and in front.
-     */
-    @Test public void sidePanelWithTheSidebarKeepsTheExploreRow() throws Exception {
-        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
-        MainActivity a = c.get();
-        // more albums, so the explore page has a long grid to scroll down to
-        for (int i = 1; i <= 30; i++) {
-            Player.Track t = new Player.Track();
-            t.id = "local:a" + i; t.uri = "content://media/external/audio/media/" + (100 + i);
-            t.name = String.format(java.util.Locale.ROOT, "Tune %02d", i); t.artist = "Prism Band";
-            t.album = String.format(java.util.Locale.ROOT, "Album %02d", i); t.albumId = 100 + i; t.albumUri = "lalbum:" + (100 + i);
-            t.artistUri = "lartist:Prism Band"; t.trackNo = 1; t.added = 300 + i; t.duration = 200_000L;
-            LocalMusic.setArt(t);
-            LocalMusic.songs.add(t);
-        }
-        String row = "Album 13";   // (at 1000dp: a row leader for 2, 3 and 4 columns)
-        try {
-            playFirstSong(a);
-            a.openSidebar(false); idle(500);
-            assertTrue("sidebar open", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-            a.onTab(1, false); idle(600);
-            Page explore = a.currentPage();
-            assertTrue(explore instanceof Pages.ExplorePage);
-            if (findText(explore.content, row) == null) { explore.rebuild(); idle(600); }
-            assertNotNull("album grid built", findText(explore.content, row));
-            scrollToRow(explore, row);
-            assertRowAtTop("scrolled", explore, row);
-            assertTrue("scrolled down", explore.scroll.getScrollY() > a.root.getHeight() / 2);
-
-            // side panel opened from another tab: the sidebar parks, explore waits to be rebuilt at its row
-            a.onTab(2, false); idle(500);
-            a.onMini(); idle(1000);
-            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
-            assertTrue("sidebar parked", sidebar(a).getVisibility() != View.VISIBLE);
-            a.onTab(1, false); idle(900);
-            assertSame(explore, a.currentPage());
-            assertRowAtTop("explore shown again beside the panel", explore, row);
-
-            // side panel closed in front of explore: the sidebar comes back, explore stays at its row
-            // (scrolled there again on this layout: each step on its own, not one step undoing the one before)
-            scrollToRow(explore, row);
-            a.np.close(); idle(900);
-            assertTrue("sidebar back", sidebar(a).getVisibility() == View.VISIBLE);
-            assertRowAtTop("panel closed, sidebar back", explore, row);
-
-            // and opened in front of explore: the sidebar parks again
-            scrollToRow(explore, row);
-            a.onMini(); idle(1000);
-            assertTrue("side panel again", a.np.isOpen() && a.np.isSide());
-            assertTrue("sidebar parked again", sidebar(a).getVisibility() != View.VISIBLE);
-            assertRowAtTop("panel opened in front of explore", explore, row);
-            a.np.close(); idle(900);
-        } finally {
-            a.closeSidebar(); idle(500);
-            c.pause().stop().destroy();
-        }
-    }
-
     /** The first album named in a row of the explore grid. */
     private static String firstAlbum(View v) {
         if (v instanceof TextView && ((TextView) v).getText().toString().startsWith("Album ")) return ((TextView) v).getText().toString();
@@ -1568,105 +1463,6 @@ public class ScreenChangeTest {
         // (any shift of the rows above it would hide it)
         list.scroll.scrollTo(0, r.getBottom() - Ui.dp(4) - list.content.getPaddingTop());
         idle(300);
-    }
-
-    /**
-     * Round 2, user item F (1): toggling the sidebar yourself changes the width of every page, as opening the side panel
-     * does, and keeps every page's place the same way: the page in front is rebuilt at once for its new width at the row
-     * that was at the top, a page in another tab when it is shown again. Opening the side panel, which parks the sidebar,
-     * builds the page in front once (not once for the sidebar's inset and again for the panel's).
-     */
-    @Test public void sidebarToggleKeepsEveryPagesAnchor() throws Exception {
-        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
-        MainActivity a = c.get();
-        // more albums, so the explore page has a long grid to scroll down to
-        for (int i = 1; i <= 30; i++) {
-            Player.Track t = new Player.Track();
-            t.id = "local:a" + i; t.uri = "content://media/external/audio/media/" + (100 + i);
-            t.name = String.format(java.util.Locale.ROOT, "Tune %02d", i); t.artist = "Prism Band";
-            t.album = String.format(java.util.Locale.ROOT, "Album %02d", i); t.albumId = 100 + i; t.albumUri = "lalbum:" + (100 + i);
-            t.artistUri = "lartist:Prism Band"; t.trackNo = 1; t.added = 300 + i; t.duration = 200_000L;
-            LocalMusic.setArt(t);
-            LocalMusic.songs.add(t);
-        }
-        String row = "Album 13", song = "Song 20";
-        try {
-            playFirstSong(a);
-            a.onTab(1, false); idle(600);
-            Page explore = a.currentPage();
-            assertTrue(explore instanceof Pages.ExplorePage);
-            if (findText(explore.content, row) == null) { explore.rebuild(); idle(600); }
-            assertNotNull("album grid built", findText(explore.content, row));
-            scrollToRow(explore, row);
-            assertRowAtTop("explore scrolled", explore, row);
-            assertTrue("explore scrolled down", explore.scroll.getScrollY() > a.root.getHeight() / 2);
-            assertEquals("the whole width: " + row + " leads its row", row, firstAlbum(gridRow(explore, row)));
-            int colsWide = ((ViewGroup) gridRow(explore, row)).getChildCount();
-
-            a.onTab(2, false); idle(500);
-            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
-            a.push(new Pages.LocalListPage(a, album)); idle(900);
-            Page list = a.currentPage();
-            assertTrue(list instanceof Pages.LocalListPage);
-            scrollToSong(list, song);
-            assertEquals("list scrolled", song, topmostSong(list));
-            assertBuiltForPageWidth("whole width", list);
-
-            // the sidebar button, in front of the list: the list is rebuilt for the width beside the sidebar at its row,
-            // explore (another tab) waits to be rebuilt at its row
-            a.onSidebar(); idle(900);
-            assertTrue("sidebar open", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-            assertTrue("the list beside the sidebar", list.getWidth() <= a.root.getWidth() - sidebar(a).getLayoutParams().width);
-            assertBuiltForPageWidth("sidebar opened", list);
-            assertEquals("sidebar opened: the list stays at its row", song, topmostSong(list));
-            assertTrue("sidebar opened: explore waits to be rebuilt", explore.stale);
-            shot(a, "round2_sidebar_toggle_list");
-            a.onTab(1, false); idle(900);
-            assertSame(explore, a.currentPage());
-            assertTrue("explore rebuilt when shown", !explore.stale);
-            assertRowAtTop("explore shown again beside the sidebar", explore, row);
-
-            // closed in front of explore: explore is rebuilt at its row, the list waits
-            // (scrolled there again on this layout: each step on its own, not one step undoing the one before. Two
-            // columns become three here, so the row of Album 16 is not there any more: the album that led it leads the
-            // row at the top, and Album 16 is still on screen)
-            scrollToRow(explore, row);
-            String lead = firstAlbum(gridRow(explore, row));
-            // (user 2026-12-01, the demo: even column counts only, so the count may stay the same beside the sidebar;
-            // where it changes, the row is regrouped)
-            int colsSide = ((ViewGroup) gridRow(explore, row)).getChildCount();
-            if (colsWide % colsSide != 0) assertTrue("fewer columns beside the sidebar: " + row + " is not the first of its row (" + lead + ")", !row.equals(lead));
-            else assertEquals("columns halved or the same beside the sidebar: " + row + " still leads its row", row, lead);
-            a.closeSidebar(); idle(900);
-            assertTrue("sidebar closed", sidebar(a).getVisibility() != View.VISIBLE);
-            assertRowAtTop("sidebar closed: explore stays at its row", explore, lead);
-            View r16 = gridRow(explore, row);
-            assertTrue("sidebar closed: " + row + " still on screen", topIn(r16, explore.content) < explore.scroll.getScrollY() + explore.scroll.getHeight());
-            assertTrue("sidebar closed: the list waits to be rebuilt", list.stale);
-            a.onTab(2, false); idle(900);
-            assertSame(list, a.currentPage());
-            assertTrue("the list rebuilt when shown", !list.stale);
-            assertEquals("sidebar closed: the list has the whole width", a.root.getWidth(), list.getWidth());
-            assertBuiltForPageWidth("sidebar closed", list);
-            assertEquals("sidebar closed: the list at its row", song, topmostSong(list));
-
-            // the sidebar open in front of explore, then the side panel: the sidebar parks, explore is built once
-            a.onTab(1, false); idle(900);
-            a.onSidebar(); idle(900);
-            assertTrue("sidebar open again", sidebar(a).getVisibility() == View.VISIBLE);
-            scrollToRow(explore, row);
-            int builds = explore.builds;
-            a.onMini(); idle(1000);
-            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
-            assertTrue("sidebar parked", sidebar(a).getVisibility() != View.VISIBLE);
-            assertEquals("side panel opened: the page in front built once", builds + 1, explore.builds);
-            assertRowAtTop("side panel opened: explore at its row", explore, row);
-            shot(a, "round2_sidebar_toggle_side_panel");
-            a.np.close(); idle(900);
-        } finally {
-            a.closeSidebar(); idle(500);
-            c.pause().stop().destroy();
-        }
     }
 
     private static GlassMenu glassMenu(MainActivity a) {
@@ -1848,6 +1644,10 @@ public class ScreenChangeTest {
         }
     }
 
+    private static boolean hasSidebarClass() {
+        try { Class.forName("com.oneuibook.prism.Sidebar"); return true; } catch (ClassNotFoundException e) { return false; }
+    }
+
     /**
      * Side panel on the unfolded Fold6: the bottom row fits the area beside it and its tab pill draws no sidebar button
      * (there is no room for the sidebar there). A tap on the pill's left end (where that button sits without the panel) is a
@@ -1865,35 +1665,8 @@ public class ScreenChangeTest {
             assertBottomRowBesidePanel("707", a);
             tap(a.dock, a.dock.pill.left + Ui.dpf(3), a.dock.pill.centerY());
             assertTrue("player still open as the side panel", a.np.isOpen() && a.np.isSide());
-            assertTrue("no sidebar opened", sidebar(a) == null || sidebar(a).getVisibility() != View.VISIBLE);
+            assertTrue("no sidebar in the app", !hasSidebarClass());
         } finally {
-            a.closeSidebar(); idle(500);
-            c.pause().stop().destroy();
-        }
-    }
-
-    /**
-     * The sidebar parked for the side panel (too little room for both on the unfolded Fold6) comes back once the panel
-     * has closed, also when the panel closed while search was open: then when search ends.
-     */
-    @Test public void parkedSidebarComesBackAfterSearch() throws Exception {
-        ActivityController<MainActivity> c = launch("w1000dp-h800dp-420dpi");
-        MainActivity a = c.get();
-        try {
-            playFirstSong(a);
-            a.openSidebar(false); idle(500);
-            assertTrue("sidebar open", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
-            a.onMini(); idle(1000);
-            assertTrue("side panel", a.np.isOpen() && a.np.isSide());
-            assertTrue("sidebar parked", sidebar(a).getVisibility() != View.VISIBLE);
-            a.onSearch(); idle(600);
-            assertTrue("searching", a.dock.inSearch());
-            a.np.close(); idle(900);
-            assertTrue("closed", a.np.getVisibility() != View.VISIBLE);
-            a.onExitSearch(); idle(900);
-            assertTrue("sidebar back after search", sidebar(a).getVisibility() == View.VISIBLE);
-        } finally {
-            a.closeSidebar(); idle(500);
             c.pause().stop().destroy();
         }
     }
@@ -6149,15 +5922,9 @@ public class ScreenChangeTest {
                 assertEquals(n + ": the library tab", 2, d.selected);
                 assertSame(n + ": the library in front", stack(a, 2).get(0), a.currentPage());
 
-                // the sidebar button at the pill's start; with the sidebar open the music bar takes the row right of it
-                // (user 2026-12-01: the sidebar button is gone; the sidebar is opened from the header)
-                a.openSidebar(false); idle(700);
-                assertTrue(n + ": the sidebar opens", sidebar(a) != null && sidebar(a).getVisibility() == View.VISIBLE);
+                // (user 2026-12-01, "사이드 탭 완전삭제": no sidebar; the row starts at the window's left)
                 drawFrame(a);
-                assertTrue(n + ": the music bar spans the row beside the sidebar (" + d.mini + ")",
-                        d.mini.left >= Sidebar.widthFor(W) + Ui.dpf(16) - 1 && d.mini.right >= W - Ui.dpf(16) - 1);
-                a.closeSidebar(); idle(700);
-                drawFrame(a);
+                assertTrue(n + ": the row from the window's left (" + d.pill + ")", d.pill.left < Ui.dpf(160));
 
                 // the search circle: the field opens in the row (the pill grows over the circle), the music bar stays
                 float rowCy = d.pill.centerY();
@@ -6228,7 +5995,6 @@ public class ScreenChangeTest {
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 LocalMusic.queue.clear(); LocalMusic.index = 0;
-                a.closeSidebar(); idle(500);
                 c.pause().stop().destroy();
             }
         }

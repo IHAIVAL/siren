@@ -2140,6 +2140,13 @@ final class NowPlaying extends FrameLayout {
         stageCard = art3.bottom > cardY - Ui.dpf(STAGE_CARD_GAP_DP);
         boolean fullCol = IMMERSIVE && WIDE_MIRROR_FULL.equals(wideMirror);
         if (fullCol) {
+            // (user 2026-12-01, tablet on its side, "전체화면 앨범커버 이상함": where the column cannot hold the cover at
+            // its full width (a smaller square cut by the top edge, its mirror showing through the card) the cover sits
+            // whole above the card instead)
+            float roomAll0 = cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s;
+            if (roomAll0 < half * 0.88f) { fullCol = false; stageCard = true; }
+        }
+        if (fullCol) {
             // (Settings > Full-screen mirror, "Fill the left column": the cover from the top edge across the whole column,
             // under the status bar and its band mirrored up, the long mirror down behind the card; as on the phone, the
             // band gives way first, then a crop of up to 12%, then a whole square with blurred gutters)
