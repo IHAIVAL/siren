@@ -3845,7 +3845,7 @@ public class ScreenChangeTest {
                 if (card.isShown() && stripV.isShown()) block.union(boxOf(stripV));
                 if (card.isShown() && block.contains(reflX, reflY)) reflX = (int) block.right + Ui.dp(16);
                 // (no room beside the block either: the glass block lies over the whole mirror, nothing of it to see there)
-                if (reflX < W - Ui.dp(8)) {
+                if (reflX < W - Ui.dp(8) && (!beside0(reflX, W) || reflX < art.right - Ui.dp(8))) {
                 int refl = f1.getPixel(reflX, reflY);
                 // (beside the card the cover is its light yellow part: the mirror shows that, not the darker stage colour)
                 boolean beside = reflX != W / 4;
@@ -3864,6 +3864,9 @@ public class ScreenChangeTest {
             }
         }
     }
+
+    /** Moved off the quarter mark (beside the card) rather than under the cover's middle. */
+    static boolean beside0(int x, int W) { return x != W / 4; }
 
     /** Blue well above red and green. */
     static boolean blueish(int c) {
@@ -4891,7 +4894,9 @@ public class ScreenChangeTest {
                     android.graphics.RectF cr = boxOf(card);
                     // (the fixed rule, under the cover: as wide as it, less the margins from the window's edge)
                     boolean under = cr.top >= art.bottom - Ui.dpf(2) && cr.centerX() > art.left && cr.centerX() < art.right;
-                    float m = art.left <= 0.5f ? Ui.dpf(NowPlaying.CARD_SIDE_DP) : 0f;
+                    // (from the window's edge: 16dp on the full window's stage, 12dp on the phone layout, "12dp inside the
+                    // window's sides")
+                    float m = art.left <= 0.5f ? Ui.dpf(a.np.wide ? NowPlaying.CARD_SIDE_DP : 12f) : 0f;
                     if (under && Math.abs(cr.width() - (art.width() - 2 * m)) > Ui.dpf(2) && Math.abs(cr.width() - art.width()) > Ui.dpf(2))
                         bad.append(n).append(": card ").append(cr.width()).append(" vs cover ").append(art.width()).append("; ");
                     if (cr.bottom > H + 0.5f) bad.append(n).append(": card past the bottom ").append(cr).append("; ");
@@ -5073,6 +5078,12 @@ public class ScreenChangeTest {
                     // (U1 8.2 A: the stage beside it is a gradient: the background just past the half)
                     int re = f.getPixel((int) half - 2, ry), rb = f.getPixel((int) half + Ui.dp(12), ry);
                     assertTrue(n + ": the reflection melts into the stage colour at the right edge too (" + Integer.toHexString(re) + " vs " + Integer.toHexString(rb) + ")", near(re, rb, 40));
+                } else if ((boolean) field(a.np, "landStage")) {
+                    // (on its side, user 2026-12-01 "앨범이 실제로 5를 잡고 블러가 그 밖으로": past the cover its last stretch
+                    // mirrored, melting out; the gap is that melt, which continues the cover at its edge without a seam)
+                    int my = (int) art.centerY();
+                    int pin = f.getPixel((int) art.right - 3, my), pout = f.getPixel((int) art.right + 2, my);
+                    assertTrue(n + ": the cover runs on mirrored past its edge (" + Integer.toHexString(pin) + " vs " + Integer.toHexString(pout) + ")", near(pin, pout, 24));
                 } else {
                     // a landscape half: beside the cover a soft fill, no sharp pixels
                     int gx0 = (int) art.right + Ui.dp(4), gx1 = (int) half - Ui.dp(4);
