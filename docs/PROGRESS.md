@@ -261,6 +261,9 @@
 - 폴드 가로 스플릿 5:5: 디스플레이 크기를 줄여 840dp를 넘는 폴드 안쪽 화면이 태블릿 3:7로 잡히던 것. 거의 정사각(긴 변/짧은 변 < 1.22) 화면은 태블릿 분할을 쓰지 않음(`SplitRatio.nearSquareScreen`). 5:5면 패널이 폰 배치라 커버가 칸 폭을 채움(3:7 패널에서는 폭에 비해 높이가 모자라 가운데 정사각형이 됐음).
 - 홈 큰 카드 크기 줄임(`Widgets.posterW`). 사용자 선택(카드 "많이 들은 곡·최근 앨범"): 최근 앨범 카드 줄 아래 "최근 들은 곡", 나를 위한 추천 곡(4주 많이 들은 곡) 아래 "많이 들은 곡 · 6개월"을 작은 정사각 타일 줄로 추가(최근 앨범과 4주 곡은 이미 홈에 있어 겹치지 않는 것으로). 탐색 타일 96→136dp(`ExplorePage.SHELF_DP`, 통합 브랜치).
 
+- 폰 하단 바 둘(탭 바, 음악 바): 창 옆 여백 16→10dp, 최대 폭 420→460dp, 탭 바 높이 60→66dp, 음악 바 54→60dp(`Dock.PHONE_*`).
+- 검색 추천어: 결과 위에 최대 7줄 카드로 떠서 찾은 노래를 화면 밖으로 밀던 것을 한 줄 칩 레일로(`SearchPage.renderSuggestions`).
+
 ### U1 바뀐 테스트
 
 | 테스트 | 처리 | 이유 |
@@ -280,6 +283,8 @@
 | `sidePanelUsesTheNewLayout` | 1280: 전체화면 스타일인지만 확인, 폰 레이아웃 단언은 707에서만 | 같음 |
 | `washMeetsTheGuttersWithoutASeam` | side1280 경우 삭제(그 화면에 거터가 더 이상 없음), w412dp는 유지 | 같음 |
 | `tabletBottomRowHoldsTabsSearchAndMusicBar` | 사이드바 버튼 탭 → `openSidebar` (버튼 삭제된 기능) | 사용자 2026-12-01 스플릿뷰 전환 버튼 삭제 |
+| `fullWindowSwipeUpShowsTheSongInfo` | 시트 크기·아래 가운데 단언 → 오른쪽 칸(패널 3)과 오른쪽 위 탭, 이 기기 칩과 안 겹침 | 사용자 2026-12-01 곡 정보 사이드로 |
+| `ScreenChangeTest` 탭 바 옆 여백 단언(6024) | 16dp → `Dock.PHONE_BAR_SIDE_DP`(10dp) | 사용자 2026-12-01 하단바 넓게 |
 | `currentLyricLineShowsBeforeOpeningLyrics` | 싱크 없는 가사 "가사 보기", 가사 없음 확인 단언 추가 | 3.4 |
 | M3 폴드 단계 테스트의 출력 이름 단언 | 폰 배치는 `chipText`로 확인 | 3.3 |
 | `PrismUiTest` 긴 제목(99a) | ♡ 왼쪽 대신 오른쪽 여백·♡와 겹치지 않음 | 4.3 |
