@@ -7434,65 +7434,6 @@ public class ScreenChangeTest {
 
     // ------------------------------------------------------------ foldable directive 2026-12-01 (19)
     /**
-     * Foldable directive 11, 12 and 19: on the inner screen, half opened, the open player splits at the fold. Upright
-     * (fold top to bottom, BOOK): the cover in the left half, title and controls in the right half, nothing within 24dp
-     * of the fold. On its side (fold across, TABLETOP): the cover above the fold, title and controls below it. Opened
-     * flat again: the ordinary layout. Every change morphs (the cover glides, the same bitmap throughout) and the song
-     * and its cover stay as they were.
-     */
-    @Test public void bookAndTabletopSplitThePlayerAtTheFold() throws Exception {
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w823dp-h707dp-420dpi"}) {
-            boolean book = q.startsWith("w707");
-            ActivityController<MainActivity> c = launch(q);
-            MainActivity a = c.get();
-            try {
-                playFirstSong(a);
-                a.np.open(); idle(1200);
-                assertEquals(q + ": flat", Posture.FLAT, a.np.posture);
-                Object bmp = field(a.np, "artBmp");
-                Player.Track t = Player.track;
-                int morphs = a.np.morphs;
-                npFrame(a).recycle();
-                Posture.setAngleForTest(95f);
-                idle(50);
-                npFrame(a).recycle();
-                idle(1200);
-                assertEquals(q + ": half opened", book ? Posture.BOOK : Posture.TABLETOP, a.np.posture);
-                assertTrue(q + ": morphed into it", a.np.morphs > morphs);
-                int W = a.np.getWidth(), H = a.np.getHeight();
-                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
-                View title = (View) field(a.np, "title");
-                int[] at = new int[2], np = new int[2];
-                title.getLocationInWindow(at);
-                a.np.getLocationInWindow(np);
-                float tx = at[0] - np[0], ty = at[1] - np[1], gap = Ui.dpf(NowPlaying.HINGE_GAP_DP) - 1f;
-                if (book) {
-                    assertTrue(q + ": cover left of the fold (" + art + ")", art.right <= W / 2f - gap);
-                    assertTrue(q + ": title right of the fold (" + tx + ")", tx >= W / 2f + gap);
-                } else {
-                    assertTrue(q + ": cover above the fold (" + art + ")", art.bottom <= H / 2f - gap);
-                    assertTrue(q + ": title below the fold (" + ty + ")", ty >= H / 2f + gap);
-                }
-                assertSame(q + ": the same cover bitmap", bmp, field(a.np, "artBmp"));
-                assertSame(q + ": the same song", t, Player.track);
-                shot(a, "fold_posture_" + (book ? "book" : "tabletop"));
-                morphs = a.np.morphs;
-                npFrame(a).recycle();
-                Posture.setAngleForTest(180f);
-                idle(50);
-                npFrame(a).recycle();
-                idle(1200);
-                assertEquals(q + ": flat again", Posture.FLAT, a.np.posture);
-                assertTrue(q + ": morphed back", a.np.morphs > morphs);
-                assertEquals(q + ": the morph is over", 1f, (float) field(a.np, "stageT"), 0.001f);
-            } finally {
-                Posture.setAngleForTest(-1f);
-                c.pause().stop().destroy();
-            }
-        }
-    }
-
-    /**
      * Foldable directive 9, 10, 14 and 16: folding and unfolding with the player open morphs (the cover glides from its
      * old place, scaled into the new window, to its new one), keeps the same cover bitmap and song, and ends settled.
      */

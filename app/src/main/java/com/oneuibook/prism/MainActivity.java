@@ -389,21 +389,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.morphFrom(g);
     }
 
-    /** Foldable directive 2026-12-01: the hinge went into or out of half opened (book / tabletop player). */
-    private final Runnable postureListener = () -> { if (np != null) np.postureChanged(); };
-
     @Override protected void onResume() {
         super.onResume();
         Player.activity = this;
         Player.start(this);
-        Posture.listen(postureListener);
-        Posture.start(this);
     }
 
     @Override protected void onPause() {
         super.onPause();
-        Posture.stop();
-        Posture.unlisten(postureListener);
         if (Player.playing && Player.track != null && Player.onThisPhone()) {
             LocalMusic.PlaybackService.claimControl(getApplicationContext());
         }
