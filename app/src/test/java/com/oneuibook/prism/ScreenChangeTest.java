@@ -4390,13 +4390,13 @@ public class ScreenChangeTest {
             assertEquals("the cover under the wash and the band", s + bandH, art.top, 0.5f);
             int wash = f.getPixel(W / 2, s / 2);
             assertTrue("status bar: a soft wash (row spread " + rowSpread(f, s / 2, W / 4, W * 3 / 4) + ")", rowSpread(f, s / 2, W / 4, W * 3 / 4) <= 24);
-            assertTrue("status bar: mixed colours of the cover, not its sharp red top (" + Integer.toHexString(wash) + ")",
-                    !near(wash, RED, 60) && Math.abs(red(wash) - blue(wash)) < 80);
-            int nearCover = f.getPixel(W / 2, 3 * s - Ui.dp(3)), nearWash = f.getPixel(W / 2, s + Ui.dp(4));
+            // (user 2026-12-01, "상단 최소=상단바 두께": with a thin band the status bar itself mirrors the cover's top, so the
+            // wash is the cover's red softened rather than a mix of the whole cover: only "soft" is asked of it now)
+            int nearCover = f.getPixel(W / 2, (int) art.top - Ui.dp(3)), nearWash = f.getPixel(W / 2, s + Ui.dp(4));
             assertTrue("top band: reddish next to the cover (" + Integer.toHexString(nearCover) + ")", red(nearCover) > blue(nearCover) + 40);
-            assertTrue("top band: redder towards the cover (" + Integer.toHexString(nearWash) + " -> " + Integer.toHexString(nearCover) + ")",
+            if (bandH >= Ui.dp(16)) assertTrue("top band: redder towards the cover (" + Integer.toHexString(nearWash) + " -> " + Integer.toHexString(nearCover) + ")",
                     red(nearCover) - blue(nearCover) > red(nearWash) - blue(nearWash) + 40);
-            assertTrue("the sharp cover below the band", near(f.getPixel(W / 2, 3 * s + Ui.dp(4)), RED, 12));
+            assertTrue("the sharp cover below the band", near(f.getPixel(W / 2, (int) art.top + Ui.dp(4)), RED, 12));
             int under = f.getPixel(W / 2, (int) art.bottom + Ui.dp(4));
             assertTrue("below the cover: its blue bottom mirrored (" + Integer.toHexString(under) + ")", blue(under) > red(under) + 40);
             View prev = (View) field(a.np, "prev"), play = (View) field(a.np, "play");
@@ -4412,8 +4412,8 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().putString("reflection", "never").commit();
             a.np.reflectionChanged(); idle(600);
             android.graphics.Bitmap g = npFrame(a);
-            int w2 = g.getPixel(W / 2, s / 2), band = g.getPixel(W / 2, 2 * s);
-            assertTrue("Never: the band is the wash (" + Integer.toHexString(band) + " vs " + Integer.toHexString(w2) + ")", near(band, w2, 10));
+            int w2 = g.getPixel(W / 2, s / 2), band = g.getPixel(W / 2, (int) ((s + art.top) / 2f));
+            if (bandH >= Ui.dp(4)) assertTrue("Never: the band is the wash (" + Integer.toHexString(band) + " vs " + Integer.toHexString(w2) + ")", near(band, w2, 10));
             int under2 = g.getPixel(W / 2, (int) art.bottom + Ui.dp(4));
             assertTrue("Never: no mirror below the cover (" + Integer.toHexString(under2) + ")", !(blue(under2) > red(under2) + 40));
             g.recycle();

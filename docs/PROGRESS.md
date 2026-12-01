@@ -2089,6 +2089,8 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 곡선(`NowPlaying.autoTopBand`): 위는 상태바(흐린 커버 띠)가 최소. 커버가 창 폭 그대로 들어가고 남는 높이(spare)의 1/3을 커버 위 반사 띠로, 2/3는 커버 아래 반사로. 위 띠는 상태바 3개 높이와 커버 높이의 60%를 넘지 않음. 남는 높이가 없으면 띠 없음(커버 12%까지 자르기, 그다음 양옆 흐린 여백). 넓은 화면(가로 두 칸, 왼쪽 칸 꽉, v4)은 위 띠 0(상태바만), 남는 높이는 모두 아래 반사.
 - 설정: "위쪽 반사", "아래쪽 반사", "반사 높이" 행을 없앰(저장돼 있던 값은 읽지 않음). "반사 투명도"(한국어)는 실제로는 세기였으므로 "반사 세기"로 이름만 바꿈(값의 뜻은 그대로, 100%가 가장 진함). 반사 "사용 안 함"이면 v4 한 칸의 위아래·테두리 미러도 그리지 않음.
 - 테스트 변경(사용자 새 결정, 기능 삭제): `reflectionSizesSettings`(위·아래 행 → 세기 행, 자동 크기 확인), `reflectionBuiltOnceWhileDragging`(위쪽 슬라이더 → 세기 슬라이더), `topReflectionBandHasRoom`(설정 배수별 띠 → 자동 곡선과 세 화면의 띠 상한), `immersiveSettingsRows`(반사 높이 값을 읽지 않음), `infoStageCoverStaysWholeWithoutReflection`("아래쪽 반사 0" 경우 삭제, Never만), 옆 패널 반사 테스트의 "기본 띠 ≥ 상태바 1.5배"를 "자동 띠 ≤ 상태바 3배"로, 띠가 10dp 미만이면 띠 거칠기 확인 생략.
+- 테스트 변경(같은 결정): `topStackOrder`의 "상태바 영역은 커버 전체 색이 섞인 것(빨강 아님)" 확인 삭제(띠가 얇으면 상태바가 커버 윗부분을 비추므로 붉은 것이 맞음, 부드러움 확인은 유지), 위치 기준을 상태바 3배 → 실제 커버 위쪽으로. `phonePlayerCoverFillsTheTop`·`topStackOrder`의 "커버는 상태바 3배 높이에서 시작"을 "상태바 + 자동 띠(0 초과, 상태바 3배 이하)"로, `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover`의 넓은 화면 위 띠 기대값을 0으로.
+
 - 테스트 변경(같은 결정): `phonePlayerCoverFillsTheTop`·`topStackOrder`의 "커버는 상태바 3배 높이에서 시작"을 "상태바 + 자동 띠(0 초과, 상태바 3배 이하)"로, `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover`의 넓은 화면 위 띠 기대값을 0으로.
 
 
