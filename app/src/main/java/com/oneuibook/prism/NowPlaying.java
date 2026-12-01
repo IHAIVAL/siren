@@ -9194,6 +9194,17 @@ final class NowPlaying extends FrameLayout {
     /** The lyrics page's scroll spring (critically damped): about 0.75 s from line to line. */
     static final float LYRIC_SCROLL_STIFFNESS = 55f;
 
+    /** F1: the "Lyrics size" setting (Settings > Lyrics), 0.8–1.5 of the usual size. */
+    static final String PREF_LYRICS_SCALE = "lyrics_scale";
+    static final float LYRICS_SCALE_MIN = 0.8f, LYRICS_SCALE_MAX = 1.5f;
+
+    static float lyricsScale(Context c) {
+        return Ui.clamp(MainActivity.prefs(c).getFloat(PREF_LYRICS_SCALE, 1f), LYRICS_SCALE_MIN, LYRICS_SCALE_MAX);
+    }
+
+    /** Settings: the lyric size changed. */
+    void lyricsSizeChanged() { if (lyrics != null) lyrics.rescale(); }
+
     private final class LyricsView extends View {
         private Lyrics.Result res;
         private String message = "";
@@ -9320,9 +9331,11 @@ final class NowPlaying extends FrameLayout {
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
+            lastPaneW = paneWpx;
             // (user 2026-12-01, round 2: more of the lyrics in view and each line across the pane's whole width:
             // a size that puts about 22 Latin letters on a line, never bigger than the phone's 26sp)
-            float sp = b ? Ui.clamp(paneWpx / Ui.density / 22f, 22f, 26f) : 26f;
+            // (F1: times the "Lyrics size" setting)
+            float sp = (b ? Ui.clamp(paneWpx / Ui.density / 22f, 22f, 26f) : 26f) * lyricsScale(getContext());
             if (b == big && sp == baseSp) return;
             big = b;
             baseSp = sp;
@@ -9339,18 +9352,24 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
+        private float lastPaneW;
+
+        /** The "Lyrics size" setting changed: lay the lines out again at the new size. */
+        void rescale() { setBig(big, lastPaneW); }
+
         LyricsView(Context c) {
             super(c);
+            baseSp = 26f * lyricsScale(c);
             tp.setTypeface(Ui.heavy);
-            tp.setTextSize(Ui.sp(26));
+            tp.setTextSize(Ui.sp(baseSp));
             tp.setColor(0xFFFFFFFF);
             transTp.setTypeface(Ui.medium);
             // (user 2026-12-01, "번역 글씨 좀 키워줘 안보임": the translation and the pronunciation at 70% of the line's size,
             // not a fixed 14.5sp, and brighter, see subColor)
-            transTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
+            transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             transTp.setColor(0xB3FFFFFF);
             pronTp.setTypeface(Ui.medium);
-            pronTp.setTextSize(Ui.sp(26 * TRANS_SIZE_K));
+            pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;

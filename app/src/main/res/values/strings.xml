@@ -576,4 +576,5 @@
     <string name="queue_save_name">Queue %1$s</string>
     <string name="queue_save_spotify">Save as a Spotify playlist (off: a shared playlist in Siren)</string>
     <string name="queue_saved">Saved %1$d songs to %2$s</string>
+    <string name="lyrics_size">Lyrics size</string>
 </resources>

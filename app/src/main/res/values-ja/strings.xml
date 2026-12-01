@@ -576,4 +576,5 @@
     <string name="queue_save_name">キュー %1$s</string>
     <string name="queue_save_spotify">Spotifyのプレイリストとして保存(オフ: Sirenの共有プレイリスト)</string>
     <string name="queue_saved">%2$sに%1$d曲を保存しました</string>
+    <string name="lyrics_size">歌詞の文字サイズ</string>
 </resources>

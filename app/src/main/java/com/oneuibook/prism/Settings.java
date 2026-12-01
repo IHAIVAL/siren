@@ -1302,6 +1302,19 @@ final class Settings {
             toggleRow(g, Icons.GLOBE, m.getString(R.string.lyrics_ko_trans), Lyrics.PREF_KO_TRANS, true, () -> Lyrics.clearCache(m));
             // L1 (user 2026-12-01): the Hangul pronunciation line under Japanese lyrics (Korean app only)
             if (LyricsPron.wanted(m)) toggleRow(g, Icons.LYRICS, m.getString(R.string.lyrics_pron), LyricsPron.PREF, true, Lyrics::settingsChanged);
+            // (F1, user 2026-12-01: the lyric lines' size, 80–150% in 5% steps)
+            float sc = NowPlaying.lyricsScale(m);
+            float span = NowPlaying.LYRICS_SCALE_MAX - NowPlaying.LYRICS_SCALE_MIN;
+            View sr = g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_size), Math.round(sc * 100) + "%", false, null);
+            Widgets.GlassSlider ss = new Widgets.GlassSlider(m, (sc - NowPlaying.LYRICS_SCALE_MIN) / span, Math.round(span / 0.05f));
+            ss.change = v -> {
+                float x = Math.round((NowPlaying.LYRICS_SCALE_MIN + v * span) * 20f) / 20f;
+                MainActivity.prefs(m).edit().putFloat(NowPlaying.PREF_LYRICS_SCALE, x).apply();
+                Object tv = sr.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(Math.round(x * 100) + "%");
+                if (m.np != null) m.np.lyricsSizeChanged();
+            };
+            g.card.addView(ss, Widgets.MW);
             content.addView(g, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_ko_trans_note)));
             if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
