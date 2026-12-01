@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo icon: two panels around a fold. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#FF1E2235" android:pathData="M0,0h48v48h-48z" />
+    <path android:fillColor="#FF3D5AFE" android:pathData="M8,10h14v28h-14z" />
+    <path android:fillColor="#FFFF4081" android:pathData="M26,10h14v28h-14z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M23,8h2v32h-2z" />
+</vector>

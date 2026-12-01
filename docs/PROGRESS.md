@@ -1805,3 +1805,17 @@ M1에서 `ytmWebPlayerEngine`, `ytmAlbumOpensDetailInsteadOfPlayingTrack`를 지
 - 2026-11-29: 클라우드 빌드용 개인 환경 `siren` 생성(사용자 승인).
 
 - 2026-11-29: 포크 저장소는 이미 있는 `IHAIVAL/Siren`을 그대로 씀(같은 이름으로 새 포크를 만들 수 없어서. Claude 판단, 사용자 확인 대기).
+
+## 폴더블 전환 데모 (2026-12-01, 브랜치 `claude/project-thread-l8vqu0`)
+
+- 사용자 결정: 지시서 "FOLDABLE TRANSITION ENGINE"을 Siren에 연결하지 않는 **독립 Compose 데모**로 만든다. 위치 `demos/foldable/`, 앱 ID `io.github.ihaival.foldabledemo`.
+- Siren 규칙(Compose 금지, 외부 라이브러리 승인)은 Siren 앱 모듈에만 적용되고 이 데모에는 적용하지 않음. Siren 빌드에는 영향 없음(별도 Gradle 루트).
+- 다른 앱 APK 분석·디컴파일은 하지 않음. Android 공식 문서와 사용자 녹화만 참고.
+- 지시서와 다른 점: (1) 레이아웃 전체를 AnimatedContent로 바꾸지 않고, 공유 요소를 하나씩만 두고 위치만 모프(앨범아트 재생성·재로딩 방지). AnimatedContent는 사이드 패널 내용에만. (2) SharedTransitionLayout 대신 단일 요소 + 경계 애니메이션. (3) `res/xml/fold_*_scene.xml`은 MotionLayout 장면이 아니라 전환 시간값 파일(MotionLayout은 View용이라 Compose 데모에 맞지 않음). (4) 재생은 음원 없이 시계로 흉내. 자세한 이유는 `demos/foldable/README.md`.
+- 빌드: Compose BOM 2026.11.01이 compileSdk 37.1을 요구해 데모만 37.1로 컴파일. CI는 `.github/workflows/foldable-demo.yml`(이 브랜치 push 시), APK는 `u1-shots` 브랜치 `apk/foldable-demo-debug-ci-<커밋>.apk`.
+- 2026-12-01 사용자: 힌지 모드(책·테이블탑)는 필요 없고 좌우 스플릿 애니메이션만 잘 되면 됨 → BOOK/TABLETOP 레이아웃·판별 제거, 관련 테스트 6개 삭제·2개 통합(목록은 `demos/foldable/TEST_REPORT.md`). 레이아웃은 너비만으로 정함.
+- 2026-12-01 사용자: 원하는 "좌우 스플릿"은 펼친 화면·태블릿에서 **홈(탐색) 왼쪽 + 재생 패널 오른쪽**을 미니 플레이어에서 여닫는 것. 결정 카드에서 "데모에서 먼저 시험" 선택 → 데모를 이 스플릿 시험장으로 바꿈(`split/`). 폴드는 하단 줄 5:5 고정 → 홈 | 재생 반반, 태블릿은 메뉴3:홈7 → 홈3:재생7 → 전체. 열기 방식 4가지(재생바에서 변신[새 제안], 솟아오름, 페이드, 옆에서[비교용]), 홈 처리 2가지(그대로 두고 나중에 맞춤 / 같이 줄이기), 느리게 ×5를 앱 안 칩으로 비교. 움직임이 정해지면 Siren(View 기반)으로 옮기는 건 별도 작업.
+- 이전 "플레이어가 좌우로 갈라지는" 데모 코드와 테스트 10개(FoldTransitionManagerTest 4, PlayerLayoutsTest 3, FoldScreensTest 3) 삭제, 새 테스트 SplitLayoutsTest 12, SplitScreensTest 2. 합계 21개 통과(클라우드). 실기기 결과는 `demos/foldable/TEST_REPORT.md` 2절, 사용자 확인 대기.
+- 2026-12-01 사용자(녹화 첨부): "재생바에서 변신" + "같이 줄이기"를 보고 "이거에 페이드 일부 적용" → 열기 방식 "변신 + 페이드" 추가하고 기본값으로(앨범아트만 날아가고 글자·컨트롤은 패널 안에서 페이드), 홈 기본값은 "같이 줄이기". 테스트 22개.
+- 2026-12-01 사용자: 재생바 여는 움직임은 지금(변신 + 페이드)으로 확정. 홈 격자가 4→3→2열로 바뀌는 중간 단계 대신 "둘씩 이동" 요청 → 격자를 닫힘/스플릿 두 열 수(4↔2)만 쓰고 타일이 두 개씩 새 자리로 미끄러지게 바꿈(`AlbumGrid.kt`). 테스트 25개.
+- 2026-12-01 사용자(녹화 첨부, 3a69437): "완벽해" → 스플릿 움직임 확정(변신 + 페이드, 홈 같이 줄이기, 격자 4↔2열 둘씩 이동). 다음은 Siren(View 기반)으로 옮기는 별도 작업.
