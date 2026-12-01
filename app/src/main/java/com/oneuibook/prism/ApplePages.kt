@@ -65,6 +65,12 @@ object ApplePages {
             watch(p)
             return true
         }
+        if (!AppleMusic.authorized && AppleMusic.restoring) {
+            into.addView(Widgets.caption(m, m.getString(R.string.apple_restoring)))
+            into.addView(Widgets.spinner(m, 160))
+            watch(p)
+            return true
+        }
         if (!AppleMusic.authorized) {
             val card = Widgets.messageCard(m, Icons.SOURCE_APPLE, m.getString(R.string.apple_signin_prompt), m.getString(R.string.apple_signin)) {
                 AppleMusic.signIn(m)

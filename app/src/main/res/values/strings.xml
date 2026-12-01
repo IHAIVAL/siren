@@ -636,4 +636,5 @@
     <string name="lyrics_info_namu_busy">looking it up now…</string>
     <string name="lyrics_info_namu_saved">saved earlier, not asked again in this run</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
+    <string name="apple_restoring">Signing back in to Apple Music…</string>
 </resources>

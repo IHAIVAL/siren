@@ -5353,15 +5353,24 @@ public class ScreenChangeTest {
                 idleUntil(t0 + 4400);
                 assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
                 idleUntil(t0 + 6400);
-                for (String f : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName"}) {
+                // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" / "커버화면만": on the cover screen
+                // previous / play / next stay; elsewhere they hide with the rest)
+                boolean keep = n.equals("folded");
+                for (String f : keep ? new String[]{"seek", "actionPill", "title", "fromName"} : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName"}) {
                     View v = (View) field(a.np, f);
                     assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
                 }
+                if (keep) for (String f : new String[]{"prev", "play", "next"}) assertTrue(n + ": " + f + " stays at the foot", shown(a, f));
                 assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
                 float vb1 = lyricsViewportBottom(a);
                 assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(100));
                 View lv = (View) field(a.np, "lyrics");
-                assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
+                // (cover screen: down to just above the transport that stays, user 2026-12-01; elsewhere the bottom of the
+                // screen)
+                View playV = (View) field(a.np, "play");
+                if (keep) assertTrue(n + ": down to just above the transport", topIn(lv, a.np) + vb1 >= topIn(playV, a.np) - Ui.dp(24)
+                        && topIn(lv, a.np) + vb1 <= topIn(playV, a.np) + 1);
+                else assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
                 if (n.equals("folded")) shot(a, "round2_lyrics_full");
                 if (n.equals("side707")) shot(a, "round2_lyrics_full_side_707");
 
@@ -5370,10 +5379,13 @@ public class ScreenChangeTest {
                 int[] clicks = {0};
                 play.setOnClickListener(v -> clicks[0]++);
                 float bx = playerLeft(a) + (play.getLeft() + play.getRight()) / 2f, by = (play.getTop() + play.getBottom()) / 2f;
-                tap(a.np, bx, by);
+                // (the transport stays and takes its taps, so the tap that only brings the rest back lands on the lyrics'
+                // empty middle, where the hidden seek bar was not)
+                View seekV = (View) field(a.np, "seek");
+                tap(a.np, bx, (seekV.getTop() + seekV.getBottom()) / 2f);
                 assertEquals(n + ": a tap brings them back", 1f, chromeK(a), 0.001f);
                 assertTrue(n + ": shown again", shown(a, "play") && shown(a, "seek") && shown(a, "actionPill"));
-                assertEquals(n + ": that tap did not press play", 0, clicks[0]);
+                assertEquals(n + ": that tap did not press play (or the hidden seek bar)", 0, clicks[0]);
                 assertEquals(n + ": viewport back above the controls", vb0, lyricsViewportBottom(a), 1f);
                 long t1u = now();
                 long armBefore = (long) field(a.np, "chromeArmAt");
