@@ -258,7 +258,7 @@ object LyricsWeb {
         val bl = parseBing(b)
         if (bl.isNotEmpty()) return bl
         if (d == null && b == null) {
-            log?.append("search: HTTP ").append(dStatus).append(" / ").append(LyricsNet.lastStatus()).append('\n')
+            log?.append("search: HTTP " + dStatus + " / " + LyricsNet.lastStatus() + "\n")
             return null
         }
         return emptyList()
