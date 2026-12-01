@@ -1004,7 +1004,13 @@ public class ScreenChangeTest {
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
             }
             // (a free part of the strip: between its text and the output at its right end)
-            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "fromLabel")).right);
+            float textR = Math.max(boxOf((View) field(a.np, "fromName")).right, boxOf((View) field(a.np, "outName")).right);
+            // (user 2026-12-01: the playlist's title, the output's name small under it, no "Playing from" label)
+            assertTrue("no label on the full window's strip", ((View) field(a.np, "fromLabel")).getVisibility() == View.GONE);
+            View on = (View) field(a.np, "outName");
+            if (on.getVisibility() == View.VISIBLE && ((TextView) on).length() > 0) {
+                assertTrue("the output's name under the title", boxOf(on).top >= boxOf((View) field(a.np, "fromName")).bottom - 1);
+            }
             float freeX = (textR + boxOf(out).left) / 2f;
             assertTrue("room between the text and the output", boxOf(out).left - textR > Ui.dpf(8));
             // (user 2026-12-01, "재생띠 터치했을땐 재생중만 나오게. 곡 정보는 스크롤 업 했을때만": a tap shows what plays
