@@ -161,6 +161,12 @@ public final class Player {
         hasDevice = true;
         JSONObject item = o.optJSONObject("item");
         Track t = Track.from(item);
+        if (t != null && skipFromId != null) {
+            // (user 2026-12-01, remote: right after ⏭ / ⏮ the other device still reports the song it left for a moment;
+            // that answer would put the old song back on screen. Once it reports another song, the skip is done.)
+            if (t.id.equals(skipFromId) && SystemClock.elapsedRealtime() < skipUntil) return;
+            skipFromId = null;
+        }
         boolean changed = t != null && (track == null || !t.id.equals(track.id));
         boolean wasPlaying = playing;
         long prevPos = position();
@@ -215,6 +221,7 @@ public final class Player {
         optimistic();
         if (SpotifyWeb.active()) { SpotifyWeb.togglePlay(); return; }
         command("PUT", wasPlaying ? "/me/player/pause" : "/me/player/play", null, null);
+        followRemote(false);
     }
 
     static void next() {
@@ -226,7 +233,8 @@ public final class Player {
             return;
         }
         SpotifyWeb.switchTrack(() -> command("POST", "/me/player/next", null, null));
-        progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic(); later();
+        remoteSkip(1);
+        progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic(); followRemote(true);
     }
 
     static void prev() {
@@ -253,7 +261,8 @@ public final class Player {
             return;
         }
         SpotifyWeb.switchTrack(() -> command("POST", "/me/player/previous", null, null));
-        progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic(); later();
+        remoteSkip(-1);
+        progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic(); followRemote(true);
     }
 
     static void seek(long ms) {
@@ -557,6 +566,57 @@ public final class Player {
     private static void later() {
         // When in-app SpotifyWeb SDK is active, onState() delivers the updated track within ~150ms for 0 API calls
         if (!SpotifyWeb.active()) Spotify.MAIN.postDelayed(Player::refresh, 1500);
+    }
+
+    /**
+     * User 2026-12-01 ("spotify connect 리모컨 쓸때 반응이 한박자씩 늦네": the tablet playing, ⏭ on the phone, the tablet
+     * moved on but the phone showed the old song until the next pause): playing on another device there is no SDK state,
+     * only /me/player, and the one look 1.5 s after a command was dropped by the 4 s poll throttle or came before the
+     * other device had moved. After a command it looks again a few times, past the throttle, until the change shows
+     * (a skip: until another song is reported; play / pause: twice).
+     */
+    static final long[] FOLLOW_SKIP_MS = {500, 1300, 2600, 4500}, FOLLOW_TOGGLE_MS = {600, 2000};
+    /** How long after ⏭ / ⏮ an answer still naming the song left is taken as not caught up yet. */
+    static final long SKIP_GRACE_MS = 4000;
+    /** The song ⏭ / ⏮ left on the remote (null: none waiting), and until when its answers are ignored. */
+    static String skipFromId;
+    static long skipUntil;
+    private static int followSeq;
+
+    private static void followRemote(boolean skip) {
+        if (SpotifyWeb.active() || local()) return;
+        final int seq = ++followSeq;
+        for (long d : skip ? FOLLOW_SKIP_MS : FOLLOW_TOGGLE_MS) {
+            Spotify.MAIN.postDelayed(() -> {
+                if (seq != followSeq) return;
+                if (skip && skipFromId == null) return;   // the other device has moved on already
+                lastRefresh = 0;
+                refresh();
+            }, d);
+        }
+    }
+
+    /**
+     * ⏭ / ⏮ on the remote: the song it goes to is shown at once when it is known for sure (the queue Spotify gave for
+     * this song, or the list in order when not shuffling); the answers that still name the song left are ignored for
+     * {@link #SKIP_GRACE_MS}.
+     */
+    static void remoteSkip(int dir) {
+        String from = track == null ? null : track.id;
+        if (from == null) return;
+        skipFromId = from;
+        skipUntil = SystemClock.elapsedRealtime() + SKIP_GRACE_MS;
+        Track to = null;
+        if (dir > 0 && shuffle) {
+            JSONArray q = fetchedQueue();
+            to = q != null && q.length() > 0 ? Track.from(q.optJSONObject(0)) : null;
+        } else if (!shuffle) {
+            to = neighbor(dir);
+        }
+        if (to == null || to.id == null || to.id.isEmpty() || to.id.equals(from)) return;
+        track = to;
+        checkLiked();
+        for (Runnable r : new ArrayList<>(trackListeners)) r.run();
     }
 
     /** Forces an immediate /me/player sync, bypassing throttle and optimistic guard, so cover never gets stuck on a failed switch. */
