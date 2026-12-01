@@ -86,11 +86,11 @@ object LyricsTitle {
                 if (found != null) src = "QQ Music"
             }
         } catch (e: Exception) {
-            log?.append("title lookup: no answer (").append(e.message).append(")\n")
+            log?.append("title lookup: no answer (" + e.message + ")\n")
             return null   // not remembered: no answer is not "none"
         }
         remember(id, found, src)
-        log?.append("title: ").append(title).append(" → ").append(found ?: "not found").append(if (found != null) " ($src)" else "").append('\n')
+        log?.append("title: " + title + " → " + (found ?: "not found") + (if (found != null) " ($src)" else "") + "\n")
         return found
     }
 
