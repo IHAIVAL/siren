@@ -5974,9 +5974,12 @@ public class ScreenChangeTest {
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             int W = a.np.getWidth(), x = W / 2;
-            assertTrue("room asked for above and below (" + asked[0] + ", " + asked[1] + ")", asked[0] > 0 && asked[1] > 0);
+            // (user 2026-12-03, "3:4비율로만 확장하고. 확장되는건 아래쪽만. 위쪽은 미러 로직 유지": one 3:4 fill, under the
+            // cover only; above it the mirror, as without a fill)
+            assertEquals("nothing asked for above the cover", 0, asked[0]);
+            assertEquals("3:4: a third of the cover's width under it", Math.round(CoverFill.SIZE * 4f / 3f) - CoverFill.SIZE, asked[1]);
             int above = f.getPixel(x, (int) art.top - Ui.dp(4)), below = f.getPixel(x, (int) art.bottom + Ui.dp(8));
-            assertTrue("the fill above the cover (" + Integer.toHexString(above) + ")", (above >> 8 & 0xFF) > (above >> 16 & 0xFF) + 40);
+            assertTrue("the red cover mirrored above it (" + Integer.toHexString(above) + ")", red(above) > (above >> 8 & 0xFF) + 40);
             assertTrue("the fill under the cover (" + Integer.toHexString(below) + ")", (below >> 8 & 0xFF) > (below >> 16 & 0xFF) + 40);
             f.recycle();
             shot(a, "u1_cover_fill_b");
