@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.102 | 353 | 12-02 14:20 | `b4e2a40` | U1-fb: a whole-window preview strip goes to the right column when a pane opens; matrix pictures carry the mirrors | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.102-b4e2a40.apk) |
 | 0.9.101 | 352 | 12-02 14:13 | `9f240a3` | U1-fb: the 1280x600 melt check looks above the card | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.101-9f240a3.apk) |
 | 0.9.100 | 351 | 12-02 14:12 | `3373902` | U1-fb: the 1280x600 melt check looks above the card | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.100-3373902.apk) |
 | 0.9.99 | 350 | 12-02 14:07 | `0c449bf` | ST: every screenshot in the report page and issue starts with its file name | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.99-0c449bf.apk) |
