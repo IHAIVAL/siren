@@ -3707,7 +3707,8 @@ final class NowPlaying extends FrameLayout {
         timesY = ctrlY - Ui.dpf(c ? 62 : side ? 60 : 66);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
-        titleBigY = seekY - Ui.dpf(c ? 72 : side ? 70 : 70);
+        // (72: the bar's touch area starts right under the artist line, CI acfd4f9)
+        titleBigY = seekY - Ui.dpf(72);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
