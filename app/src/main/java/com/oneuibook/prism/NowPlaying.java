@@ -2201,10 +2201,21 @@ final class NowPlaying extends FrameLayout {
 
     private void featherEnd(Canvas c, int layer, float l, float t, float r, float b) {
         if (layer < 0 && layer != -2) return;
-        float f = (r - l) * 0.22f;
+        // (user 2026-12-02, picture 17 of the screen examples: the cover filling the left column with lyrics beside it
+        // had its mirror melting out at both sides, so the backdrop showed as light smudges left and right under the
+        // cover) a side melts out only where the cover has a gutter beside it: not at the window's edge, and not on the
+        // side where the cover's own melt runs on past it into the right column; it grows in with the gutter
+        float g = Ui.dpf(24f);
+        float kl = Ui.clamp((art.left - rect.left - Ui.dpf(8f)) / g, 0f, 1f);
+        float kr = Ui.clamp((rect.right - art.right - Ui.dpf(8f)) / g, 0f, 1f);
+        if (outBleed()) kr *= 1f - Ui.clamp(landStage ? 1f : sideK, 0f, 1f);
+        if (kl <= 0f && kr <= 0f) { if (layer >= 0) c.restoreToCount(layer); return; }
+        float fl = (r - l) * 0.22f * kl / (r - l), fr = (r - l) * 0.22f * kr / (r - l);
         featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
-        featherPaint.setShader(new LinearGradient(l, 0, r, 0, new int[]{0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
-                new float[]{0f, f / (r - l), 1f - f / (r - l), 1f}, Shader.TileMode.CLAMP));
+        featherPaint.setShader(new LinearGradient(l, 0, r, 0,
+                new int[]{Ui.alpha(0xFF000000, 1f - kl), 0xFF000000, 0xFF000000, Ui.alpha(0xFF000000, 1f - kr)},
+                new float[]{0f, Math.max(fl, 0.0001f), Math.min(1f - fr, 0.9999f), 1f},
+                Shader.TileMode.CLAMP));
         c.drawRect(l, t, r, b, featherPaint);
         featherPaint.setShader(null);
         if (layer >= 0) c.restoreToCount(layer);
@@ -6961,6 +6972,9 @@ final class NowPlaying extends FrameLayout {
         // known (SourceQuality); the output's only where they are not)
         SourceQuality.Q sq = SourceQuality.of(getContext(), Player.track);
         String[] steps = sq != null ? SourceQuality.steps(sq) : badgeSteps(spec, tier);
+        // (user 2026-12-02, "블투 코덱(예상) 띄우기": the earbuds' codec after the song's own, a guess marked as one)
+        steps = withLink(steps, sq != null, spec, getContext().getString(R.string.badge_est));
+        audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
         String label = steps[0];
         boolean show = !label.isEmpty();
         boolean changed = !label.equals(lastBadgeLabel) || tier != lastBadgeTier;
@@ -6973,6 +6987,41 @@ final class NowPlaying extends FrameLayout {
             }
             if (show) content.requestLayout();
         }
+    }
+
+    /** The quality text in moving rainbow letters whatever the quality (off by default). */
+    static final String PREF_BADGE_RAINBOW = "badge_rainbow";
+
+    /** The rainbow setting changed: the badge redraws in its new look. */
+    void badgeLookChanged() {
+        audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
+        audioBadge.invalidate();
+    }
+
+    /**
+     * The badge's steps with the Bluetooth link's codec added (user 2026-12-02): after the song's quality the codec and,
+     * where the link reports them, its bits / rate ("AAC 256kbps 44.1kHz → SSC (est.)"); on the output's own steps the
+     * guessed codec is marked. {@code est}: the guess's mark, e.g. "(est.)".
+     */
+    static String[] withLink(String[] steps, boolean songKnown, AudioInfo.OutputSpec spec, String est) {
+        if (spec == null || !spec.isBt || spec.codec == null || spec.codec.isEmpty()) return steps;
+        String mark = spec.codecGuess ? " " + est : "";
+        if (!songKnown) {
+            if (!spec.codecGuess) return steps;
+            String[] r = steps.clone();
+            for (int i = 0; i < r.length; i++) {
+                if (r[i] == null) continue;
+                if (r[i].contains(spec.codec)) r[i] = r[i].replace(spec.codec, spec.codec + mark);
+                else if (r[i].isEmpty() || r[i].equals("Bluetooth")) r[i] = spec.codec + mark;
+            }
+            return r;
+        }
+        String rate = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+        String song = steps[0] == null ? "" : steps[0];
+        if (song.isEmpty()) return steps;
+        String full = song + " → " + spec.codec + (rate.isEmpty() ? "" : " " + rate) + mark;
+        String mid = song + " → " + spec.codec + mark;
+        return new String[]{full, mid, song};
     }
 
     /**
@@ -8975,6 +9024,8 @@ final class NowPlaying extends FrameLayout {
         private String text = "";
         private String[] steps = {"", "", ""};
         private int tier;
+        /** Rainbow letters whatever the tier (the setting). */
+        boolean rainbow;
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -9022,7 +9073,7 @@ final class NowPlaying extends FrameLayout {
             float w = getWidth(), h = getHeight();
             tp.setTypeface(Ui.medium);
             tp.setTextSize(Ui.sp(12));
-            if (tier > AudioInfo.TIER_NONE) {
+            if (tier > AudioInfo.TIER_NONE || rainbow) {
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 LinearGradient lg = new LinearGradient(0, 0, w, 0,
                         new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);
@@ -9039,7 +9090,7 @@ final class NowPlaying extends FrameLayout {
             float ty = h / 2f - (fm.ascent + fm.descent) / 2f;
             c.drawText(drawText, w / 2f, ty, tp);
             tp.setShader(null);
-            if (tier > AudioInfo.TIER_NONE && isShown()) postInvalidateDelayed(50);
+            if ((tier > AudioInfo.TIER_NONE || rainbow) && isShown()) postInvalidateDelayed(50);
         }
     }
 

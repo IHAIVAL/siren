@@ -23,6 +23,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -1882,7 +1883,8 @@ public class ScreenChangeTest {
 
                 // the page scrolls down: the dock folds (phone), then the tab changes from code
                 d.setCollapsed(true); idle(700);
-                assertTrue(q + ": the G dock does not fold", !d.isCollapsed());
+                // (user 2026-12-02: the phone's bar folds while scrolling, as the original Prism's; tablets never do)
+                assertEquals(q + ": only the phone's bar folds", phone, d.isCollapsed());
                 a.onTab(2, false); idle(900);
                 drawFrame(a);
                 assertTrue(q + ": unfolded again by the tab change", !d.isCollapsed());
@@ -8614,6 +8616,44 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * (user 2026-12-02, "aac 256부분, 블투 코덱(예상) 띄우기. 공간 여유 있으니 해상도도"): after the song's quality the badge
+     * names the earbuds' codec, a guess marked as one, with the link's bits / rate where they are read; never a bare
+     * "Bluetooth" once a codec is guessed.
+     */
+    @Test public void qualityBadgeNamesTheBluetoothCodec() {
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        AudioInfo.guessBluetoothCodec(bt, true, true);
+        assertEquals("Galaxy Buds on a Galaxy phone: Samsung's codec", "SSC", bt.codec);
+        assertTrue(bt.codecGuess);
+        AudioInfo.OutputSpec other = new AudioInfo.OutputSpec();
+        other.bits = 0; other.khz = 0f; other.isBt = true; other.external = true;
+        AudioInfo.guessBluetoothCodec(other, true, false);
+        assertEquals("other earbuds: AAC", "AAC", other.codec);
+        AudioInfo.OutputSpec named = new AudioInfo.OutputSpec();
+        named.isBt = true; named.codec = "LDAC"; named.bits = 24; named.khz = 96f;
+        AudioInfo.guessBluetoothCodec(named, true, false);
+        assertEquals("a codec the link named stays", "LDAC", named.codec);
+        assertTrue(!named.codecGuess);
+
+        SourceQuality.Q web = new SourceQuality.Q("AAC", 256, 0, 44.1f, "web");
+        String[] song = SourceQuality.steps(web);
+        assertEquals("the song's resolution too", "AAC 256kbps 44.1kHz", song[0]);
+        String[] st = NowPlaying.withLink(song, true, bt, "(est.)");
+        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[0]);
+        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[1]);
+        assertEquals("AAC 256kbps 44.1kHz", st[2]);
+        String[] ld = NowPlaying.withLink(song, true, named, "(est.)");
+        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz → LDAC 24bit/96kHz", ld[0]);
+        assertEquals("AAC 256kbps 44.1kHz → LDAC", ld[1]);
+        String[] out = NowPlaying.withLink(NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE), false, bt, "(est.)");
+        for (String x : out) assertTrue("no bare Bluetooth: " + x, x.startsWith("SSC") && x.contains("(est.)"));
+        AudioInfo.OutputSpec phone = new AudioInfo.OutputSpec();
+        assertArrayEquals("the phone's own output: unchanged", NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE),
+                NowPlaying.withLink(NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE), false, phone, "(est.)"));
+    }
+
     /** U1 3.3: the quality badge's steps, longest first; it shows the longest that fits, never an ellipsis. */
     @Test public void qualityBadgeShortensInSteps() throws Exception {
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
@@ -9048,6 +9088,43 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * (user 2026-12-02 "커버 위아래가 짧아서 탐색시 불편 ... 스크롤 내리면 하단바 접히고 재생바가 아래로", "전체 바형폰 적용")
+     * on a bar phone and the Fold's cover, scrolling down folds the tabs into a search button at the bar's right end and
+     * brings the music bar down beside it: one row; scrolling back up opens the bar again.
+     */
+    @Test public void phoneBarFoldsWhileScrolling() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED, "w475dp-h751dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            Dock d = a.dock;
+            try {
+                playFirstSong(a);
+                idle(600);
+                drawFrame(a);
+                float openTop = Math.min(d.pill.top, d.mini.top), barBottom = d.pill.bottom;
+                assertTrue(q + ": music bar above the tabs when open", d.mini.bottom <= d.pill.top + 1f);
+                Page p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40));
+                idle(700);
+                drawFrame(a);
+                assertTrue(q + ": folded", d.isCollapsed());
+                assertEquals(q + ": music bar down in the bar's row", barBottom, d.mini.bottom, 1f);
+                assertEquals(q + ": the tabs a square button", d.pill.height(), d.pill.width(), 1f);
+                assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
+                assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
+                shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+                a.onPageScroll(p, Ui.dp(380), -Ui.dp(20));
+                idle(700);
+                drawFrame(a);
+                assertTrue(q + ": scrolling back up opens it", !d.isCollapsed());
+                assertTrue(q + ": music bar above the tabs again", d.mini.bottom <= d.pill.top + 1f);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** (user 2026-12-02 "장르 둘러보기 아트가 없네") each genre tile carries a tilted cover from the genre's song search. */
     @Test public void genreTilesHaveArt() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
@@ -9141,7 +9218,7 @@ public class ScreenChangeTest {
                     "w704dp-h933dp", "w933dp-h704dp", "w1280dp-h800dp", "w800dp-h1280dp", "w393dp-h852dp", "w852dp-h393dp"};
             StringBuilder bad = new StringBuilder();
             for (String w : windows) {
-                if (w != null) resize(c, w);
+                if (w != null) resize(c, "+" + w);
                 a = c.get();
                 idle(600);
                 String name = w == null ? "w393dp-h852dp" : w;

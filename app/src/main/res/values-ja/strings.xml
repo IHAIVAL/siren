@@ -731,4 +731,6 @@
     <string name="selftest_step_unsplit">全画面に戻してください（中央のバーを端までドラッグ）</string>
     <string name="selftest_skip_step">スキップ</string>
     <string name="selftest_sec_transitions">回転・折りたたみ</string>
+    <string name="badge_est">(推定)</string>
+    <string name="badge_rainbow">音質表示を虹色に</string>
 </resources>

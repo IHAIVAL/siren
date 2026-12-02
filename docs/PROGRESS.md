@@ -2458,6 +2458,20 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 수정: `Dock.onSizeChanged`에서 높이가 바뀌면 모든 페이지 여백을 다시 잡음(`MainActivity.padPagesForDock`). `chromeHeight`는 배치가 끝난 뒤에는 실제 탭·재생바 윗변보다 작게 잡지 않음.
 - 테스트 추가: `ScreenChangeTest.pagesScrollClearOfTheBottomBar`. 폰, Fold8 커버 세로·가로, Fold6, Fold8 안쪽, 태블릿 세로·가로를 돌며 설정 > 가사를 끝까지 내린 마지막 줄이 하단바 위에서 끝나는지 확인함.
 
+### 2026-12-02 14:4x 표지 아래 미러 양옆 얼룩 (U1-fb)
+
+- 화면 예시 17번(Fold6 안쪽, 전체화면 + 가사)과 51번(태블릿 가로, 스플릿 + 가사): 왼쪽 칸을 채운 표지 아래 미러가 양옆에서 배경으로 녹아들어, 배경의 밝은 색이 얼룩처럼 보임.
+- 수정: `NowPlaying.featherEnd`는 표지 옆에 여백이 있는 쪽만 녹임. 창 가장자리 쪽과 표지의 오른쪽 번짐이 가사 칸으로 이어지는 쪽은 녹이지 않음. 여백이 생기는 만큼 서서히 켜짐.
+
+### 2026-12-02 15:0x 음질 표시에 블루투스 코덱·해상도, 무지개 옵션 (U1-fb)
+
+- 사용자(14:56 KST, 스크린샷 "AAC 256kbps"): "aac 256부분, 블투 코덱(예상) 띄우기. 공간 여유 있으니 해상도도? 심심하니 무지개 옵션으로"
+- 곡 음질 뒤에 이어폰 코덱을 붙임: 예) `AAC 256kbps 44.1kHz → SSC (예상)`. 연결이 코덱을 알려주지 않으면 갤럭시 폰 + 버즈는 SSC, 그 밖은 AAC로 추정하고 "(예상)"을 붙임(`AudioInfo.guessBluetoothCodec`). 연결이 비트·샘플레이트를 알려주면 함께 표시. 자리가 모자라면 짧은 단계로 줄어듦.
+  (12-01의 "실제 값만" 결정을 사용자가 이번에 추정 표시로 바꿈. 추정은 항상 표시가 붙음)
+- 해상도: Spotify·Apple Music 웹 스트림은 AAC 44.1kHz로 표시(공개된 값).
+- 설정 > 사운드에 "음질 표시 무지개색" 스위치(기본 꺼짐): 켜면 음질 글자가 Hi-Res 때처럼 무지개로 흐름.
+- 테스트 추가: `ScreenChangeTest.qualityBadgeNamesTheBluetoothCodec`.
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
@@ -2735,3 +2749,10 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 큰 파일을 위해 스트림으로 읽고 씀(`android.util.JsonReader`, 새 라이브러리 없음). 상한 4 MB → 512 MB, 파일 하나 4 MB.
   파일은 `format`으로 시작해야 하고, 예전 백업(설정만, 들여쓰기)도 그대로 읽힘.
 - 테스트: `F1FeaturesTest.settingsBackupCarriesLyricsWhenAsked`.
+### 2026-12-02 바형폰 하단바 접힘 (U1-fb, 사용자 "커버 위아래가 짧아서 탐색시 불편 ... 원본 prism에서는 스크롤 내리면 하단바 접히고 재생바가 아래로 들어갔는데 ... one ui 9.5 ... 검색창만 남기고 하단바가 접히는", "이건 폴드8 만이 아니라 전체 바형폰 적용")
+
+- `Dock.setCollapsed`(M3 cc7dda8에서 빈 함수로 남겨 둔 것)를 다시 살렸습니다. 폰의 2단 바(일반 바형폰, 폴드 커버)에서만 접히고, 태블릿 줄과 넓은 폰 줄(재생바가 이미 탭 옆)은 접히지 않습니다.
+- 접히면: 탭 알약이 오른쪽 끝의 정사각형 검색 버튼(재생바 높이, 카드 모서리)으로 줄고, 재생바가 그 왼쪽, 탭 줄 높이로 내려와 한 줄이 됩니다(340ms, EMPHASIZED). 노래가 없으면 검색 버튼만. 버튼을 누르면 검색(검색에 들어가면 펼침).
+- `MainActivity.onPageScroll`: 원본 Prism 규칙 그대로 — 아래로 28dp 넘게 스크롤하면 접고, 위로 14dp 넘거나 맨 위 60dp 안이면 펼침. 탭 바꿈, 페이지 이동(push/pop), 검색에서도 펼침.
+- 페이지 아래 여백(`chromeHeight`)은 펼친 바 기준 그대로라 접히고 펼쳐질 때 내용이 튀지 않습니다.
+- 테스트 변경(사용자 지시로 동작이 바뀜): `tabHighlightFollowsTheTabWhileTheDockIsFolded`의 "the G dock does not fold" → "폰 바만 접힘". 새 테스트 `phoneBarFoldsWhileScrolling`(폰, 폴드6 커버, 폴드8 커버 크기; 스크린샷 `dock_folded_*`).

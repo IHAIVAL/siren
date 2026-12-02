@@ -731,4 +731,6 @@
     <string name="selftest_step_unsplit">Make Siren full screen again (drag the divider to the edge)</string>
     <string name="selftest_skip_step">Skip</string>
     <string name="selftest_sec_transitions">Rotation and fold</string>
+    <string name="badge_est">(est.)</string>
+    <string name="badge_rainbow">Rainbow quality text</string>
 </resources>
