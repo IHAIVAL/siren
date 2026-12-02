@@ -387,3 +387,4 @@ run	version	sha	label	built_at	file	summary
 415	0.9.164	ef36daf		2026-12-02T08:04:45Z	siren-0.9.164-ef36daf.apk	U1-bg: a little margin in the wide black lyrics veil (vivid cover's next lines were 2.93:1)
 416	0.9.165	6fa143f		2026-12-02T08:05:12Z	siren-0.9.165-6fa143f.apk	U1-fb: the lyrics' rows stay past the melt when the right-column card reaches over it
 417	0.9.166	cd61bf6		2026-12-02T08:07:59Z	siren-0.9.166-cd61bf6.apk	U1-fb: the lyrics' rows stay past the melt when the right-column card reaches over it
+418	0.9.167	adafbbc		2026-12-02T08:10:32Z	siren-0.9.167-adafbbc.apk	U1-fb: side-panel test follows the Spotify-style button layout (shuffle shown)
