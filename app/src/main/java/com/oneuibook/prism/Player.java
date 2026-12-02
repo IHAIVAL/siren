@@ -927,7 +927,7 @@ public final class Player {
         Spotify.getPlay("/me/player/devices", new Spotify.Cb() {
             @Override public void ok(JSONObject o) {
                 try { if (Spotify.prefs != null && o.optJSONArray("devices") != null) Spotify.prefs.edit().putString("last_devices", o.toString()).apply(); } catch (Exception ignored) {}
-                if (cb != null) cb.ok(o);
+                if (cb != null) cb.ok(withoutSpotifyApps(o));
             }
             @Override public void err(int c, String m) {
                 if (c == 429) {
@@ -940,13 +940,37 @@ public final class Player {
                             if (ds != null) for (int i = 0; i < ds.length(); i++) { JSONObject d = ds.optJSONObject(i); if (d != null) d.put("is_active", false); }
                         } catch (Exception ignored) {}
                         toast(R.string.devices_limit_last);
-                        if (cb != null) cb.ok(last);
+                        if (cb != null) cb.ok(withoutSpotifyApps(last));
                         return;
                     }
                 }
                 if (cb != null) cb.err(c, m);
             }
         });
+    }
+
+    /**
+     * The device list without the official Spotify app on phones and tablets (user 12-03): a phone or tablet that is not a
+     * Siren player ("Siren (…)") is left out, unless it is the one playing now, so where the sound is stays visible.
+     * Computers, speakers, TVs and the rest stay.
+     */
+    static JSONObject withoutSpotifyApps(JSONObject o) {
+        JSONArray ds = o == null ? null : o.optJSONArray("devices");
+        if (ds == null) return o;
+        try {
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < ds.length(); i++) {
+                JSONObject d = ds.optJSONObject(i);
+                if (d == null) continue;
+                String type = d.optString("type"), name = d.optString("name");
+                boolean handheld = "Smartphone".equalsIgnoreCase(type) || "Tablet".equalsIgnoreCase(type);
+                if (handheld && !name.startsWith("Siren") && !d.optBoolean("is_active")) continue;
+                kept.put(d);
+            }
+            JSONObject r = new JSONObject(o.toString());
+            r.put("devices", kept);
+            return r;
+        } catch (Exception e) { return o; }
     }
 
     /** What a failed device list or device change says: Spotify's request limit by name, otherwise the usual message. */

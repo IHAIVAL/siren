@@ -176,4 +176,19 @@ class UpstreamA1Test {
             assertEquals("/me/player/repeat?state=off", Player.repeatPath("off"))
         } finally { Player.deviceId = saved }
     }
+
+    @Test fun connectListLeavesOutTheSpotifyAppOnPhonesAndTablets() {
+        fun dev(name: String, type: String, active: Boolean = false) = JSONObject().put("id", name).put("name", name).put("type", type).put("is_active", active)
+        val o = JSONObject().put("devices", JSONArray()
+            .put(dev("Galaxy Z Fold6", "Smartphone"))
+            .put(dev("Galaxy Tab S10+", "Tablet"))
+            .put(dev("Siren (갤럭시 Z 폴드6)", "Computer"))
+            .put(dev("Siren (갤럭시 탭 S10+)", "Smartphone"))
+            .put(dev("DESKTOP-PC", "Computer"))
+            .put(dev("Living room", "Speaker")))
+        val names = Player.withoutSpotifyApps(o).getJSONArray("devices").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("name") } }
+        assertEquals(listOf("Siren (갤럭시 Z 폴드6)", "Siren (갤럭시 탭 S10+)", "DESKTOP-PC", "Living room"), names)
+        val playing = JSONObject().put("devices", JSONArray().put(dev("Galaxy Z Fold6", "Smartphone", true)))
+        assertEquals("the one playing now stays", 1, Player.withoutSpotifyApps(playing).getJSONArray("devices").length())
+    }
 }
