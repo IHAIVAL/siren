@@ -81,12 +81,13 @@ object LyricsYouTube {
                 val ko = tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") }
                 val orig = originalTrack(tracks, r)
                 if (ko == null || orig == null) {
-                    log.append(v.title).append(": ").append(if (ko == null) "no Korean captions by the uploader" else "no original-language captions").append('\n')
+                    log.append(v.title).append(": ").append(if (ko == null) "no Korean captions by the uploader" else "no original-language captions")
+                        .append(" (").append(playability(page)).append(")\n")
                     continue
                 }
                 val pairs = pairCues(cues(orig.url), cues(ko.url))
                 log.append(v.title).append(": ").append(pairs.size).append(" caption pairs (").append(orig.lang).append(" + ko)\n")
-                if (pairs.size < 3) continue
+                if (pairs.size < 3) { if (lastCues.isNotEmpty()) log.append("  ").append(lastCues).append('\n'); continue }
                 val n = LyricsGenius.apply(r, pairs)
                 if (n > 0) {
                     r.source = if (r.source.isNullOrEmpty()) "YouTube" else "YouTube · " + r.source
@@ -112,27 +113,9 @@ object LyricsYouTube {
         try {
             var answered = false
             for (v in videos(t, log).take(2)) {
-                val page = LyricsNet.get("$BASE/watch?v=" + v.id + "&hl=ko", "Accept-Language", "ko-KR,ko;q=0.9", 7000)
-                if (page == null) { log.append(v.title).append(": no answer\n"); continue }
-                answered = true
-                val tracks = parseTracks(page)
-                val orig = originalTrack(tracks, null)
-                if (orig == null) { log.append(v.title).append(": no original-language captions by the uploader\n"); continue }
-                val oc = cues(orig.url)
-                if (oc.size < 4) { log.append(v.title).append(": captions empty\n"); continue }
-                val ko = if (wantKo) tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } else null
-                val pairs = if (ko != null) pairCues(oc, cues(ko.url)) else emptyList()
-                val res = Lyrics.Result()
-                res.synced = true
-                res.source = "YouTube"
-                for (c in oc) {
-                    val tr = pairs.firstOrNull { it[0] == c.text }?.get(1)
-                    res.lines.add(Lyrics.Line(c.startMs, c.startMs + c.durMs, c.text, tr, null))
-                }
-                val len = if (v.lengthMs > 0) v.lengthMs else lengthOf(page)
-                res.srcDurationMs = len
-                res.loose = len > 0 && t.duration > 0 && Math.abs(len - t.duration) > 4500
-                note(t, "asked: lyrics used (" + v.title + ", " + oc.size + " lines" + (if (res.loose) ", another length" else "") + ")", log)
+                val res = fromVideo(t, v, wantKo, log)
+                if (res == null) { if (!log.endsWith(": no answer\n")) answered = true; continue }
+                note(t, "asked: lyrics used (" + v.title + ", " + res.lines.size + " lines" + (if (res.loose) ", another length" else "") + ")", log)
                 return res
             }
             note(t, "asked: nothing usable found", log)
@@ -142,6 +125,59 @@ object LyricsYouTube {
         }
         return null
     }
+
+    /**
+     * Timed lyrics from one video's original-language captions (Korean lines under them when [wantKo]), or null with the
+     * reason in [log].
+     */
+    private fun fromVideo(t: Player.Track, v: Video, wantKo: Boolean, log: StringBuilder): Lyrics.Result? {
+        val page = LyricsNet.get("$BASE/watch?v=" + v.id + "&hl=ko", "Accept-Language", "ko-KR,ko;q=0.9", 7000)
+        if (page == null) { log.append(v.title).append(": no answer\n"); return null }
+        val tracks = parseTracks(page)
+        val orig = originalTrack(tracks, null)
+        if (orig == null) {
+            // (0.9.81 on the phone: 0 of 4 songs; says whether YouTube let the page play and what tracks it listed)
+            log.append(v.title).append(": no original-language captions by the uploader (")
+                .append(playability(page)).append(", tracks: ")
+                .append(tracks.joinToString(" ") { it.lang + if (it.auto) "(auto)" else "" }.ifEmpty { "none" }).append(")\n")
+            return null
+        }
+        val oc = cues(orig.url)
+        if (oc.size < 4) { log.append(v.title).append(": captions empty (").append(orig.lang).append(", ").append(lastCues).append(")\n"); return null }
+        val ko = if (wantKo) tracks.firstOrNull { !it.auto && it.lang.startsWith("ko") } else null
+        val pairs = if (ko != null) pairCues(oc, cues(ko.url)) else emptyList()
+        val res = Lyrics.Result()
+        res.synced = true
+        res.source = "YouTube"
+        for (c in oc) {
+            val tr = pairs.firstOrNull { it[0] == c.text }?.get(1)
+            res.lines.add(Lyrics.Line(c.startMs, c.startMs + c.durMs, c.text, tr, null))
+        }
+        val len = if (v.lengthMs > 0) v.lengthMs else lengthOf(page)
+        res.srcDurationMs = len
+        res.loose = len > 0 && t.duration > 0 && Math.abs(len - t.duration) > 4500
+        return res
+    }
+
+    /** "https://youtu.be/ID", "…youtube.com/watch?v=ID", "/shorts/ID", "/live/ID", "/embed/ID" → ID; null otherwise. */
+    @JvmStatic
+    fun videoIdOf(url: String?): String? {
+        val u = try { java.net.URI(url?.trim() ?: return null) } catch (e: Exception) { return null }
+        val host = (u.host ?: return null).lowercase(java.util.Locale.ROOT).removePrefix("www.").removePrefix("m.").removePrefix("music.")
+        val path = u.rawPath ?: ""
+        val id = when {
+            host == "youtu.be" -> path.trim('/').substringBefore('/')
+            host == "youtube.com" && path == "/watch" -> (u.rawQuery ?: "").split('&').firstOrNull { it.startsWith("v=") }?.substring(2)
+            host == "youtube.com" && Regex("^/(shorts|live|embed)/").containsMatchIn(path) -> path.split('/').getOrNull(2)
+            else -> null
+        }
+        return id?.takeIf { Regex("^[A-Za-z0-9_-]{3,20}$").matches(it) }
+    }
+
+    /** Manual linking ([LyricsPick]): the captions of the video the user chose, or null with the reason in [log]. */
+    @JvmStatic
+    fun timedForVideo(t: Player.Track, videoId: String, wantKo: Boolean, log: StringBuilder): Lyrics.Result? =
+        fromVideo(t, Video(videoId, videoId, "", 0L, false), wantKo, log)
 
     private fun note(t: Player.Track, what: String, log: StringBuilder? = null) {
         val id = t.id ?: return
@@ -196,12 +232,25 @@ object LyricsYouTube {
         return own.firstOrNull { want != null && it.lang.startsWith(want) } ?: own.firstOrNull { it.lang.startsWith("ja") } ?: own.first()
     }
 
+    /** What the last [cues] got, for the diagnostics ("json3 HTTP 200 0 bytes, xml HTTP 200 0 bytes"). */
+    @Volatile private var lastCues = ""
+
     private fun cues(url: String): List<Cue> {
         val u = if (url.contains("fmt=")) url else "$url&fmt=json3"
         val body = LyricsNet.get(u, 7000)
+        val st1 = LyricsNet.lastStatus()
         val list = parseJson3(body)
         if (list.isNotEmpty()) return list
-        return parseXml(LyricsNet.get(url, 7000))
+        val xml = LyricsNet.get(url, 7000)
+        lastCues = "json3 HTTP $st1 " + (body?.length ?: 0) + " bytes, xml HTTP " + LyricsNet.lastStatus() + " " + (xml?.length ?: 0) + " bytes" +
+            (if (url.contains("exp=xpe") || url.contains("&exp=")) ", asks for a proof token" else "")
+        return parseXml(xml)
+    }
+
+    /** The watch page's "can this play here" answer ("OK", "LOGIN_REQUIRED: Sign in to confirm…"). */
+    private fun playability(page: String): String {
+        val p = jsonAfter(page, "ytInitialPlayerResponse")?.optJSONObject("playabilityStatus") ?: return "no player data"
+        return p.optString("status", "?") + p.optString("reason", "").let { if (it.isEmpty()) "" else ": " + it.take(60) }
     }
 
     private fun lengthOf(page: String): Long {
@@ -439,7 +488,12 @@ object LyricsYouTube {
         return m
     }
 
+    /** Self test: this thread asks again even when an earlier answer was "nothing" (it would only say "not asked"). */
+    private val probing = ThreadLocal<Boolean>()
+    @JvmStatic fun probing(on: Boolean) { if (on) probing.set(true) else probing.remove() }
+
     private fun isMiss(key: String): Boolean = synchronized(missLock) {
+        if (probing.get() == true) return false
         val at = loaded()[key] ?: return false
         System.currentTimeMillis() - at < MISS_TTL_MS
     }

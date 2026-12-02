@@ -59,6 +59,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         SelfTest.activityCreated(this, state != null);
+        LyricsGoogle.host(this);
         // (U1 9: debug builds log leaked activities, closables and registrations; release builds are unchanged)
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().detectActivityLeaks()

@@ -612,7 +612,8 @@
     <string name="lyrics_hook_search">Search providers</string>
     <string name="lyrics_hook_browser">Find in the browser</string>
     <string name="lyrics_hook_browser_button">Link these lyrics</string>
-    <string name="lyrics_hook_address">Namuwiki article name or page address</string>
+    <string name="lyrics_hook_address">Namuwiki article name</string>
+    <string name="lyrics_hook_link_paste">Paste a link</string>
     <string name="lyrics_hook_paste">Paste lyrics</string>
     <string name="lyrics_hook_paste_hint">Original, pronunciation and translation, a line each</string>
     <string name="lyrics_hook_auto">Back to automatic</string>

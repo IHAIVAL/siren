@@ -693,7 +693,8 @@ object SelfTest {
                     t to pool.submit<String> {
                         val s0 = SystemClock.elapsedRealtime()
                         LyricsNet.begin()
-                        val r = try { Lyrics.probeProvider(c, t, id) } catch (e: Throwable) { null }
+                        if (id == Lyrics.SRC_YOUTUBE) LyricsYouTube.probing(true)
+                        val r = try { Lyrics.probeProvider(c, t, id) } catch (e: Throwable) { null } finally { LyricsYouTube.probing(false) }
                         val ms = SystemClock.elapsedRealtime() - s0
                         when {
                             r != null -> "found: " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated (" + ms + " ms)"
@@ -704,7 +705,9 @@ object SelfTest {
                     }
                 }
                 val lines = jobs.map { (t, f) ->
-                    label(t) + ": " + try { f.get(40, TimeUnit.SECONDS) } catch (e: Exception) { f.cancel(true); "no answer in 40 s" }
+                    label(t) + ": " + try { f.get(40, TimeUnit.SECONDS) } catch (e: Exception) { f.cancel(true); "no answer in 40 s" } +
+                        // YouTube says where it stopped (0.9.81: 0 of 4 songs and no reason shown)
+                        (if (id == Lyrics.SRC_YOUTUBE) LyricsYouTube.diag(t.id)?.let { d -> "\n    " + d.trim().replace("\n", "\n    ") } ?: "" else "")
                 }
                 val found = lines.count { l -> l.contains(": found") }
                 val dead = lines.count { l -> l.contains("no answer") }

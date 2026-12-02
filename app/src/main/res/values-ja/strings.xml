@@ -612,7 +612,8 @@
     <string name="lyrics_hook_search">歌詞サービスで探す</string>
     <string name="lyrics_hook_browser">ブラウザで探す</string>
     <string name="lyrics_hook_browser_button">この歌詞を使う</string>
-    <string name="lyrics_hook_address">Namuwikiの記事名またはページのアドレス</string>
+    <string name="lyrics_hook_address">Namuwikiの記事名</string>
+    <string name="lyrics_hook_link_paste">リンクを貼り付け</string>
     <string name="lyrics_hook_paste">歌詞を貼り付け</string>
     <string name="lyrics_hook_paste_hint">原文・読み・訳を1行ずつ貼り付けてください</string>
     <string name="lyrics_hook_auto">自動に戻す</string>

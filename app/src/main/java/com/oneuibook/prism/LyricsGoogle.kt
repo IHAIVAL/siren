@@ -39,6 +39,15 @@ object LyricsGoogle {
      * the person to answer it.
      */
     @Volatile private var lastPage = ""
+    @Volatile private var hostRef: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    /**
+     * The app's window, which the search's WebView sits in behind the app's own views: a WebView in no window draws
+     * nothing, and Google's phone page puts its results in only as it draws (0.9.81 on the phone: the results page,
+     * 56 links on it, none a result).
+     */
+    @JvmStatic
+    fun host(a: android.app.Activity) { hostRef = java.lang.ref.WeakReference(a) }
     @JvmField @Volatile var viewer: android.view.ViewGroup? = null
     private val lock = Any()
 
@@ -92,11 +101,12 @@ object LyricsGoogle {
         "var h=out(a);if(h&&o.indexOf(h)<0)o.push(h);}return o;}" +
         "var all=document.querySelectorAll('a[href]');var box=document.querySelector('#rso')||document.querySelector('#search')||document.querySelector('#main');" +
         "var l=pick(all,true);if(!l.length&&box)l=pick(box.querySelectorAll('a[href]'),false);if(!l.length)l=pick(all,false);" +
-        "return JSON.stringify({l:l,t:document.title||'',u:location.host+location.pathname,n:all.length});})()"
+        "var s=[];for(var j=0;j<all.length&&s.length<8;j++){var x=all[j].getAttribute('href')||'';if(x.length>70)x=x.substring(0,70);if(s.indexOf(x)<0&&x.indexOf('#')!=0)s.push(x);}" +
+        "return JSON.stringify({l:l,t:document.title||'',u:location.host+location.pathname,n:all.length,r:document.querySelectorAll('#rso a[href],[data-ved] a[href]').length,s:s});})()"
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun open(c: Context, url: String, f: CompletableFuture<List<String>?>): WebView? {
-        val w = try { WebView(c) } catch (e: Throwable) { broken = true; lastOutcome = "no WebView"; f.complete(null); return null }
+        val w = try { WebView(hostRef?.get()?.takeIf { viewer == null && !it.isDestroyed } ?: c) } catch (e: Throwable) { broken = true; lastOutcome = "no WebView"; f.complete(null); return null }
         val s = w.settings
         s.allowFileAccess = false
         s.allowContentAccess = false
@@ -124,8 +134,17 @@ object LyricsGoogle {
             }
         }
         val v = viewer
+        val root = hostRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }?.findViewById<android.view.ViewGroup>(android.R.id.content)
         if (v != null) v.addView(w, android.view.ViewGroup.LayoutParams(-1, -1))
-        else {   // not on screen: still a phone-sized page, so it lays out its results as the browser does
+        else if (root != null) {
+            // under the app's views (first child), see-through and out of touch and accessibility: drawn, never seen
+            w.alpha = 0f
+            w.isFocusable = false
+            w.isClickable = false
+            w.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            w.setOnTouchListener { _, _ -> true }
+            root.addView(w, 0, android.view.ViewGroup.LayoutParams(-1, -1))
+        } else {   // no window yet: still a phone-sized page
             val dm = c.resources.displayMetrics
             w.layout(0, 0, dm.widthPixels, dm.heightPixels)
         }
@@ -138,7 +157,7 @@ object LyricsGoogle {
         w.evaluateJavascript(READ) { v ->
             if (f.isDone) return@evaluateJavascript
             val (links, page) = answer(v)
-            if (links.isNotEmpty() || n >= 5) {
+            if (links.isNotEmpty() || n >= 9) {
                 if (links.isEmpty()) lastPage = page
                 f.complete(links)
             }
@@ -159,7 +178,8 @@ object LyricsGoogle {
             val a = (any as? JSONArray) ?: (any as? JSONObject)?.optJSONArray("l") ?: JSONArray()
             val links = (0 until a.length()).map { a.getString(it) }.filter { it.startsWith("http") }
             val o = any as? JSONObject
-            val page = if (o == null) "" else "\"" + o.optString("t").take(60) + "\" · " + o.optString("u") + " · " + o.optInt("n") + " links on it"
+            val page = if (o == null) "" else "\"" + o.optString("t").take(60) + "\" · " + o.optString("u") + " · " + o.optInt("n") +
+                " links on it, " + o.optInt("r") + " in results; some: " + (o.optJSONArray("s")?.let { s -> (0 until s.length()).joinToString(" | ") { s.optString(it) } } ?: "")
             Pair(links, page)
         } catch (e: Exception) { Pair(emptyList(), "unreadable answer") }
     }
