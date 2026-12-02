@@ -2832,6 +2832,8 @@ final class NowPlaying extends FrameLayout {
 
     /** Stage 2's card: the title row to the progress bar (user 2026-12-01: a little closer than the 100dp it was). */
     static final float TITLE_TO_SEEK_DP = 82f;
+    /** Two columns on a short window: how much the card's rows close up (dp), title to bar and bar to transport. */
+    static final float SHORT_CARD_CUT_DP = 30f;
 
     private void wideSlots(int W, int H, float top) {
         float side = Ui.dpf(24);
@@ -2878,6 +2880,13 @@ final class NowPlaying extends FrameLayout {
             // centred on the cover's middle; the lyric lines above it)
             // (+4dp: the progress bar's view (its wave rises above the line) cleared the artist line by -4dp)
             float cardH2 = Ui.dpf(18 + TITLE_TO_SEEK_DP + 4 + 82 + (volOn() ? 56 + 52 : 44));
+            // (user 2026-12-02, Fold cover screen on its side: "가사 잘리고 하는데 플래토 축소. 가사 줄 수 제한 넣어줘": on a
+            // short window the card's rows close up (title to bar, bar to transport) so the live lines keep room above it)
+            float cut2 = 0f;
+            if (row2Y - Ui.dpf(40) - cardH2 < top + Ui.dpf(24) + lineH + Ui.dpf(10)) {
+                cut2 = Ui.dpf(SHORT_CARD_CUT_DP);
+                cardH2 -= cut2;
+            }
             float m2 = Ui.dpf(32);
             float cover2 = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m2, bottomY - top - 2 * m2));
             float coverCy = (top + bottomY) / 2f;
@@ -2889,8 +2898,8 @@ final class NowPlaying extends FrameLayout {
             cardTop = Math.min(cardTop, row2Y - Ui.dpf(40) - cardH2);
             cardPadT2 = 18f;
             title2Y = cardTop + Ui.dpf(18);
-            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP + 4);
-            ctrl2Y = seek2Y + Ui.dpf(82);
+            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP + 4) - cut2 * 0.4f;
+            ctrl2Y = seek2Y + Ui.dpf(82) - cut2 * 0.6f;
             star2Y = title2Y;
             vol2Y = ctrl2Y + Ui.dpf(volOn() ? 56 : -8);
             corner2Y = row2Y;
@@ -2908,6 +2917,9 @@ final class NowPlaying extends FrameLayout {
         float lineBottom2 = title2Y - Ui.dpf(cardPadT2 + 10);
         boolean tr3 = nowLine != null && nowLine.hasTrans;
         nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol || tr3 ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
+        // (user 2026-12-02, "가사 줄 수 제한": two columns, the lines never reach under the status bar; NowLine shows only
+        // as many rows as its height holds, see rowRoom)
+        if (twoCol) nowLineRect.top = Math.min(nowLineRect.bottom - Ui.sp(22) * 1.3f, Math.max(nowLineRect.top, top + Ui.dpf(4)));
         if (twoCol) {
             // (U1 7.1: a big square as tall as the window lets it be, in the middle of the left half)
             float m = Ui.dpf(32);
@@ -4655,7 +4667,8 @@ final class NowPlaying extends FrameLayout {
         }
         if (!GlassMenu.isSourceHidden(audioBadge) && audioBadge.hasText()) {
             // (full-bleed: between the times, where the rising play button passes: gone before it gets there)
-            float badgeA = !fullBleed ? 1f : (1f - Ui.clamp(k * 1.6f, 0f, 1f)) * ck * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
+            // (user rule "음질 배지는 플래토에 늘": it stays on the lyrics page too, between the times as on the cover page)
+            float badgeA = !fullBleed ? 1f : ck * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
             audioBadge.setAlpha(badgeA);
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
@@ -9163,7 +9176,8 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutTrans() {
             if (transText == null || text == null) return null;
-            int left = Math.max(1, 3 - (cur != null ? cur.getLineCount() : 0));
+            int left = rowRoom() - (cur != null ? cur.getLineCount() : 0);
+            if (left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
             p.setTextSize(Ui.sp(15));
@@ -9250,7 +9264,7 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutNext() {
             if (!previewNext() || nextText == null) return null;
-            int left = 3 - (cur != null ? cur.getLineCount() : 0) - (transL != null ? transL.getLineCount() : 0);
+            int left = rowRoom() - (cur != null ? cur.getLineCount() : 0) - (transL != null ? transL.getLineCount() : 0);
             if (left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
@@ -9260,7 +9274,14 @@ final class NowPlaying extends FrameLayout {
         }
 
         /** Lines the line may wrap to: three in the phone layout, two on wide screens. */
-        private int maxLines() { return transText != null && text != null ? 2 : fullBleed || (wide && twoCol) ? 3 : 2; }
+        private int maxLines() { return Math.min(rowRoom(), transText != null && text != null ? 2 : fullBleed || (wide && twoCol) ? 3 : 2); }
+
+        /** Rows of the 20sp line that the view's height holds, at most 3 (user 2026-12-02, "가사 줄 수 제한 넣어줘"). */
+        private int rowRoom() {
+            float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
+            if (h <= 0f) return 3;
+            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(20) * 1.05f * 1.2f))));
+        }
 
         /**
          * The line laid out: 22sp up to {@link #maxLines} lines; longer (phone layout), 19sp, then 17sp, and an ellipsis
