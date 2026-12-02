@@ -3210,11 +3210,8 @@ final class NowPlaying extends FrameLayout {
             cardX = Ui.clamp(art3.centerX() - cardW / 2f, 0f, Math.max(0f, half - cardW));
             // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
             // keeps a margin on both sides of it, centred under the cover)
-            if (cardX <= 0.5f) {
-                float m = Ui.dpf(CARD_SIDE_DP);
-                cardX += m;
-                cardW = Math.max(Ui.dpf(STAGE_CARD_MIN_W) - 2 * m, cardW - 2 * m);
-            }
+            // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
+            // it kept where the cover runs to the window's edge ("플래토 너무 붙었음") made it look too small)
             if (landStage) {
                 // (user 2026-12-02, "폭 좌든 우든 유지": on its side the card is one width in both columns; where the right
                 // column (past the cover's melt, see below) is narrower than the cover, the card under the cover takes that
@@ -4002,7 +3999,8 @@ final class NowPlaying extends FrameLayout {
             place(vol, X0 + side, cy + Ui.dp(52));
             if (cardPref) {
                 // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
-                int cl = Ui.dp(12), ct = ty - Ui.dp(16);
+                // (user 2026-12-02 on the Fold6, "플래토 작음": the card spans the cover's width, the window's, no 12dp margins)
+                int cl = 0, ct = ty - Ui.dp(16);
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
                 if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
@@ -4462,9 +4460,11 @@ final class NowPlaying extends FrameLayout {
     private final android.graphics.Rect paneClip = new android.graphics.Rect();
 
     private View[] chromeViews() {
-        if (keepTransport()) return new View[]{title, artist, star, more, plus, audioBadge, seek, elapsed, remain, chip, vol,
+        // (user 2026-12-02, "스플릿뷰 가사모드 맨 위에 그거 없다": the header (the small cover, title, artist and …) stays at
+        // the top of the lyrics page while the rest of the controls step aside)
+        if (keepTransport()) return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
-        return new View[]{title, artist, star, more, plus, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
+        return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
     /**
@@ -4547,7 +4547,7 @@ final class NowPlaying extends FrameLayout {
         float k = chromeK;
         // (only while they are faded, or once on the way back: title / artist cross-fade on a song change by themselves)
         if (k < 1f || chromeFaded) {
-            for (View v : new View[]{title, artist, seek, elapsed, remain, vol, actionPill, fromArt, fromLabel, fromName,
+            for (View v : new View[]{seek, elapsed, remain, vol, actionPill, fromArt, fromLabel, fromName,
                     fromCount, addBtn, lyricsBtn, queueBtn, outName}) {
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
@@ -4573,7 +4573,8 @@ final class NowPlaying extends FrameLayout {
         transportDrop = drop * (1f - k);
         if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
         if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(8) - host));
-        float vt = Ui.lerp(Math.min(normT, paneHostTop() - host), normT, k), vb = Ui.lerp(fullB, normB, k);
+        // (the header stays: the lyrics keep their top under it and run down only)
+        float vt = normT, vb = Ui.lerp(fullB, normB, k);
         lyrics.setViewport(vt, vb);
         paneTouchTop = vt;
         paneTouchBottom = vb;
@@ -4819,7 +4820,7 @@ final class NowPlaying extends FrameLayout {
             // (applySheetLook); the badge rises with the times there too)
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
-            if (!GlassMenu.isSourceHidden(more)) more.setAlpha(ck * sa);
+            if (!GlassMenu.isSourceHidden(more)) more.setAlpha(Ui.lerp(ck, 1f, Ui.clamp(mode, 0f, 1f)) * sa);
             if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(ck * sa);
         } else {
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(rowA);
@@ -4909,7 +4910,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
-    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
+    // (user 2026-12-02 on the Fold6, "플래토 작음": the plateau spans the width now, so the strip, as wide as it, does too)
+    static final float STRIP_IN_DP = 0f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
 
     /** The phone strip's height: 72dp (user 2026-12-02, "두께 조금"); the cover screen keeps 64dp, its transport has no room under it. */
     static float stripHDp() { return Ui.cover() ? 64f : STRIP_H_DP; }
@@ -6027,7 +6029,7 @@ final class NowPlaying extends FrameLayout {
     private void drawFront(Canvas c, float radius, float bgMix) {
         if (fullBleed) drawTopStack(c, bgMix);
         // (lyrics page: the thumbnail beside the title fades out with the title row, see chromeK)
-        float thumbA = fullBleed ? Ui.lerp(1f, chromeK, Ui.clamp(mode, 0f, 1f)) : 1f;
+        float thumbA = 1f;
         // (and gives the compact block over the queue sheet its place; the big cover stays, washed, as its background)
         if (fullBleed) thumbA *= Ui.lerp(1f, 1f - Ui.clamp(sheetK, 0f, 1f), Ui.clamp(mode, 0f, 1f));
         // (no picture yet, so no blurred one to wash it with: the placeholder note fades out instead)
@@ -10294,6 +10296,38 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
+        // ---- the source line above the first lyric (user 2026-12-02, "가사 맨 위에 출처 표기하게 하자" / "스플릿뷰 가사모드 맨
+        // 위에 그거 없다"): "가사 LRCLIB · 번역 …", small and quiet, scrolling with the lyrics; a tap opens the lyrics' info
+        private String srcText;
+        private Lyrics.Result srcFor;
+        private StaticLayout srcL;
+        private int srcW = -1;
+        private final TextPaint srcPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        final RectF srcRect = new RectF();
+
+        private void drawSourceLine(Canvas c, float firstTop) {
+            srcRect.setEmpty();
+            if (res != srcFor) { srcFor = res; srcText = Lyrics.sourceLine(getContext(), res); srcL = null; }
+            int w = getWidth() - 2 * pad;
+            if (srcText == null || srcText.isEmpty() || w <= 0) return;
+            if (srcL == null || srcW != w) {
+                srcPaint.setTextSize(Ui.sp(13));
+                srcPaint.setTypeface(Ui.medium);
+                srcPaint.setColor(0x80FFFFFF);
+                srcL = StaticLayout.Builder.obtain(srcText, 0, srcText.length(), srcPaint, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build();
+                srcW = w;
+            }
+            float top = firstTop - Ui.dpf(14) - srcL.getHeight();
+            if (top + srcL.getHeight() < vpTop || top > vpBottom()) return;
+            float a = unfolding() ? Ui.clamp(unfold, 0f, 1f) : 1f;
+            int sv = a < 0.999f ? c.saveLayerAlpha(0f, top, getWidth(), top + srcL.getHeight(), Math.round(255 * a)) : c.save();
+            c.translate(pad, top);
+            srcL.draw(c);
+            c.restoreToCount(sv);
+            srcRect.set(pad, top - Ui.dpf(8), pad + srcL.getLineWidth(0), top + srcL.getHeight() + Ui.dpf(8));
+        }
+
         void set(Lyrics.Result r, String msg) {
             // (a translation kept from a source that left HTML entities in it, user 2026-12-01: "&lsquo;…&rsquo;")
             if (r != null && r.lines != null) for (Lyrics.Line l : r.lines)
@@ -10507,6 +10541,7 @@ final class NowPlaying extends FrameLayout {
             stepFocus();
             int sc = c.saveLayer(0, vt, getWidth(), vb, null);
             float y = -offset.value - manual + Ui.dpf(16);
+            drawSourceLine(c, y + (layouts.isEmpty() ? 0f : lagY(0)));
             for (int i = 0; i < layouts.size(); i++) {
                 StaticLayout l = layouts.get(i);
                 StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
@@ -10747,6 +10782,11 @@ final class NowPlaying extends FrameLayout {
                             && setRect.contains(e.getX(), e.getY()) && setRect.contains(e.getX(), startY)) {
                         float[] o = Glass.abs(this);
                         lyricsQuickMenu(new RectF(o[0] + setRect.left, o[1] + setRect.top, o[0] + setRect.right, o[1] + setRect.bottom));
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !srcRect.isEmpty()
+                            && srcRect.contains(e.getX(), e.getY()) && srcRect.contains(e.getX(), startY)) {
+                        lyricsInfo(this, Player.track);
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {

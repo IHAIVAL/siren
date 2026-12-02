@@ -35,9 +35,10 @@ class SelfTestTest {
     }
 
     @Test fun plateauNarrowerThanTheCoverFails() {
-        val it = judged(layout(360, 330))
+        // (user 2026-12-02 on the Fold6, "플래토 작음": no 16dp margins any more, the plateau is exactly the cover's width)
+        val it = judged(layout(360, 328))
         assertEquals("FAIL", it.status)
-        assertTrue(it.summary, it.summary.contains("plateau 330dp but cover 360dp"))
+        assertTrue(it.summary, it.summary.contains("plateau 328dp but cover 360dp"))
     }
 
     @Test fun halfScreenPreviewIsTheRulesException() {
@@ -49,6 +50,18 @@ class SelfTestTest {
         val b = judged(layout(360, 360, badge = ""))
         assertEquals("FAIL", b.status)
         assertTrue(b.summary, b.summary.contains("badge"))
+    }
+
+    /** 2026-12-02 first report: Vaundy "Gift" was found on another song's article and still passed. */
+    @Test fun namuwikiArticleMustBeTheSongs() {
+        val web = "web search: 1리터분의 사랑을 담아\n1리터분의 사랑을 담아: 49 translated lines, 0 plain lines\n"
+        assertEquals("1리터분의 사랑을 담아", SelfTest.namuArticle(web))
+        assertFalse(SelfTest.titleMatches("1리터분의 사랑을 담아", listOf("Gift")))
+        val direct = "Gift(Vaundy): not this song's article\nGift(노래): article found, 49 translated lines, 0 plain lines\n"
+        assertEquals("Gift(노래)", SelfTest.namuArticle(direct))
+        assertTrue(SelfTest.titleMatches("Gift(노래)", listOf("Gift")))
+        assertTrue(SelfTest.titleMatches("イバラ", listOf("Ibara", "イバラ")))
+        assertEquals(null, SelfTest.namuArticle("web search: no Namuwiki article\n"))
     }
 
     @Test fun reportListsEveryItem() {

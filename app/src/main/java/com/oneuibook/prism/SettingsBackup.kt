@@ -30,12 +30,15 @@ object SettingsBackup {
         Lyrics.PREF_MXM_KEY, LyricsTranslate.KEY_DEEPL, LyricsTranslate.KEY_GOOGLE,
         LyricsTranslate.KEY_PAPAGO_ID, LyricsTranslate.KEY_PAPAGO_SECRET,
     )
+    private val APP_KEYS = listOf("client_id_", "expires_at_", "granted_scope_", "rate_cool", "rate_quota")
     private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")
 
     /** Whether [key] (with [value]) may go in a backup or come out of one. Pure, for tests. */
     @JvmStatic
     fun allowed(key: String, value: Any?): Boolean {
         if (key.isEmpty() || key in EXCLUDED || key.startsWith("lq_")) return false
+        // (the other developer apps' ids, sign-in times and waits (SpotifyApps): this device's, like app 1's)
+        if (APP_KEYS.any { key.startsWith(it) }) return false
         if (SECRET_NAME.containsMatchIn(key.lowercase())) return false
         if (value is String && value.startsWith("enc:")) return false
         return true

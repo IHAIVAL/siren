@@ -722,4 +722,26 @@
     <string name="selftest_step_fold">閉じてください（カバー画面で「上にスワイプして続ける」が出たらスワイプ）</string>
     <string name="selftest_skip_step">スキップ</string>
     <string name="selftest_sec_transitions">回転・折りたたみ</string>
+    <string name="apps_title">複数の開発者アプリを使う</string>
+    <string name="apps_none">このアプリのみ</string>
+    <string name="apps_count">%1$d個</string>
+    <string name="apps_list">アプリ</string>
+    <string name="apps_app_main">アプリ%1$d(アカウント)</string>
+    <string name="apps_app_n">アプリ%1$d</string>
+    <string name="apps_empty">未設定</string>
+    <string name="apps_roles">役割の割り当て</string>
+    <string name="apps_role_play">再生操作</string>
+    <string name="apps_role_search">検索</string>
+    <string name="apps_role_browse">アーティスト・アルバム・曲</string>
+    <string name="apps_role_library">ライブラリ・プレイリスト</string>
+    <string name="apps_ok">正常</string>
+    <string name="apps_sign_in_needed">ログインが必要</string>
+    <string name="apps_wait_hours">約%1$d時間待機</string>
+    <string name="apps_wait_min">%1$d分待機</string>
+    <string name="apps_edit_help">同じSpotify開発者アカウントで作った別のアプリのClient IDです。そのアプリにも同じRedirect URIを追加し、同じSpotifyアカウントでログインしてください。</string>
+    <string name="apps_save_sign_in">保存してログイン</string>
+    <string name="apps_remove">削除</string>
+    <string name="apps_main_first">先にアプリ1でSpotifyにログインしてください。</string>
+    <string name="apps_other_account">そのアプリは別のSpotifyアカウントでログインされました。アプリ1と同じアカウントを使ってください。</string>
+    <string name="apps_note">開発者アプリごとにリクエスト上限は別です。リクエストは種類ごとに決めたアプリへまず送られ、そのアプリが待機中(短い制限や1日の上限)なら空いている次のアプリへ送られます。すべてのアプリが待機中のときだけ、保存済みの情報とウェブプレーヤーが代わりに使われます。各アプリのRedirect URIsに %1$s を追加し、Web APIとWeb Playback SDKにチェックして、同じSpotifyアカウントでログインしてください。</string>
 </resources>

@@ -426,10 +426,6 @@ object SelfTest {
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
         else if (wide && panel == 0) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
         else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
-        // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge the plateau keeps
-        // 16dp on both sides under it)
-        else if (o.optJSONArray("art")?.optInt(0) == 0 && Math.abs(plateauW - (artW - 2 * NowPlaying.CARD_SIDE_DP)) <= 2f)
-            ok(String.format(Locale.US, "plateau under the cover with its 16dp margins (%.0fdp of %.0fdp, the cover at the window's edge)", plateauW, artW))
         else fail(String.format(Locale.US, "plateau %.0fdp but cover %.0fdp wide", plateauW, artW))
         // mirror
         val refl = o.optDouble("reflA", 0.0)
@@ -477,13 +473,14 @@ object SelfTest {
 
     private fun screenChanges() {
         val list = synchronized(events) { ArrayList(events) }
-        val it = add("player", "fold / unfold and window changes")
+        val it = add("transitions", "window changes since the app started")
         val resizes = list.count { it.contains(" -> ") }
         val recreated = list.count { it.contains("re-created") }
         when {
             resizes == 0 -> it.done("SKIP", "no window change since the app started: fold or unfold once, then run again", list.joinToString("\n"))
             recreated > 0 -> it.done("FAIL", "$resizes changes, activity re-created $recreated times", list.joinToString("\n"))
-            else -> it.done("PASS", "$resizes changes, never re-created", list.joinToString("\n"))
+            // (the guided steps judge each change; this is only the log since the app started)
+            else -> it.done("INFO", "$resizes changes since the app started, never re-created", list.joinToString("\n"))
         }
     }
 
@@ -546,6 +543,23 @@ object SelfTest {
             left > 0 && Spotify.lastRateQuota -> st.done(if (SpotifyOpen.usable()) "WARN" else "FAIL", "daily quota used up, " + (left / 3_600_000 + 1) + " h left", sb.toString())
             left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
             else -> st.done("PASS", "signed in, no wait", sb.toString())
+        }
+        // (user 2026-12-02: several developer apps, one quota each, split by role (SpotifyApps)): each app's state
+        val ctx = Img.appContext
+        for (slot in 0 until SpotifyApps.MAX) {
+            if (!SpotifyApps.configured(slot)) continue
+            val roles = SpotifyApps.rolesOf(slot).joinToString(", ") { if (ctx != null) SpotifyApps.roleName(ctx, it) else it.toString() }
+            val item = add("spotify", "app " + (slot + 1) + " (" + mask(SpotifyApps.clientId(slot)) + ")")
+            val signed = if (slot == 0) Spotify.loggedIn() else SpotifyApps.signedIn(slot)
+            val wait = SpotifyApps.cool[slot] - System.currentTimeMillis()
+            val d = "roles first: " + roles.ifEmpty { "none (spare)" } + "\nwait: " +
+                (if (wait > 0) (wait / 60_000).toString() + " min (" + SpotifyApps.reason[slot] + ", daily quota " + SpotifyApps.quota[slot] + ")" else "no")
+            when {
+                !signed -> item.done("FAIL", "not signed in", d)
+                wait > 0 && SpotifyApps.quota[slot] -> item.done("WARN", "daily quota used up, " + (wait / 3_600_000 + 1) + " h left", d)
+                wait > 0 -> item.done("WARN", "waiting " + (wait / 1000) + " s", d)
+                else -> item.done("PASS", "ready" + (if (roles.isEmpty()) ", spare" else ", " + roles), d)
+            }
         }
         val me = add("spotify", "Web API answer (/me)")
         if (Spotify.loggedIn() && left == 0L) {
@@ -701,17 +715,36 @@ object SelfTest {
             val m = try { Lyrics.probeNamu(t, log) } catch (e: Throwable) { log.append(e.javaClass.simpleName).append(": ").append(e.message); null }
             val ms = SystemClock.elapsedRealtime() - t0
             val bot = log.contains("bot check")
-            // the article a web search found must be the song's (0.9.53 passed "Vaundy - Gift" on the article of another
-            // song, "1リッター分の愛をこめて"): named after it, else only a romanized title's guess, shown as a warning
-            val doc = Regex("(?m)^web search: (.+)$").find(log)?.groupValues?.get(1)?.takeIf { !it.startsWith("no ") && !it.startsWith("not ") }
-            val title = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() } ?: Lyrics.cleanTitle(t.name ?: "")
-            val named = doc == null || Lyrics.namuDocNames(doc, title) || Lyrics.namuDocNames(doc, t.name ?: "")
-            val sum = m?.let { it.pairs.size.toString() + " translated lines, " + it.plain.size + " plain" + (doc?.let { d -> " (article $d)" } ?: "") }
-            if (m != null && !named && !Lyrics.namuDocFits(doc, title)) it.done("FAIL", "another song's article: $doc", log.toString(), ms)
-            else if (m != null && !named) it.done("WARN", "$sum, named in another script: check it is this song", log.toString(), ms)
-            else if (m != null) it.done("PASS", sum!!, log.toString(), ms)
-            else it.done(if (bot) "FAIL" else "WARN", if (bot) "Namuwiki bot check" else "no article with lyrics", log.toString(), ms)
+            if (m != null) {
+                // (2026-12-02 first report: Vaundy "Gift" passed on another song's article, "1リッター分の愛をこめて")
+                val doc = namuArticle(log.toString())
+                val titles = listOfNotNull(t.name, Lyrics.cleanTitle(t.name ?: ""), LyricsTitle.cached(t.id)) + namuAltTitles(log.toString())
+                val lines = m.pairs.size.toString() + " translated lines, " + m.plain.size + " plain"
+                when {
+                    doc == null -> it.done("WARN", "$lines; article name not in the log", log.toString(), ms)
+                    titleMatches(doc, titles) -> it.done("PASS", "\"$doc\": $lines", log.toString(), ms)
+                    else -> it.done("FAIL", "wrong article \"$doc\" for \"" + t.name + "\" ($lines)", log.toString(), ms)
+                }
+            } else it.done(if (bot) "FAIL" else "WARN", if (bot) "Namuwiki bot check" else "no article with lyrics", log.toString(), ms)
         }
+    }
+
+    /** The Namuwiki article the lookup took, from its log: the web search's pick, else the last article found. */
+    internal fun namuArticle(log: String): String? {
+        val lines = log.lines()
+        lines.firstOrNull { it.startsWith("web search: ") && !it.startsWith("web search: no") }?.let { return it.removePrefix("web search: ").trim() }
+        return lines.lastOrNull { it.contains(": article found") }?.substringBefore(": article found")?.trim()
+    }
+
+    /** Titles the lookup used besides the song's own ("title: Ibara → イバラ (…)"). */
+    private fun namuAltTitles(log: String): List<String> =
+        log.lines().filter { it.startsWith("title: ") && it.contains("→") }.map { it.substringAfter("→").substringBefore(" (").trim() }
+
+    /** The article is named after one of [titles] (its "(artist)" / "(노래)" part left aside). */
+    internal fun titleMatches(doc: String, titles: List<String>): Boolean {
+        val base = Lyrics.norm(doc.replace(Regex("\\s*\\([^)]*\\)\\s*$"), ""))
+        if (base.isEmpty()) return false
+        return titles.any { t -> val n = Lyrics.norm(t); n.isNotEmpty() && (base == n || base.contains(n) || n.contains(base)) }
     }
 
     // ------------------------------------------------------------------ web search

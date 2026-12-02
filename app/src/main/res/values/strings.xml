@@ -722,4 +722,26 @@
     <string name="selftest_step_fold">Fold the phone (on the cover screen, swipe up to keep using the app if asked)</string>
     <string name="selftest_skip_step">Skip</string>
     <string name="selftest_sec_transitions">Rotation and fold</string>
+    <string name="apps_title">Several developer apps</string>
+    <string name="apps_none">Only this one</string>
+    <string name="apps_count">%1$d apps</string>
+    <string name="apps_list">Apps</string>
+    <string name="apps_app_main">App %1$d (account)</string>
+    <string name="apps_app_n">App %1$d</string>
+    <string name="apps_empty">Not set</string>
+    <string name="apps_roles">Which app does what</string>
+    <string name="apps_role_play">Playback control</string>
+    <string name="apps_role_search">Search</string>
+    <string name="apps_role_browse">Artists, albums and songs</string>
+    <string name="apps_role_library">Library and playlists</string>
+    <string name="apps_ok">Ready</string>
+    <string name="apps_sign_in_needed">Sign-in needed</string>
+    <string name="apps_wait_hours">Waiting about %1$d h</string>
+    <string name="apps_wait_min">Waiting %1$d min</string>
+    <string name="apps_edit_help">Client ID of another app made on the same Spotify developer account. Add the same Redirect URI to it, then sign in with the same Spotify account.</string>
+    <string name="apps_save_sign_in">Save and sign in</string>
+    <string name="apps_remove">Remove</string>
+    <string name="apps_main_first">Sign in to Spotify with app 1 first.</string>
+    <string name="apps_other_account">That app was signed in with a different Spotify account. Use the same account as app 1.</string>
+    <string name="apps_note">Each developer app has its own request quota. Each kind of request goes to its app first; while that app has to wait (a short limit or its daily quota), the request goes to the next app that is free. Only when every app waits do saved answers and the web player stand in. For each app: add %1$s to its Redirect URIs, tick Web API and Web Playback SDK, and sign in with the same Spotify account.</string>
 </resources>

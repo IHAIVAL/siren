@@ -2431,6 +2431,10 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 가사 애니메이션 조정 (사용자 12-02 화면 녹화 "가사 야니메이션 추가 조정"): 녹화에서 본 것 ① 닫을 때 부른 줄이 약 0.5초 사라진 채 멈췄다가 애니메이션 없이 커버 화면으로 튐 ② 열 때 아래 줄이 부른 줄의 번역 위로 겹쳐 지나감. 고침: 닫을 때 한 프레임만 기다리고, 페이지 복사가 실패하거나 200ms 넘게 걸리면 튀지 않고 보통 전환(520ms)으로 감(`plainModeChange`, `SLIDE_COPY_WAIT_MS`). 펼칠 때 다른 줄이 미끄러지는 거리 34dp → 12dp(`UNFOLD_SLIDE_DP`).
 - 끌어서 스플릿 열기 (사용자 12-02 "열고 닫을때 누르면 자동이 아니라 끌고가는거에 맞출수 있나?"의 여는 쪽, 코디네이터가 진행 요청): 스플릿 창에서 뮤직 바를 위로 12dp 넘게 끌면 패널이 손가락을 따라 열리고 옆 페이지도 같이 좁아짐(`Dock.onMiniDragStart/onMiniDrag/onMiniDragEnd`, `NowPlaying.beginOpenDrag/openDrag/endOpenDrag`, `MainActivity.splitOpenDrag`). 280dp가 끝까지. 놓으면 35% 넘거나 위로 빠르면 탭으로 열 때와 같은 움직임(같은 squeeze, 같은 곡선)으로 마저 열리고, 아니면 뮤직 바로 돌아감. 휴대전화 창은 그대로(24dp 끌면 열림).
 - 자체 점검 0.9.53(폴드6 펼침 750x873) 반영: ① 가사·재생목록·곡 정보에서 "플래토 343dp, 표지 375dp" 실패는 표지가 창 끝에 닿을 때 플래토 양옆 16dp를 두는 사용자 규칙("플래토 너무 붙었음. 여유공간은 줄것")이라 점검이 이를 통과로 봄. 이 창은 5f6850b부터 휴대전화 방식이 됨. ② 소리 점검은 플레이어와 같이 곡 음질(SourceQuality)을 먼저 봄: "Bluetooth"는 곡 음질을 모를 때만. ③ 끊김: np.bg를 np.bg.stage / np.bg.moving / np.bg.art로 나눠 재서 다음 보고에서 느린 부분을 찾음.
+- 가사 화면 머리 줄과 출처 줄 (사용자 12-02 "스플릿뷰 가사모드 맨 위에 그거 없다"): 가사 화면에서 컨트롤이 물러나도 맨 위 머리 줄(작은 표지, 제목, 아티스트, …)은 남고 가사는 그 아래에서 시작. 첫 가사 위에 출처 줄(`Lyrics.sourceLine`, 13sp, 가사와 함께 스크롤), 누르면 가사 정보(`lyricsInfo`).
+- 플래토 = 표지 폭, 여백 없음 (사용자 12-02 폴드6 "플래토 작음"): 표지가 창 끝에 닿을 때 두던 양옆 16dp를 없앰. 테스트 `foldSplitPanesSwipeToTheSongInfo`의 여백 기대값도 정리, 자체 점검의 여백 예외도 되돌림.
+- 테스트 창 크기 정리 (설계 결정, 결정 카드 "폴드 안쪽 세로만 커버 방식"): 분할·3단 플레이어를 검사하던 테스트의 707x823(폴드6 안쪽 세로), 750x872 창은 이제 휴대전화 방식이 되므로 같은 레이아웃이 남아 있는 707x700, 750x700 창으로 옮김(ScreenChangeTest 36곳, SirenForkTest 3곳). `ScreenClassTest`의 폴드6 안쪽 세로 분할 기대값을 false로, 새 테스트 `foldInnerUprightGetsTheCoverScreensPlayer`. `PrismUiTest.portraitFoldableUsesTabletLayout`은 700x820에서 휴대전화 플레이어(표지 폭 전체)를 확인. 새 테스트 `fold6DeviceSizesKeepThePlayerRules`: 폴드6 실제 크기 750x873/873x750(396dpi)에서 규칙 확인과 사진(u1_fold6dev_*).
+- 휴대전화 플레이어(커버 화면, 폴드 안쪽 세로, 옆 패널)의 플래토도 양옆 12dp 여백 없이 표지(창) 폭 전체 (Fold8 검사 스레드 보고, 사용자 "플래토 작음"). 아래 재생띠도 같은 폭(`STRIP_IN_DP` 12 → 0).
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
@@ -2573,6 +2577,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 앱: 빌드에 중계 주소가 있으면 "개발자에게 보내기"(토큰 불필요, 검사 후 자동 전송 기본 켬). 중계가 안 되고 토큰이 있으면 토큰으로, 둘 다 없으면 zip 공유 그대로. 주소·키는 `BuildConfig.SELFTEST_RELAY_URL/KEY`(debug-apk.yml이 secret으로 채움, 로컬·테스트 빌드는 빈 값).
 - 배포: `.github/workflows/selftest-relay.yml`(테스트, 번들 확인, secret이 있으면 `wrangler deploy` + `secret bulk`). 버전 고정: wrangler 4.165.0, @anthropic-ai/sdk 1.14.0 (npm 배포일 2026-11-18, 11-24).
 - 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
+- 2026-12-02 11:4x KST 사용자가 secret 4개를 넣음 → 배포 성공. 배포 후 `relay/scripts/check.mjs`가 실제 서버를 점검(응답, 틀린 키 거절, begin). 커밋 메시지에 `[relay-e2e]`가 있으면 가짜 보고서를 끝까지 보내 커밋·요약·이슈까지 확인. 서버 주소(workers.dev 하위 도메인)는 로그에 가림.
 - 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
@@ -2600,7 +2605,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   (google.com은 클라우드에서 못 열어 실기기 확인 필요)
 - 나무위키 웹 검색: 검색이 같은 가수의 다른 곡 문서도 내놓아 "Vaundy - Gift"가 "1リッター分の愛をこめて"를 읽음. 문서 이름이 곡
   제목(또는 대체 제목)과 맞아야 쓰고(`Lyrics.namuDocNames`), 다른 문자로 된 이름은 제목이 일본어 로마자일 때만(`namuDocFits`,
-  "Yuyake" → "夕焼け"). 자가 진단의 나무위키 항목은 쓴 문서 이름을 보여 주고, 다른 곡 문서면 FAIL, 로마자 추정이면 WARN.
+  "Yuyake" → "夕焼け"). 자가 진단의 나무위키 항목은 자가 진단 스레드의 문서 이름 확인(같은 시각에 들어옴)을 씀.
   (실제 가사 화면에서는 줄 대조로 이미 걸러지고 있었음: "Namuwiki's lines did not match these lyrics")
 - YouTube 가사·가사 영상 검색: 앱 UA의 "(Android)" 때문에 m.youtube.com으로 넘어가고, 그 페이지는 데이터를 `'\x7b…'` 문자열로
   담아 0개. www.youtube.com에는 "(Android)" 없이 묻고, 문자열 형태도 읽음. 클라우드에서 검색 결과(공식 MV 포함) 확인. 자막은
@@ -2610,3 +2615,20 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 추가: `aNamuwikiArticleOfAnotherSongIsNotTaken`, `daumAndBingAreAskedAsSirenNotAPhoneBrowser`, `thePhonePagesQuotedDataIsReadToo`.
 - SimpMusic 출처 삭제 (사용자 결정 카드 "빼기", 02:43): 출처 목록·조회·설정 요약에서 뺌. 저장된 순서에 남은 "simpmusic"은 `order()`가 무시.
   `PrismUiTest`의 출처 수 12 → 11 (삭제한 기능의 테스트 정리).
+### 2026-12-02 개발자 앱 여러 개를 역할별로 (U1-fb, 사용자 "spotify 한도말인데 계정 하나에 api 5개니까 그거 전부물리면 어떄", "그러면 뭐 재생이랑 검색이랑 에이전트 따로 두는 식이지")
+
+- `SpotifyApps.kt`: 앱 최대 5개. 앱 1은 계정 설정의 Client ID(키 그대로), 앱 2~5는 같은 키에 `_<번호>`(`client_id_2`, `refresh_token_2` 등, 토큰은 SecureVault).
+- 역할 4개: 재생 제어(`/me/player`), 검색(`/search`), 아티스트·앨범·곡(그 밖의 카탈로그), 보관함·재생목록(`/me`, `/playlists`, `/users`).
+  역할마다 먼저 갈 앱을 정하고(기본 앱 1), 그 앱이 기다려야 하면(짧은 429든 하루 한도든) 로그인된 다음 앱으로 바로 다시 보냄.
+  모든 앱이 기다릴 때만 `Spotify.cooldownUntil`(화면이 보는 대기)이 걸리고, 그 뒤에 저장된 답과 웹 플레이어 예비가 전처럼 대신함.
+  재생 명령은 짧은 429면 같은 앱에서 기다리고(전과 같음), 그 앱이 하루 한도를 다 썼을 때만 다른 앱으로 감.
+- 앱마다 대기를 따로 저장(`rate_cool_<n>`, `rate_quota_<n>`), 재시작 뒤 복원. 예전 빌드의 대기 하나는 앱 1의 것으로 봄.
+- 로그인: 앱마다 PKCE 로그인(같은 Redirect URI, `pkce_slot`으로 어느 앱인지 구분). 앱 2~5는 로그인 뒤 그 앱으로 `/me`를 물어 앱 1과
+  같은 계정인지 확인하고, 다르면 로그인을 지우고 "다른 계정" 안내. 계정에서 로그아웃하면 모든 앱의 로그인이 지워짐(Client ID·역할은 남음).
+- 설정: 계정 > 개발자 앱 > "개발자 앱 여러 개 쓰기" 화면. 앱 목록(가린 ID · 정상/로그인 필요/약 N시간 대기), 탭하면 Client ID 입력,
+  "저장하고 로그인", "지우기". 역할 나누기 4줄(탭하면 로그인된 앱 중 고르기). 설명 문구에 Redirect URI·체크할 API.
+- 자가 점검: 설정된 앱마다 한 줄(로그인, 역할, 대기와 하루 한도 여부).
+- 설정 백업: `client_id_<n>`, `expires_at_<n>`, `granted_scope_<n>`, `rate_cool*`, `rate_quota*`는 내보내지도 받지도 않음(토큰은 원래 제외).
+- 웹 플레이어 SDK(앱 안 재생)는 전처럼 앱 1의 토큰을 씀.
+- 테스트: `SpotifyAppsTest.kt` 7개.
+- [실기기] 앱 2를 추가하고 로그인되는지, 앱 1이 하루 한도일 때 검색·아티스트가 앱 2로 채워지는지, 다른 계정으로 로그인하면 거부되는지.
