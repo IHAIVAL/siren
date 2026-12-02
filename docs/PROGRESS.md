@@ -2830,6 +2830,30 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 
 - 폰 플레이어 플래토 배경: 예전 규칙(가사 화면과 같은 앨범 블러만)을 이 요청이 대신합니다. 플래토 뒤의 배경과 커버 미러를 그대로 그려 블러(`RenderEffect` 22dp, 하드웨어 캔버스)하고, 위쪽 36dp에 걸쳐 블러·어둡게 덮는 층·테두리가 0에서 차오르게 해 위 미러와 이어지게 했습니다(`PLATEAU_MIRROR_BG`). 어둡게 덮는 정도는 0.8배로 조금 옅게. 노이즈 없음. 가로·분할 화면 플래토는 그대로.
 
+### 2026-12-02 21:0x 테스트 기준 갱신 1 (사용자 "16개 말인데 검사 기준 바꿔야지 그럼")
+
+- `reflectionIsSmooth` 위쪽 이음새: 0.9.179부터 실패한 x=875는 ⋮ 버튼 자리입니다(⋮가 맨 위로 간 스포티파이식 배치에서 커버 윗변 위에 놓임). ⋮ 아래 열은 이음새 검사에서 뺐습니다. 기준값(6/255)은 그대로.
+- 위쪽 미러의 상태 표시줄 블러를 상태 표시줄 높이 전체에서 불투명하게(그 아래 16dp에 걸쳐 사라짐). 0.9.238의 새 실패 3개(`gPhoneHasTheNewLayoutAndGLook`, `sidePanelHasTheTopStackSmoothMirrorsAndLyricLine`, `topStackOrder`: 상태 표시줄이 흐린 워시가 아님)는 블러가 없던 0.9.238 탓이라 기준은 바꾸지 않습니다.
+
+### 2026-12-02 21:0x 미니 재생 바 남은 시간을 가운데 줄로 (사용자 "하단바 남은 시간 이제 아래 붙이지 말고 가운데줄에ㅡ 글자 크개 조금 키우기")
+
+- 남은 시간(-0:22)을 아티스트 줄 높이에서 바의 세로 가운데로 옮기고 12sp → 14sp(태블릿 12.5 → 14.5)로 키웠습니다. 제목·아티스트가 쓰는 폭에서 빼는 자리도 48 → 58dp.
+
+### 2026-12-02 21:1x 테스트 기준 갱신 2: 가로 4:6과 커버 아래 카드 (사용자 "16개 말인데 검사 기준 바꿔야지 그럼")
+
+- 코드: 가로(높이 480dp 이상)에서 커버 위 여백을 셀 때 카드의 최종 자리(띠 아래 줄에 맞춘 A)까지로 셉니다. 그 전에는 옮기기 전 카드 높이로 세어 여백이 0이 됐습니다(`tabletOnItsSideKeepsTheBigCover…` 70 vs 0).
+- 테스트 기준을 새 디자인으로 바꾼 것(사용자 결정: "가로 앨범 4:6", 가로 플래토 A "아래 줄 맞춤", 접힌 카드는 곡만). 확인 항목을 빼지 않고 새 배치의 같은 항목으로 바꿨습니다.
+  - 커버 칸 폭 W/2 → `stageHalf`/`stageShare`: `wideFoldableUsesTabletLayout`, `tabletTwoColumns…`, `nonSquareCoverFitsWithoutHeavyCrop`, `infoStageCoverAndColourBackground`, `threeStagePlayerOnTabletWindows`.
+  - 미리보기(창 닫힘)의 커버 아래 전체 카드(곡·＋·진행 바·재생 버튼이 카드 안, 카드 아래 = 띠 아래, 띠는 오른쪽 칸): `threeStage…`, `tabletTwoColumns…`, `fullWindowSwipeUpShowsTheSongInfo`(위로 밀기 동작 단정은 그대로 통과).
+  - 창이 열린 3단계의 접힌 카드(오른쪽 칸, 곡만, 재생 버튼·배지 없음): `infoStageCardAlwaysHoldsTheControls`(재생 버튼 탭 확인은 미리보기에서), `infoStageCardHoldsTheQualityBadge`(배지는 미리보기 전체 카드에서), `foldSplitPanesSwipeToTheSongInfo`(스와이프 동작 단정은 그대로), `threeStage…`.
+  - 가로 폰 접힌 카드에서 진행 바·재생 버튼은 사라졌는지만 확인: `landscapePhonePlayerFitsTheWindow`. `extremeAspectRatios…`는 화면 종류별로 보일 항목을 나눔.
+  - `infoStageGapMeetsTheCoverWithoutASeam`: 1280x600dp는 4:6에서 커버 옆 틈이 없어져 1600x600dp로 바꿈(같은 이음새 검사).
+  - `infoStageShowsTheWholeCover`: 가로 번짐이 절반(0.05)이 된 뒤, 비교 지점을 가장자리 밖 12dp 대신 번짐 폭의 40%로.
+
+### 2026-12-02 21:1x 폰 가사 화면 머리줄을 위로 (사용자 0.9.218 화면, "앨범커버랑 제목 좀 더 위로 올려도 되지 않을까")
+
+- 작은 커버·제목·아티스트 줄(`artSmall`)을 상태 표시줄 아래 30dp → 12dp로 올렸습니다. 가사는 그 아래 그대로 따라오고, ⋮는 0.9.235부터 작은 커버의 세로 가운데에 맞춰 함께 올라갑니다.
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
@@ -3329,6 +3353,18 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
   아티스트, 카테고리, 그 안에서 또 연 화면)에 같은 앨범 색 워시. `Page.albumWash()`를 탐색 탭 스택에 push할 때 붙임(설정 스위치
   `AlbumTint.PREF`를 따름). 다른 탭에서 연 화면은 그대로. 테스트 `pagesOpenedFromExploreHaveTheAlbumWash`.
 
+## 앱 좋아요·플레이리스트를 Spotify로 묶어 보내기 (2026-12-02, 브랜치 `claude/project-thread-y9slm3` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 요청(20:49~20:50 KST): "로컬 좋아요 나중에 한번에 spotify에 연동", "플리에 추가도 로컬 음악파일 빼고 스포티파이에 올리게 하고 일정 쌓이면 그때마다 보내버려", "플레이리스트에 추가는 이미 있는 플리에 추가할수 있어야해. 그거는 요청 늘어나도 어쩔수 없고".
+
+- `SpotifySync.kt`: 앱 좋아요(`UnifiedPlaylist.toggleLiked`, 좋아요 목록에서 빼기)와 앱 플레이리스트에 넣은 곡(`addEntry`/`addEntries`)을 파일(`spotify_sync_v1.json`)에 적어 두고, 20개가 모이면 한 번에 보냄. 1시간 넘게 기다린 것은 앱을 열거나 닫을 때(`onResume`/`onPause`) 보냄.
+- 좋아요: `PUT/DELETE /me/library?uris=` 40개씩(2026 공식 한도), 거절되면 예전 `/me/tracks?ids=`. 보내기 전에 취소한 좋아요는 아예 안 보냄. 이미 보낸 좋아요를 취소하면 Spotify에서도 취소.
+- 앱 플레이리스트: 처음 보낼 때 같은 이름의 비공개 Spotify 플레이리스트를 만들고 그때까지 든 Spotify 곡을 모두 넣음(이후엔 추가분만). `POST /playlists/{id}/items` 100개씩, 거절되면 `/tracks`. 앱 플레이리스트를 지워도 Spotify 쪽은 남김. 곡 빼기·순서 바꾸기·이름 바꾸기는 보내지 않음.
+- 기존 Spotify 플레이리스트: 추가 목록(`addToUnifiedPlaylistDialog`) 아래에 내 Spotify 플레이리스트(`/me/playlists`, 저장된 답 우선)를 붙여, 고르면 같은 묶음으로 보냄. 앱 플레이리스트의 사본은 목록에서 뺌.
+- 휴대폰 음악 파일(`content://`)은 어디에도 보내지 않음(짝 찾기 없음).
+- 처음 한 번(설정을 다시 켤 때도): 기존 앱 좋아요 전부(오래된 순)와 Spotify 곡이 든 앱 플레이리스트 전부를 대기열에 넣음.
+- 429면 멈추고 남겨 둠, 401/403이면 "다시 로그인" 안내. 설정 → Spotify 계정 → "Spotify로 보내기"(켜기/끄기, 대기 수, 지금 보내기).
+- 테스트: `SpotifySyncTest`(Robolectric, 가짜 API).
 ## Web API·웹 플레이어 빠진 기능 1·2·4번 + 디스코그래피 펼쳐 보기 (2026-12-02, 브랜치 `claude/project-thread-uyqp78` → CI 브랜치 `claude/project-thread-nxjbhz`)
 
 사용자가 빠진 기능 12개 목록에서 추천대로 1, 2, 4번을 고름("ㄱㄱㄱ"), 이어서 "아티스트에서 디스코 그래피 볼때 무한 옆 스크롤 이상함. 펼쳐보기 추가".

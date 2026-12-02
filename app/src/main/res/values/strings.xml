@@ -862,6 +862,19 @@
     <string name="like_queued">Spotify\'s request limit is used up. The like is kept and sent once it lifts.</string>
     <string name="like_queued_hours">Spotify\'s request limit is used up. The like is kept and sent in about %1$d h, when it lifts.</string>
     <string name="local_liked">Liked songs</string>
+    <string name="sync_group">Send to Spotify</string>
+    <string name="sync_toggle">Send likes and playlist songs to Spotify</string>
+    <string name="sync_now">Send now</string>
+    <string name="sync_waiting">%1$d waiting</string>
+    <string name="sync_nothing">Nothing waiting</string>
+    <string name="sync_sent">Sent %1$d, %2$d still waiting</string>
+    <string name="sync_wait">Spotify asked the app to wait. They will go later.</string>
+    <string name="sync_busy">Already sending</string>
+    <string name="sync_note">Songs you like in the app go to your Liked Songs on Spotify, and songs you put in an app playlist go to a Spotify playlist of the same name (made the first time, with the songs already in it). Nothing is sent one by one: once %1$d changes have gathered they go together, and anything that waited an hour goes when the app opens or closes. Music files on this phone stay in the app. Taking a like back here takes it back on Spotify too.</string>
+    <string name="sync_spotify_playlist">%1$s  · Spotify</string>
+    <string name="sync_queued">%1$d will go to the Spotify playlist with the next batch.</string>
+    <string name="sync_skipped_files">%1$d music files on this phone stay in the app.</string>
+    <string name="sync_local_only">Music files on this phone cannot go to Spotify.</string>
     <!-- web API gaps (user 2026-12-02): search podcasts, artist page, radio -->
     <string name="search_episodes">Episodes</string>
     <string name="artist_related">Fans also like</string>

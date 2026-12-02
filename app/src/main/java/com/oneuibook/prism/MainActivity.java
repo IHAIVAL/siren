@@ -421,6 +421,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         super.onResume();
         Player.activity = this;
         Player.start(this);
+        SpotifySync.onAppEvent(this);   // (likes and playlist songs that waited an hour go to Spotify; once, the old ones)
     }
 
     @Override protected void onPause() {
@@ -431,6 +432,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             LocalMusic.PlaybackService.claimControl(getApplicationContext());
         }
         Player.stop();
+        SpotifySync.onAppEvent(this);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -2333,11 +2335,43 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         List<UnifiedPlaylist.Entry> es = new ArrayList<>();
         if (entries != null) for (UnifiedPlaylist.Entry x : entries) if (x != null && x.uri != null && !x.uri.isEmpty()) es.add(x);
         if (es.isEmpty()) { Player.toast(R.string.action_failed); return; }
+        // (user 2026-12-02, "이미 있는 플리에 추가할수 있어야해. 그거는 요청 늘어나도 어쩔수 없고": the user's own Spotify
+        // playlists are listed under the app's; their list is asked of Spotify, or the saved one is used)
+        if (!Spotify.loggedIn()) { showAddToPlaylist(es, null); return; }
+        Spotify.IO.execute(() -> {
+            JSONObject res = null;
+            try { res = Spotify.callCached("/me/playlists?limit=50"); } catch (Exception ignored) {}
+            final JSONObject o = res;
+            Spotify.MAIN.post(() -> showAddToPlaylist(es, o));
+        });
+    }
+
+    private void showAddToPlaylist(List<UnifiedPlaylist.Entry> es, JSONObject spotifyLists) {
+        if (isFinishing()) return;
         List<UnifiedPlaylist.Playlist> pls = UnifiedPlaylist.list(this);
         List<String> names = new ArrayList<>();
         names.add("+ " + getString(R.string.upl_create));
         for (UnifiedPlaylist.Playlist p : pls) {
             names.add(p.name + "  (" + p.tracks.size() + ")");
+        }
+        // the user's own (or shared) Spotify playlists, but not the copies made of the app's playlists
+        List<String> spIds = new ArrayList<>();
+        org.json.JSONArray arr = spotifyLists == null ? null : spotifyLists.optJSONArray("items");
+        if (arr != null) {
+            String myUid = Spotify.userId();
+            java.util.Set<String> linked = SpotifySync.linkedSpotifyIds(this);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject pl = arr.optJSONObject(i);
+                if (pl == null) continue;
+                String pid = pl.optString("id", "");
+                if (pid.isEmpty() || linked.contains(pid)) continue;
+                JSONObject owner = pl.optJSONObject("owner");
+                String oid = owner == null ? "" : owner.optString("id", "");
+                boolean collab = pl.optBoolean("collaborative", false);
+                if (!myUid.isEmpty() && !oid.isEmpty() && !oid.equals(myUid) && !collab) continue;
+                names.add(getString(R.string.sync_spotify_playlist, pl.optString("name")));
+                spIds.add(pid);
+            }
         }
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.upl_add_track)
@@ -2350,6 +2384,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                         });
                         return;
                     }
+                    if (which - 1 >= pls.size()) {
+                        addToSpotifyPlaylist(spIds.get(which - 1 - pls.size()), es);
+                        return;
+                    }
                     UnifiedPlaylist.Playlist target = pls.get(which - 1);
                     if (UnifiedPlaylist.addEntries(this, target.id, es) > 0) {
                         Player.toast(R.string.upl_added);
@@ -2357,5 +2395,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /** Songs for a Spotify playlist: written down and sent with the next batch; files on the phone cannot go. */
+    private void addToSpotifyPlaylist(String spotifyId, List<UnifiedPlaylist.Entry> es) {
+        List<String> uris = new ArrayList<>();
+        for (UnifiedPlaylist.Entry e : es) uris.add(e.uri);
+        int n = SpotifySync.addToSpotifyPlaylist(this, spotifyId, uris);
+        int skipped = es.size() - n;
+        if (n == 0) { Player.toast(R.string.sync_local_only); return; }
+        String msg = getString(R.string.sync_queued, n);
+        if (skipped > 0) msg += " " + getString(R.string.sync_skipped_files, skipped);
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 }
