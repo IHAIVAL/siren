@@ -2523,3 +2523,9 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 곡 정보 패널은 대기 중에도 웹 예비가 켜져 있으면 카드를 물음(`Spotify.catalogWaiting`).
 - 테스트: `SpotifyOpenMapTest.kt` 8개(실제 응답 저장본 `src/test/resources/spotify-open/`, 색·공유 필드 잘라냄), `PrismUiTest` TTL 확인 변경.
 - [실기기] 하루 한도 상태에서 아티스트·앨범·검색이 채워지는지, 새 Client ID로 바꾸면 바로 로그인 화면이 뜨고 한도가 풀리는지.
+
+### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
+
+- 검색 화면 장르 칸(`SearchPage.genreTile`): 색 그라데이션과 이름은 그대로 두고, 오른쪽 아래에 그 장르 노래의 앨범 덮개를 25° 기울여 넣었습니다(72dp, 칸 밖으로 조금 나가게 잘림). 불러오면 서서히 나타나고, 로컬 음악이거나 로그인 전에는 전처럼 색만.
+- 덮개는 탐색 화면 장르 줄과 같은 검색(`ExplorePage.GENRE_QUERY`, 첫 페이지)의 첫 앨범 덮개입니다. `Spotify.getQuick`이라 탐색을 한 번 봤으면 요청 없이 저장된 답으로 바로 나옵니다.
+- 테스트: `ScreenChangeTest.genreTilesHaveArt` 추가.

@@ -8707,6 +8707,28 @@ public class ScreenChangeTest {
         }
     }
 
+    /** (user 2026-12-02 "장르 둘러보기 아트가 없네") each genre tile carries a tilted cover from the genre's song search. */
+    @Test public void genreTilesHaveArt() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            assertEquals("the same search as Explore's genre row",
+                    "/search?type=track&limit=10&offset=0&q=" + Spotify.enc(Pages.ExplorePage.GENRE_QUERY[1]),
+                    Pages.SearchPage.genreSearchPath(Pages.ExplorePage.GENRE_QUERY[1]));
+            org.json.JSONObject ans = new org.json.JSONObject("{\"tracks\":{\"items\":[{\"name\":\"x\",\"album\":{\"images\":[]}},"
+                    + "{\"name\":\"y\",\"album\":{\"images\":[{\"url\":\"https://i.scdn.co/image/big\",\"width\":640},"
+                    + "{\"url\":\"https://i.scdn.co/image/mid\",\"width\":300},{\"url\":\"https://i.scdn.co/image/small\",\"width\":64}]}}]}}");
+            assertEquals("the first song with a cover, about 300px", "https://i.scdn.co/image/mid", Pages.SearchPage.genreArtUrl(ans));
+            assertNull("no songs: no art", Pages.SearchPage.genreArtUrl(new org.json.JSONObject("{\"tracks\":{\"items\":[]}}")));
+            android.widget.FrameLayout tile = Pages.SearchPage.genreTile(a, "K-POP", new int[]{0xFF5E5CE6, 0xFFBF5AF2});
+            assertTrue("art first, under the name", tile.getChildAt(0) instanceof android.widget.ImageView && tile.getChildAt(1) instanceof TextView);
+            assertEquals("tilted", Pages.SearchPage.GENRE_ART_TILT, tile.getChildAt(0).getRotation(), 0.01f);
+            assertTrue("clipped to the tile", tile.getClipToOutline());
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** (user 2026-12-02 "탐색은 앨범 크기가 작아지네") the player's side panel opening leaves Explore's covers their size, as home's. */
     @Test public void exploreCoversKeepTheirSizeWhenTheSidePanelOpens() throws Exception {
         ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
