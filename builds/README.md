@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.78 | 329 | 12-02 11:50 | `7a25581` | ST: check the live relay after each deploy, end to end on request [relay-e2e]; keep its address out of the log | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.78-7a25581.apk) |
 | 0.9.77 | 328 | 12-02 11:50 | `bfd0678` | U1-fb: phone strip as wide as the plateau again (no 12dp inset) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.77-bfd0678.apk) |
 | 0.9.76 | 327 | 12-02 11:47 | `507e3d7` | U1-fb: phone plateau spans the cover's (window's) width, no 12dp margins | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.76-507e3d7.apk) |
 | 0.9.75 `l4tmo2` | 326 | 12-02 11:46 | `41fb6dd` | L1-H: remove the SimpMusic lyrics provider (its API now answers only its own app) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.75-l4tmo2-41fb6dd.apk) |
