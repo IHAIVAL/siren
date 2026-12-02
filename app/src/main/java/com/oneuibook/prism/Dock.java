@@ -584,12 +584,12 @@ final class Dock extends FrameLayout {
         if (k > 0f) {
             // folded: the tab pill parts into two squares, the first tab at the left end and search at the right end
             // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯"), and the music bar comes down between them
-            float right = left + barW, sq = gmh;
+            float right = left + barW, sq = gmh, fg = Ui.dpf(8);
             float st = Ui.lerp(top, bottom - sq, k);
             pill.set(Ui.lerp(left, right - sq, k), st, right, bottom);
             foldTab.set(left, st, Ui.lerp(right, left + sq, k), bottom);
-            mini.set(Ui.lerp(left, left + sq + gap, k), Ui.lerp(expBottom - gmh, bottom - gmh, k),
-                    Ui.lerp(right, right - sq - gap, k), Ui.lerp(expBottom, bottom, k));
+            mini.set(Ui.lerp(left, left + sq + fg, k), Ui.lerp(expBottom - gmh, bottom - gmh, k),
+                    Ui.lerp(right, right - sq - fg, k), Ui.lerp(expBottom, bottom, k));
             // (search at the left end, user 2026-12-02: it folds into the button there and the first tab's button sits
             // at the right end)
             if (searchLeft) { mirror(pill, aw); mirror(foldTab, aw); mirror(mini, aw); }
