@@ -120,6 +120,8 @@ test("a whole report goes up in one commit, scrubbed, with summary, usage and an
   assert.match(page, /\| FAIL \| sound \| badge \|/);
   assert.match(page, /<img src="shots\/cover\.jpg" width="260">/);
   assert.match(page, /❌ <b>4\. landscape: lyrics<\/b>/);
+  assert.match(page, /<code>cover\.jpg<\/code><br>❌/);
+  assert.match(gh.issues[0].body, /<code>cover\.jpg<\/code>/);
   // the issue: the same problems and small pictures from the reports branch
   assert.match(gh.issues[0].body, /\| FAIL \| sound \| badge \|/);
   assert.ok(gh.issues[0].body.includes(`https://github.com/o/r/raw/selftest-reports/${b.folder}/shots/cover.jpg`));

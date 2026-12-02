@@ -242,10 +242,10 @@ export function shotCaptions(report) {
 
 function caption(n, captions) {
   const c = captions && captions[n];
-  const file = esc(n.replace(/\.[a-z]+$/, ""));
-  if (!c) return `<sub>${file}</sub>`;
+  const file = `<code>${esc(n)}</code>`;
+  if (!c) return file;
   const sum = c.summary.length > 90 ? c.summary.slice(0, 89) + "…" : c.summary;
-  return `${ICON[c.status] || ""} <b>${esc(c.name)}</b><br><sub>${esc(sum)}</sub><br><sub>${file}</sub>`;
+  return `${file}<br>${ICON[c.status] || ""} <b>${esc(c.name)}</b><br><sub>${esc(sum)}</sub>`;
 }
 
 /** Screenshots three to a row, each under the check that took it, from [base] (relative on the page, absolute in the issue). */
@@ -278,7 +278,7 @@ export function gallery(t, md, summary, names, captions) {
 }
 
 /** Small screenshots for the issue, linked to the full pictures on the reports branch. */
-function thumbs(env, t, names, captions) {
+export function thumbs(env, t, names, captions) {
   if (!names.length) return "";
   const base = `https://github.com/${repo(env)}/raw/${branch(env)}/${t.f}/`;
   return `<details open><summary>스크린샷 ${names.length}장</summary>\n\n` + grid(names, base, 180, captions) + "\n</details>\n";
