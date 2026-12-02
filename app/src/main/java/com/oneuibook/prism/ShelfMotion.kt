@@ -85,14 +85,17 @@ object ShelfMotion {
     /** true (default): titles under the artwork, the pages' own View shelves; false: Compose shelves with the motion. */
     const val PREF = "shelf_titles_below"
 
-    // starting values from the directive (a visual recreation, not taken from any app)
+    // (user 12-03 on the bending, leaning shelf, against a recording of the model player's shelves: "완전...다른
+    // 애니메이션인데....?": there the cards stay flat and the same size, side by side, the titles on the covers, and only
+    // slide with the finger and glide to a stop. The bend, the lean and the sinking are set to none; the code that would
+    // apply them stays, so the directive's values can come back by these numbers alone.)
     const val MAX_SCALE = 1f
-    const val MIN_SCALE = 0.88f
-    const val MAX_TILT_X = 4f        // degrees, from the page's vertical scroll
-    const val MAX_TILT_Y = 3f        // degrees, from the shelf's own scroll
-    const val MAX_SINK_DP = 8f       // the cards away from the middle sit this much lower
+    const val MIN_SCALE = 1f
+    const val MAX_TILT_X = 0f        // degrees, from the page's vertical scroll
+    const val MAX_TILT_Y = 0f        // degrees, from the shelf's own scroll
+    const val MAX_SINK_DP = 0f       // the cards away from the middle sit this much lower
     const val CAMERA_DP = 16f
-    const val MIN_ALPHA = 0.9f
+    const val MIN_ALPHA = 1f
     /** Scroll speed (dp/s) at which the lean is full. */
     const val FULL_LEAN_DP_PER_S = 1600f
     /** Smoothing of the measured speed (1/s): higher follows the finger closer, lower settles softer. */
