@@ -4999,7 +4999,8 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator chromeAnim;
     private float chromeTo = 1f;
     /** How long the lyrics page waits without a touch before the controls fade out (or the accessibility timeout). */
-    static long LYRICS_HIDE_MS = 5000;
+    // (user 2026-12-02, "가사 전체화면 진입 ... 3.5초": 5 s, about 6 with the page change and the fade, down to 3.5 s)
+    static long LYRICS_HIDE_MS = 3500;
     private final Runnable hideChrome = this::hideChromeNow;
 
     private void hideChromeNow() {
