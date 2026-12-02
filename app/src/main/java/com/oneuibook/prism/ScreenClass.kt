@@ -41,7 +41,18 @@ object ScreenClass {
      * opens full screen only, without the split beside the pages (U1 7.2). An unfolded Fold (about 1.16) keeps the split.
      */
     @JvmStatic
-    fun splitPlayer(wPx: Int, hPx: Int): Boolean = tablet(wPx, hPx) && hPx < 1.3f * wPx
+    fun splitPlayer(wPx: Int, hPx: Int): Boolean = tablet(wPx, hPx) && hPx < 1.3f * wPx && !foldUpright(wPx.toFloat(), hPx.toFloat())
+
+    /**
+     * User 2026-12-02 ("메인화면 세로보기(길게)에서는 스플릿뷰, 태블릿전체화면 안쓰고 커버화면처럼 하면 어때?"): an unfolded
+     * inner screen held upright (taller than wide, under [FOLD_UPRIGHT_MAX_RATIO] times: Fold6 707x823dp, Fold8 704x933dp)
+     * gets the cover screen's player: full screen, no split beside the pages, the cover across the width. A tablet upright
+     * (about 1.6) keeps its own.
+     */
+    @JvmStatic
+    fun foldUpright(wPx: Float, hPx: Float): Boolean = wide(wPx, hPx) && hPx > wPx && hPx < FOLD_UPRIGHT_MAX_RATIO * wPx
+
+    const val FOLD_UPRIGHT_MAX_RATIO = 1.45f
 
     /**
      * The pages' own screen kind (U1 6.2): decided by the area they have, the window less the player's side panel (and
