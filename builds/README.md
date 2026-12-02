@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.6
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.6.0 `1dp5eu` | 566 | 12-03 01:19 | `8355b01e` | A2: keep the About before/after screenshots from CI | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.6.0-1dp5eu-b566-8355b01e.apk) |
+
 ## 0.5
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

@@ -503,3 +503,4 @@ run	version	sha	label	built_at	file	summary
 560	0.5.2	617c1b56	l4tmo2	2026-12-02T16:03:46Z	siren-0.5.2-l4tmo2-b560-617c1b56.apk	L1-H: the web search before Namuwiki, its pages in the search's own order
 561	0.6.0	5a8cce03	xepb2r	2026-12-02T16:05:25Z	siren-0.6.0-xepb2r-b561-5a8cce03.apk	U1-motion: ShelfMotion.fill is internal (Widgets.Item is package-private)
 564	0.5.3	699c51d1		2026-12-02T16:12:34Z	siren-0.5.3-b564-699c51d1.apk	U1-fb: phone strip names this phone, keeps "Playing from", output name closer to its icon
+566	0.6.0	8355b01e	1dp5eu	2026-12-02T16:19:24Z	siren-0.6.0-1dp5eu-b566-8355b01e.apk	A2: keep the About before/after screenshots from CI
