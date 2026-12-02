@@ -1585,7 +1585,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 5;
+    static final int MIRROR_LOOK = 6;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1620,8 +1620,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
         float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
         // (user 2026-12-02, "이렇게 자연스럽게 만들어": 160 across, the long strip was visibly coarser than the sharp start
-        // where one handed over to the other; twice that, the hand-over does not show)
-        int outW = 320, outH = Math.max(4, Math.round(outW * mh / aw));
+        // where one handed over to the other, but a wider one bends at every source pixel when scaled up (CI 1035d38:
+        // kinks in the smooth test); with the slower blur the hand-over is soft enough at 160)
+        int outW = 160, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1686,7 +1687,7 @@ final class NowPlaying extends FrameLayout {
         int[] fade = new int[n];
         float[] at = new float[n];
         // (whole over the part that is not blurred yet, BLUR_HOLD of the length, so it stays as sharp as the cover there)
-        float hold = Math.min(0.8f, BLUR_HOLD / SHARP_SHARE);
+        float hold = SHARP_HOLD;
         for (int i = 0; i < n; i++) {
             float u = i / (float) (n - 1);
             at[i] = u;
@@ -1713,18 +1714,26 @@ final class NowPlaying extends FrameLayout {
         t = Math.max(0f, (t - BLUR_HOLD) / (1f - BLUR_HOLD));
         // (user 2026-12-02, comparing with another player, "이렇게 자연스럽게 만들어": the blur came in fast and read as a
         // soft band pasted under a short sharp strip; it now starts gently and grows along the mirror (a smoothstep),
-        // so the cover runs on into its mirror and melts away further down)
-        return t * t * (3f - 2f * t);
+        // so the cover runs on into its mirror and melts away further down; whole by 80% of the length, so the far end is
+        // the even blur it was, with a little of the old fast curve in it so it never stands still near the edge)
+        float u = Math.min(1f, t / 0.8f), q = 1f - u;
+        return 0.75f * u * u * (3f - 2f * u) + 0.25f * (1f - q * q);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
     // so the cover runs on into its mirror and softens along it)
-    static final float BLUR_HOLD = 0.04f;
+    // (user 2026-12-02, "이렇게 자연스럽게 만들어": the gentle curve is near flat at the edge by itself, so the blur no
+    // longer waits; a held stretch left the sharpness flat there, rippling with the cover's rows)
+    static final float BLUR_HOLD = 0f;
+    /** The sharp start stays whole over this share of its length before fading into the long strip. */
+    static final float SHARP_HOLD = 0.2f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
     // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the slower blur the sharp start covers twice the length, so the
     // fine detail is drawn at the screen's resolution for as long as it can be seen)
-    static final float SHARP_SHARE = 0.4f;
+    // (CI e3d7990: twice as long, the sharp start took so long to build that a song change waited for it; back to 0.2,
+    // the slower blur keeps the hand-over soft)
+    static final float SHARP_SHARE = 0.2f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
