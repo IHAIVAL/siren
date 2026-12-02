@@ -1531,12 +1531,27 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         try { startActivityForResult(i, 78); } catch (Exception e) { Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show(); }
     }
 
+    private java.util.function.Consumer<Uri> lyricsFileCb;
+
+    /** A .lrc / .txt file for the lyrics editor (LyricsEdit). */
+    void pickLyricsFile(java.util.function.Consumer<Uri> cb) {
+        lyricsFileCb = cb;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try { startActivityForResult(i, 81); } catch (Exception e) { Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show(); }
+    }
+
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         // (several pictures come back in the clip data, with no single data Uri)
         if (code == Feedback.REQ_PICK) { if (result == RESULT_OK) Feedback.picked(this, data); return; }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (code == 81 && lyricsFileCb != null) {
+            java.util.function.Consumer<Uri> cb = lyricsFileCb;
+            lyricsFileCb = null;
+            cb.accept(data.getData());
+            return;
+        }
         if (code == 78 && playlistCoverCb != null) {
             java.util.function.Consumer<Uri> cb = playlistCoverCb;
             playlistCoverCb = null;
