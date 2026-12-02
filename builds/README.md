@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.198 | 449 | 12-02 19:14 | `15d7ba0` | U1-fb: the cross-fade check says which wait holds it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.198-15d7ba0.apk) |
 | 0.9.197 | 448 | 12-02 19:12 | `9b8e8c5` | U1-fb: the cross-fade check says which wait holds it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.197-9b8e8c5.apk) |
 | 0.9.196 | 447 | 12-02 19:12 | `32bc055` | U1-fb: no mirror builds while the stage moves; side mirrors keep their last strips | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.196-32bc055.apk) |
 | 0.9.195 | 446 | 12-02 19:07 | `8c6ac3e` | U1-fb: the top-seam check names the views over the seam | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.195-8c6ac3e.apk) |

@@ -418,3 +418,4 @@ run	version	sha	label	built_at	file	summary
 446	0.9.195	8c6ac3e		2026-12-02T10:07:12Z	siren-0.9.195-8c6ac3e.apk	U1-fb: the top-seam check names the views over the seam
 447	0.9.196	32bc055		2026-12-02T10:12:25Z	siren-0.9.196-32bc055.apk	U1-fb: no mirror builds while the stage moves; side mirrors keep their last strips
 448	0.9.197	9b8e8c5		2026-12-02T10:12:30Z	siren-0.9.197-9b8e8c5.apk	U1-fb: the cross-fade check says which wait holds it
+449	0.9.198	15d7ba0		2026-12-02T10:14:08Z	siren-0.9.198-15d7ba0.apk	U1-fb: the cross-fade check says which wait holds it
