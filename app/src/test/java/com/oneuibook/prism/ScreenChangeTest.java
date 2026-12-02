@@ -544,8 +544,13 @@ public class ScreenChangeTest {
                     }
                     f.recycle();
                     String w = n + " 8.2 " + coverNames[i];
-                    assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
-                    assertTrue(w + ": the next lines 3:1 (" + worstDim + " at " + worstAt + ", pane " + pr + ")", worstDim >= 3.0);
+                    // (user 2026-12-02, "가사 배경 걍 커버랑 동일하면 안됨?": the lyrics' side is the blurred cover as on the
+                    // phone's lyrics page, no veil worked out for 4.5:1 / 3:1 (U1 8.2); the contrast is only held to that
+                    // while a veil is kept)
+                    if (NowPlaying.SIDE_LYRICS_VEIL > 0f) {
+                        assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
+                        assertTrue(w + ": the next lines 3:1 (" + worstDim + " at " + worstAt + ", pane " + pr + ")", worstDim >= 3.0);
+                    }
                     shot(a, "u1_h_stage_" + n + "_" + coverNames[i]);
                     centred(a);
                 }
@@ -4593,7 +4598,8 @@ public class ScreenChangeTest {
                 int stage = (int) field(a.np, "stageColor");
                 int p1 = f1.getPixel((int) (W * 0.8f), (int) (H * 0.15f)), p2 = f1.getPixel((int) (W * 0.9f), (int) (H * 0.6f));
                 // (U1 8.2 A, the user's pick: the right half is the cover's colours on the diagonal, dark enough for white text)
-                assertTrue(n + ": white text reads on the right half (" + Integer.toHexString(p1) + ", " + Integer.toHexString(p2) + ")",
+                // (user 2026-12-02, "가사 배경 걍 커버랑 동일하면 안됨?": no veil on the lyrics' side, see backgroundPictures)
+                if (NowPlaying.SIDE_LYRICS_VEIL > 0f) assertTrue(n + ": white text reads on the right half (" + Integer.toHexString(p1) + ", " + Integer.toHexString(p2) + ")",
                         contrast(0xFFFFFFFF, p1 | 0xFF000000) >= 4.5 && contrast(0xFFFFFFFF, p2 | 0xFF000000) >= 4.5);
                 assertTrue(n + ": white text reads on it", contrast(0xFFFFFFFF, stage | 0xFF000000) >= 4.5);
                 assertTrue(n + ": yellow, from the cover's right edge", isYellowish(stage));

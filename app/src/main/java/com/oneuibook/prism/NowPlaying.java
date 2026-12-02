@@ -6374,6 +6374,8 @@ final class NowPlaying extends FrameLayout {
     static final double LYRICS_BG_MAX_L = 0.11;
     /** Share of the lyrics' veil kept over the wide player's right column while it shows the card only. */
     static final float PREVIEW_VEIL = 0.35f;
+    /** The darkening veil over the wide window's lyrics / queue side, as a share of the one worked out for the lines (0: none, as on the phone). */
+    static final float SIDE_LYRICS_VEIL = 0f;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
@@ -6387,6 +6389,10 @@ final class NowPlaying extends FrameLayout {
             // (a panel open: full veil at once; closing: down with the panel's fade)
             if (wide) sa *= Ui.lerp(PREVIEW_VEIL, 1f, panel != 0 ? 1f
                     : panelHost.getVisibility() == VISIBLE ? Ui.clamp(panelHost.getAlpha(), 0f, 1f) : 0f);
+            // (user 2026-12-02, the Fold's split with the lyrics on a dark grey: "가사 배경 걍 커버랑 동일하면 안됨?": the
+            // lyrics' side is the same blurred cover as the cover's side and the phone's lyrics page, no darkening veil;
+            // the lines keep their shadows)
+            if (wide) sa *= SIDE_LYRICS_VEIL;
             if (wide) {
                 // (user 2026-12-01, "중간 블러 고칠거지?": the darkening for the lines comes in across the seam, from none
                 // where the cover's edge melts out to the full veil a little past it, so the cover blends into the
