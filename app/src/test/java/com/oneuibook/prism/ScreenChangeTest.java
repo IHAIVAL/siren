@@ -1894,7 +1894,8 @@ public class ScreenChangeTest {
                 assertEquals(n + ": cover centred in the panel (in its left half in two columns)",
                         pl + (W - pl) * ((boolean) field(a.np, "twoCol") ? 0.25f : 0.5f), artBig(a).centerX(), Ui.dpf(4));
                 View expand = (View) field(a.np, "expandBtn");
-                assertTrue(n + ": expand button shown", expand.getVisibility() == View.VISIBLE);
+                // (user 12-03 "스플릿에서도 확장 없애": no expand button; the handle or the bar's cover held goes full screen)
+                assertTrue(n + ": no expand button", expand.getVisibility() != View.VISIBLE);
                 if (tui && roomForBoth) {
                     assertTrue(n + ": page from the window's left (no sidebar)", leftEdgeInWindow(list) >= sideW);
                 } else {
@@ -1909,16 +1910,18 @@ public class ScreenChangeTest {
                 shot(a, "m3_stage_1_side_" + n);
 
                 // stage 2: full window, centred
-                expand.performClick(); idle(1000);
+                a.np.expand(); idle(1000);
                 assertTrue(n + ": full window", !a.np.isSide() && a.np.wide && a.np.isOpen());
                 assertEquals(n + ": controls fill the window", 0, playerLeft(a));
                 assertEquals(n + ": cover centred in the window (U1 7.1: in the left half in two columns)", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
                 assertNoPlayerInset(n + " full", a);
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
-                // (U1 6.4: only "back to the split" is left, at the top right where the side panel's "expand" was)
+                // (user 12-03 "전체화면에서 버튼으로 나가지 말고 핸들을 쭉 왼쪽에 냅두자": no "back to the split" button; the
+                // split handle waits at the window's left edge)
                 View modeSide = (View) field(a.np, "modeSide");
-                assertTrue(n + ": 'back to the split' at the top left", modeSide.isShown()
-                        && modeSide.getRight() < W / 3 && modeSide.getTop() < Ui.dp(80));
+                assertTrue(n + ": no 'back to the split' button", !modeSide.isShown());
+                assertTrue(n + ": the handle parked at the left edge", a.splitter.isShown()
+                        && a.splitter.getLeft() + a.splitter.getWidth() / 2 <= Ui.dp(20));
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
@@ -2008,7 +2011,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": pressed again it hides it", 0, panel(a));
 
                 // back to the side panel, then close
-                modeSide.performClick(); idle(1000);
+                a.np.collapse(); idle(1000);
                 assertTrue(n + ": side panel again", a.np.isSide() && a.np.isOpen());
                 assertTrue(n + ": page beside it again", rightEdgeInWindow(list) <= playerLeft(a));
                 assertBuiltForPageWidth(n + " beside the panel again", list);
@@ -2678,7 +2681,7 @@ public class ScreenChangeTest {
             a.np.expand(); idle(1000);
             assertTrue("full window", a.np.isOpen() && !a.np.isSide());
             a.np.close();
-            ((View) field(a.np, "modeSide")).performClick();
+            a.np.collapse();
             idle(1200);
             assertTrue("closed", a.np.getVisibility() != View.VISIBLE);
             assertNoPlayerInset("side panel button while closing", a);
@@ -5440,9 +5443,8 @@ public class ScreenChangeTest {
                 for (String f : new String[]{"shuffleBtn", "repeatBtn"}) assertTrue(n + ": " + f + " on the side panel", shown(a, f));
                 assertTrue(n + ": page beside the panel", rightEdgeInWindow(list) <= pl);
                 assertTrue(n + ": reflection shown", (float) field(a.np, "reflA") > 0.99f);
-                View expand = (View) field(a.np, "expandBtn");
-                assertTrue(n + ": expand at the top left, over the cover", expand.isShown() && leftEdgeInWindow(expand) >= pl
-                        && rightEdgeInWindow(expand) < pl + panelW / 2 && expand.getTop() >= Ui.statusInset);
+                // (user 12-03: no expand button on the side panel)
+                assertTrue(n + ": no expand button", !shown(a, "expandBtn"));
                 shot(a, "round2_side_panel_" + n);
 
                 // a swipe in the panel changes the song (U1 4.4); back again
@@ -5466,11 +5468,11 @@ public class ScreenChangeTest {
                 assertTrue(n + ": still the side panel", a.np.isOpen() && a.np.isSide());
 
                 // stage 2 as before, and back
-                expand.performClick(); idle(1000);
+                a.np.expand(); idle(1000);
                 assertTrue(n + ": stage 2", a.np.wide && !a.np.isSide() && panel(a) == 0);
                 assertTrue(n + ": stage 2 is not the new layout", !(boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": stage 2 cover centred", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
-                ((View) field(a.np, "modeSide")).performClick(); idle(1000);
+                a.np.collapse(); idle(1000);
                 bars(a);
                 assertTrue(n + ": side panel again", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": same panel width", NowPlaying.panelWidth(W), W - playerLeft(a));

@@ -3080,6 +3080,9 @@ final class NowPlaying extends FrameLayout {
         requestLayout();
     }
 
+    /** Full screen where the split is the way back: the split handle waits at the window's left edge (user 12-03). */
+    boolean fullParked() { return isOpen() && !side && wide && tabletWindow(); }
+
     /** Whole window → back to the side panel, the page beside it usable again. */
     boolean collapse() {
         if (side || !isOpen() || !tabletWindow()) return false;
@@ -3235,6 +3238,7 @@ final class NowPlaying extends FrameLayout {
         Player.setFast(false);
         if (side) animateOpen(0f, SPLIT_CLOSE_MS, MainActivity.FAST_OUT_SLOW_IN);
         else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        main.syncSplitHandle();
     }
 
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
@@ -4594,12 +4598,15 @@ final class NowPlaying extends FrameLayout {
             else if (sheetBody.getVisibility() == GONE) sheetBody.setVisibility(sheetK > 0.001f ? VISIBLE : INVISIBLE);
             // tablet UI: "expand" at the top right of the side panel, "back to the split" in the same corner of the full
             // player (U1 6.4)
-            expandBtn.setVisibility(side ? VISIBLE : GONE);
+            // (user 12-03 "스플릿에서도 확장 없애", "전체화면에서 버튼으로 나가지 말고 핸들을 쭉 왼쪽에 냅두자": neither
+            // button shows; the split handle goes to full screen and back, parked at the window's left edge in full
+            // screen, and Back returns to the split. The views stay for expand() / collapse() by name.)
+            expandBtn.setVisibility(GONE);
             // (top left, where full screen's "back to the split" is: user 2026-12-01)
             place(expandBtn, Ui.dp(12), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             // (U1 7.2: no "back to the split" where there is no split)
-            modeSide.setVisibility(wide && !side && tabletWindow() ? VISIBLE : GONE);
+            modeSide.setVisibility(GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);

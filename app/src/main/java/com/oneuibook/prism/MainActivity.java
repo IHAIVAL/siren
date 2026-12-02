@@ -136,6 +136,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         root.addView(splitBand, match());
         splitter = new SplitHandle(this, new SplitHandle.LiveOwner() {
             @Override public void live(float x) {
+                // (parked in full screen: the handle alone follows; let go far enough right, the split comes back)
+                if (playerInset <= 0) return;
                 // (user 2026-12-03, the Claude app's split: both sides follow the finger; past the widest place the
                 // player stops growing here and goes to the whole window when let go far enough)
                 int W = root.getWidth();
@@ -149,6 +151,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public float clampX(float x) {
                 float[] st = SplitRatio.panelStops(root.getWidth() / Ui.density);
+                if (playerInset <= 0) return Ui.clamp(x, Ui.dpf(PARKED_X_DP), bandCentre(st[0]));
                 // (user 2026-12-02, "중간 끌어서 놓는걸로 전체화면 전환": past the widest stop it may go on toward the
                 // left edge; let go far enough there, the player takes the whole window)
                 return Ui.clamp(x, Ui.dpf(24), bandCentre(st[0]));
@@ -156,6 +159,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public void settle(float x) {
                 int W = root.getWidth();
+                if (playerInset <= 0) {
+                    if (x > Ui.dpf(PARKED_X_DP) + Math.max(Ui.dpf(72), W * 0.12f)) np.collapse();
+                    else syncSplit(playerInset);
+                    return;
+                }
                 float[] st0 = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st0[st0.length - 1]);
                 if (x < widest - fullDragAt(W, st0.length)) {
@@ -177,6 +185,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public float snapTarget(float x, float vx) {
                 int W = root.getWidth();
+                // (parked: no glide; settle decides between the split and staying)
+                if (playerInset <= 0) return Float.NaN;
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st[st.length - 1]);
                 // (far enough past the widest stop: the player takes the whole window, no glide)
@@ -942,12 +952,33 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         return W - (W - band) * share - band / 2f;
     }
 
+    /** Where the handle waits in full screen: its centre this far from the window's left edge (dp). */
+    static final int PARKED_X_DP = 14;
+
+    /** The handle as the player is now (full screen parks it, a closed player hides it). */
+    void syncSplitHandle() { syncSplit(playerInset); }
+
     /** The band (and, where there is more than one place for it, its handle) beside a side panel {@code px} wide. */
     private void syncSplit(int px) {
         int W = root.getWidth();
         if (px <= 0 || W <= 0) {
             endSideSlide();
             splitBand.setBandLeft(-1f);
+            // (user 12-03 "핸들을 쭉 왼쪽에 냅두자": in full screen the handle waits at the window's left edge; dragged
+            // right and let go it brings the split back)
+            if (W > 0 && np != null && np.fullParked()) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
+                int ml = PARKED_X_DP == 0 ? 0 : Ui.dp(PARKED_X_DP) - lp.width / 2;
+                if (lp.leftMargin != ml && !splitter.getDragging()) { lp.leftMargin = ml; splitter.requestLayout(); }
+                splitter.setVisibility(View.VISIBLE);
+                splitter.bringToFront();
+                // (at the edge the system's back swipe would take it: the grip's middle 200dp is kept for the handle)
+                int h = root.getHeight();
+                if (android.os.Build.VERSION.SDK_INT >= 29 && h > 0)
+                    splitter.setSystemGestureExclusionRects(java.util.Collections.singletonList(
+                            new android.graphics.Rect(0, h / 2 - Ui.dp(100), lp.width, h / 2 + Ui.dp(100))));
+                return;
+            }
             splitter.setVisibility(View.GONE);
             return;
         }
