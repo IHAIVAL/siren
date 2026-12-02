@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.5.2 `l4tmo2` | 560 | 12-03 01:03 | `617c1b56` | L1-H: the web search before Namuwiki, its pages in the search's own order | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.2-l4tmo2-b560-617c1b56.apk) |
 | 0.5.2 | 559 | 12-03 01:01 | `673c0668` | U1-fb: phone mirror stays clear down to the plateau; plateau redrawn when the player's rect changes (opened from the collapsed bar) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.2-b559-673c0668.apk) |
 
 ## 0.6
