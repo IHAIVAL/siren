@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.238 | 489 | 12-02 20:36 | `541bb55` | U1-fb: above the cover the mirror is the cover turned over, sharp up to the top, as Cider draws it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.238-541bb55.apk) |
 | 0.9.236 | 487 | 12-02 20:30 | `1b5f17b` | U1-fb: the phone player's bottom strip floats as far inside the sides as the plateau | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.236-1b5f17b.apk) |
 | 0.9.235 | 486 | 12-02 20:28 | `f6fc4d5` | U1-fb: on the phone lyrics page the more button lines up with the small cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.235-f6fc4d5.apk) |
 | 0.9.234 | 485 | 12-02 20:21 | `cb4c230` | U1-fb: Make again in the extended covers list makes the cover again now, keeping the old one until then | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.234-cb4c230.apk) |

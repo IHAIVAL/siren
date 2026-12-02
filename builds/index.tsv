@@ -443,3 +443,4 @@ run	version	sha	label	built_at	file	summary
 485	0.9.234	cb4c230		2026-12-02T11:21:35Z	siren-0.9.234-cb4c230.apk	U1-fb: Make again in the extended covers list makes the cover again now, keeping the old one until then
 486	0.9.235	f6fc4d5		2026-12-02T11:28:17Z	siren-0.9.235-f6fc4d5.apk	U1-fb: on the phone lyrics page the more button lines up with the small cover
 487	0.9.236	1b5f17b		2026-12-02T11:30:59Z	siren-0.9.236-1b5f17b.apk	U1-fb: the phone player's bottom strip floats as far inside the sides as the plateau
+489	0.9.238	541bb55		2026-12-02T11:36:24Z	siren-0.9.238-541bb55.apk	U1-fb: above the cover the mirror is the cover turned over, sharp up to the top, as Cider draws it
