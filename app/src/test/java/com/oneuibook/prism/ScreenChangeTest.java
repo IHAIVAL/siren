@@ -2427,8 +2427,12 @@ public class ScreenChangeTest {
                     float half = (float) field(a.np, "stageHalf");
                     // (user 2026-12-03 01:00 KST, "펀치홀 대응 없음 상단바에 이상한 블러(앨범 풀사이즈 아님)": the whole cover
                     // from the window's top, clear of the cutout, inside the window)
-                    assertEquals(w + ": the cover clear of the cutout " + art, Ui.cutL, art.left, 1f);
-                    assertTrue(w + ": the whole cover from the window's top " + art, art.top <= 0.5f && art.top >= -0.5f && art.bottom <= H + 0.5f && art.height() >= H * 0.55f && art.right <= half + 0.5f);
+                    // (user 12-03, "커버 앨범아트는 왜저래" then "가로 앨범크기...": the cover clear of the status bar, as large as
+                    // fits over the folded card, centred in the column clear of the cutout)
+                    float sbar = Math.max(Ui.statusInset, Ui.dpf(8));
+                    assertTrue(w + ": the cover clear of the cutout " + art, art.left >= Ui.cutL - 0.5f);
+                    assertEquals(w + ": centred in the column clear of the cutout " + art, (Ui.cutL + half) / 2f, art.centerX(), 1f);
+                    assertTrue(w + ": the whole cover under the status bar " + art, art.top >= sbar - 0.5f && art.bottom <= H + 0.5f && art.height() >= H * 0.55f && art.right <= half + 0.5f);
                     assertEquals(w + ": no status-bar band over the cover", 0f, (float) field(a.np, "stageWashH"), 0.5f);
                     if (p == 0) {
                         // (user 2026-12-03 01:00 KST, "플래토 동작 망가짐 / 가사 이상하게 나옴": lyrics folded, the whole card

@@ -369,7 +369,7 @@ final class NowPlaying extends FrameLayout {
         infoCard.card = true;
         infoCard.setClickable(true);   // taps on the card do not reach the cover under it
         // (a folded card opens on a tap: user 2026-12-01)
-        infoCard.setOnClickListener(v -> { if (wide && foldAmt > 0.5f) { foldOpened = true; foldWant = false; animateFold(0f); } });
+        infoCard.setOnClickListener(v -> { if (wide && foldAmt > 0.5f) { foldOpened = true; foldWant = false; animateFold(0f); armRefold(); } });
         // (U1 6.5: the stage 3 card always holds every control; it is only their background)
         infoCard.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         infoCard.setVisibility(GONE);
@@ -3329,8 +3329,28 @@ final class NowPlaying extends FrameLayout {
     /** This gesture began beside the side panel: it is the page's, none of it is the player's. */
     private boolean besideGesture;
 
+    /** How long an opened folded card stays open without a touch on it (user 12-03, "자동으로 안작아지네"). */
+    static final long REFOLD_MS = 4000;
+
+    /** The folded card opened by a tap goes back to the bar on its own. */
+    private final Runnable refold = () -> {
+        if (!foldOpened) return;
+        foldOpened = false;
+        requestLayout();
+        if (content != null) content.requestLayout();
+    };
+
+    private void armRefold() { removeCallbacks(refold); postDelayed(refold, REFOLD_MS); }
+
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
+        // (an opened folded card: a touch on it keeps it open a while longer, a touch anywhere else (the lyrics) folds
+        // it back at once)
+        if (act == MotionEvent.ACTION_DOWN && foldOpened && infoCard != null && foldAmt < 0.5f) {
+            float ex = e.getX() - content.getLeft(), ey = e.getY() - content.getTop();
+            boolean onCard = ex >= infoCard.getLeft() && ex <= infoCard.getRight() && ey >= infoCard.getTop() && ey <= infoCard.getBottom();
+            if (onCard) armRefold(); else { removeCallbacks(refold); post(refold); }
+        }
         // side panel: touches beside it go to the pages, tabs and sidebar underneath (the whole gesture: events after a
         // refused down, as a test or an injector may still send them, change nothing here)
         if (act == MotionEvent.ACTION_DOWN) besideGesture = side && e.getX() < content.getLeft();
@@ -3523,6 +3543,8 @@ final class NowPlaying extends FrameLayout {
     static final float TIGHT_TRANSPORT_DP = 66f, TIGHT_VOLUME_DP = 50f;
     /** From the progress bar's line to the transport's centre in the card (was 74dp; user 2026-12-02 "얇게"). */
     static final float CARD_TRANSPORT_DP = 66f;
+    /** A phone on its side: the opened card's transport and foot (dp; user 12-03 "너무 두껍고"). */
+    static final float PHONE_SIDE_TRANSPORT_DP = 54f, PHONE_SIDE_FOOT_DP = 30f;
     static final float STAGE_CARD_RADIUS_DP = 16f;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
@@ -3747,7 +3769,11 @@ final class NowPlaying extends FrameLayout {
         float b = Ui.dpf(18);
         float g = Ui.dpf(10);   // One UI: the round play button needs more room under the output chip
         // (U1 6.5: always the whole card, song info and every control)
-        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + CARD_TRANSPORT_DP + 40 + (volOn() ? 58 : 6));
+        // (user 12-03, a phone on its side, "컨트롤을 위해 플래토 키우는거. 일단 너무 두껍고": the card a tap opens out of
+        // the bar there is ~10% thinner: the transport's room and the foot's a little less (the bar's touch area keeps
+        // its room under the artist line))
+        float trD = phoneSide ? PHONE_SIDE_TRANSPORT_DP : CARD_TRANSPORT_DP, footD = phoneSide ? PHONE_SIDE_FOOT_DP : 40f;
+        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + trD + footD + (volOn() ? 58 : 6));
         cardH = cardHf;
         // (user 2026-12-01, "플래토 위치 조금만 올려서 밸런스": a little above the window's foot)
         // (user 2026-12-01: the strip docks under the card, so the card sits a strip and a gap above the foot)
@@ -3813,7 +3839,12 @@ final class NowPlaying extends FrameLayout {
                     // over it), clear of the camera's cutout at the left edge, and only as tall as leaves the folded card
                     // (lyrics / queue / song info open) room under it, so the card never lies over the cover)
                     float cH = Ui.dpf(WIDE_STRIP_H_DP);
-                    float foot = cardY + cardH - cH - Ui.dpf(STAGE_CARD_GAP_DP);
+                    // (user 12-03, a phone on its side, "가로 앨범크기...": the card's foot was taken before the card moved
+                    // down onto the strip's line, so the cover was sized for a card ~65dp higher than it ends and left that
+                    // room empty under it; the folded card ends on the strip's bottom line, the cover fills down to it)
+                    float cardBot = cardY + cardH;
+                    if (landSwap && wideStripRect.height() > 0f) cardBot = Math.max(cardBot, wideStripRect.bottom);
+                    float foot = cardBot - cH - Ui.dpf(STAGE_CARD_GAP_DP);
                     // (user 12-03, a phone on its side, "커버 앨범아트는 왜저래": the cover sat in the top left corner under
                     // the status bar's icons; the whole cover is in view, clear of the status bar (as far below the window's
                     // foot), centred top to bottom, and centred in the column clear of the camera's cutout)
@@ -3914,7 +3945,7 @@ final class NowPlaying extends FrameLayout {
             // right column's width there; the preview's card in the right column keeps that column's width)
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
-        ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : CARD_TRANSPORT_DP);
+        ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : phoneSide ? PHONE_SIDE_TRANSPORT_DP : CARD_TRANSPORT_DP);
         vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
         {
             // (the card over the cover folds while the lyrics are open: see animateFold)
@@ -4258,8 +4289,9 @@ final class NowPlaying extends FrameLayout {
         timesY = ctrlY - Ui.dpf(c ? 62 : side ? 47 : 66);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
-        // (72: the bar's touch area starts right under the artist line, CI acfd4f9)
-        titleBigY = seekY - Ui.dpf(side ? 67 : 72);
+        // (72: the bar's touch area starts right under the artist line, CI acfd4f9; the side panel's 67 put the bar's
+        // touch area over the artist line, CI e0da25a, so it is 72 there too and the card's top takes 3dp more instead)
+        titleBigY = seekY - Ui.dpf(72);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
@@ -4490,7 +4522,7 @@ final class NowPlaying extends FrameLayout {
      */
     private final boolean cardPref = true;
     /** The phone-shaped card's room over the title: 16dp, 10 in the split's side panel (user 12-03, thinner there). */
-    private int sideCardPadTop() { return side ? 10 : 16; }
+    private int sideCardPadTop() { return side ? 7 : 16; }
     /** The full window's strip: the output's name folded away, its icon alone (too narrow for both on one row). */
     private boolean wideOutFolded;
     /** The wide strip's output icon (44dp box, 24dp glyph): its box this far from the strip's right end (was 8dp). */
@@ -7269,7 +7301,10 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed && artBmp == null) thumbA *= 1f - Ui.clamp(sheetK, 0f, 1f);
         if (thumbA > 0.004f) {
             int ts = thumbA < 0.999f ? c.saveLayerAlpha(art.left - 1f, art.top - 1f, art.right + 1f, art.bottom + 1f, Math.round(255 * thumbA)) : -1;
-            if (landStage && phoneSide) drawLeftMelt(c, artBmp);
+            // (user 12-03, "가사화면 앨범 왼쪽 반사 의도인지?": landStage / phoneSide are only kept up to date by the wide
+            // layout; turned upright they stayed from the phone on its side and the melt was drawn beside the lyrics
+            // page's thumbnail)
+            if (wide && landStage && phoneSide) drawLeftMelt(c, artBmp);
             drawCoverImage(c, radius);
             if (ts >= 0) c.restoreToCount(ts);
         }
