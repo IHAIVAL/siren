@@ -1295,8 +1295,8 @@ public class ScreenChangeTest {
                 }
             }
             MainActivity.prefs(app).edit().putString("theme", "system").commit();
-            // one place only: no handle (user 2026-12-01: the tablet is pages 3 : player 7)
-            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.7"}}) {
+            // one place only: no handle (user 2026-12-01: the tablet is pages 3 : player 7; 2026-12-02 "4:6이 적당한듯")
+            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.6"}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
                 MainActivity a = c.get();
                 try {
@@ -5366,12 +5366,9 @@ public class ScreenChangeTest {
                 // player is checked on a tall Fold8-like inner screen below)
                 boolean upright = q.startsWith("w704");
                 if (!upright) assertTrue(n + ": the two-pane player", a.np.wide && !a.np.isSide());
-                if (upright) {
-                    assertTrue(n + ": the cover screen's player (full-bleed, not wide, not the side panel)",
-                            (boolean) field(a.np, "fullBleed") && !a.np.wide && !a.np.isSide());
-                    assertTrue(n + ": no gutters", !(boolean) field(a.np, "gutters"));
-                    assertEquals(n + ": the cover across the width", W, cov.width(), 1f);
-                }
+                // (user 2026-12-02 "폴드8 메인같은 긴 비율에서 좌우 스플릿을 사용 안하는걸로. 전체화면은 사용": the tall inner
+                // screen has no split beside the pages, the player opens full screen, the tablet's full-window player)
+                if (upright) assertTrue(n + ": the full-window player, not the split", a.np.wide && !a.np.isSide());
                 java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
                 sp.setAccessible(true);
                 sp.invoke(a.np, 1); idle(1500);
@@ -5571,7 +5568,7 @@ public class ScreenChangeTest {
                 View card0 = (View) field(a.np, "infoCard");
                 android.graphics.RectF cb0 = card0.isShown() ? boxOf(card0) : new android.graphics.RectF();
                 if ((int) art.bottom - in >= cb0.top - Ui.dp(20) && art.left + in >= cb0.left - 1 && art.left + in <= cb0.right)
-                    assertTrue(n + ": the card lies over the cover's foot (" + cb0 + ", cover " + art + ")", cb0.top < art.bottom && cb0.top > art.centerY());
+                    assertTrue(n + ": the card lies over the cover's lower part (" + cb0 + ", cover " + art + ")", cb0.top < art.bottom && cb0.top > art.top + art.height() * 0.3f);
                 else assertTrue(n + ": its bottom-left corner: blue (" + Integer.toHexString(bl) + ")", blueish(bl));
                 assertTrue(n + ": its left column: green, not cropped away (" + Integer.toHexString(left) + ")", greenDominant(left));
                 int stage = (int) field(a.np, "stageColor");
@@ -5801,6 +5798,35 @@ public class ScreenChangeTest {
             assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
             a.onBackPressed(); idle(900);
             assertTrue("back from the explorer's first page: the split closes", !a.np.isOpen() || a.np.openP < 0.5f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-02 on the Fold6 on its side, "5:5로 쪼개는데 하단바 왜이래": opening the 50:50 split, the tabs slid from
+     * their place beside the music bar to the middle of the left half. They stay where they were, inside the pages' half.
+     */
+    @Test public void splitKeepsTheTabsInPlace() throws Exception {
+        ActivityController<MainActivity> c = launch("w873dp-h750dp-396dpi");
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            playTrack(t1, 6000);
+            idle(1000);
+            drawFrame(a);
+            android.graphics.RectF before = new android.graphics.RectF(a.dock.pill);
+            assertTrue("the music bar beside the tabs", a.dock.mini.width() > Ui.dpf(100) && a.dock.mini.left > before.right);
+            a.onMini(); idle(1200);
+            assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            drawFrame(a);
+            android.graphics.RectF after = new android.graphics.RectF(a.dock.pill);
+            shot(a, "u1_split_tabs_in_place");
+            assertEquals("the tabs keep their place (" + before + " -> " + after + ")", before.left, after.left, Ui.dpf(2));
+            assertEquals("and their size", before.width(), after.width(), Ui.dpf(2));
+            assertTrue("inside the pages' half (" + after + ", pages " + (a.root.getWidth() - a.playerInsetPx()) + ")",
+                    after.right <= a.root.getWidth() - a.playerInsetPx());
         } finally {
             c.pause().stop().destroy();
         }
@@ -8345,7 +8371,10 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the line inside the panel " + lb, lb.left >= 0 && lb.right <= W);
                 // (U1 10.3: the view is three lines tall over the cover; its place is one line's tap area above its bottom)
                 float lineTop = (float) field(a.np, "nowLineTapTop");
-                assertTrue(n + ": the line under the cover " + lb + " from " + lineTop + " " + slot, lineTop >= slot.bottom - 1f);
+                // (user 2026-12-02 "앨범 최대로 보여줘": in a short window the cover runs down under the line and the card; the
+                // line is then over its lower half)
+                assertTrue(n + ": the line under the cover, or over its lower half " + lb + " from " + lineTop + " " + slot,
+                        lineTop >= slot.bottom - 1f || lineTop >= slot.centerY());
                 assertTrue(n + ": the line over the title row " + lb, lb.bottom <= title.getTop());
                 android.graphics.Bitmap g = npFrame(a);
                 int ink = textEdges(g, X0 + (int) lb.left, (int) lb.top, X0 + (int) lb.right, (int) lb.bottom);
