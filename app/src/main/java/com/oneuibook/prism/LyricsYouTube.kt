@@ -215,6 +215,7 @@ object LyricsYouTube {
     @JvmStatic
     fun jsonAfter(html: String?, name: String): JSONObject? {
         if (html == null) return null
+        quoted(html, name)?.let { return it }
         var i = html.indexOf(name)
         while (i >= 0) {
             val eq = html.indexOf('=', i + name.length)
@@ -224,6 +225,43 @@ object LyricsYouTube {
                 if (end > open) try { return JSONObject(html.substring(open, end + 1)) } catch (_: Exception) {}
             }
             i = html.indexOf(name, i + name.length)
+        }
+        return null
+    }
+
+    /** The phone page's form, `var ytInitialData = '\x7b\x22…'`: a string of the JSON with `\xHH` escapes. */
+    private fun quoted(html: String, name: String): JSONObject? {
+        var i = html.indexOf(name)
+        while (i >= 0) {
+            var k = i + name.length
+            while (k < html.length && html[k] == ' ') k++
+            if (k < html.length && html[k] == '=') {
+                k++
+                while (k < html.length && html[k] == ' ') k++
+                if (k < html.length && html[k] == '\'') return try { unquote(html, k + 1) } catch (_: Exception) { null }
+            }
+            i = html.indexOf(name, i + name.length)
+        }
+        return null
+    }
+
+    private fun unquote(html: String, from: Int): JSONObject? {
+        val sb = StringBuilder()
+        var k = from
+        while (k < html.length) {
+            val c = html[k]
+            if (c == '\'') return JSONObject(sb.toString())
+            if (c == '\\' && k + 1 < html.length) {
+                val n = html[k + 1]
+                when {
+                    n == 'x' && k + 3 < html.length -> { sb.append(html.substring(k + 2, k + 4).toInt(16).toChar()); k += 4 }
+                    n == 'u' && k + 5 < html.length -> { sb.append(html.substring(k + 2, k + 6).toInt(16).toChar()); k += 6 }
+                    else -> { sb.append(n); k += 2 }
+                }
+                continue
+            }
+            sb.append(c)
+            k++
         }
         return null
     }

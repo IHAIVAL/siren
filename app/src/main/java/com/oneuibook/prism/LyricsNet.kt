@@ -117,7 +117,9 @@ object LyricsNet {
         h.instanceFollowRedirects = true
         h.connectTimeout = 4500
         h.readTimeout = timeout
-        h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + " (Android)")
+        // YouTube sends "(Android)" to m.youtube.com, whose page holds its data in another form the lyrics search could not
+        // read (0.9.53 on the phone: YouTube lyrics and the lyric video search found no video for any song)
+        h.setRequestProperty("User-Agent", "Siren/" + MainActivity.VERSION + if (host == "www.youtube.com") "" else " (Android)")
         if (hKey != null && hVal != null) h.setRequestProperty(hKey, hVal)
         return try {
             lastCode.set(h.responseCode)

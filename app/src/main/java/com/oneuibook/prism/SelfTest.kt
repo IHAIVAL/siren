@@ -690,7 +690,8 @@ object SelfTest {
                         when {
                             r != null -> "found: " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated (" + ms + " ms)"
                             LyricsNet.offline() -> "no answer: HTTP " + LyricsNet.lastStatus() + " (" + ms + " ms)"
-                            else -> "none (" + ms + " ms)"
+                            // a refusal shows its code (0.9.53: SimpMusic, since removed, answered HTTP 403)
+                            else -> "none (" + LyricsNet.lastStatus().let { s -> if (s > 0 && s != 200) "HTTP $s, " else "" } + ms + " ms)"
                         }
                     }
                 }
