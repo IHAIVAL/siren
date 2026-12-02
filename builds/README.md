@@ -12,6 +12,7 @@
 
 | 버전 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|
+| 0.1.0-dev.279 | 10:13 | `e24e2b8` | U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.279-e24e2b8.apk) |
 | 0.1.0-dev.278 | 10:10 | `691b7cf` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.278-691b7cf.apk) |
 | 0.1.0-dev.277 | 10:11 | `5fcbb8f` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.277-5fcbb8f.apk) |
 | 0.9.23 | 10:08 | `1957d6c` | U1-fb: glass grain is a faint film grain at screen resolution, the blur lifts saturation | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.23-1957d6c.apk) |
