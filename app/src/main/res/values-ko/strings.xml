@@ -725,26 +725,4 @@
     <string name="selftest_step_fold">접어 주세요 (커버 화면에 \'위로 밀어서 계속\'이 나오면 위로 밀어 주세요)</string>
     <string name="selftest_skip_step">건너뛰기</string>
     <string name="selftest_sec_transitions">회전·접기</string>
-    <string name="apps_title">개발자 앱 여러 개 쓰기</string>
-    <string name="apps_none">이 앱 하나만</string>
-    <string name="apps_count">%1$d개</string>
-    <string name="apps_list">앱</string>
-    <string name="apps_app_main">앱 %1$d (계정)</string>
-    <string name="apps_app_n">앱 %1$d</string>
-    <string name="apps_empty">비어 있음</string>
-    <string name="apps_roles">역할 나누기</string>
-    <string name="apps_role_play">재생 제어</string>
-    <string name="apps_role_search">검색</string>
-    <string name="apps_role_browse">아티스트·앨범·곡</string>
-    <string name="apps_role_library">보관함·재생목록</string>
-    <string name="apps_ok">정상</string>
-    <string name="apps_sign_in_needed">로그인 필요</string>
-    <string name="apps_wait_hours">약 %1$d시간 대기</string>
-    <string name="apps_wait_min">%1$d분 대기</string>
-    <string name="apps_edit_help">같은 Spotify 개발자 계정에서 만든 다른 앱의 Client ID예요. 그 앱에도 같은 Redirect URI를 넣고, 같은 Spotify 계정으로 로그인하세요.</string>
-    <string name="apps_save_sign_in">저장하고 로그인</string>
-    <string name="apps_remove">지우기</string>
-    <string name="apps_main_first">먼저 앱 1로 Spotify에 로그인해 주세요.</string>
-    <string name="apps_other_account">그 앱은 다른 Spotify 계정으로 로그인됐어요. 앱 1과 같은 계정을 써 주세요.</string>
-    <string name="apps_note">개발자 앱마다 요청 한도가 따로예요. 요청은 종류별로 정한 앱에 먼저 가고, 그 앱이 기다려야 하면(짧은 제한이든 하루 한도든) 비어 있는 다음 앱으로 가요. 모든 앱이 기다릴 때만 저장된 정보와 웹 플레이어가 대신해요. 앱마다 Redirect URIs에 %1$s 를 넣고 Web API·Web Playback SDK를 체크한 뒤, 같은 Spotify 계정으로 로그인하세요.</string>
 </resources>
