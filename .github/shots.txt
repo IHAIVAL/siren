@@ -33,3 +33,4 @@ guide_setup
 u1_phone_output_name
 u1_storage_cover_model
 u1_storage_cover_fills
+u1_debug_reflection_smooth

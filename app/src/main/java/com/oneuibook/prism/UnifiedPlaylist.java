@@ -260,6 +260,53 @@ final class UnifiedPlaylist {
         return false;
     }
 
+    // ---- likes kept in the app (user 2026-12-02, "그럼 저거 로컬 플레이리스트, 좋아요만 동작하게 하자"): no Spotify call;
+    // a playlist of its own with a fixed id, made when first liked ----
+
+    static final String LIKED_ID = "upl_liked";
+
+    /** The liked songs' playlist, made (named after {@code R.string.local_liked}) when {@code make} and it is not there. */
+    static synchronized Playlist liked(Context c, boolean make) {
+        Playlist p = get(c, LIKED_ID);
+        if (p != null || !make || c == null) return p;
+        p = new Playlist();
+        p.id = LIKED_ID;
+        p.name = c.getString(R.string.local_liked);
+        p.desc = "";
+        cache.add(0, p);
+        saveLocked(c);
+        return p;
+    }
+
+    private static boolean same(Entry e, Player.Track t) {
+        if (t.uri != null && !t.uri.isEmpty() && t.uri.equals(e.uri)) return true;
+        return t.id != null && !t.id.isEmpty() && t.id.equals(e.id) && sourceOf(t).equals(e.source);
+    }
+
+    /** Whether {@code t} is among the app's liked songs. */
+    static synchronized boolean isLiked(Context c, Player.Track t) {
+        Playlist p = t == null ? null : liked(c, false);
+        if (p == null) return false;
+        for (Entry e : p.tracks) if (same(e, t)) return true;
+        return false;
+    }
+
+    /** Likes {@code t} in the app (newest first), or takes the like back; returns whether it is liked now. */
+    static synchronized boolean toggleLiked(Context c, Player.Track t) {
+        if (t == null || c == null) return false;
+        if (isLiked(c, t)) {
+            Playlist p = liked(c, false);
+            for (java.util.Iterator<Entry> it = p.tracks.iterator(); it.hasNext(); ) if (same(it.next(), t)) it.remove();
+            saveLocked(c);
+            return false;
+        }
+        Entry e = Entry.fromTrack(t);
+        if (e == null || e.uri.isEmpty()) return false;
+        liked(c, true).tracks.add(0, e);
+        saveLocked(c);
+        return true;
+    }
+
     static synchronized boolean addEntry(Context c, String id, Entry e) {
         Playlist p = get(c, id);
         if (p == null || e == null || e.uri.isEmpty()) return false;

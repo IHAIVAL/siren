@@ -879,6 +879,9 @@ public final class Player {
         if (track == null || track.id == null) return;
         final String id = track.id;
         Boolean cached = LIKED_CACHE.get(id);
+        // (a like still waiting for Spotify's limit counts as done)
+        Boolean pend = pendingLike(id);
+        if (pend != null) cached = pend;
         if (cached != null) {
             liked = cached;
             notifyAll0();
@@ -920,6 +923,10 @@ public final class Player {
         if (track.id != null) LIKED_CACHE.put(track.id, now);
         notifyAll0();
         final String id = track.id;
+        // (user 2026-12-02, "좋아요 누르니까 이러네": with the developer app's request limit used up the like failed and
+        // was taken back with "문제가 생겼어요"; it stays, is kept, and goes to Spotify once the limit lifts)
+        // (and a newer tap on a song whose like is still waiting joins the wait, in order)
+        if (Spotify.isRateLimited() || pendingLike(id) != null) { queueLike(id, now, Spotify.isRateLimited()); return; }
         Spotify.IO.execute(() -> {
             String m = now ? "PUT" : "DELETE";
             try {
@@ -927,7 +934,7 @@ public final class Player {
                 Spotify.invalidateUserCache();
             } catch (Spotify.ApiError ae) {
                 if (ae.code == 429) {
-                    Spotify.MAIN.post(() -> { liked = !now; LIKED_CACHE.put(id, !now); notifyAll0(); toast(R.string.action_failed); });
+                    Spotify.MAIN.post(() -> queueLike(id, now, true));
                     return;
                 }
                 try {
@@ -944,6 +951,83 @@ public final class Player {
                     Spotify.MAIN.post(() -> { liked = !now; LIKED_CACHE.put(id, !now); notifyAll0(); toast(R.string.action_failed); });
                 }
             }
+        });
+    }
+
+    // ---- likes waiting for Spotify's request limit (user 2026-12-02, "좋아요 누르니까 이러네") ----
+
+    private static final String PREF_PENDING_LIKES = "pending_likes";
+    private static boolean flushScheduled;
+
+    /** The like waiting for {@code id} (true like, false unlike), or null. */
+    static Boolean pendingLike(String id) {
+        if (id == null || Spotify.prefs == null) return null;
+        try {
+            JSONObject o = new JSONObject(Spotify.prefs.getString(PREF_PENDING_LIKES, "{}"));
+            return o.has(id) ? o.optBoolean(id) : null;
+        } catch (Exception e) { return null; }
+    }
+
+    /** Keeps {@code id}'s like ({@code now}) to send later, says so, and sends it once the limit lifts. */
+    static void queueLike(String id, boolean now, boolean tell) {
+        if (id == null || Spotify.prefs == null) return;
+        try {
+            JSONObject o = new JSONObject(Spotify.prefs.getString(PREF_PENDING_LIKES, "{}"));
+            o.put(id, now);
+            Spotify.prefs.edit().putString(PREF_PENDING_LIKES, o.toString()).apply();
+        } catch (Exception ignored) {}
+        LIKED_CACHE.put(id, now);
+        if (track != null && id.equals(track.id) && liked != now) { liked = now; notifyAll0(); }
+        if (tell && activity != null) {
+            long h = Math.max(1, Math.round(Spotify.rateLimitLeftMs() / 3_600_000.0));
+            Toast.makeText(activity, Spotify.rateLimitLeftMs() > 60 * 60_000L ? activity.getString(R.string.like_queued_hours, h)
+                    : activity.getString(R.string.like_queued), Toast.LENGTH_LONG).show();
+        }
+        scheduleLikeFlush();
+    }
+
+    /** Sends the waiting likes after the limit (at once when there is none); called at start too. */
+    static void scheduleLikeFlush() {
+        if (flushScheduled || Spotify.prefs == null) return;
+        String js = Spotify.prefs.getString(PREF_PENDING_LIKES, "{}");
+        if (js.equals("{}")) return;
+        flushScheduled = true;
+        Spotify.MAIN.postDelayed(() -> { flushScheduled = false; flushLikes(); }, Spotify.rateLimitLeftMs() + 2_000L);
+    }
+
+    private static void flushLikes() {
+        if (Spotify.prefs == null) return;
+        if (Spotify.isRateLimited()) { scheduleLikeFlush(); return; }
+        final JSONObject o;
+        try { o = new JSONObject(Spotify.prefs.getString(PREF_PENDING_LIKES, "{}")); } catch (Exception e) { return; }
+        Spotify.IO.execute(() -> {
+            java.util.Iterator<String> it = o.keys();
+            List<String> done = new ArrayList<>();
+            boolean limited = false;
+            while (it.hasNext()) {
+                String id = it.next();
+                boolean now = o.optBoolean(id);
+                try {
+                    Spotify.call(now ? "PUT" : "DELETE", "/me/library?uris=" + Spotify.enc("spotify:track:" + id), null);
+                    done.add(id);
+                } catch (Spotify.ApiError ae) {
+                    if (ae.code == 429) { limited = true; break; }
+                    try { Spotify.call(now ? "PUT" : "DELETE", "/me/tracks?ids=" + id, null); done.add(id); } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    try { Spotify.call(now ? "PUT" : "DELETE", "/me/tracks?ids=" + id, null); done.add(id); } catch (Exception ignored) {}
+                }
+            }
+            final boolean again = limited;
+            Spotify.MAIN.post(() -> {
+                try {
+                    JSONObject cur = new JSONObject(Spotify.prefs.getString(PREF_PENDING_LIKES, "{}"));
+                    // (only what was sent as it is now: a like changed again meanwhile stays waiting)
+                    for (String id : done) if (cur.has(id) && cur.optBoolean(id) == o.optBoolean(id)) cur.remove(id);
+                    Spotify.prefs.edit().putString(PREF_PENDING_LIKES, cur.toString()).apply();
+                } catch (Exception ignored) {}
+                if (!done.isEmpty()) Spotify.invalidateUserCache();
+                if (again) scheduleLikeFlush();
+            });
         });
     }
 

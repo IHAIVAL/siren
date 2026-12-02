@@ -831,4 +831,7 @@
     <string name="cover_fills_off">Use the mirror instead</string>
     <string name="cover_fills_off_now">Mirrored now</string>
     <string name="cover_fills_off_done">This cover is mirrored now</string>
+    <string name="like_queued">Spotify\'s request limit is used up. The like is kept and sent once it lifts.</string>
+    <string name="like_queued_hours">Spotify\'s request limit is used up. The like is kept and sent in about %1$d h, when it lifts.</string>
+    <string name="local_liked">Liked songs</string>
 </resources>

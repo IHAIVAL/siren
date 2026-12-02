@@ -4823,9 +4823,8 @@ public class ScreenChangeTest {
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
             View gp = (View) field(a.np, "play");
             int ctrlMid = (gp.getTop() + gp.getBottom()) / 2;
-            // (user 2026-12-02: + and ♡ at the ends of the transport row, ⋮ on the title's row)
-            for (String f : new String[]{"star", "plus"}) {
-                if (f.equals("star") && Player.local()) continue;   // (no like for device music)
+            // (user 2026-12-02, Spotify's layout: one + where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            for (String f : new String[]{"shuffleBtn", "repeatBtn"}) {
                 View v = (View) field(a.np, f);
                 // (U1 4.3: at the ends of the transport row)
                 assertTrue("G phone: " + f + " on the transport row", v.isShown() && v.getTop() > ga.getBottom()
@@ -8747,6 +8746,34 @@ public class ScreenChangeTest {
             }
         } finally {
             Player.playing = false;
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * (user 2026-12-02, "좋아요 누르니까 이러네"): with Spotify's request limit used up, a like through + is not taken back
+     * with "문제가 생겼어요": it stays, is kept to send later, and a second tap (unlike) replaces the waiting one.
+     */
+    @Test public void likeWaitsForTheRequestLimit() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        long cool = Spotify.cooldownUntil;
+        try {
+            Player.Track t = playSpotifySong(a, "Limit Song");
+            Player.liked = false;
+            Player.LIKED_CACHE.remove(t.id);
+            Spotify.cooldownUntil = System.currentTimeMillis() + 3_600_000L;
+            Player.toggleLike(); idle(200);
+            assertTrue("the like stays", Player.liked);
+            assertEquals("kept to send later", Boolean.TRUE, Player.pendingLike(t.id));
+            Player.toggleLike(); idle(200);
+            assertTrue("unliked", !Player.liked);
+            assertEquals("the unlike waits instead", Boolean.FALSE, Player.pendingLike(t.id));
+            Player.checkLiked(); idle(100);
+            assertTrue("the waiting value counts", !Player.liked);
+        } finally {
+            Spotify.cooldownUntil = cool;
+            if (Spotify.prefs != null) Spotify.prefs.edit().remove("pending_likes").commit();
             c.pause().stop().destroy();
         }
     }
