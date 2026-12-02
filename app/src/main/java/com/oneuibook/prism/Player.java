@@ -66,7 +66,11 @@ public final class Player {
     static final List<Runnable> listeners = new ArrayList<>();
     static final List<Runnable> trackListeners = new ArrayList<>();
     private static boolean polling, fast;
-    private static long lastCommand, lastRepeatFix;
+    private static long lastCommand, lastRepeatFix, lastRepeatCmdMs;
+    /** When the user last skipped or started a song (the SDK's repeat-one safety net leaves those alone). */
+    static long lastUserSkipMs;
+    private static String repeatFixTrackId = "";
+    private static int repeatFixAttempts;
 
     private static final Runnable POLL = new Runnable() {
         @Override public void run() {
@@ -188,12 +192,7 @@ public final class Player {
         stamp = SystemClock.elapsedRealtime();
         shuffle = o.optBoolean("shuffle_state");
         String serverRepeat = o.optString("repeat_state", "off");
-        repeat = wantedRepeat();
-        // Only sync repeat on an actual track change (never hammer PUT /me/player/repeat every 3s!)
-        if (changed && !serverRepeat.equals(repeat) && !Spotify.isRateLimited() && SystemClock.elapsedRealtime() - lastRepeatFix > 15000) {
-            lastRepeatFix = SystemClock.elapsedRealtime();
-            applyWantedRepeat();
-        }
+        onSpotifyRepeatObserved(serverRepeat);
         JSONObject ctx = o.optJSONObject("context");
         contextUri = ctx == null ? null : ctx.optString("uri", null);
         JSONObject d = o.optJSONObject("device");
@@ -264,6 +263,7 @@ public final class Player {
     }
 
     static void next() {
+        lastUserSkipMs = SystemClock.elapsedRealtime();
         if (AppleMusic.owns()) { AppleMusic.next(); return; }
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.next(); return; }
         if (local()) { LocalMusic.next(); return; }
@@ -283,6 +283,7 @@ public final class Player {
     }
 
     static void prev() {
+        lastUserSkipMs = SystemClock.elapsedRealtime();
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.prev(); return; }
         if (local()) { LocalMusic.prev(); return; }
         if (position() > 3000) { seek(0); return; }
@@ -340,10 +341,44 @@ public final class Player {
     static void cycleRepeat() {
         repeat = "off".equals(repeat) ? "context" : ("context".equals(repeat) ? "track" : "off");
         Spotify.prefs.edit().putString("repeat", repeat).apply();
+        lastRepeatCmdMs = SystemClock.elapsedRealtime();
+        repeatFixAttempts = 0;
         optimistic();
         if (local()) { LocalMusic.queueChanged(); return; }
         if (AppleMusic.owns()) { AppleMusic.setRepeat(repeat); return; }
-        command("PUT", "/me/player/repeat?state=" + repeat, null, null);
+        sendRepeatState(repeat, true);
+    }
+
+    /** The device Spotify plays on now: the in-app player when it is ready, else the device last reported. */
+    static String activeDeviceId() {
+        return SpotifyWeb.ready() ? SpotifyWeb.deviceId : deviceId;
+    }
+
+    /** Repeat names the device (Prism 9.5 A1A1): without device_id Spotify may answer 404 or set another device. */
+    static String repeatPath(String state) {
+        String dev = activeDeviceId();
+        return "/me/player/repeat?state=" + state + (dev != null && !dev.isEmpty() ? "&device_id=" + Spotify.enc(dev) : "");
+    }
+
+    private static boolean repeatOnSpotify() {
+        return !local() && !AppleMusic.owns() && Spotify.loggedIn();
+    }
+
+    private static void sendRepeatState(String state, boolean retryOn404) {
+        if (!repeatOnSpotify()) return;
+        Spotify.sendPlay("PUT", repeatPath(state), null, new Spotify.Cb() {
+            @Override public void ok(JSONObject o) { }
+            @Override public void err(int code, String message) {
+                if (!state.equals(wantedRepeat()) || !repeatOnSpotify()) return;
+                if (code == 404 && retryOn404) {
+                    Spotify.MAIN.postDelayed(() -> {
+                        if (state.equals(wantedRepeat()) && repeatOnSpotify() && !Spotify.isRateLimited()) sendRepeatState(state, false);
+                    }, 700);
+                } else if (code == 404) {
+                    recoverNoDevice("PUT", "/me/player/repeat?state=" + state, null, null);
+                }
+            }
+        });
     }
 
     static void playContext(String contextUri, String offsetUri, Track preview) {
@@ -575,6 +610,7 @@ public final class Player {
 
     private static void startPlay(JSONObject body, Track preview, String openUri, String fallbackBody) {
         final int seq = ++playSeq;
+        lastUserSkipMs = SystemClock.elapsedRealtime();
         UnifiedPlaylist.clearActive();
         AppleMusic.yieldToOther();
         final boolean wasPlaying = playing && !local() && !AppleMusic.isApple(track);
@@ -602,7 +638,6 @@ public final class Player {
             String dev = SpotifyWeb.deviceId;
             SpotifyWeb.switchTrack(wasPlaying, () -> commandPlay(seq, "PUT", "/me/player/play?device_id=" + Spotify.enc(dev), body.toString(), openUri, fallbackBody, true, true));
             deviceId = dev;
-            if (!"off".equals(wantedRepeat())) Spotify.MAIN.postDelayed(Player::applyWantedRepeat, 900);
             later();
         }, () -> {
             if (seq != playSeq) return;
@@ -614,14 +649,41 @@ public final class Player {
     }
 
     // ---- repeat survives track/context changes ----
-    static String wantedRepeat() { return Spotify.prefs.getString("repeat", "off"); }
+    static String wantedRepeat() { return Spotify.prefs == null ? "off" : Spotify.prefs.getString("repeat", "off"); }
 
-    /** Spotify resets repeat when a new context starts; re-apply the user's choice. */
+    /**
+     * Spotify resets repeat when a new context starts; re-apply the user's choice, naming the device. (Prism 9.5 A1A1
+     * repeat-one fix: before, the re-apply went out 900 ms after the switch, could land before the play and be reset
+     * by it, and was then only retried on a song change, which repeat-one never makes.)
+     */
     static void applyWantedRepeat() {
         String w = wantedRepeat();
         repeat = w;
-        if (local() || !Spotify.loggedIn()) return;
-        Spotify.send("PUT", "/me/player/repeat?state=" + w, null, null);
+        if (!repeatOnSpotify()) return;
+        sendRepeatState(w, true);
+    }
+
+    /** Spotify (the API or the in-app player) reported its repeat state: put the user's choice back, twice per song at most. */
+    static void onSpotifyRepeatObserved(String observedRepeat) {
+        if (!repeatOnSpotify()) return;
+        String want = wantedRepeat();
+        repeat = want;
+        String tid = track == null || track.id == null ? "" : track.id;
+        if (!tid.equals(repeatFixTrackId)) {
+            repeatFixTrackId = tid;
+            repeatFixAttempts = 0;
+        }
+        if (observedRepeat != null && observedRepeat.equals(want)) {
+            repeatFixAttempts = 0;
+            return;
+        }
+        if (Spotify.isRateLimited()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastRepeatCmdMs > 1800L && now - lastRepeatFix > 4500L && repeatFixAttempts < 2) {
+            lastRepeatFix = now;
+            repeatFixAttempts++;
+            applyWantedRepeat();
+        }
     }
 
     private static void later() {
@@ -711,7 +773,12 @@ public final class Player {
     private static void commandPlay(int seq, String method, String path, String body, String openUri, String fallbackBody, boolean allowFastRetry, boolean allowSingleFallback) {
         if (!Spotify.loggedIn()) { toast(R.string.login_needed); return; }
         Spotify.sendPlay(method, path, body, new Spotify.Cb() {
-            @Override public void ok(JSONObject o) { }
+            @Override public void ok(JSONObject o) {
+                // the play is in: now put repeat back (sent earlier, the play itself could reset it)
+                if (seq == playSeq && !"off".equals(wantedRepeat())) {
+                    Spotify.MAIN.postDelayed(() -> { if (seq == playSeq && repeatOnSpotify()) applyWantedRepeat(); }, 250);
+                }
+            }
             @Override public void err(int code, String message) {
                 if (seq != playSeq) return;
                 if (code == 404) {
