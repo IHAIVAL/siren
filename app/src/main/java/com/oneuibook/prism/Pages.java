@@ -2094,7 +2094,7 @@ final class Pages {
                 Player.toast(R.string.pl_removed);
                 rebuild();
             }));
-            GlassMenu.show(main, a, e);
+            GlassMenu.bottomSheet(main, en.title, en.artist, en.art, e);
         }
 
         void openMenu(RectF anchor) {
@@ -2110,7 +2110,7 @@ final class Pages {
                 UnifiedPlaylist.delete(main, pl.id);
                 main.pop();
             }));
-            GlassMenu.show(main, anchor, e);
+            GlassMenu.bottomSheet(main, pl.name, main.getString(R.string.n_tracks, pl.tracks.size()), pl.coverArt(), e);
         }
     }
 
@@ -2409,7 +2409,7 @@ final class Pages {
                 e.add(new GlassMenu.Entry(main.getString(R.string.go_artist), Icons.ARTIST, false, () -> main.openUri(ar.optJSONObject(0).optString("uri"), ar.optJSONObject(0).optString("name"))));
             e.add(new GlassMenu.Entry(main.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(it.uri)));
             if (LyricsCard.webUrl(it.uri) != null) e.add(new GlassMenu.Entry(main.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, it.uri, it.title, it.subtitle)));
-            GlassMenu.show(main, a, e);
+            GlassMenu.bottomSheet(main, it.title, it.subtitle, it.image, e);
         }
 
         private boolean isOwnedPlaylist() {
@@ -3382,7 +3382,7 @@ final class Pages {
             e.add(new GlassMenu.Entry(main.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(item.uri)));
             if (LyricsCard.webUrl(item.uri) != null) e.add(new GlassMenu.Entry(main.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, item.uri, item.title, item.subtitle)));
             e.add(new GlassMenu.Entry(main.getString(R.string.shuffle), Icons.SHUFFLE, false, () -> playAt(0, true)));
-            GlassMenu.show(main, anchor, e);
+            GlassMenu.bottomSheet(main, item.title, item.subtitle, item.image, e);
         }
 
         private void refreshPlaylistHeader() {
