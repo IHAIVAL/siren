@@ -5051,7 +5051,11 @@ public class ScreenChangeTest {
                     + ", window " + W + "x" + H + ", mirror " + mirrorH + "; rows " + first + ")", near2 >= coverRow * 0.8f);
             int step = Ui.dp(4);
             for (int y = 1; y < n; y++) {
-                assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * 0.02f);
+                // (in the first 32dp, before the blur takes hold, the window of one period of the squares (rounded to
+                // whole rows, MIRROR_STRETCH times 16) ripples by up to 3% with the grey rows on the squares' boundaries,
+                // now that the cover is a whole square, user 2026-12-02 "앨범 최대로 보여줘")
+                float tol = y < Ui.dp(32) ? 0.03f : 0.02f;
+                assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * tol);
             }
             // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast from the edge, so over the first
             // 24dp a 4dp stretch may lose up to 45% of the edge's sharpness; past them 20%, as before)
@@ -5576,6 +5580,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": room for the reflection under the cover", !n.equals("1280x600"), mirror);
                 if (mirror) {
                     int rp = f.getPixel(W / 4, ry);
+                    // (where the card lies over the cover's foot and the mirror under it (707x700 since the fold-upright
+                    // decision, the card exactly the cover's width), the glass card shows there, not the mirror)
+                    View cardM = (View) field(a.np, "infoCard");
+                    android.graphics.RectF cbM = cardM.isShown() ? boxOf(cardM) : new android.graphics.RectF();
+                    if (!(cbM.contains(W / 4f, ry) || (cbM.left <= W / 4f && cbM.right >= W / 4f && ry >= cbM.top - Ui.dp(20) && ry <= cbM.bottom + Ui.dp(20))))
                     assertTrue(n + ": Always: the cover's blue bottom mirrored under it (" + Integer.toHexString(rp) + ")", blueish(rp));
                     // (below the info card where it lies over that part of the reflection: 1280x800)
                     View card = (View) field(a.np, "infoCard");
@@ -8294,11 +8303,15 @@ public class ScreenChangeTest {
                 // 6/255 both ways: blocks of a small picture scaled up kink by more)
                 float fw = gutters ? art.width() * 0.14f : 0f;
                 int mx0 = gutters ? (int) (art.left + fw) : X0, mx1 = gutters ? (int) (art.right - fw) : X0 + W;
-                int[] mirror = roughness(f, mx0, my0, mx1, my1);
-                assertTrue(n + ": a mirror region to look at (" + my0 + ".." + my1 + ")", my1 - my0 >= Ui.dp(12));
+                // (user 2026-12-02 "앨범 최대로 보여줘": in a short window (the 707x700 side panel) the whole cover reaches
+                // down to the controls, so no mirror shows above them; then there is nothing to look at there)
+                boolean mirrorShows = my1 - my0 >= Ui.dp(12);
+                if (!mirrorShows) assertTrue(n + ": no mirror above the controls only where the cover reaches them (" + art + ", dots " + my1 + ")",
+                        art.bottom >= my1 - Ui.dp(12) && art.height() >= art.width() - 2);
+                int[] mirror = mirrorShows ? roughness(f, mx0, my0, mx1, my1) : new int[]{0, 0};
                 assertTrue(n + ": mirror: no visible steps (largest neighbour step " + mirror[0] + "/255)", mirror[0] <= 6);
                 assertTrue(n + ": mirror: no blocks (largest second difference " + mirror[1] + ")", mirror[1] <= 4);
-                if (gutters) {
+                if (gutters && mirrorShows) {
                     for (int[] xs : new int[][]{{X0, mx0}, {mx1, X0 + W}}) {
                         int[] r = roughness(f, xs[0], my0, xs[1], my1);
                         assertTrue(n + ": the mirror's sides and the gutters at " + xs[0] + ".." + xs[1] + ": smooth (" + java.util.Arrays.toString(r) + ")", r[0] <= 6 && r[1] <= 6);
