@@ -15,6 +15,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.252 | 503 | 12-02 21:02 | `4608504` | U1-fb: the phone lyrics page's header sits 12dp under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.252-4608504.apk) |
+| 0.9.251 | 502 | 12-02 21:02 | `5773cff` | U1-fb: tests follow the landscape 4:6 split and the card under the cover; the cover's top room counts down to the card's final place | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.251-5773cff.apk) |
 | 0.9.250 `l4tmo2` | 501 | 12-02 21:02 | `3418375` | L1-H: Bugs lyrics asked after the web search; synced lyrics with Korean lines in the originals' places are the last choice | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.250-l4tmo2-3418375.apk) |
 | 0.9.249 | 500 | 12-02 20:58 | `b1f61d0` | U1-fb: fix the build: the top mirror's soft copy has its own field names | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.249-b1f61d0.apk) |
 | 0.9.242 | 493 | 12-02 20:42 | `a207b10` | U1-fb: a song change no longer waits for a top mirror strip that is not drawn any more | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.242-a207b10.apk) |

@@ -450,4 +450,5 @@ run	version	sha	label	built_at	file	summary
 493	0.9.242	a207b10		2026-12-02T11:42:28Z	siren-0.9.242-a207b10.apk	U1-fb: a song change no longer waits for a top mirror strip that is not drawn any more
 500	0.9.249	b1f61d0		2026-12-02T11:58:23Z	siren-0.9.249-b1f61d0.apk	U1-fb: fix the build: the top mirror's soft copy has its own field names
 501	0.9.250	3418375	l4tmo2	2026-12-02T12:02:10Z	siren-0.9.250-l4tmo2-3418375.apk	L1-H: Bugs lyrics asked after the web search; synced lyrics with Korean lines in the originals' places are the last choice
+502	0.9.251	5773cff		2026-12-02T12:02:13Z	siren-0.9.251-5773cff.apk	U1-fb: tests follow the landscape 4:6 split and the card under the cover; the cover's top room counts down to the card's final place
 503	0.9.252	4608504		2026-12-02T12:02:58Z	siren-0.9.252-4608504.apk	U1-fb: the phone lyrics page's header sits 12dp under the status bar
