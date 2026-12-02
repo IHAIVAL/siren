@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.266 | 517 | 12-02 21:37 | `efd30a7` | U1-fb: the lyric preview's translation takes up to two rows (four in all) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.266-efd30a7.apk) |
 | 0.9.265 | 516 | 12-02 21:30 | `df692c8` | U1-fb: shuffle/repeat: faint grey and slashed when off, white and larger when on, repeat one's 1 in the accent; ＋ centred on the title's capitals | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.265-df692c8.apk) |
 | 0.9.264 | 515 | 12-02 21:29 | `e955598` | U1-fb: lyrics unfold/fold: no lines over the travelling line, the copy fades in the first half, no double sung line | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.264-e955598.apk) |
 | 0.9.263 | 514 | 12-02 21:27 | `a6fad35` | U1-fb: the lyric preview a step larger, 22sp (then 20, 18) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.263-a6fad35.apk) |

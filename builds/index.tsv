@@ -464,3 +464,4 @@ run	version	sha	label	built_at	file	summary
 514	0.9.263	a6fad35		2026-12-02T12:27:34Z	siren-0.9.263-a6fad35.apk	U1-fb: the lyric preview a step larger, 22sp (then 20, 18)
 515	0.9.264	e955598		2026-12-02T12:29:50Z	siren-0.9.264-e955598.apk	U1-fb: lyrics unfold/fold: no lines over the travelling line, the copy fades in the first half, no double sung line
 516	0.9.265	df692c8		2026-12-02T12:30:45Z	siren-0.9.265-df692c8.apk	U1-fb: shuffle/repeat: faint grey and slashed when off, white and larger when on, repeat one's 1 in the accent; ＋ centred on the title's capitals
+517	0.9.266	efd30a7		2026-12-02T12:37:37Z	siren-0.9.266-efd30a7.apk	U1-fb: the lyric preview's translation takes up to two rows (four in all)
