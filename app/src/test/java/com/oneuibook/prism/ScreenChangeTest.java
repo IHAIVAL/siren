@@ -10218,5 +10218,15 @@ public class ScreenChangeTest {
         tc.drawText("WONDER", 10, 420, tp);
         assertTrue("big lettering", CoverFill.mostlyLettering(type));
         assertTrue("not extended", !CoverFill.suits(type));
+        // (user 2026-12-02, "3:4 확장기능에 실험적으로 모든 앨범 적용하는 기능 넣자"): off by default; on, lettering is extended too
+        android.content.Context ctx = org.robolectric.RuntimeEnvironment.getApplication();
+        MainActivity.prefs(ctx).edit().remove(CoverFill.PREF_ALL).commit();
+        assertTrue("experimental: off by default", !CoverFill.allCovers(ctx) && !CoverFill.suits(ctx, type));
+        MainActivity.prefs(ctx).edit().putBoolean(CoverFill.PREF_ALL, true).commit();
+        try {
+            assertTrue("experimental on: big lettering is extended too", CoverFill.suits(ctx, type));
+        } finally {
+            MainActivity.prefs(ctx).edit().remove(CoverFill.PREF_ALL).commit();
+        }
     }
 }

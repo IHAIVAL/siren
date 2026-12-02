@@ -22,10 +22,10 @@ android {
         minSdk = 31
         targetSdk = 35
         // The only place the version is set; MainActivity.VERSION reads BuildConfig.VERSION_NAME.
-        // Alpha channel (friends only): "0.1.0-alpha.N". The release workflow passes the tag's version and the run
-        // number (-PsirenVersionName=0.1.0-alpha.2 -PsirenVersionCode=…) so every published APK installs over the last.
+        // MAJOR.MINOR.PATCH (docs/VERSIONING.md): CI passes it (-PsirenVersionName=0.1.3 -PsirenVersionCode=<run>) from
+        // .github/semver.py; the release workflow passes the tag's version, so every published APK installs over the last.
         versionCode = (findProperty("sirenVersionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("sirenVersionName") as String?) ?: "0.1.0-alpha"
+        versionName = (findProperty("sirenVersionName") as String?) ?: "0.1.0"
 
         // Spotify OAuth redirect: sirenmusic://callback (manifest intent filter, Spotify.REDIRECT, callback check)
         val redirectScheme = "sirenmusic"

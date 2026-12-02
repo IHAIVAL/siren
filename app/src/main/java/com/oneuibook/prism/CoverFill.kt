@@ -143,7 +143,7 @@ object CoverFill {
                 if (t + b < 8) continue
                 if (File(dir(app), "$id-$t-$b.png").isFile) continue
                 if (id in noPerson) { out = NO_PERSON; break }
-                if (!suits(cover)) { main.post { noPerson.add(id) }; out = NO_PERSON; break }
+                if (!suits(app, cover)) { main.post { noPerson.add(id) }; out = NO_PERSON; break }
                 if (!hasModel(app) && model(app) == null) { out = NO_MODEL; break }
                 val f = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
                 if (f == null) { out = NO_MODEL; break }
@@ -158,7 +158,7 @@ object CoverFill {
         val dir = dir(ctx)
         val f = File(dir, "$id-$t-$b.png")
         if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.let { return it }
-        if (!suits(cover)) { main.post { noPerson.add(id) }; return null }
+        if (!suits(ctx, cover)) { main.post { noPerson.add(id) }; return null }
         val model = model(ctx) ?: return null
         val out = Lama(model).use { it.outpaint(scaled(cover), t, b) } ?: return null
         builds++
@@ -306,6 +306,17 @@ object CoverFill {
      */
     @JvmStatic
     fun suits(cover: Bitmap): Boolean = hasPerson(cover) || !mostlyLettering(cover)
+
+    /** Experimental setting (user 2026-12-02, "3:4 확장기능에 실험적으로 모든 앨범 적용하는 기능 넣자"): off by default. */
+    const val PREF_ALL = "cover_fill_all"
+
+    @JvmStatic fun allCovers(ctx: Context): Boolean = MainActivity.prefs(ctx).getBoolean(PREF_ALL, false)
+
+    /** [suits], or every cover (big lettering too) when the experimental setting is on. */
+    @JvmStatic fun suits(ctx: Context, cover: Bitmap): Boolean = allCovers(ctx) || suits(cover)
+
+    /** The setting changed: covers skipped before are judged again. */
+    @JvmStatic fun rejudge() { main.post { noPerson.clear() } }
 
     /**
      * Big lettering, roughly: many hard steps between light and dark in a small grey copy, as solid type gives and a

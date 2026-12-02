@@ -931,4 +931,6 @@
     <string name="feedback_remove">この写真を外しますか?</string>
     <string name="feedback_remove_yes">外す</string>
     <string name="feedback_note">書いた内容と写真は GitHub の %1$s リポジトリ(公開)に送られ、アプリのバージョン、端末モデルと画面サイズ、最近の再生記録も一緒に送られます。アカウント名、トークン、Bluetooth 機器名は含まれません。</string>
+    <string name="cover_fill_all">すべてのアルバムを拡張（試験運用）</string>
+    <string name="cover_fill_all_note">大きな文字のジャケットも広げます。文字が崩れることがあります。お気に入りの曲は引き続き充電中にだけ先に広げます。作成済みの拡張は「生成した拡張ジャケット」で削除するまで残ります。</string>
 </resources>
