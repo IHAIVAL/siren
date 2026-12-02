@@ -53,8 +53,8 @@ public final class Lyrics {
 
     // 9.5.31: Namuwiki is one of the providers (a toggle in the list, off by default). Musixmatch (9.5.31) removed
     // 2026-12-02 (user, "Musixmatch 빼기"): it needed the user's own API key and gave only part of the lyrics without one.
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_NAMU, SRC_WEB, SRC_BUGS, SRC_YOUTUBE, SRC_GENIUS};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "나무위키", "웹 검색", "벅스", "YouTube", "Genius"};
+    static final String[] PROVIDER_IDS = {SRC_NETEASE, SRC_LRCLIB, SRC_QQ, SRC_KUGOU, SRC_NAMU, SRC_WEB, SRC_BUGS, SRC_YOUTUBE, SRC_GENIUS};
+    static final String[] PROVIDER_NAMES = {"NetEase Cloud Music", "LRCLIB", "QQ Music", "Kugou Lyrics", "나무위키", "웹 검색", "벅스", "YouTube", "Genius"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";

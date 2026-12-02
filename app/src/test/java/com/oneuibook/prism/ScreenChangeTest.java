@@ -2976,7 +2976,9 @@ public class ScreenChangeTest {
         List<String> sync = new java.util.ArrayList<>(), fill = new java.util.ArrayList<>();
         for (String id : Lyrics.PROVIDER_IDS) (Lyrics.isSyncSource(id) ? sync : fill).add(id);
         // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼"): Bugs fills in, just under the web search
-        assertEquals(java.util.Arrays.asList(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU), sync);
+        // (user 2026-12-02, decision card: NetEase first, its word timing)
+        assertEquals(java.util.Arrays.asList(Lyrics.SRC_NETEASE, Lyrics.SRC_LRCLIB, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU), sync);
+        String first = sync.get(0), second = sync.get(1);
         assertEquals(fill.indexOf(Lyrics.SRC_WEB) + 1, fill.indexOf(Lyrics.SRC_BUGS));
         // an order saved while Bugs was a synced-lyrics source: Bugs moved under the web search once, then left where dragged
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_BUGS_MOVED).putString(Lyrics.PREF_ORDER, Lyrics.SRC_BUGS + "," + Lyrics.SRC_LRCLIB + "," + Lyrics.SRC_NAMU + "," + Lyrics.SRC_WEB + "," + Lyrics.SRC_GENIUS).commit();
@@ -3009,26 +3011,26 @@ public class ScreenChangeTest {
             assertTrue(LyricsVideoOcr.enabled(a));
             shot(a, "settings_lyrics_order");
 
-            // drag LRCLIB (first) down past two rows
+            // drag the first down past two rows
             View handle = ((ViewGroup) ((ViewGroup) list.getChildAt(0)).getChildAt(0)).getChildAt(0);
             long t0 = android.os.SystemClock.uptimeMillis();
             float y = 100, h = list.rowH;
             handle.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, 10, y, 0));
             for (int i = 1; i <= 10; i++)
                 handle.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + i * 16, android.view.MotionEvent.ACTION_MOVE, 10, y + h * 2.2f * i / 10f, 0));
-            assertEquals("the others slid up while dragging", Lyrics.SRC_NETEASE, list.ids().get(0));
+            assertEquals("the others slid up while dragging", second, list.ids().get(0));
             handle.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 200, android.view.MotionEvent.ACTION_UP, 10, y + h * 2.2f, 0));
             idle(400);
             List<String> want = new java.util.ArrayList<>(java.util.Arrays.asList(Lyrics.PROVIDER_IDS));
-            want.remove(Lyrics.SRC_LRCLIB);
-            want.add(2, Lyrics.SRC_LRCLIB);
+            want.remove(first);
+            want.add(2, first);
             assertEquals("stored in the dragged order", want, java.util.Arrays.asList(Lyrics.order(a)));
-            assertEquals("the rows are in that order", Lyrics.SRC_LRCLIB, list.getChildAt(2).getTag());
+            assertEquals("the rows are in that order", first, list.getChildAt(2).getTag());
             assertEquals("settled", 0f, list.getChildAt(2).getTranslationY(), 0.5f);
-            assertEquals("NetEase is asked first now", Lyrics.SRC_NETEASE, Lyrics.priority(a));
+            assertEquals("the second is asked first now", second, Lyrics.priority(a));
             assertTrue("the old choice is gone", !MainActivity.prefs(a).contains(Lyrics.PREF_PRIORITY));
             // a provider switched off is passed over
-            MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE), false).commit();
+            MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(second), false).commit();
             assertEquals(Lyrics.SRC_QQ, Lyrics.priority(a));
             // the second group's drag reorders only its own sources, in their own places
             View fh = ((ViewGroup) ((ViewGroup) fillList.getChildAt(0)).getChildAt(0)).getChildAt(0);
@@ -3050,7 +3052,7 @@ public class ScreenChangeTest {
             Lyrics.setOrder(a, java.util.Arrays.asList(Lyrics.PROVIDER_IDS));
             assertEquals(Lyrics.PRIORITY_AUTO, Lyrics.priority(a));
         } finally {
-            MainActivity.prefs(a).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE)).commit();
+            MainActivity.prefs(a).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.providerPrefKey(second)).commit();
             c.pause().stop().destroy();
         }
     }
