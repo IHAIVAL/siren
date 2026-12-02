@@ -385,6 +385,11 @@ final class NowPlaying extends FrameLayout {
             v.setOnClickListener(x -> queueText());
             v.setVisibility(GONE);
         }
+        // (user 2026-12-01 11:30, "출력 기기이름 안잘리고 플레이리스트 이름도 안잘릴 방법", picked 12-02: the phone strip's top line
+        // names the output in place of "Playing from"; a tap on it opens the device menu, as the icon does)
+        fromLabel.setOnClickListener(x -> { if (stripNamesOutput()) deviceMenu(outBtn); else queueText(); });
+        // (and a line too long for the strip scrolls slowly instead of being cut: setStripMarquee)
+        for (TextView tv : new TextView[]{fromLabel, fromName}) tv.setMarqueeRepeatLimit(-1);
         // the strip is the sheet's handle: a tap or a drag raises / lowers it; TalkBack: expand / collapse
         actionPill.setOnClickListener(v -> toggleSheet());
         actionPill.setContentDescription(m.getString(R.string.np_info_handle));
@@ -3603,10 +3608,10 @@ final class NowPlaying extends FrameLayout {
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), W - side * 2 - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             // the strip's surface is the whole sheet (sized once: it moves, it is never laid out again while it does):
             // from the sheet's top down past the window's bottom, where only its round top corners show; the list under
-            // its 64dp header row (the strip's row)
+            // its header row (the strip's row, STRIP_H_DP)
             int sheetH = Math.max(Ui.dp(128), (int) (H - sheetTop));
             exact(actionPill, WW + 2, sheetH + Ui.dp(28));
-            exact(sheetBody, WW, sheetH - Ui.dp(64));
+            exact(sheetBody, WW, sheetH - Ui.dp(STRIP_H_DP));
             int qb = Ui.navInset + Ui.dp(16);
             if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
@@ -3622,11 +3627,10 @@ final class NowPlaying extends FrameLayout {
             exact(albumBack, WW, (int) flipRect.height());
             exact(flipTarget, WW, (int) flipRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, queueBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
-            // the output's name beside its icon: one line, up to 96dp
+            // (the output's name is the strip's top line now, not beside its icon: user 2026-12-02)
             outName.measure(MeasureSpec.makeMeasureSpec(Ui.dp(96), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(44), MeasureSpec.EXACTLY));
-            int nameW = outNameW();
-            // (the strip card: thumbnail, text, then the output at its right end; no queue or add button any more)
-            int textW = Math.max(Ui.dp(40), WW - (int) (STRIP_IN * 2) - Ui.dp(12 + 40 + 12 + 8 + 44 + 12) - nameW);
+            // (the strip card: thumbnail, text, then the output icon at its right end; the text takes all the room between)
+            int textW = Math.max(Ui.dp(40), WW - (int) (STRIP_IN * 2) - Ui.dp(12 + 40 + 12 + 8 + 44 + 12));
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
             int countW = fromCount.getVisibility() == GONE ? 0 : fromCount.getMeasuredWidth() + Ui.dp(8);
             fromName.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(30), textW - countW), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
@@ -3712,6 +3716,10 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, "최근재생중이 올라갔으니 글자 숨김", "재생 디바이스가 아닌 재생목록 제목 아니면 작은 글씨로 아랫줄": the
             // full window's strip has no "Playing from" label: the playlist's title, the output's name small under it)
             fromLabel.setVisibility(fb ? VISIBLE : GONE);
+            setStripMarquee(fb);
+            String lab = stripLabel();
+            if (!lab.contentEquals(fromLabel.getText())) fromLabel.setText(lab);
+            fromLabel.setTextColor(stripNamesOutput() ? 0xCCFFFFFF : 0x99FFFFFF);
             float onSz = wide ? 14f : 13f;
             if (outName.getTextSize() != Ui.sp(onSz)) outName.setTextSize(onSz);
             outName.setTextColor(wide ? 0xB3FFFFFF : 0xE6FFFFFF);
@@ -3724,7 +3732,7 @@ final class NowPlaying extends FrameLayout {
             if (fb || wide) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
             else if (chip.getVisibility() == GONE) chip.setVisibility(VISIBLE);
             if (!outShown().contentEquals(outName.getText())) outName.setText(outShown());
-            if ((!fb && !wide) || (fb && outSpeaker)) outName.setVisibility(GONE);
+            if (fb || !wide) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
@@ -3813,7 +3821,7 @@ final class NowPlaying extends FrameLayout {
             if (outName.getAlpha() != 1f) outName.setAlpha(1f);   // (folded only in the full window's strip)
             int bh = outBtn.getMeasuredHeight();
             // (U1 3.3: the output icon, then its name, at the strip's right end)
-            int nameW = outNameW();
+            int nameW = 0;   // (the output's name is on the top line: user 2026-12-02)
             int ox = WW - si - Ui.dp(8) - nameW - outBtn.getMeasuredWidth();
             place(outBtn, ox, by - bh / 2);
             place(outName, ox + outBtn.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
@@ -3827,7 +3835,7 @@ final class NowPlaying extends FrameLayout {
             place(fromName, tx, t0 + lh);
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
-            place(sheetBody, 0, (int) stripTop + Ui.dp(64));
+            place(sheetBody, 0, (int) stripTop + Ui.dp(STRIP_H_DP));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
@@ -3842,8 +3850,6 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
-        /** Room the output's name takes in the strip (0 when it is not shown: this phone's own speaker). */
-        private int outNameW() { return outName.length() == 0 ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
 
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
@@ -4693,7 +4699,7 @@ final class NowPlaying extends FrameLayout {
 
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
-    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 64f, STRIP_GAP_DP = 4f;
+    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
     /** The most of the system gesture area the phone strip keeps clear of (the handle's own height and a margin). */
     static final float STRIP_GESTURE_MAX_DP = 18f;
     private static float STRIP_IN = Ui.dpf(STRIP_IN_DP);
@@ -6522,8 +6528,23 @@ final class NowPlaying extends FrameLayout {
     private boolean outSpeaker = true;
     private String outRaw = "";
 
-    /** The phone strip: nothing for this phone's speaker (its icon only); the full window's strip: always the name. */
-    private String outShown() { return outSpeaker && !wide ? "" : outRaw; }
+    /** Beside the output icon: the full window's strip only, always the name (the phone strip has it on its top line). */
+    private String outShown() { return wide && !fullBleed ? outRaw : ""; }
+
+    /** The phone strip's top line names the output (not this phone's own speaker): user 2026-12-02. */
+    private boolean stripNamesOutput() { return fullBleed && !outSpeaker && !outRaw.isEmpty(); }
+
+    /** The phone strip's top line: the output's name, or "Playing from" on this phone's own speaker. */
+    private String stripLabel() { return stripNamesOutput() ? outRaw : getContext().getString(R.string.np_playing_from); }
+
+    /** The phone strip's two lines scroll slowly when too long (user 2026-12-02); the full window's strip folds instead. */
+    private void setStripMarquee(boolean on) {
+        TextUtils.TruncateAt want = on ? TextUtils.TruncateAt.MARQUEE : TextUtils.TruncateAt.END;
+        for (TextView tv : new TextView[]{fromLabel, fromName}) {
+            if (tv.getEllipsize() != want) tv.setEllipsize(want);
+            if (tv.isSelected() != on) tv.setSelected(on);
+        }
+    }
 
     private void setOutputName(String n) {
         chipText.setText(n);
@@ -6537,8 +6558,13 @@ final class NowPlaying extends FrameLayout {
             outName.setText(shown);
             outName.requestLayout();
         }
-        int v = (fullBleed && !speaker) || (wide && !fullBleed) ? VISIBLE : GONE;
+        int v = wide && !fullBleed ? VISIBLE : GONE;
         if (outName.getVisibility() != v && !sheetHidden.contains(outName)) outName.setVisibility(v);
+        String lab = stripLabel();
+        if (!lab.contentEquals(fromLabel.getText())) {
+            fromLabel.setText(lab);
+            fromLabel.requestLayout();
+        }
     }
 
     private void refreshAudioBadge() {
@@ -7889,7 +7915,7 @@ final class NowPlaying extends FrameLayout {
         if (!fullBleed || openP < 0.95f || x < content.getLeft()) return ZONE_NONE;
         float cy = y - content.getTop();
         float top = sheetTop + travel * (1f - sheetK);   // the sheet's top edge where it is now
-        if (cy >= top && (cy < top + Ui.dpf(64) || sheetK <= 0.001f)) return ZONE_HEAD;
+        if (cy >= top && (cy < top + Ui.dpf(STRIP_H_DP) || sheetK <= 0.001f)) return ZONE_HEAD;
         if (sheetK <= 0.001f) return ZONE_NONE;
         return cy >= top ? ZONE_LIST : ZONE_ABOVE;
     }
