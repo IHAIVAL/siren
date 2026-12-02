@@ -3598,8 +3598,15 @@ public class ScreenChangeTest {
         // them; on a short window the cover is a whole square with blurred gutters beside it instead of a heavy crop)
         float washH = (float) field(a.np, "washH"), bandH = (float) field(a.np, "topBandH");
         boolean gutters = (boolean) field(a.np, "gutters");
+        // (user 2026-12-02, "공간이 정말 없을땐 상단바까지 앨범아트 표시": on a short cover-class screen with no room for
+        // a whole-width cover and the least reflection, the cover starts at the top, no wash and no band above it)
+        if (Ui.cover() && washH == 0f) {
+            assertEquals(where + ": no top band over a cover at the top", 0f, bandH, 0.5f);
+            assertEquals(where + ": the cover at the top " + slot, 0f, slot.top, 0.5f);
+        } else {
         assertEquals(where + ": the wash is the status bar's height", Ui.statusInset, washH, 0.5f);
         assertEquals(where + ": cover slot under the wash and the top band " + slot, Ui.statusInset + bandH, slot.top, 0.5f);
+        }
         if (gutters) {
             assertEquals(where + ": with gutters the cover is a whole square " + slot, slot.width(), slot.height(), 1f);
             assertEquals(where + ": centred between the gutters " + slot, W / 2f, slot.centerX(), 1f);
@@ -5544,13 +5551,21 @@ public class ScreenChangeTest {
                 int W = a.np.getWidth(), s = Ui.statusInset;
                 android.graphics.Bitmap f = npFrame(a);
                 // the status bar area: a soft wash, not the sharp checkered cover
-                int[] wash = roughness(f, W / 4, s / 2 - 2, W * 3 / 4, s / 2 + 3);
-                assertTrue(n + ": the status-bar area is a blurred wash (largest step " + wash[0] + ")", wash[0] <= 8);
+                // (user 2026-12-02, "공간이 정말 없을땐 상단바까지 앨범아트 표시. 투명하게 해서 블러 무시": the short
+                // w412dp-h659dp screen has no room for a whole-width cover and the least reflection under the status bar,
+                // so its cover starts at the top under the transparent status bar; the others keep the wash)
+                boolean underBar = n.equals("w412dp");
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                if (underBar) {
+                    assertTrue(n + ": the cover runs up under the status bar " + art, art.top <= 0.5f);
+                } else {
+                    int[] wash = roughness(f, W / 4, s / 2 - 2, W * 3 / 4, s / 2 + 3);
+                    assertTrue(n + ": the status-bar area is a blurred wash (largest step " + wash[0] + ")", wash[0] <= 8);
+                    assertTrue(n + ": the sharp cover starts below the status bar " + art, art.top >= s);
+                }
                 assertBleedLayout(n, a);
                 // (user 2026-12-02, Spotify's layout: the heart went into +)
                 assertTrue(n + ": a Spotify song: + shown, no heart", shown(a, "plus") && !shown(a, "star"));
-                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
-                assertTrue(n + ": the sharp cover starts below the status bar " + art, art.top >= s);
                 // the G wave in the accent colour over the played part
                 View seek = (View) field(a.np, "seek");
                 int sx0 = leftIn(seek, a.np), sy0 = topIn(seek, a.np);
@@ -8357,7 +8372,9 @@ public class ScreenChangeTest {
      * its mirror instead of jumping to the new song's colours in one frame (16:10 cover screen, gutters).
      */
     @Test public void gutterBackdropCrossFadesOnASongChange() throws Exception {
-        ActivityController<MainActivity> c = launch("w412dp-h659dp-xhdpi");
+        // (user 2026-12-02, "공간이 정말 없을땐 상단바까지 앨범아트 표시": the short w412dp-h659dp screen now draws its
+        // cover under the status bar, so there is no wash there to measure; a tall phone keeps the status bar's wash)
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         int st = Ui.statusInset, nav = Ui.navInset;
         try {
