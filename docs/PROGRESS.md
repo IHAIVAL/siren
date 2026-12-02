@@ -3609,3 +3609,19 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - `a48c2d7f` 배포 빌드 R8 켬, 가장 조심스러운 설정(`app/proguard-rules.pro`): 앱 코드 전부 유지·이름 안 바꿈·최적화 없음. 라이브러리의 안 쓰는 부분만 빠짐.
 - 결과: 디버그 APK 44.3MB → 20.5MB, 배포 APK(서명 전) 16.0MB(dex 5.3MB → 2.0MB). 테스트 434개 중 실패 6개는 nxjbhz 856653c와 같은 `ScreenChangeTest` 6개(내 변경과 무관).
 - [실기기] 배포 빌드(R8)로 웹 로그인(Spotify/Apple Music 웹), 표지 채우기(ONNX), 영상 가사 인식이 되는지 알파 전에 한 번 확인 필요.
+
+## 셸프 모션 + Jetpack Compose 도입 (2026-12-02, 브랜치 `claude/project-thread-xepb2r` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 지시서 "Album Shelf Motion"과 "compose로 바꿀 예정이잖아. 걍 compose로 만들지"(Compose 승인). 다른 앱의 코드·자산은 쓰지 않고 움직임 아이디어만 재현.
+
+- Compose 기반(cc6f859a): Kotlin compose 플러그인 2.4.21, BOM 2026.11.01(ui, foundation, animation만), Compose 1.13이 요구해서 compileSdk 37.1(targetSdk 35 유지),
+  CI는 platforms;android-37.1 설치. `ComposeHost.install`이 일반 Activity 창에 LifecycleOwner·SavedStateRegistryOwner를 달아 View 화면 안에 ComposeView를 둠.
+  코드 현대화 스레드도 같은 커밋을 기반으로 씀.
+- 설정 > 화면 "앨범아트 아래 제목"(`shelf_titles_below`, 기본 켬). 켬 = 각 화면의 지금 카드 그대로. 끔 = 홈·탐색의 앨범·플레이리스트 줄(곡 줄 제외)이
+  Compose 카드(제목은 앨범아트 위)로 바뀌고 `ShelfMotion.pose`로 움직임: 줄 가운데 카드 1.0, 끝으로 갈수록 0.88배·최대 8dp 아래·불투명도 0.9,
+  줄 스크롤 속도로 좌우 기울기(최대 3°), 페이지 세로 스크롤 속도로 앞뒤 기울기(최대 4°), 속도는 지수 평활(12/s)로 줄어 멈추면 평평해짐. 시스템 애니메이션 끔이면 움직임 없음.
+- 카드 열기: `MainActivity.openItemFrom` → `NavStack.pushFrom`: 상세 화면이 카드 자리·크기에서 둥근 모서리로 커지며(450ms) 아래 화면은 0.94배·흐려짐, 뒤로 가면 원래대로.
+  변형·외곽선만 프레임마다 바꿈(레이아웃 없음). Compose 공유 요소 전환은 상세 화면이 View라 쓸 수 없어 View로 같은 효과를 냄.
+- 테스트 `ShelfMotionTest` 4개(기본 켬·View 줄 유지, 끔·Compose 줄과 되돌리기, 자세 계산·제한·애니메이션 끔, 카드에서 열기와 뒤로). CI 5a8cce0: 449개 중 실패 2개(전부터 있던 infoStage*).
+  비교 스크린샷: 프로젝트 파일 shelf-motion/shelf_on_off_compare.jpg.
+- [실기기] 끔에서 스크롤 느낌(기울기 크기·정착), 카드에서 열기, 폴드 접기·펴기 뒤 줄 모양, APK 크기 변화.
