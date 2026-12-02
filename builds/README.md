@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.4 | 603 | 12-03 08:22 | `5dd21925` | U1-fb: side mirrors of an extended cover from the 3:4 picture | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.4-b603-5dd21925.apk) |
 | 0.9.3 | 599 | 12-03 08:08 | `91c17c44` | U1-fb: pulling the side panel down widens the pages at the drag's start (no edge in the middle) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.3-b599-91c17c44.apk) |
 
 ## 0.10
