@@ -10315,7 +10315,7 @@ public class ScreenChangeTest {
             assertEquals("on: white", a.np.ink(0xFFFFFFFF), s.color);
             assertEquals("on: no slash", -1, s.overlay);
             assertEquals("repeat one: its 1 over the arrows", Icons.ONE_MARK, r.overlay);
-            assertEquals("repeat one: the 1 in the accent", Ui.ACCENT, r.overlayColor);
+            assertEquals("repeat one: the 1 white like the arrows (user 12-03)", a.np.ink(0xFFFFFFFF), r.overlayColor);
             shot(a, "u1_toggles_on_white");
             MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_TOGGLE_ACCENT, true).commit();
             sync.invoke(a.np, false); idle(300); drawFrame(a);

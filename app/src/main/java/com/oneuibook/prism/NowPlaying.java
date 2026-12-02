@@ -7734,7 +7734,7 @@ final class NowPlaying extends FrameLayout {
         shuffleBtn.setGrow(Player.shuffle ? TOGGLE_ON_GROW : 1f, anim);
         repeatBtn.setBackground(null);
         repeatBtn.setColor(rep ? onFg : offFg);
-        repeatBtn.setOverlay("track".equals(Player.repeat) ? Icons.ONE_MARK : -1, Ui.ACCENT);
+        repeatBtn.setOverlay("track".equals(Player.repeat) ? Icons.ONE_MARK : -1, onFg);
         repeatBtn.setGrow(rep ? TOGGLE_ON_GROW : 1f, anim);
 
         if (lyrInPill) {
