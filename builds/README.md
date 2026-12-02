@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.218 | 469 | 12-02 19:48 | `d491148` | U1-fb: with the still split the bottom bar takes its new place at once, no shrinking | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.218-d491148.apk) |
 | 0.9.217 | 468 | 12-02 19:46 | `032d18a` | U1-fb: the song info pane starts under the ⋮ instead of under it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.217-032d18a.apk) |
 | 0.9.216 `l4tmo2` | 467 | 12-02 19:37 | `184319f` | F1: liked songs without synced lyrics or an exact translation are listed (Settings > Storage, end-of-run summary) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.216-l4tmo2-184319f.apk) |
 | 0.9.215 | 466 | 12-02 19:45 | `ca4e53a` | U1-fb: while the stage moves inline builds keep the last mirror too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.215-ca4e53a.apk) |
