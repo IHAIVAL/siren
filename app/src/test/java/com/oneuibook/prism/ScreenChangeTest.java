@@ -8677,7 +8677,39 @@ public class ScreenChangeTest {
             CoverFill.deleteModel(a); idle(100);
             assertTrue("deleted", !CoverFill.hasModel(a));
             assertEquals(a.getString(R.string.cover_model_none), Settings.StoragePage.modelState(a));
+
+            // (user 2026-12-02, "거기에 생성된 확장 인물커버 관리 넣고 재생성도 되게"): the fills made so far, each to make
+            // again or to turn back to the mirrors
+            java.io.File dir = CoverFill.dir(a);
+            for (String n : new String[]{"-17-0-384.png", "42-32-128.png"}) {
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, n))) {
+                    solid(CoverFill.SIZE, CoverFill.SIZE + 128, 0xFF336699).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+                }
+            }
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "-17.label"))) { o.write("Album · Artist".getBytes("UTF-8")); }
+            assertEquals("two covers", 2, CoverFill.entries(a).size());
+            assertEquals(a.getString(R.string.cover_fills_count, 2, Settings.StoragePage.mb(CoverFill.entries(a).get(0).bytes + CoverFill.entries(a).get(1).bytes)),
+                    Settings.StoragePage.fillsSummary(a));
+            Settings.CoverFillPage fp = new Settings.CoverFillPage(a);
+            a.push(fp); idle(800);
+            root = a.getWindow().getDecorView();
+            assertNotNull("named after its song", findText(root, "Album · Artist"));
+            assertNotNull("an unnamed one", findText(root, a.getString(R.string.cover_fills_unnamed)));
+            assertNotNull("make all again", findText(root, a.getString(R.string.cover_fills_redo_all)));
+            shot(a, "u1_storage_cover_fills");
+            // turned back to the mirrors: no fill, still listed (by its name), to extend again
+            CoverFill.forget(a, -17, true);
+            CoverFill.Entry e = null;
+            for (CoverFill.Entry x : CoverFill.entries(a)) if (x.id == -17) e = x;
+            assertNotNull("still listed", e);
+            assertTrue("mirrored now, no fill", e.off && e.files.isEmpty() && "Album · Artist".equals(e.label));
+            // made again: listed no longer as off
+            CoverFill.forget(a, -17, false);
+            for (CoverFill.Entry x : CoverFill.entries(a)) assertTrue("not off any more", x.id != -17);
+            CoverFill.forget(a, null, false);
+            assertEquals("all gone", 0, CoverFill.entries(a).size());
         } finally {
+            CoverFill.forget(a, null, false);
             CoverFill.modelFile(a).delete();
             c.pause().stop().destroy();
         }

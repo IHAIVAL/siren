@@ -2280,7 +2280,10 @@ final class NowPlaying extends FrameLayout {
         fillTopU = (int) Math.ceil(Math.max(0f, art.top - rect.top) * u / 32f) * 32;
         fillBottomU = (int) Math.ceil(Math.max(0f, Math.min(art.width() * FILL_BELOW, rect.bottom - art.bottom)) * u / 32f) * 32;
         fillScale = art.width() / CoverFill.SIZE;
-        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, this::invalidate);
+        // (named after the song playing, for the list in Settings; only for the playing cover, not one fading out)
+        Player.Track tr = Player.track;
+        String label = cover == artBmp && tr != null ? Widgets.nonEmpty(tr.album, tr.name) + (TextUtils.isEmpty(tr.artist) ? "" : " · " + tr.artist) : null;
+        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, label, this::invalidate);
         if (f == null) return null;
         // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA)
         fillTopU = Math.min(fillTopU, CoverFill.MAX_EXTRA);

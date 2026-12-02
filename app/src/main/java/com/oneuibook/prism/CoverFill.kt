@@ -66,7 +66,11 @@ object CoverFill {
      * (then [onReady] runs on the UI thread once it is there) or when there is none (no person, no model yet).
      */
     @JvmStatic
-    fun get(ctx: Context, cover: Bitmap?, top: Int, bottom: Int, onReady: Runnable): Bitmap? {
+    fun get(ctx: Context, cover: Bitmap?, top: Int, bottom: Int, onReady: Runnable): Bitmap? = get(ctx, cover, top, bottom, null, onReady)
+
+    /** The same, naming the cover ([label], e.g. "album · artist") for the list in Settings. */
+    @JvmStatic
+    fun get(ctx: Context, cover: Bitmap?, top: Int, bottom: Int, label: String?, onReady: Runnable): Bitmap? {
         if (cover == null || cover.isRecycled) return null
         val t = top.coerceIn(0, MAX_EXTRA)
         val b = bottom.coerceIn(0, MAX_EXTRA)
@@ -74,6 +78,8 @@ object CoverFill {
         testFill?.let { return it.fill(cover, t, b) }
         val id = coverId(cover)
         if (id in noPerson) return null
+        // (user 2026-12-02: a cover turned back to the mirrors in Settings stays so)
+        if (id in off || File(dir(ctx), "$id$OFF").isFile) { off.add(id); return null }
         val key = "$id-$t-$b"
         mem[key]?.let { return it }
         val now = android.os.SystemClock.uptimeMillis()
@@ -81,7 +87,7 @@ object CoverFill {
         if (!pending.add(key)) return null
         val app = ctx.applicationContext
         work.execute {
-            val out = try { make(app, cover, id, t, b) } catch (e: Throwable) { null }
+            val out = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
             main.post {
                 pending.remove(key)
                 if (out != null) { mem[key] = out; retryAt.remove(key); onReady.run() }
@@ -91,8 +97,8 @@ object CoverFill {
         return null
     }
 
-    private fun make(ctx: Context, cover: Bitmap, id: Int, t: Int, b: Int): Bitmap? {
-        val dir = File(ctx.cacheDir, "coverfill").apply { mkdirs() }
+    private fun make(ctx: Context, cover: Bitmap, id: Int, t: Int, b: Int, label: String?): Bitmap? {
+        val dir = dir(ctx)
         val f = File(dir, "$id-$t-$b.png")
         if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.let { return it }
         if (!hasPerson(cover)) { main.post { noPerson.add(id) }; return null }
@@ -100,7 +106,67 @@ object CoverFill {
         val out = Lama(model).use { it.outpaint(scaled(cover), t, b) } ?: return null
         builds++
         try { FileOutputStream(f).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) } } catch (_: Throwable) { }
+        if (!label.isNullOrBlank()) try { File(dir, "$id$LABEL").writeText(label) } catch (_: Throwable) { }
         return out
+    }
+
+    // ---- the fills made so far, for Settings (user 2026-12-02, "생성된 확장 인물커버 관리 넣고 재생성도 되게") ----
+
+    private const val LABEL = ".label"
+    private const val OFF = ".off"
+    /** Covers turned back to the mirrors (by id). */
+    private val off = HashSet<Int>()
+
+    @JvmStatic fun dir(ctx: Context) = File(ctx.cacheDir, "coverfill").apply { mkdirs() }
+
+    /** One cover's fills: its name if known, its fills (largest first), their bytes, and whether it is turned off. */
+    class Entry(@JvmField val id: Int, @JvmField val label: String?, @JvmField val files: List<File>,
+                @JvmField val bytes: Long, @JvmField val off: Boolean)
+
+    /** Every cover with a fill or turned off, newest first. */
+    @JvmStatic fun entries(ctx: Context): List<Entry> {
+        val fs = dir(ctx).listFiles() ?: return emptyList()
+        val ids = LinkedHashSet<Int>()
+        for (f in fs) idOf(f.name)?.let { ids.add(it) }
+        val out = ArrayList<Entry>()
+        for (id in ids) {
+            val mine = fs.filter { idOf(it.name) == id }
+            if (mine.isEmpty()) continue
+            val pngs = mine.filter { it.name.endsWith(".png") }.sortedByDescending { it.length() }
+            val label = mine.firstOrNull { it.name.endsWith(LABEL) }?.let { try { it.readText() } catch (_: Throwable) { null } }
+            val isOff = mine.any { it.name.endsWith(OFF) }
+            if (pngs.isEmpty() && !isOff) continue
+            out.add(Entry(id, label, pngs, pngs.sumOf { it.length() }, isOff))
+        }
+        return out.sortedByDescending { e -> e.files.maxOfOrNull { it.lastModified() } ?: 0L }
+    }
+
+    /** The id at the start of a fill's file name ("<id>-<top>-<bottom>.png", "<id>.label", "<id>.off"); ids may be negative. */
+    @JvmStatic fun idOf(name: String): Int? {
+        val neg = name.startsWith("-")
+        val rest = if (neg) name.substring(1) else name
+        val n = rest.takeWhile { it.isDigit() }.toIntOrNull() ?: return null
+        return if (neg) -n else n
+    }
+
+    /**
+     * Forgets [id]'s fills (every cover's when null) so they are made again the next time the cover is shown (at once
+     * for the one playing); with [turnOff] the cover goes back to the mirrors and stays so until it is made again here.
+     */
+    @JvmStatic fun forget(ctx: Context, id: Int?, turnOff: Boolean) {
+        val fs = dir(ctx).listFiles() ?: emptyArray()
+        for (f in fs) {
+            val fid = idOf(f.name) ?: continue
+            if (id != null && fid != id) continue
+            // (one cover keeps its name, for the list and for when it is made again)
+            if (id != null && f.name.endsWith(LABEL)) continue
+            f.delete()
+        }
+        if (id == null) { off.clear(); noPerson.clear() } else { off.remove(id); noPerson.remove(id) }
+        if (turnOff && id != null) { try { File(dir(ctx), "$id$OFF").createNewFile() } catch (_: Throwable) { }; off.add(id) }
+        val pre = if (id == null) null else "$id-"
+        mem.keys.removeAll { pre == null || it.startsWith(pre) }
+        retryAt.keys.removeAll { pre == null || it.startsWith(pre) }
     }
 
     /** The cover at [SIZE] across (its middle square). */

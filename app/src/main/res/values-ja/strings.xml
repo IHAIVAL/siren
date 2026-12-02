@@ -796,4 +796,18 @@
     <string name="cover_model_delete">モデルを削除</string>
     <string name="cover_model_failed">ダウンロードできませんでした</string>
     <string name="cover_model_note">人物が写ったジャケットは反転せず、絵を上下に広げてプレーヤーを埋めます。モデルは Hugging Face (LaMa) から取得し、使う前に確認します。ここで取得しなくても、そのようなジャケットを初めて再生したときに Wi-Fi で自動的に取得します。</string>
+    <string name="cover_fills">生成した拡張ジャケット</string>
+    <string name="cover_fills_none">まだありません</string>
+    <string name="cover_fills_count">%1$d件 · %2$s</string>
+    <string name="cover_fills_redo_all">すべて再生成</string>
+    <string name="cover_fills_delete_all">すべて削除</string>
+    <string name="cover_fills_redone">次にジャケットが表示されたときに作り直します</string>
+    <string name="cover_fills_empty">まだ拡張したジャケットはありません。モデルを取得すると、人物が写ったジャケットをプレーヤーで拡張します。</string>
+    <string name="cover_fills_note">再生成: 次にそのジャケットが表示されたときに作り直します（再生中ならすぐ）。ミラーに戻す: このジャケットは拡張せずミラーで表示します。</string>
+    <string name="cover_fills_unnamed">名前のないジャケット</string>
+    <string name="cover_fills_redo">再生成</string>
+    <string name="cover_fills_on">もう一度拡張</string>
+    <string name="cover_fills_off">ミラーに戻す</string>
+    <string name="cover_fills_off_now">現在はミラー</string>
+    <string name="cover_fills_off_done">このジャケットはミラーで表示します</string>
 </resources>

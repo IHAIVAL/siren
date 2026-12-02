@@ -1506,6 +1506,8 @@ final class Settings {
                 CoverFill.deleteModel(m);
                 refresh.run();
             });
+            // (user 2026-12-02, "거기에 생성된 확장 인물커버 관리 넣고 재생성도 되게")
+            mg.row(Icons.ALBUM, Ui.ACCENT, m.getString(R.string.cover_fills), fillsSummary(m), true, v -> m.push(new CoverFillPage(m)));
             if (CoverFill.isDownloading()) st.postDelayed(refresh, 500);
             content.addView(mg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
@@ -1517,6 +1519,19 @@ final class Settings {
             b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
             content.addView(b, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
+        }
+
+        /** "3 covers · 1.2 MB", or "none". */
+        static String fillsSummary(MainActivity m) {
+            java.util.List<CoverFill.Entry> es = CoverFill.entries(m);
+            int n = 0; long bytes = 0;
+            for (CoverFill.Entry e : es) if (!e.off) { n++; bytes += e.bytes; }
+            if (n == 0) return m.getString(R.string.cover_fills_none);
+            return m.getString(R.string.cover_fills_count, n, mb(bytes));
+        }
+
+        static String mb(long n) {
+            return n < 1024 * 1024 ? (n / 1024) + " KB" : String.format(java.util.Locale.US, "%.1f MB", n / 1048576.0);
         }
 
         /** The person-cover model: downloaded (its size), being downloaded (how far), or not there. */
@@ -1535,6 +1550,62 @@ final class Settings {
             File[] fs = dir == null ? null : dir.listFiles();
             if (fs != null) for (File f : fs) n += f.length();
             return n < 1024 * 1024 ? (n / 1024) + " KB" : String.format(java.util.Locale.US, "%.1f MB", n / 1048576.0);
+        }
+    }
+
+    /**
+     * The extended person covers made so far (user 2026-12-02, "거기에 생성된 확장 인물커버 관리 넣고 재생성도 되게"): each
+     * with its picture and name, to make again (the next time it is shown; at once for the one playing) or to turn
+     * back to the mirrors; and all of them at once.
+     */
+    static final class CoverFillPage extends Sub {
+        CoverFillPage(MainActivity m) { super(m, R.string.cover_fills); }
+
+        @Override void build() {
+            MainActivity m = main;
+            java.util.List<CoverFill.Entry> es = CoverFill.entries(m);
+            Widgets.Group all = new Widgets.Group(m, null);
+            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> {
+                CoverFill.forget(m, null, false);
+                changed(m, R.string.cover_fills_redone);
+            });
+            all.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_delete_all), null, false, v -> {
+                CoverFill.forget(m, null, false);
+                changed(m, R.string.cleared);
+            });
+            content.addView(all, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(es.isEmpty() ? R.string.cover_fills_empty : R.string.cover_fills_note)));
+            for (CoverFill.Entry e : es) {
+                String name = e.label != null ? e.label : m.getString(R.string.cover_fills_unnamed);
+                Widgets.Group g = new Widgets.Group(m, name);
+                if (!e.files.isEmpty()) {
+                    android.widget.ImageView iv = new android.widget.ImageView(m);
+                    iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    iv.setAdjustViewBounds(true);
+                    iv.setMaxHeight(Ui.dp(220));
+                    iv.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+                    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                    o.inSampleSize = 2;
+                    iv.setImageBitmap(android.graphics.BitmapFactory.decodeFile(e.files.get(0).getAbsolutePath(), o));
+                    g.addBlock(iv);
+                }
+                g.row(Icons.REPEAT, Ui.ACCENT, m.getString(e.off ? R.string.cover_fills_on : R.string.cover_fills_redo),
+                        e.off ? m.getString(R.string.cover_fills_off_now) : StoragePage.mb(e.bytes), false, v -> {
+                    CoverFill.forget(m, e.id, false);
+                    changed(m, R.string.cover_fills_redone);
+                });
+                if (!e.off) g.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_off), null, false, v -> {
+                    CoverFill.forget(m, e.id, true);
+                    changed(m, R.string.cover_fills_off_done);
+                });
+                content.addView(g, Widgets.MW);
+            }
+        }
+
+        private void changed(MainActivity m, int toast) {
+            Toast.makeText(m, toast, Toast.LENGTH_SHORT).show();
+            if (m.np != null) m.np.invalidate();
+            rebuild();
         }
     }
 
