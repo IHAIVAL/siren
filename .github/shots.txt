@@ -42,3 +42,4 @@ about_
 general_
 scrobble_
 dsp_
+eq_

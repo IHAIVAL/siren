@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.mutableFloatStateOf
@@ -86,6 +87,10 @@ internal object SettingsCompose {
 
     /** The ReplayGain / channel balance page's content (was Settings.BitPerfectDspPage.build()). */
     @JvmStatic fun bitPerfectDsp(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { BitPerfectDsp(m) } }
+
+    /** The equalizer page's content (was Settings.EqPage.build()); the ten band sliders stay the [Eq.Bands] View. */
+    @JvmStatic @JvmName("eq")
+    internal fun eq(page: Settings.EqPage): ComposeView = ComposeView(page.main).apply { setContent { Equalizer(page) } }
 
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
@@ -196,7 +201,7 @@ internal fun SettingsIcon(icon: Int, sizeDp: Float, color: Int, modifier: Modifi
 
 /** [Widgets.Group.option]: a row with a check mark at the end when it is the chosen one. */
 @Composable
-internal fun SettingsOptionRow(title: String, checked: Boolean, separatorAbove: Boolean, onClick: () -> Unit) {
+internal fun SettingsOptionRow(title: String, checked: Boolean, separatorAbove: Boolean, onClick: (() -> Unit)?) {
     SettingsRow(0, title, null, onClick, separatorAbove) {
         Box(Modifier.size(22.dp)) { if (checked) SettingsIcon(Icons.CHECK, 18f, Ui.ACCENT, Modifier.size(22.dp)) }
     }
@@ -436,5 +441,36 @@ private fun BitPerfectDsp(m: MainActivity) {
                 LocalMusic.applyChannelBalance()
             }
         }
+    }
+}
+
+@Composable
+private fun Equalizer(page: Settings.EqPage) {
+    val m = page.main
+    Column(Modifier.fillMaxWidth()) {
+        SettingsGroup(null) {
+            SettingsToggleRow(Icons.WAVE, m.getString(R.string.eq_use), Eq.PREF_ON, false) { Eq.apply(m); page.rebuildSoon() }
+        }
+        // the ten bands in a card (still the View: a drawing of its own with ten drag handles)
+        SettingsGroup(m.getString(R.string.eq_bands)) {
+            AndroidView({ c ->
+                Eq.Bands(c).apply {
+                    setPadding(0, Ui.dp(8f), 0, Ui.dp(8f))
+                    changed = Runnable { page.rebuildSoon() }
+                }
+            }, Modifier.fillMaxWidth())
+        }
+        SettingsGroup(m.getString(R.string.eq_presets)) {
+            val cur = MainActivity.prefs(m).getInt(Eq.PREF_PRESET, 0)
+            Eq.PRESET_NAMES.forEachIndexed { i, name ->
+                SettingsOptionRow(m.getString(name), i == cur, i > 0) {
+                    Eq.setPreset(m, i)
+                    if (!Eq.on(m)) Eq.setOn(m, true)
+                    page.rebuild()
+                }
+            }
+            if (cur < 0) SettingsOptionRow(m.getString(R.string.eq_custom), true, true, null)
+        }
+        SettingsCaption(m.getString(R.string.eq_note))
     }
 }
