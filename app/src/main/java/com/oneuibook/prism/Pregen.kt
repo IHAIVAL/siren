@@ -155,8 +155,13 @@ object Pregen {
 
     /** NowPlaying (main thread): a mirror was built in this size, for the cover [cover] (its identity). */
     @JvmStatic
-    fun noteMirror(aw: Float, ah: Float, mh: Float, up: Boolean, blur: Float, cover: Int) =
-        note('m', intArrayOf(Math.round(aw), Math.round(ah), Math.round(mh), if (up) 1 else 0, Math.round(blur)), cover)
+    fun noteMirror(aw: Float, ah: Float, mh: Float, up: Boolean, blur: Float, cover: Int) = noteMirror(aw, ah, mh, up, blur, 0, cover)
+
+    /** The same, with the share of its length kept clear (percent, see NowPlaying.mirrorClear). */
+    @JvmStatic
+    fun noteMirror(aw: Float, ah: Float, mh: Float, up: Boolean, blur: Float, clearPct: Int, cover: Int) =
+        note('m', if (clearPct == 0) intArrayOf(Math.round(aw), Math.round(ah), Math.round(mh), if (up) 1 else 0, Math.round(blur))
+            else intArrayOf(Math.round(aw), Math.round(ah), Math.round(mh), if (up) 1 else 0, Math.round(blur), clearPct), cover)
 
     /** CoverFill: a fill of this size was asked for, for the cover [cover] (its id). */
     @JvmStatic
@@ -478,7 +483,8 @@ object Pregen {
                         val names = ArrayList<String>()
                         for (v in mSizes) {
                             val n = try {
-                                NowPlaying.pregenMirror(cover, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), v[3] == 1, v[4].toFloat(), null)
+                                NowPlaying.pregenMirror(cover, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), v[3] == 1, v[4].toFloat(),
+                                    if (v.size > 5) v[5] else 0, null)
                             } catch (e: Throwable) { null } ?: break
                             names.add(n)
                         }

@@ -41,6 +41,13 @@ object ComposeText {
     @JvmStatic fun tapText(v: View, text: String) =
         tap(v, nodes(v).first { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true })
 
+    /** Taps the node tagged [tag] at [fx] of its width (0 = left edge, 1 = right edge), half way down. */
+    @JvmStatic fun tapTag(v: View, tag: String, fx: Float) {
+        val n = nodes(v).first { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+        val b = n.boundsInRoot
+        tapAt(v, b.left + b.width * fx, b.center.y)
+    }
+
     private fun switches(v: View) = nodes(v).filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
 
     private fun nodes(v: View): List<SemanticsNode> {
@@ -52,8 +59,12 @@ object ComposeText {
 
     private fun tap(v: View, n: SemanticsNode) {
         val c = n.boundsInRoot.center
+        tapAt(v, c.x, c.y)
+    }
+
+    private fun tapAt(v: View, x: Float, y: Float) {
         val t = SystemClock.uptimeMillis()
-        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, c.x, c.y, 0))
-        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, c.x, c.y, 0))
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0))
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0))
     }
 }

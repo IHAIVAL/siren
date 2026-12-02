@@ -1228,25 +1228,9 @@ final class Settings {
     static final class BitPerfectDspPage extends Sub {
         BitPerfectDspPage(MainActivity m) { super(m, R.string.bpa_dsp_section); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same switch, balance row and slider)
         @Override void build() {
-            MainActivity m = main;
-            Widgets.Group dspG = new Widgets.Group(m, m.getString(R.string.bpa_dsp_section));
-            toggleRow(dspG, Icons.WAVE, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false, () -> {
-                LocalMusic.applyChannelBalance();
-            });
-            int curBal = BitPerfect.balance(m);
-            View balRow = dspG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_balance), BitPerfectAssistPage.formatBalance(m, curBal), false, null);
-            Widgets.GlassSlider balSl = new Widgets.GlassSlider(m, (curBal + 100) / 200f, 20);
-            balSl.change = v -> {
-                int b = Math.round(v * 200f) - 100;
-                if (Math.abs(b) < 6) b = 0;
-                MainActivity.prefs(m).edit().putInt(BitPerfect.PREF_BALANCE, b).apply();
-                Object tv = balRow.getTag();
-                if (tv instanceof TextView) ((TextView) tv).setText(BitPerfectAssistPage.formatBalance(m, b));
-                LocalMusic.applyChannelBalance();
-            };
-            dspG.card.addView(balSl, Widgets.MW);
-            content.addView(dspG, Widgets.MW);
+            content.addView(SettingsCompose.bitPerfectDsp(main), Widgets.MW);
         }
     }
 

@@ -86,7 +86,7 @@ class WrappedTest {
         val (a, t) = home(day(2026, Calendar.DECEMBER, 2))
         assertTrue(t.toString(), t.contains(a.getString(R.string.wrapped_label)))
         assertTrue(t.contains("2026"))
-        assertTrue(t.contains(a.getString(R.string.wrapped_sub, 2026)))
+        // (user 2026-12-03 "랩드 맨 위에 홈이랑 계정사이에": a pill in the title's row, "Wrapped 2026", no subtitle)
         assertFalse(t.contains(a.getString(R.string.recap_spotify)))
         assertTrue(a.currentPage().findViewWithTag<View>("wrapped_card") != null)
     }

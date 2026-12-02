@@ -28,7 +28,7 @@ import static org.junit.Assert.assertTrue;
 /**
  * Code modernization (user 2026-12-02): the About page moved to Compose (SettingsCompose). It must show the same
  * words, look the same as the View page it replaced (rebuilt here from the old code), and its switch must still save.
- * The same for the General page (app language) and the scrobbling page. Saves *_views.png / *_compose.png (light and dark) side by side.
+ * The same for the General page (app language), the scrobbling page and the ReplayGain / balance page. Saves *_views.png / *_compose.png (light and dark) side by side.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -40,7 +40,7 @@ public class SettingsComposeTest {
     }
 
     @After public void tearDown() {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).commit();
+        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).remove(BitPerfect.PREF_BALANCE).remove(BitPerfect.PREF_REPLAYGAIN).commit();
     }
 
     /** The About page as it was built with Views until 2026-12-02 (Settings.AboutPage.build before the move). */
@@ -169,6 +169,56 @@ public class SettingsComposeTest {
             assertTrue("the ListenBrainz sign-in dialog opened", d != null && d.isShowing());
             d.dismiss();
             idle(200);
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** The ReplayGain / balance page as it was built with Views until 2026-12-03. */
+    static final class ViewDsp extends Settings.Sub {
+        ViewDsp(MainActivity m) { super(m, R.string.bpa_dsp_section); }
+
+        @Override void build() {
+            MainActivity m = main;
+            Widgets.Group dspG = new Widgets.Group(m, m.getString(R.string.bpa_dsp_section));
+            Settings.toggleRow(dspG, Icons.WAVE, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false, null);
+            int curBal = BitPerfect.balance(m);
+            dspG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_balance), Settings.BitPerfectAssistPage.formatBalance(m, curBal), false, null);
+            dspG.card.addView(new Widgets.GlassSlider(m, (curBal + 100) / 200f, 20), Widgets.MW);
+            content.addView(dspG, Widgets.MW);
+        }
+    }
+
+    @Test public void balanceInComposeLooksTheSameAndSlides() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false)
+                    .putInt(BitPerfect.PREF_BALANCE, dark ? -40 : 0).remove(BitPerfect.PREF_REPLAYGAIN)
+                    .putString("theme", dark ? "dark" : "light").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            String tag = dark ? "_dark" : "";
+
+            a.push(new ViewDsp(a)); idle(900);
+            Bitmap views = shot(a, "dsp_views" + tag);
+            a.pop(); idle(500);
+            a.push(new Settings.BitPerfectDspPage(a)); idle(900);
+            Bitmap compose = shot(a, "dsp_compose" + tag);
+            View cv = ComposeText.find(a.currentPage());
+            String t = ComposeText.of(cv);
+            for (String s : new String[]{a.getString(R.string.bpa_dsp_section), a.getString(R.string.bpa_replaygain), a.getString(R.string.bpa_balance),
+                    Settings.BitPerfectAssistPage.formatBalance(a, dark ? -40 : 0)})
+                assertTrue("Balance page shows \"" + s + "\":\n" + t, t.contains(s));
+            assertSamePicture("dsp" + tag, views, compose);
+
+            // a tap near the right end of the slider moves the balance right (in 10% steps), and the switch saves
+            ComposeText.tapTag(cv, "balance", 0.9f);
+            idle(300);
+            assertEquals(90, MainActivity.prefs(a).getInt(BitPerfect.PREF_BALANCE, 0));
+            ComposeText.tapSwitch(cv, 0);
+            idle(300);
+            assertTrue(MainActivity.prefs(a).getBoolean(BitPerfect.PREF_REPLAYGAIN, false));
             c.pause().stop().destroy();
         }
     }

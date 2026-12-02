@@ -686,7 +686,11 @@ final class Pages {
             // is a pill in the title's row, after the title)
             recapPill = null;
             // (user 2026-12-02 "랩드 카드 리캡자리에 넣고 디자인 좀 꽉 채워서": in Wrapped's season its card takes the recap's place)
-            if (Wrapped.inSeason()) slot().addView(Wrapped.card(m), Widgets.MW);
+            // (user 2026-12-03 "랩드 맨 위에 홈이랑 계정사이에 올리라니깐": in the season Wrapped is the title row's pill)
+            if (Wrapped.inSeason()) {
+                if (bigTitle == null || !titleInHeaderRow) slot().addView(Wrapped.card(m), Widgets.MW);
+                else addTitlePill(Wrapped.pill(m));
+            }
             else if (Settings.pref(m, "home_recap", true)) addRecapPill();
             // the user's five sections stand in their places here; an order set in Settings → Home order fills those five
             // places in that order
@@ -748,6 +752,11 @@ final class Pages {
             pill.setOnClickListener(v -> m.push(new RecapPage(m, 0)));
             Ui.press(pill, Ui.PRESS_BUTTON);
             pill.setContentDescription(m.getString(R.string.recap_spotify));
+            addTitlePill(pill);
+        }
+
+        /** {@code pill} in the title's row, centred on it, 12dp after the title's text; it fades with the title. */
+        private void addTitlePill(View pill) {
             int h = Ui.dp(32);
             LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) bigTitle.getLayoutParams();
             int titleH = bigTitle.getLineHeight();

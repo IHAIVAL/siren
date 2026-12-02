@@ -156,6 +156,41 @@ object Wrapped {
         return wrap
     }
 
+    /**
+     * User 2026-12-03 ("랩드 맨 위에 홈이랑 계정사이에 올리라니깐", asked before): Wrapped as a pill at the very top, in the
+     * title's row between "Home" and the account buttons, in the card's colours; a tap opens Wrapped in the Spotify app.
+     */
+    @JvmStatic fun pill(m: MainActivity): View {
+        val pill = object : LinearLayout(m) {
+            private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val r = RectF()
+            init { setWillNotDraw(false) }
+            override fun onDraw(c: Canvas) {
+                val w = width.toFloat(); val hh = height.toFloat()
+                if (w <= 0 || hh <= 0) return
+                val col = palette()
+                r.set(0f, 0f, w, hh)
+                p.shader = LinearGradient(0f, hh, w, 0f, intArrayOf(col[0], col[1], col[2]), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                c.drawRoundRect(r, hh / 2f, hh / 2f, p)
+                super.onDraw(c)
+            }
+        }
+        pill.orientation = LinearLayout.HORIZONTAL
+        pill.gravity = Gravity.CENTER_VERTICAL
+        pill.setPadding(Ui.dp(14f), 0, Ui.dp(14f), 0)
+        val label = Ui.text(m, m.getString(R.string.wrapped_label), 13f, Ui.bold, Color.WHITE)
+        pill.addView(label)
+        val yr = Ui.text(m, year().toString(), 13f, Ui.heavy, Color.WHITE)
+        val yl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        yl.leftMargin = Ui.dp(5f)
+        pill.addView(yr, yl)
+        pill.contentDescription = m.getString(R.string.wrapped_label) + " " + year()
+        pill.setOnClickListener { openApp(m) }
+        Ui.press(pill, Ui.PRESS_BUTTON)
+        pill.tag = "wrapped_card"
+        return pill
+    }
+
     // ------------------------------------------------------------------ the page
 
     private var dialog: Dialog? = null

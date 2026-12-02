@@ -3747,3 +3747,10 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
   정보 화면 스위치는 같은 화면에서 다시 읽지 않고 화면을 다시 열어 새 상태를 확인(Robolectric에서는 Compose 프레임 시계가 첫 테스트의
   Choreographer에 남아 이후 테스트에서 다시 그리기가 돌지 않음. 기기와는 무관한 테스트 환경 차이).
 - CI e76ce3b: 462개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz와 같은 기존 실패. CI의 Maven Central 429는 실패한 job만 다시 돌려 해결.
+
+## 코드 현대화 조각 5: 설정 > 사운드 세부 조정 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- `OneUiSlider`: `GlassSlider`와 같은 트랙·손잡이·그림자를 같은 `Paint`로 그리고 같은 `Ui.Spring(520, 0.72)`로 움직임. 끌 때 부모 스크롤을 막는 것도 그대로.
+- `Settings.BitPerfectDspPage`(ReplayGain 스위치, 좌/우 채널 밸런스)를 Compose로(`SettingsCompose.bitPerfectDsp`). 밸런스 값 표시·저장·중앙 맞춤(±5 이내 → 0)은 예전 그대로.
+- 테스트: 예전 View 화면과 비교(밝은 0.18%, 어두운 0.19%), 슬라이더를 90% 위치에서 누르면 밸런스 R 90으로 저장, ReplayGain 스위치 저장.
+- CI e53a049: 463개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz와 같은 기존 실패.

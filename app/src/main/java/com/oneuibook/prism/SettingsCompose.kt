@@ -60,6 +60,9 @@ import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.geometry.CornerRadius
@@ -80,6 +83,9 @@ internal object SettingsCompose {
     @JvmStatic @JvmName("scrobble")
     internal fun scrobble(page: Settings.ScrobblePage): ComposeView =
         ComposeView(page.main).apply { setContent { Scrobble(page) } }
+
+    /** The ReplayGain / channel balance page's content (was Settings.BitPerfectDspPage.build()). */
+    @JvmStatic fun bitPerfectDsp(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { BitPerfectDsp(m) } }
 
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
@@ -351,5 +357,84 @@ private fun Scrobble(page: Settings.ScrobblePage) {
             if (n > 0) SettingsRow(Icons.CLOCK, m.getString(R.string.scrobble_pending, n), onClick = { Scrobbler.flush(m) })
         }
         SettingsCaption(m.getString(R.string.scrobble_note))
+    }
+}
+
+/**
+ * [Widgets.GlassSlider] in Compose: the One UI seek bar, 40dp tall with 18dp ends; the track grows 5 -> 13dp and the
+ * thumb 9.5 -> 12.5dp (white, accent ring, soft shadow) on the same spring while dragged. [steps] > 0 snaps to steps.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun OneUiSlider(value: Float, steps: Int, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+    var v by remember { mutableFloatStateOf(value) }
+    var lift by remember { mutableFloatStateOf(0f) }
+    val drag = remember { Ui.Spring(520f, 0.72f, 0.002f).apply { onUpdate = Runnable { lift = this.value } } }
+    val disallow = remember { RequestDisallowInterceptTouchEvent() }
+    val paint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
+    val rect = remember { android.graphics.RectF() }
+    val pad = Ui.dpf(18f)
+    val width = remember { floatArrayOf(1f) }
+    Canvas(
+        modifier.fillMaxWidth().height(40.dp)
+            .onSizeChanged { width[0] = it.width.toFloat() }
+            .pointerInteropFilter(disallow) { e ->
+                var x = Ui.clamp((e.x - pad) / (width[0] - pad * 2), 0f, 1f)
+                if (steps > 0) x = Math.round(x * steps) / steps.toFloat()
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) { disallow(true); drag.to(1f) }
+                        if (x != v) { v = x; onChange(x) }
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> drag.to(0f)
+                }
+                true
+            },
+    ) {
+        val l = lift
+        drawIntoCanvas { cv ->
+            val c = cv.nativeCanvas
+            val p = paint
+            val w = size.width
+            val cx = pad + (w - pad * 2) * v
+            val cy = size.height / 2f
+            val half = Ui.dpf(Ui.lerp(2.5f, 6.5f, l))
+            rect.set(pad, cy - half, w - pad, cy + half)
+            p.color = if (Ui.dark) 0xFF3A3A3D.toInt() else 0xFFE4E4E7.toInt()
+            c.drawRoundRect(rect, half, half, p)
+            rect.right = Math.max(pad + half * 2f, cx)
+            p.color = Ui.ACCENT
+            c.drawRoundRect(rect, half, half, p)
+            val rad = Ui.lerp(Ui.dpf(9.5f), Ui.dpf(12.5f), l)
+            p.color = -0x1
+            p.setShadowLayer(Ui.dpf(4f), 0f, Ui.dpf(1.5f), 0x33000000)
+            c.drawCircle(cx, cy, rad, p)
+            p.clearShadowLayer()
+            p.style = android.graphics.Paint.Style.STROKE
+            p.strokeWidth = Ui.dpf(2f)
+            p.color = Ui.ACCENT
+            c.drawCircle(cx, cy, rad - Ui.dpf(1f), p)
+            p.style = android.graphics.Paint.Style.FILL
+        }
+    }
+}
+
+@Composable
+private fun BitPerfectDsp(m: MainActivity) {
+    Column(Modifier.fillMaxWidth()) {
+        SettingsGroup(m.getString(R.string.bpa_dsp_section)) {
+            SettingsToggleRow(Icons.WAVE, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false) {
+                LocalMusic.applyChannelBalance()
+            }
+            var bal by remember { mutableIntStateOf(BitPerfect.balance(m)) }
+            SettingsRow(Icons.SLIDERS, m.getString(R.string.bpa_balance), Settings.BitPerfectAssistPage.formatBalance(m, bal))
+            OneUiSlider((bal + 100) / 200f, 20, Modifier.testTag("balance")) { x ->
+                var b = Math.round(x * 200f) - 100
+                if (Math.abs(b) < 6) b = 0
+                MainActivity.prefs(m).edit().putInt(BitPerfect.PREF_BALANCE, b).apply()
+                bal = b
+                LocalMusic.applyChannelBalance()
+            }
+        }
     }
 }

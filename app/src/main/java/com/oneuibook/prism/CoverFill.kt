@@ -60,6 +60,14 @@ object CoverFill {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
     }
     private val pending = HashSet<String>()
+    /** Covers (by [coverId]) whose fill is being read from disk now (a quick read: the song change waits for it). */
+    private val reading = HashSet<Int>()
+
+    /**
+     * [cover]'s fill is on its way from disk (user 12-03, "확장 커버 로딩이 한박자씩 느리고": the new song's cover changed
+     * first and its extension came a beat later; the player's cross-fade waits for this, as for its mirrors).
+     */
+    @JvmStatic fun reading(cover: Bitmap?): Boolean = cover != null && !cover.isRecycled && coverId(cover) in reading
     /** Keys that gave nothing (no model yet, a metered network): not tried again before this time. */
     private val retryAt = HashMap<String, Long>()
     /** Covers looked at and found without a person (by key): not looked at again. */
@@ -121,10 +129,12 @@ object CoverFill {
         if (onDisk.isFile) {
             val dk = diskKey
             val df = onDisk
+            reading.add(id)
             io.execute {
                 val out = try { android.graphics.BitmapFactory.decodeFile(df.absolutePath) } catch (e: Throwable) { null }
                 main.post {
                     pending.remove(dk)
+                    reading.remove(id)
                     if (out != null) { put(dk, out); onReady.run() }
                 }
             }
