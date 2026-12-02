@@ -455,7 +455,7 @@ public final class Player {
      * on another Spotify Connect device → that device's name.
      */
     static String outputName(android.content.Context c) {
-        if (!onThisPhone()) return deviceName == null || deviceName.isEmpty() ? "Spotify" : deviceName;
+        if (!onThisPhone()) return deviceName == null || deviceName.isEmpty() ? "Spotify" : DeviceNames.label(c, deviceName);
         android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(android.content.Context.AUDIO_SERVICE);
         if (am != null) {
             if (!outputWatch) {

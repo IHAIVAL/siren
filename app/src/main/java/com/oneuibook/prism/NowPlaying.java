@@ -9027,7 +9027,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(d.optString("name") + "  ·  " + d.optString("type"), Icons.DEVICE, d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
                     en.checkable = true;
                     e.add(en);
                 }
@@ -9047,7 +9047,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(d.optString("name"), Icons.DEVICE, d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
                     en.checkable = true;
                     e.add(en);
                 }

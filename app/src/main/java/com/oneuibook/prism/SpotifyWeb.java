@@ -298,6 +298,11 @@ final class SpotifyWeb {
                 }
             }
         }
+        // (model codes become product names: "Siren (갤럭시 Z 폴드6)", not "Siren (Samsung SM-F956N)"; Prism 9.5 A1A7)
+        if (label != null) {
+            String r = DeviceNames.resolve(c, label, android.os.Build.MANUFACTURER);
+            if (!r.isEmpty()) label = r;
+        }
         return formatConnectName(label);
     }
 

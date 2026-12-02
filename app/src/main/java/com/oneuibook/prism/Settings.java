@@ -1036,7 +1036,7 @@ final class Settings {
                     if (ds == null || ds.length() == 0) g.row(0, 0, m.getString(R.string.no_devices), null, false, null);
                     else for (int i = 0; i < ds.length(); i++) {
                         JSONObject d = ds.optJSONObject(i);
-                        g.option(d.optString("name") + "  ·  " + d.optString("type"), d.optBoolean("is_active"), v -> { Player.transfer(d.optString("id")); m.pop(); });
+                        g.option(DeviceNames.label(m, d.optString("name")), d.optBoolean("is_active"), v -> { Player.transfer(d.optString("id")); m.pop(); });
                     }
                 }
                 @Override public void err(int c, String e) { content.removeView(sp); g.row(0, 0, m.getString(c == 429 ? R.string.devices_limit : R.string.load_failed), null, false, null); }
