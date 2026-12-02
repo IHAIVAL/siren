@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.4
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.4.0 `xepb2r` | 548 | 12-02 23:59 | `100eab54` | U1-motion: a let-go split divider glides to its stop on a spring; a flick between stops goes to the next one | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.4.0-xepb2r-b548-100eab54.apk) |
+
 ## 0.3
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
