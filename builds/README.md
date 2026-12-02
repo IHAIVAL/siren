@@ -12,6 +12,7 @@
 
 | 버전 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|
+| 0.1.0-dev.281 | 10:14 | `282d68b` | U1-fb: side panel lyrics full screen test ends above the transport too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.281-282d68b.apk) |
 | 0.1.0-dev.280 | 10:14 | `a170ae6` | U1: record the strip change's final shape in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.280-a170ae6.apk) |
 | 0.1.0-dev.279 | 10:13 | `e24e2b8` | U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.279-e24e2b8.apk) |
 | 0.1.0-dev.278 | 10:10 | `691b7cf` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.278-691b7cf.apk) |
