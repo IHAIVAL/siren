@@ -25,6 +25,7 @@ import java.lang.reflect.Method;
 import java.time.Duration;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
 
@@ -1449,12 +1450,14 @@ public class PrismUiTest {
         hdrIconsF.setAccessible(true);
         a.setSource("spotify"); idle(500);
         assertEquals(Icons.SPOTIFY, a.sourceIcon());
-        assertEquals(Icons.SPOTIFY, ((int[]) hdrIconsF.get(a.header))[0]);
+        // (user 2026-12-03 "서비스 스위칭 하는거 계정 버튼 안으로 숨겨": the header holds the account button only; the
+        // service is switched from its menu, under Settings)
+        assertArrayEquals(new int[]{Icons.PROFILE}, (int[]) hdrIconsF.get(a.header));
         shot(a, "99d_header_spotify");
 
         a.setSource("local"); idle(500);
         assertEquals(Icons.PRISM, a.sourceIcon());
-        assertEquals(Icons.PRISM, ((int[]) hdrIconsF.get(a.header))[0]);
+        assertArrayEquals(new int[]{Icons.PROFILE}, (int[]) hdrIconsF.get(a.header));
         shot(a, "99f_header_prism_local");
     }
 
