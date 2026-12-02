@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.88 | 339 | 12-02 13:46 | `da31a21` | U1-fb: the card's title starts from the big title's place and goes with the card; wide covers cross-fade in place | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.88-da31a21.apk) |
 | 0.9.87 | 338 | 12-02 13:45 | `064e74c` | U1-selftest: measure the cover against its own column in two columns; the lyrics header thumbnail is not a shrunken cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.87-064e74c.apk) |
 | 0.9.86 | 337 | 12-02 13:44 | `d7f2441` | U1-fb: split keeps the tabs in place and the music bar fills the row; tablet 4:6; a tall inner screen keeps the full-window player, only the split goes | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.86-d7f2441.apk) |
 | 0.9.85 | 336 | 12-02 12:16 | `2d2eb12` | U1-fb: only a tall upright inner screen (Fold8-like, 1.25 to 1.45) drops the split; the Fold6 keeps it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.85-2d2eb12.apk) |

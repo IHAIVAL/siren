@@ -312,3 +312,4 @@ run	version	sha	label	built_at	file	summary
 336	0.9.85	2d2eb12		2026-12-02T03:16:42Z	siren-0.9.85-2d2eb12.apk	U1-fb: only a tall upright inner screen (Fold8-like, 1.25 to 1.45) drops the split; the Fold6 keeps it
 337	0.9.86	d7f2441		2026-12-02T04:44:36Z	siren-0.9.86-d7f2441.apk	U1-fb: split keeps the tabs in place and the music bar fills the row; tablet 4:6; a tall inner screen keeps the full-window player, only the split goes
 338	0.9.87	064e74c		2026-12-02T04:45:40Z	siren-0.9.87-064e74c.apk	U1-selftest: measure the cover against its own column in two columns; the lyrics header thumbnail is not a shrunken cover
+339	0.9.88	da31a21		2026-12-02T04:46:24Z	siren-0.9.88-da31a21.apk	U1-fb: the card's title starts from the big title's place and goes with the card; wide covers cross-fade in place
