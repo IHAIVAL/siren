@@ -35,11 +35,10 @@ class SelfTestTest {
     }
 
     @Test fun plateauNarrowerThanTheCoverFails() {
-        // (narrower than the cover even with the plateau's 16dp margins at the window's edge, which pass: 360 - 2 x 16)
-        val it = judged(layout(360, 300))
+        // (user 2026-12-02 on the Fold6, "플래토 작음": no 16dp margins any more, the plateau is exactly the cover's width)
+        val it = judged(layout(360, 328))
         assertEquals("FAIL", it.status)
-        assertTrue(it.summary, it.summary.contains("plateau 300dp but cover 360dp"))
-        assertEquals("PASS", judged(layout(360, 328)).status)
+        assertTrue(it.summary, it.summary.contains("plateau 328dp but cover 360dp"))
     }
 
     @Test fun halfScreenPreviewIsTheRulesException() {
