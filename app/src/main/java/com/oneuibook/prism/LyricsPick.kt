@@ -113,11 +113,6 @@ object LyricsPick {
             val nm = LyricsGenius.pageMatch(clean, wantKo, base) ?: return NOTHING
             return if (link(ctx, t, base, nm, Lyrics.SRC_GENIUS, clean, "Genius")) OK else NOTHING
         }
-        if (LyricsYure.isYure(url)) {
-            val clean = url.trim().substringBefore('#')
-            val nm = LyricsYure.pageMatch(clean) ?: return NOTHING
-            return if (link(ctx, t, base, nm, Lyrics.SRC_YURE, clean, "yure.me")) OK else NOTHING
-        }
         val page = LyricsWeb.pageUrl(url) ?: return UNSUPPORTED
         val nm = LyricsWeb.pageMatch(page) ?: return NOTHING
         return if (link(ctx, t, base, nm, Lyrics.SRC_WEB, page, "Web")) OK else NOTHING
@@ -166,6 +161,7 @@ object LyricsPick {
         if (!onSynced) r = Lyrics.resolveWithNamuPriority(nm, null, wantKo)
         if (r == null || r.lines.isEmpty()) return false
         r.source = if (onSynced && prev.isNotEmpty()) "$label · $prev" else label
+        r.webPage = if (provider == Lyrics.SRC_WEB) id else null
         r.loose = if (onSynced) r.loose else false
         val c = LyricsCandidate(provider, id, t.name ?: "", t.artist ?: "", "", if (onSynced) b!!.srcDurationMs else 0L,
             if (r.synced) LyricsCandidate.SYNC_YES else LyricsCandidate.SYNC_NO)
@@ -201,8 +197,8 @@ object LyricsPick {
             SRC_PASTE -> return ctx.getString(R.string.lyrics_src_pasted)
             else -> Lyrics.PROVIDER_IDS.indexOf(e.provider).let { if (it >= 0) Lyrics.PROVIDER_NAMES[it] else e.provider }
         }
-        val what = if (e.provider == Lyrics.SRC_NAMU) e.id else if (e.provider == Lyrics.SRC_GENIUS || e.provider == Lyrics.SRC_YURE) e.id.substringAfterLast('/')
-            else if (e.provider == Lyrics.SRC_WEB) (try { java.net.URI(e.id).host } catch (x: Exception) { null }) ?: e.id else e.title
+        val what = if (e.provider == Lyrics.SRC_NAMU) e.id else if (e.provider == Lyrics.SRC_GENIUS) e.id.substringAfterLast('/')
+            else if (e.provider == Lyrics.SRC_WEB || e.provider == "yure") (try { java.net.URI(e.id).host } catch (x: Exception) { null }) ?: e.id else e.title
         return if (what.isEmpty()) name else "$name · $what"
     }
 

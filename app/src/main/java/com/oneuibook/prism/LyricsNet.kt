@@ -91,8 +91,29 @@ object LyricsNet {
     @JvmStatic
     fun clearStatus() { lastCode.set(-1) }
 
+    /**
+     * Sites that answer a first request with "wait, reloading" (HTTP 429) and a cookie, and the page itself once the
+     * cookie comes back (Bugs, seen 2026-12-02). Their cookies are kept in memory for this run, for that site only.
+     */
+    private val COOKIE_HOSTS = setOf("music.bugs.co.kr")
+    private val cookies = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun keepCookies(host: String, set: List<String>?) {
+        if (set.isNullOrEmpty()) return
+        val jar = LinkedHashMap<String, String>()
+        cookies[host]?.split("; ")?.forEach { val i = it.indexOf('='); if (i > 0) jar[it.substring(0, i)] = it.substring(i + 1) }
+        for (c in set) {
+            val pair = c.substringBefore(';').trim()
+            val i = pair.indexOf('=')
+            if (i > 0) jar[pair.substring(0, i)] = pair.substring(i + 1)
+        }
+        cookies[host] = jar.entries.joinToString("; ") { it.key + "=" + it.value }
+    }
+
     private fun httpGet(url: String, hKey: String?, hVal: String?, timeout: Int): String? {
         val h = URL(url).openConnection() as HttpURLConnection
+        val host = h.url.host?.lowercase() ?: ""
+        if (host in COOKIE_HOSTS) cookies[host]?.let { h.setRequestProperty("Cookie", it) }
         h.instanceFollowRedirects = true
         h.connectTimeout = 4500
         h.readTimeout = timeout
@@ -100,6 +121,7 @@ object LyricsNet {
         if (hKey != null && hVal != null) h.setRequestProperty(hKey, hVal)
         return try {
             lastCode.set(h.responseCode)
+            if (host in COOKIE_HOSTS) keepCookies(host, h.headerFields?.entries?.firstOrNull { "Set-Cookie".equals(it.key, true) }?.value)
             if (h.responseCode != 200) null else Spotify.read(h.inputStream)
         } finally {
             h.disconnect()

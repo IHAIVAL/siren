@@ -683,9 +683,11 @@ public class ScreenChangeTest {
             android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
             assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
             // (user 2026-12-01, "앨범 너무 위로 가있네 ... 여유 있으니 좀 줘도": a little room under the status bar)
-            // (the rule on its side, 1:1: half the free height above the cover)
-            float free = a.np.getHeight() - s - prev.height();
-            assertEquals("preview: half the free height under the status bar " + prev, s + (float) Math.floor(free / 2f), prev.top, 2f);
+            // (the rule on its side, 1:1: half the free height above the cover; the free height runs down to the card,
+            // user 2026-12-02 "상단 미러 줄이고 앨범을 위쪽으로": none where the card lies over the cover's foot)
+            float free = (float) field(a.np, "cardY") - Ui.dpf(NowPlaying.STAGE_CARD_GAP_DP) - s - prev.height();
+            float want = (float) Math.floor(NowPlaying.autoTopBand(Math.max(0f, free), NowPlaying.topShare(true), 0f, Ui.dpf(NowPlaying.TOP_SHARE_MIN_FREE_DP)));
+            assertEquals("preview: half the free height above the card under the status bar " + prev, s + want, prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
@@ -3003,9 +3005,11 @@ public class ScreenChangeTest {
     }
 
     /**
-     * U1 3.3: the full-bleed phone player names the output beside the strip's output icon, not under the progress bar. On
-     * this phone's own speaker only the icon shows; another output's name follows the icon on one line, 96dp at most,
-     * light text with no pill behind it, and a tap on it opens the device menu like the icon.
+     * The full-bleed phone player names the output on the strip's top line, in place of "Playing from" (user 2026-12-01
+     * 11:30, "출력 기기이름 안잘리고 플레이리스트 이름도 안잘릴 방법", picked 2026-12-02; it was beside the icon, 96dp at most,
+     * U1 3.3). On this phone's own speaker the line says "Playing from"; the icon alone stays at the right end, the
+     * playlist's line takes the whole room up to it, both lines scroll when too long, and a tap on the name opens the
+     * device menu like the icon.
      */
     @Test public void phoneOutputNameIsInTheStrip() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -3015,30 +3019,36 @@ public class ScreenChangeTest {
             playFirstSong(a);
             a.np.open(); idle(1200);
             View chip = (View) field(a.np, "chip"), out = (View) field(a.np, "outBtn");
-            TextView name = (TextView) field(a.np, "outName");
+            TextView name = (TextView) field(a.np, "outName"), label = (TextView) field(a.np, "fromLabel");
+            TextView from = (TextView) field(a.np, "fromName");
             assertTrue("no output chip under the progress bar", !chip.isShown());
             assertTrue("the output icon in the strip", out.isShown());
-            assertTrue("this phone's speaker: the icon only", !name.isShown() && name.length() == 0);
+            assertTrue("no name beside the icon", !name.isShown());
+            assertEquals("this phone's speaker: \"Playing from\"", a.getString(R.string.np_playing_from), label.getText().toString());
             assertTrue("the name is still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
-            // another output: its name beside the icon
+            // another output: its name on the top line
             java.lang.reflect.Method set = NowPlaying.class.getDeclaredMethod("setOutputName", String.class);
             set.setAccessible(true);
             set.invoke(a.np, "Galaxy Buds4 Pro with a very long name");
             relayout(a);
-            assertTrue("the name shown", name.isShown());
-            assertTrue("one line, 96dp at most (" + name.getWidth() + ")", name.getWidth() <= Ui.dp(96) && name.getLineCount() <= 1);
-            assertTrue("right of the icon", name.getLeft() >= out.getRight() - 1);
-            assertTrue("inside the strip", name.getRight() <= ((View) field(a.np, "content")).getWidth() - Ui.dp(12));
-            assertEquals("level with the icon", (out.getTop() + out.getBottom()) / 2f, (name.getTop() + name.getBottom()) / 2f, Ui.dpf(2));
-            for (String f : new String[]{"addBtn", "queueBtn", "fromName"}) {
-                assertTrue("the name clear of " + f, !android.graphics.RectF.intersects(boxOf(name), boxOf((View) field(a.np, f))));
+            assertEquals("the name on the top line", "Galaxy Buds4 Pro with a very long name", label.getText().toString());
+            assertTrue("the top line shown", label.isShown());
+            assertTrue("no name beside the icon", !name.isShown());
+            assertTrue("above the playlist's line", label.getBottom() <= from.getTop() + 1 && label.getLeft() == from.getLeft());
+            assertTrue("clear of the icon", label.getRight() <= out.getLeft() + 1 && from.getRight() <= out.getLeft() + 1);
+            assertTrue("the playlist's line takes the room up to the icon",
+                    out.getLeft() - from.getLeft() - Ui.dp(8) >= ((View) field(a.np, "content")).getWidth() - Ui.dp(12 + 12 + 40 + 12 + 8 + 44 + 12 + 12) - Ui.dp(2));
+            for (TextView tv : new TextView[]{label, from}) {
+                assertEquals("too long: it scrolls", android.text.TextUtils.TruncateAt.MARQUEE, tv.getEllipsize());
+                assertTrue("scrolling on", tv.isSelected() && tv.getLineCount() <= 1);
             }
-            int col = name.getCurrentTextColor();
+            int col = label.getCurrentTextColor();
             assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
             shot(a, "u1_phone_output_name");
             set.invoke(a.np, a.getString(R.string.this_phone));
             relayout(a);
             assertTrue("back on the speaker: the icon only", !name.isShown());
+            assertEquals("back on the speaker: \"Playing from\"", a.getString(R.string.np_playing_from), label.getText().toString());
             a.np.close(); idle(800);
         } finally {
             c.pause().stop().destroy();
@@ -5486,6 +5496,29 @@ public class ScreenChangeTest {
      * brings them back and presses nothing; they hide again later. Scrolling the lyrics puts it off; with TalkBack
      * exploring by touch they never hide; a longer accessibility timeout ("Time to take action") is honoured.
      */
+    /** User 2026-12-02, "왜 탐색기 뒤로 가는데 스플릿뷰가 닫히지?": in the split, back goes back in the explorer first. */
+    @Test public void splitBackGoesBackInTheExplorerFirst() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            playTrack(t1, 6000);
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            a.onMini(); idle(1000);
+            assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            a.onBackPressed(); idle(900);
+            assertTrue("back: the split stays", a.np.isSide() && a.np.isOpen());
+            assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
+            a.onBackPressed(); idle(900);
+            assertTrue("back from the explorer's first page: the split closes", !a.np.isOpen() || a.np.openP < 0.5f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsPageGoesFullScreen() throws Exception {
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
@@ -5513,8 +5546,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
                 idleUntil(t0 + 6400);
                 // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" / "커버화면만": on the cover screen
-                // previous / play / next stay; elsewhere they hide with the rest)
-                boolean keep = n.equals("folded");
+                // previous / play / next stay; in the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면
+                // 아래쪽 플레이어 추가"; elsewhere they hide with the rest)
+                boolean keep = n.equals("folded") || n.equals("side707");
                 for (String f : keep ? new String[]{"seek", "actionPill", "title", "fromName"} : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName"}) {
                     View v = (View) field(a.np, f);
                     assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
@@ -5545,6 +5579,19 @@ public class ScreenChangeTest {
                     assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
                             !sr.isEmpty() && sBot <= pTop && sBot >= pTop - Ui.dp(48));
                     assertTrue(n + ": the lines end above the buttons (" + (topIn(lv, a.np) + vb1) + ", buttons from " + sTop + ")", topIn(lv, a.np) + vb1 <= sTop);
+                    // (user 2026-12-02 "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게":
+                    // Aa pressed while the rest is hidden keeps the full screen, and its menu opens at the button)
+                    int[] npAt = new int[2], lvAt = new int[2];
+                    a.np.getLocationInWindow(npAt); lv.getLocationInWindow(lvAt);
+                    tap(a.np, lvAt[0] - npAt[0] + sr.centerX(), lvAt[1] - npAt[1] + sr.centerY());
+                    assertEquals(n + ": Aa keeps the lyrics full screen", 0f, chromeK(a), 0.001f);
+                    GlassMenu am0 = glassMenu(a);
+                    assertNotNull(n + ": Aa opens its menu", am0);
+                    android.graphics.RectF anc = (android.graphics.RectF) own(am0, "anchor");
+                    assertEquals(n + ": the menu opens at the button (" + anc + ")", Glass.abs(lv)[1] + sr.top, anc.top, Ui.dp(2));
+                    am0.dismiss(); idle(600);
+                    idleUntil(now() + hideMs + 1500);
+                    assertEquals(n + ": still full screen after the menu", 0f, chromeK(a), 0.001f);
                 }
                 if (n.equals("folded")) shot(a, "round2_lyrics_full");
                 if (n.equals("side707")) shot(a, "round2_lyrics_full_side_707");

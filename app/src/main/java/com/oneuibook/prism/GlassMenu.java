@@ -287,14 +287,14 @@ final class GlassMenu extends FrameLayout {
 
     /**
      * k = 0: exactly the material of what it grew from (header pill = bar glass; a plain button = clear glass),
-     * k = 1: the open menu. Everything in between is a straight blend, so frost and refraction never jump.
+     * k = 1: the open menu. Everything in between is a straight blend, so the frost never jumps.
      */
     private void applyMaterial(float k) {
         // one material for the whole life of the menu: the same frost and tint folded, unfolding and open
         glass.tint = popDark ? popTint() : overPlayer() ? Ui.menuTint() : Ui.barTint();
         glass.blurDp = Ui.barBlur();
-        // header pill optics → menu optics
-        glass.refractDp = Ui.lerp(15f, 17f, k);
+        // header pill → menu: a little more room sampled around it as it grows
+        glass.padDp = Ui.lerp(15f, 17f, k);
         glass.shadowAlpha = Ui.lerp(0f, 0.22f, k);
         float v = p.value;
         // full-strength glass at every size; a drop from a plain button only fades in over its first few frames
@@ -308,8 +308,8 @@ final class GlassMenu extends FrameLayout {
 
     private void drawMenu(Canvas c) {
         glass.shapes(cur, Math.min(blobRadius, Math.min(cur.width(), cur.height()) / 2f), null, 0, null, 0);
-        // what the glass refracts: the player (when open over it) plus the button's own glyphs, which sink into
-        // the drop and dissolve as it swells, and surface again as it shrinks back
+        // what the glass frosts: the player (when open over it) plus the button's own glyphs, which blur away as the
+        // menu grows and come back as it shrinks
         float v = p.value;
         float swell = Ui.clamp((v - 0.28f) / 0.72f, 0f, 1f);
         float inA = 1f - Ui.clamp(swell * 2.2f, 0f, 1f);
@@ -325,7 +325,7 @@ final class GlassMenu extends FrameLayout {
             glass.extra = extraNode;
         } else glass.extra = null;
         glass.draw(c, this, main.backdrop);
-        // a crisp copy on top hands over to the refracted one within the first moments of the morph
+        // a crisp copy on top hands over to the frosted one within the first moments of the morph
         float topA = 1f - Ui.clamp(v / 0.3f, 0f, 1f);
         if (!closing && topA > 0.01f && source != null) drawGlyph(c, topA);
         c.save();

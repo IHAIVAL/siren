@@ -1472,6 +1472,12 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (an open queue sheet goes down first, a cover turned over to its album turns back first, then the lyrics or the
         // queue close: U1 3.6)
         if (np.isOpen() && np.backStep()) return;
+        // (user 2026-12-02, "왜 탐색기 뒤로 가는데 스플릿뷰가 닫히지?": in the split, back goes back in the explorer beside
+        // the player first; the split closes only from the explorer's first page)
+        if (np.isSide() && np.getVisibility() == View.VISIBLE && np.openP > 0.5f) {
+            if (searching) { onExitSearch(); return; }
+            if (tabs[tab].pop()) return;
+        }
         if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f) { np.close(); return; }
         if (searching) { onExitSearch(); return; }
         if (tabs[tab].pop()) return;

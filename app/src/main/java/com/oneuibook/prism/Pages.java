@@ -418,7 +418,7 @@ final class Pages {
         return R.string.tab_home;
     }
 
-    /** Liquid Glass Recap entry card on Home (self-contained glass shader/frost — never samples its own ancestor backdrop!). */
+    /** Recap entry card on Home: a flat One UI card with a soft accent wash and a hairline (never samples the backdrop). */
     static View recapBanner(MainActivity m, boolean localFirst) {
         return recapBanner(m, localFirst ? 2 : 0);
     }
@@ -445,37 +445,27 @@ final class Pages {
                 if (w <= 0 || h <= 0) return;
                 r.set(0, 0, w, h);
                 float rad = Ui.dpf(radDp);
-                // Base translucent glass surface (safe inside backdrop — zero RenderNode recursion!)
+                // the card itself (it sits inside the backdrop, so it must not sample it)
                 int baseCol = Ui.dark ? 0xFF1A1B22 : 0xFFFFFFFF;
                 p.setShader(null);
                 p.setColor(baseCol);
                 c.drawRoundRect(r, rad, rad, p);
 
-                // Subtle luminous accent glass sheen across upper-left corner
+                // a soft accent wash from the top left
                 p.setShader(new android.graphics.LinearGradient(0, 0, w * 0.72f, h,
                         new int[]{Ui.alpha(Ui.ACCENT, Ui.dark ? 0.22f : 0.13f),
                                 Ui.alpha(Ui.ACCENT, Ui.dark ? 0.05f : 0.02f), 0x00000000},
                         new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRoundRect(r, rad, rad, p);
-
-                // Top specular glass highlight band
-                p.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.42f,
-                        new int[]{Ui.dark ? 0x1EFFFFFF : 0x80FFFFFF, 0x00FFFFFF},
-                        null, android.graphics.Shader.TileMode.CLAMP));
-                c.drawRoundRect(r, rad, rad, p);
                 p.setShader(null);
 
-                // 45-degree specular Liquid Glass rim stroke
+                // (user 2026-12-02, no Apple-style glass: the top highlight band and the bright diagonal rim are gone;
+                // an even One UI hairline instead, as on the other cards)
                 st.setStrokeWidth(Math.max(1f, Ui.dpf(0.95f)));
-                st.setShader(new android.graphics.LinearGradient(0, 0, w, h,
-                        new int[]{Ui.dark ? 0x48FFFFFF : 0xCCFFFFFF,
-                                Ui.dark ? 0x18FFFFFF : 0x1A000000,
-                                Ui.dark ? 0x36FFFFFF : 0x88FFFFFF},
-                        new float[]{0f, 0.5f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                st.setColor(Ui.dark ? 0x2EFFFFFF : 0x1A000000);
                 r.inset(st.getStrokeWidth() * 0.5f, st.getStrokeWidth() * 0.5f);
                 c.drawRoundRect(r, Math.max(0f, rad - st.getStrokeWidth() * 0.5f),
                         Math.max(0f, rad - st.getStrokeWidth() * 0.5f), st);
-                st.setShader(null);
             }
         };
         card.setOrientation(LinearLayout.HORIZONTAL);
@@ -3541,7 +3531,7 @@ final class Pages {
                     p.setShader(null);
                     p.setColor(Ui.card());
                     cv.drawRoundRect(r, rad, rad, p);
-                    // Subtle accent surface wash (restrained Liquid Glass card, no loud neon gradient)
+                    // a soft accent wash over the card (no loud gradient)
                     p.setShader(new LinearGradient(0, 0, w * 0.85f, h,
                             new int[]{Ui.alpha(accent, Ui.dark ? 0.24f : 0.12f), Ui.alpha(accent, Ui.dark ? 0.06f : 0.02f)},
                             null, Shader.TileMode.CLAMP));

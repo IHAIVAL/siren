@@ -237,7 +237,7 @@ final class NowPlaying extends FrameLayout {
         setClipChildren(false);
         setVisibility(GONE);
         glass.blurDp = 16;
-        glass.refractDp = 10;
+        glass.padDp = 10;
         glass.shadowAlpha = 0.18f;
         shadow.setColor(0x01000000);
 
@@ -385,6 +385,11 @@ final class NowPlaying extends FrameLayout {
             v.setOnClickListener(x -> queueText());
             v.setVisibility(GONE);
         }
+        // (user 2026-12-01 11:30, "출력 기기이름 안잘리고 플레이리스트 이름도 안잘릴 방법", picked 12-02: the phone strip's top line
+        // names the output in place of "Playing from"; a tap on it opens the device menu, as the icon does)
+        fromLabel.setOnClickListener(x -> { if (stripNamesOutput()) deviceMenu(outBtn); else queueText(); });
+        // (and a line too long for the strip scrolls slowly instead of being cut: setStripMarquee)
+        for (TextView tv : new TextView[]{fromLabel, fromName}) tv.setMarqueeRepeatLimit(-1);
         // the strip is the sheet's handle: a tap or a drag raises / lowers it; TalkBack: expand / collapse
         actionPill.setOnClickListener(v -> toggleSheet());
         actionPill.setContentDescription(m.getString(R.string.np_info_handle));
@@ -2379,7 +2384,7 @@ final class NowPlaying extends FrameLayout {
         return v;
     }
 
-    /** Smooth critically-damped (non-bouncy) tactile Liquid Glass press feedback on bottom pill icons. */
+    /** Press feedback on the bottom pill's icons: a short dip in scale, critically damped (no bounce). */
     private void popButton(View v) {
         if (v == null || !isAttachedToWindow()) return;
         v.animate().cancel();
@@ -2615,13 +2620,17 @@ final class NowPlaying extends FrameLayout {
         if (act == MotionEvent.ACTION_DOWN) {
             chromeSwallow = false;
             removeCallbacks(hideChrome);
-            if (fullBleed && chromeK < 0.5f && !(keepTransport() && onTransport(e))) {
+            boolean onKept = fullBleed && keepTransport() && onTransport(e);
+            if (fullBleed && chromeK < 0.5f && !onKept) {
                 // lyrics page with the controls hidden: this touch only brings them back (it presses nothing under it)
                 animateChrome(1f);
                 chromeSwallow = true;
                 return true;
             }
-            if (chromeTo < 1f || chromeK < 1f) animateChrome(1f);
+            // (user 2026-12-02, "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게": a
+            // press on the transport or the lyrics' buttons that stay at the foot leaves the full screen as it is, so Aa's
+            // menu opens where the button is, not where it would be once the controls are back)
+            if (!(onKept && chromeTo < 1f) && (chromeTo < 1f || chromeK < 1f)) animateChrome(1f);
         }
         if (chromeSwallow) {
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { chromeSwallow = false; armChrome(); }
@@ -3000,7 +3009,11 @@ final class NowPlaying extends FrameLayout {
                 // right under the status bar, whose height alone is mirrored up; the room left goes to the reflection below)
                 // (and a share of the height to spare above it, as upright: user 2026-12-01, "앨범 너무 위로")
                 // (the rule: on its side 1:1; the cover keeps the half's width, never shrunk for the mirror)
-                band = (float) Math.floor(autoTopBand(Math.max(0f, H - s - hFull), topShare(true), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
+                // (user 2026-12-02, Fold on its side, "상단 미러 줄이고 앨범을 위쪽으로": the free height is counted down to
+                // the card, as the rule says, not to the window's bottom: where the card lies over the cover's foot there
+                // is none, so the cover starts right under the status bar)
+                band = (float) Math.floor(autoTopBand(Math.max(0f, cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s - hFull), topShare(true), 0f,
+                        Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
@@ -3249,7 +3262,9 @@ final class NowPlaying extends FrameLayout {
         bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
-        ctrlY = stripTop - Ui.dpf(c ? 46 : 68) - ctrlRaise();
+        // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
+        // and everything above it stay where they were with the 64dp strip)
+        ctrlY = stripTop + Ui.dpf(STRIP_H_DP - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
         timesY = ctrlY - Ui.dpf(c ? 62 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
@@ -3603,10 +3618,10 @@ final class NowPlaying extends FrameLayout {
             audioBadge.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(40), W - side * 2 - 2 * (elapsed.getMeasuredWidth() + Ui.dp(6))), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.EXACTLY));
             // the strip's surface is the whole sheet (sized once: it moves, it is never laid out again while it does):
             // from the sheet's top down past the window's bottom, where only its round top corners show; the list under
-            // its 64dp header row (the strip's row)
+            // its header row (the strip's row, STRIP_H_DP)
             int sheetH = Math.max(Ui.dp(128), (int) (H - sheetTop));
             exact(actionPill, WW + 2, sheetH + Ui.dp(28));
-            exact(sheetBody, WW, sheetH - Ui.dp(64));
+            exact(sheetBody, WW, sheetH - Ui.dp(STRIP_H_DP));
             int qb = Ui.navInset + Ui.dp(16);
             if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
@@ -3622,11 +3637,10 @@ final class NowPlaying extends FrameLayout {
             exact(albumBack, WW, (int) flipRect.height());
             exact(flipTarget, WW, (int) flipRect.height());
             for (View v : new View[]{addBtn, lyricsBtn, queueBtn, outBtn}) exact(v, Ui.dp(44), Ui.dp(44));
-            // the output's name beside its icon: one line, up to 96dp
+            // (the output's name is the strip's top line now, not beside its icon: user 2026-12-02)
             outName.measure(MeasureSpec.makeMeasureSpec(Ui.dp(96), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(44), MeasureSpec.EXACTLY));
-            int nameW = outNameW();
-            // (the strip card: thumbnail, text, then the output at its right end; no queue or add button any more)
-            int textW = Math.max(Ui.dp(40), WW - (int) (STRIP_IN * 2) - Ui.dp(12 + 40 + 12 + 8 + 44 + 12) - nameW);
+            // (the strip card: thumbnail, text, then the output icon at its right end; the text takes all the room between)
+            int textW = Math.max(Ui.dp(40), WW - (int) (STRIP_IN * 2) - Ui.dp(12 + 40 + 12 + 8 + 44 + 12));
             fromCount.measure(MeasureSpec.makeMeasureSpec(Ui.dp(60), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(22), MeasureSpec.AT_MOST));
             int countW = fromCount.getVisibility() == GONE ? 0 : fromCount.getMeasuredWidth() + Ui.dp(8);
             fromName.measure(MeasureSpec.makeMeasureSpec(Math.max(Ui.dp(30), textW - countW), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
@@ -3712,6 +3726,10 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, "최근재생중이 올라갔으니 글자 숨김", "재생 디바이스가 아닌 재생목록 제목 아니면 작은 글씨로 아랫줄": the
             // full window's strip has no "Playing from" label: the playlist's title, the output's name small under it)
             fromLabel.setVisibility(fb ? VISIBLE : GONE);
+            setStripMarquee(fb);
+            String lab = stripLabel();
+            if (!lab.contentEquals(fromLabel.getText())) fromLabel.setText(lab);
+            fromLabel.setTextColor(stripNamesOutput() ? 0xCCFFFFFF : 0x99FFFFFF);
             float onSz = wide ? 14f : 13f;
             if (outName.getTextSize() != Ui.sp(onSz)) outName.setTextSize(onSz);
             outName.setTextColor(wide ? 0xB3FFFFFF : 0xE6FFFFFF);
@@ -3724,7 +3742,7 @@ final class NowPlaying extends FrameLayout {
             if (fb || wide) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
             else if (chip.getVisibility() == GONE) chip.setVisibility(VISIBLE);
             if (!outShown().contentEquals(outName.getText())) outName.setText(outShown());
-            if ((!fb && !wide) || (fb && outSpeaker)) outName.setVisibility(GONE);
+            if (fb || !wide) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
@@ -3813,7 +3831,7 @@ final class NowPlaying extends FrameLayout {
             if (outName.getAlpha() != 1f) outName.setAlpha(1f);   // (folded only in the full window's strip)
             int bh = outBtn.getMeasuredHeight();
             // (U1 3.3: the output icon, then its name, at the strip's right end)
-            int nameW = outNameW();
+            int nameW = 0;   // (the output's name is on the top line: user 2026-12-02)
             int ox = WW - si - Ui.dp(8) - nameW - outBtn.getMeasuredWidth();
             place(outBtn, ox, by - bh / 2);
             place(outName, ox + outBtn.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
@@ -3827,7 +3845,7 @@ final class NowPlaying extends FrameLayout {
             place(fromName, tx, t0 + lh);
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
-            place(sheetBody, 0, (int) stripTop + Ui.dp(64));
+            place(sheetBody, 0, (int) stripTop + Ui.dp(STRIP_H_DP));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
@@ -3842,8 +3860,6 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
-        /** Room the output's name takes in the strip (0 when it is not shown: this phone's own speaker). */
-        private int outNameW() { return outName.length() == 0 ? 0 : outName.getMeasuredWidth() + Ui.dp(4); }
 
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
@@ -4263,9 +4279,10 @@ final class NowPlaying extends FrameLayout {
     }
     /**
      * The lyrics page's full screen keeps previous / play / next at its foot (user 2026-12-01), on the cover screen only
-     * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐").
+     * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐"), and in the split's side panel too (user 2026-12-02,
+     * "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가").
      */
-    private boolean keepTransport() { return !side && !wide; }
+    private boolean keepTransport() { return !wide; }
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
@@ -4693,7 +4710,7 @@ final class NowPlaying extends FrameLayout {
 
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
-    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 64f, STRIP_GAP_DP = 4f;
+    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
     /** The most of the system gesture area the phone strip keeps clear of (the handle's own height and a margin). */
     static final float STRIP_GESTURE_MAX_DP = 18f;
     private static float STRIP_IN = Ui.dpf(STRIP_IN_DP);
@@ -4965,10 +4982,10 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- drawing
-    /** Mirror of this screen, so glass menus opened over the player can refract it (like Backdrop). */
+    /** Mirror of this screen, so glass menus opened over the player can frost it (like Backdrop). */
     final android.graphics.RenderNode node = new android.graphics.RenderNode("now-playing");
     boolean recorded;
-    /** Background + artwork mirror (without controls) so floating glass chips inside the player refract it. */
+    /** Background + artwork mirror (without controls) so floating glass chips inside the player frost it. */
     private final android.graphics.RenderNode bgNode = new android.graphics.RenderNode("np-bg");
     private boolean bgRecorded;
 
@@ -5117,7 +5134,7 @@ final class NowPlaying extends FrameLayout {
             gk = gk * gk * (3f - 2f * gk);
             glass.tint = Ui.mix(Ui.barTint(), Ui.dark ? 0xA61C1C1E : 0xB8FFFFFF, gk);
             glass.blurDp = Ui.lerp(Ui.barBlur(), 16f, gk);
-            glass.refractDp = Ui.lerp(17f, 10f, gk);
+            glass.padDp = Ui.lerp(17f, 10f, gk);
             glass.alpha = 1f;
             long tg = FrameStats.begin("np.glass");
             glass.draw(c, this, main.backdrop);
@@ -5294,9 +5311,10 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final Paint stagePaintA = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private LinearGradient seamVeil;
+    private Shader seamVeil;
     private float seamVeilX = -1f, seamVeilW = -1f;
-    private int seamVeilC;
+    private int seamVeilC, seamVeilC2;
+    private float seamVeilH;
 
     /** Where the cover's melt into the right column ends (on its side the mirrored edge past the cover, else the half). */
     private float seamEndX() {
@@ -5315,17 +5333,43 @@ final class NowPlaying extends FrameLayout {
     private int veilTint() {
         int sc = stageColorNow();
         if (sc == veilFor) return veilCol;
-        float[] h = new float[3];
-        android.graphics.Color.colorToHSV(sc, h);
-        h[1] = h[1] < 0.08f ? h[1] : Math.max(h[1], 0.55f);
-        h[2] = VEIL_V;
         veilFor = sc;
-        veilCol = android.graphics.Color.HSVToColor(h);
+        veilCol = veilOf(sc);
         return veilCol;
     }
     private int veilFor = 1, veilCol = 0xFF000000;
-    /** The veil's value (HSV): the cover's colour made this dark. */
-    static final float VEIL_V = 0.13f;
+    /** A colour as the veil: its hue, saturated where it has any, at {@link #VEIL_V}. */
+    static int veilOf(int col) {
+        float[] h = new float[3];
+        android.graphics.Color.colorToHSV(col, h);
+        h[1] = h[1] < 0.08f ? h[1] : Math.max(h[1], 0.55f);
+        h[2] = VEIL_V;
+        return android.graphics.Color.HSVToColor(h);
+    }
+    /**
+     * The veil's second colour, toward the bottom (user 2026-12-02, "가사 배경 너무 어두워. 앨범색/보조색 블러 어디?"):
+     * the cover's most vivid palette colour, so a cover whose edge is grey still tints the lyrics' side with its own colour.
+     */
+    private int veilTint2() {
+        int best = stageColorNow();
+        float bestK = -1f;
+        float[] h = new float[3];
+        for (int c : currentPalette()) {
+            android.graphics.Color.colorToHSV(c, h);
+            float k = h[1] * (0.35f + h[2]);
+            if (k > bestK) { bestK = k; best = c; }
+        }
+        if (best == veil2For) return veil2Col;
+        veil2For = best;
+        veil2Col = veilOf(best);
+        return veil2Col;
+    }
+    private int veil2For = 1, veil2Col = 0xFF000000;
+    /**
+     * The veil's value (HSV): the cover's colour made this dark. 0.18 (was 0.13, user 2026-12-02 "가사 배경 너무
+     * 어두워"): a grey at this value is luminance 0.027, still under the 0.032 the next lines (white at 36%) need for 3:1.
+     */
+    static final float VEIL_V = 0.18f;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
@@ -5344,11 +5388,17 @@ final class NowPlaying extends FrameLayout {
                 float ramp = Math.max(1f, seamFadeW());
                 // (user 2026-12-01, "가사 펼침: 배경 색이 없으니까 이상함": the veil is the cover's own colour made very dark,
                 // not black, so the lyrics' side keeps the cover's tint at the same darkness for the lines)
-                int col = Ui.alpha(veilTint(), sa);
-                if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col) {
-                    seamVeilX = x0; seamVeilW = ramp; seamVeilC = col;
-                    seamVeil = new LinearGradient(x0, 0, x0 + ramp, 0, new int[]{col & 0x00FFFFFF, col},
+                // (user 2026-12-02, "앨범색/보조색 블러 어디?": from the cover's colour at the top to its most vivid one
+                // toward the bottom)
+                int col = Ui.alpha(veilTint(), sa), col2 = Ui.alpha(veilTint2(), sa);
+                if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col || seamVeilC2 != col2
+                        || seamVeilH != rect.height()) {
+                    seamVeilX = x0; seamVeilW = ramp; seamVeilC = col; seamVeilC2 = col2; seamVeilH = rect.height();
+                    Shader down = new LinearGradient(0, rect.top, 0, rect.bottom, new int[]{col, col, col2},
+                            new float[]{0f, 0.25f, 1f}, Shader.TileMode.CLAMP);
+                    Shader across = new LinearGradient(x0, 0, x0 + ramp, 0, new int[]{0x00000000, 0xFF000000},
                             null, Shader.TileMode.CLAMP);
+                    seamVeil = new android.graphics.ComposeShader(down, across, PorterDuff.Mode.DST_IN);
                 }
                 stagePaint.setShader(seamVeil);
                 stagePaint.setColor(0xFF000000);
@@ -6158,6 +6208,9 @@ final class NowPlaying extends FrameLayout {
             setArt(b);
             palFrom = currentPalette();
             pal = Img.palette(b);
+            // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
+            Glass.setWash(pal);
+            if (main.dock != null) main.dock.invalidate();
             lightArt = !Img.isDark(b);
             palMix = 0f;
             invalidate();
@@ -6307,7 +6360,7 @@ final class NowPlaying extends FrameLayout {
         v.setText(s);
     }
 
-    /** Foreground colour on the liquid-glass device chip, keeping contrast across light/dark and glassT. */
+    /** Foreground colour on the frosted device chip, keeping contrast across light/dark and glassT. */
     private int chipFg() {
         if (fullBleed) return 0xCCFFFFFF;   // a plain label on the phone player (no pill)
         if (Ui.dark) return 0xF2FFFFFF;
@@ -6522,8 +6575,23 @@ final class NowPlaying extends FrameLayout {
     private boolean outSpeaker = true;
     private String outRaw = "";
 
-    /** The phone strip: nothing for this phone's speaker (its icon only); the full window's strip: always the name. */
-    private String outShown() { return outSpeaker && !wide ? "" : outRaw; }
+    /** Beside the output icon: the full window's strip only, always the name (the phone strip has it on its top line). */
+    private String outShown() { return wide && !fullBleed ? outRaw : ""; }
+
+    /** The phone strip's top line names the output (not this phone's own speaker): user 2026-12-02. */
+    private boolean stripNamesOutput() { return fullBleed && !outSpeaker && !outRaw.isEmpty(); }
+
+    /** The phone strip's top line: the output's name, or "Playing from" on this phone's own speaker. */
+    private String stripLabel() { return stripNamesOutput() ? outRaw : getContext().getString(R.string.np_playing_from); }
+
+    /** The phone strip's two lines scroll slowly when too long (user 2026-12-02); the full window's strip folds instead. */
+    private void setStripMarquee(boolean on) {
+        TextUtils.TruncateAt want = on ? TextUtils.TruncateAt.MARQUEE : TextUtils.TruncateAt.END;
+        for (TextView tv : new TextView[]{fromLabel, fromName}) {
+            if (tv.getEllipsize() != want) tv.setEllipsize(want);
+            if (tv.isSelected() != on) tv.setSelected(on);
+        }
+    }
 
     private void setOutputName(String n) {
         chipText.setText(n);
@@ -6537,8 +6605,13 @@ final class NowPlaying extends FrameLayout {
             outName.setText(shown);
             outName.requestLayout();
         }
-        int v = (fullBleed && !speaker) || (wide && !fullBleed) ? VISIBLE : GONE;
+        int v = wide && !fullBleed ? VISIBLE : GONE;
         if (outName.getVisibility() != v && !sheetHidden.contains(outName)) outName.setVisibility(v);
+        String lab = stripLabel();
+        if (!lab.contentEquals(fromLabel.getText())) {
+            fromLabel.setText(lab);
+            fromLabel.requestLayout();
+        }
     }
 
     private void refreshAudioBadge() {
@@ -7240,7 +7313,6 @@ final class NowPlaying extends FrameLayout {
             goBtn.setGravity(Gravity.CENTER_VERTICAL);
             goBtn.setPadding(Ui.dp(11), Ui.dp(6), Ui.dp(12), Ui.dp(6));
             android.graphics.drawable.GradientDrawable gbg = Ui.round(0x2EFFFFFF, 100);
-            gbg.setStroke(Math.max(1, Ui.dp(0.75f)), 0x44FFFFFF);
             goBtn.setBackground(gbg);
             goBtn.addView(new Icons.IconView(c, Icons.PLAYLIST_GO, 14, 0xFFFFFFFF), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
             TextView goTxt = Ui.text(c, c.getString(isPl ? R.string.go_current_playlist : R.string.go_current_album), 12f, Ui.semibold, 0xFFFFFFFF);
@@ -7427,68 +7499,92 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
     }
 
-    private void lyricsInfo(View v, Player.Track t) {
+    private void lyricsInfo(View v, Player.Track t) { lyricsInfo(v, t, false); }
+
+    /** A web source's diagnostic first line says its lines were used. */
+    private static boolean diagUsed(String first) {
+        return first != null && (first.startsWith("asked: used") || first.startsWith("asked: lyrics used") || first.startsWith("used:")
+                || first.contains("replaced the saved one"));
+    }
+
+    /**
+     * Where the lyrics came from. (user 2026-12-02 "가사 출처 너무 길게 뜨는데 해결바람") By default one line per source: the
+     * sources used, then one line naming those asked without a result; "자세히 보기" shows every source's log (the earlier
+     * sheet), and the copy always takes the whole log.
+     */
+    private void lyricsInfo(View v, Player.Track t, boolean details) {
         Context c = getContext();
         Lyrics.Result r = lyrics.res;
         if (r == null) return;
-        List<String> lines = new ArrayList<>();
-        lines.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
+        List<String> head = new ArrayList<>();
+        // (user 2026-12-02, "가사 출처 블로그인데 안보여줌"): "Web" named by the page's site ("blog.naver.com/someone")
+        String site = LyricsWeb.siteName(r.webPage);
+        String src = r.source == null ? "?" : site == null ? r.source : r.source.replaceFirst("^Web(?= ·|$)", java.util.regex.Matcher.quoteReplacement(site));
+        head.add(c.getString(R.string.lyrics_info_lyrics, src));
         String ts = Lyrics.translationSource(r);
-        lines.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
+        if (ts != null && site != null) ts = ts.replaceFirst("^Web(?= \\+|$)", java.util.regex.Matcher.quoteReplacement(site));
+        head.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
         String linked = LyricsPick.describe(c, t);
-        if (linked != null) lines.add(c.getString(R.string.lyrics_info_pinned, linked));
+        if (linked != null) head.add(c.getString(R.string.lyrics_info_pinned, linked));
+        List<String> full = new ArrayList<>(head), brief = new ArrayList<>(head), missed = new ArrayList<>();
         String d = Lyrics.namuDiag(t.id);
         // (user 2026-12-01) not "not asked" while the lookup runs, nor for lyrics saved from Namuwiki in an earlier run
-        if (Lyrics.namuBusy(t.id)) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_busy)));
-        else if (d == null && r.source != null && r.source.contains("Namuwiki"))
-            lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_saved)));
-        else if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
-        else {
-            String[] dl = d.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
-            for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
+        if (Lyrics.namuBusy(t.id)) {
+            String l = c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_busy));
+            full.add(l);
+            brief.add(l);
+        } else if (d == null && r.source != null && r.source.contains("Namuwiki")) {
+            full.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_saved)));
+            brief.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_used_saved)));
+        } else if (d == null) {
+            full.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         }
-        // (2026-12-01) yure.me's translations: what it answered, when it was asked
-        String ud = LyricsYure.diag(t.id);
-        if (ud != null) {
-            String[] ul = ud.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_yure, ul[0]));
-            for (int i = 1; i < ul.length && i < 5; i++) lines.add("  " + ul[i]);
+        // each web source: what it answered when it was asked in this run (Namuwiki, the web search, YouTube, the lyric
+        // video's Korean lines read off its picture, Genius)
+        int[] labels = {R.string.lyrics_info_namu, R.string.lyrics_info_web, R.string.lyrics_info_youtube,
+                R.string.lyrics_info_video_ocr, R.string.lyrics_info_genius};
+        String[] diags = {Lyrics.namuBusy(t.id) ? null : d, LyricsWeb.diag(t.id), LyricsYouTube.diag(t.id),
+                LyricsVideoOcr.diag(t.id), LyricsGenius.diag(t.id)};
+        String webLine = null;   // the web search's line: a tap opens the page
+        for (int k = 0; k < labels.length; k++) {
+            boolean web = labels[k] == R.string.lyrics_info_web;
+            if (diags[k] == null) {
+                // lyrics saved in an earlier run from a web page: still named before the details
+                if (web && site != null && LyricsPick.describe(c, t) == null) {
+                    webLine = c.getString(labels[k], c.getString(R.string.lyrics_info_used_saved) + " · " + site);
+                    brief.add(webLine);
+                    full.add(webLine);
+                }
+                continue;
+            }
+            String[] dl = diags[k].split("\n");
+            full.add(c.getString(labels[k], dl[0]));
+            for (int i = 1; i < dl.length && i < 12; i++) full.add("  " + dl[i]);
+            if (diagUsed(dl[0])) {
+                String l = c.getString(labels[k], c.getString(R.string.lyrics_info_used) + (web && site != null ? " · " + site : ""));
+                if (web && site != null) webLine = l;
+                brief.add(l);
+            }
+            else if (dl[0].startsWith("asked") || dl[0].startsWith("no answer"))
+                missed.add(c.getString(labels[k], "").replaceAll("[:：]\\s*$", "").trim());
+            else if (!dl[0].startsWith("not asked")) brief.add(c.getString(labels[k], dl[0]));   // still working on it
         }
-        // (2026-12-01) the official video's captions: what YouTube answered, when it was asked
-        String yd = LyricsYouTube.diag(t.id);
-        if (yd != null) {
-            String[] yl = yd.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_youtube, yl[0]));
-            for (int i = 1; i < yl.length && i < 5; i++) lines.add("  " + yl[i]);
-        }
-        // (2026-12-02) Korean lines read off a lyric video's picture: what was found, how far the reading is
-        String od = LyricsVideoOcr.diag(t.id);
-        if (od != null) {
-            String[] ol = od.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_video_ocr, ol[0]));
-            for (int i = 1; i < ol.length && i < 6; i++) lines.add("  " + ol[i]);
-        }
-        // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
-        String gd = LyricsGenius.diag(t.id);
-        if (gd != null) {
-            String[] gl = gd.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_genius, gl[0]));
-            for (int i = 1; i < gl.length && i < 5; i++) lines.add("  " + gl[i]);
-        }
-        // (2026-12-01) blogs and other web pages: what the web search found, when it was asked
-        String wd = LyricsWeb.diag(t.id);
-        if (wd != null) {
-            String[] wl = wd.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_web, wl[0]));
-            for (int i = 1; i < wl.length && i < 6; i++) lines.add("  " + wl[i]);
-        }
+        if (!missed.isEmpty()) brief.add(c.getString(R.string.lyrics_info_missed, android.text.TextUtils.join(", ", missed)));
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
+        for (String l : full) all.append(l).append('\n');
         List<GlassMenu.Entry> e = new ArrayList<>();
-        for (String l : lines) {
-            all.append(l).append('\n');
-            e.add(new GlassMenu.Entry(l.length() > 60 ? l.substring(0, 59) + "…" : l, 0, false, null));
+        final String page = r.webPage;
+        for (String l : details ? full : brief) {
+            String shown = l.length() > 60 ? l.substring(0, 59) + "…" : l;
+            if (l.equals(webLine) && page != null) e.add(new GlassMenu.Entry(shown, Icons.GLOBE, false, () -> {
+                try {
+                    c.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)));
+                } catch (Exception ignored) {}
+            }));
+            else e.add(new GlassMenu.Entry(shown, 0, false, null));
         }
+        if (!details && full.size() > brief.size())
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(v, t, true)));
         e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_copy), Icons.LINK, false, () -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lyrics", all.toString()));
@@ -7892,7 +7988,7 @@ final class NowPlaying extends FrameLayout {
         if (!fullBleed || openP < 0.95f || x < content.getLeft()) return ZONE_NONE;
         float cy = y - content.getTop();
         float top = sheetTop + travel * (1f - sheetK);   // the sheet's top edge where it is now
-        if (cy >= top && (cy < top + Ui.dpf(64) || sheetK <= 0.001f)) return ZONE_HEAD;
+        if (cy >= top && (cy < top + Ui.dpf(STRIP_H_DP) || sheetK <= 0.001f)) return ZONE_HEAD;
         if (sheetK <= 0.001f) return ZONE_NONE;
         return cy >= top ? ZONE_LIST : ZONE_ABOVE;
     }
@@ -8116,7 +8212,6 @@ final class NowPlaying extends FrameLayout {
             if (!want) return;
             wideHandle = Ui.text(main, main.getString(R.string.np_song_info), 13, Ui.semibold, 0xFFFFFFFF);
             android.graphics.drawable.GradientDrawable g = Ui.squircle(0x8C141418);
-            g.setStroke(Math.max(1, Ui.dp(1)), 0x40FFFFFF);
             wideHandle.setBackground(g);
             wideHandle.setGravity(android.view.Gravity.CENTER);
             wideHandle.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(18), Ui.dp(8));
@@ -8466,65 +8561,21 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    // ================================================================ liquid-glass device & 4-button action pill
+    // ================================================================ frosted device & 4-button action pill
     /**
-     * Output-device pill ({@link #chip}) and A-style 4-button action pill ({@link #actionPill}) rendered with the
-     * EXACT same Liquid Glass material, background color ({@link Ui#barTint()}) and transparency ({@link Ui#glassT}).
-     * When used as {@link #actionPill}, also renders spring-animated active button capsules, sliding panel highlight,
-     * and AGSL touch-bloom + refraction swell on button press.
+     * Output-device pill ({@link #chip}) and 4-button action pill ({@link #actionPill}) on the same frosted glass as the
+     * bars ({@link Ui#barTint()}, {@link Ui#glassT}). As {@link #actionPill} it also draws the spring-animated capsules
+     * behind the buttons that are on. No lens, refraction, rim light or highlight (user 2026-12-02: no Apple-style glass).
      */
-    /**
-     * User 2026-12-01 ("유리 영역도 좀 꾸미고"): the dark glass (info card, phone strip) gets a light catching its top edge,
-     * a faint tint of the cover's own colour from the bottom, and a bright hairline along the top rim, so it reads as a
-     * pane of glass over the mirror rather than a flat dark slab.
-     */
-    private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF sheenR = new RectF();
-    private final Path sheenClip = new Path();
-
-    private void drawGlassSheen(Canvas c, RectF b, float r) {
-        if (b.width() < 2f || b.height() < 2f) return;
-        int sv = c.save();
-        sheenClip.reset();
-        sheenClip.addRoundRect(b, r, r, Path.Direction.CW);
-        c.clipPath(sheenClip);
-        float h = Math.min(b.height(), Ui.dpf(140));
-        // light from above: brightest at the top edge, gone by about a third of the way down
-        sheenPaint.setShader(new LinearGradient(0, b.top, 0, b.top + h * 0.45f, 0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        c.drawRect(b.left, b.top, b.right, b.top + h * 0.45f, sheenPaint);
-        // the cover's colour rising from the bottom
-        int tintC = pal != null && pal.length > 0 ? pal[0] : 0xFF404048;
-        sheenPaint.setShader(new LinearGradient(0, b.bottom - h, 0, b.bottom, Ui.alpha(tintC, 0f), Ui.alpha(tintC, 0.16f), Shader.TileMode.CLAMP));
-        c.drawRect(b.left, b.bottom - h, b.right, b.bottom, sheenPaint);
-        // a diagonal glint across the top left
-        sheenPaint.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * 0.6f, b.top + h * 0.6f,
-                new int[]{0x14FFFFFF, 0x06FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(b, sheenPaint);
-        sheenPaint.setShader(null);
-        c.restoreToCount(sv);
-        // the top rim catching the light (fading out towards the sides)
-        sheenPaint.setStyle(Paint.Style.STROKE);
-        sheenPaint.setStrokeWidth(Math.max(1f, Ui.dpf(1f)));
-        sheenPaint.setShader(new LinearGradient(b.left, 0, b.right, 0, new int[]{0x00FFFFFF, 0x66FFFFFF, 0x66FFFFFF, 0x00FFFFFF},
-                new float[]{0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-        float in = sheenPaint.getStrokeWidth() / 2f;
-        sheenR.set(b.left + in, b.top + in, b.right - in, b.top + r * 2f);
-        int s2 = c.save();
-        c.clipRect(b.left, b.top, b.right, b.top + r);
-        c.drawRoundRect(sheenR, r - in, r - in, sheenPaint);
-        c.restoreToCount(s2);
-        sheenPaint.setShader(null);
-        sheenPaint.setStyle(Paint.Style.FILL);
-    }
+    // (user 2026-12-01, "유리 영역도 좀 꾸미고": the dark glass took a tint of the cover rising from the bottom, a light
+    // along its top edge and a bright top rim; user 2026-12-02 found the rim Apple-like: the light and rim are gone, and
+    // the cover's colours are now washed through every glass surface by Glass itself, with a coarse grain)
 
     private final class GlassChip extends LinearLayout {
         private final Glass.Surface pill = new Glass.Surface();
-        private final Glass.Surface lens = new Glass.Surface();
         private final RectF bounds = new RectF();
         private final RectF capRect = new RectF();
-        private final RectF lensRect = new RectF();
         private final Paint capFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint capStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RenderNode localBg = new android.graphics.RenderNode("chip-bg");
         boolean isActionPill;
         /** Full-window info card: rounded card of darker frosted glass, so white text stays legible over the cover. */
@@ -8536,43 +8587,28 @@ final class NowPlaying extends FrameLayout {
         /** No glass behind it: only its icon and text (the output name on the full-bleed phone player). */
         boolean flat;
 
-        // Critically-damped (dampingRatio = 1.0f -> ZERO bounce!) fluid Liquid Glass springs
+        // critically damped (no bounce): the capsule behind a button that is on grows in and out
         private final Ui.Spring[] actSprings = {
                 new Ui.Spring(420f, 1.0f, 0.002f),
                 new Ui.Spring(420f, 1.0f, 0.002f),
                 new Ui.Spring(420f, 1.0f, 0.002f),
                 new Ui.Spring(420f, 1.0f, 0.002f)
         };
-        private final Ui.Spring pulse = new Ui.Spring(360f, 1.0f, 0.002f);
-        private final Ui.Spring glideX = new Ui.Spring(340f, 1.0f, 0.35f);
-        private final Ui.Spring glideVis = new Ui.Spring(380f, 1.0f, 0.002f);
-        private boolean glideInit;
-        private float pulseY;
 
         GlassChip(Context c) {
             super(c);
             setWillNotDraw(false);
-            pill.refractDp = 12f;
+            pill.padDp = 12f;
             pill.shadowAlpha = 0.14f;
-            lens.refractDp = 14f;
-            lens.shadowAlpha = 0.08f;
-            capStroke.setStyle(Paint.Style.STROKE);
-            capStroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.85f)));
             for (Ui.Spring s : actSprings) s.onUpdate = this::invalidate;
-            pulse.onUpdate = this::invalidate;
-            glideX.onUpdate = this::invalidate;
-            glideVis.onUpdate = this::invalidate;
         }
 
+        /**
+         * A button in the pill was pressed. (User 2026-12-02: the refracting drop that glided to it, stretched by its
+         * speed, and the glass swelling under the finger were Apple's liquid glass; the press is now only the button's
+         * own scale dip ({@link #popButton}) and its capsule.)
+         */
         void pulseAt(View btn) {
-            if (btn == null || btn.getVisibility() != VISIBLE) return;
-            float cx = (btn.getLeft() + btn.getRight()) * 0.5f - getLeft();
-            pulseY = (btn.getTop() + btn.getBottom()) * 0.5f - getTop();
-            if (!glideInit) { glideInit = true; glideX.snap(cx); }
-            else glideX.to(cx);
-            glideVis.to(1f);
-            pulse.snap(1f);
-            pulse.to(0f);
             invalidate();
         }
 
@@ -8582,10 +8618,6 @@ final class NowPlaying extends FrameLayout {
                 float t = targets[i] ? 1f : 0f;
                 if (animate && isAttachedToWindow()) actSprings[i].to(t);
                 else actSprings[i].snap(t);
-            }
-            if (!b0 && !b1 && !b2 && !b3) {
-                if (animate && isAttachedToWindow()) glideVis.to(0f);
-                else glideVis.snap(0f);
             }
             invalidate();
         }
@@ -8610,7 +8642,6 @@ final class NowPlaying extends FrameLayout {
                 bounds.left = in + Math.min(1f, in); bounds.right = w - in - Math.min(1f, in);
                 bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(STRIP_H_DP)), sheetB, sk);
             }
-            float p = isActionPill ? Ui.clamp(pulse.value, 0f, 1f) : 0f;
             pill.shapes(bounds, r, null, 0, null, 0);
             pill.rawTint = card || sh;
             if (card || sh) {
@@ -8623,25 +8654,25 @@ final class NowPlaying extends FrameLayout {
                 pill.blurDp = 28f;
                 // (user 2026-12-01, "정보카드 눈에 안뵘": a clearer rim and shadow set the card off the background)
                 pill.strokeColor = 0x5CFFFFFF;
-                pill.refractDp = 12f;
+                pill.padDp = 12f;
                 pill.shadowAlpha = 0.30f;
             } else if (isActionPill) {
-                // Crystal-clear transparent Liquid Glass over the vivid blurred player backdrop
+                // light frost over the player's blurred backdrop
                 pill.tint = Ui.alpha(0xFFFFFFFF, Ui.dark ? 0.06f : 0.12f);
                 pill.blurDp = 5.5f;
                 pill.strokeColor = 0x58FFFFFF;
-                pill.refractDp = 16f + 4.5f * p;
-                pill.shadowAlpha = 0.10f + 0.03f * p;
+                pill.padDp = 16f;
+                pill.shadowAlpha = 0.10f;
             } else {
                 pill.tint = Ui.barTint();
                 pill.blurDp = Ui.barBlur();
                 pill.strokeColor = Ui.glassStroke();
-                pill.refractDp = 12f + 4.5f * p;
-                pill.shadowAlpha = 0.14f + 0.03f * p;
+                pill.padDp = 12f;
+                pill.shadowAlpha = 0.14f;
             }
             pill.alpha = 1f;
             if (bgRecorded && c.isHardwareAccelerated()) {
-                float pad = Ui.dpf(pill.blurDp) * 2f + Ui.dpf(pill.refractDp);
+                float pad = Ui.dpf(pill.blurDp) * 2f + Ui.dpf(pill.padDp);
                 int rw = (int) Math.ceil(w + pad * 2), rh = (int) Math.ceil(h + pad * 2);
                 localBg.setPosition((int) -pad, (int) -pad, (int) -pad + rw, (int) -pad + rh);
                 android.graphics.RecordingCanvas brc = localBg.beginRecording(rw, rh);
@@ -8657,7 +8688,6 @@ final class NowPlaying extends FrameLayout {
                 pill.extra = null;
             }
             pill.draw(c, this, null);
-            if (card || sh) drawGlassSheen(c, bounds, r);
             if (sh) {
                 // the grab handle, brighter as the sheet comes up
                 capFill.setColor(Ui.alpha(0xCCFFFFFF, 0.35f + 0.65f * Ui.clamp(sheetK, 0f, 1f)));
@@ -8666,19 +8696,19 @@ final class NowPlaying extends FrameLayout {
                 c.drawRoundRect(capRect, gh / 2f, gh / 2f, capFill);
             }
 
-            // Proportional horizontal Liquid Glass active capsules (never squished into vertical ovals on 2-button tablet pill!)
+            // capsules behind the buttons that are on (wide, never squeezed into ovals on the two-button tablet pill)
             if (isActionPill) {
                 View[] btns = {lyricsBtn, shuffleBtn, repeatBtn, queueBtn};
                 int visCount = 0;
                 for (View b : btns) if (b != null && b.getVisibility() == VISIBLE) visCount++;
+                // (a plain One UI selection fill: no white rim around it)
                 int baseFill = 0x34FFFFFF;
-                int baseRim = 0x72FFFFFF;
                 float insetY = Ui.dpf(5.5f);
                 float capH = sh ? Ui.dpf(40) : Math.max(Ui.dpf(32), h - insetY * 2f);
                 float segW = w / (float) Math.max(1, visCount);
                 float capBaseW = Math.max(capH, Math.min(Ui.dpf(60), segW - Ui.dpf(8)));
 
-                // 1) Active per-option snug horizontal capsules (critically damped, zero bounce)
+                // (critically damped, no bounce)
                 for (int i = 0; i < 4; i++) {
                     float k = Ui.clamp(actSprings[i].value, 0f, 1f);
                     if (k <= 0.01f) continue;
@@ -8693,31 +8723,6 @@ final class NowPlaying extends FrameLayout {
                     capRect.set(cx - cw * 0.5f, cy - ch * 0.5f, cx + cw * 0.5f, cy + ch * 0.5f);
                     capFill.setColor(Ui.alpha(baseFill, ((baseFill >>> 24) / 255f) * k));
                     c.drawRoundRect(capRect, cr, cr, capFill);
-                    capStroke.setColor(Ui.alpha(baseRim, ((baseRim >>> 24) / 255f) * k));
-                    c.drawRoundRect(capRect, cr, cr, capStroke);
-                }
-
-                // 2) Fluid refracting Liquid Glass droplet lens that smoothly glides & stretches along velocity (no bounce!)
-                float gVis = Ui.clamp(Math.max(p, Math.min(1f, Math.abs(glideX.velocity) / 480f)) * glideVis.value, 0f, 1f);
-                if (glideInit && gVis > 0.01f) {
-                    float stretch = Ui.clamp(Math.abs(glideX.velocity) * 0.014f, 0f, Ui.dpf(14));
-                    float lw = capBaseW + stretch + Ui.dpf(6) * p;
-                    float lh = capH - stretch * 0.16f + Ui.dpf(2) * p;
-                    float cy = pulseY;
-                    lensRect.set(glideX.value - lw * 0.5f, cy - lh * 0.5f, glideX.value + lw * 0.5f, cy + lh * 0.5f);
-                    if (bgRecorded && c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass) {
-                        lens.shapes(lensRect, Ui.shapeR(lensRect.width(), lh), null, 0, null, 0);
-                        lens.alpha = gVis;
-                        lens.tint = Ui.dark ? 0x26FFFFFF : 0x20FFFFFF;
-                        lens.strokeColor = Ui.alpha(0x66FFFFFF, gVis);
-                        lens.extra = localBg;
-                        lens.draw(c, this, null);
-                    } else {
-                        capFill.setColor(Ui.alpha(0x38FFFFFF, 0.35f * gVis));
-                        c.drawRoundRect(lensRect, Ui.shapeR(lensRect.width(), lh), Ui.shapeR(lensRect.width(), lh), capFill);
-                        capStroke.setColor(Ui.alpha(0x78FFFFFF, 0.6f * gVis));
-                        c.drawRoundRect(lensRect, Ui.shapeR(lensRect.width(), lh), Ui.shapeR(lensRect.width(), lh), capStroke);
-                    }
                 }
             }
         }
