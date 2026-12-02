@@ -742,6 +742,23 @@ public final class Lyrics {
         return finish(r, t.duration, wantKoSub);
     }
 
+    /** Self test (Settings > Debug): one provider for [t], asked as the lookup asks it. Worker thread. */
+    static Result probeProvider(Context c, Player.Track t, String id) {
+        return lookupOne(c, t, id, wantNativeKorean(c));
+    }
+
+    /** Self test: Namuwiki for [t] as the lookup asks it, what it tried added to [log]. Worker thread. */
+    static NamuMatch probeNamu(Player.Track t, StringBuilder log) {
+        String artist = primaryArtist(t.artist), name = t.name == null ? "" : t.name.trim();
+        try {
+            return fetchNamuFor(t, artist, name, cleanTitle(name));
+        } finally {
+            StringBuilder l = NAMU_LOG.get();
+            if (l != null && log != null) log.append(l);
+            NAMU_LOG.remove();
+        }
+    }
+
     // ---- Provider: Musixmatch (official developer API with the user's own key) ----
     /** L1-C1: the requests, ISRC matching, status handling and call budget live in {@link Musixmatch}. */
     private static Result lookupMusixmatch(Context c, Player.Track t, String artist, String title, long durMs) {
