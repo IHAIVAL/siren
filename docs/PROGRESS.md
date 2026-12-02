@@ -3503,3 +3503,8 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 
 - 나무위키는 원래 웹 검색보다 먼저 묻습니다(기본 채우기 순서). 웹 검색이 찾은 페이지는 이제 티스토리(어느 블로그든) → 네이버 블로그 → 다른 블로그·가사 페이지(yure.me 등) → 나머지 순으로 읽습니다(`LyricsWeb.rank`). 같은 등급 안에서는 검색 순서.
 - 테스트: `LyricsWebTest.tistoryThenNaverBlogsThenTheRest`.
+
+### 2026-12-02 크레딧 줄에 포커스 안 감 (L1-H, 사용자 "가사 아닌부분에 포커스 안들어가게", 녹화: NetEase "作词 : なとり/Kobo Kanaeru")
+
+- `Lyrics.lineAt`이 크레딧·저작권 줄(作词/作曲/编曲/制作人…, Composer:, Lyrics by…, "著作权")을 건너뜁니다. 첫 가사 전에는 현재 줄이 없고, 중간 크레딧에서는 앞 가사 줄이 그대로 현재 줄입니다. 크레딧 줄은 지우지 않고 흐리게 보입니다(`Lyrics.isCreditLine`, 줄마다 한 번 판정).
+- 테스트: `LyricsEndsTest.creditLinesAreNeverTheSungLine`.

@@ -38,4 +38,16 @@ class LyricsEndsTest {
         Lyrics.fitEnds(r, 200_000)
         assertEquals(5_000L + est, r.lines[0].endTime)
     }
+
+    /** User 2026-12-02 ("가사 아닌부분에 포커스 안들어가게", NetEase's "作词 : なとり/Kobo Kanaeru" lines got the focus). */
+    @Test fun creditLinesAreNeverTheSungLine() {
+        val r = synced(Lyrics.Line(0, "作词 : なとり/Kobo Kanaeru"), Lyrics.Line(500, "作曲 : なとり"),
+            Lyrics.Line(12_000, "星みたいに隠れて、合わないピント"), Lyrics.Line(16_000, "Composer: Someone"),
+            Lyrics.Line(18_000, "天使は、もうこの部屋にはいない"))
+        assertEquals("before the singing: none", -1, Lyrics.lineAt(r, 3_000))
+        assertEquals(2, Lyrics.lineAt(r, 12_500))
+        assertEquals("a credit in the middle is passed over", 2, Lyrics.lineAt(r, 17_000))
+        assertEquals(4, Lyrics.lineAt(r, 19_000))
+        assertTrue(Lyrics.isCreditLine(r.lines[0]) && !Lyrics.isCreditLine(r.lines[2]))
+    }
 }

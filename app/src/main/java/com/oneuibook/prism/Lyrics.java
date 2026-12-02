@@ -366,6 +366,8 @@ public final class Lyrics {
         /** L1: how the line sounds, in Hangul (Japanese lyrics only, see LyricsPron; disk key "pr"). */
         String pron;
         final List<Word> words;
+        /** {@link #isCreditLine}: 0 not worked out yet, 1 a credit line, 2 a lyric. */
+        byte credit;
 
         Line(long t, String s) { this(t, 0, s, null, null); }
         Line(long t, long end, String s, List<Word> w) { this(t, end, s, null, w); }
@@ -402,8 +404,28 @@ public final class Lyrics {
     static int lineAt(Result r, long pos) {
         if (r == null) return -1;
         int idx = -1;
-        for (int i = 0; i < r.lines.size(); i++) if (r.lines.get(i).time <= pos + 80) idx = i;
+        // (user 2026-12-02, "가사 아닌부분에 포커스 안들어가게"): a credit line ("作词 : …") is never the sung line
+        for (int i = 0; i < r.lines.size(); i++) {
+            Line l = r.lines.get(i);
+            if (l.time <= pos + 80 && !isCreditLine(l)) idx = i;
+        }
         return idx;
+    }
+
+    /** Credit lines some providers time like lyrics ("作词 : なとり", "Composer: …", "TME享有本翻译作品的著作权"). */
+    private static final Pattern CREDIT_LINE = Pattern.compile("(?i)^\\s*(作词|作詞|作曲|编曲|編曲|词|詞|曲|制作人|製作人|监制|監製|混音|母带|和声|和聲|录音|錄音|"
+            + "吉他|贝斯|貝斯|鼓|弦乐|弦樂|出品|发行|發行|OP|SP|lyrics?|lyricist|composer|composed by|written by|words by|music by|"
+            + "arranger|arranged by|producer|produced by|mixed by|mastered by|mixing|mastering)\\s*[:：]");
+
+    /** True for a credit or copyright line, not a lyric (worked out once per line). */
+    static boolean isCreditLine(Line l) {
+        if (l == null) return false;
+        if (l.credit == 0) {
+            String t = l.text == null ? "" : l.text;
+            boolean c = CREDIT_LINE.matcher(t).find() || t.contains("著作权") || t.contains("未经许可") || t.contains("未經許可");
+            l.credit = (byte) (c ? 1 : 2);
+        }
+        return l.credit == 1;
     }
 
     private static final Map<String, Result> CACHE = new HashMap<>();
