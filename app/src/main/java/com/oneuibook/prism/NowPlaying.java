@@ -522,6 +522,7 @@ final class NowPlaying extends FrameLayout {
             reloadNowLine();
             if (panel == 1) loadLyrics();
         };
+        LyricsVideoOcr.setOnProgress(() -> { if (isAttachedToWindow() && lyrics != null) lyrics.invalidate(); });
 
         Player.listeners.add(playerL);
         Player.trackListeners.add(trackL);
@@ -10479,6 +10480,7 @@ final class NowPlaying extends FrameLayout {
         // 위에 그거 없다"): "가사 LRCLIB · 번역 …", small and quiet, scrolling with the lyrics; a tap opens the lyrics' info
         private String srcText;
         private Lyrics.Result srcFor;
+        private int srcProgress = -1;
         private StaticLayout srcL;
         private int srcW = -1;
         private final TextPaint srcPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -10488,7 +10490,15 @@ final class NowPlaying extends FrameLayout {
 
         private void drawSourceLine(Canvas c, float firstTop) {
             srcRect.setEmpty();
-            if (res != srcFor) { srcFor = res; srcText = Lyrics.sourceLine(getContext(), res); srcL = null; }
+            // (user 2026-12-02, "영상읽기 진도 정도는 알려줬으면 좋겠네"): a lyric video being read shows how far it is
+            int vp = Player.track == null ? -1 : LyricsVideoOcr.progress(Player.track.id);
+            if (res != srcFor || vp != srcProgress) {
+                srcFor = res;
+                srcProgress = vp;
+                srcText = Lyrics.sourceLine(getContext(), res);
+                if (vp >= 0) srcText = (srcText == null || srcText.isEmpty() ? "" : srcText + " · ") + getContext().getString(R.string.lyrics_video_progress, vp);
+                srcL = null;
+            }
             int w = getWidth() - 2 * pad;
             if (srcText == null || srcText.isEmpty() || w <= 0) return;
             if (srcL == null || srcW != w) {

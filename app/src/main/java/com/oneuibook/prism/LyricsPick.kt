@@ -335,7 +335,17 @@ object LyricsPick {
             if (cur == null || !cur.synced) { status.setText(R.string.lyrics_video_no_sync); return@row }
             val video = clipLink(m)?.let { LyricsYouTube.videoIdOf(it) }
             status.setText(R.string.lyrics_video_reading)
+            // (user 2026-12-02, "영상읽기 진도 정도는 알려줬으면 좋겠네"): the percentage while the sheet is open
+            var reading = true
+            fun tick() {
+                if (!alive || !reading) return
+                val p = LyricsVideoOcr.progress(t.id)
+                if (p >= 0) status.text = m.getString(R.string.lyrics_video_progress, p)
+                status.postDelayed({ tick() }, 1000)
+            }
+            status.postDelayed({ tick() }, 1000)
             LyricsVideoOcr.readNow(m, t, video) { code ->
+                reading = false
                 val msg = videoOutcome(code)
                 if (alive) status.setText(msg) else toast(m, msg)
             }

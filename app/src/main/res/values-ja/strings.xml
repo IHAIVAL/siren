@@ -627,7 +627,8 @@
     <string name="lyrics_hook_video">動画内の韓国語訳を読む</string>
     <string name="lyrics_hook_video_sub">YouTubeのリンクをコピーしておくとその動画を、なければ検索して読みます</string>
     <string name="lyrics_video_no_sync">訳を付けるには同期歌詞が必要です</string>
-    <string name="lyrics_video_reading">動画を読んでいます。終わると歌詞に付きます（数分かかることがあります）</string>
+    <string name="lyrics_video_reading">動画を読み取っています。この画面は閉じて大丈夫です。アプリを開いたままにすると、終わったら歌詞に付きます（進み具合は歌詞の出典行に表示）</string>
+    <string name="lyrics_video_progress">動画を読み取り中 %d%%</string>
     <string name="lyrics_video_done">歌詞動画の訳を付けました</string>
     <string name="lyrics_video_none">韓国語訳のある歌詞動画が見つかりませんでした</string>
     <string name="lyrics_video_blocked">YouTubeが動画のダウンロードを許可しませんでした</string>
