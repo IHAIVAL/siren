@@ -1,0 +1,16 @@
+b81916a: 345 tests, 1 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.pagesScrollClearOfTheBottomBar
+java.lang.AssertionError: w475dp-h751dp: the activity is not re-created expected same:<com.oneuibook.prism.MainActivity@702fd4c9> was not:<com.oneuibook.prism.MainActivity@44a9be5d>
+java.lang.AssertionError: w475dp-h751dp: the activity is not re-created expected same:<com.oneuibook.prism.MainActivity@702fd4c9> was not:<com.oneuibook.prism.MainActivity@44a9be5d>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotSame(Assert.java:829)
+	at org.junit.Assert.assertSame(Assert.java:772)
+	at com.oneuibook.prism.ScreenChangeTest.resize(ScreenChangeTest.java:117)
+	at com.oneuibook.prism.ScreenChangeTest.resize(ScreenChangeTest.java:103)
+	at com.oneuibook.prism.ScreenChangeTest.pagesScrollClearOfTheBottomBar(ScreenChangeTest.java:9113)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
