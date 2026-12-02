@@ -14,7 +14,7 @@ permissions:
   contents: read
 concurrency:
   group: device-shots-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false  # (a run takes ~30 min and pushes come faster: finish it, then the newest waiting one runs)
 jobs:
   shots:
     runs-on: ubuntu-latest
