@@ -2407,6 +2407,7 @@ final class Pages {
             JSONArray ar = it.raw == null ? null : it.raw.optJSONArray("artists");
             if (ar != null && ar.length() > 0)
                 e.add(new GlassMenu.Entry(main.getString(R.string.go_artist), Icons.ARTIST, false, () -> main.openUri(ar.optJSONObject(0).optString("uri"), ar.optJSONObject(0).optString("name"))));
+            main.addRadioEntry(e, it);
             e.add(new GlassMenu.Entry(main.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(it.uri)));
             if (LyricsCard.webUrl(it.uri) != null) e.add(new GlassMenu.Entry(main.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, it.uri, it.title, it.subtitle)));
             GlassMenu.bottomSheet(main, it.title, it.subtitle, it.image, e);
@@ -2487,6 +2488,8 @@ final class Pages {
         private LinearLayout topSlot;
         private LinearLayout[] discogSlots;
         private LinearLayout discogStatusSlot;
+        /** Fans also like, and the artist's "About" (from the web player's profile; user 2026-12-02 pick). */
+        private LinearLayout relatedSlot, aboutSlot;
         private int discogGen;
         private final Object discogLock = new Object();
         private final List<LinkedHashMap<String, JSONObject>> discogBuckets = new ArrayList<>(4);
@@ -2761,6 +2764,8 @@ final class Pages {
             list.addView(Widgets.spinner(m, 120));
             initArtistDiscog();
             loadArtistEvents(slot());
+            relatedSlot = slot();
+            aboutSlot = slot();
             loadArtistTracks();
         }
 
@@ -2807,6 +2812,8 @@ final class Pages {
             list.addView(Widgets.spinner(m, 120));
             initArtistDiscog();
             loadArtistEvents(slot());
+            relatedSlot = slot();
+            aboutSlot = slot();
             loadArtistTracks();
         }
 
@@ -2823,9 +2830,26 @@ final class Pages {
             loadAllArtistGroups(gen);
         }
 
+        /** Siren's web-player path for the artist's real top songs, related artists and "About" (null: no id). */
+        static String overviewPath(String artistId) {
+            return artistId == null || !artistId.matches("[A-Za-z0-9]{22}") ? null : "/artists/" + artistId + "/overview";
+        }
+
         private void loadArtistTracks() {
             final int gen = discogGen;
             Spotify.IO.execute(() -> {
+                // (user 2026-12-02 "아티스트 페이지" pick: the real top songs, as Spotify ranks them, come from the web
+                // player's profile; a fresh saved one shows at once, else the search below shows first and they replace it)
+                final String ovPath = overviewPath(item.id);
+                JSONObject ov0 = ovPath == null ? null : Spotify.callWeb(ovPath, false);
+                if (ov0 != null && ov0.optJSONArray("tracks") != null && ov0.optJSONArray("tracks").length() > 0) {
+                    Spotify.MAIN.post(() -> {
+                        if (gen != discogGen) return;
+                        showTopTracks(items(ov0.optJSONArray("tracks")));
+                        showArtistExtras(ov0);
+                    });
+                    return;
+                }
                 // /artists/{id}/top-tracks was removed in Spotify's Feb 2026 dev-mode update -> go straight to 1 cached search!
                 JSONArray trArr = new JSONArray();
                 String wantId = item.id == null ? "" : item.id;
@@ -2862,7 +2886,91 @@ final class Pages {
                 }
                 final JSONArray ft = trArr;
                 Spotify.MAIN.post(() -> showTopTracks(items(ft)));
+                if (ovPath == null) return;
+                JSONObject ov = ov0 != null ? ov0 : Spotify.callWeb(ovPath, true);
+                if (ov == null) return;
+                Spotify.MAIN.post(() -> {
+                    if (gen != discogGen || !isAttachedToWindow()) return;
+                    JSONArray top = ov.optJSONArray("tracks");
+                    if (top != null && top.length() > 0) showTopTracks(items(top));
+                    showArtistExtras(ov);
+                });
             });
+        }
+
+        /** "Fans also like" and "About" from the web player's profile answer ({@link #overviewPath}). */
+        private void showArtistExtras(JSONObject ov) {
+            if (ov == null || relatedSlot == null || aboutSlot == null) return;
+            MainActivity m = main;
+            relatedSlot.removeAllViews();
+            List<Widgets.Item> rel = items(ov.optJSONArray("artists"));
+            if (!rel.isEmpty()) {
+                relatedSlot.addView(Widgets.section(m, m.getString(R.string.artist_related)));
+                LinearLayout row = Widgets.rail(relatedSlot, 10);
+                int size = Widgets.squareDp();
+                for (Widgets.Item x : rel) Widgets.addToRail(row, Widgets.squareCard(m, x, size, v -> m.openItem(x)), Ui.dp(size));
+            }
+            aboutSlot.removeAllViews();
+            JSONObject about = ov.optJSONObject("about");
+            if (about == null || about.length() == 0) return;
+            java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance();
+            LinearLayout card = new LinearLayout(m);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setPadding(Ui.dp(18), Ui.dp(16), Ui.dp(18), Ui.dp(16));
+            card.setBackground(Ui.round(Ui.card(), 26));
+            if (about.optLong("monthly_listeners", 0) > 0) {
+                TextView ml = Ui.text(m, m.getString(R.string.artist_monthly, nf.format(about.optLong("monthly_listeners"))), 17, Ui.bold, Ui.text());
+                card.addView(ml, Widgets.MW);
+            }
+            StringBuilder line = new StringBuilder();
+            if (about.optLong("followers", 0) > 0) line.append(m.getString(R.string.artist_followers, nf.format(about.optLong("followers"))));
+            if (about.optInt("world_rank", 0) > 0) {
+                if (line.length() > 0) line.append(" · ");
+                line.append(m.getString(R.string.artist_world_rank, about.optInt("world_rank")));
+            }
+            if (line.length() > 0) {
+                TextView st = Ui.text(m, line.toString(), 13, Ui.regular, Ui.text2());
+                LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                sl.topMargin = Ui.dp(2);
+                card.addView(st, sl);
+            }
+            String bio = about.optString("biography", "");
+            if (!bio.isEmpty()) {
+                // (Spotify's own HTML: links to other artists and albums; shown as plain text, four lines until tapped)
+                String plain = android.text.Html.fromHtml(bio, 0).toString().trim();
+                TextView bt = Ui.text(m, plain, 14, Ui.regular, Ui.text());
+                bt.setSingleLine(false);
+                bt.setMaxLines(4);
+                bt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                bt.setLineSpacing(0, 1.15f);
+                bt.setOnClickListener(v -> bt.setMaxLines(bt.getMaxLines() == 4 ? Integer.MAX_VALUE : 4));
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                bl.topMargin = Ui.dp(12);
+                card.addView(bt, bl);
+            }
+            JSONArray cities = about.optJSONArray("top_cities");
+            if (cities != null && cities.length() > 0) {
+                TextView ch = Ui.text(m, m.getString(R.string.artist_cities), 14, Ui.semibold, Ui.text());
+                LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                hl.topMargin = Ui.dp(14);
+                card.addView(ch, hl);
+                for (int i = 0; i < Math.min(5, cities.length()); i++) {
+                    JSONObject c = cities.optJSONObject(i);
+                    if (c == null) continue;
+                    LinearLayout r = new LinearLayout(m);
+                    r.setGravity(Gravity.CENTER_VERTICAL);
+                    r.setPadding(0, Ui.dp(6), 0, 0);
+                    String where = c.optString("city") + (c.optString("country").isEmpty() ? "" : ", " + c.optString("country"));
+                    r.addView(Ui.text(m, where, 13.5f, Ui.regular, Ui.text()), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    r.addView(Ui.text(m, m.getString(R.string.artist_city_listeners, nf.format(c.optLong("listeners"))), 13, Ui.regular, Ui.text2()));
+                    card.addView(r, Widgets.MW);
+                }
+            }
+            if (card.getChildCount() == 0) return;
+            aboutSlot.addView(Widgets.section(m, m.getString(R.string.artist_about)));
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cl.leftMargin = cl.rightMargin = Ui.dp(16);
+            aboutSlot.addView(card, cl);
         }
 
         /** Top 5 rows, with a "show all" row that expands in place. */
@@ -3185,19 +3293,44 @@ final class Pages {
             ((View) chips.getParent()).setPadding(0, 0, 0, Ui.dp(8));
             LinearLayout row = Widgets.rail(slot, 10);
             int size = Widgets.squareDp();
-            for (Widgets.Item x : l) {
-                if (x.type == null || x.type.isEmpty()) x.type = "album";
-                if ((x.uri == null || x.uri.isEmpty()) && x.id != null && !x.id.isEmpty()) x.uri = "spotify:album:" + x.id;
-                String date = x.raw == null ? "" : x.raw.optString("release_date", "");
-                String year = date.length() >= 4 ? date.substring(0, 4) : "";
-                // (all: the year and what it is, as Spotify's "2023 · Single")
-                int k = kind.get(x);
-                String what = k == 1 ? main.getString(x.raw != null && x.raw.optInt("total_tracks", 1) > 3 ? R.string.discog_ep : R.string.discog_single)
-                        : k == 3 ? main.getString(R.string.compilations) : main.getString(R.string.discog_album);
-                x.subtitle = f == 0 && !year.isEmpty() ? year + " · " + what : year;
-                x.count = -1;
+            // (user 2026-12-02 "디스코 그래피 볼때 무한 옆 스크롤 이상함. 펼쳐보기 추가": the rail holds the newest few;
+            // "Show all" opens the whole list as a grid)
+            for (int i = 0; i < Math.min(RAIL_MAX, l.size()); i++) {
+                Widgets.Item x = l.get(i);
+                labelRelease(main, x, kind.get(x), f == 0);
                 Widgets.addToRail(row, Widgets.squareCard(main, x, size, v -> main.openItem(x)), Ui.dp(size), animate);
             }
+            if (l.size() > RAIL_MAX) {
+                final int from = f;
+                slot.addView(showAllRow(main, l.size(), v -> main.push(new ReleasesPage(main,
+                        item.title + " · " + main.getString(R.string.discography), all, kind, counts, from))), Widgets.MW);
+            }
+        }
+
+        /** Releases a rail shows before "Show all". */
+        static final int RAIL_MAX = 10;
+
+        /** The accent "Show all  N" row under a rail (the popular songs' "Show all" style). */
+        static View showAllRow(MainActivity m, int n, View.OnClickListener click) {
+            TextView more = Ui.text(m, m.getString(R.string.show_all) + "  " + n, 15, Ui.semibold, Ui.ACCENT);
+            more.setPadding(Ui.dp(22), Ui.dp(12), Ui.dp(22), Ui.dp(4));
+            more.setOnClickListener(click);
+            return more;
+        }
+
+        /**
+         * A release card's type, uri and line under it: the year and, with {@code withKind}, what it is (Spotify's "2023 ·
+         * Single"). {@code k}: 0 album, 1 single / EP, 2 appears on (year only), 3 compilation.
+         */
+        static void labelRelease(Context c, Widgets.Item x, int k, boolean withKind) {
+            if (x.type == null || x.type.isEmpty()) x.type = "album";
+            if ((x.uri == null || x.uri.isEmpty()) && x.id != null && !x.id.isEmpty()) x.uri = "spotify:album:" + x.id;
+            String date = x.raw == null ? "" : x.raw.optString("release_date", "");
+            String year = date.length() >= 4 ? date.substring(0, 4) : "";
+            String what = k == 1 ? c.getString(x.raw != null && x.raw.optInt("total_tracks", 1) > 3 ? R.string.discog_ep : R.string.discog_single)
+                    : k == 3 ? c.getString(R.string.compilations) : c.getString(R.string.discog_album);
+            x.subtitle = withKind && k != 2 && !year.isEmpty() ? year + " · " + what : year;
+            x.count = -1;
         }
 
         private void finishDiscog(int gen, boolean partialFail, String errSummary) {
@@ -3269,14 +3402,13 @@ final class Pages {
             slot.addView(Widgets.section(main, title + "  " + l.size()));
             LinearLayout row = Widgets.rail(slot, 10);
             int size = Widgets.squareDp();
-            for (Widgets.Item x : l) {
-                if (x.type == null || x.type.isEmpty()) x.type = "album";
-                if ((x.uri == null || x.uri.isEmpty()) && x.id != null && !x.id.isEmpty()) x.uri = "spotify:album:" + x.id;
-                String date = x.raw == null ? "" : x.raw.optString("release_date", "");
-                x.subtitle = date.length() >= 4 ? date.substring(0, 4) : "";
-                x.count = -1;
+            for (int i = 0; i < Math.min(RAIL_MAX, l.size()); i++) {
+                Widgets.Item x = l.get(i);
+                labelRelease(main, x, 2, false);
                 Widgets.addToRail(row, Widgets.squareCard(main, x, size, v -> main.openItem(x)), Ui.dp(size), animate);
             }
+            if (l.size() > RAIL_MAX)
+                slot.addView(showAllRow(main, l.size(), v -> main.push(new ReleasesPage(main, item.title + " · " + title, l, null, null, 0))), Widgets.MW);
         }
         /** Songs in this album / playlist for "Playing from" (-1: not known). */
         private int sourceCount() {
@@ -3338,6 +3470,10 @@ final class Pages {
             if ("artist".equals(item.type)) {
                 e.add(new GlassMenu.Entry(main.getString(following ? R.string.following : R.string.follow),
                         following ? Icons.HEART_FILL : Icons.HEART, following, this::toggleFollow));
+                // (user 2026-12-02 pick: the artist's radio, SpotifyRadio)
+                if (item.uri != null && item.uri.startsWith("spotify:artist:"))
+                    e.add(new GlassMenu.Entry(main.getString(R.string.radio_artist), Icons.INFINITY, false,
+                            () -> SpotifyRadio.start(main, item.uri, item.title, item.title)));
             } else if ("playlist".equals(item.type)) {
                 e.add(new GlassMenu.Entry(main.getString(R.string.pl_edit), Icons.APPEARANCE, false, () -> {
                     String curDesc = item.raw == null ? "" : item.raw.optString("description", "");
@@ -3401,6 +3537,86 @@ final class Pages {
     }
 
     // ------------------------------------------------------------------ Recap (Spotify + Local)
+    /**
+     * An artist's whole discography (or what they appear on) as a grid, newest first, with the discography's chips (user
+     * 2026-12-02 "디스코 그래피 볼때 무한 옆 스크롤 이상함. 펼쳐보기 추가"). {@code kind} null: no chips.
+     */
+    static final class ReleasesPage extends Page {
+        private final List<Widgets.Item> all;
+        private final java.util.Map<Widgets.Item, Integer> kind;
+        private final int[] counts;
+        private int filter;
+        private LinearLayout chipsSlot, grid;
+
+        ReleasesPage(MainActivity m, String title, List<Widgets.Item> all, java.util.Map<Widgets.Item, Integer> kind, int[] counts, int filter) {
+            super(m, title, true);
+            back = true;
+            headerIcons = new int[0];
+            this.all = new ArrayList<>(all);
+            this.kind = kind;
+            this.counts = counts;
+            this.filter = filter;
+        }
+
+        @Override void build() {
+            chipsSlot = slot();
+            grid = slot();
+            render();
+        }
+
+        /** The chips (all, albums, singles and EPs, compilations: each kind there is) and the grid for the chosen one. */
+        private void render() {
+            MainActivity m = main;
+            chipsSlot.removeAllViews();
+            grid.removeAllViews();
+            int want = filter == 1 ? 0 : filter == 2 ? 1 : 3;
+            if (kind != null && counts != null) {
+                LinearLayout chips = Widgets.rail(chipsSlot, 8);
+                int[] labels = {R.string.discog_all, R.string.albums, R.string.singles_eps, R.string.compilations};
+                int[] n = {all.size(), counts[0], counts[1], counts[3]};
+                for (int ci = 0; ci < 4; ci++) {
+                    if (ci > 0 && n[ci] == 0) continue;
+                    final int pick = ci;
+                    boolean on = ci == filter;
+                    TextView chip = Ui.text(m, m.getString(labels[ci]), 13.5f, Ui.medium, on ? 0xFFFFFFFF : Ui.text());
+                    chip.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
+                    chip.setBackground(Widgets.chipBg(on ? Ui.ACCENT : Ui.chip()));
+                    chip.setSelected(on);
+                    chip.setOnClickListener(v -> { if (filter != pick) { filter = pick; render(); } });
+                    Ui.press(chip, 0.95f);
+                    LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    clp.rightMargin = Ui.dp(8);
+                    chips.addView(chip, clp);
+                }
+                ((View) chips.getParent()).setPadding(0, Ui.dp(4), 0, Ui.dp(12));
+            }
+            List<Widgets.Item> l = new ArrayList<>();
+            for (Widgets.Item x : all) {
+                int k = kind == null ? 2 : kind.get(x);
+                if (kind == null || filter == 0 || k == want) l.add(x);
+            }
+            int gap = Ui.dp(12);
+            int avail = Widgets.contentW(m) - Ui.dp(40);
+            int cell = Ui.dp(Widgets.squareDp());
+            int cols = Math.max(2, Math.min(8, (avail + gap) / (cell + gap)));
+            int cellDp = (int) ((avail - gap * (cols - 1)) / (float) cols / Ui.density);
+            LinearLayout r = null;
+            for (int i = 0; i < l.size(); i++) {
+                Widgets.Item x = l.get(i);
+                DetailPage.labelRelease(m, x, kind == null ? 2 : kind.get(x), kind != null && filter == 0);
+                if (i % cols == 0) {
+                    r = new LinearLayout(m);
+                    LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    rl.setMargins(Ui.dp(20), 0, Ui.dp(20), Ui.dp(16));
+                    grid.addView(r, rl);
+                }
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.dp(cellDp), ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i % cols < cols - 1) cl.rightMargin = gap;
+                r.addView(Widgets.squareCard(m, x, cellDp, v -> m.openItem(x)), cl);
+            }
+        }
+    }
+
     static final class RecapPage extends Page {
         private int sourceMode; // 0 = Spotify, 2 = Local
         private int periodIdx = 2; // Default: 2 = 전체 기간 (All time / long_term)
@@ -3918,7 +4134,8 @@ final class Pages {
             }
             if (m.isAppleSource()) { ApplePages.search(this, results, q, () -> my == req); return; }
             results.addView(Widgets.spinner(m, 160));
-            Spotify.get("/search?type=track,artist,album,playlist&limit=8&q=" + Spotify.enc(q), new Spotify.Cb() {
+            // (user 2026-12-02 "검색에서 팟캐스트·에피소드·오디오북" pick: the same one request finds them too)
+            Spotify.get(SEARCH_PATH + Spotify.enc(q), new Spotify.Cb() {
                 @Override public void ok(JSONObject o) {
                     if (my != req) return;
                     results.removeAllViews();
@@ -3926,7 +4143,10 @@ final class Pages {
                     List<Widgets.Item> ar = items(sub(o, "artists"));
                     List<Widgets.Item> al = items(sub(o, "albums"));
                     List<Widgets.Item> pl = items(sub(o, "playlists"));
-                    if (tr.isEmpty() && ar.isEmpty() && al.isEmpty() && pl.isEmpty()) {
+                    List<Widgets.Item> sh = items(sub(o, "shows"));
+                    List<Widgets.Item> ep = items(sub(o, "episodes"));
+                    List<Widgets.Item> ab = items(sub(o, "audiobooks"));
+                    if (tr.isEmpty() && ar.isEmpty() && al.isEmpty() && pl.isEmpty() && sh.isEmpty() && ep.isEmpty() && ab.isEmpty()) {
                         results.addView(Widgets.caption(m, m.getString(R.string.no_results)));
                         return;
                     }
@@ -3940,6 +4160,15 @@ final class Pages {
                     rail(R.string.artists, ar);
                     rail(R.string.albums, al);
                     rail(R.string.playlists, pl);
+                    rail(R.string.lib_shows, sh);
+                    if (!ep.isEmpty()) {
+                        results.addView(Widgets.section(m, m.getString(R.string.search_episodes)));
+                        for (int i = 0; i < Math.min(5, ep.size()); i++) {
+                            final Widgets.Item it = ep.get(i);
+                            results.addView(Widgets.trackRow(m, it, 0, v -> m.openItem(it), v -> m.trackMenu(it, v)), Widgets.MW);
+                        }
+                    }
+                    rail(R.string.lib_audiobooks, ab);
                 }
                 @Override public void err(int c, String e) {
                     if (my != req) return;
@@ -3959,6 +4188,9 @@ final class Pages {
                 }
             });
         }
+
+        /** One search for every kind the page shows (Spotify allows up to 10 of each). */
+        static final String SEARCH_PATH = "/search?type=track,artist,album,playlist,show,episode,audiobook&limit=8&q=";
 
         private JSONArray sub(JSONObject o, String k) {
             JSONObject x = o.optJSONObject(k);

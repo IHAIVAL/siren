@@ -8727,6 +8727,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: no "Go to album", "Go to artist" or like here: the title / artist and the heart do those)
         // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서": add has its own button on the card now)
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
+        // (user 2026-12-02 pick: the song's radio, SpotifyRadio)
+        if (!Player.local() && t.uri != null && t.uri.startsWith("spotify:track:"))
+            e.add(new GlassMenu.Entry(c.getString(R.string.radio_song), Icons.INFINITY, false, () -> { close(); SpotifyRadio.start(main, t.uri, t.name, t.artist == null ? null : t.artist.split(", ")[0]); }));
         // (F1, user 2026-12-01: share the song's link)
         if (LyricsCard.webUrl(t.uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, t.uri, t.name, t.artist)));
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));

@@ -875,4 +875,18 @@
     <string name="sync_queued">%1$d곡을 다음에 모아서 Spotify 플레이리스트에 넣을게요.</string>
     <string name="sync_skipped_files">휴대폰 음악 파일 %1$d곡은 앱에만 남아요.</string>
     <string name="sync_local_only">휴대폰 음악 파일은 Spotify에 올릴 수 없어요.</string>
+    <!-- web API gaps (user 2026-12-02): search podcasts, artist page, radio -->
+    <string name="search_episodes">에피소드</string>
+    <string name="artist_related">팬들이 좋아하는 다른 아티스트</string>
+    <string name="artist_about">정보</string>
+    <string name="artist_monthly">월간 청취자 %1$s명</string>
+    <string name="artist_followers">팔로워 %1$s명</string>
+    <string name="artist_world_rank">세계 %1$d위</string>
+    <string name="artist_cities">많이 듣는 도시</string>
+    <string name="artist_city_listeners">%1$s명</string>
+    <string name="radio_song">곡 라디오로 이동</string>
+    <string name="radio_artist">아티스트 라디오</string>
+    <string name="radio_title">%1$s 라디오</string>
+    <string name="radio_making">라디오를 만드는 중…</string>
+    <string name="radio_failed">라디오를 만들지 못했어요</string>
 </resources>

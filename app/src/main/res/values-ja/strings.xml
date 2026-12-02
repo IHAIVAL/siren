@@ -875,4 +875,18 @@
     <string name="sync_queued">%1$d曲を次にまとめてSpotifyプレイリストへ入れます。</string>
     <string name="sync_skipped_files">端末の音楽ファイル%1$d曲はアプリにだけ残ります。</string>
     <string name="sync_local_only">端末の音楽ファイルはSpotifyにアップロードできません。</string>
+    <!-- web API gaps (user 2026-12-02): search podcasts, artist page, radio -->
+    <string name="search_episodes">エピソード</string>
+    <string name="artist_related">ファンはこちらも聴いています</string>
+    <string name="artist_about">アーティスト情報</string>
+    <string name="artist_monthly">月間リスナー %1$s人</string>
+    <string name="artist_followers">フォロワー %1$s人</string>
+    <string name="artist_world_rank">世界%1$d位</string>
+    <string name="artist_cities">よく聴かれている都市</string>
+    <string name="artist_city_listeners">%1$s人</string>
+    <string name="radio_song">曲のラジオへ移動</string>
+    <string name="radio_artist">アーティストのラジオ</string>
+    <string name="radio_title">%1$s ラジオ</string>
+    <string name="radio_making">ラジオを作成中…</string>
+    <string name="radio_failed">ラジオを作成できませんでした</string>
 </resources>
