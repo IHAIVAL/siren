@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.253 `l4tmo2` | 504 | 12-02 21:07 | `dadf5de` | L1-H: a Japanese artist Spotify names in romaji is searched and recognised on Korean pages by the name in Hangul | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.253-l4tmo2-dadf5de.apk) |
 | 0.9.252 | 503 | 12-02 21:02 | `4608504` | U1-fb: the phone lyrics page's header sits 12dp under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.252-4608504.apk) |
 | 0.9.251 | 502 | 12-02 21:02 | `5773cff` | U1-fb: tests follow the landscape 4:6 split and the card under the cover; the cover's top room counts down to the card's final place | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.251-5773cff.apk) |
 | 0.9.250 `l4tmo2` | 501 | 12-02 21:02 | `3418375` | L1-H: Bugs lyrics asked after the web search; synced lyrics with Korean lines in the originals' places are the last choice | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.250-l4tmo2-3418375.apk) |
