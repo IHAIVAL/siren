@@ -477,6 +477,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         void push(Page p) {
             Page prev = top();
+            // (everything opened from Explore has its album-colour wash too: Page.albumWash)
+            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
             stack.add(p);
             addView(p, match());
             p.show();
