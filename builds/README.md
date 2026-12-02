@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.178 | 429 | 12-02 17:59 | `7f12b20` | U1-fb: phone card: title 72dp over the bar so its touch area clears the artist | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.178-7f12b20.apk) |
 | 0.9.176 | 427 | 12-02 17:55 | `f8505ef` | U1-fb: phone lyrics page: header higher, Aa / Sing lower, a line more of lyrics | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.176-f8505ef.apk) |
 | 0.9.175 | 426 | 12-02 17:51 | `6035d0f` | U1-fb: on its side the strip is the card's width and keeps it when a pane opens | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.175-6035d0f.apk) |
 | 0.9.174 | 425 | 12-02 17:47 | `ddcdaec` | U1-fb: lyrics-page test: no shuffle / repeat / + there, the header's … takes the tap | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.174-ddcdaec.apk) |

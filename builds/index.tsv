@@ -397,3 +397,4 @@ run	version	sha	label	built_at	file	summary
 425	0.9.174	ddcdaec		2026-12-02T08:47:46Z	siren-0.9.174-ddcdaec.apk	U1-fb: lyrics-page test: no shuffle / repeat / + there, the header's … takes the tap
 426	0.9.175	6035d0f		2026-12-02T08:51:02Z	siren-0.9.175-6035d0f.apk	U1-fb: on its side the strip is the card's width and keeps it when a pane opens
 427	0.9.176	f8505ef		2026-12-02T08:55:46Z	siren-0.9.176-f8505ef.apk	U1-fb: phone lyrics page: header higher, Aa / Sing lower, a line more of lyrics
+429	0.9.178	7f12b20		2026-12-02T08:59:50Z	siren-0.9.178-7f12b20.apk	U1-fb: phone card: title 72dp over the bar so its touch area clears the artist
