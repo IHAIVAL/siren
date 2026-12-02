@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Keeps the build list on the u1-shots branch (builds/index.tsv -> builds/README.md).
 
-Every debug APK the debug-apk workflow makes gets a version name "0.1.0-dev.<run number>" (the workflow's run number
-only grows, so it is unique and in order) and is kept as builds/siren-<version>[-<label>]-<sha>.apk; see
-docs/VERSIONING.md.
+Every debug APK the debug-apk workflow makes gets a version name "<minor>.<patch>" (.github/versions.tsv; the patch
+comes from the workflow's run number, which only grows) and is kept as builds/siren-<version>[-<label>]-<sha>.apk; see
+docs/VERSIONING.md. The minor versions' names come from builds/versions.tsv.
 
   builds_index.py add <dir> <run> <version> <sha> <label> <built_at> <file> <summary>   one row (replaces that run's row)
   builds_index.py render <dir>                                                         README.md from index.tsv
@@ -44,30 +44,55 @@ def kst(ts):
         return None
 
 
+def milestones(d):
+    """minor -> name, from versions.tsv (a copy of .github/versions.tsv)."""
+    out = {}
+    p = os.path.join(d, "versions.tsv")
+    if os.path.exists(p):
+        for line in open(p, encoding="utf-8"):
+            if line.startswith("#") or not line.strip():
+                continue
+            parts = line.rstrip("\n").split("\t")
+            if len(parts) >= 3:
+                out[parts[0]] = parts[2]
+    return out
+
+
+def minor_of(version):
+    return ".".join(version.split("-")[0].split(".")[:2])
+
+
 def render(d):
     rows = read(os.path.join(d, "index.tsv"))
     rows.sort(key=lambda r: (int(r["run"]), r["file"]), reverse=True)
+    names = milestones(d)
     out = [
         "# Siren 빌드 목록",
         "",
-        "모든 디버그 APK에 붙인 버전 이름과 내려받기 링크입니다. 최신이 위에 있습니다. 시각은 한국 시간입니다.",
+        "모든 디버그 APK의 버전 이름과 내려받기 링크입니다. 최신이 위에 있습니다. 시각은 한국 시간입니다.",
         "",
-        "- 버전 이름: `0.1.0-dev.<빌드 번호>`. 빌드 번호는 GitHub Actions의 debug-apk 실행 번호라 겹치지 않고 계속 커집니다.",
-        "- 앱 안에서는 설정 > 정보(About)와 업데이트 화면에 같은 이름이 보입니다 (버전 관리를 넣은 뒤의 빌드부터. 그 전 APK는 앱 안에 1.0.0으로 보이고, 여기 이름은 나중에 붙인 것입니다).",
-        "- 꼬리표: `design` = 디자인(D) 브랜치 빌드(중단됨), `i1` = 아이콘 브랜치 빌드, `local` = PC에서 만든 빌드, 그 밖의 꼬리표 = 그 작업 브랜치에서 따로 돌린 빌드. 꼬리표 없음 = 통합 브랜치 빌드.",
+        "- 버전 이름: `0.<묶음>.<번호>`. 큰 작업 묶음마다 가운데 숫자가 오르고, 그 안에서 빌드마다 끝 숫자가 오릅니다.",
+        "  끝 숫자는 빌드 번호에서 나오므로 실패한 빌드 자리는 건너뜁니다.",
+        "- 빌드 번호: GitHub Actions debug-apk 실행 번호(앱의 versionCode). 겹치지 않고 계속 커집니다.",
+        "- 앱 안에서는 설정 > 정보(About)와 업데이트 화면에 버전 이름이 보입니다. 0.9.21(빌드 272) 전의 APK는 앱 안에"
+        " 1.0.0 또는 0.1.0-dev.N으로 보이고, 여기 이름은 나중에 붙인 것입니다.",
+        "- 꼬리표: `design` = 디자인(D) 브랜치 빌드(중단됨), `i1` = 아이콘 브랜치 빌드, `local` = PC에서 만든 빌드,"
+        " 그 밖의 꼬리표 = 그 작업 브랜치에서 따로 돌린 빌드. 꼬리표 없음 = 통합 브랜치 빌드.",
         "- 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.",
         "",
     ]
-    day = None
+    group = None
     for r in rows:
+        m = minor_of(r["version"])
+        if m != group:
+            group = m
+            title = f"## {m}" + (f" — {names[m]}" if m in names else "")
+            out += ["", title, "", "| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |", "|---|---|---|---|---|---|"]
         t = kst(r["built_at"])
-        dstr = t.strftime("%Y-%m-%d") if t else "?"
-        if dstr != day:
-            day = dstr
-            out += ["", f"## {day}", "", "| 버전 | 시각 | 커밋 | 요약 | APK |", "|---|---|---|---|---|"]
         name = r["version"] + (f" `{r['label']}`" if r["label"] else "")
         summary = r["summary"].replace("|", "\\|")
-        out.append(f"| {name} | {t.strftime('%H:%M') if t else ''} | `{r['sha']}` | {summary} | [받기]({RAW}{r['file']}) |")
+        when = t.strftime("%m-%d %H:%M") if t else ""
+        out.append(f"| {name} | {r['run']} | {when} | `{r['sha']}` | {summary} | [받기]({RAW}{r['file']}) |")
     open(os.path.join(d, "README.md"), "w", encoding="utf-8").write("\n".join(out) + "\n")
 
 

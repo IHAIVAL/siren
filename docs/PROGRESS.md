@@ -2477,7 +2477,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 ## 버전 관리 (2026-12-02, 브랜치 `claude/project-thread-et5off` → CI 브랜치 `claude/project-thread-nxjbhz`)
 
 - 사용자 요청: 지금까지의 모든 APK와 앞으로의 APK에 버전 이름. 규칙은 `docs/VERSIONING.md`.
-- 개발용 디버그 APK = `0.1.0-dev.<debug-apk 실행 번호>`, versionCode = 실행 번호. `app/build.gradle.kts`는 알파 브랜치(`3i0urn`)와
+- 개발용 디버그 APK = `0.<묶음>.<번호>` (`.github/versions.tsv`, 사용자 "버전 좀 올려야 볼만한데"로 `0.1.0-dev.N`에서 바꿈),
+  versionCode = debug-apk 실행 번호. `app/build.gradle.kts`는 알파 브랜치(`3i0urn`)와
   같은 `sirenVersionName`/`sirenVersionCode` 줄이라 나중에 병합할 때 충돌이 없습니다.
 - `u1-shots`의 `builds/`에 버전 이름 붙은 APK와 목록(`builds/README.md`). 예전 `apk/` 이름도 계속 올립니다.
 - 태그와 GitHub 릴리스는 만들지 않았습니다(알파는 나중에).
