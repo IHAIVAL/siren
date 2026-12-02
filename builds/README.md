@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.263 | 514 | 12-02 21:27 | `a6fad35` | U1-fb: the lyric preview a step larger, 22sp (then 20, 18) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.263-a6fad35.apk) |
 | 0.9.262 `l4tmo2` | 513 | 12-02 21:23 | `4b324ec` | L1-H: provider names follow the new order (Bugs under the web search); Bugs' lines go on synced lyrics as a page's do | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.262-l4tmo2-4b324ec.apk) |
 | 0.9.260 | 511 | 12-02 21:21 | `f0549fd` | U1-fb: the status bar's soft layer is a true blur; tests follow the 4:6 landscape and the 1:4 top | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.260-f0549fd.apk) |
 | 0.9.259 `ix3nug` | 510 | 12-02 21:22 | `d0807a2` | ST: Settings > Send feedback: testers write what went wrong, add screenshots and send it to a GitHub issue through the relay | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.259-ix3nug-d0807a2.apk) |
