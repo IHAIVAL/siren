@@ -10,7 +10,10 @@ import org.json.JSONObject
  *
  * Requests (the web player's own, no key): the search page `music.bugs.co.kr/search/track?q=`, then the player's lyrics
  * `music.bugs.co.kr/player/lyrics/T/<id>` (synced: `seconds|line` joined by "＃"), else `…/N/<id>` (plain), else the
- * track page's `<xmp>` block. The formats could not be read from the cloud (2026-12-02); nothing breaks when they differ.
+ * track page's `<xmp>` block. The search page and the lyrics answer were read 2026-12-02 (아이유 좋은 날: synced
+ * `{"lyrics":"16.06|어쩜 이렇게…＃23.44|…"}`, plain with "\r\n"); Japanese songs are listed under romanised titles
+ * ("Bidenkyu"), so those rarely match. The first request may get HTTP 429 with a cookie ([LyricsNet] keeps it); the
+ * request is made once more.
  * Worker thread.
  */
 object LyricsBugs {
@@ -21,7 +24,14 @@ object LyricsBugs {
     /** Lyrics for the song, or null. */
     @JvmStatic
     fun lookup(artist: String, name: String, clean: String): Lyrics.Result? {
-        val body = LyricsNet.get("$BASE/search/track?q=" + Spotify.enc("$artist $clean"), "Referer", "$BASE/", 7000) ?: return null
+        val q = "$BASE/search/track?q=" + Spotify.enc("$artist $clean")
+        var body = LyricsNet.get(q, "Referer", "$BASE/", 7000)
+        if (body == null && LyricsNet.lastStatus() == 429) {
+            // the first request gets "잠시만 기다려 주세요" and a cookie; the same request with it gets the page
+            Thread.sleep(1000)
+            body = LyricsNet.get(q, "Referer", "$BASE/", 7000)
+        }
+        if (body == null) return null
         val hit = pick(parseSearch(body), artist, name, clean) ?: return null
         return lyrics(hit.id)
     }
@@ -52,9 +62,89 @@ object LyricsBugs {
     }
 
     private fun lyrics(id: String): Lyrics.Result? {
-        parseSynced(jsonLyrics(LyricsNet.get("$BASE/player/lyrics/T/$id", "Referer", "$BASE/", 7000)))?.let { return it }
-        parsePlain(jsonLyrics(LyricsNet.get("$BASE/player/lyrics/N/$id", "Referer", "$BASE/", 7000)))?.let { return it }
-        return parsePlain(xmp(LyricsNet.get("$BASE/track/$id", "Referer", "$BASE/", 7000)))
+        val synced = parseSynced(jsonLyrics(LyricsNet.get("$BASE/player/lyrics/T/$id", "Referer", "$BASE/", 7000)))
+        val plain = jsonLyrics(LyricsNet.get("$BASE/player/lyrics/N/$id", "Referer", "$BASE/", 7000))
+            ?: if (synced == null) xmp(LyricsNet.get("$BASE/track/$id", "Referer", "$BASE/", 7000)) else null
+        return combine(synced, plain)
+    }
+
+    /**
+     * The synced and the plain lyrics together. A foreign song's plain lyrics on Bugs often write each line out as the
+     * original, its pronunciation and its Korean translation (seen 2026-12-02, YOASOBI), while its synced lyrics hold the
+     * pronunciation only: then each synced line gets the original line with its translation, found by its pronunciation.
+     * Synced lyrics in the original language get the translation by their text; without synced lyrics the plain lines
+     * are used with theirs. Synced lyrics that are only the pronunciation are not used by themselves.
+     */
+    @JvmStatic
+    fun combine(synced: Lyrics.Result?, plain: String?): Lyrics.Result? {
+        val lines = plainLines(plain)
+        // (most of the page in pairs: a Korean song's few English lines followed by Korean ones are not a translation)
+        val pairs = LyricsWeb.extractPairs(lines).takeIf { it.size >= 3 && it.size * 4 >= lines.size } ?: emptyList()
+        val foreign = lines.count { !Lyrics.hasHangul(it) && it.any { c -> Character.isLetter(c) } }
+        if (synced != null) {
+            // (a stray "Oh" or "Yeah" among the pronunciation lines changes nothing)
+            val pronOnly = synced.lines.count { Lyrics.hasHangul(it.text) } * 10 >= synced.lines.size * 8 && foreign >= 3 && foreign * 4 >= lines.size
+            if (!pronOnly) {
+                if (pairs.isNotEmpty() && !synced.lines.any { !it.trans.isNullOrEmpty() }) LyricsWeb.applyPairs(synced, pairs)
+                return synced
+            }
+            return onPronunciation(synced, pairs) ?: plainPairs(pairs)
+        }
+        return plainPairs(pairs) ?: parsePlain(plain)
+    }
+
+    private fun plainPairs(pairs: List<Array<String>>): Lyrics.Result? {
+        if (pairs.isNotEmpty()) {
+            val r = Lyrics.Result()
+            r.synced = false
+            r.source = "Bugs"
+            for (p in pairs) {
+                val l = Lyrics.Line(-1, p[0])
+                l.trans = p[1]
+                if (p.size > 2) l.pron = p[2]
+                r.lines.add(l)
+            }
+            return r
+        }
+        return null
+    }
+
+    private val KEY_DROP = Regex("[\\s\\p{P}~\\-ー]")
+    private fun key(s: String?) = if (s == null) "" else KEY_DROP.replace(s, "")
+
+    /** Synced pronunciation lines with the original line and translation each stands for; null when most are not found. */
+    private fun onPronunciation(synced: Lyrics.Result, pairs: List<Array<String>>): Lyrics.Result? {
+        if (pairs.size < 3) return null
+        fun find(k: String, from: Int): Int {
+            for (q in from until pairs.size) if (pairs[q].size > 2 && key(pairs[q][2]) == k || key(pairs[q][1]) == k) return q
+            return -1
+        }
+        val r = Lyrics.Result()
+        r.synced = true
+        r.source = "Bugs"
+        var at = 0
+        var hit = 0
+        for (l in synced.lines) {
+            val k = key(l.text)
+            var j = if (k.isEmpty()) -1 else find(k, at)
+            if (j < 0 && k.isNotEmpty()) j = find(k, 0)   // a chorus sung again
+            if (j < 0) { r.lines.add(Lyrics.Line(l.time, l.text)); continue }
+            val p = pairs[j]
+            val line = Lyrics.Line(l.time, p[0])
+            // the line the synced text matched is the pronunciation; the other Korean line is the translation
+            if (key(p[1]) == k) { line.pron = p[1]; line.trans = if (p.size > 2) p[2] else null }
+            else { line.pron = p[2]; line.trans = p[1] }
+            r.lines.add(line)
+            hit++
+            at = j + 1
+        }
+        return if (hit * 10 >= synced.lines.size * 6) r else null
+    }
+
+    private fun plainLines(s: String?): List<String> {
+        if (s.isNullOrBlank()) return emptyList()
+        return s.split(Regex("\\r?\\n")).map { Lyrics.decodeHtmlEntities(it).replace("\u200B", "").replace("\uFEFF", "").trim() }
+            .filter { it.isNotEmpty() }
     }
 
     private fun jsonLyrics(body: String?): String? {

@@ -155,8 +155,8 @@
     <string name="show_all">모두 보기</string>
     <string name="set_interface">인터페이스</string>
     <string name="raise_controls">하단 컨트롤 높이</string>
-    <string name="explore_wash">탐색 화면에 앨범 색</string>
-    <string name="explore_wash_note">탐색 화면 위쪽에 재생 중인 앨범에서 뽑은 색으로 은은한 그라데이션을 깔아요.</string>
+    <string name="explore_wash">홈·탐색 화면에 앨범 색</string>
+    <string name="explore_wash_note">홈과 탐색 화면 위쪽에 재생 중인 앨범에서 뽑은 색으로 은은한 그라데이션을 깔아요.</string>
     <string name="raise_note">하단 탭바·검색·음악 바를 화면 아래 가장자리에서 얼마나 띄울지 정해요.</string>
     <string name="continue_playing">계속 재생</string>
     <string name="autoplay">자동 재생</string>
@@ -344,13 +344,14 @@
     <string name="lyrics_start_guess">가사 시작 추정값으로 되돌리기</string>
     <string name="lyrics_providers">가사 조회 소스</string>
     <string name="lyrics_clear_cache">가사 캐시 비우기</string>
-    <string name="artist_releases_retry">발매 목록을 불러오지 못했어요 (%1$s) · 탭하여 다시 시도</string>
+    <string name="artist_releases_retry">발매 목록을 불러오지 못했어요 · 탭하여 다시 시도</string>
     <string name="album_tracks_unavailable">앨범 곡 목록을 불러오지 못했어요 (%1$s). 위의 재생 버튼을 누르거나 다시 시도해 주세요.</string>
     <string name="playlist_tracks_unavailable">플레이리스트 곡 목록을 불러오지 못했어요 (%1$s). 위의 재생 버튼을 누르거나 다시 시도해 주세요.</string>
     <string name="rate_limited_retry">Spotify API 요청 한도에 걸렸어요 (%1$s). 잠시 후 다시 시도해 주세요.</string>
     <string name="retry">다시 시도</string>
     <string name="playback_failed_code">재생을 시작하지 못했어요 (%1$s)</string>
-    <string name="artist_releases_partial">일부 발매만 표시됨 (%1$s) · 탭하여 전체 불러오기</string>
+    <string name="artist_releases_partial">일부 발매만 표시됨 · 탭하여 전체 불러오기</string>
+    <string name="artist_releases_waiting">Spotify가 잠시 기다려 달라고 해서 일부 발매만 보여요. 대기가 끝나면 나머지를 불러와요.</string>
     <string name="lyrics_namuwiki">나무위키 가사 최우선 사용</string>
     <string name="lyrics_namuwiki_note">나무위키: 한국어 앱에서는 기본으로 켜져 있어요. 그 곡의 문서(제목이 곡명이고 본문에 가수·작사/작곡이 있는 문서)만 써요. 다른 제공처에 가사가 없을 때 대신 보여주고, 같은 곡의 싱크 가사에는 나무위키의 한국어 번역을 입혀요. 나무위키를 가장 먼저 쓰려면 목록 맨 위로 끌어 올리세요.</string>
     <string name="lyrics_genius_note">Genius: 한국어 앱에서는 기본으로 켜져 있고, 옮기지 않으면 나무위키 다음에 물어봐요. 번역이 없는 가사에 Genius 사용자가 쓴 한국어 번역을 입히고, 다른 제공처에 가사가 없으면 Genius 가사(싱크 없음)를 보여줘요. 찾은 결과는 가사와 함께 저장하고, Genius에 없던 곡은 14일 동안 다시 묻지 않아요. Genius 이용약관은 페이지 자동 수집을 허용하지 않아요. 신경 쓰이면 꺼 두세요.</string>
@@ -643,6 +644,7 @@
     <string name="lyrics_info_namu_busy">지금 찾는 중…</string>
     <string name="lyrics_info_namu_saved">예전에 받아 저장한 가사, 이번 실행에서는 다시 안 물어봄</string>
     <string name="lyrics_info_youtube">유튜브: %1$s</string>
+    <string name="lyrics_info_video_ocr">가사 영상 속 한글(OCR): %1$s</string>
     <string name="apple_restoring">Apple Music 로그인 복원 중…</string>
     <string name="lyrics_info_web">웹 검색: %1$s</string>
     <string name="lyrics_info_used">사용함</string>

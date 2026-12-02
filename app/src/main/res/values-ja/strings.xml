@@ -155,8 +155,8 @@
     <string name="show_all">すべて表示</string>
     <string name="set_interface">インターフェース</string>
     <string name="raise_controls">下部コントロールの高さ</string>
-    <string name="explore_wash">探索画面にアルバムの色</string>
-    <string name="explore_wash_note">探索画面の上部に、再生中のアルバムから取った色でやわらかなグラデーションを敷きます。</string>
+    <string name="explore_wash">ホーム・探索画面にアルバムの色</string>
+    <string name="explore_wash_note">ホームと探索画面の上部に、再生中のアルバムから取った色でやわらかなグラデーションを敷きます。</string>
     <string name="raise_note">下部のタブバー・検索・ミュージックバーを画面下端からどれだけ浮かせるかを決めます。</string>
     <string name="continue_playing">続けて再生</string>
     <string name="autoplay">自動再生</string>
@@ -344,13 +344,14 @@
     <string name="lyrics_start_guess">歌詞の開始を推定に戻す</string>
     <string name="lyrics_providers">歌詞ソース</string>
     <string name="lyrics_clear_cache">歌詞キャッシュを消去</string>
-    <string name="artist_releases_retry">リリース一覧を読み込めませんでした (%1$s) · タップして再試行</string>
+    <string name="artist_releases_retry">リリース一覧を読み込めませんでした · タップして再試行</string>
     <string name="album_tracks_unavailable">アルバムの曲一覧を読み込めませんでした (%1$s)。上の再生ボタンまたは再試行をお試しください。</string>
     <string name="playlist_tracks_unavailable">プレイリストの曲一覧を読み込めませんでした (%1$s)。上の再生ボタンまたは再試行をお試しください。</string>
     <string name="rate_limited_retry">Spotify API の制限に達しました (%1$s)。しばらくしてから再試行してください。</string>
     <string name="retry">再試行</string>
     <string name="playback_failed_code">再生を開始できませんでした (%1$s)</string>
-    <string name="artist_releases_partial">一部のリリースのみ表示 (%1$s) · タップしてすべて読み込む</string>
+    <string name="artist_releases_partial">一部のリリースのみ表示 · タップしてすべて読み込む</string>
+    <string name="artist_releases_waiting">Spotifyから少し待つよう求められたため、一部のリリースのみ表示しています。待ち時間が終わると残りを読み込みます。</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
     <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするにはリストの一番上にドラッグしてください。</string>
     <string name="lyrics_genius_note">Genius：韓国語アプリでは初期設定でオンで、移動しない限りナムウィキの次に問い合わせます。翻訳のない歌詞にGeniusのユーザーが書いた韓国語訳を付け、他のソースに歌詞がないときはGeniusの歌詞（同期なし）を表示します。見つかった結果は歌詞と一緒に保存し、Geniusになかった曲は14日間問い合わせません。Geniusの利用規約はページの自動取得を認めていません。気になる場合はオフにしてください。</string>
@@ -643,6 +644,7 @@
     <string name="lyrics_info_namu_busy">確認中…</string>
     <string name="lyrics_info_namu_saved">以前に取得して保存した歌詞、この起動では再確認していません</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
+    <string name="lyrics_info_video_ocr">歌詞動画の韓国語字幕(OCR): %1$s</string>
     <string name="apple_restoring">Apple Musicに再サインインしています…</string>
     <string name="lyrics_info_web">Web検索: %1$s</string>
     <string name="lyrics_info_used">使用</string>

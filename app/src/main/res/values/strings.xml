@@ -155,8 +155,8 @@
     <string name="show_all">Show all</string>
     <string name="set_interface">Interface</string>
     <string name="raise_controls">Raise bottom floating controls</string>
-    <string name="explore_wash">Album colours on Explore</string>
-    <string name="explore_wash_note">A soft gradient of the playing album\'s colours at the top of the Explore page.</string>
+    <string name="explore_wash">Album colours on Home and Explore</string>
+    <string name="explore_wash_note">A soft gradient of the playing album\'s colours at the top of the Home and Explore pages.</string>
     <string name="raise_note">Moves the tab bar, search and music bar further from the bottom edge.</string>
     <string name="continue_playing">Continue playing</string>
     <string name="autoplay">Autoplay</string>
@@ -344,13 +344,14 @@
     <string name="lyrics_start_guess">Lyrics start: back to the guess</string>
     <string name="lyrics_providers">Lyrics sources</string>
     <string name="lyrics_clear_cache">Clear lyrics cache</string>
-    <string name="artist_releases_retry">Couldn’t load releases (%1$s) · Tap to retry</string>
+    <string name="artist_releases_retry">Couldn’t load releases · Tap to retry</string>
     <string name="album_tracks_unavailable">Couldn’t load album tracks (%1$s). You can still tap Play above or retry.</string>
     <string name="playlist_tracks_unavailable">Couldn’t load playlist tracks (%1$s). You can still tap Play above or retry.</string>
     <string name="rate_limited_retry">Spotify API rate limit reached (%1$s). Wait a moment and tap Retry.</string>
     <string name="retry">Retry</string>
     <string name="playback_failed_code">Couldn’t start playback (%1$s)</string>
-    <string name="artist_releases_partial">Showing partial releases (%1$s) · Tap to load all</string>
+    <string name="artist_releases_partial">Showing some releases · Tap to load all</string>
+    <string name="artist_releases_waiting">Spotify asked the app to wait, so only some releases show. The rest come once the wait is over.</string>
     <string name="lyrics_namuwiki">Prioritize Namuwiki lyrics first</string>
     <string name="lyrics_namuwiki_note">Namuwiki: on by default in the Korean app. It is used only for the song\'s own article (title = the song, artist and credits on the page); it fills in when no other provider has lyrics, and adds its Korean translation to synced lyrics of the same song. Drag it to the top to make it win.</string>
     <string name="lyrics_genius_note">Genius: on by default in the Korean app, asked after Namuwiki unless you move it. Adds the Korean translation written by Genius users to lyrics that have none, and shows Genius\'s lyrics (without timing) when no other provider has any. Results are kept with the lyrics; a song Genius has nothing for is not asked again for 14 days. Genius\'s terms do not allow automated reading of its pages; turn it off if that matters to you.</string>
@@ -643,6 +644,7 @@
     <string name="lyrics_info_namu_busy">looking it up now…</string>
     <string name="lyrics_info_namu_saved">saved earlier, not asked again in this run</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
+    <string name="lyrics_info_video_ocr">Lyric video (on-screen Korean): %1$s</string>
     <string name="apple_restoring">Signing back in to Apple Music…</string>
     <string name="lyrics_info_web">Web search: %1$s</string>
     <string name="lyrics_info_used">used</string>

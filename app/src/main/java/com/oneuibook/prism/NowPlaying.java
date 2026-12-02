@@ -7431,7 +7431,7 @@ final class NowPlaying extends FrameLayout {
 
     /** A web source's diagnostic first line says its lines were used. */
     private static boolean diagUsed(String first) {
-        return first != null && (first.startsWith("asked: used") || first.startsWith("asked: lyrics used")
+        return first != null && (first.startsWith("asked: used") || first.startsWith("asked: lyrics used") || first.startsWith("used:")
                 || first.contains("replaced the saved one"));
     }
 
@@ -7463,11 +7463,12 @@ final class NowPlaying extends FrameLayout {
         } else if (d == null) {
             full.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         }
-        // each web source: what it answered when it was asked in this run (Namuwiki, the web search, YouTube, Genius)
+        // each web source: what it answered when it was asked in this run (Namuwiki, the web search, YouTube, the lyric
+        // video's Korean lines read off its picture, Genius)
         int[] labels = {R.string.lyrics_info_namu, R.string.lyrics_info_web, R.string.lyrics_info_youtube,
-                R.string.lyrics_info_genius};
+                R.string.lyrics_info_video_ocr, R.string.lyrics_info_genius};
         String[] diags = {Lyrics.namuBusy(t.id) ? null : d, LyricsWeb.diag(t.id), LyricsYouTube.diag(t.id),
-                LyricsGenius.diag(t.id)};
+                LyricsVideoOcr.diag(t.id), LyricsGenius.diag(t.id)};
         for (int k = 0; k < labels.length; k++) {
             if (diags[k] == null) continue;
             String[] dl = diags[k].split("\n");
@@ -7476,6 +7477,7 @@ final class NowPlaying extends FrameLayout {
             if (diagUsed(dl[0])) brief.add(c.getString(labels[k], c.getString(R.string.lyrics_info_used)));
             else if (dl[0].startsWith("asked") || dl[0].startsWith("no answer"))
                 missed.add(c.getString(labels[k], "").replaceAll("[:：]\\s*$", "").trim());
+            else if (!dl[0].startsWith("not asked")) brief.add(c.getString(labels[k], dl[0]));   // still working on it
         }
         if (!missed.isEmpty()) brief.add(c.getString(R.string.lyrics_info_missed, android.text.TextUtils.join(", ", missed)));
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');

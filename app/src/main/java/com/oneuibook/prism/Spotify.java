@@ -21,6 +21,8 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -389,10 +391,22 @@ final class Spotify {
     private static final ConcurrentHashMap<String, CompletableFuture<JSONObject>> IN_FLIGHT = new ConcurrentHashMap<>();
     static final Map<String, Boolean> FOLLOW_CACHE = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
 
+    /** A release list or an album changes seldom: fresh for 12 hours, and kept two weeks as a fallback. */
+    private static boolean slowCatalog(String path) {
+        return path != null && ((path.startsWith("/artists/") && path.contains("/albums")) || path.startsWith("/albums/"));
+    }
+
+    /**
+     * How long a saved answer is kept to fall back on (2026-12-02: with Spotify's daily quota spent, QUOTA_EXCEEDED for
+     * hours, an artist's releases came from what had been saved).
+     */
+    static long staleMaxMs(String path) { return slowCatalog(path) ? 14L * 24 * 60 * 60 * 1000L : STALE_MAX_MS; }
+
     static long cacheTtlMs(String path) {
         if (path == null) return 5 * 60 * 1000L;
         if (path.startsWith("/me/player/recently-played")) return 2 * 60 * 1000L;
         if (path.startsWith("/me/") || path.startsWith("/playlists/")) return 5 * 60 * 1000L;
+        if (slowCatalog(path)) return 12L * 60 * 60 * 1000L;
         // Catalog endpoints (/artists/*, /albums/*, /search*) stay fresh for 30 minutes across restarts
         return 30 * 60 * 1000L;
     }
@@ -424,7 +438,7 @@ final class Spotify {
             JSONObject env = new JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
             if (!path.equals(env.optString("p"))) return null;
             long ts = env.optLong("ts", 0L);
-            if (System.currentTimeMillis() - ts > STALE_MAX_MS) { f.delete(); return null; }
+            if (System.currentTimeMillis() - ts > staleMaxMs(path)) { f.delete(); return null; }
             JSONObject data = env.optJSONObject("d");
             if (data == null) return null;
             return new Object[]{ts, data};
@@ -446,6 +460,58 @@ final class Spotify {
         Object[] disk = readDiskCache(path);
         if (disk != null) GET_CACHE.put(path, disk);
         return disk;
+    }
+
+    /**
+     * Every album by this artist (as the main artist) found in the answers already saved, in memory and on disk: albums in
+     * the library, in played and top songs, in searches, on other pages. Asks Spotify nothing, so an artist page has a
+     * discography while the quota is spent. Off the main thread.
+     */
+    static List<JSONObject> albumsInCache(String artistId) {
+        java.util.LinkedHashMap<String, JSONObject> out = new java.util.LinkedHashMap<>();
+        if (artistId == null || artistId.isEmpty()) return new ArrayList<>();
+        List<Object[]> mem;
+        synchronized (GET_CACHE) { mem = new ArrayList<>(GET_CACHE.values()); }
+        for (Object[] h : mem) if (h != null && h[1] instanceof JSONObject) collectAlbums(h[1], artistId, out, 0);
+        try {
+            File d = diskCacheDir();
+            File[] fs = d == null ? null : d.listFiles();
+            if (fs != null) {
+                int n = 0;
+                for (File f : fs) {
+                    if (++n > 600 || f.length() > 2_000_000L) continue;
+                    try {
+                        String text = new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+                        if (!text.contains(artistId)) continue;
+                        JSONObject env = new JSONObject(text);
+                        collectAlbums(env.opt("d"), artistId, out, 0);
+                    } catch (Exception ignored) { }
+                }
+            }
+        } catch (Exception ignored) { }
+        return new ArrayList<>(out.values());
+    }
+
+    private static void collectAlbums(Object o, String artistId, Map<String, JSONObject> out, int depth) {
+        if (depth > 8 || o == null) return;
+        if (o instanceof JSONArray) {
+            JSONArray a = (JSONArray) o;
+            for (int i = 0; i < a.length(); i++) collectAlbums(a.opt(i), artistId, out, depth + 1);
+            return;
+        }
+        if (!(o instanceof JSONObject)) return;
+        JSONObject j = (JSONObject) o;
+        if (j.has("album_type") && "album".equals(j.optString("type", "album"))) {
+            JSONArray ar = j.optJSONArray("artists");
+            JSONObject first = ar == null ? null : ar.optJSONObject(0);
+            String id = j.optString("id", "");
+            if (first != null && artistId.equals(first.optString("id")) && !id.isEmpty() && !out.containsKey(id)) out.put(id, j);
+        }
+        java.util.Iterator<String> keys = j.keys();
+        while (keys.hasNext()) {
+            Object v = j.opt(keys.next());
+            if (v instanceof JSONObject || v instanceof JSONArray) collectAlbums(v, artistId, out, depth + 1);
+        }
     }
 
     static void clearAllCache() {
