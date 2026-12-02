@@ -324,3 +324,4 @@ run	version	sha	label	built_at	file	summary
 348	0.9.97	4d151aa		2026-12-02T05:04:44Z	siren-0.9.97-4d151aa.apk	U1-selftest: progress note for the per-ratio device checks
 349	0.9.98	81cb0f4		2026-12-02T05:06:31Z	siren-0.9.98-81cb0f4.apk	ST: every screenshot in the report page and issue starts with its file name
 350	0.9.99	0c449bf		2026-12-02T05:07:21Z	siren-0.9.99-0c449bf.apk	ST: every screenshot in the report page and issue starts with its file name
+351	0.9.100	3373902		2026-12-02T05:12:22Z	siren-0.9.100-3373902.apk	U1-fb: the 1280x600 melt check looks above the card

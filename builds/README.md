@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.100 | 351 | 12-02 14:12 | `3373902` | U1-fb: the 1280x600 melt check looks above the card | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.100-3373902.apk) |
 | 0.9.99 | 350 | 12-02 14:07 | `0c449bf` | ST: every screenshot in the report page and issue starts with its file name | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.99-0c449bf.apk) |
 | 0.9.98 | 349 | 12-02 14:06 | `81cb0f4` | ST: every screenshot in the report page and issue starts with its file name | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.98-81cb0f4.apk) |
 | 0.9.97 | 348 | 12-02 14:04 | `4d151aa` | U1-selftest: progress note for the per-ratio device checks | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.97-4d151aa.apk) |
