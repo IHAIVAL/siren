@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.180 | 431 | 12-02 18:44 | `8b5472f` | U1-fb: tablet strip stays put on its side; side-mirror builds skip covers no longer kept; lyrics-page tap test on next | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.180-8b5472f.apk) |
 | 0.9.179 | 430 | 12-02 18:00 | `019a70b` | U1: background effect draws blur and glows as one small picture, tint undithered (mirror melt grain) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.179-019a70b.apk) |
 | 0.9.178 | 429 | 12-02 17:59 | `7f12b20` | U1-fb: phone card: title 72dp over the bar so its touch area clears the artist | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.178-7f12b20.apk) |
 | 0.9.177 | 428 | 12-02 17:58 | `f509f44` | U1-fb: folded card's controls gather inside it as they fade (stay in the window) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.177-f509f44.apk) |
