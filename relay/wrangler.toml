@@ -11,6 +11,7 @@ BRANCH = "selftest-reports"
 # reports a day (Korea time) in all, and per phone model
 MAX_REPORTS_PER_DAY = "30"
 MAX_REPORTS_PER_MODEL_PER_DAY = "10"
+MAX_FEEDBACK_PER_DAY = "40"
 # Claude API: summaries stop for the month once this many dollars are spent (the report still goes up)
 MAX_API_USD_PER_MONTH = "20"
 SUMMARY_MODEL = "claude-opus-5-5"

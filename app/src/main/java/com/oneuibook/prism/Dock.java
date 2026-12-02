@@ -405,6 +405,29 @@ final class Dock extends FrameLayout {
     }
 
     /** Height of the chrome above the bottom edge, for page bottom padding. */
+    /**
+     * Where the bar's parts are now, in window pixels, for the self test (user 2026-12-02, "하단바 쏠림·순간이동"): the
+     * tab pill, the search circle, the music bar, and the area the bar lives in (the window less the player's panel).
+     */
+    org.json.JSONObject selfTestLayout() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            int[] l = new int[2];
+            getLocationInWindow(l);
+            o.put("pill", box(pill, l)).put("circle", box(circle, l)).put("mini", box(mini, l));
+            o.put("area", new org.json.JSONArray().put(l[0] + Math.round(contentLeft())).put(l[0] + Math.round(getWidth() - contentRight())));
+            o.put("tablet", tablet).put("search", search).put("density", Ui.density);
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    private static org.json.JSONArray box(RectF r, int[] l) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        if (r.isEmpty()) return a;
+        a.put(Math.round(r.left + l[0])).put(Math.round(r.top + l[1])).put(Math.round(r.right + l[0])).put(Math.round(r.bottom + l[1]));
+        return a;
+    }
+
     int chromeHeight() {
         int W = getWidth() > 0 ? getWidth() : Ui.screenW, H = getHeight() > 0 ? getHeight() : Ui.screenH;
         int row = areaTablet(W, H) ? Ui.dp(ROW_H + ROW_M) : W / Ui.density >= PHONE_ROW_MIN_W ? Ui.dp(64 + 16) : Ui.dp(64 + 7 + 50 + 16);

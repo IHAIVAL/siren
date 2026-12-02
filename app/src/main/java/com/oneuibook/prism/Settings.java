@@ -71,6 +71,8 @@ final class Settings {
             Widgets.Group about = new Widgets.Group(m, null);
             about.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.set_about), MainActivity.VERSION, true, v -> m.push(new AboutPage(m)));
             about.row(Icons.HOME, Ui.ACCENT, m.getString(R.string.tour_title), null, true, v -> m.push(new TourPage(m)));
+            // (user 2026-12-02, "테스터가 직접 불만 업로드 할수 있게"): what they write and their screenshots, to GitHub
+            about.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.feedback_title), null, true, v -> m.push(new FeedbackPage(m)));
             content.addView(about, Widgets.MW);
             // (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): every on-device check in one tap
             Widgets.Group dbg = new Widgets.Group(m, m.getString(R.string.debug_group));
