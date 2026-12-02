@@ -1408,9 +1408,10 @@ public class ScreenChangeTest {
                         assertTrue(n + ": closed: no band, no handle", !h.isShown() && a.splitBand.bandLeft() < 0);
                         a.onMini(); idle(1200);
                         assertEquals(n + ": opened again at half", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - playerLeft(a));
-                        // the full window: no band
+                        // the full window: no band; the handle waits at the window's left edge (user 12-03 "핸들을 쭉 왼쪽에 냅두자")
                         a.np.expand(); idle(1200);
-                        assertTrue(n + ": full window: no band", !h.isShown() && a.splitBand.bandLeft() < 0);
+                        assertTrue(n + ": full window: no band", a.splitBand.bandLeft() < 0);
+                        assertTrue(n + ": full window: the handle parked at the left edge", h.isShown() && h.getLeft() + h.getWidth() / 2 <= Ui.dp(20));
                         a.np.close(); idle(900);
                     } finally {
                         c.pause().stop().destroy();
@@ -8154,9 +8155,9 @@ public class ScreenChangeTest {
 
                 // (user 2026-12-01, "사이드 탭 완전삭제": no sidebar; the row starts at the window's left)
                 drawFrame(a);
-                // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar at the window's right
-                // end, the tabs and search left of it, no room kept for a sidebar)
-                assertEquals(n + ": the music bar at the right end (" + d.pill + " " + d.mini + ")", W - Ui.dpf(Dock.ROW_M), d.mini.right, Ui.dpf(2));
+                // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정" was the right end; user 12-03 "이제 5:5라서
+                // 하단바도 5:5": the music bar centred in the right half, the tabs and search left of it)
+                assertEquals(n + ": the music bar centred in the right half (" + d.pill + " " + d.mini + ")", W * 0.75f, d.mini.centerX(), Ui.dpf(2));
                 assertTrue(n + ": the tabs from the window's left, clear of the music bar (" + d.pill + " " + d.circle + " " + d.mini + ")",
                         d.pill.left >= Ui.dpf(Dock.ROW_M) - 1 && d.pill.left < W / 2f && d.circle.right < d.mini.left);
 
