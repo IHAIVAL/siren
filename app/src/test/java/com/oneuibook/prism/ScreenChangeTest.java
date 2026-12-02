@@ -4872,7 +4872,8 @@ public class ScreenChangeTest {
             // (U1 4.6: the queue button where the lyrics button was)
             // (user 2026-12-01: ☰ and + gone from the strip; its text opens the queue)
             assertTrue("side panel: the text and output on the strip", shown(b, "fromName") && shown(b, "outBtn") && !shown(b, "addBtn") && !shown(b, "queueBtn"));
-            assertTrue("side panel: shuffle and lyrics not shown", !shown(b, "shuffleBtn") && !shown(b, "lyricsBtn"));
+            // (user 2026-12-02, "버튼배치 스포티파이처럼": shuffle and repeat at the transport row's ends on every layout)
+            assertTrue("side panel: shuffle on the transport row, lyrics not shown", shown(b, "shuffleBtn") && !shown(b, "lyricsBtn"));
             shot(b, "redesign_side_panel_unchanged_707");
         } finally {
             t.pause().stop().destroy();
