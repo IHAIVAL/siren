@@ -258,7 +258,9 @@ final class NowPlaying extends FrameLayout {
         more = icon(Icons.MORE_V, 24, 0xFFFFFFFF, v -> moreMenu(v));
         // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서", the layout then agreed: add at the transport row's left
         // end, like at its right end, more at the card's top right beside the title)
-        plus = icon(Icons.PLUS, 24, 0xFFFFFFFF, v -> addMenu(v));
+        // (user 2026-12-02, Spotify's layout, "+누르면 좋아요 하고 팝업으로 플리 추가 나오게 합쳐버려서 삼점 위치에": like
+        // and add are one button where ⋮ was; ⋮ goes to the top of the player, shuffle and repeat to the transport's ends)
+        plus = icon(Icons.PLUS, 24, 0xFFFFFFFF, v -> plusTap(v));
         plus.setContentDescription(m.getString(R.string.pl_add_track));
 
         seek = new Seek(m);
@@ -3777,7 +3779,7 @@ final class NowPlaying extends FrameLayout {
             int side = Ui.dp(28);
             int colWi = wide || land ? (int) colW : W - side * 2;
             // (phone on its side: like / more at the right of the title's row)
-            int titleW = land ? colWi - Ui.dp(124) : colWi;   // (+ add beside them, user 2026-12-02)
+            int titleW = land ? colWi - Ui.dp(44) : colWi;   // (only the one ＋ beside it since user 2026-12-02, Spotify's layout)
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
@@ -3989,7 +3991,7 @@ final class NowPlaying extends FrameLayout {
             if ((fb && !stripOneLine) || (!fb && !wide)) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
-            for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
+            for (View v : new View[]{shuffleBtn, repeatBtn}) if (v.getVisibility() == GONE) v.setVisibility(VISIBLE);
             // (U1 4.6: the phone strip has the queue button where the lyrics button was; wide windows keep both)
             // (full window: the strip's text opens what plays now, the queue, as on the phone strip)
             if ((fb || wide) && queueBtn.getVisibility() != GONE) { queueBtn.setVisibility(GONE); chromeHidden.remove(queueBtn); sheetHidden.remove(queueBtn); }
@@ -4046,17 +4048,19 @@ final class NowPlaying extends FrameLayout {
             int cy = (int) ctrlY;
             // U1 4.3: like at the left margin, more at the right one, prev / play / next between them where they were;
             // narrower (the side panel): prev and next move in, keeping 8dp beside like / more and beside play
-            int lw = star.getMeasuredWidth(), mw = more.getMeasuredWidth();
+            int lw = shuffleBtn.getMeasuredWidth(), mw = repeatBtn.getMeasuredWidth();
             int maxGap = W / 2 - prev.getMeasuredWidth() / 2 - side - Math.max(lw, mw) - Ui.dp(8);
             int minGap = (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2 + Ui.dp(8);
             int gap = Math.max(minGap, Math.min(Math.min(Ui.dp(108), W / 4), maxGap));
             place(prev, X0 + W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, X0 + W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
             place(next, X0 + W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
-            // (user 2026-12-02: add at the left end, like at the right end, more at the top right on the title's row)
-            place(plus, X0 + side, cy - plus.getMeasuredHeight() / 2);
-            place(star, X0 + W - side - star.getMeasuredWidth(), cy - star.getMeasuredHeight() / 2);
-            place(more, X0 + W - side - mw + Ui.dp(8), ty + Ui.dp(17) - more.getMeasuredHeight() / 2);
+            // (user 2026-12-02, Spotify's layout: shuffle at the left end, repeat at the right end, the one ＋ at the top
+            // right on the title's row where ⋮ was, ⋮ at the top of the player)
+            place(shuffleBtn, X0 + side - Ui.dp(8), cy - shuffleBtn.getMeasuredHeight() / 2);
+            place(repeatBtn, X0 + W - side - repeatBtn.getMeasuredWidth() + Ui.dp(8), cy - repeatBtn.getMeasuredHeight() / 2);
+            place(plus, X0 + W - side - plus.getMeasuredWidth() + Ui.dp(8), ty + Ui.dp(17) - plus.getMeasuredHeight() / 2);
+            placeMoreTop(WW);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, X0 + side, cy + Ui.dp(52));
             if (cardPref) {
@@ -4136,6 +4140,11 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
+        /** ⋮ at the top right of the player, under the status bar (user 2026-12-02, Spotify's layout). */
+        private void placeMoreTop(int w) {
+            place(more, w - Ui.dp(12) - more.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
+        }
+
 
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
@@ -4146,11 +4155,9 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01: like / more on the title's row at the card's right, as on the full-window card)
             int devY = (int) titleBigY + Ui.dp(26);
             int rightX = cr + Ui.dp(4);
-            place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
-            rightX -= more.getMeasuredWidth() + Ui.dp(2);
-            place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-            rightX -= star.getMeasuredWidth() + Ui.dp(2);
+            // (user 2026-12-02, Spotify's layout: the one ＋ where ⋮ was, ⋮ at the top of the player)
             place(plus, rightX - plus.getMeasuredWidth(), devY - plus.getMeasuredHeight() / 2);
+            placeMoreTop(getWidth());
             place(title, cl, (int) titleBigY);
             place(artist, cl, (int) titleBigY + Ui.dp(32));
             place(seek, cl - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
@@ -4234,9 +4241,9 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, Cider review: level with the title's line, not between the title and the artist)
             float star2 = title2Y + title.getMeasuredHeight() / 2f;
             float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
-            place(more, (int) (rr - bs), (int) (ry - bs / 2f));
-            place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
-            place(plus, (int) (rr - bs * 3), (int) (ry - bs / 2f));
+            // (user 2026-12-02, Spotify's layout: the one ＋ where ⋮ was, ⋮ at the top of the player)
+            place(plus, (int) (rr - bs), (int) (ry - bs / 2f));
+            placeMoreTop(getWidth());
             // progress bar with the times under its ends and the quality badge between them (U1 3.3)
             int sw = seek.getMeasuredWidth() - Ui.dp(16);
             float sx = Ui.lerp(col2X - seekW2 / 2f, cx0, k);
@@ -4562,7 +4569,7 @@ final class NowPlaying extends FrameLayout {
         // the top of the lyrics page while the rest of the controls step aside)
         if (keepTransport()) return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
-        return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
+        return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, shuffleBtn, prev, play, next, repeatBtn, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
     /**
@@ -5072,7 +5079,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : tr) { v.animate().cancel(); v.setScaleX(ts); v.setScaleY(ts); }
         }
         // like / more at the transport's ends rise with it while they fade (U1 4.3)
-        for (View v : new View[]{star, more, plus}) {
+        for (View v : new View[]{star, more, plus, shuffleBtn, repeatBtn}) {
             v.setTranslationX(0f);
             float base = v == more ? moreDy : 0f;
             v.setTranslationY(Ui.lerp(base, cRowCy - (v.getTop() + v.getBottom()) / 2f, sk));
@@ -5086,7 +5093,7 @@ final class NowPlaying extends FrameLayout {
         // what has no place in the compact block (like and more; the quality badge and the output name fade in
         // applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
-        for (View v : new View[]{star, more, plus}) sheetFade(v, sa);
+        for (View v : new View[]{star, more, plus, shuffleBtn, repeatBtn}) sheetFade(v, sa);
         // (in the side panel, "expand" gives way to the lyric pill)
         expandBtn.setAlpha(sa);
         sheetFade(expandBtn, sa);
@@ -5132,7 +5139,7 @@ final class NowPlaying extends FrameLayout {
             transportScale = 1f;
             for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
         }
-        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus}) v.setTranslationY(0f);
+        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus, shuffleBtn, repeatBtn}) v.setTranslationY(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
@@ -5368,6 +5375,7 @@ final class NowPlaying extends FrameLayout {
         }
         for (Icons.IconView v : new Icons.IconView[]{prev, play, next, more}) v.setColor(ink(0xFFFFFFFF));
         star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        plus.setColor(!Player.local() && Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(false);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -6821,6 +6829,7 @@ final class NowPlaying extends FrameLayout {
         chipText.setTextColor(cfg);
         chip.invalidate();
         star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        plus.setColor(!Player.local() && Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -6879,8 +6888,10 @@ final class NowPlaying extends FrameLayout {
         star.set(likeIcon(), getVisibility() == VISIBLE);
         syncStrip();
         repeatBtn.set("track".equals(Player.repeat) ? Icons.REPEAT_ONE : Icons.REPEAT, getVisibility() == VISIBLE);
-        star.setVisibility(Player.local() ? INVISIBLE : VISIBLE);
+        // (the heart is gone: ＋ likes, user 2026-12-02)
+        star.setVisibility(GONE);
         sheetHidden.remove(star);
+        plus.set(plusIcon(), getVisibility() == VISIBLE);
         if (!wide && (mode > 0.01f || sheetK > 0f)) applyMode();
         else if (wide) applyCardControls();
         if (Player.track != null) {
@@ -6933,6 +6944,17 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Add: the playlists the song can go in, growing out of the button. */
+    /** The one ＋: likes the song (when it is not liked yet), then the add menu, which can also take the like back. */
+    private void plusTap(View v) {
+        Player.Track t = Player.track;
+        if (t == null) return;
+        if (!Player.local() && !Player.liked) Player.toggleLike();
+        addMenu(v);
+    }
+
+    /** ＋ when the song is not liked, a check when it is (device music: ＋ only, nothing to like). */
+    private int plusIcon() { return !Player.local() && Player.liked ? Icons.CHECK : Icons.PLUS; }
+
     private void addMenu(View v) {
         Player.Track t = Player.track;
         if (t == null) return;
@@ -6944,6 +6966,8 @@ final class NowPlaying extends FrameLayout {
     private List<GlassMenu.Entry> addEntries(Player.Track t) {
         Context c = getContext();
         List<GlassMenu.Entry> e = new ArrayList<>();
+        // (the like rides on ＋ now: taken back here)
+        if (!Player.local() && Player.liked) e.add(new GlassMenu.Entry(c.getString(R.string.unlike), Icons.HEART, false, Player::toggleLike));
         if (!Player.local() && t.uri != null && t.uri.startsWith("spotify:track:")) {
             e.add(new GlassMenu.Entry(c.getString(R.string.pl_add_track), Icons.QUEUE, false, () -> main.addToPlaylistDialog(t.uri)));
         }
