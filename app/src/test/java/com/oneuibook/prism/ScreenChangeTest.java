@@ -846,8 +846,15 @@ public class ScreenChangeTest {
                 android.graphics.RectF sr = boxOf(strip);
                 // (user 2026-12-02: the strip stays where the preview has it when a pane opens, below the card)
                 android.graphics.RectF ps = (android.graphics.RectF) field(a.np, "wideStripRect");
-                assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
-                assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
+                // (user 2026-12-02, pictures 17 and 51 "재생바 오른쪽으로 붙이기": a preview strip across the whole window
+                // goes to the right column, at its height)
+                float halfS = (float) field(a.np, "stageHalf");
+                if (ps.left < halfS - 1 && ps.right > halfS + 1) {
+                    assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", sr.left >= halfS && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
+                } else {
+                    assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
+                    assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
+                }
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
                 // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
@@ -4408,8 +4415,14 @@ public class ScreenChangeTest {
                 // (user 2026-12-02, "재생목록 띠 ... 재생목록도 거기서 열리고 곡 정보도 거기서 열리잖아": the strip keeps the
                 // preview's place and width when the pane opens, below the card)
                 android.graphics.RectF prevStrip = (android.graphics.RectF) field(a.np, "wideStripRect");
-                assertTrue(n + ": the strip below the card", boxOf(chip).top >= card.getBottom());
-                assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
+                float halfS = (float) field(a.np, "stageHalf");
+                if (prevStrip.left < halfS - 1 && prevStrip.right > halfS + 1) {
+                    // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
+                    assertTrue(n + ": the strip in the right column (" + boxOf(chip) + ")", boxOf(chip).left >= halfS);
+                } else {
+                    assertTrue(n + ": the strip below the card", boxOf(chip).top >= card.getBottom());
+                    assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
+                }
                 for (String f : new String[]{"lyricsBtn"}) {
                     View b = (View) field(a.np, f);
                     assertTrue(n + ": strip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
@@ -5905,6 +5918,11 @@ public class ScreenChangeTest {
             {"tab_half_lr", "w698dp-h876dp-xhdpi"}, {"tab_half_tb", "w876dp-h698dp-xhdpi"},
         };
         int[] no = {1};
+        // (the mirrors are built off the UI thread on the device; here at once, so every picture carries them, user
+        // 2026-12-02 "미러 미적용은 예시라서?")
+        boolean inline0 = NowPlaying.inlineBuilds;
+        NowPlaying.inlineBuilds = true;
+        try {
         for (String[] w : wins) {
             ActivityController<MainActivity> c = launch(w[1]);
             MainActivity a = c.get();
@@ -5943,6 +5961,9 @@ public class ScreenChangeTest {
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
                 c.pause().stop().destroy();
             }
+        }
+        } finally {
+            NowPlaying.inlineBuilds = inline0;
         }
     }
 

@@ -3286,8 +3286,13 @@ final class NowPlaying extends FrameLayout {
             // 열리고 곡 정보도 거기서 열리잖아": the strip stays where the preview has it when a pane opens; only the card
             // moves; the pane ends above the strip where the two would meet)
             wideStrip3.set(wideStripRect);
-            if (wideStripRect.right > panelRect.left && wideStripRect.left < panelRect.right)
-                panelRect.bottom = Math.min(panelRect.bottom, wideStripRect.top - Ui.dpf(8));
+            // (user 2026-12-02, pictures 17 and 51, "재생바 오른쪽으로 붙이기": where the preview's strip runs across the
+            // whole window (one column), it would lie under the card and the lyrics both; it goes to the right column,
+            // at the same height, on the pane's edges)
+            if (wideStripRect.left < stageHalf - Ui.dpf(1) && wideStripRect.right > stageHalf + Ui.dpf(1))
+                wideStrip3.set(panelRect.left, wideStripRect.top, panelRect.right, wideStripRect.bottom);
+            if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
+                panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
         }
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
