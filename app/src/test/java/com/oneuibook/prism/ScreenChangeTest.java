@@ -861,7 +861,10 @@ public class ScreenChangeTest {
                 // goes to the right column, at its height)
                 float halfS = (float) field(a.np, "stageHalf");
                 if (ps.left < halfS - 1 && ps.right > halfS + 1) {
-                    assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", sr.left >= halfS && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
+                    // (user 2026-12-02, "아래 재생바 폭도 플래토랑 똑같게" and "플래토는 좌측에 있을 때 사이즈로 유지, 앨범 조금 침범해도"
+                    // : on its side the strip is the card's width, so it may reach a little past the half into the cover)
+                    boolean inRight = (boolean) field(a.np, "landStage") ? sr.centerX() > halfS && sr.right <= a.np.getWidth() : sr.left >= halfS;
+                    assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", inRight && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
                 } else {
                     assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
                     // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": a strip in the right column has the card in the
@@ -4641,7 +4644,10 @@ public class ScreenChangeTest {
                 float halfS = (float) field(a.np, "stageHalf");
                 if (prevStrip.left < halfS - 1 && prevStrip.right > halfS + 1) {
                     // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
-                    assertTrue(n + ": the strip in the right column (" + boxOf(chip) + ")", boxOf(chip).left >= halfS);
+                    // (user 2026-12-02: on its side the strip is the card's width and may reach a little past the half)
+                    android.graphics.RectF cb = boxOf(chip);
+                    boolean inRight = (boolean) field(a.np, "landStage") ? cb.centerX() > halfS && cb.right <= a.np.getWidth() : cb.left >= halfS;
+                    assertTrue(n + ": the strip in the right column (" + cb + ")", inRight);
                 } else {
                     // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": in the right column, bottoms lined up)
                     android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
