@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.66 | 317 | 12-02 11:27 | `58cbc0c` | U1-fb: tests check the cover's corners at its top and no gutters on the 16:10 phone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.66-58cbc0c.apk) |
 | 0.9.65 | 316 | 12-02 11:26 | `adb2da0` | ST: record the self-test relay in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.65-adb2da0.apk) |
 | 0.9.64 | 315 | 12-02 11:25 | `210e7da` | U1-fb: drag the music bar up to open the split with the finger; let go, it runs on as a tap's open | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.64-210e7da.apk) |
 | 0.9.63 | 314 | 12-02 11:24 | `42896c8` | ST: note the guided rotation and fold steps in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.63-42896c8.apk) |
