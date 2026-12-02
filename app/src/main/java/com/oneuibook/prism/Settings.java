@@ -70,6 +70,7 @@ final class Settings {
 
             Widgets.Group about = new Widgets.Group(m, null);
             about.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.set_about), MainActivity.VERSION, true, v -> m.push(new AboutPage(m)));
+            about.row(Icons.HOME, Ui.ACCENT, m.getString(R.string.tour_title), null, true, v -> m.push(new TourPage(m)));
             content.addView(about, Widgets.MW);
             // (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): every on-device check in one tap
             Widgets.Group dbg = new Widgets.Group(m, m.getString(R.string.debug_group));
@@ -315,6 +316,141 @@ final class Settings {
 
         static void openDashboard(MainActivity m) {
             try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DASHBOARD))); } catch (Exception ignored) {}
+        }
+    }
+
+    // ------------------------------------------------------------------ app tour (alpha, friends)
+    /**
+     * A short tour of the main features, one card at a time (buttons or a sideways swipe), shown once on the first
+     * launch and again from Settings. The last card leads into the Spotify setup guide when no Client ID is saved.
+     * User 2026-12-02 ("배포 전에 앱 튜토리얼 필요").
+     */
+    static final class TourPage extends Sub {
+        static final String PREF_SEEN = "tour_seen_v1";
+        /** Tests launch the activity many times: the tour opens by itself only on a device, or when a test asks. */
+        static boolean autoInTests = false;
+
+        static final int[] ICONS = {Icons.HOME, Icons.PLAY, Icons.LYRICS, Icons.INFO, Icons.SIDEBAR, Icons.LIST, Icons.HEART, Icons.CHECK, Icons.PROFILE};
+        static final int[] TITLES = {R.string.tour_1_t, R.string.tour_2_t, R.string.tour_3_t, R.string.tour_4_t, R.string.tour_5_t,
+                R.string.tour_6_t, R.string.tour_7_t, R.string.tour_8_t, R.string.tour_9_t};
+        static final int[] BODIES = {R.string.tour_1_b, R.string.tour_2_b, R.string.tour_3_b, R.string.tour_4_b, R.string.tour_5_b,
+                R.string.tour_6_b, R.string.tour_7_b, R.string.tour_8_b, R.string.tour_9_b};
+
+        int step;
+
+        TourPage(MainActivity m) { super(m, R.string.tour_title); }
+
+        /** First launch only (after an update too, once), never in tests unless asked. */
+        static boolean shouldAutoShow(Context c) {
+            if ("robolectric".equals(android.os.Build.FINGERPRINT) && !autoInTests) return false;
+            return !MainActivity.prefs(c).getBoolean(PREF_SEEN, false);
+        }
+
+        static void markSeen(Context c) { MainActivity.prefs(c).edit().putBoolean(PREF_SEEN, true).apply(); }
+
+        @Override void build() {
+            MainActivity m = main;
+            markSeen(m);
+            int n = TITLES.length;
+            boolean last = step == n - 1;
+
+            LinearLayout card = new LinearLayout(m);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(Ui.dp(24), Ui.dp(30), Ui.dp(24), Ui.dp(28));
+            android.graphics.drawable.GradientDrawable bg = Ui.round(Ui.card(), Ui.cardRadius());
+            bg.setStroke(Math.max(1, Ui.dp(0.6f)), Ui.dark ? 0x18FFFFFF : 0x0E000000);
+            card.setBackground(bg);
+
+            FrameLayout badge = new FrameLayout(m);
+            badge.setBackground(Ui.round(Ui.alpha(Ui.ACCENT, Ui.dark ? 0.18f : 0.10f), 100));
+            badge.addView(new Icons.IconView(m, ICONS[step], 30, Ui.ACCENT), new FrameLayout.LayoutParams(Ui.dp(32), Ui.dp(32), Gravity.CENTER));
+            card.addView(badge, new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
+
+            TextView count = Ui.text(m, (step + 1) + " / " + n, 13, Ui.medium, Ui.text2());
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cl.topMargin = Ui.dp(16);
+            card.addView(count, cl);
+
+            TextView title = Ui.text(m, m.getString(TITLES[step]), 21, Ui.semibold, Ui.text());
+            title.setSingleLine(false);
+            title.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tl.topMargin = Ui.dp(6);
+            card.addView(title, tl);
+
+            String text = m.getString(BODIES[step]);
+            if (last) text += "\n\n" + m.getString(Spotify.configured() ? R.string.tour_9_ready : R.string.tour_9_setup);
+            TextView body = Ui.text(m, text, 15, Ui.regular, Ui.text());
+            body.setSingleLine(false);
+            body.setLineSpacing(Ui.dpf(3), 1f);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bl.topMargin = Ui.dp(16);
+            card.addView(body, bl);
+
+            // dots
+            LinearLayout dots = new LinearLayout(m);
+            dots.setGravity(Gravity.CENTER);
+            for (int i = 0; i < n; i++) {
+                View d = new View(m);
+                d.setBackground(Ui.round(i == step ? Ui.ACCENT : Ui.alpha(Ui.text2(), 0.35f), 100));
+                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Ui.dp(i == step ? 18 : 7), Ui.dp(7));
+                dl.leftMargin = dl.rightMargin = Ui.dp(3);
+                dots.addView(d, dl);
+            }
+            LinearLayout.LayoutParams dsl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            dsl.topMargin = Ui.dp(24);
+            card.addView(dots, dsl);
+
+            // buttons: skip (or back) on the left, next / start on the right
+            LinearLayout btns = new LinearLayout(m);
+            btns.setGravity(Gravity.CENTER_VERTICAL);
+            TextView left = Ui.text(m, m.getString(step == 0 ? R.string.tour_skip : R.string.tour_prev), 15, Ui.semibold, Ui.ACCENT);
+            left.setGravity(Gravity.CENTER);
+            left.setPadding(Ui.dp(18), 0, Ui.dp(18), 0);
+            left.setOnClickListener(v -> { if (step == 0) finish(); else go(step - 1); });
+            btns.addView(left, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(44)));
+            btns.addView(new View(m), new LinearLayout.LayoutParams(0, 1, 1f));
+            String nextLabel = m.getString(!last ? R.string.tour_next : Spotify.configured() ? R.string.tour_done : R.string.setup_spotify);
+            TextView next = Ui.text(m, nextLabel, 15, Ui.semibold, 0xFFFFFFFF);
+            next.setGravity(Gravity.CENTER);
+            next.setPadding(Ui.dp(22), 0, Ui.dp(22), 0);
+            next.setBackground(Ui.round(Ui.ACCENT, 100));
+            next.setOnClickListener(v -> { if (!last) go(step + 1); else finish(); });
+            Ui.press(next, 0.95f);
+            btns.addView(next, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(44)));
+            LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            btl.topMargin = Ui.dp(22);
+            card.addView(btns, btl);
+
+            // a sideways swipe on the card turns the page too
+            android.view.GestureDetector gd = new android.view.GestureDetector(m, new android.view.GestureDetector.SimpleOnGestureListener() {
+                @Override public boolean onDown(MotionEvent e) { return true; }
+                @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
+                    if (a == null || Math.abs(vx) < Math.abs(vy) * 1.5f || Math.abs(b.getX() - a.getX()) < Ui.dp(48)) return false;
+                    if (vx < 0 && step < n - 1) go(step + 1);
+                    else if (vx > 0 && step > 0) go(step - 1);
+                    return true;
+                }
+            });
+            card.setOnTouchListener((v, e) -> gd.onTouchEvent(e));
+
+            FrameLayout wrap = new FrameLayout(m);
+            FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(Math.min(Ui.dp(440), Ui.screenW - Ui.dp(36)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
+            wrap.addView(card, wl);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = Ui.dp(20);
+            content.addView(wrap, lp);
+        }
+
+        void go(int i) { step = Math.max(0, Math.min(TITLES.length - 1, i)); rebuild(); }
+
+        /** Closes the tour; without a Client ID it continues straight into the Spotify setup guide. */
+        void finish() {
+            MainActivity m = main;
+            markSeen(m);
+            m.pop();
+            if (!Spotify.configured()) m.push(new SetupGuidePage(m));
         }
     }
 

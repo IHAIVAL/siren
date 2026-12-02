@@ -261,6 +261,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // new release on GitHub? (at most once a day, can be turned off in Settings → About)
         if (state == null) root.postDelayed(() -> Updater.autoCheck(this), 3000);
         if (state == null) root.postDelayed(() -> AppShortcuts.publish(this), 2500);
+        // first launch: a short tour of the main features, then the Spotify setup guide (alpha for friends, 2026-12-02)
+        if (state == null && Settings.TourPage.shouldAutoShow(this)) root.postDelayed(() -> {
+            if (!isFinishing() && !(currentPage() instanceof Settings.TourPage)) push(new Settings.TourPage(this));
+        }, 400);
         if (state != null) {
             final Bundle st0 = state;
             root.post(() -> {
