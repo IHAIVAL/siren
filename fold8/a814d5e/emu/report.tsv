@@ -1,0 +1,20 @@
+PASS	install	apk	installed
+INFO	music	on the device	6 songs in MediaStore
+PASS	cover 1248x1972	app starts	pid 4503
+INFO	cover 1248x1972	start a song	tapped 'Glass Rain'
+FAIL	-> inner_land	same process	was 4503, now ''
+FAIL	-> inner_land	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+FAIL	-> inner_port	same process	was 4503, now ''
+FAIL	-> inner_port	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+FAIL	-> cover	same process	was 4503, now ''
+FAIL	-> cover	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+FAIL	-> cover_land	same process	was 4503, now ''
+FAIL	-> cover_land	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+FAIL	-> cover	same process	was 4503, now ''
+FAIL	-> cover	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+FAIL	-> inner_land	same process	was 4503, now ''
+FAIL	-> inner_land	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+FAIL	-> cover	same process	was 4503, now ''
+FAIL	-> cover	same window (activity not re-created)	was Local_Activity_1fab374, now ''
+PASS	fold/unfold	no crash	crash buffer empty
+FAIL	emulator	device	the emulator is gone before the Apple part
