@@ -3631,7 +3631,9 @@ final class NowPlaying extends FrameLayout {
             if (LAND_SWAP && prevFold()) panelRect.bottom = Math.min(panelRect.bottom, prevFoldT - Ui.dpf(8));
             // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": with the strip in the right column the card in the
             // left one ends where the strip does, its rows moving down with it)
-            if (wideStrip3.left >= stageHalf - Ui.dpf(1) && cardX + cardW <= stageHalf + Ui.dpf(1)) {
+            // (user 2026-12-02, picked A "아래 줄 맞춤": on its side the card reaches over the cover's melt, past the half, and
+            // was left out; a card whose middle is in the left column counts)
+            if (wideStrip3.left >= stageHalf - Ui.dpf(1) && cardX + cardW / 2f <= stageHalf) {
                 float dy = wideStrip3.bottom - (cardY + cardH);
                 if (Math.abs(dy) > 0.5f) {
                     cardY += dy; seek3Y += dy; ctrl3Y += dy; vol3Y += dy;
