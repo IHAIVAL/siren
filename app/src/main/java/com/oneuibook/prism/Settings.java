@@ -1483,6 +1483,32 @@ final class Settings {
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
             });
             content.addView(g, Widgets.MW);
+            // (user 2026-12-02, "그거 어디서 받는데": the model for person covers (CoverFill) was downloaded unseen; its state
+            // shows here, with a download and a delete)
+            Widgets.Group mg = new Widgets.Group(m, m.getString(R.string.cover_model_group));
+            View st = mg.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.cover_model_status), modelState(m), false, null);
+            Runnable refresh = new Runnable() {
+                @Override public void run() {
+                    Object tv = st.getTag();
+                    if (tv instanceof TextView) ((TextView) tv).setText(modelState(m));
+                    if (CoverFill.isDownloading() && st.isAttachedToWindow()) st.postDelayed(this, 500);
+                }
+            };
+            mg.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.cover_model_download), null, false, v -> {
+                if (CoverFill.hasModel(m) || CoverFill.isDownloading()) return;
+                CoverFill.downloadNow(m, () -> {
+                    refresh.run();
+                    if (CoverFill.getLastFailed()) Toast.makeText(m, R.string.cover_model_failed, Toast.LENGTH_SHORT).show();
+                });
+                st.postDelayed(refresh, 100);
+            });
+            mg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_model_delete), null, false, v -> {
+                CoverFill.deleteModel(m);
+                refresh.run();
+            });
+            if (CoverFill.isDownloading()) st.postDelayed(refresh, 500);
+            content.addView(mg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
             // settings to a file and back (F1 #29); sign-ins and keys stay out of it
             Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
             b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
@@ -1491,6 +1517,17 @@ final class Settings {
             b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
             content.addView(b, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
+        }
+
+        /** The person-cover model: downloaded (its size), being downloaded (how far), or not there. */
+        static String modelState(MainActivity m) {
+            if (CoverFill.isDownloading()) {
+                float p = CoverFill.getProgress();
+                return p < 0f ? m.getString(R.string.cover_model_downloading_n) : m.getString(R.string.cover_model_downloading, Math.round(p * 100));
+            }
+            File f = CoverFill.modelFile(m);
+            return CoverFill.hasModel(m) ? m.getString(R.string.cover_model_ready, String.format(java.util.Locale.US, "%.0f MB", f.length() / 1048576.0))
+                    : m.getString(R.string.cover_model_none);
         }
 
         static String size(File dir) {

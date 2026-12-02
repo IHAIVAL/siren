@@ -155,6 +155,45 @@ object CoverFill {
         }
     }
 
+    // (user 2026-12-02, "그거 어디서 받는데": Settings > Storage shows the model's state, and downloads or deletes it)
+
+    /** How far the download is (0..1), or -1 when the size is not known. Meaningful while [isDownloading]. */
+    @Volatile @JvmStatic var progress = -1f
+        private set
+    /** The last download asked for from Settings failed (not checked, cut off, no network). */
+    @Volatile @JvmStatic var lastFailed = false
+        private set
+
+    @JvmStatic fun isDownloading() = downloading
+    @JvmStatic fun hasModel(ctx: Context) = modelFile(ctx).let { it.isFile && it.length() > 0 }
+
+    /** Downloads the model now, on any network (the person asked for it); [done] runs on the UI thread after. */
+    @JvmStatic fun downloadNow(ctx: Context, done: Runnable) {
+        val app = ctx.applicationContext
+        if (hasModel(app) || MODEL_SHA256.isEmpty()) { main.post(done); return }
+        synchronized(this) { if (downloading) return; downloading = true }
+        lastFailed = false
+        progress = 0f
+        Thread({
+            val ok = try { download(modelFile(app)) != null } catch (e: Throwable) { false } finally { downloading = false }
+            main.post {
+                lastFailed = !ok
+                // (covers waiting for the model try again at once)
+                if (ok) retryAt.clear()
+                done.run()
+            }
+        }, "siren-model-download").apply { isDaemon = true }.start()
+    }
+
+    /** Deletes the model (and any part of one); the player draws the mirrors until it is downloaded again. */
+    @JvmStatic fun deleteModel(ctx: Context) {
+        if (downloading) return
+        val f = modelFile(ctx)
+        f.delete()
+        File(f.parentFile, f.name + ".part").delete()
+        main.post { mem.clear() }
+    }
+
     private fun download(dest: File): File? {
         val url = URL(modelUrl)
         if (url.protocol != "https" || url.host != MODEL_HOST) return null
@@ -167,6 +206,9 @@ object CoverFill {
         try {
             if (c.responseCode != 200) return null
             if (c.url.protocol != "https") return null
+            val total = c.contentLengthLong
+            var got = 0L
+            progress = if (total > 0) 0f else -1f
             val md = MessageDigest.getInstance("SHA-256")
             c.inputStream.use { ins ->
                 FileOutputStream(part).use { out ->
@@ -176,6 +218,8 @@ object CoverFill {
                         if (n < 0) break
                         md.update(buf, 0, n)
                         out.write(buf, 0, n)
+                        got += n
+                        if (total > 0) progress = got.toFloat() / total
                     }
                 }
             }

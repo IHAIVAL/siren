@@ -786,4 +786,14 @@
     <string name="guide_clip_empty">クリップボードが空です。先にダッシュボードでClient IDをコピーしてください。</string>
     <string name="badge_est">(推定)</string>
     <string name="badge_rainbow">音質表示を虹色に</string>
+    <string name="cover_model_group">人物ジャケットの拡張</string>
+    <string name="cover_model_status">モデル</string>
+    <string name="cover_model_none">未ダウンロード</string>
+    <string name="cover_model_ready">ダウンロード済み (%1$s)</string>
+    <string name="cover_model_downloading">ダウンロード中 %1$d%%</string>
+    <string name="cover_model_downloading_n">ダウンロード中…</string>
+    <string name="cover_model_download">モデルをダウンロード (約200MB)</string>
+    <string name="cover_model_delete">モデルを削除</string>
+    <string name="cover_model_failed">ダウンロードできませんでした</string>
+    <string name="cover_model_note">人物が写ったジャケットは反転せず、絵を上下に広げてプレーヤーを埋めます。モデルは Hugging Face (LaMa) から取得し、使う前に確認します。ここで取得しなくても、そのようなジャケットを初めて再生したときに Wi-Fi で自動的に取得します。</string>
 </resources>

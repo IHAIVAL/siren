@@ -786,4 +786,14 @@
     <string name="guide_clip_empty">The clipboard is empty. Copy the Client ID in the dashboard first.</string>
     <string name="badge_est">(est.)</string>
     <string name="badge_rainbow">Rainbow quality text</string>
+    <string name="cover_model_group">Person cover extension</string>
+    <string name="cover_model_status">Model</string>
+    <string name="cover_model_none">Not downloaded</string>
+    <string name="cover_model_ready">Downloaded (%1$s)</string>
+    <string name="cover_model_downloading">Downloading %1$d%%</string>
+    <string name="cover_model_downloading_n">Downloading…</string>
+    <string name="cover_model_download">Download model (about 200 MB)</string>
+    <string name="cover_model_delete">Delete model</string>
+    <string name="cover_model_failed">Download failed</string>
+    <string name="cover_model_note">Extends covers with a person in them to fill the phone player instead of mirroring them. The model comes from Hugging Face (LaMa) and is checked before use. Without a tap here it downloads by itself on Wi-Fi the first time such a cover plays.</string>
 </resources>

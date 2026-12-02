@@ -8653,6 +8653,37 @@ public class ScreenChangeTest {
     }
 
     /**
+     * (user 2026-12-02, "그거 어디서 받는데"): Settings > Storage shows the person-cover model's state, with a download and
+     * a delete; with no model it says so, and a delete with none there leaves it so.
+     */
+    @Test public void storageShowsThePersonCoverModel() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            CoverFill.modelFile(a).delete();
+            a.push(new Settings.StoragePage(a)); idle(800);
+            View root = a.getWindow().getDecorView();
+            assertNotNull("the group", findText(root, a.getString(R.string.cover_model_group)));
+            assertNotNull("not downloaded", findText(root, a.getString(R.string.cover_model_none)));
+            assertNotNull("a download", findText(root, a.getString(R.string.cover_model_download)));
+            TextView del = findText(root, a.getString(R.string.cover_model_delete));
+            assertNotNull("a delete", del);
+            shot(a, "u1_storage_cover_model");
+            // a model there: its size
+            java.io.File f = CoverFill.modelFile(a);
+            f.getParentFile().mkdirs();
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(new byte[3 * 1048576]); }
+            assertEquals(a.getString(R.string.cover_model_ready, "3 MB"), Settings.StoragePage.modelState(a));
+            CoverFill.deleteModel(a); idle(100);
+            assertTrue("deleted", !CoverFill.hasModel(a));
+            assertEquals(a.getString(R.string.cover_model_none), Settings.StoragePage.modelState(a));
+        } finally {
+            CoverFill.modelFile(a).delete();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * (user 2026-12-02, "aac 256부분, 블투 코덱(예상) 띄우기. 공간 여유 있으니 해상도도"): after the song's quality the badge
      * names the earbuds' codec, a guess marked as one, with the link's bits / rate where they are read; never a bare
      * "Bluetooth" once a codec is guessed.
