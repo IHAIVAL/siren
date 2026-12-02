@@ -831,4 +831,6 @@
     <string name="cover_fills_off">ミラーに戻す</string>
     <string name="cover_fills_off_now">現在はミラー</string>
     <string name="cover_fills_off_done">このジャケットはミラーで表示します</string>
+    <string name="like_queued">Spotify のリクエスト上限に達しました。いいねは保存し、上限が解除されたら送信します。</string>
+    <string name="like_queued_hours">Spotify のリクエスト上限に達しました。いいねは保存し、約%1$d時間後に上限が解除されたら送信します。</string>
 </resources>

@@ -92,6 +92,8 @@ final class Spotify {
             }
             e.putBoolean("extra_apps_removed", true).apply();
         }
+        // (likes kept while the request limit was used up go out once it lifts, user 2026-12-02)
+        Player.scheduleLikeFlush();
     }
 
     static String clientId() { return prefs.getString("client_id", "").trim(); }

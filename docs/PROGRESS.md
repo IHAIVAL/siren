@@ -2545,6 +2545,12 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트(이 결정으로 기대값 변경, CI 5f1fe82에서 실패한 것): `assertBleedLayout`(♡·＋ 위치 → ＋는 제목 줄, ⋮는 맨 위, 셔플·반복은 재생 줄 끝), `otherStylesAndLayoutsKeepTheirPlayer`·`sidePanelUsesTheNewLayout`·`gPhoneHasTheNewLayoutAndGLook`(셔플 숨김 → 보임), `infoStageCardAlwaysHoldsTheControls`·`infoStageBoundaryDragsTo40And60`·`fullWindowSwipeUpShowsTheSongInfo`(카드 안 star/more → plus), `tabletTwoColumnsOnItsSideAndNoSplitUpright`(제목 줄 ♡ → ＋), `storedPrismStyleIsIgnored`·`fullScreenLyricsReachTheTop`·`sheetMorphLeavesNothingBehind`(재생 줄 앞 ＋ → 셔플), `PrismUiTest.deviceMusicAndPlayerStyles`(star → plus·셔플·반복). 확인 항목 수는 줄이지 않았습니다.
 - 미러 끝부분 블러 `IMM_BOTTOM_BLUR_SHARE` 1.5 → 1.8(늘림이 없어져 끝부분에 더 촘촘한 줄이 비쳐 매끄러움 테스트가 5/4로 걸림).
 
+### 2026-12-02 16:5x 한도 중 좋아요 실패 (사용자 "좋아요 누르니까 이러네")
+
+- 원인: Spotify 개발자 앱의 하루 요청 한도(QUOTA_EXCEEDED, 429)가 다 찬 상태라 좋아요 요청이 거절됐고, 좋아요를 되돌리며 "문제가 생겼어요"를 띄웠습니다.
+- 수정: 한도 중(또는 429)이면 좋아요를 되돌리지 않고 `pending_likes`에 저장해 두고, "한도를 다 썼어요… 약 n시간 뒤 보낼게요" 안내를 띄웁니다. 한도가 풀리면(앱을 다시 켜도) 차례로 보냅니다(`Player.queueLike / scheduleLikeFlush`). 기다리는 동안은 저장된 값을 좋아요 상태로 씁니다.
+- 테스트: `likeWaitsForTheRequestLimit`.
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
