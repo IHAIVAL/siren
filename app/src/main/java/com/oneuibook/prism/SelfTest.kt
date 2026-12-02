@@ -426,6 +426,10 @@ object SelfTest {
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
         else if (wide && panel == 0) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
         else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
+        // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge the plateau keeps
+        // 16dp on both sides under it)
+        else if (o.optJSONArray("art")?.optInt(0) == 0 && Math.abs(plateauW - (artW - 2 * NowPlaying.CARD_SIDE_DP)) <= 2f)
+            ok(String.format(Locale.US, "plateau under the cover with its 16dp margins (%.0fdp of %.0fdp, the cover at the window's edge)", plateauW, artW))
         else fail(String.format(Locale.US, "plateau %.0fdp but cover %.0fdp wide", plateauW, artW))
         // mirror
         val refl = o.optDouble("reflA", 0.0)
@@ -493,7 +497,10 @@ object SelfTest {
         val spec = AudioInfo.current(c)
         if (spec.isBt && spec.deviceName.isNotBlank()) privates.add(spec.deviceName.trim())
         val tier = AudioInfo.hiResTier(c, spec)
-        val steps = NowPlaying.badgeSteps(spec, tier)
+        // (as the player does since user 2026-12-02 "음질 말인데 파일 음질 보여줘. 코덱이랑": the song's own quality first,
+        // the output's only where that is not known)
+        val sq = SourceQuality.of(c, Player.track)
+        val steps = if (sq != null) SourceQuality.steps(sq) else NowPlaying.badgeSteps(spec, tier)
         val sb = StringBuilder()
         sb.append("output: ").append(spec.deviceName.ifEmpty { "this phone" }).append(" bt=").append(spec.isBt).append(" usb=").append(spec.isUsbDac)
             .append(" wired=").append(spec.isWired).append('\n')
@@ -510,6 +517,7 @@ object SelfTest {
         val label = steps[0]
         when {
             !spec.isBt && !spec.isUsbDac && !spec.isWired -> it.done("INFO", "this phone's speaker: badge \"" + label + "\"", sb.toString(), ms)
+            sq != null -> it.done("PASS", "the song's quality, badge \"" + label + "\" (" + sq.basis + "); output " + spec.deviceName + (if (spec.isBt && spec.codec.isEmpty()) ", its codec not given by Android" else ""), sb.toString(), ms)
             spec.isBt && spec.codec.isEmpty() -> it.done("WARN", spec.deviceName + ": codec not read, badge \"" + label + "\"", sb.toString(), ms)
             label.isEmpty() -> it.done("FAIL", spec.deviceName + ": badge empty", sb.toString(), ms)
             else -> it.done("PASS", spec.deviceName + ": badge \"" + label + "\"", sb.toString(), ms)

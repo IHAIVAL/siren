@@ -5444,7 +5444,9 @@ final class NowPlaying extends FrameLayout {
                 int bsave = brc.save();
                 brc.clipPath(clip);
                 drawBackground(brc, bgMix);
+                long ta = FrameStats.begin("np.bg.art");
                 if (!artOnTop()) drawArt(brc, artRadius);
+                FrameStats.end("np.bg.art", ta);
                 drawSheetWash(brc, bgMix);
                 brc.restoreToCount(bsave);
             } finally {
@@ -5600,10 +5602,19 @@ final class NowPlaying extends FrameLayout {
         return true;
     }
     private void drawBackground(Canvas c, float alpha) {
-        if (stageAtRest() || (wide && landStage)) { drawStage(c, alpha); return; }
-        drawMovingBackground(c, alpha);
+        // (self test 0.9.53 on the Fold6: np.bg up to 72 ms; the parts are timed apart so the next report names the slow one)
+        if (stageAtRest() || (wide && landStage)) {
+            long t = FrameStats.begin("np.bg.stage");
+            try { drawStage(c, alpha); } finally { FrameStats.end("np.bg.stage", t); }
+            return;
+        }
+        long t = FrameStats.begin("np.bg.moving");
+        try { drawMovingBackground(c, alpha); } finally { FrameStats.end("np.bg.moving", t); }
         // stage 2 → 3: the stage colour comes in over the moving background as the cover slides to the left
-        if (wide && sideK > 0.001f) drawStage(c, alpha * sideK);
+        if (wide && sideK > 0.001f) {
+            long t2 = FrameStats.begin("np.bg.stage");
+            try { drawStage(c, alpha * sideK); } finally { FrameStats.end("np.bg.stage", t2); }
+        }
     }
 
     private final Paint stagePaintA = new Paint(Paint.ANTI_ALIAS_FLAG);
