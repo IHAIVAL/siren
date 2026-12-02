@@ -9934,6 +9934,40 @@ final class NowPlaying extends FrameLayout {
             return y - vpTop - (vpBottom() - vpTop) * anchor;
         }
 
+        /**
+         * How much each line has of the sung line's look (0..1): it eases toward 1 for the sung line and back to 0 for
+         * the others (time constant {@link #FOCUS_TAU_MS}), so a line coming in and the line before it going out cross
+         * over smoothly (user 2026-12-02).
+         */
+        private float[] focus = new float[0];
+        private long focusAt;
+        private final float FOCUS_TAU_MS = 120f;
+
+        private void stepFocus() {
+            int n = layouts.size();
+            long now = SystemClock.uptimeMillis();
+            if (focus.length != n) {
+                focus = new float[n];
+                if (current >= 0 && current < n) focus[current] = 1f;
+                focusAt = now;
+                return;
+            }
+            float dt = Math.min(250f, now - focusAt);
+            focusAt = now;
+            float k = 1f - (float) Math.exp(-dt / FOCUS_TAU_MS);
+            boolean moving = false;
+            for (int i = 0; i < n; i++) {
+                float target = i == current ? 1f : 0f;
+                float f = focus[i] + (target - focus[i]) * k;
+                if (Math.abs(target - f) < 0.004f) f = target;
+                focus[i] = f;
+                if (f != target) moving = true;
+            }
+            if (moving) postInvalidateOnAnimation();
+        }
+
+        private float focusOf(int i) { return i >= 0 && i < focus.length ? focus[i] : (i == current ? 1f : 0f); }
+
         @Override protected void onDraw(Canvas c) {
             long t0 = FrameStats.begin("lyrics");
             try { drawLyrics(c); } finally { FrameStats.end("lyrics", t0); }
@@ -9968,6 +10002,7 @@ final class NowPlaying extends FrameLayout {
             }
             float vt = vpTop, vb = vpBottom();
             if (vb - vt < 1f) return;
+            stepFocus();
             int sc = c.saveLayer(0, vt, getWidth(), vb, null);
             float y = -offset.value - manual + Ui.dpf(16);
             for (int i = 0; i < layouts.size(); i++) {
@@ -10013,15 +10048,23 @@ final class NowPlaying extends FrameLayout {
                             tp.setColor(0x78FFFFFF);
                             l.draw(c);
                         } else {
-                            c.scale(1.03f, 1.03f, 0f, l.getHeight() * 0.5f);
+                            float fs = Ui.lerp(1f, 1.03f, focusOf(i));
+                            c.scale(fs, fs, 0f, l.getHeight() * 0.5f);
                             drawFillingLine(c, l, lineProgress(curLine, i, pos));
                         }
                     } else {
+                        // (user 2026-12-02, "끝난 가사 포커스 빠지는게 부자연 스러운건 그대로네": a line that was just sung
+                        // lets go of its focus over a moment, its size and brightness easing back while the next line
+                        // takes over, instead of dropping at once)
+                        float fk = focusOf(i);
+                        if (fk > 0.002f) c.scale(Ui.lerp(1f, 1.03f, fk), Ui.lerp(1f, 1.03f, fk), 0f, l.getHeight() * 0.5f);
                         tp.setShader(null);
-                        tp.setColor(i < current ? 0x45FFFFFF : 0x5CFFFFFF);
+                        tp.setColor(Ui.mix(i < current ? 0x45FFFFFF : 0x5CFFFFFF, 0xFFFFFFFF, fk));
                         l.draw(c);
                     }
-                    int subColor = !res.synced ? 0xBFFFFFFF : (i == current ? 0xE6FFFFFF : (i < current ? 0x59FFFFFF : 0x80FFFFFF));
+                    int subRest = i < current ? 0x59FFFFFF : 0x80FFFFFF;
+                    int subColor = !res.synced ? 0xBFFFFFFF
+                            : Ui.mix(subRest, 0xE6FFFFFF, i == current ? Math.max(focusOf(i), 0.35f) : focusOf(i));
                     // (user 2026-12-01: the line, its Korean translation, then how it sounds)
                     float below = l.getHeight();
                     if (tl != null) {
