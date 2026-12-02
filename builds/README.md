@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.73 | 324 | 12-02 11:44 | `1ee9c90` | U1-fb: self test's plateau check is strict again (no 16dp margin exception) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.73-1ee9c90.apk) |
 | 0.9.72 | 323 | 12-02 11:43 | `fdc1c83` | ST: the plateau test allows the 16dp margins at the window's edge, as the self test now does | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.72-fdc1c83.apk) |
 | 0.9.71 `daswm8` | 322 | 12-02 11:42 | `132b683` | U1-fb: SpotifyApps declares what it throws (Java callers catch ApiError) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.71-daswm8-132b683.apk) |
 | 0.9.70 | 321 | 12-02 11:40 | `d2c2753` | U1-fb: lyrics page keeps its header and shows the source line; plateau exactly the cover's width; tests move split checks off the fold-upright size and shoot the Fold6 device sizes | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.70-d2c2753.apk) |
