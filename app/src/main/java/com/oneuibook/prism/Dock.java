@@ -720,6 +720,15 @@ final class Dock extends FrameLayout {
     }
 
     // ---- drawing ----
+    /** True while {@link #drawMini} draws the progress under the bar's text ({@link #drawChild}). */
+    private boolean drawingProgress;
+
+    @Override protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        // (the progress is drawn inside the music bar, under its text, not over everything with the other children)
+        if (child == progressLine && !drawingProgress) return false;
+        return super.drawChild(canvas, child, drawingTime);
+    }
+
     @Override protected void dispatchDraw(Canvas canvas) {
         long t0 = FrameStats.begin("dock");
         try { drawDock(canvas); } finally { FrameStats.end("dock", t0); }
@@ -925,6 +934,36 @@ final class Dock extends FrameLayout {
         int fg = onArt ? 0xFFFFFFFF : Ui.text(), fg2 = onArt ? 0xB3FFFFFF : Ui.text2();
         float artS = miniArtSize(mini.height());
         float ax = miniArtX(), ay = mini.centerY() - artS / 2f;
+        float nextA = miniNextA(), fullA = miniFullA();
+        float btnW = Ui.dpf(40);
+        float playCx = miniBtnCx(fullA + nextA);
+        float nextCx = miniBtnCx(fullA);
+        boolean playing = Player.playing;
+        float tx = ax + artS + Ui.dpf(10);
+        float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
+        // (user 2026-12-01: the remaining time beside the artist, and the progress line, on the music bar)
+        boolean timed = Player.track != null && Player.track.duration > 0 && !(tablet && miniCompact) && avail > Ui.dpf(120);
+        float timeW = timed ? Ui.dpf(48) : 0f;
+        if (Player.track != null && Player.track.duration > 0 && true) {
+            // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine), and the time
+            // left at the right end of the artist's line (drawn by the same view, so it ticks without the dock)
+            // (user 2026-12-02, "하단바 재생중 표기 얇은 줄이 아니라 재생바 전체를 채우는 스타일": the played part fills the
+            // whole bar from its left end, a light wash in the accent, instead of a hairline at its foot)
+            tmp.set(mini);
+            progressLine.radius = mr;
+            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(4) : -1f, mini.centerY() + Ui.dpf(13.5f), Ui.sp(tablet ? 12.5f : 12f),
+                    Ui.alpha(fg2, show));
+            progressLine.set(tmp, show);
+        } else {
+            progressLine.hide();
+        }
+        // (user 2026-12-02, "진행바 색 채우기에 내부 글자 색은 안바뀌게": the played part is drawn here, under the cover, the
+        // text and the buttons, so they keep one colour as it passes under them; it is still its own view, redrawn by
+        // itself as it moves, only drawn at this point of the bar instead of over it, see drawChild)
+        if (progressLine.getVisibility() == VISIBLE) {
+            drawingProgress = true;
+            try { drawChild(c, progressLine, getDrawingTime()); } finally { drawingProgress = false; }
+        }
         float artR = Ui.dpf(tablet ? 8 : 7);
         if (artBmp != null) {
             float pop = 0.82f + 0.18f * artPop;
@@ -942,19 +981,9 @@ final class Dock extends FrameLayout {
             c.drawRoundRect(tmp, artR, artR, fill);
             Icons.draw(c, Icons.NOTE, tmp.centerX(), tmp.centerY(), artS * 0.5f, Ui.alpha(Ui.text3(), show));
         }
-        float nextA = miniNextA(), fullA = miniFullA();
-        float btnW = Ui.dpf(40);
-        float playCx = miniBtnCx(fullA + nextA);
-        float nextCx = miniBtnCx(fullA);
-        boolean playing = Player.playing;
         Icons.draw(c, playing ? Icons.PAUSE : Icons.PLAY, playCx, mini.centerY(), Ui.dpf(playing ? 22 : 21), Ui.alpha(fg, show));
         if (nextA > 0.01f) Icons.draw(c, Icons.NEXT, nextCx, mini.centerY(), Ui.dpf(25), Ui.alpha(fg, show * nextA));
         if (fullA > 0.01f) Icons.draw(c, Icons.EXPAND, miniBtnCx(0f), mini.centerY(), Ui.dpf(20), Ui.alpha(fg, show * fullA));
-        float tx = ax + artS + Ui.dpf(10);
-        float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
-        // (user 2026-12-01: the remaining time beside the artist, and the progress line, on the music bar)
-        boolean timed = Player.track != null && Player.track.duration > 0 && !(tablet && miniCompact) && avail > Ui.dpf(120);
-        float timeW = timed ? Ui.dpf(48) : 0f;
         if (avail > Ui.dpf(20) && Player.track != null && !(tablet && miniCompact)) {
             title.setTextSize(Ui.sp(tablet ? 14.5f : 14f));
             sub.setTextSize(Ui.sp(tablet ? 12.5f : 12f));
@@ -964,19 +993,6 @@ final class Dock extends FrameLayout {
             CharSequence s = TextUtils.ellipsize(Player.track.artist, sub, avail - timeW, TextUtils.TruncateAt.END);
             c.drawText(t, 0, t.length(), tx, mini.centerY() - Ui.dpf(tablet ? 3f : 2.5f), title);
             c.drawText(s, 0, s.length(), tx, mini.centerY() + Ui.dpf(13.5f), sub);
-        }
-        if (Player.track != null && Player.track.duration > 0 && true) {
-            // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine), and the time
-            // left at the right end of the artist's line (drawn by the same view, so it ticks without the dock)
-            // (user 2026-12-02, "하단바 재생중 표기 얇은 줄이 아니라 재생바 전체를 채우는 스타일": the played part fills the
-            // whole bar from its left end, a light wash in the accent, instead of a hairline at its foot)
-            tmp.set(mini);
-            progressLine.radius = mr;
-            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(4) : -1f, mini.centerY() + Ui.dpf(13.5f), Ui.sp(tablet ? 12.5f : 12f),
-                    Ui.alpha(fg2, show));
-            progressLine.set(tmp, show);
-        } else {
-            progressLine.hide();
         }
         if (miniPress.value > 0.01f && !Glass.shadersOk) {
             fill.setColor(Ui.alpha(Ui.pressed(), miniPress.value));

@@ -1264,7 +1264,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Split motion with a still of the pages (see {@link #squeezePlayer}); false: the tile glide of the demo. */
     // (user 2026-12-01 "아니 움직이는 애니메이션들 다 어디가고 이런거만 남았니?": the moving split is back, the pages
     // narrowing and widening along with the panel and their tiles gliding; the still-based handover is kept for reference)
-    static final boolean STILL_SPLIT = false;
+    // (user 2026-12-02, recording "사이드바 옆으로 쪼그라듬" and the pick "한 번에 폭 변경, 패널이 덮기": the moving split
+    // laid the pages out every frame and scaled their tiles; the pages take their new width once and the panel comes over
+    // them)
+    static final boolean STILL_SPLIT = true;
     /** setPlayerInset is called with a still of the pages over them: they are rebuilt at once, under it. */
     private boolean underStill;
 

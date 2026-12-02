@@ -724,7 +724,10 @@ final class Spotify {
      */
     static JSONObject callCached(String path) throws Exception {
         final boolean cache = cacheable("GET", path);
-        final Object[] hit = cache ? lookupCache(path) : null;
+        Object[] h0 = cache ? lookupCache(path) : null;
+        // (0.9.16x could save web player lists whose rows had no names: blank cards on Home; such an answer is not used)
+        if (h0 != null && h0[1] instanceof JSONObject && !SpotifyOpenMap.sane((JSONObject) h0[1])) h0 = null;
+        final Object[] hit = h0;
         if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
             statFresh.incrementAndGet();
             return (JSONObject) hit[1];
@@ -760,8 +763,9 @@ final class Spotify {
             JSONObject o = null;
             if (SpotifyOpen.handles(path) && SpotifyOpen.usable()) {
                 triedWeb = true;
-                try { o = SpotifyOpen.get(path); } catch (Exception ignored) { }
-                (o != null ? statWeb : statWebFail).incrementAndGet();
+                try { o = SpotifyOpen.get(path, true); } catch (Exception ignored) { }
+                if (o != null) statWeb.incrementAndGet();
+                else triedWeb = false;   // (not ready or not known yet: the full wait stays for Spotify's limit below)
             }
             if (o == null) o = call("GET", path, null);
             if (path.startsWith("/me/playlists") || path.startsWith("/search")) filterPlaylists(o, path);
