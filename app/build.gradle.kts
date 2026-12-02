@@ -72,9 +72,11 @@ android {
 
     buildTypes {
         release {
-            // R8 stays off for the alpha: nothing here checks a shrunk build on a device (WebView bridges, ONNX
-            // Runtime's JNI, reflection), the APK is ~6 MB anyway, and crash reports keep readable stack traces.
-            isMinifyEnabled = false
+            // R8 on (2026-12-02, "가볍게") in its most careful form: it only drops unused library code; the app's own
+            // classes are kept whole and unrenamed, with no optimisation passes (see proguard-rules.pro), so WebView
+            // bridges, ONNX Runtime's JNI and reflection keep working and crash reports keep readable stack traces.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
