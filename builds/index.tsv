@@ -289,4 +289,5 @@ run	version	sha	label	built_at	file	summary
 312	0.9.61	5f6850b		2026-12-02T02:16:12Z	siren-0.9.61-5f6850b.apk	U1-fb: unfolded inner screen upright gets the cover screen's player, no split
 313	0.9.62	b05a06a		2026-12-02T02:19:54Z	siren-0.9.62-b05a06a.apk	U1-fb: lyrics close never stalls or jumps (one-frame wait, glide when the copy fails or is late); unfold slide 12dp so lines do not cross
 314	0.9.63	42896c8		2026-12-02T02:24:28Z	siren-0.9.63-42896c8.apk	ST: note the guided rotation and fold steps in PROGRESS
+315	0.9.64	210e7da		2026-12-02T02:25:21Z	siren-0.9.64-210e7da.apk	U1-fb: drag the music bar up to open the split with the finger; let go, it runs on as a tap's open
 316	0.9.65	adb2da0		2026-12-02T02:26:04Z	siren-0.9.65-adb2da0.apk	ST: record the self-test relay in PROGRESS
