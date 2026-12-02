@@ -37,7 +37,13 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     Header header;
     Dock dock;
     NowPlaying np;
-    private final NavStack[] tabs = new NavStack[4];
+    /**
+     * The tabs' page stacks: home, explore, library, settings, then the ones made for the bottom bar's other places
+     * (user 2026-12-02, {@link NavTabs}), in the order they were first chosen ({@link #extraKinds}).
+     */
+    private NavStack[] tabs = new NavStack[4];
+    /** What tab 4 onwards show ({@link NavTabs} kinds). */
+    private final List<String> extraKinds = new ArrayList<>();
     private int tab;
     private Pages.SearchPage searchPage;
     private float playerP;
@@ -105,8 +111,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         header.setListener(this);
         root.addView(header, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, headerHeight()));
 
-        dock = new Dock(this, backdrop, new String[]{getString(R.string.tab_home), getString(R.string.tab_explore),
-                getString(R.string.tab_library), getString(R.string.tab_settings)});
+        dock = new Dock(this, backdrop);
         dock.setListener(this);
         root.addView(dock, match());
 
@@ -202,7 +207,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         tabs[2] = new NavStack(new Pages.LibraryPage(this));
         tabs[3] = new NavStack(new Settings.SettingsPage(this));
         for (NavStack s : tabs) { s.setVisibility(View.GONE); pageHost.addView(s, match()); }
-        int start = state == null ? 0 : state.getInt("tab", 0);
+        applyNavTabs();
+        // (a bottom-bar place by its kind: the extra tabs are numbered in the order they are made)
+        int start = state == null ? firstTab() : state.getString("tab_kind") != null ? tabFor(state.getString("tab_kind")) : state.getInt("tab", 0);
+        if (start < 0 || start >= tabs.length) start = firstTab();
         tab = start;
         tabs[tab].setVisibility(View.VISIBLE);
         tabs[tab].top().show();
@@ -334,6 +342,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt("tab", tab);
+        out.putString("tab_kind", kindOfTab(tab));
         // a re-creation (density, theme or language change; fold / unfold no longer re-creates): remember where the chrome was
         if (dock != null && dock.getWidth() > 0) out.putFloatArray("dock_geo", dock.snapshot());
         if (np != null) out.putBoolean("np_open", np.isOpen());
@@ -491,6 +500,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
 
         void popToRoot() { while (stack.size() > 1) pop(); }
+
+        /** Puts {@code p} in place of every page here (a bottom-bar tab's page for another source). */
+        void replaceRoot(Page p) {
+            for (Page q : stack) { q.animate().cancel(); removeView(q); }
+            stack.clear();
+            stack.add(p);
+            addView(p, match());
+        }
 
         @Override public boolean onInterceptTouchEvent(MotionEvent e) {
             if (stack.size() <= 1) return false;
@@ -1496,6 +1513,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     void setSource(String s) {
         prefs(this).edit().putString("source", s).apply();
+        // (the bottom bar's source switch comes back to the streaming source used last)
+        if (!"local".equals(s)) prefs(this).edit().putString(NavTabs.PREF_LAST_STREAM, s).apply();
         if ("local".equals(s) && !LocalMusic.hasPermission(this)) LocalMusic.requestPermission(this);
         // not read yet (e.g. permission granted after start): read it now and show it as soon as it is in
         else if ("local".equals(s) && !LocalMusic.loaded) LocalMusic.load(this, () -> { if (isLocalSource()) reloadAll(); });
@@ -1538,7 +1557,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f) { np.close(); return; }
         if (searching) { onExitSearch(); return; }
         if (tabs[tab].pop()) return;
-        if (tab != 0) { dock.select(0, true); switchTab(0); return; }
+        int first = firstTab();
+        if (tab != first) { dock.select(first, true); switchTab(first); return; }
         super.onBackPressed();
     }
 
@@ -1614,7 +1634,71 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (cur != null && keepY > 0) cur.scroll.post(() -> cur.scroll.scrollTo(0, keepY));
     }
 
+    // ------------------------------------------------------------------ bottom bar places (NavTabs)
+    /** The tab that shows {@code kind}, made the first time it is asked for (-1: the source switch, or nothing to show). */
+    int tabFor(String kind) {
+        int fixed = NavTabs.fixedTab(kind);
+        if (fixed >= 0) return fixed;
+        int i = extraKinds.indexOf(kind);
+        if (i >= 0) return 4 + i;
+        Page p = (Page) NavTabs.rootPage(this, kind);
+        if (p == null) return -1;
+        NavStack s = new NavStack(p);
+        s.setVisibility(View.GONE);
+        pageHost.addView(s, match());
+        s.applyInsets();
+        extraKinds.add(kind);
+        tabs = java.util.Arrays.copyOf(tabs, tabs.length + 1);
+        tabs[tabs.length - 1] = s;
+        return tabs.length - 1;
+    }
+
+    /** The kind of place tab {@code t} is ({@link Dock#SOURCE_TAB}: the source switch). */
+    String kindOfTab(int t) {
+        switch (t) {
+            case 0: return NavTabs.HOME;
+            case 1: return NavTabs.EXPLORE;
+            case 2: return NavTabs.LIBRARY;
+            case 3: return NavTabs.SETTINGS;
+            case Dock.SOURCE_TAB: return NavTabs.SOURCE;
+            default: return t >= 4 && t - 4 < extraKinds.size() ? extraKinds.get(t - 4) : NavTabs.HOME;
+        }
+    }
+
+    /** Lays the bottom bar out with the places chosen in Settings → Bottom bar (user 2026-12-02). */
+    void applyNavTabs() {
+        List<Integer> l = new ArrayList<>();
+        for (String k : NavTabs.list(this)) {
+            int t = NavTabs.SOURCE.equals(k) ? Dock.SOURCE_TAB : tabFor(k);
+            if (t != -1) l.add(t);
+        }
+        if (l.isEmpty()) l.add(0);
+        int[] slots = new int[l.size()];
+        for (int i = 0; i < slots.length; i++) slots[i] = l.get(i);
+        dock.setSlots(slots, NavTabs.searchLeft(this));
+        if (dock.selected != tab) dock.select(tab, false);
+    }
+
+    /** The bar's first page tab (back from another tab goes there); home when the bar has only the source switch. */
+    int firstTab() {
+        for (int t : dock.slots()) if (t >= 0) return t;
+        return 0;
+    }
+
+    @Override public int tabIcon(int t) { return NavTabs.icon(this, kindOfTab(t)); }
+    @Override public String tabLabel(int t) { return NavTabs.label(this, kindOfTab(t)); }
+
+    @Override public void onSourceSwitch() {
+        setSource(NavTabs.nextSource(this));
+        dock.invalidate();
+    }
+
     void reloadAll() {
+        // the bottom bar's library places show another source's library: their first pages are made again for it
+        for (int i = 0; i < extraKinds.size(); i++) {
+            Page p = (Page) NavTabs.rootPage(this, extraKinds.get(i));
+            if (p != null) tabs[4 + i].replaceRoot(p);
+        }
         for (NavStack s : tabs) {
             while (s.stack.size() > 1) { Page p = s.stack.remove(s.stack.size() - 1); s.removeView(p); }
             s.top().setTranslationX(0);
