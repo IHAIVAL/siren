@@ -509,6 +509,13 @@ final class NowPlaying extends FrameLayout {
             }
 
             @Override public void dragChanged(boolean on) {}
+
+            @Override public float snapTarget(float x, float vx) {
+                float W = Math.max(1f, content.getWidth());
+                float[] xs = new float[SplitRatio.STOPS.length];
+                for (int i = 0; i < xs.length; i++) xs[i] = W * SplitRatio.STOPS[i];
+                return SplitHandle.pick(xs, x, vx);
+            }
         });
         stageSplitter.setVisibility(GONE);
         content.addView(stageSplitter);
@@ -3930,7 +3937,8 @@ final class NowPlaying extends FrameLayout {
 
     // ---- foldable directive 2026-12-01 (7-10, 14): fold / unfold morphs rather than jumps (user 2026-12-01: no hinge
     // postures; book / tabletop were taken out again) ----
-    static final long MORPH_MS = 400, MORPH_FADE_MS = 250;
+    // (the window-size timeline shared with the dock and the header: Motion)
+    static final long MORPH_MS = Motion.RESIZE_MS, MORPH_FADE_MS = Motion.RESIZE_FADE_MS;
     /** The cover's last drawn place and the player's size then (the morph starts from there, scaled to the new size). */
     private final RectF lastArt = new RectF();
     private int lastW, lastH;
@@ -3951,7 +3959,7 @@ final class NowPlaying extends FrameLayout {
         if (stageAnim != null) stageAnim.cancel();
         morphs++;
         stageT = 0f;
-        morphAnim = Ui.animate(0f, 1f, MORPH_MS, new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f), a -> {
+        morphAnim = Ui.animate(0f, 1f, MORPH_MS, Motion.SPATIAL, a -> {
             stageT = (float) a.getAnimatedValue();
             invalidate();
             content.invalidate();
@@ -3959,7 +3967,8 @@ final class NowPlaying extends FrameLayout {
         content.animate().cancel();
         content.setAlpha(0f);
         content.setTranslationY(Ui.dpf(12));
-        content.animate().alpha(1f).translationY(0f).setStartDelay(MORPH_MS - MORPH_FADE_MS).setDuration(MORPH_FADE_MS).start();
+        content.animate().alpha(1f).translationY(0f).setStartDelay(MORPH_MS - MORPH_FADE_MS).setDuration(MORPH_FADE_MS)
+                .setInterpolator(Motion.SPATIAL).start();
     }
 
     /** A size change waits for its first frame in the new layout; the cover then morphs from {@link #morphFrom}. */

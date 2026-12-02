@@ -149,6 +149,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             }
 
             @Override public void dragChanged(boolean on) { splitBand.invalidate(); }
+
+            @Override public float snapTarget(float x, float vx) {
+                int W = root.getWidth();
+                float[] st = SplitRatio.panelStops(W / Ui.density);
+                float widest = bandCentre(st[st.length - 1]);
+                // (far enough past the widest stop: the player takes the whole window, no glide)
+                if (x < widest - Math.max(Ui.dpf(72), W * FULL_DRAG_SHARE)) return Float.NaN;
+                float[] xs = new float[st.length];
+                for (int i = 0; i < st.length; i++) xs[i] = bandCentre(st[i]);
+                return SplitHandle.pick(xs, Math.max(x, widest), vx);
+            }
         });
         splitter.setBandPx(Ui.dpf(SplitRatio.BAND_DP));
         splitter.setGrip(true);
