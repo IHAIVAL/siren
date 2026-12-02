@@ -1375,7 +1375,7 @@ public class ScreenChangeTest {
                         assertEquals(n + ": 50% of the window less the band by default", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - pl);
                         assertTrue(n + ": the pages end at the band", rightEdgeInWindow(a.currentPage()) <= pl - band + 1);
                         View h = a.splitter;
-                        assertTrue(n + ": the handle shows (three places here)", h.isShown());
+                        assertTrue(n + ": the handle shows (to drag to the whole window)", h.isShown());
                         assertEquals(n + ": on the band", pl - band / 2f, h.getLeft() + h.getWidth() / 2f, 1.5f);
                         android.graphics.Bitmap f = windowFrame(a);
                         int[] loc = new int[2];
@@ -1386,27 +1386,22 @@ public class ScreenChangeTest {
                         shot(a, "u1_f_band_" + n);
                         if (!"dark".equals(theme)) continue;
 
-                        // drag to 40% and 60%: only the band follows, both sides are laid out once on release
+                        // (user 2026-12-03 01:08 KST, the 폴드 울트라, "이기능 없애고 폴울 가로 5대5 고정": a nearly square
+                        // screen has one place, half and half; a drag towards 40% or 60% comes back to it)
+                        assertTrue(n + ": nearly square", SplitRatio.nearSquareScreen());
+                        assertEquals(n + ": one place", 1, SplitRatio.panelStops(W / Ui.density).length);
                         for (float want : new float[]{0.4f, 0.6f}) {
                             float now = (W - playerLeft(a)) / (float) (W - band);
-                            Page page = a.currentPage();
-                            int pageW = page.getWidth();
                             dragSplit(h, (now - want) * (W - band) + Ui.dpf(7) * Math.signum(now - want));
+                            idle(800);
                             int pl2 = playerLeft(a);
-                            assertEquals(n + ": panel at " + want + " (stops " + java.util.Arrays.toString(SplitRatio.panelStops(W / Ui.density))
-                                    + " for " + (W / Ui.density) + "dp, kept " + MainActivity.prefs(a).getFloat("split_panel_823", -1f)
-                                    + ", handle moved " + (h.getLeft() + h.getWidth() / 2f) + ")", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * want), W - pl2);
-                            assertTrue(n + ": " + want + ": pages beside it", rightEdgeInWindow(a.currentPage()) <= pl2 - band + 1);
-                            assertTrue(n + ": " + want + ": the page was laid out for its width", a.currentPage().getWidth() != pageW);
+                            assertEquals(n + ": back at half after a drag towards " + want, Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - pl2, 2);
                             assertEquals(n + ": " + want + ": the handle on the band", pl2 - band / 2f, h.getLeft() + h.getWidth() / 2f, 1.5f);
-                            assertTrue(n + ": " + want + ": both sides at least 320dp", W - pl2 >= Ui.dp(320) - 1 && pl2 - band >= Ui.dp(320) - 1);
-                            shot(a, "u1_f_band_" + Math.round(want * 100) + "_823");
                         }
-                        assertEquals(n + ": remembered", 0.6f, MainActivity.prefs(a).getFloat("split_panel_823", -1f), 0.001f);
                         a.np.close(); idle(900);
                         assertTrue(n + ": closed: no band, no handle", !h.isShown() && a.splitBand.bandLeft() < 0);
                         a.onMini(); idle(1200);
-                        assertEquals(n + ": opened again at 60%", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.6f), W - playerLeft(a));
+                        assertEquals(n + ": opened again at half", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - playerLeft(a));
                         // the full window: no band
                         a.np.expand(); idle(1200);
                         assertTrue(n + ": full window: no band", !h.isShown() && a.splitBand.bandLeft() < 0);
@@ -10347,11 +10342,10 @@ public class ScreenChangeTest {
                 assertEquals(q + ": the bar's left end stays " + before + " -> " + after, before.left, after.left, Ui.dpf(1));
                 assertEquals(q + ": the bar's height stays", before.height(), after.height(), Ui.dpf(1));
                 float pagesEnd = a.dock.getWidth() - (float) own(a.dock, "playerW") * (float) own(a.dock, "playerP") - Ui.dpf(Dock.ROW_M);
-                if (before.right <= pagesEnd + 1)
-                    assertEquals(q + ": the bar's width stays " + before + " -> " + after + " (pages end " + pagesEnd + ")",
-                            before.width(), after.width(), Ui.dpf(1));
-                else
-                    assertEquals(q + ": only the right end comes in, to the pages' margin " + after, pagesEnd, after.right, Ui.dpf(2));
+                // (user 2026-12-03 01:08 KST, "태블릿은 하단바 사이즈가 달라짐": one size with or without the player)
+                assertEquals(q + ": the bar's width stays " + before + " -> " + after + " (pages end " + pagesEnd + ")",
+                        before.width(), after.width(), Ui.dpf(1));
+                assertTrue(q + ": the bar inside the pages' area " + after, after.right <= pagesEnd + Ui.dpf(1));
             } finally { c.pause().stop().destroy(); }
         }
     }
