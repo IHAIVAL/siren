@@ -1680,7 +1680,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 6;
+    static final int MIRROR_LOOK = 7;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1813,9 +1813,12 @@ final class NowPlaying extends FrameLayout {
         // soft band pasted under a short sharp strip; it now starts gently and grows along the mirror (a smoothstep),
         // so the cover runs on into its mirror and melts away further down; whole by 80% of the length, so the far end is
         // the even blur it was, with a little of the old fast curve in it so it never stands still near the edge)
-        float u = Math.min(1f, t / 0.8f), q = 1f - u;
-        // (CI 53da4cc: a quarter of the fast curve blurred the cover's own fine rows within a few dp; a tenth keeps them)
-        return 0.9f * u * u * (3f - 2f * u) + 0.1f * (1f - q * q);
+        // (user 2026-12-03 00:55 KST, "아니 가려져..", the phone's mirror next to Cider's: about 100dp under the cover the
+        // mirror was already a milky fog, so the stretch down to the plateau, where the lyric preview sits, showed no
+        // mirror at all; the blur now waits through the first BLUR_WAIT of the length (the part above the plateau on a
+        // phone) and grows over the rest, a small even share keeping it from standing still near the edge)
+        float u = Ui.clamp((t - BLUR_WAIT) / (BLUR_FULL_AT - BLUR_WAIT), 0f, 1f);
+        return (1f - BLUR_EVEN) * u * u * (3f - 2f * u) + BLUR_EVEN * t;
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
@@ -1823,6 +1826,8 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-02, "이렇게 자연스럽게 만들어": the gentle curve is near flat at the edge by itself, so the blur no
     // longer waits; a held stretch left the sharpness flat there, rippling with the cover's rows)
     static final float BLUR_HOLD = 0f;
+    /** The mirror's blur grows from this share of its length, whole by {@link #BLUR_FULL_AT}; plus an even share. */
+    static final float BLUR_WAIT = 0.2f, BLUR_FULL_AT = 0.9f, BLUR_EVEN = 0.08f;
     /** The sharp start stays whole over this share of its length before fading into the long strip. */
     static final float SHARP_HOLD = 0.2f;
 
@@ -2597,7 +2602,7 @@ final class NowPlaying extends FrameLayout {
      * backdrop of the whole window with the mirror melting into it, as the mockup: gone at 70% of the way down; the
      * one above the cover over its whole (short) length.
      */
-    static final float MIRROR_MELT = 0.7f, MIRROR_MELT_TOP = 1f;
+    static final float MIRROR_MELT = 0.7f, MIRROR_MELT_TOP = 1f, MIRROR_MELT_PHONE = 1f;
 
     /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
     static final float LAND_COVER_SCALE = 1f;
@@ -2658,7 +2663,9 @@ final class NowPlaying extends FrameLayout {
         drawStretched(c, st[0], art.left, t, art.right, t + h, a);
         Bitmap sharp = st[1];
         if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
-        mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, MIRROR_MELT);
+        // (user 2026-12-03, "아니 가려져..": on the phone the mirror fades over its whole length, so it is still plainly
+        // there where the plateau begins, as in Cider)
+        mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, fullBleed ? MIRROR_MELT_PHONE : MIRROR_MELT);
         drawFillBelow(c, cover, a);
     }
 
@@ -6143,6 +6150,11 @@ final class NowPlaying extends FrameLayout {
         canvas.drawRenderNode(node);
     }
 
+    /** What the plateau last drew behind itself was laid over (see dispatchDraw). */
+    private final RectF plateauBehindRect = new RectF();
+    private Bitmap plateauBehindArt;
+    private float plateauBehindRefl = -1f;
+
     @Override protected void dispatchDraw(Canvas c) {
         int W = getWidth(), H = getHeight();
         if (W == 0) return;
@@ -6157,6 +6169,14 @@ final class NowPlaying extends FrameLayout {
         full.set(base.centerX() - base.width() * s / 2f, base.top + dragY, base.centerX() + base.width() * s / 2f, base.top + dragY + base.height() * s);
         rect.set(Ui.lerp(miniR.left, full.left, p), Ui.lerp(miniR.top, full.top, p),
                 Ui.lerp(miniR.right, full.right, p), Ui.lerp(miniR.bottom, full.bottom, p));
+        // (user 2026-12-03 00:54 KST, "하단 재생바 축소(가운데로 쏙 들어감) 상태에서 열면 플래토 좌우 블러 이상해": the plateau
+        // draws what lies behind it, laid over the player's rect; it was last drawn while the player rose out of the
+        // narrow bar, so it kept the bar's width with bands at its sides; it is drawn again whenever what lies behind
+        // it moves)
+        if (!rect.equals(plateauBehindRect) || plateauBehindArt != artBmp || plateauBehindRefl != reflA) {
+            plateauBehindRect.set(rect); plateauBehindArt = artBmp; plateauBehindRefl = reflA;
+            if (infoCard != null) infoCard.invalidate();
+        }
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;

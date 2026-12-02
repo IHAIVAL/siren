@@ -767,6 +767,32 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-03 00:54 KST ("하단 재생바 축소(가운데로 쏙 들어감) 상태에서 열면 플래토 좌우 블러 이상해"): opened from
+     * the collapsed bar, the plateau kept what lay behind it as it was while the player rose out of the narrow bar, with
+     * bands at its sides. Once open, what the plateau last drew behind itself is the whole player.
+     */
+    @Test public void plateauOpenedFromTheCollapsedBarTakesTheWholePlayerBehindIt() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.dock.setCollapsed(true); idle(900);
+            a.np.open(); idle(1500);
+            drawFrame(a); idle(300);
+            assertTrue("open", a.np.isOpen());
+            android.graphics.RectF rect = (android.graphics.RectF) field(a.np, "rect");
+            android.graphics.RectF behind = (android.graphics.RectF) field(a.np, "plateauBehindRect");
+            assertEquals("the player is the whole window", a.np.getWidth(), rect.width(), 1f);
+            assertEquals("the plateau's background laid over the whole player " + behind + " / " + rect, rect.width(), behind.width(), 1f);
+            assertEquals("the plateau's background from the player's left", rect.left, behind.left, 1f);
+            shot(a, "u1_phone_plateau_from_collapsed_bar");
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting() throws Exception {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();
