@@ -721,12 +721,14 @@ final class Spotify {
                 return stale;
             }
             // (user 2026-12-02: while Spotify asks the app to wait (a 429, or the daily quota for hours), an artist, album,
-            // song or search never saved before is read from Spotify's web player instead, and saved as usual)
+            // song or search never saved before is read from Spotify's web player instead, and saved as usual; signed in to
+            // the web player, the library and playlists too)
             if (e instanceof ApiError && ((ApiError) e).code == 429 && SpotifyOpen.handles(path)) {
                 JSONObject w = null;
                 try { w = SpotifyOpen.get(path); } catch (Exception ignored) { }
                 (w != null ? statWeb : statWebFail).incrementAndGet();
                 if (w != null) {
+                    if (path.startsWith("/me/playlists")) filterPlaylists(w, path);
                     long now = System.currentTimeMillis();
                     GET_CACHE.put(path, new Object[]{now, w});
                     writeDiskCache(path, now, w);

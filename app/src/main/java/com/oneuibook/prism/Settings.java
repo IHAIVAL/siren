@@ -135,6 +135,19 @@ final class Settings {
 
             Widgets.Group fb = new Widgets.Group(m, null);
             toggleRow(fb, Icons.GLOBE, m.getString(R.string.open_fallback), SpotifyOpen.PREF, true, null);
+            // (user 2026-12-02: signed in to the web player, the library and playlists are read there too while the API waits)
+            boolean webIn = SpotifyOpen.signedIn();
+            fb.row(Icons.PROFILE, Ui.ACCENT, m.getString(R.string.open_signin), m.getString(webIn ? R.string.open_signed_in : R.string.open_signed_out), true, v -> {
+                if (SpotifyOpen.signedIn()) {
+                    new android.app.AlertDialog.Builder(m)
+                            .setMessage(R.string.open_signout_confirm)
+                            .setPositiveButton(R.string.logout, (d, w) -> { SpotifyOpen.signOut(); rebuild(); })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                } else {
+                    SpotifyOpen.signIn(m, this::rebuild);
+                }
+            });
             content.addView(fb, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
         }
