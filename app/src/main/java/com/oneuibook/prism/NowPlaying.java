@@ -3079,13 +3079,32 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Whole window → back to the side panel, the page beside it usable again. */
-    void collapse() {
-        if (side || !isOpen() || !tabletWindow()) return;
+    boolean collapse() {
+        if (side || !isOpen() || !tabletWindow()) return false;
         side = true;
         main.holdReflow(640);
         main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
         animateStage(0f);
         requestLayout();
+        return true;
+    }
+
+    /**
+     * The side panel's width while the boundary is dragged (px; 0: the place SplitRatio keeps). User 2026-12-03, the
+     * Claude app's split as the model ("클로드 안드앱 핸들 움직임이 더 나아"): both sides follow the finger as it drags,
+     * not only the line.
+     */
+    private int livePanelPx;
+
+    int sidePanelW(int W) { return livePanelPx > 0 ? Math.min(W, livePanelPx) : panelWidth(W); }
+
+    /** The boundary dragged to leave the panel {@code px} wide (0: back to SplitRatio's place). */
+    void setLivePanel(int px) {
+        if (px == livePanelPx) return;
+        livePanelPx = px;
+        requestLayout();
+        content.requestLayout();
+        invalidate();
     }
 
     private void animateStage(float to) {
@@ -3114,7 +3133,7 @@ final class NowPlaying extends FrameLayout {
         int W = MeasureSpec.getSize(ws), H = MeasureSpec.getSize(hs);
         setMeasuredDimension(W, H);
         // the controls are laid out for the place the player is in: the side panel, or the whole window
-        int fw = side ? Math.min(W, panelWidth(W)) : W;
+        int fw = side ? Math.min(W, sidePanelW(W)) : W;
         long t0 = FrameStats.begin("np.measure");
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
         FrameStats.end("np.measure", t0);
@@ -6189,7 +6208,7 @@ final class NowPlaying extends FrameLayout {
         syncWideHandle();
         float p = openP;
         // where it sits when open: the side panel's place, the whole window, or on its way between the two
-        base.set(Ui.lerp(W - panelWidth(W), 0f, fullK), 0, W, H);
+        base.set(Ui.lerp(W - sidePanelW(W), 0f, fullK), 0, W, H);
         float fw = content.getWidth() > 0 ? content.getWidth() : W;
         // dragged rect
         float dragK = Ui.clamp(dragY / H, 0f, 1f);

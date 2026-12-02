@@ -123,7 +123,19 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (U1 6.3: the black band between the pages and the player's side panel, and the handle that drags it)
         splitBand = new SplitBand(this);
         root.addView(splitBand, match());
-        splitter = new SplitHandle(this, new SplitHandle.Owner() {
+        splitter = new SplitHandle(this, new SplitHandle.LiveOwner() {
+            @Override public void live(float x) {
+                // (user 2026-12-03, the Claude app's split: both sides follow the finger; past the widest place the
+                // player stops growing here and goes to the whole window when let go far enough)
+                int W = root.getWidth();
+                float[] st = SplitRatio.panelStops(W / Ui.density);
+                float band = Ui.dpf(SplitRatio.BAND_DP);
+                float cx = Math.max(x, bandCentre(st[st.length - 1]));
+                int inset = Math.round(W - cx + band / 2f);
+                np.setLivePanel(Math.max(1, inset - Math.round(band)));
+                setPlayerInset(inset);
+            }
+
             @Override public float clampX(float x) {
                 float[] st = SplitRatio.panelStops(root.getWidth() / Ui.density);
                 // (user 2026-12-02, "중간 끌어서 놓는걸로 전체화면 전환": past the widest stop it may go on toward the
@@ -136,6 +148,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float[] st0 = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st0[st0.length - 1]);
                 if (x < widest - fullDragAt(W, st0.length)) {
+                    np.setLivePanel(0);
                     splitBand.invalidate();
                     np.expand();
                     return;
@@ -145,6 +158,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 SplitRatio.put("panel", W / Ui.density, SplitRatio.nearest(st, (W - band / 2f - x) / Math.max(1f, W - band)));
                 splitBand.invalidate();
+                np.setLivePanel(0);
                 np.sideRatioChanged();
             }
 
@@ -935,7 +949,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         boolean drag = true;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
         int ml = Math.round(left + band / 2f - lp.width / 2f);
-        if (lp.leftMargin != ml) { lp.leftMargin = ml; splitter.requestLayout(); }
+        // (not while the handle is held or gliding: it follows the finger itself, by translation, as both sides move)
+        if (lp.leftMargin != ml && !splitter.getDragging()) { lp.leftMargin = ml; splitter.requestLayout(); }
         splitter.setVisibility(drag ? View.VISIBLE : View.GONE);
     }
 
@@ -1703,6 +1718,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             if (searching) { onExitSearch(); return; }
             if (tabs[tab].pop()) return;
         }
+        // (user 2026-12-03, "전체화면에서 뒤로가기 하면 자동으로 분할모드로 붙게": the whole window's player goes back into
+        // the split first, where the window has one; the split closes on the next back)
+        if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f && !np.isSide() && np.collapse()) return;
         if (np.getVisibility() == View.VISIBLE && np.openP > 0.5f) { np.close(); return; }
         if (searching) { onExitSearch(); return; }
         if (tabs[tab].pop()) return;

@@ -33,6 +33,14 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         fun snapTarget(x: Float, vx: Float): Float
     }
 
+    /** An owner whose two sides follow the boundary while it moves (dragged and gliding), not only once it rests. */
+    interface LiveOwner : Owner {
+        /** The boundary's centre is at [x] (the parent's coordinates) now. */
+        fun live(x: Float)
+    }
+
+    private fun live(x: Float) { (owner as? LiveOwner)?.live(x) }
+
     companion object {
         /**
          * The stop among [stops] (centres, px) a boundary let go at [x] moving at [vx] px/s rests at: the nearest one;
@@ -68,6 +76,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val maxFling = ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat()
     private var downRawX = 0f
+    private var downCentre = 0f
     private var vt: VelocityTracker? = null
 
     /** The glide to a stop after a let-go (the boundary's centre, the parent's coordinates); the band is still ours. */
@@ -89,7 +98,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
     init {
         press.onUpdate = Runnable { invalidate() }
         press.onEnd = Runnable { invalidate() }
-        glide.onUpdate = Runnable { translationX = glide.value - (left + width / 2f); invalidate() }
+        glide.onUpdate = Runnable { translationX = glide.value - (left + width / 2f); invalidate(); live(glide.value) }
         glide.onEnd = Runnable { endGlide() }
     }
 
@@ -141,6 +150,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                 // (a touch while it glides: it rests at its stop first)
                 endGlide()
                 downRawX = e.rawX
+                downCentre = left + width / 2f
                 dragging = false
                 vt?.recycle()
                 vt = VelocityTracker.obtain()
@@ -154,9 +164,12 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                 val dx = e.rawX - downRawX
                 if (!dragging && Math.abs(dx) > slop) { dragging = true; owner.dragChanged(true) }
                 if (dragging) {
-                    val c = left + width / 2f
-                    translationX = owner.clampX(c + dx) - c
+                    // (from where the boundary was when the finger came down: with a live owner the view itself may be
+                    // laid out elsewhere meanwhile)
+                    val at = owner.clampX(downCentre + dx)
+                    translationX = at - (left + width / 2f)
                     invalidate()
+                    live(at)
                 }
                 return true
             }
@@ -172,6 +185,8 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                         translationX = 0f
                         invalidate()
                         owner.dragChanged(false)
+                        // (a live owner moved both sides: they go back where they were)
+                        if (owner is LiveOwner) owner.settle(downCentre)
                     }
                 }
                 // (a tap, or a drag cut short: the grip settles back now; a let-go settles it when the boundary rests)
