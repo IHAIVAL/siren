@@ -2921,3 +2921,17 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 색: 플레이어 팝오버가 두 테마 모두 검정이던 것을 테마를 따르게(다크: 짙은 유리 + 흰 글자, 라이트: 밝은 유리 + 검은 글자). 농도는 커버 위에서도 읽히게 이전과 같은 수준.
 - 추가(+) 버튼 메뉴만 막대용 반투명 유리(`show`)였던 것을 ⋯·Hi-Res와 같은 팝오버(`sheet`, 제목 "재생목록에 추가")로 바꿈.
 - 테스트: `playerMenusArePopoversAtTheirButton`의 "검은 유리 / 흰 글자" 검사를 새 요청에 맞춰 "테마에 맞는 유리 / 글자"로 바꾸고 두 테마와 + 버튼을 함께 검사. 새 테스트 `menusFollowAndroidPlacement`(위치·여백·높이 제한·스크롤).
+
+## 삼성 뮤직 스타일 배경: Blur + Multi-Radial Glow + Tint (2026-12-02, 브랜치 `claude/project-thread-h0752h` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 지시서 "Samsung Music 스타일 Background Blur & Glow 구현"과 폴드8 삼성 뮤직 스크린샷 5장(커버 세로·가로, 메인 가로·분할·세로)을 기준으로 독립 구현. 삼성 APK는 받지 않았고 디컴파일·코드 참고 없음.
+
+- 모듈 `app/src/main/java/com/oneuibook/prism/musicbackground/` (지시서 폴더 구조 그대로, 패키지는 작업 규칙대로 `com.oneuibook.prism`): `model/` BackgroundState·ExtractedColors·GlowConfig, `extractor/` AlbumColorExtractor, `blur/` AlbumBlurGenerator·BlurBitmapCache, `glow/` GlowGradientGenerator, `renderer/` MusicBackgroundRenderer·BlurBackgroundLayer·GlowBackgroundLayer·BackgroundTintLayer·MusicBackgroundView, `animation/` BackgroundTransition, 진입점 MusicBackgroundEffect.
+- 지시서와 다른 점: **Compose 대신 View/Canvas** (작업 규칙 "Compose 1차 금지", 앱은 외부 라이브러리 0개 원칙). `MusicBackgroundRenderer(state, blurEnabled, glowEnabled, tintEnabled)`는 같은 이름의 클래스로, 자체 배경을 그리지 않는 화면용으로 `MusicBackgroundView`(터치·포커스·접근성 안 받음). 이미지 로딩 라이브러리 없음(기존 `Img`·`Blur` 사용). StateFlow 대신 콜백 + 요청 ID.
+- 레이어 순서: 기본색 → 블러(커버를 화면 비율로 가운데 자르기, 긴 변 160px 작업본, 45dp, 디더) → 글로우 3개(primary/secondary/accent, (1−t²)² 감쇠로 경계 없음, 세로·가로 배치 따로) → 틴트(커버 전체 톤의 어두운 색, 배경을 작게 그려 띠마다 밝기를 재서 흰 글자 대비가 나오도록 세기 자동 결정, 라이트 테마는 더 밝게 허용).
+- 시작값에서 바꾼 것(스크린샷 비교 후): 글로우 알파 0.45/0.35/0.25 → 0.62/0.54/0.40 (블러 평균색에 묻혀 한 가지 초록으로 보였음), 글로우 색은 커버 색을 같은 색상으로 밝게(V ≥ 0.86). 반경 0.9/0.75/0.55, 블러 45dp, 전환 400ms(독립 뷰)는 그대로. 플레이어 안에서는 기존 커버·미러 전환(350ms, U1)에 맞춰 같이 바뀜.
+- 플레이어 연결(`NowPlaying`): `drawImmersiveBack`의 "블러 커버 + 검정 그라데이션"을 모듈 세 레이어로 교체. 새 곡의 배경이 준비될 때까지 전환을 미러와 함께 기다림(`mirrorsReady` → `fxReady`, 최대 450ms). 준비 전에는 기존 배경으로 그림. 전경 커버·미러·플라토·컨트롤은 손대지 않음. 가사 베일(`stageScrim`)은 글로우가 커버보다 밝을 수 있어 둘 중 밝은 값 기준으로 계산(가사 대비 규칙 유지). 가로 넓은 화면의 오른쪽 열은 가사·대기열이 없을 때만 베일을 35%로 낮춰 색이 이어지게(`PREVIEW_VEIL`), 가사·대기열이 열리면 원래 베일.
+- 캐시: 블러는 바이트 한도 LruCache(힙의 1/32, 4~12MB), 색·글로우·틴트 96개, 상태 12개(커버 비트맵은 넣지 않음). 키는 커버 그림 해시(같은 앨범 다른 곡도 재사용) + 화면 비율 5% 단위 + 블러 반경 + 테마. 작업은 별도 스레드 하나(UI보다 낮은 우선순위), 같은 키 요청은 한 번만.
+- 성능·메모리: 세로 화면 블러 72×160(46KB), 가로 160×72. 프레임당 비트맵 1장 + 원형 그라데이션 3장 + 선형 1장(전환 중 2배). 프레임마다 만드는 것 없음(셰이더도 크기별 캐시). 실기기 프레임 측정은 아직.
+- 테스트 `MusicBackgroundEffectTest` 9개: 색 추출(커버 밖 색 없음, 중복 없음, 회색·검정·흰색·과포화 보정), 블러가 화면 전체·원본 커버 불변, 레이어 독립·글로우가 블러를 가리지 않음, 밝은 커버 틴트 대비, 캐시 재사용, A→B→C→D에서 D만, 준비 전 이전 배경 유지, 터치 통과, 비교용 미리보기(`bgfx_*.png`).
+- [실기기] 미확인: 폴드8/폴드6 실제 색감, 빠른 곡 넘김, 접기·펼치기, 프레임 드롭.
