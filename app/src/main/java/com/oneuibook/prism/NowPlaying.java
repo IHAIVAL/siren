@@ -6173,7 +6173,9 @@ final class NowPlaying extends FrameLayout {
             // left a vivid cover's blurred background at 2.8:1 for the next lines)
             // (in the sRGB values the veil is blended in, over the veil's own colour: wide, the cover's colour at value
             // VEIL_V, not black; the old formula took black and a gamma guess, and left 2.8:1 under the tinted veil)
-            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(0.022, 1 / 2.2), tS = wide && LYRICS_VEIL_TINT ? VEIL_V : 0f;
+            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(wide && !LYRICS_VEIL_TINT ? 0.016 : 0.022, 1 / 2.2), tS = wide && LYRICS_VEIL_TINT ? VEIL_V : 0f;
+            // (wide, black veil over the coloured album background: a vivid red edge came out at 2.93:1 for the next
+            // lines at 0.022 (ScreenChangeTest.backgroundPictures), the sRGB guess being rough for one strong channel)
             float need = bgS <= targetS ? 0f : (bgS - targetS) / Math.max(0.05f, bgS - tS);
             scrimA = Math.max(0.38f, Math.min(0.97f, need));
         }
