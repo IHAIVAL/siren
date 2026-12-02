@@ -751,15 +751,17 @@ public class ScreenChangeTest {
                 a.onMini(); idle(1000);
                 a.np.expand(); idle(1200);
                 for (float share : new float[]{0.4f, 0.5f}) {
-                    SplitRatio.put(NowPlaying.STAGE_LAND_KIND, a.np.getWidth() / Ui.density, share);
-                    a.np.requestLayout(); idle(800);
+                    // (keyed by the controls' width, which is what the player lays out with)
+                    View content = (View) field(a.np, "content");
+                    SplitRatio.put(NowPlaying.STAGE_LAND_KIND, content.getWidth() / Ui.density, share);
+                    content.requestLayout(); a.np.requestLayout(); idle(800);
                     if (panel(a) == 0) { showPane(a); idle(1200); }
                     drawFrame(a); idle(300);
                     assertEquals(n + ": the cover's column at " + share, share, (float) field(a.np, "stageShare"), 0.01f);
                     shot(a, "ratio_preview_" + n + "_" + Math.round(share * 10) + "_" + Math.round(10 - share * 10));
                 }
             } finally {
-                SplitRatio.put(NowPlaying.STAGE_LAND_KIND, a.np.getWidth() / Ui.density, 0.4f);
+                SplitRatio.put(NowPlaying.STAGE_LAND_KIND, ((View) field(a.np, "content")).getWidth() / Ui.density, 0.4f);
                 c.pause().stop().destroy();
             }
         }
@@ -4890,7 +4892,9 @@ public class ScreenChangeTest {
                 } else {
                     // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": in the right column, bottoms lined up)
                     android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
-                    if (sb0.left >= halfS - 1 && cb0.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
+                    // (user 2026-12-02 22:28 KST: the folded card under the cover, the strip stays in the right column)
+                    if (folded) assertTrue(n + ": the strip in the right column " + sb0, sb0.centerX() > halfS);
+                    else if (sb0.left >= halfS - 1 && cb0.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
                     else assertTrue(n + ": the strip below the card", sb0.top >= cb0.bottom);
                     assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
                 }
