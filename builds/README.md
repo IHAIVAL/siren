@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.2 `1dp5eu` | 593 | 12-03 05:46 | `3b7e2988` | A4: SettingsComposeTest waits for the next recomposition before reading the About switch's state (flaky on CI) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.2-1dp5eu-b593-3b7e2988.apk) |
 | 0.9.1 | 592 | 12-03 05:33 | `3b8bc229` | CI: device-shots finishes the run it started (only the newest waiting push runs next) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.1-b592-3b8bc229.apk) |
 | 0.9.0 `1dp5eu` | 591 | 12-03 05:06 | `245556cd` | A4: the scrobbling page moves to Compose (the Last.fm / ListenBrainz sign-in dialogs stay Views) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.0-1dp5eu-b591-245556cd.apk) |
 | 0.9.1 | 590 | 12-03 05:18 | `dc861181` | U1-fb: BPM for streamed songs: ISRC from Spotify's track answer, looser Deezer search, old misses dropped | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.1-b590-dc861181.apk) |
