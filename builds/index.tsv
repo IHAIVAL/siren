@@ -294,3 +294,4 @@ run	version	sha	label	built_at	file	summary
 317	0.9.66	58cbc0c		2026-12-02T02:27:10Z	siren-0.9.66-58cbc0c.apk	U1-fb: tests check the cover's corners at its top and no gutters on the 16:10 phone
 318	0.9.67	eb1d05e		2026-12-02T02:30:48Z	siren-0.9.67-eb1d05e.apk	U1-fb: self test reads the song's quality as the player does, accepts the plateau's 16dp margins at the window's edge; np.bg timed in parts
 319	0.9.68	f302207		2026-12-02T02:32:39Z	siren-0.9.68-f302207.apk	ST: the Namuwiki check fails on another song's article; the window-change log is information, the guided steps judge
+321	0.9.70	d2c2753		2026-12-02T02:40:56Z	siren-0.9.70-d2c2753.apk	U1-fb: lyrics page keeps its header and shows the source line; plateau exactly the cover's width; tests move split checks off the fold-upright size and shoot the Fold6 device sizes

@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.70 | 321 | 12-02 11:40 | `d2c2753` | U1-fb: lyrics page keeps its header and shows the source line; plateau exactly the cover's width; tests move split checks off the fold-upright size and shoot the Fold6 device sizes | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.70-d2c2753.apk) |
 | 0.9.68 | 319 | 12-02 11:32 | `f302207` | ST: the Namuwiki check fails on another song's article; the window-change log is information, the guided steps judge | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.68-f302207.apk) |
 | 0.9.67 | 318 | 12-02 11:30 | `eb1d05e` | U1-fb: self test reads the song's quality as the player does, accepts the plateau's 16dp margins at the window's edge; np.bg timed in parts | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.67-eb1d05e.apk) |
 | 0.9.66 | 317 | 12-02 11:27 | `58cbc0c` | U1-fb: tests check the cover's corners at its top and no gutters on the 16:10 phone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.66-58cbc0c.apk) |
