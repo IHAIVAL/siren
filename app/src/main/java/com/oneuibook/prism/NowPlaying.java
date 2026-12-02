@@ -2508,7 +2508,8 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "상단바에는 블러 들어간거 아님?": in Cider's screen the turned-over cover is sharp near the cover
         // and blurred under the status bar; a soft copy fades in over the status bar's height and a little under it)
         float bt = b - h, be = Math.min(b, bt + Ui.statusInset + Ui.dpf(16));
-        Bitmap soft = softCover(cover);
+        // (user 12-03: not on the B / B-2 screen, where the status bar shows the mirror as it is)
+        Bitmap soft = landB() ? null : softCover(cover);
         if (soft != null && be > bt + 1f) {
             int ly = c.saveLayer(art.left, bt, art.right, be, null);
             int sv2 = c.save();
@@ -3553,6 +3554,9 @@ final class NowPlaying extends FrameLayout {
         stageShare = landStage
                 ? SplitRatio.get(STAGE_LAND_KIND, W / Ui.density, SplitRatio.STOPS, 0.4f)
                 : SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
+        // (user 12-03, "이제 5:5라서 플래토 사이즈 동일해야": a tall window on its side (the 폴드 울트라, the tablet) is half
+        // and half, the cover's column and the right one alike)
+        if (landB()) stageShare = 0.5f;
         // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
         // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
         if (isSide() && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
@@ -3680,6 +3684,8 @@ final class NowPlaying extends FrameLayout {
             stageFill.set(0, art3.bottom, half, H);
             stageGap.set(landStage ? Math.min(half, art3.right) : half, 0, half, H);
             stageBandH = band;
+            // (user 12-03, "상단바 블러 없애 이 화면은": no blurred wash over the status bar on the B / B-2 screen)
+            if (landB()) stageWashH = 0f;
         } else if (stageCard) {
             // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
             // the cover above the card, as wide as it and on the same left edge, both inside the half's margins; the
@@ -3879,6 +3885,28 @@ final class NowPlaying extends FrameLayout {
                     nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
                 }
             }
+            landBlockBot = -1f;
+            if (landB()) {
+                // (user 12-03, picked B "세로 가운데": the lyric preview, the whole card and the strip as one block, the
+                // card as wide as the one under the cover in the left column ("플래토 사이즈 동일"), centred in the right
+                // half and top to bottom; with a pane open the strip goes down to the foot, its bottom on the left card's)
+                float rw2 = Math.min(W - half - 2f * m, cardW), cx2 = (half + W - Ui.cutR) / 2f;
+                rw = rw2;
+                col2X = cx2;
+                seekW2 = rw2 - Ui.dpf(48);
+                volW2 = seekW2;
+                colW = seekW2;
+                wideStripRect.set(cx2 - rw2 / 2f, wideStripRect.top, cx2 + rw2 / 2f, wideStripRect.bottom);
+                landStripW = rw2;
+                nowLineRect.set(cx2 - rw2 / 2f + Ui.dpf(24), nowLineRect.top, cx2 + rw2 / 2f - Ui.dpf(24), nowLineRect.bottom);
+                float bt = nowLineRect.top, bb = wideStripRect.bottom;
+                float dy = Math.min(0f, Math.max(top + Ui.dpf(8) - bt, (top + bottomY) / 2f - (bt + bb) / 2f));
+                landBlockBot = bb + dy;
+                dy *= 1f - sideK;
+                wideStripRect.offset(0f, dy);
+                nowLineRect.offset(0f, dy);
+                title2Y += dy; seek2Y += dy; ctrl2Y += dy; vol2Y += dy; star2Y += dy; corner2Y += dy;
+            }
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
             paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
             panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
@@ -3912,6 +3940,14 @@ final class NowPlaying extends FrameLayout {
         // 927.5px) its half-covered last column let the background through as a thin line, user 2026-12-01 "좌우가 이어지도록")
         if (outBleed()) { art3.right = (float) Math.floor(art3.right); art3.bottom = (float) Math.floor(art3.bottom); }
         if (landStage) art2.set(art3);
+        if (landB() && landBlockBot > 0f) {
+            // (user 12-03, picked B-2: with the lyrics closed the cover keeps the column's width and comes down so the
+            // whole of it, the 3:4 extension too ("3:4 확장이어도 가운데정렬은 같고"), ends on the strip's bottom line,
+            // never above the top; with a pane open it goes back up over the card (sideK glides it))
+            float hc = art3.height() * (fillOnCover ? 4f / 3f : 1f);
+            float dyc = Math.max(0f, landBlockBot - hc - art3.top);
+            art2.offset(0f, dyc);
+        }
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
@@ -5658,6 +5694,10 @@ final class NowPlaying extends FrameLayout {
      * card under the cover in the left column, folded (the song alone).
      */
     static final boolean LAND_SWAP = true;
+    /** A tall window on its side (the 폴드 울트라, the tablet), not a phone: the 5:5 B / B-2 layout (user 12-03). */
+    private boolean landB() { return landStage && landSwap && !phoneSide && !WIDE_INLINE; }
+    /** B: the right block's foot with the lyrics closed (-1: not B). */
+    private float landBlockBot = -1f;
 
     /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
     private float layK() {
