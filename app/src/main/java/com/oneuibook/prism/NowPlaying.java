@@ -1856,6 +1856,26 @@ final class NowPlaying extends FrameLayout {
      * untouched.
      */
     private void drawImmersiveBack(Canvas c, float k) {
+        int clip = c.save();
+        c.clipRect(rect);
+        try { drawImmersiveBack0(c, k); } finally { c.restoreToCount(clip); }
+    }
+
+    private final RectF fxWindow = new RectF();
+
+    /**
+     * Where the album background is laid out: the player's rect, or on a split window the whole window, whatever part of
+     * it the player covers (user 12-03, "전체화면으로 펼칠때 뭔가 색 바뀌는 효과 이거 없애줘 부자연 스러워": the side panel's
+     * background, made for its narrow size, was stretched over the widening player and then made again for the whole
+     * window, its glows and tint jumping as it went in; now the same background is only uncovered as the player widens).
+     */
+    private RectF fxRect() {
+        if (tabletWindow() && getWidth() > 1 && getHeight() > 1) { fxWindow.set(0, 0, getWidth(), getHeight()); return fxWindow; }
+        return rect;
+    }
+
+    private void drawImmersiveBack0(Canvas c, float k) {
+        RectF rect = fxRect();
         boolean fading = prevBmp != null && swap < 1f;
         BackgroundState now = fxState(artBmp), was = fading ? fxState(prevBmp) : null;
         if (now == null) {
@@ -1907,7 +1927,8 @@ final class NowPlaying extends FrameLayout {
      */
     BackgroundState fxState(Bitmap cover) {
         if (cover == null || cover.isRecycled()) return null;
-        int w = Math.round(rect.width()), h = Math.round(rect.height());
+        RectF fr = fxRect();
+        int w = Math.round(fr.width()), h = Math.round(fr.height());
         Imm m = immOf(cover);
         if (w < 2 || h < 2) return m.fx;
         boolean dark = Ui.dark;
@@ -1941,7 +1962,8 @@ final class NowPlaying extends FrameLayout {
         if (!IMMERSIVE || cover == null || rect.width() < 2f || rect.height() < 2f) return true;
         BackgroundState s = fxState(cover);
         Imm m = imm.get(cover);
-        return s != null && m != null && m.fxW == Math.round(rect.width()) && m.fxH == Math.round(rect.height());
+        RectF fr = fxRect();
+        return s != null && m != null && m.fxW == Math.round(fr.width()) && m.fxH == Math.round(fr.height());
     }
 
     /**
@@ -1967,7 +1989,12 @@ final class NowPlaying extends FrameLayout {
     /** The same for one cover only (the song a swipe brings in). */
     private void drawImmersiveBack(Canvas c, float k, Bitmap cover) {
         BackgroundState s = fxState(cover);
-        if (s != null) { bgFx.draw(c, rect, s, k); return; }
+        if (s != null) {
+            int clip = c.save();
+            c.clipRect(rect);
+            try { bgFx.draw(c, fxRect(), s, k); } finally { c.restoreToCount(clip); }
+            return;
+        }
         drawImmBg(c, cover, k);
         drawImmDark(c, k);
     }
