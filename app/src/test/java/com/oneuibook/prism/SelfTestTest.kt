@@ -34,6 +34,12 @@ class SelfTestTest {
         assertEquals(it.summary, "PASS", it.status)
     }
 
+    @Test fun plateauFloatingInsideTheCoverPasses() {
+        // (user 2026-12-02, "떠 있어야지": 8dp inside the cover's edges on each side)
+        val it = judged(layout(360, 344))
+        assertEquals(it.summary, "PASS", it.status)
+    }
+
     @Test fun plateauNarrowerThanTheCoverFails() {
         // (user 2026-12-02 on the Fold6, "플래토 작음": no 16dp margins any more, the plateau is exactly the cover's width)
         val it = judged(layout(360, 328))

@@ -23,6 +23,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -755,7 +756,7 @@ public class ScreenChangeTest {
             assertTrue("lyrics: the card not folded on its side", (float) field(a.np, "foldAmt") < 0.01f);
             View card = (View) field(a.np, "infoCard");
             android.graphics.RectF lyrCov = artBig(a);
-            assertEquals("lyrics: the card as wide as the cover (" + lyrCov + ")", Math.min(lyrCov.width(), a.np.getWidth() / 2f), card.getWidth(), Ui.dpf(2));
+            assertEquals("lyrics: the card as wide as the cover (" + lyrCov + ")", Math.min(lyrCov.width(), a.np.getWidth() / 2f) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dpf(2));
             assertEquals("lyrics: the strip as wide as the preview's", strip2.width(), boxOf((View) field(a.np, "wideStrip")).width(), Ui.dpf(2));
             tap(a.np, boxOf(card).centerX(), boxOf(card).top + Ui.dpf(12));
             idle(800);
@@ -860,7 +861,8 @@ public class ScreenChangeTest {
                 // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
                 // from both of its sides, centred under it)
                 // (user 2026-12-02 on the Fold6, "플래토 작음": no margins any more, exactly the cover's width)
-                float wantW = cov.width();
+                // (user 2026-12-02, "떠 있어야지": floating PLATEAU_FLOAT_DP inside the cover's edges)
+                float wantW = cov.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP);
                 // (user 2026-12-02, "폭 좌든 우든 유지" had it no wider than the preview's card on its side; the same day on the
                 // Fold6 on its side, "플래토 작음": the cover's width there too)
                 assertEquals(n + ": the card as wide as the cover", wantW, cr.width(), Ui.dpf(3));
@@ -2654,7 +2656,8 @@ public class ScreenChangeTest {
     /**
      * Settings > Lyrics: the providers are dragged by their handle into the order they are asked (user 2026-12-01, "가사
      * 우선순위 설정을 끌어서 재배치"). Without a dragged order the old "asked first" choice still leads; a dragged order is
-     * kept, replaces that choice, and decides which provider is asked first.
+     * kept, replaces that choice, and decides which provider is asked first. Two groups (user 2026-12-02, "두 묶음으로"):
+     * the synced-lyrics sources, then the ones that fill in, each dragged within itself; the second never leads.
      */
     @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
@@ -2665,16 +2668,31 @@ public class ScreenChangeTest {
         assertEquals("the old choice leads", Lyrics.SRC_QQ, Lyrics.order(app)[0]);
         assertEquals(Lyrics.SRC_QQ, Lyrics.priority(app));
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_PRIORITY).commit();
+        // an order saved before the groups, with a fill-in source on top: the synced-lyrics sources still come first
+        MainActivity.prefs(app).edit().putString(Lyrics.PREF_ORDER, Lyrics.SRC_GENIUS + "," + Lyrics.SRC_QQ).commit();
+        List<String> saved = java.util.Arrays.asList(Lyrics.order(app));
+        assertEquals(Lyrics.SRC_QQ, saved.get(0));
+        assertTrue("fill-in sources after the synced ones", saved.indexOf(Lyrics.SRC_GENIUS) > saved.indexOf(Lyrics.SRC_KUGOU));
+        assertEquals("the fill-in group keeps its own order", Lyrics.SRC_NAMU, saved.get(saved.indexOf(Lyrics.SRC_GENIUS) + 1));
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).commit();
+        List<String> sync = new java.util.ArrayList<>(), fill = new java.util.ArrayList<>();
+        for (String id : Lyrics.PROVIDER_IDS) (Lyrics.isSyncSource(id) ? sync : fill).add(id);
+        assertEquals(java.util.Arrays.asList(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_BUGS, Lyrics.SRC_KUGOU), sync);
 
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         try {
             a.onTab(3, false); idle(500);
             a.push(new Settings.LyricsPage(a)); idle(900);
-            Settings.ProviderOrder list = findOrder(a.currentPage().content);
-            assertNotNull("Settings > Lyrics has the provider list", list);
-            assertEquals("one row per provider", Lyrics.PROVIDER_IDS.length, list.getChildCount());
-            for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(list, Lyrics.providerName(id)));
+            List<Settings.ProviderOrder> lists = new java.util.ArrayList<>();
+            findOrders(a.currentPage().content, lists);
+            assertEquals("Settings > Lyrics has two provider lists", 2, lists.size());
+            Settings.ProviderOrder list = lists.get(0), fillList = lists.get(1);
+            assertEquals("the synced-lyrics sources first", sync, list.ids());
+            assertEquals("then the ones that fill in", fill, fillList.ids());
+            for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(Lyrics.isSyncSource(id) ? list : fillList, Lyrics.providerName(id)));
+            assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_sync)));
+            assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_fill)));
             shot(a, "settings_lyrics_order");
 
             // drag LRCLIB (first) down past two rows
@@ -2697,6 +2715,22 @@ public class ScreenChangeTest {
             assertTrue("the old choice is gone", !MainActivity.prefs(a).contains(Lyrics.PREF_PRIORITY));
             // a provider switched off is passed over
             MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE), false).commit();
+            assertEquals(Lyrics.SRC_QQ, Lyrics.priority(a));
+            // the second group's drag reorders only its own sources, in their own places
+            View fh = ((ViewGroup) ((ViewGroup) fillList.getChildAt(0)).getChildAt(0)).getChildAt(0);
+            long t1 = android.os.SystemClock.uptimeMillis();
+            fh.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1, android.view.MotionEvent.ACTION_DOWN, 10, y, 0));
+            for (int i = 1; i <= 10; i++)
+                fh.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1 + i * 16, android.view.MotionEvent.ACTION_MOVE, 10, y + h * 1.2f * i / 10f, 0));
+            fh.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1 + 200, android.view.MotionEvent.ACTION_UP, 10, y + h * 1.2f, 0));
+            idle(400);
+            List<String> fillWant = new java.util.ArrayList<>(fill);
+            String firstFill = fillWant.remove(0);
+            fillWant.add(1, firstFill);
+            List<String> both = new java.util.ArrayList<>(want);
+            both.subList(sync.size(), both.size()).clear();
+            both.addAll(fillWant);
+            assertEquals("the first group stays as dragged", both, java.util.Arrays.asList(Lyrics.order(a)));
             assertEquals(Lyrics.SRC_QQ, Lyrics.priority(a));
             // dragged back to the built-in order: nothing is asked out of turn
             Lyrics.setOrder(a, java.util.Arrays.asList(Lyrics.PROVIDER_IDS));
@@ -2852,13 +2886,12 @@ public class ScreenChangeTest {
         }
     }
 
-    private static Settings.ProviderOrder findOrder(View v) {
-        if (v instanceof Settings.ProviderOrder) return (Settings.ProviderOrder) v;
+    private static void findOrders(View v, List<Settings.ProviderOrder> out) {
+        if (v instanceof Settings.ProviderOrder) { out.add((Settings.ProviderOrder) v); return; }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) { Settings.ProviderOrder o = findOrder(g.getChildAt(i)); if (o != null) return o; }
+            for (int i = 0; i < g.getChildCount(); i++) findOrders(g.getChildAt(i), out);
         }
-        return null;
     }
 
     /**
@@ -5400,7 +5433,7 @@ public class ScreenChangeTest {
                     if (card.isShown()) {
                         android.graphics.RectF cr = boxOf(card);
                         boolean under = cr.top >= art.bottom - Ui.dpf(2) && cr.centerX() > art.left && cr.centerX() < art.right;
-                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", art.width(), cr.width(), Ui.dpf(3));
+                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", art.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), cr.width(), Ui.dpf(3));
                     }
                 }
                 sp.invoke(a.np, 2); idle(1500);
@@ -5456,7 +5489,8 @@ public class ScreenChangeTest {
                     // (from the window's edge: 16dp on the full window's stage, 12dp on the phone layout, "12dp inside the
                     // window's sides")
                     float m = art.left <= 0.5f ? Ui.dpf(a.np.wide ? NowPlaying.CARD_SIDE_DP : 12f) : 0f;
-                    if (under && Math.abs(cr.width() - (art.width() - 2 * m)) > Ui.dpf(2) && Math.abs(cr.width() - art.width()) > Ui.dpf(2))
+                    if (under && Math.abs(cr.width() - (art.width() - 2 * m)) > Ui.dpf(2) && Math.abs(cr.width() - art.width()) > Ui.dpf(2)
+                            && Math.abs(cr.width() - (art.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP))) > Ui.dpf(2))
                         bad.append(n).append(": card ").append(cr.width()).append(" vs cover ").append(art.width()).append("; ");
                     if (cr.bottom > H + 0.5f) bad.append(n).append(": card past the bottom ").append(cr).append("; ");
                 }
@@ -8582,6 +8616,44 @@ public class ScreenChangeTest {
             Player.playing = false;
             c.pause().stop().destroy();
         }
+    }
+
+    /**
+     * (user 2026-12-02, "aac 256부분, 블투 코덱(예상) 띄우기. 공간 여유 있으니 해상도도"): after the song's quality the badge
+     * names the earbuds' codec, a guess marked as one, with the link's bits / rate where they are read; never a bare
+     * "Bluetooth" once a codec is guessed.
+     */
+    @Test public void qualityBadgeNamesTheBluetoothCodec() {
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        AudioInfo.guessBluetoothCodec(bt, true, true);
+        assertEquals("Galaxy Buds on a Galaxy phone: Samsung's codec", "SSC", bt.codec);
+        assertTrue(bt.codecGuess);
+        AudioInfo.OutputSpec other = new AudioInfo.OutputSpec();
+        other.bits = 0; other.khz = 0f; other.isBt = true; other.external = true;
+        AudioInfo.guessBluetoothCodec(other, true, false);
+        assertEquals("other earbuds: AAC", "AAC", other.codec);
+        AudioInfo.OutputSpec named = new AudioInfo.OutputSpec();
+        named.isBt = true; named.codec = "LDAC"; named.bits = 24; named.khz = 96f;
+        AudioInfo.guessBluetoothCodec(named, true, false);
+        assertEquals("a codec the link named stays", "LDAC", named.codec);
+        assertTrue(!named.codecGuess);
+
+        SourceQuality.Q web = new SourceQuality.Q("AAC", 256, 0, 44.1f, "web");
+        String[] song = SourceQuality.steps(web);
+        assertEquals("the song's resolution too", "AAC 256kbps 44.1kHz", song[0]);
+        String[] st = NowPlaying.withLink(song, true, bt, "(est.)");
+        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[0]);
+        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[1]);
+        assertEquals("AAC 256kbps 44.1kHz", st[2]);
+        String[] ld = NowPlaying.withLink(song, true, named, "(est.)");
+        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz → LDAC 24bit/96kHz", ld[0]);
+        assertEquals("AAC 256kbps 44.1kHz → LDAC", ld[1]);
+        String[] out = NowPlaying.withLink(NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE), false, bt, "(est.)");
+        for (String x : out) assertTrue("no bare Bluetooth: " + x, x.startsWith("SSC") && x.contains("(est.)"));
+        AudioInfo.OutputSpec phone = new AudioInfo.OutputSpec();
+        assertArrayEquals("the phone's own output: unchanged", NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE),
+                NowPlaying.withLink(NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE), false, phone, "(est.)"));
     }
 
     /** U1 3.3: the quality badge's steps, longest first; it shows the longest that fits, never an ellipsis. */

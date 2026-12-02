@@ -921,6 +921,10 @@ final class Settings {
             subG.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             subG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_dsp_section), formatDspSummary(m), true, v -> m.push(new BitPerfectDspPage(m)));
             content.addView(subG, Widgets.MW);
+            // (user 2026-12-02, "심심하니 무지개 옵션으로": the player's quality text in moving rainbow letters, whatever the quality)
+            Widgets.Group lookG = new Widgets.Group(m, null);
+            toggleRow(lookG, Icons.WAVE, m.getString(R.string.badge_rainbow), NowPlaying.PREF_BADGE_RAINBOW, false, () -> { if (m.np != null) m.np.badgeLookChanged(); });
+            content.addView(lookG, Widgets.MW);
         }
 
         private static String formatDspSummary(Context c) {
@@ -1126,10 +1130,12 @@ final class Settings {
         private int from, at;
         private float downY, pos;
 
-        ProviderOrder(MainActivity m) {
+        /** One group of Settings > Lyrics (user 2026-12-02, "두 묶음으로"): the synced-lyrics sources, or the others. */
+        ProviderOrder(MainActivity m, boolean sync) {
             super(m);
             setOrientation(VERTICAL);
             for (String id : Lyrics.order(m)) {
+                if (Lyrics.isSyncSource(id) != sync) continue;
                 View r = row(m, id);
                 rows.add(r);
                 addView(r, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH));
@@ -1241,7 +1247,7 @@ final class Settings {
                 }).start();
             });
             if (moved) {
-                Lyrics.setOrder(getContext(), ids());
+                Lyrics.setGroupOrder(getContext(), ids());
                 Lyrics.clearCache(getContext());
             }
         }
@@ -1275,17 +1281,16 @@ final class Settings {
             if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
 
             // (user 2026-12-01, "가사 우선순위 설정을 끌어서 재배치"): the providers in the order they are asked, dragged by
-            // the handle, each with its switch (was a "provider asked first" choice above a list of switches)
-            Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.lyrics_providers));
-            pg.addBlock(new ProviderOrder(m));
-            pg.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.mxm_key),
-                    Lyrics.musixmatchKeySet(m) ? m.getString(R.string.key_set) : m.getString(R.string.not_set), true,
-                    v -> editSecret(m.getString(R.string.mxm_key), m.getString(R.string.mxm_key_help), Lyrics.PREF_MXM_KEY));
+            // the handle, each with its switch (was a "provider asked first" choice above a list of switches).
+            // (user 2026-12-02, "두 묶음으로"): two groups, synced lyrics first, then the sources that fill in
+            Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.lyrics_group_sync));
+            pg.addBlock(new ProviderOrder(m, true));
             content.addView(pg, Widgets.MW);
+            Widgets.Group fg = new Widgets.Group(m, m.getString(R.string.lyrics_group_fill));
+            fg.addBlock(new ProviderOrder(m, false));
+            content.addView(fg, Widgets.MW);
+            // (user 2026-12-02, "한 줄로"): one line under the lists; the group titles say what each group does
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.mxm_key_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_namuwiki_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_genius_note)));
 
             // machine translation (off by default)
             Widgets.Group mg = new Widgets.Group(m, m.getString(R.string.mt_group));
@@ -1477,6 +1482,8 @@ final class Settings {
             // settings to a file and back (F1 #29); sign-ins and keys stay out of it
             Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
             b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
+            // (user 2026-12-02, "설정 저장할때 가사데이터도 저장 가능하게")
+            toggleRow(b, Icons.LYRICS, m.getString(R.string.backup_with_lyrics), SettingsBackup.PREF_WITH_LYRICS, true, null);
             b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
             content.addView(b, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
@@ -1499,7 +1506,7 @@ final class Settings {
             Widgets.Group g = new Widgets.Group(m, null);
             g.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.version), MainActivity.VERSION, false, null);
             g.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.music_service), "Spotify · " + m.getString(R.string.source_local), false, null);
-            g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_source), "LRCLIB · NetEase · QQ · Kugou · lyrics.ovh", false, null);
+            g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_source), "LRCLIB · NetEase · QQ · 벅스 · Kugou", false, null);
             content.addView(g, Widgets.MW);
             // updates from the GitHub releases
             Widgets.Group u = new Widgets.Group(m, m.getString(R.string.upd_group));
