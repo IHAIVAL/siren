@@ -86,8 +86,16 @@ object SelfTest {
         while (events.size > 60) events.removeFirst()
     }
 
+    /** The activity on screen now (a density change re-creates it in the middle of a run). */
+    private var actRef: java.lang.ref.WeakReference<MainActivity>? = null
+    @Volatile private var resizes = 0
+
+    private fun act(fallback: MainActivity): MainActivity =
+        actRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed } ?: fallback
+
     @JvmStatic fun activityCreated(a: Activity, restored: Boolean) {
         creates++
+        if (a is MainActivity) actRef = java.lang.ref.WeakReference(a)
         val id = System.identityHashCode(a)
         val b = try { a.windowManager.currentWindowMetrics.bounds } catch (e: Throwable) { null }
         event("activity created #" + creates + (if (restored) " (re-created from saved state)" else "") +
@@ -97,6 +105,7 @@ object SelfTest {
     }
 
     @JvmStatic fun windowResized(a: Activity, ow: Int, oh: Int, w: Int, h: Int) {
+        resizes++
         val t0 = SystemClock.uptimeMillis()
         event("window " + dp(ow) + "x" + dp(oh) + " -> " + dp(w) + "x" + dp(h) + "dp" +
             (if (a.isInMultiWindowMode) " (split screen)" else "") + " same activity #" + creates)
@@ -176,7 +185,7 @@ object SelfTest {
         phase = "spotify"; notifyUi()
         spotify()
         phase = "apple"; notifyUi()
-        apple(m)
+        apple(act(m))
         phase = "lyrics"; notifyUi()
         lyricsNow(now)
         providers(ctx, now)
@@ -263,21 +272,136 @@ object SelfTest {
         try {
             // (the song info is a pane of its own only in the wide player; on the phone it is in the queue sheet)
             val panels = if (onMain { np.wide } == true) intArrayOf(0, 1, 2, 3) else intArrayOf(0, 1, 2)
-            for (p in panels) {
-                val it = add("player", PANELS[p] + (if (onMain { np.isSide() } == true) " (side panel)" else ""))
-                onMain { np.selfTestPanel(p) }
-                sleep(1500)
-                val lay = onMain { np.selfTestLayout() } ?: JSONObject()
-                val shot = capture(m, "player_" + p + "_" + PANELS[p].replace(' ', '_'))
-                judge(it, p, lay, shot)
-            }
+            panelChecks(m, "player", "", panels)
+            add("player", "frames while switching").done("INFO", "before " + f0 + ", after " + FrameStats.summaryLine() + " (janky / frames since the last report)")
+            onMain { np.selfTestPanel(0) }
+            sleep(900)
+            transitions(m)
         } finally {
-            onMain { np.selfTestPanel(panel0) }
+            val a = act(m)
+            onMain { a.np?.selfTestPanel(panel0) }
             sleep(700)
-            if (!wasOpen) onMain { np.close() }
+            if (!wasOpen) onMain { a.np?.close() }
             sleep(600)
         }
-        add("player", "frames while switching").done("INFO", "before " + f0 + ", after " + FrameStats.summaryLine() + " (janky / frames since the last report)")
+    }
+
+    /** Each of [panels] in turn on the player of the activity on screen: switched to, measured, captured, judged. */
+    private fun panelChecks(m: MainActivity, section: String, tag: String, panels: IntArray) {
+        for (p in panels) {
+            val a = act(m)
+            val np = a.np ?: return
+            val it = add(section, (if (tag.isEmpty()) "" else "$tag: ") + PANELS[p] + (if (onMain { np.isSide() } == true) " (side panel)" else ""))
+            onMain { np.selfTestPanel(p) }
+            sleep(1500)
+            val lay = onMain { np.selfTestLayout() } ?: JSONObject()
+            val shot = capture(a, (if (tag.isEmpty()) "player" else "t_" + tag.replace(Regex("[^A-Za-z0-9]+"), "_")) + "_" + p + "_" + PANELS[p].replace(' ', '_'))
+            judge(it, p, lay, shot)
+        }
+    }
+
+    // ------------------------------------------------------------------ rotation and fold / unfold, guided
+
+    /** One thing the person is asked to do with the phone, and how its window looks when it is done (dp). */
+    private class Step(val key: String, val ask: Int, val done: (Int, Int) -> Boolean)
+
+    @Volatile private var skipStep = false
+    private var prompt: android.widget.LinearLayout? = null
+    private var promptText: android.widget.TextView? = null
+
+    /**
+     * (user 2026-12-02, "가로세로 전환이랑 폴더블 전환은 어케 해?"): the run asks for each change in turn on a card at
+     * the bottom of the screen ("가로로 돌려 주세요", "펼쳐 주세요", …) and waits for the window to change (30 s, or
+     * "건너뛰기"); after each one it checks that the activity was kept, how long the first frame took, and the player's
+     * rules on the cover and the lyrics, with screenshots. Ends in the shape it started in.
+     */
+    private fun transitions(m: MainActivity) {
+        val b0 = onMain { act(m).windowManager.currentWindowMetrics.bounds } ?: return
+        val w0 = dp(b0.width()); val h0 = dp(b0.height())
+        val foldable = m.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
+        val land = Step("landscape", R.string.selftest_step_land) { w, h -> w > h }
+        val port = Step("portrait", R.string.selftest_step_port) { w, h -> h >= w }
+        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h -> Math.min(w, h) >= 600 }
+        val fold = Step("folded", R.string.selftest_step_fold) { w, h -> Math.min(w, h) < 600 }
+        val turn = if (w0 > h0) listOf(port, land) else listOf(land, port)
+        val steps = ArrayList<Step>(turn)
+        if (foldable) {
+            val inner = Math.min(w0, h0) >= 600
+            steps.add(if (inner) fold else unfold)
+            steps.addAll(turn)
+            steps.add(if (inner) unfold else fold)
+        }
+        try {
+            for ((i, st) in steps.withIndex()) {
+                val it = add("transitions", (i + 1).toString() + ". " + st.key)
+                val r0 = resizes; val c0 = creates
+                val f0 = FrameStats.summaryLine()
+                skipStep = false
+                val ask = m.getString(st.ask)
+                var left = 30
+                var ok = false
+                while (left > 0 && !skipStep) {
+                    showPrompt(m, ask + "  (" + left + ")")
+                    sleep(1000)
+                    left--
+                    if (resizes == r0 && creates == c0) continue
+                    val b = onMain { act(m).windowManager.currentWindowMetrics.bounds } ?: continue
+                    if (st.done(dp(b.width()), dp(b.height()))) { ok = true; break }
+                }
+                hidePrompt()
+                if (!ok) { it.done("SKIP", if (skipStep) "skipped" else "no change in 30 s"); continue }
+                sleep(2200)   // (the morph and the rebuild settle)
+                val a = act(m)
+                val b = onMain { a.windowManager.currentWindowMetrics.bounds }
+                val size = (b?.let { dp(it.width()).toString() + "x" + dp(it.height()) + "dp" } ?: "?") + if (onMain { a.isInMultiWindowMode } == true) " split" else ""
+                val log = synchronized(events) { ArrayList(events) }
+                val first = log.lastOrNull { e -> e.contains("first frame") }?.let { e -> Regex("after (\\d+) ms").find(e)?.groupValues?.get(1) }
+                val recreated = creates != c0
+                val detail = "window now " + size + "\nframes before " + f0 + ", after " + FrameStats.summaryLine() + "\n" + log.takeLast(6).joinToString("\n")
+                if (recreated) it.done("FAIL", "$size: the screen was re-created (state lost)", detail)
+                else it.done("PASS", size + ", kept" + (first?.let { f -> ", first frame $f ms" } ?: ""), detail)
+                if (a.np?.isOpen() != true) { onMain { a.np?.open() }; sleep(1400) }
+                panelChecks(m, "transitions", (i + 1).toString() + ". " + st.key, intArrayOf(0, 1))
+                onMain { act(m).np?.selfTestPanel(0) }
+                sleep(900)
+            }
+        } finally { hidePrompt() }
+    }
+
+    /** The card at the bottom of the window asking for the next change, with "Skip"; follows a re-created activity. */
+    private fun showPrompt(m: MainActivity, text: String) = onMain {
+        val a = act(m)
+        val cur = prompt
+        if (cur != null && cur.context === a && cur.parent != null) { promptText?.text = text; return@onMain }
+        cur?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        val box = android.widget.LinearLayout(a).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            background = Ui.round(0xF0202024.toInt(), Ui.cardRadius())
+            setPadding(Ui.dp(20f), Ui.dp(14f), Ui.dp(12f), Ui.dp(14f))
+            elevation = Ui.dp(24f).toFloat()
+            isClickable = true
+        }
+        val tv = Ui.text(a, text, 16f, Ui.semibold, -1)
+        tv.isSingleLine = false
+        box.addView(tv, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val skip = Ui.text(a, a.getString(R.string.selftest_skip_step), 15f, Ui.medium, Ui.ACCENT)
+        skip.setPadding(Ui.dp(14f), Ui.dp(10f), Ui.dp(8f), Ui.dp(10f))
+        skip.setOnClickListener { skipStep = true }
+        box.addView(skip)
+        val lp = android.widget.FrameLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM)
+        lp.setMargins(Ui.dp(16f), 0, Ui.dp(16f), Ui.navInset + Ui.dp(110f))
+        a.root.addView(box, lp)
+        prompt = box
+        promptText = tv
+    }
+
+    private fun hidePrompt() {
+        onMain {
+            prompt?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+            prompt = null
+            promptText = null
+        }
     }
 
     /** The rules the person set for the player (project memory), checked on what is on screen now. */

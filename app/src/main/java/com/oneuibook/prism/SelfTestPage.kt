@@ -161,6 +161,7 @@ internal class SelfTestPage(m: MainActivity) : Page(m, m.getString(R.string.self
         "device" -> main.getString(R.string.selftest_sec_device)
         "player" -> main.getString(R.string.selftest_sec_player)
         "sound" -> main.getString(R.string.selftest_sec_sound)
+        "transitions" -> main.getString(R.string.selftest_sec_transitions)
         "spotify" -> "Spotify"
         "apple" -> "Apple Music"
         "lyrics" -> main.getString(R.string.set_lyrics)

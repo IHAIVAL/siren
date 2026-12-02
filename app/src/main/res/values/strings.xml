@@ -664,7 +664,7 @@
     <string name="selftest_never">Not run yet</string>
     <string name="selftest_counts">%1$d failed · %2$d warnings · %3$d passed</string>
     <string name="selftest_run">Run every check</string>
-    <string name="selftest_note">Checks what can only be checked on this phone, in one go (2–4 minutes): the player\'s layout with screenshots of each panel, sound output and quality badge, Spotify sign-in, request limit and web player, Apple Music sign-in, every lyrics provider with a few songs and the one playing, Namuwiki, each web search, the lyric video reading, fold and unfold, and frame timing. Playback is not changed; the player opens for the screenshots and goes back.</string>
+    <string name="selftest_note">Checks what can only be checked on this phone, in one go (2–4 minutes): the player\'s layout with screenshots of each panel, sound output and quality badge, Spotify sign-in, request limit and web player, Apple Music sign-in, every lyrics provider with a few songs and the one playing, Namuwiki, each web search, the lyric video reading, rotation and fold / unfold (it asks you for each one), and frame timing. Playback is not changed; the player opens for the screenshots and goes back.</string>
     <string name="selftest_show_browser">Show the hidden browser while searching</string>
     <string name="selftest_report">Report</string>
     <string name="selftest_share">Share report (zip)</string>
@@ -709,4 +709,10 @@
     <string name="snd_volume_fmt">Media volume %1$d%%</string>
     <string name="snd_switch_output">Change output device</string>
     <string name="snd_system">Phone sound settings</string>
+    <string name="selftest_step_land">Turn the phone sideways (auto-rotate must be on)</string>
+    <string name="selftest_step_port">Turn the phone upright</string>
+    <string name="selftest_step_unfold">Unfold the phone</string>
+    <string name="selftest_step_fold">Fold the phone (on the cover screen, swipe up to keep using the app if asked)</string>
+    <string name="selftest_skip_step">Skip</string>
+    <string name="selftest_sec_transitions">Rotation and fold</string>
 </resources>

@@ -664,7 +664,7 @@
     <string name="selftest_never">未実行</string>
     <string name="selftest_counts">失敗 %1$d · 注意 %2$d · 合格 %3$d</string>
     <string name="selftest_run">すべて点検</string>
-    <string name="selftest_note">このスマホでしか確かめられないことを一度に点検します（2〜4分）：プレーヤーの配置と画面ごとのスクリーンショット、音声出力と音質バッジ、Spotifyのログイン・リクエスト上限・Webプレーヤー、Apple Musicのログイン維持、すべての歌詞提供元（サンプル曲と再生中の曲）、ナムウィキ、検索エンジンごとのWeb検索、動画の歌詞読み取り、折りたたみ、フレーム。再生は変えず、撮影の間だけプレーヤーが開いて戻ります。</string>
+    <string name="selftest_note">このスマホでしか確かめられないことを一度に点検します（2〜4分）：プレーヤーの配置と画面ごとのスクリーンショット、音声出力と音質バッジ、Spotifyのログイン・リクエスト上限・Webプレーヤー、Apple Musicのログイン維持、すべての歌詞提供元（サンプル曲と再生中の曲）、ナムウィキ、検索エンジンごとのWeb検索、動画の歌詞読み取り、回転と折りたたみ（画面下の案内に従ってください）、フレーム。再生は変えず、撮影の間だけプレーヤーが開いて戻ります。</string>
     <string name="selftest_show_browser">検索中に隠れたブラウザを表示</string>
     <string name="selftest_report">レポート</string>
     <string name="selftest_share">レポートを共有（zip）</string>
@@ -709,4 +709,10 @@
     <string name="snd_volume_fmt">メディア音量 %1$d%%</string>
     <string name="snd_switch_output">出力デバイスを切り替え</string>
     <string name="snd_system">端末のサウンド設定</string>
+    <string name="selftest_step_land">横向きにしてください（自動回転をオンに）</string>
+    <string name="selftest_step_port">縦向きにしてください</string>
+    <string name="selftest_step_unfold">開いてください</string>
+    <string name="selftest_step_fold">閉じてください（カバー画面で「上にスワイプして続ける」が出たらスワイプ）</string>
+    <string name="selftest_skip_step">スキップ</string>
+    <string name="selftest_sec_transitions">回転・折りたたみ</string>
 </resources>
