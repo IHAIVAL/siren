@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.123 | 374 | 12-02 15:18 | `1886910` | U1-fb: keep the cover's size on its side for now; tests line the card's bottom up with a right-column strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.123-1886910.apk) |
 | 0.9.120 | 371 | 12-02 15:11 | `2bc29c2` | L1-H: a Settings > Lyrics switch for reading translations in lyric videos | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.120-2bc29c2.apk) |
 | 0.9.119 | 370 | 12-02 15:09 | `07bf817` | U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.119-07bf817.apk) |
 | 0.9.118 | 369 | 12-02 15:08 | `d39bfcc` | U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.118-d39bfcc.apk) |

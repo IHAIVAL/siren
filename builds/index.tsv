@@ -345,3 +345,4 @@ run	version	sha	label	built_at	file	summary
 369	0.9.118	d39bfcc		2026-12-02T06:08:00Z	siren-0.9.118-d39bfcc.apk	U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's
 370	0.9.119	07bf817		2026-12-02T06:09:13Z	siren-0.9.119-07bf817.apk	U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's
 371	0.9.120	2bc29c2		2026-12-02T06:11:41Z	siren-0.9.120-2bc29c2.apk	L1-H: a Settings > Lyrics switch for reading translations in lyric videos
+374	0.9.123	1886910		2026-12-02T06:18:57Z	siren-0.9.123-1886910.apk	U1-fb: keep the cover's size on its side for now; tests line the card's bottom up with a right-column strip
