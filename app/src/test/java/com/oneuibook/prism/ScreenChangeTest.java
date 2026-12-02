@@ -2162,6 +2162,12 @@ public class ScreenChangeTest {
      * Round 2, user item E: the tablet's bottom row (tabs, search) is in the area beside the player's side panel, at the
      * bottom, and the music bar is hidden (the player is open).
      */
+    /** The tablet row's search is the last slot inside the tab pill (user 2026-12-02), not a circle of its own beside it. */
+    private static boolean searchInPill(Dock d) {
+        return !d.circle.isEmpty() && d.circle.left > d.pill.left + Ui.dpf(100) && d.circle.left < d.circle.right
+                && Math.abs(d.circle.right - d.pill.right) < 1f && d.circle.top >= d.pill.top - 1f && d.circle.bottom <= d.pill.bottom + 1f;
+    }
+
     private static void assertBottomRowBesidePanel(String where, MainActivity a) throws Exception {
         drawFrame(a);
         Dock d = a.dock;
@@ -2169,7 +2175,7 @@ public class ScreenChangeTest {
         // (user 2026-12-01, "태블릿 모드 하단바 ... 큰채로 고정": a tablet window keeps its bottom row beside the panel)
         if (d.tablet) {
             assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
-                    d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
+                    d.circle.right <= playerLeft(a) && searchInPill(d));
         } else {
             // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, centred in it)
             assertTrue(where + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + playerLeft(a) + ")",
@@ -5509,6 +5515,16 @@ public class ScreenChangeTest {
             a.push(new Pages.LocalListPage(a, album)); idle(900);
             a.onMini(); idle(1000);
             assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            // (user 2026-12-02 "끌고가는거에 맞출수 있나?": a drag down of the panel widens the pages with the finger)
+            Field hf = MainActivity.class.getDeclaredField("pageHost");
+            hf.setAccessible(true);
+            View host = (View) hf.get(a);
+            int inset = a.playerInsetPx();
+            a.splitDrag(0.5f); idle(100);
+            assertEquals("half a drag: the pages take half the panel's room", inset / 2f,
+                    ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin, 2f);
+            a.splitDrag(0f); idle(100);
+            assertEquals("back: the panel's room again", inset, ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin);
             a.onBackPressed(); idle(900);
             assertTrue("back: the split stays", a.np.isSide() && a.np.isOpen());
             assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
@@ -6928,10 +6944,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": the row ends above the gesture bar", dockBottomY(a), d.pill.bottom, 1f);
                 assertEquals(n + ": the search circle in the same row", d.pill.centerY(), d.circle.centerY(), Ui.dpf(1));
                 assertEquals(n + ": the music bar in the same row", d.circle.centerY(), d.mini.centerY(), Ui.dpf(1));
+                // (user 2026-12-02, "검색이 바에서 독립하는데?": search is the pill's last slot, not a circle beside it)
                 assertTrue(n + ": in order tabs, search, music bar (" + d.pill + " " + d.circle + " " + d.mini + ")",
-                        d.pill.right < d.circle.left && d.circle.left < d.circle.right && d.circle.right < d.mini.left);
+                        searchInPill(d) && d.circle.right < d.mini.left);
                 assertTrue(n + ": inside the 16dp margins", d.pill.left >= Ui.dpf(16) - 1 && d.mini.right <= W - Ui.dpf(16) + 1);
-                assertTrue(n + ": the search circle is round", Math.abs(d.circle.width() - d.circle.height()) < 1f);
+                assertTrue(n + ": the search slot as wide as a tab (" + d.circle.width() / Ui.density + "dp)", d.circle.width() >= Ui.dpf(68) - 1);
                 assertTrue(n + ": the music bar has room for the title (" + d.mini.width() / Ui.density + "dp)", d.mini.width() >= Ui.dpf(220));
                 // the header's row: no tab pill there, its own pill (source, account) on the right
                 assertTrue(n + ": no tab pill in the header's row", d.pill.top > a.header.getBottom() && d.pill.top > a.header.barBottom());
@@ -7022,7 +7039,7 @@ public class ScreenChangeTest {
                 if (d.tablet) {
                     assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
                             // (its size kept, it can come closer to a wide panel than 16dp: clear of it, as there)
-                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && searchInPill(d));
                 } else {
                     // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, no search circle)
                     assertTrue(n + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + pl + ")",
@@ -7364,8 +7381,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
                 // (cover screen: down to just above the transport that stays there, user 2026-12-01)
                 View pv = (View) field(a.np, "play");
-                float foot = n.equals("folded") ? topIn(pv, a.np) + pv.getTranslationY() : a.np.getHeight() - Ui.navInset;
-                if (n.equals("folded")) foot -= Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
+                // (and the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가")
+                float foot = topIn(pv, a.np) + pv.getTranslationY() - Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
                 assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
                 android.graphics.Bitmap f = npFrame(a);
@@ -7972,6 +7989,9 @@ public class ScreenChangeTest {
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 float bandH = (float) field(a.np, "topBandH");
                 boolean gutters = (boolean) field(a.np, "gutters");
+                // (user 2026-12-02 "앨범이 좌우 꽉 차야하는데": the split's side panel never has a smaller cover between
+                // gutters; it spans the panel, so its mirror and the plateau's width stay)
+                assertTrue(n + ": the cover spans the side panel " + art, !gutters);
                 assertTrue(n + ": the sharp cover starts under the status bar " + art, art.top >= s);
                 android.graphics.Bitmap f = npFrame(a);
                 // the panel's status-bar area: a soft wash, not the sharp checkered cover
@@ -8121,6 +8141,11 @@ public class ScreenChangeTest {
         AudioInfo.OutputSpec unknown = new AudioInfo.OutputSpec();
         unknown.bits = 0; unknown.khz = 0f;
         assertEquals("no badge", "", NowPlaying.badgeSteps(unknown, AudioInfo.TIER_NONE)[0]);
+        // (user 2026-12-02 "음질표기 자꾸 실종됨": earbuds that report neither codec nor bits / rate keep a badge naming the
+        // output's kind)
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        assertEquals("Bluetooth with nothing reported", "Bluetooth", NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE)[0]);
         // (user 2026-12-01: NPU assist on an ordinary output keeps its bits / rate beside the grade)
         String[] npu = NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_GOLD);
         assertEquals("HI-RES · NPU · 16bit/48kHz", npu[0]);

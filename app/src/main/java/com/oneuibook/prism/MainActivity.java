@@ -935,7 +935,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             v.getLocationInWindow(at);
             squeezeOld.put(e.getKey(), new float[]{at[0], at[1], v.getWidth() * v.getScaleX()});
         }
-        squeezeFrom = playerInset;
+        // (from where the pages are now: a drag of the panel may have widened them part of the way already)
+        squeezeFrom = ((FrameLayout.LayoutParams) pageHost.getLayoutParams()).rightMargin;
         squeezeTo = px;
         squeezing = true;
         squeezeTilesFound = false;
@@ -953,6 +954,21 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             }
         });
         squeezeAnim = a;
+    }
+
+    /**
+     * User 2026-12-02 ("열고 닫을때 누르면 자동이 아니라 끌고가는거에 맞출수 있나?", "탐색이 실시간으로 안움직임"): while the
+     * side panel is dragged down to close, the pages beside it widen with the finger, {@code k} of the way (0: the
+     * panel's place, 1: the whole width); let go, the close or the way back runs on from there. Nothing is rebuilt.
+     */
+    void splitDrag(float k) {
+        if (squeezing || playerInset <= 0) return;
+        int W = root.getWidth();
+        int m = Math.round(playerInset * (1f - Math.max(0f, Math.min(1f, k))));
+        setSqueezeMargin(m);
+        if (m >= playerInset) { syncSplit(playerInset); return; }
+        splitter.setVisibility(View.GONE);
+        splitBand.setBandLeft(m > 0 && W > 0 ? W - m : -1f);
     }
 
     private void setSqueezeMargin(int m) {

@@ -62,23 +62,37 @@ class FrostedPanelTest {
         assertTrue("top edge $edge vs inside $inside: no light rim", edge - inside < 6f)
     }
 
-    @Test fun grainIsCoarse() {
+    /**
+     * (User 2026-12-02: the first grain, 1.6dp square cells scaled up, read as a cheap marble; "FROSTED GLASS 구현법
+     * 검색좀 해봐": the usual recipe draws its noise at its own resolution at a few percent.) The grain shows, its tile
+     * repeats every 128 screen pixels (one texel per pixel, never scaled up), and it stays faint.
+     */
+    @Test fun grainIsFaintAndNeverScaledUp() {
         Ui.density = 3f
         Ui.dark = true
         Glass.wash = null
         val b = panel()
-        var same = 0
-        var pairs = 0
         val values = HashSet<Int>()
-        for (y in 100 until 200) for (x in 100 until 300) {
+        var lo = 255f
+        var hi = 0f
+        var sum = 0f
+        var n = 0
+        var repeats = 0
+        for (y in 100 until 200) for (x in 100 until 230) {
             val p = b.getPixel(x, y)
             values.add(p)
-            if (p == b.getPixel(x + 1, y)) same++
-            pairs++
+            val l = lum(p)
+            lo = minOf(lo, l); hi = maxOf(hi, l); sum += l; n++
+            if (p == b.getPixel(x + 128, y)) repeats++
         }
+        val mean = sum / n
+        var dev = 0f
+        for (y in 100 until 200) for (x in 100 until 230) dev += Math.abs(lum(b.getPixel(x, y)) - mean)
+        dev /= n
         assertTrue("grain shows (${values.size} shades)", values.size > 4)
-        // a 1.6dp cell is about 5px at 3x: most neighbours share a cell
-        assertTrue("neighbours alike ${same * 100 / pairs}%", same > pairs * 0.6)
+        assertTrue("one texel per pixel: the tile repeats every 128px (${repeats * 100 / n}%)", repeats > n * 0.98)
+        assertTrue("faint: mean deviation $dev / 255", dev <= 4f)
+        assertTrue("faint: range ${hi - lo} / 255", hi - lo <= 16f)
     }
 
     @Test fun coverColourWashesThroughThePanel() {

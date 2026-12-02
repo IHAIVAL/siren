@@ -2515,6 +2515,9 @@ final class NowPlaying extends FrameLayout {
         invalidate();
     }
 
+    /** How far a drag down has taken the side panel toward closing (0..1): the pages beside it follow (splitDrag). */
+    private float sideDragK() { return Ui.clamp(dragY / Math.max(1f, getHeight() * 0.5f), 0f, 1f); }
+
     /** Side panel → the whole window, with cover and controls centred (or beside the open lyrics / queue). */
     void expand() {
         if (!side || getVisibility() != VISIBLE) return;
@@ -3258,17 +3261,18 @@ final class NowPlaying extends FrameLayout {
         // the gesture hint shown reports as a gesture area while the nav bar inset is 0)
         // (user 2026-12-01, cover screen: "플래토랑 필 바 조금 내리고 간격 좁히기": the whole gesture area was more than the
         // handle needs; clear of the handle (at most 18dp of it), and the card 6dp closer to the strip)
-        stripTop = H - Math.max(Ui.navInset, Math.min(Ui.gestureInset, Ui.dpf(STRIP_GESTURE_MAX_DP))) - Ui.dpf(STRIP_GAP_DP + STRIP_H_DP);
-        bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
+        stripTop = H - Math.max(Ui.navInset, Math.min(Ui.gestureInset, Ui.dpf(STRIP_GESTURE_MAX_DP))) - Ui.dpf(STRIP_GAP_DP + stripHDp());
+        bottomY = stripTop + Ui.dpf(stripHDp() / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
         // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
         // and everything above it stay where they were with the 64dp strip)
-        ctrlY = stripTop + Ui.dpf(STRIP_H_DP - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
-        timesY = ctrlY - Ui.dpf(c ? 62 : 74);
+        // (user 2026-12-02, side panel "플래토 왜 저리 두꺼워": the split's side panel stacks its rows a little closer)
+        ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : side ? 60 : 68) - ctrlRaise();
+        timesY = ctrlY - Ui.dpf(c ? 62 : side ? 64 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
-        titleBigY = seekY - Ui.dpf(c ? 72 : 76);
+        titleBigY = seekY - Ui.dpf(c ? 72 : side ? 68 : 76);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
@@ -3325,6 +3329,12 @@ final class NowPlaying extends FrameLayout {
         // (the rule: the reflection keeps a least height; the cover gives way for it, by a crop of 12% at most)
         float minRefl = Ui.dpf(MIN_REFLECTION_DP);
         if (room - band - h < minRefl) h = Math.max(Math.min(h, W * 0.88f), room - band - minRefl);
+        // (user 2026-12-02, side panel: "미러 왜 자꾸 고장나는데 / 플래토 왜 저리 두꺼워", "앨범이 좌우 꽉 차야하는데",
+        // "작아지니까 그런거고": in the split's side panel the cover always spans the panel's width, as the plateau does;
+        // where the controls leave too little height it runs on under the lyric line and the card (cropped by 12% at
+        // most), instead of turning into a smaller square between gutters, which took the mirror and the width rule away
+        // every time something under it grew)
+        if (side && h < W * 0.88f) h = W * 0.88f;
         if (h >= W * 0.88f - 0.01f) {
             artBig.set(0, s + band, W, s + band + h);
         } else {
@@ -3621,7 +3631,7 @@ final class NowPlaying extends FrameLayout {
             // its header row (the strip's row, STRIP_H_DP)
             int sheetH = Math.max(Ui.dp(128), (int) (H - sheetTop));
             exact(actionPill, WW + 2, sheetH + Ui.dp(28));
-            exact(sheetBody, WW, sheetH - Ui.dp(STRIP_H_DP));
+            exact(sheetBody, WW, sheetH - Ui.dp(stripHDp()));
             int qb = Ui.navInset + Ui.dp(16);
             if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
@@ -3845,7 +3855,7 @@ final class NowPlaying extends FrameLayout {
             place(fromName, tx, t0 + lh);
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
-            place(sheetBody, 0, (int) stripTop + Ui.dp(STRIP_H_DP));
+            place(sheetBody, 0, (int) stripTop + Ui.dp(stripHDp()));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
@@ -4480,6 +4490,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     private void applyMode() {
+        setStripMarquee(fullBleed);
         applyModeInner();
         // (the shared lyric line is drawn by the player while it travels: the preview line itself stays hidden)
         if (shareK >= 0f && nowLine.getAlpha() != 0f) nowLine.setAlpha(0f);
@@ -4711,6 +4722,9 @@ final class NowPlaying extends FrameLayout {
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
     static final float STRIP_IN_DP = 12f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
+
+    /** The phone strip's height: 72dp (user 2026-12-02, "두께 조금"); the cover screen keeps 64dp, its transport has no room under it. */
+    static float stripHDp() { return Ui.cover() ? 64f : STRIP_H_DP; }
     /** The most of the system gesture area the phone strip keeps clear of (the handle's own height and a margin). */
     static final float STRIP_GESTURE_MAX_DP = 18f;
     private static float STRIP_IN = Ui.dpf(STRIP_IN_DP);
@@ -6587,9 +6601,12 @@ final class NowPlaying extends FrameLayout {
     /** The phone strip's two lines scroll slowly when too long (user 2026-12-02); the full window's strip folds instead. */
     private void setStripMarquee(boolean on) {
         TextUtils.TruncateAt want = on ? TextUtils.TruncateAt.MARQUEE : TextUtils.TruncateAt.END;
+        // (they scroll only while the cover page is up: not behind the lyrics or under the queue sheet)
+        if (fromLabel == null || fromName == null) return;   // (applyMode while the views are still being made)
+        boolean run = on && panel == 0;
         for (TextView tv : new TextView[]{fromLabel, fromName}) {
             if (tv.getEllipsize() != want) tv.setEllipsize(want);
-            if (tv.isSelected() != on) tv.setSelected(on);
+            if (tv.isSelected() != run) tv.setSelected(run);
         }
     }
 
@@ -6683,6 +6700,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: with Bit-Perfect Assist off the player showed nothing about the sound; the output's
         // bits / rate are shown whatever the device, as long as they are known)
         String plain = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+        // (user 2026-12-02, "음질표기 자꾸 실종됨": the plateau always has its badge; where the system reports no bits / rate
+        // (Bluetooth earbuds often do not), it names the kind of output, which is known, instead of going away)
+        if (plain.isEmpty()) plain = spec.isBt ? "Bluetooth" : spec.isUsbDac ? "USB" : spec.isWired ? "Wired" : "";
         return new String[]{plain, plain, plain};
     }
 
@@ -7988,7 +8008,7 @@ final class NowPlaying extends FrameLayout {
         if (!fullBleed || openP < 0.95f || x < content.getLeft()) return ZONE_NONE;
         float cy = y - content.getTop();
         float top = sheetTop + travel * (1f - sheetK);   // the sheet's top edge where it is now
-        if (cy >= top && (cy < top + Ui.dpf(STRIP_H_DP) || sheetK <= 0.001f)) return ZONE_HEAD;
+        if (cy >= top && (cy < top + Ui.dpf(stripHDp()) || sheetK <= 0.001f)) return ZONE_HEAD;
         if (sheetK <= 0.001f) return ZONE_NONE;
         return cy >= top ? ZONE_LIST : ZONE_ABOVE;
     }
@@ -8358,6 +8378,7 @@ final class NowPlaying extends FrameLayout {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
                     main.onPlayerProgress(openP * fullK * (1f - Ui.clamp(dragY / getHeight(), 0f, 1f) * 0.6f));
+                    if (side) main.splitDrag(sideDragK());
                     invalidate();
                     content.invalidate();
                 }
@@ -8391,7 +8412,13 @@ final class NowPlaying extends FrameLayout {
                     if (dragY > getHeight() * 0.16f || vy > 1400) {
                         close();
                     } else {
-                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
+                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> {
+                            dragY = (float) a.getAnimatedValue();
+                            main.onPlayerProgress(openP * fullK);
+                            if (side) main.splitDrag(sideDragK());
+                            invalidate();
+                            content.invalidate();
+                        });
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())) {
@@ -8640,7 +8667,7 @@ final class NowPlaying extends FrameLayout {
                 float in = STRIP_IN * (1f - sk);
                 // (it is laid out 1px past each side of the window)
                 bounds.left = in + Math.min(1f, in); bounds.right = w - in - Math.min(1f, in);
-                bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(STRIP_H_DP)), sheetB, sk);
+                bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(stripHDp())), sheetB, sk);
             }
             pill.shapes(bounds, r, null, 0, null, 0);
             pill.rawTint = card || sh;
@@ -9934,6 +9961,40 @@ final class NowPlaying extends FrameLayout {
             return y - vpTop - (vpBottom() - vpTop) * anchor;
         }
 
+        /**
+         * How much each line has of the sung line's look (0..1): it eases toward 1 for the sung line and back to 0 for
+         * the others (time constant {@link #FOCUS_TAU_MS}), so a line coming in and the line before it going out cross
+         * over smoothly (user 2026-12-02).
+         */
+        private float[] focus = new float[0];
+        private long focusAt;
+        private final float FOCUS_TAU_MS = 120f;
+
+        private void stepFocus() {
+            int n = layouts.size();
+            long now = SystemClock.uptimeMillis();
+            if (focus.length != n) {
+                focus = new float[n];
+                if (current >= 0 && current < n) focus[current] = 1f;
+                focusAt = now;
+                return;
+            }
+            float dt = Math.min(250f, now - focusAt);
+            focusAt = now;
+            float k = 1f - (float) Math.exp(-dt / FOCUS_TAU_MS);
+            boolean moving = false;
+            for (int i = 0; i < n; i++) {
+                float target = i == current ? 1f : 0f;
+                float f = focus[i] + (target - focus[i]) * k;
+                if (Math.abs(target - f) < 0.004f) f = target;
+                focus[i] = f;
+                if (f != target) moving = true;
+            }
+            if (moving) postInvalidateOnAnimation();
+        }
+
+        private float focusOf(int i) { return i >= 0 && i < focus.length ? focus[i] : (i == current ? 1f : 0f); }
+
         @Override protected void onDraw(Canvas c) {
             long t0 = FrameStats.begin("lyrics");
             try { drawLyrics(c); } finally { FrameStats.end("lyrics", t0); }
@@ -9968,6 +10029,7 @@ final class NowPlaying extends FrameLayout {
             }
             float vt = vpTop, vb = vpBottom();
             if (vb - vt < 1f) return;
+            stepFocus();
             int sc = c.saveLayer(0, vt, getWidth(), vb, null);
             float y = -offset.value - manual + Ui.dpf(16);
             for (int i = 0; i < layouts.size(); i++) {
@@ -10013,15 +10075,23 @@ final class NowPlaying extends FrameLayout {
                             tp.setColor(0x78FFFFFF);
                             l.draw(c);
                         } else {
-                            c.scale(1.03f, 1.03f, 0f, l.getHeight() * 0.5f);
+                            float fs = Ui.lerp(1f, 1.03f, focusOf(i));
+                            c.scale(fs, fs, 0f, l.getHeight() * 0.5f);
                             drawFillingLine(c, l, lineProgress(curLine, i, pos));
                         }
                     } else {
+                        // (user 2026-12-02, "끝난 가사 포커스 빠지는게 부자연 스러운건 그대로네": a line that was just sung
+                        // lets go of its focus over a moment, its size and brightness easing back while the next line
+                        // takes over, instead of dropping at once)
+                        float fk = focusOf(i);
+                        if (fk > 0.002f) c.scale(Ui.lerp(1f, 1.03f, fk), Ui.lerp(1f, 1.03f, fk), 0f, l.getHeight() * 0.5f);
                         tp.setShader(null);
-                        tp.setColor(i < current ? 0x45FFFFFF : 0x5CFFFFFF);
+                        tp.setColor(Ui.mix(i < current ? 0x45FFFFFF : 0x5CFFFFFF, 0xFFFFFFFF, fk));
                         l.draw(c);
                     }
-                    int subColor = !res.synced ? 0xBFFFFFFF : (i == current ? 0xE6FFFFFF : (i < current ? 0x59FFFFFF : 0x80FFFFFF));
+                    int subRest = i < current ? 0x59FFFFFF : 0x80FFFFFF;
+                    int subColor = !res.synced ? 0xBFFFFFFF
+                            : Ui.mix(subRest, 0xE6FFFFFF, i == current ? Math.max(focusOf(i), 0.35f) : focusOf(i));
                     // (user 2026-12-01: the line, its Korean translation, then how it sounds)
                     float below = l.getHeight();
                     if (tl != null) {
