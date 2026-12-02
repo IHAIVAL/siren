@@ -318,3 +318,4 @@ run	version	sha	label	built_at	file	summary
 342	0.9.91	e5d9ee4	l4tmo2	2026-12-02T04:52:31Z	siren-0.9.91-l4tmo2-e5d9ee4.apk	L1-H: a song without lyrics shows "link lyrics by hand" under the notice
 343	0.9.92	b08e19c		2026-12-02T04:55:05Z	siren-0.9.92-b08e19c.apk	U1-fb: a tall upright inner screen has the phone's full-screen player again, lyrics across the width
 344	0.9.93	3f6ad22		2026-12-02T04:57:18Z	siren-0.9.93-3f6ad22.apk	U1-fb: numbered pictures of every device window and player state for the user's review
+345	0.9.94	23373fd	daswm8	2026-12-02T05:00:25Z	siren-0.9.94-daswm8-23373fd.apk	U1-fb: while Spotify waits, read playlists (and, signed in to the web player, the library) from the web player
