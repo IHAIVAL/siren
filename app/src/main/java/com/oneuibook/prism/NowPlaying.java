@@ -1619,8 +1619,8 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
         float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
         // (user 2026-12-02, "이렇게 자연스럽게 만들어": 160 across, the long strip was visibly coarser than the sharp start
-        // where one handed over to the other; twice that, the hand-over does not show)
-        int outW = 320, outH = Math.max(4, Math.round(outW * mh / aw));
+        // where one handed over to the other; 200, still a small bitmap)
+        int outW = 200, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1712,8 +1712,10 @@ final class NowPlaying extends FrameLayout {
         t = Math.max(0f, (t - BLUR_HOLD) / (1f - BLUR_HOLD));
         // (user 2026-12-02, comparing with another player, "이렇게 자연스럽게 만들어": the blur came in fast and read as a
         // soft band pasted under a short sharp strip; it now starts gently and grows along the mirror (a smoothstep),
-        // so the cover runs on into its mirror and melts away further down)
-        return t * t * (3f - 2f * t);
+        // so the cover runs on into its mirror and melts away further down; whole by 80% of the length, so the far end is
+        // the even blur it was, with a little of the old fast curve in it so it never stands still near the edge)
+        float u = Math.min(1f, t / 0.8f), q = 1f - u;
+        return 0.75f * u * u * (3f - 2f * u) + 0.25f * (1f - q * q);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
