@@ -5576,7 +5576,10 @@ public class ScreenChangeTest {
                 if ((int) art.bottom - in >= cb0.top - Ui.dp(20) && art.left + in >= cb0.left - 1 && art.left + in <= cb0.right)
                     assertTrue(n + ": the card lies over the cover's lower part (" + cb0 + ", cover " + art + ")", cb0.top < art.bottom && cb0.top > art.top + art.height() * 0.3f);
                 else assertTrue(n + ": its bottom-left corner: blue (" + Integer.toHexString(bl) + ")", blueish(bl));
-                assertTrue(n + ": its left column: green, not cropped away (" + Integer.toHexString(left) + ")", greenDominant(left));
+                // (unless the card, lying over the cover's lower part, covers its middle there: 1280x600)
+                if (!(cy >= cb0.top - Ui.dp(20) && art.left + in >= cb0.left - 1 && art.left + in <= cb0.right))
+                    assertTrue(n + ": its left column: green, not cropped away (" + Integer.toHexString(left) + ")", greenDominant(left));
+                else assertTrue(n + ": its top-left still shows above the card (" + cb0 + ")", cb0.top > art.top + Ui.dp(48));
                 int stage = (int) field(a.np, "stageColor");
                 int edge = f.getPixel((int) half - 2, cy), beyond = f.getPixel((int) half + Ui.dp(12), cy);
                 assertTrue(n + ": the right edge melts into the background (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
@@ -5879,6 +5882,70 @@ public class ScreenChangeTest {
             MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
             c.pause().stop().destroy();
         }
+    }
+
+    /**
+     * User 2026-12-02 ("일반 폰 / 일반 폴더블 / 와이드 폴더블 / 태블릿에서 조합 가능한 모든 화면 비율 예를 스크린샷 만들고 내가
+     * 응답할게"): every device's window, both ways round and as an Android split-screen half, with the pages and the music
+     * bar, the player as the music bar opens it, its lyrics, and where that is the split beside the pages the full-screen
+     * player and its lyrics too. Pictures u1_matrix_NN_*, numbered for the user's answers.
+     */
+    @Test public void screenMatrixPictures() throws Exception {
+        String[][] wins = {
+            {"phone", "w393dp-h852dp-xxhdpi"}, {"phone_land", "w852dp-h393dp-xxhdpi"},
+            {"fold6_cover", "w369dp-h905dp-420dpi"}, {"fold6_cover_land", "w905dp-h369dp-420dpi"},
+            {"fold6_inner", "w750dp-h873dp-396dpi"}, {"fold6_inner_land", "w873dp-h750dp-396dpi"},
+            {"fold6_half_lr", "w373dp-h873dp-396dpi"}, {"fold6_half_tb", "w750dp-h434dp-396dpi"},
+            {"fold8_cover", "w475dp-h751dp-420dpi"}, {"fold8_cover_land", "w751dp-h475dp-420dpi"},
+            {"fold8_inner", "w704dp-h933dp-420dpi"}, {"fold8_inner_land", "w933dp-h704dp-420dpi"},
+            {"fold8_half_lr", "w466dp-h704dp-420dpi"}, {"fold8_half_tb", "w704dp-h466dp-420dpi"},
+            {"tab_land", "w1400dp-h876dp-xhdpi"}, {"tab_port", "w876dp-h1400dp-xhdpi"},
+            {"tab_half_lr", "w698dp-h876dp-xhdpi"}, {"tab_half_tb", "w876dp-h698dp-xhdpi"},
+        };
+        int[] no = {1};
+        for (String[] w : wins) {
+            ActivityController<MainActivity> c = launch(w[1]);
+            MainActivity a = c.get();
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                        "Fourth line of the song", "Fifth line of the song", "Sixth line of the song", "Seventh line of the song"));
+                playTrack(t1, 6000);
+                bars(a);
+                idle(900);
+                drawFrame(a);
+                matrixShot(a, no, w[0], "pages");
+                a.onMini(); idle(1400);
+                drawFrame(a);
+                boolean side = a.np.isSide();
+                matrixShot(a, no, w[0], side ? "split" : "player");
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1); idle(1500);
+                drawFrame(a);
+                matrixShot(a, no, w[0], side ? "split_lyrics" : "lyrics");
+                if (side) {
+                    sp.invoke(a.np, 0); idle(1200);
+                    a.np.expand(); idle(1400);
+                    drawFrame(a);
+                    matrixShot(a, no, w[0], "full");
+                    sp.invoke(a.np, 1); idle(1500);
+                    drawFrame(a);
+                    matrixShot(a, no, w[0], "full_lyrics");
+                }
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    private static void matrixShot(MainActivity a, int[] no, String win, String state) throws Exception {
+        shot(a, String.format(java.util.Locale.ROOT, "u1_matrix_%02d_%s__%s", no[0]++, win, state));
     }
 
     @Test public void lyricsPageGoesFullScreen() throws Exception {
