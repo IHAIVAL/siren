@@ -522,6 +522,7 @@ final class NowPlaying extends FrameLayout {
             reloadNowLine();
             if (panel == 1) loadLyrics();
         };
+        LyricsVideoOcr.setOnProgress(() -> { if (isAttachedToWindow() && lyrics != null) lyrics.invalidate(); });
 
         Player.listeners.add(playerL);
         Player.trackListeners.add(trackL);
@@ -1637,7 +1638,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 5;
+    static final int MIRROR_LOOK = 6;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1672,8 +1673,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
         float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
         // (user 2026-12-02, "이렇게 자연스럽게 만들어": 160 across, the long strip was visibly coarser than the sharp start
-        // where one handed over to the other; 200, still a small bitmap)
-        int outW = 200, outH = Math.max(4, Math.round(outW * mh / aw));
+        // where one handed over to the other, but a wider one bends at every source pixel when scaled up (CI 1035d38:
+        // kinks in the smooth test); with the slower blur the hand-over is soft enough at 160)
+        int outW = 160, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1738,7 +1740,7 @@ final class NowPlaying extends FrameLayout {
         int[] fade = new int[n];
         float[] at = new float[n];
         // (whole over the part that is not blurred yet, BLUR_HOLD of the length, so it stays as sharp as the cover there)
-        float hold = Math.min(0.8f, BLUR_HOLD / SHARP_SHARE);
+        float hold = SHARP_HOLD;
         for (int i = 0; i < n; i++) {
             float u = i / (float) (n - 1);
             at[i] = u;
@@ -1773,12 +1775,18 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
     // so the cover runs on into its mirror and softens along it)
-    static final float BLUR_HOLD = 0.04f;
+    // (user 2026-12-02, "이렇게 자연스럽게 만들어": the gentle curve is near flat at the edge by itself, so the blur no
+    // longer waits; a held stretch left the sharpness flat there, rippling with the cover's rows)
+    static final float BLUR_HOLD = 0f;
+    /** The sharp start stays whole over this share of its length before fading into the long strip. */
+    static final float SHARP_HOLD = 0.2f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
     // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the slower blur the sharp start covers twice the length, so the
     // fine detail is drawn at the screen's resolution for as long as it can be seen)
-    static final float SHARP_SHARE = 0.4f;
+    // (CI e3d7990: twice as long, the sharp start took so long to build that a song change waited for it; back to 0.2,
+    // the slower blur keeps the hand-over soft)
+    static final float SHARP_SHARE = 0.2f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
@@ -10534,6 +10542,7 @@ final class NowPlaying extends FrameLayout {
         // 위에 그거 없다"): "가사 LRCLIB · 번역 …", small and quiet, scrolling with the lyrics; a tap opens the lyrics' info
         private String srcText;
         private Lyrics.Result srcFor;
+        private int srcProgress = -1;
         private StaticLayout srcL;
         private int srcW = -1;
         private final TextPaint srcPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -10543,7 +10552,15 @@ final class NowPlaying extends FrameLayout {
 
         private void drawSourceLine(Canvas c, float firstTop) {
             srcRect.setEmpty();
-            if (res != srcFor) { srcFor = res; srcText = Lyrics.sourceLine(getContext(), res); srcL = null; }
+            // (user 2026-12-02, "영상읽기 진도 정도는 알려줬으면 좋겠네"): a lyric video being read shows how far it is
+            int vp = Player.track == null ? -1 : LyricsVideoOcr.progress(Player.track.id);
+            if (res != srcFor || vp != srcProgress) {
+                srcFor = res;
+                srcProgress = vp;
+                srcText = Lyrics.sourceLine(getContext(), res);
+                if (vp >= 0) srcText = (srcText == null || srcText.isEmpty() ? "" : srcText + " · ") + getContext().getString(R.string.lyrics_video_progress, vp);
+                srcL = null;
+            }
             int w = getWidth() - 2 * pad;
             if (srcText == null || srcText.isEmpty() || w <= 0) return;
             if (srcL == null || srcW != w) {

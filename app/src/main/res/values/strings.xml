@@ -627,7 +627,8 @@
     <string name="lyrics_hook_video">Read the Korean lines in a lyric video</string>
     <string name="lyrics_hook_video_sub">Copy a YouTube link first to read that video; otherwise one is searched for</string>
     <string name="lyrics_video_no_sync">Synced lyrics are needed to put the lines on</string>
-    <string name="lyrics_video_reading">Reading the video… the lines go on the lyrics when done (it can take a few minutes)</string>
+    <string name="lyrics_video_reading">Reading the video. You can close this; keep the app open and the lines go on the lyrics when done (the % shows under the lyrics)</string>
+    <string name="lyrics_video_progress">Reading the lyric video %d%%</string>
     <string name="lyrics_video_done">Lines from the lyric video were added</string>
     <string name="lyrics_video_none">No lyric video with Korean lines was found</string>
     <string name="lyrics_video_blocked">YouTube did not let the video be downloaded</string>

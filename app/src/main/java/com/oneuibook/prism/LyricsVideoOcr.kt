@@ -65,6 +65,21 @@ object LyricsVideoOcr {
     @JvmStatic var off: Boolean = "robolectric" == android.os.Build.FINGERPRINT
     @JvmStatic var dirForTest: File? = null
 
+    // (user 2026-12-02, "영상읽기 진도 정도는 알려줬으면 좋겠네"): how far the reading of each song's video is
+    private val PROGRESS = ConcurrentHashMap<String, Int>()
+    /** Run on the main thread when a song's progress changes (the player redraws its source line). */
+    @JvmStatic @Volatile var onProgress: Runnable? = null
+
+    /** How far [trackId]'s video reading is, 0–99, or -1 when none runs. */
+    @JvmStatic
+    fun progress(trackId: String?): Int = if (trackId == null) -1 else PROGRESS[trackId] ?: -1
+
+    private fun setProgress(id: String, p: Int) {
+        val before = PROGRESS[id] ?: -1
+        if (p < 0) PROGRESS.remove(id) else PROGRESS[id] = Math.min(99, Math.max(0, p))
+        if ((PROGRESS[id] ?: -1) != before) onProgress?.let { Spotify.MAIN.post(it) }
+    }
+
     /** What the last look at this song did (lyrics info sheet), or null when it was not looked at in this run. */
     @JvmStatic
     fun diag(trackId: String?): String? = if (trackId == null) null else DIAG[trackId]
@@ -102,7 +117,7 @@ object LyricsVideoOcr {
         waiting.add(id)
         work.execute {
             try { run(app, t) } catch (e: Throwable) { note(id, "stopped (" + e.javaClass.simpleName + ": " + e.message + ")") }
-            finally { waiting.remove(id) }
+            finally { setProgress(id, -1); waiting.remove(id) }
         }
     }
 
@@ -149,7 +164,7 @@ object LyricsVideoOcr {
         work.execute {
             val code = try { run(app, t, true, videoId) } catch (e: Throwable) {
                 note(id, "stopped (" + e.javaClass.simpleName + ": " + e.message + ")"); NO_MATCH
-            }
+            } finally { setProgress(id, -1) }
             Spotify.MAIN.post { done(code) }
         }
     }
@@ -171,6 +186,7 @@ object LyricsVideoOcr {
         }
         val log = StringBuilder()
         if (byHand) log.append("asked by hand").append(if (videoId != null) " for video $videoId" else "").append('\n')
+        setProgress(id, 0)
         val engine = engine(ctx, log)
         if (engine == null) { queued.remove(id); note(id, "no answer: the reading models could not be downloaded", log); return NO_MODELS }
         val artist = Lyrics.primaryArtist(t.artist)
@@ -194,6 +210,7 @@ object LyricsVideoOcr {
             if (list.isEmpty()) { log.append("search \"").append(q).append("\": no lyric video\n"); continue }
             for (v in list.take(2)) {
                 videos++
+                setProgress(id, 0)
                 val cues = read(ctx, engine, v, id, log)
                 if (cues == null) { unread++; continue }
                 if (cues.size < 4) { log.append(v.title).append(": ").append(cues.size).append(" Korean lines on screen\n"); continue }
@@ -453,6 +470,7 @@ object LyricsVideoOcr {
             val lenMs = Math.max(1L, v.lengthMs)
             decode(file) { tMs, g ->
                 samples.add(engine.sample(tMs, g))
+                setProgress(id, (tMs * 100 / lenMs).toInt())
                 if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" " + Math.min(99, tMs * 100 / lenMs) + "%", log)
                 true
             }
@@ -474,6 +492,7 @@ object LyricsVideoOcr {
         val lenMs = Math.max(1L, v.lengthMs)
         val n = LyricsVideoWeb.play(v.id, STEP_MS, log) { tMs, g ->
             samples.add(engine.sample(tMs, g))
+            setProgress(id, (tMs * 100 / lenMs).toInt())
             if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" on YouTube's page " + Math.min(99, tMs * 100 / lenMs) + "%", log)
         }
         if (n <= 0) {
