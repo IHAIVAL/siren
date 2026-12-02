@@ -772,6 +772,8 @@ final class NowPlaying extends FrameLayout {
         boolean ready = true;
         // (the full-bleed player's reflection: built off the UI thread for the slots, waited for like the others)
         ready &= immMirrorsReady(b);
+        // (MusicBackgroundEffect: the new song's background too, so cover, mirrors and background change together)
+        ready &= fxReady(b);
         if (wide && (sideK > 0.01f || landStage) && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
@@ -1357,6 +1359,12 @@ final class NowPlaying extends FrameLayout {
         int c1, c2;
         LinearGradient sideV, sideV2;
         float sideKeyT = -1, sideKeyB = -1;
+        /** MusicBackgroundEffect: this cover's background (blur, glows, tint) for size {@link #fxW} x {@link #fxH}. */
+        BackgroundState fx;
+        int fxW, fxH;
+        boolean fxDark;
+        /** The size and theme last asked for (asked once, not every frame while it is being made). */
+        String fxAsk;
     }
     /** Strip builds on their way (cover and key). */
     private final java.util.HashSet<Long> immPending = new java.util.HashSet<>();
@@ -1727,14 +1735,74 @@ final class NowPlaying extends FrameLayout {
     // fine detail is drawn at the screen's resolution for as long as it can be seen)
     static final float SHARP_SHARE = 0.4f;
 
-    /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
+    /**
+     * Under the cover: the background over the whole player (the old one under the new one). User brief 2026-12-02
+     * (Samsung Music-style background): {@link MusicBackgroundEffect}'s three layers, the cover blurred, the cover's
+     * colours as several radial glows, and a tint worked out for each cover, in place of the plain blurred cover and the
+     * black darkening. Until a cover's background is made (off the UI thread; a new song waits for it like its mirrors),
+     * the plain blurred cover and darkening are drawn for it. The sharp cover and its mirrors are drawn over this,
+     * untouched.
+     */
     private void drawImmersiveBack(Canvas c, float k) {
         boolean fading = prevBmp != null && swap < 1f;
-        if (fading) drawImmBg(c, prevBmp, k);
-        drawImmBg(c, artBmp, fading ? k * swap : k);
-        drawImmDark(c, k);
+        BackgroundState now = fxState(artBmp), was = fading ? fxState(prevBmp) : null;
+        if (now == null) {
+            if (fading) { if (was != null) bgFx.draw(c, rect, was, k); else drawImmBg(c, prevBmp, k); }
+            drawImmBg(c, artBmp, fading ? k * swap : k);
+            drawImmDark(c, fading && was != null ? k * swap : k);
+        } else {
+            if (fading) { if (was != null) bgFx.drawLayers(c, rect, was, k); else { drawImmBg(c, prevBmp, k); drawImmDark(c, k * (1f - swap)); } }
+            bgFx.drawLayers(c, rect, now, fading ? k * swap : k);
+            // (one tint, blended between the two songs' while they cross-fade: the darkening never doubles mid-way)
+            if (fading && was != null) bgFx.drawTint(c, rect, was, now, swap, k);
+            else bgFx.drawTint(c, rect, null, now, 1f, fading ? k * swap : k);
+        }
         // (user 2026-12-01, "hires 무지개 복구": over the darkening, not under it, so the rainbow reads again)
         drawImmHiRes(c, k);
+    }
+
+    // ---- MusicBackgroundEffect (user brief 2026-12-02): blur + multi-radial glow + tint behind the player ----
+    private final MusicBackgroundRenderer bgFx = new MusicBackgroundRenderer();
+    /** Backgrounds made so far for this player (tests: once per cover and size, never per frame). */
+    int fxAsks;
+
+    /**
+     * The background of {@code cover} for the player's size now: asked for (once) when missing; until it is there,
+     * the one made for another size (stretched to fit) or null. Made off the UI thread (at once with
+     * {@link #inlineBuilds}); a cover no longer kept is skipped.
+     */
+    BackgroundState fxState(Bitmap cover) {
+        if (cover == null || cover.isRecycled()) return null;
+        int w = Math.round(rect.width()), h = Math.round(rect.height());
+        Imm m = immOf(cover);
+        if (w < 2 || h < 2) return m.fx;
+        boolean dark = Ui.dark;
+        if (m.fx != null && m.fxW == w && m.fxH == h && m.fxDark == dark) return m.fx;
+        String ask = w + "x" + h + (dark ? "d" : "l");
+        if (ask.equals(m.fxAsk)) return m.fx;
+        m.fxAsk = ask;
+        fxAsks++;
+        String song = cover == artBmp ? artTrackId : null;
+        MusicBackgroundEffect.inline = inlineBuilds;
+        boolean[] now = {true};
+        MusicBackgroundEffect.request(song, cover, w, h, Ui.density, dark, s -> {
+            Imm mm = imm.get(cover);
+            if (s == null || mm == null || !ask.equals(mm.fxAsk)) return;
+            mm.fx = s; mm.fxW = w; mm.fxH = h; mm.fxDark = dark;
+            if (now[0]) return;   // (made at once, inside this call: drawn by it)
+            invalidate();
+            swapWhenReady();
+        }, () -> immLive.contains(cover));
+        now[0] = false;
+        return m.fx;
+    }
+
+    /** {@code cover}'s background for the size now is there (a new song's cross-fade waits for it, as for its mirrors). */
+    private boolean fxReady(Bitmap cover) {
+        if (!IMMERSIVE || cover == null || rect.width() < 2f || rect.height() < 2f) return true;
+        BackgroundState s = fxState(cover);
+        Imm m = imm.get(cover);
+        return s != null && m != null && m.fxW == Math.round(rect.width()) && m.fxH == Math.round(rect.height());
     }
 
     /**
@@ -1759,6 +1827,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The same for one cover only (the song a swipe brings in). */
     private void drawImmersiveBack(Canvas c, float k, Bitmap cover) {
+        BackgroundState s = fxState(cover);
+        if (s != null) { bgFx.draw(c, rect, s, k); return; }
         drawImmBg(c, cover, k);
         drawImmDark(c, k);
     }
@@ -5774,6 +5844,8 @@ final class NowPlaying extends FrameLayout {
      * 어두워"): a grey at this value is luminance 0.027, still under the 0.032 the next lines (white at 36%) need for 3:1.
      */
     static final float VEIL_V = 0.18f;
+    /** Share of the lyrics' veil kept over the wide player's right column while it shows the card only. */
+    static final float PREVIEW_VEIL = 0.35f;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
@@ -5781,6 +5853,10 @@ final class NowPlaying extends FrameLayout {
             // for the white lines, instead of a flat colour wash)
             drawImmersiveBack(c, alpha);
             float sa = stageScrim() * Ui.clamp(alpha, 0f, 1f);
+            // (user brief 2026-12-02, Samsung Music-style background: "가로 화면에서 오른쪽 영역까지 색상이 자연스럽게
+            // 이어진다": with no lyrics or queue in the right column (the card alone, on its own glass) the veil kept for
+            // the lines is lighter there, so the glows reach across it; it comes back in full as the lyrics / queue open)
+            if (wide) sa *= Ui.lerp(PREVIEW_VEIL, 1f, panelHost.getVisibility() == VISIBLE ? Ui.clamp(panelHost.getAlpha(), 0f, 1f) : 0f);
             if (wide) {
                 // (user 2026-12-01, "중간 블러 고칠거지?": the darkening for the lines comes in across the seam, from none
                 // where the cover's edge melts out to the full veil a little past it, so the cover blends into the
@@ -5972,6 +6048,7 @@ final class NowPlaying extends FrameLayout {
 
     private Bitmap scrimFor;
     private float scrimA = 0.38f;
+    private double scrimCoverL, scrimFxL;
 
     /**
      * How dark the veil over the blurred cover behind lyrics / the queue is: 38%, or more for a light cover, so that
@@ -5979,12 +6056,21 @@ final class NowPlaying extends FrameLayout {
      */
     private float stageScrim() {
         Bitmap b = artBmp;
-        if (b != null && b != scrimFor && !b.isRecycled()) {
+        // (MusicBackgroundEffect: the glows can be lighter than the cover's own lightest part; the veil is worked out
+        // for the brightest of the two)
+        BackgroundState fx = b != null && IMMERSIVE ? fxState(b) : null;
+        double fxL = fx != null ? fx.getTint().getMaxLum() : 0;
+        if (b != null && (b != scrimFor || fxL != scrimFxL) && !b.isRecycled()) {
+            if (b != scrimFor) {
+                Bitmap t = Bitmap.createScaledBitmap(b, 8, 8, true);
+                double l = 0;
+                for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) l = Math.max(l, luminance(t.getPixel(x, y)));
+                if (t != b) t.recycle();
+                scrimCoverL = l;
+            }
             scrimFor = b;
-            Bitmap t = Bitmap.createScaledBitmap(b, 8, 8, true);
-            double maxL = 0;
-            for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++) maxL = Math.max(maxL, luminance(t.getPixel(x, y)));
-            if (t != b) t.recycle();
+            scrimFxL = fxL;
+            double maxL = Math.max(scrimCoverL, fxL);
             // (luminance 0.022 at most: the current line (white) 4.5:1 and the next lines (white at 36%) 3:1, U1 8.2; 0.03
             // left a vivid cover's blurred background at 2.8:1 for the next lines)
             // (in the sRGB values the veil is blended in, over the veil's own colour: wide, the cover's colour at value
