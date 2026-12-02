@@ -8032,15 +8032,15 @@ public class ScreenChangeTest {
                 assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
                 assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
                 // (user 2026-12-02, "가사 전체화면시 셔플 반복 플러스 남아있음": the lyrics page has no shuffle / repeat / +;
-                // the header's … takes the tap)
+                // next on the transport row takes the tap)
                 assertTrue(n + ": no shuffle, repeat or + on the lyrics page", !shown(a, "shuffleBtn") && !shown(a, "repeatBtn") && !shown(a, "plus"));
-                View more = (View) field(a.np, "more");
+                View more = (View) field(a.np, "next");
                 int[] taps = {0};
                 more.setOnClickListener(v -> taps[0]++);
                 android.graphics.RectF mb = drawnBox(more);
                 int pl = playerLeft(a);
                 tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the header's … takes its tap", 1, taps[0]);
+                assertEquals(n + ": the transport's next takes its tap", 1, taps[0]);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();

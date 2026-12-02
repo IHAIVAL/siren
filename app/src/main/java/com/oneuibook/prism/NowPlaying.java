@@ -2248,6 +2248,7 @@ final class NowPlaying extends FrameLayout {
     private final java.util.LinkedHashMap<Bitmap, Object[]> v4Sides = new java.util.LinkedHashMap<Bitmap, Object[]>(4, 0.75f, true) {
         @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Object[]> e) { return size() > 3; }
     };
+    private void v4SidesDropped(Bitmap bm) { post(() -> v4Sides.remove(bm)); }
     /** How much the side mirrors darken at their outer end. */
     static final float V4_SIDE_DARK_END = 0.3f;
     /** On its side: the strip's width as the preview has it (the card's), kept while a pane is open. */
@@ -2279,7 +2280,9 @@ final class NowPlaying extends FrameLayout {
             ne[1] = l; ne[2] = r;
         };
         if (inlineBuilds) { job.run(); return (Bitmap[]) ne[left ? 1 : 2]; }
-        BLUR.execute(() -> { job.run(); post(this::invalidate); });
+        // (a cover no longer kept is skipped, as for the other mirrors: stale side builds never hold up the next song's)
+        immOf(bm);
+        BLUR.execute(() -> { if (!immLive.contains(bm)) { v4SidesDropped(bm); return; } job.run(); post(this::invalidate); });
         return null;
     }
 
@@ -3561,7 +3564,8 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, pictures 17 and 51, "재생바 오른쪽으로 붙이기": where the preview's strip runs across the
             // whole window (one column), it would lie under the card and the lyrics both; it goes to the right column,
             // at the same height, on the pane's edges)
-            if (wideStripRect.left < stageHalf - Ui.dpf(1) && wideStripRect.right > stageHalf + Ui.dpf(1))
+            // (not on its side: there the preview's strip is the card's width, reaching over the cover, and stays put)
+            if (!landStage && wideStripRect.left < stageHalf - Ui.dpf(1) && wideStripRect.right > stageHalf + Ui.dpf(1))
                 wideStrip3.set(panelRect.left, wideStripRect.top, panelRect.right, wideStripRect.bottom);
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
