@@ -117,6 +117,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock = new Dock(this, backdrop);
         dock.setListener(this);
         root.addView(dock, match());
+        // (user 12-03: Settings' last row sat under the bar. A page's bottom room was set once, from the bar's estimate
+        // before it was laid out; it follows what the bar really covers whenever that changes.)
+        dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int pad = bottomPadding();
+            if (pad == lastBottomPad) return;
+            lastBottomPad = pad;
+            for (NavStack st : tabs) if (st != null) for (Page p : st.stack) {
+                android.view.View c = p.content;
+                if (c != null && c.getPaddingBottom() != pad && c.getPaddingBottom() > 0) c.setPadding(c.getPaddingLeft(), c.getPaddingTop(), c.getPaddingRight(), pad);
+            }
+        });
 
         np = new NowPlaying(this, dock);
         root.addView(np, match());
@@ -744,6 +755,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (searchPage != null) searchPage.applyInsets();
     }
 
+    private int lastBottomPad = -1;
     int bottomPadding() { return dock == null ? Ui.dp(200) : dock.chromeHeight() + Ui.dp(12); }
 
     /** Monochrome header source icon matching the currently active music source (Local=Prism, Spotify). */

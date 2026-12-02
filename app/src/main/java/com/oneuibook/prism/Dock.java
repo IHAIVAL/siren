@@ -870,8 +870,16 @@ final class Dock extends FrameLayout {
         if (circle.isEmpty()) return;
         float sp = searchPress.value;
         float iconCx = Ui.lerp(circle.centerX(), circle.left + Ui.dpf(26), search);
-        Icons.draw(c, Icons.SEARCH, iconCx, circle.centerY(), Ui.dpf(25) * (1f - 0.08f * sp) * Ui.lerp(1f, 0.82f, search),
+        // (its label under it like the tabs beside it, user 12-03: "검색" was missing; gone as the field opens)
+        float la = Ui.clamp(1f - k * 2.2f, 0f, 1f) * Ui.clamp(1f - search * 2.4f, 0f, 1f);
+        float iconCy = circle.centerY() - Ui.dpf(7.5f) * (1f - k) * Ui.clamp(1f - search * 2.4f, 0f, 1f);
+        Icons.draw(c, Icons.SEARCH, iconCx, iconCy, Ui.dpf(23) * (1f - 0.08f * sp) * Ui.lerp(1f, 0.82f, search),
                 search > 0.5f ? Ui.text2() : Ui.text());
+        if (la > 0.01f) {
+            label.setColor(Ui.alpha(Ui.text(), la));
+            label.setTypeface(Ui.medium);
+            c.drawText(getContext().getString(R.string.search), iconCx, circle.centerY() + Ui.dpf(17f), label);
+        }
         if (sp > 0.01f && !Glass.shadersOk) {
             fill.setColor(Ui.alpha(Ui.pressed(), sp));
             float pr = Math.min(circle.height() / 2f, Ui.dpf(CARD_R_DP - 6f));
