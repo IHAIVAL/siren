@@ -91,6 +91,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             requestPermissions(new String[]{android.Manifest.permission.BLUETOOTH_CONNECT}, 42);
         }
         Img.init(this);
+        // (liked songs made ready ahead: the background job, lost on a reboot or an update, set up again)
+        if (Pregen.enabled(this)) Pregen.schedule(this);
         Player.activity = this;
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 

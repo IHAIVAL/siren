@@ -1447,6 +1447,8 @@ final class NowPlaying extends FrameLayout {
         }
         long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
         if (immPending.add(pk)) {
+            // (the sizes this player builds mirrors in, so liked songs' mirrors can be made ahead in them, see Pregen)
+            Pregen.noteMirror(aw, ah, mh, up, blur, System.identityHashCode(cover));
             BLUR.execute(() -> {
                 Bitmap[] r;
                 // (user 2026-12-01, "미러 반응속도": skipping through songs queued a build for every cover passed over, and
@@ -1479,6 +1481,23 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
+     * Worker thread (Pregen, user 2026-12-02 "가사랑 미러를 좋아요 표기한 노래들은 미리 생성"): the name of
+     * {@code cover}'s mirrors in one size the player used, made now and kept in {@link MirrorDisk#likedDir} unless they
+     * are on disk already; {@code made[0]} counts the ones made by this call. Null when they could not be made.
+     */
+    static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int[] made) {
+        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
+        String name = coverHash(cover) + "_" + Integer.toHexString(mirrorKey(aw, ah, mh, blur, up));
+        if (MirrorDisk.has(name)) return name;
+        Bitmap[] s = mirrorStrips(cover, aw, ah, mh, up, up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE,
+                up ? IMM_TOP_DARK_END : IMM_DARK_END, blur);
+        if (s == null || !MirrorDisk.saveLiked(name, s)) return null;
+        for (Bitmap b : s) if (b != null) b.recycle();
+        if (made != null) made[0]++;
+        return name;
+    }
+
+    /**
      * A name for the picture in {@code cover} (its size and a 16 x 16 grid of its pixels): the same cover, whichever
      * song or bitmap it comes in, names the same mirrors on disk.
      */
@@ -1507,10 +1526,32 @@ final class NowPlaying extends FrameLayout {
             return d.isDirectory() || d.mkdirs() ? d : null;
         }
 
+        /** Liked songs' mirrors made ahead (Pregen): kept apart, not trimmed with the ones made while playing. */
+        static java.io.File likedDir() {
+            android.content.Context c = Img.appContext;
+            if (c == null) return null;
+            java.io.File d = new java.io.File(c.getCacheDir(), DIR + "_liked");
+            return d.isDirectory() || d.mkdirs() ? d : null;
+        }
+
+        /** True when the mirrors named {@code name} are on disk (made while playing or ahead). */
+        static boolean has(String name) {
+            for (java.io.File d : new java.io.File[]{dir(), likedDir()}) {
+                if (d != null && new java.io.File(d, name + "_l.png").isFile() && new java.io.File(d, name + "_s.png").isFile()) return true;
+            }
+            return false;
+        }
+
         static Bitmap[] load(String name) {
             java.io.File d = dir();
             if (d == null) return null;
             java.io.File a = new java.io.File(d, name + "_l.png"), b = new java.io.File(d, name + "_s.png");
+            if (!a.isFile() || !b.isFile()) {
+                java.io.File ld = likedDir();
+                if (ld == null) return null;
+                a = new java.io.File(ld, name + "_l.png");
+                b = new java.io.File(ld, name + "_s.png");
+            }
             if (!a.isFile() || !b.isFile()) return null;
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             o.inPreferredConfig = Bitmap.Config.ARGB_8888;
@@ -1527,6 +1568,13 @@ final class NowPlaying extends FrameLayout {
             if (d == null || strips == null || strips.length < 2) return;
             if (!write(new java.io.File(d, name + "_l.png"), strips[0]) || !write(new java.io.File(d, name + "_s.png"), strips[1])) return;
             if (++writes % 20 == 1) trim(d);
+        }
+
+        /** Saves liked songs' mirrors made ahead in {@link #likedDir}; false when they could not be written. */
+        static boolean saveLiked(String name, Bitmap[] strips) {
+            java.io.File d = likedDir();
+            if (d == null || strips == null || strips.length < 2) return false;
+            return write(new java.io.File(d, name + "_l.png"), strips[0]) && write(new java.io.File(d, name + "_s.png"), strips[1]);
         }
 
         private static boolean write(java.io.File f, Bitmap b) {
@@ -1550,6 +1598,11 @@ final class NowPlaying extends FrameLayout {
     }
 
     private int immKey(float aw, float ah, float mh, boolean up) {
+        return mirrorKey(aw, ah, mh, immBgBlur, up);
+    }
+
+    /** {@link #immKey} for a given blur (Pregen makes liked songs' mirrors ahead, off any player). */
+    static int mirrorKey(float aw, float ah, float mh, float immBgBlur, boolean up) {
         return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
                 // (the bottom's blur share: mirrors kept on disk from before it changed are not used)
                 Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK});
