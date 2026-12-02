@@ -10234,4 +10234,33 @@ public class ScreenChangeTest {
             MainActivity.prefs(ctx).edit().remove(CoverFill.PREF_ALL).commit();
         }
     }
+
+    /**
+     * User 2026-12-02 ("아 그거 태블릿에서 분할 열면 밀리는 그거잖아", the bottom bar stays in place when the split opens):
+     * on a tablet, opening the player beside the pages leaves the tab pill where it was: same left end, same width while
+     * it fits in the pages' area (else only its right end comes in to the area's margin).
+     */
+    @Test public void tabletSplitLeavesTheBottomBarInPlace() throws Exception {
+        for (String q : new String[]{"w1280dp-h800dp-xhdpi", "w1400dp-h876dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                idle(900);
+                android.graphics.RectF before = new android.graphics.RectF((android.graphics.RectF) own(a.dock, "pill"));
+                a.onMini(); idle(1400);
+                assertTrue(q + ": the split", a.np.isSide());
+                android.graphics.RectF after = new android.graphics.RectF((android.graphics.RectF) own(a.dock, "pill"));
+                assertEquals(q + ": the bar's left end stays " + before + " -> " + after, before.left, after.left, Ui.dpf(1));
+                assertEquals(q + ": the bar's height stays", before.height(), after.height(), Ui.dpf(1));
+                float pagesEnd = a.dock.getWidth() - (float) own(a.dock, "playerW") * (float) own(a.dock, "playerP") - Ui.dpf(Dock.ROW_M);
+                if (before.right <= pagesEnd + 1)
+                    assertEquals(q + ": the bar's width stays " + before + " -> " + after + " (pages end " + pagesEnd + ")",
+                            before.width(), after.width(), Ui.dpf(1));
+                else
+                    assertEquals(q + ": only the right end comes in, to the pages' margin " + after, pagesEnd, after.right, Ui.dpf(2));
+            } finally { c.pause().stop().destroy(); }
+        }
+    }
 }

@@ -468,6 +468,20 @@ final class Dock extends FrameLayout {
         return tw;
     }
 
+    /**
+     * The tablet row's tab width: as in the whole window without the player ({@code W - cl}, the music bar as shown
+     * there), so opening the player beside the pages moves nothing; where that pill would not fit in the pages' area
+     * {@code cw}, the widest that does (the tabs' left end stays put).
+     */
+    private float keptTabW(float W, float cl, float cw, float ld, float mv) {
+        float cw0 = W - cl;
+        float tw0 = rowTabW(cw0, ld, miniShow, rowTabs());
+        if (cw >= cw0 - 0.5f) return rowTabW(cw, ld, mv, rowTabs());
+        // (narrower pages' area: as wide as still fits there, so only the pill's right end comes in)
+        float fit = (cw - 2f * Ui.dpf(ROW_M) - ld) / (rowTabs() + 1f);
+        return Math.min(tw0, Math.max(Ui.dpf(52), fit));
+    }
+
     static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tabletBrowseWindow(wPx, hPx); }
 
     /**
@@ -543,7 +557,10 @@ final class Dock extends FrameLayout {
             float ld = lead();
             // the music bar: with a song, and not while the player is open beside the pages (it is the player)
             float mv = miniShow * (1f - playerP);
-            float tw = rowTabW(cw, ld, mv, rowTabs());
+            // (user 2026-12-02, "태블릿에서 분할 열면 밀리는 그거": the tabs shrank to the pages' area as the player opened
+            // beside them, so the bar slid and narrowed; they keep the width they have in the whole window while that
+            // still fits beside the panel)
+            float tw = keptTabW(W, cl, cw, ld, mv);
             float pw = ld + rowTabs() * tw;
             // (user 2026-12-02, tablet, "하단바 위치 안바뀌게 고정하고 재생바 크기를 키워서 맞추기": the music bar takes all the
             // row beside the tabs, so the tabs sit at the left margin with or without the player open beside the pages)
@@ -720,7 +737,7 @@ final class Dock extends FrameLayout {
     private float tabletFieldSpan(int W) {
         float cw = W - (playerTarget > 0f ? playerW : 0f);
         float mv = miniVisible && playerTarget <= 0f ? 1f : 0f;
-        return (rowTabs() + 1f) * rowTabW(cw, 0f, mv, rowTabs());
+        return (rowTabs() + 1f) * (playerTarget > 0f ? keptTabW(W, 0f, cw, 0f, mv) : rowTabW(cw, 0f, mv, rowTabs()));
     }
     private int fieldLeft(int W, int H) {
         if (areaTablet(W, H)) return Ui.dp(ROW_M + 46);
