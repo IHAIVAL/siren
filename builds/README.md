@@ -15,6 +15,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.105 | 356 | 12-02 14:23 | `fbcc55b` | U1-fb: the self test's layout report carries the strip, the preview's strip and the half | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.105-fbcc55b.apk) |
+| 0.9.104 | 355 | 12-02 14:23 | `2fbd471` | U1-selftest: the wide one-column full screen's plateau is checked as at most 560dp and centred under the cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.104-2fbd471.apk) |
 | 0.9.103 | 354 | 12-02 14:21 | `f8683dc` | U1-fb: the wide one-column full screen keeps the cover across the window and the card at most 560dp | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.103-f8683dc.apk) |
 | 0.9.102 | 353 | 12-02 14:20 | `b4e2a40` | U1-fb: a whole-window preview strip goes to the right column when a pane opens; matrix pictures carry the mirrors | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.102-b4e2a40.apk) |
 | 0.9.101 | 352 | 12-02 14:13 | `9f240a3` | U1-fb: the 1280x600 melt check looks above the card | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.101-9f240a3.apk) |
