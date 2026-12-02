@@ -128,6 +128,8 @@ object Pregen {
             var complete = false
             try { complete = run(ctx, byHand) } catch (e: Throwable) { complete = false }
             finally {
+                // (a clear asked while this run was going: done now, after its last write of the state)
+                if (clearAfterRun) { clearAfterRun = false; clearNow(ctx) }
                 running = false
                 MainActivity.prefs(ctx).edit().putLong(PREF_LAST, System.currentTimeMillis()).apply()
             }
@@ -304,9 +306,21 @@ object Pregen {
     @JvmStatic
     fun mirrorBytes(): Long = NowPlaying.MirrorDisk.likedDir()?.listFiles()?.sumOf { it.length() } ?: 0L
 
-    /** Settings: deletes the mirrors made ahead (they are made again on the next run unless turned off). */
+    @Volatile private var clearAfterRun = false
+
+    /**
+     * Settings: deletes the mirrors made ahead (they are made again on the next run unless turned off). User 2026-12-03
+     * ("미리만든 미러 지우기 동작 안하는듯?"): Settings did nothing while a run was going, which is most of the time on
+     * Wi-Fi; now the files go at once and the run is stopped, its state cleared once it has stopped (else its last write
+     * would bring the mirrors' marks back).
+     */
     @JvmStatic
     fun clearMirrors(c: Context) {
+        if (running) { clearAfterRun = true; stop() }
+        clearNow(c)
+    }
+
+    private fun clearNow(c: Context) {
         NowPlaying.MirrorDisk.likedDir()?.listFiles()?.forEach { it.delete() }
         val st = readState(c)
         for (s in st.values) { s.mirrorSig = ""; s.mirrors = emptyList() }

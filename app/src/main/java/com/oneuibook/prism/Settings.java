@@ -1711,7 +1711,6 @@ final class Settings {
             });
             gapRefresh.run();
             View pc = pg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.pregen_clear), mb(Pregen.mirrorBytes()), false, v -> {
-                if (Pregen.getRunning()) return;
                 Pregen.clearMirrors(m);
                 pRefresh[0].run();
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
