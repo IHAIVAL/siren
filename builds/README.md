@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.5.1 | 554 | 12-03 00:34 | `351f377b` | A1: note the size chunk in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.1-b554-351f377b.apk) |
 | 0.5.0 | 553 | 12-03 00:21 | `51724404` | U1-fb: the folded landscape card under the cover shows the song as infoTitle in the tests | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.0-b553-51724404.apk) |
 
 ## 0.3
