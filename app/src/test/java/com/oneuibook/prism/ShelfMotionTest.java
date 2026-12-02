@@ -157,7 +157,7 @@ public class ShelfMotionTest {
             assertTrue("composed", cv.getChildCount() > 0 && cv.getHeight() >= sz * 0.88f);
             shot(a, "shelf_off_rest");
 
-            // a slow drag to the left: the cards lean while it moves (shot mid-drag), then settle flat
+            // a slow drag to the left: the cards slide flat (shot mid-drag) and come to rest
             int[] at = new int[2];
             cv.getLocationInWindow(at);
             float y = cv.getHeight() / 2f, x0 = cv.getWidth() * 0.8f;
@@ -184,26 +184,24 @@ public class ShelfMotionTest {
         }
     }
 
-    @Test public void cardPoseIsFullSizeInTheMiddleSmallerAtTheEndsFlatAtRestAndClamped() {
+    /**
+     * User 12-03 ("완전...다른 애니메이션인데....?", the model player's recording): every card flat and full size, in the
+     * middle or at the ends, at rest or moving either way; animations off the same.
+     */
+    @Test public void cardPoseStaysFlatAndFullSizeLikeTheModelPlayer() {
         float dens = 2.625f, half = 500f, mid = 500f;
-        ShelfMotion.CardPose c = ShelfMotion.pose(mid, mid, half, 0f, 0f, dens, true);
-        assertEquals("middle: full size", 1f, c.getScale(), 1e-4f);
-        assertEquals("at rest: no lean", 0f, c.getTiltY(), 1e-4f);
-        assertEquals(0f, c.getTiltX(), 1e-4f);
-        ShelfMotion.CardPose e = ShelfMotion.pose(mid + half * 3, mid, half, 0f, 0f, dens, true);
-        assertEquals("far end: the smallest", ShelfMotion.MIN_SCALE, e.getScale(), 1e-4f);
-        assertEquals("and lower", ShelfMotion.MAX_SINK_DP * dens, e.getSinkPx(), 1e-3f);
-        assertEquals("at rest still flat", 0f, e.getTiltY(), 1e-4f);
-        ShelfMotion.CardPose f = ShelfMotion.pose(mid + half, mid, half, -1e6f, 1e6f, dens, true);
-        assertTrue("lean kept to its limit " + f.getTiltY(), Math.abs(f.getTiltY()) <= ShelfMotion.MAX_TILT_Y + 1e-4f && f.getTiltY() != 0f);
-        assertEquals("page scroll lean at its limit", ShelfMotion.MAX_TILT_X, Math.abs(f.getTiltX()), 1e-4f);
-        ShelfMotion.CardPose r = ShelfMotion.pose(mid - half, mid, half, 1e6f, 0f, dens, true);
-        assertTrue("the other way leans the other way", Math.signum(r.getTiltY()) != Math.signum(f.getTiltY()) || r.getTiltY() == 0f);
-        ShelfMotion.CardPose off = ShelfMotion.pose(mid + half, mid, half, 1e6f, 1e6f, dens, false);
-        assertEquals("animations off: as laid out", 1f, off.getScale(), 0f);
-        assertEquals(0f, off.getTiltX(), 0f);
-        assertEquals(0f, off.getTiltY(), 0f);
-        assertEquals(0f, off.getSinkPx(), 0f);
+        float[][] cases = {{mid, 0f, 0f}, {mid + half * 3, 0f, 0f}, {mid + half, -1e6f, 1e6f}, {mid - half, 1e6f, 0f}};
+        for (boolean on : new boolean[]{true, false}) {
+            for (float[] k : cases) {
+                ShelfMotion.CardPose p = ShelfMotion.pose(k[0], mid, half, k[1], k[2], dens, on);
+                String n = (on ? "on" : "off") + " at " + k[0] + " moving " + k[1] + "/" + k[2];
+                assertEquals(n + ": full size", 1f, p.getScale(), 1e-4f);
+                assertEquals(n + ": no lean", 0f, p.getTiltY(), 1e-4f);
+                assertEquals(n + ": no tip", 0f, p.getTiltX(), 1e-4f);
+                assertEquals(n + ": on the line", 0f, p.getSinkPx(), 1e-4f);
+                assertEquals(n + ": opaque", 1f, p.getAlpha(), 1e-4f);
+            }
+        }
     }
 
     @Test public void aShelfCardOpensItsPageOutOfTheCardAndTheStepBackIsUndoneOnBack() throws Exception {

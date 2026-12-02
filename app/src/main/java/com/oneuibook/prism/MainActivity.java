@@ -117,6 +117,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock = new Dock(this, backdrop);
         dock.setListener(this);
         root.addView(dock, match());
+        // (user 12-03: Settings' last row sat under the bar. A page's bottom room was set once, from the bar's estimate
+        // before it was laid out; it follows what the bar really covers whenever that changes.)
+        dock.addOnLayoutChangeListener((dv, dl, dt, dr, db, dol, dot, dor, dob) -> {
+            int pad = bottomPadding();
+            if (pad == lastBottomPad) return;
+            lastBottomPad = pad;
+            for (NavStack ns : tabs) if (ns != null) for (Page pg : ns.stack) {
+                android.view.View pc = pg.content;
+                if (pc != null && pc.getPaddingBottom() != pad && pc.getPaddingBottom() > 0) pc.setPadding(pc.getPaddingLeft(), pc.getPaddingTop(), pc.getPaddingRight(), pad);
+            }
+        });
 
         np = new NowPlaying(this, dock);
         root.addView(np, match());
@@ -125,6 +136,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         root.addView(splitBand, match());
         splitter = new SplitHandle(this, new SplitHandle.LiveOwner() {
             @Override public void live(float x) {
+                // (parked in full screen: the handle alone follows; let go far enough right, the split comes back)
+                if (playerInset <= 0) return;
                 // (user 2026-12-03, the Claude app's split: both sides follow the finger; past the widest place the
                 // player stops growing here and goes to the whole window when let go far enough)
                 int W = root.getWidth();
@@ -133,11 +146,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float cx = Math.max(x, bandCentre(st[st.length - 1]));
                 int inset = Math.round(W - cx + band / 2f);
                 np.setLivePanel(Math.max(1, inset - Math.round(band)));
-                setPlayerInset(inset);
+                // (user 12-03, on the device "핸들이랑 구분선만 움직임": every move rebuilt the pages under a still copy of
+                // them, so they stood still; while the finger drags they are only laid out at the new width, and rebuilt
+                // for it once, where the boundary rests)
+                liveSplit = true;
+                try { setPlayerInset(inset); } finally { liveSplit = false; }
             }
 
             @Override public float clampX(float x) {
                 float[] st = SplitRatio.panelStops(root.getWidth() / Ui.density);
+                if (playerInset <= 0) return Ui.clamp(x, Ui.dpf(PARKED_X_DP), bandCentre(st[0]));
                 // (user 2026-12-02, "중간 끌어서 놓는걸로 전체화면 전환": past the widest stop it may go on toward the
                 // left edge; let go far enough there, the player takes the whole window)
                 return Ui.clamp(x, Ui.dpf(24), bandCentre(st[0]));
@@ -145,6 +163,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public void settle(float x) {
                 int W = root.getWidth();
+                if (playerInset <= 0) {
+                    if (x > Ui.dpf(PARKED_X_DP) + Math.max(Ui.dpf(72), W * 0.12f)) np.collapse();
+                    else syncSplit(playerInset);
+                    return;
+                }
                 float[] st0 = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st0[st0.length - 1]);
                 if (x < widest - fullDragAt(W, st0.length)) {
@@ -166,6 +189,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public float snapTarget(float x, float vx) {
                 int W = root.getWidth();
+                // (parked: no glide; settle decides between the split and staying)
+                if (playerInset <= 0) return Float.NaN;
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st[st.length - 1]);
                 // (far enough past the widest stop: the player takes the whole window, no glide)
@@ -206,6 +231,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Ui.imeInset = ime;
             int gest = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom;
             if (gest != Ui.gestureInset) { Ui.gestureInset = gest; changed = true; }
+            boolean btn = insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0;
+            if (btn != Ui.buttonNav) { Ui.buttonNav = btn; dock.invalidate(); }
             // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": the camera's cutout at the left or right edge)
             android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
             if (cut.left != Ui.cutL || cut.right != Ui.cutR) { Ui.cutL = cut.left; Ui.cutR = cut.right; changed = true; }
@@ -528,8 +555,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         void push(Page p) {
             Page prev = top();
-            // (everything opened from Explore has its album-colour wash too: Page.albumWash)
-            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
+            // (every page opened on any tab has the album-colour wash, as Home: user 12-03 "여기여기여기 배경 그라데이션 안먹넹")
+            if (AlbumTint.enabled(MainActivity.this)) p.albumWash();
             stack.add(p);
             addView(p, match());
             p.show();
@@ -551,7 +578,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             final int W = getWidth(), H = getHeight();
             if (W <= 0 || H <= 0 || from == null || from.width() < 2f || !Motion.enabled()) { push(p); return; }
             Page prev = top();
-            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
+            if (AlbumTint.enabled(MainActivity.this)) p.albumWash();
             stack.add(p);
             addView(p, match());
             p.show();
@@ -744,6 +771,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (searchPage != null) searchPage.applyInsets();
     }
 
+    private int lastBottomPad = -1;
     int bottomPadding() { return dock == null ? Ui.dp(200) : dock.chromeHeight() + Ui.dp(12); }
 
     /** Monochrome header source icon matching the currently active music source (Local=Prism, Spotify). */
@@ -905,6 +933,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     // ------------------------------------------------------------------ player side panel (tablet UI)
     /** Width of the player's side panel on the right (0 = none): pages, header and tabs stay in the area beside it. */
     private int playerInset;
+    /** The split's boundary follows the finger now (setPlayerInset lays the pages out, the rebuild waits). */
+    private boolean liveSplit;
 
     /** U1 6.3: the band between the pages and the player's side panel, and its handle. */
     SplitBand splitBand;
@@ -930,12 +960,33 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         return W - (W - band) * share - band / 2f;
     }
 
+    /** Where the handle waits in full screen: its centre this far from the window's left edge (dp). */
+    static final int PARKED_X_DP = 14;
+
+    /** The handle as the player is now (full screen parks it, a closed player hides it). */
+    void syncSplitHandle() { syncSplit(playerInset); }
+
     /** The band (and, where there is more than one place for it, its handle) beside a side panel {@code px} wide. */
     private void syncSplit(int px) {
         int W = root.getWidth();
         if (px <= 0 || W <= 0) {
             endSideSlide();
             splitBand.setBandLeft(-1f);
+            // (user 12-03 "핸들을 쭉 왼쪽에 냅두자": in full screen the handle waits at the window's left edge; dragged
+            // right and let go it brings the split back)
+            if (W > 0 && np != null && np.fullParked()) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
+                int ml = PARKED_X_DP == 0 ? 0 : Ui.dp(PARKED_X_DP) - lp.width / 2;
+                if (lp.leftMargin != ml && !splitter.getDragging()) { lp.leftMargin = ml; splitter.requestLayout(); }
+                splitter.setVisibility(View.VISIBLE);
+                splitter.bringToFront();
+                // (at the edge the system's back swipe would take it: the grip's middle 200dp is kept for the handle)
+                int h = root.getHeight();
+                if (android.os.Build.VERSION.SDK_INT >= 29 && h > 0)
+                    splitter.setSystemGestureExclusionRects(java.util.Collections.singletonList(
+                            new android.graphics.Rect(0, h / 2 - Ui.dp(100), lp.width, h / 2 + Ui.dp(100))));
+                return;
+            }
             splitter.setVisibility(View.GONE);
             return;
         }
@@ -993,6 +1044,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
         // the band at its place, not shown yet
         splitBand.slideTo(slideTo, 0f);
+        final java.util.Map<String, float[]> tilesWere = tilesNow();
         try {
             android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
                 boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && slideClipBottom > slideClipTop
@@ -1012,6 +1064,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 underStill = ok;
                 try { setPlayerInset(px); } finally { underStill = false; }
                 if (!ok) endSideSlide();
+                glideTilesFrom(tilesWere, Motion.RESIZE_MS);
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
         } catch (Throwable t) {
             b.recycle();
@@ -1042,6 +1095,71 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void clipSlideCover(float bandX, int coverLeft) {
         int l = Math.max(0, Math.round(bandX) - coverLeft);
         slideCover.setClipBounds(new android.graphics.Rect(l, slideClipTop, Math.max(l + 1, root.getWidth()), slideClipBottom));
+    }
+
+    /**
+     * User 12-03 ("쟤들이 움직이는 애니메이션이 없어...폴더블 데모 앱 만들어서 할땐 있던건데"): the demo's tiles gliding to
+     * their new cells as the split opens or closes, without laying the pages out on every frame (the reason the moving
+     * split was given up): where each tile of the page in front is on screen now, by its key.
+     */
+    private java.util.Map<String, float[]> tilesNow() {
+        java.util.Map<String, float[]> m = new java.util.HashMap<>();
+        Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
+        if (front == null) return m;
+        int[] at = new int[2];
+        for (java.util.Map.Entry<String, View> e : front.tiles().entrySet()) {
+            View v = e.getValue();
+            if (v.getWidth() <= 0) continue;
+            v.getLocationInWindow(at);
+            m.put(e.getKey(), new float[]{at[0], at[1], v.getWidth() * v.getScaleX()});
+        }
+        return m;
+    }
+
+    /**
+     * The page in front was laid out for its new width at once: its tiles start where {@code old} has them and glide to
+     * their new cells (translation and scale only, one layout), new ones fade in.
+     */
+    private void glideTilesFrom(java.util.Map<String, float[]> old, long ms) {
+        if (old == null || old.isEmpty() || !Motion.enabled()) return;
+        root.post(() -> {
+            Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
+            if (front == null) return;
+            int[] at = new int[2];
+            for (java.util.Map.Entry<String, View> e : front.tiles().entrySet()) {
+                View v = e.getValue();
+                if (v.getWidth() <= 0) continue;
+                float[] o = old.get(e.getKey());
+                v.animate().cancel();
+                if (o == null) {
+                    v.setAlpha(0f);
+                    v.animate().alpha(1f).setDuration(ms).setInterpolator(FAST_OUT_SLOW_IN).start();
+                    continue;
+                }
+                v.setTranslationX(0f); v.setTranslationY(0f); v.setScaleX(1f); v.setScaleY(1f);
+                v.getLocationInWindow(at);
+                float sc = o[2] / v.getWidth();
+                if (Math.abs(o[0] - at[0]) < 1f && Math.abs(o[1] - at[1]) < 1f && Math.abs(sc - 1f) < 0.01f) continue;
+                v.setPivotX(0f); v.setPivotY(0f);
+                v.setTranslationX(o[0] - at[0]); v.setTranslationY(o[1] - at[1]);
+                v.setScaleX(sc); v.setScaleY(sc);
+                v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(ms)
+                        .setInterpolator(Motion.SPATIAL).start();
+            }
+        });
+    }
+
+    /**
+     * The player goes from the whole window back to the split (Back, the parked handle): the pages are under it, out of
+     * sight, so they are rebuilt for their width now, before the motion starts, not under a copy of them (61ms) as it
+     * ends (user 12-03, "전체화면에서 뒤로가기 하면 분할로 갈 때 버벅임").
+     */
+    void setPlayerInsetUnderPlayer(int px) {
+        root.removeCallbacks(reflowRelease);
+        reflowHeld = false;
+        reflowOwed = false;
+        underStill = true;
+        try { setPlayerInset(px); } finally { underStill = false; }
     }
 
     /** The slide is over (or given up): the band sits at its place, the copy goes, the handle comes back. */
@@ -1276,6 +1394,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
         // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
+        if (liveSplit) { if (changed) insetDirty = true; return; }
         if ((changed || insetDirty) && !resizing) {
             // (squeezing: rebuilt at once for the new width; the tiles glide there from where they were)
             if (squeezing) {
@@ -1419,6 +1538,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         pageHost.getLocationInWindow(at);
         final int left = pageHost.getLeft(), top = pageHost.getTop();
         final int clipTop = Math.max(0, header.getBottom() - top), clipBottom = Math.min(ph, dock.contentTop() - top);
+        final java.util.Map<String, float[]> tilesWere = tilesNow();
         android.graphics.Bitmap b;
         try {
             b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
@@ -1447,6 +1567,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 underStill = true;
                 try { setPlayerInset(0); } finally { underStill = false; }
                 fadeThrough(still);
+                glideTilesFrom(tilesWere, Math.max(ms, Motion.RESIZE_MS));
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
         } catch (Throwable t) {
             b.recycle();

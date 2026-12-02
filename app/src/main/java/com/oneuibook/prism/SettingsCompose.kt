@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -48,18 +49,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.RequestDisallowInterceptTouchEvent
+import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 
 /**
  * The settings list in Compose (code modernization, user 2026-12-02: "compose로 바꿀 예정이잖아"). These draw exactly
  * what [Widgets.Group], its rows, [Settings.toggleRow] and [Widgets.caption] draw (same sizes, colours, typefaces and
  * One UI press), so a page moved over looks the same. Pages move one at a time; the About page is the first.
- * The icons and the One UI switch are the existing Views, hosted as they are.
+ * The icons are drawn by [Icons.draw] and the One UI switch moves on the same [Ui.Spring]s as the View one.
  */
 internal object SettingsCompose {
     /** The About page's content (was Settings.AboutPage.build()). */
     @JvmStatic fun about(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { About(m) } }
+
+    /** The General page's content, the app language (was Settings.GeneralPage.build()). */
+    @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
 }
 
 private fun Int.c() = Color(this)
@@ -143,7 +161,7 @@ internal fun SettingsRow(
             // One UI: a full circle in the item's own colour with a white icon
             Box(Modifier.padding(end = 12.dp).size(34.dp).background(Icons.settingsColor(icon).c(), CircleShape),
                 contentAlignment = Alignment.Center) {
-                AndroidView({ Icons.IconView(it, icon, 18f, -0x1) }, Modifier.size(20.dp))
+                SettingsIcon(icon, 18f, -0x1, Modifier.size(20.dp))
             }
         }
         if (value != null && onClick != null) {
@@ -159,18 +177,89 @@ internal fun SettingsRow(
     }
 }
 
+/** [Icons.IconView]: one of the app's drawn icons, [sizeDp] across, centred. */
+@Composable
+internal fun SettingsIcon(icon: Int, sizeDp: Float, color: Int, modifier: Modifier) = Canvas(modifier) {
+    drawIntoCanvas { Icons.draw(it.nativeCanvas, icon, size.width / 2f, size.height / 2f, Ui.dpf(sizeDp), color) }
+}
+
+/** [Widgets.Group.option]: a row with a check mark at the end when it is the chosen one. */
+@Composable
+internal fun SettingsOptionRow(title: String, checked: Boolean, separatorAbove: Boolean, onClick: () -> Unit) {
+    SettingsRow(0, title, null, onClick, separatorAbove) {
+        Box(Modifier.size(22.dp)) { if (checked) SettingsIcon(Icons.CHECK, 18f, Ui.ACCENT, Modifier.size(22.dp)) }
+    }
+}
+
 /** [Settings.toggleRow]: a row with the One UI switch, saved under [key]. */
 @Composable
 internal fun SettingsToggleRow(icon: Int, title: String, key: String, def: Boolean, after: Runnable? = null) {
+    val c = LocalContext.current
     SettingsRow(icon, title) {
-        AndroidView({ c: Context ->
-            Widgets.Toggle(c, Settings.pref(c, key, def)).apply {
-                change = java.util.function.Consumer { on ->
-                    MainActivity.prefs(c).edit().putBoolean(key, on).apply()
-                    after?.run()
+        OneUiSwitch(remember { Settings.pref(c, key, def) }) { on ->
+            MainActivity.prefs(c).edit().putBoolean(key, on).apply()
+            after?.run()
+        }
+    }
+}
+
+/**
+ * [Widgets.Toggle] in Compose: the same 32 x 20dp capsule and 16dp thumb in a 64 x 36dp touch area, the same
+ * springs (thumb 380, press dip 460), tap to flip or drag the thumb across, and the finger keeps the list from scrolling.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun OneUiSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    var on by remember { mutableStateOf(checked) }
+    var pos by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
+    var dip by remember { mutableFloatStateOf(0f) }
+    val move = remember { Ui.Spring(380f, 1.0f, 0.002f).apply { snap(if (checked) 1f else 0f); onUpdate = Runnable { pos = value } } }
+    val press = remember { Ui.Spring(460f, 1.0f, 0.002f).apply { snap(0f); onUpdate = Runnable { dip = value } } }
+    val disallow = remember { RequestDisallowInterceptTouchEvent() }
+    val drag = remember { floatArrayOf(0f) }
+    var dragged by remember { mutableStateOf(false) }
+    val travel = Ui.dpf(Widgets.Toggle.TRACK_W_DP - Widgets.Toggle.THUMB_DP - Widgets.Toggle.INSET_DP * 2f)
+    Canvas(
+        Modifier.size(64.dp, 36.dp)
+            .semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
+            .pointerInteropFilter(disallow) { e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        disallow(true)
+                        drag[0] = e.x
+                        dragged = false
+                        press.to(1f)
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = e.x - drag[0]
+                        if (Math.abs(dx) > Ui.dpf(3f)) dragged = true
+                        if (dragged) move.to(Ui.clamp((if (on) 1f else 0f) + dx / Math.max(1f, travel), 0f, 1f))
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        var next = if (dragged) pos >= 0.5f else !on
+                        if (e.actionMasked == android.view.MotionEvent.ACTION_CANCEL) next = on
+                        val changed = next != on
+                        on = next
+                        move.to(if (on) 1f else 0f)
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ press.to(0f) }, 110)
+                        if (changed) onChange(on)
+                    }
                 }
-            }
-        })
+                true
+            },
+    ) {
+        val k = Ui.clamp(pos, 0f, 1f)
+        val tw = Ui.dpf(Widgets.Toggle.TRACK_W_DP)
+        val th = Ui.dpf(Widgets.Toggle.TRACK_H_DP)
+        val right = size.width - Ui.dpf(2f)
+        val top = (size.height - th) / 2f
+        val offTrack = if (Ui.dark) 0xFF636368.toInt() else 0xFFA3A3A7.toInt()
+        drawRoundRect(Ui.mix(offTrack, Ui.ACCENT, k).c(), Offset(right - tw, top), Size(tw, th), CornerRadius(th / 2f))
+        val ts = Ui.dpf(Widgets.Toggle.THUMB_DP)
+        val inset = Ui.dpf(Widgets.Toggle.INSET_DP)
+        val cx = right - tw + inset + ts / 2f + travel * k
+        val fr = ts / 2f * (1f - 0.08f * Ui.clamp(dip, 0f, 1f))   // a press dips the thumb a little
+        drawCircle(0xFFFCFCFF.toInt().c(), fr, Offset(cx, top + th / 2f))
     }
 }
 
@@ -213,5 +302,21 @@ private fun About(m: MainActivity) {
         }
         SettingsCaption(m.getString(R.string.about_note))
         SettingsCaption(m.getString(R.string.about_based_on))
+    }
+}
+
+@Composable
+private fun General(m: MainActivity) {
+    val cur = MainActivity.prefs(m).getString("lang", "system")
+    val opts = listOf("system" to m.getString(R.string.lang_system), "ko" to "한국어", "en" to "English", "ja" to "日本語")
+    Column(Modifier.fillMaxWidth()) {
+        SettingsGroup(m.getString(R.string.set_language)) {
+            opts.forEachIndexed { i, (code, name) ->
+                SettingsOptionRow(name, code == cur, i > 0) {
+                    MainActivity.prefs(m).edit().putString("lang", code).apply()
+                    m.recreate()
+                }
+            }
+        }
     }
 }

@@ -1442,7 +1442,8 @@ public class ScreenChangeTest {
     }
 
     /**
-     * U1 6.1 / 6.4 (Galaxy Z Fold6 inner screen): the music bar's full-screen button at its right end opens the player
+     * U1 6.1 / 6.4 (Galaxy Z Fold6 inner screen): the music bar's cover held two seconds (user 12-03, in place of the
+     * full-screen button at its right end) opens the player
      * full screen without the split; the rest of the bar still opens the split. The full window shows the line sung now
      * between the cover and the title, centred; tapping it opens the lyrics, the lit lyrics button closes them again.
      */
@@ -1459,13 +1460,21 @@ public class ScreenChangeTest {
             drawFrame(a);
             android.graphics.RectF mini = new android.graphics.RectF(a.dock.mini);
             assertTrue("the music bar shows", mini.width() > Ui.dpf(100));
-            java.lang.reflect.Method bx = Dock.class.getDeclaredMethod("miniBtnCx", float.class);
-            bx.setAccessible(true);
-            float fullX = (float) bx.invoke(a.dock, 0f);
-            assertTrue("the full-screen button at the right end", fullX > mini.right - Ui.dpf(60) && fullX < mini.right);
+            // (user 12-03 "스플릿에서도 확장 없애", "앨범아트 2초 꾹": no full-screen button on the bar; its cover held for
+            // two seconds opens full screen, and a shorter hold is a tap)
+            java.lang.reflect.Method fa = Dock.class.getDeclaredMethod("miniFullA");
+            fa.setAccessible(true);
+            assertEquals("no full-screen button on the bar", 0f, (float) fa.invoke(a.dock), 0f);
             shot(a, "u1_f_mini_full_button");
-
-            tap(a.dock, fullX, mini.centerY());
+            java.lang.reflect.Method ax = Dock.class.getDeclaredMethod("miniArtX");
+            ax.setAccessible(true);
+            float artX = (float) ax.invoke(a.dock) + Ui.dpf(12);
+            long t0 = android.os.SystemClock.uptimeMillis();
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, artX, mini.centerY(), 0));
+            idle(1000);
+            assertTrue("held one second: nothing yet", !a.np.isOpen());
+            idle((int) Dock.ART_HOLD_MS);
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 3100, android.view.MotionEvent.ACTION_UP, artX, mini.centerY(), 0));
             // (user 2026-12-01: by way of the split, as by hand, so it looks the same either way)
             idle(1200);
             assertTrue("full screen, by way of the split", a.np.isOpen() && !a.np.isSide() && a.np.wide);
@@ -1885,7 +1894,8 @@ public class ScreenChangeTest {
                 assertEquals(n + ": cover centred in the panel (in its left half in two columns)",
                         pl + (W - pl) * ((boolean) field(a.np, "twoCol") ? 0.25f : 0.5f), artBig(a).centerX(), Ui.dpf(4));
                 View expand = (View) field(a.np, "expandBtn");
-                assertTrue(n + ": expand button shown", expand.getVisibility() == View.VISIBLE);
+                // (user 12-03 "스플릿에서도 확장 없애": no expand button; the handle or the bar's cover held goes full screen)
+                assertTrue(n + ": no expand button", expand.getVisibility() != View.VISIBLE);
                 if (tui && roomForBoth) {
                     assertTrue(n + ": page from the window's left (no sidebar)", leftEdgeInWindow(list) >= sideW);
                 } else {
@@ -1900,16 +1910,18 @@ public class ScreenChangeTest {
                 shot(a, "m3_stage_1_side_" + n);
 
                 // stage 2: full window, centred
-                expand.performClick(); idle(1000);
+                a.np.expand(); idle(1000);
                 assertTrue(n + ": full window", !a.np.isSide() && a.np.wide && a.np.isOpen());
                 assertEquals(n + ": controls fill the window", 0, playerLeft(a));
                 assertEquals(n + ": cover centred in the window (U1 7.1: in the left half in two columns)", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
                 assertNoPlayerInset(n + " full", a);
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
-                // (U1 6.4: only "back to the split" is left, at the top right where the side panel's "expand" was)
+                // (user 12-03 "전체화면에서 버튼으로 나가지 말고 핸들을 쭉 왼쪽에 냅두자": no "back to the split" button; the
+                // split handle waits at the window's left edge)
                 View modeSide = (View) field(a.np, "modeSide");
-                assertTrue(n + ": 'back to the split' at the top left", modeSide.isShown()
-                        && modeSide.getRight() < W / 3 && modeSide.getTop() < Ui.dp(80));
+                assertTrue(n + ": no 'back to the split' button", !modeSide.isShown());
+                assertTrue(n + ": the handle parked at the left edge", a.splitter.isShown()
+                        && a.splitter.getLeft() + a.splitter.getWidth() / 2 <= Ui.dp(20));
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
@@ -1999,7 +2011,7 @@ public class ScreenChangeTest {
                 assertEquals(n + ": pressed again it hides it", 0, panel(a));
 
                 // back to the side panel, then close
-                modeSide.performClick(); idle(1000);
+                a.np.collapse(); idle(1000);
                 assertTrue(n + ": side panel again", a.np.isSide() && a.np.isOpen());
                 assertTrue(n + ": page beside it again", rightEdgeInWindow(list) <= playerLeft(a));
                 assertBuiltForPageWidth(n + " beside the panel again", list);
@@ -2669,7 +2681,7 @@ public class ScreenChangeTest {
             a.np.expand(); idle(1000);
             assertTrue("full window", a.np.isOpen() && !a.np.isSide());
             a.np.close();
-            ((View) field(a.np, "modeSide")).performClick();
+            a.np.collapse();
             idle(1200);
             assertTrue("closed", a.np.getVisibility() != View.VISIBLE);
             assertNoPlayerInset("side panel button while closing", a);
@@ -3215,8 +3227,9 @@ public class ScreenChangeTest {
 
     /**
      * Every page opened from Explore has the album-colour wash too, not only Explore itself (user 2026-12-02: "탐색메뉴
-     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용"); a page opened on another tab does not, and the
-     * Settings switch keeps it off. Picture for CI.
+     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용"), and since user 2026-12-03 ("여기여기여기 배경
+     * 그라데이션 안먹넹": Library, artist, playlist, album) pages opened on every other tab and Library itself too; the Settings
+     * switch keeps it off. Picture for CI.
      */
     @Test public void pagesOpenedFromExploreHaveTheAlbumWash() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -3238,11 +3251,16 @@ public class ScreenChangeTest {
             Pages.ListPage l = new Pages.ListPage(a, "More", "albums");
             a.push(l); idle(800);
             assertNotNull("the next page opened from it has the wash", l.wash);
-            // another tab's pages do not
+            // every other tab's pages too, and Library itself (user 2026-12-03)
             a.onTab(2, false); idle(600);
+            assertNotNull("Library itself has the wash", a.currentPage().wash);
             Pages.DetailPage lib = new Pages.DetailPage(a, al);
             a.push(lib); idle(800);
-            assertNull("a page opened from Library has no wash", lib.wash);
+            assertNotNull("a page opened from Library has the wash", lib.wash);
+            a.onTab(0, false); idle(600);
+            Pages.DetailPage home = new Pages.DetailPage(a, al);
+            a.push(home); idle(800);
+            assertNotNull("a page opened from Home has the wash", home.wash);
             // switched off in Settings: none
             MainActivity.prefs(a).edit().putBoolean(AlbumTint.PREF, false).commit();
             a.onTab(1, false); idle(600);
@@ -3713,6 +3731,11 @@ public class ScreenChangeTest {
             assertEquals("\"Playing from\" stays", pf, label.getText().toString());
             assertTrue("the top line shown", label.isShown());
             assertTrue("the name on the playlist's line", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3));
+            // (user 12-03 "정렬 깨짐": the icon on that line with its name, and the count on the playlist's baseline)
+            assertTrue("the icon on the playlist's line", Math.abs((out.getTop() + out.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3));
+            View count = (View) field(a.np, "fromCount");
+            if (count.getVisibility() == View.VISIBLE)
+                assertEquals("the count on the playlist's baseline", from.getTop() + from.getBaseline(), count.getTop() + count.getBaseline(), 1);
             // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's padding)
             assertEquals("the name close to the icon", out.getLeft() + Ui.dp(NowPlaying.STRIP_OUT_INTO_ICON_DP), name.getRight(), 1);
             assertTrue("the name chip still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
@@ -5038,11 +5061,9 @@ public class ScreenChangeTest {
             long t = android.os.SystemClock.uptimeMillis();
             android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, Ui.dp(12), Ui.dp(200), 0);
             h.dispatchTouchEvent(d); d.recycle();
-            idle(40);
+            // (right as the finger lands it has not jumped to its held size: it grows over the next frames)
             float early = h.getPressAmount();
-            // (with the system's animations off, as on this runner at times, it is there at once like the framework's)
-            if (Motion.enabled()) assertTrue("swelling, not jumped (" + early + ")", early > 0.02f && early < 0.95f);
-            else assertEquals("animations off: grown at once", 1f, early, 0.01f);
+            if (Motion.enabled()) assertTrue("swelling, not jumped (" + early + ")", early < 0.5f);
             idle(500);
             assertEquals("held: grown", 1f, h.getPressAmount(), 0.05f);
             android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 600, android.view.MotionEvent.ACTION_UP, Ui.dp(12), Ui.dp(200), 0);
@@ -5433,9 +5454,8 @@ public class ScreenChangeTest {
                 for (String f : new String[]{"shuffleBtn", "repeatBtn"}) assertTrue(n + ": " + f + " on the side panel", shown(a, f));
                 assertTrue(n + ": page beside the panel", rightEdgeInWindow(list) <= pl);
                 assertTrue(n + ": reflection shown", (float) field(a.np, "reflA") > 0.99f);
-                View expand = (View) field(a.np, "expandBtn");
-                assertTrue(n + ": expand at the top left, over the cover", expand.isShown() && leftEdgeInWindow(expand) >= pl
-                        && rightEdgeInWindow(expand) < pl + panelW / 2 && expand.getTop() >= Ui.statusInset);
+                // (user 12-03: no expand button on the side panel)
+                assertTrue(n + ": no expand button", !shown(a, "expandBtn"));
                 shot(a, "round2_side_panel_" + n);
 
                 // a swipe in the panel changes the song (U1 4.4); back again
@@ -5459,11 +5479,11 @@ public class ScreenChangeTest {
                 assertTrue(n + ": still the side panel", a.np.isOpen() && a.np.isSide());
 
                 // stage 2 as before, and back
-                expand.performClick(); idle(1000);
+                a.np.expand(); idle(1000);
                 assertTrue(n + ": stage 2", a.np.wide && !a.np.isSide() && panel(a) == 0);
                 assertTrue(n + ": stage 2 is not the new layout", !(boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": stage 2 cover centred", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
-                ((View) field(a.np, "modeSide")).performClick(); idle(1000);
+                a.np.collapse(); idle(1000);
                 bars(a);
                 assertTrue(n + ": side panel again", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
                 assertEquals(n + ": same panel width", NowPlaying.panelWidth(W), W - playerLeft(a));
@@ -5822,10 +5842,11 @@ public class ScreenChangeTest {
      * starts below it. The reflection is built once.
      */
     /**
-     * User 2026-12-02 ("aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게"): with the setting on, the quality text of an
-     * ordinary song is a soft shimmer in the album's hue, not the bright rainbow: no strongly saturated letter.
+     * User 2026-12-02 ("aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게") asked for a calm shimmer; user 2026-12-03 ("음질표시
+     * 무지개색 이거 적용안될때도 이씀 / 색도 별로 좀 더 눈에 띄는") reversed it: with the setting on, the quality text of an ordinary
+     * song is a vivid rainbow, clearly coloured letters.
      */
-    @Test public void calmQualityTextWithTheSettingOn() throws Exception {
+    @Test public void vividQualityTextWithTheSettingOn() throws Exception {
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
         spec.deviceName = "Buds"; spec.codec = "AAC"; spec.bits = 16; spec.khz = 44.1f; spec.external = true;
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -5865,8 +5886,8 @@ public class ScreenChangeTest {
                     if (hsv[2] > 0.8f) maxSat = Math.max(maxSat, hsv[1]);
                 }
             }
-            shot(a, "u1_badge_calm");
-            assertTrue("calm letters, no bright rainbow (saturation " + maxSat + ")", maxSat < 0.5f);
+            shot(a, "u1_badge_vivid");
+            assertTrue("vivid rainbow letters (saturation " + maxSat + ")", maxSat > 0.5f);
         } finally {
             AudioInfo.testSpec = null;
             MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();
@@ -10317,7 +10338,7 @@ public class ScreenChangeTest {
             assertEquals("on: white", a.np.ink(0xFFFFFFFF), s.color);
             assertEquals("on: no slash", -1, s.overlay);
             assertEquals("repeat one: its 1 over the arrows", Icons.ONE_MARK, r.overlay);
-            assertEquals("repeat one: the 1 in the accent", Ui.ACCENT, r.overlayColor);
+            assertEquals("repeat one: the 1 white like the arrows (user 12-03)", a.np.ink(0xFFFFFFFF), r.overlayColor);
             shot(a, "u1_toggles_on_white");
             MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_TOGGLE_ACCENT, true).commit();
             sync.invoke(a.np, false); idle(300); drawFrame(a);

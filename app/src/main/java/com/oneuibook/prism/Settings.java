@@ -460,16 +460,9 @@ final class Settings {
     static final class GeneralPage extends Sub {
         GeneralPage(MainActivity m) { super(m, R.string.set_general); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same language list)
         @Override void build() {
-            MainActivity m = main;
-            String cur = MainActivity.prefs(m).getString("lang", "system");
-            Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_language));
-            String[][] opts = {{"system", m.getString(R.string.lang_system)}, {"ko", "한국어"}, {"en", "English"}, {"ja", "日本語"}};
-            for (String[] o : opts) g.option(o[1], o[0].equals(cur), v -> {
-                MainActivity.prefs(m).edit().putString("lang", o[0]).apply();
-                m.recreate();
-            });
-            content.addView(g, Widgets.MW);
+            content.addView(SettingsCompose.general(main), Widgets.MW);
         }
     }
 
@@ -1041,7 +1034,7 @@ final class Settings {
                     if (ds == null || ds.length() == 0) g.row(0, 0, m.getString(R.string.no_devices), null, false, null);
                     else for (int i = 0; i < ds.length(); i++) {
                         JSONObject d = ds.optJSONObject(i);
-                        g.option(DeviceNames.label(m, d.optString("name")), d.optBoolean("is_active"), v -> { Player.transfer(d.optString("id")); m.pop(); });
+                        g.option(DeviceNames.label(m, d.optString("name")), d.optBoolean("is_active"), v -> { Player.transfer(d.optString("id"), d.optString("name")); m.pop(); });
                     }
                 }
                 @Override public void err(int c, String e) { content.removeView(sp); g.row(0, 0, m.getString(c == 429 ? R.string.devices_limit : R.string.load_failed), null, false, null); }

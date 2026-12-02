@@ -192,7 +192,6 @@ public final class Player {
         stamp = SystemClock.elapsedRealtime();
         shuffle = o.optBoolean("shuffle_state");
         String serverRepeat = o.optString("repeat_state", "off");
-        onSpotifyRepeatObserved(serverRepeat);
         JSONObject ctx = o.optJSONObject("context");
         contextUri = ctx == null ? null : ctx.optString("uri", null);
         JSONObject d = o.optJSONObject("device");
@@ -202,6 +201,8 @@ public final class Player {
             deviceId = d.optString("id");
             volume = d.isNull("volume_percent") ? -1 : d.optInt("volume_percent", -1);
         }
+        // (after the device: whether the session is here decides whether this app may put its repeat back, below)
+        onSpotifyRepeatObserved(serverRepeat);
         // (the song info panel's own history: Spotify songs are counted in Recap too, user 2026-12-01)
         Recap.spotifyState(track, playing);
         if (changed) {
@@ -351,6 +352,11 @@ public final class Player {
 
     /** The device Spotify plays on now: the in-app player when it is ready, else the device last reported. */
     static String activeDeviceId() {
+        // (user 12-03, "커넥트 이거 자꾸 폰에서 듣다 탭으로 뱉었다 폰으로": the real cause. Listening on the phone, Siren on the
+        // tablet saw Spotify's repeat differ from its own pick and put it back naming ITS OWN in-app player as the device;
+        // a command naming a device moves the session there, so the music went to the tablet, and the phone's Siren did
+        // the same back. The device is the one Spotify reports playing; the in-app player only where none is known.)
+        if (deviceId != null && !deviceId.isEmpty()) return deviceId;
         return SpotifyWeb.ready() ? SpotifyWeb.deviceId : deviceId;
     }
 
@@ -488,7 +494,9 @@ public final class Player {
                 return s;
             }
         }
-        return c.getString(Ui.screenW / Ui.density >= 600 ? R.string.this_device : R.string.this_phone);
+        // (user 12-03: the unfolded Fold said "이 기기"; a foldable is a phone, open or shut, only a tablet is "this device")
+        boolean foldable = c.getPackageManager().hasSystemFeature("android.hardware.sensor.hinge_angle");
+        return c.getString(!foldable && Ui.screenW / Ui.density >= 600 ? R.string.this_device : R.string.this_phone);
     }
 
     /** Which connected output Android routes media to first (higher wins); 0 = the phone's own speaker. */
@@ -670,6 +678,13 @@ public final class Player {
     /** Spotify (the API or the in-app player) reported its repeat state: put the user's choice back, twice per song at most. */
     static void onSpotifyRepeatObserved(String observedRepeat) {
         if (!repeatOnSpotify()) return;
+        // (playing on another device: that device's choice stands; this app shows it and never fights it, see
+        // activeDeviceId; only a session playing here gets this app's pick put back)
+        if (!onThisPhone()) {
+            if (observedRepeat != null && !observedRepeat.isEmpty()) repeat = observedRepeat;
+            repeatFixAttempts = 0;
+            return;
+        }
         String want = wantedRepeat();
         repeat = want;
         String tid = track == null || track.id == null ? "" : track.id;
@@ -927,7 +942,7 @@ public final class Player {
         Spotify.getPlay("/me/player/devices", new Spotify.Cb() {
             @Override public void ok(JSONObject o) {
                 try { if (Spotify.prefs != null && o.optJSONArray("devices") != null) Spotify.prefs.edit().putString("last_devices", o.toString()).apply(); } catch (Exception ignored) {}
-                if (cb != null) cb.ok(o);
+                if (cb != null) cb.ok(withoutSpotifyApps(o));
             }
             @Override public void err(int c, String m) {
                 if (c == 429) {
@@ -940,13 +955,37 @@ public final class Player {
                             if (ds != null) for (int i = 0; i < ds.length(); i++) { JSONObject d = ds.optJSONObject(i); if (d != null) d.put("is_active", false); }
                         } catch (Exception ignored) {}
                         toast(R.string.devices_limit_last);
-                        if (cb != null) cb.ok(last);
+                        if (cb != null) cb.ok(withoutSpotifyApps(last));
                         return;
                     }
                 }
                 if (cb != null) cb.err(c, m);
             }
         });
+    }
+
+    /**
+     * The device list without the official Spotify app on phones and tablets (user 12-03): a phone or tablet that is not a
+     * Siren player ("Siren (…)") is left out, unless it is the one playing now, so where the sound is stays visible.
+     * Computers, speakers, TVs and the rest stay.
+     */
+    static JSONObject withoutSpotifyApps(JSONObject o) {
+        JSONArray ds = o == null ? null : o.optJSONArray("devices");
+        if (ds == null) return o;
+        try {
+            JSONArray kept = new JSONArray();
+            for (int i = 0; i < ds.length(); i++) {
+                JSONObject d = ds.optJSONObject(i);
+                if (d == null) continue;
+                String type = d.optString("type"), name = d.optString("name");
+                boolean handheld = "Smartphone".equalsIgnoreCase(type) || "Tablet".equalsIgnoreCase(type);
+                if (handheld && !name.startsWith("Siren") && !d.optBoolean("is_active")) continue;
+                kept.put(d);
+            }
+            JSONObject r = new JSONObject(o.toString());
+            r.put("devices", kept);
+            return r;
+        } catch (Exception e) { return o; }
     }
 
     /** What a failed device list or device change says: Spotify's request limit by name, otherwise the usual message. */
@@ -958,11 +997,25 @@ public final class Player {
         } else toast(R.string.load_failed);
     }
 
-    static void transfer(String id) {
+    static void transfer(String id) { transfer(id, null); }
+
+    /**
+     * Playback to device {@code id} (named {@code name}). Once Spotify takes it, the player names that device at once
+     * (user 12-03: sent to the Tab, the strip still said "이 휴대폰" until the next state came, which could be long under
+     * the request limit or never while this phone's own player still reported itself).
+     */
+    static void transfer(String id, String name) {
         try {
             JSONObject b = new JSONObject().put("device_ids", new JSONArray().put(id)).put("play", playing);
             Spotify.send("PUT", "/me/player", b.toString(), new Spotify.Cb() {
-                @Override public void ok(JSONObject o) { later(); }
+                @Override public void ok(JSONObject o) {
+                    if (id != null && !id.isEmpty()) {
+                        deviceId = id;
+                        if (name != null) deviceName = name;
+                        notifyAll0();
+                    }
+                    later();
+                }
                 @Override public void err(int c, String m) { if (c == 429) deviceFailed(c); else toast(R.string.playback_failed); }
             });
         } catch (Exception ignored) {}
