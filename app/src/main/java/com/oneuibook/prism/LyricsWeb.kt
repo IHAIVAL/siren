@@ -121,7 +121,7 @@ object LyricsWeb {
         if (isMiss(key)) { note(t, "not asked: no page matched when last asked (kept 3 days)"); return false }
         val log = StringBuilder()
         try {
-            val pages = pages(t, log) ?: run { note(t, "no answer from the search", log); return false }
+            val pages = allPages(t, log) ?: run { note(t, "no answer from the search", log); return false }
             for (url in pages) {
                 val pairs = pairs(url, log) ?: continue
                 if (pairs.size < 3) continue
@@ -172,15 +172,15 @@ object LyricsWeb {
         val clean = Lyrics.cleanTitle(t.name ?: "")
         val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
         try {
-            val pages = pages(t, log) ?: run { note(t, "no answer from the search", log); return null }
+            val pages = allPages(t, log) ?: run { note(t, "no answer from the search", log); return null }
+            val names = Lyrics.artistAliases(artist).map { Lyrics.norm(it) }.filter { it.length >= 2 }
             for (url in pages) {
                 val html = LyricsNet.get(url, 7000)
                 if (html == null) { log.append(hostOf(url)).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); continue }
                 remember(url, html)
                 val page = Lyrics.norm(html)
                 val titled = listOfNotNull(clean, alt).any { val n = Lyrics.norm(it); n.length >= 2 && page.contains(n) }
-                val na = Lyrics.norm(artist)
-                if (!titled || na.isEmpty() || !page.contains(na)) { log.append(hostOf(url)).append(": another song\n"); continue }
+                if (!titled || names.none { page.contains(it) }) { log.append(hostOf(url)).append(": another song\n"); continue }
                 val pairs = pagePairs(html)
                 log.append(hostOf(url)).append(": ").append(pairs.size).append(" lines with a translation\n")
                 if (pairs.size < 6) continue
@@ -221,9 +221,25 @@ object LyricsWeb {
         DIAG[id] = what + if (log != null && log.isNotEmpty()) "\n" + log.toString().trim() else ""
     }
 
+    /**
+     * [pages], and for a Japanese artist Spotify names in romaji also the pages a search with the name in Hangul finds
+     * (user 2026-12-02, 星街すいせい "駆けろ": Korean blogs write "호시마치 스이세이", and Naver and Daum find nothing for
+     * "Hoshimachi Suisei"), after the first ones and searched only when they were not enough. Null when the first search
+     * had no answer and there is no other.
+     */
+    private fun allPages(t: Player.Track, log: StringBuilder): Sequence<String>? {
+        val first = pages(t, log)
+        val reading = Lyrics.artistReading(Lyrics.primaryArtist(t.artist)) ?: return first?.asSequence()
+        return sequence {
+            val seen = HashSet<String>()
+            for (u in first ?: emptyList()) { seen.add(u); yield(u) }
+            for (u in pages(t, log, reading) ?: emptyList()) if (seen.add(u)) yield(u)
+        }
+    }
+
     /** Blog pages the search finds for this song, best first; null when no search engine answered. */
-    private fun pages(t: Player.Track, log: StringBuilder): List<String>? {
-        val artist = Lyrics.primaryArtist(t.artist)
+    private fun pages(t: Player.Track, log: StringBuilder, artistAs: String? = null): List<String>? {
+        val artist = artistAs ?: Lyrics.primaryArtist(t.artist)
         val clean = Lyrics.cleanTitle(t.name ?: "")
         val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
         val links = blogSearch("$artist ${alt ?: clean} 가사 번역", log) ?: return null

@@ -284,6 +284,27 @@ class LyricsWebTest {
         assertFalse(LyricsGoogle.allowed(android.net.Uri.parse("https://accounts.google.com/")))
     }
 
+    /**
+     * User 2026-12-02 (星街すいせい "駆けろ": "웹가사 후킹 안되는거 꽤 많네"): Spotify names the artist "Hoshimachi Suisei", the
+     * Korean blog "호시마치 스이세이(星街すいせい)". The name read in Hangul finds the post and counts as the artist's name on it.
+     */
+    @Test fun aJapaneseArtistInRomajiIsSearchedAndFoundInHangul() {
+        assertEquals("호시마치 스이세이", Lyrics.artistReading("Hoshimachi Suisei"))
+        assertNull("an English name is not read", Lyrics.artistReading("Taylor Swift"))
+        val more = lines + Triple("走り出した夜の向こうへ", "하시리다시타 요루노 무코-에", "달리기 시작한 밤 너머로")
+        val post = """<html><head><title>달려라(駆けろ) - 호시마치 스이세이(星街すいせい) [가사 번역]</title></head><body>
+            <div class="tt_article_useless_p_margin contents_style"><p>달려라(駆けろ) / 호시마치 스이세이</p>""" + more.joinToString("") {
+            "<p>${it.first}</p><p>${it.second}</p><p>${it.third}</p><p>&nbsp;</p>" } + "</div></body></html>"
+        LyricsGoogle.forTest = { q -> if (q.contains("호시마치 스이세이")) listOf("https://lushad-like.tistory.com/88") else emptyList() }
+        only(Lyrics.SRC_WEB)
+        serve("lushad-like.tistory.com/88" to post)
+        val r = fetch(track("web-hoshi", "駆けろ", "Hoshimachi Suisei", 200_000L))
+        assertNotNull(LyricsWeb.diag("web-hoshi"), r)
+        assertEquals("https://lushad-like.tistory.com/88", r!!.webPage)
+        assertEquals("走り出した夜の向こうへ", r.lines[5].text)
+        assertEquals("달리기 시작한 밤 너머로", r.lines[5].trans)
+    }
+
     @Test fun theNamuwikiArticleNaversWebSearchFinds() {
         // (user 2026-12-02, "그럼 나무위키는?") Naver keeps "site:"; its page links the article among Namuwiki's own pages
         val ibara = "https://namu.wiki/w/" + Spotify.enc("いばら").replace("+", "%20")

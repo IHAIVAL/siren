@@ -1976,7 +1976,7 @@ public final class Lyrics {
     }
 
     /** "IVE (아이브)" → ["IVE (아이브)", "IVE", "아이브"] */
-    private static List<String> artistAliases(String artist) {
+    static List<String> artistAliases(String artist) {
         List<String> out = new ArrayList<>();
         if (artist == null) return out;
         String a = artist.trim();
@@ -1984,7 +1984,26 @@ public final class Lyrics {
         addUnique(out, a);
         int par = a.indexOf('('), end = a.indexOf(')');
         if (par > 0 && end > par) { addUnique(out, a.substring(0, par).trim()); addUnique(out, a.substring(par + 1, end).trim()); }
+        // (user 2026-12-02, 星街すいせい "駆けろ": "웹가사 후킹 안되는거 꽤 많네"): a Japanese name Spotify writes in romaji
+        // is written in Hangul on Korean pages ("Hoshimachi Suisei" → "호시마치 스이세이"), in either order
+        String h = artistReading(a);
+        if (h != null) {
+            addUnique(out, h);
+            String[] w = h.split(" ");
+            if (w.length == 2) addUnique(out, w[1] + " " + w[0]);
+        }
         return out;
+    }
+
+    /**
+     * A romaji name read in Hangul the way Korean pages write Japanese names ({@link LyricsPron#romajiToHangul}), or null
+     * when part of it is not romaji (an English name) or it is not in Latin letters.
+     */
+    static String artistReading(String artist) {
+        if (artist == null || !LyricsTitle.isLatinOnly(artist)) return null;
+        String h = LyricsPron.romajiToHangul(artist);
+        if (h == null || (scripts(h) & ~4) != 0 || norm(h).length() < 2) return null;
+        return h;
     }
 
     private static float junkShare(List<String> lines) {
