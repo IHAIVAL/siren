@@ -791,6 +791,8 @@ final class NowPlaying extends FrameLayout {
         ready &= immMirrorsReady(b);
         // (MusicBackgroundEffect: the new song's background too, so cover, mirrors and background change together)
         ready &= fxReady(b);
+        // (user 12-03, "확장 커버 로딩이 한박자씩 느리고": the extended cover kept on disk comes with the cover, not after it)
+        if (coverFill(b, true) == null && CoverFill.reading(b)) ready = false;
         if (wide && (sideK > 0.01f || landStage) && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
@@ -2736,7 +2738,7 @@ final class NowPlaying extends FrameLayout {
         // (named after the song playing, for the list in Settings; only for the playing cover, not one fading out)
         Player.Track tr = Player.track;
         String label = cover == artBmp && tr != null ? Widgets.nonEmpty(tr.album, tr.name) + (TextUtils.isEmpty(tr.artist) ? "" : " · " + tr.artist) : null;
-        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, label, this::invalidate);
+        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, label, fillLanded);
         if (cover == artBmp) fillOnCover = f != null;
         if (f == null) return null;
         // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA,
@@ -2752,6 +2754,8 @@ final class NowPlaying extends FrameLayout {
     /** Model units under the cover that make it 3:4 (512 wide, 683 high). */
     static final int FILL_34_U = Math.round(CoverFill.SIZE * 4f / 3f) - CoverFill.SIZE;
     private final RectF fillDst = new RectF();
+    /** A fill came (from disk or the model): drawn, and a song change held for it goes on. */
+    private final Runnable fillLanded = () -> { invalidate(); swapWhenReady(); };
     private final Paint fillPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private void placeFill(Bitmap f) {
