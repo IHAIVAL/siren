@@ -2656,7 +2656,8 @@ public class ScreenChangeTest {
     /**
      * Settings > Lyrics: the providers are dragged by their handle into the order they are asked (user 2026-12-01, "가사
      * 우선순위 설정을 끌어서 재배치"). Without a dragged order the old "asked first" choice still leads; a dragged order is
-     * kept, replaces that choice, and decides which provider is asked first.
+     * kept, replaces that choice, and decides which provider is asked first. Two groups (user 2026-12-02, "두 묶음으로"):
+     * the synced-lyrics sources, then the ones that fill in, each dragged within itself; the second never leads.
      */
     @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
@@ -2667,16 +2668,31 @@ public class ScreenChangeTest {
         assertEquals("the old choice leads", Lyrics.SRC_QQ, Lyrics.order(app)[0]);
         assertEquals(Lyrics.SRC_QQ, Lyrics.priority(app));
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_PRIORITY).commit();
+        // an order saved before the groups, with a fill-in source on top: the synced-lyrics sources still come first
+        MainActivity.prefs(app).edit().putString(Lyrics.PREF_ORDER, Lyrics.SRC_GENIUS + "," + Lyrics.SRC_QQ).commit();
+        List<String> saved = java.util.Arrays.asList(Lyrics.order(app));
+        assertEquals(Lyrics.SRC_QQ, saved.get(0));
+        assertTrue("fill-in sources after the synced ones", saved.indexOf(Lyrics.SRC_GENIUS) > saved.indexOf(Lyrics.SRC_KUGOU));
+        assertEquals("the fill-in group keeps its own order", Lyrics.SRC_NAMU, saved.get(saved.indexOf(Lyrics.SRC_GENIUS) + 1));
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).commit();
+        List<String> sync = new java.util.ArrayList<>(), fill = new java.util.ArrayList<>();
+        for (String id : Lyrics.PROVIDER_IDS) (Lyrics.isSyncSource(id) ? sync : fill).add(id);
+        assertEquals(java.util.Arrays.asList(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_BUGS, Lyrics.SRC_KUGOU), sync);
 
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
         try {
             a.onTab(3, false); idle(500);
             a.push(new Settings.LyricsPage(a)); idle(900);
-            Settings.ProviderOrder list = findOrder(a.currentPage().content);
-            assertNotNull("Settings > Lyrics has the provider list", list);
-            assertEquals("one row per provider", Lyrics.PROVIDER_IDS.length, list.getChildCount());
-            for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(list, Lyrics.providerName(id)));
+            List<Settings.ProviderOrder> lists = new java.util.ArrayList<>();
+            findOrders(a.currentPage().content, lists);
+            assertEquals("Settings > Lyrics has two provider lists", 2, lists.size());
+            Settings.ProviderOrder list = lists.get(0), fillList = lists.get(1);
+            assertEquals("the synced-lyrics sources first", sync, list.ids());
+            assertEquals("then the ones that fill in", fill, fillList.ids());
+            for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(Lyrics.isSyncSource(id) ? list : fillList, Lyrics.providerName(id)));
+            assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_sync)));
+            assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_fill)));
             shot(a, "settings_lyrics_order");
 
             // drag LRCLIB (first) down past two rows
@@ -2699,6 +2715,22 @@ public class ScreenChangeTest {
             assertTrue("the old choice is gone", !MainActivity.prefs(a).contains(Lyrics.PREF_PRIORITY));
             // a provider switched off is passed over
             MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(Lyrics.SRC_NETEASE), false).commit();
+            assertEquals(Lyrics.SRC_QQ, Lyrics.priority(a));
+            // the second group's drag reorders only its own sources, in their own places
+            View fh = ((ViewGroup) ((ViewGroup) fillList.getChildAt(0)).getChildAt(0)).getChildAt(0);
+            long t1 = android.os.SystemClock.uptimeMillis();
+            fh.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1, android.view.MotionEvent.ACTION_DOWN, 10, y, 0));
+            for (int i = 1; i <= 10; i++)
+                fh.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1 + i * 16, android.view.MotionEvent.ACTION_MOVE, 10, y + h * 1.2f * i / 10f, 0));
+            fh.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1 + 200, android.view.MotionEvent.ACTION_UP, 10, y + h * 1.2f, 0));
+            idle(400);
+            List<String> fillWant = new java.util.ArrayList<>(fill);
+            String firstFill = fillWant.remove(0);
+            fillWant.add(1, firstFill);
+            List<String> both = new java.util.ArrayList<>(want);
+            both.subList(sync.size(), both.size()).clear();
+            both.addAll(fillWant);
+            assertEquals("the first group stays as dragged", both, java.util.Arrays.asList(Lyrics.order(a)));
             assertEquals(Lyrics.SRC_QQ, Lyrics.priority(a));
             // dragged back to the built-in order: nothing is asked out of turn
             Lyrics.setOrder(a, java.util.Arrays.asList(Lyrics.PROVIDER_IDS));
@@ -2854,13 +2886,12 @@ public class ScreenChangeTest {
         }
     }
 
-    private static Settings.ProviderOrder findOrder(View v) {
-        if (v instanceof Settings.ProviderOrder) return (Settings.ProviderOrder) v;
+    private static void findOrders(View v, List<Settings.ProviderOrder> out) {
+        if (v instanceof Settings.ProviderOrder) { out.add((Settings.ProviderOrder) v); return; }
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) { Settings.ProviderOrder o = findOrder(g.getChildAt(i)); if (o != null) return o; }
+            for (int i = 0; i < g.getChildCount(); i++) findOrders(g.getChildAt(i), out);
         }
-        return null;
     }
 
     /**

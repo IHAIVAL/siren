@@ -2724,6 +2724,37 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - [실기기] 웹 플레이어 로그인이 되는지, 한도 중 좋아요 곡·재생목록·저장한 앨범·팔로우 아티스트가 열리는지, 자가 점검 항목 결과,
   로그인한 숨은 페이지가 Spotify Connect 기기 목록에 "웹 플레이어"로 뜨는지.
 
+### 2026-12-02 가사 출처 정리 (L1-H, 사용자 "가사 출처 정리좀 하자", 결정 카드로 하나씩)
+
+- lyrics.ovh 삭제 (카드 "빼기", 05:32): 0.9.81 자가 진단에서 4곡 중 1곡, 나머지는 7초씩 대기. 일반 가사만 주고 Genius가 같은 역할.
+  `PrismUiTest`의 출처 수 11 → 10 (삭제한 기능의 테스트 정리).
+- 두 묶음 (카드 "두 묶음으로"): 설정 > 가사의 출처 목록을 "싱크 가사"(LRCLIB, NetEase, QQ, 벅스, Kugou)와
+  "번역·발음 채우기"(나무위키, 웹 검색, YouTube, Genius) 두 그룹으로 나누고 각자 안에서만 끌어 순서를 바꿈.
+  저장은 기존 `lyrics_order` 하나(`Lyrics.setGroupOrder`가 그룹 자리만 바꿈). `Lyrics.order`는 항상 싱크 묶음을 앞에 둠
+  (예전에 나무위키를 맨 위로 끌어 둔 저장값도 싱크 묶음 뒤로). 옛 "먼저 물을 출처"(`lyrics_priority`, 끌어 본 적 없는 경우만)는 그대로.
+  순서 안내 문구를 묶음 기준으로 고치고, 나무위키 설명의 "맨 위로 끌어 올리세요" 문장을 뺌. 안 쓰게 된 `lyrics_providers` 문자열 삭제.
+  `ScreenChangeTest.lyricsProvidersAreDraggedIntoOrder`: 목록 두 개, 각 묶음 구성, 두 번째 묶음 끌기, 옛 저장값 정렬을 확인하도록 늘림.
+- Musixmatch 삭제 (카드 "Musixmatch 빼기"): 본인 API 키가 있어야 하고 무료 키로는 가사 일부만, 싱크 없이 옴.
+  `Musixmatch.kt`, 조회·후보 검색·자가 진단의 Musixmatch 분기, 설정의 API 키 줄과 설명, `mxm_key*` 문자열 삭제.
+  남아 있던 키(암호화)와 상태값(`mxm_api_key`, `mxm_state`)은 시작할 때 `Lyrics.forgetRemoved`가 지움. 백업 제외 목록에는 키 이름을 남김.
+  삭제한 기능의 테스트 정리: `LyricsL1Test`의 L1-C 묶음 8개(musixmatchSyncedByIsrcWithCopyrightAndTracking,
+  musixmatchWithoutSyncedLyricsSkipsSubtitleCallsAfterwards, musixmatchQuotaPausesCallsForSixHours,
+  musixmatchWrongKeyStopsUntilTheKeyChanges, musixmatchFallsBackToTitleWhenTheIsrcIsNotFound,
+  musixmatchIsrcComesFromTheTrackOrOneWebApiCall, musixmatchCandidatesAndCheck, musixmatchRunsInTheLookupThroughLyrics),
+  후보 동점 순서 검사에서 Musixmatch 후보 하나, `PrismUiTest`의 출처 수 10 → 9.
+- 설명 한 줄로 (카드 "한 줄로"): 목록 아래 설명을 "손잡이를 끌어 묶음 안에서 순서를 바꿔요." 한 줄만 남기고
+  나무위키·Genius 설명 문구(`lyrics_namuwiki_note`, `lyrics_genius_note`)는 삭제. 묶음 제목이 역할을 말해 줌.
+
+### 2026-12-02 설정 백업에 가사 데이터 (사용자 "설정 저장할때 가사데이터도 저장 가능하게")
+
+- 설정 > 백업에 "가사도 함께 저장" 스위치(기본 켬, `backup_lyrics`). 켜면 백업 파일의 `lyrics`에 파일 이름 → 내용으로 담음:
+  찾은 가사(`cache/lyrics_v10`), 직접 고른·연결한 가사(`files/lyrics_pin`), 가사 영상 OCR 번역(`cache/lyrics_ocr`),
+  기계 번역 기억(`files/lyrics_trans_mem.json`), 원제목(`files/lyrics_titles.json`). 실패 기록(miss 파일)은 안 담음.
+- 불러올 때: 위 자리와 이름 규칙에 맞는 것만 씀(경로 탈출 불가). 곡 파일은 안의 id로 만든 이름과 같을 때만.
+  번역 기억·원제목은 휴대폰 것과 합침(같은 키는 백업이 이김). 다 쓰면 메모리 캐시를 비워 바로 반영.
+- 큰 파일을 위해 스트림으로 읽고 씀(`android.util.JsonReader`, 새 라이브러리 없음). 상한 4 MB → 512 MB, 파일 하나 4 MB.
+  파일은 `format`으로 시작해야 하고, 예전 백업(설정만, 들여쓰기)도 그대로 읽힘.
+- 테스트: `F1FeaturesTest.settingsBackupCarriesLyricsWhenAsked`.
 ### 2026-12-02 바형폰 하단바 접힘 (U1-fb, 사용자 "커버 위아래가 짧아서 탐색시 불편 ... 원본 prism에서는 스크롤 내리면 하단바 접히고 재생바가 아래로 들어갔는데 ... one ui 9.5 ... 검색창만 남기고 하단바가 접히는", "이건 폴드8 만이 아니라 전체 바형폰 적용")
 
 - `Dock.setCollapsed`(M3 cc7dda8에서 빈 함수로 남겨 둔 것)를 다시 살렸습니다. 폰의 2단 바(일반 바형폰, 폴드 커버)에서만 접히고, 태블릿 줄과 넓은 폰 줄(재생바가 이미 탭 옆)은 접히지 않습니다.

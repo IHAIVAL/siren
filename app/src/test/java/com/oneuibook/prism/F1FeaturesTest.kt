@@ -234,6 +234,67 @@ class F1FeaturesTest {
         assertEquals(-1, SettingsBackup.import(q, org.json.JSONObject("""{"prefs":{}}""")))
     }
 
+    /**
+     * Lyrics data in the settings backup (user 2026-12-02, "설정 저장할때 가사데이터도 저장 가능하게"): found and picked
+     * lyrics, video translations, machine translations and titles go in when asked; on the way back only those places
+     * and names are written, a song's file only under its own name, and the shared files are merged.
+     */
+    @Test fun settingsBackupCarriesLyricsWhenAsked() {
+        val c = appContext()
+        val songFile = Lyrics.fileName("sp:lyr1")
+        val found = java.io.File(java.io.File(c.cacheDir, "lyrics_v10"), songFile)
+        val picked = java.io.File(java.io.File(c.filesDir, "lyrics_pin"), Lyrics.fileName("sp:lyr2"))
+        val ocr = java.io.File(java.io.File(c.cacheDir, "lyrics_ocr"), "vid_1.json")
+        val mem = java.io.File(c.filesDir, "lyrics_trans_mem.json")
+        val all = listOf(found, picked, ocr, mem)
+        try {
+            found.parentFile!!.mkdirs(); picked.parentFile!!.mkdirs(); ocr.parentFile!!.mkdirs()
+            found.writeText("""{"id":"sp:lyr1","synced":true,"src":"LRCLIB","lines":[{"t":1000,"e":2000,"x":"First line"}]}""")
+            picked.writeText("""{"id":"sp:lyr2","synced":false,"src":"Web","lines":[{"t":0,"e":0,"x":"Picked line"}],"pin":{"provider":"web"}}""")
+            ocr.writeText("""{"cues":[]}""")
+            mem.writeText("""{"a":"A","b":"B"}""")
+            MainActivity.prefs(c).edit().putBoolean("gapless", false).commit()
+
+            val plain = java.io.ByteArrayOutputStream()
+            assertEquals(0, SettingsBackup.writeTo(c, plain, false))
+            assertTrue("no lyrics unless asked", !plain.toString("UTF-8").contains("\"lyrics\""))
+            val bytes = java.io.ByteArrayOutputStream()
+            assertEquals("two songs", 2, SettingsBackup.writeTo(c, bytes, true))
+            val text = bytes.toString("UTF-8")
+            org.json.JSONObject(text)   // one valid JSON file
+
+            // a crafted file: places outside the lyrics data, a song's lyrics under another song's name
+            val evil = org.json.JSONObject(text)
+            val ly = evil.getJSONObject("lyrics")
+            ly.put("files/../shared_prefs/x.xml", "<x/>").put("files/lyrics_pin/../../evil.json", "{}")
+            ly.put("cache/lyrics_v10/" + Lyrics.fileName("sp:other"), """{"id":"sp:lyr1","lines":[]}""")
+            for (f in all) f.delete()
+            mem.writeText("""{"b":"mine","c":"C"}""")
+            MainActivity.prefs(c).edit().putBoolean("gapless", true).commit()
+
+            val got = SettingsBackup.readFrom(c, MainActivity.prefs(c), java.io.ByteArrayInputStream(evil.toString().toByteArray()))!!
+            assertEquals(2, got.songs)
+            assertTrue(got.settings > 0)
+            assertEquals(false, MainActivity.prefs(c).getBoolean("gapless", true))
+            assertTrue(found.readText().contains("First line")); assertTrue(picked.readText().contains("Picked line"))
+            assertTrue(ocr.isFile)
+            val merged = org.json.JSONObject(mem.readText())
+            assertEquals("A", merged.getString("a")); assertEquals("B", merged.getString("b")); assertEquals("C", merged.getString("c"))
+            assertTrue(!java.io.File(c.filesDir, "../shared_prefs/x.xml").exists() && !java.io.File(c.filesDir, "evil.json").exists())
+            assertTrue(!java.io.File(c.dataDir, "evil.json").exists())
+            assertTrue("another song's name is refused", !java.io.File(found.parentFile, Lyrics.fileName("sp:other")).exists())
+            assertEquals(null, SettingsBackup.lyricsTarget(c, "cache/lyrics_v10/../x.json"))
+            // not a backup: nothing is written
+            assertEquals(null, SettingsBackup.readFrom(c, MainActivity.prefs(c), java.io.ByteArrayInputStream("""{"lyrics":{}}""".toByteArray())))
+            // an older backup (settings only, written with indents) still reads
+            val old = SettingsBackup.export(MainActivity.prefs(c)).toString(1)
+            assertEquals(0, SettingsBackup.readFrom(c, MainActivity.prefs(c), java.io.ByteArrayInputStream(old.toByteArray()))!!.songs)
+        } finally {
+            for (f in all) f.delete()
+            MainActivity.prefs(c).edit().remove("gapless").commit()
+        }
+    }
+
     private fun appContext(): android.content.Context = org.robolectric.RuntimeEnvironment.getApplication()
     @Test fun mediaKeys() {
         assertEquals("toggle", MediaButtons.action(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true))

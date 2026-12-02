@@ -12,7 +12,7 @@ import java.util.function.Consumer
 class LyricsCandidate(
     /** A `Lyrics.SRC_*` provider id. */
     @JvmField val provider: String,
-    /** The provider's own id (NetEase song id, QQ songmid, Kugou id, Musixmatch commontrack_id, LRCLIB id). */
+    /** The provider's own id (NetEase song id, QQ songmid, Kugou id, LRCLIB id). */
     @JvmField val id: String,
     @JvmField val title: String,
     @JvmField val artist: String,
@@ -38,7 +38,7 @@ class LyricsCandidate(
 /**
  * Lyrics search outside the automatic lookup (docs/LYRICS_DIRECTIVE_L1.md 4.1–4.2):
  *  - NetEase search with its fallback endpoint (L1-A3),
- *  - candidates from LRCLIB, NetEase, QQ Music, Kugou (and Musixmatch with a key), ranked by [score] (L1-B2, B3),
+ *  - candidates from LRCLIB, NetEase, QQ Music, Kugou, ranked by [score] (L1-B2, B3),
  *  - loading one candidate's lyrics ([load]),
  *  - the loose lookup: lyrics of another version of the same song, of any length ([loose], L1-B4).
  */
@@ -52,7 +52,7 @@ object LyricsSearch {
 
     /** Candidate providers, in their tie-break order (L1-B3). */
     @JvmField
-    val ORDER = listOf(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU, Lyrics.SRC_MUSIXMATCH)
+    val ORDER = listOf(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU)
 
     // ------------------------------------------------------------------------------------------- titles and score
 
@@ -149,14 +149,14 @@ object LyricsSearch {
         val q = query?.trim().orEmpty()
         val artist = Lyrics.primaryArtist(track.artist)
         val title = Lyrics.cleanTitle(track.name?.trim() ?: "")
-        val all = collect(ctx, artist, title, q.ifEmpty { null }, includeMusixmatch = true)
+        val all = collect(ctx, artist, title, q.ifEmpty { null })
         return rank(track.name, track.artist, track.duration, all)
     }
 
     private class Part(val list: List<LyricsCandidate>, val responses: Int, val failures: Int)
 
     /** Asks each enabled provider in parallel; counts their requests into this thread's lookup ([LyricsNet]). */
-    private fun collect(ctx: Context?, artist: String, title: String, freeQuery: String?, includeMusixmatch: Boolean): List<LyricsCandidate> {
+    private fun collect(ctx: Context?, artist: String, title: String, freeQuery: String?): List<LyricsCandidate> {
         val kw = freeQuery ?: "$artist $title".trim()
         if (kw.isEmpty()) return emptyList()
         val jobs = ArrayList<Pair<String, () -> List<LyricsCandidate>>>()
@@ -167,8 +167,6 @@ object LyricsSearch {
             val kk = freeQuery ?: (if (artist.isEmpty()) title else "$artist-$title").trim()
             jobs.add(Lyrics.SRC_KUGOU to { kugou(kk) })
         }
-        if (includeMusixmatch && Lyrics.isProviderEnabled(ctx, Lyrics.SRC_MUSIXMATCH) && Lyrics.musixmatchKeySet(ctx))
-            jobs.add(Lyrics.SRC_MUSIXMATCH to { Musixmatch.candidates(ctx, artist, title, freeQuery) })
         val futures = ArrayList<Future<Part>>()
         for ((_, job) in jobs) {
             futures.add(Spotify.IO.submit<Part> {
@@ -288,7 +286,6 @@ object LyricsSearch {
             Lyrics.SRC_NETEASE -> cand.id.toLongOrNull()?.let { Lyrics.netEaseLyrics(it, wantKoSub) }
             Lyrics.SRC_QQ -> Lyrics.qqLyrics(cand.id, wantKoSub)
             Lyrics.SRC_KUGOU -> cand.accessKey?.let { Lyrics.kugouLyrics(cand.id, it) }
-            Lyrics.SRC_MUSIXMATCH -> Musixmatch.load(ctx, cand)
             else -> null
         }
         if (r == null || r.lines.isEmpty()) return null
@@ -322,8 +319,7 @@ object LyricsSearch {
         val artist = Lyrics.primaryArtist(track.artist)
         val baseKey = Lyrics.norm(base)
         if (baseKey.isEmpty() || artist.isEmpty()) return null
-        // Musixmatch only with a key known to get synced lyrics (plain partial lyrics are no help here)
-        val found = collect(ctx, artist, base, null, includeMusixmatch = Musixmatch.syncConfirmed(ctx))
+        val found = collect(ctx, artist, base, null)
         val fits = found.filter { Lyrics.norm(baseTitle(it.title)) == baseKey && artistLevel(track.artist, it.artist) == 0 }
         var plain: Lyrics.Result? = null
         // (user 2026-12-01, borrowed timing): the studio version first; another live recording's timing helps less
