@@ -25,6 +25,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertNotSame;
@@ -1392,14 +1393,20 @@ public class ScreenChangeTest {
      */
     /**
      * User 2026-12-01 ("hi-res 까지 같이. 이거 그냥 전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로 나오게"): the player's
-     * … menu and the Hi-Res menu are not white bottom sheets across the window but dark glass cards over the button
-     * that opened them, in both themes, with white text.
+     * … menu and the Hi-Res menu are not white bottom sheets across the window but glass cards over the button
+     * that opened them. User 2026-12-02 ("팝업 색들은 왜 검정인지? 다크모드 라이트모드 설정 따라가게 하고. 추가 버튼도 왜 혼자
+     * 색 다른지"): the cards follow the dark / light theme (dark glass with white text, or light glass with dark text), and
+     * the + button's menu is the same card as the others.
      */
     @Test public void playerMenusArePopoversAtTheirButton() throws Exception {
-        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w1280dp-h800dp-xhdpi"}) {
+        boolean savedDark = Ui.dark;
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w1280dp-h800dp-xhdpi"})
+        for (boolean dark : new boolean[]{true, false}) {
+            Ui.dark = dark;
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             try {
+                Ui.dark = dark;
                 seedArt(LocalMusic.songs.get(0));
                 playFirstSong(a);
                 a.np.open(); idle(1000);
@@ -1407,7 +1414,7 @@ public class ScreenChangeTest {
                 int[] rl = new int[2];
                 a.root.getLocationInWindow(rl);
                 int seen = 0;
-                for (String f : new String[]{"more", "audioBadge"}) {
+                for (String f : new String[]{"more", "audioBadge", "plus"}) {
                     View b = (View) field(a.np, f);
                     if (!b.isShown() || b.getWidth() == 0) { assertTrue(q + ": the … button is there", !f.equals("more")); continue; }
                     seen++;
@@ -1420,7 +1427,8 @@ public class ScreenChangeTest {
                     float bx = bl[0] - rl[0] + b.getWidth() / 2f, by = bl[1] - rl[1] + b.getHeight() / 2f;
                     assertTrue(q + " " + f + ": over its button " + card + " / " + bx + "," + by, card.contains(bx, by));
                     assertTrue(q + " " + f + ": not across the window " + card, card.width() <= Ui.dpf(341));
-                    assertTrue(q + " " + f + ": dark glass", android.graphics.Color.luminance(GlassMenu.popTint() | 0xFF000000) < 0.1f);
+                    double tintLum = android.graphics.Color.luminance(GlassMenu.popTint() | 0xFF000000);
+                    assertTrue(q + " " + f + " dark=" + dark + ": glass in the theme (" + tintLum + ")", dark ? tintLum < 0.1f : tintLum > 0.85f);
                     assertTrue(q + " " + f + ": the dark tint as given, not the theme's frost", (boolean) own(own(m, "glass"), "rawTint"));
                     assertTrue(q + " " + f + ": dense enough for white text", android.graphics.Color.alpha(GlassMenu.popTint()) >= 0xD0);
                     TextView first = null;
@@ -1431,11 +1439,85 @@ public class ScreenChangeTest {
                             if (((ViewGroup) r).getChildAt(k) instanceof TextView) { first = (TextView) ((ViewGroup) r).getChildAt(k); break; }
                     }
                     assertNotNull(f + ": rows", first);
-                    assertEquals(q + " " + f + ": white text", 0xFFFFFFFF, first.getCurrentTextColor());
-                    shot(a, "player_popover_" + f + "_" + q.substring(0, q.indexOf('-')));
+                    double textLum = android.graphics.Color.luminance(first.getCurrentTextColor() | 0xFF000000);
+                    assertTrue(q + " " + f + " dark=" + dark + ": text in the theme (" + textLum + ")", dark ? textLum > 0.9 : textLum < 0.05);
+                    shot(a, "player_popover_" + f + "_" + q.substring(0, q.indexOf('-')) + (dark ? "_dark" : "_light"));
                     m.dismiss(); idle(600);
                 }
                 assertTrue(q + ": a menu was checked", seen > 0);
+            } finally {
+                c.pause().stop().destroy();
+                Ui.dark = savedDark;
+            }
+        }
+    }
+
+    /**
+     * User 2026-12-02 ("팝업 메뉴들 정렬에 관해서 안드로이드 공식 가이드라인대로. 위치, 높이 제한, 스크롤"): every menu is placed
+     * the way Android places an overflow menu. It opens down from its button when it fits and up from it when it does not,
+     * lines its start or end up with the button, stays inside the safe area with Material's margins, never fills the whole
+     * window (one row stays free to tap outside), and scrolls rows that do not fit.
+     */
+    @Test public void menusFollowAndroidPlacement() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w852dp-h393dp-xxhdpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                idle(600);
+                float W = a.root.getWidth(), H = a.root.getHeight();
+                float edgeH = Ui.dpf(W >= Ui.dpf(600) ? GlassMenu.EDGE_H_WIDE_DP : GlassMenu.EDGE_H_DP);
+                float minY = Ui.statusInset + Ui.dpf(GlassMenu.EDGE_V_DP);
+                float maxY = H - Math.max(Ui.navInset, Ui.gestureInset) - Ui.dpf(GlassMenu.EDGE_V_DP);
+                java.util.List<GlassMenu.Entry> few = new java.util.ArrayList<>();
+                for (int i = 0; i < 3; i++) few.add(new GlassMenu.Entry("Item " + i, 0, false, null));
+                java.util.List<GlassMenu.Entry> many = new java.util.ArrayList<>();
+                for (int i = 0; i < 40; i++) many.add(new GlassMenu.Entry("Row " + i, 0, false, null));
+
+                // a button at the top start: down from it, its top and start edge on the button's
+                android.graphics.RectF tl = new android.graphics.RectF(Ui.dpf(24), minY + Ui.dpf(8), Ui.dpf(72), minY + Ui.dpf(56));
+                GlassMenu m = GlassMenu.show(a, tl, few); idle(700);
+                android.graphics.RectF card = (android.graphics.RectF) own(m, "target");
+                assertTrue(q + ": opens down from a top button", (boolean) own(m, "openDown"));
+                assertEquals(q + ": top on the button's top " + card, tl.top, card.top, 1f);
+                assertEquals(q + ": start on the button's start " + card, tl.left, card.left, 1f);
+                m.dismiss(); idle(600);
+
+                // a button at the bottom end: up from it, its bottom and end edge on the button's
+                android.graphics.RectF br = new android.graphics.RectF(W - Ui.dpf(72), maxY - Ui.dpf(56), W - Ui.dpf(24), maxY - Ui.dpf(8));
+                m = GlassMenu.show(a, br, few); idle(700);
+                card = (android.graphics.RectF) own(m, "target");
+                assertFalse(q + ": opens up from a bottom button", (boolean) own(m, "openDown"));
+                assertEquals(q + ": bottom on the button's bottom " + card, br.bottom, card.bottom, 1f);
+                assertEquals(q + ": end on the button's end " + card, br.right, card.right, 1f);
+                m.dismiss(); idle(600);
+
+                // a long menu from the middle: inside the safe area, one row free, and its rows scroll
+                for (boolean sheet : new boolean[]{false, true}) {
+                    android.graphics.RectF mid = new android.graphics.RectF(W / 2f - Ui.dpf(60), H / 2f - Ui.dpf(20), W / 2f - Ui.dpf(12), H / 2f + Ui.dpf(20));
+                    m = sheet ? GlassMenu.sheet(a, mid, "Heading", many) : GlassMenu.show(a, mid, many);
+                    idle(800);
+                    card = (android.graphics.RectF) own(m, "target");
+                    String n = q + (sheet ? " popover" : " menu") + " " + card;
+                    assertTrue(n + ": inside the safe area", card.top >= minY - 1 && card.bottom <= maxY + 1);
+                    assertTrue(n + ": inside the side margins", card.left >= edgeH - 1 && card.right <= W - edgeH + 1);
+                    assertTrue(n + ": one row stays free", card.height() <= (maxY - minY) - Ui.dpf(GlassMenu.ROW_DP) + 1);
+                    android.widget.ScrollView sv = (android.widget.ScrollView) own(m, "scroll");
+                    assertTrue(n + ": the rows scroll", sv.canScrollVertically(1));
+                    assertFalse(n + ": its scroll bar stays on", sv.isScrollbarFadingEnabled());
+                    if (sheet) {
+                        ViewGroup cardView = (ViewGroup) own(m, "card");
+                        assertTrue(n + ": the heading is outside the scrolling rows", cardView.getChildAt(0) instanceof TextView);
+                    }
+                    sv.fullScroll(View.FOCUS_DOWN); idle(400);
+                    assertFalse(n + ": scrolled to the end", sv.canScrollVertically(1));
+                    if (q.startsWith("w393")) shot(a, "menu_long_" + (sheet ? "popover" : "menu"));
+                    m.dismiss(); idle(700);
+                }
+                // the short menu does not scroll and its bar fades like any other
+                m = GlassMenu.show(a, tl, few); idle(700);
+                android.widget.ScrollView sv = (android.widget.ScrollView) own(m, "scroll");
+                assertFalse(q + ": a short menu does not scroll", sv.canScrollVertically(1) || sv.canScrollVertically(-1));
+                m.dismiss(); idle(600);
             } finally {
                 c.pause().stop().destroy();
             }

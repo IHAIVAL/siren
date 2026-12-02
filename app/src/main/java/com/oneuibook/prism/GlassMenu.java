@@ -8,11 +8,28 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.List;
 
-/** glass context menu that grows out of the pill/button that opened it and shrinks back into it. */
+/**
+ * glass context menu that grows out of the pill/button that opened it and shrinks back into it.
+ *
+ * <p>Placement follows Android's own popup menus (user 2026-12-02, "안드로이드 공식 가이드라인대로. 위치, 높이 제한, 스크롤"),
+ * the way {@code PopupWindow}/{@code ListPopupWindow} place an overflow menu:
+ * <ul>
+ *   <li>It opens downward from its button, its top on the button's top (overflow menus overlap their anchor). When the rows
+ *   do not fit below it opens upward, its bottom on the button's bottom; when they fit on neither side it takes the side
+ *   with more room.</li>
+ *   <li>It stays inside the window's safe area (status bar, navigation bar, display cutout) with {@link #EDGE_V_DP} above and
+ *   below and {@link #EDGE_H_DP} (16dp, 24dp on screens 600dp and wider: Material's menu margins) at the sides. Its start
+ *   edge lines up with the button's start edge, or its end with the button's end for a button on the end half.</li>
+ *   <li>Its height is capped at the room on its side and never fills the whole window: at least one row's height
+ *   ({@link #ROW_DP}) is left free to tap outside it (Material: a menu's maximum height is one row less than the view).</li>
+ *   <li>Rows that do not fit scroll inside the card, with a scroll bar that stays visible; a popover's heading stays put.</li>
+ * </ul>
+ */
 final class GlassMenu extends FrameLayout {
     static final class Entry {
         final String title;
@@ -37,7 +54,15 @@ final class GlassMenu extends FrameLayout {
     private final RectF anchor, target = new RectF(), cur = new RectF();
     private final Glass.Surface glass = new Glass.Surface();
     { glass.moving = true; }
+    /** The rows (and nothing else). */
     private final LinearLayout list;
+    /** The card that moves and scales: a popover's heading, then {@link #scroll} with {@link #list} in it. */
+    private final LinearLayout card;
+    private final ScrollView scroll;
+    /** Where the card went (see the class comment): down from its button, or up from it. */
+    private boolean openDown = true;
+    /** Material menu metrics (dp): row height, the gap to the safe area's top and bottom, and the side margins. */
+    static final int ROW_DP = 48, EDGE_V_DP = 8, EDGE_H_DP = 16, EDGE_H_WIDE_DP = 24;
     private final Ui.Spring p = new Ui.Spring(420f, 0.82f, 0.002f);
     private boolean closing;
     private final boolean dark;
@@ -76,12 +101,15 @@ final class GlassMenu extends FrameLayout {
         }
         // (user 2026-12-01, "전체 톤이랑 안맞아. 해당 버튼 주변에서 팝업으로": no white bottom sheet with a grip any more,
         // a dark glass card over the button with a small heading lined up with the rows' text)
-        TextView t = Ui.text(m, title, 13, Ui.semibold, POP_TEXT2);
+        TextView t = Ui.text(m, title, 13, Ui.semibold, popText2());
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setPadding(Ui.dp(g.textStartDp), 0, Ui.dp(18), 0);
-        g.list.addView(t, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(36)));
+        // the heading stays at the top while the rows scroll under it
+        g.card.addView(t, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(36)));
+        g.card.setPadding(0, Ui.dp(6), 0, 0);
+        g.list.setPadding(0, 0, 0, Ui.dp(6));
         m.root.addView(g, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return g;
     }
@@ -90,12 +118,18 @@ final class GlassMenu extends FrameLayout {
     private View source;
     /** Where a row's text starts (dp): after the check column when the menu has one. */
     private int textStartDp;
-    /** The player's popovers are dark glass in both themes, like the player around them. */
-    private final boolean popDark;
-    static final int POP_TEXT = 0xFFFFFFFF, POP_TEXT2 = 0x99FFFFFF, POP_STROKE = 0x33FFFFFF;
-    // (user 2026-12-01, "색배치 이러면 하나도 안보여서 못씀": the glass's theme frost turned the dark tint pale under white
-    // text; the tint is now used as given (rawTint) and dense enough for white text over any cover)
-    static int popTint() { return Ui.glassBlend(0xF5161618, 0xE6161618, 0xD9161618); }
+    /** The player's popovers: a dense glass card in the app's theme (not the bars' see-through frost). */
+    private final boolean pop;
+    // (user 2026-12-02, "팝업 색들은 왜 검정인지? 다크모드 라이트모드 설정 따라가게": the popovers follow the dark / light
+    // theme like the plateau does; was dark glass in both themes)
+    static int popText() { return Ui.dark ? 0xFFFFFFFF : 0xFF0A0A0C; }
+    static int popText2() { return Ui.dark ? 0x99FFFFFF : 0x99000000; }
+    static int popStroke() { return Ui.dark ? 0x33FFFFFF : 0x24000000; }
+    // (user 2026-12-01, "색배치 이러면 하나도 안보여서 못씀": the glass's theme frost turned the tint pale under the text;
+    // the tint is used as given (rawTint) and dense enough for the text over any cover, in either theme)
+    static int popTint() {
+        return Ui.dark ? Ui.glassBlend(0xF5161618, 0xE6161618, 0xD9161618) : Ui.glassBlend(0xF8FAFAFC, 0xEBFAFAFC, 0xE0FAFAFC);
+    }
 
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle) {
         GlassMenu g = new GlassMenu(m, anchor, entries, darkStyle);
@@ -107,15 +141,15 @@ final class GlassMenu extends FrameLayout {
         super(m);
         main = m;
         dark = Ui.dark;
-        popDark = darkStyle;
+        pop = darkStyle;
         this.anchor = new RectF(anchor);
         setWillNotDraw(false);
         // one material from the first frame to the last: the same blur as the bars, and every optical value
         // blended continuously from the button it grows out of (see onProgress) — no jump in frost or tint
         glass.blurDp = Ui.barBlur();
-        glass.strokeColor = darkStyle ? POP_STROKE : Ui.glassStroke();
+        glass.strokeColor = darkStyle ? popStroke() : Ui.glassStroke();
         glass.rawTint = darkStyle;
-        int fg = darkStyle ? POP_TEXT : Ui.text();
+        int fg = darkStyle ? popText() : Ui.text();
         boolean anyCheck = false;
         for (Entry e : entries) anyCheck |= e.checked || e.checkable;
         textStartDp = anyCheck ? 12 + 22 + 8 : 18;
@@ -152,8 +186,15 @@ final class GlassMenu extends FrameLayout {
             }
             list.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(46)));
         }
-        list.setAlpha(0f);
-        addView(list, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        scroll = new ScrollView(m);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        scroll.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card = new LinearLayout(m);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.setAlpha(0f);
+        addView(card, new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         // (critically damped: it comes to rest once, with no overshoot that reads as a tremble; user 2026-12-01)
         p.stiffness = 520f;
         p.damping = 1f;
@@ -169,27 +210,57 @@ final class GlassMenu extends FrameLayout {
         // (the header pill stays visible while the One UI popup card scales cleanly from its corner)
     }
 
+    /** The window's safe area insets (system bars and display cutout), px: left, top, right, bottom. */
+    private int[] safeInsets() {
+        int l = 0, t = Ui.statusInset, r = 0, b = Math.max(Ui.navInset, Ui.gestureInset);
+        android.view.WindowInsets wi = getRootWindowInsets();
+        if (wi != null) {
+            android.graphics.Insets in = wi.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            l = Math.max(l, in.left); t = Math.max(t, in.top); r = Math.max(r, in.right); b = Math.max(b, in.bottom);
+        }
+        return new int[]{l, t, r, b};
+    }
+
     @Override protected void onMeasure(int w, int h) {
         super.onMeasure(w, h);
-        int maxW = Math.min(Ui.dp(sheet ? 340 : 280), getMeasuredWidth() - Ui.dp(sheet ? 24 : 32));
-        list.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int mw = Math.min(maxW, Math.max(Ui.dp(sheet ? 248 : 200), list.getMeasuredWidth()));
-        list.measure(MeasureSpec.makeMeasureSpec(mw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(list.getMeasuredHeight(), MeasureSpec.EXACTLY));
+        float W = getMeasuredWidth(), H = getMeasuredHeight();
+        int[] in = safeInsets();
+        float edgeH = Ui.dpf(W >= Ui.dpf(600) ? EDGE_H_WIDE_DP : EDGE_H_DP), edgeV = Ui.dpf(EDGE_V_DP);
+        float minX = in[0] + edgeH, maxX = W - in[2] - edgeH;
+        float minY = in[1] + edgeV, maxY = H - in[3] - edgeV;
+        int maxW = (int) Math.max(Ui.dp(112), Math.min(Ui.dp(sheet ? 340 : 280), maxX - minX));
+        card.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int cw = Math.min(maxW, Math.max(Ui.dp(sheet ? 248 : 200), card.getMeasuredWidth()));
+        card.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int natural = card.getMeasuredHeight();
+
+        // vertical: down from the button if it fits, else up, else the side with more room (ListPopupWindow's rule)
+        float aTop = Ui.clamp(anchor.top, minY, maxY), aBottom = Ui.clamp(anchor.bottom, minY, maxY);
+        float below = maxY - aTop, above = aBottom - minY;
+        if (natural <= below) openDown = true;
+        else if (natural <= above) openDown = false;
+        else openDown = below >= above;
+        // never the whole window: one row's height stays free to tap outside
+        float cap = Math.min(openDown ? below : above, (maxY - minY) - Ui.dpf(ROW_DP));
+        int ch = (int) Math.max(Math.min(natural, cap), Math.min(natural, Ui.dpf(ROW_DP) * 2f));
+        boolean scrolls = ch < natural;
+        card.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
+        // a list that scrolls says so: its scroll bar stays on
+        scroll.setScrollbarFadingEnabled(!scrolls);
+        float top = openDown ? aTop : aBottom - ch;
+        top = Ui.clamp(top, minY, Math.max(minY, maxY - ch));
+
+        // horizontal: start edge on the button's start edge, or end on its end for a button on the end half
+        boolean alignEnd = anchor.centerX() > W / 2f;
+        float left = alignEnd ? anchor.right - cw : anchor.left;
+        // a player popover from a button in the middle (the Hi-Res badge) opens centred on it
+        if (sheet && Math.abs(anchor.centerX() - W / 2f) < W / 6f) left = anchor.centerX() - cw / 2f;
+        left = Ui.clamp(left, minX, Math.max(minX, maxX - cw));
+        target.set(left, top, left + cw, top + ch);
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        int w = list.getMeasuredWidth(), h = list.getMeasuredHeight();
-        float W = getWidth(), H = getHeight();
-        boolean below = anchor.centerY() < H * 0.55f;
-        boolean alignRight = anchor.centerX() > W / 2f;
-        float left = alignRight ? Math.min(anchor.right, W - Ui.dpf(16)) - w : Math.max(anchor.left, Ui.dpf(16));
-        // a player popover from a button in the middle (the Hi-Res badge) opens centred on it
-        if (sheet && Math.abs(anchor.centerX() - W / 2f) < W / 6f) left = anchor.centerX() - w / 2f;
-        left = Ui.clamp(left, Ui.dpf(12), W - Ui.dpf(12) - w);
-        float top = below ? anchor.top : anchor.bottom - h;
-        top = Ui.clamp(top, Ui.statusInset + Ui.dpf(4), H - (sheet ? Ui.navInset : 0) - Ui.dpf(12) - h);
-        target.set(left, top, left + w, top + h);
-        list.layout((int) left, (int) top, (int) left + w, (int) top + h);
+        card.layout((int) target.left, (int) target.top, (int) target.left + card.getMeasuredWidth(), (int) target.top + card.getMeasuredHeight());
         if (!closing && p.target == 0f && p.value == 0f) p.to(1f);
     }
 
@@ -200,18 +271,18 @@ final class GlassMenu extends FrameLayout {
         // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
         float sc = Ui.lerp(0.9f, 1f, Ui.clamp(v, 0f, 1f));
         float px = pivotX();
-        float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
+        float py = openDown ? target.top : target.bottom;
         float l = px - (px - target.left) * sc, t = py - (py - target.top) * sc;
         cur.set(l, t, l + target.width() * sc, t + target.height() * sc);
         blobRadius = Ui.dpf(26f) * sc;
         applyMaterial(Ui.clamp(v, 0f, 1f));
         glass.alpha = Ui.clamp(v * 1.4f, 0f, 1f);
         float ca = Ui.clamp((v - 0.15f) / 0.65f, 0f, 1f);
-        list.setAlpha(ca);
-        list.setPivotX(px - target.left);
-        list.setPivotY(py - target.top);
-        list.setScaleX(sc);
-        list.setScaleY(sc);
+        card.setAlpha(ca);
+        card.setPivotX(px - target.left);
+        card.setPivotY(py - target.top);
+        card.setScaleX(sc);
+        card.setScaleY(sc);
         invalidate();
     }
 
@@ -222,18 +293,18 @@ final class GlassMenu extends FrameLayout {
     private void onClosing(float k) {
         float sc = Ui.lerp(0.9f, 1f, k);
         float px = pivotX();
-        float py = anchor.centerY() < getHeight() * 0.55f ? target.top : target.bottom;
+        float py = openDown ? target.top : target.bottom;
         float l = px - (px - target.left) * sc, t = py - (py - target.top) * sc;
         cur.set(l, t, l + target.width() * sc, t + target.height() * sc);
         blobRadius = Ui.dpf(26f) * sc;
         applyMaterial(k);
         glass.alpha = Ui.clamp((k - 0.1f) / 0.6f, 0f, 1f);
         glass.shadowAlpha *= glass.alpha;
-        list.setAlpha(Ui.clamp((k - 0.4f) / 0.6f, 0f, 1f));
-        list.setPivotX(px - target.left);
-        list.setPivotY(py - target.top);
-        list.setScaleX(sc);
-        list.setScaleY(sc);
+        card.setAlpha(Ui.clamp((k - 0.4f) / 0.6f, 0f, 1f));
+        card.setPivotX(px - target.left);
+        card.setPivotY(py - target.top);
+        card.setScaleX(sc);
+        card.setScaleY(sc);
         if (source != null && !restored) source.setAlpha(1f - Ui.clamp(k / 0.5f, 0f, 1f));
         invalidate();
     }
@@ -292,7 +363,7 @@ final class GlassMenu extends FrameLayout {
      */
     private void applyMaterial(float k) {
         // one material for the whole life of the menu: the same frost and tint folded, unfolding and open
-        glass.tint = popDark ? popTint() : overPlayer() ? Ui.menuTint() : Ui.barTint();
+        glass.tint = pop ? popTint() : overPlayer() ? Ui.menuTint() : Ui.barTint();
         glass.blurDp = Ui.barBlur();
         // header pill → menu: a little more room sampled around it as it grows
         glass.padDp = Ui.lerp(15f, 17f, k);
