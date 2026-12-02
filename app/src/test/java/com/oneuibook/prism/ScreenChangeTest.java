@@ -4246,7 +4246,9 @@ public class ScreenChangeTest {
                 // (beside the card the cover is its light yellow part: the mirror shows that, not the darker stage colour)
                 boolean beside = reflX != W / 4;
                 assertTrue(n + ": the cover's reflection under it at " + reflX + "," + reflY + " (" + Integer.toHexString(refl) + ", card "
-                        + (card.isShown() ? cardBox.toString() : "hidden") + ")", beside ? near(refl, yellow, 40) : blueish(refl));
+                        + (card.isShown() ? cardBox.toString() : "hidden") + ")", beside ? near(refl, yellow, 40) || (isYellowish(refl) && (refl & 0xFF) < 0x80 && ((refl >> 16) & 0xFF) > 0xA0) : blueish(refl));
+                // (user 2026-12-02, "폭 좌든 우든 유지": on its side the card can be narrower than the cover now, so the point
+                // beside it may lie on the mirror's darker run near the cover's right edge: the cover's yellow, darkened)
                 }
                 }
                 idle(1000);

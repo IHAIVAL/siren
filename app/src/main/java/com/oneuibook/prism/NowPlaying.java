@@ -1703,10 +1703,13 @@ final class NowPlaying extends FrameLayout {
         float u = 1f - t;
         return 1f - u * u;
     }
-    static final float BLUR_HOLD = 0.02f;
+    // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
+    // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
+    // so the cover runs on into its mirror and softens along it)
+    static final float BLUR_HOLD = 0.04f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
-    static final float SHARP_SHARE = 0.1f;
+    static final float SHARP_SHARE = 0.2f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
