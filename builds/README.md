@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.76 | 327 | 12-02 11:47 | `507e3d7` | U1-fb: phone plateau spans the cover's (window's) width, no 12dp margins | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.76-507e3d7.apk) |
 | 0.9.75 `l4tmo2` | 326 | 12-02 11:46 | `41fb6dd` | L1-H: remove the SimpMusic lyrics provider (its API now answers only its own app) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.75-l4tmo2-41fb6dd.apk) |
 | 0.9.74 `l4tmo2` | 325 | 12-02 11:45 | `734833f` | L1-H: fix the self test's web lyrics findings: Daum/Bing asked as Siren, Google reads phone results, Namuwiki article must name the song, YouTube without m.youtube.com | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.74-l4tmo2-734833f.apk) |
 | 0.9.73 | 324 | 12-02 11:44 | `1ee9c90` | U1-fb: self test's plateau check is strict again (no 16dp margin exception) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.73-1ee9c90.apk) |
