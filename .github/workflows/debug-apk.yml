@@ -108,6 +108,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # (12-03: the test job ran out of disk on every branch, "No space left on device"; the runner image's .NET, GHC,
+      # Swift and CodeQL toolsets are not used here)
+      - run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h / | tail -1
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
