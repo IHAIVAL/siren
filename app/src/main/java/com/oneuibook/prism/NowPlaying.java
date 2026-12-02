@@ -3749,10 +3749,16 @@ final class NowPlaying extends FrameLayout {
                     // (lyrics / queue / song info open) room under it, so the card never lies over the cover)
                     float cH = Ui.dpf(WIDE_STRIP_H_DP);
                     float foot = cardY + cardH - cH - Ui.dpf(STAGE_CARD_GAP_DP);
-                    h = Math.max(Ui.dpf(96), Math.min(foot, (half - Ui.cutL) / aspect));
+                    // (user 12-03, a phone on its side, "커버 앨범아트는 왜저래": the cover sat in the top left corner under
+                    // the status bar's icons; the whole cover is in view, clear of the status bar (as far below the window's
+                    // foot), centred top to bottom, and centred in the column clear of the camera's cutout)
+                    float sb = Math.max(s, Ui.dpf(8));
+                    h = Math.max(Ui.dpf(96), Math.min(Math.min(foot - sb, H - 2f * sb), (half - Ui.cutL) / aspect));
                     w = h * aspect;
                     band = 0f;
-                    art3.set(Ui.cutL, 0f, Ui.cutL + w, h);
+                    float y0 = Math.max(sb, Math.min((H - h) / 2f, foot - h));
+                    float x0 = Ui.cutL + Math.max(0f, (half - Ui.cutL - w) / 2f);
+                    art3.set(x0, y0, x0 + w, y0 + h);
                     stageWashH = 0f;
                 }
             }
