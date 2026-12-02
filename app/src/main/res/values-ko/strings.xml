@@ -619,6 +619,12 @@
     <string name="lyrics_hook_link_paste">링크 붙여넣기</string>
     <string name="lyrics_hook_paste">가사 붙여넣기</string>
     <string name="lyrics_hook_paste_hint">원문, 발음, 번역을 한 줄씩 붙여넣으세요</string>
+    <string name="lyrics_pick_sync_now">싱크 가사: %1$s</string>
+    <string name="lyrics_pick_fill_now">번역·발음: %1$s</string>
+    <string name="lyrics_pick_auto">자동</string>
+    <string name="lyrics_pick_sync_auto">싱크 가사는 자동으로</string>
+    <string name="lyrics_pick_fill_auto">번역·발음은 자동으로</string>
+    <string name="lyrics_pick_both">둘 다</string>
     <string name="lyrics_hook_auto">자동으로 되돌리기</string>
     <string name="lyrics_hook_none">이 곡은 가사 표시 안 함</string>
     <string name="lyrics_hook_searching">찾는 중…</string>

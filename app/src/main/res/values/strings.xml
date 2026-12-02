@@ -619,6 +619,12 @@
     <string name="lyrics_hook_link_paste">Paste a link</string>
     <string name="lyrics_hook_paste">Paste lyrics</string>
     <string name="lyrics_hook_paste_hint">Original, pronunciation and translation, a line each</string>
+    <string name="lyrics_pick_sync_now">Synced lyrics: %1$s</string>
+    <string name="lyrics_pick_fill_now">Translation and pronunciation: %1$s</string>
+    <string name="lyrics_pick_auto">automatic</string>
+    <string name="lyrics_pick_sync_auto">Synced lyrics back to automatic</string>
+    <string name="lyrics_pick_fill_auto">Translation and pronunciation back to automatic</string>
+    <string name="lyrics_pick_both">Both</string>
     <string name="lyrics_hook_auto">Back to automatic</string>
     <string name="lyrics_hook_none">No lyrics for this song</string>
     <string name="lyrics_hook_searching">Searching…</string>

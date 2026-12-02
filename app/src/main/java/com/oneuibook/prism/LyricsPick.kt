@@ -106,7 +106,7 @@ object LyricsPick {
         val doc = namuDocOf(url)
         if (doc != null) {
             val nm = Lyrics.namuDocument(doc, null) ?: return NOTHING
-            return if (link(ctx, t, base, nm, Lyrics.SRC_NAMU, doc, "Namuwiki")) OK else NOTHING
+            return if (link(ctx, t, base, nm, LyricsPin.Fill(Lyrics.SRC_NAMU, doc, "Namuwiki", null))) OK else NOTHING
         }
         val video = LyricsYouTube.videoIdOf(url)
         if (video != null) {
@@ -122,16 +122,16 @@ object LyricsPick {
                 return READING
             }
             val c = LyricsCandidate(Lyrics.SRC_YOUTUBE, video, t.name ?: "", t.artist ?: "", "", r.srcDurationMs, LyricsCandidate.SYNC_YES)
-            return if (save(ctx, t, c, r)) OK else NOTHING
+            return if (saveSync(ctx, t, c, r)) OK else NOTHING
         }
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
             val nm = LyricsGenius.pageMatch(clean, wantKo, base) ?: return NOTHING
-            return if (link(ctx, t, base, nm, Lyrics.SRC_GENIUS, clean, "Genius")) OK else NOTHING
+            return if (link(ctx, t, base, nm, LyricsPin.Fill(Lyrics.SRC_GENIUS, clean, "Genius", null))) OK else NOTHING
         }
         val page = LyricsWeb.pageUrl(url) ?: return UNSUPPORTED
         val nm = LyricsWeb.pageMatch(page) ?: return NOTHING
-        return if (link(ctx, t, base, nm, Lyrics.SRC_WEB, page, "Web")) OK else NOTHING
+        return if (link(ctx, t, base, nm, LyricsPin.Fill(Lyrics.SRC_WEB, page, "Web", null))) OK else NOTHING
     }
 
     /** An address, or a Namuwiki article name. */
@@ -141,13 +141,13 @@ object LyricsPick {
         if (s.isEmpty()) return NOTHING
         if (s.startsWith("http://", true) || s.startsWith("https://", true)) return linkUrl(ctx, t, s, base)
         val nm = Lyrics.namuDocument(s, null) ?: return NOTHING
-        return if (link(ctx, t, base, nm, Lyrics.SRC_NAMU, s, "Namuwiki")) OK else NOTHING
+        return if (link(ctx, t, base, nm, LyricsPin.Fill(Lyrics.SRC_NAMU, s, "Namuwiki", null))) OK else NOTHING
     }
 
     @JvmStatic
     fun linkText(ctx: Context, t: Player.Track, text: String, base: Lyrics.Result?): Int {
         val nm = parsePasted(text)
-        return if (link(ctx, t, base, nm, SRC_PASTE, "", ctx.getString(R.string.lyrics_src_pasted))) OK else NOTHING
+        return if (link(ctx, t, base, nm, LyricsPin.Fill(SRC_PASTE, "", ctx.getString(R.string.lyrics_src_pasted), text))) OK else NOTHING
     }
 
     /** A provider's candidate (Genius candidates are pages). */
@@ -157,40 +157,159 @@ object LyricsPick {
         val r = LyricsSearch.load(ctx, c, Lyrics.wantNativeKorean(ctx)) ?: return NOTHING
         r.loose = t.duration > 0 && c.durationMs > 0 && Math.abs(t.duration - c.durationMs) > 4500
         if (r.loose && r.synced) r.srcBpm = TrackBpm.forVersion(c.artist, c.title, c.durationMs)
-        return if (save(ctx, t, c, r)) OK else NOTHING
+        return if (saveSync(ctx, t, c, r)) OK else NOTHING
     }
 
     /**
-     * Puts [nm]'s lines on the song: on a copy of its synced lyrics ([base]) when they match them, otherwise as they are.
+     * (user 2026-12-02, "둘 다 설정 가능하게") synced lyrics picked by hand: the page or text filled in on the song's
+     * lyrics before stays, put on these when its lines match them.
      */
-    private fun link(ctx: Context, t: Player.Track, base: Lyrics.Result?, nm: Lyrics.NamuMatch, provider: String,
-                     id: String, label: String): Boolean {
-        if (!nm.hasLyrics()) return false
-        val wantKo = Lyrics.wantNativeKorean(ctx)
-        val b = base?.takeIf { it.synced && it.lines.isNotEmpty() }?.let { Lyrics.copyOf(it) }
-        val prev = (b?.source ?: "").replace(Regex("^((Namuwiki|Genius|Web|yure\\.me|" + Regex.escape(ctx.getString(R.string.lyrics_src_pasted)) + ") · )+"), "")
-        if (b != null && nm.pairs.size >= 3) {
+    private fun saveSync(ctx: Context, t: Player.Track, c: LyricsCandidate, r: Lyrics.Result): Boolean {
+        val key = LyricsPin.keyOf(t) ?: return false
+        val fill = if (r.synced) fillOf(LyricsPin.read(ctx, key)) else null
+        val merged = fill?.let { f -> refetch(ctx, f, r)?.let { nm -> merge(ctx, nm, r, f.label) } }
+        return save(ctx, t, c, merged ?: r, c, r, if (merged != null) fill else null)
+    }
+
+    /** The fill picked by hand, also from a pin made before the two were kept apart. */
+    private fun fillOf(e: LyricsPin.Entry?): LyricsPin.Fill? {
+        if (e == null || e.none) return null
+        e.fill?.let { return it }
+        return when (e.provider) {
+            Lyrics.SRC_NAMU -> LyricsPin.Fill(e.provider, e.id, "Namuwiki", null)
+            Lyrics.SRC_GENIUS -> LyricsPin.Fill(e.provider, e.id, "Genius", null)
+            Lyrics.SRC_WEB -> LyricsPin.Fill(e.provider, e.id, "Web", null)
+            else -> null
+        }
+    }
+
+    /** The synced lyrics picked by hand (and their lyrics), also from a pin made before the two were kept apart. */
+    private fun syncOf(e: LyricsPin.Entry?): Pair<LyricsCandidate, Lyrics.Result>? {
+        if (e == null || e.none) return null
+        val sc = e.sync; val sl = e.syncLyrics
+        if (sc != null && sl != null) return sc to sl
+        if (e.provider in setOf(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU, Lyrics.SRC_BUGS, Lyrics.SRC_YOUTUBE)) {
+            val r = e.result ?: return null
+            return LyricsCandidate(e.provider, e.id, e.title, e.artist, "", e.durationMs, LyricsCandidate.SYNC_YES) to r
+        }
+        return null
+    }
+
+    /** A fill's lines read again (pasted text from what was kept). Worker thread. */
+    private fun refetch(ctx: Context, f: LyricsPin.Fill, base: Lyrics.Result?): Lyrics.NamuMatch? = try {
+        when (f.provider) {
+            Lyrics.SRC_NAMU -> Lyrics.namuDocument(f.id, null)
+            Lyrics.SRC_GENIUS -> LyricsGenius.pageMatch(f.id, Lyrics.wantNativeKorean(ctx), base)
+            Lyrics.SRC_WEB -> LyricsWeb.pageMatch(f.id)
+            SRC_PASTE -> f.text?.let { parsePasted(it) }
+            else -> null
+        }?.takeIf { it.hasLyrics() }
+    } catch (e: Exception) { null }
+
+    /**
+     * [nm]'s lines on a copy of the synced lyrics [base], or null when they don't match them (or [base] isn't synced).
+     */
+    private fun merge(ctx: Context, nm: Lyrics.NamuMatch, base: Lyrics.Result?, label: String): Lyrics.Result? {
+        val b = base?.takeIf { it.synced && it.lines.isNotEmpty() }?.let { Lyrics.copyOf(it) } ?: return null
+        val prev = (b.source ?: "").replace(Regex("^((Namuwiki|Genius|Web|yure\\.me|" + Regex.escape(ctx.getString(R.string.lyrics_src_pasted)) + ") · )+"), "")
+        if (nm.pairs.size >= 3) {
             for (l in b.lines) { l.trans = null; l.pron = null }
             b.transEngine = null
         }
-        var r = Lyrics.resolveWithNamuPriority(nm, b, wantKo)
-        val onSynced = r != null && r === b && (r.source ?: "").startsWith("Namuwiki")
-        if (!onSynced) r = Lyrics.resolveWithNamuPriority(nm, null, wantKo)
-        if (r == null || r.lines.isEmpty()) return false
-        r.source = if (onSynced && prev.isNotEmpty()) "$label · $prev" else label
-        r.webPage = if (provider == Lyrics.SRC_WEB) id else null
-        r.webName = if (provider == Lyrics.SRC_WEB) LyricsWeb.nameOf(id) else null
-        r.loose = if (onSynced) r.loose else false
-        val c = LyricsCandidate(provider, id, t.name ?: "", t.artist ?: "", "", if (onSynced) b!!.srcDurationMs else 0L,
-            if (r.synced) LyricsCandidate.SYNC_YES else LyricsCandidate.SYNC_NO)
-        return save(ctx, t, c, r)
+        val r = Lyrics.resolveWithNamuPriority(nm, b, Lyrics.wantNativeKorean(ctx))
+        if (r == null || r !== b || !(r.source ?: "").startsWith("Namuwiki")) return null
+        r.source = if (prev.isNotEmpty()) "$label · $prev" else label
+        return r
     }
 
-    private fun save(ctx: Context, t: Player.Track, c: LyricsCandidate, r: Lyrics.Result): Boolean {
+    /**
+     * Puts [nm]'s lines on the song: on a copy of its synced lyrics when they match them, otherwise as they are. The
+     * synced lyrics are the ones picked by hand when there are; else [base] (what the song shows); else, when that is
+     * not synced or the lines don't match it (user 2026-12-02, "가끔 싱크용 가사를 못물어 오던데"), the providers' lyrics
+     * looked up now.
+     */
+    private fun link(ctx: Context, t: Player.Track, base: Lyrics.Result?, nm: Lyrics.NamuMatch, fill: LyricsPin.Fill): Boolean {
+        if (!nm.hasLyrics()) return false
+        val wantKo = Lyrics.wantNativeKorean(ctx)
         val key = LyricsPin.keyOf(t) ?: return false
-        if (!LyricsPin.write(ctx, key, c, r)) return false
+        val sync = syncOf(LyricsPin.read(ctx, key))
+        var r: Lyrics.Result? = null
+        var on: Lyrics.Result? = null
+        if (sync != null) { r = merge(ctx, nm, sync.second, fill.label); on = sync.second }
+        else {
+            val shown = base?.takeIf { it.synced && !it.pinned }
+            if (shown != null) { r = merge(ctx, nm, shown, fill.label); on = shown }
+            if (r == null) {
+                val looked = try { Lyrics.lookup(ctx, t, wantKo, null) } catch (e: Exception) { null }
+                    ?: base?.takeIf { it.synced }   // (a pinned page's synced lines when nothing else has them)
+                if (looked != null && looked.synced) { r = merge(ctx, nm, looked, fill.label); on = looked }
+            }
+        }
+        val onSynced = r != null
+        if (!onSynced && sync != null) return false   // (the synced lyrics picked by hand stay; these lines aren't theirs)
+        if (r == null) r = Lyrics.resolveWithNamuPriority(nm, null, wantKo)
+        if (r == null || r.lines.isEmpty()) return false
+        if (!onSynced) r.source = fill.label
+        r.webPage = if (fill.provider == Lyrics.SRC_WEB) fill.id else null
+        r.webName = if (fill.provider == Lyrics.SRC_WEB) LyricsWeb.nameOf(fill.id) else null
+        r.loose = if (onSynced) on!!.loose else false
+        r.srcDurationMs = if (onSynced) on!!.srcDurationMs else 0L
+        val c = LyricsCandidate(fill.provider, fill.id, t.name ?: "", t.artist ?: "", "", r.srcDurationMs,
+            if (r.synced) LyricsCandidate.SYNC_YES else LyricsCandidate.SYNC_NO)
+        return save(ctx, t, c, r, if (onSynced) sync?.first else null, if (onSynced) sync?.second else null, fill)
+    }
+
+    private fun save(ctx: Context, t: Player.Track, c: LyricsCandidate, r: Lyrics.Result, sync: LyricsCandidate?,
+                     syncLyrics: Lyrics.Result?, fill: LyricsPin.Fill?): Boolean {
+        val key = LyricsPin.keyOf(t) ?: return false
+        if (!LyricsPin.write(ctx, key, c, r, sync, syncLyrics, fill)) return false
         Lyrics.forget(ctx, t.id)
         return true
+    }
+
+    /** "Synced lyrics: automatic": the page or text picked stays, on the providers' lyrics. Worker thread. */
+    @JvmStatic
+    fun syncToAutomatic(ctx: Context, t: Player.Track) {
+        val key = LyricsPin.keyOf(t) ?: return
+        val e = LyricsPin.read(ctx, key)
+        val fill = fillOf(e)
+        LyricsPin.remove(ctx, key)
+        Lyrics.forget(ctx, t.id)
+        if (fill == null) return
+        val nm = refetch(ctx, fill, null) ?: return
+        link(ctx, t, null, nm, fill)
+    }
+
+    /** "Translation and pronunciation: automatic": the synced lyrics picked stay, as they were loaded. */
+    @JvmStatic
+    fun fillToAutomatic(ctx: Context, t: Player.Track) {
+        val key = LyricsPin.keyOf(t) ?: return
+        val sync = syncOf(LyricsPin.read(ctx, key))
+        if (sync == null) { LyricsPin.remove(ctx, key); Lyrics.forget(ctx, t.id); return }
+        save(ctx, t, sync.first, sync.second, sync.first, sync.second, null)
+    }
+
+    /** What is picked by hand now: (synced lyrics, filled lines); null for automatic. Names for the dialog. */
+    @JvmStatic
+    fun picked(ctx: Context, t: Player.Track): Pair<String?, String?> {
+        val e = LyricsPin.read(ctx, LyricsPin.keyOf(t)) ?: return null to null
+        if (e.none) return null to null
+        val s = syncOf(e)?.first?.let { c ->
+            val pi = Lyrics.PROVIDER_IDS.indexOf(c.provider)
+            (if (pi >= 0) Lyrics.PROVIDER_NAMES[pi] else c.provider) + if (c.title.isNotEmpty()) " · " + c.title else ""
+        }
+        val f = fillOf(e)?.let { x ->
+            val pi = Lyrics.PROVIDER_IDS.indexOf(x.provider)
+            val name = if (x.provider == SRC_PASTE) ctx.getString(R.string.lyrics_src_pasted) else if (pi >= 0) Lyrics.PROVIDER_NAMES[pi] else x.label
+            val what = when (x.provider) {
+                Lyrics.SRC_NAMU -> x.id
+                Lyrics.SRC_WEB -> (try { java.net.URI(x.id).host } catch (_: Exception) { null }) ?: x.id
+                Lyrics.SRC_GENIUS -> x.id.substringAfterLast('/')
+                else -> ""
+            }
+            if (what.isEmpty()) name else "$name · $what"
+        }
+        return s to f
     }
 
     @JvmStatic
@@ -248,7 +367,9 @@ object LyricsPick {
 
     @JvmStatic
     fun show(m: MainActivity, t: Player.Track, shown: Lyrics.Result?) {
-        val base = Lyrics.copyOf(shown) ?: Lyrics.current(t.id)
+        // (the song's lyrics as kept, not as shown: borrowed timing is put on them for the screen)
+        val base = Lyrics.current(t.id) ?: Lyrics.copyOf(shown)
+        val (pickedSync, pickedFill) = picked(m, t)
         val pad = Ui.dp(20f)
         val root = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, Ui.dp(8f), pad, 0) }
         val query = EditText(m).apply {
@@ -257,6 +378,16 @@ object LyricsPick {
             setText((Lyrics.primaryArtist(t.artist) + " " + Lyrics.cleanTitle(t.name ?: "")).trim())
             hint = m.getString(R.string.lyrics_hook_hint)
         }
+        // (user 2026-12-02, "둘 다 설정 가능하게") two parts: the synced lyrics (the providers' candidates), and the lines
+        // filled in on them (pages, a lyric video, pasted text); picking one keeps the other
+        fun header(text: String) = TextView(m).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            alpha = 0.75f
+            setPadding(0, Ui.dp(14f), 0, Ui.dp(2f))
+        }
+        root.addView(header(m.getString(R.string.lyrics_pick_sync_now, pickedSync ?: m.getString(R.string.lyrics_pick_auto))))
         root.addView(query)
         val list = LinearLayout(m).apply { orientation = LinearLayout.VERTICAL }
         val status = TextView(m).apply { setPadding(0, Ui.dp(8f), 0, Ui.dp(4f)); alpha = 0.7f }
@@ -323,6 +454,12 @@ object LyricsPick {
 
         query.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEARCH) { search(); true } else false }
         root.addView(row(m.getString(R.string.lyrics_hook_search), null) { search() })
+        root.addView(status)
+        root.addView(list)
+        if (pickedSync != null) root.addView(row(m.getString(R.string.lyrics_pick_sync_auto), null) {
+            runLink { syncToAutomatic(m, t); OK }
+        })
+        root.addView(header(m.getString(R.string.lyrics_pick_fill_now, pickedFill ?: m.getString(R.string.lyrics_pick_auto))))
         root.addView(row(m.getString(R.string.lyrics_hook_browser), null) { openBrowser(m, t, base, query.text.toString()) })
         // (user 2026-12-02, "가사 직접 연결할때 유튜브는 앱으로 넘어가져서 손택이 안됨", "아니면 링크 붙여넣기를 넣어줘"): a link
         // copied anywhere (YouTube's Share > Copy link, a blog in another browser), filled in from the clipboard
@@ -357,14 +494,16 @@ object LyricsPick {
         root.addView(row(m.getString(R.string.lyrics_hook_paste), null) {
             ask(m, R.string.lyrics_hook_paste, "", true) { s -> runLink { linkText(m, t, s, base) } }
         })
+        if (pickedFill != null) root.addView(row(m.getString(R.string.lyrics_pick_fill_auto), null) {
+            fillToAutomatic(m, t); toast(m, R.string.lyrics_hook_done); dialog.dismiss()
+        })
+        root.addView(header(m.getString(R.string.lyrics_pick_both)))
         if (LyricsPin.has(m, LyricsPin.keyOf(t))) root.addView(row(m.getString(R.string.lyrics_hook_auto), null) {
             backToAutomatic(m, t); toast(m, R.string.lyrics_hook_done); dialog.dismiss()
         })
         root.addView(row(m.getString(R.string.lyrics_hook_none), null) {
             noLyrics(m, t); toast(m, R.string.lyrics_hook_done); dialog.dismiss()
         })
-        root.addView(status)
-        root.addView(list)
         val scroll = ScrollView(m).apply { addView(root) }
         dialog = AlertDialog.Builder(m)
             .setTitle(R.string.lyrics_hook)
