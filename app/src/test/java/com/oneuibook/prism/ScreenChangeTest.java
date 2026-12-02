@@ -8535,6 +8535,26 @@ public class ScreenChangeTest {
         }
     }
 
+    /** (user 2026-12-02 "탐색은 앨범 크기가 작아지네") the player's side panel opening leaves Explore's covers their size, as home's. */
+    @Test public void exploreCoversKeepTheirSizeWhenTheSidePanelOpens() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            int before = Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW());
+            int home = Ui.dp(Widgets.squareDp());
+            int pageW = Widgets.contentW(a);
+            a.setPlayerInset(Ui.screenW / 2);
+            idle(300);
+            assertTrue("the panel narrows the page", Widgets.contentW(a) < pageW);
+            assertEquals("explore covers keep their size", before, Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW()));
+            assertEquals("home covers keep theirs", home, Ui.dp(Widgets.squareDp()));
+            a.setPlayerInset(0);
+            idle(300);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /**
      * (user 2026-12-01 "아티스트 들어가면 앨범만 보여주고 싱글 ep 안나오는데") an artist's singles and EPs go to their own rail by
      * what each release is, even when Spotify leaves out album_group, and the list is walked page by page.

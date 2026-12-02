@@ -2464,3 +2464,9 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 띠 높이 64dp → 72dp (`STRIP_H_DP`), 대기열 시트 머리 줄과 터치 영역도 같은 값을 씀.
 - 테스트 `phoneOutputNameIsInTheStrip`는 U1 3.3(이름을 아이콘 옆 96dp)에서 새 요청대로 바꿈: 윗줄 이름, 아이콘과 겹치지 않음, 흐름 켜짐, 스피커면 "재생 중".
 - [실기기] 버즈 연결 시 윗줄 이름, 긴 플레이리스트 이름 흐름, 띠 두께.
+
+### 2026-12-02 탐색 앨범 크기 고정 (U1-fb, 사용자 "탐색은 앨범 크기가 작아지네", 녹화)
+
+- 원인: 탐색 칸 크기를 페이지 폭(창 − 플레이어 옆 패널)에 맞춰 한 줄에 4개가 들어가게 했기 때문에, 패널이 열리면 덮개가 작아졌습니다(1759757에서 제자리 크기 조정으로 바꾼 뒤에도 같음). 홈은 창 폭 기준(`Widgets.squareDp`)이라 그대로였습니다.
+- `ExplorePage.shelfPageW()` = 창 폭. 패널이 열려도 덮개 크기는 그대로이고, 한 줄에 보이는 개수만 줄어듭니다. 폴드를 펴고 접을 때(창 폭이 바뀔 때)는 전처럼 새 크기.
+- 테스트: `ScreenChangeTest.exploreCoversKeepTheirSizeWhenTheSidePanelOpens` 추가.

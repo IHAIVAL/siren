@@ -1335,6 +1335,13 @@ final class Pages {
             return Math.max(Ui.dp(SHELF_DP), four);
         }
 
+        /**
+         * The page width the covers are sized for: the window's, as on home (Widgets.squareDp), so the player's side
+         * panel opening leaves them their size and the row shows fewer of them (user 2026-12-02 "탐색은 앨범 크기가
+         * 작아지네": they shrank to keep four across the narrower page).
+         */
+        static int shelfPageW() { return Ui.screenW; }
+
         static final int SHELF_GAP_DP = 6;
         /** The shelf card size the page was last built with ({@link #shelfPx}). */
         private int shelfPx;
@@ -1496,8 +1503,8 @@ final class Pages {
 
         /**
          * (user 2026-12-01 "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건") the side panel opening or closing never builds the
-         * Spotify rows again (no placeholders, no rows starting over at their first card): the covers already shown take
-         * their size for the new width where they are.
+         * Spotify rows again (no placeholders, no rows starting over at their first card); the covers keep their size
+         * ({@link #shelfPageW}), and are resized in place only if the window itself changed.
          */
         @Override void insetChanged(boolean now) {
             if (rebuildsForWidth() || body == null || shelves.isEmpty()) { super.insetChanged(now); return; }
@@ -1506,7 +1513,7 @@ final class Pages {
         }
 
         private final Runnable resizeShelves = () -> {
-            int px = shelfPx(Widgets.contentW(main));
+            int px = shelfPx(shelfPageW());
             if (px == shelfPx) return;
             shelfPx = px;
             for (Shelf s : shelves) for (int i = 0; i < s.rail.getChildCount(); i++) sizeShelfCard(s.rail.getChildAt(i), px);
@@ -1534,7 +1541,7 @@ final class Pages {
             body.removeAllViews();
             shelves.clear();
             if (shownSalt != seedSalt) { shown.clear(); shownTitles.clear(); shownSalt = seedSalt; }
-            shelfPx = shelfPx(Widgets.contentW(m));
+            shelfPx = shelfPx(shelfPageW());
             int n = 0;
             for (Shelf s : shelfSpecs()) {
                 n++;
