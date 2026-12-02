@@ -1649,10 +1649,8 @@ final class Settings {
             MainActivity m = main;
             java.util.List<CoverFill.Entry> es = CoverFill.entries(m);
             Widgets.Group all = new Widgets.Group(m, null);
-            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> {
-                CoverFill.forget(m, null, false);
-                changed(m, R.string.cover_fills_redone);
-            });
+            // (user 2026-12-02, "재생성 로직이 왜 다음에 보일때야, 그러면 걍 삭제잖아": made again now, the old one kept till then)
+            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> redo(m, null));
             all.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_delete_all), null, false, v -> {
                 CoverFill.forget(m, null, false);
                 changed(m, R.string.cleared);
@@ -1674,9 +1672,12 @@ final class Settings {
                     g.addBlock(iv);
                 }
                 g.row(Icons.REPEAT, Ui.ACCENT, m.getString(e.off ? R.string.cover_fills_on : R.string.cover_fills_redo),
-                        e.off ? m.getString(R.string.cover_fills_off_now) : StoragePage.mb(e.bytes), false, v -> {
-                    CoverFill.forget(m, e.id, false);
-                    changed(m, R.string.cover_fills_redone);
+                        e.off ? m.getString(R.string.cover_fills_off_now)
+                                : CoverFill.isRedoing(e.id) ? m.getString(R.string.cover_fills_redoing) : StoragePage.mb(e.bytes), false, v -> {
+                    if (e.off) {
+                        CoverFill.forget(m, e.id, false);
+                        changed(m, R.string.cover_fills_redone);
+                    } else redo(m, e.id);
                 });
                 if (!e.off) g.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_off), null, false, v -> {
                     CoverFill.forget(m, e.id, true);
@@ -1684,6 +1685,16 @@ final class Settings {
                 });
                 content.addView(g, Widgets.MW);
             }
+        }
+
+        private void redo(MainActivity m, Integer id) {
+            Toast.makeText(m, R.string.cover_fills_redoing, Toast.LENGTH_SHORT).show();
+            CoverFill.redo(m, id, new CoverFill.Made() {
+                @Override public void run() {
+                    changed(m, made > 0 ? R.string.cover_fills_redo_done : R.string.cover_fills_redo_failed);
+                }
+            });
+            rebuild();
         }
 
         private void changed(MainActivity m, int toast) {

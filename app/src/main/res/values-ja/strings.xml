@@ -848,7 +848,10 @@
     <string name="cover_fills_delete_all">すべて削除</string>
     <string name="cover_fills_redone">次にジャケットが表示されたときに作り直します</string>
     <string name="cover_fills_empty">まだ拡張したジャケットはありません。モデルを取得すると、人物が写ったジャケットをどのプレーヤー画面でも拡張します。</string>
-    <string name="cover_fills_note">再生成: 次にそのジャケットが表示されたときに作り直します（再生中ならすぐ）。ミラーに戻す: このジャケットは拡張せずミラーで表示します。</string>
+    <string name="cover_fills_note">作り直す: すぐに新しく作ります。新しいカバーができるまで今のカバーはそのままです。ミラーにする: このカバーは拡張せずミラーで表示します。</string>
+    <string name="cover_fills_redoing">作り直しています…</string>
+    <string name="cover_fills_redo_done">作り直しました</string>
+    <string name="cover_fills_redo_failed">今は作り直せません: 拡張モデルがありません(Wi-Fiでダウンロードします)</string>
     <string name="cover_fills_unnamed">名前のないジャケット</string>
     <string name="cover_fills_redo">再生成</string>
     <string name="cover_fills_on">もう一度拡張</string>
