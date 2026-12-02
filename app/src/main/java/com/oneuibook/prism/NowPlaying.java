@@ -1876,7 +1876,8 @@ final class NowPlaying extends FrameLayout {
     /** The thin border mirrored at the cover's sides. */
     // (user 2026-12-01, "블러된 좌우 반사 좀 짧음. 그라데이션 더 자연스럽게": a fifth of the cover, up to 120dp, instead of
     // 6% up to 28dp)
-    private float v4SideW() { return Math.min(art.width() * 0.2f, Ui.dpf(120)); }
+    // (user 2026-12-02, "좌우 미러도 너무 티나고": a third of the cover, up to 200dp, so it melts over a longer run)
+    private float v4SideW() { return Math.min(art.width() * 0.33f, Ui.dpf(200)); }
 
     /** A small copy of the cover: drawn large it is the soft (blurred) side mirror. */
     private Bitmap v4SoftFor, v4Soft, v4SoftFor2, v4Soft2;
@@ -1904,6 +1905,21 @@ final class NowPlaying extends FrameLayout {
             s = Blur.downscale(bm, new android.graphics.Rect(0, 0, bm.getWidth(), bm.getHeight()), 12);
         } catch (Throwable t) { s = bm; }
         v4WashFor = bm; v4Wash = s;
+        return s;
+    }
+
+    /** The cover's top or bottom edge band ({@link #MIRROR_BAND} of its height) averaged down to 12px across. */
+    private Bitmap v4EdgeFor, v4EdgeTop, v4EdgeBot;
+    static final float MIRROR_BAND = 0.06f;
+    private Bitmap v4EdgeWash(Bitmap bm, boolean top) {
+        if (bm != v4EdgeFor) { v4EdgeFor = bm; v4EdgeTop = null; v4EdgeBot = null; }
+        Bitmap s = top ? v4EdgeTop : v4EdgeBot;
+        if (s != null) return s;
+        int bw = bm.getWidth(), bh = bm.getHeight(), band = Math.max(1, Math.round(bh * MIRROR_BAND));
+        try {
+            s = Blur.downscale(bm, top ? new android.graphics.Rect(0, 0, bw, band) : new android.graphics.Rect(0, bh - band, bw, bh), 12);
+        } catch (Throwable t) { s = v4Wash(bm); }
+        if (top) v4EdgeTop = s; else v4EdgeBot = s;
         return s;
     }
 
@@ -1974,11 +1990,13 @@ final class NowPlaying extends FrameLayout {
      * from it ({@code len} long) over the cover's own place.
      */
     private void drawV4Flip(Canvas c, Bitmap bm, boolean top, float L, float edge, float R, float len, float h) {
-        Bitmap soft = v4Wash(bm);
-        float rowsK = Math.min(1f, len / h / MIRROR_STRETCH);
+        // (user 2026-12-02, "전체화면 미러 이상함. 하단 미러 왜저래 좌우 미러도 너무 티나고": the wash of the whole cover's
+        // bottom sixth brought the middle's colours (a red disc in a light frame: a brown band under a light frame, its
+        // sides, mirrored from the frame, light: plain edges); the wash is made from the cover's edge band only, so the
+        // mirror goes on in the edge's own colour, as the side mirrors do)
+        Bitmap soft = v4EdgeWash(bm, top);
         int sbh = soft.getHeight(), sbw = soft.getWidth();
-        int sr = Math.max(1, Math.round(sbh * rowsK));
-        if (top) v4Src.set(0, 0, sbw, sr); else v4Src.set(0, sbh - sr, sbw, sbh);
+        v4Src.set(0, 0, sbw, sbh);
         if (top) v4Dst.set(L, edge, R, edge + len); else v4Dst.set(L, edge - len, R, edge);
         c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
         float e = Math.min(len, Ui.dpf(MIRROR_EDGE_DP));
@@ -2010,7 +2028,8 @@ final class NowPlaying extends FrameLayout {
     private void drawV4Side(Canvas c, Bitmap soft, boolean left, float sw, float top, float bot, float th, float bh2, int al) {
         float L = art.left + 0.5f, R = art.right - 0.5f, T = art.top + 0.5f, B = art.bottom - 0.5f, w = art.width(), h = art.height();
         int bw = soft.getWidth(), bh = soft.getHeight();
-        int sws = Math.max(1, Math.round(bw * sw / w));
+        // (the strip mirrored is the cover's border only, at most 12% of it, stretched over the longer melt)
+        int sws = Math.max(1, Math.round(bw * Math.min(sw, w * 0.12f) / w));
         float x0 = left ? L - sw : R, x1 = left ? L : R + sw, edge = left ? L : R;
         int sc = c.saveLayerAlpha(x0, top, x1, bot, al);
         if (left) v4Src.set(0, 0, sws, bh); else v4Src.set(bw - sws, 0, bw, bh);
