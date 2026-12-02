@@ -8362,7 +8362,9 @@ public class ScreenChangeTest {
             playTrack(t1, 3000); idle(400);
             assertEquals("Short line", nowLineText(a));
             android.text.StaticLayout cur = (android.text.StaticLayout) own(line, "cur");
-            assertEquals("22sp", Ui.sp(22), cur.getPaint().getTextSize(), 0.5f);
+            // (user 2026-12-02, "그러면 가사 미리보기 크기도 조금 조절": left-aligned and a step smaller, 20sp)
+            assertEquals("20sp", Ui.sp(20), cur.getPaint().getTextSize(), 0.5f);
+            assertEquals("left-aligned", android.text.Layout.Alignment.ALIGN_NORMAL, cur.getAlignment());
             assertTrue("just above the title", line.getBottom() <= title.getTop() && title.getTop() - line.getBottom() <= Ui.dp(48));
             playTrack(t1, 7000); idle(400);
             assertEquals("a break: a note", "♪", own(line, "hint"));

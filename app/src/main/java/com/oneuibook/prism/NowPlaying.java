@@ -9006,7 +9006,7 @@ final class NowPlaying extends FrameLayout {
                 p.setColor(0xFFFFFFFF);
                 p.setShadowLayer(Ui.dpf(8), 0, Ui.dpf(1), 0x99000000);
             }
-            tp.setTextSize(Ui.sp(22));
+            tp.setTextSize(Ui.sp(20));
             tpc.setTextSize(Ui.sp(17));
             setVisibility(GONE);
             // TalkBack: it reads the line (drawn on the canvas, see setPosition) and says a double-tap opens the lyrics
@@ -9076,10 +9076,10 @@ final class NowPlaying extends FrameLayout {
             int left = Math.max(1, 3 - (cur != null ? cur.getLineCount() : 0));
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
-            p.setTextSize(Ui.sp(16));
+            p.setTextSize(Ui.sp(15));
             p.setTypeface(Ui.medium);
             p.setColor(0xE6FFFFFF);
-            return StaticLayout.Builder.obtain(transText, 0, transText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_CENTER)
+            return StaticLayout.Builder.obtain(transText, 0, transText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setMaxLines(Math.min(2, left)).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
 
@@ -9165,7 +9165,7 @@ final class NowPlaying extends FrameLayout {
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
             p.setColor(0x66FFFFFF);
-            return StaticLayout.Builder.obtain(nextText, 0, nextText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_CENTER)
+            return StaticLayout.Builder.obtain(nextText, 0, nextText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setMaxLines(left).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
 
@@ -9180,8 +9180,9 @@ final class NowPlaying extends FrameLayout {
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             laidW = w;
             laidWide = !fullBleed;
-            // (user 2026-12-01: centred in the phone layout too)
-            Layout.Alignment al = Layout.Alignment.ALIGN_CENTER;
+            // (user 2026-12-02, "가사를 중앙정렬하지 말까 그냥?" → "그래": left-aligned, as the lyrics are; the line opening
+            // into the lyrics keeps its left edge)
+            Layout.Alignment al = Layout.Alignment.ALIGN_NORMAL;
             int max = maxLines();
             if (quiet) {
                 TextPaint q = new TextPaint(tp);
@@ -9191,7 +9192,9 @@ final class NowPlaying extends FrameLayout {
                 return StaticLayout.Builder.obtain(s, 0, s.length(), q, w).setAlignment(al)
                         .setMaxLines(1).setEllipsize(TextUtils.TruncateAt.END).build();
             }
-            float[] sizes = fullBleed ? new float[]{22, 19, 17} : new float[]{22};
+            // (user 2026-12-02, "그러면 가사 미리보기 크기도 조금 조절": left-aligned it reads as a caption over the card, a step
+            // smaller: 20sp, then 18, 16)
+            float[] sizes = fullBleed ? new float[]{20, 18, 16} : new float[]{20};
             for (float sz : sizes) {
                 TextPaint p = new TextPaint(tp);
                 p.setTextSize(Ui.sp(sz));
