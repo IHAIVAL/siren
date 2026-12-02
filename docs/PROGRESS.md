@@ -2364,3 +2364,11 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
 - 이 APK에서 한 번 더 로그인해야 "전에 로그인함"이 기록됩니다(예전 APK는 기록하지 않음).
 - [실기기] 로그인 → 앱을 최근 앱에서 지우고 다시 열기 → 로그인 카드 없이 보관함이 보이는지. 휴대전화 재시작 뒤에도.
+
+### 2026-12-02 02:xx Apple Music 로그인이 튕김 (사용자 "애플뮤직 로그인 튕기는건 여전하네")
+
+- 원인: Android WebView에서 Apple 로그인 팝업(`authorize.music.apple.com`)이 끝나면 세션 쿠키(`media-user-token`, `itre`, `itspod`, `itua`, `pldfltcid`, `pltvcid`)가 로그인 호스트(`.authorize.music.apple.com`, `.mediaauth.apple.com`)에만 남고 `music.apple.com`에는 오지 않음. 그래서 페이지가 `auth.music.apple.com/auth/v2/web`에서 403을 받고 1초쯤 뒤 MusicKit이 스스로 로그아웃함. 같은 증상과 해결: megarohas/apple-music-android-tv 이슈 #2(v1.0.7에서 해결). 앞서 넣은 flush/복원 대기는 이 문제를 고치지 못함.
+- 수정: 로그인 창이 닫힐 때와 앱 시작 때, `music.apple.com`에 `media-user-token`이 없고 로그인 호스트에는 있으면 위 쿠키만 `Domain=.apple.com; Path=/; Secure`(180일)로 같은 WebView 쿠키 저장소 안에서 옮기고 flush 후 페이지를 다시 엶. 다른 쿠키는 옮기지 않음. 값은 로그·설정·파일 어디에도 남기지 않고 네이티브 코드가 보관하지 않음(CookieManager 안에서만 이동).
+- 2c54dd7의 페이지 저장소 토큰 백업(`siren.am.mut`)과 `'restore'` 명령은 뺌(지금은 남은 값을 지우기만 함). MusicKit이 받은 토큰을 다른 경로로 되밀어 넣으면 오히려 403 뒤 로그아웃을 부를 수 있어서.
+- 테스트: `AppleMusicTest.signInCookiesLeftOnTheSignInHostAreCopiedToAppleCom`, `cookieHeaderParsing`.
+- [실기기] 이 APK에서 한 번 로그인 → 보관함이 계속 보이는지(1~2초 뒤 로그인 카드로 돌아가지 않는지) → 앱을 최근 앱에서 지우고 다시 열어도 로그인 상태인지.
