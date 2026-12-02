@@ -14,6 +14,9 @@
 |---|---|---|---|---|
 | 0.1.0-dev.273 | 10:06 | `d303e2e` | U1-fb: dragging the side panel down widens the pages with the finger; the close runs on from there | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.273-d303e2e.apk) |
 | 0.1.0-dev.272 | 10:05 | `ac32cda` | U1: version every debug APK as 0.1.0-dev.<run> and keep a build list on u1-shots | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.272-ac32cda.apk) |
+| 0.1.0-dev.271 | 10:05 | `e9d0107` | U1: strip lines scroll only on the cover page; cover screen keeps the 64dp strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.271-e9d0107.apk) |
+| 0.1.0-dev.270 | 10:04 | `da3c717` | U1-fb: a sung line lets go of its focus over a moment while the next one takes it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.270-da3c717.apk) |
+| 0.1.0-dev.269 `daswm8` | 10:04 | `715e352` | U1-fb: own Client ID per friend (switching signs in again and drops the old app's wait, 5-minute guide), web player as a stand-in for catalog answers while Spotify asks the app to wait | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.269-daswm8-715e352.apk) |
 | 0.1.0-dev.268 | 09:59 | `4ca8c37` | U1-fb: album colour wash covers the whole screen behind home and explore, fixed while scrolling, no edge | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.268-4ca8c37.apk) |
 | 0.1.0-dev.267 | 09:58 | `6456b72` | U1-fb: in the split, back goes back in the explorer before closing the player | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.267-6456b72.apk) |
 | 0.1.0-dev.266 | 09:56 | `f3f48f4` | U1: the taller strip grows into the room under the transport | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.266-f3f48f4.apk) |
