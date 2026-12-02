@@ -5,8 +5,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
-import android.os.SystemClock;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -25,13 +23,12 @@ import org.robolectric.annotation.LooperMode;
 import java.time.Duration;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
  * Code modernization (user 2026-12-02): the About page moved to Compose (SettingsCompose). It must show the same
  * words, look the same as the View page it replaced (rebuilt here from the old code), and its switch must still save.
- * Saves about_views.png / about_compose.png (light and dark) for a side-by-side look.
+ * The same for the General page (app language). Saves *_views.png / *_compose.png (light and dark) side by side.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -43,7 +40,7 @@ public class SettingsComposeTest {
     }
 
     @After public void tearDown() {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").commit();
+        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").commit();
     }
 
     /** The About page as it was built with Views until 2026-12-02 (Settings.AboutPage.build before the move). */
@@ -71,6 +68,53 @@ public class SettingsComposeTest {
         }
     }
 
+    /** The General page as it was built with Views until 2026-12-03. */
+    static final class ViewGeneral extends Settings.Sub {
+        ViewGeneral(MainActivity m) { super(m, R.string.set_general); }
+
+        @Override void build() {
+            MainActivity m = main;
+            String cur = MainActivity.prefs(m).getString("lang", "system");
+            Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_language));
+            String[][] opts = {{"system", m.getString(R.string.lang_system)}, {"ko", "한국어"}, {"en", "English"}, {"ja", "日本語"}};
+            for (String[] o : opts) g.option(o[1], o[0].equals(cur), v -> { });
+            content.addView(g, Widgets.MW);
+        }
+    }
+
+    @Test public void generalInComposeLooksTheSameAndPicksTheLanguage() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false).putString("lang", "ko")
+                    .putString("theme", dark ? "dark" : "light").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            String tag = dark ? "_dark" : "";
+
+            a.push(new ViewGeneral(a)); idle(900);
+            Bitmap views = shot(a, "general_views" + tag);
+            a.pop(); idle(500);
+            a.push(new Settings.GeneralPage(a)); idle(900);
+            Bitmap compose = shot(a, "general_compose" + tag);
+            View cv = ComposeText.find(a.currentPage());
+            String t = ComposeText.of(cv);
+            for (String s : new String[]{a.getString(R.string.set_language), a.getString(R.string.lang_system), "한국어", "English", "日本語"})
+                assertTrue("General shows \"" + s + "\":\n" + t, t.contains(s));
+            assertSamePicture("general" + tag, views, compose);
+
+            if (dark) {
+                // picking a language saves it (and the app restarts in it)
+                ComposeText.tapText(cv, "English");
+                idle(300);
+                assertEquals("en", MainActivity.prefs(a).getString("lang", "system"));
+            } else {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     @Test public void aboutInComposeShowsTheSameWordsAndLooksTheSame() throws Exception {
         for (boolean dark : new boolean[]{false, true}) {
             Context app = RuntimeEnvironment.getApplication();
@@ -88,58 +132,43 @@ public class SettingsComposeTest {
 
             a.push(new Settings.AboutPage(a)); idle(900);
             Bitmap compose = shot(a, "about_compose" + tag);
-            String t = ComposeText.of(findCompose(a.currentPage()));
+            String t = ComposeText.of(ComposeText.find(a.currentPage()));
             for (String s : new String[]{a.getString(R.string.version), MainActivity.VERSION, a.getString(R.string.music_service),
                     "Spotify · " + a.getString(R.string.source_local), a.getString(R.string.lyrics_source), a.getString(R.string.upd_group),
                     a.getString(R.string.upd_check), a.getString(R.string.upd_auto), a.getString(R.string.about_note),
                     a.getString(R.string.about_based_on)})
                 assertTrue("About shows \"" + s + "\":\n" + t, t.contains(s));
 
-            // the same picture: only text anti-aliasing may differ
-            assertEquals(views.getWidth(), compose.getWidth());
-            assertEquals(views.getHeight(), compose.getHeight());
-            int off = 0, total = 0;
-            for (int y = 0; y < views.getHeight(); y += 2)
-                for (int x = 0; x < views.getWidth(); x += 2) {
-                    total++;
-                    int p = views.getPixel(x, y), q = compose.getPixel(x, y);
-                    int d = Math.max(Math.abs((p >> 16 & 255) - (q >> 16 & 255)),
-                            Math.max(Math.abs((p >> 8 & 255) - (q >> 8 & 255)), Math.abs((p & 255) - (q & 255))));
-                    if (d > 48) off++;
-                }
-            float share = off / (float) total;
-            System.out.println("about" + tag + ": " + off + " of " + total + " pixels differ (" + share * 100 + "%)");
-            assertTrue("Compose About looks like the View About (" + share * 100 + "% of pixels differ)", share < 0.01f);
+            assertSamePicture("about" + tag, views, compose);
 
             // the auto-update switch still saves
+            View cv = ComposeText.find(a.currentPage());
             boolean before = MainActivity.prefs(a).getBoolean(Updater.PREF_AUTO, true);
-            Widgets.Toggle sw = findToggle(a.currentPage());
-            assertNotNull("the auto-update switch is there", sw);
-            long now = SystemClock.uptimeMillis();
-            sw.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 5, 5, 0));
-            sw.dispatchTouchEvent(MotionEvent.obtain(now, now + 50, MotionEvent.ACTION_UP, 5, 5, 0));
-            idle(300);
+            assertEquals("the switch shows the saved setting", before, ComposeText.switchOn(cv, 0));
+            ComposeText.tapSwitch(cv, 0);
+            idle(400);
             assertEquals(!before, MainActivity.prefs(a).getBoolean(Updater.PREF_AUTO, true));
+            assertEquals(!before, ComposeText.switchOn(cv, 0));
             c.pause().stop().destroy();
         }
     }
 
-    private static View findCompose(View v) {
-        if (v instanceof androidx.compose.ui.platform.ViewRootForTest) return v;
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
-            View f = findCompose(((ViewGroup) v).getChildAt(i));
-            if (f != null) return f;
-        }
-        return null;
-    }
-
-    private static Widgets.Toggle findToggle(View v) {
-        if (v instanceof Widgets.Toggle) return (Widgets.Toggle) v;
-        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
-            Widgets.Toggle f = findToggle(((ViewGroup) v).getChildAt(i));
-            if (f != null) return f;
-        }
-        return null;
+    /** The same picture: only text anti-aliasing may differ (under 1% of the pixels by more than 48 of 255). */
+    private static void assertSamePicture(String what, Bitmap views, Bitmap compose) {
+        assertEquals(views.getWidth(), compose.getWidth());
+        assertEquals(views.getHeight(), compose.getHeight());
+        int off = 0, total = 0;
+        for (int y = 0; y < views.getHeight(); y += 2)
+            for (int x = 0; x < views.getWidth(); x += 2) {
+                total++;
+                int p = views.getPixel(x, y), q = compose.getPixel(x, y);
+                int d = Math.max(Math.abs((p >> 16 & 255) - (q >> 16 & 255)),
+                        Math.max(Math.abs((p >> 8 & 255) - (q >> 8 & 255)), Math.abs((p & 255) - (q & 255))));
+                if (d > 48) off++;
+            }
+        float share = off / (float) total;
+        System.out.println(what + ": " + off + " of " + total + " pixels differ (" + share * 100 + "%)");
+        assertTrue(what + " in Compose looks like the View page (" + share * 100 + "% of pixels differ)", share < 0.01f);
     }
 
     private static Bitmap shot(MainActivity a, String name) throws Exception {

@@ -460,16 +460,9 @@ final class Settings {
     static final class GeneralPage extends Sub {
         GeneralPage(MainActivity m) { super(m, R.string.set_general); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same language list)
         @Override void build() {
-            MainActivity m = main;
-            String cur = MainActivity.prefs(m).getString("lang", "system");
-            Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_language));
-            String[][] opts = {{"system", m.getString(R.string.lang_system)}, {"ko", "한국어"}, {"en", "English"}, {"ja", "日本語"}};
-            for (String[] o : opts) g.option(o[1], o[0].equals(cur), v -> {
-                MainActivity.prefs(m).edit().putString("lang", o[0]).apply();
-                m.recreate();
-            });
-            content.addView(g, Widgets.MW);
+            content.addView(SettingsCompose.general(main), Widgets.MW);
         }
     }
 
