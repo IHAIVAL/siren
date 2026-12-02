@@ -2936,6 +2936,10 @@ final class NowPlaying extends FrameLayout {
         // (v4, user 2026-12-01 "상단은 상단바만큼만 반사하고 하단 반사가 많아야해": the cover from just under the status bar,
         // the spare height to the reflection under it)
         if (v4) y0 = coverTop;
+        // (user 2026-12-02, unfolded inner screen upright: "메인화면 세로도 동일하게. 앨범 최대로 보여줘": as on the cover
+        // screen, the cover spans the window's width from under the status bar and runs on under the lyric line and the
+        // card, whose glass shows its mirror through; no room kept for the mirror)
+        if (v4) size = Math.max(Ui.dpf(120), Math.min(W, bottomY - coverTop));
         art2.set((W - size) / 2f, y0, (W + size) / 2f, y0 + size);
         {
             // (not only v4: user 2026-12-01, "플래토 너비 = 앨범 너비 외워", seen on upright 4:3 / square inner screens where
@@ -2944,6 +2948,8 @@ final class NowPlaying extends FrameLayout {
             // right edges: one width, the cover's where the card can take it (up to the card's width before v4 narrowed
             // it), the cover cut down to the card's otherwise; the cover keeps its foot)
             float rw = Math.max(Ui.dpf(STAGE_CARD_MIN_W + 48), Math.min(size, seekFull + Ui.dpf(48)));
+            // (v4: the card as wide as the full-width cover, "플래토 너비 = 앨범 너비")
+            if (v4) rw = size;
             if (size > rw) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
@@ -3380,7 +3386,10 @@ final class NowPlaying extends FrameLayout {
         float h = Math.max(Ui.dpf(96), Math.min(W, room - band));
         // (the rule: the reflection keeps a least height; the cover gives way for it, by a crop of 12% at most)
         float minRefl = Ui.dpf(MIN_REFLECTION_DP);
-        if (room - band - h < minRefl) h = Math.max(Math.min(h, W * 0.88f), room - band - minRefl);
+        // (user 2026-12-02, cover screen: "미러를 쪽 남기지 않아도 될거같은데. 자리가 없기도 하고 플래토 아래로 비쳐보이잖어":
+        // where the cover and the least reflection do not both fit, the cover stays a whole square at the full width and
+        // runs on under the lyric line and the plateau, whose glass shows the mirror through)
+        if (room - band - h < minRefl) h = W;
         // (user 2026-12-02, side panel: "미러 왜 자꾸 고장나는데 / 플래토 왜 저리 두꺼워", "앨범이 좌우 꽉 차야하는데",
         // "작아지니까 그런거고": in the split's side panel the cover always spans the panel's width, as the plateau does;
         // where the controls leave too little height it runs on under the lyric line and the card (cropped by 12% at
