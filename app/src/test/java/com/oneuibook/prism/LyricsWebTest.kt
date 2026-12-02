@@ -43,6 +43,7 @@ class LyricsWebTest {
 
     @After fun tearDown() {
         LyricsNet.transport = savedTransport
+        LyricsGoogle.forTest = null
         Lyrics.clearCache(ctx)
         val e = MainActivity.prefs(ctx).edit()
         for (p in Lyrics.PROVIDER_IDS) e.remove(Lyrics.providerPrefKey(p))
@@ -235,6 +236,71 @@ class LyricsWebTest {
         assertTrue("Naver answered, so no other search: $asked", asked.none { it.contains("duckduckgo") || it.contains("bing.com") })
     }
 
+    @Test fun googleIsAskedFirst() {
+        // (user 2026-12-02, "구글은 안됨?") Google's results (read in a hidden WebView on the phone) come before Naver's
+        LyricsGoogle.forTest = { q -> if (q.contains("가사 번역")) listOf("https://someone-lyrics.tistory.com/12") else null }
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        serve("lrclib.net/api/search" to lrclib("夕焼け"), "someone-lyrics.tistory.com/12" to tistoryPost)
+        val r = fetch(track("web7", "夕焼け", "Someone", 200_000L))!!
+        assertEquals("https://someone-lyrics.tistory.com/12", r.webPage)
+        assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
+        assertTrue("no other search: $asked", asked.none { it.contains("search.naver.com") || it.contains("duckduckgo") })
+        // what the page's script hands back: a JSON string holding the links
+        assertEquals(listOf("https://a.tistory.com/1", "https://blog.naver.com/b/2"),
+            LyricsGoogle.parse("\"[\\\"https://a.tistory.com/1\\\",\\\"https://blog.naver.com/b/2\\\"]\""))
+        assertTrue(LyricsGoogle.parse("null").isEmpty())
+        assertTrue(LyricsGoogle.allowed(android.net.Uri.parse("https://www.google.com/search?q=x")))
+        assertFalse(LyricsGoogle.allowed(android.net.Uri.parse("https://accounts.google.com/")))
+    }
+
+    @Test fun theNamuwikiArticleNaversWebSearchFinds() {
+        // (user 2026-12-02, "그럼 나무위키는?") Naver keeps "site:"; its page links the article among Namuwiki's own pages
+        val ibara = "https://namu.wiki/w/" + Spotify.enc("いばら").replace("+", "%20")
+        val naver = "<html><body>" + listOf("https://namu.wiki/w/%EB%82%98%EB%AC%B4%EC%9C%84%ED%82%A4:%EB%8C%80%EB%AC%B8",
+            "https://namu.wiki/w/Ado/%EB%94%94%EC%8A%A4%EC%BD%94%EA%B7%B8%EB%9E%98%ED%94%BC", ibara, "$ibara#s-1",
+            "https://namu.wiki/w/Ado", "https://search.naver.com/search.naver?query=x").joinToString("") {
+            "<a class=\"fds-anchor-layout\" nocr=\"1\" href=\"$it\" target=\"_blank\">x</a>" } + "</body></html>"
+        serve("search.naver.com/search.naver?ssc=tab.web.all" to naver)
+        assertEquals(listOf("いばら"), LyricsWeb.namuDocs("web8", "Ado", "Ibara", StringBuilder()))
+        assertTrue("Naver answered: $asked", asked.none { it.contains("duckduckgo") || it.contains("bing.com") })
+    }
+
+    @Test fun theOnDeviceCheckNamesEachSearch() {
+        LyricsGoogle.forTest = { listOf("https://someone-lyrics.tistory.com/12") }
+        serve("search.naver.com/search.naver?ssc=tab.blog" to naverPage("https://someone-lyrics.tistory.com/12"),
+            "html.duckduckgo.com" to null, "someone-lyrics.tistory.com/12" to tistoryPost)
+        // one engine at a time, for the self test
+        val log = StringBuilder()
+        assertEquals(listOf("https://someone-lyrics.tistory.com/12"), LyricsWeb.probe("naver", "Someone 夕焼け 가사 번역", log)!!.map { it.url })
+        assertTrue(log.toString(), log.startsWith("naver: 1 links"))
+        val bad = StringBuilder()
+        assertNull(LyricsWeb.probe("ddg", "Someone 夕焼け 가사 번역", bad))
+        assertTrue(bad.toString(), bad.startsWith("blocked: ddg"))
+        assertEquals(listOf("google", "naver", "daum", "ddg", "bing", "namu"), LyricsWeb.ENGINES.toList())
+        // the whole report
+        val report = LyricsWeb.probeReport(track("web9", "夕焼け", "Someone", 200_000L), "Someone 夕焼け 가사 번역")
+        for (e in listOf("■ google: 1 links", "■ naver: 1 links", "■ blocked: daum", "■ blocked: ddg", "■ blocked: bing", "■ namu:",
+            "■ Namuwiki articles found", "someone-lyrics.tistory.com/12 → "))
+            assertTrue("$e in\n$report", report.contains(e))
+        assertTrue(report, Regex("tistory.com/12 → ([0-9]+) lines").find(report)!!.groupValues[1].toInt() >= 5)
+    }
+
+    @Test fun aPageIsNamedByItsSiteNotItsAddress() {
+        // (user 2026-12-02, "주소로 쓰면 너무 길고 이름만 떼와")
+        assertEquals("짱짱이의 짱짱한 일상", LyricsWeb.pageName("<head><meta property=\"og:site_name\" content=\"짱짱이의 짱짱한 일상\"/></head>"))
+        assertEquals("유레 揺れ", LyricsWeb.pageName("<meta content=\"유레 揺れ\" property=\"og:site_name\">"))
+        assertEquals("노을 팬", LyricsWeb.pageName("<meta property=\"og:site_name\" content=\"네이버 블로그\"><meta property=\"naverblog:nickname\" content=\"노을 팬\">"))
+        assertNull(LyricsWeb.pageName("<title>x</title>"))
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        val named = tistoryPost.replace("<html>", "<html><head><meta property=\"og:site_name\" content=\"노을 가사집\"/></head>")
+        serve("lrclib.net/api/search" to lrclib("夕焼け"),
+            "search.naver.com" to naverPage("https://someone-lyrics.tistory.com/12"), "someone-lyrics.tistory.com/12" to named)
+        val r = fetch(track("web10", "夕焼け", "Someone", 200_000L))!!
+        assertEquals("노을 가사집", r.webName)
+        assertEquals("노을 가사집", Lyrics.fromJson(Lyrics.toJson("web10", r))!!.webName)
+        assertEquals("가사 LRCLIB · 번역 노을 가사집", Lyrics.sourceLine(ctx, r))
+    }
+
     @Test fun aBlogsLinesAreTheLyricsWhenNothingElseHasAny() {
         only(Lyrics.SRC_WEB)
         serve("html.duckduckgo.com" to ddgPage(ddgResult("https://blog.naver.com/someone_fan/223344", "Someone - 夕焼け 가사 번역")),
@@ -272,7 +338,7 @@ class LyricsWebTest {
         serve("html.duckduckgo.com" to "<html><body>no results</body></html>", "www.bing.com" to "<html><body></body></html>")
         val log = StringBuilder()
         assertTrue(LyricsWeb.namuDocs("web4", "Someone", "Yuyake", log).isEmpty())
-        assertEquals(2, asked.size)
+        assertEquals("Naver's web search, DuckDuckGo, Bing (Google has no WebView here): $asked", 3, asked.size)
         asked.clear()
         val again = StringBuilder()
         assertTrue(LyricsWeb.namuDocs("web4", "Someone", "Yuyake", again).isEmpty())
