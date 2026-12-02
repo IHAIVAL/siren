@@ -14,6 +14,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.0 `1dp5eu` | 591 | 12-03 05:06 | `245556cd` | A4: the scrobbling page moves to Compose (the Last.fm / ListenBrainz sign-in dialogs stay Views) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.0-1dp5eu-b591-245556cd.apk) |
+| 0.9.1 | 590 | 12-03 05:18 | `dc861181` | U1-fb: BPM for streamed songs: ISRC from Spotify's track answer, looser Deezer search, old misses dropped | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.1-b590-dc861181.apk) |
 | 0.9.0 | 588 | 12-03 05:04 | `746890e8` | U1-fb: test expectations for the parked handle and the 5:5 tablet row | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.0-b588-746890e8.apk) |
 
 ## 0.8
