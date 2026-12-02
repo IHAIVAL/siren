@@ -663,6 +663,48 @@ public class ScreenChangeTest {
      * no volume row in the card; with the lyrics open the card lies folded on the cover's foot, and the card in the split
      * is no taller than the preview's.
      */
+    /**
+     * User 2026-12-02 ("지금은 플래토 색 검은 일변도인데 라이트 모드 쫓아가게 못해?"): in the light theme the plateau is
+     * light frost and the song's title and transport on it are dark; in the dark theme it stays dark with white controls.
+     */
+    @Test public void plateauFollowsTheTheme() throws Exception {
+        boolean savedDark = Ui.dark;
+        for (boolean dark : new boolean[]{false, true}) {
+            Ui.dark = dark;
+            ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+            MainActivity a = c.get();
+            try {
+                Ui.dark = dark;
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                playFirstSong(a);
+                a.onMini(); idle(1000);
+                a.np.expand(); idle(1200);
+                drawFrame(a);
+                View card = (View) field(a.np, "infoCard");
+                assertTrue(dark + ": the plateau shown", card.isShown() && card.getAlpha() > 0.99f);
+                float ink = (float) field(a.np, "ink");
+                TextView title = (TextView) field(a.np, "title");
+                double lum = android.graphics.Color.luminance(title.getCurrentTextColor() | 0xFF000000);
+                Icons.IconView play = (Icons.IconView) field(a.np, "play");
+                double playLum = android.graphics.Color.luminance(((int) own(play, "color")) | 0xFF000000);
+                if (dark) {
+                    assertEquals("dark: white controls", 0f, ink, 0.001f);
+                    assertTrue("dark: white title (" + lum + ")", lum > 0.9);
+                } else {
+                    assertEquals("light: dark ink on the plateau", 1f, ink, 0.001f);
+                    assertTrue("light: dark title (" + lum + ")", lum < 0.05);
+                    assertTrue("light: dark play button (" + playLum + ")", playLum < 0.05);
+                    assertTrue("light: a light plateau", android.graphics.Color.luminance(NowPlaying.LIGHT_PLATEAU | 0xFF000000) > 0.85);
+                }
+                shot(a, "plateau_" + (dark ? "dark" : "light"));
+            } finally {
+                c.pause().stop().destroy();
+                Ui.dark = savedDark;
+            }
+        }
+    }
+
     @Test public void tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting() throws Exception {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();

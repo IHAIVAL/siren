@@ -255,6 +255,7 @@ final class NowPlaying extends FrameLayout {
         more = icon(Icons.MORE, 24, 0xFFFFFFFF, v -> moreMenu(v));
 
         seek = new Seek(m);
+        seek.np = this;
         content.addView(seek);
         elapsed = Ui.text(m, "0:00", 12, Ui.medium, 0x99FFFFFF);
         remain = Ui.text(m, "-0:00", 12, Ui.medium, 0x99FFFFFF);
@@ -273,6 +274,7 @@ final class NowPlaying extends FrameLayout {
         chip.setOnClickListener(v -> deviceMenu(v));
         content.addView(chip);
         audioBadge = new AudioBadge(m);
+        audioBadge.np = this;
         audioBadge.setOnClickListener(v -> audioInfoSheet(v));
         audioBadge.setVisibility(GONE);
         content.addView(audioBadge);
@@ -340,7 +342,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "곡 정보카드 글이 안뵌다": white type over a light cover's reflection: a soft dark shadow under
         // the song's lines and times keeps them readable however light the glass under them gets)
         for (TextView tv : new TextView[]{infoTitle, infoArtist, title, artist, elapsed, remain}) {
-            tv.setShadowLayer(Ui.dpf(5), 0f, Ui.dpf(1), 0x8C000000);
+            tv.setShadowLayer(Ui.dpf(5), 0f, Ui.dpf(1), 0x8C000000);   // (see applyInk)
         }
         infoCard = new GlassChip(m);
         infoCard.card = true;
@@ -5004,8 +5006,56 @@ final class NowPlaying extends FrameLayout {
     private boolean bgRecorded;
 
     @Override public void draw(Canvas canvas) {
+        syncPlateauInk();
         long t0 = FrameStats.begin("np");
         try { drawRecorded(canvas); } finally { FrameStats.end("np", t0); }
+    }
+
+    // ================================================================ plateau ink (light theme)
+    /**
+     * User 2026-12-02 ("지금은 플래토 색 검은 일변도인데 라이트 모드 쫓아가게 못해?"): in the light theme the plateau
+     * ({@link #infoCard}) is light frosted glass and the controls on it turn dark. 0: white controls (dark theme, or no
+     * plateau behind them: they stand on the player's dark mirror); 1: dark ink on the light plateau. It follows the
+     * plateau's own fade, so the controls change colour with it.
+     */
+    float ink;
+    /** The dark ink (One UI's near-black text). */
+    static final int INK = 0xFF1C1C1E;
+    /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
+    static final int LIGHT_PLATEAU = 0xB8F6F6F8;
+
+    /** A white control colour ({@code white}, any alpha) mixed towards {@link #INK} as far as {@link #ink}. */
+    int ink(int white) {
+        if (ink <= 0f) return white;
+        return (white & 0xFF000000) | (Ui.mix(white | 0xFF000000, INK, ink) & 0xFFFFFF);
+    }
+
+    private void syncPlateauInk() {
+        float k = 0f;
+        if (!Ui.dark && infoCard.getVisibility() == VISIBLE) k = Ui.clamp(infoCard.getAlpha(), 0f, 1f);
+        k = Math.round(k * 16f) / 16f;
+        if (k == ink) return;
+        ink = k;
+        applyInk();
+    }
+
+    private void applyInk() {
+        title.setTextColor(ink(0xFFFFFFFF));
+        artist.setTextColor(ink(0xB3FFFFFF));
+        infoTitle.setTextColor(ink(0xFFFFFFFF));
+        infoArtist.setTextColor(ink(0xB3FFFFFF));
+        elapsed.setTextColor(ink(0x99FFFFFF));
+        remain.setTextColor(ink(0x99FFFFFF));
+        // (the dark shadow that keeps white type readable over a light reflection goes as the type turns dark)
+        for (TextView tv : new TextView[]{infoTitle, infoArtist, title, artist, elapsed, remain}) {
+            tv.setShadowLayer(Ui.dpf(5), 0f, Ui.dpf(1), Ui.alpha(0x8C000000, 0.55f * (1f - ink)));
+        }
+        for (Icons.IconView v : new Icons.IconView[]{prev, play, next, more}) v.setColor(ink(0xFFFFFFFF));
+        star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        syncActionButtons(false);
+        seek.invalidate();
+        if (vol != null) vol.invalidate();
+        audioBadge.invalidate();
     }
 
     private void drawRecorded(Canvas canvas) {
@@ -6401,7 +6451,7 @@ final class NowPlaying extends FrameLayout {
             chipText.setTypeface(Ui.semibold);
             title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22);
             artist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16.5f);
-            artist.setTextColor(0xB3FFFFFF);
+            artist.setTextColor(ink(0xB3FFFFFF));
             for (TextView tv : new TextView[]{title, artist}) {
                 tv.setSingleLine(true);
                 tv.setGravity(Gravity.CENTER);
@@ -6420,7 +6470,7 @@ final class NowPlaying extends FrameLayout {
         chipIcon.setColor(cfg);
         chipText.setTextColor(cfg);
         chip.invalidate();
-        star.setColor(Player.liked ? Ui.ACCENT : 0xFFFFFFFF);
+        star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -6437,8 +6487,8 @@ final class NowPlaying extends FrameLayout {
         int pillActiveFg = 0xFFFFFFFF;
         int pillInactiveFg = 0xA6FFFFFF;
         int bgActiveTint = Ui.alpha(Ui.ACCENT, 0.34f);
-        int bgActiveFg = Ui.mix(Ui.ACCENT, 0xFFFFFFFF, 0.45f);
-        int bgInactiveFg = 0xB8FFFFFF;
+        int bgActiveFg = Ui.mix(Ui.ACCENT, ink(0xFFFFFFFF), 0.45f);
+        int bgInactiveFg = ink(0xB8FFFFFF);
 
         boolean rep = !"off".equals(Player.repeat);
         boolean lyrInPill = fullBleed;   // (the phone strip holds the queue button, U1 4.6)
@@ -6485,7 +6535,7 @@ final class NowPlaying extends FrameLayout {
         else if (wide) applyCardControls();
         if (Player.track != null) {
             setLabel(artist, Player.track.artist);
-            artist.setTextColor(0xB3FFFFFF);
+            artist.setTextColor(ink(0xB3FFFFFF));
             infoTitle.setText(Player.track.name);
             infoArtist.setText(Player.track.artist);
             title.setSelected(true);
@@ -8516,6 +8566,8 @@ final class NowPlaying extends FrameLayout {
 
     /** Compact pill showing active BT/USB DAC codec + bit/kHz and Hi-Res / Master shimmer styling. */
     private static final class AudioBadge extends View {
+        /** The player, for its ink on the light plateau. */
+        NowPlaying np;
         /** The text drawn now: the longest of {@link #steps} that fits (chosen when measured). */
         private String text = "";
         private String[] steps = {"", "", ""};
@@ -8577,7 +8629,7 @@ final class NowPlaying extends FrameLayout {
                 tp.setColor(0xFFFFFFFF);
             } else {
                 tp.setShader(null);
-                tp.setColor(0x99FFFFFF);
+                tp.setColor(np != null ? np.ink(0x99FFFFFF) : 0x99FFFFFF);
             }
             String drawText = TextUtils.ellipsize(text, tp, Math.max(0, w - Ui.dpf(4)), TextUtils.TruncateAt.END).toString();
             Paint.FontMetrics fm = tp.getFontMetrics();
@@ -8677,7 +8729,7 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01: the card read as a dark slab: less tint, more blur, so the reflection shows through)
                 // (user 2026-12-01, "곡정보 눈에 안띈다 ... 플래토 디자인으로": the strip and its sheet are the plateau's
                 // dark glass in both themes, so the song info's white text reads on it)
-                pill.tint = 0x6B101014;
+                pill.tint = this == infoCard && !Ui.dark ? LIGHT_PLATEAU : 0x6B101014;
                 pill.blurDp = 28f;
                 // (user 2026-12-01, "정보카드 눈에 안뵘": a clearer rim and shadow set the card off the background)
                 pill.strokeColor = 0x5CFFFFFF;
@@ -9314,22 +9366,25 @@ final class NowPlaying extends FrameLayout {
             drawOneUi(c);
         }
 
+        /** {@code white} as the player inks it ({@link NowPlaying#ink}). */
+        private int ink(int white) { return np != null ? np.ink(white) : white; }
+
         private void drawThin(Canvas c) {
             float k = thick.value;
             float pad = Ui.dpf(8);
             float h = Ui.lerp(Ui.dpf(3), Ui.dpf(6), k);
             float cy = lineY();
             r.set(pad, cy - h / 2, getWidth() - pad, cy + h / 2);
-            p.setColor(0x3DFFFFFF);
+            p.setColor(ink(0x3DFFFFFF));
             c.drawRoundRect(r, h / 2, h / 2, p);
             float x = r.left + r.width() * Ui.clamp(frac, 0f, 1f);
             c.save();
             c.clipRect(r.left, r.top, x, r.bottom);
-            p.setColor(scrubbing ? 0xFFFFFFFF : 0xE6FFFFFF);
+            p.setColor(ink(scrubbing ? 0xFFFFFFFF : 0xE6FFFFFF));
             c.drawRoundRect(r, h / 2, h / 2, p);
             c.restore();
             if (k > 0.01f) {
-                p.setColor(Ui.alpha(0xFFFFFFFF, k));
+                p.setColor(Ui.alpha(ink(0xFFFFFFFF), k));
                 c.drawCircle(x, cy, Ui.dpf(7) * k, p);
             }
         }
@@ -9487,18 +9542,18 @@ final class NowPlaying extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             float cy = getHeight() / 2f;
             boolean known = value >= 0;
-            int dim = known ? 0xB3FFFFFF : 0x4DFFFFFF;
+            int dim = ink(known ? 0xB3FFFFFF : 0x4DFFFFFF);
             Icons.draw(c, Icons.VOLUME_LOW, Ui.dpf(12), cy, Ui.dpf(18), dim);
             Icons.draw(c, Icons.VOLUME, getWidth() - Ui.dpf(12), cy, Ui.dpf(20), dim);
             float h = Ui.dpf(dragging ? 7 : 5);
             r.set(left(), cy - h / 2, right(), cy + h / 2);
-            p.setColor(0x3DFFFFFF);
+            p.setColor(ink(0x3DFFFFFF));
             c.drawRoundRect(r, h / 2, h / 2, p);
             if (!known) return;
             r.right = left() + (right() - left()) * value;
             p.setColor(Ui.ACCENT);
             c.drawRoundRect(r, h / 2, h / 2, p);
-            p.setColor(0xFFFFFFFF);
+            p.setColor(ink(0xFFFFFFFF));
             c.drawCircle(r.right, cy, Ui.dpf(dragging ? 10 : 8), p);
         }
 
