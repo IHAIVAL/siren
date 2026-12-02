@@ -6066,6 +6066,9 @@ final class NowPlaying extends FrameLayout {
                 Ui.lerp(artBig.right, artSmall.right, mode), Ui.lerp(artBig.bottom, artSmall.bottom, mode));
         float ps = Ui.lerp(artScale.value, 1f, mode);
         if (wide) ps = Ui.lerp(ps, 1f, landStage ? 1f : Math.max(sideK, inlineK));   // full-bleed beside lyrics / queue: no "paused" shrink
+        // (user 2026-12-02, "앨범아트 롱프레스로 넘어갈때 넘어가기 전에 살짝 들리는 애니메이션": held, the cover rises a little
+        // towards the finger before it turns over)
+        ps *= 1f + LIFT_GROW * liftK;
         float cx = tmp.centerX(), cy = tmp.centerY(), hw = tmp.width() / 2f * ps, hh = tmp.height() / 2f * ps;
         tmp.set(cx - hw, cy - hh, cx + hw, cy + hh);
         RectF mapped = new RectF(rect.left + (tmp.left + offX) * sc, rect.top + tmp.top * sc, rect.left + (tmp.right + offX) * sc, rect.top + tmp.bottom * sc);
@@ -9407,16 +9410,42 @@ final class NowPlaying extends FrameLayout {
             flipPressFired = false;
             pressX = e.getX();
             pressY = e.getY();
-            if (openP > 0.9f && flipHit(pressX, pressY)) postDelayed(flipPress, ViewConfiguration.getLongPressTimeout());
+            if (openP > 0.9f && flipHit(pressX, pressY)) {
+                postDelayed(flipPress, ViewConfiguration.getLongPressTimeout());
+                // (a quick tap does not lift it: the rise starts a moment in and reaches its height as the press counts)
+                animateLift(1f, LIFT_DELAY_MS, Math.max(120L, ViewConfiguration.getLongPressTimeout() - LIFT_DELAY_MS));
+            }
         } else if (flipPressFired) {
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) flipPressFired = false;
             return true;
         } else if (a == MotionEvent.ACTION_MOVE) {
-            if (Math.hypot(e.getX() - pressX, e.getY() - pressY) > slop) removeCallbacks(flipPress);
+            if (Math.hypot(e.getX() - pressX, e.getY() - pressY) > slop) { removeCallbacks(flipPress); animateLift(0f, 0L, 180L); }
         } else {
             removeCallbacks(flipPress);
+            animateLift(0f, 0L, 180L);
         }
         return false;
+    }
+
+    /** How far the held cover has risen (0..1), see {@link #LIFT_GROW}. */
+    private float liftK;
+    private ValueAnimator liftAnim;
+    /** The held cover grows this much at the top of its rise. */
+    static final float LIFT_GROW = 0.035f;
+    static final long LIFT_DELAY_MS = 110;
+
+    private void animateLift(float to, long delay, long ms) {
+        if (liftAnim != null) liftAnim.cancel();
+        if (liftK == to) return;
+        liftAnim = ValueAnimator.ofFloat(liftK, to);
+        liftAnim.setDuration(ms);
+        liftAnim.setStartDelay(delay);
+        liftAnim.setInterpolator(to > liftK ? Ui.STANDARD : Ui.EMPHASIZED);
+        liftAnim.addUpdateListener(a -> {
+            liftK = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        liftAnim.start();
     }
 
     /** Held long enough without moving off: the cover turns over, with one tick; what was under the finger gets a cancel. */
@@ -9424,6 +9453,8 @@ final class NowPlaying extends FrameLayout {
         if (!flipHit(pressX, pressY) || dragging || paging || sheetDragging || seek.scrubbing) return;
         flipPressFired = true;
         performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        // (lifted, it settles back as it turns over)
+        animateLift(0f, 0L, 320L);
         toggleFlip();
         long t = SystemClock.uptimeMillis();
         MotionEvent c = MotionEvent.obtain(t, t, MotionEvent.ACTION_CANCEL, pressX, pressY, 0);
