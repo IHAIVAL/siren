@@ -3693,10 +3693,12 @@ final class NowPlaying extends FrameLayout {
         // and everything above it stay where they were with the 64dp strip)
         // (user 2026-12-02, side panel "플래토 왜 저리 두꺼워": the split's side panel stacks its rows a little closer)
         ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : side ? 60 : 68) - ctrlRaise();
-        timesY = ctrlY - Ui.dpf(c ? 62 : side ? 64 : 74);
+        // (user 2026-12-02, "플래토 전체 디자인을 좀 얇게 고치자. 지금은 이유 없이 위로 높다": the transport closer under the
+        // times and the title closer over the bar on the phone too; the cover screen's rows were already tight)
+        timesY = ctrlY - Ui.dpf(c ? 62 : side ? 60 : 66);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
-        titleBigY = seekY - Ui.dpf(c ? 72 : side ? 74 : 76);
+        titleBigY = seekY - Ui.dpf(c ? 72 : side ? 70 : 70);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
