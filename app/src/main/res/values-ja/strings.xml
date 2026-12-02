@@ -644,6 +644,9 @@
     <string name="lyrics_info_namu_saved">以前に取得して保存した歌詞、この起動では再確認していません</string>
     <string name="lyrics_info_youtube">YouTube: %1$s</string>
     <string name="apple_restoring">Apple Musicに再サインインしています…</string>
-    <string name="lyrics_info_web">ブログ・Web: %1$s</string>
-    <string name="lyrics_info_yure">yure.me: %1$s</string>
+    <string name="lyrics_info_web">Web検索: %1$s</string>
+    <string name="lyrics_info_used">使用</string>
+    <string name="lyrics_info_used_saved">使用 (以前に保存した歌詞)</string>
+    <string name="lyrics_info_missed">見つからず: %1$s</string>
+    <string name="lyrics_info_details">詳細を見る</string>
 </resources>

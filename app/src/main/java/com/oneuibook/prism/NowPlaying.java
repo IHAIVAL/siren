@@ -7427,61 +7427,63 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
     }
 
-    private void lyricsInfo(View v, Player.Track t) {
+    private void lyricsInfo(View v, Player.Track t) { lyricsInfo(v, t, false); }
+
+    /** A web source's diagnostic first line says its lines were used. */
+    private static boolean diagUsed(String first) {
+        return first != null && (first.startsWith("asked: used") || first.startsWith("asked: lyrics used")
+                || first.contains("replaced the saved one"));
+    }
+
+    /**
+     * Where the lyrics came from. (user 2026-12-02 "가사 출처 너무 길게 뜨는데 해결바람") By default one line per source: the
+     * sources used, then one line naming those asked without a result; "자세히 보기" shows every source's log (the earlier
+     * sheet), and the copy always takes the whole log.
+     */
+    private void lyricsInfo(View v, Player.Track t, boolean details) {
         Context c = getContext();
         Lyrics.Result r = lyrics.res;
         if (r == null) return;
-        List<String> lines = new ArrayList<>();
-        lines.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
+        List<String> head = new ArrayList<>();
+        head.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
         String ts = Lyrics.translationSource(r);
-        lines.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
+        head.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
         String linked = LyricsPick.describe(c, t);
-        if (linked != null) lines.add(c.getString(R.string.lyrics_info_pinned, linked));
+        if (linked != null) head.add(c.getString(R.string.lyrics_info_pinned, linked));
+        List<String> full = new ArrayList<>(head), brief = new ArrayList<>(head), missed = new ArrayList<>();
         String d = Lyrics.namuDiag(t.id);
         // (user 2026-12-01) not "not asked" while the lookup runs, nor for lyrics saved from Namuwiki in an earlier run
-        if (Lyrics.namuBusy(t.id)) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_busy)));
-        else if (d == null && r.source != null && r.source.contains("Namuwiki"))
-            lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_saved)));
-        else if (d == null) lines.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
-        else {
-            String[] dl = d.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_namu, dl[0]));
-            for (int i = 1; i < dl.length && i < 12; i++) lines.add("  " + dl[i]);
+        if (Lyrics.namuBusy(t.id)) {
+            String l = c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_busy));
+            full.add(l);
+            brief.add(l);
+        } else if (d == null && r.source != null && r.source.contains("Namuwiki")) {
+            full.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_namu_saved)));
+            brief.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_used_saved)));
+        } else if (d == null) {
+            full.add(c.getString(R.string.lyrics_info_namu, c.getString(R.string.lyrics_info_not_checked)));
         }
-        // (2026-12-01) yure.me's translations: what it answered, when it was asked
-        String ud = LyricsYure.diag(t.id);
-        if (ud != null) {
-            String[] ul = ud.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_yure, ul[0]));
-            for (int i = 1; i < ul.length && i < 5; i++) lines.add("  " + ul[i]);
+        // each web source: what it answered when it was asked in this run (Namuwiki, the web search, YouTube, Genius)
+        int[] labels = {R.string.lyrics_info_namu, R.string.lyrics_info_web, R.string.lyrics_info_youtube,
+                R.string.lyrics_info_genius};
+        String[] diags = {Lyrics.namuBusy(t.id) ? null : d, LyricsWeb.diag(t.id), LyricsYouTube.diag(t.id),
+                LyricsGenius.diag(t.id)};
+        for (int k = 0; k < labels.length; k++) {
+            if (diags[k] == null) continue;
+            String[] dl = diags[k].split("\n");
+            full.add(c.getString(labels[k], dl[0]));
+            for (int i = 1; i < dl.length && i < 12; i++) full.add("  " + dl[i]);
+            if (diagUsed(dl[0])) brief.add(c.getString(labels[k], c.getString(R.string.lyrics_info_used)));
+            else if (dl[0].startsWith("asked") || dl[0].startsWith("no answer"))
+                missed.add(c.getString(labels[k], "").replaceAll("[:：]\\s*$", "").trim());
         }
-        // (2026-12-01) the official video's captions: what YouTube answered, when it was asked
-        String yd = LyricsYouTube.diag(t.id);
-        if (yd != null) {
-            String[] yl = yd.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_youtube, yl[0]));
-            for (int i = 1; i < yl.length && i < 5; i++) lines.add("  " + yl[i]);
-        }
-        // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
-        String gd = LyricsGenius.diag(t.id);
-        if (gd != null) {
-            String[] gl = gd.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_genius, gl[0]));
-            for (int i = 1; i < gl.length && i < 5; i++) lines.add("  " + gl[i]);
-        }
-        // (2026-12-01) blogs and other web pages: what the web search found, when it was asked
-        String wd = LyricsWeb.diag(t.id);
-        if (wd != null) {
-            String[] wl = wd.split("\n");
-            lines.add(c.getString(R.string.lyrics_info_web, wl[0]));
-            for (int i = 1; i < wl.length && i < 6; i++) lines.add("  " + wl[i]);
-        }
+        if (!missed.isEmpty()) brief.add(c.getString(R.string.lyrics_info_missed, android.text.TextUtils.join(", ", missed)));
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
+        for (String l : full) all.append(l).append('\n');
         List<GlassMenu.Entry> e = new ArrayList<>();
-        for (String l : lines) {
-            all.append(l).append('\n');
-            e.add(new GlassMenu.Entry(l.length() > 60 ? l.substring(0, 59) + "…" : l, 0, false, null));
-        }
+        for (String l : details ? full : brief) e.add(new GlassMenu.Entry(l.length() > 60 ? l.substring(0, 59) + "…" : l, 0, false, null));
+        if (!details && full.size() > brief.size())
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(v, t, true)));
         e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_copy), Icons.LINK, false, () -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lyrics", all.toString()));
