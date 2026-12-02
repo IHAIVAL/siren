@@ -3449,10 +3449,11 @@ final class NowPlaying extends FrameLayout {
         twoCol = ScreenClass.twoColumnPlayer(W, H);
         boolean wasLand = landStage;
         landStage = !WIDE_INLINE && twoCol && W > H;
-        // (a phone on its side has no room under the cover: the whole card there would hide most of it, CI 0.9.233
-        // phone_land shot; it keeps the folded card on the right at the preview and the card under the cover once a pane
-        // opens, as before the swap)
-        landSwap = LAND_SWAP && H >= Ui.dpf(LAND_FOLD_MAX_H_DP);
+        // (user 2026-12-03 01:00 KST, a phone on its side, "플래토 동작 망가짐 / 가사 이상하게 나옴": the phone follows the
+        // same rule as the tall windows, the whole card on the right with the lyric preview above it, the folded one under
+        // the cover with a pane open; its cover is sized so the folded card fits under it, see phoneSide)
+        landSwap = LAND_SWAP;
+        phoneSide = landStage && H < Ui.dpf(LAND_FOLD_MAX_H_DP);
         if (wasLand != landStage) post(this::updateReflection);
         col2X = W / 2f;
         float stripH2 = Ui.dpf(WIDE_STRIP_H_DP);
@@ -3680,6 +3681,19 @@ final class NowPlaying extends FrameLayout {
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
+                if (phoneSide) {
+                    // (user 2026-12-03 01:00 KST, a phone on its side: "펀치홀 대응 없음 상단바에 이상한 블러(앨범 풀사이즈
+                    // 아님)", "플래토 동작 망가짐": the whole cover from the window's top (under the status bar, no blurred band
+                    // over it), clear of the camera's cutout at the left edge, and only as tall as leaves the folded card
+                    // (lyrics / queue / song info open) room under it, so the card never lies over the cover)
+                    float cH = Ui.dpf(WIDE_STRIP_H_DP);
+                    float foot = cardY + cardH - cH - Ui.dpf(STAGE_CARD_GAP_DP);
+                    h = Math.max(Ui.dpf(96), Math.min(foot, (half - Ui.cutL) / aspect));
+                    w = h * aspect;
+                    band = 0f;
+                    art3.set(Ui.cutL, 0f, Ui.cutL + w, h);
+                    stageWashH = 0f;
+                }
             }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
             // left margin; the card is centred under it, as wide as the cover where that leaves its controls room)
@@ -3882,7 +3896,9 @@ final class NowPlaying extends FrameLayout {
                     float dy2 = foot - cardBot2;
                     title2Y += dy2; seek2Y += dy2; ctrl2Y += dy2; vol2Y += dy2; star2Y = title2Y; corner2Y += dy2;
                     float top2 = title2Y - Ui.dpf(cardPadT2);
-                    if (nowLineRect.bottom > top2 - Ui.dpf(12)) nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
+                    // (user 2026-12-03, a phone on its side, "가사 이상하게 나옴": the preview sat at the column's top, far from
+                    // the card; it sits right above the card, with it)
+                    nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
                 }
             }
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
@@ -5663,6 +5679,8 @@ final class NowPlaying extends FrameLayout {
     }
     /** LAND_SWAP where there is room for the whole card under the cover (not a phone on its side). */
     private boolean landSwap;
+    /** A phone on its side (a short window, under LAND_FOLD_MAX_H_DP): the cover leaves room for the folded card. */
+    private boolean phoneSide;
 
     private boolean lyricsChipsOnMoreRow() {
         return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);

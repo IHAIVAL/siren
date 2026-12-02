@@ -2365,6 +2365,8 @@ public class ScreenChangeTest {
             String n = q.substring(0, q.indexOf('-', q.indexOf('-') + 1));
             try {
                 assertTrue(n + ": phone UI", !a.tabletUi());
+                // (user 2026-12-03 01:00 KST, "펀치홀 대응 없음": a camera cutout at the left edge, as a phone on its side has)
+                Ui.cutL = Ui.dp(32);
                 Player.Track t1 = LocalMusic.songs.get(0);
                 seedArt(t1);
                 MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
@@ -2382,10 +2384,26 @@ public class ScreenChangeTest {
                     if (p > 0) { sp.invoke(a.np, p); idle(1500); }
                     drawFrame(a); idle(300);
                     assertEquals(w, p, panel(a));
-                    if (p == 0) { shot(a, "u1_phone_side_" + n); continue; }
                     android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                     float half = (float) field(a.np, "stageHalf");
-                    assertTrue(w + ": cover from the left edge at the window's height " + art, art.left <= 0.5f && art.height() >= H * 0.6f && art.right <= half + 0.5f);
+                    // (user 2026-12-03 01:00 KST, "펀치홀 대응 없음 상단바에 이상한 블러(앨범 풀사이즈 아님)": the whole cover
+                    // from the window's top, clear of the cutout, inside the window)
+                    assertEquals(w + ": the cover clear of the cutout " + art, Ui.cutL, art.left, 1f);
+                    assertTrue(w + ": the whole cover from the window's top " + art, art.top <= 0.5f && art.top >= -0.5f && art.bottom <= H + 0.5f && art.height() >= H * 0.55f && art.right <= half + 0.5f);
+                    assertEquals(w + ": no status-bar band over the cover", 0f, (float) field(a.np, "stageWashH"), 0.5f);
+                    if (p == 0) {
+                        // (user 2026-12-03 01:00 KST, "플래토 동작 망가짐 / 가사 이상하게 나옴": lyrics folded, the whole card
+                        // with every control in the right column, the lyric preview right above it)
+                        assertSideWholeCardRight(w, a);
+                        android.graphics.RectF cb0 = boxOf((View) field(a.np, "infoCard"));
+                        assertTrue(w + ": the card inside the window " + cb0, cb0.top >= Ui.statusInset - 0.5f);
+                        for (String f : new String[]{"prev", "next"}) assertTrue(w + ": " + f + " on the card", shown(a, f));
+                        android.graphics.RectF nl = (android.graphics.RectF) field(a.np, "nowLineRect");
+                        assertTrue(w + ": the preview right above the card " + nl + " / " + cb0, nl.bottom <= cb0.top + 0.5f && nl.bottom >= cb0.top - Ui.dpf(40));
+                        assertTrue(w + ": the preview below the status bar " + nl, nl.top >= Ui.statusInset - 0.5f);
+                        shot(a, "u1_phone_side_" + n);
+                        continue;
+                    }
                     for (String f : new String[]{"play", "seek", "infoCard"}) {
                         View fv = (View) field(a.np, f);
                         android.graphics.RectF r = boxOf(fv);
@@ -2403,15 +2421,15 @@ public class ScreenChangeTest {
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
                     if (p == 1) assertLyricsNoticeFits(w, a);
-                    // (user 2026-12-02, "이럴땐 플래토 축소를 쓰는거야": on a short window on its side the card over the cover
-                    // folds with the lyrics or the queue open, so it covers no more than half the cover)
-                    assertTrue(w + ": the card folded (" + field(a.np, "foldAmt") + ")", (float) field(a.np, "foldAmt") > 0.99f);
+                    // (user 2026-12-03 01:00 KST: with a pane open the folded card under the cover, not over it)
+                    assertSideFoldedCardLeft(w, a);
                     android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
-                    assertTrue(w + ": the folded card over no more than half the cover " + cb + " " + art, cb.height() <= art.height() * NowPlaying.LAND_FOLD_SHARE + Ui.dpf(2));
+                    assertTrue(w + ": the folded card under the cover, not over it " + cb + " " + art, cb.top >= art.bottom - 1f && cb.bottom <= H + 0.5f);
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
                 a.np.close(); idle(800);
             } finally {
+                Ui.cutL = 0;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
                 c.pause().stop().destroy();
             }
