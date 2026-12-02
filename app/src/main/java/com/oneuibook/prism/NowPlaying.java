@@ -273,6 +273,9 @@ final class NowPlaying extends FrameLayout {
         elapsed = Ui.text(m, "0:00", 12, Ui.medium, 0x99FFFFFF);
         remain = Ui.text(m, "-0:00", 12, Ui.medium, 0x99FFFFFF);
         remain.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        // tabular digits, so the times keep one width as they count (as the music bar's time does)
+        elapsed.setFontFeatureSettings("tnum");
+        remain.setFontFeatureSettings("tnum");
         content.addView(elapsed);
         content.addView(remain);
         chip = new GlassChip(m);

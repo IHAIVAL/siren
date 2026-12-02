@@ -290,7 +290,11 @@ final class AlbumBack extends FrameLayout {
             col.addView(w, Widgets.MW);
         }
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (ms > 0) r.addView(Ui.text(c, Ui.time(ms), 13, Ui.medium, 0x80FFFFFF));
+        if (ms > 0) {
+            TextView len = Ui.text(c, Ui.time(ms), 13, Ui.medium, 0x80FFFFFF);
+            len.setFontFeatureSettings("tnum");   // a column of lengths: one digit width
+            r.addView(len);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(Ui.dp(12), Ui.dp(1), Ui.dp(12), Ui.dp(1));
         r.setLayoutParams(lp);
