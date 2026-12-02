@@ -2571,6 +2571,27 @@ public class ScreenChangeTest {
         }
     }
 
+    /** Home has the same album-colour wash as Explore (user 2026-12-02 "홈화면 배경에 앨범컬러 블러 넣는건 어디감"). */
+    @Test public void homeAlbumWashShows() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            a.onTab(0, false); idle(600);
+            Page page = a.currentPage();
+            assertTrue("Home is shown: " + page.getClass().getSimpleName(), page instanceof Pages.HomePage);
+            Field f = Pages.HomePage.class.getDeclaredField("tint");
+            f.setAccessible(true);
+            AlbumTint tint = (AlbumTint) f.get(page);
+            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            tint.setColors(0xFFC83C78, 0xFF3C78C8);
+            tint.finish();
+            page.content.invalidate(); idle(100);
+            shot(a, "home_album_wash");
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /**
      * One UI rows (user 2026-12-01 picked B): a row that opens something shows its current value under the title in the
      * accent colour, with no chevron; a slider's number stays at the right.

@@ -2418,3 +2418,9 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 약관: 지인 배포용이라 사용자 지시로 유튜브·블로그·검색 모두 한국어 앱에서 기본 켜짐. 못 찾은 곡은 14일 동안 다시 묻지 않습니다(`cache/lyrics_yt_miss.json`, `cache/lyrics_blog_miss.json`, 캐시 비우기로 지움).
 - 클라우드에서 유튜브·DuckDuckGo·Bing·나무위키에 접속이 안 되어 페이지 형식은 알려진 형식과 테스트용 가짜 페이지로만 확인했습니다. 실기기 확인 필요.
 - 테스트: `LyricsYouTubeTest.kt` 6개, `LyricsWebTest.kt` 6개, `LyricsPickTest.kt` 재배치 2개. `PrismUiTest`의 제공처 수 10 → 11.
+
+### 2026-12-02 홈 배경 앨범 색 (U1-fb, 사용자 "홈화면 배경에 앨범컬러 블러 넣는건 어디감")
+
+- 확인: 앨범 색 그라데이션(`AlbumTint`)은 D4(2322be5)부터 탐색 화면에만 있었고, 홈에는 들어간 적이 없습니다(지워진 것 아님).
+- 홈(`Pages.HomePage`)에도 탐색과 같은 방식으로 깔았습니다: 페이지 내용의 배경, 화면에 보일 때만 곡을 따라감. 설정 스위치는 같은 것 하나(`explore_album_wash`), 이름을 "홈·탐색 화면에 앨범 색"으로 바꿈(3개 언어).
+- 테스트: `ScreenChangeTest.homeAlbumWashShows` 추가(스크린샷 `home_album_wash`).

@@ -155,8 +155,8 @@
     <string name="show_all">모두 보기</string>
     <string name="set_interface">인터페이스</string>
     <string name="raise_controls">하단 컨트롤 높이</string>
-    <string name="explore_wash">탐색 화면에 앨범 색</string>
-    <string name="explore_wash_note">탐색 화면 위쪽에 재생 중인 앨범에서 뽑은 색으로 은은한 그라데이션을 깔아요.</string>
+    <string name="explore_wash">홈·탐색 화면에 앨범 색</string>
+    <string name="explore_wash_note">홈과 탐색 화면 위쪽에 재생 중인 앨범에서 뽑은 색으로 은은한 그라데이션을 깔아요.</string>
     <string name="raise_note">하단 탭바·검색·음악 바를 화면 아래 가장자리에서 얼마나 띄울지 정해요.</string>
     <string name="continue_playing">계속 재생</string>
     <string name="autoplay">자동 재생</string>

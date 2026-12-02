@@ -511,8 +511,16 @@ final class Pages {
     }
 
     static final class HomePage extends Page {
+        /**
+         * The playing album's colours washed in at the top of home, as on Explore (user 2026-12-02 "홈화면 배경에 앨범컬러
+         * 블러 넣는건 어디감"; the wash had only ever been on Explore). Same Settings switch (AlbumTint.PREF).
+         */
+        private final AlbumTint tint = new AlbumTint();
+        private final Runnable tintListener = () -> tint.onPlayer(main);
+
         HomePage(MainActivity m) {
             super(m, m.getString(R.string.tab_home), true);
+            content.setBackground(tint);
             // (user 2026-12-01 "플레이리스트 두개 더 틀었는데 최근 재생에 추가 안됨": what starts playing goes to the front of
             // the recent grid at once; Spotify's own history lists a song only after it has played a while)
             Player.listeners.add(() -> { if (RecentSeen.note(main)) refreshRecentGrid(); });
@@ -553,6 +561,21 @@ final class Pages {
             shown.clear();
             rebuild();
         };
+
+        /** Follows the song only while home is on screen; catches up when shown (as ExplorePage). */
+        @Override public void onVisibilityAggregated(boolean isVisible) {
+            super.onVisibilityAggregated(isVisible);
+            Player.listeners.remove(tintListener);
+            if (isVisible && isAttachedToWindow()) {
+                Player.listeners.add(tintListener);
+                tint.onPlayer(main);
+            }
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            Player.listeners.remove(tintListener);
+            super.onDetachedFromWindow();
+        }
 
         @Override boolean rebuildsInstantly() { return shown.containsKey("recent") && !main.isLocalSource() && Spotify.loggedIn(); }
 
