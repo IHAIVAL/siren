@@ -390,3 +390,4 @@ run	version	sha	label	built_at	file	summary
 418	0.9.167	adafbbc		2026-12-02T08:10:32Z	siren-0.9.167-adafbbc.apk	U1-fb: side-panel test follows the Spotify-style button layout (shuffle shown)
 419	0.9.168	9fcbfb8		2026-12-02T08:22:20Z	siren-0.9.168-9fcbfb8.apk	U1-fb: the melt counts for the card on its side only; the strip and live lines stay in the right column
 420	0.9.169	108919d		2026-12-02T08:29:27Z	siren-0.9.169-108919d.apk	U1-fb: the lyrics page hides + / shuffle / repeat (previous, play, next stay)
+421	0.9.170	9658e51		2026-12-02T08:31:32Z	siren-0.9.170-9658e51.apk	U1-fb: full-screen side mirrors are the cover's own columns, blurred outward

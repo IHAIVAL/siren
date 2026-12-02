@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.170 | 421 | 12-02 17:31 | `9658e51` | U1-fb: full-screen side mirrors are the cover's own columns, blurred outward | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.170-9658e51.apk) |
 | 0.9.169 | 420 | 12-02 17:29 | `108919d` | U1-fb: the lyrics page hides + / shuffle / repeat (previous, play, next stay) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.169-108919d.apk) |
 | 0.9.168 | 419 | 12-02 17:22 | `9fcbfb8` | U1-fb: the melt counts for the card on its side only; the strip and live lines stay in the right column | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.168-9fcbfb8.apk) |
 | 0.9.167 | 418 | 12-02 17:10 | `adafbbc` | U1-fb: side-panel test follows the Spotify-style button layout (shuffle shown) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.167-adafbbc.apk) |
