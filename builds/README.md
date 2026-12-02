@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.270 | 521 | 12-02 21:44 | `fc0083c` | U1-fb: the wide window's lyrics side is the blurred cover with no veil, as on the phone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.270-fc0083c.apk) |
 | 0.9.269 | 520 | 12-02 21:40 | `546c62f` | U1-fb: the wide window's lyrics side is the blurred cover with no veil, as on the phone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.269-546c62f.apk) |
 | 0.9.268 | 519 | 12-02 21:40 | `c579609` | U1-fb: the panel sweep in three tests, from the mini player, song info as the swipe opens it; 4 GB test heap | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.268-c579609.apk) |
 | 0.9.267 | 518 | 12-02 21:38 | `6fc17dd` | U1-fb: the lyrics page hides its controls after 3.5 s without a touch | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.267-6fc17dd.apk) |
