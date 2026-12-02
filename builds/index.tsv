@@ -349,5 +349,6 @@ run	version	sha	label	built_at	file	summary
 377	0.9.126	81c7c96	l4tmo2	2026-12-02T06:21:11Z	siren-0.9.126-l4tmo2-81c7c96.apk	L1-H: a lyric video refused as a file is watched on YouTube's page instead
 378	0.9.127	e9033a2		2026-12-02T06:21:56Z	siren-0.9.127-e9033a2.apk	U1-fb: folded bar: own name for its gap (compile fix)
 379	0.9.128	f26283b	nvyfdr	2026-12-02T06:22:37Z	siren-0.9.128-nvyfdr-f26283b.apk	U1-fb: the folded bar's first-tab button follows the chosen tabs and the search side
+380	0.9.129	877d9ca		2026-12-02T06:24:51Z	siren-0.9.129-877d9ca.apk	U1-fb: the folded bar's first-tab button follows the chosen tabs and the search side
 381	0.9.130	5677a55		2026-12-02T06:24:47Z	siren-0.9.130-5677a55.apk	U1-fb: plateau in another column fills a wider column (user option B)
 382	0.9.131	f792821		2026-12-02T06:25:13Z	siren-0.9.131-f792821.apk	U1-fb: plateau folds on a short window on its side (lyrics/queue)
