@@ -18,6 +18,8 @@ import java.util.concurrent.ConcurrentHashMap
  * not have left out), so the rest of a blog post changes nothing.
  *  - Translation: for synced lyrics with none, after Namuwiki, YouTube and Genius and before machine translation.
  *  - Lyrics: plain lines (with their translation) when no provider had any; the page must name the song and the artist.
+ * Any site the search finds is read the same way: blog posts, and translation sites such as yure.me (user 2026-12-02,
+ * "유레 강제가 아니라 웹 전체를 대상으로"), whose lines come in a Next.js page's data stream ([pagePairs]).
  *
  * The same search finds the song's Namuwiki article when its name differs from the title the app has (user 2026-12-01:
  * "구글에 서치를 해서 나무위키를 후크 하면 제목 차이는 살리겠는데"): [namuDocs], used by [Lyrics] after its own article names.
@@ -206,8 +208,9 @@ object LyricsWeb {
             val u = pageUrl(l.url) ?: continue
             if (!out.contains(u)) out.add(u)
         }
-        // blogs first: their posts write a song out line by line
-        val sorted = out.sortedBy { if (isBlog(it)) 0 else 1 }.take(PAGES)
+        // blogs and lyric translation pages (yure.me's /translation/…, user 2026-12-02: "웹 전체를 대상으로") first: they
+        // write a song out line by line
+        val sorted = out.sortedBy { if (isBlog(it) || LYRIC_PATH.containsMatchIn(it)) 0 else 1 }.take(PAGES)
         if (sorted.isEmpty()) log.append("search: no page\n")
         return sorted
     }
@@ -223,6 +226,8 @@ object LyricsWeb {
     private val SKIP_HOSTS = listOf("namu.wiki", "youtube.com", "youtu.be", "genius.com", "duckduckgo.com", "bing.com",
         "google.", "microsoft.com", "msn.com", "spotify.com", "apple.com", "melon.com", "music.bugs.co.kr", "genie.co.kr",
         "wikipedia.org", "x.com", "twitter.com", "instagram.com", "facebook.com", "tiktok.com")
+
+    private val LYRIC_PATH = Regex("(?i)^https://[^/]+/[^?#]*(translation|lyric|kashi|가사|%EA%B0%80%EC%82%AC)")
 
     private fun isBlog(url: String): Boolean {
         val h = hostOf(url)

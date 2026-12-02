@@ -5,7 +5,6 @@ import android.os.Looper
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -19,13 +18,15 @@ import java.time.Duration
 import java.util.Collections
 
 /**
- * yure.me's translations (user 2026-12-01: "https://www.yure.me/translation/vaundy-replica 여기꺼 쓰고싶어") and entities
+ * Pages the web search reads, yure.me's translations among them (user 2026-12-01: "https://www.yure.me/translation/vaundy-replica
+ * 여기꺼 쓰고싶어"; 2026-12-02: its own source folded into the web search, "유레 강제가 아니라 웹 전체를 대상으로"), and entities
  * left in a source's lines (user 2026-12-01, 美電球: "&lsquo;정말 부족해&rsquo;" shown as is). No real network: a fake
- * [LyricsNet.transport]; the page shapes are guesses (the site could not be read from the cloud). Made-up lines.
+ * [LyricsNet.transport]; [rscPage] has the real yure.me page's shape (read 2026-12-02), the others are other shapes a
+ * page may have. Made-up lines.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "ko")
-class LyricsYureTest {
+class LyricsWebPageTest {
     private lateinit var ctx: Context
     private val savedTransport = LyricsNet.transport
     private val savedAppContext = Img.appContext
@@ -34,7 +35,6 @@ class LyricsYureTest {
     @Before fun setUp() {
         ctx = RuntimeEnvironment.getApplication()
         Img.appContext = ctx
-        LyricsYure.dirForTest = Files.createTempDirectory("yure").toFile()
         LyricsWeb.dirForTest = Files.createTempDirectory("web").toFile()
         asked.clear()
     }
@@ -46,7 +46,6 @@ class LyricsYureTest {
         val e = MainActivity.prefs(ctx).edit()
         for (p in Lyrics.PROVIDER_IDS) e.remove(Lyrics.providerPrefKey(p))
         e.commit()
-        LyricsYure.dirForTest = null
         LyricsWeb.dirForTest = null
         Img.appContext = savedAppContext
     }
@@ -124,17 +123,9 @@ class LyricsYureTest {
     private fun lrclib(name: String) = """[{"id":1,"trackName":"$name","artistName":"Someone","albumName":"","duration":200,"instrumental":false,
         "plainLyrics":"x","syncedLyrics":${org.json.JSONObject.quote(lrc)}}]"""
 
-    @Test fun pageAddressFromTheNames() {
-        assertEquals("https://www.yure.me/translation/vaundy-replica", LyricsYure.pageUrl("Vaundy", "replica"))
-        assertEquals("https://www.yure.me/translation/someone-hello-world", LyricsYure.pageUrl("Someone", "Hello, World!"))
-        assertNull("a title in Japanese script has no address", LyricsYure.pageUrl("Vaundy", "美電球"))
-        assertTrue(LyricsYure.isYure("https://www.yure.me/translation/vaundy-replica"))
-        assertTrue(!LyricsYure.isYure("http://www.yure.me/translation/vaundy-replica"))
-    }
-
     @Test fun linesInSpansOrInThePagesData() {
         for (page in listOf(spanPage, dataPage)) {
-            val p = LyricsYure.pagePairs(page)
+            val p = LyricsWeb.pagePairs(page)
             assertEquals(page.take(60), 4, p.size)
             assertEquals("夕焼けの色を覚えている", p[0][0])
             assertEquals("빈 상자를 채우는 듯한 무언가", p[1][1])
@@ -144,7 +135,7 @@ class LyricsYureTest {
 
     @Test fun linesInTheNextJsDataStreamWithoutItsMenuOrReferences() {
         // (user 2026-12-02, "유레.미 연결 결과 왜이랴": "$L9 / J-POP 가사 번역 / $L9 / 애니메이션" shown as lyrics)
-        val p = LyricsYure.pagePairs(rscPage)
+        val p = LyricsWeb.pagePairs(rscPage)
         for (l in lines) {
             val got = p.firstOrNull { it[0] == l.first }
             assertNotNull(l.first, got)
@@ -167,7 +158,7 @@ class LyricsYureTest {
         for (w in listOf("\$L9" to "J-POP 가사 번역", "\$L9" to "애니메이션", "\$L9" to "유레 매거진"))
             bad.lines.add(Lyrics.Line(-1, 0, w.first, w.second, null))
         val url = "https://www.yure.me/translation/someone-replica"
-        assertTrue(LyricsPin.write(ctx, LyricsPin.keyOf(t)!!, LyricsCandidate(Lyrics.SRC_YURE, url, "replica", "Someone", "", 0L,
+        assertTrue(LyricsPin.write(ctx, LyricsPin.keyOf(t)!!, LyricsCandidate("yure", url, "replica", "Someone", "", 0L,
             LyricsCandidate.SYNC_NO), bad))
         assertTrue(Lyrics.hasJunkLines(bad))
         val r = fetch(t)!!
@@ -177,23 +168,31 @@ class LyricsYureTest {
         assertEquals(url, LyricsPin.read(ctx, LyricsPin.keyOf(t))!!.id)
     }
 
-    @Test fun yureTranslationGoesOnTheSyncedLyrics() {
-        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_NAMU, Lyrics.SRC_YURE)
-        serve("lrclib.net/api/search" to lrclib("replica"), "yure.me/translation/someone-replica" to spanPage)
+    private fun ddgPage(url: String) = """<html><body><div class="results"><div class="result results_links">
+        <h2 class="result__title"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=""" +
+        java.net.URLEncoder.encode(url, "UTF-8") + """&amp;rut=abc">replica 가사 번역</a></h2></div></div></body></html>"""
+
+    @Test fun theWebSearchFindsAYurePage() {
+        // (user 2026-12-02, "웹 검색 가사 기능 자동으로 묶이게 좀 해줘. 유레 강제가 아니라 웹 전체를 대상으로")
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_NAMU, Lyrics.SRC_WEB)
+        serve("lrclib.net/api/search" to lrclib("replica"), "html.duckduckgo.com" to ddgPage("https://www.yure.me/translation/someone-replica"),
+            "yure.me/translation/someone-replica" to rscPage)
         val r = fetch(track("yure1", "replica", "Someone", 200_000L))
         assertNotNull(r)
-        assertEquals("yure.me · LRCLIB", r!!.source)
-        assertEquals("yure.me", Lyrics.translationSource(r))
+        assertEquals("Web · LRCLIB", r!!.source)
+        assertEquals("Web", Lyrics.translationSource(r))
         assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
         assertEquals(10000L, r.lines[3].time)
-        assertTrue(LyricsYure.diag("yure1")!!, LyricsYure.diag("yure1")!!.startsWith("asked: used (4"))
+        assertTrue(r.lines.none { it.text.startsWith("$") })
+        val d = LyricsWeb.diag("yure1")!!
+        assertTrue(d, d.startsWith("asked: used (") && d.contains("www.yure.me"))
     }
 
     @Test fun theLinkButtonTakesAYurePage() {
         serve("yure.me/translation/someone-replica" to dataPage)
         val t = track("yure2", "replica", "Someone", 200_000L)
         assertEquals(LyricsPick.OK, LyricsPick.linkUrl(ctx, t, "https://www.yure.me/translation/someone-replica", null))
-        assertEquals("yure.me · someone-replica", LyricsPick.describe(ctx, t))
+        assertEquals("웹 검색 · www.yure.me", LyricsPick.describe(ctx, t))
         val r = fetch(t)!!
         assertEquals("노을빛을 기억하고 있어", r.lines[0].trans)
     }

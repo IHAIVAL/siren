@@ -48,14 +48,17 @@ public final class Lyrics {
     static final String SRC_GENIUS = "genius";
     /** Official videos' own captions (user 2026-12-01), see {@link LyricsYouTube}. */
     static final String SRC_YOUTUBE = "youtube";
-    /** Blogs and other web pages a web search finds (user 2026-12-01), see {@link LyricsWeb}. */
+    /**
+     * Blogs and other web pages a web search finds (user 2026-12-01), see {@link LyricsWeb}. Takes in sites such as
+     * yure.me too (user 2026-12-02, "유레 강제가 아니라 웹 전체를 대상으로"), so there is no source per site.
+     */
     static final String SRC_WEB = "web";
-    /** yure.me's Korean translations (user 2026-12-01), see {@link LyricsYure}. */
-    static final String SRC_YURE = "yure";
+    /** Bugs (벅스) lyrics (user 2026-12-02), see {@link LyricsBugs}. */
+    static final String SRC_BUGS = "bugs";
 
     // 9.5.31: Musixmatch added; Namuwiki is now one of the providers (a toggle in the list, off by default)
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_YURE, SRC_YOUTUBE, SRC_GENIUS, SRC_WEB, SRC_LYRICSOVH};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "yure.me", "YouTube", "Genius", "블로그·웹", "lyrics.ovh"};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_WEB, SRC_YOUTUBE, SRC_GENIUS, SRC_LYRICSOVH};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "웹 검색", "YouTube", "Genius", "lyrics.ovh"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -67,13 +70,13 @@ public final class Lyrics {
 
     static boolean isProviderEnabled(Context c, String id) {
         if (c == null) c = Img.appContext;
-        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id) && !SRC_WEB.equals(id) && !SRC_YURE.equals(id);
+        if (c == null) return !SRC_NAMU.equals(id) && !SRC_GENIUS.equals(id) && !SRC_YOUTUBE.equals(id) && !SRC_WEB.equals(id);
         android.content.SharedPreferences p = MainActivity.prefs(c);
         // Namuwiki: on by default in a Korean app (user 2026-12-01); elsewhere off unless 9.5.30's "Namuwiki first" was on
         // Genius (2026-12-01, web fallback after Namuwiki): the same, on by default in a Korean app
         // YouTube's official captions (user 2026-12-01, "지인배포용이니까 약관 무시"): also on by default in a Korean app
         // blogs and other web pages (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): the same
-        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) || SRC_WEB.equals(id) || SRC_YURE.equals(id) ? isKoreanApp(c)
+        boolean def = SRC_GENIUS.equals(id) || SRC_YOUTUBE.equals(id) || SRC_WEB.equals(id) ? isKoreanApp(c)
                 : !SRC_NAMU.equals(id) || isKoreanApp(c) || p.getBoolean(PREF_NAMUWIKI, false);
         return p.getBoolean(providerPrefKey(id), def);
     }
@@ -214,7 +217,6 @@ public final class Lyrics {
         LyricsGenius.clear(ctx);
         LyricsYouTube.clear(ctx);
         LyricsWeb.clear(ctx);
-        LyricsYure.clear(ctx);
         if (ctx != null) {
             for (String dirName : new String[]{"lyrics_v4", "lyrics_v5", "lyrics_v6", "lyrics_v7", "lyrics_v8", "lyrics_v9", "lyrics_v10"}) {
                 File d = new File(ctx.getCacheDir(), dirName);
@@ -452,7 +454,6 @@ public final class Lyrics {
         boolean useGenius = LyricsGenius.enabled(ctx);
         boolean useYouTube = LyricsYouTube.enabled(ctx);
         boolean useWeb = LyricsWeb.enabled(ctx);
-        boolean useYure = LyricsYure.enabled(ctx);
         String prio = priority(ctx);
         boolean dirty = false;
         String namuArtist = primaryArtist(t.artist);
@@ -517,13 +518,6 @@ public final class Lyrics {
             looseDone = true;
             break;
               }
-              case SRC_YURE:
-            // (user 2026-12-01, "https://www.yure.me/translation/vaundy-replica 여기꺼 쓰고싶어"): yure.me
-            if (useYure) {
-                if (r == null) { if (!SRC_YURE.equals(prio)) r = LyricsYure.lookupPlain(t, wantKoSub); }
-                else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsYure.addTranslation(t, r);
-            }
-            break;
             // (user 2026-12-01, "나무위키 말고도 웹 가사들 좀 긁어봐"): Genius after Namuwiki: its Korean translation for
             // lyrics that have none, or its plain lyrics when nothing else had any (asked first: already done above)
             // (user 2026-12-01, "유튜브에 공식이 있고 거기에 자막이 있잖아"): the official video's own captions after
@@ -585,16 +579,17 @@ public final class Lyrics {
                 }
             }
         }
-        // the same for yure.me (once per song in a run, after Namuwiki); its lines may replace the saved ones (retimed)
-        if (r != null && !r.pinned && wantKoSub && useYure && r.source != null && !r.source.contains("Namuwiki")
-                && !r.source.startsWith("yure.me") && (r.transEngine != null || !hasTranslations(r))
-                && needsKoreanTranslation(r) && LyricsYure.firstRetry(t.id)) {
+        // the same for the web search (once per song in a run, right after Namuwiki, user 2026-12-02: yure.me and the like are
+        // found by it): its lines may replace the saved ones (retimed), so the saved lines are put back when nothing matched
+        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki")
+                && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && !r.source.startsWith("Web")
+                && (r.transEngine != null || !hasTranslations(r)) && needsKoreanTranslation(r) && LyricsWeb.firstRetry(t.id)) {
             List<Line> saved = new ArrayList<>(r.lines);
             String[] before = new String[r.lines.size()];
             for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
             String eng = r.transEngine;
             r.transEngine = null;
-            if (LyricsYure.addTranslation(t, r)) dirty = true;
+            if (LyricsWeb.addTranslation(t, r)) dirty = true;
             else {
                 r.lines.clear();
                 r.lines.addAll(saved);
@@ -603,7 +598,7 @@ public final class Lyrics {
             }
         }
         // the same for YouTube's official captions, then Genius (once per song in a run, after Namuwiki)
-        if (r != null && !r.pinned && wantKoSub && useYouTube && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("yure.me")
+        if (r != null && !r.pinned && wantKoSub && useYouTube && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("Web")
                 && !r.source.startsWith("YouTube") && !r.source.startsWith("Genius") && (r.transEngine != null || !hasTranslations(r))
                 && needsKoreanTranslation(r) && LyricsYouTube.firstRetry(t.id)) {
             String[] before = new String[r.lines.size()];
@@ -617,7 +612,7 @@ public final class Lyrics {
             }
         }
         // the same for Genius (once per song in a run, after Namuwiki): saved lyrics translated by an engine, or not at all
-        if (r != null && !r.pinned && wantKoSub && useGenius && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("yure.me")
+        if (r != null && !r.pinned && wantKoSub && useGenius && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("Web")
                 && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && (r.transEngine != null || !hasTranslations(r))
                 && needsKoreanTranslation(r) && LyricsGenius.firstRetry(t.id)) {
             String[] before = new String[r.lines.size()];
@@ -626,24 +621,6 @@ public final class Lyrics {
             r.transEngine = null;
             if (LyricsGenius.addTranslation(t, r)) dirty = true;
             else {
-                for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
-                r.transEngine = eng;
-            }
-        }
-        // the same for blogs (once per song in a run, after Genius): their lines may replace the saved ones (retimed), so
-        // the saved lines are put back as they were when nothing matched
-        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki") && !r.source.startsWith("yure.me")
-                && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && !r.source.startsWith("Web")
-                && (r.transEngine != null || !hasTranslations(r)) && needsKoreanTranslation(r) && LyricsWeb.firstRetry(t.id)) {
-            List<Line> saved = new ArrayList<>(r.lines);
-            String[] before = new String[r.lines.size()];
-            for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
-            String eng = r.transEngine;
-            r.transEngine = null;
-            if (LyricsWeb.addTranslation(t, r)) dirty = true;
-            else {
-                r.lines.clear();
-                r.lines.addAll(saved);
                 for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
                 r.transEngine = eng;
             }
@@ -726,6 +703,7 @@ public final class Lyrics {
                 case SRC_LRCLIB: r = lookupLrclib(artist, name, clean, t.album, t.duration / 1000L); break;
                 case SRC_NETEASE: r = lookupNetEase(artist, name, clean, t.duration, wantKoSub); break;
                 case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;
+                case SRC_BUGS: r = LyricsBugs.lookup(artist, name, clean); break;
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
                 case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;
@@ -733,7 +711,6 @@ public final class Lyrics {
                 case SRC_GENIUS: r = LyricsGenius.lookupPlain(t, wantKoSub); break;
                 case SRC_YOUTUBE: r = LyricsYouTube.lookupTimed(t, wantKoSub); break;
                 case SRC_WEB: r = LyricsWeb.lookupPlain(t, wantKoSub); break;
-                case SRC_YURE: r = LyricsYure.lookupPlain(t, wantKoSub); break;
                 default: return null;
             }
         } catch (Exception ignored) {}
@@ -749,9 +726,9 @@ public final class Lyrics {
     }
 
     /** Providers that can carry their own Korean lines: while one of these may still have them, the search goes on. */
-    private static final java.util.Set<String> TRANSLATING = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ));
+    private static final java.util.Set<String> TRANSLATING = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS));
     /** Providers asked in {@link #lookup}; Namuwiki, YouTube and Genius fill in afterwards ({@link #resolve}). */
-    private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ,
+    private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS,
             SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_LYRICSOVH));
 
     /**
@@ -777,6 +754,7 @@ public final class Lyrics {
                 case SRC_LRCLIB: r = lookupLrclib(artist, name, clean, t.album, durSec); break;
                 case SRC_NETEASE: r = lookupNetEase(artist, name, clean, t.duration, wantKoSub); break;   // YRC word sync + native Korean tlyric
                 case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;       // LRC + native Korean trans track
+                case SRC_BUGS: r = LyricsBugs.lookup(artist, name, clean); break;                       // Korean service, synced
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
                 case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;      // the user's own API key

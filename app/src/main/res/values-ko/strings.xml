@@ -646,6 +646,9 @@
     <string name="lyrics_info_youtube">유튜브: %1$s</string>
     <string name="lyrics_info_video_ocr">가사 영상 속 한글(OCR): %1$s</string>
     <string name="apple_restoring">Apple Music 로그인 복원 중…</string>
-    <string name="lyrics_info_web">블로그·웹: %1$s</string>
-    <string name="lyrics_info_yure">yure.me: %1$s</string>
+    <string name="lyrics_info_web">웹 검색: %1$s</string>
+    <string name="lyrics_info_used">사용함</string>
+    <string name="lyrics_info_used_saved">사용함 (예전에 저장한 가사)</string>
+    <string name="lyrics_info_missed">못 찾음: %1$s</string>
+    <string name="lyrics_info_details">자세히 보기</string>
 </resources>
