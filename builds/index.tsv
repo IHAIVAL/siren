@@ -441,3 +441,4 @@ run	version	sha	label	built_at	file	summary
 469	0.9.218	d491148		2026-12-02T10:48:41Z	siren-0.9.218-d491148.apk	U1-fb: with the still split the bottom bar takes its new place at once, no shrinking
 484	0.9.233	c5ea11d		2026-12-02T11:18:19Z	siren-0.9.233-c5ea11d.apk	U1-fb: fix the build: the side panel check in the stage layout uses isSide()
 485	0.9.234	cb4c230		2026-12-02T11:21:35Z	siren-0.9.234-cb4c230.apk	U1-fb: Make again in the extended covers list makes the cover again now, keeping the old one until then
+486	0.9.235	f6fc4d5		2026-12-02T11:28:17Z	siren-0.9.235-f6fc4d5.apk	U1-fb: on the phone lyrics page the more button lines up with the small cover
