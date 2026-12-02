@@ -373,3 +373,4 @@ run	version	sha	label	built_at	file	summary
 401	0.9.150	9d86fe6		2026-12-02T07:20:49Z	siren-0.9.150-9d86fe6.apk	U1-fb: the player's more menu is a bottom sheet with the song on top
 402	0.9.151	5809a4f		2026-12-02T07:22:50Z	siren-0.9.151-5809a4f.apk	U1-fb: songs', albums' and playlists' action menus are bottom sheets too
 403	0.9.152	cfbea68		2026-12-02T07:25:09Z	siren-0.9.152-cfbea68.apk	U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets
+404	0.9.153	de5c0b0		2026-12-02T07:30:52Z	siren-0.9.153-de5c0b0.apk	U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets
