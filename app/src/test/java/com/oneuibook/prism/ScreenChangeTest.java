@@ -10060,4 +10060,47 @@ public class ScreenChangeTest {
         m.setAccessible(true);
         return m.invoke(o);
     }
+
+    /**
+     * User 2026-12-02 ("반복, 셔플 활성화 구현 방식이 별로야"): shuffle / repeat off are a faint grey, shuffle slashed; on,
+     * no circle behind them, white (or the accent, the alternative) and a little larger; repeat one's "1" in the accent.
+     * Shots of both looks to choose from.
+     */
+    @Test public void shuffleAndRepeatLookOnAndOff() throws Exception {
+        ActivityController<MainActivity> c = launch("w411dp-h915dp-420dpi");
+        MainActivity a = c.get();
+        boolean sh = Player.shuffle;
+        String rp = Player.repeat;
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1200);
+            java.lang.reflect.Method sync = NowPlaying.class.getDeclaredMethod("syncActionButtons", boolean.class);
+            sync.setAccessible(true);
+            Icons.IconView s = (Icons.IconView) field(a.np, "shuffleBtn"), r = (Icons.IconView) field(a.np, "repeatBtn");
+            Player.shuffle = true; Player.repeat = "track";
+            sync.invoke(a.np, false); idle(300); drawFrame(a);
+            assertTrue("on: no circle behind", s.getBackground() == null && r.getBackground() == null);
+            assertTrue("on: a little larger", s.grow > 1.05f && r.grow > 1.05f);
+            assertEquals("on: white", a.np.ink(0xFFFFFFFF), s.color);
+            assertEquals("on: no slash", -1, s.overlay);
+            assertEquals("repeat one: its 1 over the arrows", Icons.ONE_MARK, r.overlay);
+            assertEquals("repeat one: the 1 in the accent", Ui.ACCENT, r.overlayColor);
+            shot(a, "u1_toggles_on_white");
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_TOGGLE_ACCENT, true).commit();
+            sync.invoke(a.np, false); idle(300); drawFrame(a);
+            assertEquals("the alternative: the accent", Ui.ACCENT, s.color);
+            shot(a, "u1_toggles_on_accent");
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_TOGGLE_ACCENT, false).commit();
+            Player.shuffle = false; Player.repeat = "off";
+            sync.invoke(a.np, false); idle(300); drawFrame(a);
+            assertEquals("off: shuffle slashed", Icons.SLASH_MARK, s.overlay);
+            assertTrue("off: normal size", Math.abs(s.grow - 1f) < 0.01f && Math.abs(r.grow - 1f) < 0.01f);
+            assertTrue("off: faint (alpha " + (s.color >>> 24) + ")", (s.color >>> 24) < 0x80);
+            shot(a, "u1_toggles_off");
+        } finally {
+            Player.shuffle = sh; Player.repeat = rp;
+            c.pause().stop().destroy();
+        }
+    }
 }

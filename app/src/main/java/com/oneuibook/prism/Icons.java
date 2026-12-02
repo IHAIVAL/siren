@@ -24,7 +24,9 @@ final class Icons {
             /** More, three dots stacked (user 2026-12-02: the card's top-right more button, as little room as can be). */
             MORE_V = 72,
             /** The Apple Music source in the source menu and header (a plain note: no Apple artwork). */
-            SOURCE_APPLE = 71;
+            SOURCE_APPLE = 71,
+            /** Overlays (user 2026-12-02, shuffle / repeat look): a slash across an icon that is off, and repeat-one's "1". */
+            SLASH_MARK = 90, ONE_MARK = 91;
 
     /**
      * The colour of a settings row's icon circle, One UI style (user 2026-12-01 picked "항목별 색 원 + 흰 아이콘"): each
@@ -783,6 +785,19 @@ final class Icons {
                 c.drawPath(p, P);
                 break;
             }
+            case SLASH_MARK: {
+                stroke(1.8f);
+                c.drawLine(4.5f, 4.5f, 19.5f, 19.5f, P);
+                break;
+            }
+            case ONE_MARK: {
+                fill();
+                P.setTextSize(7.5f);
+                P.setTextAlign(Paint.Align.CENTER);
+                P.setFakeBoldText(true);
+                c.drawText("1", 12f, 14.6f, P);
+                break;
+            }
             default:
                 break;
         }
@@ -816,9 +831,27 @@ final class Icons {
 
         void setColor(int c) { color = c; invalidate(); }
 
+        /** Drawn over the icon in its own colour (-1: nothing): see {@link #SLASH_MARK}, {@link #ONE_MARK}. */
+        int overlay = -1, overlayColor;
+        /** The icon's size over sizeDp (an "on" toggle grows a little). */
+        float grow = 1f;
+        private android.animation.ValueAnimator growAnim;
+
+        void setOverlay(int ic, int col) {
+            if (ic == overlay && col == overlayColor) return;
+            overlay = ic; overlayColor = col; invalidate();
+        }
+
+        void setGrow(float g, boolean animate) {
+            if (growAnim != null) growAnim.cancel();
+            if (!animate || !isAttachedToWindow()) { grow = g; invalidate(); return; }
+            growAnim = Ui.animate(grow, g, 220, Ui.STANDARD, a -> { grow = (float) a.getAnimatedValue(); invalidate(); });
+        }
+
         @Override protected void onDraw(Canvas c) {
-            float s = Ui.dpf(sizeDp) * swap;
+            float s = Ui.dpf(sizeDp) * swap * grow;
             Icons.draw(c, icon, getWidth() / 2f, getHeight() / 2f, s, color);
+            if (overlay >= 0) Icons.draw(c, overlay, getWidth() / 2f, getHeight() / 2f, s, overlayColor);
         }
     }
 }

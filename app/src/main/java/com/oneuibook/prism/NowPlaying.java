@@ -4523,7 +4523,9 @@ final class NowPlaying extends FrameLayout {
             // right on the title's row where ⋮ was, ⋮ at the top of the player)
             place(shuffleBtn, X0 + side - Ui.dp(8), cy - shuffleBtn.getMeasuredHeight() / 2);
             place(repeatBtn, X0 + W - side - repeatBtn.getMeasuredWidth() + Ui.dp(8), cy - repeatBtn.getMeasuredHeight() / 2);
-            place(plus, X0 + W - side - plus.getMeasuredWidth() + Ui.dp(8), ty + Ui.dp(17) - plus.getMeasuredHeight() / 2);
+            // (user 2026-12-02, "플래토 내부 플러스 정렬 맞나? 제목이랑 같은줄": centred on the title's capitals (baseline less
+            // half the cap height), not a fixed 17dp under its top)
+            place(plus, X0 + W - side - plus.getMeasuredWidth() + Ui.dp(8), Math.round(capMid(title, ty)) - plus.getMeasuredHeight() / 2);
             placeMoreTop(WW);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, X0 + side, cy + Ui.dp(52));
@@ -4605,6 +4607,13 @@ final class NowPlaying extends FrameLayout {
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
         /** ⋮ at the top right of the player, under the status bar (user 2026-12-02, Spotify's layout). */
+        /** The middle of a title's capitals when its top is at {@code top}: where a button on its row centres. */
+        private float capMid(TextView t, float top) {
+            int b = t.getBaseline();
+            if (b <= 0) return top + t.getMeasuredHeight() / 2f;
+            return top + b - t.getTextSize() * 0.35f;
+        }
+
         private void placeMoreTop(int w) {
             place(more, w - Ui.dp(12) - Ui.cutR - more.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
         }
@@ -4706,7 +4715,7 @@ final class NowPlaying extends FrameLayout {
             r2 = col2X + seekW2 / 2f + Ui.dpf(4);
             // (user 2026-12-01, Cider review: level with the title's line, not between the title and the artist)
             float star2 = title2Y + title.getMeasuredHeight() / 2f;
-            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
+            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(capMid(title, title2Y), capMid(infoTitle, it3y), k);
             // (user 2026-12-02, Spotify's layout: the one ＋ where ⋮ was, ⋮ at the top of the player)
             place(plus, (int) (rr - bs), (int) (ry - bs / 2f));
             placeMoreTop(getWidth());
@@ -7477,10 +7486,20 @@ final class NowPlaying extends FrameLayout {
         boolean rep = !"off".equals(Player.repeat);
         boolean lyrInPill = fullBleed;   // (the phone strip holds the queue button, U1 4.6)
 
-        shuffleBtn.setColor(Player.shuffle ? bgActiveFg : bgInactiveFg);
-        shuffleBtn.setBackground(Player.shuffle ? Ui.round(bgActiveTint, 100) : null);
-        repeatBtn.setColor(rep ? bgActiveFg : bgInactiveFg);
-        repeatBtn.setBackground(rep ? Ui.round(bgActiveTint, 100) : null);
+        // (user 2026-12-02, "반복, 셔플 활성화 구현 방식이 별로야": off, a toned-down grey that hardly shows, shuffle with a
+        // slash through it; on, no circle: white (or the accent, PREF_TOGGLE_ACCENT) and a little larger; repeat one has
+        // its "1" in the accent)
+        boolean accentOn = MainActivity.prefs(getContext()).getBoolean(PREF_TOGGLE_ACCENT, false);
+        int onFg = accentOn ? Ui.ACCENT : ink(0xFFFFFFFF), offFg = ink(0x59FFFFFF);
+        boolean anim = animate && getVisibility() == VISIBLE;
+        shuffleBtn.setBackground(null);
+        shuffleBtn.setColor(Player.shuffle ? onFg : offFg);
+        shuffleBtn.setOverlay(Player.shuffle ? -1 : Icons.SLASH_MARK, offFg);
+        shuffleBtn.setGrow(Player.shuffle ? TOGGLE_ON_GROW : 1f, anim);
+        repeatBtn.setBackground(null);
+        repeatBtn.setColor(rep ? onFg : offFg);
+        repeatBtn.setOverlay("track".equals(Player.repeat) ? Icons.ONE_MARK : -1, Ui.ACCENT);
+        repeatBtn.setGrow(rep ? TOGGLE_ON_GROW : 1f, anim);
 
         if (lyrInPill) {
             lyricsBtn.setColor(panel == 1 ? pillActiveFg : pillInactiveFg);
@@ -7512,7 +7531,9 @@ final class NowPlaying extends FrameLayout {
         play.set(Player.playing ? Icons.PAUSE : Icons.PLAY, getVisibility() == VISIBLE);
         star.set(likeIcon(), getVisibility() == VISIBLE);
         syncStrip();
-        repeatBtn.set("track".equals(Player.repeat) ? Icons.REPEAT_ONE : Icons.REPEAT, getVisibility() == VISIBLE);
+        // (repeat one: the plain arrows, its "1" an overlay in the accent, see syncActionButtons)
+        repeatBtn.set(Icons.REPEAT, false);
+        syncActionButtons(false);
         // (the heart is gone: ＋ likes, user 2026-12-02)
         star.setVisibility(GONE);
         sheetHidden.remove(star);
@@ -7741,6 +7762,10 @@ final class NowPlaying extends FrameLayout {
 
     /** The quality text in moving rainbow letters whatever the quality (off by default). */
     static final String PREF_BADGE_RAINBOW = "badge_rainbow";
+    /** Shuffle / repeat when on: the accent colour instead of white (user 2026-12-02, the alternative). */
+    static final String PREF_TOGGLE_ACCENT = "toggle_accent";
+    /** Shuffle / repeat grow this much when on. */
+    static final float TOGGLE_ON_GROW = 1.12f;
 
     /** The rainbow setting changed: the badge redraws in its new look. */
     void badgeLookChanged() {
