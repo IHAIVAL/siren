@@ -3391,9 +3391,14 @@ final class NowPlaying extends FrameLayout {
             // centred under it at that width)
             // (user 2026-12-02, "떠 있어야지": PLATEAU_FLOAT_DP inside the cover's edges, never touching the window's)
             float fl = Ui.dpf(PLATEAU_FLOAT_DP);
-            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() - 2f * fl);
-            cardW = Math.min(cw, half - 2f * fl);
-            cardX = Ui.clamp(art3.centerX() - cardW / 2f, fl, Math.max(fl, half - cardW - fl));
+            // (user 2026-12-02, the Fold on its side with the lyrics open: "블러 기준 좌우 대칭 안맞지 않나? 블러 때문이면 블러도
+            // 포함시키고" (the card in the left column): where the cover melts on past its right edge (outBleed), the cover
+            // as seen runs to the melt's end; the card spans that, PLATEAU_FLOAT_DP in from both ends)
+            float vis = outBleed() ? art3.width() * 0.10f : 0f;
+            float lim = half + vis;
+            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() + vis - 2f * fl);
+            cardW = Math.min(cw, lim - 2f * fl);
+            cardX = Ui.clamp((art3.left + art3.right + vis) / 2f - cardW / 2f, fl, Math.max(fl, lim - cardW - fl));
             // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
