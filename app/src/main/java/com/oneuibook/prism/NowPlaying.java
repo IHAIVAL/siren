@@ -3254,7 +3254,9 @@ final class NowPlaying extends FrameLayout {
         bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
-        ctrlY = stripTop - Ui.dpf(c ? 46 : 68) - ctrlRaise();
+        // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
+        // and everything above it stay where they were with the 64dp strip)
+        ctrlY = stripTop + Ui.dpf(STRIP_H_DP - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
         timesY = ctrlY - Ui.dpf(c ? 62 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
