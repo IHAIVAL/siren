@@ -1645,7 +1645,8 @@ final class NowPlaying extends FrameLayout {
         if (artBig.width() <= 1f || artBig.height() <= 1f) return true;
         float aw = artBig.width(), ah = artBig.height();
         boolean ready = immHas(cover, aw, ah, Math.max(0f, (getHeight() - artBig.bottom) * immReflH), false);
-        if (reflTop() > 0f) ready &= immHas(cover, aw, ah, artBig.top, true);
+        // (the mirror above the cover is the cover itself turned over since 2026-12-02 (Cider): nothing to wait for; its
+        // strip build was what held every song change before the cross-fade, CI "then the cross-fade starts")
         return ready;
     }
 
