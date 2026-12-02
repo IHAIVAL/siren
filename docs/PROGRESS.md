@@ -2577,6 +2577,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 앱: 빌드에 중계 주소가 있으면 "개발자에게 보내기"(토큰 불필요, 검사 후 자동 전송 기본 켬). 중계가 안 되고 토큰이 있으면 토큰으로, 둘 다 없으면 zip 공유 그대로. 주소·키는 `BuildConfig.SELFTEST_RELAY_URL/KEY`(debug-apk.yml이 secret으로 채움, 로컬·테스트 빌드는 빈 값).
 - 배포: `.github/workflows/selftest-relay.yml`(테스트, 번들 확인, secret이 있으면 `wrangler deploy` + `secret bulk`). 버전 고정: wrangler 4.165.0, @anthropic-ai/sdk 1.14.0 (npm 배포일 2026-11-18, 11-24).
 - 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
+- 2026-12-02 11:4x KST 사용자가 secret 4개를 넣음 → 배포 성공. 배포 후 `relay/scripts/check.mjs`가 실제 서버를 점검(응답, 틀린 키 거절, begin). 커밋 메시지에 `[relay-e2e]`가 있으면 가짜 보고서를 끝까지 보내 커밋·요약·이슈까지 확인. 서버 주소(workers.dev 하위 도메인)는 로그에 가림.
 - 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
