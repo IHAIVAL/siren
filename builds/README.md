@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.136 | 387 | 12-02 15:34 | `e3d7990` | U1-fb: Settings lists the extended person covers, to make again or mirror | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.136-e3d7990.apk) |
 | 0.9.135 | 386 | 12-02 15:32 | `f5ef806` | U1-fb: Settings shows, downloads and deletes the person-cover model | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.135-f5ef806.apk) |
 | 0.9.134 `l4tmo2` | 385 | 12-02 15:31 | `b8837a8` | L1-H: web lyrics misses kept 3 days from a fresh start, and "다시 찾기" in the lyrics info | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.134-l4tmo2-b8837a8.apk) |
 | 0.9.133 | 384 | 12-02 15:28 | `08972ab` | U1-fb: mirror continues the cover (no stretch, gentler blur ramp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.133-08972ab.apk) |

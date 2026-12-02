@@ -356,3 +356,4 @@ run	version	sha	label	built_at	file	summary
 384	0.9.133	08972ab		2026-12-02T06:28:52Z	siren-0.9.133-08972ab.apk	U1-fb: mirror continues the cover (no stretch, gentler blur ramp)
 385	0.9.134	b8837a8	l4tmo2	2026-12-02T06:31:29Z	siren-0.9.134-l4tmo2-b8837a8.apk	L1-H: web lyrics misses kept 3 days from a fresh start, and "다시 찾기" in the lyrics info
 386	0.9.135	f5ef806		2026-12-02T06:32:18Z	siren-0.9.135-f5ef806.apk	U1-fb: Settings shows, downloads and deletes the person-cover model
+387	0.9.136	e3d7990		2026-12-02T06:34:11Z	siren-0.9.136-e3d7990.apk	U1-fb: Settings lists the extended person covers, to make again or mirror
