@@ -277,4 +277,5 @@ run	version	sha	label	built_at	file	summary
 300	0.9.49	16f3119		2026-12-02T01:57:59Z	siren-0.9.49-16f3119.apk	U1-fb: a tall phone's cover sits lower (the share above it follows the free height for the width); mirror frame test measures the mirror without the lyric line
 301	0.9.50	d049105		2026-12-02T01:58:37Z	siren-0.9.50-d049105.apk	U1-fb: a tall phone's cover sits lower (the share above it follows the free height for the width); mirror frame test measures the mirror without the lyric line
 302	0.9.51	bebb072		2026-12-02T01:58:18Z	siren-0.9.51-bebb072.apk	U1-fb: the phone cover always spans its column (no smaller square between gutters on short screens)
+303	0.9.52	8313570		2026-12-02T01:59:41Z	siren-0.9.52-8313570.apk	U1-fb: the preview lyric line is left-aligned and a step smaller (20sp)
 304	0.9.53	ac44fdd		2026-12-02T02:00:27Z	siren-0.9.53-ac44fdd.apk	U1-fb: the preview lyric line is left-aligned and a step smaller (20sp)
