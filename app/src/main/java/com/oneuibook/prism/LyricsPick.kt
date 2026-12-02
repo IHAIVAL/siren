@@ -162,6 +162,7 @@ object LyricsPick {
         if (r == null || r.lines.isEmpty()) return false
         r.source = if (onSynced && prev.isNotEmpty()) "$label · $prev" else label
         r.webPage = if (provider == Lyrics.SRC_WEB) id else null
+        r.webName = if (provider == Lyrics.SRC_WEB) LyricsWeb.nameOf(id) else null
         r.loose = if (onSynced) r.loose else false
         val c = LyricsCandidate(provider, id, t.name ?: "", t.artist ?: "", "", if (onSynced) b!!.srcDurationMs else 0L,
             if (r.synced) LyricsCandidate.SYNC_YES else LyricsCandidate.SYNC_NO)

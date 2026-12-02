@@ -180,6 +180,23 @@ public final class Lyrics {
 
     static boolean namuBusy(String trackId) { return trackId != null && NAMU_BUSY.contains(trackId); }
 
+    /**
+     * The one line above the lyrics (user 2026-12-02, "가사 맨 위에 출처 표기하게 하자", names not addresses): "가사 LRCLIB
+     * · 번역 짱짱이의 짱짱한 일상"; the translation part left out when there is none or it is the lyrics' own source.
+     */
+    static String sourceLine(Context c, Result r) {
+        if (r == null || r.source == null || r.source.isEmpty()) return null;
+        String name = LyricsWeb.displayName(r);
+        String[] parts = r.source.split(" · ");
+        String lyr = parts[parts.length - 1];
+        if (name != null && lyr.equals("Web")) lyr = name;
+        String ts = translationSource(r);
+        if (ts != null && name != null) ts = ts.replaceFirst("^Web(?= \\+|$)", java.util.regex.Matcher.quoteReplacement(name));
+        String line = c.getString(R.string.lyrics_top_lyrics, lyr);
+        if (ts != null && !ts.equals(lyr) && !ts.equals(r.source)) line += " · " + c.getString(R.string.lyrics_top_trans, ts);
+        return line;
+    }
+
     /** Where the shown translation comes from: the engine's name, the lyrics' own source, or null for none. */
     static String translationSource(Result r) {
         if (r == null || !hasTranslations(r)) return null;
@@ -315,6 +332,8 @@ public final class Lyrics {
         String trackingUrl;
         /** The web page the lyrics or translation came from (web search or a page linked by hand; disk key "wp"). */
         String webPage;
+        /** That page's name ("짱짱이의 짱짱한 일상"; disk key "wn"). */
+        String webName;
     }
 
     /** Index of the line sung at {@code pos} (ms, sync offset already applied), or -1 before the first one / no lines. */
@@ -2288,6 +2307,8 @@ public final class Lyrics {
         r.trackingUrl = tk.isEmpty() ? null : tk;
         String wp = o.optString("wp", "");
         r.webPage = wp.startsWith("https://") ? wp : null;
+        String wn = o.optString("wn", "");
+        r.webName = wn.isEmpty() ? null : wn;
         JSONArray la = o.optJSONArray("lines");
         if (la == null) return null;
         for (int i = 0; i < la.length(); i++) {
@@ -2340,6 +2361,7 @@ public final class Lyrics {
         if (r.copyright != null && !r.copyright.isEmpty()) o.put("cr", r.copyright);
         if (r.trackingUrl != null && !r.trackingUrl.isEmpty()) o.put("tk", r.trackingUrl);
         if (r.webPage != null && !r.webPage.isEmpty()) o.put("wp", r.webPage);
+        if (r.webName != null && !r.webName.isEmpty()) o.put("wn", r.webName);
         return o;
     }
 

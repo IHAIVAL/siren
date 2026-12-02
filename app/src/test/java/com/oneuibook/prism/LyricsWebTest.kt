@@ -268,13 +268,37 @@ class LyricsWebTest {
     @Test fun theOnDeviceCheckNamesEachSearch() {
         LyricsGoogle.forTest = { listOf("https://someone-lyrics.tistory.com/12") }
         serve("search.naver.com/search.naver?ssc=tab.blog" to naverPage("https://someone-lyrics.tistory.com/12"),
-            "someone-lyrics.tistory.com/12" to tistoryPost)
-        val report = LyricsWeb.probe(track("web9", "夕焼け", "Someone", 200_000L), "Someone 夕焼け 가사 번역")
-        for (e in listOf("■ Google [Someone", "■ Naver blog", "■ Daum blog", "■ DuckDuckGo", "■ Bing", "■ Naver web [site:namu.wiki",
+            "html.duckduckgo.com" to null, "someone-lyrics.tistory.com/12" to tistoryPost)
+        // one engine at a time, for the self test
+        val log = StringBuilder()
+        assertEquals(listOf("https://someone-lyrics.tistory.com/12"), LyricsWeb.probe("naver", "Someone 夕焼け 가사 번역", log)!!.map { it.url })
+        assertTrue(log.toString(), log.startsWith("naver: 1 links"))
+        val bad = StringBuilder()
+        assertNull(LyricsWeb.probe("ddg", "Someone 夕焼け 가사 번역", bad))
+        assertTrue(bad.toString(), bad.startsWith("blocked: ddg"))
+        assertEquals(listOf("google", "naver", "daum", "ddg", "bing", "namu"), LyricsWeb.ENGINES.toList())
+        // the whole report
+        val report = LyricsWeb.probeReport(track("web9", "夕焼け", "Someone", 200_000L), "Someone 夕焼け 가사 번역")
+        for (e in listOf("■ google: 1 links", "■ naver: 1 links", "■ blocked: daum", "■ blocked: ddg", "■ blocked: bing", "■ namu:",
             "■ Namuwiki articles found", "someone-lyrics.tistory.com/12 → "))
             assertTrue("$e in\n$report", report.contains(e))
-        assertTrue(report, report.contains("Google [Someone 夕焼け 가사 번역]: ") && report.contains("1 links"))
         assertTrue(report, Regex("tistory.com/12 → ([0-9]+) lines").find(report)!!.groupValues[1].toInt() >= 5)
+    }
+
+    @Test fun aPageIsNamedByItsSiteNotItsAddress() {
+        // (user 2026-12-02, "주소로 쓰면 너무 길고 이름만 떼와")
+        assertEquals("짱짱이의 짱짱한 일상", LyricsWeb.pageName("<head><meta property=\"og:site_name\" content=\"짱짱이의 짱짱한 일상\"/></head>"))
+        assertEquals("유레 揺れ", LyricsWeb.pageName("<meta content=\"유레 揺れ\" property=\"og:site_name\">"))
+        assertEquals("노을 팬", LyricsWeb.pageName("<meta property=\"og:site_name\" content=\"네이버 블로그\"><meta property=\"naverblog:nickname\" content=\"노을 팬\">"))
+        assertNull(LyricsWeb.pageName("<title>x</title>"))
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        val named = tistoryPost.replace("<html>", "<html><head><meta property=\"og:site_name\" content=\"노을 가사집\"/></head>")
+        serve("lrclib.net/api/search" to lrclib("夕焼け"),
+            "search.naver.com" to naverPage("https://someone-lyrics.tistory.com/12"), "someone-lyrics.tistory.com/12" to named)
+        val r = fetch(track("web10", "夕焼け", "Someone", 200_000L))!!
+        assertEquals("노을 가사집", r.webName)
+        assertEquals("노을 가사집", Lyrics.fromJson(Lyrics.toJson("web10", r))!!.webName)
+        assertEquals("가사 LRCLIB · 번역 노을 가사집", Lyrics.sourceLine(ctx, r))
     }
 
     @Test fun aBlogsLinesAreTheLyricsWhenNothingElseHasAny() {

@@ -118,6 +118,7 @@ object LyricsWeb {
                 if (n > 0) {
                     r.source = if (r.source.isNullOrEmpty()) "Web" else "Web · " + r.source
                     r.webPage = url
+                    r.webName = NAMES[url]
                     note(t, "asked: used ($n translated lines, " + hostOf(url) + ")", log)
                     return true
                 }
@@ -164,6 +165,7 @@ object LyricsWeb {
             for (url in pages) {
                 val html = LyricsNet.get(url, 7000)
                 if (html == null) { log.append(hostOf(url)).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); continue }
+                remember(url, html)
                 val page = Lyrics.norm(html)
                 val titled = listOfNotNull(clean, alt).any { val n = Lyrics.norm(it); n.length >= 2 && page.contains(n) }
                 val na = Lyrics.norm(artist)
@@ -175,6 +177,7 @@ object LyricsWeb {
                 res.synced = false
                 res.source = "Web"
                 res.webPage = url
+                res.webName = NAMES[url]
                 for (p in pairs) {
                     val l = Lyrics.Line(-1, 0, p[0], if (wantKo) p[1] else null, null)
                     if (wantKo && p.size > 2) l.pron = p[2]
@@ -194,7 +197,9 @@ object LyricsWeb {
     /** The lyric lines on one page the user chose ([LyricsPick]); null when it has none that look like a song. */
     @JvmStatic
     internal fun pageMatch(url: String): Lyrics.NamuMatch? {
-        val html = LyricsNet.get(pageUrl(url) ?: return null, 7000) ?: return null
+        val page = pageUrl(url) ?: return null
+        val html = LyricsNet.get(page, 7000) ?: return null
+        remember(page, html)
         val pairs = pagePairs(html)
         if (pairs.size < 3) return null
         return Lyrics.NamuMatch(ArrayList(pairs), pairs.map { it[0] })
@@ -226,6 +231,7 @@ object LyricsWeb {
     private fun pairs(url: String, log: StringBuilder): List<Array<String>>? {
         val html = LyricsNet.get(url, 7000)
         if (html == null) { log.append(hostOf(url)).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); return null }
+        remember(url, html)
         val p = pagePairs(html)
         log.append(hostOf(url)).append(": ").append(p.size).append(" lines with a translation\n")
         return p
@@ -279,6 +285,44 @@ object LyricsWeb {
         }
         return host
     }
+
+    /** Pages' names as fetched in this run (address → name), so a hand link can keep it too. */
+    private val NAMES: MutableMap<String, String> = ConcurrentHashMap()
+
+    private fun remember(url: String, html: String) { pageName(html)?.let { NAMES[url] = it } }
+
+    /** The name a page read in this run goes by ([pageName]), or null. */
+    @JvmStatic
+    fun nameOf(url: String?): String? = if (url == null) null else NAMES[url]
+
+    private val META = Regex("(?is)<meta\\b[^>]*>")
+    private val META_KEY = Regex("(?i)\\b(?:property|name)\\s*=\\s*\"([^\"]+)\"")
+    private val META_VALUE = Regex("(?i)\\bcontent\\s*=\\s*\"([^\"]*)\"")
+    private val GENERIC_SITE = Regex("(?i)^(네이버 ?블로그|naver ?blog|티스토리|tistory|blog)$")
+
+    /**
+     * A page's own name, short (user 2026-12-02: "주소로 쓰면 너무 길고 이름만 떼와"): the blog's or site's name
+     * (`og:site_name`, "짱짱이의 짱짱한 일상", "유레 揺れ"), a Naver blog's nickname when the site name is only "네이버
+     * 블로그", else null (then the address is shown).
+     */
+    @JvmStatic
+    fun pageName(html: String?): String? {
+        if (html.isNullOrEmpty()) return null
+        val meta = HashMap<String, String>()
+        for (m in META.findAll(html.substring(0, minOf(html.length, 200_000)))) {
+            val k = META_KEY.find(m.value)?.groupValues?.get(1)?.lowercase(Locale.ROOT) ?: continue
+            val v = META_VALUE.find(m.value)?.groupValues?.get(1) ?: continue
+            if (!meta.containsKey(k)) meta[k] = Lyrics.decodeHtmlEntities(v).trim()
+        }
+        var site = meta["og:site_name"]?.substringAfter(" | ")?.trim()
+        if (site.isNullOrEmpty() || GENERIC_SITE.matches(site)) site = meta["naverblog:nickname"] ?: meta["blog:nickname"]
+        site = site?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return if (site.length > 30) site.substring(0, 29) + "…" else site
+    }
+
+    /** What the lyrics show for their web page: its name, else its site ([siteName]); null for none. */
+    @JvmStatic
+    fun displayName(r: Lyrics.Result?): String? = r?.webName?.takeIf { it.isNotEmpty() } ?: siteName(r?.webPage)
 
     private fun hostOf(url: String): String = try { URI(url).host ?: url } catch (e: Exception) { url }
 
@@ -371,35 +415,68 @@ object LyricsWeb {
         return out
     }
 
+    /** The searches [probe] can run on their own: blog searches, and "namu" for the Namuwiki article search. */
+    @JvmField val ENGINES = arrayOf("google", "naver", "daum", "ddg", "bing", "namu")
+
     /**
-     * On-device check (user 2026-12-02, "앱에 그런동작 확인 디버그 세팅을 넣어"; the one-tap self test runs it): every
-     * search engine on its own for [q] and for the song's Namuwiki article (time, answer, first links), then the pages
-     * the lyrics search would read for [t] and how many lyric lines each has. A report to read or copy. Worker thread;
-     * nothing is cached or remembered as a miss.
+     * One search engine on its own for the on-device self test (user 2026-12-02, "앱에 그런동작 확인 디버그 세팅을
+     * 넣어"): its result links for [query], or null when it gave no answer. A block or robot check leaves a line starting
+     * with "blocked:" in [log]; each call leaves one line saying what happened. Nothing is cached or remembered as a
+     * miss. Any background thread; Google's hidden WebView runs on the main thread by itself, so the main thread must
+     * be free (up to 9 s, a minute while [LyricsGoogle.viewer] shows it).
      */
     @JvmStatic
-    fun probe(t: Player.Track?, q: String): String {
+    fun probe(engine: String, query: String, log: StringBuilder): List<Link>? {
+        val enc = Spotify.enc(query)
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        LyricsNet.clearStatus()
+        var page: String? = null
+        val links: List<Link>? = try {
+            when (engine) {
+                "google" -> LyricsGoogle.search(query)?.map { Link(it, "") }
+                "naver" -> { page = LyricsNet.get(NAVER_BLOG + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseNaverBlog(it) } }
+                "daum" -> { page = LyricsNet.get(DAUM_BLOG + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseDaumBlog(it) } }
+                "ddg" -> { page = LyricsNet.get(DDG + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseDuckDuckGo(it) } }
+                "bing" -> { page = LyricsNet.get(BING + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseBing(it) } }
+                "namu" -> {
+                    val q = if (query.startsWith("site:")) query else "site:namu.wiki $query"
+                    webSearch(q, log)?.filter { LyricsPick.namuDocOf(it.url) != null }
+                }
+                else -> { log.append("unknown engine: ").append(engine).append('\n'); return null }
+            }
+        } catch (e: Exception) {
+            log.append("blocked: ").append(engine).append(" no answer (").append(e.message).append(")\n")
+            return null
+        }
+        val ms = android.os.SystemClock.elapsedRealtime() - t0
+        val status = LyricsNet.lastStatus()
+        val blocked = when (engine) {
+            "google" -> LyricsGoogle.lastOutcome.let { if (it == "robot check" || it.startsWith("no answer")) it else null }
+            "namu" -> null
+            else -> if (engine == "ddg" && (status == 202 || (page != null && page.contains("anomaly", true) && links.isNullOrEmpty()))) "bot check page"
+                else if (page == null || status == 429 || status == 403) "HTTP $status" else null
+        }
+        if (blocked != null) log.append("blocked: ").append(engine).append(' ').append(blocked).append(" (").append(ms).append(" ms)\n")
+        else log.append(engine).append(": ").append(links?.size ?: 0).append(" links (").append(ms).append(" ms")
+            .append(if (engine == "google") ", " + LyricsGoogle.lastOutcome else if (engine != "namu") ", HTTP $status" else "").append(")\n")
+        return links
+    }
+
+    /**
+     * A readable report of every engine for [q] and the Namuwiki search, then the pages the lyrics search would read for
+     * [t] and how many lyric lines each has. Worker thread.
+     */
+    @JvmStatic
+    fun probeReport(t: Player.Track?, q: String): String {
         val sb = StringBuilder()
         val title = t?.let { LyricsTitle.cached(it.id)?.takeIf { a -> a.isNotEmpty() } ?: Lyrics.cleanTitle(it.name ?: "") }
-        val namuQ = if (t != null) "site:namu.wiki $title " + Lyrics.primaryArtist(t.artist) else "site:namu.wiki $q"
-        fun engine(name: String, query: String, run: () -> List<Link>?) {
-            val t0 = android.os.SystemClock.elapsedRealtime()
-            LyricsNet.clearStatus()
-            val links = try { run() } catch (e: Exception) { sb.append("■ $name: no answer (").append(e.message).append(")\n"); return }
-            val ms = android.os.SystemClock.elapsedRealtime() - t0
-            val note = if (name.startsWith("Google")) LyricsGoogle.lastOutcome
-                else "HTTP " + LyricsNet.lastStatus() + ", " + (links?.size ?: 0) + " links"
-            sb.append("■ ").append(name).append(" [").append(query).append("]: ").append(ms).append(" ms, ").append(note).append('\n')
+        val namuQ = if (t != null) "$title " + Lyrics.primaryArtist(t.artist) else q
+        for (e in ENGINES) {
+            val log = StringBuilder()
+            val links = probe(e, if (e == "namu") namuQ else q, log)
+            sb.append("■ ").append(log.toString().trim().replace("\n", "\n  ")).append('\n')
             links?.take(6)?.forEachIndexed { i, l -> sb.append("  ").append(i + 1).append(". ").append(l.url).append('\n') }
         }
-        val enc = Spotify.enc(q)
-        engine("Google", q) { LyricsGoogle.search(q)?.map { Link(it, "") } }
-        engine("Naver blog", q) { parseNaverBlog(LyricsNet.get(NAVER_BLOG + enc, "User-Agent", BROWSER_UA, 7000)) }
-        engine("Daum blog", q) { parseDaumBlog(LyricsNet.get(DAUM_BLOG + enc, "User-Agent", BROWSER_UA, 7000)) }
-        engine("DuckDuckGo", q) { parseDuckDuckGo(LyricsNet.get(DDG + enc, "User-Agent", BROWSER_UA, 7000)) }
-        engine("Bing", q) { parseBing(LyricsNet.get(BING + enc, "User-Agent", BROWSER_UA, 7000)) }
-        engine("Google", namuQ) { LyricsGoogle.search(namuQ)?.map { Link(it, "") } }
-        engine("Naver web", namuQ) { parseNaverWeb(LyricsNet.get(NAVER_WEB + Spotify.enc(namuQ), "User-Agent", BROWSER_UA, 7000)) }
         if (t != null) {
             val log = StringBuilder()
             val docs = try { namuDocs(null, Lyrics.primaryArtist(t.artist), title ?: "", log) } catch (e: Exception) { emptyList() }
@@ -409,7 +486,9 @@ object LyricsWeb {
             for (u in pages ?: emptyList()) {
                 val html = try { LyricsNet.get(u, 7000) } catch (e: Exception) { null }
                 sb.append("  ").append(u).append(" → ")
-                    .append(if (html == null) "HTTP " + LyricsNet.lastStatus() else pagePairs(html).size.toString() + " lines with a translation").append('\n')
+                if (html == null) sb.append("HTTP ").append(LyricsNet.lastStatus())
+                else sb.append(pagePairs(html).size).append(" lines with a translation").append(pageName(html)?.let { " ($it)" } ?: "")
+                sb.append('\n')
             }
             if (log.isNotEmpty()) sb.append(log.toString().trim()).append('\n')
         }
