@@ -764,7 +764,8 @@ public class ScreenChangeTest {
             float want = (float) Math.floor(NowPlaying.autoTopBand(Math.max(0f, free), NowPlaying.topShare(true), 0f, Ui.dpf(NowPlaying.TOP_SHARE_MIN_FREE_DP)));
             assertEquals("preview: half the free height above the card under the status bar " + prev, s + want, prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
-                    Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
+                    // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageHalf wide)
+                    Math.abs(prev.right - (float) field(a.np, "stageHalf")) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
             float card2H = ((View) field(a.np, "infoCard")).getHeight();
             float card2W = ((View) field(a.np, "infoCard")).getWidth();
@@ -2314,7 +2315,10 @@ public class ScreenChangeTest {
                             assertTrue(w + ": " + f + " gone with the fold (alpha " + fv.getAlpha() + ")", fv.getAlpha() < 0.05f || !fv.isShown());
                             continue;
                         }
-                        assertTrue(w + ": " + f + " in the left column and the window " + r, r.left >= -0.5f && r.right <= half + 0.5f && r.top >= -0.5f && r.bottom <= H + 0.5f);
+                        // (user 2026-12-02, "블러 기준 좌우 대칭 ... 블러도 포함시키고": the card spans the cover as seen, its
+                        // melt past the half included)
+                        float colEnd = half + (fv == field(a.np, "infoCard") ? art.width() * NowPlaying.LAND_BLEED_SHARE : 0f);
+                        assertTrue(w + ": " + f + " in the left column and the window " + r, r.left >= -0.5f && r.right <= colEnd + 0.5f && r.top >= -0.5f && r.bottom <= H + 0.5f);
                     }
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
@@ -2880,7 +2884,8 @@ public class ScreenChangeTest {
             slot = (android.graphics.RectF) field(a.np, "artBig");
             assertEquals("stage 3: a 4:3 cover keeps its shape (" + slot + ")", 4f / 3f, slot.width() / slot.height(), 0.01f);
             if (stageCard(a)) assertStageCard("stage 3, 4:3", a);
-            else assertEquals("stage 3: as wide as the left half (" + slot + ")", W / 2f, slot.width(), 1f);
+            // (user 2026-12-02, landscape split album 4:6: the cover's column is stageHalf, not the half)
+            else assertEquals("stage 3: as wide as the cover's column (" + slot + ")", (float) field(a.np, "stageHalf"), slot.width(), 1f);
         } finally {
             c.pause().stop().destroy();
         }
@@ -4594,7 +4599,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": yellow, from the cover's right edge", isYellowish(stage));
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 int cy = (int) art.centerY();
-                int sharp = f1.getPixel(onCard ? (int) (art.left + art.width() * 0.3f) : W / 4, cy);
+                // (the cover's blue part, 30% into it: with the 4:6 column (user 2026-12-02) W / 4 fell on its yellow 60%+)
+                int sharp = f1.getPixel((int) (art.left + art.width() * 0.3f), cy);
                 assertTrue(n + ": the cover is sharp in the left half (" + Integer.toHexString(sharp) + ")", near(sharp, 0xFF1D4ED8, 12));
                 if (!onCard) {
                 // (the old stage: the cover edge to edge, melting into the background at the half's right edge)
@@ -5599,10 +5605,14 @@ public class ScreenChangeTest {
             int s = Ui.statusInset, ty0 = s + Ui.dp(2), ty1 = ty0 + Math.round((art.top - ty0) * 0.4f);
             // (>= 10dp: with the ratio rule (cover screen 1:1, "상단 최소=상단바 두께") the band here is 25dp, so 40% of it
             // comes to exactly 10dp; the smoothness limits below are unchanged)
-            assertTrue("a top band to look at (" + ty0 + ".." + ty1 + ")", ty1 - ty0 >= Ui.dp(10));
-            int[] tr = roughness(f, 0, ty0, W / 2 - Ui.dp(30), ty1);
-            assertTrue("top band: no visible steps (" + tr[0] + "/255)", tr[0] <= 6);
-            assertTrue("top band: no blocks (second difference " + tr[1] + ")", tr[1] <= 4);
+            // (user 2026-12-02, Cider-like, picked "Cider처럼 위로 (약 1:4)": the cover sits right under the status bar and
+            // the band between is the cover's sharp flip, a few dp; where it is too short to look at, only the status
+            // bar's soft wash above it is (topStackOrder))
+            if (ty1 - ty0 >= Ui.dp(10)) {
+                int[] tr = roughness(f, 0, ty0, W / 2 - Ui.dp(30), ty1);
+                assertTrue("top band: no visible steps (" + tr[0] + "/255)", tr[0] <= 6);
+                assertTrue("top band: no blocks (second difference " + tr[1] + ")", tr[1] <= 4);
+            }
             f.recycle();
             for (int i = 0; i < 60; i++) npFrame(a).recycle();
             assertEquals("not rebuilt per frame", builds, (int) field(a.np, "reflBuilds"));

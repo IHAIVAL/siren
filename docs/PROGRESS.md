@@ -2862,6 +2862,12 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 접힌 카드 높이 = 옆 재생 바 높이(56dp), 제목·아티스트는 가운데.
 - 검증 스윕 `everyPanelOnEveryScreenUprightAndOnItsSide`: 12개 화면(폰, 폴드 울트라 커버·메인, 와이드 폴드 커버·메인, 태블릿 × 세로·가로), 스플릿·전체 각각 가사 → Sing → 재생 중 → 곡 정보를 열고 겹침·잘림·음질 줄 확인, 샷 `u1_sweep_*`.
 
+### 2026-12-02 21:3x 실패 테스트 정리 (U1-fb)
+
+- 상태 표시줄 아래 흐린 층: 커버를 한 번에 12px로 줄이던 방식이 줄무늬를 그대로 남김(CI topStackOrder, 스프레드 200). 반씩 단계적으로 줄여 진짜 블러로.
+- 테스트 기준(사용자 결정 반영): 가로 4:6(`stageHalf`)로 nonSquareCover·tabletOnItsSide·infoStageCoverAndColour 기준 변경, 카드는 멜트까지 포함(landscapePhonePlayerFits, "블러도 포함시키고"), 1:4 배치로 위 띠가 10dp 미만이면 거칠기 검사 생략(reflectionIsSmooth).
+- 남은 것: infoStageGapMeetsTheCoverWithoutASeam(오른쪽 경계 36 단계), infoStageShowsTheWholeCover 707(멜트 색 차이)는 실제 이음새 가능성이라 기준을 바꾸지 않음.
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.

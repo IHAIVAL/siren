@@ -2477,9 +2477,17 @@ final class NowPlaying extends FrameLayout {
     private Bitmap softCover(Bitmap cover) {
         if (cover == null || cover.isRecycled()) return null;
         if (topSoftFor == cover && topSoftBmp != null) return topSoftBmp;
-        int w0 = 12, h0 = Math.max(1, Math.round(12f * cover.getHeight() / Math.max(1, cover.getWidth())));
-        Bitmap tiny = Bitmap.createScaledBitmap(cover, w0, h0, true);
-        topSoftBmp = Bitmap.createScaledBitmap(tiny, w0 * 6, h0 * 6, true);
+        // (halved step by step: one bilinear jump from the full cover to a few pixels samples a handful of its pixels
+        // and keeps fine stripes as hard bands (CI: a striped cover gave a status bar of black and white blocks); each
+        // halving averages, so the result is a true blur)
+        Bitmap tiny = cover;
+        while (tiny.getWidth() > 8) {
+            Bitmap h = Bitmap.createScaledBitmap(tiny, Math.max(1, tiny.getWidth() / 2), Math.max(1, tiny.getHeight() / 2), true);
+            if (tiny != cover) tiny.recycle();
+            tiny = h;
+        }
+        int w0 = tiny.getWidth(), h0 = tiny.getHeight();
+        topSoftBmp = Bitmap.createScaledBitmap(tiny, w0 * 8, h0 * 8, true);
         if (tiny != topSoftBmp && tiny != cover) tiny.recycle();
         topSoftFor = cover;
         return topSoftBmp;
