@@ -2454,3 +2454,11 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 띠 높이 64dp → 72dp (`STRIP_H_DP`), 대기열 시트 머리 줄과 터치 영역도 같은 값을 씀.
 - 테스트 `phoneOutputNameIsInTheStrip`는 U1 3.3(이름을 아이콘 옆 96dp)에서 새 요청대로 바꿈: 윗줄 이름, 아이콘과 겹치지 않음, 흐름 켜짐, 스피커면 "재생 중".
 - [실기기] 버즈 연결 시 윗줄 이름, 긴 플레이리스트 이름 흐름, 띠 두께.
+
+### 2026-12-02 웹 검색에 네이버·다음 블로그 검색 (L1-H, 사용자 "브라우저로 가사찾기에서 이게 구글 최상단에 떴는데 자동으로 연결이 안되어있움", j-pop-playlist.tistory.com/547 = Vaundy カーニバル)
+
+- 원인: 클라우드에서 확인하니 DuckDuckGo HTML 검색은 봇 확인 페이지(HTTP 202, "anomaly")만 주고, Bing은 한국어 질의를 무시한 엉뚱한 결과를 줍니다. 티스토리 글 자체는 `<p>` 한 줄에 원문 / 발음(span) / 번역(span) 순서라 기존 읽기로 읽힙니다.
+- 고침: 블로그 찾기(`LyricsWeb.blogSearch`)를 네이버 블로그 검색 → 다음 블로그 검색 → DuckDuckGo → Bing 순서로. 네이버는 결과마다 `data-url`, 다음은 공유 데이터 `"TH_WEB_URL_0"`에서 글 주소를 읽습니다(블로그 첫 화면 주소는 뺌). 둘 다 같은 곡에 티스토리 글과 네이버 블로그 글 10여 개를 돌려줬습니다. 읽는 페이지 수 4 → 5. 나무위키 문서 찾기는 그대로 DuckDuckGo/Bing.
+- 출처 창: 가사·번역 줄의 "Web"을 사이트 이름(네이버 블로그는 블로그 아이디까지)으로 보여 주고, 요약의 "웹 검색: 사용함 · 사이트" 줄을 누르면 그 페이지가 열립니다(`Result.webPage`, 디스크 키 "wp"). 페이지가 기록되지 않은 예전 웹 가사는 한 번 다시 찾습니다.
+- 클라우드 환경 허용 호스트 추가(사용자 환경 siren): j-pop-playlist.tistory.com, html.duckduckgo.com, www.bing.com, search.daum.net, search.naver.com.
+- 테스트: `LyricsWebTest` + 2개(네이버·다음 결과 읽기, 네이버가 찾은 티스토리 글이 싱크 가사에 붙음).

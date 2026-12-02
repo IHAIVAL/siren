@@ -195,6 +195,46 @@ class LyricsWebTest {
         assertTrue("the video site is not read: $asked", asked.none { it.contains("youtube.com/watch") })
     }
 
+    /** A Tistory post as written on 2026-12-02 (user: Google listed it first and it was not found): one `<p>` per line. */
+    private val tistoryPost = """<html><body><div class="tt_article_useless_p_margin contents_style">
+        <h3 style="text-align: center;"><span><b>Someone - 夕焼け<br /><span>(썸원 - 노을)</span></b></span></h3>
+        <p style="text-align: center;">가수: Someone</p><p style="text-align: center;">TJ: 52482</p>""" + lines.joinToString("") {
+        "<p style=\"text-align: center;\">" + it.first.replaceFirst("の", "<span>の</span>") + "</p>" +
+            "<p style=\"text-align: center;\"><span style=\"color: #ef5369;\">${it.second}</span></p>" +
+            "<p style=\"text-align: center;\"><span style=\"color: #409d00;\">${it.third}</span></p>" +
+            "<p style=\"text-align: center;\">&nbsp;</p>" } + "</div></body></html>"
+
+    /** Naver's blog search: each post in a `data-url` (the blog's front page too). */
+    private fun naverPage(vararg urls: String) = "<html><body>" + urls.joinToString("") {
+        "<div class=\"sds-comps-profile\"><button type=\"button\" data-url=\"$it\" aria-label=\"옵션 메뉴 열기\"></button></div>" } +
+        "</body></html>"
+
+    @Test fun koreanBlogSearchesListTheirPosts() {
+        assertEquals(listOf("https://someone-lyrics.tistory.com/12", "https://blog.naver.com/someone_fan/223344"),
+            LyricsWeb.parseNaverBlog(naverPage("https://someone-lyrics.tistory.com/", "https://someone-lyrics.tistory.com/12",
+                "https://blog.naver.com/someone_fan/223344", "https://someone-lyrics.tistory.com/12")).map { it.url })
+        val daum = """<q-share-document><script slot="data" type="application/json">{ "data": {"TITLE":"Someone - 夕焼け [가사 / 발음 / 번역]",
+            "TH_MOBILE_WEB_URL_0":"https://someone-lyrics.tistory.com/12", "TH_WEB_URL_0": "https://someone-lyrics.tistory.com/12"}}</script>
+            <script slot="data" type="application/json">{"data": {"TH_WEB_URL_0": "https://blog.naver.com/someone_fan/223344"}}</script>"""
+        assertEquals(listOf("https://someone-lyrics.tistory.com/12", "https://blog.naver.com/someone_fan/223344"),
+            LyricsWeb.parseDaumBlog(daum).map { it.url })
+    }
+
+    @Test fun aTistoryPostANaverSearchFindsGoesOnTheSyncedLyrics() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        serve("lrclib.net/api/search" to lrclib("夕焼け"),
+            "search.naver.com" to naverPage("https://someone-lyrics.tistory.com/", "https://someone-lyrics.tistory.com/12"),
+            "someone-lyrics.tistory.com/12" to tistoryPost)
+        val r = fetch(track("web6", "夕焼け", "Someone", 200_000L))
+        assertNotNull(r)
+        assertEquals("Web · LRCLIB", r!!.source)
+        assertEquals("https://someone-lyrics.tistory.com/12", r.webPage)
+        assertEquals("someone-lyrics.tistory.com", LyricsWeb.siteName(r.webPage))
+        assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
+        assertEquals("유우야케노 이로오 오보에테이루", r.lines[0].pron)
+        assertTrue("Naver answered, so no other search: $asked", asked.none { it.contains("duckduckgo") || it.contains("bing.com") })
+    }
+
     @Test fun aBlogsLinesAreTheLyricsWhenNothingElseHasAny() {
         only(Lyrics.SRC_WEB)
         serve("html.duckduckgo.com" to ddgPage(ddgResult("https://blog.naver.com/someone_fan/223344", "Someone - 夕焼け 가사 번역")),

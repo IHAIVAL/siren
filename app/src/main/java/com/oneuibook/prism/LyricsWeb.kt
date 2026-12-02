@@ -34,7 +34,10 @@ object LyricsWeb {
     private const val BING = "https://www.bing.com/search?setlang=ko&q="
     /** Search pages answer a browser; Siren's own User-Agent gets a bot page from some. */
     private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; SM-F956N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
-    private const val PAGES = 4
+    private const val PAGES = 5
+    /** Korean blog searches (2026-12-02: they list Naver and Tistory posts that DuckDuckGo and Bing miss). */
+    private const val NAVER_BLOG = "https://search.naver.com/search.naver?ssc=tab.blog.all&query="
+    private const val DAUM_BLOG = "https://search.daum.net/search?w=fusion&col=blog&q="
 
     private val DIAG: MutableMap<String, String> = ConcurrentHashMap()
     private val retried: MutableSet<String> = Collections.synchronizedSet(HashSet())
@@ -204,7 +207,7 @@ object LyricsWeb {
         val artist = Lyrics.primaryArtist(t.artist)
         val clean = Lyrics.cleanTitle(t.name ?: "")
         val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
-        val links = search("$artist ${alt ?: clean} 가사 번역", log) ?: return null
+        val links = blogSearch("$artist ${alt ?: clean} 가사 번역", log) ?: return null
         val out = ArrayList<String>()
         for (l in links) {
             val u = pageUrl(l.url) ?: continue
@@ -279,6 +282,49 @@ object LyricsWeb {
     // ---- search ----------------------------------------------------------------------------------------------------
 
     class Link(@JvmField val url: String, @JvmField val title: String)
+
+    /**
+     * Blog posts for [q] (user 2026-12-02: a Tistory post Google listed first was not found): Naver's blog search, then
+     * Daum's (both list Naver blogs and Tistory, the two hosts most Korean lyric posts are on), then [search]. Null when
+     * none answered.
+     */
+    @JvmStatic
+    fun blogSearch(q: String, log: StringBuilder?): List<Link>? {
+        val enc = Spotify.enc(q)
+        val n = LyricsNet.get(NAVER_BLOG + enc, "User-Agent", BROWSER_UA, 7000)
+        val nl = parseNaverBlog(n)
+        if (nl.isNotEmpty()) return nl
+        val nStatus = LyricsNet.lastStatus()
+        val d = LyricsNet.get(DAUM_BLOG + enc, "User-Agent", BROWSER_UA, 7000)
+        val dl = parseDaumBlog(d)
+        if (dl.isNotEmpty()) return dl
+        log?.append("search: Naver " + (if (n == null) "HTTP $nStatus" else "no post") + ", Daum " +
+            (if (d == null) "HTTP " + LyricsNet.lastStatus() else "no post") + "\n")
+        return search(q, log) ?: if (n == null && d == null) null else emptyList()
+    }
+
+    private val NAVER_URL = Regex("\\bdata-url=\"(https://[^\"]+)\"")
+    private val DAUM_URL = Regex("\"TH_WEB_URL_0\"\\s*:\\s*\"(https?://[^\"]+)\"")
+
+    /** Naver's blog search page: each post's `data-url="…"`, in order. */
+    @JvmStatic
+    fun parseNaverBlog(html: String?): List<Link> = postLinks(html, NAVER_URL)
+
+    /** Daum's blog search page: each post's `"TH_WEB_URL_0": "…"` (its share data), in order. */
+    @JvmStatic
+    fun parseDaumBlog(html: String?): List<Link> = postLinks(html, DAUM_URL)
+
+    private fun postLinks(html: String?, re: Regex): List<Link> {
+        if (html.isNullOrEmpty()) return emptyList()
+        val out = ArrayList<Link>()
+        for (m in re.findAll(html)) {
+            val url = Lyrics.decodeHtmlEntities(m.groupValues[1])
+            val path = try { URI(url).rawPath ?: "" } catch (e: Exception) { continue }
+            if (path.trim('/').isEmpty()) continue   // a blog's front page
+            add(out, url, "")
+        }
+        return out
+    }
 
     /** Results for [q]: DuckDuckGo's HTML page, then Bing's. Null when neither answered. */
     @JvmStatic
