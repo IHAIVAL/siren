@@ -2080,6 +2080,11 @@ public class ScreenChangeTest {
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
                     if (p == 1) assertLyricsNoticeFits(w, a);
+                    // (user 2026-12-02, "이럴땐 플래토 축소를 쓰는거야": on a short window on its side the card over the cover
+                    // folds with the lyrics or the queue open, so it covers no more than half the cover)
+                    assertTrue(w + ": the card folded (" + field(a.np, "foldAmt") + ")", (float) field(a.np, "foldAmt") > 0.99f);
+                    android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
+                    assertTrue(w + ": the folded card over no more than half the cover " + cb + " " + art, cb.height() <= art.height() * NowPlaying.LAND_FOLD_SHARE + Ui.dpf(2));
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
                 a.np.close(); idle(800);

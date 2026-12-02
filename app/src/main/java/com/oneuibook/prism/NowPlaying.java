@@ -3251,7 +3251,11 @@ final class NowPlaying extends FrameLayout {
             // (the card over the cover folds while the lyrics are open: see animateFold)
             // (user 2026-12-02, "가로모드 플래토 확장축소에 의미가 없음 / 정보량 변동 없음": on its side the card never folds;
             // both forms carried the same rows and the open one hid nothing)
-            boolean fw = !WIDE_INLINE && !landStage && panel == 1 && !foldOpened
+            // (user 2026-12-02, a phone on its side with the queue open, the card over most of the cover: "이럴땐 플래토
+            // 축소를 쓰는거야": on its side the card folds after all where it would cover more than half the cover's height,
+            // with the lyrics or the queue open; a tall window (tablet, Fold) keeps it whole)
+            boolean shortSide = landStage && cardH > art3.height() * LAND_FOLD_SHARE && (panel == 1 || panel == 2);
+            boolean fw = !WIDE_INLINE && ((!landStage && panel == 1) || shortSide) && !foldOpened
                     && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1);
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
             float f = foldAmt;
@@ -4956,6 +4960,8 @@ final class NowPlaying extends FrameLayout {
     private boolean foldWant, foldOpened;
     private ValueAnimator foldAnim;
     static final float FOLD_CARD_DP = 62 + 8 + 44 + 34;
+    /** On its side the card folds over a cover when it would cover more than this share of the cover's height. */
+    static final float LAND_FOLD_SHARE = 0.5f;
 
     private void animateFold(float to) {
         if (foldAnim != null) foldAnim.cancel();
