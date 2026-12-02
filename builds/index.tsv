@@ -268,3 +268,4 @@ run	version	sha	label	built_at	file	summary
 290	0.9.39	5aca89e		2026-12-02T01:32:59Z	siren-0.9.39-5aca89e.apk	U1-fb: test that the mirror carries a framed cover's edge on (Fold unfolded, preview and lyrics)
 291	0.9.40	79b43d3		2026-12-02T01:40:31Z	siren-0.9.40-79b43d3.apk	U1-fb: no grain on any glass (blur, tint and the cover's wash only)
 293	0.9.42	b9b6ad4		2026-12-02T01:45:14Z	siren-0.9.42-b9b6ad4.apk	U1-fb: wide mirrors go on in the cover's edge colour, the side ones melt over a longer run
+295	0.9.44	ec2ffc8		2026-12-02T01:47:09Z	siren-0.9.44-ec2ffc8.apk	U1-fb: search's genre tiles get a tilted cover from the genre's songs (same search as Explore's genre row)
