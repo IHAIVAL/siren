@@ -125,7 +125,7 @@ async function finish(request, env) {
     shots.push({ name, sha });
   }
   const month = kst().month;
-  let summary = null, cost = 0, issueUrl = null;
+  let summary = null, cost = 0, issueUrl = null, creditError = null, alerts = [], notice = null, spent = 0;
 
   for (let attempt = 0; ; attempt++) {
     const head = await branchHead(env);
@@ -140,6 +140,7 @@ async function finish(request, env) {
         summary = r.text; cost = r.cost;
       } catch (e) {
         console.error("summary failed", e && e.message);
+        if (isCreditError(e)) creditError = String(e.message || e).slice(0, 300);
       }
     }
 
@@ -148,6 +149,15 @@ async function finish(request, env) {
     d.reports++;
     d.models[t.model] = (d.models[t.model] || 0) + 1;
     if (cost > 0) { usage.usd = round(usage.usd + cost); usage.summaries++; }
+    // spend alerts, each once (the budget ones a month, the credit one a day), written down in the same commit
+    const b = budget(env);
+    usage.alerts = usage.alerts || {};
+    alerts = [];
+    if (usage.usd >= b * 0.8 && !usage.alerts.budget80) { usage.alerts.budget80 = day; alerts.push("budget80"); }
+    if (usage.usd >= b && !usage.alerts.budget) { usage.alerts.budget = day; alerts.push("budget"); }
+    if (creditError && usage.alerts.credit !== day) { usage.alerts.credit = day; alerts.push("credit"); }
+    notice = usage.usd >= b ? "budget" : creditError ? "credit" : usage.usd >= b * 0.8 ? "budget80" : null;
+    spent = usage.usd;
 
     const tree = [
       { path: `${t.f}/report.md`, mode: "100644", type: "blob", sha: t.md },
@@ -178,7 +188,8 @@ async function finish(request, env) {
       "",
       `Report: ${url}`,
       "",
-      summary ? "## 요약\n\n" + summary : "_(no summary: Claude API key not set, or this month's budget is used up)_",
+      summary ? "## 요약\n\n" + summary : "_(요약 없음: " + (notice === "budget" ? "이번 달 요약 예산을 다 씀" :
+        creditError ? "Anthropic API 크레딧 부족" : "API 키가 없거나 요약 실패") + ")_",
       "",
       "---",
       "_Sent by the Siren self-test relay._",
@@ -187,7 +198,35 @@ async function finish(request, env) {
     if (r.status === 201) issueUrl = r.body.html_url;
     else console.error("issue not opened", r.status);
   }
-  return json({ url, issue: issueUrl, summary: summary ? true : false });
+  for (const a of alerts) await alertIssue(env, a, spent, creditError);
+  return json({ url, issue: issueUrl, summary: summary ? true : false, notice });
+}
+
+// ---------------------------------------------------------------- spend alerts
+
+/** The Anthropic API saying the money ran out: low credit balance, the console's spend limit, billing. */
+export function isCreditError(e) {
+  const m = String((e && e.message) || "");
+  return !!e && [400, 402, 403, 429].includes(e.status) && /credit balance|usage limit|spend limit|billing|quota|insufficient/i.test(m);
+}
+
+/** A GitHub issue (an e-mail to the owner) when the month's summary budget passes 80% or runs out, or credit runs out. */
+async function alertIssue(env, kind, spent, creditError) {
+  const money = `$${spent.toFixed(2)} / $${budget(env)}`;
+  const title = {
+    budget80: `[relay] 자가 진단 요약 예산 80% 사용 (${money})`,
+    budget: `[relay] 자가 진단 요약 예산을 다 씀 (${money}): 이번 달 남은 보고서는 요약 없이 올라감`,
+    credit: "[relay] Anthropic API 크레딧 부족: 보고서가 요약 없이 올라가는 중",
+  }[kind];
+  const text = kind === "credit"
+    ? "Claude API가 크레딧이나 사용 한도 때문에 요약을 거절했어요. 보고서는 요약 없이 계속 올라가요.\n\n" +
+      "API 응답: `" + String(creditError).replace(/`/g, "'") + "`\n\n" +
+      "충전: https://platform.claude.com/settings/billing · 한도: https://platform.claude.com/settings/limits"
+    : `이번 달 요약에 ${money}를 썼어요.\n\n` +
+      (kind === "budget" ? "이번 달 남은 보고서는 요약 없이 올라가요. 다음 달 1일(한국 시각)부터 다시 요약이 붙어요.\n\n" : "") +
+      "상한은 relay/wrangler.toml의 MAX_API_USD_PER_MONTH예요. 고치면 다음 배포부터 적용돼요.";
+  const r = await ghRaw(env, "POST", `/repos/${repo(env)}/issues`, { title, body: text + "\n\n---\n_Sent by the Siren self-test relay._" });
+  if (r.status !== 201) console.error("alert issue not opened", kind, r.status);
 }
 
 function title(t) {
