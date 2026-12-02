@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.91 `l4tmo2` | 342 | 12-02 13:52 | `e5d9ee4` | L1-H: a song without lyrics shows "link lyrics by hand" under the notice | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.91-l4tmo2-e5d9ee4.apk) |
 | 0.9.90 `daswm8` | 341 | 12-02 13:52 | `21a6681` | U1-fb: clear the removed extra developer apps' saved settings once | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.90-daswm8-21a6681.apk) |
 | 0.9.89 `l4tmo2` | 340 | 12-02 13:51 | `f218c2d` | L1-H: Google's hidden search drawn in the app window, Bing reads more result shapes, YouTube caption failures explained, paste a link (YouTube too) in manual linking | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.89-l4tmo2-f218c2d.apk) |
 | 0.9.88 | 339 | 12-02 13:46 | `da31a21` | U1-fb: the card's title starts from the big title's place and goes with the card; wide covers cross-fade in place | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.88-da31a21.apk) |

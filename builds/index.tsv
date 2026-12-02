@@ -315,3 +315,4 @@ run	version	sha	label	built_at	file	summary
 339	0.9.88	da31a21		2026-12-02T04:46:24Z	siren-0.9.88-da31a21.apk	U1-fb: the card's title starts from the big title's place and goes with the card; wide covers cross-fade in place
 340	0.9.89	f218c2d	l4tmo2	2026-12-02T04:51:36Z	siren-0.9.89-l4tmo2-f218c2d.apk	L1-H: Google's hidden search drawn in the app window, Bing reads more result shapes, YouTube caption failures explained, paste a link (YouTube too) in manual linking
 341	0.9.90	21a6681	daswm8	2026-12-02T04:52:17Z	siren-0.9.90-daswm8-21a6681.apk	U1-fb: clear the removed extra developer apps' saved settings once
+342	0.9.91	e5d9ee4	l4tmo2	2026-12-02T04:52:31Z	siren-0.9.91-l4tmo2-e5d9ee4.apk	L1-H: a song without lyrics shows "link lyrics by hand" under the notice
