@@ -68,8 +68,10 @@ class ScreenClassTest {
     @Test fun splitPlayerOnlyInWindowsThatAreNotTall() {
         Ui.density = 2f // (whole pixels at the 1.3 boundary)
         val split = mapOf(
-            // (user 2026-12-02, decision card "폴드 안쪽 세로만 커버 방식": the unfolded inner screen upright has no split)
-            "Fold6 inner" to Pair(707 to 823, false),
+            // (user 2026-12-02, decision card "폴드 안쪽 세로만 커버 방식", narrowed the same day "일반 폴드는 쪼개 봐야지":
+            // the near-square Fold6 inner screen keeps the split; a tall one like the Fold8's has none)
+            "Fold6 inner" to Pair(707 to 823, true),
+            "Fold8 inner" to Pair(704 to 933, false),
             "a squarish window, wider than tall" to Pair(707 to 700, true),
             "Fold6 inner, landscape" to Pair(823 to 707, true),
             "Tab S10+ landscape" to Pair(1400 to 876, true),
@@ -94,9 +96,13 @@ class ScreenClassTest {
     @Test fun foldInnerUprightGetsTheCoverScreensPlayer() {
         Ui.density = 2.625f
         val cases = mapOf(
-            "Fold6 inner" to Pair(707 to 823, true),
-            "Fold6 inner (device)" to Pair(750 to 873, true),
+            // (user 2026-12-02 "폴드8처럼 세로로 길때만 없애라고", "일반 폴드는 쪼개 봐야지": only the tall ones)
+            "Fold6 inner" to Pair(707 to 823, false),
+            "Fold6 inner (device)" to Pair(750 to 873, false),
             "Fold8 inner" to Pair(704 to 933, true),
+            "Fold8 Ultra inner (750 wide)" to Pair(750 to 1000, true),
+            "just under 1.25" to Pair(700 to 870, false),
+            "a squarish window" to Pair(707 to 700, false),
             "Fold6 inner, landscape" to Pair(823 to 707, false),
             "Tab S10+ portrait" to Pair(824 to 1318, false),
             "phone" to Pair(393 to 852, false),

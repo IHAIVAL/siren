@@ -1601,15 +1601,13 @@ public class PrismUiTest {
         a.np.open(); idle(900);
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
-        // (user 2026-12-02, decision card "폴드 안쪽 세로만 커버 방식": upright, the unfolded screen has the cover screen's
-        // player: full screen, the cover across the width, no split)
-        java.lang.reflect.Field fb = NowPlaying.class.getDeclaredField("fullBleed");
-        fb.setAccessible(true);
-        assertTrue("the cover screen's player", !a.np.wide && fb.getBoolean(a.np) && !a.np.isSide());
-        assertEquals("the full player opens with no pane", 0, pf.getInt(a.np));
+        // (user 2026-12-02 "일반 폴드는 쪼개 봐야지": a near-square upright fold keeps the two-pane player; only a tall one
+        // like the Fold8's gets the cover screen's player)
+        assertTrue("two-pane player", a.np.wide);
+        assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
         java.lang.reflect.Field af = NowPlaying.class.getDeclaredField("artBig");
         af.setAccessible(true);
-        assertEquals("cover across the width", a.np.getWidth(), ((android.graphics.RectF) af.get(a.np)).width(), Ui.dpf(2));
+        assertEquals("cover centred in the window", a.np.getWidth() / 2f, ((android.graphics.RectF) af.get(a.np)).centerX(), Ui.dpf(4));
         shot(a, "9531n_fold_portrait_player");
         a.np.close(); idle(400);
     }

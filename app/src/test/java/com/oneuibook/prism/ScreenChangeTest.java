@@ -5347,7 +5347,7 @@ public class ScreenChangeTest {
      * lyrics and the queue both ways round.
      */
     @Test public void fold6DeviceSizesKeepThePlayerRules() throws Exception {
-        for (String q : new String[]{"w750dp-h873dp-396dpi", "w873dp-h750dp-396dpi"}) {
+        for (String q : new String[]{"w750dp-h873dp-396dpi", "w873dp-h750dp-396dpi", "w704dp-h933dp-420dpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.lastIndexOf('-'));
@@ -5362,7 +5362,10 @@ public class ScreenChangeTest {
                 shot(a, "u1_fold6dev_" + n + "_preview");
                 int W = a.np.getWidth();
                 android.graphics.RectF cov = artBig(a);
-                boolean upright = q.startsWith("w750");
+                // (user 2026-12-02 "일반 폴드는 쪼개 봐야지": the Fold6 upright keeps the two-pane player; the cover screen's
+                // player is checked on a tall Fold8-like inner screen below)
+                boolean upright = q.startsWith("w704");
+                if (!upright) assertTrue(n + ": the two-pane player", a.np.wide && !a.np.isSide());
                 if (upright) {
                     assertTrue(n + ": the cover screen's player (full-bleed, not wide, not the side panel)",
                             (boolean) field(a.np, "fullBleed") && !a.np.wide && !a.np.isSide());

@@ -45,13 +45,20 @@ object ScreenClass {
 
     /**
      * User 2026-12-02 ("메인화면 세로보기(길게)에서는 스플릿뷰, 태블릿전체화면 안쓰고 커버화면처럼 하면 어때?"): an unfolded
-     * inner screen held upright (taller than wide, under [FOLD_UPRIGHT_MAX_RATIO] times: Fold6 707x823dp, Fold8 704x933dp)
+     * inner screen held upright and tall ([FOLD_UPRIGHT_MIN_RATIO] to [FOLD_UPRIGHT_MAX_RATIO] times as tall as wide: Fold8 704x933dp)
      * gets the cover screen's player: full screen, no split beside the pages, the cover across the width. A tablet upright
      * (about 1.6) keeps its own.
      */
     @JvmStatic
-    fun foldUpright(wPx: Float, hPx: Float): Boolean = wide(wPx, hPx) && hPx > wPx && hPx < FOLD_UPRIGHT_MAX_RATIO * wPx
+    fun foldUpright(wPx: Float, hPx: Float): Boolean =
+        wide(wPx, hPx) && hPx >= FOLD_UPRIGHT_MIN_RATIO * wPx && hPx < FOLD_UPRIGHT_MAX_RATIO * wPx
 
+    /**
+     * User 2026-12-02 ("아예 스플릿뷰가 사라졌는데 / 폴드8처럼 세로로 길때만 없애라고", "일반 폴드는 쪼개 봐야지"): only an
+     * inner screen that is tall upright (Fold8 704x933dp, 1.33) goes single column; a near-square one (Fold6 707x823dp,
+     * 1.16) keeps the split.
+     */
+    const val FOLD_UPRIGHT_MIN_RATIO = 1.25f
     const val FOLD_UPRIGHT_MAX_RATIO = 1.45f
 
     /**
