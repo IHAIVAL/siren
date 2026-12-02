@@ -1758,6 +1758,7 @@ public class ScreenChangeTest {
                     // (user 2026-12-01, option 1 "플래토 안 튀어나오게": on its side (landStage) the column is centred between the
                     // cover's melt and the window's edge, equal margins; else in the right half)
                     float wantX = W * 0.75f;
+                    boolean overMelt = false;
                     if ((boolean) field(a.np, "landStage")) {
                         android.graphics.RectF a3 = (android.graphics.RectF) field(a.np, "art3");
                         wantX = (a3.right + a3.width() * 0.10f + W) / 2f;
@@ -1767,10 +1768,18 @@ public class ScreenChangeTest {
                         float cw = (float) field(a.np, "cardW");
                         if (colW > cw)
                             assertEquals(n + ": the card fills its wider column", Math.max(Ui.dpf(160), colW), (float) field(a.np, "seekW2") + Ui.dpf(48), Ui.dpf(2));
+                        else {
+                            // (user 2026-12-02, Fold on its side, "우측으로 보낼때 플래토 크기. 이거 왜 작아져": a narrower column
+                            // keeps the cover-based width, on the column's right margin, reaching over the melt)
+                            float m = Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP), want = Math.min(W - 2f * m, Math.max(Ui.dpf(160), cw));
+                            assertEquals(n + ": the card keeps the cover's width in a narrower column", want, (float) field(a.np, "seekW2") + Ui.dpf(48), Ui.dpf(2));
+                            wantX = W - m - want / 2f;
+                            overMelt = want > colW + Ui.dpf(1);
+                        }
                     }
                     assertEquals(n + ": the right column centred in the right half", wantX, (float) field(a.np, "col2X"), Ui.dpf(2));
                     assertEquals(n + ": title at the right column's left edge", colL, title.getLeft(), Ui.dpf(2));
-                    assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
+                    if (!overMelt) assertTrue(n + ": title beside the cover", title.getLeft() >= artBig(a).right);
                     assertTrue(n + ": the card's title not shown too", !shown(a, "infoTitle"));
                 } else {
                     // (user 2026-12-01, plateau: the card is the same everywhere, the title at its column's left edge)
