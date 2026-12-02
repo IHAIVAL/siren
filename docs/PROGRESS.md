@@ -3686,3 +3686,11 @@ Compose 기본 설정(BOM 2026.11.01, compileSdk 37.1, `ComposeHost`)은 폴더�
   `SirenForkTest`의 글자 모으기가 Compose 글자도 읽음(`ComposeText`).
 - 테스트 446개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz에도 있던 실패.
 - 크기: 배포 APK(서명 전) 16.0MB → 19.3MB(Compose 라이브러리). 디버그 APK는 R8이 없어 더 큼.
+
+## 코드 현대화 조각 3: 스위치·아이콘 Compose, 설정 > 일반 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- `OneUiSwitch`: `Widgets.Toggle`과 같은 트랙·손잡이·크기, 같은 `Ui.Spring`(손잡이 380, 눌림 460), 탭·끌기 처리 그대로. 접근성에 스위치로 알림.
+- `SettingsIcon`: `Icons.draw`로 그려 설정 줄에 View를 더 얹지 않음. `SettingsOptionRow`: `Widgets.Group.option`(체크 표시).
+- `Settings.GeneralPage`(앱 언어)를 Compose로. View `Widgets.Toggle`은 아직 View 화면들이 써서 그대로 둠.
+- `SettingsComposeTest`: 일반 화면도 예전 View 화면과 비교(밝은 0.11%, 어두운 0.11%), 언어 고르면 저장되는지, 정보 화면 스위치는 Compose 스위치로 눌러 확인.
+- CI 6fc87db: 453개 중 실패 4개(`ScreenChangeTest`의 split grip, reflection, infoStage 2개)는 nxjbhz 91e1823과 같은 기존 실패.
