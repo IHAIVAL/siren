@@ -263,3 +263,4 @@ run	version	sha	label	built_at	file	summary
 285	0.9.34	0ed1699		2026-12-02T01:18:17Z	siren-0.9.34-0ed1699.apk	U1: build list says from which build the app shows its milestone version
 286	0.9.35	0c982ff		2026-12-02T01:19:03Z	siren-0.9.35-0c982ff.apk	U1-fb: in the side panel the lyrics grow within the panel; the pages beside it stay still
 287	0.9.36	2725cc8		2026-12-02T01:22:05Z	siren-0.9.36-2725cc8.apk	U1-fb: the plateau follows the theme: light frost with dark controls in the light theme
+288	0.9.37	3dfed63		2026-12-02T01:30:12Z	siren-0.9.37-3dfed63.apk	U1-fb: side panel title row keeps clear of the progress bar
