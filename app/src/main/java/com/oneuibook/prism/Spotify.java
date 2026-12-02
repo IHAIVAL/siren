@@ -66,6 +66,8 @@ final class Spotify {
         ApiError(int code, String msg, String reason) { super(msg); this.code = code; this.reason = reason; }
     }
 
+    private static boolean pruneQueued;
+
     static void init(SharedPreferences p) {
         prefs = p;
         userName = p.getString("user_name", null);
@@ -73,7 +75,9 @@ final class Spotify {
         product = p.getString("user_product", null);
         country = p.getString("user_country", null);
         long savedCool = p.getLong("rate_cooldown_until", 0L);
-        if (savedCool > System.currentTimeMillis()) cooldownUntil = savedCool;
+        if (savedCool > System.currentTimeMillis()) { cooldownUntil = savedCool; lastRateQuota = p.getBoolean("rate_quota", false); }
+        // (saved answers now live for weeks: trimmed once a start, some seconds in, off the main thread)
+        if (!pruneQueued) { pruneQueued = true; MAIN.postDelayed(() -> IO.execute(Spotify::pruneDiskCache), 20_000); }
         // 9.5.12 migration: clear playlists that earlier builds mistakenly blacklisted during 429 / limit=100 errors
         if (!p.getBoolean("unblock_playlists_9512", false)) {
             p.edit().remove("blocked_playlists").putBoolean("unblock_playlists_9512", true).apply();
@@ -286,12 +290,17 @@ final class Spotify {
                     elevatedPaceUntil = Math.max(elevatedPaceUntil, now + 120_000L);
                     // Honor Spotify's full Retry-After (up to 300s browsing, 10s play) and persist across restarts
                     // so retrying early never extends Spotify's rolling 429 penalty window!
-                    long storeWait = isPlayCmd ? Math.min(wait, 10) : Math.min(wait, 300);
+                    // (2026-12-02: QUOTA_EXCEEDED is the developer app's daily quota, "30573s": asking again every five
+                    // minutes only gets the same answer, so that wait is kept whole (up to a day); catalog pages are
+                    // filled meanwhile from what is saved and from the web player (SpotifyOpen))
+                    boolean quota = "QUOTA_EXCEEDED".equalsIgnoreCase(reason);
+                    if (!isPlayCmd) lastRateQuota = quota;
+                    long storeWait = isPlayCmd ? Math.min(wait, 10) : Math.min(wait, quota ? 86_400 : 300);
                     if (isPlayCmd) {
                         playCooldownUntil = Math.max(playCooldownUntil, now + storeWait * 1000L);
                     } else {
                         cooldownUntil = Math.max(cooldownUntil, now + storeWait * 1000L);
-                        if (prefs != null) prefs.edit().putLong("rate_cooldown_until", cooldownUntil).apply();
+                        if (prefs != null) prefs.edit().putLong("rate_cooldown_until", cooldownUntil).putBoolean("rate_quota", quota).apply();
                     }
                     if (wait <= 2 && attempt == 0) continue;
                     throw new ApiError(429, lastRateReason, reason.isEmpty() ? "rate" : reason);
@@ -380,35 +389,81 @@ final class Spotify {
     static volatile long cooldownUntil;
     static volatile long playCooldownUntil;
     static volatile String lastRateReason = "";
+    /** The last browsing wait was Spotify's daily quota for this Client ID (not a short burst limit). */
+    static volatile boolean lastRateQuota;
 
     // ---- Persistent RAM + disk GET cache & in-flight deduplication:
     //      restarts, fold/unfold, tab switches, and revisiting artists/albums reuse cached responses with 0 API calls;
     //      concurrent identical GETs coalesce onto a single HTTP request; stale cache serves as instant fallback on 429 ----
     private static final long STALE_MAX_MS = 24L * 60 * 60 * 1000L;
     private static final Map<String, Object[]> GET_CACHE = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<String, Object[]>(128, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 360; }
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Object[]> e) { return size() > 600; }
     });
     private static final ConcurrentHashMap<String, CompletableFuture<JSONObject>> IN_FLIGHT = new ConcurrentHashMap<>();
     static final Map<String, Boolean> FOLLOW_CACHE = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
 
-    /** A release list or an album changes seldom: fresh for 12 hours, and kept two weeks as a fallback. */
-    private static boolean slowCatalog(String path) {
-        return path != null && ((path.startsWith("/artists/") && path.contains("/albums")) || path.startsWith("/albums/"));
+    private static final long HOUR = 60L * 60 * 1000L, DAY = 24 * HOUR;
+
+    /**
+     * Catalog answers that change seldom (user 2026-12-02, "캐시 강화": the shared developer app ran out of its daily
+     * quota): an album and its songs, a song, an artist, their release list and top songs, a search.
+     */
+    static boolean slowCatalog(String path) {
+        return path != null && (path.startsWith("/artists/") || path.startsWith("/albums/") || path.startsWith("/tracks/")
+                || path.startsWith("/search"));
+    }
+
+    /** An album's songs, credits and cover, and a song itself, do not change once out. */
+    private static boolean fixedCatalog(String path) {
+        return path != null && (path.startsWith("/albums/") || path.startsWith("/tracks/"));
     }
 
     /**
      * How long a saved answer is kept to fall back on (2026-12-02: with Spotify's daily quota spent, QUOTA_EXCEEDED for
-     * hours, an artist's releases came from what had been saved).
+     * hours, an artist's releases came from what had been saved): albums and songs 60 days, other catalog answers 30 days,
+     * the rest (library, playlists) a day.
      */
-    static long staleMaxMs(String path) { return slowCatalog(path) ? 14L * 24 * 60 * 60 * 1000L : STALE_MAX_MS; }
+    static long staleMaxMs(String path) {
+        if (fixedCatalog(path)) return 60 * DAY;
+        return slowCatalog(path) ? 30 * DAY : STALE_MAX_MS;
+    }
 
     static long cacheTtlMs(String path) {
         if (path == null) return 5 * 60 * 1000L;
         if (path.startsWith("/me/player/recently-played")) return 2 * 60 * 1000L;
         if (path.startsWith("/me/") || path.startsWith("/playlists/")) return 5 * 60 * 1000L;
-        if (slowCatalog(path)) return 12L * 60 * 60 * 1000L;
-        // Catalog endpoints (/artists/*, /albums/*, /search*) stay fresh for 30 minutes across restarts
+        // albums and songs: a week; an artist, their releases and top songs: a day; a search: six hours
+        if (fixedCatalog(path)) return 7 * DAY;
+        if (path.startsWith("/search")) return 6 * HOUR;
+        if (slowCatalog(path)) return DAY;
+        // other catalog answers (shows, episodes, browse) stay fresh for 30 minutes across restarts
         return 30 * 60 * 1000L;
+    }
+
+    /**
+     * Keeps the saved answers within bounds (they now live for weeks): answers older than the longest keep are deleted,
+     * then the oldest until the folder is under 120 MB. Off the main thread, once per start.
+     */
+    static void pruneDiskCache() {
+        try {
+            File d = diskCacheDir();
+            File[] fs = d == null ? null : d.listFiles();
+            if (fs == null) return;
+            long now = System.currentTimeMillis(), total = 0;
+            List<File> keep = new ArrayList<>();
+            for (File f : fs) {
+                if (now - f.lastModified() > 60 * DAY) { f.delete(); continue; }
+                total += f.length();
+                keep.add(f);
+            }
+            if (total <= 120L * 1024 * 1024) return;
+            keep.sort((a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+            for (File f : keep) {
+                if (total <= 100L * 1024 * 1024) break;
+                total -= f.length();
+                f.delete();
+            }
+        } catch (Exception ignored) {}
     }
 
     private static File diskCacheDir() {
@@ -609,6 +664,19 @@ final class Spotify {
                 JSONObject stale = (JSONObject) hit[1];
                 mine.complete(stale);
                 return stale;
+            }
+            // (user 2026-12-02: while Spotify asks the app to wait (a 429, or the daily quota for hours), an artist, album,
+            // song or search never saved before is read from Spotify's web player instead, and saved as usual)
+            if (e instanceof ApiError && ((ApiError) e).code == 429 && SpotifyOpen.handles(path)) {
+                JSONObject w = null;
+                try { w = SpotifyOpen.get(path); } catch (Exception ignored) { }
+                if (w != null) {
+                    long now = System.currentTimeMillis();
+                    GET_CACHE.put(path, new Object[]{now, w});
+                    writeDiskCache(path, now, w);
+                    mine.complete(w);
+                    return w;
+                }
             }
             mine.completeExceptionally(e);
             throw e;
