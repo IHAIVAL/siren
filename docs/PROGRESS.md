@@ -3480,3 +3480,8 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 
 - 기본 순서: NetEase → LRCLIB → QQ → Kugou, 채우기: 나무위키 → 웹 검색 → 벅스 → YouTube → Genius. 이유: 일본 곡이 많고 단어별 싱크(YRC)와 로마자 발음이 있음. LRCLIB는 사용자 업로드 줄 단위라 품질 편차가 큼.
 - 순서를 직접 끌어 저장한 사용자는 그 순서를 그대로 씁니다. `ScreenChangeTest.lyricsProvidersAreDraggedIntoOrder`는 특정 출처 이름 대신 "첫째/둘째"로 쓰도록 바꿨습니다(같은 동작 확인).
+
+### 2026-12-02 웹 가사 우선순위: 나무위키 → 티스토리 → 네이버 블로그 (L1-H, 사용자 "웹 가사 우선도 나무위키. 그다음 티스토리(어디든). 그다음 네이버 블로그(어디든)")
+
+- 나무위키는 원래 웹 검색보다 먼저 묻습니다(기본 채우기 순서). 웹 검색이 찾은 페이지는 이제 티스토리(어느 블로그든) → 네이버 블로그 → 다른 블로그·가사 페이지(yure.me 등) → 나머지 순으로 읽습니다(`LyricsWeb.rank`). 같은 등급 안에서는 검색 순서.
+- 테스트: `LyricsWebTest.tistoryThenNaverBlogsThenTheRest`.

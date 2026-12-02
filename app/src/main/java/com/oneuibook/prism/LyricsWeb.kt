@@ -250,7 +250,9 @@ object LyricsWeb {
         }
         // blogs and lyric translation pages (yure.me's /translation/…, user 2026-12-02: "웹 전체를 대상으로") first: they
         // write a song out line by line
-        val sorted = out.sortedBy { if (isBlog(it) || LYRIC_PATH.containsMatchIn(it)) 0 else 1 }.take(PAGES)
+        // (user 2026-12-02, "웹 가사 우선도 나무위키. 그다음 티스토리(어디든). 그다음 네이버 블로그(어디든)"): Tistory
+        // blogs, then Naver blogs, then other blogs and lyric pages, then the rest, each in the search's order
+        val sorted = out.sortedBy { rank(it) }.take(PAGES)
         if (sorted.isEmpty()) log.append("search: no page\n")
         return sorted
     }
@@ -269,6 +271,18 @@ object LyricsWeb {
         "wikipedia.org", "x.com", "twitter.com", "instagram.com", "facebook.com", "tiktok.com")
 
     private val LYRIC_PATH = Regex("(?i)^https://[^/]+/[^?#]*(translation|lyric|kashi|가사|%EA%B0%80%EC%82%AC)")
+
+    /** Where a page goes among the search's pages: 0 Tistory, 1 Naver blog, 2 other blogs and lyric pages, 3 the rest. */
+    @JvmStatic
+    fun rank(url: String): Int {
+        val h = hostOf(url).lowercase(Locale.ROOT)
+        return when {
+            h == "tistory.com" || h.endsWith(".tistory.com") -> 0
+            h.endsWith("blog.naver.com") -> 1
+            isBlog(url) || LYRIC_PATH.containsMatchIn(url) -> 2
+            else -> 3
+        }
+    }
 
     private fun isBlog(url: String): Boolean {
         val h = hostOf(url)

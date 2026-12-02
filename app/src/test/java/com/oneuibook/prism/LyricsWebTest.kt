@@ -305,6 +305,16 @@ class LyricsWebTest {
         assertEquals("달리기 시작한 밤 너머로", r.lines[5].trans)
     }
 
+    /** User 2026-12-02, "웹 가사 우선도 나무위키. 그다음 티스토리(어디든). 그다음 네이버 블로그(어디든)". */
+    @Test fun tistoryThenNaverBlogsThenTheRest() {
+        val found = listOf("https://example.com/a", "https://www.yure.me/translation/x", "https://m.blog.naver.com/b/1",
+            "https://someone.tistory.com/3", "https://blog.example.org/c", "https://Other.Tistory.com/m/4")
+        assertEquals(listOf("https://someone.tistory.com/3", "https://Other.Tistory.com/m/4", "https://m.blog.naver.com/b/1",
+            "https://www.yure.me/translation/x", "https://blog.example.org/c", "https://example.com/a"), found.sortedBy { LyricsWeb.rank(it) })
+        assertEquals("Namuwiki is asked before the web search", true,
+            Lyrics.PROVIDER_IDS.indexOf(Lyrics.SRC_NAMU) < Lyrics.PROVIDER_IDS.indexOf(Lyrics.SRC_WEB))
+    }
+
     @Test fun theNamuwikiArticleNaversWebSearchFinds() {
         // (user 2026-12-02, "그럼 나무위키는?") Naver keeps "site:"; its page links the article among Namuwiki's own pages
         val ibara = "https://namu.wiki/w/" + Spotify.enc("いばら").replace("+", "%20")
