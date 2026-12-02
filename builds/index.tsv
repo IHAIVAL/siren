@@ -341,4 +341,5 @@ run	version	sha	label	built_at	file	summary
 365	0.9.114	06b80e4		2026-12-02T06:00:26Z	siren-0.9.114-06b80e4.apk	U1-fb: the quality badge names the Bluetooth codec (a guess marked), the web streams' rate, and a rainbow option
 366	0.9.115	f36dc2b		2026-12-02T06:02:18Z	siren-0.9.115-f36dc2b.apk	U1-fb: the plateau floats 8dp inside the cover's edges instead of touching the window's
 367	0.9.116	12e3e4d		2026-12-02T06:06:29Z	siren-0.9.116-12e3e4d.apk	U1-fb: full-screen cover at most 560dp with mirrors round it, smaller cover on its side, band after the split, shared lyric line rewraps
+368	0.9.117	202f9ba	nvyfdr	2026-12-02T06:08:31Z	siren-0.9.117-nvyfdr-202f9ba.apk	U1-fb: bottom bar editing: choose up to 4 tabs, their order, a local/streaming switch, folding and the search side
 369	0.9.118	d39bfcc		2026-12-02T06:08:00Z	siren-0.9.118-d39bfcc.apk	U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's
