@@ -52,6 +52,10 @@ android {
         val relayKey = ((findProperty("sirenRelayKey") as String?) ?: "").filter { it.isLetterOrDigit() }
         buildConfigField("String", "SELFTEST_RELAY_URL", "\"$relayUrl\"")
         buildConfigField("String", "SELFTEST_RELAY_KEY", "\"$relayKey\"")
+
+        // CI's emulator screenshots (device-shots.yml) drive the player through CiHooks: only its own build passes
+        // -PsirenCiHooks=true; every other APK ignores those intents
+        buildConfigField("boolean", "CI_HOOKS", if ((findProperty("sirenCiHooks") as String?) == "true") "true" else "false")
     }
 
     buildFeatures {

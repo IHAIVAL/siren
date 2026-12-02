@@ -8192,6 +8192,9 @@ final class NowPlaying extends FrameLayout {
     /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
     void selfTestPanel(int p) { setPanel(p); }
 
+    /** CI screenshots ({@link CiHooks}, CI builds only): Sing on or off, as its button would. */
+    void ciSing(boolean on) { if (lyrics.singOn() != on) lyrics.toggleSing(); }
+
     /**
      * Self test: where the cover, the plateau (the glass card) and the quality badge are now (window pixels) and the
      * layout's state, so a report can check the rules (plateau as wide as the cover, mirror, badge) on the device.

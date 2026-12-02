@@ -481,6 +481,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     private void handleIntent(Intent i) {
+        // (CI builds only: the emulator screenshots' steps, see CiHooks)
+        if (CiHooks.handle(this, i)) return;
         // (F1) the app icon's long-press shortcuts
         if (i != null && AppShortcuts.ACTION.equals(i.getAction())) {
             String what = i.getStringExtra(AppShortcuts.EXTRA);
