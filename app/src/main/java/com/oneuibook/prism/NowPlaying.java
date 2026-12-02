@@ -4910,7 +4910,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
-    static final float STRIP_IN_DP = 12f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
+    // (user 2026-12-02 on the Fold6, "플래토 작음": the plateau spans the width now, so the strip, as wide as it, does too)
+    static final float STRIP_IN_DP = 0f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
 
     /** The phone strip's height: 72dp (user 2026-12-02, "두께 조금"); the cover screen keeps 64dp, its transport has no room under it. */
     static float stripHDp() { return Ui.cover() ? 64f : STRIP_H_DP; }
