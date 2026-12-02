@@ -51,6 +51,18 @@ class SelfTestTest {
         assertTrue(b.summary, b.summary.contains("badge"))
     }
 
+    /** 2026-12-02 first report: Vaundy "Gift" was found on another song's article and still passed. */
+    @Test fun namuwikiArticleMustBeTheSongs() {
+        val web = "web search: 1리터분의 사랑을 담아\n1리터분의 사랑을 담아: 49 translated lines, 0 plain lines\n"
+        assertEquals("1리터분의 사랑을 담아", SelfTest.namuArticle(web))
+        assertFalse(SelfTest.titleMatches("1리터분의 사랑을 담아", listOf("Gift")))
+        val direct = "Gift(Vaundy): not this song's article\nGift(노래): article found, 49 translated lines, 0 plain lines\n"
+        assertEquals("Gift(노래)", SelfTest.namuArticle(direct))
+        assertTrue(SelfTest.titleMatches("Gift(노래)", listOf("Gift")))
+        assertTrue(SelfTest.titleMatches("イバラ", listOf("Ibara", "イバラ")))
+        assertEquals(null, SelfTest.namuArticle("web search: no Namuwiki article\n"))
+    }
+
     @Test fun reportListsEveryItem() {
         SelfTest.items.add(SelfTest.Item("web", "search: google").apply { status = "FAIL"; summary = "robot check"; detail.append("blocked: google robot check") })
         SelfTest.items.add(SelfTest.Item("spotify", "cache").apply { status = "INFO"; summary = "80% | from the cache" })
