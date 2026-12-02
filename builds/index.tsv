@@ -327,3 +327,4 @@ run	version	sha	label	built_at	file	summary
 351	0.9.100	3373902		2026-12-02T05:12:22Z	siren-0.9.100-3373902.apk	U1-fb: the 1280x600 melt check looks above the card
 352	0.9.101	9f240a3		2026-12-02T05:13:10Z	siren-0.9.101-9f240a3.apk	U1-fb: the 1280x600 melt check looks above the card
 353	0.9.102	b4e2a40		2026-12-02T05:20:27Z	siren-0.9.102-b4e2a40.apk	U1-fb: a whole-window preview strip goes to the right column when a pane opens; matrix pictures carry the mirrors
+354	0.9.103	f8683dc		2026-12-02T05:21:23Z	siren-0.9.103-f8683dc.apk	U1-fb: the wide one-column full screen keeps the cover across the window and the card at most 560dp
