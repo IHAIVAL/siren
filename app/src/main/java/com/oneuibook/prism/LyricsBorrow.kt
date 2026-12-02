@@ -9,16 +9,17 @@ import android.content.Context
  *  - the first sung line is moved to where this recording's singing is guessed to start ([guessStartMs]) or, once the
  *    user said so while listening, to where it really starts ([setStartHere], kept per song in `lyr_borrow_<id>`);
  *  - the lines after it keep the other version's spacing, scaled by the ratio of the two lengths only for sped-up /
- *    slowed / nightcore versions ([isSpeedVersion]); a live version is played at about the same tempo, and its extra
- *    length is mostly applause and talk, so scaling would spread the lines over it;
+ *    slowed / nightcore versions ([isSpeedVersion]); a live version's extra length is mostly applause and talk, so
+ *    scaling by length would spread the lines over it. Other versions are scaled by the ratio of the two tempos
+ *    ([TrackBpm], user 2026-12-02 "BPM 비교해서 간격 조정하기") when both are known and differ by 2 % or more;
  *  - the per-song nudge (`lyr_off_<id>`, the lyrics menu's ±0.25 s) still applies on top;
  *  - the shown lyrics start with a note that the timing is approximate.
  * Nothing here listens to the audio: Spotify's audio is protected and never reaches the app.
  */
 object LyricsBorrow {
     private const val PREF = "lyr_borrow_"
-    /** The guessed start moves the first line later by this share of the extra length… */
-    const val GUESS_SHARE = 3
+    /** The guessed start moves the first line later by this share of the extra length (user 2026-12-02, "/2로")… */
+    const val GUESS_SHARE = 2
     /** …and by no more than this. */
     const val GUESS_MAX_MS = 10_000L
     /** "The singing starts now" is pressed about this late: the first line is put this much earlier. */
@@ -45,15 +46,34 @@ object LyricsBorrow {
     }
 
     /**
-     * Where this recording's first sung line is guessed to start: the other version's first line time plus a third of
-     * the extra length (at most [GUESS_MAX_MS]); a shorter recording or an unknown length keeps the other version's time.
+     * Where this recording's first sung line is guessed to start: the other version's first line time plus half the
+     * extra length (at most [GUESS_MAX_MS]); a shorter recording or an unknown length keeps the other version's time.
+     * At [rate] (lyrics seconds per playback second) the other version's times and length are first put on this
+     * recording's clock.
      */
     @JvmStatic
-    fun guessStartMs(firstMs: Long, srcDurationMs: Long, trackDurationMs: Long): Long {
-        if (srcDurationMs <= 0 || trackDurationMs <= 0) return firstMs
-        val extra = trackDurationMs - srcDurationMs
-        if (extra <= 0) return firstMs
-        return firstMs + Math.min(GUESS_MAX_MS, extra / GUESS_SHARE)
+    @JvmOverloads
+    fun guessStartMs(firstMs: Long, srcDurationMs: Long, trackDurationMs: Long, rate: Double = 1.0): Long {
+        val k = if (rate.isNaN() || rate <= 0.0) 1.0 else rate
+        val first = Math.round(firstMs / k)
+        if (srcDurationMs <= 0 || trackDurationMs <= 0) return first
+        val extra = trackDurationMs - Math.round(srcDurationMs / k)
+        if (extra <= 0) return first
+        return first + Math.min(GUESS_MAX_MS, extra / GUESS_SHARE)
+    }
+
+    /**
+     * Lyrics seconds per playback second from two tempos ([trackBpm] this recording's, [srcBpm] the lyric version's),
+     * or null when either is unknown, they are within 2 %, or the ratio is out of range. A tempo read as double or
+     * half the other (a common miscount) counts as the same beat.
+     */
+    @JvmStatic
+    fun rateFromBpm(trackBpm: Float, srcBpm: Float): Double? {
+        if (trackBpm <= 0f || srcBpm <= 0f) return null
+        var r = trackBpm.toDouble() / srcBpm
+        if (r in 1.85..2.15) r /= 2 else if (r in 0.465..0.54) r *= 2
+        if (Math.abs(r - 1.0) < 0.02 || r < LyricsSync.MIN_RATE || r > LyricsSync.MAX_RATE) return null
+        return r
     }
 
     /**
@@ -73,6 +93,7 @@ object LyricsBorrow {
         d.loose = r.loose
         d.pinned = r.pinned
         d.srcDurationMs = r.srcDurationMs
+        d.srcBpm = r.srcBpm
         d.copyright = r.copyright
         d.trackingUrl = r.trackingUrl
         d.webPage = r.webPage
@@ -88,11 +109,15 @@ object LyricsBorrow {
         return d
     }
 
-    /** The rate for a song: the two lengths' ratio for a sped-up / slowed version, else 1. */
+    /**
+     * The rate for a song: the two lengths' ratio for a sped-up / slowed version, else the two tempos' ([rateFromBpm];
+     * 0 when unknown), else 1.
+     */
     @JvmStatic
-    fun rateFor(title: String?, srcDurationMs: Long, trackDurationMs: Long): Double {
-        if (!isSpeedVersion(title)) return 1.0
-        return LyricsSync.rateFromLength(srcDurationMs, trackDurationMs) ?: 1.0
+    @JvmOverloads
+    fun rateFor(title: String?, srcDurationMs: Long, trackDurationMs: Long, trackBpm: Float = 0f, srcBpm: Float = 0f): Double {
+        if (isSpeedVersion(title)) LyricsSync.rateFromLength(srcDurationMs, trackDurationMs)?.let { return it }
+        return rateFromBpm(trackBpm, srcBpm) ?: 1.0
     }
 
     // ------------------------------------------------------------------------------------------- per-song start
@@ -138,14 +163,10 @@ object LyricsBorrow {
     @JvmStatic
     fun forTrack(c: Context?, trackId: String?, trackTitle: String?, trackDurationMs: Long, r: Lyrics.Result?, note: String?): Lyrics.Result? {
         if (r == null || !applies(r)) return r
-        val rate = rateFor(trackTitle, r.srcDurationMs, trackDurationMs)
+        val rate = rateFor(trackTitle, r.srcDurationMs, trackDurationMs, TrackBpm.cached(trackId), r.srcBpm)
         val first = r.lines[firstSung(r)].time
         val saved = savedStart(c, trackId)
-        val start = when {
-            saved >= 0 -> saved
-            rate != 1.0 -> Math.round(first / rate)
-            else -> guessStartMs(first, r.srcDurationMs, trackDurationMs)
-        }
+        val start = if (saved >= 0) saved else guessStartMs(first, r.srcDurationMs, trackDurationMs, rate)
         val d = retime(r, start, rate)
         if (!note.isNullOrEmpty()) d.lines.add(0, Lyrics.Line(0, note))
         return d

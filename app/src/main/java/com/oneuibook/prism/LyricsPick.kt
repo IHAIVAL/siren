@@ -156,6 +156,7 @@ object LyricsPick {
         if (c.provider == Lyrics.SRC_GENIUS) return linkUrl(ctx, t, c.id, base)
         val r = LyricsSearch.load(ctx, c, Lyrics.wantNativeKorean(ctx)) ?: return NOTHING
         r.loose = t.duration > 0 && c.durationMs > 0 && Math.abs(t.duration - c.durationMs) > 4500
+        if (r.loose && r.synced) r.srcBpm = TrackBpm.forVersion(c.artist, c.title, c.durationMs)
         return if (save(ctx, t, c, r)) OK else NOTHING
     }
 
