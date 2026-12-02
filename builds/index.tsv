@@ -333,3 +333,4 @@ run	version	sha	label	built_at	file	summary
 357	0.9.106	a3cf9c2		2026-12-02T05:23:52Z	siren-0.9.106-a3cf9c2.apk	U1-selftest: check the "Playing from" strip with lyrics or the queue open against the preview's
 358	0.9.107	863e021		2026-12-02T05:32:28Z	siren-0.9.107-863e021.apk	U1-fb: pages pad again for the bottom bar when its size changes, and never less than the bar covers
 359	0.9.108	b81916a		2026-12-02T05:38:30Z	siren-0.9.108-b81916a.apk	U1-fb: the mirror under the cover melts out only at a side with a gutter beside the cover
+360	0.9.109	744f078	l4tmo2	2026-12-02T05:39:49Z	siren-0.9.109-l4tmo2-744f078.apk	L1-H: lyrics sources in two groups (synced lyrics, then fill-ins), Musixmatch removed
