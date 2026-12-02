@@ -206,9 +206,12 @@ public class SettingsComposeTest {
             ComposeText.tapSwitch(cv, 0);
             idle(400);
             assertEquals(!before, MainActivity.prefs(a).getBoolean(Updater.PREF_AUTO, true));
-            // (the switch's state reaches the semantics on the next recomposition: give it up to 2 s of frames)
-            for (int i = 0; i < 20 && ComposeText.switchOn(cv, 0) == before; i++) idle(100);
-            assertEquals(!before, ComposeText.switchOn(cv, 0));
+            // reopened, the page's switch shows the new setting. (Not read off the same page after the tap: under
+            // Robolectric, Compose's frame clock stays with the first test's Choreographer, so later tests in the run
+            // never recompose; a new composition reads the state afresh.)
+            a.pop(); idle(500);
+            a.push(new Settings.AboutPage(a)); idle(900);
+            assertEquals(!before, ComposeText.switchOn(ComposeText.find(a.currentPage()), 0));
             c.pause().stop().destroy();
         }
     }
