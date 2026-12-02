@@ -3627,6 +3627,8 @@ final class NowPlaying extends FrameLayout {
                 wideStrip3.set(panelRect.left, wideStripRect.top, panelRect.right, wideStripRect.bottom);
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
+            // (LAND_SWAP: the unfolded lyrics end above the folded card that sits over the strip)
+            if (LAND_SWAP && prevFold()) panelRect.bottom = Math.min(panelRect.bottom, prevFoldT - Ui.dpf(8));
             // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": with the strip in the right column the card in the
             // left one ends where the strip does, its rows moving down with it)
             if (wideStrip3.left >= stageHalf - Ui.dpf(1) && cardX + cardW <= stageHalf + Ui.dpf(1)) {
@@ -5330,10 +5332,20 @@ final class NowPlaying extends FrameLayout {
     private float prevFoldT, prevFoldB;
     private boolean prevFold() { return landStage && LAND_PREVIEW_FOLD && !LAND_CARD_LEFT && prevFoldB > prevFoldT; }
     /** How folded the controls are for the right-column card: whole at the preview, none once the card is under the cover. */
-    private float prevFoldK() { return prevFold() ? Ui.clamp((1f - sideK) * 1.6f - 0.6f, 0f, 1f) : 0f; }   // (on hold: the user mixed up the option numbers, 2026-12-02 19:09)
+    private float prevFoldK() { return prevFold() ? Ui.clamp((1f - layK()) * 1.6f - 0.6f, 0f, 1f) : 0f; }
+
+    /**
+     * User 2026-12-02 (the Tab on its side, "플래토 접힘 펼침 동작 반대"): with the lyrics not unfolded the whole card is
+     * under the cover; unfolded, the card goes over to the right column folded, above the strip, the lyrics above it.
+     */
+    static final boolean LAND_SWAP = true;
 
     /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
-    private float layK() { return landStage && LAND_CARD_LEFT ? 1f : sideK; }
+    private float layK() {
+        if (!landStage) return sideK;
+        if (LAND_CARD_LEFT) return 1f;
+        return LAND_SWAP ? 1f - Ui.clamp(sideK, 0f, 1f) : sideK;
+    }
 
     private boolean lyricsChipsOnMoreRow() {
         return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);
