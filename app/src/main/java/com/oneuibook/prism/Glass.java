@@ -1,8 +1,6 @@
 package com.oneuibook.prism;
 
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -28,8 +26,9 @@ import android.widget.FrameLayout;
  * canvases and battery saver get a flat, nearly opaque fill instead.
  * <p>
  * User 2026-12-02 ("아래 패널들 테두리 유광이 애플느낌을 계속 줌 / 내부 입자를 굵게하고 앨범 강조색 그라데이션 블러를 넣기"):
- * no light rim in the dark theme (only the light theme's dark hairline stays), a soft film grain inside every
- * surface, and a soft gradient of the playing cover's colours ({@link #setWash}) washed through it.
+ * no light rim in the dark theme (only the light theme's dark hairline stays), and a soft gradient of the playing
+ * cover's colours ({@link #setWash}) washed through every surface. (The grain asked for then was taken out again the
+ * same day: "플래토 그레인 효과 뺘 그냥 이상해".)
  */
 final class Glass {
     private Glass() {}
@@ -67,55 +66,11 @@ final class Glass {
         wash = pal == null ? null : AlbumTint.pick(pal);
     }
 
-    /** Wash strength (alpha of the cover's colour at its brightest corner). */
-    static final float WASH_DARK = 0.30f, WASH_LIGHT = 0.20f;
-    /**
-     * Grain. (User 2026-12-02: 1.6dp unfiltered square cells read as a cheap marble; now a soft film grain.)
-     * User 2026-12-02 ("FROSTED GLASS 구현법 검색좀 해봐"): the usual recipe (Windows acrylic, Haze) is blur, a
-     * translucent tint and a noise texture at its own resolution (never scaled up) at a few percent opacity. So one
-     * texel per screen pixel; the samples peak at about 5% and average about 2%.
-     */
-    static final int GRAIN_MAX_A = 13;
-    /** Grain strength (alpha of the grain layer). */
-    static final float GRAIN_DARK = 1f, GRAIN_LIGHT = 0.8f;
     /** Saturation of what shows through the blur (a blur alone greys colours out; One UI and acrylic lift it). */
     static final float BLUR_SATURATION = 1.25f;
 
-    private static Bitmap grainBmp;
-
-    /**
-     * A tileable patch of film grain: Gaussian noise softened by a small Gaussian kernel (wrapping, so the tile has no
-     * seam), each sample a little lighter or darker by its value (fixed seed, so it never shimmers).
-     */
-    static Bitmap grain() {
-        if (grainBmp == null) {
-            int n = 128;
-            float[] v = new float[n * n];
-            java.util.Random rnd = new java.util.Random(0x51CE);
-            for (int i = 0; i < v.length; i++) v[i] = (float) rnd.nextGaussian();
-            // 3x3 Gaussian (1 2 1 / 2 4 2 / 1 2 1): soft round grains instead of single pixels
-            float[] o = new float[n * n];
-            int[] k = {1, 2, 1};
-            double sq = 0;
-            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
-                float t = 0;
-                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
-                    t += k[dy + 1] * k[dx + 1] * v[((y + dy + n) % n) * n + (x + dx + n) % n];
-                o[y * n + x] = t / 16f;
-                sq += (t / 16f) * (t / 16f);
-            }
-            float sd = (float) Math.sqrt(sq / o.length);
-            int[] px = new int[n * n];
-            for (int i = 0; i < px.length; i++) {
-                float z = o[i] / sd;
-                int a = Math.min(GRAIN_MAX_A, Math.round(Math.abs(z) * GRAIN_MAX_A / 2.5f));
-                px[i] = (a << 24) | (z > 0 ? 0xFFFFFF : 0x000000);
-            }
-            grainBmp = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
-        }
-        return grainBmp;
-    }
-
+    /** Wash strength (alpha of the cover's colour at its brightest corner). */
+    static final float WASH_DARK = 0.30f, WASH_LIGHT = 0.20f;
     /** Container whose drawing is mirrored into a RenderNode so glass can sample it. */
     static final class Backdrop extends FrameLayout {
         final RenderNode node = new RenderNode("backdrop");
@@ -158,10 +113,9 @@ final class Glass {
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint texture = new Paint();
         private final Matrix texM = new Matrix();
-        private BitmapShader grainShader;
         private RadialGradient washA, washB;
         private int washAC, washBC;
-        /** Grain and the cover's wash inside (false: a plain frost, e.g. a surface too small to show them). */
+        /** The cover's wash inside (false: a plain frost). */
         boolean textured = true;
         private final Path path = new Path();
         private final RectF tmp = new RectF();
@@ -172,7 +126,6 @@ final class Glass {
 
         Surface() {
             stroke.setStyle(Paint.Style.STROKE);
-            texture.setFilterBitmap(false);   // (drawn one texel per pixel: nothing to filter)
             stroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.6f)));
         }
 
@@ -271,7 +224,10 @@ final class Glass {
             }
         }
 
-        /** The cover's colours washed from two corners, then the grain, both inside the outline. */
+        /**
+         * The cover's colours washed from two corners, inside the outline. (User 2026-12-02, "플래토 그레인 효과 뺘 그냥
+         * 이상해": no grain on any glass; the frost is blur, tint and this wash only.)
+         */
         private void drawTexture(Canvas canvas) {
             tmp.set(a);
             if (!b.isEmpty()) tmp.union(b);
@@ -305,11 +261,6 @@ final class Glass {
                 texture.setAlpha(Math.round(255 * wa * 0.75f));
                 canvas.drawRect(tmp, texture);
             }
-            // film grain at the screen's own resolution (never scaled up into visible cells)
-            if (grainShader == null) grainShader = new BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
-            texture.setShader(grainShader);
-            texture.setAlpha(Math.round(255 * (Ui.dark ? GRAIN_DARK : GRAIN_LIGHT) * alpha));
-            canvas.drawRect(tmp, texture);
             texture.setShader(null);
             canvas.restoreToCount(sv);
         }
