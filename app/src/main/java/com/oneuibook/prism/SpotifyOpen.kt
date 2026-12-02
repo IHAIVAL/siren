@@ -184,17 +184,51 @@ object SpotifyOpen {
 
     @Volatile private var coolUntil = 0L
 
+    // ------------------------------------------------------------------ radio (user 2026-12-02, "곡·아티스트 라디오" pick)
+
+    /** Spotify's own "radio" playlist maker, as the web player's "Go to song radio" asks it. Nothing else is asked there. */
+    private const val RADIO = "https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/"
+    private val SEED = Regex("spotify:(track|artist|album|playlist):[A-Za-z0-9]{22}")
+
+    /** The URL asked for [seedUri]'s radio, or null for anything but a song, artist, album or playlist id. */
+    @JvmStatic fun radioUrl(seedUri: String?): String? =
+        if (seedUri != null && SEED.matches(seedUri)) "$RADIO$seedUri?response-format=json" else null
+
+    /**
+     * The id of the radio playlist Spotify makes for [seedUri] (a song or an artist), asked from inside the web player's
+     * page with its own session as the page itself does; null when the page cannot (not up, refused, no answer). Blocks:
+     * off the main thread only.
+     */
+    @JvmStatic fun radioPlaylist(seedUri: String?): String? {
+        val url = radioUrl(seedUri) ?: return null
+        if (!usable() || Looper.myLooper() == Looper.getMainLooper()) return null
+        lastUse = System.currentTimeMillis()
+        if (!awaitReady(30_000)) return null
+        val (code, text) = send { id ->
+            "window.__sirenG && window.__sirenG(" + id + "," + JSONObject.quote(nonce) + "," + JSONObject.quote(url) + ")"
+        } ?: return null
+        if (code != 200) { lastFailure = "radio: $code"; return null }
+        return SpotifyOpenMap.radioId(text) ?: run { lastFailure = "radio: no playlist in the answer"; null }
+    }
+
     private fun send(op: String, hash: String, vars: JSONObject): Pair<Int, String>? {
+        val body = JSONObject().put("variables", vars).put("operationName", op)
+            .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
+        return send { id ->
+            "window.__sirenQ && window.__sirenQ(" + id + "," + JSONObject.quote(nonce) + "," +
+                JSONObject.quote(QUERY) + "," + JSONObject.quote(body.toString()) + ")"
+        }
+    }
+
+    /** Runs the page call [js] makes for an answer number, and waits for that answer (status, body). */
+    private fun send(call: (Int) -> String): Pair<Int, String>? {
         if (System.currentTimeMillis() < coolUntil) return null
         if (!slots.tryAcquire(20, TimeUnit.SECONDS)) return null
         try {
             val id = seq.incrementAndGet()
             val f = CompletableFuture<Pair<Int, String>>()
             answers[id] = f
-            val body = JSONObject().put("variables", vars).put("operationName", op)
-                .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
-            val js = "window.__sirenQ && window.__sirenQ(" + id + "," + JSONObject.quote(nonce) + "," +
-                JSONObject.quote(QUERY) + "," + JSONObject.quote(body.toString()) + ")"
+            val js = call(id)
             Spotify.MAIN.post {
                 val w = web
                 if (w == null) f.complete(Pair(0, "")) else w.evaluateJavascript(js, null)
@@ -526,6 +560,15 @@ object SpotifyOpen {
     if (S.ct) h['client-token'] = S.ct;
     for (var k in S.hdr) h[k] = S.hdr[k];
     S.fetch.call(window, url, { method: 'POST', headers: h, body: body })
+      .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
+      .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
+  };
+  window.__sirenG = function (id, n, url) {
+    if (n !== S.n || typeof url !== 'string' || url.indexOf('$RADIO') !== 0) return;
+    var h = { 'accept': 'application/json', 'authorization': S.auth };
+    if (S.ct) h['client-token'] = S.ct;
+    for (var k in S.hdr) h[k] = S.hdr[k];
+    S.fetch.call(window, url, { method: 'GET', headers: h })
       .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
       .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
   };

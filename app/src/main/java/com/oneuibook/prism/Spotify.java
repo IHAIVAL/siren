@@ -805,6 +805,37 @@ final class Spotify {
     }
 
     /**
+     * An answer only Spotify's web player has (no developer-API endpoint for it: an artist's real top songs, related
+     * artists and "About", Siren's {@code /artists/{id}/overview}), saved like every other answer (user 2026-12-02,
+     * "아티스트 페이지" pick). {@code wait}: false gives only a saved answer still fresh (no request); true asks the web
+     * player when there is none (its page may take a while to start), else the last saved answer however old. Null when
+     * there is none. Off the main thread.
+     */
+    static JSONObject callWeb(String path, boolean wait) {
+        if (fixtures != null) {
+            try { return wait ? fixtures.apply("WEB " + path) : null; } catch (Exception e) { return null; }
+        }
+        Object[] hit = lookupCache(path);
+        if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
+            statFresh.incrementAndGet();
+            return (JSONObject) hit[1];
+        }
+        if (!wait) return null;
+        JSONObject w = null;
+        if (SpotifyOpen.handles(path) && SpotifyOpen.usable()) {
+            try { w = SpotifyOpen.get(path); } catch (Exception ignored) { }
+            (w != null ? statWeb : statWebFail).incrementAndGet();
+        }
+        if (w != null) {
+            long now = System.currentTimeMillis();
+            GET_CACHE.put(path, new Object[]{now, w});
+            writeDiskCache(path, now, w);
+            return w;
+        }
+        return hit == null ? null : (JSONObject) hit[1];
+    }
+
+    /**
      * "The last home at once" (user 2026-12-01, approved plan): on a thread where this is set, {@link #callCached} answers
      * from the last saved answer however old (memory or disk), even offline or while Spotify asks the app to wait, and
      * fetches a fresh one behind it; {@link #onQuickRefreshed} hears when a fresh one came back different.
