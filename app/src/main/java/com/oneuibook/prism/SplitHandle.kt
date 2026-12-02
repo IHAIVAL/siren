@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 
@@ -12,6 +13,10 @@ import android.view.ViewConfiguration
  * U1 6.3 / 6.5: the boundary between two areas, 24dp wide to touch. While the finger is down only the boundary follows
  * it (this view, moved by translation, drawn as a line or as the black band); the owner lays both sides out once when
  * it is let go. Shows a short grip when [grip] is on.
+ *
+ * Let go (user 2026-12-02, foldable motion cleanup): the boundary glides on a spring to the stop it will rest at,
+ * carrying the finger's speed, and only then are both sides laid out (still once). A quick flick between two stops goes
+ * on to the next stop that way ([pick]).
  */
 internal class SplitHandle(context: Context, private val owner: Owner) : View(context) {
     interface Owner {
@@ -21,6 +26,30 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         fun settle(x: Float)
         /** A drag started (true) or ended. */
         fun dragChanged(on: Boolean)
+        /**
+         * Where a boundary let go at [x] moving at [vx] px/s will rest (its centre, the parent's coordinates), for the
+         * glide there; NaN: no glide, [settle] at [x] at once (e.g. a drag far enough to take the whole window).
+         */
+        fun snapTarget(x: Float, vx: Float): Float
+    }
+
+    companion object {
+        /**
+         * The stop among [stops] (centres, px) a boundary let go at [x] moving at [vx] px/s rests at: the nearest one;
+         * a flick (over [Motion.FLING_DP_PER_S]) let go away from every stop goes to the next stop in its direction.
+         */
+        @JvmStatic fun pick(stops: FloatArray, x: Float, vx: Float): Float {
+            if (stops.isEmpty()) return x
+            var near = stops[0]
+            for (s in stops) if (Math.abs(s - x) < Math.abs(near - x)) near = s
+            if (Math.abs(near - x) <= Ui.dpf(Motion.ON_STOP_DP) || Math.abs(vx) < Ui.dpf(Motion.FLING_DP_PER_S)) return near
+            var next = Float.NaN
+            for (s in stops) {
+                val ahead = if (vx > 0f) s > x else s < x
+                if (ahead && (next.isNaN() || Math.abs(s - x) < Math.abs(next - x))) next = s
+            }
+            return if (next.isNaN()) near else next
+        }
     }
 
     /** Draw the short grip (only where the boundary can be dragged). */
@@ -37,7 +66,54 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val r = RectF()
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val maxFling = ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat()
     private var downRawX = 0f
+    private var vt: VelocityTracker? = null
+
+    /** The glide to a stop after a let-go (the boundary's centre, the parent's coordinates); the band is still ours. */
+    private val glide = Ui.Spring(Motion.SNAP_STIFFNESS, Motion.SNAP_DAMPING, 0.5f)
+    private var glideTo = Float.NaN
+
+    init {
+        glide.onUpdate = Runnable { translationX = glide.value - (left + width / 2f); invalidate() }
+        glide.onEnd = Runnable { endGlide() }
+    }
+
+    /** The glide is over (or cut short by a new touch): both sides are laid out at its stop. */
+    private fun endGlide() {
+        val to = glideTo
+        if (to.isNaN()) return
+        glideTo = Float.NaN
+        if (glide.running) glide.snap(to)
+        dragging = false
+        translationX = 0f
+        invalidate()
+        owner.dragChanged(false)
+        owner.settle(to)
+    }
+
+    /** The boundary was let go at [at] moving at [vx] px/s. */
+    private fun letGo(at: Float, vx: Float) {
+        val to = owner.snapTarget(at, vx)
+        if (to.isNaN() || !Motion.enabled() || !isAttachedToWindow || Math.abs(to - at) < 1f) {
+            dragging = false
+            translationX = 0f
+            invalidate()
+            owner.dragChanged(false)
+            owner.settle(if (to.isNaN()) at else to)
+            return
+        }
+        // (still dragging as far as the band is concerned: it is drawn here, at the boundary, until the stop)
+        glideTo = to
+        glide.snap(at)
+        glide.velocity = Ui.clamp(vx, -maxFling, maxFling)
+        glide.to(to)
+    }
+
+    override fun onDetachedFromWindow() {
+        endGlide()
+        super.onDetachedFromWindow()
+    }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -46,12 +122,18 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // (a touch while it glides: it rests at its stop first)
+                endGlide()
                 downRawX = e.rawX
                 dragging = false
+                vt?.recycle()
+                vt = VelocityTracker.obtain()
+                trackRaw(e)
                 parent?.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                trackRaw(e)
                 val dx = e.rawX - downRawX
                 if (!dragging && Math.abs(dx) > slop) { dragging = true; owner.dragChanged(true) }
                 if (dragging) {
@@ -62,18 +144,32 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                var vx = 0f
+                vt?.let { if (e.actionMasked == MotionEvent.ACTION_UP) { trackRaw(e); it.computeCurrentVelocity(1000); vx = it.xVelocity }; it.recycle() }
+                vt = null
                 if (dragging) {
-                    dragging = false
                     val at = left + width / 2f + translationX
-                    translationX = 0f
-                    invalidate()
-                    owner.dragChanged(false)
-                    if (e.actionMasked == MotionEvent.ACTION_UP) owner.settle(at)
+                    if (e.actionMasked == MotionEvent.ACTION_UP) letGo(at, vx)
+                    else {
+                        dragging = false
+                        translationX = 0f
+                        invalidate()
+                        owner.dragChanged(false)
+                    }
                 }
                 return true
             }
         }
         return true
+    }
+
+    /** The finger in screen coordinates: the view itself moves under it while dragged. */
+    private fun trackRaw(e: MotionEvent) {
+        val t = vt ?: return
+        val ev = MotionEvent.obtain(e)
+        ev.setLocation(e.rawX, e.rawY)
+        t.addMovement(ev)
+        ev.recycle()
     }
 
     override fun onDraw(c: Canvas) {

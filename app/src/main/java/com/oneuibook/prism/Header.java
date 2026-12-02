@@ -74,6 +74,7 @@ final class Header extends View {
             prevIcons = icons;
             fromPill.set(drawn);
             icons = next;
+            if (resizeAnim != null) { resizeAnim.cancel(); resizeAnim = null; }
             if (configured) { morph.snap(0f); morph.to(1f); } else morph.snap(1f);
         }
         if (b != back || !configured) {
@@ -106,9 +107,19 @@ final class Header extends View {
         fromPill.set(pendingFrom[0] * W, pendingFrom[1], pendingFrom[2] * W, pendingFrom[3]);
         pendingFrom = null;
         prevIcons = icons;          // the same icons fold away and come back laid out for the new shape
+        // (user 2026-12-02, foldable motion: on the window-size timeline with the dock and the player's cover, not on
+        // the page-change spring, so all three arrive together)
+        if (resizeAnim != null) resizeAnim.cancel();
         morph.snap(0f);
-        morph.to(1f);
+        final android.animation.ValueAnimator a = Ui.animate(0f, 1f, Motion.RESIZE_MS, Motion.SPATIAL, v -> morph.snap((float) v.getAnimatedValue()));
+        a.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator an) { if (resizeAnim == a) resizeAnim = null; }
+        });
+        resizeAnim = a;
     }
+
+    /** The pill's reshape after a window-size change (null: none running). */
+    private android.animation.ValueAnimator resizeAnim;
 
     void setScroll(float titleA, float blurA) {
         if (Math.abs(titleA - titleAlpha) < 0.003f && Math.abs(blurA - blurAlpha) < 0.003f) return;
@@ -122,7 +133,7 @@ final class Header extends View {
     private RenderEffect blurFx;
 
     /** True while any of the header's own springs is moving (it must redraw even if the page is idle). */
-    boolean animating() { return morph.running || backP.running || press.running; }
+    boolean animating() { return morph.running || resizeAnim != null || backP.running || press.running; }
 
     int barBottom() { return Ui.statusInset + Ui.dp(60); }
 

@@ -247,7 +247,10 @@ final class Spotify {
     /** How long the rate-limit wait still runs (0: none). */
     static long rateLimitLeftMs() { return Math.max(0L, cooldownUntil - System.currentTimeMillis()); }
 
-    /** Adaptive pacing: 260ms baseline, automatically widens to 700ms for 120s after any 429 response. */
+    /**
+     * Adaptive pacing: 260ms baseline, automatically widens to 700ms for 120s after any 429 response. (Prism 9.5 A1A1:
+     * a deep queue no longer skips its wait: before, a wait over 6 s was not slept at all and the request went out at once.)
+     */
     private static void paceRequest() throws InterruptedException {
         long wait;
         synchronized (PACE_LOCK) {
@@ -256,12 +259,13 @@ final class Spotify {
             if (nextPaceMs > now) {
                 wait = nextPaceMs - now;
                 nextPaceMs += interval;
+                if (nextPaceMs > now + 8000L) nextPaceMs = now + 8000L;
             } else {
                 wait = 0;
                 nextPaceMs = now + interval;
             }
         }
-        if (wait > 0 && wait <= 6000) Thread.sleep(wait);
+        if (wait > 0) Thread.sleep(Math.min(wait, 6000L));
     }
 
     static JSONObject call(String method, String path, String jsonBody) throws Exception {
@@ -323,8 +327,12 @@ final class Spotify {
                     continue;
                 }
                 if (code == 429) {
-                    long wait = 3;
-                    try { wait = Math.max(1, Long.parseLong(c.getHeaderField("Retry-After"))); } catch (Exception ignored) {}
+                    // (no or unreadable Retry-After: 5 s, as Prism 9.5 A1A1)
+                    long wait = 5;
+                    try {
+                        String ra = c.getHeaderField("Retry-After");
+                        if (ra != null && !ra.trim().isEmpty()) wait = Math.max(1, Long.parseLong(ra.trim()));
+                    } catch (Exception ignored) {}
                     String errBody = "";
                     try { errBody = read(c.getErrorStream()); } catch (Exception ignored) {}
                     String reason = "";
@@ -489,6 +497,8 @@ final class Spotify {
     });
     private static final ConcurrentHashMap<String, CompletableFuture<JSONObject>> IN_FLIGHT = new ConcurrentHashMap<>();
     static final Map<String, Boolean> FOLLOW_CACHE = java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+    /** Which "do I follow" endpoint answers for this account: 0 not known yet, 1 /me/library/contains, 2 /me/following/contains. */
+    private static volatile int followEndpointMode;
 
     private static final long HOUR = 60L * 60 * 1000L, DAY = 24 * HOUR;
 
@@ -681,32 +691,48 @@ final class Spotify {
 
     /** Evicts only user-mutable cache entries (/me/* and /playlists/*), keeping catalog metadata cached to avoid 429 bursts. */
     static void invalidateUserCache() {
+        invalidateCachePrefix("/me/", "/playlists/");
+    }
+
+    /**
+     * Evicts the saved answers whose path starts with one of {@code prefixes}: from memory and their files at once, and
+     * the other saved files that name such a path off the main thread (Prism 9.5 A1A1: reading every saved file on the
+     * main thread at each like or playlist change stalled the screen).
+     */
+    static void invalidateCachePrefix(String... prefixes) {
+        if (prefixes == null || prefixes.length == 0) return;
         synchronized (GET_CACHE) {
             java.util.Iterator<String> it = GET_CACHE.keySet().iterator();
             while (it.hasNext()) {
                 String k = it.next();
-                if (k.startsWith("/me/") || k.startsWith("/playlists/")) {
-                    it.remove();
-                    try { File f = diskCacheFile(k); if (f != null && f.exists()) f.delete(); } catch (Exception ignored) {}
+                for (String p : prefixes) {
+                    if (p != null && k.startsWith(p)) {
+                        it.remove();
+                        try { File f = diskCacheFile(k); if (f != null && f.exists()) f.delete(); } catch (Exception ignored) {}
+                        break;
+                    }
                 }
             }
         }
-        // Also prune any user-mutable disk files not currently in RAM
-        try {
-            File d = diskCacheDir();
-            File[] fs = d == null ? null : d.listFiles();
-            if (fs != null) {
+        // Also prune matching disk files not currently in RAM
+        IO.execute(() -> {
+            try {
+                File d = diskCacheDir();
+                File[] fs = d == null ? null : d.listFiles();
+                if (fs == null) return;
                 for (File f : fs) {
                     try {
                         String head = new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
-                        if (head.contains("\"p\":\"\\/me\\/") || head.contains("\"p\":\"/me/")
-                                || head.contains("\"p\":\"\\/playlists\\/") || head.contains("\"p\":\"/playlists/")) {
-                            f.delete();
+                        for (String p : prefixes) {
+                            if (p != null && (head.contains("\"p\":\"" + p) || head.contains("\"p\":\"" + p.replace("/", "\\/")))) {
+                                f.delete();
+                                break;
+                            }
                         }
                     } catch (Exception ignored) {}
                 }
-            }
-        } catch (Exception ignored) {}
+            } catch (Exception ignored) {}
+        });
     }
 
     static boolean cacheable(String method, String path) {
@@ -952,8 +978,14 @@ final class Spotify {
             });
             return;
         }
-        // library changes (likes, saves, follows) invalidate only /me/* and /playlists/*, keeping catalog cached
-        if (!"GET".equals(method) && !path.startsWith("/me/player")) invalidateUserCache();
+        // library changes (likes, saves, follows) invalidate only what they change (Prism 9.5 A1A1: a playlist edit or a
+        // like no longer throws away the top / recently played lists, which then had to be asked again)
+        if (!"GET".equals(method) && !path.startsWith("/me/player")) {
+            if (path.startsWith("/playlists/")) invalidateCachePrefix("/me/playlists", "/playlists/");
+            else if (path.contains("library") || path.contains("tracks")) invalidateCachePrefix("/me/tracks", "/me/albums", "/me/library");
+            else if (path.contains("following")) invalidateCachePrefix("/me/following");
+            else invalidateUserCache();
+        }
         IO.execute(() -> {
             try {
                 JSONObject o = call(method, path, body);
@@ -1259,20 +1291,24 @@ final class Spotify {
         IO.execute(() -> {
             Boolean res = null;
             boolean rateHit = false;
-            // 1) 2026 Spotify Web API unified endpoint (/me/library/contains?uris=spotify:artist:<id>)
-            try {
-                JSONObject o = call("GET", "/me/library/contains?uris=" + enc("spotify:artist:" + artistId), null);
-                JSONArray a = o == null ? null : o.optJSONArray("items");
-                if (a != null && a.length() > 0) res = a.optBoolean(0, false);
-            } catch (ApiError ae) {
-                if (ae.code == 429) rateHit = true;
-            } catch (Exception ignored) {}
-            // 2) Legacy fallback (/me/following/contains) — skipped on 429!
-            if (res == null && !rateHit) {
+            // 2026 unified endpoint (/me/library/contains) first, legacy /me/following/contains after; the one that answered
+            // is remembered so later checks send one request, not two (Prism 9.5 A1A1). Stops on 429.
+            String p1 = "/me/library/contains?uris=" + enc("spotify:artist:" + artistId);
+            String p2 = "/me/following/contains?type=artist&ids=" + enc(artistId);
+            String[] order = followEndpointMode == 2 ? new String[]{p2}
+                    : (followEndpointMode == 1 ? new String[]{p1} : new String[]{p1, p2});
+            for (String p : order) {
+                if (rateHit || isRateLimited()) break;
                 try {
-                    JSONObject o = call("GET", "/me/following/contains?type=artist&ids=" + enc(artistId), null);
+                    JSONObject o = call("GET", p, null);
                     JSONArray a = o == null ? null : o.optJSONArray("items");
-                    if (a != null && a.length() > 0) res = a.optBoolean(0, false);
+                    if (a != null && a.length() > 0) {
+                        followEndpointMode = p.startsWith("/me/library") ? 1 : 2;
+                        res = a.optBoolean(0, false);
+                        break;
+                    }
+                } catch (ApiError ae) {
+                    if (ae.code == 429) rateHit = true;
                 } catch (Exception ignored) {}
             }
             if (res != null) FOLLOW_CACHE.put(artistId, res);

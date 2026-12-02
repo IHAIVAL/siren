@@ -469,6 +469,44 @@ final class Widgets {
         return r;
     }
 
+    /**
+     * A ranked artist row for Recap (from Prism 9.5 A1A4): rank (1–3 in the accent), round photo, name and line under it,
+     * chevron; the same paddings and type as {@link #trackRow}.
+     */
+    static View rankedArtistRow(Context c, Item it, int rank, View.OnClickListener click) {
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        int hPad = Ui.dp(20), vPad = Ui.dp(10);
+        r.setPadding(hPad, vPad, Ui.dp(14), vPad);
+        TextView n = Ui.text(c, String.valueOf(rank), 14, rank <= 3 ? Ui.bold : Ui.semibold, rank <= 3 ? Ui.ACCENT : Ui.text2());
+        n.setGravity(Gravity.CENTER);
+        r.addView(n, new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(46)));
+        Img.ArtView art = new Img.ArtView(c, 23);
+        art.circle = true;
+        art.placeholderIcon = Icons.ARTIST;
+        art.setUrl(it.image);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46));
+        alp.leftMargin = Ui.dp(6);
+        r.addView(art, alp);
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(Ui.dp(15), 0, Ui.dp(6), 0);
+        TextView t = Ui.text(c, it.title, 15, Ui.medium, Ui.text());
+        t.setLetterSpacing(-0.01f);
+        col.addView(t, MW);
+        String sub = it.subtitle != null && !it.subtitle.isEmpty() ? it.subtitle : c.getString(R.string.artist);
+        TextView s = Ui.text(c, sub, 12.5f, Ui.regular, Ui.text2());
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sl.topMargin = Ui.dp(3.5f);
+        col.addView(s, sl);
+        r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r.addView(new Icons.IconView(c, Icons.CHEVRON, 16, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
+        r.setBackground(ripple());
+        r.setOnClickListener(click);
+        Ui.press(r, 0.99f);
+        return r;
+    }
+
     /** Card-framed columns of three track rows ("made for you" list; denser PC-like columns on wide tablets). */
     static void trackColumns(LinearLayout parent, List<Item> items, java.util.function.Consumer<Integer> play) {
         LinearLayout row = rail(parent, 10);

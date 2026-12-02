@@ -294,6 +294,7 @@ object LyricsPick {
     fun picked(ctx: Context, t: Player.Track): Pair<String?, String?> {
         val e = LyricsPin.read(ctx, LyricsPin.keyOf(t)) ?: return null to null
         if (e.none) return null to null
+        if (e.provider == LyricsEdit.SRC_LOCAL) return ctx.getString(R.string.lyrics_local_label) to null
         val s = syncOf(e)?.first?.let { c ->
             val pi = Lyrics.PROVIDER_IDS.indexOf(c.provider)
             (if (pi >= 0) Lyrics.PROVIDER_NAMES[pi] else c.provider) + if (c.title.isNotEmpty()) " · " + c.title else ""
@@ -331,6 +332,7 @@ object LyricsPick {
         val e = LyricsPin.read(ctx, LyricsPin.keyOf(t)) ?: return null
         val name = when (e.provider) {
             LyricsPin.NONE -> return ctx.getString(R.string.lyrics_hook_none)
+            LyricsEdit.SRC_LOCAL -> return ctx.getString(R.string.lyrics_local_label)
             SRC_PASTE -> return ctx.getString(R.string.lyrics_src_pasted)
             else -> Lyrics.PROVIDER_IDS.indexOf(e.provider).let { if (it >= 0) Lyrics.PROVIDER_NAMES[it] else e.provider }
         }
@@ -498,6 +500,11 @@ object LyricsPick {
             fillToAutomatic(m, t); toast(m, R.string.lyrics_hook_done); dialog.dismiss()
         })
         root.addView(header(m.getString(R.string.lyrics_pick_both)))
+        // (Prism 9.5 A1A6: the song's lyrics written or edited by hand, from a file or a provider's lyrics as a template)
+        root.addView(row(m.getString(R.string.lyrics_edit), m.getString(R.string.lyrics_edit_sub)) {
+            dialog.dismiss()
+            LyricsEdit.show(m, t, shown, null)
+        })
         if (LyricsPin.has(m, LyricsPin.keyOf(t))) root.addView(row(m.getString(R.string.lyrics_hook_auto), null) {
             backToAutomatic(m, t); toast(m, R.string.lyrics_hook_done); dialog.dismiss()
         })

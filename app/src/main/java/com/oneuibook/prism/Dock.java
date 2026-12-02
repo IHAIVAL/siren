@@ -519,7 +519,8 @@ final class Dock extends FrameLayout {
         morphFrom = g;
         if (morphAnim != null) morphAnim.cancel();
         morph = 0f;
-        morphAnim = Ui.animate(0f, 1f, 620, Ui.EMPHASIZED, a -> { morph = (float) a.getAnimatedValue(); invalidate(); });
+        // (one timeline with the player's cover and the header: Motion, user 2026-12-02 foldable motion)
+        morphAnim = Ui.animate(0f, 1f, Motion.RESIZE_MS, Motion.SPATIAL, a -> { morph = (float) a.getAnimatedValue(); invalidate(); });
         morphAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) { morph = 1f; morphFrom = null; layoutGeometry(); lensX.snap(slotCenter(selected)); invalidate(); }
         });

@@ -729,6 +729,42 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * Preview for the user (2026-12-02 23:58 KST, "4:6 분할했을때 ... 5:5로 돌리는게 나을지?" / "가로 5대5는 미리보기 좀
+     * 봐조"): the lyrics unfolded on the 폴드 울트라 and a tablet on their side, the cover's column at 4:6 and at 5:5.
+     * Shots only; the ratio is not changed until the user picks.
+     */
+    @Test public void landscapeLyricsAtFourSixAndHalf() throws Exception {
+        for (String q : new String[]{"w864dp-h742dp", "w1400dp-h876dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(1, q.indexOf('d'));
+            try {
+                MainActivity.prefs(a).edit().putString("reflection", "always").putBoolean("lyrics", true).commit();
+                a.np.playerOptionsChanged();
+                a.np.reflectionChanged();
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                        "Fourth line of the song", "Fifth line of the song", "Sixth line of the song"));
+                playFirstSong(a);
+                a.onMini(); idle(1000);
+                a.np.expand(); idle(1200);
+                for (float share : new float[]{0.4f, 0.5f}) {
+                    SplitRatio.put(NowPlaying.STAGE_LAND_KIND, a.np.getWidth() / Ui.density, share);
+                    a.np.requestLayout(); idle(800);
+                    if (panel(a) == 0) { showPane(a); idle(1200); }
+                    drawFrame(a); idle(300);
+                    assertEquals(n + ": the cover's column at " + share, share, (float) field(a.np, "stageShare"), 0.01f);
+                    shot(a, "ratio_preview_" + n + "_" + Math.round(share * 10) + "_" + Math.round(10 - share * 10));
+                }
+            } finally {
+                SplitRatio.put(NowPlaying.STAGE_LAND_KIND, a.np.getWidth() / Ui.density, 0.4f);
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     @Test public void tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting() throws Exception {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();
@@ -2227,8 +2263,11 @@ public class ScreenChangeTest {
     private static void assertSideFoldedCardLeft(String n, MainActivity a) throws Exception {
         float halfS = (float) field(a.np, "stageHalf");
         assertTrue(n + ": the card folded", (float) field(a.np, "foldAmt") > 0.99f);
-        assertTrue(n + ": the folded card's song shown", shown(a, "title"));
-        assertTrue(n + ": the song in the cover's column " + boxOf((View) field(a.np, "title")), boxOf((View) field(a.np, "title")).centerX() < halfS);
+        // (the folded card under the cover shows the song as the card's own title, infoTitle; the big title is hidden
+        // while a pane is open)
+        assertTrue(n + ": the folded card's song shown", shown(a, "infoTitle"));
+        assertTrue(n + ": the song in the cover's column " + boxOf((View) field(a.np, "infoTitle")), boxOf((View) field(a.np, "infoTitle")).centerX() < halfS);
+        assertTrue(n + ": the song in the card", inside((View) field(a.np, "infoTitle"), (View) field(a.np, "infoCard")));
         assertTrue(n + ": the card in the cover's column " + boxOf((View) field(a.np, "infoCard")), boxOf((View) field(a.np, "infoCard")).centerX() < halfS);
         for (String f : new String[]{"play", "seek"})
             assertTrue(n + ": no " + f + " on the folded card", !shown(a, f));
