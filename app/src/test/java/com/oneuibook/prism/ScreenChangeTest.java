@@ -9092,4 +9092,63 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /**
+     * (2026-12-02, Fold8 emulator run: on the cover screen sideways the end of the Apple Music sign-in hint sat under the
+     * bottom bar; the user saw the same in Settings > Lyrics) Every page scrolls its end clear of the bottom bar, on every
+     * window and after every fold, unfold and turn: the page's bottom padding covers the bar, and Settings > Lyrics
+     * scrolled to the end shows its last line above the bar.
+     */
+    @Test public void pagesScrollClearOfTheBottomBar() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        try {
+            MainActivity a = c.get();
+            playFirstSong(a);
+            a.onTab(3, false); idle(500);
+            a.push(new Settings.LyricsPage(a)); idle(900);
+            String[] windows = {null, "w475dp-h751dp", "w751dp-h475dp", "w475dp-h751dp", "w873dp-h750dp", "w750dp-h873dp",
+                    "w704dp-h933dp", "w933dp-h704dp", "w1280dp-h800dp", "w800dp-h1280dp", "w393dp-h852dp", "w852dp-h393dp"};
+            StringBuilder bad = new StringBuilder();
+            for (String w : windows) {
+                if (w != null) resize(c, w);
+                a = c.get();
+                idle(600);
+                String name = w == null ? "w393dp-h852dp" : w;
+                int H = a.root.getHeight();
+                android.graphics.RectF bar = new android.graphics.RectF(a.dock.pill);
+                if (!a.dock.mini.isEmpty() && a.dock.mini.width() > 1f) bar.union(a.dock.mini);
+                Page p = a.currentPage();
+                int[] at = new int[2], rootAt = new int[2];
+                a.root.getLocationInWindow(rootAt);
+                p.getLocationInWindow(at);
+                // the page's padding: the scrolled-to-the-end content stops at least this far above the window's bottom
+                int pageBottom = at[1] - rootAt[1] + p.getHeight();
+                float need = bar.top - (at[1] - rootAt[1]);
+                float clear = p.getHeight() - p.content.getPaddingBottom();
+                if (clear > need + 0.5f)
+                    bad.append(name).append(": page padding ").append(p.content.getPaddingBottom() / Ui.density)
+                            .append("dp leaves content down to ").append(clear / Ui.density).append("dp, bar top at ")
+                            .append(need / Ui.density).append("dp\n");
+                // and the real thing: the last line of Settings > Lyrics, scrolled to the end
+                p.scroll.fullScroll(View.FOCUS_DOWN);
+                p.scroll.scrollTo(0, Math.max(0, p.content.getHeight() - p.scroll.getHeight()));
+                idle(300);
+                View last = null;
+                for (int i = p.content.getChildCount() - 1; i >= 0 && last == null; i--)
+                    if (p.content.getChildAt(i).getVisibility() == View.VISIBLE && p.content.getChildAt(i).getHeight() > 0) last = p.content.getChildAt(i);
+                assertNotNull(name + ": the page has content", last);
+                int[] la = new int[2];
+                last.getLocationInWindow(la);
+                float lastBottom = la[1] - rootAt[1] + last.getHeight();
+                boolean overlapsX = true;
+                if (lastBottom > bar.top + 0.5f && lastBottom <= pageBottom && overlapsX)
+                    bad.append(name).append(": the last line ends at ").append(lastBottom / Ui.density)
+                            .append("dp, under the bar from ").append(bar.top / Ui.density).append("dp\n");
+                shot(a, "u1_bottom_clear_" + name);
+            }
+            assertTrue(bad.toString(), bad.length() == 0);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
 }

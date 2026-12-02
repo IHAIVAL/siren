@@ -606,6 +606,13 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     void pop() { tabs[tab].pop(); }
 
+    /** Pages pad again for the bottom bar (its size changed with the window). */
+    void padPagesForDock() {
+        if (tabs == null) return;
+        for (NavStack st : tabs) if (st != null) st.applyInsets();
+        if (searchPage != null) searchPage.applyInsets();
+    }
+
     int bottomPadding() { return dock == null ? Ui.dp(200) : dock.chromeHeight() + Ui.dp(12); }
 
     /** Monochrome header source icon matching the currently active music source (Local=Prism, Spotify). */

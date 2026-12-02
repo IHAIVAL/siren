@@ -329,7 +329,14 @@ final class Dock extends FrameLayout {
     int chromeHeight() {
         int W = getWidth() > 0 ? getWidth() : Ui.screenW, H = getHeight() > 0 ? getHeight() : Ui.screenH;
         int row = areaTablet(W, H) ? Ui.dp(ROW_H + ROW_M) : W / Ui.density >= PHONE_ROW_MIN_W ? Ui.dp(64 + 16) : Ui.dp(64 + 7 + 50 + 16);
-        return Ui.navInset + (int) raise() + row;
+        int est = Ui.navInset + (int) raise() + row;
+        // laid out: never less than what the bar really covers (the tabs, and the music bar where it shows)
+        if (getHeight() > 0 && pill.height() > 0f) {
+            float top = pill.top;
+            if (mini.width() > 1f && mini.height() > 0f) top = Math.min(top, mini.top);
+            est = Math.max(est, (int) Math.ceil(getHeight() - top));
+        }
+        return est;
     }
 
     // ---- geometry (proportions tuned by hand) ----
@@ -560,7 +567,17 @@ final class Dock extends FrameLayout {
         super.onSizeChanged(w, h, ow, oh);
         layoutGeometry();
         lensX.snap(slotCenter(selected));
+        // (2026-12-02, Fold8 cover screen sideways: the pages took their bottom padding while the bar still had the old
+        // window's size, and the end of a page sat under the bar) the pages pad again for the bar at its new size
+        int ch = chromeHeight();
+        if (ch != paddedFor && getContext() instanceof MainActivity) {
+            paddedFor = ch;
+            MainActivity a = (MainActivity) getContext();
+            post(a::padPagesForDock);
+        }
     }
+    /** The chrome height the pages were last padded for from here. */
+    private int paddedFor = -1;
 
     /**
      * Tablet search field: the span of the row's tab pill grown over the search circle (no sidebar button in search), in the
