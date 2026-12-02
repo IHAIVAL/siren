@@ -102,27 +102,74 @@ object AppleMusic {
     }
 
     /**
-     * After the page is up: an earlier sign-in that MusicKit has not picked up by itself is brought back, first from the
-     * page's own copy, then by a silent authorize() (Apple answers at once while its sign-in is still valid; only an
-     * expired one shows Apple's sign-in).
+     * After the page is up: an earlier sign-in that MusicKit has not picked up by itself is asked for again with a
+     * silent authorize() (Apple answers at once while its sign-in is still valid; only an expired one shows Apple's
+     * sign-in).
      */
     private fun restoreSignIn() {
         if (authorized || !signedBefore()) return
         restoring = true
         changed()
-        command("restore", null) { o, _ ->
-            if (o != null) applyStatus(o)
-            if (authorized) { restoring = false; changed(); return@command }
-            // MusicKit may still be reading its storage: give it a few seconds before asking Apple
-            Spotify.MAIN.postDelayed({
-                if (authorized || web == null) { restoring = false; changed(); return@postDelayed }
-                command("auth", null) { o2, _ ->
-                    if (o2 != null) applyStatus(o2)
-                    restoring = false
-                    changed()
-                }
-            }, 4000)
+        // MusicKit may still be reading its storage: give it a few seconds before asking Apple
+        Spotify.MAIN.postDelayed({
+            if (authorized || web == null) { restoring = false; changed(); return@postDelayed }
+            command("auth", null) { o2, _ ->
+                if (o2 != null) applyStatus(o2)
+                restoring = false
+                changed()
+            }
+        }, 4000)
+    }
+
+    /** The cookies of an Apple sign-in (names only; Apple's own cookies, values never logged or kept elsewhere). */
+    private val SESSION_COOKIES = listOf("media-user-token", "itre", "itspod", "itua", "pldfltcid", "pltvcid", "mut-refresh")
+
+    /** "a=1; b=2" → {a=1, b=2}. */
+    @JvmStatic fun parseCookies(header: String?): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        if (header.isNullOrBlank()) return out
+        for (part in header.split(';')) {
+            val i = part.indexOf('=')
+            if (i <= 0) continue
+            val k = part.substring(0, i).trim()
+            if (k.isNotEmpty() && !out.containsKey(k)) out[k] = part.substring(i + 1).trim()
         }
+        return out
+    }
+
+    /**
+     * The cookies to set for music.apple.com when Apple left a finished sign-in only on its sign-in hosts (user
+     * 2026-12-02 "로그인 튕기는건 여전": the same as megarohas/apple-music-android-tv#2 in Android WebView: after the
+     * popup closes, media-user-token & co. sit on .authorize.music.apple.com / .mediaauth.apple.com only, the page's
+     * auth.music.apple.com check gets 403 and MusicKit signs out a second later). Each one goes to .apple.com, as a
+     * browser that keeps the sign-in has it. Empty when the site already sees a sign-in, or there is none to copy.
+     */
+    @JvmStatic fun cookiesToCopy(signInHosts: List<String?>, site: String?): List<String> {
+        val have = parseCookies(site)
+        if (!have["media-user-token"].isNullOrEmpty()) return emptyList()
+        val from = LinkedHashMap<String, String>()
+        for (h in signInHosts) for ((k, v) in parseCookies(h)) if (!from.containsKey(k)) from[k] = v
+        if (from["media-user-token"].isNullOrEmpty()) return emptyList()
+        val out = ArrayList<String>()
+        for (name in SESSION_COOKIES) {
+            val v = from[name] ?: continue
+            if (v.isEmpty() || have.containsKey(name)) continue
+            out.add("$name=$v; Domain=.apple.com; Path=/; Secure; Max-Age=15552000")
+        }
+        return out
+    }
+
+    /** Copies a sign-in left on Apple's sign-in hosts to apple.com (see [cookiesToCopy]); true if anything was copied. */
+    private fun liftSignInCookies(): Boolean {
+        return try {
+            val cm = CookieManager.getInstance()
+            val set = cookiesToCopy(
+                listOf(cm.getCookie("https://authorize.music.apple.com/"), cm.getCookie("https://mediaauth.apple.com/")),
+                cm.getCookie("https://music.apple.com/"))
+            for (c in set) cm.setCookie("https://music.apple.com/", c)
+            if (set.isNotEmpty()) cm.flush()
+            set.isNotEmpty()
+        } catch (_: Exception) { false }
     }
 
     private fun newNonce(): String {
@@ -214,6 +261,7 @@ object AppleMusic {
         w.webChromeClient = Chrome(root)
         w.addJavascriptInterface(Bridge(), "SirenAM")
         attach(a, root)
+        liftSignInCookies()   // (a sign-in an earlier version lost this way comes back)
         w.loadUrl(HOME)
         // a page that never finds MusicKit (blocked, changed, no network) must not leave the screens spinning
         Spotify.MAIN.postDelayed({
@@ -291,8 +339,15 @@ object AppleMusic {
                     (window.parent as? ViewGroup)?.removeView(window)
                     window.destroy()
                     popup = null
-                    // the sign-in finished (or was cancelled): the page reports the new state; close if signed in
-                    Spotify.MAIN.postDelayed({ checkAuth() }, 600)
+                    // the sign-in finished (or was cancelled). Apple may have left it on its sign-in hosts only: copied
+                    // to apple.com at once (before the page's own check signs out), and the page opened again with it
+                    if (liftSignInCookies()) {
+                        rememberSigned(true)
+                        web?.reload()
+                    } else {
+                        persist()
+                        Spotify.MAIN.postDelayed({ checkAuth() }, 600)
+                    }
                 }
             }
             host.addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -664,6 +719,7 @@ object AppleMusic {
                         applyStatus(o)
                         val l = ArrayList(whenKit); whenKit.clear()
                         for (r in l) r.run()
+                        if (authorized) { try { signIn?.dismiss() } catch (_: Exception) {} }
                         // (an earlier sign-in: the screens wait for it instead of flashing the sign-in card)
                         if (!authorized && signedBefore()) restoreSignIn() else changed()
                     }
@@ -714,19 +770,12 @@ function flat(it){
   return {id:String(it.id||pp.id||''), type:it.type||'songs', name:a.name||it.title||'', artist:a.artistName||it.artistName||'',
     album:a.albumName||it.albumName||'', dur:a.durationInMillis||0, art:art, isrc:a.isrc||it.isrc||''};
 }
-var lastId='', lastTime=0, BK='siren.am.mut';
-// the user's own sign-in, kept in this page's own storage (it never leaves the page) so a start can bring it back
-// when MusicKit doesn't pick it up by itself
-function keep(m){try{var t=m.musicUserToken;if(t&&m.isAuthorized)localStorage.setItem(BK,t);}catch(e){}}
-function restore(m){
-  if(m.isAuthorized) return Promise.resolve();
-  var t=null;try{t=localStorage.getItem(BK);}catch(e){}
-  if(!t) return Promise.resolve();
-  try{m.musicUserToken=t;}catch(e){}
-  return new Promise(function(r){setTimeout(r,400);});
-}
+var lastId='', lastTime=0;
+// (2c54dd7 kept a copy of the sign-in in this page's storage; setting it back by hand can trip MusicKit's own
+// sign-out, so it is removed and the old copy deleted)
+try{localStorage.removeItem('siren.am.mut');}catch(e){}
 var lastAuth=null;
-function authNow(m){var a=!!m.isAuthorized;if(a)keep(m);if(a!==lastAuth){lastAuth=a;post('auth',{auth:a});}}
+function authNow(m){var a=!!m.isAuthorized;if(a!==lastAuth){lastAuth=a;post('auth',{auth:a});}}
 function state(force){
   var m=mk(); if(!m) return;
   var it=m.nowPlayingItem, f=flat(it), o={playing:!!m.isPlaying, st:m.playbackState,
@@ -754,7 +803,7 @@ function hook(m){
   // a restored sign-in can land after the instance appears without an event: look again for a while
   [800,2000,4000,7000,11000].forEach(function(d){setTimeout(function(){authNow(m);},d);});
   on('mediaPlaybackError',function(e){post('error',{msg:String(e&&(e.errorCode||e.message)||e)});});
-  lastAuth=!!m.isAuthorized; if(lastAuth) keep(m);
+  lastAuth=!!m.isAuthorized;
   post('kit',{auth:lastAuth, sf:m.storefrontId||''});
 }
 var tries=0;
@@ -772,9 +821,8 @@ S.cmd=function(id,name,arg){
   var p;
   try{switch(name){
     case 'status': p={auth:!!m.isAuthorized, sf:m.storefrontId||''}; break;
-    case 'auth': p=m.authorize().then(function(){keep(m);return {auth:!!m.isAuthorized};}); break;
-    case 'restore': p=restore(m).then(function(){if(m.isAuthorized)keep(m);return {auth:!!m.isAuthorized};}); break;
-    case 'unauth': try{localStorage.removeItem(BK);}catch(e){} p=m.unauthorize(); break;
+    case 'auth': p=m.authorize().then(function(){return {auth:!!m.isAuthorized};}); break;
+    case 'unauth': p=m.unauthorize(); break;
     case 'play': p=m.play(); break;
     case 'pause': p=m.pause(); break;
     case 'next': p=m.skipToNextItem(); break;
