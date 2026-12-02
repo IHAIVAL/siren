@@ -146,7 +146,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float cx = Math.max(x, bandCentre(st[st.length - 1]));
                 int inset = Math.round(W - cx + band / 2f);
                 np.setLivePanel(Math.max(1, inset - Math.round(band)));
-                setPlayerInset(inset);
+                // (user 12-03, on the device "핸들이랑 구분선만 움직임": every move rebuilt the pages under a still copy of
+                // them, so they stood still; while the finger drags they are only laid out at the new width, and rebuilt
+                // for it once, where the boundary rests)
+                liveSplit = true;
+                try { setPlayerInset(inset); } finally { liveSplit = false; }
             }
 
             @Override public float clampX(float x) {
@@ -929,6 +933,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     // ------------------------------------------------------------------ player side panel (tablet UI)
     /** Width of the player's side panel on the right (0 = none): pages, header and tabs stay in the area beside it. */
     private int playerInset;
+    /** The split's boundary follows the finger now (setPlayerInset lays the pages out, the rebuild waits). */
+    private boolean liveSplit;
 
     /** U1 6.3: the band between the pages and the player's side panel, and its handle. */
     SplitBand splitBand;
@@ -1321,6 +1327,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // the pages are built for the content width (titles, grids, two-pane layouts): as after a window size change, the
         // page in front is rebuilt for the new width (once the sidebar has followed), the others when shown again; once
         // for both insets. (A window size change rebuilds them itself, after the player has set its inset.)
+        if (liveSplit) { if (changed) insetDirty = true; return; }
         if ((changed || insetDirty) && !resizing) {
             // (squeezing: rebuilt at once for the new width; the tiles glide there from where they were)
             if (squeezing) {

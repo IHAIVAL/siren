@@ -3107,7 +3107,10 @@ final class NowPlaying extends FrameLayout {
     /** The boundary dragged to leave the panel {@code px} wide (0: back to SplitRatio's place). */
     void setLivePanel(int px) {
         if (px == livePanelPx) return;
+        boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
+        // (let go: the background and the plateau for the size it rests at)
+        if (ended) post(() -> { invalidate(); if (infoCard != null) infoCard.invalidate(); });
         requestLayout();
         content.requestLayout();
         invalidate();
@@ -6250,7 +6253,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The player is moving between places (opening, closing, dragged, changing stage or window size). */
     private boolean inMotion() {
-        return openP < 0.999f || stageT < 1f || dragY != 0 || (openAnim != null && openAnim.isRunning());
+        // (and while the split's boundary is dragged: the background is made once it rests, not on every frame)
+        return openP < 0.999f || stageT < 1f || dragY != 0 || livePanelPx > 0 || (openAnim != null && openAnim.isRunning());
     }
 
     /** What the plateau last drew behind itself was laid over (see dispatchDraw). */
