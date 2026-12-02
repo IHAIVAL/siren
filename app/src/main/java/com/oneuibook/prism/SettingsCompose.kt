@@ -224,9 +224,11 @@ internal fun OneUiSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val drag = remember { floatArrayOf(0f) }
     var dragged by remember { mutableStateOf(false) }
     val travel = Ui.dpf(Widgets.Toggle.TRACK_W_DP - Widgets.Toggle.THUMB_DP - Widgets.Toggle.INSET_DP * 2f)
+    // (read here, in composition, so a flip recomposes and accessibility hears the new state)
+    val state = ToggleableState(on)
     Canvas(
         Modifier.size(64.dp, 36.dp)
-            .semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
+            .semantics { role = Role.Switch; toggleableState = state }
             .pointerInteropFilter(disallow) { e ->
                 when (e.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> {
