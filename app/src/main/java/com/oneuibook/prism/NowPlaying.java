@@ -1451,7 +1451,8 @@ final class NowPlaying extends FrameLayout {
         // strips are drawn stretched until it lands, instead of a build for every frame)
         Bitmap[] last = up ? m.lastUp : m.lastDown;
         // (nothing built yet: the caller's plain wash until it lands)
-        if (stageMoving() && !inlineBuilds) return last;
+        // (built inline (tests) too: the last strips are kept while it moves, as before; only a first build is made inline)
+        if (stageMoving() && (last != null || !inlineBuilds)) return last;
         final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
@@ -2268,7 +2269,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "스플릿뷰 애니메이션 개버벅": while the cover glides or the player opens its size changes every
         // frame, and every frame queued two whole-cover rotations and four blurred strips on the BLUR thread; the strips
         // built last are drawn stretched until it lands, and the one build then for the size it lands at)
-        if (stageMoving() && !inlineBuilds) return e != null ? (Bitmap[]) e[left ? 1 : 2] : null;
+        if (stageMoving() && (e != null || !inlineBuilds)) return e != null ? (Bitmap[]) e[left ? 1 : 2] : null;
         // (the old strips stay drawn, stretched, while the new size's are made)
         Object[] ne = {key, e != null ? e[1] : null, e != null ? e[2] : null};
         v4Sides.put(bm, ne);
