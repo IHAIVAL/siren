@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.84 | 335 | 12-02 12:14 | `de1d0b3` | U1-fb: tests look at the mirror only where the card does not cover it; the sharp start's period ripple | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.84-de1d0b3.apk) |
 | 0.9.83 | 334 | 12-02 12:02 | `26594cd` | ST: the send row shows the relay's budget or credit notice; record the alerts in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.83-26594cd.apk) |
 | 0.9.82 | 333 | 12-02 11:59 | `74800c8` | U1-fb: landscape lyrics plateau is the cover's width; tests follow the header that stays, the cover under the card and the fold-upright rule | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.82-74800c8.apk) |
 | 0.9.81 | 332 | 12-02 11:55 | `feb42b9` | ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e] | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.81-feb42b9.apk) |
