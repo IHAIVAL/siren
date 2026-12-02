@@ -2477,9 +2477,17 @@ final class NowPlaying extends FrameLayout {
     private Bitmap softCover(Bitmap cover) {
         if (cover == null || cover.isRecycled()) return null;
         if (topSoftFor == cover && topSoftBmp != null) return topSoftBmp;
-        int w0 = 12, h0 = Math.max(1, Math.round(12f * cover.getHeight() / Math.max(1, cover.getWidth())));
-        Bitmap tiny = Bitmap.createScaledBitmap(cover, w0, h0, true);
-        topSoftBmp = Bitmap.createScaledBitmap(tiny, w0 * 6, h0 * 6, true);
+        // (halved step by step: one bilinear jump from the full cover to a few pixels samples a handful of its pixels
+        // and keeps fine stripes as hard bands (CI: a striped cover gave a status bar of black and white blocks); each
+        // halving averages, so the result is a true blur)
+        Bitmap tiny = cover;
+        while (tiny.getWidth() > 8) {
+            Bitmap h = Bitmap.createScaledBitmap(tiny, Math.max(1, tiny.getWidth() / 2), Math.max(1, tiny.getHeight() / 2), true);
+            if (tiny != cover) tiny.recycle();
+            tiny = h;
+        }
+        int w0 = tiny.getWidth(), h0 = tiny.getHeight();
+        topSoftBmp = Bitmap.createScaledBitmap(tiny, w0 * 8, h0 * 8, true);
         if (tiny != topSoftBmp && tiny != cover) tiny.recycle();
         topSoftFor = cover;
         return topSoftBmp;
@@ -3621,8 +3629,10 @@ final class NowPlaying extends FrameLayout {
             float vis = landStage ? art3.width() * LAND_BLEED_SHARE : 0f;   // (on its side the melt is always there; upright it grows in with the pane)
             float lim = half + vis;
             float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() + vis - 2f * fl);
-            cardW = Math.min(cw, lim - 2f * fl);
-            cardX = Ui.clamp((art3.left + art3.right + vis) / 2f - cardW / 2f, fl, Math.max(fl, lim - cardW - fl));
+            // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": clear of the camera's cutout at the left edge)
+            float flL = fl + Ui.cutL;
+            cardW = Math.min(cw, lim - fl - flL);
+            cardX = Ui.clamp((art3.left + art3.right + vis) / 2f - cardW / 2f, flL, Math.max(flL, lim - cardW - fl));
             // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
@@ -3651,7 +3661,9 @@ final class NowPlaying extends FrameLayout {
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
             float f = foldAmt;
             if (f > 0.001f) {
-                float bot = cardY + cardH, cH = Ui.dpf(FOLD_CARD_DP);
+                // (user 2026-12-02, a phone on its side with the card folded, "옆이랑 두께 다른건": as tall as the strip
+                // beside it, their feet on one line)
+                float bot = cardY + cardH, cH = wideStripRect.height() > 0f ? wideStripRect.height() : Ui.dpf(FOLD_CARD_DP);
                 float nY = bot - Ui.lerp(cardH, cH, f);
                 // (user 2026-12-02, Cider's PC player: "접하는건 ... 여유를 줄이는게 아니라 ... 정보량을 줄이는 식": folded,
                 // the card is the song alone (title, artist, ＋); the progress bar, the times and the transport go with
@@ -3692,7 +3704,7 @@ final class NowPlaying extends FrameLayout {
             int need = (int) Math.ceil(seam + Ui.dpf(SEAM_CLEAR_DP) - half);
             if (need > paneInset) { paneInset = need; paneInsetR = Ui.dp(8); }
         }
-        panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
+        panelRect.set(half + paneInset, panelRect.top, W - paneInsetR - (landStage ? Ui.cutR : 0), panelRect.bottom);
         if (landStage) {
             // (user 2026-12-01, "플래토 안 튀어나오게", option 1 picked: the card, the strip and the live lines stay inside
             // the right column, from past the cover's melt to the window's edge with the same margin on both sides,
@@ -3700,7 +3712,7 @@ final class NowPlaying extends FrameLayout {
             // a card under the cover, not this one beside it)
             float seam = art3.right + art3.width() * LAND_BLEED_SHARE;
             float m = Ui.dpf(LAND_COL_MARGIN_DP);
-            float l = seam + m, r = W - m;
+            float l = seam + m, r = W - m - Ui.cutR;   // (clear of a camera cutout at the right edge)
             // (user 2026-12-02, "가로모드시 플래토 오른쪽으로 보냈을때 폭이 달라짐 - 폭 좌든 우든 유지": the card here is as
             // wide as the one under the cover in the left column, so it keeps its width wherever it goes)
             // (user 2026-12-02, "플래토가 앨범과 다름 화면으로 갔을땐 1차 앨범보다 여유가 작으면 앨범폭과 동일 2차 여유가
@@ -4594,7 +4606,7 @@ final class NowPlaying extends FrameLayout {
 
         /** ⋮ at the top right of the player, under the status bar (user 2026-12-02, Spotify's layout). */
         private void placeMoreTop(int w) {
-            place(more, w - Ui.dp(12) - more.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
+            place(more, w - Ui.dp(12) - Ui.cutR - more.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
         }
 
 
@@ -4681,6 +4693,8 @@ final class NowPlaying extends FrameLayout {
                 it2y = title2Y + (title.getMeasuredHeight() - infoTitle.getMeasuredHeight()) / 2f;
             }
             float it3x = cx0, it3y = cardY + Ui.dpf(14);
+            // (folded to the strip's height: the title and artist centred in it)
+            if (foldAmt > 0.001f && !prevFold()) it3y = Ui.lerp(it3y, cardY + (cardH - Ui.dpf(24) - infoArtist.getMeasuredHeight()) / 2f, foldAmt);
             int itx = (int) Ui.lerp(it2x, it3x, k), ity = (int) Ui.lerp(it2y, it3y, k);
             place(infoTitle, itx, ity);
             place(infoArtist, itx, ity + Ui.dp(24));
@@ -5542,11 +5556,16 @@ final class NowPlaying extends FrameLayout {
         // (folded, the controls too: set, not multiplied, so they come back whole when it opens)
         for (View v : new View[]{seek, shuffleBtn, prev, play, next, repeatBtn})
             if (!GlassMenu.isSourceHidden(v)) v.setAlpha(1f - fk);
+        boolean was = foldFaded;
         foldFaded = fk > 0.001f;
-        if (fk <= 0.001f) return;
+        if (fk <= 0.001f && !was) return;
+        // (user 2026-12-02, a phone on its side, "이 플래토에서 음질 표기 안나오네": set from their own level, not multiplied
+        // into what they had: frame after frame of the fold the times and the quality line went on fading, and with
+        // nothing in the wide layout setting the quality line back it stayed gone once the card opened again)
         for (View v : new View[]{elapsed, remain, audioBadge, vol}) {
             if (v.getVisibility() == GONE || GlassMenu.isSourceHidden(v)) continue;
-            v.setAlpha(v.getAlpha() * (1f - fk));
+            float base = v == audioBadge ? 1f : chromeFaded ? chromeK : 1f;
+            v.setAlpha(base * (1f - fk));
         }
     }
 
@@ -8727,6 +8746,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: no "Go to album", "Go to artist" or like here: the title / artist and the heart do those)
         // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서": add has its own button on the card now)
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
+        // (user 2026-12-02 pick: the song's radio, SpotifyRadio)
+        if (!Player.local() && t.uri != null && t.uri.startsWith("spotify:track:"))
+            e.add(new GlassMenu.Entry(c.getString(R.string.radio_song), Icons.INFINITY, false, () -> { close(); SpotifyRadio.start(main, t.uri, t.name, t.artist == null ? null : t.artist.split(", ")[0]); }));
         // (F1, user 2026-12-01: share the song's link)
         if (LyricsCard.webUrl(t.uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, t.uri, t.name, t.artist)));
         e.add(new GlassMenu.Entry(c.getString(R.string.up_next), Icons.LIST, false, () -> { sheetInfo = false; setPanel(2); }));

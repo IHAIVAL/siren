@@ -179,6 +179,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Ui.imeInset = ime;
             int gest = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom;
             if (gest != Ui.gestureInset) { Ui.gestureInset = gest; changed = true; }
+            // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": the camera's cutout at the left or right edge)
+            android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+            if (cut.left != Ui.cutL || cut.right != Ui.cutR) { Ui.cutL = cut.left; Ui.cutR = cut.right; changed = true; }
             dock.setImeOffset(ime);
             fitHeader();
             if (changed) {
@@ -261,6 +264,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // new release on GitHub? (at most once a day, can be turned off in Settings → About)
         if (state == null) root.postDelayed(() -> Updater.autoCheck(this), 3000);
         if (state == null) root.postDelayed(() -> AppShortcuts.publish(this), 2500);
+        // first launch: a short tour of the main features, then the Spotify setup guide (alpha for friends, 2026-12-02)
+        if (state == null && Settings.TourPage.shouldAutoShow(this)) root.postDelayed(() -> {
+            if (!isFinishing() && !(currentPage() instanceof Settings.TourPage)) push(new Settings.TourPage(this));
+        }, 400);
         if (state != null) {
             final Bundle st0 = state;
             root.post(() -> {
@@ -1937,9 +1944,18 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         org.json.JSONArray ar = it.raw == null ? null : it.raw.optJSONArray("artists");
         if (ar != null && ar.length() > 0)
             e.add(new GlassMenu.Entry(getString(R.string.go_artist), Icons.ARTIST, false, () -> openUri(ar.optJSONObject(0).optString("uri"), ar.optJSONObject(0).optString("name"))));
+        addRadioEntry(e, it);
         e.add(new GlassMenu.Entry(getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(it.uri)));
         if (LyricsCard.webUrl(it.uri) != null) e.add(new GlassMenu.Entry(getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(this, it.uri, it.title, it.subtitle)));
         GlassMenu.bottomSheet(this, it.title, it.subtitle, it.image, e);
+    }
+
+    /** "Go to song radio" for a Spotify song (user 2026-12-02 pick, {@link SpotifyRadio}). */
+    void addRadioEntry(List<GlassMenu.Entry> e, Widgets.Item it) {
+        if (it == null || it.uri == null || !it.uri.startsWith("spotify:track:")) return;
+        org.json.JSONArray ar = it.raw == null ? null : it.raw.optJSONArray("artists");
+        String artist = ar != null && ar.length() > 0 && ar.optJSONObject(0) != null ? ar.optJSONObject(0).optString("name") : it.subtitle;
+        e.add(new GlassMenu.Entry(getString(R.string.radio_song), Icons.INFINITY, false, () -> SpotifyRadio.start(this, it.uri, it.title, artist)));
     }
 
     /** Builds the clickable cover-image picker row shared by createPlaylistDialog & editPlaylistDialog. */
