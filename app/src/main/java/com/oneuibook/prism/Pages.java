@@ -2283,7 +2283,7 @@ final class Pages {
         @Override void build() {
             MainActivity m = main;
             boolean artist = "artist".equals(item.type);
-            if (artist) { applyInsets(); buildArtist(); return; }
+            if (artist) { applyInsets(); builtWide = wideArtist(); buildArtist(); return; }
             LinearLayout head = new LinearLayout(m);
             head.setOrientation(LinearLayout.VERTICAL);
             head.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -2498,6 +2498,25 @@ final class Pages {
 
         /** Unfolded foldable / tablet: photo + name + buttons in a left column, songs and releases on the right. */
         private boolean wideArtist() { return (Ui.screenW - main.contentInsetPx()) / Ui.density >= 600; }
+
+        /**
+         * User 2026-12-02 ("스플릿뷰 아티스트 창 이상하게 움직임", recording): the split opening or closing rebuilt the
+         * artist page for its new width at once, its two-column and one-column layouts swapping and its lists showing
+         * spinners while the cached rows came back. Now it fades out of the old layout and back in once it is rebuilt
+         * (the rows come from the cache in that time); a width that keeps the same layout is not rebuilt at all.
+         */
+        private Boolean builtWide;
+        @Override void insetChanged(boolean now) {
+            if (!"artist".equals(item.type)) { super.insetChanged(now); return; }
+            boolean w = wideArtist();
+            if (builtWide != null && builtWide == w && w) return;   // (the two columns follow a width by themselves)
+            if (!now) { super.insetChanged(false); return; }
+            content.animate().cancel();
+            content.animate().alpha(0f).setDuration(90).withEndAction(() -> {
+                super.insetChanged(true);
+                content.animate().alpha(1f).setStartDelay(160).setDuration(200).start();
+            }).start();
+        }
 
         private View makeFollowButton(MainActivity m) {
             followBtn = new LinearLayout(m);
