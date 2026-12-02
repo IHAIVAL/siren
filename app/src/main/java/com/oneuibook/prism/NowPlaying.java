@@ -10408,11 +10408,11 @@ final class NowPlaying extends FrameLayout {
             return Math.max(1, Math.min(rowRoom() - (tr ? 1 : 0), tr ? 2 : fullBleed || (wide && twoCol) ? 3 : 2));
         }
 
-        /** Rows of the 20sp line that the view's height holds, at most 3 (user 2026-12-02, "가사 줄 수 제한 넣어줘"). */
+        /** Rows of the 22sp line that the view's height holds, at most 3 (user 2026-12-02, "가사 줄 수 제한 넣어줘"). */
         private int rowRoom() {
             float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
             if (h <= 0f) return 3;
-            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(20) * 1.05f * 1.2f))));
+            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(22) * 1.05f * 1.2f))));
         }
 
         /**
@@ -10437,7 +10437,8 @@ final class NowPlaying extends FrameLayout {
             }
             // (user 2026-12-02, "그러면 가사 미리보기 크기도 조금 조절": left-aligned it reads as a caption over the card, a step
             // smaller: 20sp, then 18, 16)
-            float[] sizes = fullBleed ? new float[]{20, 18, 16} : new float[]{20};
+            // (user 2026-12-02, "조금 키워주지?": a step back up, 22sp, then 20, 18)
+            float[] sizes = fullBleed ? new float[]{22, 20, 18} : new float[]{22};
             for (float sz : sizes) {
                 TextPaint p = new TextPaint(tp);
                 p.setTextSize(Ui.sp(sz));
