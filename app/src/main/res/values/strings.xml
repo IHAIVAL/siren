@@ -910,7 +910,7 @@
     <string name="tour_7_t">Playlists and sending to Spotify</string>
     <string name="tour_7_b">App playlists can mix on-device songs, Spotify and Apple Music.\nTurn on Settings &gt; Spotify &gt; Send to Spotify and the likes and playlist songs you add in the app go to Spotify too, in batches.</string>
     <string name="tour_8_t">Tell us when something is off</string>
-    <string name="tour_8_b">This is an alpha, so expect bugs. Settings &gt; Debug &gt; Self test checks this device in one go and can send the result to the developer. You can see this tour again under Settings &gt; App tour.</string>
+    <string name="tour_8_b">This is an alpha, so expect bugs. Write what bothers you in Settings &gt; Send feedback and attach screenshots. Settings &gt; Debug &gt; Self test checks this device in one go and sends the result to the developer. You can see this tour again under Settings &gt; App tour.</string>
     <string name="tour_9_t">Let\'s go</string>
     <string name="tour_9_b">Your on-device music plays right away.</string>
     <string name="tour_9_setup">For Spotify you make your own developer app once and connect it (about 5 minutes). The button below walks you through it.</string>

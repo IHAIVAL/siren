@@ -910,7 +910,7 @@
     <string name="tour_7_t">プレイリストとSpotifyへの送信</string>
     <string name="tour_7_b">アプリのプレイリストには端末の曲、Spotify、Apple Musicの曲を混ぜて入れられます。\n設定 &gt; Spotify &gt; 「Spotifyへ送る」をオンにすると、アプリで押したいいねとプレイリストの曲がまとめてSpotifyにも入ります。</string>
     <string name="tour_8_t">おかしいと思ったら教えてください</string>
-    <string name="tour_8_b">アルファ版なのでバグがあるかもしれません。設定 &gt; デバッグ &gt; 「自己診断」でこの端末を一度に点検し、結果を開発者に送れます。このツアーは 設定 &gt; 「アプリのツアー」でもう一度見られます。</string>
+    <string name="tour_8_b">アルファ版なのでバグがあるかもしれません。気になる点は 設定 &gt; 「意見・問題を送る」に書いて、スクリーンショットを付けて送ってください。設定 &gt; デバッグ &gt; 「自己診断」はこの端末を一度に点検し、結果を開発者に送ります。このツアーは 設定 &gt; 「アプリのツアー」でもう一度見られます。</string>
     <string name="tour_9_t">さあ、始めましょう</string>
     <string name="tour_9_b">端末の音楽はすぐに聴けます。</string>
     <string name="tour_9_setup">Spotifyは最初に一度、自分の開発者アプリを作って接続します(5分ほど)。下のボタンで手順を案内します。</string>

@@ -910,7 +910,7 @@
     <string name="tour_7_t">플레이리스트와 Spotify로 보내기</string>
     <string name="tour_7_b">앱 플레이리스트에는 내 기기 곡, Spotify, Apple Music 곡을 섞어 넣을 수 있어요.\n설정 &gt; Spotify &gt; \'Spotify로 보내기\'를 켜면 앱에서 누른 좋아요와 플레이리스트 곡이 Spotify에도 모아서 들어가요.</string>
     <string name="tour_8_t">이상하면 알려 주세요</string>
-    <string name="tour_8_b">알파 버전이라 버그가 있을 수 있어요. 설정 &gt; 디버그 &gt; \'자가 진단\'을 누르면 이 기기에서 한 번에 점검하고 결과를 개발자에게 보낼 수 있어요. 이 둘러보기는 설정 &gt; \'앱 둘러보기\'에서 다시 볼 수 있어요.</string>
+    <string name="tour_8_b">알파 버전이라 버그가 있을 수 있어요. 불편한 점은 설정 &gt; \'의견·문제 보내기\'에 적고 스크린샷을 붙여 보내 주세요. 설정 &gt; 디버그 &gt; \'자가 진단\'은 이 기기를 한 번에 점검해 결과를 개발자에게 보내요. 이 둘러보기는 설정 &gt; \'앱 둘러보기\'에서 다시 볼 수 있어요.</string>
     <string name="tour_9_t">이제 시작해요</string>
     <string name="tour_9_b">내 기기 음악은 바로 들을 수 있어요.</string>
     <string name="tour_9_setup">Spotify는 처음 한 번 내 개발자 앱을 만들어 연결해야 해요(5분). 아래 버튼을 누르면 단계별로 안내해 드려요.</string>
