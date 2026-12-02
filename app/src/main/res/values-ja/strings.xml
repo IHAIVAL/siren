@@ -810,7 +810,7 @@
     <string name="cover_model_download">モデルをダウンロード (約200MB)</string>
     <string name="cover_model_delete">モデルを削除</string>
     <string name="cover_model_failed">ダウンロードできませんでした</string>
-    <string name="cover_model_note">人物が写ったジャケットは反転せず、絵を上下に広げてプレーヤーを埋めます。モデルは Hugging Face (LaMa) から取得し、使う前に確認します。ここで取得しなくても、そのようなジャケットを初めて再生したときに Wi-Fi で自動的に取得します。</string>
+    <string name="cover_model_note">人物が写ったジャケットは反転せず、絵を上下に広げて埋めます。スマホ、分割、全画面、サイドパネルのどのプレーヤーでも同じです。モデルは Hugging Face (LaMa) から取得し、使う前に確認します。ここで取得しなくても、そのようなジャケットを初めて再生したときに Wi-Fi で自動的に取得します。</string>
     <string name="pregen_group">お気に入りの曲を先に準備</string>
     <string name="pregen_on">歌詞とミラーを先に作る</string>
     <string name="pregen_charging">充電中のみ</string>
@@ -847,7 +847,7 @@
     <string name="cover_fills_redo_all">すべて再生成</string>
     <string name="cover_fills_delete_all">すべて削除</string>
     <string name="cover_fills_redone">次にジャケットが表示されたときに作り直します</string>
-    <string name="cover_fills_empty">まだ拡張したジャケットはありません。モデルを取得すると、人物が写ったジャケットをプレーヤーで拡張します。</string>
+    <string name="cover_fills_empty">まだ拡張したジャケットはありません。モデルを取得すると、人物が写ったジャケットをどのプレーヤー画面でも拡張します。</string>
     <string name="cover_fills_note">再生成: 次にそのジャケットが表示されたときに作り直します（再生中ならすぐ）。ミラーに戻す: このジャケットは拡張せずミラーで表示します。</string>
     <string name="cover_fills_unnamed">名前のないジャケット</string>
     <string name="cover_fills_redo">再生成</string>

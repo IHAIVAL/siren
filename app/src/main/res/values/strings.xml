@@ -810,7 +810,7 @@
     <string name="cover_model_download">Download model (about 200 MB)</string>
     <string name="cover_model_delete">Delete model</string>
     <string name="cover_model_failed">Download failed</string>
-    <string name="cover_model_note">Extends covers with a person in them to fill the phone player instead of mirroring them. The model comes from Hugging Face (LaMa) and is checked before use. Without a tap here it downloads by itself on Wi-Fi the first time such a cover plays.</string>
+    <string name="cover_model_note">Extends covers with a person in them above and below instead of mirroring them, in every player layout (phone, split, full screen, side panel). The model comes from Hugging Face (LaMa) and is checked before use. Without a tap here it downloads by itself on Wi-Fi the first time such a cover plays.</string>
     <string name="pregen_group">Liked songs, ready ahead</string>
     <string name="pregen_on">Make lyrics and mirrors ahead</string>
     <string name="pregen_charging">Only while charging</string>
@@ -847,7 +847,7 @@
     <string name="cover_fills_redo_all">Make all again</string>
     <string name="cover_fills_delete_all">Delete all</string>
     <string name="cover_fills_redone">Made again the next time each cover is shown</string>
-    <string name="cover_fills_empty">No cover has been extended yet. Covers with a person in them are extended in the phone player once the model is downloaded.</string>
+    <string name="cover_fills_empty">No cover has been extended yet. Covers with a person in them are extended in the player, in any layout, once the model is downloaded.</string>
     <string name="cover_fills_note">Make again: the cover is extended anew the next time it is shown (at once if it is playing). Use the mirror: this cover is mirrored instead of extended.</string>
     <string name="cover_fills_unnamed">Unnamed cover</string>
     <string name="cover_fills_redo">Make again</string>

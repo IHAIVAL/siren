@@ -2579,7 +2579,7 @@ final class NowPlaying extends FrameLayout {
 
     /** B over the band and the status bar (instead of the mirror there); true when it was drawn. */
     private boolean drawFillAbove(Canvas c, Bitmap cover, float a) {
-        Bitmap f = coverFill(cover);
+        Bitmap f = coverFill(cover, true);   // (user 2026-12-02: every layout with mirrors, not only a cover across the player)
         if (f == null || fillTopU <= 0) return false;
         placeFill(f);
         int sv = c.save();
@@ -2592,7 +2592,7 @@ final class NowPlaying extends FrameLayout {
 
     /** B under the cover, over the start of its mirror, melting into it. */
     private void drawFillBelow(Canvas c, Bitmap cover, float a) {
-        Bitmap f = coverFill(cover);
+        Bitmap f = coverFill(cover, true);   // (user 2026-12-02: every layout with mirrors, not only a cover across the player)
         if (f == null || fillBottomU <= 0) return;
         placeFill(f);
         float t = (float) Math.floor(art.bottom), b = Math.min(rect.bottom, art.bottom + fillBottomU * fillScale);
