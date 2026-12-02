@@ -48,6 +48,8 @@ final class AudioInfo {
         boolean isUsbDac;
         boolean isWired;
         boolean isBitPerfect;
+        /** The Bluetooth codec is a guess (the link did not name it): shown marked as one. */
+        boolean codecGuess;
 
         String khzText() {
             if (khz <= 0) return "";
@@ -322,6 +324,17 @@ final class AudioInfo {
         String allNames = (s.deviceName + " " + btRawName + " " + productName).toLowerCase(Locale.US);
         boolean buds = samsungBudsUuid || isGalaxyBuds(allNames);
         resolveBluetoothCodec(s, isSamsungDevice(), allNames, buds, ble);
+        guessBluetoothCodec(s, isSamsungDevice(), buds);
+    }
+
+    /**
+     * (user 2026-12-02, "블투 코덱(예상) 띄우기") A link that names no codec gets the likely one, marked as a guess: Samsung's
+     * own with Galaxy Buds on a Galaxy phone, else AAC, which nearly all earbuds take and Android picks over SBC.
+     */
+    static void guessBluetoothCodec(OutputSpec s, boolean samsungHost, boolean buds) {
+        if (!s.isBt || (s.codec != null && !s.codec.isEmpty())) return;
+        s.codec = samsungHost && buds ? "SSC" : "AAC";
+        s.codecGuess = true;
     }
 
     /** Resolves final BT codec without ever mislabeling non-Buds LDAC/aptX devices as SSC-UHQ. */

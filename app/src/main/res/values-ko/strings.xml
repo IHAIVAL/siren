@@ -732,4 +732,6 @@
     <string name="selftest_step_unsplit">다시 전체 화면으로 돌려 주세요 (가운데 막대를 끝까지 밀기)</string>
     <string name="selftest_skip_step">건너뛰기</string>
     <string name="selftest_sec_transitions">회전·접기</string>
+    <string name="badge_est">(예상)</string>
+    <string name="badge_rainbow">음질 표시 무지개색</string>
 </resources>

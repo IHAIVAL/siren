@@ -822,6 +822,10 @@ final class Settings {
             subG.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             subG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_dsp_section), formatDspSummary(m), true, v -> m.push(new BitPerfectDspPage(m)));
             content.addView(subG, Widgets.MW);
+            // (user 2026-12-02, "심심하니 무지개 옵션으로": the player's quality text in moving rainbow letters, whatever the quality)
+            Widgets.Group lookG = new Widgets.Group(m, null);
+            toggleRow(lookG, Icons.WAVE, m.getString(R.string.badge_rainbow), NowPlaying.PREF_BADGE_RAINBOW, false, () -> { if (m.np != null) m.np.badgeLookChanged(); });
+            content.addView(lookG, Widgets.MW);
         }
 
         private static String formatDspSummary(Context c) {

@@ -51,8 +51,9 @@ object SourceQuality {
             }
             return null
         }
-        if (AppleMusic.isApple(t)) return Q("AAC", 256, 0, 0f, "web")
-        if (SpotifyWeb.active()) return Q("AAC", if (Spotify.isPremium()) 256 else 128, 0, 0f, "web")
+        // (user 2026-12-02, "공간 여유 있으니 해상도도": both web players stream AAC at 44.1 kHz, as documented)
+        if (AppleMusic.isApple(t)) return Q("AAC", 256, 0, 44.1f, "web")
+        if (SpotifyWeb.active()) return Q("AAC", if (Spotify.isPremium()) 256 else 128, 0, 44.1f, "web")
         return null
     }
 

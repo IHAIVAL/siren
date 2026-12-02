@@ -6972,6 +6972,9 @@ final class NowPlaying extends FrameLayout {
         // known (SourceQuality); the output's only where they are not)
         SourceQuality.Q sq = SourceQuality.of(getContext(), Player.track);
         String[] steps = sq != null ? SourceQuality.steps(sq) : badgeSteps(spec, tier);
+        // (user 2026-12-02, "블투 코덱(예상) 띄우기": the earbuds' codec after the song's own, a guess marked as one)
+        steps = withLink(steps, sq != null, spec, getContext().getString(R.string.badge_est));
+        audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
         String label = steps[0];
         boolean show = !label.isEmpty();
         boolean changed = !label.equals(lastBadgeLabel) || tier != lastBadgeTier;
@@ -6984,6 +6987,41 @@ final class NowPlaying extends FrameLayout {
             }
             if (show) content.requestLayout();
         }
+    }
+
+    /** The quality text in moving rainbow letters whatever the quality (off by default). */
+    static final String PREF_BADGE_RAINBOW = "badge_rainbow";
+
+    /** The rainbow setting changed: the badge redraws in its new look. */
+    void badgeLookChanged() {
+        audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
+        audioBadge.invalidate();
+    }
+
+    /**
+     * The badge's steps with the Bluetooth link's codec added (user 2026-12-02): after the song's quality the codec and,
+     * where the link reports them, its bits / rate ("AAC 256kbps 44.1kHz → SSC (est.)"); on the output's own steps the
+     * guessed codec is marked. {@code est}: the guess's mark, e.g. "(est.)".
+     */
+    static String[] withLink(String[] steps, boolean songKnown, AudioInfo.OutputSpec spec, String est) {
+        if (spec == null || !spec.isBt || spec.codec == null || spec.codec.isEmpty()) return steps;
+        String mark = spec.codecGuess ? " " + est : "";
+        if (!songKnown) {
+            if (!spec.codecGuess) return steps;
+            String[] r = steps.clone();
+            for (int i = 0; i < r.length; i++) {
+                if (r[i] == null) continue;
+                if (r[i].contains(spec.codec)) r[i] = r[i].replace(spec.codec, spec.codec + mark);
+                else if (r[i].isEmpty() || r[i].equals("Bluetooth")) r[i] = spec.codec + mark;
+            }
+            return r;
+        }
+        String rate = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+        String song = steps[0] == null ? "" : steps[0];
+        if (song.isEmpty()) return steps;
+        String full = song + " → " + spec.codec + (rate.isEmpty() ? "" : " " + rate) + mark;
+        String mid = song + " → " + spec.codec + mark;
+        return new String[]{full, mid, song};
     }
 
     /**
@@ -8986,6 +9024,8 @@ final class NowPlaying extends FrameLayout {
         private String text = "";
         private String[] steps = {"", "", ""};
         private int tier;
+        /** Rainbow letters whatever the tier (the setting). */
+        boolean rainbow;
         private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -9033,7 +9073,7 @@ final class NowPlaying extends FrameLayout {
             float w = getWidth(), h = getHeight();
             tp.setTypeface(Ui.medium);
             tp.setTextSize(Ui.sp(12));
-            if (tier > AudioInfo.TIER_NONE) {
+            if (tier > AudioInfo.TIER_NONE || rainbow) {
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 LinearGradient lg = new LinearGradient(0, 0, w, 0,
                         new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);
@@ -9050,7 +9090,7 @@ final class NowPlaying extends FrameLayout {
             float ty = h / 2f - (fm.ascent + fm.descent) / 2f;
             c.drawText(drawText, w / 2f, ty, tp);
             tp.setShader(null);
-            if (tier > AudioInfo.TIER_NONE && isShown()) postInvalidateDelayed(50);
+            if ((tier > AudioInfo.TIER_NONE || rainbow) && isShown()) postInvalidateDelayed(50);
         }
     }
 

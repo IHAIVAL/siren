@@ -23,6 +23,7 @@ import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.List;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -8581,6 +8582,44 @@ public class ScreenChangeTest {
             Player.playing = false;
             c.pause().stop().destroy();
         }
+    }
+
+    /**
+     * (user 2026-12-02, "aac 256부분, 블투 코덱(예상) 띄우기. 공간 여유 있으니 해상도도"): after the song's quality the badge
+     * names the earbuds' codec, a guess marked as one, with the link's bits / rate where they are read; never a bare
+     * "Bluetooth" once a codec is guessed.
+     */
+    @Test public void qualityBadgeNamesTheBluetoothCodec() {
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        AudioInfo.guessBluetoothCodec(bt, true, true);
+        assertEquals("Galaxy Buds on a Galaxy phone: Samsung's codec", "SSC", bt.codec);
+        assertTrue(bt.codecGuess);
+        AudioInfo.OutputSpec other = new AudioInfo.OutputSpec();
+        other.bits = 0; other.khz = 0f; other.isBt = true; other.external = true;
+        AudioInfo.guessBluetoothCodec(other, true, false);
+        assertEquals("other earbuds: AAC", "AAC", other.codec);
+        AudioInfo.OutputSpec named = new AudioInfo.OutputSpec();
+        named.isBt = true; named.codec = "LDAC"; named.bits = 24; named.khz = 96f;
+        AudioInfo.guessBluetoothCodec(named, true, false);
+        assertEquals("a codec the link named stays", "LDAC", named.codec);
+        assertTrue(!named.codecGuess);
+
+        SourceQuality.Q web = new SourceQuality.Q("AAC", 256, 0, 44.1f, "web");
+        String[] song = SourceQuality.steps(web);
+        assertEquals("the song's resolution too", "AAC 256kbps 44.1kHz", song[0]);
+        String[] st = NowPlaying.withLink(song, true, bt, "(est.)");
+        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[0]);
+        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[1]);
+        assertEquals("AAC 256kbps 44.1kHz", st[2]);
+        String[] ld = NowPlaying.withLink(song, true, named, "(est.)");
+        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz → LDAC 24bit/96kHz", ld[0]);
+        assertEquals("AAC 256kbps 44.1kHz → LDAC", ld[1]);
+        String[] out = NowPlaying.withLink(NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE), false, bt, "(est.)");
+        for (String x : out) assertTrue("no bare Bluetooth: " + x, x.startsWith("SSC") && x.contains("(est.)"));
+        AudioInfo.OutputSpec phone = new AudioInfo.OutputSpec();
+        assertArrayEquals("the phone's own output: unchanged", NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE),
+                NowPlaying.withLink(NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE), false, phone, "(est.)"));
     }
 
     /** U1 3.3: the quality badge's steps, longest first; it shows the longest that fits, never an ellipsis. */
