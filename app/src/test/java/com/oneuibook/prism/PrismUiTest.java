@@ -912,7 +912,8 @@ public class PrismUiTest {
         shot(wa, "86_wide_cover_16_10_g");
         try {
             // (round 2: the G phone player is full-bleed, shuffle left the screen: check what is on it)
-            for (String f : new String[]{"prev", "play", "next", "star", "more"}) {
+            // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            for (String f : new String[]{"prev", "play", "next", "plus", "more", "shuffleBtn", "repeatBtn"}) {
                 java.lang.reflect.Field bf = NowPlaying.class.getDeclaredField(f);
                 bf.setAccessible(true);
                 View gb = (View) bf.get(wa.np);

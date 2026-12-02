@@ -289,6 +289,17 @@ public final class Lyrics {
      * L1-B6: drops one song's lyrics from the memory cache, "no lyrics" memory and disk cache, then tells an open lyrics
      * pane to reload. Used after lyrics are picked or set back to automatic. A lookup still running is thrown away.
      */
+    /**
+     * (Pregen, 2026-12-02) drops a song's lyrics from memory only (they stay on disk), unless it is the one playing: a run
+     * over hundreds of liked songs does not keep them all in memory.
+     */
+    static void evict(String trackId) {
+        if (trackId == null) return;
+        Player.Track now = Player.track;
+        if (now != null && trackId.equals(now.id)) return;
+        synchronized (CACHE) { CACHE.remove(trackId); }
+    }
+
     static void forget(Context c, String trackId) {
         if (trackId == null) return;
         synchronized (CACHE) { CACHE.remove(trackId); MISSING.remove(trackId); FAILED.remove(trackId); generation++; }
@@ -311,7 +322,9 @@ public final class Lyrics {
             Result r;
             synchronized (CACHE) { r = CACHE.get(trackId); }
             if (r == null) r = readDisk(trackId);
-            if (r == null || r.pinned || !r.synced || (r.transEngine == null && hasTranslations(r))) return;
+            // (a video's lines may be read again over a video's lines)
+            if (r == null || r.pinned || !r.synced
+                    || (r.transEngine == null && hasTranslations(r) && (r.source == null || !r.source.contains("YouTube OCR")))) return;
             if (edit.test(r)) {
                 cleanEntities(r);
                 writeDisk(trackId, r);
@@ -705,7 +718,7 @@ public final class Lyrics {
         // (user 2026-12-02, "번역은 있는데 자막으로 되어있진 않고 영상만 있는건 어쩌지"): no translation of its own anywhere:
         // a fan lyric video's burned-in Korean lines are read in the background and put on these lyrics when they line up
         if (r != null && !r.pinned && r.synced && wantKoSub && useYouTube && LyricsVideoOcr.enabled(ctx) && needsKoreanTranslation(r)
-                && (r.transEngine != null || !hasTranslations(r))) LyricsVideoOcr.request(ctx, t);
+                && (r.transEngine != null || !hasTranslations(r) || LyricsVideoOcr.reapplies(ctx, r, t.id))) LyricsVideoOcr.request(ctx, t);
         return r;
     }
 

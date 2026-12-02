@@ -103,6 +103,67 @@ class LyricsVideoOcrTest {
         assertEquals("LRCLIB", r.source)
     }
 
+    // (user 2026-12-02, "OCR은 됐는데 발음과 번역을 구분 못하네") made-up lines, with how they sound and what they mean
+    private val sung = listOf(
+        Triple("どんな無礼も", "돈나 부레이모", "어떤 무례함도"),
+        Triple("僕に超能力があったとして", "보쿠니 초-노-료쿠가 앗타토 시테", "나에게 초능력이 있다고 치고"),
+        Triple("君の声が聞こえる", "키미노 코에가 키코에루", "너의 목소리가 들려"),
+        Triple("夢を見ていたんだ", "유메오 미테이탄다", "꿈을 꾸고 있었어"),
+        Triple("さよならを言えずに", "사요나라오 이에즈니", "작별 인사도 못 하고"),
+        Triple("空に手を伸ばして", "소라니 테오 노바시테", "하늘에 손을 뻗어서"),
+    )
+
+    private fun sungLyrics(): Pair<Lyrics.Result, LongArray> {
+        val starts = longArrayOf(10_000, 14_000, 18_500, 22_000, 27_000, 31_000)
+        val r = Lyrics.Result()
+        r.synced = true
+        r.source = "LRCLIB"
+        for ((i, st) in starts.withIndex()) r.lines.add(Lyrics.Line(st, sung[i].first))
+        return r to starts
+    }
+
+    private fun assertSplit(r: Lyrics.Result) {
+        for ((i, x) in sung.withIndex()) {
+            assertEquals("line $i sounds", x.second, r.lines[i].pron)
+            assertEquals("line $i means", x.third, r.lines[i].trans)
+        }
+    }
+
+    @Test fun rowsOnScreenStayApartInACue() {
+        val list = (0 until 6).map { LyricsVideoOcr.Sample(it * 500L, listOf("돈나 부레이모", "어떤", "무례함도"), 0.95f, intArrayOf(0, 1, 1)) }
+        assertEquals("돈나 부레이모\n어떤 무례함도", LyricsVideoOcr.buildCues(list, 500).single().text)
+    }
+
+    @Test fun aVideosPronunciationRowGoesOnThePronunciationLine() {
+        val (r, starts) = sungLyrics()
+        val cues = sung.indices.map { i -> LyricsVideoOcr.Cue(starts[i] + 1200, starts[i] + 3500, sung[i].second + "\n" + sung[i].third) }
+        assertEquals(6, LyricsVideoOcr.applyCues(r, cues, null, "test"))
+        assertSplit(r)
+    }
+
+    @Test fun pronunciationUnderTheTranslationToo() {
+        val (r, starts) = sungLyrics()
+        val cues = sung.indices.map { i -> LyricsVideoOcr.Cue(starts[i] + 1200, starts[i] + 3500, sung[i].third + "\n" + sung[i].second) }
+        assertEquals(6, LyricsVideoOcr.applyCues(r, cues, null, "test"))
+        assertSplit(r)
+    }
+
+    @Test fun linesReadBeforeAsOneAreSplitByWords() {
+        // what was kept before rows were told apart: both on one line, and the lyrics already carry them joined
+        val (r, starts) = sungLyrics()
+        for ((i, x) in sung.withIndex()) r.lines[i].trans = x.second + " " + x.third
+        r.source = "YouTube OCR · LRCLIB"
+        val cues = sung.indices.map { i -> LyricsVideoOcr.Cue(starts[i] + 1200, starts[i] + 3500, sung[i].second + " " + sung[i].third) }
+        assertEquals(6, LyricsVideoOcr.applyCues(r, cues, null, "test"))
+        assertSplit(r)
+        assertEquals("YouTube OCR · LRCLIB", r.source)
+    }
+
+    @Test fun soundsIgnoreHowHardAConsonantIsAndTheFinal() {
+        assertTrue(LyricsVideoOcr.sounds("앗타토").contentEquals(LyricsVideoOcr.sounds("아따도")))
+        assertTrue(LyricsVideoOcr.sounds("돈나 -").contentEquals(LyricsVideoOcr.sounds("도나")))
+    }
+
     private fun v(id: String, title: String, ch: String, len: Long) = LyricsYouTube.Video(id, title, ch, len, false)
 
     @Test fun pickTakesFanLyricVideosOfThisSong() {

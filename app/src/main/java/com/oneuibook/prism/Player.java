@@ -794,14 +794,52 @@ public final class Player {
         }
     }
 
-    static void devices(Spotify.Cb cb) { Spotify.get("/me/player/devices", cb); }
+    /**
+     * The Connect devices, asked on a tap (user 2026-12-02 "커넥트 눌러도 이래": under Spotify's request limit it only said
+     * "check your connection"). The last list that came is kept; while Spotify refuses with its limit, that list is shown
+     * with a note, or the note says how long the limit lasts.
+     */
+    static void devices(Spotify.Cb cb) {
+        Spotify.getPlay("/me/player/devices", new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                try { if (Spotify.prefs != null && o.optJSONArray("devices") != null) Spotify.prefs.edit().putString("last_devices", o.toString()).apply(); } catch (Exception ignored) {}
+                if (cb != null) cb.ok(o);
+            }
+            @Override public void err(int c, String m) {
+                if (c == 429) {
+                    JSONObject last = null;
+                    try { String s = Spotify.prefs == null ? null : Spotify.prefs.getString("last_devices", null); if (s != null) last = new JSONObject(s); } catch (Exception ignored) {}
+                    if (last != null) {
+                        try {
+                            // (which one plays now is not known: none is marked)
+                            JSONArray ds = last.optJSONArray("devices");
+                            if (ds != null) for (int i = 0; i < ds.length(); i++) { JSONObject d = ds.optJSONObject(i); if (d != null) d.put("is_active", false); }
+                        } catch (Exception ignored) {}
+                        toast(R.string.devices_limit_last);
+                        if (cb != null) cb.ok(last);
+                        return;
+                    }
+                }
+                if (cb != null) cb.err(c, m);
+            }
+        });
+    }
+
+    /** What a failed device list or device change says: Spotify's request limit by name, otherwise the usual message. */
+    static void deviceFailed(int code) {
+        if (activity == null) return;
+        if (code == 429) {
+            long h = Math.max(1, Math.round(Math.max(Spotify.rateLimitLeftMs(), Spotify.playCooldownUntil - System.currentTimeMillis()) / 3_600_000.0));
+            Toast.makeText(activity, Spotify.lastRateQuota ? activity.getString(R.string.devices_limit_hours, (int) h) : activity.getString(R.string.devices_limit), Toast.LENGTH_LONG).show();
+        } else toast(R.string.load_failed);
+    }
 
     static void transfer(String id) {
         try {
             JSONObject b = new JSONObject().put("device_ids", new JSONArray().put(id)).put("play", playing);
             Spotify.send("PUT", "/me/player", b.toString(), new Spotify.Cb() {
                 @Override public void ok(JSONObject o) { later(); }
-                @Override public void err(int c, String m) { toast(R.string.playback_failed); }
+                @Override public void err(int c, String m) { if (c == 429) deviceFailed(c); else toast(R.string.playback_failed); }
             });
         } catch (Exception ignored) {}
     }

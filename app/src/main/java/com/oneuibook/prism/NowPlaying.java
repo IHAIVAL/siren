@@ -258,7 +258,9 @@ final class NowPlaying extends FrameLayout {
         more = icon(Icons.MORE_V, 24, 0xFFFFFFFF, v -> moreMenu(v));
         // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서", the layout then agreed: add at the transport row's left
         // end, like at its right end, more at the card's top right beside the title)
-        plus = icon(Icons.PLUS, 24, 0xFFFFFFFF, v -> addMenu(v));
+        // (user 2026-12-02, Spotify's layout, "+누르면 좋아요 하고 팝업으로 플리 추가 나오게 합쳐버려서 삼점 위치에": like
+        // and add are one button where ⋮ was; ⋮ goes to the top of the player, shuffle and repeat to the transport's ends)
+        plus = icon(Icons.PLUS, 24, 0xFFFFFFFF, v -> plusTap(v));
         plus.setContentDescription(m.getString(R.string.pl_add_track));
 
         seek = new Seek(m);
@@ -522,6 +524,7 @@ final class NowPlaying extends FrameLayout {
             reloadNowLine();
             if (panel == 1) loadLyrics();
         };
+        LyricsVideoOcr.setOnProgress(() -> { if (isAttachedToWindow() && lyrics != null) lyrics.invalidate(); });
 
         Player.listeners.add(playerL);
         Player.trackListeners.add(trackL);
@@ -1455,6 +1458,8 @@ final class NowPlaying extends FrameLayout {
         }
         long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
         if (immPending.add(pk)) {
+            // (the sizes this player builds mirrors in, so liked songs' mirrors can be made ahead in them, see Pregen)
+            Pregen.noteMirror(aw, ah, mh, up, blur, System.identityHashCode(cover));
             BLUR.execute(() -> {
                 Bitmap[] r;
                 // (user 2026-12-01, "미러 반응속도": skipping through songs queued a build for every cover passed over, and
@@ -1487,6 +1492,23 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
+     * Worker thread (Pregen, user 2026-12-02 "가사랑 미러를 좋아요 표기한 노래들은 미리 생성"): the name of
+     * {@code cover}'s mirrors in one size the player used, made now and kept in {@link MirrorDisk#likedDir} unless they
+     * are on disk already; {@code made[0]} counts the ones made by this call. Null when they could not be made.
+     */
+    static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int[] made) {
+        if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
+        String name = coverHash(cover) + "_" + Integer.toHexString(mirrorKey(aw, ah, mh, blur, up));
+        if (MirrorDisk.has(name)) return name;
+        Bitmap[] s = mirrorStrips(cover, aw, ah, mh, up, up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE,
+                up ? IMM_TOP_DARK_END : IMM_DARK_END, blur);
+        if (s == null || !MirrorDisk.saveLiked(name, s)) return null;
+        for (Bitmap b : s) if (b != null) b.recycle();
+        if (made != null) made[0]++;
+        return name;
+    }
+
+    /**
      * A name for the picture in {@code cover} (its size and a 16 x 16 grid of its pixels): the same cover, whichever
      * song or bitmap it comes in, names the same mirrors on disk.
      */
@@ -1515,10 +1537,32 @@ final class NowPlaying extends FrameLayout {
             return d.isDirectory() || d.mkdirs() ? d : null;
         }
 
+        /** Liked songs' mirrors made ahead (Pregen): kept apart, not trimmed with the ones made while playing. */
+        static java.io.File likedDir() {
+            android.content.Context c = Img.appContext;
+            if (c == null) return null;
+            java.io.File d = new java.io.File(c.getCacheDir(), DIR + "_liked");
+            return d.isDirectory() || d.mkdirs() ? d : null;
+        }
+
+        /** True when the mirrors named {@code name} are on disk (made while playing or ahead). */
+        static boolean has(String name) {
+            for (java.io.File d : new java.io.File[]{dir(), likedDir()}) {
+                if (d != null && new java.io.File(d, name + "_l.png").isFile() && new java.io.File(d, name + "_s.png").isFile()) return true;
+            }
+            return false;
+        }
+
         static Bitmap[] load(String name) {
             java.io.File d = dir();
             if (d == null) return null;
             java.io.File a = new java.io.File(d, name + "_l.png"), b = new java.io.File(d, name + "_s.png");
+            if (!a.isFile() || !b.isFile()) {
+                java.io.File ld = likedDir();
+                if (ld == null) return null;
+                a = new java.io.File(ld, name + "_l.png");
+                b = new java.io.File(ld, name + "_s.png");
+            }
             if (!a.isFile() || !b.isFile()) return null;
             android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
             o.inPreferredConfig = Bitmap.Config.ARGB_8888;
@@ -1535,6 +1579,13 @@ final class NowPlaying extends FrameLayout {
             if (d == null || strips == null || strips.length < 2) return;
             if (!write(new java.io.File(d, name + "_l.png"), strips[0]) || !write(new java.io.File(d, name + "_s.png"), strips[1])) return;
             if (++writes % 20 == 1) trim(d);
+        }
+
+        /** Saves liked songs' mirrors made ahead in {@link #likedDir}; false when they could not be written. */
+        static boolean saveLiked(String name, Bitmap[] strips) {
+            java.io.File d = likedDir();
+            if (d == null || strips == null || strips.length < 2) return false;
+            return write(new java.io.File(d, name + "_l.png"), strips[0]) && write(new java.io.File(d, name + "_s.png"), strips[1]);
         }
 
         private static boolean write(java.io.File f, Bitmap b) {
@@ -1558,6 +1609,11 @@ final class NowPlaying extends FrameLayout {
     }
 
     private int immKey(float aw, float ah, float mh, boolean up) {
+        return mirrorKey(aw, ah, mh, immBgBlur, up);
+    }
+
+    /** {@link #immKey} for a given blur (Pregen makes liked songs' mirrors ahead, off any player). */
+    static int mirrorKey(float aw, float ah, float mh, float immBgBlur, boolean up) {
         return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
                 // (the bottom's blur share: mirrors kept on disk from before it changed are not used)
                 Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK});
@@ -1592,7 +1648,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 5;
+    static final int MIRROR_LOOK = 6;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1605,7 +1661,9 @@ final class NowPlaying extends FrameLayout {
      */
     static final float PLATEAU_FLOAT_DP = 8f;
     // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": 0.55 left a person's shapes readable; the mirror is colour and light)
-    static final float IMM_BOTTOM_BLUR_SHARE = 1.5f;
+    // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the rows one for one (no stretch) the far end has the cover's finer
+    // rows; a little more blur there keeps it the even wash it was)
+    static final float IMM_BOTTOM_BLUR_SHARE = 1.8f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
 
@@ -1627,8 +1685,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
         float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
         // (user 2026-12-02, "이렇게 자연스럽게 만들어": 160 across, the long strip was visibly coarser than the sharp start
-        // where one handed over to the other; 200, still a small bitmap)
-        int outW = 200, outH = Math.max(4, Math.round(outW * mh / aw));
+        // where one handed over to the other, but a wider one bends at every source pixel when scaled up (CI 1035d38:
+        // kinks in the smooth test); with the slower blur the hand-over is soft enough at 160)
+        int outW = 160, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1693,7 +1752,7 @@ final class NowPlaying extends FrameLayout {
         int[] fade = new int[n];
         float[] at = new float[n];
         // (whole over the part that is not blurred yet, BLUR_HOLD of the length, so it stays as sharp as the cover there)
-        float hold = Math.min(0.8f, BLUR_HOLD / SHARP_SHARE);
+        float hold = SHARP_HOLD;
         for (int i = 0; i < n; i++) {
             float u = i / (float) (n - 1);
             at[i] = u;
@@ -1728,12 +1787,18 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
     // so the cover runs on into its mirror and softens along it)
-    static final float BLUR_HOLD = 0.04f;
+    // (user 2026-12-02, "이렇게 자연스럽게 만들어": the gentle curve is near flat at the edge by itself, so the blur no
+    // longer waits; a held stretch left the sharpness flat there, rippling with the cover's rows)
+    static final float BLUR_HOLD = 0f;
+    /** The sharp start stays whole over this share of its length before fading into the long strip. */
+    static final float SHARP_HOLD = 0.2f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
     // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the slower blur the sharp start covers twice the length, so the
     // fine detail is drawn at the screen's resolution for as long as it can be seen)
-    static final float SHARP_SHARE = 0.4f;
+    // (CI e3d7990: twice as long, the sharp start took so long to build that a song change waited for it; back to 0.2,
+    // the slower blur keeps the hand-over soft)
+    static final float SHARP_SHARE = 0.2f;
 
     /**
      * Under the cover: the background over the whole player (the old one under the new one). User brief 2026-12-02
@@ -3840,7 +3905,7 @@ final class NowPlaying extends FrameLayout {
             int side = Ui.dp(28);
             int colWi = wide || land ? (int) colW : W - side * 2;
             // (phone on its side: like / more at the right of the title's row)
-            int titleW = land ? colWi - Ui.dp(124) : colWi;   // (+ add beside them, user 2026-12-02)
+            int titleW = land ? colWi - Ui.dp(44) : colWi;   // (only the one ＋ beside it since user 2026-12-02, Spotify's layout)
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
@@ -4052,7 +4117,7 @@ final class NowPlaying extends FrameLayout {
             if ((fb && !stripOneLine) || (!fb && !wide)) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
-            for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
+            for (View v : new View[]{shuffleBtn, repeatBtn}) if (v.getVisibility() == GONE) v.setVisibility(VISIBLE);
             // (U1 4.6: the phone strip has the queue button where the lyrics button was; wide windows keep both)
             // (full window: the strip's text opens what plays now, the queue, as on the phone strip)
             if ((fb || wide) && queueBtn.getVisibility() != GONE) { queueBtn.setVisibility(GONE); chromeHidden.remove(queueBtn); sheetHidden.remove(queueBtn); }
@@ -4109,17 +4174,19 @@ final class NowPlaying extends FrameLayout {
             int cy = (int) ctrlY;
             // U1 4.3: like at the left margin, more at the right one, prev / play / next between them where they were;
             // narrower (the side panel): prev and next move in, keeping 8dp beside like / more and beside play
-            int lw = star.getMeasuredWidth(), mw = more.getMeasuredWidth();
+            int lw = shuffleBtn.getMeasuredWidth(), mw = repeatBtn.getMeasuredWidth();
             int maxGap = W / 2 - prev.getMeasuredWidth() / 2 - side - Math.max(lw, mw) - Ui.dp(8);
             int minGap = (prev.getMeasuredWidth() + play.getMeasuredWidth()) / 2 + Ui.dp(8);
             int gap = Math.max(minGap, Math.min(Math.min(Ui.dp(108), W / 4), maxGap));
             place(prev, X0 + W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, X0 + W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
             place(next, X0 + W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
-            // (user 2026-12-02: add at the left end, like at the right end, more at the top right on the title's row)
-            place(plus, X0 + side, cy - plus.getMeasuredHeight() / 2);
-            place(star, X0 + W - side - star.getMeasuredWidth(), cy - star.getMeasuredHeight() / 2);
-            place(more, X0 + W - side - mw + Ui.dp(8), ty + Ui.dp(17) - more.getMeasuredHeight() / 2);
+            // (user 2026-12-02, Spotify's layout: shuffle at the left end, repeat at the right end, the one ＋ at the top
+            // right on the title's row where ⋮ was, ⋮ at the top of the player)
+            place(shuffleBtn, X0 + side - Ui.dp(8), cy - shuffleBtn.getMeasuredHeight() / 2);
+            place(repeatBtn, X0 + W - side - repeatBtn.getMeasuredWidth() + Ui.dp(8), cy - repeatBtn.getMeasuredHeight() / 2);
+            place(plus, X0 + W - side - plus.getMeasuredWidth() + Ui.dp(8), ty + Ui.dp(17) - plus.getMeasuredHeight() / 2);
+            placeMoreTop(WW);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, X0 + side, cy + Ui.dp(52));
             if (cardPref) {
@@ -4199,6 +4266,11 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
+        /** ⋮ at the top right of the player, under the status bar (user 2026-12-02, Spotify's layout). */
+        private void placeMoreTop(int w) {
+            place(more, w - Ui.dp(12) - more.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
+        }
+
 
         /** Phone on its side ({@link #landSlots}): the cover on the left, the one-column controls in the right column. */
         private void layoutLand() {
@@ -4209,11 +4281,9 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01: like / more on the title's row at the card's right, as on the full-window card)
             int devY = (int) titleBigY + Ui.dp(26);
             int rightX = cr + Ui.dp(4);
-            place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
-            rightX -= more.getMeasuredWidth() + Ui.dp(2);
-            place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
-            rightX -= star.getMeasuredWidth() + Ui.dp(2);
+            // (user 2026-12-02, Spotify's layout: the one ＋ where ⋮ was, ⋮ at the top of the player)
             place(plus, rightX - plus.getMeasuredWidth(), devY - plus.getMeasuredHeight() / 2);
+            placeMoreTop(getWidth());
             place(title, cl, (int) titleBigY);
             place(artist, cl, (int) titleBigY + Ui.dp(32));
             place(seek, cl - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
@@ -4297,9 +4367,9 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, Cider review: level with the title's line, not between the title and the artist)
             float star2 = title2Y + title.getMeasuredHeight() / 2f;
             float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
-            place(more, (int) (rr - bs), (int) (ry - bs / 2f));
-            place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
-            place(plus, (int) (rr - bs * 3), (int) (ry - bs / 2f));
+            // (user 2026-12-02, Spotify's layout: the one ＋ where ⋮ was, ⋮ at the top of the player)
+            place(plus, (int) (rr - bs), (int) (ry - bs / 2f));
+            placeMoreTop(getWidth());
             // progress bar with the times under its ends and the quality badge between them (U1 3.3)
             int sw = seek.getMeasuredWidth() - Ui.dp(16);
             float sx = Ui.lerp(col2X - seekW2 / 2f, cx0, k);
@@ -4625,7 +4695,7 @@ final class NowPlaying extends FrameLayout {
         // the top of the lyrics page while the rest of the controls step aside)
         if (keepTransport()) return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
-        return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
+        return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, shuffleBtn, prev, play, next, repeatBtn, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
     /**
@@ -5135,7 +5205,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : tr) { v.animate().cancel(); v.setScaleX(ts); v.setScaleY(ts); }
         }
         // like / more at the transport's ends rise with it while they fade (U1 4.3)
-        for (View v : new View[]{star, more, plus}) {
+        for (View v : new View[]{star, more, plus, shuffleBtn, repeatBtn}) {
             v.setTranslationX(0f);
             float base = v == more ? moreDy : 0f;
             v.setTranslationY(Ui.lerp(base, cRowCy - (v.getTop() + v.getBottom()) / 2f, sk));
@@ -5149,7 +5219,7 @@ final class NowPlaying extends FrameLayout {
         // what has no place in the compact block (like and more; the quality badge and the output name fade in
         // applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
-        for (View v : new View[]{star, more, plus}) sheetFade(v, sa);
+        for (View v : new View[]{star, more, plus, shuffleBtn, repeatBtn}) sheetFade(v, sa);
         // (in the side panel, "expand" gives way to the lyric pill)
         expandBtn.setAlpha(sa);
         sheetFade(expandBtn, sa);
@@ -5195,7 +5265,7 @@ final class NowPlaying extends FrameLayout {
             transportScale = 1f;
             for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
         }
-        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus}) v.setTranslationY(0f);
+        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus, shuffleBtn, repeatBtn}) v.setTranslationY(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
@@ -5431,6 +5501,7 @@ final class NowPlaying extends FrameLayout {
         }
         for (Icons.IconView v : new Icons.IconView[]{prev, play, next, more}) v.setColor(ink(0xFFFFFFFF));
         star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        plus.setColor(!Player.local() && Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(false);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -6902,6 +6973,7 @@ final class NowPlaying extends FrameLayout {
         chipText.setTextColor(cfg);
         chip.invalidate();
         star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        plus.setColor(!Player.local() && Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -6960,8 +7032,10 @@ final class NowPlaying extends FrameLayout {
         star.set(likeIcon(), getVisibility() == VISIBLE);
         syncStrip();
         repeatBtn.set("track".equals(Player.repeat) ? Icons.REPEAT_ONE : Icons.REPEAT, getVisibility() == VISIBLE);
-        star.setVisibility(Player.local() ? INVISIBLE : VISIBLE);
+        // (the heart is gone: ＋ likes, user 2026-12-02)
+        star.setVisibility(GONE);
         sheetHidden.remove(star);
+        plus.set(plusIcon(), getVisibility() == VISIBLE);
         if (!wide && (mode > 0.01f || sheetK > 0f)) applyMode();
         else if (wide) applyCardControls();
         if (Player.track != null) {
@@ -7014,17 +7088,31 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Add: the playlists the song can go in, growing out of the button. */
+    /** The one ＋: likes the song (when it is not liked yet), then the add menu, which can also take the like back. */
+    private void plusTap(View v) {
+        Player.Track t = Player.track;
+        if (t == null) return;
+        if (!Player.local() && !Player.liked) Player.toggleLike();
+        addMenu(v);
+    }
+
+    /** ＋ when the song is not liked, a check when it is (device music: ＋ only, nothing to like). */
+    private int plusIcon() { return !Player.local() && Player.liked ? Icons.CHECK : Icons.PLUS; }
+
     private void addMenu(View v) {
         Player.Track t = Player.track;
         if (t == null) return;
         // (user 2026-12-02, "추가 버튼도 왜 혼자 색 다른지": the same popover as … and the Hi-Res badge, not the bars' frost)
-        GlassMenu.sheet(main, anchorOf(v), getContext().getString(R.string.pl_add_track), addEntries(t), v);
+        // (user 2026-12-02, "추천대로": the playlists rise from the bottom as a sheet, like Spotify's)
+        GlassMenu.bottomSheet(main, getContext().getString(R.string.pl_add_track), t.name, t.artSmall != null ? t.artSmall : t.art, addEntries(t));
     }
 
     /** "Add to playlist" (Spotify songs) and "Add to shared playlist". */
     private List<GlassMenu.Entry> addEntries(Player.Track t) {
         Context c = getContext();
         List<GlassMenu.Entry> e = new ArrayList<>();
+        // (the like rides on ＋ now: taken back here)
+        if (!Player.local() && Player.liked) e.add(new GlassMenu.Entry(c.getString(R.string.unlike), Icons.HEART, false, Player::toggleLike));
         if (!Player.local() && t.uri != null && t.uri.startsWith("spotify:track:")) {
             e.add(new GlassMenu.Entry(c.getString(R.string.pl_add_track), Icons.QUEUE, false, () -> main.addToPlaylistDialog(t.uri)));
         }
@@ -8162,7 +8250,9 @@ final class NowPlaying extends FrameLayout {
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
-        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
+        // (user 2026-12-02, Spotify screenshot, "삼점메뉴도 작게 팝업이 아니라 이런식 전체 메뉴로": the song's actions rise
+        // from the bottom as a sheet with the song on top, not a small popover at the button)
+        GlassMenu.bottomSheet(main, t.name, t.artist, t.artSmall != null ? t.artSmall : t.art, e);
     }
 
     /** Lyrics card: the lines around the sung one; the picked line and the few after it go on the card. */
@@ -8182,7 +8272,8 @@ final class NowPlaying extends FrameLayout {
                     () -> LyricsCard.share(main, t.name, t.artist, Img.cached(t.art), LyricsCard.pick(texts, from))));
         }
         if (e.isEmpty()) return;
-        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
+        // (user 2026-12-02, "추천대로": long lyric lines read better across a bottom sheet)
+        GlassMenu.bottomSheet(main, c.getString(R.string.lyrics_share_pick), t.name, t.artSmall != null ? t.artSmall : t.art, e);
     }
 
     private void lyricsInfo(RectF anchor, Player.Track t) { lyricsInfo(anchor, t, false); }
@@ -8281,7 +8372,8 @@ final class NowPlaying extends FrameLayout {
         }));
         // (user 2026-12-02, "가사 출처 띄울때 번쩍임"): grows from where it was opened, and nothing is hidden for it (the
         // whole lyrics view was passed as the button that "goes into" the sheet, so the lyrics vanished while it was open)
-        GlassMenu.sheet(main, anchor, c.getString(R.string.lyrics_info), e, null);
+        // (user 2026-12-02, "추천대로": the sources' long status lines read better across a bottom sheet)
+        GlassMenu.bottomSheet(main, c.getString(R.string.lyrics_info), t.name, t.artSmall != null ? t.artSmall : t.art, e);
     }
 
     private void goArtist() {
@@ -8325,7 +8417,7 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(getContext().getString(R.string.open_spotify_app), Icons.LINK, false, () -> Player.openInSpotify("spotify:")));
                 GlassMenu.sheet(main, a, getContext().getString(R.string.devices), e, v);
             }
-            @Override public void err(int c, String m) { Player.toast(R.string.load_failed); }
+            @Override public void err(int c, String m) { Player.deviceFailed(c); }
         });
     }
 
@@ -8345,7 +8437,7 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(getContext().getString(R.string.open_spotify_app), Icons.LINK, false, () -> Player.openInSpotify("spotify:")));
                 GlassMenu.show(main, a, e, darkStyle);
             }
-            @Override public void err(int c, String m) { Player.toast(R.string.load_failed); }
+            @Override public void err(int c, String m) { Player.deviceFailed(c); }
         });
     }
 
@@ -10569,6 +10661,7 @@ final class NowPlaying extends FrameLayout {
         // 위에 그거 없다"): "가사 LRCLIB · 번역 …", small and quiet, scrolling with the lyrics; a tap opens the lyrics' info
         private String srcText;
         private Lyrics.Result srcFor;
+        private int srcProgress = -1;
         private StaticLayout srcL;
         private int srcW = -1;
         private final TextPaint srcPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -10578,7 +10671,15 @@ final class NowPlaying extends FrameLayout {
 
         private void drawSourceLine(Canvas c, float firstTop) {
             srcRect.setEmpty();
-            if (res != srcFor) { srcFor = res; srcText = Lyrics.sourceLine(getContext(), res); srcL = null; }
+            // (user 2026-12-02, "영상읽기 진도 정도는 알려줬으면 좋겠네"): a lyric video being read shows how far it is
+            int vp = Player.track == null ? -1 : LyricsVideoOcr.progress(Player.track.id);
+            if (res != srcFor || vp != srcProgress) {
+                srcFor = res;
+                srcProgress = vp;
+                srcText = Lyrics.sourceLine(getContext(), res);
+                if (vp >= 0) srcText = (srcText == null || srcText.isEmpty() ? "" : srcText + " · ") + getContext().getString(R.string.lyrics_video_progress, vp);
+                srcL = null;
+            }
             int w = getWidth() - 2 * pad;
             if (srcText == null || srcText.isEmpty() || w <= 0) return;
             if (srcL == null || srcW != w) {
