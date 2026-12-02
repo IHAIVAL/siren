@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.80 | 331 | 12-02 11:53 | `9143a2f` | ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e] | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.80-9143a2f.apk) |
 | 0.9.79 | 330 | 12-02 11:50 | `e0f7dc3` | ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e] | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.79-e0f7dc3.apk) |
 | 0.9.78 | 329 | 12-02 11:50 | `7a25581` | ST: check the live relay after each deploy, end to end on request [relay-e2e]; keep its address out of the log | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.78-7a25581.apk) |
 | 0.9.77 | 328 | 12-02 11:50 | `bfd0678` | U1-fb: phone strip as wide as the plateau again (no 12dp inset) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.77-bfd0678.apk) |
