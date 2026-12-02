@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.38 | 289 | 12-02 10:30 | `c76d2b3` | U1-fb: side panel title row keeps clear of the progress bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.38-c76d2b3.apk) |
 | 0.9.37 | 288 | 12-02 10:30 | `3dfed63` | U1-fb: side panel title row keeps clear of the progress bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.37-3dfed63.apk) |
 | 0.9.36 | 287 | 12-02 10:22 | `2725cc8` | U1-fb: the plateau follows the theme: light frost with dark controls in the light theme | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.36-2725cc8.apk) |
 | 0.9.35 | 286 | 12-02 10:19 | `0c982ff` | U1-fb: in the side panel the lyrics grow within the panel; the pages beside it stay still | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.35-0c982ff.apk) |
