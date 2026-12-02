@@ -15,6 +15,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.44 | 295 | 12-02 10:47 | `ec2ffc8` | U1-fb: search's genre tiles get a tilted cover from the genre's songs (same search as Explore's genre row) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.44-ec2ffc8.apk) |
+| 0.9.43 `l4tmo2` | 294 | 12-02 10:47 | `37dac45` | L1-H: per-engine LyricsWeb.probe for the self test, pages named by their site (og:site_name) instead of the address, Lyrics.sourceLine for the line above the lyrics | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.43-l4tmo2-37dac45.apk) |
 | 0.9.42 | 293 | 12-02 10:45 | `b9b6ad4` | U1-fb: wide mirrors go on in the cover's edge colour, the side ones melt over a longer run | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.42-b9b6ad4.apk) |
 | 0.9.40 | 291 | 12-02 10:40 | `79b43d3` | U1-fb: no grain on any glass (blur, tint and the cover's wash only) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.40-79b43d3.apk) |
 | 0.9.39 | 290 | 12-02 10:32 | `5aca89e` | U1-fb: test that the mirror carries a framed cover's edge on (Fold unfolded, preview and lyrics) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.39-5aca89e.apk) |
