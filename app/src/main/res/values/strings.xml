@@ -612,7 +612,8 @@
     <string name="lyrics_hook_search">Search providers</string>
     <string name="lyrics_hook_browser">Find in the browser</string>
     <string name="lyrics_hook_browser_button">Link these lyrics</string>
-    <string name="lyrics_hook_address">Namuwiki article name or page address</string>
+    <string name="lyrics_hook_address">Namuwiki article name</string>
+    <string name="lyrics_hook_link_paste">Paste a link</string>
     <string name="lyrics_hook_paste">Paste lyrics</string>
     <string name="lyrics_hook_paste_hint">Original, pronunciation and translation, a line each</string>
     <string name="lyrics_hook_auto">Back to automatic</string>
@@ -723,6 +724,8 @@
     <string name="selftest_step_port">Turn the phone upright</string>
     <string name="selftest_step_unfold">Unfold the phone</string>
     <string name="selftest_step_fold">Fold the phone (on the cover screen, swipe up to keep using the app if asked)</string>
+    <string name="selftest_step_split">Open Siren in split screen next to another app (recent apps, tap the app icon, split screen)</string>
+    <string name="selftest_step_unsplit">Make Siren full screen again (drag the divider to the edge)</string>
     <string name="selftest_skip_step">Skip</string>
     <string name="selftest_sec_transitions">Rotation and fold</string>
     <string name="apps_title">Several developer apps</string>

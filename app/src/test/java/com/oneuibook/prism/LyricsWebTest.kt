@@ -299,6 +299,18 @@ class LyricsWebTest {
         assertNotNull(agents.toString(), agents["https://search.naver.com/search.naver"])
     }
 
+    @Test fun bingsOtherResultShapesAreRead() {
+        // 0.9.81 on the phone: Bing's page (64 KB) gave no link
+        val ck = "https://www.bing.com/ck/a?!&&p=x&u=a1" + android.util.Base64.encodeToString("https://b.tistory.com/7".toByteArray(),
+            android.util.Base64.NO_WRAP or android.util.Base64.URL_SAFE).trimEnd('=') + "&ntb=1"
+        val divs = "<html><body><div class=\"b_algo b_mob\"><a class=\"tilk\" href=\"https://a.tistory.com/1\">a</a><div>x</div></div>" +
+            "<div class=\"b_algo\"><a href=\"https://www.bing.com/images\">i</a><a href=\"$ck\">b</a></div></body></html>"
+        assertEquals(listOf("https://a.tistory.com/1", "https://b.tistory.com/7"), LyricsWeb.parseBing(divs).map { it.url })
+        val bare = "<html><body><a href=\"$ck\">b</a><a href=\"https://www.bing.com/ck/a?u=a1" +
+            android.util.Base64.encodeToString("https://www.bing.com/x".toByteArray(), android.util.Base64.NO_WRAP) + "\">own</a></body></html>"
+        assertEquals(listOf("https://b.tistory.com/7"), LyricsWeb.parseBing(bare).map { it.url })
+    }
+
     @Test fun theOnDeviceCheckNamesEachSearch() {
         LyricsGoogle.forTest = { listOf("https://someone-lyrics.tistory.com/12") }
         serve("search.naver.com/search.naver?ssc=tab.blog" to naverPage("https://someone-lyrics.tistory.com/12"),

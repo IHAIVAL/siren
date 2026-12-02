@@ -181,6 +181,23 @@ class LyricsYouTubeTest {
         assertTrue("the auto-generated track is not read: $asked", asked.none { it.contains("kind=asr") })
     }
 
+    @Test fun aVideoLinkPastedByHandGivesItsCaptions() {
+        // (user 2026-12-02, "유튜브는 앱으로 넘어가져서 손택이 안됨", "아니면 링크 붙여넣기를 넣어줘")
+        LyricsPin.clearAll(ctx)
+        assertEquals("vid1", LyricsYouTube.videoIdOf("https://youtu.be/vid1?si=abc"))
+        assertEquals("vid1", LyricsYouTube.videoIdOf("https://m.youtube.com/watch?v=vid1&feature=share"))
+        assertEquals("vid1", LyricsYouTube.videoIdOf("https://www.youtube.com/shorts/vid1"))
+        assertNull(LyricsYouTube.videoIdOf("https://www.youtube.com/results?search_query=x"))
+        serve("youtube.com/watch?v=vid1" to watchPage(captionTrack("ja", false), captionTrack("ko", false)),
+            "lang=ja&fmt=json3" to jaCaptions,
+            "lang=ko&fmt=json3" to koCaptions)
+        val t = track("yt9", "夕焼け", "Someone", 200_000L)
+        assertEquals(LyricsPick.OK, LyricsPick.linkUrl(ctx, t, "https://youtu.be/vid1?si=abc", null))
+        val r = fetch(t)!!
+        assertEquals("夕焼けの色を覚えている", r.lines[0].text)
+        assertEquals("노을빛을 기억하고 있어", r.lines[0].trans)
+    }
+
     @Test fun captionsAreTheLyricsWhenNothingElseHasAny() {
         only(Lyrics.SRC_YOUTUBE)
         serve("youtube.com/results?search_query=" to searchPage,

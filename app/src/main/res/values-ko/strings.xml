@@ -612,7 +612,8 @@
     <string name="lyrics_hook_search">가사 제공처에서 찾기</string>
     <string name="lyrics_hook_browser">브라우저로 찾기</string>
     <string name="lyrics_hook_browser_button">이 가사 연결</string>
-    <string name="lyrics_hook_address">나무위키 문서 이름이나 페이지 주소</string>
+    <string name="lyrics_hook_address">나무위키 문서 이름</string>
+    <string name="lyrics_hook_link_paste">링크 붙여넣기</string>
     <string name="lyrics_hook_paste">가사 붙여넣기</string>
     <string name="lyrics_hook_paste_hint">원문, 발음, 번역을 한 줄씩 붙여넣으세요</string>
     <string name="lyrics_hook_auto">자동으로 되돌리기</string>
@@ -723,6 +724,8 @@
     <string name="selftest_step_port">세로로 돌려 주세요</string>
     <string name="selftest_step_unfold">펼쳐 주세요</string>
     <string name="selftest_step_fold">접어 주세요 (커버 화면에 \'위로 밀어서 계속\'이 나오면 위로 밀어 주세요)</string>
+    <string name="selftest_step_split">화면 분할로 다른 앱과 나란히 띄워 주세요 (최근 앱에서 Siren 아이콘 누르고 \'분할 화면으로 열기\')</string>
+    <string name="selftest_step_unsplit">다시 전체 화면으로 돌려 주세요 (가운데 막대를 끝까지 밀기)</string>
     <string name="selftest_skip_step">건너뛰기</string>
     <string name="selftest_sec_transitions">회전·접기</string>
     <string name="apps_title">개발자 앱 여러 개 쓰기</string>

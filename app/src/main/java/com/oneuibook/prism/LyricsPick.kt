@@ -108,6 +108,13 @@ object LyricsPick {
             val nm = Lyrics.namuDocument(doc, null) ?: return NOTHING
             return if (link(ctx, t, base, nm, Lyrics.SRC_NAMU, doc, "Namuwiki")) OK else NOTHING
         }
+        val video = LyricsYouTube.videoIdOf(url)
+        if (video != null) {
+            // a YouTube video: its own captions (a lyric video's burned-in lines are read by the background search only)
+            val r = LyricsYouTube.timedForVideo(t, video, wantKo, StringBuilder()) ?: return NOTHING
+            val c = LyricsCandidate(Lyrics.SRC_YOUTUBE, video, t.name ?: "", t.artist ?: "", "", r.srcDurationMs, LyricsCandidate.SYNC_YES)
+            return if (save(ctx, t, c, r)) OK else NOTHING
+        }
         if (isGenius(url)) {
             val clean = url.trim().substringBefore('#')
             val nm = LyricsGenius.pageMatch(clean, wantKo, base) ?: return NOTHING
@@ -296,6 +303,11 @@ object LyricsPick {
         query.setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_SEARCH) { search(); true } else false }
         root.addView(row(m.getString(R.string.lyrics_hook_search), null) { search() })
         root.addView(row(m.getString(R.string.lyrics_hook_browser), null) { openBrowser(m, t, base, query.text.toString()) })
+        // (user 2026-12-02, "가사 직접 연결할때 유튜브는 앱으로 넘어가져서 손택이 안됨", "아니면 링크 붙여넣기를 넣어줘"): a link
+        // copied anywhere (YouTube's Share > Copy link, a blog in another browser), filled in from the clipboard
+        root.addView(row(m.getString(R.string.lyrics_hook_link_paste), null) {
+            ask(m, R.string.lyrics_hook_link_paste, clipLink(m) ?: "", false) { s -> runLink { linkAddress(m, t, s, base) } }
+        })
         root.addView(row(m.getString(R.string.lyrics_hook_address), null) {
             ask(m, R.string.lyrics_hook_address, guessDoc(t), false) { s -> runLink { linkAddress(m, t, s, base) } }
         })
@@ -318,6 +330,17 @@ object LyricsPick {
             .create()
         dialog.setOnDismissListener { alive = false }
         dialog.show()
+    }
+
+    /** The first web address on the clipboard, or null. */
+    private fun clipLink(c: Context): String? {
+        val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return null
+        val clip = try { cm.primaryClip } catch (e: Exception) { null } ?: return null
+        for (i in 0 until clip.itemCount) {
+            val text = clip.getItemAt(i)?.coerceToText(c)?.toString() ?: continue
+            Regex("https?://\\S+").find(text)?.let { return it.value }
+        }
+        return null
     }
 
     /** "いばら(Ado)": the remembered own-script title, else the title, with the artist in brackets as Namuwiki names songs. */

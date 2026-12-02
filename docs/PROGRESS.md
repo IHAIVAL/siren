@@ -2577,6 +2577,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 기존 코드에 넣은 것(동작 변경 없음): `Lyrics.probeProvider/probeNamu`, `NowPlaying.selfTestLayout/selfTestPanel/selfTestPanelShown`, `AudioInfo.debugRaw`, `Spotify` 캐시 카운터와 `diskCacheSize`, `MainActivity` onCreate·onWindowResized에서 화면 변화 기록, 설정 루트의 디버그 그룹.
 - 테스트: `SelfTestTest` 6개(규칙 판정, 보고서, zip 서빙).
 - [실기기] 미확인: 실제 실행, PixelCopy 캡처, GitHub 업로드.
+- 12-02 05시 (사용자 "검사 항목도 이번에 비율별 스샷 만드는거 보고 확인"): CI의 화면 비율 모음(`screenMatrixPictures`)과 같은 상태를 기기에서도 차례로 찍고 검사. 처음과 각 안내 단계마다 페이지+재생바(`_pages`), 재생바로 연 플레이어(넓은 창이면 분할 `_split`), 분할이면 전체화면(`_full`)까지 커버·가사. 안내 단계 끝에 Android 화면 분할 들어가기·나오기(60/45초, 건너뛰기 가능) 추가. 0.9.81 보고서의 커버 비율 오탐(2단은 열 절반 기준, 1단 가사 머리 썸네일 제외)도 고침. [실기기] 다음 빌드에서 확인.
 
 ### 2026-12-02 자가 진단 보고서를 중계 서버로 자동 전송 (사용자 "이거 테스터들이 자동으로 너한테 전송하게 API키 사용 가능한가? 매월 100달러 어차피 있는데", "아무튼 그런식으로 부탁해", 브랜치 `claude/project-thread-ix3nug`)
 
@@ -2592,6 +2593,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
 - 2026-12-02 11:4x KST 사용자가 secret 4개를 넣음 → 배포 성공. 배포 후 `relay/scripts/check.mjs`가 실제 서버를 점검(응답, 틀린 키 거절, begin). 커밋 메시지에 `[relay-e2e]`가 있으면 가짜 보고서를 끝까지 보내 커밋·요약·이슈까지 확인. 서버 주소(workers.dev 하위 도메인)는 로그에 가림.
 - 2026-12-02 12:0x 예산 알림 (사용자 "토큰 바닥나면 안내"): 이번 달 요약 사용액이 상한의 80%를 넘을 때, 상한에 닿을 때(각각 한 달 한 번), Anthropic API가 크레딧·사용 한도 오류를 줄 때(하루 한 번) `[relay] …` 이슈를 엶. 표시는 `usage/<월>.json`의 `alerts`. finish 응답의 `notice`(budget80/budget/credit)를 앱이 "개발자에게 보내기" 줄에 덧붙여 보여 줌. 테스트 2개 추가/수정.
+- 2026-12-02 14:0x 스크린샷 보기 (사용자 "웹 서버로 올라오는 스크린샷 내가 점검 가능하게"): 보고서 폴더마다 `README.md`(GitHub가 폴더 목록 아래에 보여 줌)에 요약, FAIL·WARN 표, 스크린샷 격자(3열, 눌러서 원본). 사진 밑에는 그 사진을 찍은 검사의 결과(report.json 항목 detail의 `shot: <이름>` 줄). 이슈 본문에도 FAIL·WARN 표와 작은 스크린샷.
 - 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
@@ -2646,3 +2648,21 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 웹 플레이어 SDK(앱 안 재생)는 전처럼 앱 1의 토큰을 씀.
 - 테스트: `SpotifyAppsTest.kt` 7개.
 - [실기기] 앱 2를 추가하고 로그인되는지, 앱 1이 하루 한도일 때 검색·아티스트가 앱 2로 채워지는지, 다른 계정으로 로그인하면 거부되는지.
+
+### 2026-12-02 0.9.81 자가 진단 후속, 가사 직접 연결에 링크 붙여넣기 (L1-H)
+
+- 자가 진단 0.9.81: 다음 15개, 가사 영상 검색 19개, 나무위키 문서 확인 정상. 남은 것:
+  - 구글: 결과 페이지(링크 56~73개)는 받는데 결과 링크 0개. 숨은 WebView가 창에 붙어 있지 않아 그려지지 않으니, 그릴 때 결과를
+    넣는 폰 페이지가 비어 있던 것으로 봄. 앱 창(content의 맨 아래, 투명, 터치·접근성 없음)에 붙여 그리게 하고 읽기 대기 5초로.
+    또 0개면 링크 예시와 `#rso` 안 링크 수를 진단에 남김.
+  - Bing: 64 KB 페이지에서 0개. `li`/`div`의 `b_algo` 블록(h2 없으면 블록의 첫 외부 링크), 없으면 페이지의 `/ck/a` 링크를 읽음.
+    0개면 `b_algo`/`/ck/a`/`h2` 수와 링크 예시를 진단에 남김.
+  - YouTube 자막 0곡: 이유가 안 찍혀서, 시청 페이지의 재생 가능 상태(`playabilityStatus`)와 자막 트랙 목록, 자막 응답 크기를
+    진단에 남기고 자가 진단 줄에 보이게 함. 자가 진단은 14일 "없음" 기억을 무시하고 다시 물음(`LyricsYouTube.probing`).
+  - 가사 영상 다운로드 403: YouTube의 봇 차단(재생 증명 토큰) 때문. 우회하지 않음(사용자에게 알림).
+- 가사 직접 연결 (사용자 "가사 직접 연결할때 유튜브는 앱으로 넘어가져서 손택이 안됨", "아니면 링크 붙여넣기를 넣어줘"):
+  "링크 붙여넣기" 줄 추가(클립보드의 주소를 미리 채움). 기존 줄은 "나무위키 문서 이름"으로 이름만 바꿈(주소도 그대로 받음).
+  YouTube 링크(youtu.be, watch, shorts, live, embed)는 그 영상의 자막을 가사로 연결(`LyricsYouTube.timedForVideo`).
+- 테스트 추가: `bingsOtherResultShapesAreRead`, `aVideoLinkPastedByHandGivesItsCaptions`.
+- 가사 없는 곡 (사용자 "가사 없으면 버튼도 안보임", 스크린샷): "이 곡의 가사가 없어요" 아래에 "가사 직접 연결 ›"을 그리고 누르면
+  직접 연결 창을 엶(전에는 더보기 메뉴 안에만 있었음). 플레이어 레이아웃은 그대로.

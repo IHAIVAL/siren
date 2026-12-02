@@ -468,9 +468,16 @@ object LyricsWeb {
         if (blocked != null) log.append("blocked: ").append(engine).append(' ').append(blocked).append(" (").append(ms).append(" ms)\n")
         else log.append(engine).append(": ").append(links?.size ?: 0).append(" links (").append(ms).append(" ms")
             .append(if (engine == "google") ", " + LyricsGoogle.lastOutcome else if (engine != "namu") ", HTTP $status" else "")
-            .append(if (links.isNullOrEmpty() && page != null) ", page \"" + pageTitle(page) + "\" " + page.length / 1024 + " KB" else "").append(")\n")
+            .append(if (links.isNullOrEmpty() && page != null) ", page \"" + pageTitle(page) + "\" " + page.length / 1024 + " KB" +
+                (if (engine == "bing") ", b_algo " + Regex("b_algo").findAll(page).count() + ", /ck/a " + Regex("/ck/a\\?").findAll(page).count() +
+                    ", h2 " + Regex("<h2").findAll(page).count() + ", some links: " + someLinks(page) else "") else "").append(")\n")
         return links
     }
+
+    /** A few of a page's links off its own site, shortened, for the diagnostics. */
+    private fun someLinks(html: String): String =
+        HREF.findAll(html).map { it.groupValues[1] }.filter { it.startsWith("http") && !it.contains("bing.com/") }
+            .map { it.take(60) }.distinct().take(5).joinToString(" | ")
 
     private val TITLE = Regex("(?is)<title[^>]*>(.*?)</title>")
 
@@ -550,21 +557,43 @@ object LyricsWeb {
         return out
     }
 
-    /** Bing's results: the heading link of each `<li class="b_algo">` (a direct address or a `/ck/a?…&u=a1<base64>` one). */
+    private val BING_BLOCK = Regex("(?i)<(?:li|div)\\b[^>]*class=\"[^\"]*\\bb_algo\\b[^\"]*\"")
+    private val BING_CK = Regex("(?i)href=\"(https://www\\.bing\\.com/ck/a\\?[^\"]+)\"")
+
+    /**
+     * Bing's results: the heading link of each `b_algo` block (a direct address or a `/ck/a?…&u=a1<base64>` one), else
+     * the block's first link off Bing; with no such blocks, every `/ck/a` link on the page (0.9.81 on the phone: a 64 KB
+     * page, no link read).
+     */
     @JvmStatic
     fun parseBing(html: String?): List<Link> {
         if (html.isNullOrEmpty()) return emptyList()
         val out = ArrayList<Link>()
-        val parts = html.split(Regex("(?i)<li\\b[^>]*class=\"b_algo[\" ]"))
-        for (i in 1 until parts.size) {
-            val block = parts[i]
-            val h2 = Regex("(?is)<h2\\b[^>]*>(.*?)</h2>").find(block)?.groupValues?.get(1) ?: block
-            val a = A_TAG.find(h2) ?: continue
-            val href = Lyrics.decodeHtmlEntities(HREF.find(a.groupValues[1])?.groupValues?.get(1) ?: continue)
-            val url = unwrap(href) ?: continue
-            add(out, url, a.groupValues[2])
+        val starts = BING_BLOCK.findAll(html).map { it.range.first }.toList()
+        for ((i, at) in starts.withIndex()) {
+            val block = html.substring(at, if (i + 1 < starts.size) starts[i + 1] else html.length)
+            val h2 = Regex("(?is)<h2\\b[^>]*>(.*?)</h2>").find(block)?.groupValues?.get(1)
+            val a = h2?.let { A_TAG.find(it) }
+            val href = a?.let { HREF.find(it.groupValues[1])?.groupValues?.get(1) }
+            var url = href?.let { unwrap(Lyrics.decodeHtmlEntities(it)) }
+            var title = a?.groupValues?.get(2) ?: ""
+            if (url == null) for (m in A_TAG.findAll(block)) {
+                val u = HREF.find(m.groupValues[1])?.groupValues?.get(1)?.let { unwrap(Lyrics.decodeHtmlEntities(it)) } ?: continue
+                if (bingOwn(u)) continue
+                url = u; title = m.groupValues[2]; break
+            }
+            if (url != null && !bingOwn(url)) add(out, url, title)
+        }
+        if (out.isEmpty()) for (m in BING_CK.findAll(html)) {
+            val u = unwrap(Lyrics.decodeHtmlEntities(m.groupValues[1])) ?: continue
+            if (!bingOwn(u)) add(out, u, "")
         }
         return out
+    }
+
+    private fun bingOwn(u: String): Boolean {
+        val host = try { URI(u).host?.lowercase(Locale.ROOT) ?: return true } catch (e: Exception) { return true }
+        return host.endsWith("bing.com") || host.endsWith("microsoft.com") || host.endsWith("msn.com")
     }
 
     private fun add(out: MutableList<Link>, url: String, titleHtml: String) {
