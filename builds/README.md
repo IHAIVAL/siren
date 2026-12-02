@@ -16,6 +16,7 @@
 |---|---|---|---|---|---|
 | 0.9.202 | 453 | 12-02 19:23 | `9e3f6df` | U1-fb: the music bar test checks the bar-wide progress tint | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.202-9e3f6df.apk) |
 | 0.9.201 | 452 | 12-02 19:19 | `bf498b0` | U1-fb: the side panel opens and closes over pages laid out once, no per-frame squeeze | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.201-bf498b0.apk) |
+| 0.9.200 | 451 | 12-02 19:19 | `0b737a2` | U1-fb: a lighter veil behind the lyrics; brighter next lines and a soft text shadow keep them readable | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.200-0b737a2.apk) |
 | 0.9.198 | 449 | 12-02 19:14 | `15d7ba0` | U1-fb: the cross-fade check says which wait holds it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.198-15d7ba0.apk) |
 | 0.9.197 | 448 | 12-02 19:12 | `9b8e8c5` | U1-fb: the cross-fade check says which wait holds it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.197-9b8e8c5.apk) |
 | 0.9.196 | 447 | 12-02 19:12 | `32bc055` | U1-fb: no mirror builds while the stage moves; side mirrors keep their last strips | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.196-32bc055.apk) |
