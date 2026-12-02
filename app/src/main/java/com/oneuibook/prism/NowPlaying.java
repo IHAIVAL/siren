@@ -3103,6 +3103,18 @@ final class NowPlaying extends FrameLayout {
     }
 
     /**
+     * The parked handle dragged out of the full screen (user 12-03, recording, "핸들따라 창 전체가 움직이는건 없네"): the
+     * player becomes the side panel at once, as wide as the handle leaves it, and follows the finger from there.
+     */
+    boolean collapseLive() {
+        if (side || !isOpen() || !tabletWindow()) return false;
+        side = true;
+        animateStage(0f);
+        requestLayout();
+        return true;
+    }
+
+    /**
      * The side panel's width while the boundary is dragged (px; 0: the place SplitRatio keeps). User 2026-12-03, the
      * Claude app's split as the model ("클로드 안드앱 핸들 움직임이 더 나아"): both sides follow the finger as it drags,
      * not only the line.

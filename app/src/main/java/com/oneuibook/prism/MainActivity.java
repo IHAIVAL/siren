@@ -136,14 +136,15 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         root.addView(splitBand, match());
         splitter = new SplitHandle(this, new SplitHandle.LiveOwner() {
             @Override public void live(float x) {
-                // (parked in full screen: the handle alone follows; let go far enough right, the split comes back)
-                if (playerInset <= 0) return;
+                // (parked in full screen: the drag brought the split back at its start, dragChanged; the panel is as
+                // wide as the handle leaves it, not held at the widest stop, so nothing jumps)
+                if (playerInset <= 0 && !dragFromParked) return;
                 // (user 2026-12-03, the Claude app's split: both sides follow the finger; past the widest place the
                 // player stops growing here and goes to the whole window when let go far enough)
                 int W = root.getWidth();
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 float band = Ui.dpf(SplitRatio.BAND_DP);
-                float cx = Math.max(x, bandCentre(st[st.length - 1]));
+                float cx = dragFromParked ? x : Math.max(x, bandCentre(st[st.length - 1]));
                 int inset = Math.round(W - cx + band / 2f);
                 np.setLivePanel(Math.max(1, inset - Math.round(band)));
                 // (user 12-03, on the device "핸들이랑 구분선만 움직임": every move rebuilt the pages under a still copy of
@@ -185,7 +186,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 np.sideRatioChanged();
             }
 
-            @Override public void dragChanged(boolean on) { splitBand.invalidate(); }
+            @Override public void dragChanged(boolean on) {
+                splitBand.invalidate();
+                if (on && playerInset <= 0 && np != null && np.fullParked() && np.collapseLive()) {
+                    dragFromParked = true;
+                    splitter.setBandPx(Ui.dpf(SplitRatio.BAND_DP));
+                    live(splitter.getLeft() + splitter.getWidth() / 2f + splitter.getTranslationX());
+                } else if (!on) dragFromParked = false;
+            }
 
             @Override public float snapTarget(float x, float vx) {
                 int W = root.getWidth();
@@ -787,16 +795,15 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         Page p = currentPage();
         int[] src = p.headerIcons;
         int[] resolved = src;
+        // (user 2026-12-03 "서비스 스위칭 하는거 계정 버튼 안으로 숨겨. 계정 누르면 설정 아래 들어가게": no source button
+        // in the header; the account menu holds the switch, under Settings)
         if (src != null && src.length > 0) {
-            for (int ic : src) {
-                if (ic == Icons.QUEUE) {
-                    resolved = src.clone();
-                    int si = sourceIcon();
-                    for (int i = 0; i < resolved.length; i++) {
-                        if (resolved[i] == Icons.QUEUE) resolved[i] = si;
-                    }
-                    break;
-                }
+            int keep = 0;
+            for (int ic : src) if (ic != Icons.QUEUE) keep++;
+            if (keep != src.length) {
+                resolved = new int[keep];
+                int j = 0;
+                for (int ic : src) if (ic != Icons.QUEUE) resolved[j++] = ic;
             }
         }
         header.configure(p.title, resolved, p.back);
@@ -965,6 +972,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Where the handle waits in full screen: its centre this far from the window's left edge (dp). */
     static final int PARKED_X_DP = 14;
 
+    /** The parked handle is being dragged out of the full screen: both sides follow it (SplitHandle's live owner). */
+    private boolean dragFromParked;
+
     /** The handle as the player is now (full screen parks it, a closed player hides it). */
     void syncSplitHandle() { syncSplit(playerInset); }
 
@@ -980,6 +990,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
                 int ml = PARKED_X_DP == 0 ? 0 : Ui.dp(PARKED_X_DP) - lp.width / 2;
                 if (lp.leftMargin != ml && !splitter.getDragging()) { lp.leftMargin = ml; splitter.requestLayout(); }
+                // (user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아": parked, the grip alone, no black band under it)
+                splitter.setBandPx(0f);
                 splitter.setVisibility(View.VISIBLE);
                 splitter.bringToFront();
                 // (at the edge the system's back swipe would take it: the grip's middle 200dp is kept for the handle)
@@ -1000,6 +1012,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?": with one place only (the tablet) the handle was hidden,
         // so the drag to the whole window could not start; it shows wherever there is a band)
         boolean drag = true;
+        splitter.setBandPx(band);
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
         int ml = Math.round(left + band / 2f - lp.width / 2f);
         // (not while the handle is held or gliding: it follows the finger itself, by translation, as both sides move)
@@ -1650,20 +1663,13 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     // ------------------------------------------------------------------ Header.Listener
     @Override public void onHeaderButton(int icon, RectF anchor) {
         if (icon == Icons.QUEUE || icon == Icons.SPOTIFY || icon == Icons.PRISM || icon == Icons.SOURCE_APPLE) {
-            // music source picker: Local / Spotify / Apple Music
-            List<GlassMenu.Entry> e = new ArrayList<>();
-            e.add(new GlassMenu.Entry(getString(R.string.source_local), Icons.PRISM, isLocalSource(), () -> setSource("local")));
-            e.add(new GlassMenu.Entry("Spotify", Icons.SPOTIFY, isSpotifySource(), () -> setSource("spotify")));
-            e.add(new GlassMenu.Entry("Apple Music", Icons.SOURCE_APPLE, isAppleSource(), () -> setSource("apple")));
-            if (isAppleSource() && AppleMusic.getAuthorized())
-                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
-            if (isSpotifySource() && Spotify.loggedIn())
-                e.add(new GlassMenu.Entry(getString(R.string.choose_device), Icons.DEVICE, false, () -> np.deviceMenuAt(anchor)));
-            GlassMenu.show(this, anchor, e);
+            sourceMenu(anchor);
         } else if (icon == Icons.PROFILE) {
             List<GlassMenu.Entry> e = new ArrayList<>();
             // (user 2026-12-01, "하단바 설정버튼 우상단 이미지에 통합": Settings lives here now, not in the tabs)
             e.add(new GlassMenu.Entry(getString(R.string.tab_settings), Icons.SETTINGS, false, this::openSettingsTab));
+            // (user 2026-12-03: the music service, under Settings; it opens the choice of services)
+            e.add(new GlassMenu.Entry(sourceName(), sourceIcon(), false, () -> sourceMenu(anchor)));
             if (Spotify.loggedIn()) {
                 e.add(new GlassMenu.Entry(Widgets.nonEmpty(Spotify.userName, getString(R.string.connected)), Icons.PROFILE, false, () -> push(new Settings.AccountPage(this))));
                 e.add(new GlassMenu.Entry(getString(R.string.logout), Icons.LOGOUT, false, () -> {
@@ -1682,6 +1688,28 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Page p = currentPage();
             if (p instanceof Pages.DetailPage) ((Pages.DetailPage) p).openMenu(anchor);
             else if (p instanceof Pages.UnifiedPlaylistDetailPage) ((Pages.UnifiedPlaylistDetailPage) p).openMenu(anchor);
+        }
+    }
+
+    /** The music service in use, by name (the account menu's entry for switching). */
+    String sourceName() {
+        if (isLocalSource()) return getString(R.string.source_local);
+        if (isAppleSource()) return "Apple Music";
+        return "Spotify";
+    }
+
+    /** Music source picker: Local / Spotify / Apple Music. */
+    void sourceMenu(RectF anchor) {
+        {
+            List<GlassMenu.Entry> e = new ArrayList<>();
+            e.add(new GlassMenu.Entry(getString(R.string.source_local), Icons.PRISM, isLocalSource(), () -> setSource("local")));
+            e.add(new GlassMenu.Entry("Spotify", Icons.SPOTIFY, isSpotifySource(), () -> setSource("spotify")));
+            e.add(new GlassMenu.Entry("Apple Music", Icons.SOURCE_APPLE, isAppleSource(), () -> setSource("apple")));
+            if (isAppleSource() && AppleMusic.getAuthorized())
+                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
+            if (isSpotifySource() && Spotify.loggedIn())
+                e.add(new GlassMenu.Entry(getString(R.string.choose_device), Icons.DEVICE, false, () -> np.deviceMenuAt(anchor)));
+            GlassMenu.show(this, anchor, e);
         }
     }
 
