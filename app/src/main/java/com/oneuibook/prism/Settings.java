@@ -1299,6 +1299,8 @@ final class Settings {
             fg.addBlock(new ProviderOrder(m, false));
             // (user 2026-12-02, "유튜브 가사 직접 읽기는 설정 접근법이 없나?"): fan lyric videos' burned-in Korean lines
             toggleRow(fg, Icons.PLAY, m.getString(R.string.lyrics_video_ocr), LyricsVideoOcr.PREF_ENABLED, true, () -> Lyrics.clearCache(m));
+            // (user 2026-12-02, "배터리 소모 좀 빠른거같은데") the app's own video readings wait for the charger
+            toggleRow(fg, Icons.CLOCK, m.getString(R.string.lyrics_video_ocr_charging), LyricsVideoOcr.PREF_CHARGING, true, null);
             content.addView(fg, Widgets.MW);
             // (user 2026-12-02, "한 줄로"): one line under the lists; the group titles say what each group does
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));

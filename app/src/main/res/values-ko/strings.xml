@@ -436,6 +436,7 @@
     <string name="upl_empty">Spotify 곡과 기기 음악을 함께 묶는 공용 플레이리스트를 만들어 보세요.</string>
     <string name="lyrics_order_drag">%1$s 끌어서 옮기기</string>
     <string name="lyrics_group_sync">싱크 가사</string>
+    <string name="lyrics_video_ocr_charging">가사 영상 자동 읽기는 충전 중일 때만</string>
     <string name="lyrics_video_ocr">가사 영상 속 번역 읽기 (Wi-Fi)</string>
     <string name="lyrics_group_fill">번역·발음 채우기</string>
     <string name="lyrics_priority_note">손잡이를 끌어 묶음 안에서 순서를 바꿔요.</string>

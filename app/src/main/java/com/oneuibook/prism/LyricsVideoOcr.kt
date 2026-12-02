@@ -50,6 +50,13 @@ object LyricsVideoOcr {
 
     /** Frames read per second of video. */
     const val STEP_MS = 500L
+    /**
+     * (user 2026-12-02, "배터리 소모 좀 빠른거같은데") watched on YouTube's page a frame is read every second of the video,
+     * not every half: a lyric line stays on screen for seconds, and each frame read is the costly part.
+     */
+    const val WATCH_STEP_MS = 1000L
+    /** Lyric videos read by themselves only while the phone charges (default on; reading by hand is not held). */
+    const val PREF_CHARGING = "lyr_video_ocr_charging"
     private const val MISS_TTL_MS = 14L * 24 * 3600 * 1000
     private const val MAX_VIDEO_BYTES = 80L * 1024 * 1024
     private const val YT = "https://www.youtube.com"
@@ -140,6 +147,18 @@ object LyricsVideoOcr {
 
     /** A video could not be watched in this reading because the app had no window in front (not a miss: read later). */
     @Volatile private var noWindow = false
+    /** While a reading not asked by hand goes: why it should stop now (unplugged, off Wi-Fi), else null. */
+    @Volatile private var guard: (() -> String?)? = null
+    @Volatile private var stoppedWhy: String? = null
+
+    @JvmStatic
+    fun chargingOnly(c: Context?): Boolean {
+        val ctx = c ?: Img.appContext ?: return true
+        return MainActivity.prefs(ctx).getBoolean(PREF_CHARGING, true)
+    }
+
+    private fun charging(c: Context): Boolean =
+        try { c.getSystemService(android.os.BatteryManager::class.java)?.isCharging == true } catch (_: Exception) { false }
 
     /** What a reading asked by hand ([readNow]) came to. */
     const val FOUND = 0
@@ -180,6 +199,7 @@ object LyricsVideoOcr {
             return FOUND
         }
         noWindow = false
+        stoppedWhy = null
         if (!byHand && isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return SKIPPED }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         if (!byHand && (cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered)) {
@@ -187,6 +207,20 @@ object LyricsVideoOcr {
             note(id, "not asked: waits for Wi-Fi (a video is downloaded)")
             return SKIPPED
         }
+        if (!byHand && chargingOnly(ctx) && !charging(ctx)) {
+            queued.remove(id)   // asked again when the song plays while charging
+            note(id, "not asked: waits for charging (Settings > Lyrics)")
+            return SKIPPED
+        }
+        // (user 2026-12-02, battery) a reading the app started by itself stops when the phone is unplugged or leaves Wi-Fi
+        guard = if (byHand) null else ({
+            val c2 = ctx.getSystemService(ConnectivityManager::class.java)
+            when {
+                c2 == null || c2.activeNetwork == null || c2.isActiveNetworkMetered -> "left Wi-Fi"
+                chargingOnly(ctx) && !charging(ctx) -> "unplugged"
+                else -> null
+            }
+        })
         val log = StringBuilder()
         if (byHand) log.append("asked by hand").append(if (videoId != null) " for video $videoId" else "").append('\n')
         setProgress(id, 0)
@@ -226,6 +260,7 @@ object LyricsVideoOcr {
             }
             break
         }
+        stoppedWhy?.let { why -> note(id, "stopped ($why): read again later", log); return SKIPPED }
         note(id, "asked: nothing usable found", log)
         // (2026-12-02: a song whose videos could only be watched, asked while the app was in the background (Pregen's run
         // over liked songs), is read again when the app is open, not remembered as having none)
@@ -493,17 +528,22 @@ object LyricsVideoOcr {
         note(id, "watching \"" + v.title + "\" on YouTube's page", log)
         val samples = ArrayList<Sample>()
         val lenMs = Math.max(1L, v.lengthMs)
-        val n = LyricsVideoWeb.play(v.id, STEP_MS, log) { tMs, g ->
+        val g0 = guard
+        val n = LyricsVideoWeb.play(v.id, WATCH_STEP_MS, log, Int.MAX_VALUE, { g0?.invoke()?.also { stoppedWhy = it } }) { tMs, g ->
             samples.add(engine.sample(tMs, g))
             setProgress(id, (tMs * 100 / lenMs).toInt())
             if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" on YouTube's page " + Math.min(99, tMs * 100 / lenMs) + "%", log)
+        }
+        stoppedWhy?.let { why ->
+            queued.remove(id)   // read again later, from the start
+            log.append(v.title).append(": stopped (").append(why).append(")\n"); return null
         }
         if (n <= 0) {
             val a = LyricsGoogle.hostActivity()
             if (a == null || !a.hasWindowFocus()) noWindow = true
             log.append(v.title).append(": could not be watched here\n"); return null
         }
-        val cues = buildCues(samples, STEP_MS)
+        val cues = buildCues(samples, WATCH_STEP_MS)
         log.append(v.title).append(": watched, ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
         return cues
     }
