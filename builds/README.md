@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.7.1 | 575 | 12-03 02:25 | `91e18236` | U1-fb: quality badge test follows the whole card under the cover on tall windows on their side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.7.1-b575-91e18236.apk) |
 | 0.7.1 | 574 | 12-03 02:14 | `43dba4ec` | U1-fb: compact Wrapped card (96dp); a tap opens Wrapped in the Spotify app, its home or the web page as fallbacks | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.7.1-b574-43dba4ec.apk) |
 | 0.7.0 | 572 | 12-03 01:57 | `f09d1350` | U1-fb: both sides follow the split handle live while it is dragged and glides (the Claude app's split); back from the whole window returns to the split first | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.7.0-b572-f09d1350.apk) |
 
