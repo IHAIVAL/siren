@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.185 `daswm8` | 436 | 12-02 18:49 | `31360f0` | U1-fb: web player first only when it is up and knows the query; nameless list answers are not taken or reused (blank Home cards) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.185-daswm8-31360f0.apk) |
 | 0.9.183 | 434 | 12-02 18:48 | `7d529fe` | U1-fb: the music bar's progress fills the whole bar instead of a hairline | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.183-7d529fe.apk) |
 | 0.9.182 | 433 | 12-02 18:47 | `8af2c09` | U1-fb: Fold on its side splits cover 4 : 6 by default; the card title keeps room for the one + only | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.182-8af2c09.apk) |
 | 0.9.181 | 432 | 12-02 18:46 | `dca301c` | U1-fb: badge says SSC with a middle dot; folded controls come back after rotating; lyrics-page ⋮ stays on screen | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.181-dca301c.apk) |
