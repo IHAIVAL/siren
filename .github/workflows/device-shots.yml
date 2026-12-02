@@ -27,7 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches
@@ -68,13 +68,17 @@ jobs:
         run: |
           SHA=$(git rev-parse --short=8 HEAD)
           [ -d /tmp/pub/emu ] || { echo "nothing to publish"; exit 0; }
+          set +e
+          # (run 1: the runner's disk was full after the emulator; its images are not needed any more)
+          rm -rf ~/.android/avd "$ANDROID_HOME/system-images" ~/.gradle/caches app/build/intermediates 2>/dev/null
+          df -h . | tail -1
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for i in 1 2 3 4 5; do
+          for i in 1 2 3 4 5 6 7 8; do
             git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
             rm -rf "emu/$SHA" && mkdir -p emu && cp -r /tmp/pub/emu/* emu/
             [ -f emu/index.tsv ] || printf 'sha\trun\tbranch\ttaken_at\tshots\n' > emu/index.tsv
             cat /tmp/pub/index_row.tsv >> emu/index.tsv
-            git add -f emu && git commit -q -m "device shots for $SHA" && git push -q origin u1-shots && break
-            sleep $((i * 4))
+            git add -f emu && git commit -q -m "device shots for $SHA" && git push -q origin u1-shots && { echo "published to u1-shots emu/$SHA"; break; }
+            sleep $((i * 5))
           done

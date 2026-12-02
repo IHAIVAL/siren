@@ -40,7 +40,7 @@ ci() {
   done
   echo "$line"
 }
-shot() { adb exec-out screencap -p > "$DIR/$1.png" 2>/dev/null || true; printf '%s\t%s\t%s\n' "$CONF" "$1" "$2" >> "$ST"; }
+shot() { adb exec-out screencap -p > "$DIR/$1.png" 2>/dev/null || true; printf '%s\t%s\t%s\n' "$CONF" "$1" "$2" >> "$ST"; echo "  $1: $2"; }
 screen() {   # $1 WxH (portrait), $2 density, $3 rotation (0 upright, 1 on its side)
   adb shell settings put system accelerometer_rotation 0
   adb shell wm size "$1"
