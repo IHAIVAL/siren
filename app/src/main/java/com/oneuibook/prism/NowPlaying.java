@@ -5078,7 +5078,16 @@ final class NowPlaying extends FrameLayout {
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(Ui.lerp(ck, 1f, Ui.clamp(mode, 0f, 1f)) * sa);
-            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(ck * sa);
+            // (user 2026-12-02, the lyrics page: "가사 전체화면시 셔플 반복 플러스 남아있음": ＋ (over the Sing chip there),
+            // shuffle and repeat fade out with the page; previous / play / next stay)
+            float pageA = 1f - Ui.clamp(k * 1.6f, 0f, 1f);
+            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(ck * sa * pageA);
+            for (View v : new View[]{plus, shuffleBtn, repeatBtn}) {
+                if (v != plus && !GlassMenu.isSourceHidden(v)) v.setAlpha(pageA * (1f - Ui.clamp(sk, 0f, 1f)));
+                if (chromeHidden.contains(v)) continue;
+                if (pageA < 0.02f) { if (v.getVisibility() == VISIBLE) v.setVisibility(INVISIBLE); }
+                else if (v.getVisibility() == INVISIBLE) v.setVisibility(VISIBLE);
+            }
         } else {
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(rowA);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(rowA);
