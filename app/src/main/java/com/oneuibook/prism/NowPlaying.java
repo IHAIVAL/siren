@@ -9819,7 +9819,23 @@ final class NowPlaying extends FrameLayout {
             float w = getWidth(), h = getHeight();
             tp.setTypeface(Ui.medium);
             tp.setTextSize(Ui.sp(12));
-            if (tier > AudioInfo.TIER_NONE || rainbow) {
+            if (rainbow && tier <= AudioInfo.TIER_NONE) {
+                // (user 2026-12-02, "aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게": the setting's letters are a slow, soft
+                // shimmer in the album's own hue at low saturation between near-white, not the bright rainbow)
+                double t = SystemClock.uptimeMillis() / 1000.0;
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(np != null ? np.stageColor : 0xFF8090A0, hsv);
+                hsv[1] = Math.min(hsv[1], 0.32f);
+                hsv[2] = 0.93f;
+                int tint = android.graphics.Color.HSVToColor(0xFF, hsv);
+                int soft = 0xFFEDEDED;
+                LinearGradient lg = new LinearGradient(0, 0, w * 1.5f, 0,
+                        new int[]{soft, tint, soft}, null, Shader.TileMode.MIRROR);
+                m.setTranslate((float) ((t * w * 0.12) % (w * 3f)), 0);
+                lg.setLocalMatrix(m);
+                tp.setShader(lg);
+                tp.setColor(0xFFFFFFFF);
+            } else if (tier > AudioInfo.TIER_NONE) {
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 LinearGradient lg = new LinearGradient(0, 0, w, 0,
                         new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);

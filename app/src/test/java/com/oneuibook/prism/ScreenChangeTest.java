@@ -5520,6 +5520,59 @@ public class ScreenChangeTest {
      * lyric line; no shuffle / repeat / queue / volume. The status-bar area is a blurred wash (no sharp art) and the cover
      * starts below it. The reflection is built once.
      */
+    /**
+     * User 2026-12-02 ("aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게"): with the setting on, the quality text of an
+     * ordinary song is a soft shimmer in the album's hue, not the bright rainbow: no strongly saturated letter.
+     */
+    @Test public void calmQualityTextWithTheSettingOn() throws Exception {
+        AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
+        spec.deviceName = "Buds"; spec.codec = "AAC"; spec.bits = 16; spec.khz = 44.1f; spec.external = true;
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        AudioInfo.testSpec = spec;
+        try {
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, true).commit();
+            Player.Track t = new Player.Track();
+            t.id = "sp:calm"; t.uri = "spotify:track:calm"; t.name = "Je t'aime"; t.artist = "Prism Band";
+            t.album = "Fixture Album"; t.art = "test:art/calm"; t.artSmall = "test:art/small/calm"; t.duration = 201_000L;
+            android.graphics.Bitmap cover = solid(640, 640, 0xFF3B4C8C);
+            new android.graphics.Canvas(cover).drawRect(80, 80, 560, 560, paint(0xFF9C7BD8));
+            seedBitmap(t, cover);
+            Player.track = t;
+            Player.playing = true;
+            Player.progress = 17_000L;
+            Player.stamp = android.os.SystemClock.elapsedRealtime();
+            Player.notifyAll0();
+            for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+            idle(300);
+            a.np.open(); idle(1000);
+            a.np.badgeLookChanged();
+            for (int i = 0; i < 20; i++) { npFrame(a).recycle(); idle(16); }
+            idle(1500);
+            View badge = (View) field(a.np, "audioBadge");
+            assertTrue("the quality text shown", badge.isShown() && badge.getWidth() > 0);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF br = boxOf(badge);
+            float maxSat = 0f;
+            float[] hsv = new float[3];
+            for (int y = (int) br.top; y < (int) br.bottom; y++) {
+                for (int x = (int) br.left; x < (int) br.right; x++) {
+                    if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
+                    int px = f.getPixel(x, y);
+                    android.graphics.Color.colorToHSV(px, hsv);
+                    // (the letters: the bright pixels; the plateau behind them is dark)
+                    if (hsv[2] > 0.8f) maxSat = Math.max(maxSat, hsv[1]);
+                }
+            }
+            shot(a, "u1_badge_calm");
+            assertTrue("calm letters, no bright rainbow (saturation " + maxSat + ")", maxSat < 0.5f);
+        } finally {
+            AudioInfo.testSpec = null;
+            MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void gPhoneHasTheNewLayoutAndGLook() throws Exception {
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
         spec.deviceName = "USB DAC"; spec.codec = "FLAC"; spec.bits = 24; spec.khz = 96f; spec.external = true;
