@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.6
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.6.0 | 569 | 12-03 01:41 | `ed85f82b` | U1-fb: fixes for CI f756d63: mirror blur grows from the edge without a flat stretch; tablet search field and bar width from the panel's real width; one-stop split needs a longer drag to go full; strip test names its output through a test seam | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.6.0-b569-ed85f82b.apk) |
+
 ## 0.5
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

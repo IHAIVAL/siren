@@ -505,3 +505,4 @@ run	version	sha	label	built_at	file	summary
 564	0.5.3	699c51d1		2026-12-02T16:12:34Z	siren-0.5.3-b564-699c51d1.apk	U1-fb: phone strip names this phone, keeps "Playing from", output name closer to its icon
 566	0.6.0	8355b01e	1dp5eu	2026-12-02T16:19:24Z	siren-0.6.0-1dp5eu-b566-8355b01e.apk	A2: keep the About before/after screenshots from CI
 567	0.5.4	293af537		2026-12-02T16:29:19Z	siren-0.5.4-b567-293af537.apk	U1-fb: tablet bottom bar one size with or without the player; nearly square screens split pages and player 5:5 only
+569	0.6.0	ed85f82b		2026-12-02T16:41:26Z	siren-0.6.0-b569-ed85f82b.apk	U1-fb: fixes for CI f756d63: mirror blur grows from the edge without a flat stretch; tablet search field and bar width from the panel's real width; one-stop split needs a longer drag to go full; strip test names its output through a test seam
