@@ -144,7 +144,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 int W = root.getWidth();
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 float band = Ui.dpf(SplitRatio.BAND_DP);
-                float cx = dragFromParked ? x : Math.max(x, bandCentre(st[st.length - 1]));
+                // (user 12-03, "핸들 끌어서 확장할땐 애니메이션 없고": past the widest stop the player went on standing still
+                // while the line alone moved; it follows the finger all the way toward the edge now)
+                float cx = x;
                 int inset = Math.round(W - cx + band / 2f);
                 np.setLivePanel(Math.max(1, inset - Math.round(band)));
                 // (user 12-03, on the device "핸들이랑 구분선만 움직임": every move rebuilt the pages under a still copy of
@@ -172,9 +174,27 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float[] st0 = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st0[st0.length - 1]);
                 if (x < widest - fullDragAt(W, st0.length)) {
-                    np.setLivePanel(0);
-                    splitBand.invalidate();
-                    np.expand();
+                    // (the rest of the way to the edge glides on from where the finger let go, then the full screen)
+                    final float fx = x, band0 = Ui.dpf(SplitRatio.BAND_DP);
+                    if (expandGlide != null) expandGlide.cancel();
+                    expandGlide = Ui.animate(0f, 1f, 220, FAST_OUT_SLOW_IN, a -> {
+                        float t = (float) a.getAnimatedValue();
+                        float cx = Ui.lerp(fx, -band0 / 2f, t);
+                        int inset = Math.min(W, Math.round(W - cx + band0 / 2f));
+                        np.setLivePanel(Math.max(1, inset - Math.round(band0)));
+                        liveSplit = true;
+                        try { setPlayerInset(inset); } finally { liveSplit = false; }
+                    });
+                    expandGlide.addListener(new android.animation.AnimatorListenerAdapter() {
+                        boolean canceled;
+                        @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
+                        @Override public void onAnimationEnd(android.animation.Animator a) {
+                            if (canceled) return;
+                            np.setLivePanel(0);
+                            splitBand.invalidate();
+                            np.expand();
+                        }
+                    });
                     return;
                 }
                 x = Math.max(x, widest);
@@ -188,6 +208,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public void dragChanged(boolean on) {
                 splitBand.invalidate();
+                if (on && expandGlide != null) expandGlide.cancel();
                 if (on && playerInset <= 0 && np != null && np.fullParked() && np.collapseLive()) {
                     dragFromParked = true;
                     splitter.setBandPx(Ui.dpf(SplitRatio.BAND_DP));
@@ -974,6 +995,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** The parked handle is being dragged out of the full screen: both sides follow it (SplitHandle's live owner). */
     private boolean dragFromParked;
+
+    /** The handle let go far enough left: the rest of the way to the edge before the full screen. */
+    private android.animation.ValueAnimator expandGlide;
 
     /** The handle as the player is now (full screen parks it, a closed player hides it). */
     void syncSplitHandle() { syncSplit(playerInset); }

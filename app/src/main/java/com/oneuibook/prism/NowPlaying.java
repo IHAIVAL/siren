@@ -3219,8 +3219,16 @@ final class NowPlaying extends FrameLayout {
     boolean collapseLive() {
         if (side || !isOpen() || !tabletWindow()) return false;
         side = true;
-        animateStage(0f);
+        // (user 12-03, "출소할때만 있음. 그것도 잘 동작 안함": a 520ms morph ran under the finger, the card shrinking on
+        // its own while the panel followed the drag; the side panel is there at once, as wide as the handle leaves it,
+        // and the finger alone moves it)
+        if (stageAnim != null) stageAnim.cancel();
+        stageT = 1f;
+        fullK = 0f;
+        main.onPlayerProgress(0f);
         requestLayout();
+        content.requestLayout();
+        invalidate();
         return true;
     }
 
@@ -5073,8 +5081,11 @@ final class NowPlaying extends FrameLayout {
             place(modeSide, Ui.dp(12), my);
             // big title + artist centred under the cover (stage 2 only)
             // (title and artist at the card's left, ♡ · … at the right of their row, as on the lyrics card: everywhere)
-            place(title, (int) (col2X - seekW2 / 2f), (int) title2Y);
-            place(artist, (int) (col2X - seekW2 / 2f), (int) title2Y + Ui.dp(32));
+            // (user 12-03, "플래토 좌우 이동할때 제목 이상한 동작?": the big title stayed put in the right column while the
+            // card it sits on slid to the cover's column; it rides with the card now, as its small one does)
+            float cdx = Ui.lerp(card2.left, cardX, k) - card2.left, cdy = Ui.lerp(card2.top, cardY, k) - card2.top;
+            place(title, (int) (col2X - seekW2 / 2f + cdx), (int) (title2Y + cdy));
+            place(artist, (int) (col2X - seekW2 / 2f + cdx), (int) (title2Y + cdy) + Ui.dp(32));
             int tg = android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL;
             if (title.getGravity() != tg) { title.setGravity(tg); artist.setGravity(tg); }
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
@@ -5096,7 +5107,9 @@ final class NowPlaying extends FrameLayout {
             float it3x = cx0, it3y = cardY + Ui.dpf(14);
             // (folded to the strip's height: the title and artist centred in it)
             if (foldAmt > 0.001f && !prevFold()) it3y = Ui.lerp(it3y, cardY + (cardH - Ui.dpf(24) - infoArtist.getMeasuredHeight()) / 2f, foldAmt);
-            int itx = (int) Ui.lerp(it2x, it3x, k), ity = (int) Ui.lerp(it2y, it3y, k);
+            // (both ends kept relative to the card, so the small title never drifts across it on the way)
+            float ckx = Ui.lerp(card2.left, cardX, k), cky = Ui.lerp(card2.top, cardY, k);
+            int itx = (int) (ckx + Ui.lerp(it2x - card2.left, it3x - cardX, k)), ity = (int) (cky + Ui.lerp(it2y - card2.top, it3y - cardY, k));
             place(infoTitle, itx, ity);
             place(infoArtist, itx, ity + Ui.dp(24));
             // like / more: beside the song info → top right of the card
