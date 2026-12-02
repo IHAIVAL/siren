@@ -1145,7 +1145,7 @@ final class Settings {
             LinearLayout txt = new LinearLayout(c);
             txt.setOrientation(LinearLayout.VERTICAL);
             txt.setPadding(Ui.dp(11), 0, 0, 0);
-            txt.addView(Ui.text(c, tag, 11f, Ui.semibold, Ui.text2()), Widgets.MW);
+            txt.addView(Ui.text(c, tag, 12f, Ui.semibold, Ui.text2()), Widgets.MW);
             txt.addView(Ui.text(c, value, 14f, Ui.semibold, Ui.text()), Widgets.MW);
             r.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             return r;

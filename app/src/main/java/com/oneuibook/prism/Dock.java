@@ -180,7 +180,7 @@ final class Dock extends FrameLayout {
         setWillNotDraw(false);
         setClipChildren(false);
         label.setTypeface(Ui.semibold);
-        label.setTextSize(Ui.sp(10.5f));
+        label.setTextSize(Ui.sp(12f));
         label.setTextAlign(Paint.Align.CENTER);
         title.setTypeface(Ui.semibold);
         title.setTextSize(Ui.sp(14f));
@@ -932,9 +932,9 @@ final class Dock extends FrameLayout {
     private int tabIcon(int t) { return listener != null ? listener.tabIcon(t) : (t >= 0 && t < 4 ? TAB_ICONS[t] : Icons.HOME); }
     private String tabLabel(int t) { return listener != null ? listener.tabLabel(t) : ""; }
 
-    /** Tab labels at 10.5sp; on a tablet smaller when a tab is too narrow for them (the row beside the side panel). */
+    /** Tab labels at 12sp (the size floor); on a tablet smaller when a tab is too narrow for them (the row beside the side panel). */
     private void fitTabLabels() {
-        float size = Ui.sp(10.5f);
+        float size = Ui.sp(12f);
         label.setTextSize(size);
         if (!tablet) return;
         android.graphics.Typeface keep = label.getTypeface();
@@ -943,7 +943,7 @@ final class Dock extends FrameLayout {
         for (int t : slotTabs) widest = Math.max(widest, label.measureText(tabLabel(t)));
         label.setTypeface(keep);
         float room = slotW() - Ui.dpf(6);
-        if (widest > room && widest > 0) label.setTextSize(Math.max(Ui.sp(8), size * room / widest));
+        if (widest > room && widest > 0) label.setTextSize(Math.max(Ui.sp(10.5f), size * room / widest));
     }
 
     /** Left edge of the cover in the music bar — the player opens out of / closes into exactly this square. */

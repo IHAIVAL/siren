@@ -1681,7 +1681,7 @@ final class Pages {
             if (circle) t.setGravity(Gravity.CENTER);
             v.addView(t, tl);
             String sub = it == null ? " " : (circle ? " " : Widgets.nonEmpty(it.subtitle, " "));
-            TextView st = Ui.text(c, sub, 10.5f, Ui.regular, Ui.text2());
+            TextView st = Ui.text(c, sub, 12f, Ui.regular, Ui.text2());
             st.setSingleLine(true);
             st.setEllipsize(android.text.TextUtils.TruncateAt.END);
             v.addView(st, new LinearLayout.LayoutParams(s, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1809,7 +1809,7 @@ final class Pages {
             art.setUrl(it.image);
             f.addView(art, new FrameLayout.LayoutParams(w, h));
             if (it.count >= 0) {
-                TextView chip = Ui.text(m, m.getString(R.string.n_tracks, it.count), 11.5f, Ui.semibold, 0xFFFFFFFF);
+                TextView chip = Ui.text(m, m.getString(R.string.n_tracks, it.count), 12f, Ui.semibold, 0xFFFFFFFF);
                 chip.setPadding(Ui.dp(8), 0, Ui.dp(8), 0);
                 chip.setGravity(Gravity.CENTER);
                 chip.setBackground(Ui.round(0x66000000, 100));
@@ -2689,7 +2689,7 @@ final class Pages {
                     row.setBackground(Widgets.ripple());
 
                     if (!dateStr.isEmpty()) {
-                        TextView badge = Ui.text(m, dateStr, 11, Ui.semibold, Ui.ACCENT);
+                        TextView badge = Ui.text(m, dateStr, 12, Ui.semibold, Ui.ACCENT);
                         badge.setGravity(Gravity.CENTER);
                         badge.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), Ui.dp(6));
                         badge.setBackground(Ui.round(Ui.alpha(Ui.ACCENT, 0.14f), 100));
