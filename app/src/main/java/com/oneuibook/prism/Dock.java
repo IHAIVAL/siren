@@ -232,7 +232,7 @@ final class Dock extends FrameLayout {
     /** True while the dock's own animations run (redraw needed even when the page is idle). */
     boolean animating() {
         return (morphAnim != null && morphAnim.isRunning()) || lensX.running || lift.running || miniPress.running || searchPress.running || barPress.running
-                || (searchAnim != null && searchAnim.isRunning())
+                || (searchAnim != null && searchAnim.isRunning()) || (collapseAnim != null && collapseAnim.isRunning())
                 || (miniShowAnim != null && miniShowAnim.isRunning()) || (playerAnim != null && playerAnim.isRunning()) || artPop < 1f;
     }
 
@@ -252,8 +252,37 @@ final class Dock extends FrameLayout {
     /** The slot that shows tab {@code t} (-1: Settings, which has none). */
     private static int slotOfTab(int t) { return t < 3 ? t : (t == 4 ? 3 : -1); }
 
-    /** The G dock never folds (the A style's phone bar did while scrolling): kept as a no-op for callers and tests. */
-    void setCollapsed(boolean c) {}
+    /**
+     * The phone's bar folds while a page scrolls down (user 2026-12-02 "커버 위아래가 짧아서 탐색시 불편. 원본 prism에서는
+     * 스크롤 내리면 하단바 접히고 재생바가 아래로 들어갔는데 ... one ui 9.5 ... 검색창만 남기고 하단바가 접히는", for every bar
+     * phone and the Fold's cover): the tabs fold into a search button at the bar's right end and the music bar comes down
+     * beside it, so one row is left instead of two. Scrolling back up, a tab change, a new page or search unfold it.
+     * Tablets and the wide phone row (music bar already beside the tabs) never fold.
+     */
+    void setCollapsed(boolean c) {
+        float target = c && folds() && search < 0.01f ? 1f : 0f;
+        // slow scrolls call this on every scroll event: never restart an animation already heading there
+        if (target == collapseTarget && ((collapseAnim != null && collapseAnim.isRunning()) || Math.abs(collapse - target) < 0.001f)) return;
+        collapseTarget = target;
+        if (collapseAnim != null) collapseAnim.cancel();
+        collapseAnim = Ui.animate(collapse, target, COLLAPSE_MS, Ui.EMPHASIZED, a -> {
+            collapse = (float) a.getAnimatedValue();
+            keepLensOnTab();
+            invalidate();
+        });
+    }
+
+    /** How far the phone's bar is folded (0 open, 1 folded), and where it is heading. */
+    float collapse;
+    private float collapseTarget;
+    private ValueAnimator collapseAnim;
+    static final long COLLAPSE_MS = 340;
+
+    /** Only the phone's two-tier bar folds (not tablets, not the wide phone row). */
+    private boolean folds() {
+        int W = getWidth() > 0 ? getWidth() : Ui.screenW, H = getHeight() > 0 ? getHeight() : Ui.screenH;
+        return !tabletFor(W, H) && W / Ui.density < PHONE_ROW_MIN_W;
+    }
 
     /**
      * The tab pill folds or unfolds (search): the selection follows the selected tab's slot of the pill as it is
@@ -266,9 +295,10 @@ final class Dock extends FrameLayout {
         lensX.snap(slotCenter(selected));
     }
 
-    boolean isCollapsed() { return false; }
+    boolean isCollapsed() { return collapse > 0.5f; }
 
     void setSearchMode(boolean on) {
+        if (on) setCollapsed(false);
         if (searchAnim != null) searchAnim.cancel();
         if (on) {
             field.setVisibility(VISIBLE);
@@ -507,6 +537,14 @@ final class Dock extends FrameLayout {
         pill.set(left, top, left + barW, bottom);
         float expBottom = top - Ui.dpf(8);
         mini.set(left, expBottom - gmh, left + barW, expBottom);
+        float k = collapse;
+        if (k > 0f) {
+            // folded: the tabs become a square search button at the right end, the music bar comes down beside it
+            float right = left + barW, sq = gmh;
+            pill.set(Ui.lerp(left, right - sq, k), Ui.lerp(top, bottom - sq, k), right, bottom);
+            float mr = Ui.lerp(right, right - sq - Ui.dpf(8), k);
+            mini.set(left, Ui.lerp(expBottom - gmh, bottom - gmh, k), mr, Ui.lerp(expBottom, bottom, k));
+        }
     }
 
     /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
@@ -613,6 +651,8 @@ final class Dock extends FrameLayout {
         int left = fieldLeft(W, H);
         field.layout(left, top, left + field.getMeasuredWidth(), top + field.getMeasuredHeight());
         progressLine.layout(0, 0, W, H);
+        // (a window that no longer folds its bar, a tablet or the wide row, opens it at once)
+        if (collapse > 0f && !folds()) { if (collapseAnim != null) collapseAnim.cancel(); collapse = collapseTarget = 0f; }
         layoutGeometry();
         if (!lensX.running && lift.value < 0.01f) lensX.snap(slotCenter(selected));
     }
@@ -657,7 +697,7 @@ final class Dock extends FrameLayout {
         barGlass.draw(c, this, backdrop);
 
         // resting selection capsule
-        float restA = 1f - k;
+        float restA = (1f - k) * Ui.clamp(1f - collapse * 2.2f, 0f, 1f);
         if (slotOfTab(selected) < 0 && lift.value < 0.01f) restA = 0f;
         if (restA > 0.01f) {
             // G style: One UI 8.5/9.x crisp pill capsule (soft accent tint); A style: light-grey capsule
@@ -676,6 +716,11 @@ final class Dock extends FrameLayout {
             c.restore();
         }
 
+        if (!tablet && collapse > 0.01f) {
+            // folded: the search button left of the tabs
+            float fa = Ui.clamp((collapse - 0.35f) / 0.65f, 0f, 1f);
+            if (fa > 0.01f) Icons.draw(c, Icons.SEARCH, pill.centerX(), pill.centerY(), Ui.dpf(24) * (1f - 0.08f * searchPress.value), Ui.alpha(Ui.text(), fa));
+        }
         if (!tablet) {
             // G style search mode: search icon on the left + close (X) on the right inside the unified pill
             float sa = Ui.clamp((search - 0.25f) / 0.75f, 0f, 1f);
@@ -708,7 +753,7 @@ final class Dock extends FrameLayout {
             int i = tabOfSlot(si);
             float cx = slotCenter(i);
             float cy = pill.centerY();
-            float a = Ui.clamp(1f - search * 2.4f, 0f, 1f);
+            float a = Ui.clamp(1f - search * 2.4f, 0f, 1f) * Ui.clamp(1f - collapse * 2.2f, 0f, 1f);
             // while the bar re-shapes itself for the other screen, its glyphs dip out and come back in place
             if (morph < 1f) a *= Ui.clamp(Math.abs(morph * 2f - 1f) * 1.3f - 0.15f, 0f, 1f);
             if (a <= 0.01f) continue;
@@ -980,6 +1025,7 @@ final class Dock extends FrameLayout {
         if (!circle.isEmpty() && circle.contains(x, y) && !inSearch()) return T_SEARCH;
         if (!circle.isEmpty() && inSearch() && circle.contains(x, y)) return T_NONE;
         if (pill.contains(x, y) || (y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x <= pill.right)) {
+            if (!tablet && collapse > 0.5f && search < 0.5f) return T_SEARCH;
             return search > 0.5f ? T_HOME_CIRCLE : T_TAB;
         }
         return T_NONE;
