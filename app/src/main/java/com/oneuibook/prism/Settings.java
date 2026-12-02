@@ -69,6 +69,10 @@ final class Settings {
             Widgets.Group about = new Widgets.Group(m, null);
             about.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.set_about), MainActivity.VERSION, true, v -> m.push(new AboutPage(m)));
             content.addView(about, Widgets.MW);
+            // (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): every on-device check in one tap
+            Widgets.Group dbg = new Widgets.Group(m, m.getString(R.string.debug_group));
+            dbg.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.selftest_title), SelfTest.summaryLine(m), true, v -> m.push(new SelfTestPage(m)));
+            content.addView(dbg, Widgets.MW);
         }
     }
 

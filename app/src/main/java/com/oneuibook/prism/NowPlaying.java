@@ -3806,10 +3806,10 @@ final class NowPlaying extends FrameLayout {
             setStripMarquee(fb);
             String lab = stripLabel();
             if (!lab.contentEquals(fromLabel.getText())) fromLabel.setText(lab);
-            fromLabel.setTextColor(stripNamesOutput() ? 0xCCFFFFFF : 0x99FFFFFF);
+            fromLabel.setTextColor(stripInk(stripNamesOutput() ? 0xCCFFFFFF : 0x99FFFFFF));
             float onSz = wide ? 14f : 13f;
             if (outName.getTextSize() != Ui.sp(onSz)) outName.setTextSize(onSz);
-            outName.setTextColor(wide ? 0xB3FFFFFF : 0xE6FFFFFF);
+            outName.setTextColor(stripInk(wide ? 0xB3FFFFFF : 0xE6FFFFFF));
             outBtn.setVisibility(fb || wide ? VISIBLE : GONE);
             wideStrip.setVisibility(wide ? VISIBLE : GONE);
             if (wide) fromCount.setVisibility(GONE);
@@ -5094,16 +5094,41 @@ final class NowPlaying extends FrameLayout {
     float ink;
     /** The dark ink (One UI's near-black text). */
     static final int INK = 0xFF1C1C1E;
+    /** The cover's wash on the plateau, times the other glass's (user 2026-12-02: "좀 세게"). */
+    static final float PLATEAU_WASH = 2.2f;
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0xB8F6F6F8;
 
     /** A white control colour ({@code white}, any alpha) mixed towards {@link #INK} as far as {@link #ink}. */
-    int ink(int white) {
-        if (ink <= 0f) return white;
-        return (white & 0xFF000000) | (Ui.mix(white | 0xFF000000, INK, ink) & 0xFFFFFF);
+    int ink(int white) { return inkBy(white, ink); }
+
+    /** {@code white} mixed towards {@link #INK} by {@code k}, its alpha kept. */
+    static int inkBy(int white, float k) {
+        if (k <= 0f) return white;
+        return (white & 0xFF000000) | (Ui.mix(white | 0xFF000000, INK, k) & 0xFFFFFF);
+    }
+
+    /**
+     * User 2026-12-02 ("지금 재생중 바도 라이트모드 적용되게"): the now-playing strip (the phone's strip at the foot, the
+     * full window's strip) follows the light theme too: light frost and dark ink. The phone strip turns back into the dark
+     * sheet as it is pulled up into the queue (its list is white on dark), so the ink goes as {@link #sheetK} rises.
+     */
+    float stripInk;
+
+    /** {@code white} as the strip inks it. */
+    int stripInk(int white) { return inkBy(white, stripInk); }
+
+    private float stripInkNow() {
+        if (Ui.dark) return 0f;
+        return fullBleed ? 1f - Ui.clamp(sheetK * 2.5f, 0f, 1f) : 1f;
     }
 
     private void syncPlateauInk() {
+        float sk = Math.round(stripInkNow() * 16f) / 16f;
+        if (sk != stripInk) {
+            stripInk = sk;
+            applyStripInk();
+        }
         float k = 0f;
         if (!Ui.dark && infoCard.getVisibility() == VISIBLE) k = Ui.clamp(infoCard.getAlpha(), 0f, 1f);
         k = Math.round(k * 16f) / 16f;
@@ -5129,6 +5154,18 @@ final class NowPlaying extends FrameLayout {
         seek.invalidate();
         if (vol != null) vol.invalidate();
         audioBadge.invalidate();
+    }
+
+    private void applyStripInk() {
+        fromLabel.setTextColor(stripInk(stripNamesOutput() ? 0xCCFFFFFF : 0x99FFFFFF));
+        fromName.setTextColor(stripInk(0xFFFFFFFF));
+        fromCount.setTextColor(stripInk(0x99FFFFFF));
+        outName.setTextColor(stripInk(wide ? 0xB3FFFFFF : 0xE6FFFFFF));
+        addBtn.setColor(stripInk(0xE6FFFFFF));
+        outBtn.setColor(stripInk(0xE6FFFFFF));
+        syncActionButtons(false);
+        actionPill.invalidate();
+        wideStrip.invalidate();
     }
 
     private void drawRecorded(Canvas canvas) {
@@ -6565,8 +6602,8 @@ final class NowPlaying extends FrameLayout {
      */
     private void syncActionButtons(boolean animate) {
         // actionPill is crystal-clear glass over dark blurred album art — always keep icons crisp white regardless of theme
-        int pillActiveFg = 0xFFFFFFFF;
-        int pillInactiveFg = 0xA6FFFFFF;
+        int pillActiveFg = stripInk(0xFFFFFFFF);
+        int pillInactiveFg = stripInk(0xA6FFFFFF);
         int bgActiveTint = Ui.alpha(Ui.ACCENT, 0.34f);
         int bgActiveFg = Ui.mix(Ui.ACCENT, ink(0xFFFFFFFF), 0.45f);
         int bgInactiveFg = ink(0xB8FFFFFF);
@@ -6915,6 +6952,45 @@ final class NowPlaying extends FrameLayout {
             main.push(new Settings.BitPerfectAssistPage(main));
         }));
         GlassMenu.sheet(main, anchorOf(v), sheetTitle, e, v);
+    }
+
+    // ---------------------------------------------------------------- self test (Settings > Debug)
+    /** Self test: the panel shown (0 cover, 1 lyrics, 2 queue, 3 song info). */
+    int selfTestPanelShown() { return panel; }
+
+    /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
+    void selfTestPanel(int p) { setPanel(p); }
+
+    /**
+     * Self test: where the cover, the plateau (the glass card) and the quality badge are now (window pixels) and the
+     * layout's state, so a report can check the rules (plateau as wide as the cover, mirror, badge) on the device.
+     */
+    org.json.JSONObject selfTestLayout() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            int[] cl = new int[2];
+            content.getLocationInWindow(cl);
+            o.put("art", box(art.left + cl[0], art.top + cl[1], art.right + cl[0], art.bottom + cl[1]));
+            o.put("column", box(cl[0], cl[1], cl[0] + content.getWidth(), cl[1] + content.getHeight()));
+            int[] kl = new int[2];
+            infoCard.getLocationInWindow(kl);
+            o.put("plateau", box(kl[0], kl[1], kl[0] + infoCard.getWidth(), kl[1] + infoCard.getHeight()));
+            o.put("plateauShown", infoCard.isShown() && infoCard.getAlpha() > 0.5f);
+            o.put("badgeShown", audioBadge.isShown() && audioBadge.getAlpha() > 0.5f);
+            o.put("badgeText", audioBadge.text);
+            o.put("badgeFull", audioBadge.steps[0]);
+            o.put("reflA", reflA);
+            o.put("wide", wide).put("twoCol", twoCol).put("fullBleed", fullBleed).put("side", side).put("stageCard", stageCard);
+            o.put("panel", panel).put("mode", mode).put("open", openP);
+            o.put("density", Ui.density);
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    private static org.json.JSONArray box(float l, float t, float r, float b) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try { a.put(Math.round(l)).put(Math.round(t)).put(Math.round(r)).put(Math.round(b)); } catch (Exception ignored) {}
+        return a;
     }
 
     // ---------------------------------------------------------------- panels
@@ -8888,7 +8964,10 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01: the card read as a dark slab: less tint, more blur, so the reflection shows through)
                 // (user 2026-12-01, "곡정보 눈에 안띈다 ... 플래토 디자인으로": the strip and its sheet are the plateau's
                 // dark glass in both themes, so the song info's white text reads on it)
-                pill.tint = this == infoCard && !Ui.dark ? LIGHT_PLATEAU : 0x6B101014;
+                // (light theme: the plateau and the strips are light frost; the phone strip darkens as it rises
+                // into the queue sheet, see stripInk)
+                pill.tint = Ui.dark ? 0x6B101014 : this == infoCard ? LIGHT_PLATEAU
+                        : Ui.mix(0x6B101014, LIGHT_PLATEAU, stripInk);
                 pill.blurDp = 28f;
                 // (user 2026-12-01, "정보카드 눈에 안뵘": a clearer rim and shadow set the card off the background)
                 pill.strokeColor = 0x5CFFFFFF;
@@ -8908,6 +8987,8 @@ final class NowPlaying extends FrameLayout {
                 pill.padDp = 12f;
                 pill.shadowAlpha = 0.14f;
             }
+            // (user 2026-12-02, "플래토에 앨범 강조색 블러를 좀 세게 줘봐": the plateau carries the cover's colours strongly)
+            pill.washScale = this == infoCard ? PLATEAU_WASH : 1f;
             pill.alpha = 1f;
             if (bgRecorded && c.isHardwareAccelerated()) {
                 float pad = Ui.dpf(pill.blurDp) * 2f + Ui.dpf(pill.padDp);
@@ -8928,7 +9009,7 @@ final class NowPlaying extends FrameLayout {
             pill.draw(c, this, null);
             if (sh) {
                 // the grab handle, brighter as the sheet comes up
-                capFill.setColor(Ui.alpha(0xCCFFFFFF, 0.35f + 0.65f * Ui.clamp(sheetK, 0f, 1f)));
+                capFill.setColor(Ui.alpha(stripInk(0xCCFFFFFF), 0.35f + 0.65f * Ui.clamp(sheetK, 0f, 1f)));
                 float gw = Ui.dpf(36), gh = Ui.dpf(5), gy = Ui.dpf(7);
                 capRect.set(bounds.centerX() - gw / 2f, gy, bounds.centerX() + gw / 2f, gy + gh);
                 c.drawRoundRect(capRect, gh / 2f, gh / 2f, capFill);
@@ -8940,7 +9021,7 @@ final class NowPlaying extends FrameLayout {
                 int visCount = 0;
                 for (View b : btns) if (b != null && b.getVisibility() == VISIBLE) visCount++;
                 // (a plain One UI selection fill: no white rim around it)
-                int baseFill = 0x34FFFFFF;
+                int baseFill = stripInk(0x34FFFFFF);
                 float insetY = Ui.dpf(5.5f);
                 float capH = sh ? Ui.dpf(40) : Math.max(Ui.dpf(32), h - insetY * 2f);
                 float segW = w / (float) Math.max(1, visCount);

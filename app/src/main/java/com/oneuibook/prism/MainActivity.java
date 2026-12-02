@@ -58,6 +58,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        SelfTest.activityCreated(this, state != null);
         // (U1 9: debug builds log leaked activities, closables and registrations; release builds are unchanged)
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().detectActivityLeaks()
@@ -286,6 +287,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         int ow = builtW, oh = builtH;
         builtW = w;
         builtH = h;
+        SelfTest.windowResized(this, ow, oh, w, h);
         Ui.screenW = w;
         Ui.screenH = h;
         for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();

@@ -376,6 +376,39 @@ final class AudioInfo {
         return false;
     }
 
+    /**
+     * Self test (Settings > Debug): what the system reports about the Bluetooth link, as given: whether the A2DP proxy
+     * is up, the active device's name, each codec status the proxy answers (standard and Samsung's), and the vendor
+     * audio parameters. Nothing is changed.
+     */
+    static String debugRaw(Context c) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("a2dp proxy: ").append(a2dpProxy != null ? "connected" : proxyRequested ? "asked, not connected" : "not asked").append('\n');
+        BluetoothDevice dev = c == null ? null : findConnectedA2dpDevice(c);
+        String name = null;
+        try { if (dev != null) name = dev.getName(); } catch (Throwable t) { name = "(" + t.getClass().getSimpleName() + ")"; }
+        sb.append("active device: ").append(dev == null ? "none" : name).append('\n');
+        if (a2dpProxy != null && dev != null) {
+            for (String mName : new String[]{"getCodecStatus", "semGetCodecStatus"}) {
+                try {
+                    Object status = a2dpProxy.getClass().getMethod(mName, BluetoothDevice.class).invoke(a2dpProxy, dev);
+                    Object cfg = status == null ? null : status.getClass().getMethod("getCodecConfig").invoke(status);
+                    sb.append(mName).append(": ").append(cfg == null ? "null" : String.valueOf(cfg).replace('\n', ' ')).append('\n');
+                } catch (Throwable t) {
+                    sb.append(mName).append(": ").append(t.getClass().getSimpleName()).append('\n');
+                }
+            }
+        }
+        try {
+            AudioManager am = c == null ? null : (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            String p = am == null ? null : am.getParameters("g_bt_codec;bt_codec;a2dp_codec;bt_a2dp_codec;l_bt_codec;sem_bt_codec");
+            sb.append("vendor parameters: ").append(p == null || p.isEmpty() ? "(none)" : p).append('\n');
+        } catch (Throwable t) {
+            sb.append("vendor parameters: ").append(t.getClass().getSimpleName()).append('\n');
+        }
+        return sb.toString().trim();
+    }
+
     private static BluetoothDevice findConnectedA2dpDevice(Context c) {
         if (a2dpProxy != null) {
             try {
