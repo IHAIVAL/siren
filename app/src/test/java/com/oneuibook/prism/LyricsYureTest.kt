@@ -100,6 +100,24 @@ class LyricsYureTest {
         """{"time":0,"original":"${it.first}","pronunciation":"${it.second}","translation":"${it.third}"}""" } +
         """]}}}}</script></body></html>"""
 
+    /**
+     * The site's real shape (seen 2026-12-02): the article's HTML in a text row ("3c:T…,") of the Next.js data stream,
+     * split over several `self.__next_f.push` chunks; the menu and "$L" references in the other rows and in the nav.
+     */
+    private val rscPage: String = run {
+        val article = "<h2>Someone - replica<br>썸원 - 레플리카</h2><p>모방과 진실의 경계에서</p>" + lines.joinToString("") {
+            "<p style=\"text-align: center;\">${it.first}</p><p style=\"text-align: center;\">${it.second}</p>" +
+                "<p style=\"text-align: center;\"><mark class=\"bg-[#FFD966] text-[#69140E]\">${it.third}</mark></p><p></p>" }
+        val rows = "0:[\"\$\",\"\$L9\",null,{\"children\":[\"J-POP 가사 번역\",\"애니메이션\",\"유레 매거진\"]}]\n" +
+            "9:I[\"4417\",[],\"Nav\"]\n13:C\n32:null\n3c:T" + Integer.toHexString(article.length) + "," + article + "\n" +
+            "4:[\"\$\",\"div\",null,{\"dangerouslySetInnerHTML\":{\"__html\":\"\$3c\"}}]\n"
+        val cut = listOf(0, rows.length / 3, rows.length * 2 / 3, rows.length)
+        "<html><head><title>replica | yure</title></head><body><nav><a href=\"/jpop\">J-POP 가사 번역</a> " +
+            "<a href=\"/anime\">애니메이션</a></nav><div id=\"root\"></div>" +
+            (0 until 3).joinToString("") { "<script>self.__next_f.push([1," + org.json.JSONObject.quote(rows.substring(cut[it], cut[it + 1])) + "])</script>" } +
+            "</body></html>"
+    }
+
     private val lrc = "[00:01.00]夕焼けの色を覚えている\n[00:05.00]空っぽの箱を満たすような何か 窓の外の無数の何か\n" +
         "[00:10.00]差し出した\n[00:12.00]手のひらの上で"
 
@@ -122,6 +140,41 @@ class LyricsYureTest {
             assertEquals("빈 상자를 채우는 듯한 무언가", p[1][1])
             assertEquals("카랏포노 하코오 미타스요-나 나니카", p[1][2])
         }
+    }
+
+    @Test fun linesInTheNextJsDataStreamWithoutItsMenuOrReferences() {
+        // (user 2026-12-02, "유레.미 연결 결과 왜이랴": "$L9 / J-POP 가사 번역 / $L9 / 애니메이션" shown as lyrics)
+        val p = LyricsYure.pagePairs(rscPage)
+        for (l in lines) {
+            val got = p.firstOrNull { it[0] == l.first }
+            assertNotNull(l.first, got)
+            assertEquals(l.third, got!![1])
+            assertEquals(l.second, got[2])
+        }
+        for (x in p) {
+            assertTrue(x.joinToString(" / "), !x[0].startsWith("$") && x.none { it.contains("J-POP") || it.contains("애니메이션") || it.contains("{") })
+        }
+        assertTrue(p.size <= 5)
+    }
+
+    @Test fun aLinkSavedFromTheOldReaderIsLinkedAgain() {
+        only(Lyrics.SRC_LRCLIB)
+        serve("lrclib.net/api/search" to lrclib("replica"), "yure.me/translation/someone-replica" to rscPage)
+        val t = track("yure3", "replica", "Someone", 200_000L)
+        val bad = Lyrics.Result()
+        bad.synced = false
+        bad.source = "yure.me"
+        for (w in listOf("\$L9" to "J-POP 가사 번역", "\$L9" to "애니메이션", "\$L9" to "유레 매거진"))
+            bad.lines.add(Lyrics.Line(-1, 0, w.first, w.second, null))
+        val url = "https://www.yure.me/translation/someone-replica"
+        assertTrue(LyricsPin.write(ctx, LyricsPin.keyOf(t)!!, LyricsCandidate(Lyrics.SRC_YURE, url, "replica", "Someone", "", 0L,
+            LyricsCandidate.SYNC_NO), bad))
+        assertTrue(Lyrics.hasJunkLines(bad))
+        val r = fetch(t)!!
+        assertTrue(r.lines.joinToString { it.text }, r.lines.none { it.text.startsWith("$") })
+        assertTrue("linked onto the synced lyrics", r.synced)
+        assertTrue(r.lines.joinToString { it.text + "=" + it.trans }, r.lines.any { it.trans == "노을빛을 기억하고 있어" })
+        assertEquals(url, LyricsPin.read(ctx, LyricsPin.keyOf(t))!!.id)
     }
 
     @Test fun yureTranslationGoesOnTheSyncedLyrics() {
