@@ -436,6 +436,7 @@
     <string name="upl_empty">Create a shared playlist to mix Spotify and on-device songs together.</string>
     <string name="lyrics_order_drag">Drag to move %1$s</string>
     <string name="lyrics_group_sync">Synced lyrics</string>
+    <string name="lyrics_video_ocr_charging">Read lyric videos by themselves only while charging</string>
     <string name="lyrics_video_ocr">Read translations in lyric videos (Wi-Fi)</string>
     <string name="lyrics_group_fill">Translations and pronunciation</string>
     <string name="lyrics_priority_note">Drag a source by its handle to change the order within its group.</string>

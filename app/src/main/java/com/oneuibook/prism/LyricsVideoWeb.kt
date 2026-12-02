@@ -50,7 +50,8 @@ object LyricsVideoWeb {
      * when the page could not be played here (no app window, no WebView); why it stopped goes to [log].
      */
     @JvmStatic
-    fun play(videoId: String, stepMs: Long, log: StringBuilder, maxFrames: Int = Int.MAX_VALUE, f: (Long, LyricsVideoOcr.Gray) -> Unit): Int {
+    fun play(videoId: String, stepMs: Long, log: StringBuilder, maxFrames: Int = Int.MAX_VALUE, stopIf: (() -> String?)? = null,
+             f: (Long, LyricsVideoOcr.Gray) -> Unit): Int {
         if ("robolectric" == Build.FINGERPRINT || Looper.myLooper() == Looper.getMainLooper()) return -1
         if (!Regex("[A-Za-z0-9_-]{3,20}").matches(videoId)) return -1
         val a = LyricsGoogle.hostActivity() ?: run { log.append("watching: the app has no window open\n"); return -1 }
@@ -70,6 +71,7 @@ object LyricsVideoWeb {
                     frames++
                     try { f(fr.tMs, fr.g) } finally { backlog.decrementAndGet() }
                     if (frames >= maxFrames) { log.append("watching: stopped after ").append(frames).append(" frames\n"); break }
+                    if (frames % 10 == 0) stopIf?.invoke()?.let { log.append("watching: stopped (").append(it).append(")\n"); break }
                 }
             } finally {
                 stop.set(true)
@@ -97,6 +99,9 @@ object LyricsVideoWeb {
         "v.muted=true;if(v.paused&&!v.ended){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}" +
         "if(ad){var sk=document.querySelector('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button');if(sk)sk.click();return JSON.stringify({s:'ad',t:t,d:d});}" +
         "if(v.playbackRate!=" + RATE + ")v.playbackRate=" + RATE + ";" +
+        // (user 2026-12-02, battery and data) the picture is read at 360p at most: the player asked for that
+        "if(!window.__sirenQ){window.__sirenQ=1;try{var mp=document.getElementById('movie_player');" +
+        "if(mp&&mp.setPlaybackQualityRange)mp.setPlaybackQualityRange('medium','medium');else if(mp&&mp.setPlaybackQuality)mp.setPlaybackQuality('medium');}catch(e){}}" +
         "if(v.ended||(d>0&&t>=d-0.25))return JSON.stringify({s:'end',t:t,d:d});" +
         "if(!v.videoWidth||v.readyState<2)return JSON.stringify({s:'wait',t:t,d:d});" +
         "if(window.__sirenT!==undefined&&t<window.__sirenT+" + (stepMs / 1000.0) + "&&t>=window.__sirenT)return JSON.stringify({s:'skip',t:t});" +
@@ -179,7 +184,8 @@ object LyricsVideoWeb {
         w.isClickable = false
         w.importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         w.setOnTouchListener { _, _ -> true }
-        root.addView(w, 0, android.view.ViewGroup.LayoutParams(-1, -1))
+        // (a small player: YouTube picks a low picture quality for it, less data and decoding; user 2026-12-02, battery)
+        root.addView(w, 0, android.view.ViewGroup.LayoutParams(MAX_W, MAX_H))
         w.loadUrl("https://m.youtube.com/watch?v=$videoId")
         return w
     }
