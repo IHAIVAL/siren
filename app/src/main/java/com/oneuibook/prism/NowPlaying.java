@@ -2199,6 +2199,17 @@ final class NowPlaying extends FrameLayout {
     /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
     static final float LAND_COVER_SCALE = 1f;
 
+    /**
+     * On its side the widest cover that leaves the right column room for a card as wide as the one under it (user
+     * 2026-12-02, "우측 보낸 플래토 폭 작은거 여전함", again after "폭 좌든 우든 유지"): the column runs from past the cover's
+     * melt (a tenth of it) to the window's edge, LAND_COL_MARGIN_DP inside both, and the card under the cover is the
+     * cover less PLATEAU_FLOAT_DP each side.
+     */
+    private float landCoverMaxW(int W) {
+        float m = Ui.dpf(LAND_COL_MARGIN_DP), f = Ui.dpf(PLATEAU_FLOAT_DP);
+        return Math.max(Ui.dpf(200), (W - 2f * m + 2f * f) / 2.1f);
+    }
+
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
         return c.saveLayer(l, t, r, b, null);
@@ -3068,7 +3079,13 @@ final class NowPlaying extends FrameLayout {
             // (v4: the card as wide as the full-width cover, "플래토 너비 = 앨범 너비")
             // (user 2026-12-02, decision "플래토만 최대 560dp": on a wide full screen the cover keeps the window's width
             // and the card stops at V4_CARD_MAX_DP, centred under it: the one exception to "플래토 = 앨범 폭")
-            if (v4) rw = Math.min(size - 2f * Ui.dpf(PLATEAU_FLOAT_DP), Ui.dpf(V4_CARD_MAX_DP));
+            // (user 2026-12-02 on the Fold6, "전체화면 앨범커버 너어어무 큼. 상하좌우 미러는 어디?": the cover too stops at
+            // V4_CARD_MAX_DP, centred, the mirrors round it; the card floats PLATEAU_FLOAT_DP inside its edges)
+            if (v4) {
+                float cov = Math.min(size, Ui.dpf(V4_CARD_MAX_DP));
+                if (size > cov) art2.set((W - cov) / 2f, art2.top, (W + cov) / 2f, art2.top + cov);
+                rw = cov - 2f * Ui.dpf(PLATEAU_FLOAT_DP);
+            }
             if (size > rw && !v4) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
@@ -3097,6 +3114,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "가운데 분할 블러 ... 지금은 앨범이 조금 넘어감. 약간 앨범이 작아지게(처음처럼 너무 작아지면
         // 안됨)": on its side the cover, with its melt, crossed the middle; 8% smaller, from the same top left corner)
         if (landStage) { cw3 *= LAND_COVER_SCALE; ch3 *= LAND_COVER_SCALE; }
+        if (landStage && cw3 > landCoverMaxW(W)) { float k3 = landCoverMaxW(W) / cw3; cw3 *= k3; ch3 *= k3; }
         art3.set(0, top3, cw3, top3 + ch3);
         stageFill.set(0, art3.bottom, half, H);
         stageGap.set(Math.min(half, art3.right), 0, half, H);
@@ -3172,6 +3190,7 @@ final class NowPlaying extends FrameLayout {
                         Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
+                if (w > landCoverMaxW(W)) { w = landCoverMaxW(W); h = w / aspect; }
                 art3.set(0f, s + band, w, s + band + h);
             }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
@@ -7435,7 +7454,7 @@ final class NowPlaying extends FrameLayout {
         if (!shareBFixed && !lyricsSlotAt(shareB)) return;
         float k = Ui.clamp(shareK, 0f, 1f);
         float x = Ui.lerp(shareA[0], shareB[0], k), y = Ui.lerp(shareA[1], shareB[1], k), sc = Ui.lerp(shareA[2], shareB[2], k);
-        lyrics.drawShared(c, x, y, sc);
+        lyrics.drawShared(c, x, y, sc, nowLine.getWidth());
         if (k > 0f && k < 1f) postInvalidateOnAnimation();
     }
 
@@ -10228,13 +10247,25 @@ final class NowPlaying extends FrameLayout {
          * The sung line and its translation with their top-left at {@code x, y} (the canvas's coordinates), at {@code s}
          * of their size: the preview line growing into the lyrics' sung line, or shrinking back.
          */
-        void drawShared(Canvas c, float x, float y, float s) {
+        void drawShared(Canvas c, float x, float y, float s, int previewW) {
             if (res == null || !res.synced || layouts.isEmpty()) return;
             long pos = effectivePos(Player.position());
             int i = current >= 0 && current < layouts.size() ? current : Lyrics.lineAt(res, pos);
             if (i < 0 || i >= layouts.size()) return;
             StaticLayout l = layouts.get(i);
             StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
+            // (user 2026-12-02, "원어가 두줄이면 번역이 튐": the lyrics wrap the line at their width, the preview at its own,
+            // so a line on two rows here was one there and the translation jumped up when the preview took over; on its
+            // way the line wraps at a width going from the preview's (at its size) to the lyrics', so both ends match)
+            float uw = Ui.clamp(unfold, 0f, 1f);
+            if (previewW > 0 && s > 0.01f && uw < 0.999f) {
+                int w0 = Math.max(1, Math.round(previewW / s));
+                int ww = Math.max(1, Math.round(Ui.lerp(w0, l.getWidth(), uw)));
+                if (ww != l.getWidth()) {
+                    l = rewrap(l, ww);
+                    if (tl != null) tl = rewrap(tl, ww);
+                }
+            }
             int sc = c.save();
             c.translate(x, y);
             c.scale(s, s);
@@ -10263,6 +10294,20 @@ final class NowPlaying extends FrameLayout {
             }
             c.restoreToCount(sc);
         }
+
+        /** {@code l}'s text and paint wrapped at {@code w} (the last one is kept: the shared line asks every frame). */
+        private StaticLayout rewrap(StaticLayout l, int w) {
+            CharSequence t = l.getText();
+            if (rewrapSrc == l && rewrapW == w && rewrapOut != null) return rewrapOut;
+            if (rewrapSrc2 == l && rewrapW2 == w && rewrapOut2 != null) return rewrapOut2;
+            StaticLayout out = StaticLayout.Builder.obtain(t, 0, t.length(), l.getPaint(), w)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.05f).build();
+            rewrapSrc2 = rewrapSrc; rewrapW2 = rewrapW; rewrapOut2 = rewrapOut;
+            rewrapSrc = l; rewrapW = w; rewrapOut = out;
+            return out;
+        }
+        private StaticLayout rewrapSrc, rewrapOut, rewrapSrc2, rewrapOut2;
+        private int rewrapW = -1, rewrapW2 = -1;
 
         /** Lines below the sung one trail the scroll a little more each (up to 30% of what is left), a soft wave. */
         private float lagY(int i) {
