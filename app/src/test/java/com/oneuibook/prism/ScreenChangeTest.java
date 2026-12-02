@@ -758,7 +758,9 @@ public class ScreenChangeTest {
             assertTrue("lyrics: the card not folded on its side", (float) field(a.np, "foldAmt") < 0.01f);
             View card = (View) field(a.np, "infoCard");
             android.graphics.RectF lyrCov = artBig(a);
-            assertEquals("lyrics: the card as wide as the cover (" + lyrCov + ")", Math.min(lyrCov.width(), a.np.getWidth() / 2f) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dpf(2));
+            // (user 2026-12-02, "블러도 포함시키고": the cover as seen, its melt past the right edge included)
+            float lyrMelt = meltW(a.np, lyrCov);
+            assertEquals("lyrics: the card as wide as the cover (" + lyrCov + ")", Math.min(lyrCov.width() + lyrMelt, a.np.getWidth() / 2f + lyrMelt) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dpf(2));
             assertEquals("lyrics: the strip as wide as the preview's", strip2.width(), boxOf((View) field(a.np, "wideStrip")).width(), Ui.dpf(2));
             tap(a.np, boxOf(card).centerX(), boxOf(card).top + Ui.dpf(12));
             idle(800);
@@ -867,11 +869,13 @@ public class ScreenChangeTest {
                 // from both of its sides, centred under it)
                 // (user 2026-12-02 on the Fold6, "플래토 작음": no margins any more, exactly the cover's width)
                 // (user 2026-12-02, "떠 있어야지": floating PLATEAU_FLOAT_DP inside the cover's edges)
-                float wantW = cov.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP);
+                // (user 2026-12-02, "블러 기준 좌우 대칭 ... 블러도 포함시키고": the cover as seen, its melt included)
+                float melt = meltW(a.np, cov);
+                float wantW = cov.width() + melt - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP);
                 // (user 2026-12-02, "폭 좌든 우든 유지" had it no wider than the preview's card on its side; the same day on the
                 // Fold6 on its side, "플래토 작음": the cover's width there too)
                 assertEquals(n + ": the card as wide as the cover", wantW, cr.width(), Ui.dpf(3));
-                assertEquals(n + ": centred under the cover", cov.centerX(), cr.centerX(), Ui.dpf(2));
+                assertEquals(n + ": centred under the cover", cov.centerX() + melt / 2f, cr.centerX(), Ui.dpf(2));
                 // a tap on the strip: never the song info
                 tap(a.np, sr.centerX(), sr.centerY());
                 idle(1000);
@@ -2202,6 +2206,13 @@ public class ScreenChangeTest {
     }
 
     // ---------------------------------------------------------------- M3 review findings
+
+    /** The cover's melt past its right edge (user 2026-12-02, "블러도 포함시키고": the card under the cover spans it too). */
+    private static float meltW(NowPlaying np, android.graphics.RectF cov) throws Exception {
+        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("outBleed");
+        m.setAccessible(true);
+        return (boolean) m.invoke(np) ? cov.width() * 0.10f : 0f;
+    }
 
     /**
      * The page's big title was fitted to the width the page has now: its size is the one {@link Page#fitTitleSize} picks
@@ -5572,7 +5583,7 @@ public class ScreenChangeTest {
                     if (card.isShown()) {
                         android.graphics.RectF cr = boxOf(card);
                         boolean under = cr.top >= art.bottom - Ui.dpf(2) && cr.centerX() > art.left && cr.centerX() < art.right;
-                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", art.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), cr.width(), Ui.dpf(3));
+                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", art.width() + meltW(a.np, art) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), cr.width(), Ui.dpf(3));
                     }
                 }
                 sp.invoke(a.np, 2); idle(1500);
@@ -5629,7 +5640,8 @@ public class ScreenChangeTest {
                     // window's sides")
                     float m = art.left <= 0.5f ? Ui.dpf(a.np.wide ? NowPlaying.CARD_SIDE_DP : 12f) : 0f;
                     if (under && Math.abs(cr.width() - (art.width() - 2 * m)) > Ui.dpf(2) && Math.abs(cr.width() - art.width()) > Ui.dpf(2)
-                            && Math.abs(cr.width() - (art.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP))) > Ui.dpf(2))
+                            && Math.abs(cr.width() - (art.width() - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP))) > Ui.dpf(2)
+                            && Math.abs(cr.width() - (art.width() + meltW(a.np, art) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP))) > Ui.dpf(2))
                         bad.append(n).append(": card ").append(cr.width()).append(" vs cover ").append(art.width()).append("; ");
                     if (cr.bottom > H + 0.5f) bad.append(n).append(": card past the bottom ").append(cr).append("; ");
                 }
