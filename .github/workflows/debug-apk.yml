@@ -222,6 +222,19 @@ jobs:
           Image.fromarray((np.clip(o, 0, 1) * 255).astype(np.uint8)).save('/tmp/probe.png')
           PY
           cat /tmp/probe.txt
+      # (user 12-03 "BPM 표시 안먹": what Deezer's public API answers for a few well-known songs' tempo)
+      - if: always()
+        run: |
+          {
+            for isrc in USUM71703861 GBAHS1600463 USRC11700143 JPU901900063; do
+              echo "isrc $isrc: $(curl -s -m 10 "https://api.deezer.com/track/isrc:$isrc" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("title"),"bpm=",d.get("bpm"),d.get("error",""))' 2>&1)"
+            done
+            for q in 'artist:"Vaundy" track:"踊り子"' 'artist:"IU" track:"Blueming"' 'artist:"Ed Sheeran" track:"Shape of You"'; do
+              id=$(curl -s -m 10 -G "https://api.deezer.com/search" --data-urlencode "q=$q" --data-urlencode "limit=1" | python3 -c 'import sys,json;d=json.load(sys.stdin)["data"];print(d[0]["id"] if d else "")' 2>&1)
+              echo "search $q: id=$id $(curl -s -m 10 "https://api.deezer.com/track/$id" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("title"),"bpm=",d.get("bpm"))' 2>&1)"
+            done
+          } > /tmp/bpm.txt 2>&1
+          cat /tmp/bpm.txt
       - if: always()
         run: |
           git config user.name "github-actions[bot]"
@@ -231,6 +244,7 @@ jobs:
           mkdir -p lama
           cp /tmp/probe.txt lama/probe.txt 2>/dev/null || echo "no probe output" > lama/probe.txt
           cp /tmp/probe.png lama/probe.png 2>/dev/null || true
+          cp /tmp/bpm.txt lama/bpm.txt 2>/dev/null || true
           git add -f lama
           git commit -q -m "LaMa probe" || exit 0
           for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
