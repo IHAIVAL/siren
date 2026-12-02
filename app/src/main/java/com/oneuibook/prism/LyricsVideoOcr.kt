@@ -34,7 +34,8 @@ import javax.net.ssl.HttpsURLConnection
  * Runs in the background after the lyrics are shown, once per song: only for synced lyrics in another language with no
  * translation of their own (or the engine's), only on an unmetered network. What was read is kept
  * (`cache/lyrics_ocr/<track>.json`); songs without such a video are not asked again for 14 days. When lines are found
- * they are put on the cached lyrics and an open lyrics pane reloads. Shown with the YouTube provider (Settings > Lyrics).
+ * they are put on the cached lyrics and an open lyrics pane reloads. Needs the YouTube provider and its own switch
+ * ([PREF_ENABLED]), both in Settings > Lyrics.
  */
 object LyricsVideoOcr {
     // (pinned: the revision and the files' SHA-256 as checked by CI's ocr-probe job, 2026-12-02: det 2,429,873 bytes,
@@ -70,6 +71,15 @@ object LyricsVideoOcr {
 
     private fun note(id: String, what: String, log: StringBuilder? = null) {
         DIAG[id] = what + if (log != null && log.isNotEmpty()) "\n" + log.toString().trim() else ""
+    }
+
+    /** Settings > Lyrics switch (user 2026-12-02, "유튜브 가사 직접 읽기는 설정 접근법이 없나?"); on by default. */
+    const val PREF_ENABLED = "lyr_video_ocr"
+
+    @JvmStatic
+    fun enabled(c: Context?): Boolean {
+        val ctx = c ?: Img.appContext ?: return true
+        return MainActivity.prefs(ctx).getBoolean(PREF_ENABLED, true)
     }
 
     @JvmStatic
