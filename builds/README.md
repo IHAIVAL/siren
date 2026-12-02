@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.279 | 530 | 12-02 22:02 | `d5e32ac` | U1-fb: tests: the sweep raises the queue as its button does and says why the quality line is missing; 3.5 s lyrics wait; 4:6 and landSwap expectations | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.279-d5e32ac.apk) |
 | 0.9.278 | 529 | 12-02 21:58 | `91fe575` | U1-fb: an extended cover already on disk is read on its own thread, not queued behind fills being made | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.278-91fe575.apk) |
 | 0.9.277 | 528 | 12-02 21:57 | `c6ea517` | U1-fb: CI job comparing cover extension models on the same covers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.277-c6ea517.apk) |
 | 0.9.276 | 527 | 12-02 21:56 | `e65a12f` | U1-fb: cover extension for every picture cover except big lettering; liked-song covers extended ahead only while charging | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.276-e65a12f.apk) |
