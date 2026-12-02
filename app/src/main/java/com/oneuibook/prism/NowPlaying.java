@@ -509,6 +509,13 @@ final class NowPlaying extends FrameLayout {
             }
 
             @Override public void dragChanged(boolean on) {}
+
+            @Override public float snapTarget(float x, float vx) {
+                float W = Math.max(1f, content.getWidth());
+                float[] xs = new float[SplitRatio.STOPS.length];
+                for (int i = 0; i < xs.length; i++) xs[i] = W * SplitRatio.STOPS[i];
+                return SplitHandle.pick(xs, x, vx);
+            }
         });
         stageSplitter.setVisibility(GONE);
         content.addView(stageSplitter);
