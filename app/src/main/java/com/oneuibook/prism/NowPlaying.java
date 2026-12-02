@@ -3482,7 +3482,8 @@ final class NowPlaying extends FrameLayout {
             wideStripRect.set(col2X - rw / 2f, wideStripRect.top, col2X + rw / 2f, wideStripRect.bottom);
             nowLineRect.set(col2X - seekW2 / 2f, nowLineRect.top, col2X + seekW2 / 2f, nowLineRect.bottom);
             // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
-            paneInset = Math.max(Ui.dp(8), Math.round(col2X - rw / 2f - Ui.dpf(16) - half));
+            // (a card wider than the column reaches over the melt; the lyrics' rows still start past it, at the column's edge)
+            paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
             paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
             panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
         }
