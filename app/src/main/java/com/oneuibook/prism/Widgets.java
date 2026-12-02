@@ -1063,20 +1063,20 @@ final class Widgets {
         }
     }
 
-    /** Slider with a white pill thumb that becomes a glass lens while dragging. */
+    /** One UI seek bar: the track and the white thumb (accent ring) grow a little while it is dragged. */
     static final class GlassSlider extends View {
         float value;
         int steps;
         java.util.function.Consumer<Float> change;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF(), knob = new RectF();
-        private final Ui.Spring lens = new Ui.Spring(520f, 0.72f, 0.002f);
+        private final Ui.Spring drag = new Ui.Spring(520f, 0.72f, 0.002f);
 
         GlassSlider(Context c, float value, int steps) {
             super(c);
             this.value = value;
             this.steps = steps;
-            lens.onUpdate = this::invalidate;
+            drag.onUpdate = this::invalidate;
         }
 
         @Override protected void onMeasure(int w, int h) {
@@ -1093,7 +1093,7 @@ final class Widgets {
             switch (e.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
                     getParent().requestDisallowInterceptTouchEvent(true);
-                    lens.to(1f);
+                    drag.to(1f);
                     // fall through
                 case android.view.MotionEvent.ACTION_MOVE:
                     if (v != value) { value = v; if (change != null) change.accept(value); }
@@ -1101,14 +1101,14 @@ final class Widgets {
                     return true;
                 case android.view.MotionEvent.ACTION_UP:
                 case android.view.MotionEvent.ACTION_CANCEL:
-                    lens.to(0f);
+                    drag.to(0f);
                     return true;
             }
             return true;
         }
 
         @Override protected void onDraw(Canvas c) {
-            float l = lens.value;
+            float l = drag.value;
             float cx = pad() + (getWidth() - pad() * 2) * value, cy = getHeight() / 2f;
             // One UI 9.x SESL expand seekbar: track expands 5dp -> 13dp while dragging, thumb 9dp -> 12dp with 2dp accent stroke
             float half = Ui.dpf(Ui.lerp(2.5f, 6.5f, l));

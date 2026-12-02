@@ -156,10 +156,10 @@ final class Dock extends FrameLayout {
 
         // the tab pill is mostly white glass with only a light frost, so text behind stays legible
         barGlass.blurDp = 2.5f;
-        barGlass.refractDp = 17f;
+        barGlass.padDp = 17f;
         // the music bar is far clearer and lets the colours behind come through vividly
         miniGlass.blurDp = 2f;
-        miniGlass.refractDp = 17f;
+        miniGlass.padDp = 17f;
 
         Runnable inv = this::invalidate;
         lensX.onUpdate = inv;
@@ -601,7 +601,7 @@ final class Dock extends FrameLayout {
     }
 
     private void drawBar(Canvas c, float k, float l) {
-        // glass: pill + search bubble (+ lens bulge while lifted), smooth-unioned only while lifted
+        // frosted glass: the pill and the search bubble
         RectF second = circle.isEmpty() ? null : circle;
         barGlass.shapes(pill, cardR(pill), second, second == null ? 0 : circle.height() / 2f, null, lens.height() / 2f);
         barGlass.tint = Ui.barTint();

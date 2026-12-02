@@ -237,7 +237,7 @@ final class NowPlaying extends FrameLayout {
         setClipChildren(false);
         setVisibility(GONE);
         glass.blurDp = 16;
-        glass.refractDp = 10;
+        glass.padDp = 10;
         glass.shadowAlpha = 0.18f;
         shadow.setColor(0x01000000);
 
@@ -2379,7 +2379,7 @@ final class NowPlaying extends FrameLayout {
         return v;
     }
 
-    /** Smooth critically-damped (non-bouncy) tactile Liquid Glass press feedback on bottom pill icons. */
+    /** Press feedback on the bottom pill's icons: a short dip in scale, critically damped (no bounce). */
     private void popButton(View v) {
         if (v == null || !isAttachedToWindow()) return;
         v.animate().cancel();
@@ -4965,10 +4965,10 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- drawing
-    /** Mirror of this screen, so glass menus opened over the player can refract it (like Backdrop). */
+    /** Mirror of this screen, so glass menus opened over the player can frost it (like Backdrop). */
     final android.graphics.RenderNode node = new android.graphics.RenderNode("now-playing");
     boolean recorded;
-    /** Background + artwork mirror (without controls) so floating glass chips inside the player refract it. */
+    /** Background + artwork mirror (without controls) so floating glass chips inside the player frost it. */
     private final android.graphics.RenderNode bgNode = new android.graphics.RenderNode("np-bg");
     private boolean bgRecorded;
 
@@ -5117,7 +5117,7 @@ final class NowPlaying extends FrameLayout {
             gk = gk * gk * (3f - 2f * gk);
             glass.tint = Ui.mix(Ui.barTint(), Ui.dark ? 0xA61C1C1E : 0xB8FFFFFF, gk);
             glass.blurDp = Ui.lerp(Ui.barBlur(), 16f, gk);
-            glass.refractDp = Ui.lerp(17f, 10f, gk);
+            glass.padDp = Ui.lerp(17f, 10f, gk);
             glass.alpha = 1f;
             long tg = FrameStats.begin("np.glass");
             glass.draw(c, this, main.backdrop);
@@ -6158,6 +6158,9 @@ final class NowPlaying extends FrameLayout {
             setArt(b);
             palFrom = currentPalette();
             pal = Img.palette(b);
+            // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
+            Glass.setWash(pal);
+            if (main.dock != null) main.dock.invalidate();
             lightArt = !Img.isDark(b);
             palMix = 0f;
             invalidate();
@@ -6307,7 +6310,7 @@ final class NowPlaying extends FrameLayout {
         v.setText(s);
     }
 
-    /** Foreground colour on the liquid-glass device chip, keeping contrast across light/dark and glassT. */
+    /** Foreground colour on the frosted device chip, keeping contrast across light/dark and glassT. */
     private int chipFg() {
         if (fullBleed) return 0xCCFFFFFF;   // a plain label on the phone player (no pill)
         if (Ui.dark) return 0xF2FFFFFF;
@@ -7240,7 +7243,6 @@ final class NowPlaying extends FrameLayout {
             goBtn.setGravity(Gravity.CENTER_VERTICAL);
             goBtn.setPadding(Ui.dp(11), Ui.dp(6), Ui.dp(12), Ui.dp(6));
             android.graphics.drawable.GradientDrawable gbg = Ui.round(0x2EFFFFFF, 100);
-            gbg.setStroke(Math.max(1, Ui.dp(0.75f)), 0x44FFFFFF);
             goBtn.setBackground(gbg);
             goBtn.addView(new Icons.IconView(c, Icons.PLAYLIST_GO, 14, 0xFFFFFFFF), new LinearLayout.LayoutParams(Ui.dp(16), Ui.dp(16)));
             TextView goTxt = Ui.text(c, c.getString(isPl ? R.string.go_current_playlist : R.string.go_current_album), 12f, Ui.semibold, 0xFFFFFFFF);
@@ -8113,7 +8115,6 @@ final class NowPlaying extends FrameLayout {
             if (!want) return;
             wideHandle = Ui.text(main, main.getString(R.string.np_song_info), 13, Ui.semibold, 0xFFFFFFFF);
             android.graphics.drawable.GradientDrawable g = Ui.squircle(0x8C141418);
-            g.setStroke(Math.max(1, Ui.dp(1)), 0x40FFFFFF);
             wideHandle.setBackground(g);
             wideHandle.setGravity(android.view.Gravity.CENTER);
             wideHandle.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(18), Ui.dp(8));
@@ -8463,65 +8464,21 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    // ================================================================ liquid-glass device & 4-button action pill
+    // ================================================================ frosted device & 4-button action pill
     /**
-     * Output-device pill ({@link #chip}) and A-style 4-button action pill ({@link #actionPill}) rendered with the
-     * EXACT same Liquid Glass material, background color ({@link Ui#barTint()}) and transparency ({@link Ui#glassT}).
-     * When used as {@link #actionPill}, also renders spring-animated active button capsules, sliding panel highlight,
-     * and AGSL touch-bloom + refraction swell on button press.
+     * Output-device pill ({@link #chip}) and 4-button action pill ({@link #actionPill}) on the same frosted glass as the
+     * bars ({@link Ui#barTint()}, {@link Ui#glassT}). As {@link #actionPill} it also draws the spring-animated capsules
+     * behind the buttons that are on. No lens, refraction, rim light or highlight (user 2026-12-02: no Apple-style glass).
      */
-    /**
-     * User 2026-12-01 ("유리 영역도 좀 꾸미고"): the dark glass (info card, phone strip) gets a light catching its top edge,
-     * a faint tint of the cover's own colour from the bottom, and a bright hairline along the top rim, so it reads as a
-     * pane of glass over the mirror rather than a flat dark slab.
-     */
-    private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF sheenR = new RectF();
-    private final Path sheenClip = new Path();
-
-    private void drawGlassSheen(Canvas c, RectF b, float r) {
-        if (b.width() < 2f || b.height() < 2f) return;
-        int sv = c.save();
-        sheenClip.reset();
-        sheenClip.addRoundRect(b, r, r, Path.Direction.CW);
-        c.clipPath(sheenClip);
-        float h = Math.min(b.height(), Ui.dpf(140));
-        // light from above: brightest at the top edge, gone by about a third of the way down
-        sheenPaint.setShader(new LinearGradient(0, b.top, 0, b.top + h * 0.45f, 0x1FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        c.drawRect(b.left, b.top, b.right, b.top + h * 0.45f, sheenPaint);
-        // the cover's colour rising from the bottom
-        int tintC = pal != null && pal.length > 0 ? pal[0] : 0xFF404048;
-        sheenPaint.setShader(new LinearGradient(0, b.bottom - h, 0, b.bottom, Ui.alpha(tintC, 0f), Ui.alpha(tintC, 0.16f), Shader.TileMode.CLAMP));
-        c.drawRect(b.left, b.bottom - h, b.right, b.bottom, sheenPaint);
-        // a diagonal glint across the top left
-        sheenPaint.setShader(new LinearGradient(b.left, b.top, b.left + b.width() * 0.6f, b.top + h * 0.6f,
-                new int[]{0x14FFFFFF, 0x06FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.4f, 1f}, Shader.TileMode.CLAMP));
-        c.drawRect(b, sheenPaint);
-        sheenPaint.setShader(null);
-        c.restoreToCount(sv);
-        // the top rim catching the light (fading out towards the sides)
-        sheenPaint.setStyle(Paint.Style.STROKE);
-        sheenPaint.setStrokeWidth(Math.max(1f, Ui.dpf(1f)));
-        sheenPaint.setShader(new LinearGradient(b.left, 0, b.right, 0, new int[]{0x00FFFFFF, 0x66FFFFFF, 0x66FFFFFF, 0x00FFFFFF},
-                new float[]{0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
-        float in = sheenPaint.getStrokeWidth() / 2f;
-        sheenR.set(b.left + in, b.top + in, b.right - in, b.top + r * 2f);
-        int s2 = c.save();
-        c.clipRect(b.left, b.top, b.right, b.top + r);
-        c.drawRoundRect(sheenR, r - in, r - in, sheenPaint);
-        c.restoreToCount(s2);
-        sheenPaint.setShader(null);
-        sheenPaint.setStyle(Paint.Style.FILL);
-    }
+    // (user 2026-12-01, "유리 영역도 좀 꾸미고": the dark glass took a tint of the cover rising from the bottom, a light
+    // along its top edge and a bright top rim; user 2026-12-02 found the rim Apple-like: the light and rim are gone, and
+    // the cover's colours are now washed through every glass surface by Glass itself, with a coarse grain)
 
     private final class GlassChip extends LinearLayout {
         private final Glass.Surface pill = new Glass.Surface();
-        private final Glass.Surface lens = new Glass.Surface();
         private final RectF bounds = new RectF();
         private final RectF capRect = new RectF();
-        private final RectF lensRect = new RectF();
         private final Paint capFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint capStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.RenderNode localBg = new android.graphics.RenderNode("chip-bg");
         boolean isActionPill;
         /** Full-window info card: rounded card of darker frosted glass, so white text stays legible over the cover. */
@@ -8533,43 +8490,28 @@ final class NowPlaying extends FrameLayout {
         /** No glass behind it: only its icon and text (the output name on the full-bleed phone player). */
         boolean flat;
 
-        // Critically-damped (dampingRatio = 1.0f -> ZERO bounce!) fluid Liquid Glass springs
+        // critically damped (no bounce): the capsule behind a button that is on grows in and out
         private final Ui.Spring[] actSprings = {
                 new Ui.Spring(420f, 1.0f, 0.002f),
                 new Ui.Spring(420f, 1.0f, 0.002f),
                 new Ui.Spring(420f, 1.0f, 0.002f),
                 new Ui.Spring(420f, 1.0f, 0.002f)
         };
-        private final Ui.Spring pulse = new Ui.Spring(360f, 1.0f, 0.002f);
-        private final Ui.Spring glideX = new Ui.Spring(340f, 1.0f, 0.35f);
-        private final Ui.Spring glideVis = new Ui.Spring(380f, 1.0f, 0.002f);
-        private boolean glideInit;
-        private float pulseY;
 
         GlassChip(Context c) {
             super(c);
             setWillNotDraw(false);
-            pill.refractDp = 12f;
+            pill.padDp = 12f;
             pill.shadowAlpha = 0.14f;
-            lens.refractDp = 14f;
-            lens.shadowAlpha = 0.08f;
-            capStroke.setStyle(Paint.Style.STROKE);
-            capStroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.85f)));
             for (Ui.Spring s : actSprings) s.onUpdate = this::invalidate;
-            pulse.onUpdate = this::invalidate;
-            glideX.onUpdate = this::invalidate;
-            glideVis.onUpdate = this::invalidate;
         }
 
+        /**
+         * A button in the pill was pressed. (User 2026-12-02: the refracting drop that glided to it, stretched by its
+         * speed, and the glass swelling under the finger were Apple's liquid glass; the press is now only the button's
+         * own scale dip ({@link #popButton}) and its capsule.)
+         */
         void pulseAt(View btn) {
-            if (btn == null || btn.getVisibility() != VISIBLE) return;
-            float cx = (btn.getLeft() + btn.getRight()) * 0.5f - getLeft();
-            pulseY = (btn.getTop() + btn.getBottom()) * 0.5f - getTop();
-            if (!glideInit) { glideInit = true; glideX.snap(cx); }
-            else glideX.to(cx);
-            glideVis.to(1f);
-            pulse.snap(1f);
-            pulse.to(0f);
             invalidate();
         }
 
@@ -8579,10 +8521,6 @@ final class NowPlaying extends FrameLayout {
                 float t = targets[i] ? 1f : 0f;
                 if (animate && isAttachedToWindow()) actSprings[i].to(t);
                 else actSprings[i].snap(t);
-            }
-            if (!b0 && !b1 && !b2 && !b3) {
-                if (animate && isAttachedToWindow()) glideVis.to(0f);
-                else glideVis.snap(0f);
             }
             invalidate();
         }
@@ -8607,7 +8545,6 @@ final class NowPlaying extends FrameLayout {
                 bounds.left = in + Math.min(1f, in); bounds.right = w - in - Math.min(1f, in);
                 bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(STRIP_H_DP)), sheetB, sk);
             }
-            float p = isActionPill ? Ui.clamp(pulse.value, 0f, 1f) : 0f;
             pill.shapes(bounds, r, null, 0, null, 0);
             pill.rawTint = card || sh;
             if (card || sh) {
@@ -8620,25 +8557,25 @@ final class NowPlaying extends FrameLayout {
                 pill.blurDp = 28f;
                 // (user 2026-12-01, "정보카드 눈에 안뵘": a clearer rim and shadow set the card off the background)
                 pill.strokeColor = 0x5CFFFFFF;
-                pill.refractDp = 12f;
+                pill.padDp = 12f;
                 pill.shadowAlpha = 0.30f;
             } else if (isActionPill) {
-                // Crystal-clear transparent Liquid Glass over the vivid blurred player backdrop
+                // light frost over the player's blurred backdrop
                 pill.tint = Ui.alpha(0xFFFFFFFF, Ui.dark ? 0.06f : 0.12f);
                 pill.blurDp = 5.5f;
                 pill.strokeColor = 0x58FFFFFF;
-                pill.refractDp = 16f + 4.5f * p;
-                pill.shadowAlpha = 0.10f + 0.03f * p;
+                pill.padDp = 16f;
+                pill.shadowAlpha = 0.10f;
             } else {
                 pill.tint = Ui.barTint();
                 pill.blurDp = Ui.barBlur();
                 pill.strokeColor = Ui.glassStroke();
-                pill.refractDp = 12f + 4.5f * p;
-                pill.shadowAlpha = 0.14f + 0.03f * p;
+                pill.padDp = 12f;
+                pill.shadowAlpha = 0.14f;
             }
             pill.alpha = 1f;
             if (bgRecorded && c.isHardwareAccelerated()) {
-                float pad = Ui.dpf(pill.blurDp) * 2f + Ui.dpf(pill.refractDp);
+                float pad = Ui.dpf(pill.blurDp) * 2f + Ui.dpf(pill.padDp);
                 int rw = (int) Math.ceil(w + pad * 2), rh = (int) Math.ceil(h + pad * 2);
                 localBg.setPosition((int) -pad, (int) -pad, (int) -pad + rw, (int) -pad + rh);
                 android.graphics.RecordingCanvas brc = localBg.beginRecording(rw, rh);
@@ -8654,7 +8591,6 @@ final class NowPlaying extends FrameLayout {
                 pill.extra = null;
             }
             pill.draw(c, this, null);
-            if (card || sh) drawGlassSheen(c, bounds, r);
             if (sh) {
                 // the grab handle, brighter as the sheet comes up
                 capFill.setColor(Ui.alpha(0xCCFFFFFF, 0.35f + 0.65f * Ui.clamp(sheetK, 0f, 1f)));
@@ -8663,19 +8599,19 @@ final class NowPlaying extends FrameLayout {
                 c.drawRoundRect(capRect, gh / 2f, gh / 2f, capFill);
             }
 
-            // Proportional horizontal Liquid Glass active capsules (never squished into vertical ovals on 2-button tablet pill!)
+            // capsules behind the buttons that are on (wide, never squeezed into ovals on the two-button tablet pill)
             if (isActionPill) {
                 View[] btns = {lyricsBtn, shuffleBtn, repeatBtn, queueBtn};
                 int visCount = 0;
                 for (View b : btns) if (b != null && b.getVisibility() == VISIBLE) visCount++;
+                // (a plain One UI selection fill: no white rim around it)
                 int baseFill = 0x34FFFFFF;
-                int baseRim = 0x72FFFFFF;
                 float insetY = Ui.dpf(5.5f);
                 float capH = sh ? Ui.dpf(40) : Math.max(Ui.dpf(32), h - insetY * 2f);
                 float segW = w / (float) Math.max(1, visCount);
                 float capBaseW = Math.max(capH, Math.min(Ui.dpf(60), segW - Ui.dpf(8)));
 
-                // 1) Active per-option snug horizontal capsules (critically damped, zero bounce)
+                // (critically damped, no bounce)
                 for (int i = 0; i < 4; i++) {
                     float k = Ui.clamp(actSprings[i].value, 0f, 1f);
                     if (k <= 0.01f) continue;
@@ -8690,31 +8626,6 @@ final class NowPlaying extends FrameLayout {
                     capRect.set(cx - cw * 0.5f, cy - ch * 0.5f, cx + cw * 0.5f, cy + ch * 0.5f);
                     capFill.setColor(Ui.alpha(baseFill, ((baseFill >>> 24) / 255f) * k));
                     c.drawRoundRect(capRect, cr, cr, capFill);
-                    capStroke.setColor(Ui.alpha(baseRim, ((baseRim >>> 24) / 255f) * k));
-                    c.drawRoundRect(capRect, cr, cr, capStroke);
-                }
-
-                // 2) Fluid refracting Liquid Glass droplet lens that smoothly glides & stretches along velocity (no bounce!)
-                float gVis = Ui.clamp(Math.max(p, Math.min(1f, Math.abs(glideX.velocity) / 480f)) * glideVis.value, 0f, 1f);
-                if (glideInit && gVis > 0.01f) {
-                    float stretch = Ui.clamp(Math.abs(glideX.velocity) * 0.014f, 0f, Ui.dpf(14));
-                    float lw = capBaseW + stretch + Ui.dpf(6) * p;
-                    float lh = capH - stretch * 0.16f + Ui.dpf(2) * p;
-                    float cy = pulseY;
-                    lensRect.set(glideX.value - lw * 0.5f, cy - lh * 0.5f, glideX.value + lw * 0.5f, cy + lh * 0.5f);
-                    if (bgRecorded && c.isHardwareAccelerated() && Glass.shadersOk && Ui.glass) {
-                        lens.shapes(lensRect, Ui.shapeR(lensRect.width(), lh), null, 0, null, 0);
-                        lens.alpha = gVis;
-                        lens.tint = Ui.dark ? 0x26FFFFFF : 0x20FFFFFF;
-                        lens.strokeColor = Ui.alpha(0x66FFFFFF, gVis);
-                        lens.extra = localBg;
-                        lens.draw(c, this, null);
-                    } else {
-                        capFill.setColor(Ui.alpha(0x38FFFFFF, 0.35f * gVis));
-                        c.drawRoundRect(lensRect, Ui.shapeR(lensRect.width(), lh), Ui.shapeR(lensRect.width(), lh), capFill);
-                        capStroke.setColor(Ui.alpha(0x78FFFFFF, 0.6f * gVis));
-                        c.drawRoundRect(lensRect, Ui.shapeR(lensRect.width(), lh), Ui.shapeR(lensRect.width(), lh), capStroke);
-                    }
                 }
             }
         }
