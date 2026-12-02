@@ -1819,10 +1819,10 @@ final class NowPlaying extends FrameLayout {
         // phone) and grows over the rest, a small even share keeping it from standing still near the edge)
         // (a hard wait left the sharpness flat there, rippling with the cover's rows (CI f756d63): a smootherstep from
         // the edge instead, near flat over that first stretch (a tenth of the blur by BLUR_WAIT) but always growing)
-        // (CI ed85f82: the even share alone was too little near the edge, the sharpness still rose a little row to row
-        // there; the tenth of the old fast curve, as before 0.5.2, keeps it falling from the first row)
-        float u = Ui.clamp(t / BLUR_FULL_AT, 0f, 1f), q = 1f - Ui.clamp(t / BLUR_FULL_AT, 0f, 1f);
-        return (1f - BLUR_EVEN) * u * u * u * (u * (6f * u - 15f) + 10f) + BLUR_EVEN * (1f - q * q);
+        // (CI ed85f82, 43dba4e: any curve flat at the edge let the sharpness rise a little row to row there; the curve
+        // from before 0.5.2 (a smoothstep plus a tenth of the fast curve), only reaching its whole a little further down)
+        float u = Math.min(1f, t / BLUR_FULL_AT), q = 1f - u;
+        return (1f - BLUR_EVEN) * u * u * (3f - 2f * u) + BLUR_EVEN * (1f - q * q);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
@@ -2508,7 +2508,8 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "상단바에는 블러 들어간거 아님?": in Cider's screen the turned-over cover is sharp near the cover
         // and blurred under the status bar; a soft copy fades in over the status bar's height and a little under it)
         float bt = b - h, be = Math.min(b, bt + Ui.statusInset + Ui.dpf(16));
-        Bitmap soft = softCover(cover);
+        // (user 12-03: not on the B / B-2 screen, where the status bar shows the mirror as it is)
+        Bitmap soft = landB() ? null : softCover(cover);
         if (soft != null && be > bt + 1f) {
             int ly = c.saveLayer(art.left, bt, art.right, be, null);
             int sv2 = c.save();
@@ -3080,12 +3081,14 @@ final class NowPlaying extends FrameLayout {
         requestLayout();
     }
 
+    /** Full screen where the split is the way back: the split handle waits at the window's left edge (user 12-03). */
+    boolean fullParked() { return isOpen() && !side && wide && tabletWindow(); }
+
     /** Whole window → back to the side panel, the page beside it usable again. */
     boolean collapse() {
         if (side || !isOpen() || !tabletWindow()) return false;
         side = true;
-        main.holdReflow(640);
-        main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
+        main.setPlayerInsetUnderPlayer(sideInset(((View) getParent()).getWidth()));
         animateStage(0f);
         requestLayout();
         return true;
@@ -3103,7 +3106,10 @@ final class NowPlaying extends FrameLayout {
     /** The boundary dragged to leave the panel {@code px} wide (0: back to SplitRatio's place). */
     void setLivePanel(int px) {
         if (px == livePanelPx) return;
+        boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
+        // (let go: the background and the plateau for the size it rests at)
+        if (ended) post(() -> { invalidate(); if (infoCard != null) infoCard.invalidate(); });
         requestLayout();
         content.requestLayout();
         invalidate();
@@ -3235,6 +3241,7 @@ final class NowPlaying extends FrameLayout {
         Player.setFast(false);
         if (side) animateOpen(0f, SPLIT_CLOSE_MS, MainActivity.FAST_OUT_SLOW_IN);
         else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
+        main.syncSplitHandle();
     }
 
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
@@ -3549,6 +3556,9 @@ final class NowPlaying extends FrameLayout {
         stageShare = landStage
                 ? SplitRatio.get(STAGE_LAND_KIND, W / Ui.density, SplitRatio.STOPS, 0.4f)
                 : SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
+        // (user 12-03, "이제 5:5라서 플래토 사이즈 동일해야": a tall window on its side (the 폴드 울트라, the tablet) is half
+        // and half, the cover's column and the right one alike)
+        if (landB()) stageShare = 0.5f;
         // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
         // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
         if (isSide() && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
@@ -3622,8 +3632,11 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, Fold: "앨범 너무 위로 가있네. 상단바 바로 아래 붙어있는거 아니야? 여유 있으니 좀 줘도": where
             // the column has height to spare, the cover comes down from the status bar the way the phone's does,
             // {@link #autoTopBand}, the band above it mirrored)
-            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), topShare(false),
-                    Ui.dpf(SPLIT_TOP_MIN_DP), Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
+            // (user 12-03, the 폴드 울트라 upright with lyrics open, "이건 걍 커버랑 똑같으면 되겠지?": the phone-shaped left
+            // column places its cover and mirrors exactly as the cover screen's player does: Cider's share above it, no
+            // least band of its own)
+            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), phoneTopShare(Math.max(0f, roomAll - half), half),
+                    0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
             // (the fixed rule: on a wide split the cover fills the column's width and never shrinks for the card or the
             // mirror; where the room runs short the card lies over its foot, folding while the lyrics are open)
             float h = half;
@@ -3673,6 +3686,8 @@ final class NowPlaying extends FrameLayout {
             stageFill.set(0, art3.bottom, half, H);
             stageGap.set(landStage ? Math.min(half, art3.right) : half, 0, half, H);
             stageBandH = band;
+            // (user 12-03, "상단바 블러 없애 이 화면은": no blurred wash over the status bar on the B / B-2 screen)
+            if (landB()) stageWashH = 0f;
         } else if (stageCard) {
             // (user 2026-12-01, tablet: the card covered the cover's lower part and neither lined up with the other)
             // the cover above the card, as wide as it and on the same left edge, both inside the half's margins; the
@@ -3721,6 +3736,9 @@ final class NowPlaying extends FrameLayout {
             // 포함시키고" (the card in the left column): where the cover melts on past its right edge (outBleed), the cover
             // as seen runs to the melt's end; the card spans that, PLATEAU_FLOAT_DP in from both ends)
             float vis = landStage ? art3.width() * LAND_BLEED_SHARE : 0f;   // (on its side the melt is always there; upright it grows in with the pane)
+            // (user 12-03, a phone on its side, "플래토 축소 이상해짐": the folded card ran past the cover over its melt; on a
+            // phone it stays on the cover's own edges)
+            if (phoneSide) vis = 0f;
             float lim = half + vis;
             float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() + vis - 2f * fl);
             // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": clear of the camera's cutout at the left edge)
@@ -3844,6 +3862,8 @@ final class NowPlaying extends FrameLayout {
                 // on the same edges; the full card is the one under the cover once a pane opens)
                 rw = r - l;
                 col2X = (l + r) / 2f;
+                // (user 12-03, a phone on its side, "재생바 과하게 김": the card and the strip no wider than a phone's)
+                if (phoneSide && rw > Ui.dpf(PHONE_STRIP_MAX_DP)) { rw = Ui.dpf(PHONE_STRIP_MAX_DP); l = col2X - rw / 2f; r = col2X + rw / 2f; }
                 seekW2 = rw - Ui.dpf(48);
                 volW2 = seekW2;
                 colW = seekW2;
@@ -3871,6 +3891,28 @@ final class NowPlaying extends FrameLayout {
                     // the card; it sits right above the card, with it)
                     nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
                 }
+            }
+            landBlockBot = -1f;
+            if (landB()) {
+                // (user 12-03, picked B "세로 가운데": the lyric preview, the whole card and the strip as one block, the
+                // card as wide as the one under the cover in the left column ("플래토 사이즈 동일"), centred in the right
+                // half and top to bottom; with a pane open the strip goes down to the foot, its bottom on the left card's)
+                float rw2 = Math.min(W - half - 2f * m, cardW), cx2 = (half + W - Ui.cutR) / 2f;
+                rw = rw2;
+                col2X = cx2;
+                seekW2 = rw2 - Ui.dpf(48);
+                volW2 = seekW2;
+                colW = seekW2;
+                wideStripRect.set(cx2 - rw2 / 2f, wideStripRect.top, cx2 + rw2 / 2f, wideStripRect.bottom);
+                landStripW = rw2;
+                nowLineRect.set(cx2 - rw2 / 2f + Ui.dpf(24), nowLineRect.top, cx2 + rw2 / 2f - Ui.dpf(24), nowLineRect.bottom);
+                float bt = nowLineRect.top, bb = wideStripRect.bottom;
+                float dy = Math.min(0f, Math.max(top + Ui.dpf(8) - bt, (top + bottomY) / 2f - (bt + bb) / 2f));
+                landBlockBot = bb + dy;
+                dy *= 1f - sideK;
+                wideStripRect.offset(0f, dy);
+                nowLineRect.offset(0f, dy);
+                title2Y += dy; seek2Y += dy; ctrl2Y += dy; vol2Y += dy; star2Y += dy; corner2Y += dy;
             }
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
             paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
@@ -3905,6 +3947,14 @@ final class NowPlaying extends FrameLayout {
         // 927.5px) its half-covered last column let the background through as a thin line, user 2026-12-01 "좌우가 이어지도록")
         if (outBleed()) { art3.right = (float) Math.floor(art3.right); art3.bottom = (float) Math.floor(art3.bottom); }
         if (landStage) art2.set(art3);
+        if (landB() && landBlockBot > 0f) {
+            // (user 12-03, picked B-2: with the lyrics closed the cover keeps the column's width and comes down so the
+            // whole of it, the 3:4 extension too ("3:4 확장이어도 가운데정렬은 같고"), ends on the strip's bottom line,
+            // never above the top; with a pane open it goes back up over the card (sideK glides it))
+            float hc = art3.height() * (fillOnCover ? 4f / 3f : 1f);
+            float dyc = Math.max(0f, landBlockBot - hc - art3.top);
+            art2.offset(0f, dyc);
+        }
         // the cover glides between its two places with the pane (sideK)
         float k = sideK;
         artBig.set(Ui.lerp(art2.left, art3.left, k), Ui.lerp(art2.top, art3.top, k), Ui.lerp(art2.right, art3.right, k), Ui.lerp(art2.bottom, art3.bottom, k));
@@ -4594,12 +4644,15 @@ final class NowPlaying extends FrameLayout {
             else if (sheetBody.getVisibility() == GONE) sheetBody.setVisibility(sheetK > 0.001f ? VISIBLE : INVISIBLE);
             // tablet UI: "expand" at the top right of the side panel, "back to the split" in the same corner of the full
             // player (U1 6.4)
-            expandBtn.setVisibility(side ? VISIBLE : GONE);
+            // (user 12-03 "스플릿에서도 확장 없애", "전체화면에서 버튼으로 나가지 말고 핸들을 쭉 왼쪽에 냅두자": neither
+            // button shows; the split handle goes to full screen and back, parked at the window's left edge in full
+            // screen, and Back returns to the split. The views stay for expand() / collapse() by name.)
+            expandBtn.setVisibility(GONE);
             // (top left, where full screen's "back to the split" is: user 2026-12-01)
             place(expandBtn, Ui.dp(12), Ui.statusInset + Ui.dp(8));
             for (View v : new View[]{infoTitle, infoArtist}) v.setVisibility(wide ? VISIBLE : GONE);
             // (U1 7.2: no "back to the split" where there is no split)
-            modeSide.setVisibility(wide && !side && tabletWindow() ? VISIBLE : GONE);
+            modeSide.setVisibility(GONE);
             if (!wide) stageSplitter.setVisibility(GONE);
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);
@@ -4708,10 +4761,14 @@ final class NowPlaying extends FrameLayout {
                 int t0 = by - (lh + nh) / 2;
                 place(fromLabel, tx, t0);
                 place(fromName, tx, t0 + lh);
-                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+                // (user 12-03 "정렬 깨짐": the count on the playlist's baseline, and the output's icon on the playlist's
+                // line with its name, not in the strip's middle a little above them)
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + fromName.getBaseline() - fromCount.getBaseline());
+                int lineMid = t0 + lh + nh / 2;
+                place(outBtn, ox, lineMid - bh / 2);
                 // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's own padding, on the
                 // playlist's line)
-                place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), t0 + lh + nh / 2 - outName.getMeasuredHeight() / 2);
+                place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), lineMid - outName.getMeasuredHeight() / 2);
             } else {
                 if (outName.getVisibility() != GONE) outName.setVisibility(GONE);
                 if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
@@ -4719,7 +4776,7 @@ final class NowPlaying extends FrameLayout {
                 int t0 = by - (lh + nh) / 2;
                 place(fromLabel, tx, t0);
                 place(fromName, tx, t0 + lh);
-                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + fromName.getBaseline() - fromCount.getBaseline());
             }
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
             place(sheetBody, 0, (int) stripTop + Ui.dp(stripHDp()));
@@ -5644,6 +5701,12 @@ final class NowPlaying extends FrameLayout {
      * card under the cover in the left column, folded (the song alone).
      */
     static final boolean LAND_SWAP = true;
+    /** A phone on its side: the strip at most this wide (dp), about a portrait phone's width (user 12-03). */
+    static final float PHONE_STRIP_MAX_DP = 420f;
+    /** A tall window on its side (the 폴드 울트라, the tablet), not a phone: the 5:5 B / B-2 layout (user 12-03). */
+    private boolean landB() { return landStage && landSwap && !phoneSide && !WIDE_INLINE; }
+    /** B: the right block's foot with the lyrics closed (-1: not B). */
+    private float landBlockBot = -1f;
 
     /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
     private float layK() {
@@ -6196,7 +6259,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The player is moving between places (opening, closing, dragged, changing stage or window size). */
     private boolean inMotion() {
-        return openP < 0.999f || stageT < 1f || dragY != 0 || (openAnim != null && openAnim.isRunning());
+        // (and while the split's boundary is dragged: the background is made once it rests, not on every frame)
+        return openP < 0.999f || stageT < 1f || dragY != 0 || livePanelPx > 0 || (openAnim != null && openAnim.isRunning());
     }
 
     /** What the plateau last drew behind itself was laid over (see dispatchDraw). */
@@ -6986,10 +7050,29 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed && artBmp == null) thumbA *= 1f - Ui.clamp(sheetK, 0f, 1f);
         if (thumbA > 0.004f) {
             int ts = thumbA < 0.999f ? c.saveLayerAlpha(art.left - 1f, art.top - 1f, art.right + 1f, art.bottom + 1f, Math.round(255 * thumbA)) : -1;
+            if (landStage && phoneSide) drawLeftMelt(c, artBmp);
             drawCoverImage(c, radius);
             if (ts >= 0) c.restoreToCount(ts);
         }
         if (fullBleed) drawReflection(c, bgMix);
+    }
+
+    /**
+     * User 12-03, a phone on its side: the cover stays clear of the camera's cutout at the left edge ("이건 잘됨"), but the
+     * strip left beside it was the background ("블러같은거 채워서 자연스럽게 하기가 안됨"): it holds the cover's own left
+     * edge turned over and softened, so the cover runs on to the window's edge.
+     */
+    private void drawLeftMelt(Canvas c, Bitmap cover) {
+        if (cover == null || cover.isRecycled() || art.left < 1f || art.width() < 1f) return;
+        Bitmap soft = softCover(cover);
+        if (soft == null) return;
+        int sv = c.save();
+        c.clipRect(0f, art.top, art.left + 0.5f, art.bottom);
+        c.scale(-1f, 1f, art.left, 0f);
+        landDst.set(art);
+        landPaint.setAlpha(255);
+        c.drawBitmap(soft, null, landDst, landPaint);
+        c.restoreToCount(sv);
     }
 
     private final RectF layerR = new RectF();
@@ -7734,7 +7817,7 @@ final class NowPlaying extends FrameLayout {
         shuffleBtn.setGrow(Player.shuffle ? TOGGLE_ON_GROW : 1f, anim);
         repeatBtn.setBackground(null);
         repeatBtn.setColor(rep ? onFg : offFg);
-        repeatBtn.setOverlay("track".equals(Player.repeat) ? Icons.ONE_MARK : -1, Ui.ACCENT);
+        repeatBtn.setOverlay("track".equals(Player.repeat) ? Icons.ONE_MARK : -1, onFg);
         repeatBtn.setGrow(rep ? TOGGLE_ON_GROW : 1f, anim);
 
         if (lyrInPill) {
@@ -9230,7 +9313,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id"), d.optString("name")));
                     en.checkable = true;
                     e.add(en);
                 }
@@ -9250,7 +9333,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id"), d.optString("name")));
                     en.checkable = true;
                     e.add(en);
                 }

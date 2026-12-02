@@ -29,6 +29,8 @@ final class Ui {
     static int statusInset, navInset, imeInset;
     /** The bottom system-gesture area (the gesture handle), which some devices report though the nav bar inset is 0. */
     static int gestureInset;
+    /** The navigation bar has buttons (three-button or a taskbar), not the gesture handle: its strip is a tappable band. */
+    static boolean buttonNav;
     /** The display cutout (punch hole) at the window's left / right edge: on its side a phone's camera sits there. */
     static int cutL, cutR;
 
