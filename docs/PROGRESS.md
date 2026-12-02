@@ -2445,6 +2445,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 정리 (설계 결정): `sidePanelHasTheTopStack…` 줄은 표지 아래 또는 표지 아래쪽 절반 위, `infoStageShowsTheWholeCover` 1280x600에서 카드는 표지 아래쪽 70% 안에 걸침.
 - 곡 제목이 플래토와 함께 이동 (사용자 12-02 폴드6 가로 녹화 "곡 제목이 플래토 있는걸 데려가지 않고 어디선가 솟아옴"): 2단(미리보기)에서 곡 정보를 카드의 큰 제목으로만 보이는 경우(`twoCol`, `cornersBelow`), 카드의 작은 제목(`infoTitle`)이 왼쪽 아래 구석이 아니라 큰 제목 자리에서 출발해 카드와 함께 움직이고, 큰 제목이 사라지는 순간(sideK 0.35) 바로 이어받음. 새 테스트 `titleTravelsWithThePlateau`(873x750, 미끄러지는 동안 제목 중심이 늘 카드 안).
 - 곡 바뀔 때 표지 교차 (사용자 12-02 폴드6 가로 녹화 "미러 버그"): 넓은 플레이어에서도 표지가 열 끝까지 닿으므로, 이전 표지를 0.88로 줄이며 둘 다 반투명하게 섞던 방식 대신 이전 표지는 그대로 두고 새 표지가 그 위로 나타남(표지 안에 밝은 사각 테두리와 뒤 배경이 비치던 것 없앰).
+- 폴드8 세로 가사 (사용자 12-02 결정 카드 "가사 전체화면"): 긴 안쪽 세로 화면(`foldUpright`)은 다시 휴대전화의 전체화면 플레이어(표지 폭 전체, 가사는 위 작은 머리 줄 아래 화면 폭 전체). 04:14 메시지("전체화면은 사용")는 당시 기기 빌드가 모든 세로 화면을 커버 방식으로 했던 것에 대한 정정으로 다시 읽음: 폴드6는 분할, 폴드8 같은 긴 화면만 커버 방식. 테스트 `fold6DeviceSizesKeepThePlayerRules` 704x933, `SirenForkTest`도 그에 맞춤.
+- 화면 비율 모음 사진 (사용자 12-02 "조합 가능한 모든 화면 비율 예를 스크린샷 만들고 내가 응답할게"): 새 테스트 `screenMatrixPictures`가 폰, 폴드6, 폴드8, 탭 S10+의 18개 창(세로·가로·화면 분할 절반)마다 페이지, 재생바로 연 플레이어, 가사, 분할이면 전체화면과 그 가사까지 `u1_matrix_NN_*`로 번호 붙여 찍음. `infoStageShowsTheWholeCover` 1280x600은 카드가 표지 가운데를 덮으면 왼쪽 열 검사 대신 표지 윗부분이 카드 위로 보이는지 확인(설계 결정).
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
@@ -2574,6 +2576,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 기존 코드에 넣은 것(동작 변경 없음): `Lyrics.probeProvider/probeNamu`, `NowPlaying.selfTestLayout/selfTestPanel/selfTestPanelShown`, `AudioInfo.debugRaw`, `Spotify` 캐시 카운터와 `diskCacheSize`, `MainActivity` onCreate·onWindowResized에서 화면 변화 기록, 설정 루트의 디버그 그룹.
 - 테스트: `SelfTestTest` 6개(규칙 판정, 보고서, zip 서빙).
 - [실기기] 미확인: 실제 실행, PixelCopy 캡처, GitHub 업로드.
+- 12-02 05시 (사용자 "검사 항목도 이번에 비율별 스샷 만드는거 보고 확인"): CI의 화면 비율 모음(`screenMatrixPictures`)과 같은 상태를 기기에서도 차례로 찍고 검사. 처음과 각 안내 단계마다 페이지+재생바(`_pages`), 재생바로 연 플레이어(넓은 창이면 분할 `_split`), 분할이면 전체화면(`_full`)까지 커버·가사. 안내 단계 끝에 Android 화면 분할 들어가기·나오기(60/45초, 건너뛰기 가능) 추가. 0.9.81 보고서의 커버 비율 오탐(2단은 열 절반 기준, 1단 가사 머리 썸네일 제외)도 고침. [실기기] 다음 빌드에서 확인.
 
 ### 2026-12-02 자가 진단 보고서를 중계 서버로 자동 전송 (사용자 "이거 테스터들이 자동으로 너한테 전송하게 API키 사용 가능한가? 매월 100달러 어차피 있는데", "아무튼 그런식으로 부탁해", 브랜치 `claude/project-thread-ix3nug`)
 
@@ -2589,6 +2592,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
 - 2026-12-02 11:4x KST 사용자가 secret 4개를 넣음 → 배포 성공. 배포 후 `relay/scripts/check.mjs`가 실제 서버를 점검(응답, 틀린 키 거절, begin). 커밋 메시지에 `[relay-e2e]`가 있으면 가짜 보고서를 끝까지 보내 커밋·요약·이슈까지 확인. 서버 주소(workers.dev 하위 도메인)는 로그에 가림.
 - 2026-12-02 12:0x 예산 알림 (사용자 "토큰 바닥나면 안내"): 이번 달 요약 사용액이 상한의 80%를 넘을 때, 상한에 닿을 때(각각 한 달 한 번), Anthropic API가 크레딧·사용 한도 오류를 줄 때(하루 한 번) `[relay] …` 이슈를 엶. 표시는 `usage/<월>.json`의 `alerts`. finish 응답의 `notice`(budget80/budget/credit)를 앱이 "개발자에게 보내기" 줄에 덧붙여 보여 줌. 테스트 2개 추가/수정.
+- 2026-12-02 14:0x 스크린샷 보기 (사용자 "웹 서버로 올라오는 스크린샷 내가 점검 가능하게"): 보고서 폴더마다 `README.md`(GitHub가 폴더 목록 아래에 보여 줌)에 요약, FAIL·WARN 표, 스크린샷 격자(3열, 눌러서 원본). 사진 밑에는 그 사진을 찍은 검사의 결과(report.json 항목 detail의 `shot: <이름>` 줄). 이슈 본문에도 FAIL·WARN 표와 작은 스크린샷.
 - 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")

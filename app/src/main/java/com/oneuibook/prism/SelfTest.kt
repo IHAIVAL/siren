@@ -275,12 +275,8 @@ object SelfTest {
         val wasOpen = onMain { np.isOpen() } ?: false
         val panel0 = onMain { np.selfTestPanelShown() } ?: 0
         val f0 = FrameStats.summaryLine()
-        onMain { np.open() }
-        sleep(1600)
         try {
-            // (the song info is a pane of its own only in the wide player; on the phone it is in the queue sheet)
-            val panels = if (onMain { np.wide } == true) intArrayOf(0, 1, 2, 3) else intArrayOf(0, 1, 2)
-            panelChecks(m, "player", "", panels)
+            states(m, "player", "", true)
             add("player", "frames while switching").done("INFO", "before " + f0 + ", after " + FrameStats.summaryLine() + " (janky / frames since the last report)")
             onMain { np.selfTestPanel(0) }
             sleep(900)
@@ -294,16 +290,60 @@ object SelfTest {
         }
     }
 
+    /**
+     * Every state the window can show the player in, the way the CI's numbered screen-ratio pictures go through them
+     * (user 2026-12-02, "검사 항목도 이번에 비율별 스샷 만드는거 보고 확인"): the pages with the music bar; the player
+     * as the music bar opens it (the split beside the pages on wide windows, else the full-screen player) on the cover
+     * and the lyrics; and where that is the split, the full-screen player and its lyrics too. [all] adds the queue and
+     * the song info (the first run only).
+     */
+    private fun states(m: MainActivity, section: String, tag: String, all: Boolean) {
+        val pre = if (tag.isEmpty()) "" else "$tag: "
+        val file = if (tag.isEmpty()) "player" else "t_" + tag.replace(Regex("[^A-Za-z0-9]+"), "_")
+        // the pages with the music bar
+        run {
+            val a = act(m)
+            if (a.np?.isOpen() == true) { onMain { a.np?.selfTestPanel(0); a.np?.close() }; sleep(1400) }
+            val it = add(section, pre + "pages")
+            val open = onMain { act(m).np?.isOpen() } == true
+            val shot = capture(act(m), file + "_pages")
+            val size = windowSize(act(m))
+            if (open) it.done("FAIL", "$size: the player did not close", "shot: " + (shot?.name ?: "(failed)"))
+            else it.done("INFO", "$size: pages with the music bar (see the picture)", "shot: " + (shot?.name ?: "(failed)"))
+        }
+        // as the music bar opens it
+        onMain { act(m).onMini() }
+        sleep(1600)
+        val side = onMain { act(m).np?.isSide() } == true
+        val wide = onMain { act(m).np?.wide } == true
+        val first = if (all) (if (wide) intArrayOf(0, 1, 2, 3) else intArrayOf(0, 1, 2)) else intArrayOf(0, 1)
+        panelChecks(m, section, pre + if (side) "split" else "player", file + if (side) "_split" else "", first)
+        if (side) {
+            onMain { act(m).np?.let { it.selfTestPanel(0); it.expand() } }
+            sleep(1500)
+            panelChecks(m, section, pre + "full", file + "_full", intArrayOf(0, 1))
+            onMain { act(m).np?.let { it.selfTestPanel(0); it.collapse() } }
+            sleep(1200)
+        }
+        onMain { act(m).np?.selfTestPanel(0) }
+        sleep(700)
+    }
+
+    private fun windowSize(a: MainActivity): String {
+        val b = onMain { a.windowManager.currentWindowMetrics.bounds }
+        return (b?.let { dp(it.width()).toString() + "x" + dp(it.height()) + "dp" } ?: "?") + if (onMain { a.isInMultiWindowMode } == true) " split screen" else ""
+    }
+
     /** Each of [panels] in turn on the player of the activity on screen: switched to, measured, captured, judged. */
-    private fun panelChecks(m: MainActivity, section: String, tag: String, panels: IntArray) {
+    private fun panelChecks(m: MainActivity, section: String, label: String, file: String, panels: IntArray) {
         for (p in panels) {
             val a = act(m)
             val np = a.np ?: return
-            val it = add(section, (if (tag.isEmpty()) "" else "$tag: ") + PANELS[p] + (if (onMain { np.isSide() } == true) " (side panel)" else ""))
+            val it = add(section, label + " · " + PANELS[p])
             onMain { np.selfTestPanel(p) }
             sleep(1500)
             val lay = onMain { np.selfTestLayout() } ?: JSONObject()
-            val shot = capture(a, (if (tag.isEmpty()) "player" else "t_" + tag.replace(Regex("[^A-Za-z0-9]+"), "_")) + "_" + p + "_" + PANELS[p].replace(' ', '_'))
+            val shot = capture(a, file + "_" + p + "_" + PANELS[p].replace(' ', '_'))
             judge(it, p, lay, shot)
         }
     }
@@ -311,7 +351,7 @@ object SelfTest {
     // ------------------------------------------------------------------ rotation and fold / unfold, guided
 
     /** One thing the person is asked to do with the phone, and how its window looks when it is done (dp). */
-    private class Step(val key: String, val ask: Int, val done: (Int, Int) -> Boolean)
+    private class Step(val key: String, val ask: Int, val wait: Int = 30, val done: (Int, Int, Boolean) -> Boolean)
 
     @Volatile private var skipStep = false
     private var prompt: android.widget.LinearLayout? = null
@@ -327,10 +367,13 @@ object SelfTest {
         val b0 = onMain { act(m).windowManager.currentWindowMetrics.bounds } ?: return
         val w0 = dp(b0.width()); val h0 = dp(b0.height())
         val foldable = m.packageManager.hasSystemFeature("android.hardware.sensor.hinge_angle")
-        val land = Step("landscape", R.string.selftest_step_land) { w, h -> w > h }
-        val port = Step("portrait", R.string.selftest_step_port) { w, h -> h >= w }
-        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h -> Math.min(w, h) >= 600 }
-        val fold = Step("folded", R.string.selftest_step_fold) { w, h -> Math.min(w, h) < 600 }
+        val land = Step("landscape", R.string.selftest_step_land) { w, h, _ -> w > h }
+        val port = Step("portrait", R.string.selftest_step_port) { w, h, _ -> h >= w }
+        val unfold = Step("unfolded", R.string.selftest_step_unfold) { w, h, _ -> Math.min(w, h) >= 600 }
+        val fold = Step("folded", R.string.selftest_step_fold) { w, h, _ -> Math.min(w, h) < 600 }
+        // (the CI's screen-ratio pictures include Android's split screen, each half; asked for last, and skippable)
+        val split = Step("split screen", R.string.selftest_step_split, 60) { _, _, multi -> multi }
+        val unsplit = Step("whole screen", R.string.selftest_step_unsplit, 45) { _, _, multi -> !multi }
         val turn = if (w0 > h0) listOf(port, land) else listOf(land, port)
         val steps = ArrayList<Step>(turn)
         if (foldable) {
@@ -339,6 +382,7 @@ object SelfTest {
             steps.addAll(turn)
             steps.add(if (inner) unfold else fold)
         }
+        if (!m.isInMultiWindowMode) { steps.add(split); steps.add(unsplit) }
         try {
             for ((i, st) in steps.withIndex()) {
                 val it = add("transitions", (i + 1).toString() + ". " + st.key)
@@ -346,7 +390,7 @@ object SelfTest {
                 val f0 = FrameStats.summaryLine()
                 skipStep = false
                 val ask = m.getString(st.ask)
-                var left = 30
+                var left = st.wait
                 var ok = false
                 while (left > 0 && !skipStep) {
                     showPrompt(m, ask + "  (" + left + ")")
@@ -354,10 +398,10 @@ object SelfTest {
                     left--
                     if (resizes == r0 && creates == c0) continue
                     val b = onMain { act(m).windowManager.currentWindowMetrics.bounds } ?: continue
-                    if (st.done(dp(b.width()), dp(b.height()))) { ok = true; break }
+                    if (st.done(dp(b.width()), dp(b.height()), onMain { act(m).isInMultiWindowMode } == true)) { ok = true; break }
                 }
                 hidePrompt()
-                if (!ok) { it.done("SKIP", if (skipStep) "skipped" else "no change in 30 s"); continue }
+                if (!ok) { it.done("SKIP", if (skipStep) "skipped" else "no change in " + st.wait + " s"); continue }
                 sleep(2200)   // (the morph and the rebuild settle)
                 val a = act(m)
                 val b = onMain { a.windowManager.currentWindowMetrics.bounds }
@@ -368,10 +412,7 @@ object SelfTest {
                 val detail = "window now " + size + "\nframes before " + f0 + ", after " + FrameStats.summaryLine() + "\n" + log.takeLast(6).joinToString("\n")
                 if (recreated) it.done("FAIL", "$size: the screen was re-created (state lost)", detail)
                 else it.done("PASS", size + ", kept" + (first?.let { f -> ", first frame $f ms" } ?: ""), detail)
-                if (a.np?.isOpen() != true) { onMain { a.np?.open() }; sleep(1400) }
-                panelChecks(m, "transitions", (i + 1).toString() + ". " + st.key, intArrayOf(0, 1))
-                onMain { act(m).np?.selfTestPanel(0) }
-                sleep(900)
+                states(m, "transitions", (i + 1).toString() + ". " + st.key, false)
             }
         } finally { hidePrompt() }
     }

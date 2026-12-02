@@ -724,6 +724,8 @@
     <string name="selftest_step_port">縦向きにしてください</string>
     <string name="selftest_step_unfold">開いてください</string>
     <string name="selftest_step_fold">閉じてください（カバー画面で「上にスワイプして続ける」が出たらスワイプ）</string>
+    <string name="selftest_step_split">分割画面でほかのアプリと並べて開いてください（最近のアプリでアイコンをタップし「分割画面で開く」）</string>
+    <string name="selftest_step_unsplit">全画面に戻してください（中央のバーを端までドラッグ）</string>
     <string name="selftest_skip_step">スキップ</string>
     <string name="selftest_sec_transitions">回転・折りたたみ</string>
     <string name="apps_title">複数の開発者アプリを使う</string>
