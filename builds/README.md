@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.53 | 304 | 12-02 11:00 | `ac44fdd` | U1-fb: the preview lyric line is left-aligned and a step smaller (20sp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.53-ac44fdd.apk) |
 | 0.9.51 | 302 | 12-02 10:58 | `bebb072` | U1-fb: the phone cover always spans its column (no smaller square between gutters on short screens) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.51-bebb072.apk) |
 | 0.9.50 | 301 | 12-02 10:58 | `d049105` | U1-fb: a tall phone's cover sits lower (the share above it follows the free height for the width); mirror frame test measures the mirror without the lyric line | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.50-d049105.apk) |
 | 0.9.49 | 300 | 12-02 10:57 | `16f3119` | U1-fb: a tall phone's cover sits lower (the share above it follows the free height for the width); mirror frame test measures the mirror without the lyric line | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.49-16f3119.apk) |
