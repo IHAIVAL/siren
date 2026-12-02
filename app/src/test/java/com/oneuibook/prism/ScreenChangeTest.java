@@ -854,7 +854,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", sr.left >= halfS && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
                 } else {
                     assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
-                    assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
+                    // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": a strip in the right column has the card in the
+                    // left one ending where it does)
+                    if (sr.left >= halfS - 1 && cr.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sr.bottom, cr.bottom, Ui.dpf(2));
+                    else assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
                 }
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
@@ -4466,7 +4469,10 @@ public class ScreenChangeTest {
                     // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
                     assertTrue(n + ": the strip in the right column (" + boxOf(chip) + ")", boxOf(chip).left >= halfS);
                 } else {
-                    assertTrue(n + ": the strip below the card", boxOf(chip).top >= card.getBottom());
+                    // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": in the right column, bottoms lined up)
+                    android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
+                    if (sb0.left >= halfS - 1 && cb0.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
+                    else assertTrue(n + ": the strip below the card", sb0.top >= cb0.bottom);
                     assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
                 }
                 for (String f : new String[]{"lyricsBtn"}) {
