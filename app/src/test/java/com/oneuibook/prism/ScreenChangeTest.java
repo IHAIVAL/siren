@@ -5638,7 +5638,9 @@ public class ScreenChangeTest {
                 } else if ((boolean) field(a.np, "landStage")) {
                     // (on its side, user 2026-12-01 "앨범이 실제로 5를 잡고 블러가 그 밖으로": past the cover its last stretch
                     // mirrored, melting out; the gap is that melt, which continues the cover at its edge without a seam)
-                    int my = (int) art.centerY();
+                    // (above the card where it lies over the cover's lower part: the card is the cover's width, so its own
+                    // edge is on the cover's edge there)
+                    int my = (int) Math.max(art.top + Ui.dp(8), Math.min(art.centerY(), cb0.top - Ui.dp(24)));
                     int pin = f.getPixel((int) art.right - 3, my), pout = f.getPixel((int) art.right + 2, my);
                     assertTrue(n + ": the cover runs on mirrored past its edge (" + Integer.toHexString(pin) + " vs " + Integer.toHexString(pout) + ")", near(pin, pout, 24));
                 } else {
