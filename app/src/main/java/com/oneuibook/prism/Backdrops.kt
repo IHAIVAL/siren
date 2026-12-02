@@ -45,7 +45,7 @@ object Backdrops {
     }
 
     /** Opacity of the lyrics' lines after the current one (white): the dimmest text the backgrounds must carry at 3:1. */
-    const val DIM_LINE_ALPHA = 0x5C
+    const val DIM_LINE_ALPHA = 0x99
 
     /** [col] darkened until the current lyric line (white) has 4.5:1 and the next lines (white at [DIM_LINE_ALPHA]) 3:1. */
     @JvmStatic

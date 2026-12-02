@@ -5276,6 +5276,10 @@ final class NowPlaying extends FrameLayout {
     static final float LAND_FOLD_SHARE = 0.5f;
     /** Taller windows on their side (the Fold, a tablet) never fold the card. */
     static final float LAND_FOLD_MAX_H_DP = 480f;
+    /** Lines already sung (was 0x45, raised with the lighter lyrics background, user 2026-12-02). */
+    static final int PAST_LINE_COLOR = 0x73FFFFFF;
+    /** The lyrics' text shadow. */
+    static final int LYRICS_SHADOW = 0x59000000;
     /** The lyrics' Aa / Sing chips: their height and their gap under the pane's top. */
     static final float LYRICS_CHIP_H_DP = 30f, LYRICS_CHIP_TOP_DP = 8f;
 
@@ -6108,6 +6112,13 @@ final class NowPlaying extends FrameLayout {
     static final float VEIL_V = 0.18f;
     /** The lyrics' veil in the cover's colour (flat) instead of black over the album-art blur (user 2026-12-02: black). */
     static final boolean LYRICS_VEIL_TINT = false;
+    /**
+     * The brightest the background behind the lyrics may be, luminance (user 2026-12-02, "너무 짙잖아, 좀 조절해 적어도
+     * 보라색은 보여야지": was 0.016, which left a vivid cover nearly black). With the next lines brighter (white at 60%,
+     * {@link Backdrops#DIM_LINE_ALPHA}) and a soft shadow under every line, 0.11 still gives the current line 4.5:1 and
+     * the next lines 3:1.
+     */
+    static final double LYRICS_BG_MAX_L = 0.11;
     /** Share of the lyrics' veil kept over the wide player's right column while it shows the card only. */
     static final float PREVIEW_VEIL = 0.35f;
 
@@ -6345,11 +6356,11 @@ final class NowPlaying extends FrameLayout {
             // left a vivid cover's blurred background at 2.8:1 for the next lines)
             // (in the sRGB values the veil is blended in, over the veil's own colour: wide, the cover's colour at value
             // VEIL_V, not black; the old formula took black and a gamma guess, and left 2.8:1 under the tinted veil)
-            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(wide && !LYRICS_VEIL_TINT ? 0.016 : 0.022, 1 / 2.2), tS = wide && LYRICS_VEIL_TINT ? VEIL_V : 0f;
+            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(LYRICS_BG_MAX_L, 1 / 2.2), tS = wide && LYRICS_VEIL_TINT ? VEIL_V : 0f;
             // (wide, black veil over the coloured album background: a vivid red edge came out at 2.93:1 for the next
             // lines at 0.022 (ScreenChangeTest.backgroundPictures), the sRGB guess being rough for one strong channel)
             float need = bgS <= targetS ? 0f : (bgS - targetS) / Math.max(0.05f, bgS - tS);
-            scrimA = Math.max(0.38f, Math.min(0.97f, need));
+            scrimA = Math.max(0.30f, Math.min(0.97f, need));
         }
         return scrimA;
     }
@@ -10899,6 +10910,8 @@ final class NowPlaying extends FrameLayout {
             tp.setTypeface(Ui.heavy);
             tp.setTextSize(Ui.sp(baseSp));
             tp.setColor(0xFFFFFFFF);
+            // (user 2026-12-02, the lighter lyrics background: a soft shadow under the lines keeps them off it)
+            for (TextPaint p : new TextPaint[]{tp, transTp, pronTp}) p.setShadowLayer(Ui.dpf(8), 0f, Ui.dpf(1), LYRICS_SHADOW);
             transTp.setTypeface(Ui.medium);
             // (user 2026-12-01, "번역 글씨 좀 키워줘 안보임": the translation and the pronunciation at 70% of the line's size,
             // not a fixed 14.5sp, and brighter, see subColor)
@@ -11243,7 +11256,7 @@ final class NowPlaying extends FrameLayout {
                         float fk = focusOf(i);
                         if (fk > 0.002f) c.scale(Ui.lerp(1f, 1.03f, fk), Ui.lerp(1f, 1.03f, fk), 0f, l.getHeight() * 0.5f);
                         tp.setShader(null);
-                        tp.setColor(Ui.mix(i < current ? 0x45FFFFFF : 0x5CFFFFFF, 0xFFFFFFFF, fk));
+                        tp.setColor(Ui.mix(i < current ? PAST_LINE_COLOR : (Backdrops.DIM_LINE_ALPHA << 24) | 0xFFFFFF, 0xFFFFFFFF, fk));
                         l.draw(c);
                     }
                     int subRest = i < current ? 0x59FFFFFF : 0x80FFFFFF;
