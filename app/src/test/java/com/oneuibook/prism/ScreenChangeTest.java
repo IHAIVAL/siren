@@ -2682,6 +2682,27 @@ public class ScreenChangeTest {
         }
     }
 
+    /** User 2026-12-02 ("검색 들어갈때 바 작아지려고 함"): the bar keeps its height (and the music bar beside it) in search. */
+    @Test public void searchKeepsTheBarsHeight() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w823dp-h707dp-xxhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                drawFrame(a);
+                Dock d = a.dock;
+                float h0 = d.pill.height(), m0 = d.mini.height();
+                a.onSearch();
+                idle(600);
+                drawFrame(a);
+                assertTrue(q + ": in search", d.inSearch());
+                assertEquals(q + ": the bar as tall as before", h0, d.pill.height(), 1f);
+                if (m0 > 0) assertEquals(q + ": the music bar as tall as before", m0, d.mini.height(), 1f);
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     private static Settings.ProviderOrder findOrder(View v) {
         if (v instanceof Settings.ProviderOrder) return (Settings.ProviderOrder) v;
         if (v instanceof ViewGroup) {

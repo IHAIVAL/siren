@@ -450,7 +450,8 @@ final class Dock extends FrameLayout {
         // (user 2026-12-01, "하단바 둘 다 조금 더 두께 주고, 가운데로 더 늘려줘. 화면 최대 활용": 10dp from the
         // window's sides instead of 16, up to 460dp, and a little taller)
         float barW = Math.min(aw - Ui.dpf(PHONE_BAR_SIDE_DP * 2), Ui.dpf(PHONE_BAR_MAX_DP));
-        float h = Ui.lerp(Ui.dpf(PHONE_TABS_H_DP), Ui.dpf(58), search);
+        // (user 2026-12-02, "검색 들어갈때 바 작아지려고 함": the bar keeps its height in search; it was 58dp there)
+        float h = Ui.dpf(PHONE_TABS_H_DP);
         float gmh = Ui.dpf(PHONE_MINI_H_DP);
         circle.setEmpty();
         if (phoneRow((int) W)) {
