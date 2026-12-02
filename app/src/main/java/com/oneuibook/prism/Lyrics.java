@@ -23,7 +23,6 @@ import java.util.regex.Pattern;
  *   2) NetEase       (music.163.com — word-synced YRC, LRC & native tlyric Korean subtitle track)
  *   3) QQ Music      (c.y.qq.com — LRC & native trans Korean subtitle track)
  *   4) Kugou         (krcs.kugou.com — synced LRC)
- *   5) lyrics.ovh    (api.lyrics.ovh — plain text fallback)
  *
  * Never runs awkward machine translation: Korean subtitle lines are displayed under non-Korean lyrics
  * ONLY when the lyric source itself includes a native Korean translation track or dual-language LRC
@@ -39,7 +38,6 @@ public final class Lyrics {
     static final String SRC_NETEASE = "netease";
     static final String SRC_QQ = "qq";
     static final String SRC_KUGOU = "kugou";
-    static final String SRC_LYRICSOVH = "lyricsovh";
     static final String SRC_MUSIXMATCH = "musixmatch";
     static final String SRC_NAMU = "namuwiki";
     /** Web fallback after Namuwiki (user 2026-12-01): Korean translations and plain lyrics, see {@link LyricsGenius}. */
@@ -55,8 +53,8 @@ public final class Lyrics {
     static final String SRC_BUGS = "bugs";
 
     // 9.5.31: Musixmatch added; Namuwiki is now one of the providers (a toggle in the list, off by default)
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS, SRC_KUGOU, SRC_MUSIXMATCH, SRC_NAMU, SRC_WEB, SRC_YOUTUBE, SRC_GENIUS, SRC_LYRICSOVH};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "Musixmatch", "나무위키", "웹 검색", "YouTube", "Genius", "lyrics.ovh"};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS, SRC_KUGOU, SRC_MUSIXMATCH, SRC_NAMU, SRC_WEB, SRC_YOUTUBE, SRC_GENIUS};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "Musixmatch", "나무위키", "웹 검색", "YouTube", "Genius"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -727,7 +725,6 @@ public final class Lyrics {
                 case SRC_BUGS: r = LyricsBugs.lookup(artist, name, clean); break;
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;
-                case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;
                 case SRC_GENIUS: r = LyricsGenius.lookupPlain(t, wantKoSub); break;
                 case SRC_YOUTUBE: r = LyricsYouTube.lookupTimed(t, wantKoSub); break;
                 case SRC_WEB: r = LyricsWeb.lookupPlain(t, wantKoSub); break;
@@ -766,13 +763,12 @@ public final class Lyrics {
     private static final java.util.Set<String> TRANSLATING = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS));
     /** Providers asked in {@link #lookup}; Namuwiki, YouTube and Genius fill in afterwards ({@link #resolve}). */
     private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS,
-            SRC_KUGOU, SRC_MUSIXMATCH, SRC_LYRICSOVH));
+            SRC_KUGOU, SRC_MUSIXMATCH));
 
     /**
      * All enabled providers in the user's order ({@link #order}); {@code skip} = a provider already asked (null for none).
      * Synced lyrics with the song's own Korean lines win at once; synced lyrics without them win unless a provider that
-     * can carry them ({@link #TRANSLATING}) has them further down; then the first plain lyrics; lyrics.ovh only when no
-     * one had any. (With the built-in order this asks exactly as before.)
+     * can carry them ({@link #TRANSLATING}) has them further down; then the first plain lyrics.
      */
     private static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
         String artist = primaryArtist(t.artist);
@@ -785,7 +781,6 @@ public final class Lyrics {
             if (!API.contains(id) || id.equals(skip) || !isProviderEnabled(c, id)) continue;
             // (synced lyrics are in hand: only a provider that may have them with Korean lines is still worth asking)
             if (bestSynced != null && !TRANSLATING.contains(id)) continue;
-            if (SRC_LYRICSOVH.equals(id) && plainFallback != null) continue;
             Result r;
             switch (id) {
                 case SRC_LRCLIB: r = lookupLrclib(artist, name, clean, t.album, durSec); break;
@@ -794,11 +789,10 @@ public final class Lyrics {
                 case SRC_BUGS: r = LyricsBugs.lookup(artist, name, clean); break;                       // Korean service, synced
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;      // the user's own API key
-                case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;                          // plain text
                 default: r = null;
             }
             if (r == null) continue;
-            if (wantKoSub && !SRC_LYRICSOVH.equals(id)) extractDualKoreanLines(r);
+            if (wantKoSub) extractDualKoreanLines(r);
             if (r.synced) {
                 if (hasTranslations(r) || (bestSynced == null && (!wantKoSub || !needsKoreanTranslation(r)))) return finish(r, t.duration, wantKoSub);
                 if (bestSynced == null) bestSynced = r;
@@ -1165,21 +1159,6 @@ public final class Lyrics {
             String lrcText = new String(Base64.decode(b64, Base64.DEFAULT), StandardCharsets.UTF_8);
             Result r = parse(lrcText, "");
             if (r != null) { r.source = "Kugou"; return r; }
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    // ---- Provider: lyrics.ovh (plain text fallback) ----
-    private static Result lookupLyricsOvh(String artist, String title) {
-        try {
-            if (artist.isEmpty() || title.isEmpty()) return null;
-            JSONObject o = getObj("https://api.lyrics.ovh/v1/" + Spotify.enc(artist) + "/" + Spotify.enc(title), 5500);
-            if (o == null) return null;
-            String plain = o.optString("lyrics", "").trim();
-            if (plain.isEmpty()) return null;
-            Result r = parse("", plain);
-            if (r != null) r.source = "lyrics.ovh";
-            return r;
         } catch (Exception ignored) {}
         return null;
     }
