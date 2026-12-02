@@ -52,6 +52,13 @@ android {
         buildConfig = true
     }
 
+    // Native libraries go into the APK compressed (2026-12-02, "가볍게"): libonnxruntime.so alone is 36 MB stored
+    // uncompressed (the default since minSdk 23), which made the download ~44 MB. Compressed, the installer unpacks it
+    // to the app's lib folder once; the cost is that extra copy on the phone, not a slower start.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
+
     signingConfigs {
         if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
