@@ -2557,6 +2557,20 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트: `SelfTestTest` 6개(규칙 판정, 보고서, zip 서빙).
 - [실기기] 미확인: 실제 실행, PixelCopy 캡처, GitHub 업로드.
 
+### 2026-12-02 자가 진단 보고서를 중계 서버로 자동 전송 (사용자 "이거 테스터들이 자동으로 너한테 전송하게 API키 사용 가능한가? 매월 100달러 어차피 있는데", "아무튼 그런식으로 부탁해", 브랜치 `claude/project-thread-ix3nug`)
+
+- 키를 APK에 넣지 않고 작은 중계 서버 `relay/`(Cloudflare Worker, 무료 플랜)를 둠. GitHub 토큰과 Anthropic API 키는 Worker secret에만 있음.
+- 흐름: 앱 `SelfTest.viaRelay` → `POST /v1/begin`(보고서 글, 서명된 ticket) → 스크린샷마다 `/v1/file`(base64) → `/v1/finish`.
+  finish가 `selftest-reports`에 커밋 하나(보고서, 스크린샷, `summary.md`, `usage/<월>.json`, `reports/LATEST`)를 만들고 이슈를 엶.
+  요청을 셋으로 나눈 이유: 무료 플랜의 요청당 CPU 시간(10ms) 안에 들게.
+- 남용 방지: 앱 키(`X-Siren-Key`, CI가 계정 ID에서 만들거나 `SELFTEST_APP_KEY` secret), 하루 30개·모델당 10개(한국 시각), Claude 요약은 월 20달러 상한(사용액은 `usage/<월>.json`), 크기·장수·그림 형식 검사, ticket HMAC과 같은 폴더 재전송 거절.
+- 요약: `claude-opus-5-5`, effort low, max_tokens 4000, 보고서 앞 6만 자, 서버 측 fallback(`fallbacks: "default"`). 보고서당 약 5~15센트. 모델은 `wrangler.toml`의 `SUMMARY_MODEL`.
+- 개인정보: 앱 `SelfTest.scrub`가 보고서(md, json, 복사 텍스트)에서 토큰·Bearer·JWT·이메일·쿠키 값·32자리 ID·Spotify 사용자 ID·긴 문자열과 이번 실행에서 본 블루투스 기기 이름을 가림. 서버가 같은 패턴으로 한 번 더.
+- 앱: 빌드에 중계 주소가 있으면 "개발자에게 보내기"(토큰 불필요, 검사 후 자동 전송 기본 켬). 중계가 안 되고 토큰이 있으면 토큰으로, 둘 다 없으면 zip 공유 그대로. 주소·키는 `BuildConfig.SELFTEST_RELAY_URL/KEY`(debug-apk.yml이 secret으로 채움, 로컬·테스트 빌드는 빈 값).
+- 배포: `.github/workflows/selftest-relay.yml`(테스트, 번들 확인, secret이 있으면 `wrangler deploy` + `secret bulk`). 버전 고정: wrangler 4.165.0, @anthropic-ai/sdk 1.14.0 (npm 배포일 2026-11-18, 11-24).
+- 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
+- 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
+
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
 
 - 검색 화면 장르 칸(`SearchPage.genreTile`): 색 그라데이션과 이름은 그대로 두고, 오른쪽 아래에 그 장르 노래의 앨범 덮개를 25° 기울여 넣었습니다(72dp, 칸 밖으로 조금 나가게 잘림). 불러오면 서서히 나타나고, 로컬 음악이거나 로그인 전에는 전처럼 색만.
