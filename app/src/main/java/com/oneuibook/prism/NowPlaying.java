@@ -3212,18 +3212,9 @@ final class NowPlaying extends FrameLayout {
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
             // it kept where the cover runs to the window's edge ("플래토 너무 붙었음") made it look too small)
-            if (landStage) {
-                // (user 2026-12-02, "폭 좌든 우든 유지": on its side the card is one width in both columns; where the right
-                // column (past the cover's melt, see below) is narrower than the cover, the card under the cover takes that
-                // width too, centred under it)
-                float m = Ui.dpf(LAND_COL_MARGIN_DP);
-                float room = (W - m) - (art3.right + art3.width() * 0.10f + m);
-                if (room >= Ui.dpf(160) && room < cardW) {
-                    float c = cardX + cardW / 2f;
-                    cardW = room;
-                    cardX = c - room / 2f;
-                }
-            }
+            // (user 2026-12-02, landscape Fold6 with the lyrics open, "플래토 작음": on its side too the card under the cover
+            // is exactly the cover's width; the earlier "폭 좌든 우든 유지" (one width in both columns) gave it the narrower
+            // right column's width there; the preview's card in the right column keeps that column's width)
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);

@@ -235,7 +235,10 @@ public class SirenForkTest {
                 for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
                 idle(300);
                 a.np.open(); idle(900);
-                assertTrue(q + ": two-pane player", a.np.wide);
+                // (user 2026-12-02, decision "폴드 안쪽 세로만 커버 방식": an upright unfolded screen (taller than wide, under
+                // 1.45:1) gets the cover screen's player, the rest stay two-pane)
+                boolean upright = ScreenClass.foldUpright(a.np.getWidth(), a.np.getHeight());
+                assertEquals(q + ": upright " + upright + " (" + a.np.getWidth() + "x" + a.np.getHeight() + "): two-pane player", !upright, a.np.wide);
                 assertEquals(q + ": the full player opens with no pane, centred", 0, panelF.getInt(a.np));
                 a.np.close(); idle(600);
             } finally {

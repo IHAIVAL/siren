@@ -699,7 +699,11 @@ public class PrismUiTest {
             a.np.dispatchTouchEvent(uEv);
             dEv.recycle(); uEv.recycle();
             idle(600);
-            assertTrue("cover tap opens lyrics or queue", panelF.getInt(a.np) != 0);
+            // (the window is the foldable's 690x841 by now (the last launch's size): an upright unfolded screen gets the
+            // cover screen's player since user 2026-12-02 "폴드 안쪽 세로만 커버 방식", and there the cover page's cover
+            // takes no tap (U1 4.5); the two-pane player still opens lyrics or queue from it)
+            if (a.np.wide) assertTrue("cover tap opens lyrics or queue", panelF.getInt(a.np) != 0);
+            else assertEquals("full-bleed cover page: the cover takes no tap (U1 4.5)", 0, panelF.getInt(a.np));
             a.np.syncVolumeNow();
         } catch (Exception e) { throw new RuntimeException(e); }
         a.np.close(); idle(600);
