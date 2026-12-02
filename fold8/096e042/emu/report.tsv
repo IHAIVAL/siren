@@ -1,0 +1,18 @@
+PASS	install	apk	installed
+INFO	music	on the device	6 songs in MediaStore
+FAIL	cover 1248x1972	app starts	no process
+INFO	cover 1248x1972	start a song	no
+PASS	-> inner_land	same process	pid 
+FAIL	-> inner_land	same window (activity not re-created)	was , now ''
+PASS	-> inner_port	same process	pid 
+FAIL	-> inner_port	same window (activity not re-created)	was , now ''
+PASS	-> cover	same process	pid 
+FAIL	-> cover	same window (activity not re-created)	was , now ''
+PASS	-> cover_land	same process	pid 
+FAIL	-> cover_land	same window (activity not re-created)	was , now ''
+PASS	-> cover	same process	pid 
+FAIL	-> cover	same window (activity not re-created)	was , now ''
+PASS	-> inner_land	same process	pid 
+FAIL	-> inner_land	same window (activity not re-created)	was , now ''
+PASS	-> cover	same process	pid 
+FAIL	-> cover	same window (activity not re-created)	was , now ''
