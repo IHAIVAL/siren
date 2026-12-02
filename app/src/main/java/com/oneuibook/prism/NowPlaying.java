@@ -2515,6 +2515,9 @@ final class NowPlaying extends FrameLayout {
         invalidate();
     }
 
+    /** How far a drag down has taken the side panel toward closing (0..1): the pages beside it follow (splitDrag). */
+    private float sideDragK() { return Ui.clamp(dragY / Math.max(1f, getHeight() * 0.5f), 0f, 1f); }
+
     /** Side panel → the whole window, with cover and controls centred (or beside the open lyrics / queue). */
     void expand() {
         if (!side || getVisibility() != VISIBLE) return;
@@ -8358,6 +8361,7 @@ final class NowPlaying extends FrameLayout {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
                     main.onPlayerProgress(openP * fullK * (1f - Ui.clamp(dragY / getHeight(), 0f, 1f) * 0.6f));
+                    if (side) main.splitDrag(sideDragK());
                     invalidate();
                     content.invalidate();
                 }
@@ -8391,7 +8395,13 @@ final class NowPlaying extends FrameLayout {
                     if (dragY > getHeight() * 0.16f || vy > 1400) {
                         close();
                     } else {
-                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
+                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> {
+                            dragY = (float) a.getAnimatedValue();
+                            main.onPlayerProgress(openP * fullK);
+                            if (side) main.splitDrag(sideDragK());
+                            invalidate();
+                            content.invalidate();
+                        });
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())) {
