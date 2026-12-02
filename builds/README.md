@@ -15,6 +15,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.214 `l4tmo2` | 465 | 12-02 19:32 | `8498b30` | F1: liked-song preparation shows how far it is (percent, current song, a notification) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.214-l4tmo2-8498b30.apk) |
+| 0.9.211 | 462 | 12-02 19:39 | `7b33c8d` | U1-fb: tests follow the short screen's cover running up under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.211-7b33c8d.apk) |
 | 0.9.210 `l4tmo2` | 461 | 12-02 19:28 | `ef9c7bf` | L1-H: lyrics picked by hand keep the synced lyrics and the filled lines apart | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.210-l4tmo2-ef9c7bf.apk) |
 | 0.9.208 | 459 | 12-02 19:36 | `11651a6` | U1-fb: the folded card hides the times and the quality line too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.208-11651a6.apk) |
 | 0.9.207 | 458 | 12-02 19:33 | `34d4de1` | U1-fb: the side panel's seam check skips a cover edge under the plateau | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.207-34d4de1.apk) |
