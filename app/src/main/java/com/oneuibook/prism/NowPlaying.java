@@ -10097,16 +10097,24 @@ final class NowPlaying extends FrameLayout {
                 float rad = Ui.dpf(PLATEAU_BLUR_DP);
                 behindNode.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(rad, rad, Shader.TileMode.CLAMP));
             }
-            behindNode.setPosition(0, 0, w, h);
-            android.graphics.RecordingCanvas rc = behindNode.beginRecording(w, h);
+            // (user 2026-12-02, "플래토 양옆 왜이러지?": a blur the card's own size had nothing past its sides to take in, so
+            // a lighter band ran down each side; what is behind is recorded a few blur radii wider and taller and the
+            // card's part of it shown)
+            int pad = Math.round(Ui.dpf(PLATEAU_BLUR_DP) * 3f);
+            behindNode.setPosition(0, 0, w + 2 * pad, h + 2 * pad);
+            android.graphics.RecordingCanvas rc = behindNode.beginRecording(w + 2 * pad, h + 2 * pad);
             try {
-                rc.translate(dx, dy);
+                rc.translate(dx + pad, dy + pad);
                 drawImmersiveBack(rc, 1f);
                 drawImmersiveMirror(rc, 1f);
             } finally {
                 behindNode.endRecording();
             }
+            int sv = c.save();
+            c.clipRect(0, 0, w, h);
+            c.translate(-pad, -pad);
             c.drawRenderNode(behindNode);
+            c.restoreToCount(sv);
         }
         private android.graphics.RenderNode behindNode;
         private final Paint plateauMask = new Paint();
