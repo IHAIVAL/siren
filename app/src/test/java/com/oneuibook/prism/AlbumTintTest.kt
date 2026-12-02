@@ -26,7 +26,7 @@ class AlbumTintTest {
         Ui.density = savedDensity; Ui.ACCENT = savedAccent; Ui.dark = savedDark
     }
 
-    @Test fun exploreTintWashesTheTopOnly() {
+    @Test fun albumTintCoversTheScreenWithoutAnEdge() {
         Ui.density = 3f
         Ui.dark = true
         // a red-and-blue cover: red is the point colour, blue (farthest hue) the sub colour
@@ -43,9 +43,20 @@ class AlbumTintTest {
         val top = bmp.getPixel(Ui.dp(40f), Ui.dp(10f))
         assertTrue("the top is tinted, softly (${Integer.toHexString(top)})",
             Color.alpha(top) in 20..(255 * 0.5f).toInt())
-        assertEquals("nothing below the wash", 0, Color.alpha(bmp.getPixel(w / 2, Ui.dp(AlbumTint.HEIGHT_DP + 10f))))
         assertTrue("fades on the way down",
             Color.alpha(bmp.getPixel(Ui.dp(40f), Ui.dp(300f))) < Color.alpha(top))
+        // (user 2026-12-02 "그라데이션 전체 화면으로 적용": the wash covers the whole screen and never ends in a line)
+        val bottom = bmp.getPixel(w - Ui.dp(40f), h - Ui.dp(10f))
+        assertTrue("the bottom is tinted too, in the sub colour (${Integer.toHexString(bottom)})",
+            Color.alpha(bottom) >= 20 && Color.blue(bottom) > Color.red(bottom))
+        for (x in intArrayOf(Ui.dp(10f), w / 2, w - Ui.dp(10f))) {
+            var last = Color.alpha(bmp.getPixel(x, 0))
+            for (y in 1 until h) {
+                val now = Color.alpha(bmp.getPixel(x, y))
+                assertTrue("no edge at x=$x y=$y ($last -> $now)", Math.abs(now - last) <= 3)
+                last = now
+            }
+        }
     }
 
     /** Settings > Appearance can switch the wash off (user 2026-12-01: "그라데이션 블러 주는 옵션"); on by default. */

@@ -510,7 +510,7 @@ final class Pages {
 
         HomePage(MainActivity m) {
             super(m, m.getString(R.string.tab_home), true);
-            content.setBackground(tint);
+            scroll.setBackground(tint);   // fixed behind the whole page (user 2026-12-02 "그라데이션 전체 화면으로 적용")
             // (user 2026-12-01 "플레이리스트 두개 더 틀었는데 최근 재생에 추가 안됨": what starts playing goes to the front of
             // the recent grid at once; Spotify's own history lists a song only after it has played a while)
             Player.listeners.add(() -> { if (RecentSeen.note(main)) refreshRecentGrid(); });
@@ -1240,7 +1240,7 @@ final class Pages {
 
         ExplorePage(MainActivity m) {
             super(m, m.getString(R.string.tab_explore), true);
-            content.setBackground(tint);
+            scroll.setBackground(tint);   // fixed behind the whole page (user 2026-12-02 "그라데이션 전체 화면으로 적용")
         }
 
         /** Follows the song only while the page is on screen (no cover loads for a hidden tab); catches up when shown. */
