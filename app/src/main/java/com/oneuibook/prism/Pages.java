@@ -2816,6 +2816,14 @@ final class Pages {
                 boolean directWorked = false;
                 String workingMkt = "";
 
+                // Step 0 (2026-12-02, "QUOTA_EXCEEDED (30573s)" on Vaundy's page with three releases): the artist's own albums
+                // already in saved answers (library, played and top songs, searches), at once and without asking Spotify
+                if (!wantId.isEmpty()) {
+                    boolean changed = false;
+                    for (JSONObject al : Spotify.albumsInCache(wantId)) if (putDiscog(gen, classifyBucket(al, false), al)) changed = true;
+                    if (changed) Spotify.MAIN.post(() -> renderDiscogBuckets(gen));
+                }
+
                 // Step 1: Compact per-group /artists/{id}/albums (album up to 20, single up to 20, appears_on+compilation combined into 1 call;
                 // stops immediately on 403/404/429 and serves instant 0-call hits from 30-min disk cache on revisits!)
                 if (!wantId.isEmpty()) {
@@ -2875,7 +2883,7 @@ final class Pages {
                 boolean topUp = directWorked && discogCount(gen) < 24;
                 if (!rateLimited && !Spotify.isRateLimited() && (!directWorked || topUp) && item.title != null && !item.title.trim().isEmpty()) {
                     String q = topUp ? "artist:\"" + item.title.trim() + "\"" : item.title;
-                    for (int off = 0; off < (topUp ? 50 : 10) && !rateLimited; off += 10) {
+                    for (int off = 0; off < (topUp ? 20 : 10) && !rateLimited; off += 10) {
                         try {
                             JSONObject s = Spotify.callCached("/search?type=album&limit=10&offset=" + off + "&q=" + Spotify.enc(q));
                             JSONObject albObj = s == null ? null : s.optJSONObject("albums");
@@ -3107,13 +3115,16 @@ final class Pages {
             discogStatusSlot.removeAllViews();
             int count = discogCount(gen);
             if (count > 0 && !partialFail) return;
-            int msgRes = count > 0 ? R.string.artist_releases_partial : R.string.artist_releases_retry;
-            TextView retry = Ui.text(main, main.getString(msgRes, errSummary), 13, Ui.medium, count > 0 ? Ui.ACCENT : Ui.text2());
+            // (2026-12-02: no raw "QUOTA_EXCEEDED (30573s)" on the page; while Spotify asks the app to wait it says so)
+            boolean waiting = Spotify.isRateLimited();
+            int msgRes = waiting ? R.string.artist_releases_waiting : count > 0 ? R.string.artist_releases_partial : R.string.artist_releases_retry;
+            TextView retry = Ui.text(main, main.getString(msgRes), 13, Ui.medium, count > 0 ? Ui.ACCENT : Ui.text2());
             retry.setSingleLine(false);
             retry.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(10));
             retry.setBackground(Widgets.ripple());
             retry.setOnClickListener(v -> {
-                Spotify.cooldownUntil = 0;
+                // (Spotify's wait is kept: asking early only makes it longer; what is saved shows meanwhile)
+                if (Spotify.isRateLimited()) { Player.toast(R.string.artist_releases_waiting); return; }
                 if (discogStatusSlot != null) {
                     discogStatusSlot.removeAllViews();
                     discogStatusSlot.addView(Widgets.spinner(main, 64));
