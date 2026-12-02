@@ -3088,8 +3088,7 @@ final class NowPlaying extends FrameLayout {
     boolean collapse() {
         if (side || !isOpen() || !tabletWindow()) return false;
         side = true;
-        main.holdReflow(640);
-        main.setPlayerInset(sideInset(((View) getParent()).getWidth()));
+        main.setPlayerInsetUnderPlayer(sideInset(((View) getParent()).getWidth()));
         animateStage(0f);
         requestLayout();
         return true;

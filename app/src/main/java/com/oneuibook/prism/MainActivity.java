@@ -1044,6 +1044,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
         // the band at its place, not shown yet
         splitBand.slideTo(slideTo, 0f);
+        final java.util.Map<String, float[]> tilesWere = tilesNow();
         try {
             android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
                 boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && slideClipBottom > slideClipTop
@@ -1063,6 +1064,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 underStill = ok;
                 try { setPlayerInset(px); } finally { underStill = false; }
                 if (!ok) endSideSlide();
+                glideTilesFrom(tilesWere, Motion.RESIZE_MS);
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
         } catch (Throwable t) {
             b.recycle();
@@ -1093,6 +1095,71 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     private void clipSlideCover(float bandX, int coverLeft) {
         int l = Math.max(0, Math.round(bandX) - coverLeft);
         slideCover.setClipBounds(new android.graphics.Rect(l, slideClipTop, Math.max(l + 1, root.getWidth()), slideClipBottom));
+    }
+
+    /**
+     * User 12-03 ("쟤들이 움직이는 애니메이션이 없어...폴더블 데모 앱 만들어서 할땐 있던건데"): the demo's tiles gliding to
+     * their new cells as the split opens or closes, without laying the pages out on every frame (the reason the moving
+     * split was given up): where each tile of the page in front is on screen now, by its key.
+     */
+    private java.util.Map<String, float[]> tilesNow() {
+        java.util.Map<String, float[]> m = new java.util.HashMap<>();
+        Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
+        if (front == null) return m;
+        int[] at = new int[2];
+        for (java.util.Map.Entry<String, View> e : front.tiles().entrySet()) {
+            View v = e.getValue();
+            if (v.getWidth() <= 0) continue;
+            v.getLocationInWindow(at);
+            m.put(e.getKey(), new float[]{at[0], at[1], v.getWidth() * v.getScaleX()});
+        }
+        return m;
+    }
+
+    /**
+     * The page in front was laid out for its new width at once: its tiles start where {@code old} has them and glide to
+     * their new cells (translation and scale only, one layout), new ones fade in.
+     */
+    private void glideTilesFrom(java.util.Map<String, float[]> old, long ms) {
+        if (old == null || old.isEmpty() || !Motion.enabled()) return;
+        root.post(() -> {
+            Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
+            if (front == null) return;
+            int[] at = new int[2];
+            for (java.util.Map.Entry<String, View> e : front.tiles().entrySet()) {
+                View v = e.getValue();
+                if (v.getWidth() <= 0) continue;
+                float[] o = old.get(e.getKey());
+                v.animate().cancel();
+                if (o == null) {
+                    v.setAlpha(0f);
+                    v.animate().alpha(1f).setDuration(ms).setInterpolator(FAST_OUT_SLOW_IN).start();
+                    continue;
+                }
+                v.setTranslationX(0f); v.setTranslationY(0f); v.setScaleX(1f); v.setScaleY(1f);
+                v.getLocationInWindow(at);
+                float sc = o[2] / v.getWidth();
+                if (Math.abs(o[0] - at[0]) < 1f && Math.abs(o[1] - at[1]) < 1f && Math.abs(sc - 1f) < 0.01f) continue;
+                v.setPivotX(0f); v.setPivotY(0f);
+                v.setTranslationX(o[0] - at[0]); v.setTranslationY(o[1] - at[1]);
+                v.setScaleX(sc); v.setScaleY(sc);
+                v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).setDuration(ms)
+                        .setInterpolator(Motion.SPATIAL).start();
+            }
+        });
+    }
+
+    /**
+     * The player goes from the whole window back to the split (Back, the parked handle): the pages are under it, out of
+     * sight, so they are rebuilt for their width now, before the motion starts, not under a copy of them (61ms) as it
+     * ends (user 12-03, "전체화면에서 뒤로가기 하면 분할로 갈 때 버벅임").
+     */
+    void setPlayerInsetUnderPlayer(int px) {
+        root.removeCallbacks(reflowRelease);
+        reflowHeld = false;
+        reflowOwed = false;
+        underStill = true;
+        try { setPlayerInset(px); } finally { underStill = false; }
     }
 
     /** The slide is over (or given up): the band sits at its place, the copy goes, the handle comes back. */
@@ -1471,6 +1538,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         pageHost.getLocationInWindow(at);
         final int left = pageHost.getLeft(), top = pageHost.getTop();
         final int clipTop = Math.max(0, header.getBottom() - top), clipBottom = Math.min(ph, dock.contentTop() - top);
+        final java.util.Map<String, float[]> tilesWere = tilesNow();
         android.graphics.Bitmap b;
         try {
             b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
@@ -1499,6 +1567,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 underStill = true;
                 try { setPlayerInset(0); } finally { underStill = false; }
                 fadeThrough(still);
+                glideTilesFrom(tilesWere, Math.max(ms, Motion.RESIZE_MS));
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
         } catch (Throwable t) {
             b.recycle();
