@@ -764,7 +764,7 @@ public class PrismUiTest {
 
         // [12] 9.5.8 hotfix regression checks:
         // (a) Dual-language LRC native Korean subtitle split (no machine translation) + 6 selectable lyric providers
-        assertEquals("10 lyric providers (9.5.31: + Musixmatch, Namuwiki; 2026-12-01: + Genius, YouTube, web search; 12-02: + Bugs, yure.me folded into the web search, SimpMusic removed: its API answers only its own app; lyrics.ovh removed: slow, plain only)", 10, Lyrics.PROVIDER_IDS.length);
+        assertEquals("10 lyric providers (9.5.31: + Musixmatch, Namuwiki; 2026-12-01: + Genius, YouTube, web search; 12-02: + Bugs, yure.me folded into the web search, SimpMusic removed: its API answers only its own app; lyrics.ovh removed: slow, plain only; Musixmatch removed: it needed the user's own API key)", 9, Lyrics.PROVIDER_IDS.length);
         Lyrics.Result dual = Lyrics.parse("[00:10.00]Hello world\n[00:10.05]안녕 세상아", "");
         Lyrics.extractDualKoreanLines(dual);
         assertTrue("dual LRC merged", dual != null && dual.lines.size() == 1);
@@ -1513,7 +1513,7 @@ public class PrismUiTest {
 
         MainActivity a = launch("w411dp-h891dp-xxhdpi").get();
 
-        // lyrics settings: providers incl. Musixmatch / Namuwiki, the provider asked first, translation engine
+        // lyrics settings: providers incl. Namuwiki, the provider asked first, translation engine
         MainActivity.prefs(a).edit().putBoolean(Lyrics.providerPrefKey(Lyrics.SRC_NAMU), true)
                 .putString(Lyrics.PREF_PRIORITY, Lyrics.SRC_NAMU).putString(LyricsTranslate.PREF_ENGINE, LyricsTranslate.DEEPL).commit();
         assertEquals(Lyrics.SRC_NAMU, Lyrics.priority(a));

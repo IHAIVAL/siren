@@ -1027,10 +1027,12 @@ final class Settings {
         private int from, at;
         private float downY, pos;
 
-        ProviderOrder(MainActivity m) {
+        /** One group of Settings > Lyrics (user 2026-12-02, "두 묶음으로"): the synced-lyrics sources, or the others. */
+        ProviderOrder(MainActivity m, boolean sync) {
             super(m);
             setOrientation(VERTICAL);
             for (String id : Lyrics.order(m)) {
+                if (Lyrics.isSyncSource(id) != sync) continue;
                 View r = row(m, id);
                 rows.add(r);
                 addView(r, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH));
@@ -1142,7 +1144,7 @@ final class Settings {
                 }).start();
             });
             if (moved) {
-                Lyrics.setOrder(getContext(), ids());
+                Lyrics.setGroupOrder(getContext(), ids());
                 Lyrics.clearCache(getContext());
             }
         }
@@ -1176,15 +1178,15 @@ final class Settings {
             if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
 
             // (user 2026-12-01, "가사 우선순위 설정을 끌어서 재배치"): the providers in the order they are asked, dragged by
-            // the handle, each with its switch (was a "provider asked first" choice above a list of switches)
-            Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.lyrics_providers));
-            pg.addBlock(new ProviderOrder(m));
-            pg.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.mxm_key),
-                    Lyrics.musixmatchKeySet(m) ? m.getString(R.string.key_set) : m.getString(R.string.not_set), true,
-                    v -> editSecret(m.getString(R.string.mxm_key), m.getString(R.string.mxm_key_help), Lyrics.PREF_MXM_KEY));
+            // the handle, each with its switch (was a "provider asked first" choice above a list of switches).
+            // (user 2026-12-02, "두 묶음으로"): two groups, synced lyrics first, then the sources that fill in
+            Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.lyrics_group_sync));
+            pg.addBlock(new ProviderOrder(m, true));
             content.addView(pg, Widgets.MW);
+            Widgets.Group fg = new Widgets.Group(m, m.getString(R.string.lyrics_group_fill));
+            fg.addBlock(new ProviderOrder(m, false));
+            content.addView(fg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.mxm_key_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_namuwiki_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_genius_note)));
 

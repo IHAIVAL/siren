@@ -761,9 +761,6 @@ object SelfTest {
                 if (id == Lyrics.SRC_NAMU) continue   // its own section
                 val name = Lyrics.PROVIDER_NAMES[i]
                 val it = add("lyrics", "provider: $name")
-                if (id == Lyrics.SRC_MUSIXMATCH && SecureVault.get(MainActivity.prefs(c), Lyrics.PREF_MXM_KEY).isNullOrEmpty()) {
-                    it.done("SKIP", "no Musixmatch key set"); continue
-                }
                 val t0 = SystemClock.elapsedRealtime()
                 val jobs: List<Pair<Player.Track, Future<String>>> = tracks.map { t ->
                     t to pool.submit<String> {

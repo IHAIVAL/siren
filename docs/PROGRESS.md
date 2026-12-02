@@ -2708,3 +2708,17 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 
 - lyrics.ovh 삭제 (카드 "빼기", 05:32): 0.9.81 자가 진단에서 4곡 중 1곡, 나머지는 7초씩 대기. 일반 가사만 주고 Genius가 같은 역할.
   `PrismUiTest`의 출처 수 11 → 10 (삭제한 기능의 테스트 정리).
+- 두 묶음 (카드 "두 묶음으로"): 설정 > 가사의 출처 목록을 "싱크 가사"(LRCLIB, NetEase, QQ, 벅스, Kugou)와
+  "번역·발음 채우기"(나무위키, 웹 검색, YouTube, Genius) 두 그룹으로 나누고 각자 안에서만 끌어 순서를 바꿈.
+  저장은 기존 `lyrics_order` 하나(`Lyrics.setGroupOrder`가 그룹 자리만 바꿈). `Lyrics.order`는 항상 싱크 묶음을 앞에 둠
+  (예전에 나무위키를 맨 위로 끌어 둔 저장값도 싱크 묶음 뒤로). 옛 "먼저 물을 출처"(`lyrics_priority`, 끌어 본 적 없는 경우만)는 그대로.
+  순서 안내 문구를 묶음 기준으로 고치고, 나무위키 설명의 "맨 위로 끌어 올리세요" 문장을 뺌. 안 쓰게 된 `lyrics_providers` 문자열 삭제.
+  `ScreenChangeTest.lyricsProvidersAreDraggedIntoOrder`: 목록 두 개, 각 묶음 구성, 두 번째 묶음 끌기, 옛 저장값 정렬을 확인하도록 늘림.
+- Musixmatch 삭제 (카드 "Musixmatch 빼기"): 본인 API 키가 있어야 하고 무료 키로는 가사 일부만, 싱크 없이 옴.
+  `Musixmatch.kt`, 조회·후보 검색·자가 진단의 Musixmatch 분기, 설정의 API 키 줄과 설명, `mxm_key*` 문자열 삭제.
+  남아 있던 키(암호화)와 상태값(`mxm_api_key`, `mxm_state`)은 시작할 때 `Lyrics.forgetRemoved`가 지움. 백업 제외 목록에는 키 이름을 남김.
+  삭제한 기능의 테스트 정리: `LyricsL1Test`의 L1-C 묶음 8개(musixmatchSyncedByIsrcWithCopyrightAndTracking,
+  musixmatchWithoutSyncedLyricsSkipsSubtitleCallsAfterwards, musixmatchQuotaPausesCallsForSixHours,
+  musixmatchWrongKeyStopsUntilTheKeyChanges, musixmatchFallsBackToTitleWhenTheIsrcIsNotFound,
+  musixmatchIsrcComesFromTheTrackOrOneWebApiCall, musixmatchCandidatesAndCheck, musixmatchRunsInTheLookupThroughLyrics),
+  후보 동점 순서 검사에서 Musixmatch 후보 하나, `PrismUiTest`의 출처 수 10 → 9.

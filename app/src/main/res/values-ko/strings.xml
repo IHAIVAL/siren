@@ -342,7 +342,6 @@
     <string name="lyr_other_version_timed">(다른 버전 가사 · 시간은 대략)</string>
     <string name="lyrics_start_here">지금부터 가사 시작</string>
     <string name="lyrics_start_guess">가사 시작 추정값으로 되돌리기</string>
-    <string name="lyrics_providers">가사 조회 소스</string>
     <string name="lyrics_clear_cache">가사 캐시 비우기</string>
     <string name="artist_releases_retry">발매 목록을 불러오지 못했어요 · 탭하여 다시 시도</string>
     <string name="album_tracks_unavailable">앨범 곡 목록을 불러오지 못했어요 (%1$s). 위의 재생 버튼을 누르거나 다시 시도해 주세요.</string>
@@ -353,7 +352,7 @@
     <string name="artist_releases_partial">일부 발매만 표시됨 · 탭하여 전체 불러오기</string>
     <string name="artist_releases_waiting">Spotify가 잠시 기다려 달라고 해서 일부 발매만 보여요. 대기가 끝나면 나머지를 불러와요.</string>
     <string name="lyrics_namuwiki">나무위키 가사 최우선 사용</string>
-    <string name="lyrics_namuwiki_note">나무위키: 한국어 앱에서는 기본으로 켜져 있어요. 그 곡의 문서(제목이 곡명이고 본문에 가수·작사/작곡이 있는 문서)만 써요. 다른 제공처에 가사가 없을 때 대신 보여주고, 같은 곡의 싱크 가사에는 나무위키의 한국어 번역을 입혀요. 나무위키를 가장 먼저 쓰려면 목록 맨 위로 끌어 올리세요.</string>
+    <string name="lyrics_namuwiki_note">나무위키: 한국어 앱에서는 기본으로 켜져 있어요. 그 곡의 문서(제목이 곡명이고 본문에 가수·작사/작곡이 있는 문서)만 써요. 다른 제공처에 가사가 없을 때 대신 보여주고, 같은 곡의 싱크 가사에는 나무위키의 한국어 번역을 입혀요.</string>
     <string name="lyrics_genius_note">Genius: 한국어 앱에서는 기본으로 켜져 있고, 옮기지 않으면 나무위키 다음에 물어봐요. 번역이 없는 가사에 Genius 사용자가 쓴 한국어 번역을 입히고, 다른 제공처에 가사가 없으면 Genius 가사(싱크 없음)를 보여줘요. 찾은 결과는 가사와 함께 저장하고, Genius에 없던 곡은 14일 동안 다시 묻지 않아요. Genius 이용약관은 페이지 자동 수집을 허용하지 않아요. 신경 쓰이면 꺼 두세요.</string>
     <string name="bp_ready_direct">%1$s · USB 다이렉트 출력 가능</string>
     <string name="bp_active_direct">USB 다이렉트 · %1$s / %2$s</string>
@@ -435,10 +434,9 @@
     <string name="upl_delete">공용 플레이리스트 삭제</string>
     <string name="upl_empty">Spotify 곡과 기기 음악을 함께 묶는 공용 플레이리스트를 만들어 보세요.</string>
     <string name="lyrics_order_drag">%1$s 끌어서 옮기기</string>
-    <string name="lyrics_priority_note">손잡이를 끌어 가사를 찾는 순서를 정해요. 싱크 가사가 있는 첫 소스의 가사를 쓰고, 일반 가사만 있으면 아래쪽 소스에서 같은 가사의 싱크 버전을 찾아 타이밍을 가져와요. 나무위키, YouTube, Genius는 맨 위에 둘 때만 먼저 찾고, 그 밖의 자리에서는 다른 소스 다음에 이 순서대로 빈 곳을 채워요.</string>
-    <string name="mxm_key">Musixmatch API 키</string>
-    <string name="mxm_key_help">developer.musixmatch.com에서 발급받은 본인 키를 넣어 주세요. 이 휴대폰에 암호화해 저장하고 Musixmatch에만 보내요.</string>
-    <string name="mxm_key_note">Musixmatch는 본인 API 키가 있어야 써요. 무료 요금제에서는 Musixmatch가 가사 일부만, 싱크 없이 보내줘요(\"Musixmatch (일부)\"로 표시). 싱크 가사는 자막이 포함된 요금제가 필요해요.</string>
+    <string name="lyrics_group_sync">싱크 가사</string>
+    <string name="lyrics_group_fill">번역·발음 채우기</string>
+    <string name="lyrics_priority_note">손잡이를 끌어 묶음 안에서 찾는 순서를 정해요. 싱크 가사는 위에서부터 찾고, 일반 가사만 있으면 아래쪽 소스에서 같은 가사의 싱크 버전을 찾아 타이밍을 가져와요. 두 번째 묶음은 그다음에 이 순서대로 빠진 번역을 채우고, 첫 묶음에 가사가 없으면 대신 보여줘요.</string>
     <string name="key_set">설정됨</string>
     <string name="key_remove">삭제</string>
     <string name="mt_group">가사 번역</string>

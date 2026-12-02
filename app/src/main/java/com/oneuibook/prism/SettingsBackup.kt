@@ -27,7 +27,7 @@ object SettingsBackup {
         "access_token", "refresh_token", "expires_at", "granted_scope", "pkce_state", "pkce_verifier",
         "user_id", "user_name", "user_image", "user_product", "user_country", "client_id",
         Scrobbler.K_LF_KEY, Scrobbler.K_LF_SECRET, Scrobbler.K_LF_SESSION, Scrobbler.K_LB_TOKEN, "scrobble_pending",
-        Lyrics.PREF_MXM_KEY, LyricsTranslate.KEY_DEEPL, LyricsTranslate.KEY_GOOGLE,
+        "mxm_api_key", LyricsTranslate.KEY_DEEPL, LyricsTranslate.KEY_GOOGLE,
         LyricsTranslate.KEY_PAPAGO_ID, LyricsTranslate.KEY_PAPAGO_SECRET,
     )
     private val SECRET_NAME = Regex("token|secret|session|password|passwd|api_?key|_key$|pkce|cookie|credential")

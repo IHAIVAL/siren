@@ -23,7 +23,7 @@ import android.widget.Toast
 /**
  * L1-H, and lyrics the user links by hand (user 2026-12-01: "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘", and for
  * files on the phone too). One dialog from the player's "…" menu:
- *  - a search box (artist + title at first) and the providers' candidates (LRCLIB, NetEase, QQ, Kugou, Musixmatch, Genius);
+ *  - a search box (artist + title at first) and the providers' candidates (LRCLIB, NetEase, QQ, Kugou, Genius);
  *  - "find in the browser": a Custom Tab (Samsung Internet when installed) with a search; on a Namuwiki or Genius page the
  *    tab's "link these lyrics" button sends the page address back, and Siren reads that page itself (a Custom Tab only
  *    gives the address, never the page);
