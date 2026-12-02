@@ -1,0 +1,13 @@
+{
+ "month": "2026-12",
+ "usd": 0.0066,
+ "summaries": 1,
+ "days": {
+  "2026-12-02": {
+   "reports": 1,
+   "models": {
+    "relay-check": 1
+   }
+  }
+ }
+}
