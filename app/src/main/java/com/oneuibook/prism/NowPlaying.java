@@ -3128,6 +3128,8 @@ final class NowPlaying extends FrameLayout {
     static final float STAGE_CARD_MIN_W = 280f;
     /** Tablet on its side, stage 3: progress bar → transport row and transport → volume row in the tighter card. */
     static final float TIGHT_TRANSPORT_DP = 66f, TIGHT_VOLUME_DP = 50f;
+    /** From the progress bar's line to the transport's centre in the card (was 74dp; user 2026-12-02 "얇게"). */
+    static final float CARD_TRANSPORT_DP = 66f;
     static final float STAGE_CARD_RADIUS_DP = 16f;
     private float seekW2, volW2, ctrl2Y, seek2Y, title2Y, corner2Y;
     private float cardX, cardY, cardW, cardH, seek3Y, ctrl3Y, vol3Y;
@@ -3330,10 +3332,12 @@ final class NowPlaying extends FrameLayout {
         cardW = Math.min(half - cardSide * 2, Ui.dpf(420));
         cardX = cardSide;
         // (the quality badge's row; without it still room enough that the progress bar's view clears the artist line)
-        float b = audioBadge.hasText() ? Ui.dpf(28) : Ui.dpf(18);
+        // (user 2026-12-02, "플래토 전체 디자인을 좀 얇게 고치자. 지금은 이유 없이 위로 높다": the badge rides between the
+        // times (U1 3.3) and keeps no row of its own; the transport sits closer under the times)
+        float b = Ui.dpf(18);
         float g = Ui.dpf(10);   // One UI: the round play button needs more room under the output chip
         // (U1 6.5: always the whole card, song info and every control)
-        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + 30 + 60 + (volOn() ? 58 : 6) + 18);
+        float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + CARD_TRANSPORT_DP + 40 + (volOn() ? 58 : 6));
         cardH = cardHf;
         // (user 2026-12-01, "플래토 위치 조금만 올려서 밸런스": a little above the window's foot)
         // (user 2026-12-01: the strip docks under the card, so the card sits a strip and a gap above the foot)
@@ -3458,7 +3462,7 @@ final class NowPlaying extends FrameLayout {
             // right column's width there; the preview's card in the right column keeps that column's width)
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
-        ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
+        ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : CARD_TRANSPORT_DP);
         vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
         {
             // (the card over the cover folds while the lyrics are open: see animateFold)
@@ -3479,10 +3483,11 @@ final class NowPlaying extends FrameLayout {
             if (f > 0.001f) {
                 float bot = cardY + cardH, cH = Ui.dpf(FOLD_CARD_DP);
                 float nY = bot - Ui.lerp(cardH, cH, f);
-                float s3c = nY + Ui.dpf(62 + 8), c3c = s3c + Ui.dpf(44);
-                seek3Y = Ui.lerp(seek3Y, s3c, f);
-                ctrl3Y = Ui.lerp(ctrl3Y, c3c, f);
-                vol3Y = Ui.lerp(vol3Y, c3c, f);
+                // (user 2026-12-02, Cider's PC player: "접하는건 ... 여유를 줄이는게 아니라 ... 정보량을 줄이는 식": folded,
+                // the card is the song alone (title, artist, ＋); the progress bar, the times and the transport go with
+                // the card's top as it folds and fade out (applyFoldAlpha), not squeezed into the smaller card)
+                float dy = nY - cardY;
+                seek3Y += dy; ctrl3Y += dy; vol3Y += dy;
                 cardH = Ui.lerp(cardH, cH, f);
                 cardY = nY;
             }
@@ -4503,6 +4508,13 @@ final class NowPlaying extends FrameLayout {
             place(lyricsBtn, (int) pl, (int) (pcy - btnS / 2f));
             place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
             vol.setVisibility(volOn() ? (foldAmt * k > 0.5f ? INVISIBLE : VISIBLE) : GONE);
+            // (folded: the song alone; the controls under it take no taps, the card's tap opens it again)
+            boolean folded = foldAmt * k > 0.5f;
+            for (View v : new View[]{seek, prev, play, next}) {
+                int want = folded ? INVISIBLE : VISIBLE;
+                if (v.getVisibility() != want && v.getVisibility() != GONE) v.setVisibility(want);
+            }
+            if (folded) for (View v : new View[]{shuffleBtn, repeatBtn}) if (v.getVisibility() == VISIBLE) v.setVisibility(INVISIBLE);
             applyFoldAlpha();
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
@@ -5196,7 +5208,7 @@ final class NowPlaying extends FrameLayout {
     private float foldAmt;
     private boolean foldWant, foldOpened;
     private ValueAnimator foldAnim;
-    static final float FOLD_CARD_DP = 62 + 8 + 44 + 34;
+    static final float FOLD_CARD_DP = 62 + 8;
     /** On its side the card folds over a cover when it would cover more than this share of the cover's height. */
     static final float LAND_FOLD_SHARE = 0.5f;
     /** Taller windows on their side (the Fold, a tablet) never fold the card. */
@@ -5221,6 +5233,9 @@ final class NowPlaying extends FrameLayout {
     private void applyFoldAlpha() {
         if (!wide) return;
         float fk = Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f);
+        // (folded, the controls too: set, not multiplied, so they come back whole when it opens)
+        for (View v : new View[]{seek, shuffleBtn, prev, play, next, repeatBtn})
+            if (!GlassMenu.isSourceHidden(v)) v.setAlpha(1f - fk);
         if (fk <= 0.001f) return;
         for (View v : new View[]{elapsed, remain, audioBadge, vol}) {
             if (v.getVisibility() == GONE || GlassMenu.isSourceHidden(v)) continue;
