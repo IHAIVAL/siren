@@ -814,7 +814,7 @@ final class NowPlaying extends FrameLayout {
         // (off the UI thread: the old one is drawn until it is ready, see build)
         // (beside the pages, on a large screen: the blur deepens sooner, SIDE_BLUR_SPEED; not in the key: the side panel's
         // slots differ from the phone's anyway)
-        float speed = side ? SIDE_BLUR_SPEED : 1f;
+        float speed = mirrorSpeed(hold, mh);
         String song = artTrackId;
         build(BUILD_REFL, src, key, () -> timedMirror(src, aw, ah, mh2, hold, wH, bH, g, false, 0f, 0, speed), r -> applyRefl((Mirror) r, src, key, song));
         return reflBmp;
@@ -895,7 +895,9 @@ final class NowPlaying extends FrameLayout {
         float rMax = Math.max(3f, w / MIRROR_BLUR_DIV);
         // (the blur is full where the fade into the backdrop is 65% done: the part one sees blurs all the way, rather
         // than fading out while still nearly sharp)
-        float reach = Ui.clamp(blurReach(hold) / Math.max(1f, speed), 0.05f, 1f);
+        // (speed under 1, the phone: the blur deepens over more than the mirror's length, so past its end it is not full;
+        // the plateau covers that part and blurs it itself)
+        float reach = Ui.clamp(blurReach(hold) / Math.max(0.25f, speed), 0.05f, 4f);
         float[] fr = new float[h];
         for (int y = 0; y < h; y++) fr[y] = rMax * growth((y + 0.5f) / h / reach);
         int[] out = Blur.progressive(px, w, h, fr);
@@ -1027,6 +1029,24 @@ final class NowPlaying extends FrameLayout {
      * where the mirror is looked at beside other content rather than as the whole screen.
      */
     static final float SIDE_BLUR_SPEED = 1.6f;
+
+    /**
+     * How soon the mirror's blur deepens (1: as built for the whole length). Beside the pages: {@link #SIDE_BLUR_SPEED}.
+     * The phone (user 2026-12-02, "플래토 위가 블러처리에 가려지는데?"): the blur came to full a third of the way down,
+     * long before the plateau, so the mirror and the lyric preview above it sat on a smear; now it is only
+     * {@link #MIRROR_BLUR_AT_CARD} of full where the plateau's top is (the plateau blurs what is behind it itself).
+     */
+    private float mirrorSpeed(float hold, float mh) {
+        if (side) return SIDE_BLUR_SPEED;
+        float cardTop = titleBigY - Ui.dpf(PHONE_CARD_PAD_TOP_DP);
+        float pt = mh > 1f ? (cardTop - artBig.bottom) / mh : 0f;
+        if (pt <= 0.05f) return 1f;
+        return Ui.clamp(blurReach(hold) * growthShare(MIRROR_BLUR_AT_CARD) / pt, 0.25f, 1f);
+    }
+    /** The mirror's blur where the phone's plateau begins, a share of its full blur. */
+    static final float MIRROR_BLUR_AT_CARD = 0.45f;
+    /** About how far over the title the phone's plateau begins. */
+    static final float PHONE_CARD_PAD_TOP_DP = 24f;
 
     /** Where {@link #growth} reaches {@code g} (share of the way). */
     static float growthShare(float g) {
@@ -1820,16 +1840,38 @@ final class NowPlaying extends FrameLayout {
         if (now == null) {
             if (fading) { if (was != null) bgFx.draw(c, rect, was, k); else drawImmBg(c, prevBmp, k); }
             drawImmBg(c, artBmp, fading ? k * swap : k);
+            pourCover(c, k);
             drawImmDark(c, fading && was != null ? k * swap : k);
         } else {
             if (fading) { if (was != null) bgFx.drawLayers(c, rect, was, k); else { drawImmBg(c, prevBmp, k); drawImmDark(c, k * (1f - swap)); } }
             bgFx.drawLayers(c, rect, now, fading ? k * swap : k);
+            pourCover(c, k);
             // (one tint, blended between the two songs' while they cross-fade: the darkening never doubles mid-way)
             if (fading && was != null) bgFx.drawTint(c, rect, was, now, swap, k);
             else bgFx.drawTint(c, rect, null, now, 1f, fading ? k * swap : k);
         }
         // (user 2026-12-01, "hires 무지개 복구": over the darkening, not under it, so the rainbow reads again)
         drawImmHiRes(c, k);
+    }
+
+    private final RectF wholeRect = new RectF();
+
+    /** The album background (blur, glows and tint) stretched over the whole player, whatever {@link #rect} is now. */
+    private void drawImmersiveBackWhole(Canvas c) {
+        BackgroundState s = fxState(artBmp);
+        wholeRect.set(0, 0, getWidth(), getHeight());
+        if (s == null || wholeRect.width() < 2f) { drawImmersiveBack(c, 1f); return; }
+        bgFx.drawLayers(c, wholeRect, s, 1f);
+        bgFx.drawTint(c, wholeRect, null, s, 1f, 1f);
+    }
+
+    /**
+     * (user 2026-12-02, "가사의 배경 블러를 끼얹기로 했는데 딱히 없는듯") The phone's lyrics / queue page: the cover page
+     * itself, the cover and its mirror, blurred over the album background and under its darkening, coming in as the
+     * page opens, so the cover is still seen behind the lines and they keep their contrast.
+     */
+    private void pourCover(Canvas c, float k) {
+        if (fullBleed && !wide) drawPouredCover(c, k * Ui.clamp(mode, 0f, 1f));
     }
 
     // ---- MusicBackgroundEffect (user brief 2026-12-02): blur + multi-radial glow + tint behind the player ----
@@ -3662,8 +3704,11 @@ final class NowPlaying extends FrameLayout {
             boolean shortSide = landStage && H < Ui.dpf(LAND_FOLD_MAX_H_DP) && cardH > art3.height() * LAND_FOLD_SHARE && (panel == 1 || panel == 2);
             // (user 2026-12-02, the unfolded Fold with the lyrics open: "플래토 축소의 의미가 없음. 전체화면에선 굳이?": an
             // upright wide window keeps the card whole; only the short window on its side folds it)
-            boolean fw = !WIDE_INLINE && shortSide && !foldOpened
-                    && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1);
+            // (user 2026-12-02 22:28 KST, "가사 확장되면 좌측에 축소 플래토": a tall window on its side folds the card under
+            // the cover while the lyrics, the queue or the song info are open)
+            boolean tallOpen = landStage && landSwap && panel != 0;
+            boolean fw = !WIDE_INLINE && !foldOpened && (tallOpen
+                    || (shortSide && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1)));
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
             float f = foldAmt;
             if (f > 0.001f) {
@@ -3756,14 +3801,26 @@ final class NowPlaying extends FrameLayout {
                 colW = seekW2;
                 wideStripRect.set(l, wideStripRect.top, r, wideStripRect.bottom);
                 landStripW = rw;
-                prevFoldB = wideStripRect.top - Ui.dpf(STRIP_DOCK_GAP_DP);
-                prevFoldT = prevFoldB - Ui.dpf(FOLD_CARD_DP);
-                cardPadT2 = 14f;
-                title2Y = prevFoldT + Ui.dpf(cardPadT2);
-                star2Y = title2Y;
                 nowLineRect.set(l + Ui.dpf(24), nowLineRect.top, r - Ui.dpf(24), nowLineRect.bottom);
-                // (the live lines stay clear above it)
-                if (nowLineRect.bottom > prevFoldT - Ui.dpf(12)) nowLineRect.offset(0f, prevFoldT - Ui.dpf(12) - nowLineRect.bottom);
+                if (!landSwap) {
+                    prevFoldB = wideStripRect.top - Ui.dpf(STRIP_DOCK_GAP_DP);
+                    prevFoldT = prevFoldB - Ui.dpf(FOLD_CARD_DP);
+                    cardPadT2 = 14f;
+                    title2Y = prevFoldT + Ui.dpf(cardPadT2);
+                    star2Y = title2Y;
+                    // (the live lines stay clear above it)
+                    if (nowLineRect.bottom > prevFoldT - Ui.dpf(12)) nowLineRect.offset(0f, prevFoldT - Ui.dpf(12) - nowLineRect.bottom);
+                } else {
+                    // (a tall window: the whole card in the right column, its foot a small gap over the strip, the live
+                    // lines above it)
+                    prevFoldT = prevFoldB = 0f;
+                    float foot = wideStripRect.top - Ui.dpf(STRIP_DOCK_GAP_DP);
+                    float cardBot2 = vol2Y + Ui.dpf(36 + 16);
+                    float dy2 = foot - cardBot2;
+                    title2Y += dy2; seek2Y += dy2; ctrl2Y += dy2; vol2Y += dy2; star2Y = title2Y; corner2Y += dy2;
+                    float top2 = title2Y - Ui.dpf(cardPadT2);
+                    if (nowLineRect.bottom > top2 - Ui.dpf(12)) nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
+                }
             }
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
             paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
@@ -5523,8 +5580,10 @@ final class NowPlaying extends FrameLayout {
     private float prevFoldK() { return prevFold() ? Ui.clamp((1f - layK()) * 1.6f - 0.6f, 0f, 1f) : 0f; }
 
     /**
-     * User 2026-12-02 (the Tab on its side, "플래토 접힘 펼침 동작 반대"): with the lyrics not unfolded the whole card is
-     * under the cover; unfolded, the card goes over to the right column folded, above the strip, the lyrics above it.
+     * A tall window on its side (tablet, Fold; not a phone on its side). User 2026-12-02 22:28 KST ("가로화면 플래토 동작이
+     * 반대라니까? 가사 확장되면 좌측에 축소 플래토. 아닐땐 우측에 가사 미리보기와 확대 플래토"), replacing the earlier
+     * swap: lyrics not unfolded, the whole card in the right column under the live lines, above the strip; unfolded, the
+     * card under the cover in the left column, folded (the song alone).
      */
     static final boolean LAND_SWAP = true;
 
@@ -5532,7 +5591,10 @@ final class NowPlaying extends FrameLayout {
     private float layK() {
         if (!landStage) return sideK;
         if (LAND_CARD_LEFT) return 1f;
-        return landSwap ? 1f - Ui.clamp(sideK, 0f, 1f) : sideK;
+        // (user 2026-12-02, "가로화면 플래토 동작이 반대라니까? 가사 확장되면 좌측에 축소 플래토. 아닐땐 우측에 가사
+        // 미리보기와 확대 플래토": the preview's card is in the right column, whole, and goes under the cover, folded,
+        // as the lyrics unfold: no swap)
+        return sideK;
     }
     /** LAND_SWAP where there is room for the whole card under the cover (not a phone on its side). */
     private boolean landSwap;
@@ -6515,6 +6577,55 @@ final class NowPlaying extends FrameLayout {
         c.drawRect(rect, bgPaint);
         c.restoreToCount(sc);
         if (palMix < 1f) palMix = Math.min(1f, palMix + 0.03f);
+    }
+
+    /** How strongly the blurred cover page shows behind the phone's lyrics (over the album background). */
+    static final float POURED_A = 0.9f;
+    /** The poured cover page's copy: this many px across, blurred POURED_BLUR_DIV of its width. */
+    static final int POURED_W = 96;
+    static final float POURED_BLUR_DIV = 22f;
+    private Bitmap pouredBmp, pouredFor;
+    private int pouredKey;
+    private final Paint pouredPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final RectF pouredDst = new RectF();
+
+    /**
+     * The phone's cover page (the cover at its full-bleed place and its mirror under it) as a small blurred copy, drawn
+     * over the whole player at {@code k}: made once per cover and layout, so a frame only scales one small bitmap.
+     */
+    private void drawPouredCover(Canvas c, float k) {
+        Bitmap src = artBmp;
+        if (k <= 0.01f || src == null || src.isRecycled() || artBig.width() < 2f || rect.width() < 2f || rect.height() < 2f) return;
+        int key = java.util.Arrays.hashCode(new int[]{System.identityHashCode(src), Math.round(artBig.left), Math.round(artBig.top),
+                Math.round(artBig.width()), Math.round(artBig.height()), Math.round(rect.width()), Math.round(rect.height())});
+        if (pouredBmp == null || pouredFor != src || pouredKey != key) {
+            float sc = POURED_W / rect.width();
+            int pw = POURED_W, ph = Math.max(2, Math.round(rect.height() * sc));
+            Bitmap b = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+            Canvas bc = new Canvas(b);
+            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+            RectF d = new RectF((artBig.left - rect.left) * sc, (artBig.top - rect.top) * sc, (artBig.right - rect.left) * sc, (artBig.bottom - rect.top) * sc);
+            bc.drawBitmap(src, null, d, p);
+            // the mirror under it, flipped, as long as the cover, fading out
+            bc.save();
+            bc.scale(1f, -1f, 0f, d.bottom);
+            bc.drawBitmap(src, null, d, p);
+            bc.restore();
+            Paint fade = new Paint();
+            fade.setShader(new LinearGradient(0, d.bottom, 0, d.bottom + d.height(), 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
+            fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+            bc.drawRect(0, d.bottom, pw, ph, fade);
+            int[] px = new int[pw * ph];
+            b.getPixels(px, 0, pw, 0, 0, pw, ph);
+            Blur.box3(px, pw, ph, Math.max(1, Math.round(pw / POURED_BLUR_DIV)));
+            Blur.dither(px, pw);
+            b.setPixels(px, 0, pw, 0, 0, pw, ph);
+            if (pouredBmp != null && pouredBmp != b) pouredBmp.recycle();
+            pouredBmp = b; pouredFor = src; pouredKey = key;
+        }
+        pouredDst.set(rect);
+        pouredPaint.setAlpha(Math.round(255f * Ui.clamp(k * POURED_A, 0f, 1f)));
+        c.drawBitmap(pouredBmp, null, pouredDst, pouredPaint);
     }
 
     private final Paint fadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -9240,7 +9351,7 @@ final class NowPlaying extends FrameLayout {
         float hold = mirrorHold(), mh = mirrorSlotH(), mh2 = Math.max(2f, mh);
         float aw = artBig.width(), ah = artBig.height(), wH = washH, bH = topBandH, regionW = content.getWidth(), topH = washH + topBandH;
         boolean g = gutters, refl = reflTarget > 0.5f;
-        float speed = side ? SIDE_BLUR_SPEED : 1f;
+        float speed = mirrorSpeed(hold, mh);
         int key = java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(hold * 50f), Math.round(mh),
                 Math.round(titleBigY - artBig.bottom), Math.round(seekY - artBig.bottom), Math.round(ctrlY - artBig.bottom),
                 Math.round(wH), Math.round(bH), g ? 1 : 0, refl ? 1 : 0, Math.round(regionW), side ? 1 : 0});
@@ -10141,7 +10252,11 @@ final class NowPlaying extends FrameLayout {
             } else {
                 c.save();
                 c.translate(dx, dy);
-                drawImmersiveBack(c, 1f);
+                // (user 2026-12-02 on the 폴드 울트라's full window, "전체화면 플래토 뒤에 이상한 블러 있음": the album
+                // background is laid over the player's own rect, which on the wide full window does not start at its left
+                // edge, so the card's left part showed a grey band past it; the card takes the background over the whole
+                // player, as the screen shows it around the card)
+                drawImmersiveBackWhole(c);
                 c.restore();
             }
             plateauFill.setStyle(Paint.Style.FILL);
