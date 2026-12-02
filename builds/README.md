@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.58 | 309 | 12-02 11:12 | `3b4bfa4` | U1-fb: short two-column windows cap the lyric preview rows and close up the card; badge stays on the lyrics page | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.58-3b4bfa4.apk) |
 | 0.9.57 | 308 | 12-02 11:11 | `17f65eb` | U1-fb: clearer frost: about half the tint over a 1.5x saturated, lifted blur; wash colours held bright; no moving blur on Android 12/13 | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.57-17f65eb.apk) |
 | 0.9.56 | 307 | 12-02 11:10 | `ea1e074` | U1-fb: cover fills the width with no mirror reserve, cover screen and inner upright | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.56-ea1e074.apk) |
 | 0.9.55 | 306 | 12-02 11:06 | `602556e` | U1-fb: title stops short of the ⋮ button; tests follow + at the transport row's end | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.55-602556e.apk) |
