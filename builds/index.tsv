@@ -362,3 +362,4 @@ run	version	sha	label	built_at	file	summary
 390	0.9.139	f842a49		2026-12-02T06:42:51Z	siren-0.9.139-f842a49.apk	U1-fb: popup menus follow Android placement, height cap and scrolling; popovers follow the theme
 391	0.9.140	9c04efd		2026-12-02T06:48:30Z	siren-0.9.140-9c04efd.apk	U1-fb: popup menus follow Android placement, height cap and scrolling; popovers follow the theme
 392	0.9.141	1035d38		2026-12-02T06:51:07Z	siren-0.9.141-1035d38.apk	U1-fb: mirror blur whole by 80% of its length; strip 200px
+393	0.9.142	382889f		2026-12-02T06:58:25Z	siren-0.9.142-382889f.apk	U1-fb: menu placement test scrolls without animation
