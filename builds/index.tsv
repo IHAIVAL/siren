@@ -514,3 +514,4 @@ run	version	sha	label	built_at	file	summary
 581	0.7.2	a6fd7f4f		2026-12-02T18:17:03Z	siren-0.7.2-b581-a6fd7f4f.apk	U1-fb: fix duplicate variable in the dock layout listener
 582	0.8.0	db0d83e7		2026-12-02T18:29:05Z	siren-0.8.0-b582-db0d83e7.apk	U1-fb: fix duplicate variable in the dock layout listener
 583	0.8.1	88ebdeb3		2026-12-02T18:41:19Z	siren-0.8.1-b583-88ebdeb3.apk	U1-fb: clearing pre-made mirrors works while a run is going
+584	0.8.2	9e4388ae	6bt3lz	2026-12-02T19:10:52Z	siren-0.8.2-6bt3lz-b584-9e4388ae.apk	U1-design: tabular digits on the player times and album track lengths
