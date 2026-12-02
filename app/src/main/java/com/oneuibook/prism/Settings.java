@@ -870,7 +870,7 @@ final class Settings {
                         g.option(d.optString("name") + "  ·  " + d.optString("type"), d.optBoolean("is_active"), v -> { Player.transfer(d.optString("id")); m.pop(); });
                     }
                 }
-                @Override public void err(int c, String e) { content.removeView(sp); g.row(0, 0, m.getString(R.string.load_failed), null, false, null); }
+                @Override public void err(int c, String e) { content.removeView(sp); g.row(0, 0, m.getString(c == 429 ? R.string.devices_limit : R.string.load_failed), null, false, null); }
             });
             Widgets.Group a = new Widgets.Group(m, null);
             a.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.open_spotify_app), null, true, v -> Player.openInSpotify("spotify:"));

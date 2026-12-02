@@ -270,7 +270,9 @@ final class Spotify {
         }
         // Only explicit playback mutations (PUT/POST/DELETE /me/player/*) bypass browsing cooldown;
         // background GET /me/player polls MUST respect cooldownUntil so polling NEVER extends a 429 penalty window!
-        final boolean isPlayCmd = path.startsWith("/me/player") && !"GET".equals(method);
+        // (user 2026-12-02 "커넥트 눌러도 이래": the device list is asked only on a tap, so it is sent as a playback command is,
+        // not refused at once by the browsing wait, which can last hours under the daily quota)
+        final boolean isPlayCmd = path.startsWith("/me/player") && (!"GET".equals(method) || path.startsWith("/me/player/devices"));
         for (int attempt = 0; attempt < 2; attempt++) {
             long until = isPlayCmd ? playCooldownUntil : cooldownUntil;
             long cool = until - System.currentTimeMillis();
