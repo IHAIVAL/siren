@@ -3731,7 +3731,9 @@ final class NowPlaying extends FrameLayout {
             // upright wide window keeps the card whole; only the short window on its side folds it)
             // (user 2026-12-02 22:28 KST, "가사 확장되면 좌측에 축소 플래토": a tall window on its side folds the card under
             // the cover while the lyrics, the queue or the song info are open)
-            boolean tallOpen = landStage && landSwap && panel != 0;
+            // (user 2026-12-03 01:35 KST, "가사 띄울때. 플래토 좌측으로 옴. 축소 필요 없음": the 폴드 울트라 and the tablet on
+            // their side keep the whole card under the cover; only a phone on its side still folds it)
+            boolean tallOpen = landStage && landSwap && panel != 0 && phoneSide;
             boolean fw = !WIDE_INLINE && !foldOpened && (tallOpen
                     || (shortSide && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1)));
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
@@ -3857,13 +3859,10 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, "스플릿뷰 가사 띄우면 하단 재생바 옮기지 말랬잖아" → "재생목록 띠. 왜냐면 재생목록도 거기서
             // 열리고 곡 정보도 거기서 열리잖아": the strip stays where the preview has it when a pane opens; only the card
             // moves; the pane ends above the strip where the two would meet)
-            wideStrip3.set(wideStripRect);
-            // (user 2026-12-02, pictures 17 and 51, "재생바 오른쪽으로 붙이기": where the preview's strip runs across the
-            // whole window (one column), it would lie under the card and the lyrics both; it goes to the right column,
-            // at the same height, on the pane's edges)
-            // (not on its side: there the preview's strip is the card's width, reaching over the cover, and stays put)
-            if (!landStage && wideStripRect.left < stageHalf - Ui.dpf(1) && wideStripRect.right > stageHalf + Ui.dpf(1))
-                wideStrip3.set(panelRect.left, wideStripRect.top, panelRect.right, wideStripRect.bottom);
+            // (user 2026-12-03 01:35 KST, the 폴드 울트라 upright, "가사등 띄워서 분할할때. 플래토 확장. 재생중바. 같이 앨범아트
+            // 아래로": upright, the strip stays docked under the whole card in the cover's column (set above); on its side
+            // it keeps the preview's place in the right column, the card's foot on its line)
+            if (landStage) wideStrip3.set(wideStripRect);
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
             // (LAND_SWAP: the unfolded lyrics end above the folded card that sits over the strip)
