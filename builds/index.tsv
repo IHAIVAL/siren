@@ -523,3 +523,4 @@ run	version	sha	label	built_at	file	summary
 592	0.9.1	3b8bc229		2026-12-02T20:33:14Z	siren-0.9.1-b592-3b8bc229.apk	CI: device-shots finishes the run it started (only the newest waiting push runs next)
 593	0.9.2	3b7e2988	1dp5eu	2026-12-02T20:46:54Z	siren-0.9.2-1dp5eu-b593-3b7e2988.apk	A4: SettingsComposeTest waits for the next recomposition before reading the About switch's state (flaky on CI)
 594	0.9.2	3aad537a	1dp5eu	2026-12-02T21:12:45Z	siren-0.9.2-1dp5eu-b594-3aad537a.apk	A4: the Compose switch tells accessibility its new state after a flip (the state was read only inside the semantics block, so nothing recomposed)
+595	0.9.2	e76ce3b1	1dp5eu	2026-12-02T21:38:12Z	siren-0.9.2-1dp5eu-b595-e76ce3b1.apk	A4: SettingsComposeTest checks the About switch's new state on a reopened page (Robolectric keeps Compose's frame clock on the first test's Choreographer)
