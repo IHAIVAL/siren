@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.40 | 291 | 12-02 10:40 | `79b43d3` | U1-fb: no grain on any glass (blur, tint and the cover's wash only) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.40-79b43d3.apk) |
 | 0.9.39 | 290 | 12-02 10:32 | `5aca89e` | U1-fb: test that the mirror carries a framed cover's edge on (Fold unfolded, preview and lyrics) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.39-5aca89e.apk) |
 | 0.9.38 | 289 | 12-02 10:30 | `c76d2b3` | U1-fb: side panel title row keeps clear of the progress bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.38-c76d2b3.apk) |
 | 0.9.37 | 288 | 12-02 10:30 | `3dfed63` | U1-fb: side panel title row keeps clear of the progress bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.37-3dfed63.apk) |

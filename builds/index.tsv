@@ -266,3 +266,4 @@ run	version	sha	label	built_at	file	summary
 288	0.9.37	3dfed63		2026-12-02T01:30:12Z	siren-0.9.37-3dfed63.apk	U1-fb: side panel title row keeps clear of the progress bar
 289	0.9.38	c76d2b3		2026-12-02T01:30:26Z	siren-0.9.38-c76d2b3.apk	U1-fb: side panel title row keeps clear of the progress bar
 290	0.9.39	5aca89e		2026-12-02T01:32:59Z	siren-0.9.39-5aca89e.apk	U1-fb: test that the mirror carries a framed cover's edge on (Fold unfolded, preview and lyrics)
+291	0.9.40	79b43d3		2026-12-02T01:40:31Z	siren-0.9.40-79b43d3.apk	U1-fb: no grain on any glass (blur, tint and the cover's wash only)
