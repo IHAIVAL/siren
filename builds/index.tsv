@@ -454,3 +454,4 @@ run	version	sha	label	built_at	file	summary
 503	0.9.252	4608504		2026-12-02T12:02:58Z	siren-0.9.252-4608504.apk	U1-fb: the phone lyrics page's header sits 12dp under the status bar
 504	0.9.253	dadf5de	l4tmo2	2026-12-02T12:07:07Z	siren-0.9.253-l4tmo2-dadf5de.apk	L1-H: a Japanese artist Spotify names in romaji is searched and recognised on Korean pages by the name in Hangul
 505	0.9.254	253953a		2026-12-02T12:08:02Z	siren-0.9.254-253953a.apk	F1: record the web API gaps work in PROGRESS
+507	0.9.256	638ed73		2026-12-02T12:17:39Z	siren-0.9.256-638ed73.apk	U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side

@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.256 | 507 | 12-02 21:17 | `638ed73` | U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.256-638ed73.apk) |
 | 0.9.254 | 505 | 12-02 21:08 | `253953a` | F1: record the web API gaps work in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.254-253953a.apk) |
 | 0.9.253 `l4tmo2` | 504 | 12-02 21:07 | `dadf5de` | L1-H: a Japanese artist Spotify names in romaji is searched and recognised on Korean pages by the name in Hangul | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.253-l4tmo2-dadf5de.apk) |
 | 0.9.252 | 503 | 12-02 21:02 | `4608504` | U1-fb: the phone lyrics page's header sits 12dp under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.252-4608504.apk) |
