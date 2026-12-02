@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.2
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.2.0 | 544 | 12-02 23:22 | `fbd8584d` | F1: record the Wrapped card in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.2.0-b544-fbd8584d.apk) |
+
 ## 0.1
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
