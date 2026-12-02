@@ -244,6 +244,27 @@ public final class Lyrics {
         settingsChanged();
     }
 
+    /**
+     * (2026-12-02) Korean lines found after the lyrics were shown (a lyric video's burned-in translation, see
+     * {@link LyricsVideoOcr}): on the main thread, [edit] gets this song's lyrics (memory, else disk) when they are synced,
+     * not picked by hand and still without a translation of their own (an engine's may be replaced); when it returns true
+     * they are saved and an open lyrics pane reloads.
+     */
+    static void addLateTranslation(String trackId, java.util.function.Predicate<Result> edit) {
+        if (trackId == null) return;
+        Spotify.MAIN.post(() -> {
+            Result r;
+            synchronized (CACHE) { r = CACHE.get(trackId); }
+            if (r == null) r = readDisk(trackId);
+            if (r == null || r.pinned || !r.synced || (r.transEngine == null && hasTranslations(r))) return;
+            if (edit.test(r)) {
+                cleanEntities(r);
+                writeDisk(trackId, r);
+                settingsChanged();
+            }
+        });
+    }
+
     /** Tells an open lyrics pane to reload (lyrics on/off, providers, translation, Namuwiki). */
     static void settingsChanged() {
         Runnable r = onCleared;
@@ -645,6 +666,10 @@ public final class Lyrics {
         // only results made under the current settings reach the disk cache
         cleanEntities(r);   // (user 2026-12-01, 美電球: "&lsquo;" shown) whatever the source, before it is shown or saved
         if (dirty && r != null && gen == generation) writeDisk(t.id, r);
+        // (user 2026-12-02, "번역은 있는데 자막으로 되어있진 않고 영상만 있는건 어쩌지"): no translation of its own anywhere:
+        // a fan lyric video's burned-in Korean lines are read in the background and put on these lyrics when they line up
+        if (r != null && !r.pinned && r.synced && wantKoSub && useYouTube && needsKoreanTranslation(r)
+                && (r.transEngine != null || !hasTranslations(r))) LyricsVideoOcr.request(ctx, t);
         return r;
     }
 

@@ -1,0 +1,155 @@
+package com.oneuibook.prism
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.nio.file.Files
+
+/**
+ * Korean lines burned into a lyric video (user 2026-12-02: "번역은 있는데 자막으로 되어있진 않고 영상만 있는건 어쩌지"):
+ * the steps after the models, which need no network, no video and no model. All lyrics are made-up lines.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "ko")
+class LyricsVideoOcrTest {
+
+    @Test fun offInUnitTests() {
+        assertTrue("no network or models in tests", LyricsVideoOcr.off)
+    }
+
+    @Test fun ctcDropsBlanksAndRepeats() {
+        val chars = listOf("가", "나", "다", " ")
+        // classes: 0 blank, 1 가, 2 나, 3 다, 4 space
+        val seq = intArrayOf(1, 1, 0, 1, 2, 2, 0, 4, 3, 0)
+        val c = 5
+        val out = FloatArray(seq.size * c)
+        for ((t, k) in seq.withIndex()) { for (j in 0 until c) out[t * c + j] = 0.02f; out[t * c + k] = 0.9f }
+        val (text, conf) = LyricsVideoOcr.ctcDecode(out, seq.size, c, chars)
+        assertEquals("가가나 다", text)
+        assertEquals(0.9f, conf, 1e-4f)
+    }
+
+    @Test fun componentsFindTwoLinesAndGrowThem() {
+        val w = 64; val h = 32
+        val prob = FloatArray(w * h)
+        fun fill(x0: Int, y0: Int, x1: Int, y1: Int, v: Float) { for (y in y0 until y1) for (x in x0 until x1) prob[y * w + x] = v }
+        fill(10, 4, 50, 10, 0.9f)    // a line
+        fill(12, 20, 40, 26, 0.9f)   // another
+        fill(55, 28, 57, 30, 0.9f)   // a speck (2 px): left out
+        fill(2, 14, 8, 18, 0.4f)     // faint: left out (mean under 0.6)
+        val boxes = LyricsVideoOcr.components(prob, w, h).sortedBy { it[1] }
+        assertEquals(2, boxes.size)
+        assertTrue(boxes[0][0] < 10 && boxes[0][2] > 50 && boxes[0][1] < 4 && boxes[0][3] > 10)
+        assertTrue(boxes[1][1] < 20 && boxes[1][3] > 26)
+    }
+
+    private fun s(t: Long, vararg texts: String) = LyricsVideoOcr.Sample(t, texts.toList(), if (texts.isEmpty()) 0f else 0.95f)
+
+    @Test fun cuesJoinFramesSkipFlashesAndDropWatermarks() {
+        val list = ArrayList<LyricsVideoOcr.Sample>()
+        var t = 0L
+        fun add(n: Int, vararg texts: String) { repeat(n) { list.add(s(t, *texts)); t += 500 } }
+        add(4, "채널이름")
+        add(6, "채널이름", "첫 번째 줄의 번역")
+        add(1, "채널이름")                          // one frame without the line: not split
+        add(2, "채널이름", "첫 번째 줄의 번엮")       // misread: same line
+        add(3, "채널이름")
+        add(8, "채널이름", "두 번째 줄을 옮긴 말")
+        add(6, "채널이름", "세 번째 줄")
+        add(4, "채널이름")
+        val cues = LyricsVideoOcr.buildCues(list, 500)
+        assertEquals(listOf("첫 번째 줄의 번역", "두 번째 줄을 옮긴 말", "세 번째 줄"), cues.map { it.text })
+        assertEquals(2000L, cues[0].startMs)
+        assertEquals(6500L, cues[0].endMs)
+    }
+
+    private fun lyrics(starts: LongArray): Lyrics.Result {
+        val r = Lyrics.Result()
+        r.synced = true
+        r.source = "LRCLIB"
+        for ((i, st) in starts.withIndex()) r.lines.add(Lyrics.Line(st, "夢の中で歌う声 その$i"))
+        return r
+    }
+
+    @Test fun cuesGoOnTheLinesTheyOverlapAfterTheVideosOffset() {
+        val starts = longArrayOf(10_000, 14_000, 18_500, 22_000, 27_000, 31_000, 35_500, 40_000)
+        val r = lyrics(starts)
+        // the video starts 3.2 s later than the recording (a title card) and misses line 5
+        val cues = starts.indices.filter { it != 5 }.map { i ->
+            LyricsVideoOcr.Cue(starts[i] + 3200 + 200, starts[i] + 3200 + 3300, "꿈속에서 노래하는 목소리 $i")
+        }
+        val n = LyricsVideoOcr.applyCues(r, cues, null, "test")
+        assertEquals(7, n)
+        assertEquals("꿈속에서 노래하는 목소리 0", r.lines[0].trans)
+        assertEquals("꿈속에서 노래하는 목소리 4", r.lines[4].trans)
+        assertNull(r.lines[5].trans)
+        assertEquals("꿈속에서 노래하는 목소리 7", r.lines[7].trans)
+        assertTrue(r.source.startsWith("YouTube OCR"))
+        assertEquals(3400L, LyricsVideoOcr.offset(starts, cues))   // (the lines show 0.2 s into the line)
+    }
+
+    @Test fun cuesThatLineUpWithNothingChangeNothing() {
+        val r = lyrics(longArrayOf(10_000, 14_000, 18_000, 22_000, 26_000, 30_000))
+        // random times, no rhythm in common with the lyrics
+        val cues = listOf(1_300L, 2_100L, 9_700L, 47_000L, 77_700L).map { LyricsVideoOcr.Cue(it, it + 900, "아무 말") }
+        assertEquals(0, LyricsVideoOcr.applyCues(r, cues, null, "test"))
+        assertTrue(r.lines.all { it.trans == null })
+        assertEquals("LRCLIB", r.source)
+    }
+
+    private fun v(id: String, title: String, ch: String, len: Long) = LyricsYouTube.Video(id, title, ch, len, false)
+
+    @Test fun pickTakesFanLyricVideosOfThisSong() {
+        val all = listOf(
+            v("a", "YOASOBI「夜に駆ける」Official Music Video", "Ayase / YOASOBI", 261_000),
+            v("b", "[한글자막] YOASOBI - 夜に駆ける", "번역채널", 258_000),
+            v("c", "夜に駆ける 가사 (cover)", "someone", 258_000),
+            v("d", "YOASOBI 夜に駆ける 1시간 가사", "loop", 3_600_000),
+            v("e", "YOASOBI - 夜に駆ける (가사/발음)", "번역2", 259_500),
+            v("f", "[한글자막] YOASOBI - ハルジオン", "번역채널", 258_000),
+        )
+        val got = LyricsVideoOcr.pick(all, "YOASOBI", "夜に駆ける", null, 258_000)
+        assertEquals(listOf("b", "e"), got.map { it.id })
+    }
+
+    @Test fun pickStreamsPrefers480pPictureOnly() {
+        val o = JSONObject("""{"streamingData":{"adaptiveFormats":[
+            {"itag":137,"mimeType":"video/mp4; codecs=\"avc1.640028\"","width":1920,"height":1080,"contentLength":"90000000","url":"https://r1.googlevideo.com/a"},
+            {"itag":135,"mimeType":"video/mp4; codecs=\"avc1.4d401f\"","width":854,"height":480,"contentLength":"9000000","url":"https://r1.googlevideo.com/b"},
+            {"itag":244,"mimeType":"video/webm; codecs=\"vp9\"","width":854,"height":480,"contentLength":"7000000","url":"https://r1.googlevideo.com/c"},
+            {"itag":134,"mimeType":"video/mp4; codecs=\"avc1.4d401e\"","width":640,"height":360,"contentLength":"5000000","url":"https://r1.googlevideo.com/d"},
+            {"itag":140,"mimeType":"audio/mp4; codecs=\"mp4a.40.2\"","contentLength":"4000000","url":"https://r1.googlevideo.com/e"},
+            {"itag":136,"mimeType":"video/mp4; codecs=\"avc1.4d401f\"","width":1280,"height":720,"signatureCipher":"s=x"}
+        ]}}""")
+        val s = LyricsVideoOcr.pickStreams(o)
+        assertEquals(listOf("b", "c", "d", "a"), s.map { it.url.substringAfterLast('/') })
+        assertTrue("no sound is fetched", s.none { it.mime.startsWith("audio") })
+    }
+
+    @Test fun readLinesAreKept() {
+        LyricsVideoOcr.dirForTest = Files.createTempDirectory("ocr").toFile()
+        try {
+            val cues = listOf(LyricsVideoOcr.Cue(1000, 3000, "하나"), LyricsVideoOcr.Cue(4000, 6000, "둘"))
+            LyricsVideoOcr.saveCues(null, "track:1", "영상", cues)
+            val back = LyricsVideoOcr.readCues(null, "track:1")
+            assertNotNull(back)
+            assertEquals("영상", back!!.title)
+            assertEquals(listOf("하나", "둘"), back.cues.map { it.text })
+            assertEquals(4000L, back.cues[1].startMs)
+        } finally {
+            LyricsVideoOcr.dirForTest = null
+        }
+    }
+
+    @Test fun resizeKeepsAFlatPictureFlat() {
+        val g = LyricsVideoOcr.Gray(10, 4, ByteArray(40) { 200.toByte() })
+        val out = LyricsVideoOcr.resize(g, 2, 1, 6, 3, 12, 48)
+        assertTrue(out.all { Math.abs(it - 200f) < 0.01f })
+    }
+}
