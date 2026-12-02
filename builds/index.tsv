@@ -261,3 +261,4 @@ run	version	sha	label	built_at	file	summary
 283	0.9.32	932c5ce		2026-12-02T01:17:03Z	siren-0.9.32-932c5ce.apk	U1: debug APK versions by milestone (0.<minor>.<patch>, .github/versions.tsv), build list grouped by milestone
 284	0.9.33	fae8b01		2026-12-02T01:17:48Z	siren-0.9.33-fae8b01.apk	U1-fb: the bottom bar keeps its height in search (it dropped from 66 to 58dp)
 285	0.9.34	0ed1699		2026-12-02T01:18:17Z	siren-0.9.34-0ed1699.apk	U1: build list says from which build the app shows its milestone version
+286	0.9.35	0c982ff		2026-12-02T01:19:03Z	siren-0.9.35-0c982ff.apk	U1-fb: in the side panel the lyrics grow within the panel; the pages beside it stay still

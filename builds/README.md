@@ -5,7 +5,7 @@
 - 버전 이름: `0.<묶음>.<번호>`. 큰 작업 묶음마다 가운데 숫자가 오르고, 그 안에서 빌드마다 끝 숫자가 오릅니다.
   끝 숫자는 빌드 번호에서 나오므로 실패한 빌드 자리는 건너뜁니다.
 - 빌드 번호: GitHub Actions debug-apk 실행 번호(앱의 versionCode). 겹치지 않고 계속 커집니다.
-- 앱 안에서는 설정 > 정보(About)와 업데이트 화면에 버전 이름이 보입니다. 0.9.21(빌드 272) 전의 APK는 앱 안에 1.0.0 또는 0.1.0-dev.N으로 보이고, 여기 이름은 나중에 붙인 것입니다.
+- 앱 안에서는 설정 > 정보(About)와 업데이트 화면에 버전 이름이 보입니다. 0.9.32(빌드 283)부터입니다. 그 전 APK는 앱 안에 1.0.0(빌드 271까지) 또는 0.1.0-dev.<빌드>(빌드 272~282)로 보이고, 여기 이름은 나중에 붙인 것입니다.
 - 꼬리표: `design` = 디자인(D) 브랜치 빌드(중단됨), `i1` = 아이콘 브랜치 빌드, `local` = PC에서 만든 빌드, 그 밖의 꼬리표 = 그 작업 브랜치에서 따로 돌린 빌드. 꼬리표 없음 = 통합 브랜치 빌드.
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.35 | 286 | 12-02 10:19 | `0c982ff` | U1-fb: in the side panel the lyrics grow within the panel; the pages beside it stay still | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.35-0c982ff.apk) |
 | 0.9.34 | 285 | 12-02 10:18 | `0ed1699` | U1: build list says from which build the app shows its milestone version | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.34-0ed1699.apk) |
 | 0.9.33 | 284 | 12-02 10:17 | `fae8b01` | U1-fb: the bottom bar keeps its height in search (it dropped from 66 to 58dp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.33-fae8b01.apk) |
 | 0.9.32 | 283 | 12-02 10:17 | `932c5ce` | U1: debug APK versions by milestone (0.<minor>.<patch>, .github/versions.tsv), build list grouped by milestone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.32-932c5ce.apk) |
