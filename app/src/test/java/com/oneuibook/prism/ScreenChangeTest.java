@@ -603,7 +603,8 @@ public class ScreenChangeTest {
             int W = a.np.getWidth();
             assertTrue("two columns", a.np.wide && (boolean) field(a.np, "twoCol"));
             android.graphics.RectF art = artBig(a);
-            assertEquals("the cover in the left half", W / 4f, art.centerX(), Ui.dpf(4));
+            // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageShare of the window)
+            assertEquals("the cover in the left column", W * (float) field(a.np, "stageShare") / 2f, art.centerX(), Ui.dpf(4));
             assertTrue("a big square", art.width() >= Ui.dpf(500) && Math.abs(art.width() - art.height()) < 2);
             // (user 2026-12-01, "3:7 언밸런스": ♡ and … at the title row's right end, as on the phone)
             // (user 2026-12-01, "볼륨 없애랬잖아": the full window has no volume row even with the option on)
@@ -9018,6 +9019,23 @@ public class ScreenChangeTest {
             assertNotNull("an unnamed one", findText(root, a.getString(R.string.cover_fills_unnamed)));
             assertNotNull("make all again", findText(root, a.getString(R.string.cover_fills_redo_all)));
             shot(a, "u1_storage_cover_fills");
+            // (user 2026-12-02, "재생성 로직이 왜 다음에 보일때야, 그러면 걍 삭제잖아"): made again now, from the cover in
+            // the old fill, which stays listed until the new one replaces it
+            int before = CoverFill.getBuilds();
+            final int[] madeNow = {-1};
+            CoverFill.setTestFill((cv, t, b) -> solid(CoverFill.SIZE, t + CoverFill.SIZE + b, 0xFFAA3322));
+            try {
+                CoverFill.redo(a, 42, new CoverFill.Made() { @Override public void run() { madeNow[0] = made; } });
+                assertTrue("making it again", CoverFill.isRedoing(42));
+                assertEquals("still listed while it is made", 2, CoverFill.entries(a).size());
+                for (int i = 0; i < 100 && madeNow[0] < 0; i++) { Thread.sleep(20); idle(20); }
+            } finally { CoverFill.setTestFill(null); }
+            assertEquals("made again at once", 1, madeNow[0]);
+            assertEquals("one fill made", before + 1, CoverFill.getBuilds());
+            assertTrue("done", !CoverFill.isRedoing(42));
+            android.graphics.Bitmap redone = android.graphics.BitmapFactory.decodeFile(new java.io.File(dir, "42-32-128.png").getAbsolutePath());
+            assertEquals("the new fill in its place", 0xFFAA3322, redone.getPixel(5, 5));
+            assertEquals("its full height", 32 + CoverFill.SIZE + 128, redone.getHeight());
             // turned back to the mirrors: no fill, still listed (by its name), to extend again
             CoverFill.forget(a, -17, true);
             CoverFill.Entry e = null;

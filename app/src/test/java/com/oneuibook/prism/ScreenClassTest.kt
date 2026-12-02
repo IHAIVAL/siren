@@ -113,6 +113,12 @@ class ScreenClassTest {
             val h = v.first.second * Ui.density
             assertEquals("$name: fold upright", v.second, ScreenClass.foldUpright(w, h))
         }
+        // (user 2026-12-02, "그래 탭 세로 그렇게 해": the tablet upright gets the single-column player too)
+        val d = Ui.density
+        assertTrue("Tab S10+ portrait: single column", ScreenClass.uprightSingle(824 * d, 1318 * d))
+        assertTrue("Fold8 inner: single column", ScreenClass.uprightSingle(704 * d, 933 * d))
+        assertTrue("Fold6 inner: split", !ScreenClass.uprightSingle(707 * d, 823 * d))
+        assertTrue("Tab on its side: split", !ScreenClass.uprightSingle(1318 * d, 824 * d))
     }
 
     /** User 2026-12-01 ("커버 회전도 태블릿 처럼 만들기"): a phone or the cover screen on its side gets the split player. */
