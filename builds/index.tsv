@@ -258,5 +258,6 @@ run	version	sha	label	built_at	file	summary
 280	0.1.0-dev.280	a170ae6		2026-12-02T01:14:00Z	siren-0.1.0-dev.280-a170ae6.apk	U1: record the strip change's final shape in PROGRESS
 281	0.1.0-dev.281	282d68b		2026-12-02T01:14:29Z	siren-0.1.0-dev.281-282d68b.apk	U1-fb: side panel lyrics full screen test ends above the transport too
 282	0.1.0-dev.282	b389797		2026-12-02T01:16:44Z	siren-0.1.0-dev.282-b389797.apk	U1-fb: explore covers keep their size when the player's side panel opens, as home's
+283	0.9.32	932c5ce		2026-12-02T01:17:03Z	siren-0.9.32-932c5ce.apk	U1: debug APK versions by milestone (0.<minor>.<patch>, .github/versions.tsv), build list grouped by milestone
 284	0.9.33	fae8b01		2026-12-02T01:17:48Z	siren-0.9.33-fae8b01.apk	U1-fb: the bottom bar keeps its height in search (it dropped from 66 to 58dp)
 285	0.9.34	0ed1699		2026-12-02T01:18:17Z	siren-0.9.34-0ed1699.apk	U1: build list says from which build the app shows its milestone version
