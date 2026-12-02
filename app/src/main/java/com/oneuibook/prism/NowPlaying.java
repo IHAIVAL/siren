@@ -3394,7 +3394,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, the Fold on its side with the lyrics open: "블러 기준 좌우 대칭 안맞지 않나? 블러 때문이면 블러도
             // 포함시키고" (the card in the left column): where the cover melts on past its right edge (outBleed), the cover
             // as seen runs to the melt's end; the card spans that, PLATEAU_FLOAT_DP in from both ends)
-            float vis = outBleed() ? art3.width() * 0.10f : 0f;
+            float vis = landStage ? art3.width() * 0.10f : 0f;   // (on its side the melt is always there; upright it grows in with the pane)
             float lim = half + vis;
             float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() + vis - 2f * fl);
             cardW = Math.min(cw, lim - 2f * fl);
@@ -3479,8 +3479,10 @@ final class NowPlaying extends FrameLayout {
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
             colW = seekW2;
-            wideStripRect.set(col2X - rw / 2f, wideStripRect.top, col2X + rw / 2f, wideStripRect.bottom);
-            nowLineRect.set(col2X - seekW2 / 2f, nowLineRect.top, col2X + seekW2 / 2f, nowLineRect.bottom);
+            // (the strip and the live lines stay in the column; only the card reaches over the melt)
+            float sw0 = Math.min(rw, Math.max(Ui.dpf(160), r - l)), sx0 = rw > r - l ? r - sw0 / 2f : col2X;
+            wideStripRect.set(sx0 - sw0 / 2f, wideStripRect.top, sx0 + sw0 / 2f, wideStripRect.bottom);
+            nowLineRect.set(sx0 - sw0 / 2f + Ui.dpf(24), nowLineRect.top, sx0 + sw0 / 2f - Ui.dpf(24), nowLineRect.bottom);
             // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
             // (a card wider than the column reaches over the melt; the lyrics' rows still start past it, at the column's edge)
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));

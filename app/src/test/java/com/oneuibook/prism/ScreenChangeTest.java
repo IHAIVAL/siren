@@ -2209,9 +2209,7 @@ public class ScreenChangeTest {
 
     /** The cover's melt past its right edge (user 2026-12-02, "블러도 포함시키고": the card under the cover spans it too). */
     private static float meltW(NowPlaying np, android.graphics.RectF cov) throws Exception {
-        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("outBleed");
-        m.setAccessible(true);
-        return (boolean) m.invoke(np) ? cov.width() * 0.10f : 0f;
+        return (boolean) field(np, "landStage") ? cov.width() * 0.10f : 0f;
     }
 
     /**
