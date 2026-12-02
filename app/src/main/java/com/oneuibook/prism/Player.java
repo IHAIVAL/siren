@@ -488,7 +488,9 @@ public final class Player {
                 return s;
             }
         }
-        return c.getString(Ui.screenW / Ui.density >= 600 ? R.string.this_device : R.string.this_phone);
+        // (user 12-03: the unfolded Fold said "이 기기"; a foldable is a phone, open or shut, only a tablet is "this device")
+        boolean foldable = c.getPackageManager().hasSystemFeature("android.hardware.sensor.hinge_angle");
+        return c.getString(!foldable && Ui.screenW / Ui.density >= 600 ? R.string.this_device : R.string.this_phone);
     }
 
     /** Which connected output Android routes media to first (higher wins); 0 = the phone's own speaker. */

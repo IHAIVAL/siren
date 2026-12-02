@@ -3626,8 +3626,11 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, Fold: "앨범 너무 위로 가있네. 상단바 바로 아래 붙어있는거 아니야? 여유 있으니 좀 줘도": where
             // the column has height to spare, the cover comes down from the status bar the way the phone's does,
             // {@link #autoTopBand}, the band above it mirrored)
-            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), topShare(false),
-                    Ui.dpf(SPLIT_TOP_MIN_DP), Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
+            // (user 12-03, the 폴드 울트라 upright with lyrics open, "이건 걍 커버랑 똑같으면 되겠지?": the phone-shaped left
+            // column places its cover and mirrors exactly as the cover screen's player does: Cider's share above it, no
+            // least band of its own)
+            float band = (float) Math.floor(autoTopBand(Math.max(0f, roomAll - half), phoneTopShare(Math.max(0f, roomAll - half), half),
+                    0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
             // (the fixed rule: on a wide split the cover fills the column's width and never shrinks for the card or the
             // mirror; where the room runs short the card lies over its foot, folding while the lyrics are open)
             float h = half;
