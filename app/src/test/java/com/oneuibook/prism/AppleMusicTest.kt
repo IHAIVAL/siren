@@ -84,4 +84,28 @@ class AppleMusicTest {
         assertEquals("https://is1-ssl.mzstatic.com/image/thumb/x/600x600bb.jpg", back.art)
         AppleMusic.queue.clear()
     }
+
+    @Test fun signInCookiesLeftOnTheSignInHostAreCopiedToAppleCom() {
+        val auth = "media-user-token=MUT; itspod=10; itua=KR; pldfltcid=abc"
+        val copied = AppleMusic.cookiesToCopy(listOf(auth, null), "geo=KR; itspod=10")
+        assertEquals(3, copied.size)
+        assertTrue(copied.any { it.startsWith("media-user-token=MUT;") })
+        assertFalse("the site already has it", copied.any { it.startsWith("itspod=") })
+        for (c in copied) {
+            assertTrue(c, c.contains("Domain=.apple.com"))
+            assertTrue(c, c.contains("Secure"))
+            assertTrue(c, c.contains("Path=/"))
+        }
+        assertTrue("signed in on the site already", AppleMusic.cookiesToCopy(listOf(auth), "media-user-token=OTHER").isEmpty())
+        assertTrue("never signed in", AppleMusic.cookiesToCopy(listOf("itspod=10", null), null).isEmpty())
+        assertTrue("other cookies stay where they are", AppleMusic.cookiesToCopy(listOf("media-user-token=M; secret=x"), null).none { it.startsWith("secret=") })
+    }
+
+    @Test fun cookieHeaderParsing() {
+        val m = AppleMusic.parseCookies(" a=1; b = 2;c=x=y; a=9; ;bad")
+        assertEquals("1", m["a"])
+        assertEquals("2", m["b"])
+        assertEquals("x=y", m["c"])
+        assertTrue(AppleMusic.parseCookies(null).isEmpty())
+    }
 }

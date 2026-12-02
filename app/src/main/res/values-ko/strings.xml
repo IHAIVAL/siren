@@ -694,4 +694,19 @@
     <string name="selftest_sec_frames">프레임</string>
     <string name="selftest_close">닫기</string>
     <string name="selftest_no_report">아직 보고서가 없어요</string>
+    <string name="snd_song_fmt">곡: %1$s</string>
+    <string name="snd_song_file">파일 기준</string>
+    <string name="snd_song_web">웹 플레이어 기준</string>
+    <string name="snd_song_unknown">곡: 재생 중인 기기의 Spotify 음질 설정을 따름</string>
+    <string name="snd_song_reading">곡: 파일 읽는 중…</string>
+    <string name="snd_output_fmt">출력: %1$s</string>
+    <string name="snd_kind_bt">블루투스</string>
+    <string name="snd_kind_usb">USB</string>
+    <string name="snd_kind_wired">유선</string>
+    <string name="snd_kind_speaker">이 기기 스피커</string>
+    <string name="snd_codec_fmt">코덱 %1$s</string>
+    <string name="snd_mixer_fmt">휴대전화 출력: %1$s · 버퍼 %2$d프레임</string>
+    <string name="snd_volume_fmt">미디어 볼륨 %1$d%%</string>
+    <string name="snd_switch_output">출력 기기 바꾸기</string>
+    <string name="snd_system">휴대전화 소리 설정</string>
 </resources>

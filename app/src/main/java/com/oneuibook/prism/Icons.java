@@ -21,6 +21,8 @@ final class Icons {
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
             VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66,
             PLUS = 70,
+            /** More, three dots stacked (user 2026-12-02: the card's top-right more button, as little room as can be). */
+            MORE_V = 72,
             /** The Apple Music source in the source menu and header (a plain note: no Apple artwork). */
             SOURCE_APPLE = 71;
 
@@ -224,6 +226,13 @@ final class Icons {
                 c.drawCircle(4.6f, 12, 1.9f, P);
                 c.drawCircle(12, 12, 1.9f, P);
                 c.drawCircle(19.4f, 12, 1.9f, P);
+                break;
+            }
+            case MORE_V: {
+                fill();
+                c.drawCircle(12, 4.6f, 1.9f, P);
+                c.drawCircle(12, 12, 1.9f, P);
+                c.drawCircle(12, 19.4f, 1.9f, P);
                 break;
             }
             case LYRICS: {

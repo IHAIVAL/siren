@@ -694,4 +694,19 @@
     <string name="selftest_sec_frames">Frames</string>
     <string name="selftest_close">Close</string>
     <string name="selftest_no_report">No report yet</string>
+    <string name="snd_song_fmt">Song: %1$s</string>
+    <string name="snd_song_file">from the file</string>
+    <string name="snd_song_web">web player quality</string>
+    <string name="snd_song_unknown">Song: as set in Spotify on the playing device</string>
+    <string name="snd_song_reading">Song: reading the file…</string>
+    <string name="snd_output_fmt">Output: %1$s</string>
+    <string name="snd_kind_bt">Bluetooth</string>
+    <string name="snd_kind_usb">USB</string>
+    <string name="snd_kind_wired">Wired</string>
+    <string name="snd_kind_speaker">This device\'s speaker</string>
+    <string name="snd_codec_fmt">codec %1$s</string>
+    <string name="snd_mixer_fmt">Phone output: %1$s · buffer %2$d frames</string>
+    <string name="snd_volume_fmt">Media volume %1$d%%</string>
+    <string name="snd_switch_output">Change output device</string>
+    <string name="snd_system">Phone sound settings</string>
 </resources>
