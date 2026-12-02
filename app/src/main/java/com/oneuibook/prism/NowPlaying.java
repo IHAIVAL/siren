@@ -6927,7 +6927,8 @@ final class NowPlaying extends FrameLayout {
     private void addMenu(View v) {
         Player.Track t = Player.track;
         if (t == null) return;
-        GlassMenu.show(main, anchorOf(v), addEntries(t));
+        // (user 2026-12-02, "추가 버튼도 왜 혼자 색 다른지": the same popover as … and the Hi-Res badge, not the bars' frost)
+        GlassMenu.sheet(main, anchorOf(v), getContext().getString(R.string.pl_add_track), addEntries(t), v);
     }
 
     /** "Add to playlist" (Spotify songs) and "Add to shared playlist". */
