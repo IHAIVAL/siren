@@ -81,7 +81,8 @@ class SpotifyOpenMapTest {
     @Test fun releasesPageNamesTheArtist() {
         val page = SpotifyOpenMap.releases(listOf(res("queryArtistDiscographyAll"), res("queryArtistOverview")), radiohead, 20, 0)
         val items = page.getJSONArray("items")
-        assertEquals(20, items.length())
+        // (20 release groups on the page, two of them with two releases each)
+        assertEquals(22, items.length())
         assertEquals(45, page.getInt("total"))
         assertFalse("more pages", page.isNull("next"))
         val first = items.getJSONObject(0)

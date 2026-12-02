@@ -60,7 +60,7 @@ object SpotifyOpen {
 
     /** Fallback is on and has not failed for good this run (screens that wait for Spotify's wait can go on instead). */
     @JvmStatic fun usable(): Boolean =
-        enabled() && broken == null && Img.appContext != null && System.currentTimeMillis() >= failedUntil
+        enabled() && Spotify.fixtures == null && broken == null && Img.appContext != null && System.currentTimeMillis() >= failedUntil
 
     /**
      * The answer for a developer-API catalog [path], in that API's shape, or null (not a path it knows, the page did not
