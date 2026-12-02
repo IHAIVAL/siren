@@ -1,0 +1,19 @@
+# Siren self-test relay. Deployed by .github/workflows/selftest-relay.yml; secrets (GITHUB_TOKEN, APP_KEY,
+# ANTHROPIC_API_KEY) are set by that workflow from the repository's GitHub secrets, never written here.
+name = "siren-selftest"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+REPO = "IHAIVAL/siren"
+BRANCH = "selftest-reports"
+# reports a day (Korea time) in all, and per phone model
+MAX_REPORTS_PER_DAY = "30"
+MAX_REPORTS_PER_MODEL_PER_DAY = "10"
+# Claude API: summaries stop for the month once this many dollars are spent (the report still goes up)
+MAX_API_USD_PER_MONTH = "20"
+SUMMARY_MODEL = "claude-opus-5-5"
+SUMMARY_MAX_INPUT_CHARS = "60000"
+# "0" = no GitHub issue per report
+OPEN_ISSUES = "1"
