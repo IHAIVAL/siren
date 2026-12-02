@@ -8094,7 +8094,7 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
     }
 
-    private void lyricsInfo(View v, Player.Track t) { lyricsInfo(v, t, false); }
+    private void lyricsInfo(RectF anchor, Player.Track t) { lyricsInfo(anchor, t, false); }
 
     /** A web source's diagnostic first line says its lines were used. */
     private static boolean diagUsed(String first) {
@@ -8107,7 +8107,7 @@ final class NowPlaying extends FrameLayout {
      * sources used, then one line naming those asked without a result; "자세히 보기" shows every source's log (the earlier
      * sheet), and the copy always takes the whole log.
      */
-    private void lyricsInfo(View v, Player.Track t, boolean details) {
+    private void lyricsInfo(RectF anchor, Player.Track t, boolean details) {
         Context c = getContext();
         Lyrics.Result r = lyrics.res;
         if (r == null) return;
@@ -8180,7 +8180,7 @@ final class NowPlaying extends FrameLayout {
             else e.add(new GlassMenu.Entry(shown, 0, false, null));
         }
         if (!details && full.size() > brief.size())
-            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(v, t, true)));
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(anchor, t, true)));
         // (user 2026-12-02, "가사 웹 땡겨오기 또 안된다"): every source asked again for this song, misses forgotten
         if (!r.pinned) e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_search_again), Icons.REPEAT, false,
                 () -> Lyrics.searchAgain(c, t.id)));
@@ -8188,7 +8188,9 @@ final class NowPlaying extends FrameLayout {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lyrics", all.toString()));
         }));
-        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_info), e, v);
+        // (user 2026-12-02, "가사 출처 띄울때 번쩍임"): grows from where it was opened, and nothing is hidden for it (the
+        // whole lyrics view was passed as the button that "goes into" the sheet, so the lyrics vanished while it was open)
+        GlassMenu.sheet(main, anchor, c.getString(R.string.lyrics_info), e, null);
     }
 
     private void goArtist() {
@@ -10235,7 +10237,7 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
             // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, translation and pronunciation came from
             if (t.id != null && lyrics.res != null)
-                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(v, t)));
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(anchor, t)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> { close(); main.push(new Settings.LyricsPage(main)); }));
         GlassMenu.sheet(main, anchor, c.getString(R.string.set_lyrics), e, null);
@@ -10984,7 +10986,8 @@ final class NowPlaying extends FrameLayout {
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !srcRect.isEmpty()
                             && srcRect.contains(e.getX(), e.getY()) && srcRect.contains(e.getX(), startY)) {
-                        lyricsInfo(this, Player.track);
+                        float[] o = Glass.abs(this);
+                        lyricsInfo(new RectF(o[0] + srcRect.left, o[1] + srcRect.top, o[0] + srcRect.right, o[1] + srcRect.bottom), Player.track);
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
