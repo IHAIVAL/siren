@@ -7102,6 +7102,12 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: the phone's cover <-> lyrics change is a plain page slide, not the cover shrinking into the corner)
         pageWasLyrics = old == 1;
         if (fullBleed && slidePage(to)) return;
+        plainModeChange(to);
+    }
+
+    /** The cover ↔ lyrics change without a copy of the page: the mode glides (also when a copy fails or is late). */
+    private void plainModeChange(float to) {
+        if (modeAnim != null) modeAnim.cancel();
         modeAnim = Ui.animate(mode, to, 520, Ui.EMPHASIZED, a -> { mode = (float) a.getAnimatedValue(); applyMode(); });
         modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) {
@@ -7111,6 +7117,11 @@ final class NowPlaying extends FrameLayout {
             }
         });
     }
+
+    /** The page copy asked for and not answered yet (0: none); a late answer is dropped, see copyForSlide. */
+    private int slideCopyReq;
+    /** How long a page copy may take before the change goes ahead without it (ms). */
+    static final long SLIDE_COPY_WAIT_MS = 200;
 
     /** The page as it looked when a slide began (null: no slide); it slides out as the new page slides in. */
     private Bitmap slideSnap;
@@ -7141,16 +7152,15 @@ final class NowPlaying extends FrameLayout {
         boolean hideLine = dir < 0 && panel == 0 && pageWasLyrics && Settings.pref(getContext(), "lyrics", true) && lyrics.canShare();
         if (hideLine) {
             lyrics.setUnfold(1f, true);
-            postOnAnimation(() -> postOnAnimation(() -> {
+            // (user 2026-12-02 screen recording, "가사 애니메이션 추가 조정": the sung line was gone for half a second before
+            // the page jumped back; one frame's wait, and the usual glide when the copy fails or is late)
+            postOnAnimation(() -> {
                 if (copyForSlide(w, b, to, dir)) return;
                 // (no copy: the usual change, as when slidePage says no)
                 lyrics.setUnfold(1f, false);
                 if ((to > 0.5f) != (panel != 0)) return;
-                mode = to;
-                applyMode();
-                if (panel == 0) updatePanelVisibility();
-                armChrome();
-            }));
+                plainModeChange(to);
+            });
             return true;
         }
         return copyForSlide(w, b, to, dir);
@@ -7159,25 +7169,34 @@ final class NowPlaying extends FrameLayout {
     private boolean copyForSlide(android.view.Window w, Bitmap b, float to, int dir) {
         int[] at = new int[2];
         getLocationInWindow(at);
+        final int req = ++slideCopyReq == 0 ? ++slideCopyReq : slideCopyReq;
         try {
             android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + getWidth(), at[1] + getHeight()), b, res -> {
+                // (too late: the change went ahead without the copy)
+                if (slideCopyReq != req) { b.recycle(); return; }
+                slideCopyReq = 0;
                 // (the page asked for changed again while the copy was taken: that change has its own way)
                 if ((to > 0.5f) != (panel != 0) || !fullBleed) { b.recycle(); lyrics.setUnfold(1f, false); return; }
                 if (res != android.view.PixelCopy.SUCCESS || !isAttachedToWindow()) {
                     b.recycle();
                     lyrics.setUnfold(1f, false);
-                    mode = to;
-                    applyMode();
-                    if (panel == 0) updatePanelVisibility();
-                    armChrome();
+                    plainModeChange(to);
                     return;
                 }
                 startSlide(b, to, dir);
             }, getHandler());
         } catch (Throwable t) {
+            slideCopyReq = 0;
             b.recycle();
             return false;
         }
+        postDelayed(() -> {
+            if (slideCopyReq != req) return;
+            slideCopyReq = 0;
+            lyrics.setUnfold(1f, false);
+            if ((to > 0.5f) != (panel != 0) || !fullBleed) return;
+            plainModeChange(to);
+        }, SLIDE_COPY_WAIT_MS);
         return true;
     }
 
@@ -9885,7 +9904,9 @@ final class NowPlaying extends FrameLayout {
     /** Unfolding lyrics: each line this much of the way later per line away from the sung one, at most the max. */
     static final float UNFOLD_STAGGER = 0.07f, UNFOLD_STAGGER_MAX = 0.4f;
     /** How far the lines start towards the sung line as they unfold. */
-    static final float UNFOLD_SLIDE_DP = 34f;
+    // (user 2026-12-02 screen recording, "가사 애니메이션 추가 조정": at 34dp the line under the sung one ran over its
+    // translation while it unfolded; 12dp keeps them apart)
+    static final float UNFOLD_SLIDE_DP = 12f;
 
     /** The lyrics page's scroll spring (critically damped): about 0.75 s from line to line. */
     static final float LYRIC_SCROLL_STIFFNESS = 55f;
