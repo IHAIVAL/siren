@@ -109,7 +109,8 @@ object ShelfMotion {
      * [sizePx], when the titles-under-artwork setting is off; returns false (and puts the View row back) when it is on,
      * for the caller to fill the row as before.
      */
-    @JvmStatic fun fill(m: MainActivity, rail: LinearLayout, items: List<Widgets.Item>, sizePx: Int): Boolean {
+    // (internal: Widgets.Item is package-private Java; the JVM name stays plain for the Java callers)
+    @JvmStatic @JvmName("fill") internal fun fill(m: MainActivity, rail: LinearLayout, items: List<Widgets.Item>, sizePx: Int): Boolean {
         val scroller = rail.parent as? View ?: return false
         val parent = scroller.parent as? ViewGroup ?: return false
         if (titlesBelow(m) || items.isEmpty()) {
