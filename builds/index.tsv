@@ -252,12 +252,12 @@ run	version	sha	label	built_at	file	summary
 272	0.9.21	ac32cda		2026-12-02T01:05:37Z	siren-0.9.21-ac32cda.apk	U1: version every debug APK as 0.1.0-dev.<run> and keep a build list on u1-shots
 273	0.9.22	d303e2e		2026-12-02T01:06:29Z	siren-0.9.22-d303e2e.apk	U1-fb: dragging the side panel down widens the pages with the finger; the close runs on from there
 274	0.9.23	1957d6c		2026-12-02T01:08:59Z	siren-0.9.23-1957d6c.apk	U1-fb: glass grain is a faint film grain at screen resolution, the blur lifts saturation
-277	0.1.0-dev.277	5fcbb8f		2026-12-02T01:11:13Z	siren-0.1.0-dev.277-5fcbb8f.apk	U1-fb: test that the side panel's cover spans the panel
-278	0.1.0-dev.278	691b7cf		2026-12-02T01:10:40Z	siren-0.1.0-dev.278-691b7cf.apk	U1-fb: test that the side panel's cover spans the panel
-279	0.1.0-dev.279	e24e2b8		2026-12-02T01:13:15Z	siren-0.1.0-dev.279-e24e2b8.apk	U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it
-280	0.1.0-dev.280	a170ae6		2026-12-02T01:14:00Z	siren-0.1.0-dev.280-a170ae6.apk	U1: record the strip change's final shape in PROGRESS
-281	0.1.0-dev.281	282d68b		2026-12-02T01:14:29Z	siren-0.1.0-dev.281-282d68b.apk	U1-fb: side panel lyrics full screen test ends above the transport too
-282	0.1.0-dev.282	b389797		2026-12-02T01:16:44Z	siren-0.1.0-dev.282-b389797.apk	U1-fb: explore covers keep their size when the player's side panel opens, as home's
+277	0.9.26	5fcbb8f		2026-12-02T01:11:13Z	siren-0.9.26-5fcbb8f.apk	U1-fb: test that the side panel's cover spans the panel
+278	0.9.27	691b7cf		2026-12-02T01:10:40Z	siren-0.9.27-691b7cf.apk	U1-fb: test that the side panel's cover spans the panel
+279	0.9.28	e24e2b8		2026-12-02T01:13:15Z	siren-0.9.28-e24e2b8.apk	U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it
+280	0.9.29	a170ae6		2026-12-02T01:14:00Z	siren-0.9.29-a170ae6.apk	U1: record the strip change's final shape in PROGRESS
+281	0.9.30	282d68b		2026-12-02T01:14:29Z	siren-0.9.30-282d68b.apk	U1-fb: side panel lyrics full screen test ends above the transport too
+282	0.9.31	b389797		2026-12-02T01:16:44Z	siren-0.9.31-b389797.apk	U1-fb: explore covers keep their size when the player's side panel opens, as home's
 283	0.9.32	932c5ce		2026-12-02T01:17:03Z	siren-0.9.32-932c5ce.apk	U1: debug APK versions by milestone (0.<minor>.<patch>, .github/versions.tsv), build list grouped by milestone
 284	0.9.33	fae8b01		2026-12-02T01:17:48Z	siren-0.9.33-fae8b01.apk	U1-fb: the bottom bar keeps its height in search (it dropped from 66 to 58dp)
 285	0.9.34	0ed1699		2026-12-02T01:18:17Z	siren-0.9.34-0ed1699.apk	U1: build list says from which build the app shows its milestone version

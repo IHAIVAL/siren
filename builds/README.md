@@ -18,22 +18,12 @@
 | 0.9.34 | 285 | 12-02 10:18 | `0ed1699` | U1: build list says from which build the app shows its milestone version | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.34-0ed1699.apk) |
 | 0.9.33 | 284 | 12-02 10:17 | `fae8b01` | U1-fb: the bottom bar keeps its height in search (it dropped from 66 to 58dp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.33-fae8b01.apk) |
 | 0.9.32 | 283 | 12-02 10:17 | `932c5ce` | U1: debug APK versions by milestone (0.<minor>.<patch>, .github/versions.tsv), build list grouped by milestone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.32-932c5ce.apk) |
-
-## 0.1 — 첫 빌드: 폴드·태블릿 플레이어 레이아웃(U1) 1차
-
-| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
-|---|---|---|---|---|---|
-| 0.1.0-dev.282 | 282 | 12-02 10:16 | `b389797` | U1-fb: explore covers keep their size when the player's side panel opens, as home's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.282-b389797.apk) |
-| 0.1.0-dev.281 | 281 | 12-02 10:14 | `282d68b` | U1-fb: side panel lyrics full screen test ends above the transport too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.281-282d68b.apk) |
-| 0.1.0-dev.280 | 280 | 12-02 10:14 | `a170ae6` | U1: record the strip change's final shape in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.280-a170ae6.apk) |
-| 0.1.0-dev.279 | 279 | 12-02 10:13 | `e24e2b8` | U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.279-e24e2b8.apk) |
-| 0.1.0-dev.278 | 278 | 12-02 10:10 | `691b7cf` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.278-691b7cf.apk) |
-| 0.1.0-dev.277 | 277 | 12-02 10:11 | `5fcbb8f` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.277-5fcbb8f.apk) |
-
-## 0.9 — 영상 자막·블로그 가사, 분할 화면 다듬기, 버전 관리
-
-| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
-|---|---|---|---|---|---|
+| 0.9.31 | 282 | 12-02 10:16 | `b389797` | U1-fb: explore covers keep their size when the player's side panel opens, as home's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.31-b389797.apk) |
+| 0.9.30 | 281 | 12-02 10:14 | `282d68b` | U1-fb: side panel lyrics full screen test ends above the transport too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.30-282d68b.apk) |
+| 0.9.29 | 280 | 12-02 10:14 | `a170ae6` | U1: record the strip change's final shape in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.29-a170ae6.apk) |
+| 0.9.28 | 279 | 12-02 10:13 | `e24e2b8` | U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.28-e24e2b8.apk) |
+| 0.9.27 | 278 | 12-02 10:10 | `691b7cf` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.27-691b7cf.apk) |
+| 0.9.26 | 277 | 12-02 10:11 | `5fcbb8f` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.26-5fcbb8f.apk) |
 | 0.9.23 | 274 | 12-02 10:08 | `1957d6c` | U1-fb: glass grain is a faint film grain at screen resolution, the blur lifts saturation | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.23-1957d6c.apk) |
 | 0.9.22 | 273 | 12-02 10:06 | `d303e2e` | U1-fb: dragging the side panel down widens the pages with the finger; the close runs on from there | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.22-d303e2e.apk) |
 | 0.9.21 | 272 | 12-02 10:05 | `ac32cda` | U1: version every debug APK as 0.1.0-dev.<run> and keep a build list on u1-shots | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.21-ac32cda.apk) |
