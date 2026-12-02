@@ -3429,3 +3429,8 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 로마자 이름을 일본어 읽기로 한글화(`Lyrics.artistReading`, 기존 `LyricsPron.romajiToHangul`, 영어 이름처럼 로마자가 아닌 부분이 있으면 안 함)해서
   (1) 페이지·나무위키 문서의 가수 이름 확인에 별칭으로 쓰고(두 단어면 순서 바꾼 것도), (2) 첫 검색 결과로 안 됐을 때만 한글 이름으로 한 번 더 검색합니다(`LyricsWeb.allPages`).
 - 테스트: `LyricsWebTest.aJapaneseArtistInRomajiIsSearchedAndFoundInHangul`.
+
+### 2026-12-02 가사 끝에도 출처 (L1-H, 사용자 "가사 끝날때도 출처 표기")
+
+- 맨 위 출처 줄("가사 LRCLIB · 번역 …")과 같은 글을 마지막 가사 줄 아래 28dp에 작게(13sp, 50% 흰색) 두 줄까지 그립니다. 누르면 위 줄처럼 가사 정보가 열립니다(`NowPlaying.LyricsView.drawEndSource`).
+  그림 그리기만 더한 것이라 자동 테스트는 없고 실기기 확인 항목입니다.

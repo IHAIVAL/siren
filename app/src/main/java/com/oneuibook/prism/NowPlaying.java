@@ -11370,6 +11370,37 @@ final class NowPlaying extends FrameLayout {
             srcRect.set(pad, top - Ui.dpf(8), pad + srcL.getLineWidth(0), top + srcL.getHeight() + Ui.dpf(8));
         }
 
+        // (user 2026-12-02, "가사 끝날때도 출처 표기"): the same line under the last lyric, wrapped to two lines at most
+        private StaticLayout endL;
+        private String endFor;
+        private int endW = -1;
+        final RectF endRect = new RectF();
+
+        private void drawEndSource(Canvas c, float top) {
+            endRect.setEmpty();
+            String text = res == null ? null : Lyrics.sourceLine(getContext(), res);
+            int w = getWidth() - 2 * pad;
+            if (text == null || text.isEmpty() || w <= 0) return;
+            if (endL == null || endW != w || !text.equals(endFor)) {
+                srcPaint.setTextSize(Ui.sp(13));
+                srcPaint.setTypeface(Ui.medium);
+                srcPaint.setColor(0x80FFFFFF);
+                endL = StaticLayout.Builder.obtain(text, 0, text.length(), srcPaint, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                        .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).build();
+                endW = w;
+                endFor = text;
+            }
+            if (top + endL.getHeight() < vpTop || top > vpBottom()) return;
+            float a = unfolding() ? Ui.clamp(unfold, 0f, 1f) : 1f;
+            int sv = a < 0.999f ? c.saveLayerAlpha(0f, top, getWidth(), top + endL.getHeight(), Math.round(255 * a)) : c.save();
+            c.translate(pad, top);
+            endL.draw(c);
+            c.restoreToCount(sv);
+            float lw = 0f;
+            for (int i = 0; i < endL.getLineCount(); i++) lw = Math.max(lw, endL.getLineWidth(i));
+            endRect.set(pad, top - Ui.dpf(8), pad + lw, top + endL.getHeight() + Ui.dpf(8));
+        }
+
         void set(Lyrics.Result r, String msg) {
             // (a translation kept from a source that left HTML entities in it, user 2026-12-01: "&lsquo;…&rsquo;")
             if (r != null && r.lines != null) for (Lyrics.Line l : r.lines)
@@ -11697,6 +11728,7 @@ final class NowPlaying extends FrameLayout {
                     }
                 }
             }
+            if (!layouts.isEmpty()) drawEndSource(c, y - gap + lagY(layouts.size() - 1) + Ui.dpf(28));
             // (cached while the viewport stays: it only changes while the controls fade in or out)
             // (user 2026-12-02, the Tab upright: the lines scrolled on under the list / Aa / Sing buttons at the top; where
             // the buttons sit at the top the lines fade out just under them instead)
@@ -11869,6 +11901,12 @@ final class NowPlaying extends FrameLayout {
                             && srcRect.contains(e.getX(), e.getY()) && srcRect.contains(e.getX(), startY)) {
                         float[] o = Glass.abs(this);
                         lyricsInfo(new RectF(o[0] + srcRect.left, o[1] + srcRect.top, o[0] + srcRect.right, o[1] + srcRect.bottom), Player.track);
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !endRect.isEmpty()
+                            && endRect.contains(e.getX(), e.getY()) && endRect.contains(e.getX(), startY)) {
+                        float[] o = Glass.abs(this);
+                        lyricsInfo(new RectF(o[0] + endRect.left, o[1] + endRect.top, o[0] + endRect.right, o[1] + endRect.bottom), Player.track);
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
