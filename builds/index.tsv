@@ -416,3 +416,4 @@ run	version	sha	label	built_at	file	summary
 444	0.9.193	6a46cf7		2026-12-02T10:05:14Z	siren-0.9.193-6a46cf7.apk	U1: pages opened from Explore get the album-colour wash too
 445	0.9.194	d6f7c49		2026-12-02T10:06:46Z	siren-0.9.194-d6f7c49.apk	U1-fb: the right-column strip check follows the card-wide strip on its side
 446	0.9.195	8c6ac3e		2026-12-02T10:07:12Z	siren-0.9.195-8c6ac3e.apk	U1-fb: the top-seam check names the views over the seam
+447	0.9.196	32bc055		2026-12-02T10:12:25Z	siren-0.9.196-32bc055.apk	U1-fb: no mirror builds while the stage moves; side mirrors keep their last strips
