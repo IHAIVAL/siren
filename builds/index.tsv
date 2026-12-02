@@ -520,3 +520,4 @@ run	version	sha	label	built_at	file	summary
 588	0.9.0	746890e8		2026-12-02T20:04:08Z	siren-0.9.0-b588-746890e8.apk	U1-fb: test expectations for the parked handle and the 5:5 tablet row
 590	0.9.1	dc861181		2026-12-02T20:18:22Z	siren-0.9.1-b590-dc861181.apk	U1-fb: BPM for streamed songs: ISRC from Spotify's track answer, looser Deezer search, old misses dropped
 591	0.9.0	245556cd	1dp5eu	2026-12-02T20:06:50Z	siren-0.9.0-1dp5eu-b591-245556cd.apk	A4: the scrobbling page moves to Compose (the Last.fm / ListenBrainz sign-in dialogs stay Views)
+592	0.9.1	3b8bc229		2026-12-02T20:33:14Z	siren-0.9.1-b592-3b8bc229.apk	CI: device-shots finishes the run it started (only the newest waiting push runs next)
