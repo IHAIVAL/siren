@@ -41,7 +41,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
       # version name (docs/VERSIONING.md, user 2026-12-02 "다시 정리" → "그랴"): MAJOR.MINOR.PATCH from the branch's history
       # (.github/semver.py: one step per build from the last listed build: a feature raises MINOR, only fixes PATCH, no app
       # change keeps it; from 0.1.0); versionCode = the run number, which
@@ -119,7 +119,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-test-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
-      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
       - run: chmod +x gradlew && ./gradlew --no-daemon --continue testDebugUnitTest
       # a short summary (counts and each failure's first lines) onto u1-shots, where the session can read it with git
       - if: always()

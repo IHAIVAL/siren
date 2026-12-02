@@ -11,4 +11,7 @@ buildscript {
 
 plugins {
     id("com.android.application") version "9.5.1" apply false
+    // Compose compiler plugin, same version as Kotlin (user 2026-12-02: the album shelf motion is made in Compose,
+    // "compose로 바꿀 예정이잖아. 걍 compose로 만들지"; the same set the foldable demo builds with)
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
 }
