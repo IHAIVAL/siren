@@ -3297,6 +3297,10 @@ final class NowPlaying extends FrameLayout {
         twoCol = ScreenClass.twoColumnPlayer(W, H);
         boolean wasLand = landStage;
         landStage = !WIDE_INLINE && twoCol && W > H;
+        // (a phone on its side has no room under the cover: the whole card there would hide most of it, CI 0.9.233
+        // phone_land shot; it keeps the folded card on the right at the preview and the card under the cover once a pane
+        // opens, as before the swap)
+        landSwap = LAND_SWAP && H >= Ui.dpf(LAND_FOLD_MAX_H_DP);
         if (wasLand != landStage) post(this::updateReflection);
         col2X = W / 2f;
         float stripH2 = Ui.dpf(WIDE_STRIP_H_DP);
@@ -3725,7 +3729,7 @@ final class NowPlaying extends FrameLayout {
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
             // (LAND_SWAP: the unfolded lyrics end above the folded card that sits over the strip)
-            if (LAND_SWAP && prevFold()) panelRect.bottom = Math.min(panelRect.bottom, prevFoldT - Ui.dpf(8));
+            if (landSwap && prevFold()) panelRect.bottom = Math.min(panelRect.bottom, prevFoldT - Ui.dpf(8));
             // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": with the strip in the right column the card in the
             // left one ends where the strip does, its rows moving down with it)
             // (user 2026-12-02, picked A "아래 줄 맞춤": on its side the card reaches over the cover's melt, past the half, and
@@ -3765,8 +3769,11 @@ final class NowPlaying extends FrameLayout {
         colX = art2.left;
         colW = seekW2;
         titleBigY = titleSmallY = title2Y;
-        seekY = Ui.lerp(seek2Y, seek3Y, k);
-        ctrlY = Ui.lerp(ctrl2Y, ctrl3Y, k);
+        // (the card's rows go with the card: layK, which on its side runs the other way (LAND_SWAP); with sideK they stayed
+        // at the right column's place while the card stood under the cover, CI 0.9.233 "infoTitle shown")
+        float lk = layK();
+        seekY = Ui.lerp(seek2Y, seek3Y, lk);
+        ctrlY = Ui.lerp(ctrl2Y, ctrl3Y, lk);
         timesY = seekY + Ui.dpf(14);
     }
 
@@ -5445,8 +5452,10 @@ final class NowPlaying extends FrameLayout {
     private float layK() {
         if (!landStage) return sideK;
         if (LAND_CARD_LEFT) return 1f;
-        return LAND_SWAP ? 1f - Ui.clamp(sideK, 0f, 1f) : sideK;
+        return landSwap ? 1f - Ui.clamp(sideK, 0f, 1f) : sideK;
     }
+    /** LAND_SWAP where there is room for the whole card under the cover (not a phone on its side). */
+    private boolean landSwap;
 
     private boolean lyricsChipsOnMoreRow() {
         return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);

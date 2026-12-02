@@ -603,7 +603,8 @@ public class ScreenChangeTest {
             int W = a.np.getWidth();
             assertTrue("two columns", a.np.wide && (boolean) field(a.np, "twoCol"));
             android.graphics.RectF art = artBig(a);
-            assertEquals("the cover in the left half", W / 4f, art.centerX(), Ui.dpf(4));
+            // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageShare of the window)
+            assertEquals("the cover in the left column", W * (float) field(a.np, "stageShare") / 2f, art.centerX(), Ui.dpf(4));
             assertTrue("a big square", art.width() >= Ui.dpf(500) && Math.abs(art.width() - art.height()) < 2);
             // (user 2026-12-01, "3:7 언밸런스": ♡ and … at the title row's right end, as on the phone)
             // (user 2026-12-01, "볼륨 없애랬잖아": the full window has no volume row even with the option on)

@@ -1582,7 +1582,10 @@ public class PrismUiTest {
         // (user 2026-12-01: a landscape fold (800x600dp) gets the left/right split: the cover centred in the left half)
         java.lang.reflect.Field tc = NowPlaying.class.getDeclaredField("twoCol");
         tc.setAccessible(true);
-        assertEquals("cover centred in the window (in the left half in two columns)", tc.getBoolean(a.np) ? a.np.getWidth() / 4f : a.np.getWidth() / 2f, ab.centerX(), Ui.dpf(4));
+        // (user 2026-12-02, "가로 앨범 4:6": on its side the cover's column is stageShare of the window, not half)
+        java.lang.reflect.Field ss = NowPlaying.class.getDeclaredField("stageShare");
+        ss.setAccessible(true);
+        assertEquals("cover centred in the window (in the left column in two columns)", tc.getBoolean(a.np) ? a.np.getWidth() * ss.getFloat(a.np) / 2f : a.np.getWidth() / 2f, ab.centerX(), Ui.dpf(4));
         shot(a, "9531h_wide_fold_player");
         a.np.close(); idle(400);
         Player.repeat = "off";
