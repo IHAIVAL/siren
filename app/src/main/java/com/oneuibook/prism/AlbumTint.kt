@@ -16,9 +16,10 @@ import android.graphics.drawable.Drawable
  * colour and sub colour, fading into the page background further down, low opacity, slow crossfade when the song changes,
  * so it never fights the covers on the page).
  *
- * Drawn as the background of the page's scrolling content, so it sits at the top of the page and scrolls away with it:
- * two soft radial glows from the top corners (point colour on the left, sub colour on the right), each fading to
- * nothing within [HEIGHT_DP]. Only the top band is painted; below it the page background shows unchanged.
+ * Drawn behind the whole page, fixed to the screen (the background of the page's scroll view, so it stays put while the
+ * page scrolls): the point colour glows from the top left and the sub colour from the bottom right, each fading to
+ * nothing across the screen, so there is no edge anywhere (user 2026-12-02 "그라데이션 전체 화면으로 적용": the wash had
+ * stopped in a hard line under the first section).
  */
 class AlbumTint : Drawable() {
     private val pointPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
@@ -70,15 +71,16 @@ class AlbumTint : Drawable() {
 
     override fun draw(c: Canvas) {
         val w = bounds.width().toFloat()
-        if (w <= 0f) return
-        val h = Math.min(bounds.height().toFloat(), Ui.dpf(HEIGHT_DP))
+        val h = bounds.height().toFloat()
+        if (w <= 0f || h <= 0f) return
         val a = if (Ui.dark) ALPHA_DARK else ALPHA_LIGHT
         val point = Ui.mix(from[0], to[0], mix)
         val sub = Ui.mix(from[1], to[1], mix)
         if (Color.alpha(point) == 0 && Color.alpha(sub) == 0) return
-        val r = Math.max(w * 0.95f, h)
-        glow(c, pointPaint, bounds.left + w * 0.12f, bounds.top.toFloat(), r, point, a, w, h)
-        glow(c, subPaint, bounds.left + w * 0.88f, bounds.top.toFloat(), r * 0.9f, sub, a * 0.85f, w, h)
+        // each glow reaches across the screen and is gone exactly at its radius, so nothing ends in a line
+        val diag = Math.hypot(w.toDouble(), h.toDouble()).toFloat()
+        glow(c, pointPaint, bounds.left + w * 0.12f, bounds.top.toFloat(), diag * 0.85f, point, a, w, h)
+        glow(c, subPaint, bounds.left + w * 0.88f, bounds.bottom.toFloat(), diag * 0.75f, sub, a * 0.85f, w, h)
     }
 
     private fun glow(c: Canvas, p: Paint, cx: Float, cy: Float, r: Float, color: Int, a: Float, w: Float, h: Float) {
@@ -103,8 +105,6 @@ class AlbumTint : Drawable() {
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     companion object {
-        /** How far down the page the wash reaches before it is gone. */
-        const val HEIGHT_DP = 380f
         // (user 2026-12-01: the wash was hard to see; a little stronger)
         const val ALPHA_DARK = 0.40f
         const val ALPHA_LIGHT = 0.30f

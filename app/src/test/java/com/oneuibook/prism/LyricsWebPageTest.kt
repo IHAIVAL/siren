@@ -184,6 +184,11 @@ class LyricsWebPageTest {
         assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
         assertEquals(10000L, r.lines[3].time)
         assertTrue(r.lines.none { it.text.startsWith("$") })
+        // (user 2026-12-02, "가사 출처 블로그인데 안보여줌") the page is kept with the lyrics, on disk too
+        assertEquals("https://www.yure.me/translation/someone-replica", r.webPage)
+        assertEquals(r.webPage, Lyrics.fromJson(Lyrics.toJson("yure1", r))!!.webPage)
+        assertEquals("yure.me", LyricsWeb.siteName(r.webPage))
+        assertEquals("blog.naver.com/someone_fan", LyricsWeb.siteName("https://m.blog.naver.com/someone_fan/223344"))
         val d = LyricsWeb.diag("yure1")!!
         assertTrue(d, d.startsWith("asked: used (") && d.contains("www.yure.me"))
     }

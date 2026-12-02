@@ -683,9 +683,11 @@ public class ScreenChangeTest {
             android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
             assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
             // (user 2026-12-01, "앨범 너무 위로 가있네 ... 여유 있으니 좀 줘도": a little room under the status bar)
-            // (the rule on its side, 1:1: half the free height above the cover)
-            float free = a.np.getHeight() - s - prev.height();
-            assertEquals("preview: half the free height under the status bar " + prev, s + (float) Math.floor(free / 2f), prev.top, 2f);
+            // (the rule on its side, 1:1: half the free height above the cover; the free height runs down to the card,
+            // user 2026-12-02 "상단 미러 줄이고 앨범을 위쪽으로": none where the card lies over the cover's foot)
+            float free = (float) field(a.np, "cardY") - Ui.dpf(NowPlaying.STAGE_CARD_GAP_DP) - s - prev.height();
+            float want = (float) Math.floor(NowPlaying.autoTopBand(Math.max(0f, free), NowPlaying.topShare(true), 0f, Ui.dpf(NowPlaying.TOP_SHARE_MIN_FREE_DP)));
+            assertEquals("preview: half the free height above the card under the status bar " + prev, s + want, prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
@@ -2561,7 +2563,7 @@ public class ScreenChangeTest {
             Field f = Pages.ExplorePage.class.getDeclaredField("tint");
             f.setAccessible(true);
             AlbumTint tint = (AlbumTint) f.get(page);
-            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            assertSame("the wash is behind the whole page, fixed to the screen", tint, page.scroll.getBackground());
             tint.setColors(0xFFC83C78, 0xFF3C78C8);
             tint.finish();
             page.content.invalidate(); idle(100);
@@ -2582,7 +2584,7 @@ public class ScreenChangeTest {
             Field f = Pages.HomePage.class.getDeclaredField("tint");
             f.setAccessible(true);
             AlbumTint tint = (AlbumTint) f.get(page);
-            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            assertSame("the wash is behind the whole page, fixed to the screen", tint, page.scroll.getBackground());
             tint.setColors(0xFFC83C78, 0xFF3C78C8);
             tint.finish();
             page.content.invalidate(); idle(100);
@@ -5494,6 +5496,39 @@ public class ScreenChangeTest {
      * brings them back and presses nothing; they hide again later. Scrolling the lyrics puts it off; with TalkBack
      * exploring by touch they never hide; a longer accessibility timeout ("Time to take action") is honoured.
      */
+    /** User 2026-12-02, "왜 탐색기 뒤로 가는데 스플릿뷰가 닫히지?": in the split, back goes back in the explorer first. */
+    @Test public void splitBackGoesBackInTheExplorerFirst() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            playTrack(t1, 6000);
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            a.onMini(); idle(1000);
+            assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            // (user 2026-12-02 "끌고가는거에 맞출수 있나?": a drag down of the panel widens the pages with the finger)
+            Field hf = MainActivity.class.getDeclaredField("pageHost");
+            hf.setAccessible(true);
+            View host = (View) hf.get(a);
+            int inset = a.playerInsetPx();
+            a.splitDrag(0.5f); idle(100);
+            assertEquals("half a drag: the pages take half the panel's room", inset / 2f,
+                    ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin, 2f);
+            a.splitDrag(0f); idle(100);
+            assertEquals("back: the panel's room again", inset, ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin);
+            a.onBackPressed(); idle(900);
+            assertTrue("back: the split stays", a.np.isSide() && a.np.isOpen());
+            assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
+            a.onBackPressed(); idle(900);
+            assertTrue("back from the explorer's first page: the split closes", !a.np.isOpen() || a.np.openP < 0.5f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsPageGoesFullScreen() throws Exception {
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
