@@ -820,7 +820,7 @@ public final class Lyrics {
      * Synced lyrics with the song's own Korean lines win at once; synced lyrics without them win unless a provider that
      * can carry them ({@link #TRANSLATING}) has them further down; then the first plain lyrics.
      */
-    private static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
+    static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
         String artist = primaryArtist(t.artist);
         String name = t.name == null ? "" : t.name.trim();
         String clean = cleanTitle(name);
@@ -1248,7 +1248,7 @@ public final class Lyrics {
         return true;
     }
 
-    private static boolean hasTranslations(Result r) {
+    static boolean hasTranslations(Result r) {
         for (Line l : r.lines) if (l.trans != null && !l.trans.isEmpty()) return true;
         return false;
     }

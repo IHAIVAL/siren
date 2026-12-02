@@ -2,6 +2,7 @@ package com.oneuibook.prism
 
 import android.content.Context
 import android.os.Looper
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -146,6 +147,54 @@ class LyricsPickTest {
         LyricsPick.backToAutomatic(ctx, t)
         assertFalse(LyricsPin.has(ctx, "pick1"))
         assertNull(LyricsPick.describe(ctx, t))
+    }
+
+    private val lrc = "[00:01.00]その棘の道で\n[00:05.00]願いをひとつ聞いてくれよ\n" +
+        "[00:09.00]もう この冷めきった 浅い夢に印をつけてさ\n[00:14.00]約束を超えるその眩しい声で"
+
+    // (user 2026-12-02, "가사 직접 선택할때 가끔 싱크용 가사를 못물어 오던데 둘 다 설정 가능하게")
+    @Test fun syncedLyricsAndFilledLinesArePickedApart() {
+        val t = track("pick-both", "Toge", "Someone", 200_000L)
+        assertEquals(LyricsPick.OK, LyricsPick.linkText(ctx, t, pasted, synced()))
+        assertEquals(null to "직접 입력", LyricsPick.picked(ctx, t))
+
+        // synced lyrics picked afterwards: the pasted lines stay, now on these
+        val c = LyricsCandidate(Lyrics.SRC_LRCLIB, "77", "Toge", "Someone", "", 200_000L, LyricsCandidate.SYNC_YES)
+        c.syncedText = lrc; c.plainText = ""
+        assertEquals(LyricsPick.OK, LyricsPick.linkCandidate(ctx, t, c, null))
+        assertEquals("LRCLIB · Toge" to "직접 입력", LyricsPick.picked(ctx, t))
+        var r = fetch(t)!!
+        assertTrue(r.synced)
+        assertEquals(5000L, r.lines[1].time)
+        assertEquals("소원을 하나 들어줘", r.lines[1].trans)
+        assertTrue(r.source, r.source.startsWith("직접 입력 · LRCLIB"))
+
+        // the filled lines back to automatic: the picked synced lyrics stay, as loaded
+        LyricsPick.fillToAutomatic(ctx, t)
+        assertEquals("LRCLIB · Toge" to null, LyricsPick.picked(ctx, t))
+        r = fetch(t)!!
+        assertTrue(r.synced)
+        assertNull(r.lines[1].trans)
+
+        // a page picked again goes on the picked synced lyrics, not on what was shown
+        val other = Lyrics.Result(); other.synced = true; other.source = "QQ"
+        for (i in 0 until 6) other.lines.add(Lyrics.Line(i * 2000L, "まったく別の歌の行 $i"))
+        assertEquals(LyricsPick.OK, LyricsPick.linkText(ctx, t, pasted, other))
+        assertEquals("LRCLIB · Toge" to "직접 입력", LyricsPick.picked(ctx, t))
+        assertEquals("소원을 하나 들어줘", fetch(t)!!.lines[1].trans)
+    }
+
+    @Test fun aPageOnLyricsWithoutTimingLooksTheSyncedOnesUp() {
+        only(Lyrics.SRC_LRCLIB)
+        serve("lrclib.net/api/get-cached" to JSONObject().put("duration", 200).put("syncedLyrics", lrc).put("plainLyrics", "").toString())
+        val t = track("pick-look", "Toge", "Someone", 200_000L)
+        val plain = Lyrics.Result(); plain.synced = false; plain.source = "Web"
+        for (l in synced().lines) plain.lines.add(Lyrics.Line(0, l.text))
+        assertEquals(LyricsPick.OK, LyricsPick.linkText(ctx, t, pasted, plain))
+        val r = fetch(t)!!
+        assertTrue("timed from the providers", r.synced)
+        assertEquals(9000L, r.lines[2].time)
+        assertEquals("그 가시밭길에서", r.lines[0].trans)
     }
 
     @Test fun pastedLyricsThatAreNotTheseLinesAreShownAsTheyAre() {

@@ -1520,7 +1520,7 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
             // (user 2026-12-02, "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능 놓자")
             Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.pregen_group));
-            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, false, () -> Pregen.schedule(m));
+            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, true, () -> Pregen.schedule(m));
             toggleRow(pg, Icons.CLOCK, m.getString(R.string.pregen_charging), Pregen.PREF_CHARGING, true, () -> {
                 // (taken away and set up again with the new condition)
                 android.app.job.JobScheduler js = m.getSystemService(android.app.job.JobScheduler.class);
@@ -1534,6 +1534,14 @@ final class Settings {
                 else Pregen.start(m, true, null);
                 v.postDelayed(pRefresh[0], 200);
             });
+            // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+            View pgap = pg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.pregen_gaps), "…", true, v -> PregenGaps.show(m));
+            Runnable gapRefresh = () -> PregenGaps.summary(m, text -> {
+                Object gv = pgap.getTag();
+                if (gv instanceof TextView) ((TextView) gv).setText(text);
+                return kotlin.Unit.INSTANCE;
+            });
+            gapRefresh.run();
             View pc = pg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.pregen_clear), mb(Pregen.mirrorBytes()), false, v -> {
                 if (Pregen.getRunning()) return;
                 Pregen.clearMirrors(m);
@@ -1550,6 +1558,7 @@ final class Settings {
                     Object cv = pc.getTag();
                     if (cv instanceof TextView) ((TextView) cv).setText(mb(Pregen.mirrorBytes()));
                     if (Pregen.getRunning() && ps.isAttachedToWindow()) ps.postDelayed(this, 1000);
+                    if (!Pregen.getRunning() || System.currentTimeMillis() % 10_000 < 1000) gapRefresh.run();
                 }
             };
             if (Pregen.getRunning()) ps.postDelayed(pRefresh[0], 1000);
@@ -1568,9 +1577,13 @@ final class Settings {
         /** The liked songs made ready ahead: how far, or why the last run stopped, or not run yet. */
         static String pregenState(MainActivity m) {
             if (Pregen.getRunning() || Pregen.getTotal() > 0) {
-                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal()) + "\n"
+                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal(), Pregen.percent()) + "\n"
                         + m.getString(R.string.pregen_detail, Pregen.getWithLyrics(), Pregen.getWithMirrors(), Pregen.getWithFills());
                 if (Pregen.getVideoLeft() > 0) s += "\n" + m.getString(R.string.pregen_video_left, Pregen.getVideoLeft());
+                // (user 2026-12-02, "가사 일괄생성 진도는?") where the run is now
+                String cur = Pregen.getCurrent();
+                if (Pregen.getRunning() && cur != null) s += "\n" + m.getString(R.string.pregen_notify_title, Math.min(Pregen.getPosition() + 1, Pregen.getTotal()), Pregen.getTotal())
+                        + "\n" + m.getString(R.string.pregen_now, cur);
                 if (!Pregen.getRunning() && Pregen.STOP_NETWORK.equals(Pregen.getStopped())) s += "\n" + m.getString(R.string.pregen_wait_wifi);
                 return s;
             }
