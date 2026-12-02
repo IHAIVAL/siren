@@ -5354,7 +5354,9 @@ final class NowPlaying extends FrameLayout {
     private boolean foldFaded;
     private void foldHide(boolean hide) {
         if (hide) {
-            for (View v : new View[]{seek, prev, play, next, shuffleBtn, repeatBtn})
+            // (the times and the quality line too: CI pictures of the folded card had 0:06 / -3:15 over the artist, their
+            // alpha set again by another pass after applyFoldAlpha)
+            for (View v : new View[]{seek, prev, play, next, shuffleBtn, repeatBtn, elapsed, remain, audioBadge})
                 if (v.getVisibility() == VISIBLE) { v.setVisibility(INVISIBLE); foldHidden.add(v); }
         } else if (!foldHidden.isEmpty()) {
             for (View v : foldHidden) {
