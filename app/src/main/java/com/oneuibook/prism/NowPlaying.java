@@ -4721,20 +4721,29 @@ final class NowPlaying extends FrameLayout {
                 float nw = fromName.getPaint().measureText(nm == null ? "" : nm.toString());
                 if (fromCount.getVisibility() == VISIBLE) nw += fromCount.getMeasuredWidth() + Ui.dp(8);
                 if (outName.getTextSize() != Ui.sp(13f)) outName.setTextSize(13f);
-                float dw = outName.getPaint().measureText(outRaw);
+                float dw = outName.getPaint().measureText(outDisp());
                 one = nw + Ui.dp(12) + dw <= avail;
             }
             stripOneLine = one;
+            // (user 2026-12-03 01:02 KST, "재생 디바이스 텍스트 나오면 지금재생중 글자가 사라짐": "Playing from" stays on the
+            // top line in both cases; where the output's name does not fit beside the playlist's it follows it there)
+            String lab = stripLabelFor(one);
+            if (!lab.contentEquals(fromLabel.getText())) fromLabel.setText(lab);
             if (one) {
-                if (!outRaw.contentEquals(outName.getText())) outName.setText(outRaw);
+                String od = outDisp();
+                if (!od.contentEquals(outName.getText())) outName.setText(od);
                 if (outName.getVisibility() != VISIBLE && !sheetHidden.contains(outName)) outName.setVisibility(VISIBLE);
                 outName.setAlpha(1f);
                 outName.measure(MeasureSpec.makeMeasureSpec(Math.max(1, avail), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
-                place(outName, ox - Ui.dp(4) - outName.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
-                if (fromLabel.getVisibility() == VISIBLE) fromLabel.setVisibility(INVISIBLE);
-                int nh = fromName.getMeasuredHeight();
-                place(fromName, tx, by - nh / 2);
-                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), by + nh / 2 - fromCount.getMeasuredHeight() - Ui.dp(1));
+                if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
+                int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
+                int t0 = by - (lh + nh) / 2;
+                place(fromLabel, tx, t0);
+                place(fromName, tx, t0 + lh);
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+                // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's own padding, on the
+                // playlist's line)
+                place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), t0 + lh + nh / 2 - outName.getMeasuredHeight() / 2);
             } else {
                 if (outName.getVisibility() != GONE) outName.setVisibility(GONE);
                 if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
@@ -7922,15 +7931,27 @@ final class NowPlaying extends FrameLayout {
     private String outRaw = "";
 
     /** Beside the output icon: the full window's strip only, always the name (the phone strip has it on its top line). */
-    private String outShown() { return (wide && !fullBleed) || (fullBleed && stripOneLine) ? outRaw : ""; }
+    private String outShown() { return wide && !fullBleed ? outRaw : fullBleed && stripOneLine ? outDisp() : ""; }
+    /**
+     * The output's name on the phone's strip: this phone's own speaker is named too (user 2026-12-03 01:02 KST, "연결
+     * 없을때는 이 휴대폰이라고 띄워줘").
+     */
+    private String outDisp() { return fullBleed && outSpeaker ? getContext().getString(R.string.this_phone) : outRaw; }
+    /** The phone strip's output name sits this far into the output icon's own padding. */
+    static final float STRIP_OUT_INTO_ICON_DP = 6f;
     /** The phone strip has the playlist and the output on one line (both fit): see layoutBleed. */
     private boolean stripOneLine;
 
     /** The phone strip's top line names the output (not this phone's own speaker): user 2026-12-02. */
-    private boolean stripNamesOutput() { return fullBleed && !outSpeaker && !outRaw.isEmpty(); }
+    private boolean stripNamesOutput() { return fullBleed && (outSpeaker || !outRaw.isEmpty()); }
 
     /** The phone strip's top line: the output's name, or "Playing from" on this phone's own speaker. */
-    private String stripLabel() { return stripNamesOutput() ? outRaw : getContext().getString(R.string.np_playing_from); }
+    private String stripLabel() { return stripLabelFor(stripOneLine); }
+    /** "Playing from", and the output's name after it where it does not fit on the playlist's line. */
+    private String stripLabelFor(boolean one) {
+        String pf = getContext().getString(R.string.np_playing_from);
+        return stripNamesOutput() && !one ? pf + " · " + outDisp() : pf;
+    }
 
     /** The phone strip's two lines scroll slowly when too long (user 2026-12-02); the full window's strip folds instead. */
     private void setStripMarquee(boolean on) {

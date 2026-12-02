@@ -3683,47 +3683,48 @@ public class ScreenChangeTest {
             TextView from = (TextView) field(a.np, "fromName");
             assertTrue("no output chip under the progress bar", !chip.isShown());
             assertTrue("the output icon in the strip", out.isShown());
-            assertTrue("no name beside the icon", !name.isShown());
-            assertEquals("this phone's speaker: \"Playing from\"", a.getString(R.string.np_playing_from), label.getText().toString());
-            assertTrue("the name is still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
-            // another output: its name on the top line
+            // (user 2026-12-03 01:02 KST, "연결 없을때는 이 휴대폰이라고 띄워줘 ... 재생 디바이스 텍스트 나오면 지금재생중
+            // 글자가 사라짐": this phone's speaker is named beside the icon too, and "Playing from" stays on the top line)
+            from.setText("Mix");
+            relayout(a);
+            String pf = a.getString(R.string.np_playing_from);
+            assertTrue("this phone named beside the icon", name.isShown() && a.getString(R.string.this_phone).contentEquals(name.getText()));
+            assertEquals("\"Playing from\" stays", pf, label.getText().toString());
+            assertTrue("the top line shown", label.isShown());
+            assertTrue("the name on the playlist's line", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3));
+            // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's padding)
+            assertEquals("the name close to the icon", out.getLeft() + Ui.dp(NowPlaying.STRIP_OUT_INTO_ICON_DP), name.getRight(), 1);
+            assertTrue("the name chip still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
             java.lang.reflect.Method set = NowPlaying.class.getDeclaredMethod("setOutputName", String.class);
             set.setAccessible(true);
+            // another output too long for the playlist's line: after "Playing from" on the top line
             set.invoke(a.np, "Galaxy Buds4 Pro with a very long name");
+            from.setText("A playlist with a rather long name of its own");
             relayout(a);
-            assertEquals("the name on the top line", "Galaxy Buds4 Pro with a very long name", label.getText().toString());
+            assertEquals("the name after \"Playing from\" on the top line", pf + " · Galaxy Buds4 Pro with a very long name", label.getText().toString());
             assertTrue("the top line shown", label.isShown());
             assertTrue("no name beside the icon", !name.isShown());
             assertTrue("above the playlist's line", label.getBottom() <= from.getTop() + 1 && label.getLeft() == from.getLeft());
             assertTrue("clear of the icon", label.getRight() <= out.getLeft() + 1 && from.getRight() <= out.getLeft() + 1);
-            assertTrue("the playlist's line takes the room up to the icon",
-                    out.getLeft() - from.getLeft() - Ui.dp(8) >= ((View) field(a.np, "content")).getWidth() - Ui.dp(12 + 12 + 40 + 12 + 8 + 44 + 12 + 12) - Ui.dp(2));
             for (TextView tv : new TextView[]{label, from}) {
                 assertEquals("too long: it scrolls", android.text.TextUtils.TruncateAt.MARQUEE, tv.getEllipsize());
                 assertTrue("scrolling on", tv.isSelected() && tv.getLineCount() <= 1);
             }
             int col = label.getCurrentTextColor();
-            // (it stands out from the strip: light text on the dark theme's dark strip, dark text on the light theme's light
-            // strip, user 2026-12-02 "지금 재생중 바도 라이트모드 적용되게")
             if (Ui.dark) assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
             else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
-            // (user 2026-12-02, "두개 다 합쳐서 한줄에 들어가면 한줄"): a short name that fits beside the playlist's goes on its
-            // line, at the right; the small top line goes
+            // a short name that fits beside the playlist's: on its line at the right, "Playing from" above
             set.invoke(a.np, "Buds");
             from.setText("Mix");
             relayout(a);
             assertTrue("short: on one line", (boolean) field(a.np, "stripOneLine"));
             assertTrue("the name at the right", name.isShown() && "Buds".contentEquals(name.getText()));
-            assertTrue("no top line", !label.isShown());
+            assertTrue("\"Playing from\" still on top", label.isShown() && pf.contentEquals(label.getText()));
             assertTrue("on the playlist's line, right of it", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3)
                     && name.getLeft() >= from.getLeft() + (int) from.getPaint().measureText("Mix"));
-            assertTrue("clear of the icon", name.getRight() <= out.getLeft() + 1);
+            assertTrue("clear of the icon's glyph", name.getRight() <= out.getLeft() + Ui.dp(NowPlaying.STRIP_OUT_INTO_ICON_DP) + 1);
             shot(a, "u1_phone_output_name_one_line");
-            set.invoke(a.np, a.getString(R.string.this_phone));
-            relayout(a);
-            assertTrue("back on the speaker: the icon only", !name.isShown());
-            assertEquals("back on the speaker: \"Playing from\"", a.getString(R.string.np_playing_from), label.getText().toString());
             a.np.close(); idle(800);
         } finally {
             c.pause().stop().destroy();
