@@ -265,6 +265,40 @@ class LyricsWebTest {
         assertTrue("Naver answered: $asked", asked.none { it.contains("duckduckgo") || it.contains("bing.com") })
     }
 
+    @Test fun aNamuwikiArticleOfAnotherSongIsNotTaken() {
+        // 0.9.53 on the phone: "Vaundy - Gift" read the article of "1リッター分の愛をこめて", which the search listed
+        val doc = { d: String -> "https://namu.wiki/w/" + Spotify.enc(d).replace("+", "%20") }
+        val naver = "<html><body>" + listOf(doc("Vaundy/디스코그래피"), doc("1リッター分の愛をこめて"), doc("Bye by me"),
+            doc("benefits"), doc("Vaundy")).joinToString("") { "<a href=\"$it\">x</a>" } + "</body></html>"
+        serve("search.naver.com/search.naver?ssc=tab.web.all" to naver)
+        val log = StringBuilder()
+        assertTrue(LyricsWeb.namuDocs("web11", "Vaundy", "Gift", log).isEmpty())
+        assertTrue(log.toString(), log.contains("left out: 1リッター分の愛をこめて, Bye by me, benefits"))
+
+        assertTrue(Lyrics.namuDocFits("Gift(Vaundy)", "Gift"))
+        assertTrue(Lyrics.namuDocFits("Vaundy/Gift", "Gift"))
+        assertFalse(Lyrics.namuDocFits("1リッター分の愛をこめて", "Gift"))
+        // a Japanese title in Latin letters may find its article named in Japanese
+        assertTrue(Lyrics.namuDocFits("夕焼け(Someone)", "Yuyake"))
+        assertTrue(Lyrics.namuDocFits("怪獣の花唄", "Kaiju no Hanauta"))
+        assertTrue(Lyrics.namuDocFits("いばら", "Ibara"))
+        assertFalse(Lyrics.namuDocFits("Bye by me", "Yuyake"))
+    }
+
+    @Test fun daumAndBingAreAskedAsSirenNotAPhoneBrowser() {
+        // 0.9.53 on the phone: asked as a phone browser both sent a page without results (HTTP 200, 0 links)
+        val agents = Collections.synchronizedMap(HashMap<String, String?>())
+        LyricsNet.transport = LyricsNet.Transport { url, name, value, _ ->
+            asked.add(url)
+            agents[url.substringBefore('?')] = if ("User-Agent" == name) value else null
+            "<html><body></body></html>"
+        }
+        LyricsWeb.blogSearch("Vaundy Gift 가사 번역", StringBuilder())
+        assertNull(agents.toString(), agents["https://search.daum.net/search"])
+        assertNull(agents.toString(), agents["https://www.bing.com/search"])
+        assertNotNull(agents.toString(), agents["https://search.naver.com/search.naver"])
+    }
+
     @Test fun theOnDeviceCheckNamesEachSearch() {
         LyricsGoogle.forTest = { listOf("https://someone-lyrics.tistory.com/12") }
         serve("search.naver.com/search.naver?ssc=tab.blog" to naverPage("https://someone-lyrics.tistory.com/12"),

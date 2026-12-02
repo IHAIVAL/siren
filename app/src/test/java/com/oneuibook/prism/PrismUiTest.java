@@ -699,7 +699,11 @@ public class PrismUiTest {
             a.np.dispatchTouchEvent(uEv);
             dEv.recycle(); uEv.recycle();
             idle(600);
-            assertTrue("cover tap opens lyrics or queue", panelF.getInt(a.np) != 0);
+            // (the window is the foldable's 690x841 by now (the last launch's size): an upright unfolded screen gets the
+            // cover screen's player since user 2026-12-02 "폴드 안쪽 세로만 커버 방식", and there the cover page's cover
+            // takes no tap (U1 4.5); the two-pane player still opens lyrics or queue from it)
+            if (a.np.wide) assertTrue("cover tap opens lyrics or queue", panelF.getInt(a.np) != 0);
+            else assertEquals("full-bleed cover page: the cover takes no tap (U1 4.5)", 0, panelF.getInt(a.np));
             a.np.syncVolumeNow();
         } catch (Exception e) { throw new RuntimeException(e); }
         a.np.close(); idle(600);
@@ -760,7 +764,7 @@ public class PrismUiTest {
 
         // [12] 9.5.8 hotfix regression checks:
         // (a) Dual-language LRC native Korean subtitle split (no machine translation) + 6 selectable lyric providers
-        assertEquals("12 lyric providers (9.5.31: + Musixmatch, Namuwiki; 2026-12-01: + Genius, YouTube, web search; 12-02: + Bugs, yure.me folded into the web search)", 12, Lyrics.PROVIDER_IDS.length);
+        assertEquals("11 lyric providers (9.5.31: + Musixmatch, Namuwiki; 2026-12-01: + Genius, YouTube, web search; 12-02: + Bugs, yure.me folded into the web search, SimpMusic removed: its API answers only its own app)", 11, Lyrics.PROVIDER_IDS.length);
         Lyrics.Result dual = Lyrics.parse("[00:10.00]Hello world\n[00:10.05]안녕 세상아", "");
         Lyrics.extractDualKoreanLines(dual);
         assertTrue("dual LRC merged", dual != null && dual.lines.size() == 1);
@@ -1597,15 +1601,13 @@ public class PrismUiTest {
         a.np.open(); idle(900);
         java.lang.reflect.Field pf = NowPlaying.class.getDeclaredField("panel");
         pf.setAccessible(true);
-        // (user 2026-12-02, decision card "폴드 안쪽 세로만 커버 방식": upright, the unfolded screen has the cover screen's
-        // player: full screen, the cover across the width, no split)
-        java.lang.reflect.Field fb = NowPlaying.class.getDeclaredField("fullBleed");
-        fb.setAccessible(true);
-        assertTrue("the cover screen's player", !a.np.wide && fb.getBoolean(a.np) && !a.np.isSide());
-        assertEquals("the full player opens with no pane", 0, pf.getInt(a.np));
+        // (user 2026-12-02 "일반 폴드는 쪼개 봐야지": a near-square upright fold keeps the two-pane player; only a tall one
+        // like the Fold8's gets the cover screen's player)
+        assertTrue("two-pane player", a.np.wide);
+        assertEquals("the full player opens with no pane: cover and controls centred (M3 three-stage player)", 0, pf.getInt(a.np));
         java.lang.reflect.Field af = NowPlaying.class.getDeclaredField("artBig");
         af.setAccessible(true);
-        assertEquals("cover across the width", a.np.getWidth(), ((android.graphics.RectF) af.get(a.np)).width(), Ui.dpf(2));
+        assertEquals("cover centred in the window", a.np.getWidth() / 2f, ((android.graphics.RectF) af.get(a.np)).centerX(), Ui.dpf(4));
         shot(a, "9531n_fold_portrait_player");
         a.np.close(); idle(400);
     }

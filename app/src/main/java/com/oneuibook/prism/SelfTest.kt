@@ -71,6 +71,9 @@ object SelfTest {
         private set
     @JvmStatic @Volatile var uploadUrl: String? = null
         private set
+    /** What the relay said about the Claude summaries after the last send: "budget80", "budget", "credit" or null. */
+    @JvmStatic @Volatile var relayNotice: String? = null
+        private set
     @JvmStatic @Volatile var phase: String = ""
         private set
     /** Names seen during the run that could identify a person (Bluetooth device names), hidden in the report. */
@@ -439,10 +442,15 @@ object SelfTest {
         else if (o.optString("badgeFull").isEmpty()) fail("quality badge has no text")
         else fail("quality badge hidden (would say \"" + o.optString("badgeFull") + "\")")
         // cover fills its column
+        // (0.9.81 report: the column box spans both columns of the two-column layout, so the cover's own column is half
+        // of it; and the one-column lyrics view shows the cover as the small header thumbnail by design)
+        val twoCol = o.optBoolean("twoCol")
+        val ownCol = if (twoCol) colW / 2f else colW
         if (colW > 0 && panel <= 1) {
-            val share = artW / colW
-            if (share < 0.45f && !(wide && panel == 1)) warn(String.format(Locale.US, "cover only %.0f%% of its column (%.0f of %.0fdp)", share * 100, artW, colW))
-            else info(String.format(Locale.US, "cover %.0f of %.0fdp column", artW, colW))
+            val share = artW / ownCol
+            if (!twoCol && o.optInt("mode") == 1) info(String.format(Locale.US, "cover is the lyrics header thumbnail (%.0fdp)", artW))
+            else if (share < 0.45f && !(wide && panel == 1)) warn(String.format(Locale.US, "cover only %.0f%% of its column (%.0f of %.0fdp)", share * 100, artW, ownCol))
+            else info(String.format(Locale.US, "cover %.0f of %.0fdp column", artW, ownCol))
         }
         it.done(status, notes.filter { !it.startsWith("info") }.joinToString(" · ").ifEmpty { "nothing to check" },
             notes.joinToString("\n") + "\nshot: " + (shot?.name ?: "(failed)") + "\nlayout: " + o.toString())
@@ -690,7 +698,8 @@ object SelfTest {
                         when {
                             r != null -> "found: " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated (" + ms + " ms)"
                             LyricsNet.offline() -> "no answer: HTTP " + LyricsNet.lastStatus() + " (" + ms + " ms)"
-                            else -> "none (" + ms + " ms)"
+                            // a refusal shows its code (0.9.53: SimpMusic, since removed, answered HTTP 403)
+                            else -> "none (" + LyricsNet.lastStatus().let { s -> if (s > 0 && s != 200) "HTTP $s, " else "" } + ms + " ms)"
                         }
                     }
                 }
@@ -924,6 +933,7 @@ object SelfTest {
         if (!hasRelay() && token.isNullOrBlank()) { upload = app.getString(R.string.selftest_no_token); notifyUi(); return }
         if (upload == "uploading") return
         upload = "uploading"
+        relayNotice = null
         notifyUi()
         Thread({
             try {
@@ -968,6 +978,7 @@ object SelfTest {
             files.put(JSONObject().put("name", f.name).put("sha", r.getString("sha")))
         }
         val fin = relay("/v1/finish", "application/json", JSONObject().put("ticket", ticket).put("files", files).toString())
+        relayNotice = fin.optString("notice").takeIf { it == "budget80" || it == "budget" || it == "credit" }
         return fin.optString("issue").takeIf { it.startsWith("https://") } ?: fin.getString("url")
     }
 

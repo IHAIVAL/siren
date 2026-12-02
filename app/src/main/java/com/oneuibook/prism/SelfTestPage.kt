@@ -127,7 +127,12 @@ internal class SelfTestPage(m: MainActivity) : Page(m, m.getString(R.string.self
                 null -> if (relay) m.getString(R.string.selftest_send_ready)
                     else if (SelfTest.hasToken(m)) m.getString(R.string.selftest_upload_ready) else m.getString(R.string.selftest_no_token)
                 "uploading" -> m.getString(if (relay) R.string.selftest_sending else R.string.selftest_uploading)
-                "ok" -> m.getString(if (relay) R.string.selftest_sent else R.string.selftest_uploaded)
+                "ok" -> m.getString(if (relay) R.string.selftest_sent else R.string.selftest_uploaded) + when (SelfTest.relayNotice) {
+                    "budget80" -> " · " + m.getString(R.string.selftest_notice_budget80)
+                    "budget" -> " · " + m.getString(R.string.selftest_notice_budget)
+                    "credit" -> " · " + m.getString(R.string.selftest_notice_credit)
+                    else -> ""
+                }
                 else -> u
             }
             g.row(Icons.LINK, Ui.ACCENT, m.getString(if (relay) R.string.selftest_send else R.string.selftest_upload), up, true) {

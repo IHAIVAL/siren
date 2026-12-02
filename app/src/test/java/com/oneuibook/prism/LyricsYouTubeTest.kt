@@ -134,6 +134,14 @@ class LyricsYouTubeTest {
             LyricsYouTube.pick(all, "Someone", "夕焼け", null, 300_000L).isEmpty())
     }
 
+    @Test fun thePhonePagesQuotedDataIsReadToo() {
+        // m.youtube.com (where YouTube sends a phone) holds its data in a string with "\xHH" escapes
+        val json = searchPage.substringAfter("var ytInitialData = ").substringBefore(";</script>")
+        val esc = json.map { c -> if (c == '{' || c == '}' || c == '"' || c == '[' || c == ']') "\\x" + "%02x".format(c.code) else c.toString() }.joinToString("")
+        val phone = "<html><script>var ytInitialData = '$esc';</script></html>"
+        assertEquals(listOf("cov1", "top1", "vid1", "oth1"), LyricsYouTube.parseSearch(phone).map { it.id })
+    }
+
     @Test fun captionTracksAndCues() {
         val tracks = LyricsYouTube.parseTracks(watchPage(captionTrack("ja", true), captionTrack("ja", false), captionTrack("ko", false)))
         assertEquals(3, tracks.size)

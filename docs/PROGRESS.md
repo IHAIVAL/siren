@@ -2435,6 +2435,16 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 플래토 = 표지 폭, 여백 없음 (사용자 12-02 폴드6 "플래토 작음"): 표지가 창 끝에 닿을 때 두던 양옆 16dp를 없앰. 테스트 `foldSplitPanesSwipeToTheSongInfo`의 여백 기대값도 정리, 자체 점검의 여백 예외도 되돌림.
 - 테스트 창 크기 정리 (설계 결정, 결정 카드 "폴드 안쪽 세로만 커버 방식"): 분할·3단 플레이어를 검사하던 테스트의 707x823(폴드6 안쪽 세로), 750x872 창은 이제 휴대전화 방식이 되므로 같은 레이아웃이 남아 있는 707x700, 750x700 창으로 옮김(ScreenChangeTest 36곳, SirenForkTest 3곳). `ScreenClassTest`의 폴드6 안쪽 세로 분할 기대값을 false로, 새 테스트 `foldInnerUprightGetsTheCoverScreensPlayer`. `PrismUiTest.portraitFoldableUsesTabletLayout`은 700x820에서 휴대전화 플레이어(표지 폭 전체)를 확인. 새 테스트 `fold6DeviceSizesKeepThePlayerRules`: 폴드6 실제 크기 750x873/873x750(396dpi)에서 규칙 확인과 사진(u1_fold6dev_*).
 - 휴대전화 플레이어(커버 화면, 폴드 안쪽 세로, 옆 패널)의 플래토도 양옆 12dp 여백 없이 표지(창) 폭 전체 (Fold8 검사 스레드 보고, 사용자 "플래토 작음"). 아래 재생띠도 같은 폭(`STRIP_IN_DP` 12 → 0).
+- 가로 가사 화면 플래토 = 표지 폭 (사용자 12-02 폴드6 가로 가사 사진 "플래토 작음"): 가로(`landStage`) 3단에서 표지 아래 카드가 오른쪽 열 폭으로 좁아지던 규칙("폭 좌든 우든 유지")을 없애고 표지 폭과 같게 함. 미리보기의 오른쪽 열 카드는 그 열 폭 그대로(예외). 테스트 변경(설계 결정): `tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting` "가사: 미리보기와 같은 폭" → "표지 폭", `foldSplitPanesSwipeToTheSongInfo`의 가로 상한 제거.
+- 남은 테스트 정리 (설계 결정, 1ee9c90 15개 실패): ① 머리 줄 유지 결정에 맞춰 `lyricsPageGoesFullScreen`(5초 뒤 숨는 목록에서 title 빼고 머리 줄이 남는지 확인), `fullScreenLyricsReachTheTop`(가사가 위 띠까지 올라가는 대신 머리 줄 아래에서 그대로 시작하는지 확인) ② 표지가 카드 아래로 이어지는 결정("앨범 최대로 보여줘")에 맞춰 `musicBarFullScreenButton…`(줄이 표지 아래쪽 위, 제목 위), `threeStagePlayerOnTabletWindows` 707과 `assertBleedLayout`(제목이 표지 아래 또는 표지 아래쪽 절반 위), `infoStageShowsTheWholeCover`·`infoStageCoverStaysWholeWithoutReflection`(파란 띠가 카드 밑이면 카드가 표지 발치를 덮는지 확인), `infoStageCoverAndColourBackground`(카드 가장자리 줄은 표지·번짐 경계 검사에서 제외), `mirrorCarriesAFramedCoverOn`(카드·띠와 그 그림자 밑은 미러 검사에서 제외) ③ 폴드 세로 결정에 맞춰 `SirenForkTest.unfoldedFoldableUsesTabletUi`(세로 펼침 크기는 휴대전화 플레이어), `PrismUiTest.deviceMusicAndPlayerStyles`(마지막 창이 690x841이라 표지 탭은 2단 플레이어에서만 패널을 엶, 커버 방식에서는 U1 4.5대로 무반응) ④ `reflectionIsSharp…` (1)은 2dp 근처 1dp 안의 가장 선명한 줄로(무늬 경계 줄 하나가 회색), 모서리 검사는 모서리 안쪽 8dp 점과 비교(그라디언트 표지).
+- 테스트 정리 이어서 (설계 결정, 26594cd 3개 실패): `infoStageShowsTheWholeCover` 707은 표지 아래 미러 점이 카드 밑이면 건너뜀, `sidePanelHasTheTopStack…` side707은 표지가 컨트롤까지 내려와 미러가 안 보일 때 그 사실(표지가 정사각형 그대로 컨트롤까지)을 확인, `reflectionIsSharp…` (2)는 흐림이 시작되기 전 첫 32dp에서 무늬 주기 반올림으로 생기는 3% 출렁임 허용(그 뒤는 2% 그대로).
+- 폴드 세로 단일 열은 길쭉한 안쪽 화면만 (사용자 12-02 03:14 "아예 스플릿뷰가 사라졌는데 / 폴드8처럼 세로로 길때만 없애라고", "일반 폴드는 쪼개 봐야지"): `ScreenClass.foldUpright`에 하한 `FOLD_UPRIGHT_MIN_RATIO` 1.25 추가(세로/가로 1.25 이상 1.45 미만). 폴드6 안쪽 세로(707x823, 750x873, 1.16)는 다시 좌우 분할, 폴드8 안쪽 세로(704x933, 1.33)만 커버 화면 방식. 테스트 변경(설계 결정): `ScreenClassTest` 폴드6 안쪽 분할 true·폴드8 false, `foldInnerUpright…` 폴드6 false·폴드8 true와 경계 사례, `PrismUiTest.portraitFoldableUsesTabletLayout` 2단 플레이어로 되돌림, `fold6DeviceSizesKeepThePlayerRules` 750x873은 2단, 커버 방식 검사는 704x933에서. 707x700으로 옮긴 테스트들은 그대로 둠.
+- 스플릿에서 하단바 고정 (사용자 12-02 폴드6 가로 "5:5로 쪼개는데 하단바 왜이래", 태블릿 "하단바 위치 안바뀌게 고정하고 재생바 크기를 키워서 맞추기"): 태블릿 줄에서 재생바가 탭 옆 남는 폭을 모두 차지(상한 `MINI_MAX` 없앰)해서 탭은 왼쪽 여백에 붙고, 플레이어가 옆에 열려 재생바가 사라져도 탭은 그 자리에 그대로(가운데로 미끄러지지 않음). 새 테스트 `splitKeepsTheTabsInPlace`(873x750).
+- 태블릿 분할 4:6 (사용자 12-02 "4:6이 적당한듯 37은 너무 가혹함"): `SplitRatio.TABLET_PANEL` 0.7 → 0.6. 테스트 변경(설계 결정): 1400x876 기대값 0.7 → 0.6.
+- 폴드8 같은 긴 안쪽 세로 화면 정정 (사용자 12-02 04:14 "아니지 폴드8 메인같은 긴 비율에서 좌우 스플릿을 사용 안하는걸로. 전체화면은 사용"): `foldUpright`는 페이지 옆 분할(`splitPlayer`)만 끄고, 전체화면 플레이어는 커버 화면 방식이 아니라 원래의 넓은 화면 플레이어 그대로(`computeSlots`의 `!foldUpright` 제거). 테스트 변경: `fold6DeviceSizesKeepThePlayerRules` 704x933은 넓은 전체화면 플레이어, `SirenForkTest` 모두 2단 플레이어로 되돌림. `PrismUiTest.portraitFoldable…`는 이미 2단.
+- 테스트 정리 (설계 결정): `sidePanelHasTheTopStack…` 줄은 표지 아래 또는 표지 아래쪽 절반 위, `infoStageShowsTheWholeCover` 1280x600에서 카드는 표지 아래쪽 70% 안에 걸침.
+- 곡 제목이 플래토와 함께 이동 (사용자 12-02 폴드6 가로 녹화 "곡 제목이 플래토 있는걸 데려가지 않고 어디선가 솟아옴"): 2단(미리보기)에서 곡 정보를 카드의 큰 제목으로만 보이는 경우(`twoCol`, `cornersBelow`), 카드의 작은 제목(`infoTitle`)이 왼쪽 아래 구석이 아니라 큰 제목 자리에서 출발해 카드와 함께 움직이고, 큰 제목이 사라지는 순간(sideK 0.35) 바로 이어받음. 새 테스트 `titleTravelsWithThePlateau`(873x750, 미끄러지는 동안 제목 중심이 늘 카드 안).
+- 곡 바뀔 때 표지 교차 (사용자 12-02 폴드6 가로 녹화 "미러 버그"): 넓은 플레이어에서도 표지가 열 끝까지 닿으므로, 이전 표지를 0.88로 줄이며 둘 다 반투명하게 섞던 방식 대신 이전 표지는 그대로 두고 새 표지가 그 위로 나타남(표지 안에 밝은 사각 테두리와 뒤 배경이 비치던 것 없앰).
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
@@ -2578,6 +2588,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 배포: `.github/workflows/selftest-relay.yml`(테스트, 번들 확인, secret이 있으면 `wrangler deploy` + `secret bulk`). 버전 고정: wrangler 4.165.0, @anthropic-ai/sdk 1.14.0 (npm 배포일 2026-11-18, 11-24).
 - 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
 - 2026-12-02 11:4x KST 사용자가 secret 4개를 넣음 → 배포 성공. 배포 후 `relay/scripts/check.mjs`가 실제 서버를 점검(응답, 틀린 키 거절, begin). 커밋 메시지에 `[relay-e2e]`가 있으면 가짜 보고서를 끝까지 보내 커밋·요약·이슈까지 확인. 서버 주소(workers.dev 하위 도메인)는 로그에 가림.
+- 2026-12-02 12:0x 예산 알림 (사용자 "토큰 바닥나면 안내"): 이번 달 요약 사용액이 상한의 80%를 넘을 때, 상한에 닿을 때(각각 한 달 한 번), Anthropic API가 크레딧·사용 한도 오류를 줄 때(하루 한 번) `[relay] …` 이슈를 엶. 표시는 `usage/<월>.json`의 `alerts`. finish 응답의 `notice`(budget80/budget/credit)를 앱이 "개발자에게 보내기" 줄에 덧붙여 보여 줌. 테스트 2개 추가/수정.
 - 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
@@ -2596,6 +2607,25 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - [실기기] 이 APK에서 한 번 로그인 → 보관함이 계속 보이는지(1~2초 뒤 로그인 카드로 돌아가지 않는지) → 앱을 최근 앱에서 지우고 다시 열어도 로그인 상태인지.
 - 2026-12-02 추가(사용자 "자가진단 이거 가로세로 전환이랑 폴더블 전환은 어케 해?"): 플레이어 점검 뒤 화면 아래 카드로 한 단계씩 안내(가로로 → 세로로, 접히는 폰은 펼치기/접기 후 다시 회전, 마지막에 처음 모양으로). 창 크기가 바뀌어 목표 모양이 되면 넘어가고, 30초 또는 "건너뛰기"면 건너뜀. 단계마다 액티비티 재생성 여부(재생성이면 실패), 새 크기 첫 프레임 ms, 커버·가사 패널 캡처와 규칙 검사. 접히는 폰은 `android.hardware.sensor.hinge_angle`로 판단. 밀도 변경으로 액티비티가 다시 만들어져도 지금 화면의 액티비티를 따라감.
 
+### 2026-12-02 자가 진단 0.9.53의 가사·웹 검색 결과 고침 (L1-H, 사용자 자가 진단 보고서)
+
+- 다음·Bing: 폰 브라우저 User-Agent로 물으면 결과 링크가 없는 모바일 페이지가 옴(HTTP 200, 0개). 앱 자신의 User-Agent로 물으면
+  데스크톱 결과(다음 블로그 `TH_WEB_URL_0` 9개, Bing `b_algo` 10개, 클라우드에서 확인). 네이버·DDG는 그대로 브라우저 UA.
+- 구글(숨은 WebView): 링크를 `h3` 안의 것만 읽었는데 폰 결과 화면은 `role="heading"`을 씀. 제목 링크 → `#rso/#search/#main` 안의
+  외부 링크 → 페이지의 외부 링크 순으로 읽고, 0개면 진단에 페이지 제목·주소·링크 수를 남김. 화면 밖이어도 폰 크기로 배치.
+  (google.com은 클라우드에서 못 열어 실기기 확인 필요)
+- 나무위키 웹 검색: 검색이 같은 가수의 다른 곡 문서도 내놓아 "Vaundy - Gift"가 "1リッター分の愛をこめて"를 읽음. 문서 이름이 곡
+  제목(또는 대체 제목)과 맞아야 쓰고(`Lyrics.namuDocNames`), 다른 문자로 된 이름은 제목이 일본어 로마자일 때만(`namuDocFits`,
+  "Yuyake" → "夕焼け"). 자가 진단의 나무위키 항목은 자가 진단 스레드의 문서 이름 확인(같은 시각에 들어옴)을 씀.
+  (실제 가사 화면에서는 줄 대조로 이미 걸러지고 있었음: "Namuwiki's lines did not match these lyrics")
+- YouTube 가사·가사 영상 검색: 앱 UA의 "(Android)" 때문에 m.youtube.com으로 넘어가고, 그 페이지는 데이터를 `'\x7b…'` 문자열로
+  담아 0개. www.youtube.com에는 "(Android)" 없이 묻고, 문자열 형태도 읽음. 클라우드에서 검색 결과(공식 MV 포함) 확인. 자막은
+  클라우드 IP가 로그인 요구를 받아 확인 못 함(실기기 확인 필요).
+- SimpMusic: API가 `403 "This API is only available to SimpMusic clients"`. 다른 앱에는 닫힘. 자가 진단 줄에 HTTP 코드를 보이게 함.
+  출처를 뺄지는 사용자에게 제안.
+- 테스트 추가: `aNamuwikiArticleOfAnotherSongIsNotTaken`, `daumAndBingAreAskedAsSirenNotAPhoneBrowser`, `thePhonePagesQuotedDataIsReadToo`.
+- SimpMusic 출처 삭제 (사용자 결정 카드 "빼기", 02:43): 출처 목록·조회·설정 요약에서 뺌. 저장된 순서에 남은 "simpmusic"은 `order()`가 무시.
+  `PrismUiTest`의 출처 수 12 → 11 (삭제한 기능의 테스트 정리).
 ### 2026-12-02 개발자 앱 여러 개를 역할별로 (U1-fb, 사용자 "spotify 한도말인데 계정 하나에 api 5개니까 그거 전부물리면 어떄", "그러면 뭐 재생이랑 검색이랑 에이전트 따로 두는 식이지")
 
 - `SpotifyApps.kt`: 앱 최대 5개. 앱 1은 계정 설정의 Client ID(키 그대로), 앱 2~5는 같은 키에 `_<번호>`(`client_id_2`, `refresh_token_2` 등, 토큰은 SecureVault).

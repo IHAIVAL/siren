@@ -23,8 +23,7 @@ import java.util.regex.Pattern;
  *   2) NetEase       (music.163.com — word-synced YRC, LRC & native tlyric Korean subtitle track)
  *   3) QQ Music      (c.y.qq.com — LRC & native trans Korean subtitle track)
  *   4) Kugou         (krcs.kugou.com — synced LRC)
- *   5) SimpMusic     (api-lyrics.simpmusic.org — community synced LRC)
- *   6) lyrics.ovh    (api.lyrics.ovh — plain text fallback)
+ *   5) lyrics.ovh    (api.lyrics.ovh — plain text fallback)
  *
  * Never runs awkward machine translation: Korean subtitle lines are displayed under non-Korean lyrics
  * ONLY when the lyric source itself includes a native Korean translation track or dual-language LRC
@@ -40,7 +39,6 @@ public final class Lyrics {
     static final String SRC_NETEASE = "netease";
     static final String SRC_QQ = "qq";
     static final String SRC_KUGOU = "kugou";
-    static final String SRC_SIMPMUSIC = "simpmusic";
     static final String SRC_LYRICSOVH = "lyricsovh";
     static final String SRC_MUSIXMATCH = "musixmatch";
     static final String SRC_NAMU = "namuwiki";
@@ -57,8 +55,8 @@ public final class Lyrics {
     static final String SRC_BUGS = "bugs";
 
     // 9.5.31: Musixmatch added; Namuwiki is now one of the providers (a toggle in the list, off by default)
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS, SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_NAMU, SRC_WEB, SRC_YOUTUBE, SRC_GENIUS, SRC_LYRICSOVH};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "SimpMusic Lyrics", "Musixmatch", "나무위키", "웹 검색", "YouTube", "Genius", "lyrics.ovh"};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS, SRC_KUGOU, SRC_MUSIXMATCH, SRC_NAMU, SRC_WEB, SRC_YOUTUBE, SRC_GENIUS, SRC_LYRICSOVH};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "Musixmatch", "나무위키", "웹 검색", "YouTube", "Genius", "lyrics.ovh"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -728,7 +726,6 @@ public final class Lyrics {
                 case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;
                 case SRC_BUGS: r = LyricsBugs.lookup(artist, name, clean); break;
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
-                case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;
                 case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;
                 case SRC_GENIUS: r = LyricsGenius.lookupPlain(t, wantKoSub); break;
@@ -769,7 +766,7 @@ public final class Lyrics {
     private static final java.util.Set<String> TRANSLATING = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS));
     /** Providers asked in {@link #lookup}; Namuwiki, YouTube and Genius fill in afterwards ({@link #resolve}). */
     private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS,
-            SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_LYRICSOVH));
+            SRC_KUGOU, SRC_MUSIXMATCH, SRC_LYRICSOVH));
 
     /**
      * All enabled providers in the user's order ({@link #order}); {@code skip} = a provider already asked (null for none).
@@ -796,7 +793,6 @@ public final class Lyrics {
                 case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;       // LRC + native Korean trans track
                 case SRC_BUGS: r = LyricsBugs.lookup(artist, name, clean); break;                       // Korean service, synced
                 case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
-                case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
                 case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;      // the user's own API key
                 case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;                          // plain text
                 default: r = null;
@@ -1173,45 +1169,7 @@ public final class Lyrics {
         return null;
     }
 
-    // ---- Provider 5: SimpMusic Lyrics API (community synced LRC) ----
-    private static Result lookupSimpMusic(String artist, String origTitle, String clean, long durMs) {
-        try {
-            String kw = (artist + " " + clean).trim();
-            if (kw.isEmpty()) return null;
-            String body = getText("https://api-lyrics.simpmusic.org/v1/search?q=" + Spotify.enc(kw), 5500);
-            if (body == null) return null;
-            JSONArray arr = body.trim().startsWith("[") ? new JSONArray(body) : new JSONObject(body).optJSONArray("data");
-            if (arr == null || arr.length() == 0) return null;
-            JSONObject best = null;
-            long bestScore = Long.MAX_VALUE;
-            long durSec = durMs / 1000L;
-            String nTitle = norm(clean);
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.optJSONObject(i);
-                if (o == null) continue;
-                String ct = o.optString("songTitle", o.optString("title", ""));
-                if (isVersionMismatch(origTitle, ct)) continue;
-                long d = o.optLong("durationSeconds", o.optLong("duration", 0));
-                if (d > 10000) d /= 1000L;
-                long diff = (durSec > 0 && d > 0) ? Math.abs(d - durSec) : 0;
-                if (unrelated(artist, clean, ct, o.optString("artistName", o.optString("artist", "")), durSec > 0 && d > 0 && diff <= 4)) continue;
-                if (durSec > 0 && d > 0 && diff > 4) continue;
-                String sync = o.optString("syncedLyrics", "");
-                String plain = o.optString("plainLyrics", "");
-                if (sync.isEmpty() && plain.isEmpty()) continue;
-                long score = diff * 25 + (sync.isEmpty() ? 200 : 0);
-                if (!nTitle.isEmpty() && !norm(cleanTitle(ct)).contains(nTitle) && !nTitle.contains(norm(cleanTitle(ct)))) score += 150;
-                if (score < bestScore) { bestScore = score; best = o; }
-            }
-            if (best == null) return null;
-            Result r = parse(best.optString("syncedLyrics", ""), best.optString("plainLyrics", ""));
-            if (r != null) r.source = "SimpMusic";
-            return r;
-        } catch (Exception ignored) {}
-        return null;
-    }
-
-    // ---- Provider 6: lyrics.ovh (plain text fallback) ----
+    // ---- Provider: lyrics.ovh (plain text fallback) ----
     private static Result lookupLyricsOvh(String artist, String title) {
         try {
             if (artist.isEmpty() || title.isEmpty()) return null;
@@ -1880,6 +1838,53 @@ public final class Lyrics {
         if (!artistOk) return false;
         // a song article lists its credits / release
         return html.contains("작사") || html.contains("작곡") || html.contains("수록") || html.contains("발매");
+    }
+
+    /**
+     * True when the Namuwiki article name {@code doc} names the song {@code title}: the same name, or one holding the
+     * other with at most 30% more, once a "(노래)"-style part and an "Artist/" page prefix are left out.
+     */
+    static boolean namuDocNames(String doc, String title) {
+        if (doc == null || title == null) return false;
+        String nb = norm(namuDocBase(doc)), nt = norm(cleanTitle(title));
+        if (nb.isEmpty() || nt.isEmpty()) return false;
+        if (nb.equals(nt)) return true;
+        return Math.min(nb.length(), nt.length()) >= 3 && (nb.contains(nt) || nt.contains(nb))
+                && Math.min(nb.length(), nt.length()) * 10 >= Math.max(nb.length(), nt.length()) * 7;
+    }
+
+    /**
+     * True when an article a web search found may be the song's: it is named after the song ({@link #namuDocNames}), or
+     * the title is a Japanese title in Latin letters ("Yuyake", "Kaiju no Hanauta") and the article is named in another
+     * script ("夕焼け"), which the names cannot be compared in. A title in English words ("Gift") must match the name:
+     * 0.9.53 on the phone read "1リッター分の愛をこめて", another song of the same artist, for Vaundy's "Gift".
+     */
+    static boolean namuDocFits(String doc, String title) {
+        if (namuDocNames(doc, title)) return true;
+        if (doc == null || title == null) return false;
+        String base = namuDocBase(doc), t = cleanTitle(title).toLowerCase(Locale.ROOT);
+        if (base.isEmpty() || LATIN_LETTER.matcher(base).find()) return false;
+        if (!LyricsTitle.isLatinOnly(t)) return false;
+        boolean any = false;
+        for (String w : t.split("[^a-z]+")) {
+            if (w.isEmpty()) continue;
+            if (!ROMAJI_WORD.matcher(w).matches()) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private static final Pattern LATIN_LETTER = Pattern.compile("[A-Za-z]");
+    /** A word made of Japanese syllables in Hepburn letters: "yuyake", "kesshite", "matcha", "shinunoga", "hanauta". */
+    private static final Pattern ROMAJI_WORD = Pattern.compile(
+            "(?:(?:([kgsztdbphfjmr])(?=\\1)|t(?=ch))?(?:ky|gy|sh|ch|ts|ny|hy|by|py|my|ry|j|f|[kgsztdnhbpmyrwv])?[aeiou]|n(?![aeiouy]))+");
+
+    /** An article name without its "Artist/" page prefix and "(노래)"-style part. */
+    private static String namuDocBase(String doc) {
+        String base = doc.trim();
+        int slash = base.lastIndexOf('/');
+        if (slash >= 0) base = base.substring(slash + 1).trim();
+        return base.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim();
     }
 
     /** "IVE (아이브)" → ["IVE (아이브)", "IVE", "아이브"] */

@@ -13,7 +13,7 @@ const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString("base64")
 // a tiny in-memory GitHub: blobs, trees (flat path -> blob), commits, one branch, issues
 let gh;
 function resetGh() {
-  gh = { blobs: new Map(), trees: new Map(), commits: new Map(), ref: null, issues: [], claude: [], n: 0, raceOnce: false };
+  gh = { blobs: new Map(), trees: new Map(), commits: new Map(), ref: null, issues: [], claude: [], n: 0, raceOnce: false, noCredit: false };
 }
 const sha = () => (++gh.n).toString(16).padStart(40, "0");
 const ok = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -24,6 +24,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.hostname === "api.anthropic.com") {
     const body = JSON.parse(typeof init.body === "string" ? init.body : await new Response(init.body).text());
     gh.claude.push(body);
+    if (gh.noCredit) return ok(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } });
     return ok(200, {
       id: "msg_1", type: "message", role: "assistant", model: body.model, stop_reason: "end_turn", stop_details: null,
       content: [{ type: "text", text: "요약: 실패 1건. token=abcdefghijkl" }],
@@ -151,15 +152,40 @@ test("daily limits: per phone model, then in all", async () => {
   assert.equal((await call("/v1/begin", report("C"))).status, 429);
 });
 
-test("no summary once the month's API budget is spent; the report still goes up", async () => {
-  const env = { ...ENV, MAX_API_USD_PER_MONTH: "0.04", MAX_REPORTS_PER_DAY: "9", MAX_REPORTS_PER_MODEL_PER_DAY: "9" };
+test("no summary once the month's API budget is spent; the report still goes up, one alert each", async () => {
+  const env = { ...ENV, MAX_API_USD_PER_MONTH: "0.06", MAX_REPORTS_PER_DAY: "9", MAX_REPORTS_PER_MODEL_PER_DAY: "9" };
+  const notices = [];
+  for (let i = 0; i < 3; i++) {
+    const b = await (await call("/v1/begin", report(), { env })).json();
+    const r = await call("/v1/finish", { ticket: b.ticket, files: [] }, { env });
+    assert.equal(r.status, 200);
+    notices.push((await r.json()).notice);
+  }
+  // $0.05 a summary against $0.06: the first passes 80%, the second runs it out, the third goes without
+  assert.deepEqual(notices, ["budget80", "budget", "budget"]);
+  assert.equal(gh.claude.length, 2, "the third report finds the budget used");
+  const titles = gh.issues.map((i) => i.title);
+  assert.equal(titles.filter((t) => t.includes("80%")).length, 1);
+  assert.equal(titles.filter((t) => t.includes("다 씀")).length, 1);
+  const last = gh.issues[gh.issues.length - 1];
+  assert.match(last.title, /^Self test/);
+  assert.match(last.body, /요약 없음: 이번 달 요약 예산을 다 씀/);
+});
+
+test("Anthropic credit running out: report goes up without a summary, one alert a day, app is told", async () => {
+  gh.noCredit = true;
+  const env = { ...ENV, MAX_REPORTS_PER_DAY: "9", MAX_REPORTS_PER_MODEL_PER_DAY: "9" };
   for (let i = 0; i < 2; i++) {
     const b = await (await call("/v1/begin", report(), { env })).json();
     const r = await call("/v1/finish", { ticket: b.ticket, files: [] }, { env });
     assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.notice, "credit");
+    assert.equal(j.summary, false);
   }
-  assert.equal(gh.claude.length, 1, "the second report finds the budget used");
-  assert.match(gh.issues[1].body, /no summary/);
+  const alerts = gh.issues.filter((i) => i.title.includes("크레딧"));
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].body, /credit balance is too low/);
 });
 
 test("a report that lands in between is not overwritten", async () => {

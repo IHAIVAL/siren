@@ -31,7 +31,8 @@ object SplitRatio {
      * User 2026-12-01 (tablet): menu 3 : pages 7 with the player closed; opened, everything moves one column to the left,
      * pages 3 : player 7 (the menu leaves, the pages get the phone's bar). In a window of Android's Expanded width.
      */
-    const val TABLET_PANEL = 0.7f
+    // (user 2026-12-02, "태블릿 UI 좀 만져봤는데 4:6이 적당한듯 37은 너무 가혹함": pages 4 : player 6)
+    const val TABLET_PANEL = 0.6f
 
     @JvmStatic
     fun tabletSplit(windowWdp: Float): Boolean = windowWdp >= ScreenClass.EXPANDED_MIN_W_DP && !nearSquareScreen()

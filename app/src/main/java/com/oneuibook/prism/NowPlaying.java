@@ -3212,18 +3212,9 @@ final class NowPlaying extends FrameLayout {
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
             // it kept where the cover runs to the window's edge ("플래토 너무 붙었음") made it look too small)
-            if (landStage) {
-                // (user 2026-12-02, "폭 좌든 우든 유지": on its side the card is one width in both columns; where the right
-                // column (past the cover's melt, see below) is narrower than the cover, the card under the cover takes that
-                // width too, centred under it)
-                float m = Ui.dpf(LAND_COL_MARGIN_DP);
-                float room = (W - m) - (art3.right + art3.width() * 0.10f + m);
-                if (room >= Ui.dpf(160) && room < cardW) {
-                    float c = cardX + cardW / 2f;
-                    cardW = room;
-                    cardX = c - room / 2f;
-                }
-            }
+            // (user 2026-12-02, landscape Fold6 with the lyrics open, "플래토 작음": on its side too the card under the cover
+            // is exactly the cover's width; the earlier "폭 좌든 우든 유지" (one width in both columns) gave it the narrower
+            // right column's width there; the preview's card in the right column keeps that column's width)
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
@@ -3338,7 +3329,7 @@ final class NowPlaying extends FrameLayout {
         // (the fold's side panel is narrower than the two-pane threshold: it gets the portrait phone layout; the tablet's
         // 70% panel is not, and gets the full-screen layout inside the panel: user 2026-12-01, "3대7 플레이어 이상함
         // 전체화면 스타일로")
-        wide = ScreenClass.splitPlayerWindow(W, H) && !ScreenClass.foldUpright(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
+        wide = ScreenClass.splitPlayerWindow(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
@@ -4123,6 +4114,13 @@ final class NowPlaying extends FrameLayout {
             float cx0 = cardX + Ui.dpf(CARD_IN_DP), cin = cardW - 2 * Ui.dpf(CARD_IN_DP);
             // song info: bottom left → top of the card
             float it2x = side, it2y = corner2Y - Ui.dpf(23);
+            // (user 2026-12-02, Fold6 on its side, "곡 제목이 플래토 있는걸 데려가지 않고 어디선가 솟아옴": where stage 2 shows
+            // the song only as the card's big title, the card's small one starts from that title's place and goes with
+            // the card, taking over from it at once, so the title travels with the plateau)
+            if (cornersBelow || twoCol) {
+                it2x = col2X - seekW2 / 2f;
+                it2y = title2Y + (title.getMeasuredHeight() - infoTitle.getMeasuredHeight()) / 2f;
+            }
             float it3x = cx0, it3y = cardY + Ui.dpf(14);
             int itx = (int) Ui.lerp(it2x, it3x, k), ity = (int) Ui.lerp(it2y, it3y, k);
             place(infoTitle, itx, ity);
@@ -4690,7 +4688,8 @@ final class NowPlaying extends FrameLayout {
             title.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
             artist.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
             // (U1 7.1: two columns show the song once, in the right column: the card's copy only in stage 3)
-            float infoA = Ui.lerp(cornersBelow || twoCol ? 0f : 1f, 1f, Ui.clamp((sideK - 0.3f) / 0.7f, 0f, 1f));
+            float infoA = cornersBelow || twoCol ? (sideK < 0.35f ? 0f : 1f)
+                    : 1f;
             infoTitle.setAlpha(infoA);
             infoArtist.setAlpha(infoA);
             // hidden (narrower window, stage 2): like / more sit in its place, so it must not take their taps
@@ -6268,7 +6267,10 @@ final class NowPlaying extends FrameLayout {
         if (artBmp != null) {
             if (swap < 1f && prevBmp != null && prevPaint.getShader() != null) {
                 // (edge to edge there is no card to sink back or settle in: the old cover stays put under the new one)
-                if (fullBleed && mode < 0.5f) {
+                // (user 2026-12-02, Fold6 on its side, "미러 버그" (recording): on the wide player the cover runs to its
+                // column's edges too; the old cover shrinking to 0.88 while both were see-through showed a lighter frame
+                // inside the new cover and the backdrop through both)
+                if ((fullBleed && mode < 0.5f) || wide) {
                     drawCover(c, prevBmp, prevPaint, 1f, 1f, radius);
                     drawCover(c, artBmp, artPaint, 1f, swap, radius);
                 } else {

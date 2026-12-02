@@ -45,6 +45,18 @@ class SelfTestTest {
         assertEquals("PASS", judged(layout(360, 300, wide = true)).status)
     }
 
+    /** 0.9.81 report: two false warnings about the cover's share of its column. */
+    @Test fun coverShareUsesItsOwnColumn() {
+        // two columns: the column box spans the window, the cover's column is half of it (361 of 480dp, not of 960dp)
+        val two = layout(361, 361, wide = true, panel = 1).put("twoCol", true).put("column", JSONArray(listOf(0, 0, 960, 391)))
+        assertEquals(two.toString(), "PASS", judged(two, 1).status)
+        // one column, lyrics: the cover is the small header thumbnail by design
+        val head = layout(64, 0, panel = 1).put("mode", 1).put("plateauShown", false)
+        assertEquals("PASS", judged(head, 1).status)
+        // a real shrink still warns
+        assertEquals("WARN", judged(layout(120, 120)).status)
+    }
+
     @Test fun mirrorAndBadgeAreChecked() {
         assertEquals("FAIL", judged(layout(360, 360, refl = 0.2)).status)
         val b = judged(layout(360, 360, badge = ""))
