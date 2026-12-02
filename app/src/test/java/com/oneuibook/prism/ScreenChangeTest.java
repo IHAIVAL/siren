@@ -837,7 +837,7 @@ public class ScreenChangeTest {
             // "폭 좌든 우든 유지": the card and the strip keep the preview's width in the left column; changed by the user
             // 2026-12-02 on the Fold6 on its side with the lyrics open, "플래토 작음": the card is the cover's width there)
             boolean swapL = (boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap");
-            if (swapL) assertSideFoldedCardLeft("lyrics", a);
+            if (swapL) assertSidePaneCardLeft("lyrics", a);
             else assertTrue("lyrics: the card not folded on its side", (float) field(a.np, "foldAmt") < 0.01f);
             View card = (View) field(a.np, "infoCard");
             android.graphics.RectF lyrCov = artBig(a);
@@ -860,7 +860,7 @@ public class ScreenChangeTest {
             android.graphics.RectF info = new android.graphics.RectF(artBig(a));
             assertEquals("song info: the cover keeps its size " + info + " vs " + prev, prev.width(), info.width(), 2f);
             assertTrue("song info: mirrored", (float) field(a.np, "reflA") > 0.9f);
-            if (swapL) assertSideFoldedCardLeft("song info", a);
+            if (swapL) assertSidePaneCardLeft("song info", a);
             else assertTrue("song info: the card whole again", (float) field(a.np, "foldAmt") < 0.01f);
             assertTrue("song info: the card no taller than the preview's (" + card.getHeight() + " vs " + card2H + ")", card.getHeight() <= card2H + Ui.dp(40));
             shot(a, "u1_tab_side_info_short_setting");
@@ -935,7 +935,7 @@ public class ScreenChangeTest {
                 // folded one under the cover, the song alone; the full-card checks are for the rest)
                 boolean swapped = (boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap");
                 if (swapped) {
-                    assertSideFoldedCardLeft(n, a);
+                    assertSidePaneCardLeft(n, a);
                     android.graphics.RectF fsr = boxOf((View) field(a.np, "wideStrip"));
                     assertTrue(n + ": the strip in the right column " + fsr, fsr.centerX() > (float) field(a.np, "stageHalf"));
                     shot(a, "u1_fold_" + n + "_lyrics");
@@ -955,7 +955,12 @@ public class ScreenChangeTest {
                 // (user 2026-12-02, pictures 17 and 51 "재생바 오른쪽으로 붙이기": a preview strip across the whole window
                 // goes to the right column, at its height)
                 float halfS = (float) field(a.np, "stageHalf");
-                if (ps.left < halfS - 1 && ps.right > halfS + 1) {
+                if (!(boolean) field(a.np, "landStage")) {
+                    // (user 2026-12-03 01:35 KST, the 폴드 울트라 upright, "플래토 확장. 재생중바. 같이 앨범아트 아래로": the strip
+                    // docked under the whole card, in the cover's column)
+                    assertTrue(n + ": the strip under the card (" + sr + " / " + cr + ")", sr.top >= cr.bottom - 1 && sr.top <= cr.bottom + Ui.dpf(24));
+                    assertTrue(n + ": the strip in the cover's column (" + sr + ", half " + halfS + ")", sr.centerX() < halfS);
+                } else if (ps.left < halfS - 1 && ps.right > halfS + 1) {
                     // (user 2026-12-02, "아래 재생바 폭도 플래토랑 똑같게" and "플래토는 좌측에 있을 때 사이즈로 유지, 앨범 조금 침범해도"
                     // : on its side the strip is the card's width, so it may reach a little past the half into the cover)
                     boolean inRight = (boolean) field(a.np, "landStage") ? sr.centerX() > halfS && sr.right <= a.np.getWidth() : sr.left >= halfS;
@@ -1972,7 +1977,7 @@ public class ScreenChangeTest {
                 View card = (View) field(a.np, "infoCard");
                 if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
                     // (user 2026-12-02 22:28 KST: with a pane open on its side the card is the folded one under the cover)
-                    assertSideFoldedCardLeft(n, a);
+                    assertSidePaneCardLeft(n, a);
                 } else {
                     // (user 2026-12-02, "블러도 포함시키고": on its side the card spans the cover's melt past the half)
                     float melt3 = meltW(a.np, artBig(a));
@@ -2282,9 +2287,27 @@ public class ScreenChangeTest {
                 cb.bottom <= sb.top + 1f && cb.bottom >= sb.top - Ui.dpf(24));
     }
 
-    /** The same rule with a pane (lyrics, queue, song info) open: the folded card, the song alone, in the cover's column. */
-    private static void assertSideFoldedCardLeft(String n, MainActivity a) throws Exception {
+    /**
+     * The same rule with a pane (lyrics, queue, song info) open: the card in the cover's column. User 2026-12-03 01:35 KST
+     * ("가사 띄울때. 플래토 좌측으로 옴. 축소 필요 없음"): the 폴드 울트라 and the tablet on their side keep it whole, its
+     * foot on the strip's line in the right column; a phone on its side folds it (the song alone).
+     */
+    private static void assertSidePaneCardLeft(String n, MainActivity a) throws Exception {
         float halfS = (float) field(a.np, "stageHalf");
+        if (!(boolean) field(a.np, "phoneSide")) {
+            assertTrue(n + ": the card whole", (float) field(a.np, "foldAmt") < 0.01f);
+            View card = (View) field(a.np, "infoCard");
+            android.graphics.RectF cb = boxOf(card), sb = boxOf((View) field(a.np, "wideStrip"));
+            assertTrue(n + ": the card in the cover's column " + cb, cb.centerX() < halfS);
+            for (String f : new String[]{"seek", "play"}) {
+                assertTrue(n + ": " + f + " shown", shown(a, f));
+                android.graphics.RectF fr = boxOf((View) field(a.np, f));
+                assertTrue(n + ": " + f + " in the card " + fr + " / " + cb, cb.contains(fr.centerX(), fr.centerY()));
+            }
+            assertTrue(n + ": the strip in the right column " + sb, sb.centerX() > halfS);
+            assertEquals(n + ": the card's foot on the strip's line " + cb + " / " + sb, sb.bottom, cb.bottom, Ui.dpf(2));
+            return;
+        }
         assertTrue(n + ": the card folded", (float) field(a.np, "foldAmt") > 0.99f);
         // (the folded card under the cover shows the song as the card's own title, infoTitle; the big title is hidden
         // while a pane is open)
@@ -2417,7 +2440,7 @@ public class ScreenChangeTest {
                     assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
                     if (p == 1) assertLyricsNoticeFits(w, a);
                     // (user 2026-12-03 01:00 KST: with a pane open the folded card under the cover, not over it)
-                    assertSideFoldedCardLeft(w, a);
+                    assertSidePaneCardLeft(w, a);
                     android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
                     assertTrue(w + ": the folded card under the cover, not over it " + cb + " " + art, cb.top >= art.bottom - 1f && cb.bottom <= H + 0.5f);
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
@@ -4907,10 +4930,11 @@ public class ScreenChangeTest {
                 // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
                 // (user 2026-12-02 22:28 KST: on its side, with a pane open, the card is the folded one under the cover:
                 // the song alone, no progress bar or transport)
-                boolean folded = (boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap");
+                // (user 2026-12-03 01:35 KST: only a phone on its side folds it now)
+                boolean folded = (boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap") && (boolean) field(a.np, "phoneSide");
                 if (folded) {
                     // (user 2026-12-02 22:28 KST, "가사 확장되면 좌측에 축소 플래토")
-                    assertSideFoldedCardLeft(n, a);
+                    assertSidePaneCardLeft(n, a);
                     for (String f : new String[]{"prev", "next"})
                         assertTrue(n + ": " + f + " not on the folded card", !shown(a, f));
                 } else for (String f : new String[]{"infoTitle", "infoArtist", "plus", "play", "prev", "next", "seek"}) {
@@ -4929,7 +4953,13 @@ public class ScreenChangeTest {
                 // preview's place and width when the pane opens, below the card)
                 android.graphics.RectF prevStrip = (android.graphics.RectF) field(a.np, "wideStripRect");
                 float halfS = (float) field(a.np, "stageHalf");
-                if (prevStrip.left < halfS - 1 && prevStrip.right > halfS + 1) {
+                if (!(boolean) field(a.np, "landStage")) {
+                    // (user 2026-12-03 01:35 KST, the 폴드 울트라 upright: the strip docked under the whole card, in the
+                    // cover's column)
+                    android.graphics.RectF cb = boxOf(chip), kb = boxOf(card);
+                    assertTrue(n + ": the strip under the card in the cover's column (" + cb + " / " + kb + ")",
+                            cb.centerX() < halfS && cb.top >= kb.bottom - 1 && cb.top <= kb.bottom + Ui.dpf(24));
+                } else if (prevStrip.left < halfS - 1 && prevStrip.right > halfS + 1) {
                     // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
                     // (user 2026-12-02: on its side the strip is the card's width and may reach a little past the half)
                     android.graphics.RectF cb = boxOf(chip);
@@ -4940,7 +4970,7 @@ public class ScreenChangeTest {
                     android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
                     // (user 2026-12-02 22:28 KST: the folded card under the cover, the strip stays in the right column)
                     if (folded) assertTrue(n + ": the strip in the right column " + sb0, sb0.centerX() > halfS);
-                    else if (sb0.left >= halfS - 1 && cb0.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
+                    else if (sb0.left >= halfS - 1 && cb0.centerX() <= halfS) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
                     else assertTrue(n + ": the strip below the card", sb0.top >= cb0.bottom);
                     assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
                 }
