@@ -2511,6 +2511,44 @@ public final class Lyrics {
         return Math.max(2000L, Math.min(6800L, est));
     }
 
+    /**
+     * The end of each line as shown (user 2026-12-02, "가끔 싱크 가사중에 가사+간주를 합쳐놔서 가사 진도가 엄청 길어지는
+     * 애들이 있네"): some synced lyrics time a line (or its last word) through the interlude after it, so the line fills
+     * slowly for a long while. A last word much longer than the line's other words is cut to three times their usual
+     * length (at least 1.2 s); a line without word timing whose own end is far past what its text takes to sing
+     * ({@link #estimateVocalDurationMs} + 3 s) ends at that estimate; then {@link #finalizeEndTimes}, which also ends a
+     * line at its estimate when the gap to the next one is long. The rest of the gap shows the interlude dots. Lyrics that
+     * did not come through a provider lookup (web pages, Namuwiki, borrowed, picked) get the same. Changes {@code r}.
+     */
+    static Result fitEnds(Result r, long trackDurationMs) {
+        if (r == null || !r.synced || r.lines.isEmpty()) return r;
+        for (Line l : r.lines) {
+            long est = estimateVocalDurationMs(l.text);
+            if (l.words != null && !l.words.isEmpty()) {
+                int n = l.words.size();
+                Word last = l.words.get(n - 1);
+                long cap;
+                if (n >= 2) {
+                    long[] d = new long[n - 1];
+                    for (int i = 0; i < n - 1; i++) d[i] = l.words.get(i).duration;
+                    java.util.Arrays.sort(d);
+                    cap = Math.max(1200L, d[d.length / 2] * 3);
+                    if (last.duration <= Math.max(2500L, cap)) continue;
+                } else {
+                    if (last.duration <= est + 3000L) continue;
+                    cap = est;
+                }
+                try {
+                    l.words.set(n - 1, new Word(last.start, cap, last.text));
+                    if (l.explicitEnd && l.endTime > last.start + cap) l.endTime = last.start + cap;
+                } catch (UnsupportedOperationException ignored) {}
+            } else if (l.explicitEnd && l.endTime - l.time > est + 3000L) {
+                l.endTime = l.time + est;
+            }
+        }
+        return finalizeEndTimes(r, trackDurationMs);
+    }
+
     static Result finalizeEndTimes(Result r, long trackDurationMs) {
         if (r == null || !r.synced || r.lines.isEmpty()) return r;
         // Pass 1: collapse explicit blank/interlude timestamp lines (e.g. "[01:24.00] ") into the previous line's endTime!

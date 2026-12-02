@@ -11405,6 +11405,8 @@ final class NowPlaying extends FrameLayout {
             // (a translation kept from a source that left HTML entities in it, user 2026-12-01: "&lsquo;…&rsquo;")
             if (r != null && r.lines != null) for (Lyrics.Line l : r.lines)
                 if (l.trans != null && l.trans.indexOf('&') >= 0 && l.trans.indexOf(';') > 0) l.trans = Lyrics.decodeHtmlEntities(l.trans);
+            // (user 2026-12-02, "가사+간주를 합쳐놔서 가사 진도가 엄청 길어지는"): lines end where their singing does
+            if (r != null && r.synced) Lyrics.fitEnds(r, Player.track == null ? 0L : Player.track.duration);
             res = r;
             message = msg;
             laidW = -1;
