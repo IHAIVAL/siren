@@ -2538,6 +2538,19 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트: `LyricsWebTest` + 3개(구글 먼저, 네이버 웹으로 나무위키 문서, 점검 보고서). 기존 `nothingFoundIsNotAskedAgainSoon`의 요청 수 2 → 3(네이버 웹 검색이 하나 늘어서).
 - 출처 이름(사용자 "주소로 쓰면 너무 길고 이름만 떼와"): 페이지의 `og:site_name`(네이버 블로그는 이게 "네이버 블로그"뿐이면 `naverblog:nickname`)을 `Result.webName`(디스크 키 "wn")에 저장, 출처 창과 가사 위 한 줄에서 주소 대신 이름. 이름이 없는 페이지는 주소(사이트). 가사 맨 위 한 줄(사용자 "가사 맨 위에 출처 표기하게 하자")은 `Lyrics.sourceLine(ctx, r)` = "가사 LRCLIB · 번역 짱짱이의 짱짱한 일상"; 가사 화면 배치는 U1 스레드가 넣습니다.
 
+## 원터치 자가 진단 (2026-12-02, 브랜치 `claude/project-thread-iwi8ik` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 요청: "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지. 검색 뿐 아니라 앱에서 확인하는 모든걸 원터치로".
+
+- 위치: 설정 맨 아래 "디버그" 그룹 > "자가 진단" (`SelfTestPage.kt`), 실행기는 `SelfTest.kt`.
+- 한 번 누르면 차례로: 기기·앱 정보 → 플레이어 배치(커버·가사·대기열, 넓은 화면은 곡 정보까지 패널을 바꿔 가며 PixelCopy 캡처 + 규칙 검사: 플래토 폭 = 앨범 폭(반화면 미리보기 예외), 미러, 음질 배지, 커버가 열을 채우는지) → 접기·펴기 기록(앱 시작 후 창 크기 변화, 액티비티 재생성 여부, 새 크기 첫 프레임까지 시간) → 소리 출력(OutputSpec, 배지 문구, 출력 장치 목록, `AudioInfo.debugRaw`: 코덱 상태 원문·벤더 파라미터) → Spotify(Client ID 앞뒤 4자만, 로그인, 대기/쿼터, `/me` 한 번, 웹 플레이어 대체로 앨범 하나, 캐시 통계 `Spotify.stat*`) → Apple Music(쓴 적 있을 때만: 페이지 준비, 로그인 유지, 쿠키 이름만, Widevine 수준) → 가사(지금 곡 결과와 모든 진단 로그, 제공처별로 지금 곡 + 샘플 3곡, 나무위키 3곡) → 웹 검색(`LyricsWeb.ENGINES`/`probe`, 가사 스레드가 맞춰 줌, 지금 곡의 `probeReport`) → 영상 OCR 단계별(`LyricsVideoOcr.probe`: 모델, 그려 넣은 한글 줄 읽기, 디코더, 유튜브 검색, 스트림 클라이언트, 앞 3MB 다운로드와 프레임 디코드·OCR) → 프레임(FrameStats).
+- 읽기 전용: 재생은 건드리지 않음. 가사 조회는 `selftest-<id>`로 돌려 실제 곡에 캐시·못 찾음 기록을 남기지 않음. 플레이어는 캡처 동안 열렸다가 원래 패널/닫힘으로 돌아감.
+- 보고서: `files/selftest/report.md`, `report.json`, `shots/*.jpg`(반 크기). 화면에 항목별 결과(눌러서 상세·복사), zip 공유(ShareProvider가 `.zip`도 서빙), 텍스트 복사.
+- 자동 업로드: 사용자가 넣은 GitHub fine-grained 토큰(SecureVault, `selftest_gh_token`, Contents 읽기·쓰기)으로 `IHAIVAL/siren`의 `selftest-reports` 브랜치 `reports/<시각>_<버전>_<모델>/`에 커밋 하나로 올리고 `reports/LATEST`를 갱신(Git data API). 스레드는 `git fetch origin selftest-reports`로 읽음. 저장소가 공개라 토큰·쿠키 값·계정 이름은 넣지 않음.
+- 기존 코드에 넣은 것(동작 변경 없음): `Lyrics.probeProvider/probeNamu`, `NowPlaying.selfTestLayout/selfTestPanel/selfTestPanelShown`, `AudioInfo.debugRaw`, `Spotify` 캐시 카운터와 `diskCacheSize`, `MainActivity` onCreate·onWindowResized에서 화면 변화 기록, 설정 루트의 디버그 그룹.
+- 테스트: `SelfTestTest` 6개(규칙 판정, 보고서, zip 서빙).
+- [실기기] 미확인: 실제 실행, PixelCopy 캡처, GitHub 업로드.
+
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
 
 - 검색 화면 장르 칸(`SearchPage.genreTile`): 색 그라데이션과 이름은 그대로 두고, 오른쪽 아래에 그 장르 노래의 앨범 덮개를 25° 기울여 넣었습니다(72dp, 칸 밖으로 조금 나가게 잘림). 불러오면 서서히 나타나고, 로컬 음악이거나 로그인 전에는 전처럼 색만.

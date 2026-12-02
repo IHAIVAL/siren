@@ -138,6 +138,123 @@ object LyricsVideoOcr {
         if (answered) miss(ctx, id)
     }
 
+    // ---- self test (Settings > Debug) ------------------------------------------------------------------------------
+
+    /**
+     * Self test (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): each stage of the video
+     * reading on its own, without reading a whole video: the models (downloaded on Wi-Fi when missing), a Korean line
+     * drawn here and read back, YouTube's search for [t]'s lyric videos, which player client gives the picture, the
+     * first 3 MB of it and the frames in them. Nothing is saved for any song. [out] gets (stage, status, detail) with
+     * status PASS, FAIL, WARN or SKIP. Worker thread.
+     */
+    @JvmStatic
+    fun probe(ctx: Context, t: Player.Track?, out: (String, String, String) -> Unit) {
+        if (off) { out("models", "SKIP", "off here (tests)"); return }
+        val dir = File(ctx.filesDir, "models")
+        val have = listOf(DET, REC, DICT).all { File(dir, it.local).let { f -> f.isFile && f.length() > 0 } }
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val metered = cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered
+        var eng: Engine? = loaded
+        if (eng == null && !have && metered) {
+            out("models", "SKIP", "not downloaded yet; they download on Wi-Fi only (about 16 MB)")
+        } else {
+            val log = StringBuilder()
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            eng = try { engine(ctx, log) } catch (e: Throwable) { log.append(e.javaClass.simpleName).append(": ").append(e.message); null }
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            if (eng == null) out("models", "FAIL", "could not load (" + ms + " ms)\n" + log.toString().trim())
+            else out("models", "PASS", (if (have) "on the device" else "downloaded") + ", loaded in " + ms + " ms")
+        }
+        val en = eng
+        // a line drawn here and read back: the ONNX runtime and both models work on this phone
+        if (en != null) {
+            val want = "너의 목소리가 들려"
+            val bmp = android.graphics.Bitmap.createBitmap(854, 480, android.graphics.Bitmap.Config.ARGB_8888)
+            val cv = android.graphics.Canvas(bmp)
+            cv.drawColor(0xFF101418.toInt())
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = -1; textSize = 44f; textAlign = android.graphics.Paint.Align.CENTER }
+            cv.drawText(want, 427f, 400f, p)
+            val px = IntArray(854 * 480)
+            bmp.getPixels(px, 0, 854, 0, 0, 854, 480)
+            bmp.recycle()
+            val y = ByteArray(px.size) { i -> val c = px[i]; ((((c shr 16) and 255) * 77 + ((c shr 8) and 255) * 150 + (c and 255) * 29) shr 8).toByte() }
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val res = try { en.sample(0, Gray(854, 480, y)) } catch (e: Throwable) { null }
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            en.last = emptyList(); en.lastThumbs = emptyList()
+            val got = res?.texts?.joinToString(" / ") ?: "(error)"
+            val sim = similarity(got.replace(" ", ""), want.replace(" ", ""))
+            out("read a test line", if (sim >= 0.7f) "PASS" else "FAIL", "\"" + got + "\" (wanted \"" + want + "\", " + Math.round(sim * 100) + "% alike, " + ms + " ms)")
+        }
+        val dec = try {
+            android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { !it.isEncoder && it.supportedTypes.any { ty -> ty.equals("video/avc", true) || ty.equals("video/x-vnd.on2.vp9", true) } }
+                .joinToString(", ") { it.name }
+        } catch (e: Throwable) { "" }
+        out("video decoders", if (dec.isEmpty()) "FAIL" else "PASS", dec.ifEmpty { "no H.264 / VP9 decoder listed" })
+        if (t == null) { out("YouTube search", "SKIP", "no song playing"); return }
+        val artist = Lyrics.primaryArtist(t.artist)
+        val clean = Lyrics.cleanTitle(t.name ?: "")
+        val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
+        val q = "$artist ${alt ?: clean} 가사 번역"
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        LyricsNet.clearStatus()
+        val body = LyricsNet.get("$YT/results?search_query=" + Spotify.enc(q) + "&hl=ko", "Accept-Language", "ko-KR,ko;q=0.9", 8000)
+        val sms = android.os.SystemClock.elapsedRealtime() - t0
+        if (body == null) { out("YouTube search", "FAIL", "\"" + q + "\": HTTP " + LyricsNet.lastStatus() + " (" + sms + " ms)"); return }
+        val all = LyricsYouTube.parseSearch(body)
+        val list = pick(all, artist, clean, alt, t.duration)
+        out("YouTube search", if (all.isEmpty()) "FAIL" else if (list.isEmpty()) "WARN" else "PASS",
+            "\"" + q + "\": " + all.size + " videos, " + list.size + " lyric videos (" + sms + " ms)" +
+                list.take(3).joinToString("") { "\n  " + it.title + " (" + it.lengthMs / 1000 + " s)" })
+        val v = list.firstOrNull() ?: return
+        var stream: Stream? = null
+        var ua = ""
+        val tried = StringBuilder()
+        for (c in CLIENTS) {
+            val pl = try { player(v.id, c) } catch (e: Exception) { null }
+            val st = pl?.optJSONObject("playabilityStatus")?.optString("status", "") ?: ""
+            val s = pickStreams(pl).firstOrNull()
+            tried.append(c.name).append(' ').append(c.version).append(" → ").append(if (s != null) "${s.height}p ${s.mime.substringBefore(';')} ${s.bytes / 1_000_000} MB" else st.ifEmpty { "no answer" }).append('\n')
+            if (s != null) { stream = s; ua = c.ua; break }
+        }
+        out("video stream", if (stream != null) "PASS" else "FAIL", v.title + "\n" + tried.toString().trim())
+        val s = stream ?: return
+        val file = File(ctx.cacheDir, "ocr_selftest.part")
+        try {
+            val want = Math.min(s.bytes, 3_000_000L)
+            val d0 = android.os.SystemClock.elapsedRealtime()
+            val u = URL(s.url + "&range=0-" + (want - 1))
+            var got = 0L
+            var code = -1
+            if (u.protocol == "https" && u.host.endsWith(".googlevideo.com")) {
+                val con = u.openConnection() as HttpsURLConnection
+                try {
+                    con.connectTimeout = 10_000; con.readTimeout = 20_000
+                    con.setRequestProperty("User-Agent", ua)
+                    code = con.responseCode
+                    if (code in 200..206) FileOutputStream(file).use { o -> con.inputStream.use { ins -> got = ins.copyTo(o) } }
+                } finally { con.disconnect() }
+            }
+            val dms = Math.max(1L, android.os.SystemClock.elapsedRealtime() - d0)
+            out("video download", if (got >= want) "PASS" else "FAIL", "HTTP " + code + ", " + got / 1000 + " KB in " + dms + " ms (" + (got * 8 / 1000 / dms) + " Mbit/s)")
+            if (got < want) return
+            var frames = 0
+            var lines = 0
+            val f0 = android.os.SystemClock.elapsedRealtime()
+            try {
+                decode(file) { _, g ->
+                    frames++
+                    if (en != null && frames % 4 == 1) lines += en.sample(0, g).texts.size
+                    frames < 24
+                }
+            } catch (e: Throwable) { }
+            en?.let { it.last = emptyList(); it.lastThumbs = emptyList() }
+            out("decode the first frames", if (frames > 0) "PASS" else "WARN", frames.toString() + " frames from the first " + got / 1_000_000 + " MB, " +
+                (if (en != null) "$lines Korean lines read in 6 of them" else "not read (no models)") + " (" + (android.os.SystemClock.elapsedRealtime() - f0) + " ms)")
+        } finally { file.delete() }
+    }
+
     // ---- which video ----------------------------------------------------------------------------------------------
 
     private val LYRIC_VIDEO = Regex("(?i)한글|가사|번역|자막|해석|lyrics?|\\bko(r|rean)?\\s*sub|\\[kor")

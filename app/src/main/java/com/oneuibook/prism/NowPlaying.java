@@ -6954,6 +6954,45 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchorOf(v), sheetTitle, e, v);
     }
 
+    // ---------------------------------------------------------------- self test (Settings > Debug)
+    /** Self test: the panel shown (0 cover, 1 lyrics, 2 queue, 3 song info). */
+    int selfTestPanelShown() { return panel; }
+
+    /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
+    void selfTestPanel(int p) { setPanel(p); }
+
+    /**
+     * Self test: where the cover, the plateau (the glass card) and the quality badge are now (window pixels) and the
+     * layout's state, so a report can check the rules (plateau as wide as the cover, mirror, badge) on the device.
+     */
+    org.json.JSONObject selfTestLayout() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            int[] cl = new int[2];
+            content.getLocationInWindow(cl);
+            o.put("art", box(art.left + cl[0], art.top + cl[1], art.right + cl[0], art.bottom + cl[1]));
+            o.put("column", box(cl[0], cl[1], cl[0] + content.getWidth(), cl[1] + content.getHeight()));
+            int[] kl = new int[2];
+            infoCard.getLocationInWindow(kl);
+            o.put("plateau", box(kl[0], kl[1], kl[0] + infoCard.getWidth(), kl[1] + infoCard.getHeight()));
+            o.put("plateauShown", infoCard.isShown() && infoCard.getAlpha() > 0.5f);
+            o.put("badgeShown", audioBadge.isShown() && audioBadge.getAlpha() > 0.5f);
+            o.put("badgeText", audioBadge.text);
+            o.put("badgeFull", audioBadge.steps[0]);
+            o.put("reflA", reflA);
+            o.put("wide", wide).put("twoCol", twoCol).put("fullBleed", fullBleed).put("side", side).put("stageCard", stageCard);
+            o.put("panel", panel).put("mode", mode).put("open", openP);
+            o.put("density", Ui.density);
+        } catch (Exception ignored) {}
+        return o;
+    }
+
+    private static org.json.JSONArray box(float l, float t, float r, float b) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try { a.put(Math.round(l)).put(Math.round(t)).put(Math.round(r)).put(Math.round(b)); } catch (Exception ignored) {}
+        return a;
+    }
+
     // ---------------------------------------------------------------- panels
     private void setPanel(int p) {
         int old = panel;

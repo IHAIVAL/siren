@@ -292,6 +292,8 @@ final class Spotify {
                     }
                 }
                 int code = c.getResponseCode();
+                statNet.incrementAndGet();
+                if (code == 429) stat429.incrementAndGet();
                 if (code == 401 && attempt == 0) {
                     prefs.edit().putLong("expires_at", 0).apply();
                     continue;
@@ -410,6 +412,14 @@ final class Spotify {
     }
 
     static volatile long cooldownUntil;
+    /**
+     * Self test (Settings > Debug): since the app started, answers served from the cache (fresh, or old ones standing
+     * in), requests sent to the Web API, 429 answers, and catalog answers the web player gave (or failed to).
+     */
+    static final java.util.concurrent.atomic.AtomicInteger statFresh = new java.util.concurrent.atomic.AtomicInteger(),
+            statStale = new java.util.concurrent.atomic.AtomicInteger(), statNet = new java.util.concurrent.atomic.AtomicInteger(),
+            stat429 = new java.util.concurrent.atomic.AtomicInteger(), statWeb = new java.util.concurrent.atomic.AtomicInteger(),
+            statWebFail = new java.util.concurrent.atomic.AtomicInteger();
     static volatile long playCooldownUntil;
     static volatile String lastRateReason = "";
     /** The last browsing wait was Spotify's daily quota for this Client ID (not a short burst limit). */
@@ -487,6 +497,15 @@ final class Spotify {
                 f.delete();
             }
         } catch (Exception ignored) {}
+    }
+
+    /** Self test: the saved answers' folder (files, bytes). */
+    static long[] diskCacheSize() {
+        File d = diskCacheDir();
+        File[] fs = d == null ? null : d.listFiles();
+        long n = 0, b = 0;
+        if (fs != null) for (File f : fs) { n++; b += f.length(); }
+        return new long[]{n, b};
     }
 
     private static File diskCacheDir() {
@@ -649,10 +668,12 @@ final class Spotify {
         final boolean cache = cacheable("GET", path);
         final Object[] hit = cache ? lookupCache(path) : null;
         if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
+            statFresh.incrementAndGet();
             return (JSONObject) hit[1];
         }
         if (hit != null && QUICK.get()) {
             // (the last answer at once, a fresh one fetched behind it)
+            statStale.incrementAndGet();
             refreshLater(path, (JSONObject) hit[1]);
             return (JSONObject) hit[1];
         }
@@ -684,6 +705,7 @@ final class Spotify {
             return o;
         } catch (Exception e) {
             if (hit != null) {
+                statStale.incrementAndGet();
                 JSONObject stale = (JSONObject) hit[1];
                 mine.complete(stale);
                 return stale;
@@ -693,6 +715,7 @@ final class Spotify {
             if (e instanceof ApiError && ((ApiError) e).code == 429 && SpotifyOpen.handles(path)) {
                 JSONObject w = null;
                 try { w = SpotifyOpen.get(path); } catch (Exception ignored) { }
+                (w != null ? statWeb : statWebFail).incrementAndGet();
                 if (w != null) {
                     long now = System.currentTimeMillis();
                     GET_CACHE.put(path, new Object[]{now, w});
@@ -809,6 +832,7 @@ final class Spotify {
         if (cache) {
             final Object[] hit = GET_CACHE.get(path);
             if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
+                statFresh.incrementAndGet();
                 if (cb != null) MAIN.post(() -> cb.ok((JSONObject) hit[1]));
                 return;
             }
