@@ -137,9 +137,144 @@ final class GlassMenu extends FrameLayout {
         return g;
     }
 
-    private GlassMenu(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle) {
+    /**
+     * An item's action menu as a modal bottom sheet (user 2026-12-02, with a Spotify screenshot: "삼점메뉴도 작게 팝업이 아니라
+     * 이런식 전체 메뉴로"): it rises from the bottom over a scrim, with a drag handle, the item (art, title, subtitle) on top,
+     * a divider, and full-width rows with the icon in front of a large label. Material 3 modal bottom sheet: up to 640dp
+     * wide (centred on wider windows), top corners 28dp, scrim 32%, rows 56dp, at least 72dp of the window left above it;
+     * longer lists scroll under the item header. Drag the header down, tap the scrim or press back to close it.
+     */
+    static GlassMenu bottomSheet(MainActivity m, String title, String subtitle, String artUrl, List<Entry> entries) {
+        GlassMenu g = new GlassMenu(m, new RectF(), entries, true, true);
+        g.card.addView(g.sheetHeader(m, title, subtitle, artUrl), 0,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        m.root.addView(g, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return g;
+    }
+
+    /** A bottom sheet (see {@link #bottomSheet}) rather than a menu at its button. */
+    private boolean bottom;
+    /** How far the sheet is dragged down by its header (px). */
+    private float drag;
+    static final int SHEET_ROW_DP = 56, SHEET_MAX_W_DP = 640, SHEET_TOP_GAP_DP = 72, SHEET_RADIUS_DP = 28;
+    static final float SCRIM = 0.32f;
+
+    /** Handle, the item's art / title / subtitle, and a divider; dragging it down closes the sheet. */
+    private View sheetHeader(MainActivity m, String title, String subtitle, String artUrl) {
+        LinearLayout h = new LinearLayout(m);
+        h.setOrientation(LinearLayout.VERTICAL);
+        View handle = new View(m);
+        android.graphics.drawable.GradientDrawable hd = new android.graphics.drawable.GradientDrawable();
+        hd.setCornerRadius(Ui.dpf(2));
+        hd.setColor(popText2());
+        handle.setBackground(hd);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(Ui.dp(32), Ui.dp(4));
+        hl.gravity = Gravity.CENTER_HORIZONTAL;
+        hl.topMargin = Ui.dp(16);
+        hl.bottomMargin = Ui.dp(12);
+        h.addView(handle, hl);
+        LinearLayout row = new LinearLayout(m);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Ui.dp(16), Ui.dp(4), Ui.dp(16), Ui.dp(16));
+        if (artUrl != null) {
+            Img.ArtView art = new Img.ArtView(m, 6);
+            art.setUrl(artUrl);
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(52));
+            al.rightMargin = Ui.dp(16);
+            row.addView(art, al);
+        }
+        LinearLayout texts = new LinearLayout(m);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView t = Ui.text(m, title == null ? "" : title, 17, Ui.semibold, popText());
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(t);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView st = Ui.text(m, subtitle, 14, Ui.regular, popText2());
+            st.setSingleLine(true);
+            st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            st.setPadding(0, Ui.dp(2), 0, 0);
+            texts.addView(st);
+        }
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        h.addView(row);
+        View div = new View(m);
+        div.setBackgroundColor(Ui.dark ? 0x26FFFFFF : 0x1F000000);
+        h.addView(div, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(1))));
+        h.setOnTouchListener(new OnTouchListener() {
+            float y0; long t0;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (closing) return false;
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: y0 = e.getRawY(); t0 = e.getEventTime(); return true;
+                    case MotionEvent.ACTION_MOVE: drag = Math.max(0f, e.getRawY() - y0); onProgress(); return true;
+                    case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: {
+                        float speed = (e.getRawY() - y0) / Math.max(1f, e.getEventTime() - t0) * 1000f;
+                        if (drag > Math.min(Ui.dpf(96), target.height() / 3f) || (drag > Ui.dpf(16) && speed > Ui.dpf(800))) dismiss();
+                        else settleDrag();
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
+        return h;
+    }
+
+    /** A sheet row: the icon in front of a large label (the item's state, like a running timer, in the accent). */
+    private View sheetRow(MainActivity m, Entry e, int fg) {
+        LinearLayout r = new LinearLayout(m);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(Ui.dp(16), 0, Ui.dp(24), 0);
+        int col = e.checked ? Ui.ACCENT : fg;
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24));
+        il.rightMargin = Ui.dp(20);
+        Icons.IconView iv = new Icons.IconView(m, e.icon != 0 ? e.icon : Icons.NOTE, 22, col);
+        if (e.icon == 0) iv.setVisibility(INVISIBLE);
+        r.addView(iv, il);
+        TextView t = Ui.text(m, e.title, 17, Ui.regular, col);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        r.setBackground(Widgets.ripple());
+        if (e.stays) {
+            r.setOnClickListener(v -> { if (e.run != null) e.run.run(); if (e.retitle != null) t.setText(e.retitle.get()); });
+        } else {
+            r.setOnClickListener(v -> { dismiss(); if (e.run != null) postDelayed(e.run, 140); });
+        }
+        return r;
+    }
+
+    /** A drag that did not close the sheet springs back. */
+    private void settleDrag() {
+        android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(drag, 0f);
+        a.setDuration(220);
+        a.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        a.addUpdateListener(x -> { if (!closing) { drag = (float) x.getAnimatedValue(); onProgress(); } });
+        a.start();
+    }
+
+    /** The sheet at progress k (0 hidden below the window, 1 up), moved down by the drag. */
+    private void placeSheet(float k) {
+        float dy = (1f - k) * target.height() + drag;
+        cur.set(target);
+        cur.offset(0, dy);
+        blobRadius = Ui.dpf(SHEET_RADIUS_DP);
+        applyMaterial(1f);
+        glass.alpha = 1f;
+        card.setAlpha(1f);
+        card.setScaleX(1f);
+        card.setScaleY(1f);
+        card.setTranslationY(dy);
+        invalidate();
+    }
+
+    private GlassMenu(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle) { this(m, anchor, entries, darkStyle, false); }
+
+    private GlassMenu(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle, boolean bottomSheet) {
         super(m);
         main = m;
+        bottom = bottomSheet;
         dark = Ui.dark;
         pop = darkStyle;
         this.anchor = new RectF(anchor);
@@ -157,7 +292,9 @@ final class GlassMenu extends FrameLayout {
         list = new LinearLayout(m);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setPadding(0, Ui.dp(6), 0, Ui.dp(6));
+        if (bottomSheet) list.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
         for (Entry e : entries) {
+            if (bottomSheet) { list.addView(sheetRow(m, e, fg), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(SHEET_ROW_DP))); continue; }
             LinearLayout r = new LinearLayout(m);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(Ui.dp(anyCheck ? 12 : 18), 0, Ui.dp(18), 0);
@@ -228,6 +365,7 @@ final class GlassMenu extends FrameLayout {
         float edgeH = Ui.dpf(W >= Ui.dpf(600) ? EDGE_H_WIDE_DP : EDGE_H_DP), edgeV = Ui.dpf(EDGE_V_DP);
         float minX = in[0] + edgeH, maxX = W - in[2] - edgeH;
         float minY = in[1] + edgeV, maxY = H - in[3] - edgeV;
+        if (bottom) { measureSheet(W, H, in); return; }
         int maxW = (int) Math.max(Ui.dp(112), Math.min(Ui.dp(sheet ? 340 : 280), maxX - minX));
         card.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         int cw = Math.min(maxW, Math.max(Ui.dp(sheet ? 248 : 200), card.getMeasuredWidth()));
@@ -259,6 +397,25 @@ final class GlassMenu extends FrameLayout {
         target.set(left, top, left + cw, top + ch);
     }
 
+    /**
+     * The bottom sheet: full width up to {@link #SHEET_MAX_W_DP} (centred), its bottom past the window's bottom by its corner
+     * radius so only the top corners are round, the rows kept clear of the navigation bar, and no higher than
+     * {@link #SHEET_TOP_GAP_DP} below the status bar.
+     */
+    private void measureSheet(float W, float H, int[] in) {
+        float R = Ui.dpf(SHEET_RADIUS_DP);
+        int cw = (int) Math.min(W - in[0] - in[2], Ui.dpf(SHEET_MAX_W_DP));
+        card.setPadding(0, 0, 0, in[3] + (int) R);
+        card.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        int natural = card.getMeasuredHeight();
+        int ch = (int) Math.min(natural, H + R - in[1] - Ui.dpf(SHEET_TOP_GAP_DP));
+        card.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY));
+        scroll.setScrollbarFadingEnabled(ch >= natural);
+        float left = in[0] + (W - in[0] - in[2] - cw) / 2f;
+        target.set(left, H + R - ch, left + cw, H + R);
+        openDown = false;
+    }
+
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         card.layout((int) target.left, (int) target.top, (int) target.left + card.getMeasuredWidth(), (int) target.top + card.getMeasuredHeight());
         if (!closing && p.target == 0f && p.value == 0f) p.to(1f);
@@ -267,6 +424,7 @@ final class GlassMenu extends FrameLayout {
     /** One UI popup card: scales from the corner nearest its anchor and fades in. */
     private void onProgress() {
         float v = p.value;
+        if (bottom) { placeSheet(Ui.clamp(v, 0f, 1f)); return; }
         if (closing) { onClosing(Ui.clamp(v, 0f, 1f)); return; }
         // One UI 8.5/9.x popup card: clean corner-anchored scale 0.78 -> 1.0 + alpha fade, no liquid blob
         float sc = Ui.lerp(0.9f, 1f, Ui.clamp(v, 0f, 1f));
@@ -379,6 +537,11 @@ final class GlassMenu extends FrameLayout {
     }
 
     private void drawMenu(Canvas c) {
+        if (bottom) {
+            // the scrim fades with the sheet's travel (and lightens as it is dragged down)
+            float shown = target.height() <= 0 ? 0f : Ui.clamp(1f - (cur.top - target.top) / target.height(), 0f, 1f);
+            c.drawColor(android.graphics.Color.argb((int) (255 * SCRIM * shown), 0, 0, 0));
+        }
         glass.shapes(cur, Math.min(blobRadius, Math.min(cur.width(), cur.height()) / 2f), null, 0, null, 0);
         // what the glass frosts: the player (when open over it) plus the button's own glyphs, which blur away as the
         // menu grows and come back as it shrinks

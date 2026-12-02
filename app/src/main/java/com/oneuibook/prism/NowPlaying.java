@@ -8082,7 +8082,9 @@ final class NowPlaying extends FrameLayout {
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
-        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.more_actions), e, v);
+        // (user 2026-12-02, Spotify screenshot, "삼점메뉴도 작게 팝업이 아니라 이런식 전체 메뉴로": the song's actions rise
+        // from the bottom as a sheet with the song on top, not a small popover at the button)
+        GlassMenu.bottomSheet(main, t.name, t.artist, t.artSmall != null ? t.artSmall : t.art, e);
     }
 
     /** Lyrics card: the lines around the sung one; the picked line and the few after it go on the card. */
