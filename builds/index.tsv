@@ -375,3 +375,4 @@ run	version	sha	label	built_at	file	summary
 403	0.9.152	cfbea68		2026-12-02T07:25:09Z	siren-0.9.152-cfbea68.apk	U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets
 404	0.9.153	de5c0b0		2026-12-02T07:30:52Z	siren-0.9.153-de5c0b0.apk	U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets
 405	0.9.154	ba0a486	daswm8	2026-12-02T07:31:47Z	siren-0.9.154-daswm8-ba0a486.apk	U1-fb: Connect device list is asked on a tap even while Spotify's limit holds, shows the last list or says it is the limit
+406	0.9.155	8ef08ac	h0752h	2026-12-02T07:34:08Z	siren-0.9.155-h0752h-8ef08ac.apk	U1-bg: full lyrics veil while a panel is open; cache counters reset with the cache

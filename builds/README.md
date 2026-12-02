@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.155 `h0752h` | 406 | 12-02 16:34 | `8ef08ac` | U1-bg: full lyrics veil while a panel is open; cache counters reset with the cache | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.155-h0752h-8ef08ac.apk) |
 | 0.9.154 `daswm8` | 405 | 12-02 16:31 | `ba0a486` | U1-fb: Connect device list is asked on a tap even while Spotify's limit holds, shows the last list or says it is the limit | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.154-daswm8-ba0a486.apk) |
 | 0.9.153 | 404 | 12-02 16:30 | `de5c0b0` | U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.153-de5c0b0.apk) |
 | 0.9.152 | 403 | 12-02 16:25 | `cfbea68` | U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.152-cfbea68.apk) |
