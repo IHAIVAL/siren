@@ -445,3 +445,4 @@ run	version	sha	label	built_at	file	summary
 487	0.9.236	1b5f17b		2026-12-02T11:30:59Z	siren-0.9.236-1b5f17b.apk	U1-fb: the phone player's bottom strip floats as far inside the sides as the plateau
 489	0.9.238	541bb55		2026-12-02T11:36:24Z	siren-0.9.238-541bb55.apk	U1-fb: above the cover the mirror is the cover turned over, sharp up to the top, as Cider draws it
 490	0.9.239	baa10ca		2026-12-02T11:38:22Z	siren-0.9.239-baa10ca.apk	U1-fb: on its side the card's progress bar and transport go with the card; a phone on its side keeps the card on the right at the preview
+491	0.9.240	981bb4c		2026-12-02T11:41:00Z	siren-0.9.240-981bb4c.apk	U1-fb: on its side the card's progress bar and transport go with the card; a phone on its side keeps the card on the right at the preview
