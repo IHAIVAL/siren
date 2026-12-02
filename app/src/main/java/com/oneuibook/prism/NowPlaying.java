@@ -7548,7 +7548,7 @@ final class NowPlaying extends FrameLayout {
         Player.Track t = Player.track;
         if (t == null) return;
         // (user 2026-12-02, "그럼 저거 로컬 플레이리스트, 좋아요만 동작하게 하자": the like is the app's own, no Spotify
-        // call, for every source; the sheet adds to the app's playlists only)
+        // call, for every source; the sheet adds to the app's playlists only; SpotifySync sends both later, in batches)
         if (!localLiked()) { UnifiedPlaylist.toggleLiked(getContext(), t); likeChanged(); }
         addMenu(v);
     }
@@ -7571,7 +7571,7 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.bottomSheet(main, getContext().getString(R.string.pl_add_track), t.name, t.artSmall != null ? t.artSmall : t.art, addEntries(t));
     }
 
-    /** The app's own like (taken back here) and its playlists; nothing goes to Spotify (user 2026-12-02). */
+    /** The app's own like (taken back here) and its playlists; SpotifySync sends them to Spotify in batches. */
     private List<GlassMenu.Entry> addEntries(Player.Track t) {
         Context c = getContext();
         List<GlassMenu.Entry> e = new ArrayList<>();
