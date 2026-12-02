@@ -2885,6 +2885,13 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 테스트: U1 8.2 대비(4.5:1 / 3:1) 검사는 베일이 있을 때만(사용자 결정). backgroundPictures, infoStageCoverAndColourBackground.
 - 셔플·반복 스윕 테스트 수정: 위젯 ⋮ 판정은 점 기둥만, 곡 정보는 showWideInfo로, 미니 플레이어에서 열어 스플릿 포함, 테스트 3개로 나눔, 테스트 힙 4 GB.
 
+### 2026-12-02 22:1x 커버 확장 범위 넓힘 (U1-fb)
+
+- 사용자: "3:4로 확장하는거 인물만이 아니면 어떨까?" → "ㄱㄱ". `CoverFill.suits` = 인물 있음 또는 큰 글자 위주 아님(`mostlyLettering`: 96px 회색 사본에서 밝기 차 90 넘는 경계가 10% 넘으면 글자 위주). 글자 위주 커버는 블러(C) 유지.
+- 좋아요 곡 미리 확장은 충전 중일 때만(Pregen.chargingNow). 보는 곡은 바로.
+- 설정 문구 3개 언어 갱신(cover_model_group/note, pregen_note). 테스트 coverExtensionSkipsBigLettering.
+- 후속: 사용자가 모델 후보 비교 요청("모델도 좀 여러가지 골라봐").
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.

@@ -802,7 +802,7 @@
     <string name="guide_clip_empty">クリップボードが空です。先にダッシュボードでClient IDをコピーしてください。</string>
     <string name="badge_est">(推定)</string>
     <string name="badge_rainbow">音質表示を虹色に</string>
-    <string name="cover_model_group">人物ジャケットの拡張</string>
+    <string name="cover_model_group">ジャケットの拡張</string>
     <string name="cover_model_status">モデル</string>
     <string name="cover_model_none">未ダウンロード</string>
     <string name="cover_model_ready">ダウンロード済み (%1$s)</string>
@@ -811,7 +811,7 @@
     <string name="cover_model_download">モデルをダウンロード (約200MB)</string>
     <string name="cover_model_delete">モデルを削除</string>
     <string name="cover_model_failed">ダウンロードできませんでした</string>
-    <string name="cover_model_note">人物が写ったジャケットは反転せず、絵を上下に広げて埋めます。スマホ、分割、全画面、サイドパネルのどのプレーヤーでも同じです。モデルは Hugging Face (LaMa) から取得し、使う前に確認します。ここで取得しなくても、そのようなジャケットを初めて再生したときに Wi-Fi で自動的に取得します。</string>
+    <string name="cover_model_note">絵のジャケット（人物、風景、絵画）は反転せず、絵を上下に広げて埋めます。スマホ、分割、全画面、サイドパネルのどのプレーヤーでも同じです。大きな文字がほとんどのジャケットは文字が崩れるため、ぼかした背景のままにします。モデルは Hugging Face (LaMa) から取得し、使う前に確認します。ここで取得しなくても、そのようなジャケットを初めて再生したときに Wi-Fi で自動的に取得します。お気に入りの曲のジャケットは充電中にだけ先に広げておきます。</string>
     <string name="pregen_group">お気に入りの曲を先に準備</string>
     <string name="pregen_on">歌詞とミラーを先に作る</string>
     <string name="pregen_charging">充電中のみ</string>
@@ -841,7 +841,7 @@
     <string name="pregen_gap_no_trans">翻訳なし</string>
     <string name="pregen_done_title">お気に入りの準備完了</string>
     <string name="pregen_done_text">%2$d曲中 %1$d曲 準備 · 同期なし %3$d曲 · 正確な翻訳なし %4$d曲</string>
-    <string name="pregen_note">お気に入りの曲の歌詞（翻訳・発音を含む）、ミラー、人物の拡張ジャケットを Wi-Fi でバックグラウンドに先に作っておき、すぐ表示します。ミラーは使ったことのあるプレーヤーのサイズで作り（先に全画面プレーヤーで数曲再生してください）、400 MB まで保存します。歌詞動画の読み取りはアプリを開いている必要があるため、待っている曲はアプリを開いたときに読み取ります。</string>
+    <string name="pregen_note">お気に入りの曲の歌詞（翻訳・発音を含む）、ミラー、拡張ジャケットを Wi-Fi でバックグラウンドに先に作っておき、すぐ表示します（拡張ジャケットは充電中のみ）。ミラーは使ったことのあるプレーヤーのサイズで作り（先に全画面プレーヤーで数曲再生してください）、400 MB まで保存します。歌詞動画の読み取りはアプリを開いている必要があるため、待っている曲はアプリを開いたときに読み取ります。</string>
     <string name="cover_fills">生成した拡張ジャケット</string>
     <string name="cover_fills_none">まだありません</string>
     <string name="cover_fills_count">%1$d件 · %2$s</string>

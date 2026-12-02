@@ -10163,4 +10163,31 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /**
+     * User 2026-12-02 ("3:4로 확장하는거 인물만이 아니면 어떨까?" → "ㄱㄱ"): any picture cover is extended; one taken up by
+     * big lettering is not (its letters would smear).
+     */
+    @Test public void coverExtensionSkipsBigLettering() {
+        android.graphics.Bitmap pic = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas pc = new android.graphics.Canvas(pic);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new android.graphics.LinearGradient(0, 0, 480, 480, 0xFF1E3A8A, 0xFFF97316, android.graphics.Shader.TileMode.CLAMP));
+        pc.drawRect(0, 0, 480, 480, p);
+        p.setShader(new android.graphics.RadialGradient(240, 200, 160, 0xFFFDE047, 0x00FDE047, android.graphics.Shader.TileMode.CLAMP));
+        pc.drawRect(0, 0, 480, 480, p);
+        assertTrue("a soft picture (a sunset) is extended", CoverFill.suits(pic));
+        android.graphics.Bitmap type = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas tc = new android.graphics.Canvas(type);
+        tc.drawColor(0xFFF4F4F4);
+        android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(0xFF111111);
+        tp.setTextSize(120);
+        tp.setFakeBoldText(true);
+        tc.drawText("MAKE", 20, 140, tp);
+        tc.drawText("ME", 20, 280, tp);
+        tc.drawText("WONDER", 10, 420, tp);
+        assertTrue("big lettering", CoverFill.mostlyLettering(type));
+        assertTrue("not extended", !CoverFill.suits(type));
+    }
 }

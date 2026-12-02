@@ -802,7 +802,7 @@
     <string name="guide_clip_empty">The clipboard is empty. Copy the Client ID in the dashboard first.</string>
     <string name="badge_est">(est.)</string>
     <string name="badge_rainbow">Rainbow quality text</string>
-    <string name="cover_model_group">Person cover extension</string>
+    <string name="cover_model_group">Cover extension</string>
     <string name="cover_model_status">Model</string>
     <string name="cover_model_none">Not downloaded</string>
     <string name="cover_model_ready">Downloaded (%1$s)</string>
@@ -811,7 +811,7 @@
     <string name="cover_model_download">Download model (about 200 MB)</string>
     <string name="cover_model_delete">Delete model</string>
     <string name="cover_model_failed">Download failed</string>
-    <string name="cover_model_note">Extends covers with a person in them above and below instead of mirroring them, in every player layout (phone, split, full screen, side panel). The model comes from Hugging Face (LaMa) and is checked before use. Without a tap here it downloads by itself on Wi-Fi the first time such a cover plays.</string>
+    <string name="cover_model_note">Extends picture covers (people, landscapes, paintings) above and below instead of mirroring them, in every player layout (phone, split, full screen, side panel). Covers taken up by big lettering keep the blurred backdrop, as their letters would smear. The model comes from Hugging Face (LaMa) and is checked before use. Without a tap here it downloads by itself on Wi-Fi the first time such a cover plays. Liked songs\' covers are extended ahead only while the phone charges.</string>
     <string name="pregen_group">Liked songs, ready ahead</string>
     <string name="pregen_on">Make lyrics and mirrors ahead</string>
     <string name="pregen_charging">Only while charging</string>
@@ -841,7 +841,7 @@
     <string name="pregen_gap_no_trans">No translation</string>
     <string name="pregen_done_title">Liked songs made ready</string>
     <string name="pregen_done_text">%1$d of %2$d ready · no synced lyrics %3$d · no exact translation %4$d</string>
-    <string name="pregen_note">For your liked songs, the lyrics (with translation and pronunciation), the mirrors and the extended person covers are made ahead in the background on Wi-Fi, so they show at once. Mirrors are made in the player sizes you have used (play a couple of songs in the full player first) and kept up to 400 MB. Reading lyric videos needs the app open; songs waiting for it are read when it is.</string>
+    <string name="pregen_note">For your liked songs, the lyrics (with translation and pronunciation), the mirrors and the extended covers are made ahead in the background on Wi-Fi, so they show at once (the extended covers only while charging). Mirrors are made in the player sizes you have used (play a couple of songs in the full player first) and kept up to 400 MB. Reading lyric videos needs the app open; songs waiting for it are read when it is.</string>
     <string name="cover_fills">Extended covers</string>
     <string name="cover_fills_none">None yet</string>
     <string name="cover_fills_count">%1$d covers · %2$s</string>

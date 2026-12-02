@@ -129,7 +129,7 @@ object CoverFill {
                 if (t + b < 8) continue
                 if (File(dir(app), "$id-$t-$b.png").isFile) continue
                 if (id in noPerson) { out = NO_PERSON; break }
-                if (!hasPerson(cover)) { main.post { noPerson.add(id) }; out = NO_PERSON; break }
+                if (!suits(cover)) { main.post { noPerson.add(id) }; out = NO_PERSON; break }
                 if (!hasModel(app) && model(app) == null) { out = NO_MODEL; break }
                 val f = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
                 if (f == null) { out = NO_MODEL; break }
@@ -144,7 +144,7 @@ object CoverFill {
         val dir = dir(ctx)
         val f = File(dir, "$id-$t-$b.png")
         if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.let { return it }
-        if (!hasPerson(cover)) { main.post { noPerson.add(id) }; return null }
+        if (!suits(cover)) { main.post { noPerson.add(id) }; return null }
         val model = model(ctx) ?: return null
         val out = Lama(model).use { it.outpaint(scaled(cover), t, b) } ?: return null
         builds++
@@ -284,6 +284,44 @@ object CoverFill {
         if (small !== cover) small.recycle()
         return 31 * (31 * cover.width + cover.height) + px.contentHashCode()
     }
+
+    /**
+     * Whether a cover is extended (user 2026-12-02, "3:4로 확장하는거 인물만이 아니면 어떨까?" → "ㄱㄱ"): a cover with a
+     * person, as before, and now any picture (a landscape, a painting) too; one taken up by big lettering (a title in
+     * large type) keeps the blurred backdrop, its letters would come out smeared.
+     */
+    @JvmStatic
+    fun suits(cover: Bitmap): Boolean = hasPerson(cover) || !mostlyLettering(cover)
+
+    /**
+     * Big lettering, roughly: many hard steps between light and dark in a small grey copy, as solid type gives and a
+     * photo or a painting does not (their edges are softer and fewer at that size).
+     */
+    @JvmStatic
+    fun mostlyLettering(cover: Bitmap): Boolean {
+        return try {
+            val n = 96
+            val sm = Bitmap.createScaledBitmap(cover, n, n, true)
+            val g = IntArray(n * n)
+            for (y in 0 until n) for (x in 0 until n) {
+                val c = sm.getPixel(x, y)
+                g[y * n + x] = (299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000
+            }
+            if (sm != cover) sm.recycle()
+            var hard = 0
+            for (y in 0 until n - 1) for (x in 0 until n - 1) {
+                val v = g[y * n + x]
+                if (Math.abs(v - g[y * n + x + 1]) > LETTER_STEP || Math.abs(v - g[(y + 1) * n + x]) > LETTER_STEP) hard++
+            }
+            hard.toFloat() / ((n - 1) * (n - 1)) > LETTER_SHARE
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /** A step between neighbours (grey levels) that counts as a hard edge, and the share of them that means lettering. */
+    const val LETTER_STEP = 90
+    const val LETTER_SHARE = 0.10f
 
     /** Android's own face finder (no library): a face anywhere in the cover. */
     @JvmStatic

@@ -42,6 +42,11 @@ object Pregen {
     private const val SHAPE_MIN_COVERS = 2
 
     @JvmStatic fun enabled(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_ON, true)
+    /** The phone is charging now. */
+    @JvmStatic fun chargingNow(c: Context): Boolean = try {
+        (c.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).isCharging
+    } catch (e: Throwable) { false }
+
     @JvmStatic fun chargingOnly(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_CHARGING, true)
 
     // ---- what Settings shows ----
@@ -449,7 +454,9 @@ object Pregen {
             }
             // the cover: its mirrors in this player's sizes, and its extended cover when it shows a person
             val wantMirrors = mSizes.isNotEmpty() && s.mirrorSig != mSig && mirrorBytes() < MIRROR_BUDGET
-            val wantFill = fSizes.isNotEmpty() && !s.fill
+            // (user 2026-12-02: extending now reaches every picture cover, a heavier run; ahead of time only while the
+            // phone charges, whatever the run's own setting; a cover being looked at is still extended at once)
+            val wantFill = fSizes.isNotEmpty() && !s.fill && chargingNow(ctx)
             if ((wantMirrors || wantFill) && !cancel) {
                 val cover = Img.loadSync(t.art)
                 if (cover != null) {
