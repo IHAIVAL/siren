@@ -8025,6 +8025,7 @@ final class NowPlaying extends FrameLayout {
     private void syncStrip() {
         Player.Track t = Player.track;
         fromArt.setUrl(t == null ? null : (t.artSmall != null ? t.artSmall : t.art));
+        Player.autoplayLabel = getContext().getString(R.string.np_autoplay);
         String name = Player.contextTitle();
         int n = Player.contextCount();
         boolean relayout = !name.contentEquals(fromName.getText()) || (n > 0) != (fromCount.getVisibility() != GONE);
