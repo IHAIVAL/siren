@@ -6933,12 +6933,36 @@ final class NowPlaying extends FrameLayout {
             return false;
         }
         final int dir = to > mode ? 1 : -1;
+        // (closing from the lyrics: the sung line is left out of the copy, the player draws it on its way back to the
+        // preview line; the copy is taken a frame later, once the lyrics have drawn without it)
+        boolean hideLine = dir < 0 && panel == 0 && pageWasLyrics && Settings.pref(getContext(), "lyrics", true) && lyrics.canShare();
+        if (hideLine) {
+            lyrics.setUnfold(1f, true);
+            postOnAnimation(() -> postOnAnimation(() -> {
+                if (copyForSlide(w, b, to, dir)) return;
+                // (no copy: the usual change, as when slidePage says no)
+                lyrics.setUnfold(1f, false);
+                if ((to > 0.5f) != (panel != 0)) return;
+                mode = to;
+                applyMode();
+                if (panel == 0) updatePanelVisibility();
+                armChrome();
+            }));
+            return true;
+        }
+        return copyForSlide(w, b, to, dir);
+    }
+
+    private boolean copyForSlide(android.view.Window w, Bitmap b, float to, int dir) {
+        int[] at = new int[2];
+        getLocationInWindow(at);
         try {
             android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + getWidth(), at[1] + getHeight()), b, res -> {
                 // (the page asked for changed again while the copy was taken: that change has its own way)
-                if ((to > 0.5f) != (panel != 0) || !fullBleed) { b.recycle(); return; }
+                if ((to > 0.5f) != (panel != 0) || !fullBleed) { b.recycle(); lyrics.setUnfold(1f, false); return; }
                 if (res != android.view.PixelCopy.SUCCESS || !isAttachedToWindow()) {
                     b.recycle();
+                    lyrics.setUnfold(1f, false);
                     mode = to;
                     applyMode();
                     if (panel == 0) updatePanelVisibility();
@@ -7056,8 +7080,10 @@ final class NowPlaying extends FrameLayout {
             // row is taken now and the preview's is followed as the cover page lays out)
             if (panel == 1) beginShare(true, false); else beginShare(false, true);
             if (shareK >= 0f && panel != 1) shareK = 1f;
+            if (shareK < 0f) lyrics.setUnfold(1f, false);
         } else {
             shareK = -1f;
+            lyrics.setUnfold(1f, false);
         }
         mode = to;
         applyMode();
@@ -9755,7 +9781,9 @@ final class NowPlaying extends FrameLayout {
         /** Top of the sung line's block as last drawn, in this view (NaN: none yet). */
         float slotY = Float.NaN;
 
-        boolean unfolding() { return unfold < 0.999f && res != null && res.synced && current >= 0 && current < layouts.size(); }
+        // (sharing at 1 too: closing, the sung line is the player's from the first frame, so the copy of the page taken
+        // for the fold has no second one of it, user 2026-12-02 "가사 확장 축소 할때 한글 이상하게 움직임")
+        boolean unfolding() { return (unfold < 0.999f || sharing) && res != null && res.synced && current >= 0 && current < layouts.size(); }
 
         void setUnfold(float u, boolean share) {
             u = Ui.clamp(u, 0f, 1f);
@@ -9794,12 +9822,28 @@ final class NowPlaying extends FrameLayout {
             int sc = c.save();
             c.translate(x, y);
             c.scale(s, s);
+            // (user 2026-12-02, "가사 확장 축소 할때 한글 이상하게 움직임": the sung line on its way is drawn as the lyrics
+            // draw it at rest, more so the further it has come: its 1.03 focus size (the translation under it scaled with
+            // it, as there), the translation's colour, and the pronunciation under it fading in (it popped in when the
+            // lyrics took over, pushing nothing but jumping into view; the translation stepped by the 3%))
+            float u = Ui.clamp(unfold, 0f, 1f);
+            float fs = Ui.lerp(1f, Ui.lerp(1f, 1.03f, focusOf(i)), u);
+            c.scale(fs, fs, 0f, l.getHeight() * 0.5f);
             drawFillingLine(c, l, lineProgress(res.lines.get(i), i, pos));
             tp.setShader(null);
+            int subColor = Ui.mix(0x80FFFFFF, 0xE6FFFFFF, Math.max(focusOf(i), 0.35f));
+            float below = l.getHeight();
             if (tl != null) {
-                c.translate(0, l.getHeight() + transGap);
-                transTp.setColor(0xE6FFFFFF);
+                c.translate(0, below + transGap);
+                transTp.setColor(Ui.mix(0xE6FFFFFF, subColor, u));
                 tl.draw(c);
+                below = tl.getHeight();
+            }
+            StaticLayout pl = i < pronLayouts.size() ? pronLayouts.get(i) : null;
+            if (pl != null && u > 0.004f) {
+                c.translate(0, below + transGap);
+                pronTp.setColor(Ui.alpha(subColor, u * u));
+                pl.draw(c);
             }
             c.restoreToCount(sc);
         }
