@@ -466,6 +466,21 @@ object LyricsYouTube {
 
     // ---- "nothing there" memory -------------------------------------------------------------------------------------
 
+    /** Forgets [trackId]'s "nothing there" memory and its once-a-run retry, so the next lookup asks again. */
+    @JvmStatic
+    fun forgetSong(trackId: String?) {
+        if (trackId == null) return
+        retried.remove(trackId)
+        synchronized(missLock) {
+            val m = loaded()
+            if (m.keys.removeAll { it.startsWith(trackId + "\u0001") }) try {
+                val o = JSONObject()
+                for ((k, v) in m) o.put(k, v)
+                missFile(null)?.writeText(o.toString())
+            } catch (_: Exception) {}
+        }
+    }
+
     private fun missKey(id: String?, what: String) = (id ?: "") + "\u0001" + what
 
     private fun missFile(c: Context?): File? {

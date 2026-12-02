@@ -661,6 +661,7 @@
     <string name="lyrics_top_trans">翻訳 %1$s</string>
     <string name="lyrics_info_used">使用</string>
     <string name="lyrics_info_used_saved">使用 (以前に保存した歌詞)</string>
+    <string name="lyrics_info_search_again">もう一度探す</string>
     <string name="lyrics_info_missed">見つからず: %1$s</string>
     <string name="lyrics_info_details">詳細を見る</string>
     <string name="quota_status">このClient IDはSpotifyの1日のリクエスト上限に達しました。約%1$d時間後に解除されます。同じClient IDを使う人は上限を共有します。下の手順で自分の開発者アプリを作ってClient IDを入れると、上限を別に使えます。その間、アーティスト・アルバム・検索は保存済みの情報とSpotifyのウェブプレーヤーから読み込みます。</string>

@@ -389,7 +389,12 @@ class LyricsWebTest {
         val again = StringBuilder()
         assertTrue(LyricsWeb.namuDocs("web4", "Someone", "Yuyake", again).isEmpty())
         assertTrue(asked.toString(), asked.isEmpty())
-        assertTrue(again.toString(), again.contains("kept 14 days"))
+        assertTrue(again.toString(), again.contains("kept 3 days"))
+        // "다시 찾기" (user 2026-12-02): the song's misses are forgotten and it is asked again
+        LyricsWeb.forgetSong("web4")
+        asked.clear()
+        assertTrue(LyricsWeb.namuDocs("web4", "Someone", "Yuyake", StringBuilder()).isEmpty())
+        assertEquals("asked again after 다시 찾기: $asked", 3, asked.size)
 
         val t = track("web5", "夕焼け", "Someone", 200_000L)
         val r = Lyrics.Result()

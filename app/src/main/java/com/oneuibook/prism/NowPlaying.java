@@ -8161,7 +8161,8 @@ final class NowPlaying extends FrameLayout {
                 if (web && site != null) webLine = l;
                 brief.add(l);
             }
-            else if (dl[0].startsWith("asked") || dl[0].startsWith("no answer"))
+            else if (dl[0].startsWith("asked") || dl[0].startsWith("no answer")
+                    || (dl[0].startsWith("not asked") && dl[0].contains("when last")))   // (a miss remembered from before)
                 missed.add(c.getString(labels[k], "").replaceAll("[:：]\\s*$", "").trim());
             else if (!dl[0].startsWith("not asked")) brief.add(c.getString(labels[k], dl[0]));   // still working on it
         }
@@ -8181,6 +8182,9 @@ final class NowPlaying extends FrameLayout {
         }
         if (!details && full.size() > brief.size())
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(v, t, true)));
+        // (user 2026-12-02, "가사 웹 땡겨오기 또 안된다"): every source asked again for this song, misses forgotten
+        if (!r.pinned) e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_search_again), Icons.REPEAT, false,
+                () -> Lyrics.searchAgain(c, t.id)));
         e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_copy), Icons.LINK, false, () -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lyrics", all.toString()));

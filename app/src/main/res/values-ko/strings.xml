@@ -661,6 +661,7 @@
     <string name="lyrics_top_trans">번역 %1$s</string>
     <string name="lyrics_info_used">사용함</string>
     <string name="lyrics_info_used_saved">사용함 (예전에 저장한 가사)</string>
+    <string name="lyrics_info_search_again">다시 찾기</string>
     <string name="lyrics_info_missed">못 찾음: %1$s</string>
     <string name="lyrics_info_details">자세히 보기</string>
     <string name="quota_status">이 Client ID의 Spotify 하루 요청 한도를 다 썼어요. 약 %1$d시간 뒤에 풀려요. 같은 Client ID를 쓰는 사람은 한도를 함께 써요. 아래 순서대로 내 개발자 앱을 만들어 Client ID를 넣으면 한도를 따로 써요. 그동안 아티스트·앨범·검색은 저장된 정보와 Spotify 웹 플레이어에서 불러와요.</string>
