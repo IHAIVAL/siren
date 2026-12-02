@@ -1653,7 +1653,9 @@ final class NowPlaying extends FrameLayout {
      */
     static final float PLATEAU_FLOAT_DP = 8f;
     // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": 0.55 left a person's shapes readable; the mirror is colour and light)
-    static final float IMM_BOTTOM_BLUR_SHARE = 1.5f;
+    // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the rows one for one (no stretch) the far end has the cover's finer
+    // rows; a little more blur there keeps it the even wash it was)
+    static final float IMM_BOTTOM_BLUR_SHARE = 1.8f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
     static final float IMM_DARK_END = 0.5f;
 

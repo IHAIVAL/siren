@@ -2542,7 +2542,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - ＋ 하나로 합침(`plusTap`): 좋아요가 아니면 좋아요를 누르고 재생목록 추가 메뉴를 엽니다. 좋아요가 된 곡은 ＋ 대신 체크(강조색)로 보이고, 메뉴 맨 위에 "좋아요 취소"가 있습니다. 기기 음악은 ＋(추가 메뉴)만. ♡(`star`)는 숨깁니다.
 - ＋는 ⋮가 있던 자리(제목 줄 오른쪽 끝), ⋮는 플레이어 맨 위 오른쪽(상태 표시줄 아래, `placeMoreTop`). 폰·폰 가로·넓은 화면 모두 같습니다.
 - 폰 재생 줄 양 끝은 ＋/♡ 대신 셔플·반복. 가사 화면·대기열 시트로 갈 때 다른 컨트롤과 함께 사라지고 돌아옵니다.
-- 테스트: 이 결정으로 ♡ 위치·셔플 숨김을 확인하던 테스트를 새 배치에 맞게 고칩니다(아래 CI 결과에 따라 목록 추가).
+- 테스트(이 결정으로 기대값 변경, CI 5f1fe82에서 실패한 것): `assertBleedLayout`(♡·＋ 위치 → ＋는 제목 줄, ⋮는 맨 위, 셔플·반복은 재생 줄 끝), `otherStylesAndLayoutsKeepTheirPlayer`·`sidePanelUsesTheNewLayout`·`gPhoneHasTheNewLayoutAndGLook`(셔플 숨김 → 보임), `infoStageCardAlwaysHoldsTheControls`·`infoStageBoundaryDragsTo40And60`·`fullWindowSwipeUpShowsTheSongInfo`(카드 안 star/more → plus), `tabletTwoColumnsOnItsSideAndNoSplitUpright`(제목 줄 ♡ → ＋), `storedPrismStyleIsIgnored`·`fullScreenLyricsReachTheTop`·`sheetMorphLeavesNothingBehind`(재생 줄 앞 ＋ → 셔플), `PrismUiTest.deviceMusicAndPlayerStyles`(star → plus·셔플·반복). 확인 항목 수는 줄이지 않았습니다.
+- 미러 끝부분 블러 `IMM_BOTTOM_BLUR_SHARE` 1.5 → 1.8(늘림이 없어져 끝부분에 더 촘촘한 줄이 비쳐 매끄러움 테스트가 5/4로 걸림).
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 

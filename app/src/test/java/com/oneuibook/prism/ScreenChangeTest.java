@@ -609,8 +609,9 @@ public class ScreenChangeTest {
             // (user 2026-12-01, "볼륨 없애랬잖아": the full window has no volume row even with the option on)
             assertTrue("no volume in the full window", !shown(a, "vol"));
             String[] order = {"nowLine", "title", "seek", "play", "queueBtn"};
-            assertTrue("star level with the title, at its right", topOf(a, "star") < topOf(a, "seek")
-                    && boxOf((View) field(a.np, "star")).left >= boxOf((View) field(a.np, "title")).right - 1);
+            // (user 2026-12-02, Spotify's layout: the one + where ⋮ was, at the title row's right end)
+            assertTrue("+ level with the title, at its right", topOf(a, "plus") < topOf(a, "seek")
+                    && boxOf((View) field(a.np, "plus")).left >= boxOf((View) field(a.np, "title")).right - 1);
             float prevTop = -1;
             for (String f : order) {
                 View v = (View) field(a.np, f);
@@ -624,7 +625,7 @@ public class ScreenChangeTest {
             View chip = (View) field(a.np, "chip"), qb = (View) field(a.np, "queueBtn");
             assertTrue("the output name beside lyrics · queue", Math.abs(boxOf(chip).centerY() - boxOf(qb).centerY()) < Ui.dp(12));
             assertApart("two columns", a, "title", "artist", "seek", "elapsed", "remain", "audioBadge", "shuffleBtn", "prev", "play",
-                    "next", "repeatBtn", "star", "more", "vol", "lyricsBtn", "queueBtn", "chip", "nowLine");
+                    "next", "repeatBtn", "plus", "more", "vol", "lyricsBtn", "queueBtn", "chip", "nowLine");
             shot(a, "u1_g_tablet_two_columns");
             showPane(a);
             assertTrue("lyrics beside the cover", panel(a) == 1);
@@ -1636,7 +1637,8 @@ public class ScreenChangeTest {
             android.graphics.RectF cr = boxOf(card);
             assertTrue("strip under the card", sr.top >= cr.bottom);
             assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
-            for (String f : new String[]{"star", "more"}) {
+            // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            for (String f : new String[]{"plus"}) {
                 android.graphics.RectF fr = boxOf((View) field(a.np, f));
                 assertTrue(f + " in the card " + fr + " / " + cr, cr.contains(fr.centerX(), fr.centerY()));
             }
@@ -3453,7 +3455,8 @@ public class ScreenChangeTest {
         drawFrame(a);
         android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
         assertEquals(where + ": cover drawn at its slot " + art, slot.top, art.top, 0.5f);
-        String[] names = {"title", "artist", "star", "more", "seek", "elapsed", "remain", "prev", "play", "next",
+        // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+        String[] names = {"title", "artist", "plus", "more", "seek", "elapsed", "remain", "shuffleBtn", "prev", "play", "next", "repeatBtn",
                 "outBtn", "fromName"};
         // (user 2026-12-01: the strip's ☰ is gone (its text opens the queue) and + is in the … menu)
         for (String f : new String[]{"queueBtn", "addBtn"}) {
@@ -3462,11 +3465,6 @@ public class ScreenChangeTest {
         List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
         for (String f : names) {
             View v = (View) field(a.np, f);
-            if (f.equals("star") && Player.local()) {
-                // (likes are Spotify's: no star for device music, as before)
-                boxes.add(new android.graphics.RectF());
-                continue;
-            }
             assertTrue(where + ": " + f + " shown", v.isShown() && v.getAlpha() > 0.99f);
             android.graphics.RectF r = boxOf(v);
             assertTrue(where + ": " + f + " inside the window " + r, r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H);
@@ -3487,9 +3485,9 @@ public class ScreenChangeTest {
         // was round 2, G style: set and drawn. Removed-feature cleanup, see PROGRESS)
         for (String f : new String[]{"prev", "play", "next"}) assertTrue(where + ": " + f + " has no round background", ((View) field(a.np, f)).getBackground() == null);
         assertTrue(where + ": a large play button", ((View) field(a.np, "play")).getWidth() >= Ui.dp(56));
-        for (String f : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
-        int icon = ((Icons.IconView) field(a.np, "star")).icon;
-        assertTrue(where + ": a heart for like", icon == Icons.HEART || icon == Icons.HEART_FILL);
+        for (String f : new String[]{"lyricsBtn", "vol", "star"}) assertTrue(where + ": " + f + " not on this layout", !((View) field(a.np, f)).isShown());
+        int icon = ((Icons.IconView) field(a.np, "plus")).icon;
+        assertTrue(where + ": + (or a check once liked) for like and add", icon == Icons.PLUS || icon == Icons.CHECK);
 
         // the arrangement (requirements 1, 2, 6): the cover edge to edge with square corners, then from the top down
         // the live lyric line, title over artist across the row, the thin progress bar with the times, like / prev /
@@ -3521,21 +3519,20 @@ public class ScreenChangeTest {
         // (user 2026-12-02, agreed layout: add at the left end of the transport row, like at its right end, more (⋮) at
         // the card's top right on the title's row; the title and artist stop short of it; touch targets 48dp, 8dp or
         // more beside prev / next)
-        View plus = (View) field(a.np, "plus");
-        assertTrue(where + ": title short of more", title.getRight() <= more.getLeft() + Ui.dp(12));
-        assertTrue(where + ": more on the title's row", more.getTop() < title.getBottom() && more.getBottom() > title.getTop());
-        assertTrue(where + ": more at the right margin", more.getRight() >= W - Ui.dp(24) - 1);
+        // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+        View plus = (View) field(a.np, "plus"), shuf = (View) field(a.np, "shuffleBtn"), rept = (View) field(a.np, "repeatBtn");
+        assertTrue(where + ": title short of +", title.getRight() <= plus.getLeft() + Ui.dp(12));
+        assertTrue(where + ": + on the title's row", plus.getTop() < title.getBottom() && plus.getBottom() > title.getTop());
+        assertTrue(where + ": + at the right margin", plus.getRight() >= W - Ui.dp(24) - 1);
+        assertTrue(where + ": + 48dp", plus.getWidth() >= Ui.dp(48) && plus.getHeight() >= Ui.dp(48));
+        assertTrue(where + ": ⋮ at the top right, under the status bar " + boxOf(more), more.getRight() >= W - Ui.dp(16) - 1
+                && more.getTop() >= Ui.statusInset && more.getBottom() <= Ui.statusInset + Ui.dp(64));
         int ctrlMid = (play.getTop() + play.getBottom()) / 2;
-        for (View v : Player.local() ? new View[]{plus} : new View[]{plus, star}) {
-            assertTrue(where + ": add / like 48dp", v.getWidth() >= Ui.dp(48) && v.getHeight() >= Ui.dp(48));
-            assertTrue(where + ": add / like on the transport row", Math.abs((v.getTop() + v.getBottom()) / 2 - ctrlMid) <= Ui.dp(2));
-        }
-        assertEquals(where + ": add at the left margin", Ui.dp(24), plus.getLeft(), 1f);
-        assertTrue(where + ": add 8dp from prev", prev.getLeft() - plus.getRight() >= Ui.dp(8) - 1);
-        if (!Player.local()) {
-            assertEquals(where + ": like at the right margin", W - Ui.dp(24), star.getRight(), 1f);
-            assertTrue(where + ": like 8dp from next", star.getLeft() - next.getRight() >= Ui.dp(8) - 1);
-        }
+        for (View v : new View[]{shuf, rept}) assertTrue(where + ": shuffle / repeat on the transport row", Math.abs((v.getTop() + v.getBottom()) / 2 - ctrlMid) <= Ui.dp(2));
+        assertTrue(where + ": shuffle at the left end", shuf.getLeft() <= Ui.dp(24) && shuf.getLeft() >= 0);
+        assertTrue(where + ": repeat at the right end", rept.getRight() >= W - Ui.dp(24) && rept.getRight() <= W);
+        assertTrue(where + ": shuffle 8dp from prev", prev.getLeft() - shuf.getRight() >= Ui.dp(8) - 1);
+        assertTrue(where + ": repeat 8dp from next", rept.getLeft() - next.getRight() >= Ui.dp(8) - 1);
         // U1 3.3: the quality badge (when there is one) in the middle of the times row, no output chip there
         View badge = (View) field(a.np, "audioBadge");
         if (badge.isShown()) {
@@ -4544,9 +4541,8 @@ public class ScreenChangeTest {
                 View card = (View) field(a.np, "infoCard");
                 // (user 2026-12-01, "볼륨 없애랬잖아": the full window's card has no volume row even with the option on)
                 assertTrue(n + ": no volume in the full window's card", !shown(a, "vol"));
-                for (String f : new String[]{"infoTitle", "infoArtist", "more", "play", "prev", "next", "seek", "star"}) {
-                    // (likes are Spotify's: no star for device music)
-                    if (f.equals("star") && Player.local()) { assertTrue(n + ": no star for device music", !shown(a, f)); continue; }
+                // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+                for (String f : new String[]{"infoTitle", "infoArtist", "plus", "play", "prev", "next", "seek"}) {
                     assertTrue(n + ": " + f + " shown", shown(a, f));
                     assertTrue(n + ": " + f + " in the card", inside((View) field(a.np, f), card));
                 }
@@ -4656,7 +4652,8 @@ public class ScreenChangeTest {
             View h = (View) field(a.np, "stageSplitter");
             assertTrue("the boundary takes a drag in stage 3", h.isShown());
             assertEquals("at half the window", W / 2f, h.getLeft() + h.getWidth() / 2f, Ui.dpf(1));
-            String[] card = {"infoTitle", "infoArtist", "star", "more", "seek", "shuffleBtn", "prev", "play", "next", "repeatBtn", "vol"};
+            // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            String[] card = {"infoTitle", "infoArtist", "plus", "seek", "shuffleBtn", "prev", "play", "next", "repeatBtn", "vol"};
             for (float want : new float[]{0.4f, 0.6f}) {
                 dragSplit(h, W * (want - (float) field(a.np, "stageShare")) + Ui.dpf(9));
                 assertEquals("snapped to " + want, want, (float) field(a.np, "stageShare"), 0.001f);
@@ -4807,7 +4804,8 @@ public class ScreenChangeTest {
             assertTrue("G phone: the cover from the left edge, under the status bar and the band " + slot, slot.left == 0
                     && Math.abs(slot.top - (Ui.statusInset + (float) field(a.np, "topBandH"))) <= 0.5f);
             // (U1 4.6: the strip's queue button replaces its lyrics button)
-            assertTrue("G phone: shuffle and lyrics not on the screen", !shown(a, "shuffleBtn") && !shown(a, "lyricsBtn"));
+            // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            assertTrue("G phone: shuffle on the screen, lyrics not", shown(a, "shuffleBtn") && !shown(a, "lyricsBtn"));
             assertTrue("G phone: reflection built", (int) field(a.np, "reflBuilds") > 0);
             View gt = (View) field(a.np, "title"), ga = (View) field(a.np, "artist");
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
@@ -4882,16 +4880,17 @@ public class ScreenChangeTest {
                 playSpotifySong(a, "Glass Rain");
                 a.np.open(); idle(1000);
                 assertTrue(lang + ": full-bleed phone player", (boolean) field(a.np, "fullBleed"));
-                int icon = ((Icons.IconView) field(a.np, "star")).icon;
-                assertTrue(lang + ": heart for like", icon == Icons.HEART || icon == Icons.HEART_FILL);
+                // (user 2026-12-02, Spotify's layout: + likes and adds, a check once liked)
+                int icon = ((Icons.IconView) field(a.np, "plus")).icon;
+                assertTrue(lang + ": + for like and add", icon == Icons.PLUS || icon == Icons.CHECK);
                 View seek = (View) field(a.np, "seek");
                 Field thin = seek.getClass().getDeclaredField("thin");
                 thin.setAccessible(true);
                 assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
-                View more = (View) field(a.np, "plus"), play = (View) field(a.np, "play");
+                View more = (View) field(a.np, "shuffleBtn"), play = (View) field(a.np, "play");
                 int rowMid = (play.getTop() + play.getBottom()) / 2;
-                // (user 2026-12-02: + at the start of the transport row, ⋮ moved up to the title's row)
-                assertTrue(lang + ": + at the start of the transport row (U1 4.3)", more.isShown() && more.getRight() <= play.getLeft()
+                // (user 2026-12-02, Spotify's layout: shuffle at the start of the transport row)
+                assertTrue(lang + ": shuffle at the start of the transport row (U1 4.3)", more.isShown() && more.getRight() <= play.getLeft()
                         && Math.abs((more.getTop() + more.getBottom()) / 2 - rowMid) <= Ui.dp(2));
                 if (lang.equals("en")) shot(a, "round2_g_phone_stored_prism");
                 a.np.close(); idle(800);
@@ -4968,7 +4967,9 @@ public class ScreenChangeTest {
                     assertTrue(n + ": " + f + " inside the panel (" + l + ".." + (l + v.getWidth()) + " in " + pl + ".." + W + ")",
                             l >= pl - 1 && l + v.getWidth() <= W + 2);
                 }
-                for (String f : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(n + ": " + f + " not on the side panel", !shown(a, f));
+                // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+                for (String f : new String[]{"lyricsBtn", "vol"}) assertTrue(n + ": " + f + " not on the side panel", !shown(a, f));
+                for (String f : new String[]{"shuffleBtn", "repeatBtn"}) assertTrue(n + ": " + f + " on the side panel", shown(a, f));
                 assertTrue(n + ": page beside the panel", rightEdgeInWindow(list) <= pl);
                 assertTrue(n + ": reflection shown", (float) field(a.np, "reflA") > 0.99f);
                 View expand = (View) field(a.np, "expandBtn");
@@ -5386,7 +5387,8 @@ public class ScreenChangeTest {
                 int[] wash = roughness(f, W / 4, s / 2 - 2, W * 3 / 4, s / 2 + 3);
                 assertTrue(n + ": the status-bar area is a blurred wash (largest step " + wash[0] + ")", wash[0] <= 8);
                 assertBleedLayout(n, a);
-                assertTrue(n + ": a Spotify song: the heart shown", shown(a, "star"));
+                // (user 2026-12-02, Spotify's layout: the heart went into +)
+                assertTrue(n + ": a Spotify song: + shown, no heart", shown(a, "plus") && !shown(a, "star"));
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 assertTrue(n + ": the sharp cover starts below the status bar " + art, art.top >= s);
                 // the G wave in the accent colour over the played part
@@ -5410,7 +5412,9 @@ public class ScreenChangeTest {
                 assertNotNull(n + ": the live lyric line", nowLineText(a));
                 assertTrue(n + ": the live lyric line shown", shown(a, "nowLine"));
                 // (U1 4.6: the strip has the queue button; the lyrics come from the live line)
-                for (String g : new String[]{"shuffleBtn", "repeatBtn", "lyricsBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
+                // (user 2026-12-02, Spotify's layout: shuffle and repeat at the transport's ends)
+                for (String g : new String[]{"lyricsBtn", "vol"}) assertTrue(n + ": " + g + " not shown", !shown(a, g));
+                for (String g : new String[]{"shuffleBtn", "repeatBtn"}) assertTrue(n + ": " + g + " shown", shown(a, g));
                 // (user 2026-12-01: no ☰; the strip's text opens the queue)
                 assertTrue(n + ": the text in the strip, no ☰", shown(a, "fromName") && !shown(a, "queueBtn"));
                 assertEquals(n + ": the reflection built once", 1, (int) field(a.np, "reflBuilds"));
@@ -7988,14 +7992,14 @@ public class ScreenChangeTest {
                 tapGrabber(a);
                 assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
                 assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
-                // (user 2026-12-02: + is the transport row's end button now, ⋮ is on the title's row)
-                View more = (View) field(a.np, "plus");
+                // (user 2026-12-02, Spotify's layout: shuffle is the transport row's end button now)
+                View more = (View) field(a.np, "shuffleBtn");
                 int[] taps = {0};
                 more.setOnClickListener(v -> taps[0]++);
                 android.graphics.RectF mb = drawnBox(more);
                 int pl = playerLeft(a);
                 tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the transport row's + takes its tap", 1, taps[0]);
+                assertEquals(n + ": the transport row's shuffle takes its tap", 1, taps[0]);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
@@ -8311,8 +8315,8 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                // (user 2026-12-02: the transport row's end button is + now; ⋮ is on the title's row)
-                View title = (View) field(a.np, "title"), more = (View) field(a.np, "plus");
+                // (user 2026-12-02, Spotify's layout: the transport row's end button is shuffle now)
+                View title = (View) field(a.np, "title"), more = (View) field(a.np, "shuffleBtn");
                 View chip = (View) field(a.np, "chip");
                 View[] tr = {(View) field(a.np, "prev"), (View) field(a.np, "play"), (View) field(a.np, "next")};
                 float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel"), sheetTop = (float) field(a.np, "sheetTop");
@@ -8336,7 +8340,7 @@ public class ScreenChangeTest {
                             for (View v : new View[]{more}) {
                                 if (v.getVisibility() != View.VISIBLE || v.getAlpha() <= 0.02f) continue;
                                 float gap = drawnBox(v).centerY() - drawnBox(playV).centerY();
-                                assertEquals(at + ": … rises with the transport row it belongs to (U1 4.3)", restGap, gap, Ui.dpf(8));
+                                assertEquals(at + ": shuffle rises with the transport row it belongs to (U1 4.3)", restGap, gap, Ui.dpf(8));
                             }
                         }
                         if (chip.getVisibility() == View.VISIBLE && chip.getAlpha() > 0.02f) {
