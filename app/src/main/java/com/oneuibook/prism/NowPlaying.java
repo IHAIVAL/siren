@@ -3236,7 +3236,11 @@ final class NowPlaying extends FrameLayout {
         return r;
     }
 
+    /** A drag down of the side panel widened the pages already (see the touch handling). */
+    private boolean widenedForDrag;
+
     void close() {
+        widenedForDrag = false;
         if (getVisibility() != VISIBLE) return;
         if (wideInfoK > 0f) { if (wideInfoAnim != null) wideInfoAnim.cancel(); setWideInfoK(0f); }
         resetChrome();
@@ -10116,7 +10120,14 @@ final class NowPlaying extends FrameLayout {
                     dragSwipe(e);
                     return true;
                 }
-                if (!dragging && !paging && closeDragAllowed() && e.getY() - downY > slop) { dragging = true; downY = e.getY(); }
+                if (!dragging && !paging && closeDragAllowed() && e.getY() - downY > slop) {
+                    dragging = true; downY = e.getY();
+                    // (user 12-03, recording, "내릴때 가운데 줄이 여전히": the pages widened with the finger by their margin
+                    // only, their rows still laid out for the narrow width, so a hard edge showed in the middle as the panel
+                    // came down; they take the whole width at once under a still as the drag starts, as closing does,
+                    // and the panel comes down over the real pages)
+                    if (side && !widenedForDrag) { widenedForDrag = true; main.squeezePlayer(0, SPLIT_CLOSE_MS); }
+                }
                 if (dragging) {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
@@ -10155,6 +10166,9 @@ final class NowPlaying extends FrameLayout {
                     if (dragY > getHeight() * 0.16f || vy > 1400) {
                         close();
                     } else {
+                        // (let go short: the pages make room for the panel again)
+                        if (widenedForDrag && side) main.squeezePlayer(sideInset(((View) getParent()).getWidth()), SPLIT_OPEN_MS);
+                        widenedForDrag = false;
                         dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> {
                             dragY = (float) a.getAnimatedValue();
                             main.onPlayerProgress(openP * fullK);

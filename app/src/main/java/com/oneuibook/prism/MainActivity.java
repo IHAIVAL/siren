@@ -1226,6 +1226,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
         if (squeezeAnim != null) squeezeAnim.cancel();
         endSqueeze();
+        squeezeGen++;   // (a still still being taken for an earlier squeeze does nothing when it arrives)
         if (px == playerInset) { syncSplit(px); return; }
         // (user 2026-12-01, "스플릿뷰 애니메이션 2종 이상함", recordings: opening, the pages narrowed under a crossfade that
         // showed both layouts at once; closing, the pages stayed narrow beside a black gap until the panel was gone, then
@@ -1532,6 +1533,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
      * The side panel closes: the pages take the whole width at once (rebuilt for it) under a still of them as they were,
      * which gives way right away, while the panel shrinks into the music bar over them.
      */
+    /** Counts squeezes, so a still asked for by an earlier one is dropped (a drag down let go short re-opens at once). */
+    private int squeezeGen;
+
     private void widenUnderStill(long ms) {
         android.view.Window w = getWindow();
         int pw = pageHost.getWidth(), ph = pageHost.getHeight();
@@ -1541,6 +1545,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         final int left = pageHost.getLeft(), top = pageHost.getTop();
         final int clipTop = Math.max(0, header.getBottom() - top), clipBottom = Math.min(ph, dock.contentTop() - top);
         final java.util.Map<String, float[]> tilesWere = tilesNow();
+        final int gen = squeezeGen;
         android.graphics.Bitmap b;
         try {
             b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
@@ -1550,6 +1555,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         }
         try {
             android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
+                if (gen != squeezeGen) { b.recycle(); return; }
                 boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && clipBottom > clipTop;
                 if (!ok) {
                     b.recycle();
