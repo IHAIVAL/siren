@@ -7117,6 +7117,14 @@ final class NowPlaying extends FrameLayout {
             infoCard.getLocationInWindow(kl);
             o.put("plateau", box(kl[0], kl[1], kl[0] + infoCard.getWidth(), kl[1] + infoCard.getHeight()));
             o.put("plateauShown", infoCard.isShown() && infoCard.getAlpha() > 0.5f);
+            // (the "Playing from" strip and the wide player's half, for the strip's rule: user 2026-12-02 "재생바 오른쪽으로
+            // 붙이기", a whole-window preview's strip goes to the right column when a pane opens)
+            int[] sl = new int[2];
+            wideStrip.getLocationInWindow(sl);
+            o.put("strip", box(sl[0], sl[1], sl[0] + wideStrip.getWidth(), sl[1] + wideStrip.getHeight()));
+            o.put("stripShown", wideStrip.isShown() && wideStrip.getAlpha() > 0.5f);
+            o.put("previewStrip", box(wideStripRect.left + cl[0], wideStripRect.top + cl[1], wideStripRect.right + cl[0], wideStripRect.bottom + cl[1]));
+            o.put("half", (double) (cl[0] + stageHalf));
             o.put("badgeShown", audioBadge.isShown() && audioBadge.getAlpha() > 0.5f);
             o.put("badgeText", audioBadge.text);
             o.put("badgeFull", audioBadge.steps[0]);
