@@ -10306,6 +10306,8 @@ final class NowPlaying extends FrameLayout {
         private int srcW = -1;
         private final TextPaint srcPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         final RectF srcRect = new RectF();
+        /** "가사 직접 연결 ›" under the no-lyrics notice (empty while not drawn). */
+        final RectF hookRect = new RectF();
 
         private void drawSourceLine(Canvas c, float firstTop) {
             srcRect.setEmpty();
@@ -10519,12 +10521,27 @@ final class NowPlaying extends FrameLayout {
                 tp.setColor(0x99FFFFFF);
                 // a single notice (lyrics off / loading / none): wrapped to the pane, same place and look as before
                 int w = getWidth() - 2 * pad;
+                hookRect.setEmpty();
                 if (w > 0 && message != null && !message.isEmpty()) {
                     StaticLayout l = StaticLayout.Builder.obtain(message, 0, message.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+                    float top = vpTop + Ui.dpf(40) - l.getLineBaseline(0);
                     c.save();
-                    c.translate(pad, vpTop + Ui.dpf(40) - l.getLineBaseline(0));
+                    c.translate(pad, top);
                     l.draw(c);
                     c.restore();
+                    // (user 2026-12-02, "가사 없으면 버튼도 안보임"): with no lyrics, linking them by hand right under the notice
+                    if (message.equals(getContext().getString(R.string.no_lyrics)) && Player.track != null && Player.track.id != null) {
+                        String hook = getContext().getString(R.string.lyrics_hook) + "  \u203A";
+                        tp.setTextSize(Ui.sp(16));
+                        tp.setColor(0xE6FFFFFF);
+                        android.graphics.Typeface was = tp.getTypeface();
+                        tp.setTypeface(Ui.medium);
+                        float hy = top + l.getHeight() + Ui.dpf(18);
+                        float hw = tp.measureText(hook);
+                        c.drawText(hook, pad, hy - tp.ascent(), tp);
+                        tp.setTypeface(was);
+                        hookRect.set(pad - Ui.dpf(8), hy - Ui.dpf(10), pad + hw + Ui.dpf(8), hy - tp.ascent() + tp.descent() + Ui.dpf(10));
+                    }
                 }
                 tp.setTextSize(Ui.sp(baseSp));
                 return;
@@ -10784,6 +10801,11 @@ final class NowPlaying extends FrameLayout {
                             && setRect.contains(e.getX(), e.getY()) && setRect.contains(e.getX(), startY)) {
                         float[] o = Glass.abs(this);
                         lyricsQuickMenu(new RectF(o[0] + setRect.left, o[1] + setRect.top, o[0] + setRect.right, o[1] + setRect.bottom));
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res == null && !hookRect.isEmpty()
+                            && hookRect.contains(e.getX(), e.getY()) && hookRect.contains(e.getX(), startY) && Player.track != null) {
+                        LyricsPick.show(main, Player.track, null);
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !srcRect.isEmpty()

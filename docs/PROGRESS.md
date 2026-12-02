@@ -2659,3 +2659,5 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   "링크 붙여넣기" 줄 추가(클립보드의 주소를 미리 채움). 기존 줄은 "나무위키 문서 이름"으로 이름만 바꿈(주소도 그대로 받음).
   YouTube 링크(youtu.be, watch, shorts, live, embed)는 그 영상의 자막을 가사로 연결(`LyricsYouTube.timedForVideo`).
 - 테스트 추가: `bingsOtherResultShapesAreRead`, `aVideoLinkPastedByHandGivesItsCaptions`.
+- 가사 없는 곡 (사용자 "가사 없으면 버튼도 안보임", 스크린샷): "이 곡의 가사가 없어요" 아래에 "가사 직접 연결 ›"을 그리고 누르면
+  직접 연결 창을 엶(전에는 더보기 메뉴 안에만 있었음). 플레이어 레이아웃은 그대로.
