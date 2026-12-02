@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.111 `l4tmo2` | 362 | 12-02 14:47 | `c9b7c15` | L1-H: settings backup can carry the lyrics data | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.111-l4tmo2-c9b7c15.apk) |
 | 0.9.110 | 361 | 12-02 14:45 | `d97c7ac` | U1-fb: the bottom bar test resizes the window keeping its other qualifiers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.110-d97c7ac.apk) |
 | 0.9.109 `l4tmo2` | 360 | 12-02 14:39 | `744f078` | L1-H: lyrics sources in two groups (synced lyrics, then fill-ins), Musixmatch removed | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.109-l4tmo2-744f078.apk) |
 | 0.9.108 | 359 | 12-02 14:38 | `b81916a` | U1-fb: the mirror under the cover melts out only at a side with a gutter beside the cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.108-b81916a.apk) |

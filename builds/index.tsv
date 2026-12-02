@@ -335,3 +335,4 @@ run	version	sha	label	built_at	file	summary
 359	0.9.108	b81916a		2026-12-02T05:38:30Z	siren-0.9.108-b81916a.apk	U1-fb: the mirror under the cover melts out only at a side with a gutter beside the cover
 360	0.9.109	744f078	l4tmo2	2026-12-02T05:39:49Z	siren-0.9.109-l4tmo2-744f078.apk	L1-H: lyrics sources in two groups (synced lyrics, then fill-ins), Musixmatch removed
 361	0.9.110	d97c7ac		2026-12-02T05:45:16Z	siren-0.9.110-d97c7ac.apk	U1-fb: the bottom bar test resizes the window keeping its other qualifiers
+362	0.9.111	c9b7c15	l4tmo2	2026-12-02T05:47:22Z	siren-0.9.111-l4tmo2-c9b7c15.apk	L1-H: settings backup can carry the lyrics data
