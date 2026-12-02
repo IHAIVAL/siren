@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.249 | 500 | 12-02 20:58 | `b1f61d0` | U1-fb: fix the build: the top mirror's soft copy has its own field names | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.249-b1f61d0.apk) |
 | 0.9.242 | 493 | 12-02 20:42 | `a207b10` | U1-fb: a song change no longer waits for a top mirror strip that is not drawn any more | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.242-a207b10.apk) |
 | 0.9.241 | 492 | 12-02 20:41 | `abedc18` | U1-fb: the quality text's colour setting is a calm shimmer in the album's hue, not the bright rainbow | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.241-abedc18.apk) |
 | 0.9.240 | 491 | 12-02 20:41 | `981bb4c` | U1-fb: on its side the card's progress bar and transport go with the card; a phone on its side keeps the card on the right at the preview | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.240-981bb4c.apk) |

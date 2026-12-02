@@ -448,3 +448,4 @@ run	version	sha	label	built_at	file	summary
 491	0.9.240	981bb4c		2026-12-02T11:41:00Z	siren-0.9.240-981bb4c.apk	U1-fb: on its side the card's progress bar and transport go with the card; a phone on its side keeps the card on the right at the preview
 492	0.9.241	abedc18		2026-12-02T11:41:37Z	siren-0.9.241-abedc18.apk	U1-fb: the quality text's colour setting is a calm shimmer in the album's hue, not the bright rainbow
 493	0.9.242	a207b10		2026-12-02T11:42:28Z	siren-0.9.242-a207b10.apk	U1-fb: a song change no longer waits for a top mirror strip that is not drawn any more
+500	0.9.249	b1f61d0		2026-12-02T11:58:23Z	siren-0.9.249-b1f61d0.apk	U1-fb: fix the build: the top mirror's soft copy has its own field names
