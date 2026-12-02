@@ -2249,7 +2249,9 @@ final class NowPlaying extends FrameLayout {
      */
     private void drawV4Corner(Canvas c, Bitmap low, boolean left, float edge, float B, float sw, float bh2, int al) {
         if (low == null || low.isRecycled() || sw < 1f || bh2 < 1f) return;
-        float x0 = left ? edge - sw : edge, x1 = left ? edge : edge + sw;
+        // (a pixel under the mirror below at the cover's edge: at a fractional edge both covered half of that column
+        // and a faint line ran down from the cover's corner, user 12-03 screenshot)
+        float x0 = left ? edge - sw : edge - 1f, x1 = left ? edge + 1f : edge + sw;
         int sc = c.saveLayerAlpha(x0, B, x1, B + bh2, al);
         int bw = low.getWidth(), bh = low.getHeight();
         reflPaint.setAlpha(255);
@@ -2367,8 +2369,11 @@ final class NowPlaying extends FrameLayout {
                 int s1 = c.save();
                 if (f == 1) c.scale(1f, -1f, 0f, T); else if (f == 2) c.scale(1f, -1f, 0f, B);
                 if (left) { c.translate(L, T); c.rotate(90f); } else { c.translate(R, B); c.rotate(-90f); }
-                drawStretched(c, ss[0], 0f, 0f, B - T, sw, 1f);
-                if (ss[1] != null) drawStretched(c, ss[1], 0f, 0f, B - T, sw * SHARP_SHARE, 1f);
+                // (user 12-03 screenshot, a thin dark line across the side at the cover's foot: the three pieces met
+                // at a fractional row, each half covering it, so the background showed through; each runs a pixel past
+                // its ends, under the next)
+                drawStretched(c, ss[0], -1f, 0f, B - T + 1f, sw, 1f);
+                if (ss[1] != null) drawStretched(c, ss[1], -1f, 0f, B - T + 1f, sw * SHARP_SHARE, 1f);
                 c.restoreToCount(s1);
             }
         }
