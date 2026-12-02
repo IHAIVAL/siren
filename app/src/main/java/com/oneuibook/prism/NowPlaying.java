@@ -2199,17 +2199,6 @@ final class NowPlaying extends FrameLayout {
     /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
     static final float LAND_COVER_SCALE = 1f;
 
-    /**
-     * On its side the widest cover that leaves the right column room for a card as wide as the one under it (user
-     * 2026-12-02, "우측 보낸 플래토 폭 작은거 여전함", again after "폭 좌든 우든 유지"): the column runs from past the cover's
-     * melt (a tenth of it) to the window's edge, LAND_COL_MARGIN_DP inside both, and the card under the cover is the
-     * cover less PLATEAU_FLOAT_DP each side.
-     */
-    private float landCoverMaxW(int W) {
-        float m = Ui.dpf(LAND_COL_MARGIN_DP), f = Ui.dpf(PLATEAU_FLOAT_DP);
-        return Math.max(Ui.dpf(200), (W - 2f * m + 2f * f) / 2.1f);
-    }
-
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
         return c.saveLayer(l, t, r, b, null);
@@ -3114,7 +3103,6 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "가운데 분할 블러 ... 지금은 앨범이 조금 넘어감. 약간 앨범이 작아지게(처음처럼 너무 작아지면
         // 안됨)": on its side the cover, with its melt, crossed the middle; 8% smaller, from the same top left corner)
         if (landStage) { cw3 *= LAND_COVER_SCALE; ch3 *= LAND_COVER_SCALE; }
-        if (landStage && cw3 > landCoverMaxW(W)) { float k3 = landCoverMaxW(W) / cw3; cw3 *= k3; ch3 *= k3; }
         art3.set(0, top3, cw3, top3 + ch3);
         stageFill.set(0, art3.bottom, half, H);
         stageGap.set(Math.min(half, art3.right), 0, half, H);
@@ -3190,7 +3178,6 @@ final class NowPlaying extends FrameLayout {
                         Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
-                if (w > landCoverMaxW(W)) { w = landCoverMaxW(W); h = w / aspect; }
                 art3.set(0f, s + band, w, s + band + h);
             }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
