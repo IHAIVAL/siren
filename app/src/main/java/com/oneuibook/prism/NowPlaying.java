@@ -7488,9 +7488,17 @@ final class NowPlaying extends FrameLayout {
         // known (SourceQuality); the output's only where they are not)
         SourceQuality.Q sq = SourceQuality.of(getContext(), Player.track);
         String[] steps = sq != null ? SourceQuality.steps(sq) : badgeSteps(spec, tier);
-        // (user 2026-12-02, "블투 코덱(예상) 띄우기": the earbuds' codec after the song's own, a guess marked as one)
-        // (user 2026-12-02, "ssc라고만 쓰고 예상은 떼. 화살표 대신 가운데점": no mark on the guess)
-        steps = withLink(steps, sq != null, spec, "");
+        // (user 2026-12-02, "bpm도 코덱 옆에 표시. 블루투스 코덱은 지워": the earbuds' codec (withLink, "· SSC") is no longer
+        // on the line; where the song's own quality is not known and the output is Bluetooth, the line holds no codec)
+        if (sq == null && spec != null && spec.isBt) steps = new String[]{""};
+        // (the song's tempo next to its codec, TrackBpm: tags for files, Deezer for streams; hidden when not known)
+        Player.Track bt = Player.track;
+        String bpm = bt != null ? TrackBpm.label(TrackBpm.cached(bt.id)) : null;
+        if (bpm == null && bt != null) {
+            final String forId = bt.id;
+            TrackBpm.request(getContext(), bt, () -> { if (Player.track != null && forId.equals(Player.track.id)) refreshAudioBadge(); });
+        }
+        steps = withBpm(steps, bpm);
         audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
         String label = steps[0];
         boolean show = !label.isEmpty();
@@ -7520,6 +7528,20 @@ final class NowPlaying extends FrameLayout {
      * where the link reports them, its bits / rate ("AAC 256kbps 44.1kHz → SSC (est.)"); on the output's own steps the
      * guessed codec is marked. {@code est}: the guess's mark, e.g. "(est.)".
      */
+    /**
+     * The badge's steps with the song's tempo after the quality ("AAC 256kbps 44.1kHz · 128 BPM"), longest first; the
+     * steps without it come last so the quality alone still fits a narrow card. {@code bpm} null: unchanged.
+     */
+    static String[] withBpm(String[] steps, String bpm) {
+        if (bpm == null || bpm.isEmpty()) return steps;
+        java.util.ArrayList<String> r = new java.util.ArrayList<>();
+        boolean any = false;
+        for (String st : steps) if (st != null && !st.isEmpty()) { r.add(st + LINK_SEP + bpm); any = true; }
+        if (!any) return new String[]{bpm};
+        for (String st : steps) if (st != null && !st.isEmpty()) r.add(st);
+        return r.toArray(new String[0]);
+    }
+
     /** Between the song's quality and the link's codec (user 2026-12-02: a middle dot, not an arrow). */
     static final String LINK_SEP = " · ";
     static String[] withLink(String[] steps, boolean songKnown, AudioInfo.OutputSpec spec, String est) {
@@ -9585,10 +9607,16 @@ final class NowPlaying extends FrameLayout {
         boolean hasText() { return steps[0] != null && !steps[0].isEmpty(); }
 
         void update(String[] st, int newTier) {
-            if (st == null || st.length < 3) st = new String[]{"", "", ""};
+            if (st == null || st.length == 0) st = new String[]{"", "", ""};
+            if (st.length < 3) {
+                // (fewer steps (the tempo alone): the last repeated)
+                String[] p = new String[3];
+                for (int i = 0; i < 3; i++) p[i] = st[Math.min(i, st.length - 1)];
+                st = p;
+            }
             if (java.util.Arrays.equals(st, steps) && newTier == tier) return;
             steps = st.clone();
-            for (int i = 0; i < 3; i++) if (steps[i] == null) steps[i] = "";
+            for (int i = 0; i < steps.length; i++) if (steps[i] == null) steps[i] = "";
             text = steps[0];
             tier = newTier;
             requestLayout();
@@ -9601,7 +9629,7 @@ final class NowPlaying extends FrameLayout {
             int maxW = MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
             int h = MeasureSpec.getSize(hs);
             // the longest step that fits the room (the shortest when none does)
-            String pick = steps[2];
+            String pick = steps[steps.length - 1];
             for (String t : steps) if (widthOf(t) <= maxW) { pick = t; break; }
             text = pick;
             int tw = widthOf(pick);
