@@ -3261,13 +3261,13 @@ final class NowPlaying extends FrameLayout {
         // the gesture hint shown reports as a gesture area while the nav bar inset is 0)
         // (user 2026-12-01, cover screen: "플래토랑 필 바 조금 내리고 간격 좁히기": the whole gesture area was more than the
         // handle needs; clear of the handle (at most 18dp of it), and the card 6dp closer to the strip)
-        stripTop = H - Math.max(Ui.navInset, Math.min(Ui.gestureInset, Ui.dpf(STRIP_GESTURE_MAX_DP))) - Ui.dpf(STRIP_GAP_DP + STRIP_H_DP);
-        bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
+        stripTop = H - Math.max(Ui.navInset, Math.min(Ui.gestureInset, Ui.dpf(STRIP_GESTURE_MAX_DP))) - Ui.dpf(STRIP_GAP_DP + stripHDp());
+        bottomY = stripTop + Ui.dpf(stripHDp() / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
         // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
         // and everything above it stay where they were with the 64dp strip)
-        ctrlY = stripTop + Ui.dpf(STRIP_H_DP - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
+        ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
         timesY = ctrlY - Ui.dpf(c ? 62 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
@@ -3624,7 +3624,7 @@ final class NowPlaying extends FrameLayout {
             // its header row (the strip's row, STRIP_H_DP)
             int sheetH = Math.max(Ui.dp(128), (int) (H - sheetTop));
             exact(actionPill, WW + 2, sheetH + Ui.dp(28));
-            exact(sheetBody, WW, sheetH - Ui.dp(STRIP_H_DP));
+            exact(sheetBody, WW, sheetH - Ui.dp(stripHDp()));
             int qb = Ui.navInset + Ui.dp(16);
             if (queueScroll.getParent() == sheetBody && (queueScroll.getPaddingBottom() != qb || queueScroll.getPaddingTop() != Ui.dp(4))) {
                 queueScroll.setPadding(0, Ui.dp(4), 0, qb);
@@ -3848,7 +3848,7 @@ final class NowPlaying extends FrameLayout {
             place(fromName, tx, t0 + lh);
             place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
-            place(sheetBody, 0, (int) stripTop + Ui.dp(STRIP_H_DP));
+            place(sheetBody, 0, (int) stripTop + Ui.dp(stripHDp()));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
@@ -4483,6 +4483,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     private void applyMode() {
+        setStripMarquee(fullBleed);
         applyModeInner();
         // (the shared lyric line is drawn by the player while it travels: the preview line itself stays hidden)
         if (shareK >= 0f && nowLine.getAlpha() != 0f) nowLine.setAlpha(0f);
@@ -4714,6 +4715,9 @@ final class NowPlaying extends FrameLayout {
     /** The phone strip as a card (user 2026-12-01): inset from the sides like the glass plateau, its height, and its gap
      * above the navigation bar (small: a larger gap takes the room the top band needs on ordinary phones). */
     static final float STRIP_IN_DP = 12f, STRIP_H_DP = 72f, STRIP_GAP_DP = 4f;
+
+    /** The phone strip's height: 72dp (user 2026-12-02, "두께 조금"); the cover screen keeps 64dp, its transport has no room under it. */
+    static float stripHDp() { return Ui.cover() ? 64f : STRIP_H_DP; }
     /** The most of the system gesture area the phone strip keeps clear of (the handle's own height and a margin). */
     static final float STRIP_GESTURE_MAX_DP = 18f;
     private static float STRIP_IN = Ui.dpf(STRIP_IN_DP);
@@ -6590,9 +6594,12 @@ final class NowPlaying extends FrameLayout {
     /** The phone strip's two lines scroll slowly when too long (user 2026-12-02); the full window's strip folds instead. */
     private void setStripMarquee(boolean on) {
         TextUtils.TruncateAt want = on ? TextUtils.TruncateAt.MARQUEE : TextUtils.TruncateAt.END;
+        // (they scroll only while the cover page is up: not behind the lyrics or under the queue sheet)
+        if (fromLabel == null || fromName == null) return;   // (applyMode while the views are still being made)
+        boolean run = on && panel == 0;
         for (TextView tv : new TextView[]{fromLabel, fromName}) {
             if (tv.getEllipsize() != want) tv.setEllipsize(want);
-            if (tv.isSelected() != on) tv.setSelected(on);
+            if (tv.isSelected() != run) tv.setSelected(run);
         }
     }
 
@@ -7991,7 +7998,7 @@ final class NowPlaying extends FrameLayout {
         if (!fullBleed || openP < 0.95f || x < content.getLeft()) return ZONE_NONE;
         float cy = y - content.getTop();
         float top = sheetTop + travel * (1f - sheetK);   // the sheet's top edge where it is now
-        if (cy >= top && (cy < top + Ui.dpf(STRIP_H_DP) || sheetK <= 0.001f)) return ZONE_HEAD;
+        if (cy >= top && (cy < top + Ui.dpf(stripHDp()) || sheetK <= 0.001f)) return ZONE_HEAD;
         if (sheetK <= 0.001f) return ZONE_NONE;
         return cy >= top ? ZONE_LIST : ZONE_ABOVE;
     }
@@ -8650,7 +8657,7 @@ final class NowPlaying extends FrameLayout {
                 float in = STRIP_IN * (1f - sk);
                 // (it is laid out 1px past each side of the window)
                 bounds.left = in + Math.min(1f, in); bounds.right = w - in - Math.min(1f, in);
-                bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(STRIP_H_DP)), sheetB, sk);
+                bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(stripHDp())), sheetB, sk);
             }
             pill.shapes(bounds, r, null, 0, null, 0);
             pill.rawTint = card || sh;
