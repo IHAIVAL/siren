@@ -933,6 +933,8 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch(q);
         MainActivity a = c.get();
         try {
+            // (the lyric line's text and its shadow sit right under the cover in the preview: measured without them, the
+            // mirror alone; the lyrics pane still opens for the second stage)
             MainActivity.prefs(a).edit().putString("reflection", "always").putBoolean("lyrics", true).commit();
             a.np.reflectionChanged();
             Player.Track t1 = LocalMusic.songs.get(0);
@@ -955,7 +957,11 @@ public class ScreenChangeTest {
                 }
                 idle(1200);
                 drawFrame(a); idle(600);
+                View nl = (View) field(a.np, "nowLine");
+                int nlv = nl.getVisibility();
+                nl.setVisibility(View.INVISIBLE);
                 android.graphics.Bitmap f = npFrame(a);
+                nl.setVisibility(nlv);
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 float ox = a.np.getWidth() - ((View) field(a.np, "content")).getWidth();
                 String w = (stage == 0 ? "preview" : "lyrics") + " " + art;
@@ -7595,6 +7601,10 @@ public class ScreenChangeTest {
         assertEquals("1:1", 75f, NowPlaying.autoTopBand(150f, half, 0f, 48f), 0.01f);
         assertEquals("the split: at least 24 above", 24f, NowPlaying.autoTopBand(60f, third, 24f, 48f), 0.01f);
         assertTrue("grows with the room", NowPlaying.autoTopBand(90f, third, 0f, 48f) > NowPlaying.autoTopBand(60f, third, 0f, 48f));
+        // (user 2026-12-02, "폴드 기준으로 말하면 조금 높은거같아": a bar phone keeps 1:2, a tall phone moves towards 1:1)
+        assertEquals("bar phone: 1:2", third, NowPlaying.phoneTopShare(150f, 1080f), 0.001f);
+        assertEquals("tall phone: 1:1", half, NowPlaying.phoneTopShare(560f, 1080f), 0.001f);
+        assertTrue("between: between", NowPlaying.phoneTopShare(380f, 1080f) > third && NowPlaying.phoneTopShare(380f, 1080f) < half);
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h823dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();

@@ -3373,7 +3373,7 @@ final class NowPlaying extends FrameLayout {
         // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
         // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
         // mirror under it. No spare height: no band, the cover cropped by up to 12%, then a whole square with gutters)
-        float band = autoTopBand(Math.max(0f, room - W), topShare(Ui.cover()), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
+        float band = autoTopBand(Math.max(0f, room - W), Ui.cover() ? topShare(true) : phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
         // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
         // as a light line)
         band = (float) Math.floor(band);
@@ -3416,6 +3416,18 @@ final class NowPlaying extends FrameLayout {
     static final float SPLIT_TOP_MIN_DP = 24f;
     /** Share of the free height above the cover: phone portrait and the wide split 1:2, cover screen and landscape 1:1. */
     static float topShare(boolean coverScreenOrLandscape) { return coverScreenOrLandscape ? 0.5f : 1f / 3f; }
+
+    /**
+     * User 2026-12-02 ("앨범 아트의 위치를 보기 좋게 ... 폴더블은 꽤 긴 편이라 일반 바형 폰에는 참고가 안될듯", "폴드 기준으로
+     * 말하면 조금 높은거같아"): a portrait phone's share above the cover follows how much free height there is for its
+     * width. An ordinary bar phone (19.5:9, 20:9: free height up to a fifth of the width) keeps 1:2; a tall one (the Fold's
+     * cover screen, about half the width free) moves towards 1:1, so the cover does not sit high over a long, empty mirror.
+     */
+    static float phoneTopShare(float free, float width) {
+        if (width <= 0f) return topShare(false);
+        float t = Math.max(0f, Math.min(1f, (free / width - 0.2f) / 0.3f));
+        return topShare(false) + (topShare(true) - topShare(false)) * t;
+    }
 
     /** The Top reflection setting's default: 2x the status bar's height. */
     static final float REFL_TOP_DEFAULT = 2f;
