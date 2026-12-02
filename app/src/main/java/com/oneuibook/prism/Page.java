@@ -259,6 +259,9 @@ abstract class Page extends FrameLayout {
     }
 
     /** Called when the page becomes visible; builds content once (again after a window size change, see {@link #stale}). */
+    /** The page has been built at least once. */
+    boolean isStarted() { return started; }
+
     void show() {
         if (stale && started) { rebuildInPlace(); return; }
         if (!started) {

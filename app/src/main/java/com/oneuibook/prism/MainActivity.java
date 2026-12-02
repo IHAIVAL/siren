@@ -712,18 +712,27 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     private void switchTab(int i) {
         if (i == tab) return;
-        NavStack from = tabs[tab], to = tabs[i];
+        final NavStack from = tabs[tab], to = tabs[i];
         tab = i;
         if (dock.selected != i) dock.select(i, true);
         from.animate().cancel();
         to.animate().cancel();
-        from.animate().alpha(0f).setDuration(140).withEndAction(() -> { from.setVisibility(View.GONE); from.setAlpha(1f); }).start();
+        // (Prism 9.5 A1A6, faster tab switches: a tab already built is left INVISIBLE, not GONE, so coming back to it
+        // needs no new measure and layout; both fades run on a GPU layer; a built page that must be rebuilt (stale after a
+        // window change) is rebuilt after the fade has started, not before its first frame)
+        final boolean wasStarted = to.top().isStarted();
+        final boolean deferRebuild = wasStarted && to.top().stale;
+        from.animate().alpha(0f).setDuration(140).withLayer()
+                .withEndAction(() -> { from.setVisibility(from.top().isStarted() ? View.INVISIBLE : View.GONE); from.setAlpha(1f); }).start();
         to.setVisibility(View.VISIBLE);
         to.setAlpha(0f);
         to.setScaleX(0.985f);
         to.setScaleY(0.985f);
-        to.top().show();
-        to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60).setDuration(300).setInterpolator(Ui.EMPHASIZED).start();
+        if (!deferRebuild) to.top().show();
+        to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(40).setDuration(280).setInterpolator(Ui.EMPHASIZED).withLayer().start();
+        if (deferRebuild) {
+            to.postDelayed(() -> { if (!isFinishing() && !isDestroyed() && tab == i && to.top().stale) to.top().show(); }, 240);
+        }
         dock.setCollapsed(false);
         syncHeader();
     }
