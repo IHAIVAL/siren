@@ -42,7 +42,7 @@ import static org.junit.Assert.fail;
 public class ScreenChangeTest {
     /** Galaxy Z Fold6 cover and inner screen at the assumed 420dpi (docs/PLAN.md M3 table). */
     static final String FOLDED = "w369dp-h905dp-420dpi";
-    static final String UNFOLDED_SIZE = "+w707dp-h823dp";
+    static final String UNFOLDED_SIZE = "+w707dp-h700dp";
     static final String FOLDED_SIZE = "+w369dp-h905dp";
     /** Long enough to wrap differently on the two screens, so the rows above the scrolled-to one move. */
     static final String ALBUM = "Glass Rain Over The Quiet City";
@@ -494,7 +494,7 @@ public class ScreenChangeTest {
     @Test public void backgroundPictures() throws Exception {
         String[] coverNames = {"light", "dark", "vivid"};
         android.graphics.Bitmap[] covers = {solid(640, 640, 0xFFF2EEE4), solid(640, 640, 0xFF12161C), twoTone(640, 0xFFE2142E, 0xFF1446E2)};
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1400dp-h876dp-xhdpi"}) {
+        for (String q : new String[]{"w707dp-h700dp-420dpi", "w1400dp-h876dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.startsWith("w707") ? "fold" : "tab";
@@ -784,7 +784,7 @@ public class ScreenChangeTest {
      * in the split ends right under its transport row (no volume row, no empty foot).
      */
     @Test public void foldSplitPanesSwipeToTheSongInfo() throws Exception {
-        for (String q : new String[]{"w750dp-h872dp-xhdpi", "w900dp-h750dp-xhdpi"}) {
+        for (String q : new String[]{"w750dp-h700dp-xhdpi", "w900dp-h750dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.indexOf('-'));
@@ -850,17 +850,16 @@ public class ScreenChangeTest {
                 android.graphics.RectF cov = artBig(a);
                 // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
                 // from both of its sides, centred under it)
-                float m = cov.left <= 0.5f ? Ui.dpf(NowPlaying.CARD_SIDE_DP) : 0f;
-                float wantW = cov.width() - 2 * m;
+                // (user 2026-12-02 on the Fold6, "플래토 작음": no margins any more, exactly the cover's width)
+                float wantW = cov.width();
                 if ((boolean) field(a.np, "landStage")) {
                     // (user 2026-12-02, "폭 좌든 우든 유지": on its side no wider than the preview's card in the right column)
                     float lm = Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP);
                     float room = (W - lm) - (cov.right + cov.width() * 0.10f + lm);
                     if (room >= Ui.dpf(160)) wantW = Math.min(wantW, room);
                 }
-                assertEquals(n + ": the card as wide as the cover, less its margins", wantW, cr.width(), Ui.dpf(3));
+                assertEquals(n + ": the card as wide as the cover", wantW, cr.width(), Ui.dpf(3));
                 assertEquals(n + ": centred under the cover", cov.centerX(), cr.centerX(), Ui.dpf(2));
-                assertTrue(n + ": a margin from the window's edge " + cr, cr.left >= Ui.dpf(NowPlaying.CARD_SIDE_DP) - 1f);
                 // a tap on the strip: never the song info
                 tap(a.np, sr.centerX(), sr.centerY());
                 idle(1000);
@@ -879,7 +878,7 @@ public class ScreenChangeTest {
      * squares, mirrored. Pictures u1_mirror_check_*.
      */
     @Test public void bottomMirrorShowsWithADetailedCover() throws Exception {
-        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w750dp-h872dp-xhdpi", "w1400dp-h876dp-xhdpi"}) {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w750dp-h700dp-xhdpi", "w1400dp-h876dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.indexOf('-'));
@@ -934,7 +933,7 @@ public class ScreenChangeTest {
      * carries the frame's colour on, so the cover does not end in a darker grey band. Pictures u1_mirror_frame_*.
      */
     @Test public void mirrorCarriesAFramedCoverOn() throws Exception {
-        String q = "w750dp-h872dp-xhdpi";
+        String q = "w750dp-h700dp-xhdpi";
         ActivityController<MainActivity> c = launch(q);
         MainActivity a = c.get();
         try {
@@ -1000,7 +999,7 @@ public class ScreenChangeTest {
      * cover's mirrored edge past it), its right margin given up for that where needed.
      */
     @Test public void rightColumnClearsTheSeam() throws Exception {
-        for (String q : new String[]{"w750dp-h872dp-xhdpi", "w1400dp-h876dp-xhdpi", "w1280dp-h600dp-xhdpi"}) {
+        for (String q : new String[]{"w750dp-h700dp-xhdpi", "w1400dp-h876dp-xhdpi", "w1280dp-h600dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.indexOf('-'));
@@ -1287,7 +1286,7 @@ public class ScreenChangeTest {
             }
             MainActivity.prefs(app).edit().putString("theme", "system").commit();
             // one place only: no handle (user 2026-12-01: the tablet is pages 3 : player 7)
-            for (String[] q : new String[][]{{"w707dp-h823dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.7"}}) {
+            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.7"}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
                 MainActivity a = c.get();
                 try {
@@ -1314,7 +1313,7 @@ public class ScreenChangeTest {
      * between the cover and the title, centred; tapping it opens the lyrics, the lit lyrics button closes them again.
      */
     @Test public void musicBarFullScreenButtonAndTheFullWindowLyricLine() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         Player.Track t1 = LocalMusic.songs.get(0);
         try {
@@ -1426,7 +1425,7 @@ public class ScreenChangeTest {
     @Test public void fullWindowLyricsOpenInPlace() throws Exception {
         // (the split came back the same evening: the in-place way is off, see infoStage* for the split)
         org.junit.Assume.assumeTrue("in-place lyrics are off in the full window since 2026-12-01 evening", NowPlaying.WIDE_INLINE);
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+        for (String q : new String[]{"w707dp-h700dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             try {
@@ -1567,7 +1566,7 @@ public class ScreenChangeTest {
     }
 
     @Test public void threeStagePlayerOnTabletWindows() throws Exception {
-        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
+        for (String[] size : new String[][]{{"w707dp-h700dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -1922,7 +1921,7 @@ public class ScreenChangeTest {
      * the lyrics pane says so, and the whole sentence is readable.
      */
     @Test public void lyricsNoticeWrapsInsideThePane() throws Exception {
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi", FOLDED, "w393dp-h852dp-xxhdpi"}) {
+        for (String q : new String[]{"w707dp-h700dp-420dpi", "w1280dp-h800dp-xhdpi", FOLDED, "w393dp-h852dp-xxhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.indexOf('-', q.indexOf('-') + 1));
@@ -2083,7 +2082,7 @@ public class ScreenChangeTest {
      * inset. A page behind it waits to be rebuilt when it is shown.
      */
     @Test public void foldUnfoldWithTheSidePanelBuildsThePageForItsWidth() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             a.onTab(1, false); idle(600);
@@ -2124,7 +2123,7 @@ public class ScreenChangeTest {
      * width at once, a page behind it (here in another tab) when it is shown again.
      */
     @Test public void sidePanelRebuildsThePagesForTheWidthBesideIt() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             a.onTab(2, false); idle(500);
@@ -2205,7 +2204,7 @@ public class ScreenChangeTest {
      * line lies) must reach the button and not open the artist page. Also in the One UI style.
      */
     @Test public void hiddenSongInfoTakesNoTapsFromLikeAndMore() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             playFirstSong(a);
@@ -2247,7 +2246,7 @@ public class ScreenChangeTest {
      * (round 2, user item E: the tablet's tabs are in the bottom row).
      */
     @Test public void closingPlayerKeepsNoInset() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             playFirstSong(a);
@@ -2394,7 +2393,7 @@ public class ScreenChangeTest {
      * tap on the tabs, not on a hidden sidebar button that would close the player and open the sidebar.
      */
     @Test public void bottomRowTabsHaveNoHiddenSidebarButton() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             playFirstSong(a);
@@ -3020,7 +3019,7 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
         // the side panel and the centred stage keep their moving background
-        ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> t = launch("w707dp-h700dp-420dpi");
         MainActivity b = t.get();
         try {
             playFirstSong(b);
@@ -4151,7 +4150,7 @@ public class ScreenChangeTest {
         int sc = stageColorFor(split, 0.8f);
         assertTrue("taken from the cover's right edge: yellow (" + Integer.toHexString(sc) + ")", isYellowish(sc));
         assertTrue("darkened for white text (" + Integer.toHexString(sc) + ")", !near(sc, yellow, 60));
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+        for (String q : new String[]{"w707dp-h700dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(0, q.indexOf('-'));
@@ -4303,7 +4302,7 @@ public class ScreenChangeTest {
      * the left half another shape, and taken again for the next song's cover.
      */
     @Test public void stageColourComesFromTheWholeCover() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             // blue, a red band that was the right edge of the old tall crop, green: the whole cover's right edge
@@ -4352,7 +4351,7 @@ public class ScreenChangeTest {
      * output chip sits beside the lyrics / queue switch under the right half. The cover goes back to the full window.
      */
     @Test public void infoStageCardAlwaysHoldsTheControls() throws Exception {
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+        for (String q : new String[]{"w707dp-h700dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(1, q.indexOf('d'));
@@ -4457,7 +4456,7 @@ public class ScreenChangeTest {
      * overlap nor leave the card (smaller buttons, then no shuffle / repeat).
      */
     @Test public void infoStageBoundaryDragsTo40And60() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             // (the volume bar is an option since 2026-12-01, off by default: these check the layout with it)
@@ -4511,7 +4510,7 @@ public class ScreenChangeTest {
         spec.external = true;
         AudioInfo.testSpec = spec;
         try {
-            for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+            for (String q : new String[]{"w707dp-h700dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
                 for (String style : new String[]{"G"}) {
                     ActivityController<MainActivity> c = launch(q);
                     MainActivity a = c.get();
@@ -4559,7 +4558,7 @@ public class ScreenChangeTest {
 
     /** Stage 3 shows the lyrics in large lines (like the reference); the side panel and the phone keep their size. */
     @Test public void infoStageLyricsAreLarge() throws Exception {
-        for (String q : new String[]{"w707dp-h823dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
+        for (String q : new String[]{"w707dp-h700dp-420dpi", "w1280dp-h800dp-xhdpi"}) {
             ActivityController<MainActivity> c = launch(q);
             MainActivity a = c.get();
             String n = q.substring(1, q.indexOf('d'));
@@ -4644,7 +4643,7 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
 
-        ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> t = launch("w707dp-h700dp-420dpi");
         MainActivity b = t.get();
         try {
             seedArt(LocalMusic.songs.get(0));
@@ -4743,7 +4742,7 @@ public class ScreenChangeTest {
      * and folding / unfolding swaps between the phone and side layouts with the same pane.
      */
     @Test public void sidePanelUsesTheNewLayout() throws Exception {
-        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
+        for (String[] size : new String[][]{{"w707dp-h700dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -5018,7 +5017,10 @@ public class ScreenChangeTest {
             }
             float edge = sm[0];
             assertTrue("the cover is sharp (" + coverRow + ")", coverRow > 20f);
-            assertTrue("(1) 2dp under the edge: " + raw[Ui.dp(2)] + " vs the cover's last row " + coverRow, raw[Ui.dp(2)] >= coverRow * 0.8f);
+            StringBuilder first = new StringBuilder();
+            for (int j = 0; j < Math.min(n, 24); j += 2) first.append(j).append(':').append(Math.round(raw[j] * 10) / 10f).append(' ');
+            assertTrue("(1) 2dp under the edge: " + raw[Ui.dp(2)] + " vs the cover's last row " + coverRow + " (art " + art + ", slot " + slot
+                    + ", window " + W + "x" + H + ", mirror " + mirrorH + "; rows " + first + ")", raw[Ui.dp(2)] >= coverRow * 0.8f);
             int step = Ui.dp(4);
             for (int y = 1; y < n; y++) {
                 assertTrue("(2) only softer going down: row " + y + " " + sm[y] + " after " + sm[y - 1], sm[y] <= sm[y - 1] + edge * 0.02f);
@@ -5306,6 +5308,59 @@ public class ScreenChangeTest {
      * 22:9 cover screen, a nearly square inner screen and a 4:3 one. The controls are all there, inside the window and not
      * on top of each other, the card is as wide as the cover where it lies under it, and pictures are kept to look at.
      */
+    /**
+     * User 2026-12-02 on the Fold6 (unfolded 750x873dp, density 2.475; "플래토 작음. 미러 오작동 ... 상단바쪽 좌우도 분리되고
+     * 가사뜨는데도 분리되고"): upright it is the cover screen's player, the cover and the backdrop across the whole width with
+     * no side bands; on its side the card under the cover is exactly the cover's width. Pictures of the preview, the
+     * lyrics and the queue both ways round.
+     */
+    @Test public void fold6DeviceSizesKeepThePlayerRules() throws Exception {
+        for (String q : new String[]{"w750dp-h873dp-396dpi", "w873dp-h750dp-396dpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(0, q.lastIndexOf('-'));
+            int st = Ui.statusInset, nav = Ui.navInset;
+            try {
+                bars(a);
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1200);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                drawFrame(a); idle(300);
+                shot(a, "u1_fold6dev_" + n + "_preview");
+                int W = a.np.getWidth();
+                android.graphics.RectF cov = artBig(a);
+                boolean upright = q.startsWith("w750");
+                if (upright) {
+                    assertTrue(n + ": the cover screen's player (full-bleed, not wide, not the side panel)",
+                            (boolean) field(a.np, "fullBleed") && !a.np.wide && !a.np.isSide());
+                    assertTrue(n + ": no gutters", !(boolean) field(a.np, "gutters"));
+                    assertEquals(n + ": the cover across the width", W, cov.width(), 1f);
+                }
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1); idle(1500);
+                drawFrame(a); idle(300);
+                shot(a, "u1_fold6dev_" + n + "_lyrics");
+                if (!upright) {
+                    View card = (View) field(a.np, "infoCard");
+                    android.graphics.RectF art = artBig(a);
+                    if (card.isShown()) {
+                        android.graphics.RectF cr = boxOf(card);
+                        boolean under = cr.top >= art.bottom - Ui.dpf(2) && cr.centerX() > art.left && cr.centerX() < art.right;
+                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", art.width(), cr.width(), Ui.dpf(3));
+                    }
+                }
+                sp.invoke(a.np, 2); idle(1500);
+                drawFrame(a); idle(300);
+                shot(a, "u1_fold6dev_" + n + "_queue");
+            } finally {
+                Ui.statusInset = st; Ui.navInset = nav;
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     @Test public void extremeAspectRatiosKeepThePlayerWhole() throws Exception {
         String[] sizes = {"w411dp-h960dp-420dpi", "w960dp-h411dp-420dpi", "w352dp-h880dp-420dpi", "w880dp-h352dp-420dpi",
                 "w832dp-h749dp-420dpi", "w749dp-h832dp-420dpi", "w960dp-h720dp-420dpi", "w720dp-h960dp-420dpi"};
@@ -5444,7 +5499,7 @@ public class ScreenChangeTest {
      * while the cover glides from stage 2 to 3, or after folding (the phone builds its own) and unfolding again.
      */
     @Test public void infoStageShowsTheWholeCover() throws Exception {
-        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}, {"w1280dp-h600dp-xhdpi", "1280x600"}}) {
+        for (String[] size : new String[][]{{"w707dp-h700dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}, {"w1280dp-h600dp-xhdpi", "1280x600"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -5674,7 +5729,7 @@ public class ScreenChangeTest {
      */
     /** User 2026-12-02, "왜 탐색기 뒤로 가는데 스플릿뷰가 닫히지?": in the split, back goes back in the explorer first. */
     @Test public void splitBackGoesBackInTheExplorerFirst() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             Player.Track t1 = LocalMusic.songs.get(0);
@@ -5706,7 +5761,7 @@ public class ScreenChangeTest {
     }
 
     @Test public void lyricsPageGoesFullScreen() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -5952,7 +6007,7 @@ public class ScreenChangeTest {
      * album says so.
      */
     @Test public void coverFlipsToTheAlbum() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -6508,7 +6563,7 @@ public class ScreenChangeTest {
      * of the page swipe, the seek bar or the closing drag. Phone (Fold6 cover screen) and the tablet side panel.
      */
     @Test public void queueSheetFollowsTheFinger() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -6921,7 +6976,7 @@ public class ScreenChangeTest {
             }
         }
         // the tablet: the side panel beside the settings, then stage 2 and stage 3's card
-        ActivityController<MainActivity> t = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> t = launch("w707dp-h700dp-420dpi");
         MainActivity a = t.get();
         try {
             MainActivity.prefs(a).edit().remove("seek_style").commit();
@@ -7261,7 +7316,7 @@ public class ScreenChangeTest {
      * of stage 3.
      */
     @Test public void nothingQueuedLinesUpWithTheQueue() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "w369dp"}, {"w707dp-h823dp-420dpi", "707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "w369dp"}, {"w707dp-h700dp-420dpi", "707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -7404,7 +7459,7 @@ public class ScreenChangeTest {
      * out at its new width), not the old width with the end cut off. Phone (Fold6 cover screen) and the 707dp side panel.
      */
     @Test public void playingFromNameFollowsASongChange() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -7475,7 +7530,7 @@ public class ScreenChangeTest {
      * 0): its lower part is drawn as with Always, not melted into the stage colour; under it is the stage colour.
      */
     @Test public void infoStageCoverStaysWholeWithoutReflection() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         int st = Ui.statusInset, nav = Ui.navInset;
         try {
@@ -7521,7 +7576,7 @@ public class ScreenChangeTest {
      * between the title row and the progress bar again, and the title row's buttons take their taps.
      */
     @Test public void fullScreenLyricsReachTheTop() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -7617,7 +7672,7 @@ public class ScreenChangeTest {
         assertEquals("bar phone: 1:2", third, NowPlaying.phoneTopShare(150f, 1080f), 0.001f);
         assertEquals("tall phone: 1:1", half, NowPlaying.phoneTopShare(560f, 1080f), 0.001f);
         assertTrue("between: between", NowPlaying.phoneTopShare(380f, 1080f) > third && NowPlaying.phoneTopShare(380f, 1080f) < half);
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -7669,7 +7724,7 @@ public class ScreenChangeTest {
      * helper does), whatever the touch before it left behind (a swipe back from the lyrics page).
      */
     @Test public void dragBesideTheSidePanelStaysThePages() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             seedArt(LocalMusic.songs.get(0));
@@ -7879,7 +7934,7 @@ public class ScreenChangeTest {
      * page, on the Fold6 cover screen and in the 707dp side panel, sampled along a slow drag.
      */
     @Test public void sheetMorphLeavesNothingBehind() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
+        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -8137,7 +8192,7 @@ public class ScreenChangeTest {
      * cover and the title row inside the panel, and opens the lyrics.
      */
     @Test public void sidePanelHasTheTopStackSmoothMirrorsAndLyricLine() throws Exception {
-        for (String[] size : new String[][]{{"w707dp-h823dp-420dpi", "side707"}, {"w1280dp-h800dp-xhdpi", "side1280"}}) {
+        for (String[] size : new String[][]{{"w707dp-h700dp-420dpi", "side707"}, {"w1280dp-h800dp-xhdpi", "side1280"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
             String n = size[1];
@@ -8768,7 +8823,7 @@ public class ScreenChangeTest {
 
     /** (user 2026-12-02 "탐색은 앨범 크기가 작아지네") the player's side panel opening leaves Explore's covers their size, as home's. */
     @Test public void exploreCoversKeepTheirSizeWhenTheSidePanelOpens() throws Exception {
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
         MainActivity a = c.get();
         try {
             int before = Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW());

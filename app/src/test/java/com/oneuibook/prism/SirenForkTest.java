@@ -34,7 +34,7 @@ public class SirenForkTest {
 
     /** Fold / unfold / rotation re-creates the activity with the same intent: the login callback must not run twice. */
     @Test public void spotifyCallbackIsNotReplayedOnRecreate() {
-        RuntimeEnvironment.setQualifiers("w707dp-h823dp-xxhdpi");
+        RuntimeEnvironment.setQualifiers("w707dp-h700dp-xxhdpi");
         Intent cb = new Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.REDIRECT_SCHEME + "://callback?code=c&state=s"));
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, cb).setup().visible();
         idle(600);
@@ -218,7 +218,7 @@ public class SirenForkTest {
         android.content.Context app = RuntimeEnvironment.getApplication();
         assertTrue("no unfold_ui preference is set", !MainActivity.prefs(app).contains("unfold_ui"));
         // Fold6 inner screen portrait and landscape, then split windows that the rail used to take (aspect < 1.35)
-        String[] sizes = {"w707dp-h823dp-xxhdpi", "w823dp-h707dp-xxhdpi", "w700dp-h880dp-xhdpi", "w640dp-h780dp-xxhdpi", "w600dp-h560dp-xhdpi"};
+        String[] sizes = {"w707dp-h700dp-xxhdpi", "w823dp-h707dp-xxhdpi", "w700dp-h880dp-xhdpi", "w640dp-h780dp-xxhdpi", "w600dp-h560dp-xhdpi"};
         java.lang.reflect.Field panelF = NowPlaying.class.getDeclaredField("panel");
         panelF.setAccessible(true);
         for (String q : sizes) {
@@ -245,7 +245,7 @@ public class SirenForkTest {
             }
         }
         // the display settings page no longer offers the unfolded-screen layout choice
-        ActivityController<MainActivity> c = launch("w707dp-h823dp-xxhdpi");
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-xxhdpi");
         MainActivity a = c.get();
         a.onTab(3, false); idle(500);
         a.push(new Settings.AppearancePage(a)); idle(800);
