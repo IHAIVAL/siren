@@ -1,0 +1,61 @@
+repo monkt/paddleocr-onnx rev 7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65 license apache-2.0
+    .gitattributes
+    README.md
+    detection/v3/config.json
+    detection/v3/det.onnx
+    detection/v5/config.json
+    detection/v5/det.onnx
+    languages/arabic/config.json
+    languages/arabic/dict.txt
+    languages/arabic/rec.onnx
+    languages/chinese/config.json
+    languages/chinese/dict.txt
+    languages/chinese/rec.onnx
+    languages/english/config.json
+    languages/english/dict.txt
+    languages/english/rec.onnx
+    languages/eslav/config.json
+    languages/eslav/dict.txt
+    languages/eslav/rec.onnx
+    languages/greek/config.json
+    languages/greek/dict.txt
+    languages/greek/rec.onnx
+    languages/hindi/config.json
+    languages/hindi/dict.txt
+    languages/hindi/rec.onnx
+    languages/korean/config.json
+    languages/korean/dict.txt
+    languages/korean/rec.onnx
+    languages/latin/config.json
+    languages/latin/dict.txt
+    languages/latin/rec.onnx
+    languages/tamil/config.json
+    languages/tamil/dict.txt
+    languages/tamil/rec.onnx
+    languages/telugu/config.json
+    languages/telugu/dict.txt
+    languages/telugu/rec.onnx
+    languages/thai/config.json
+    languages/thai/dict.txt
+    languages/thai/rec.onnx
+    preprocessing/doc-orientation/PP-LCNet_x1_0_doc_ori.onnx
+    preprocessing/doc-orientation/config.json
+    preprocessing/doc-unwarping/UVDoc.onnx
+    preprocessing/doc-unwarping/config.json
+    preprocessing/textline-orientation/PP-LCNet_x1_0_textline_ori.onnx
+    preprocessing/textline-orientation/config.json
+repo Mrdhnto/paddleocr-onnx error HTTP Error 401: Unauthorized
+chosen {"repo": "monkt/paddleocr-onnx", "rev": "7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65", "det": "detection/v5/det.onnx", "rec": "languages/korean/rec.onnx", "dict": "languages/korean/dict.txt"}
+file det https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/detection/v5/det.onnx 88030804 61824840edf6e74581898930b8091b1b2318f4b2705a2e8a40ad3de7ac480133
+file rec https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/korean/rec.onnx 13401252 322f140154c820fcb83c3d24cfe42c9ec70dd1a1834163306a7338136e4f1eaa
+file dict https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/korean/dict.txt 47451 a88071c68c01707489baa79ebe0405b7beb5cca229f4fc94cc3ef992328802d7
+det in x ['DynamicDimension.0', 3, 'DynamicDimension.1', 'DynamicDimension.2'] tensor(float)
+det out fetch_name_0 ['DynamicDimension.3', 1, 'DynamicDimension.4', 'DynamicDimension.5'] tensor(float)
+rec in x ['DynamicDimension.0', 3, 48, 'DynamicDimension.1'] tensor(float)
+rec out fetch_name_0 ['DynamicDimension.2', 'DynamicDimension.3', 11947] tensor(float)
+dict lines 11945 first ['ᄀ', 'ᄁ', 'ᄂ', 'ᄃ', 'ᄄ', 'ᄅ', 'ᄆ', 'ᄇ', 'ᄈ', 'ᄉ', 'ᄊ', 'ᄋ', 'ᄌ', 'ᄍ', 'ᄎ', 'ᄏ', 'ᄐ', 'ᄑ', 'ᄒ', 'ᄓ']
+client ANDROID_VR LOGIN_REQUIRED 로그인하여 봇이 아님을 확인하세요. | None | None None formats 0
+client ANDROID_VR_62 LOGIN_REQUIRED 로그인하여 봇이 아님을 확인하세요. | None | None None formats 0
+client IOS LOGIN_REQUIRED 로그인하여 봇이 아님을 확인하세요. | None | None None formats 0
+no stream from the player API; trying yt-dlp
+no video
