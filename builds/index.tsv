@@ -303,3 +303,4 @@ run	version	sha	label	built_at	file	summary
 327	0.9.76	507e3d7		2026-12-02T02:47:33Z	siren-0.9.76-507e3d7.apk	U1-fb: phone plateau spans the cover's (window's) width, no 12dp margins
 328	0.9.77	bfd0678		2026-12-02T02:50:12Z	siren-0.9.77-bfd0678.apk	U1-fb: phone strip as wide as the plateau again (no 12dp inset)
 329	0.9.78	7a25581		2026-12-02T02:50:09Z	siren-0.9.78-7a25581.apk	ST: check the live relay after each deploy, end to end on request [relay-e2e]; keep its address out of the log
+330	0.9.79	e0f7dc3		2026-12-02T02:50:54Z	siren-0.9.79-e0f7dc3.apk	ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e]
