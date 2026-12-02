@@ -1878,42 +1878,9 @@ final class Settings {
     static final class AboutPage extends Sub {
         AboutPage(MainActivity m) { super(m, R.string.set_about); }
 
+        // (Compose since 2026-12-02, the first page moved over: SettingsCompose draws the same groups, rows and notes)
         @Override void build() {
-            MainActivity m = main;
-            Widgets.Group g = new Widgets.Group(m, null);
-            g.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.version), MainActivity.VERSION, false, null);
-            g.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.music_service), "Spotify · " + m.getString(R.string.source_local), false, null);
-            g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_source), "LRCLIB · NetEase · QQ · 벅스 · Kugou", false, null);
-            content.addView(g, Widgets.MW);
-            // updates from the GitHub releases
-            Widgets.Group u = new Widgets.Group(m, m.getString(R.string.upd_group));
-            View[] holder = new View[1];
-            View checkRow = u.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.upd_check), MainActivity.VERSION, true, v -> {
-                Object tv = holder[0].getTag();
-                if (tv instanceof TextView) ((TextView) tv).setText(R.string.loading);
-                Updater.check((r, err) -> {
-                    String s = err != null ? m.getString(R.string.upd_failed) : r == null ? m.getString(R.string.upd_latest) : m.getString(R.string.upd_available, r.version);
-                    if (tv instanceof TextView) ((TextView) tv).setText(s);
-                    else Toast.makeText(m, s, Toast.LENGTH_SHORT).show();
-                    if (r != null) Updater.offer(m, r);
-                });
-            });
-            holder[0] = checkRow;
-            toggleRow(u, Icons.CLOCK, m.getString(R.string.upd_auto), Updater.PREF_AUTO, true, null);
-            content.addView(u, Widgets.MW);
-            if (FrameStats.enabled) {
-                // debug builds: share where frames dropped since the last report (then a new recording starts)
-                Widgets.Group d = new Widgets.Group(m, null);
-                d.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.frame_report), FrameStats.summaryLine(), true, v -> {
-                    android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
-                            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, FrameStats.report(true));
-                    m.startActivity(android.content.Intent.createChooser(send, m.getString(R.string.frame_report)));
-                });
-                content.addView(d, Widgets.MW);
-            }
-            TextView t = (TextView) Widgets.caption(m, m.getString(R.string.about_note));
-            content.addView(t);
-            content.addView(Widgets.caption(m, m.getString(R.string.about_based_on)));
+            content.addView(SettingsCompose.about(main), Widgets.MW);
         }
     }
 }
