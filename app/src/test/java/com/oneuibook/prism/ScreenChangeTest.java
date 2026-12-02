@@ -818,7 +818,12 @@ public class ScreenChangeTest {
             // user 2026-12-02 "상단 미러 줄이고 앨범을 위쪽으로": none where the card lies over the cover's foot)
             float free = (float) field(a.np, "cardY") - Ui.dpf(NowPlaying.STAGE_CARD_GAP_DP) - s - prev.height();
             float want = (float) Math.floor(NowPlaying.autoTopBand(Math.max(0f, free), NowPlaying.topShare(true), 0f, Ui.dpf(NowPlaying.TOP_SHARE_MIN_FREE_DP)));
-            assertEquals("preview: half the free height above the card under the status bar " + prev, s + want, prev.top, 2f);
+            // (user 12-03, "앨범이 세로중앙이 맞는편이 더 낫지 않음?": with the card in the right column (B) the cover is centred
+            // on that block's centre line, never higher than the rule above puts it)
+            float wantTop = s + want;
+            if ((float) field(a.np, "landBlockBot") > 0f)
+                wantTop = Math.max(wantTop, (float) field(a.np, "landBlockMid") - prev.height() / 2f);
+            assertEquals("preview: half the free height above the card under the status bar " + prev, wantTop, prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageHalf wide)
                     Math.abs(prev.right - (float) field(a.np, "stageHalf")) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
@@ -6121,7 +6126,12 @@ public class ScreenChangeTest {
                     if (card.isShown()) {
                         android.graphics.RectF cr = boxOf(card);
                         boolean under = cr.top >= art.bottom - Ui.dpf(2) && cr.centerX() > art.left && cr.centerX() < art.right;
-                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", art.width() + meltW(a.np, art) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), cr.width(), Ui.dpf(3));
+                        // (user 12-03, "좌우 플래토 길이 왜 다름?": one card width in both columns on its side, the narrower
+                        // right column's (past the melt, PLATEAU_FLOAT_DP from both ends) where it is the smaller)
+                        float fl = Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), melt = meltW(a.np, art);
+                        float wantW = art.width() + melt - 2f * fl;
+                        if ((boolean) field(a.np, "landStage")) wantW = Math.min(wantW, a.np.getWidth() - (art.right + melt) - 2f * fl);
+                        if (under) assertEquals(n + ": lyrics: the card as wide as the cover (" + cr + " under " + art + ")", wantW, cr.width(), Ui.dpf(3));
                     }
                 }
                 sp.invoke(a.np, 2); idle(1500);
