@@ -161,6 +161,30 @@ final class Settings {
             content.addView(fb, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.session_note)));
+
+            // (user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
+            Widgets.Group sy = new Widgets.Group(m, m.getString(R.string.sync_group));
+            toggleRow(sy, Icons.HEART, m.getString(R.string.sync_toggle), SpotifySync.PREF, true, () -> {
+                if (SpotifySync.enabled(m)) Spotify.IO.execute(() -> SpotifySync.backfill(m, true));
+                rebuild();
+            });
+            if (SpotifySync.enabled(m)) {
+                int waiting = SpotifySync.pending(m);
+                sy.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.sync_now),
+                        waiting > 0 ? m.getString(R.string.sync_waiting, waiting) : m.getString(R.string.sync_nothing), false, v ->
+                        SpotifySync.flushAsync(m, r -> {
+                            String msg;
+                            if ("login".equals(r.error)) msg = m.getString(R.string.login_needed);
+                            else if ("429".equals(r.error)) msg = m.getString(R.string.sync_wait);
+                            else if ("scope".equals(r.error)) msg = m.getString(R.string.pl_relogin_scope);
+                            else if ("busy".equals(r.error)) msg = m.getString(R.string.sync_busy);
+                            else msg = m.getString(R.string.sync_sent, r.sent, r.left);
+                            Toast.makeText(m, msg, Toast.LENGTH_SHORT).show();
+                            rebuild();
+                        }));
+            }
+            content.addView(sy, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.sync_note, SpotifySync.THRESHOLD)));
         }
 
         static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }

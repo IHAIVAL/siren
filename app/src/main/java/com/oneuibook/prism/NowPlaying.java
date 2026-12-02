@@ -1645,7 +1645,8 @@ final class NowPlaying extends FrameLayout {
         if (artBig.width() <= 1f || artBig.height() <= 1f) return true;
         float aw = artBig.width(), ah = artBig.height();
         boolean ready = immHas(cover, aw, ah, Math.max(0f, (getHeight() - artBig.bottom) * immReflH), false);
-        if (reflTop() > 0f) ready &= immHas(cover, aw, ah, artBig.top, true);
+        // (the mirror above the cover is the cover itself turned over since 2026-12-02 (Cider): nothing to wait for; its
+        // strip build was what held every song change before the cross-fade, CI "then the cross-fade starts")
         return ready;
     }
 
@@ -2448,9 +2449,41 @@ final class NowPlaying extends FrameLayout {
         topFlipP.setAlpha(Math.round(255 * Math.min(1f, a)));
         c.drawBitmap(cover, topFlipM, topFlipP);
         c.restoreToCount(sv);
+        // (user 2026-12-02, "상단바에는 블러 들어간거 아님?": in Cider's screen the turned-over cover is sharp near the cover
+        // and blurred under the status bar; a soft copy fades in over the status bar's height and a little under it)
+        float bt = b - h, be = Math.min(b, bt + Ui.statusInset + Ui.dpf(16));
+        Bitmap soft = softCover(cover);
+        if (soft != null && be > bt + 1f) {
+            int ly = c.saveLayer(art.left, bt, art.right, be, null);
+            int sv2 = c.save();
+            c.clipRect(art.left, bt, art.right, be);
+            c.scale(1f, -1f, 0f, b);
+            softM.set(topFlipM);
+            softM.preScale(cover.getWidth() / (float) soft.getWidth(), cover.getHeight() / (float) soft.getHeight());
+            c.drawBitmap(soft, softM, topFlipP);
+            c.restoreToCount(sv2);
+            softMask.setShader(new LinearGradient(0, bt, 0, be, new int[]{0xFF000000, 0xFF000000, 0x00000000},
+                    new float[]{0f, Math.min(0.99f, Ui.statusInset / Math.max(1f, be - bt)), 1f}, Shader.TileMode.CLAMP));
+            c.drawRect(art.left, bt, art.right, be, softMask);
+            c.restoreToCount(ly);
+        }
         if (fl >= 0) mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h, 0f);
     }
-    private final Matrix topFlipM = new Matrix();
+    private final Matrix topFlipM = new Matrix(), softM = new Matrix();
+    private final Paint softMask = new Paint();
+    { softMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
+    private Bitmap topSoftFor, topSoftBmp;
+    /** A small, softened copy of [cover] (drawn enlarged it reads as a blur), kept for the cover shown. */
+    private Bitmap softCover(Bitmap cover) {
+        if (cover == null || cover.isRecycled()) return null;
+        if (topSoftFor == cover && topSoftBmp != null) return topSoftBmp;
+        int w0 = 12, h0 = Math.max(1, Math.round(12f * cover.getHeight() / Math.max(1, cover.getWidth())));
+        Bitmap tiny = Bitmap.createScaledBitmap(cover, w0, h0, true);
+        topSoftBmp = Bitmap.createScaledBitmap(tiny, w0 * 6, h0 * 6, true);
+        if (tiny != topSoftBmp && tiny != cover) tiny.recycle();
+        topSoftFor = cover;
+        return topSoftBmp;
+    }
     private final Paint topFlipP = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
     /**
@@ -3941,7 +3974,7 @@ final class NowPlaying extends FrameLayout {
         // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
         // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
         // mirror under it. No spare height: no band, the cover cropped by up to 12%, then a whole square with gutters)
-        float band = autoTopBand(Math.max(0f, room - W), Ui.cover() ? topShare(true) : phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
+        float band = autoTopBand(Math.max(0f, room - W), phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
         // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
         // as a light line)
         band = (float) Math.floor(band);
@@ -3997,10 +4030,13 @@ final class NowPlaying extends FrameLayout {
      * cover screen, about half the width free) moves towards 1:1, so the cover does not sit high over a long, empty mirror.
      */
     static float phoneTopShare(float free, float width) {
-        if (width <= 0f) return topShare(false);
-        float t = Math.max(0f, Math.min(1f, (free / width - 0.2f) / 0.3f));
-        return topShare(false) + (topShare(true) - topShare(false)) * t;
+        // (user 2026-12-02, picked "Cider처럼 위로 (약 1:4)" over the rule above, Cider's screen of the same album: the cover
+        // right under the status bar, most of the free height to the mirror under it, on every portrait phone and the
+        // Fold's cover screen alike)
+        return CIDER_TOP_SHARE;
     }
+    /** Share of the free height above the cover in the portrait phone player (1:4, Cider). */
+    static final float CIDER_TOP_SHARE = 0.2f;
 
     /** The Top reflection setting's default: 2x the status bar's height. */
     static final float REFL_TOP_DEFAULT = 2f;
@@ -5818,6 +5854,9 @@ final class NowPlaying extends FrameLayout {
      * 그라데이션 더 세게": 2.2 → 3.4, about 0.68 of the colour on the light plateau). */
     static final float PLATEAU_WASH = 3.4f;
     /** The plateau's ground is the open lyrics' background (user 2026-12-02), not frosted glass over what is behind it. */
+    /** The phone card shows the mirror behind it blurred, its top melting into it (user 2026-12-02, "깊이감있는 블러"). */
+    static final boolean PLATEAU_MIRROR_BG = true;
+    static final float PLATEAU_BLUR_DP = 22f, PLATEAU_FADE_DP = 36f;
     static final boolean PLATEAU_LYRICS_BG = true;
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
@@ -7509,7 +7548,7 @@ final class NowPlaying extends FrameLayout {
         Player.Track t = Player.track;
         if (t == null) return;
         // (user 2026-12-02, "그럼 저거 로컬 플레이리스트, 좋아요만 동작하게 하자": the like is the app's own, no Spotify
-        // call, for every source; the sheet adds to the app's playlists only)
+        // call, for every source; the sheet adds to the app's playlists only; SpotifySync sends both later, in batches)
         if (!localLiked()) { UnifiedPlaylist.toggleLiked(getContext(), t); likeChanged(); }
         addMenu(v);
     }
@@ -7532,7 +7571,7 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.bottomSheet(main, getContext().getString(R.string.pl_add_track), t.name, t.artSmall != null ? t.artSmall : t.art, addEntries(t));
     }
 
-    /** The app's own like (taken back here) and its playlists; nothing goes to Spotify (user 2026-12-02). */
+    /** The app's own like (taken back here) and its playlists; SpotifySync sends them to Spotify in batches. */
     private List<GlassMenu.Entry> addEntries(Player.Track t) {
         Context c = getContext();
         List<GlassMenu.Entry> e = new ArrayList<>();
@@ -9819,7 +9858,23 @@ final class NowPlaying extends FrameLayout {
             float w = getWidth(), h = getHeight();
             tp.setTypeface(Ui.medium);
             tp.setTextSize(Ui.sp(12));
-            if (tier > AudioInfo.TIER_NONE || rainbow) {
+            if (rainbow && tier <= AudioInfo.TIER_NONE) {
+                // (user 2026-12-02, "aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게": the setting's letters are a slow, soft
+                // shimmer in the album's own hue at low saturation between near-white, not the bright rainbow)
+                double t = SystemClock.uptimeMillis() / 1000.0;
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(np != null ? np.stageColor : 0xFF8090A0, hsv);
+                hsv[1] = Math.min(hsv[1], 0.32f);
+                hsv[2] = 0.93f;
+                int tint = android.graphics.Color.HSVToColor(0xFF, hsv);
+                int soft = 0xFFEDEDED;
+                LinearGradient lg = new LinearGradient(0, 0, w * 1.5f, 0,
+                        new int[]{soft, tint, soft}, null, Shader.TileMode.MIRROR);
+                m.setTranslate((float) ((t * w * 0.12) % (w * 3f)), 0);
+                lg.setLocalMatrix(m);
+                tp.setShader(lg);
+                tp.setColor(0xFFFFFFFF);
+            } else if (tier > AudioInfo.TIER_NONE) {
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 LinearGradient lg = new LinearGradient(0, 0, w, 0,
                         new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);
@@ -9909,21 +9964,87 @@ final class NowPlaying extends FrameLayout {
             c.clipPath(plateauClip);
             NowPlaying.this.getLocationInWindow(plateauLocA);
             getLocationInWindow(plateauLocB);
-            c.save();
-            c.translate(plateauLocA[0] - plateauLocB[0], plateauLocA[1] - plateauLocB[1]);
-            drawImmersiveBack(c, 1f);
-            c.restore();
+            float dx = plateauLocA[0] - plateauLocB[0], dy = plateauLocA[1] - plateauLocB[1];
+            // (user 2026-12-02, "플레이어 플래토에 깊이감있는 블러" → "미러를 흐리게 보이게 하고 위쪽에 그라데이션": on the
+            // phone the card shows what lies behind it, the background and the cover's mirror, blurred, and its top edge
+            // melts into the mirror above it: the blur, the shade and the rim come in over its first PLATEAU_FADE_DP)
+            boolean depth = PLATEAU_MIRROR_BG && fullBleed;
+            float fadeB = bounds.top + Math.min(bounds.height() * 0.5f, Ui.dpf(PLATEAU_FADE_DP));
+            if (depth) {
+                // the sharp mirror at the very top, where the card begins
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                drawImmersiveMirror(c, 1f);
+                c.restore();
+                int ly = c.saveLayer(bounds, null);
+                drawBehindBlurred(c, dx, dy);
+                fadeIn(c, fadeB);
+                c.restoreToCount(ly);
+            } else {
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                c.restore();
+            }
             plateauFill.setStyle(Paint.Style.FILL);
-            plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, stageScrim()) : LIGHT_PLATEAU);
-            c.drawRect(bounds, plateauFill);
+            plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, depth ? stageScrim() * 0.8f : stageScrim()) : LIGHT_PLATEAU);
+            if (depth) {
+                int ly = c.saveLayer(bounds, null);
+                c.drawRect(bounds, plateauFill);
+                fadeIn(c, fadeB);
+                c.restoreToCount(ly);
+            } else c.drawRect(bounds, plateauFill);
             c.restore();
             plateauFill.setStyle(Paint.Style.STROKE);
             plateauFill.setStrokeWidth(Ui.dpf(1));
             plateauFill.setColor(0x5CFFFFFF);
             plateauRim.set(bounds);
             plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
-            c.drawRoundRect(plateauRim, r, r, plateauFill);
+            if (depth) {
+                int ly = c.saveLayer(bounds, null);
+                c.drawRoundRect(plateauRim, r, r, plateauFill);
+                fadeIn(c, fadeB);
+                c.restoreToCount(ly);
+            } else c.drawRoundRect(plateauRim, r, r, plateauFill);
         }
+
+        /** Keeps what was drawn in the current layer from nothing at the card's top to all of it at {@code endY}. */
+        private void fadeIn(Canvas c, float endY) {
+            plateauMask.setShader(new LinearGradient(0, bounds.top, 0, endY, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
+            c.drawRect(bounds, plateauMask);
+        }
+
+        /** The background and the mirror behind the card, blurred (a hardware canvas; drawn as they are otherwise). */
+        private void drawBehindBlurred(Canvas c, float dx, float dy) {
+            int w = getWidth(), h = getHeight();
+            if (!c.isHardwareAccelerated() || w <= 0 || h <= 0) {
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                drawImmersiveMirror(c, 1f);
+                c.restore();
+                return;
+            }
+            if (behindNode == null) {
+                behindNode = new android.graphics.RenderNode("plateau-behind");
+                float rad = Ui.dpf(PLATEAU_BLUR_DP);
+                behindNode.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(rad, rad, Shader.TileMode.CLAMP));
+            }
+            behindNode.setPosition(0, 0, w, h);
+            android.graphics.RecordingCanvas rc = behindNode.beginRecording(w, h);
+            try {
+                rc.translate(dx, dy);
+                drawImmersiveBack(rc, 1f);
+                drawImmersiveMirror(rc, 1f);
+            } finally {
+                behindNode.endRecording();
+            }
+            c.drawRenderNode(behindNode);
+        }
+        private android.graphics.RenderNode behindNode;
+        private final Paint plateauMask = new Paint();
+        { plateauMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
 
         void updateTargets(boolean b0, boolean b1, boolean b2, boolean b3, boolean animate) {
             boolean[] targets = {b0, b1, b2, b3};

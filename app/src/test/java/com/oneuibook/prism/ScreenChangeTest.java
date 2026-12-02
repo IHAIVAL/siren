@@ -5499,7 +5499,11 @@ public class ScreenChangeTest {
             // (round 2 review: a hard step of the size the user saw, 17-21/255 in one row, stays within 24 of a straight
             // blend over five rows; here no two rows next to the cover's bottom and top edges differ by more than the
             // 6/255 allowed between neighbours inside the mirror)
-            int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, W - 2, Math.round(art.top));
+            // (user 2026-12-02, Spotify's layout: ⋮ sits at the top right, under the status bar, over the cover's top edge
+            // on this screen; its own edges are not a seam: the columns under it are left out)
+            android.graphics.RectF moreBox = boxOf((View) field(a.np, "more"));
+            int topEnd = moreBox.top <= art.top + 2 && moreBox.bottom >= art.top - 2 ? Math.min(W - 2, (int) moreBox.left - 2) : W - 2;
+            int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, topEnd, Math.round(art.top));
             assertTrue("most of both edges looked at (" + seam[3] + ", " + topSeam[3] + " columns)", seam[3] > W / 9 && topSeam[3] > W / 9);
             assertTrue("no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
             if (topSeam[0] > 6) shot(a, "u1_debug_reflection_top_seam");
@@ -5533,6 +5537,59 @@ public class ScreenChangeTest {
      * lyric line; no shuffle / repeat / queue / volume. The status-bar area is a blurred wash (no sharp art) and the cover
      * starts below it. The reflection is built once.
      */
+    /**
+     * User 2026-12-02 ("aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게"): with the setting on, the quality text of an
+     * ordinary song is a soft shimmer in the album's hue, not the bright rainbow: no strongly saturated letter.
+     */
+    @Test public void calmQualityTextWithTheSettingOn() throws Exception {
+        AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
+        spec.deviceName = "Buds"; spec.codec = "AAC"; spec.bits = 16; spec.khz = 44.1f; spec.external = true;
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        AudioInfo.testSpec = spec;
+        try {
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, true).commit();
+            Player.Track t = new Player.Track();
+            t.id = "sp:calm"; t.uri = "spotify:track:calm"; t.name = "Je t'aime"; t.artist = "Prism Band";
+            t.album = "Fixture Album"; t.art = "test:art/calm"; t.artSmall = "test:art/small/calm"; t.duration = 201_000L;
+            android.graphics.Bitmap cover = solid(640, 640, 0xFF3B4C8C);
+            new android.graphics.Canvas(cover).drawRect(80, 80, 560, 560, paint(0xFF9C7BD8));
+            seedBitmap(t, cover);
+            Player.track = t;
+            Player.playing = true;
+            Player.progress = 17_000L;
+            Player.stamp = android.os.SystemClock.elapsedRealtime();
+            Player.notifyAll0();
+            for (Runnable r : new java.util.ArrayList<>(Player.trackListeners)) r.run();
+            idle(300);
+            a.np.open(); idle(1000);
+            a.np.badgeLookChanged();
+            for (int i = 0; i < 20; i++) { npFrame(a).recycle(); idle(16); }
+            idle(1500);
+            View badge = (View) field(a.np, "audioBadge");
+            assertTrue("the quality text shown", badge.isShown() && badge.getWidth() > 0);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF br = boxOf(badge);
+            float maxSat = 0f;
+            float[] hsv = new float[3];
+            for (int y = (int) br.top; y < (int) br.bottom; y++) {
+                for (int x = (int) br.left; x < (int) br.right; x++) {
+                    if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
+                    int px = f.getPixel(x, y);
+                    android.graphics.Color.colorToHSV(px, hsv);
+                    // (the letters: the bright pixels; the plateau behind them is dark)
+                    if (hsv[2] > 0.8f) maxSat = Math.max(maxSat, hsv[1]);
+                }
+            }
+            shot(a, "u1_badge_calm");
+            assertTrue("calm letters, no bright rainbow (saturation " + maxSat + ")", maxSat < 0.5f);
+        } finally {
+            AudioInfo.testSpec = null;
+            MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void gPhoneHasTheNewLayoutAndGLook() throws Exception {
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
         spec.deviceName = "USB DAC"; spec.codec = "FLAC"; spec.bits = 24; spec.khz = 96f; spec.external = true;
@@ -8232,10 +8289,10 @@ public class ScreenChangeTest {
         assertEquals("1:1", 75f, NowPlaying.autoTopBand(150f, half, 0f, 48f), 0.01f);
         assertEquals("the split: at least 24 above", 24f, NowPlaying.autoTopBand(60f, third, 24f, 48f), 0.01f);
         assertTrue("grows with the room", NowPlaying.autoTopBand(90f, third, 0f, 48f) > NowPlaying.autoTopBand(60f, third, 0f, 48f));
-        // (user 2026-12-02, "폴드 기준으로 말하면 조금 높은거같아": a bar phone keeps 1:2, a tall phone moves towards 1:1)
-        assertEquals("bar phone: 1:2", third, NowPlaying.phoneTopShare(150f, 1080f), 0.001f);
-        assertEquals("tall phone: 1:1", half, NowPlaying.phoneTopShare(560f, 1080f), 0.001f);
-        assertTrue("between: between", NowPlaying.phoneTopShare(380f, 1080f) > third && NowPlaying.phoneTopShare(380f, 1080f) < half);
+        // (user 2026-12-02, picked "Cider처럼 위로 (약 1:4)": every portrait phone, the Fold's cover screen too, 1:4 like Cider;
+        // before, a bar phone 1:2 and a tall one towards 1:1)
+        assertEquals("bar phone: 1:4", 0.2f, NowPlaying.phoneTopShare(150f, 1080f), 0.001f);
+        assertEquals("tall phone: 1:4", 0.2f, NowPlaying.phoneTopShare(560f, 1080f), 0.001f);
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
