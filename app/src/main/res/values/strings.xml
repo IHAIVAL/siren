@@ -694,6 +694,13 @@
     <string name="selftest_sec_frames">Frames</string>
     <string name="selftest_close">Close</string>
     <string name="selftest_no_report">No report yet</string>
+    <string name="selftest_send">Send to the developer</string>
+    <string name="selftest_send_ready">Tap to send</string>
+    <string name="selftest_sent">Sent · tap to open</string>
+    <string name="selftest_sending">Sending…</string>
+    <string name="selftest_send_limit">Today\'s report limit is reached. Please send again tomorrow</string>
+    <string name="selftest_send_auto">Send after each run</string>
+    <string name="selftest_relay_note">Reports go through Siren\'s relay to the %2$s branch of %1$s (a public repository), and the developer is told. They hold no tokens, passwords, cookie values, account names or Bluetooth device names. Without a connection, share the zip instead.</string>
     <string name="snd_song_fmt">Song: %1$s</string>
     <string name="snd_song_file">from the file</string>
     <string name="snd_song_web">web player quality</string>

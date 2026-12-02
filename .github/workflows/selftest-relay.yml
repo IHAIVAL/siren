@@ -1,0 +1,59 @@
+name: selftest-relay
+# The self-test relay (relay/, a Cloudflare Worker): tests on every change, and deploys when the Cloudflare secrets
+# are set. Repository secrets it reads (none is ever printed or committed):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   where the worker runs (token template "Edit Cloudflare Workers")
+#   RELAY_GITHUB_TOKEN    fine-grained token for IHAIVAL/siren only: Contents and Issues, read and write
+#   ANTHROPIC_API_KEY     optional: a short Korean summary of each report (spend capped in relay/wrangler.toml)
+#   SELFTEST_APP_KEY      optional: the app key; without it one is derived from the account ID (debug-apk.yml does the same)
+on:
+  push:
+    branches: [claude/project-thread-nxjbhz]
+    paths: ['relay/**', '.github/workflows/selftest-relay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npx wrangler deploy --dry-run --outdir dist
+      - name: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELAY_GITHUB_TOKEN: ${{ secrets.RELAY_GITHUB_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SELFTEST_APP_KEY: ${{ secrets.SELFTEST_APP_KEY }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$RELAY_GITHUB_TOKEN" ]; then
+            echo "::warning::relay not deployed: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and RELAY_GITHUB_TOKEN (relay/README.md)"
+            exit 0
+          fi
+          KEY="$SELFTEST_APP_KEY"
+          [ -n "$KEY" ] || KEY=$(printf 'siren-selftest-v1:%s' "$CLOUDFLARE_ACCOUNT_ID" | sha256sum | cut -c1-40)
+          echo "::add-mask::$KEY"
+          npx wrangler deploy
+          # secrets go in through a file that only lives for this step
+          umask 077
+          KEY="$KEY" python3 - > /tmp/relay-secrets.json <<'PY'
+          import json, os
+          s = {"GITHUB_TOKEN": os.environ["RELAY_GITHUB_TOKEN"], "APP_KEY": os.environ["KEY"]}
+          if os.environ.get("ANTHROPIC_API_KEY"): s["ANTHROPIC_API_KEY"] = os.environ["ANTHROPIC_API_KEY"]
+          print(json.dumps(s))
+          PY
+          npx wrangler secret bulk /tmp/relay-secrets.json
+          rm -f /tmp/relay-secrets.json
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])')
+          URL="https://siren-selftest.$SUB.workers.dev"
+          curl -fsS "$URL/" && echo
+          echo "::notice::relay deployed at $URL"
