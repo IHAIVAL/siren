@@ -3386,7 +3386,9 @@ final class NowPlaying extends FrameLayout {
         // where the controls leave too little height it runs on under the lyric line and the card (cropped by 12% at
         // most), instead of turning into a smaller square between gutters, which took the mirror and the width rule away
         // every time something under it grew)
-        if (side && h < W * 0.88f) h = W * 0.88f;
+        // (user 2026-12-02, Fold8 cover screen 10:16 and the Fold8 split's 466dp column: a smaller square between gutters
+        // broke "플래토 너비 = 앨범 너비" and "앨범이 좌우 꽉 차야": everywhere now, as in the side panel)
+        if (h < W * 0.88f) h = W * 0.88f;
         if (h >= W * 0.88f - 0.01f) {
             artBig.set(0, s + band, W, s + band + h);
         } else {
