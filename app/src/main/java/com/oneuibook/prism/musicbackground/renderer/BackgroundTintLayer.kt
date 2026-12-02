@@ -34,7 +34,9 @@ data class TintConfig(val color: Int, val alphas: FloatArray, val maxLum: Double
  * where the controls are. The light theme allows a brighter background than the dark one.
  */
 class BackgroundTintLayer {
-    private val paint = Paint(Paint.DITHER_FLAG)
+    // (no DITHER_FLAG, as the player's own darkening before it: in software its 1-level grain added to the background
+    // picture's and the mirror's own made the grain the mirror's smoothness check reads where it melts into this)
+    private val paint = Paint()
     private var shader: LinearGradient? = null
     private var shaderKey = 0
 

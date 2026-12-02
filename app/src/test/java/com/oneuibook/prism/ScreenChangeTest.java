@@ -616,7 +616,13 @@ public class ScreenChangeTest {
             for (String f : order) {
                 View v = (View) field(a.np, f);
                 android.graphics.RectF b = boxOf(v);
-                assertTrue(f + " in the right half (" + b + ")", b.left >= W / 2f - 1);
+                // (user 2026-12-02, "우측으로 보낼때 플래토 ... 좌측에 있을때 사이즈로 유지하고 앨범 조금 침범해도": on its side the
+                // card's rows keep the left column's width on the right margin, reaching over the cover where the column
+                // is narrower)
+                boolean onCard = f.equals("title") || f.equals("seek") || f.equals("play");
+                float minL = onCard && (boolean) field(a.np, "landStage")
+                        ? Math.min(W / 2f, W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (float) field(a.np, "cardW")) : W / 2f;
+                assertTrue(f + " in the right half (" + b + ")", b.left >= minL - 1);
                 assertTrue(f + " below the one before (" + b.top + " after " + prevTop + ")", b.top > prevTop);
                 prevTop = b.top;
             }
@@ -1813,7 +1819,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
                 assertTrue(n + ": the queue button lit", ((View) field(a.np, "queueBtn")).getBackground() != null);
                 View card = (View) field(a.np, "infoCard");
-                assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2);
+                // (user 2026-12-02, "블러도 포함시키고": on its side the card spans the cover's melt past the half)
+                float melt3 = meltW(a.np, artBig(a));
+                assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2 + melt3);
                 assertPlaybackControls(n + " stage 3", a);
                 View play = (View) field(a.np, "play");
                 assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
@@ -2209,9 +2217,7 @@ public class ScreenChangeTest {
 
     /** The cover's melt past its right edge (user 2026-12-02, "블러도 포함시키고": the card under the cover spans it too). */
     private static float meltW(NowPlaying np, android.graphics.RectF cov) throws Exception {
-        java.lang.reflect.Method m = NowPlaying.class.getDeclaredMethod("outBleed");
-        m.setAccessible(true);
-        return (boolean) m.invoke(np) ? cov.width() * 0.10f : 0f;
+        return (boolean) field(np, "landStage") ? cov.width() * 0.10f : 0f;
     }
 
     /**
@@ -4872,7 +4878,8 @@ public class ScreenChangeTest {
             // (U1 4.6: the queue button where the lyrics button was)
             // (user 2026-12-01: ☰ and + gone from the strip; its text opens the queue)
             assertTrue("side panel: the text and output on the strip", shown(b, "fromName") && shown(b, "outBtn") && !shown(b, "addBtn") && !shown(b, "queueBtn"));
-            assertTrue("side panel: shuffle and lyrics not shown", !shown(b, "shuffleBtn") && !shown(b, "lyricsBtn"));
+            // (user 2026-12-02, "버튼배치 스포티파이처럼": shuffle and repeat at the transport row's ends on every layout)
+            assertTrue("side panel: shuffle on the transport row, lyrics not shown", shown(b, "shuffleBtn") && !shown(b, "lyricsBtn"));
             shot(b, "redesign_side_panel_unchanged_707");
         } finally {
             t.pause().stop().destroy();
@@ -8024,14 +8031,16 @@ public class ScreenChangeTest {
                 tapGrabber(a);
                 assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
                 assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
-                // (user 2026-12-02, Spotify's layout: shuffle is the transport row's end button now)
-                View more = (View) field(a.np, "shuffleBtn");
+                // (user 2026-12-02, "가사 전체화면시 셔플 반복 플러스 남아있음": the lyrics page has no shuffle / repeat / +;
+                // next on the transport row takes the tap)
+                assertTrue(n + ": no shuffle, repeat or + on the lyrics page", !shown(a, "shuffleBtn") && !shown(a, "repeatBtn") && !shown(a, "plus"));
+                View more = (View) field(a.np, "next");
                 int[] taps = {0};
                 more.setOnClickListener(v -> taps[0]++);
                 android.graphics.RectF mb = drawnBox(more);
                 int pl = playerLeft(a);
                 tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the transport row's shuffle takes its tap", 1, taps[0]);
+                assertEquals(n + ": the transport's next takes its tap", 1, taps[0]);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
@@ -8531,10 +8540,16 @@ public class ScreenChangeTest {
             // built on the blur thread, then put in place on the UI thread
             for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
             assertSame("the new mirror", next, field(a.np, "reflFor"));
-            // (the full-bleed player has no washes since its Cider-style redesign: its background is the blurred cover,
-            // which the new cover's first frame makes, 64px across)
+            // (the full-bleed player has no washes since its Cider-style redesign. Its background is MusicBackgroundEffect's
+            // state for the cover (blur + glows + tint, 2026-12-02), made off the UI thread like the mirrors, at the
+            // player's size, and the cross-fade waits for it: no plain blurred cover is made for it any more)
             npFrame(a).recycle();
-            assertNotNull("the new background", immBgOf(a.np, next));
+            Object nm = ((java.util.Map<?, ?>) field(a.np, "imm")).get(next);
+            assertNotNull("the new cover is kept", nm);
+            BackgroundState fx = (BackgroundState) own(nm, "fx");
+            assertNotNull("the new background", fx);
+            assertNotNull("with its blurred cover", fx.getBlurredArtwork());
+            assertEquals("made for the player's size", Math.round(((android.graphics.RectF) field(a.np, "rect")).width()), (int) own(nm, "fxW"));
             assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
             assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
             assertEquals("no wash: the background is the blurred cover", washes, (int) field(a.np, "washBuilds"));
@@ -8887,14 +8902,16 @@ public class ScreenChangeTest {
         String[] song = SourceQuality.steps(web);
         assertEquals("the song's resolution too", "AAC 256kbps 44.1kHz", song[0]);
         String[] st = NowPlaying.withLink(song, true, bt, "(est.)");
-        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[0]);
-        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[1]);
+        assertEquals("AAC 256kbps 44.1kHz · SSC (est.)", st[0]);
+        assertEquals("AAC 256kbps 44.1kHz · SSC (est.)", st[1]);
         assertEquals("AAC 256kbps 44.1kHz", st[2]);
         String[] ld = NowPlaying.withLink(song, true, named, "(est.)");
-        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz → LDAC 24bit/96kHz", ld[0]);
-        assertEquals("AAC 256kbps 44.1kHz → LDAC", ld[1]);
+        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz · LDAC 24bit/96kHz", ld[0]);
+        assertEquals("AAC 256kbps 44.1kHz · LDAC", ld[1]);
         String[] out = NowPlaying.withLink(NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE), false, bt, "(est.)");
         for (String x : out) assertTrue("no bare Bluetooth: " + x, x.startsWith("SSC") && x.contains("(est.)"));
+        // (user 2026-12-02, "ssc라고만 쓰고 예상은 떼": the player passes no mark)
+        assertEquals("no mark when none is given", "AAC 256kbps 44.1kHz · SSC", NowPlaying.withLink(song, true, bt, "")[1]);
         AudioInfo.OutputSpec phone = new AudioInfo.OutputSpec();
         assertArrayEquals("the phone's own output: unchanged", NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE),
                 NowPlaying.withLink(NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE), false, phone, "(est.)"));
