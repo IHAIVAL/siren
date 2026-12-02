@@ -3978,6 +3978,7 @@ final class NowPlaying extends FrameLayout {
                 float bt = nowLineRect.top, bb = wideStripRect.bottom;
                 float dy = Math.min(0f, Math.max(top + Ui.dpf(8) - bt, (top + bottomY) / 2f - (bt + bb) / 2f));
                 landBlockBot = bb + dy;
+                landBlockMid = (bt + bb) / 2f + dy;
                 dy *= 1f - sideK;
                 wideStripRect.offset(0f, dy);
                 nowLineRect.offset(0f, dy);
@@ -4021,7 +4022,10 @@ final class NowPlaying extends FrameLayout {
             // whole of it, the 3:4 extension too ("3:4 확장이어도 가운데정렬은 같고"), ends on the strip's bottom line,
             // never above the top; with a pane open it goes back up over the card (sideK glides it))
             float hc = art3.height() * (fillOnCover ? 4f / 3f : 1f);
-            float dyc = Math.max(0f, landBlockBot - hc - art3.top);
+            // (user 12-03, "플래토 오른쪽으로 보내면 앨범을 조금 아래로" then "앨범이 세로중앙이 맞는편이 더 낫지 않음?": the
+            // cover, its 3:4 extension too, is centred on the right block's centre line, never above the top; the strip's
+            // bottom line no longer decides (a 3:4 cover too tall to end on it stayed at the top))
+            float dyc = Math.max(0f, landBlockMid - hc / 2f - art3.top);
             art2.offset(0f, dyc);
         }
         // the cover glides between its two places with the pane (sideK)
@@ -5782,6 +5786,8 @@ final class NowPlaying extends FrameLayout {
     private boolean landB() { return landStage && landSwap && !phoneSide && !WIDE_INLINE; }
     /** B: the right block's foot with the lyrics closed (-1: not B). */
     private float landBlockBot = -1f;
+    /** B: the right block's centre line with the lyrics closed (the cover on the left is centred on it). */
+    private float landBlockMid = -1f;
 
     /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
     private float layK() {
