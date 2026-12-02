@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.65 | 316 | 12-02 11:26 | `adb2da0` | ST: record the self-test relay in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.65-adb2da0.apk) |
 | 0.9.63 | 314 | 12-02 11:24 | `42896c8` | ST: note the guided rotation and fold steps in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.63-42896c8.apk) |
 | 0.9.62 | 313 | 12-02 11:19 | `b05a06a` | U1-fb: lyrics close never stalls or jumps (one-frame wait, glide when the copy fails or is late); unfold slide 12dp so lines do not cross | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.62-b05a06a.apk) |
 | 0.9.61 | 312 | 12-02 11:16 | `5f6850b` | U1-fb: unfolded inner screen upright gets the cover screen's player, no split | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.61-5f6850b.apk) |
