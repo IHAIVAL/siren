@@ -384,4 +384,5 @@ run	version	sha	label	built_at	file	summary
 412	0.9.161	4a48c19		2026-12-02T07:54:32Z	siren-0.9.161-4a48c19.apk	U1-fb: + likes and adds in the app only (no Spotify call); tests follow the button move
 413	0.9.162	846cc67		2026-12-02T07:59:59Z	siren-0.9.162-846cc67.apk	U1-fb: full-screen Fold: no card fold, right-column card keeps the cover's width, row mirror below, lyrics over the album blur
 414	0.9.163	8938f9f		2026-12-02T08:02:48Z	siren-0.9.163-8938f9f.apk	U1-fb: the card under the cover spans the cover as seen, its melt included
+415	0.9.164	ef36daf		2026-12-02T08:04:45Z	siren-0.9.164-ef36daf.apk	U1-bg: a little margin in the wide black lyrics veil (vivid cover's next lines were 2.93:1)
 416	0.9.165	6fa143f		2026-12-02T08:05:12Z	siren-0.9.165-6fa143f.apk	U1-fb: the lyrics' rows stay past the melt when the right-column card reaches over it
