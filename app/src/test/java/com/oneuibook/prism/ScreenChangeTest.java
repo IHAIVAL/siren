@@ -861,7 +861,10 @@ public class ScreenChangeTest {
                 // goes to the right column, at its height)
                 float halfS = (float) field(a.np, "stageHalf");
                 if (ps.left < halfS - 1 && ps.right > halfS + 1) {
-                    assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", sr.left >= halfS && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
+                    // (user 2026-12-02, "아래 재생바 폭도 플래토랑 똑같게" and "플래토는 좌측에 있을 때 사이즈로 유지, 앨범 조금 침범해도"
+                    // : on its side the strip is the card's width, so it may reach a little past the half into the cover)
+                    boolean inRight = (boolean) field(a.np, "landStage") ? sr.centerX() > halfS && sr.right <= a.np.getWidth() : sr.left >= halfS;
+                    assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", inRight && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
                 } else {
                     assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
                     // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": a strip in the right column has the card in the
@@ -1695,6 +1698,49 @@ public class ScreenChangeTest {
             assertTrue("a swipe up from the strip: the song info", a.np.wideInfoUp());
             a.onBackPressed(); idle(800);
         } finally { c.pause().stop().destroy(); }
+    }
+
+    /**
+     * User 2026-12-02 ("모든 스플릿뷰 관련 애니메이션 재검토"): frames of every split move, for review (shots only): the
+     * lyrics / queue pane opening beside the cover and closing, lyrics → queue, and on the tablet the side panel going
+     * full window and back.
+     */
+    @Test public void splitAnimationFrames() throws Exception {
+        for (String q : new String[]{"w873dp-h750dp-396dpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.startsWith("w873") ? "fold" : "tab";
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1200);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                drawFrame(a); idle(300);
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1);
+                animFrames(a, "anim_" + n + "_1_lyrics_open");
+                sp.invoke(a.np, 2);
+                animFrames(a, "anim_" + n + "_2_to_queue");
+                sp.invoke(a.np, 0);
+                animFrames(a, "anim_" + n + "_3_close");
+                if (n.equals("tab")) {
+                    a.np.collapse();
+                    animFrames(a, "anim_" + n + "_4_to_side");
+                    a.np.expand();
+                    animFrames(a, "anim_" + n + "_5_to_full");
+                }
+            } finally { c.pause().stop().destroy(); }
+        }
+    }
+
+    private static void animFrames(MainActivity a, String name) throws Exception {
+        for (int i = 0; i < 8; i++) {
+            idle(64);
+            drawFrame(a);
+            shot(a, name + "_" + i);
+        }
+        idle(800);
     }
 
     @Test public void threeStagePlayerOnTabletWindows() throws Exception {
@@ -2613,6 +2659,30 @@ public class ScreenChangeTest {
     }
 
     /** The player drawn on its own (software canvas: background, cover and controls), in its own coordinates. */
+    /** The shown views of {@code root} (its own coordinates) over the point, with their class, bounds and alpha. */
+    static String viewsAt(View root, float x, float y) {
+        StringBuilder sb = new StringBuilder();
+        int[] r0 = new int[2], v0 = new int[2];
+        root.getLocationInWindow(r0);
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(root);
+        while (!q.isEmpty()) {
+            View v = q.poll();
+            if (v != root && v.isShown() && v.getAlpha() > 0.01f) {
+                v.getLocationInWindow(v0);
+                float l = v0[0] - r0[0], t = v0[1] - r0[1];
+                if (x >= l && x < l + v.getWidth() && y >= t && y < t + v.getHeight())
+                    sb.append(v.getClass().getSimpleName()).append('[').append((int) l).append(',').append((int) t).append(' ')
+                            .append(v.getWidth()).append('x').append(v.getHeight()).append(" a").append(v.getAlpha()).append("] ");
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+            }
+        }
+        return sb.length() == 0 ? "none" : sb.toString();
+    }
+
     static android.graphics.Bitmap npFrame(MainActivity a) {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(a.np.getWidth(), a.np.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
         a.np.draw(new android.graphics.Canvas(b));
@@ -2919,6 +2989,48 @@ public class ScreenChangeTest {
             page.content.invalidate(); idle(100);
             shot(a, "home_album_wash");
         } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * Every page opened from Explore has the album-colour wash too, not only Explore itself (user 2026-12-02: "탐색메뉴
+     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용"); a page opened on another tab does not, and the
+     * Settings switch keeps it off. Picture for CI.
+     */
+    @Test public void pagesOpenedFromExploreHaveTheAlbumWash() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            Widgets.Item al = Widgets.Item.of(new org.json.JSONObject().put("type", "album").put("id", "al1").put("uri", "spotify:album:al1")
+                    .put("name", "Some Album"));
+            a.onTab(1, false); idle(600);
+            Pages.DetailPage d = new Pages.DetailPage(a, al);
+            a.push(d); idle(800);
+            assertSame("the album page is on top of Explore", d, a.currentPage());
+            assertNotNull("it has the wash", d.wash);
+            assertSame("behind the whole page, fixed to the screen", d.wash, d.scroll.getBackground());
+            d.wash.setColors(0xFFC83C78, 0xFF3C78C8);
+            d.wash.finish();
+            d.content.invalidate(); idle(100);
+            shot(a, "explore_album_page_wash");
+            // a page opened from it (artist from the album, ...) too: still Explore's stack
+            Pages.ListPage l = new Pages.ListPage(a, "More", "albums");
+            a.push(l); idle(800);
+            assertNotNull("the next page opened from it has the wash", l.wash);
+            // another tab's pages do not
+            a.onTab(2, false); idle(600);
+            Pages.DetailPage lib = new Pages.DetailPage(a, al);
+            a.push(lib); idle(800);
+            assertNull("a page opened from Library has no wash", lib.wash);
+            // switched off in Settings: none
+            MainActivity.prefs(a).edit().putBoolean(AlbumTint.PREF, false).commit();
+            a.onTab(1, false); idle(600);
+            Pages.DetailPage off = new Pages.DetailPage(a, al);
+            a.push(off); idle(800);
+            assertNull("switched off: no wash", off.wash);
+        } finally {
+            MainActivity.prefs(a).edit().remove(AlbumTint.PREF).commit();
             c.pause().stop().destroy();
         }
     }
@@ -4598,7 +4710,10 @@ public class ScreenChangeTest {
                 float halfS = (float) field(a.np, "stageHalf");
                 if (prevStrip.left < halfS - 1 && prevStrip.right > halfS + 1) {
                     // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
-                    assertTrue(n + ": the strip in the right column (" + boxOf(chip) + ")", boxOf(chip).left >= halfS);
+                    // (user 2026-12-02: on its side the strip is the card's width and may reach a little past the half)
+                    android.graphics.RectF cb = boxOf(chip);
+                    boolean inRight = (boolean) field(a.np, "landStage") ? cb.centerX() > halfS && cb.right <= a.np.getWidth() : cb.left >= halfS;
+                    assertTrue(n + ": the strip in the right column (" + cb + ")", inRight);
                 } else {
                     // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": in the right column, bottoms lined up)
                     android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
@@ -5359,7 +5474,9 @@ public class ScreenChangeTest {
             int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, W - 2, Math.round(art.top));
             assertTrue("most of both edges looked at (" + seam[3] + ", " + topSeam[3] + " columns)", seam[3] > W / 9 && topSeam[3] > W / 9);
             assertTrue("no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
-            assertTrue("no hard seam where the cover meets the top band (a step of " + topSeam[0] + "/255 at x=" + topSeam[1] + ", rows " + topSeam[2] + "-" + (topSeam[2] + 1) + ")", topSeam[0] <= 6);
+            if (topSeam[0] > 6) shot(a, "u1_debug_reflection_top_seam");
+            assertTrue("no hard seam where the cover meets the top band (a step of " + topSeam[0] + "/255 at x=" + topSeam[1] + ", rows " + topSeam[2] + "-" + (topSeam[2] + 1)
+                    + "; views there: " + viewsAt(a.np, topSeam[1], topSeam[2] - 3) + ")", topSeam[0] <= 6);
             // (round 2, user item G) the top band mirrors the cover upward into the status-bar wash, as smoothly (left of
             // the grabber, above the sharp seam at the cover's top edge)
             // (U1 4.2: sharp next to the cover, deep by the wash: the part towards the wash)
@@ -8553,7 +8670,17 @@ public class ScreenChangeTest {
             assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
             assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
             assertEquals("no wash: the background is the blurred cover", washes, (int) field(a.np, "washBuilds"));
-            assertTrue("then the cross-fade starts", !(boolean) field(a.np, "swapHeld"));
+            if ((boolean) field(a.np, "swapHeld")) {
+                // (diagnosis: which of the waits holds it)
+                java.lang.reflect.Method mr = NowPlaying.class.getDeclaredMethod("immMirrorsReady", android.graphics.Bitmap.class);
+                mr.setAccessible(true);
+                java.lang.reflect.Method fr = NowPlaying.class.getDeclaredMethod("fxReady", android.graphics.Bitmap.class);
+                fr.setAccessible(true);
+                android.graphics.RectF ab = (android.graphics.RectF) field(a.np, "artBig");
+                java.util.Map<?, ?> strips = (java.util.Map<?, ?>) own(nm, "strips");
+                fail("then the cross-fade starts (imm " + mr.invoke(a.np, next) + ", fx " + fr.invoke(a.np, next)
+                        + ", artBig " + ab + ", strips " + strips.keySet() + ", pending " + field(a.np, "immPending") + ")");
+            }
             idle(800);
             assertEquals("and ends", 1f, (float) field(a.np, "swap"), 0.001f);
             android.graphics.Bitmap f = npFrame(a);
@@ -8902,14 +9029,16 @@ public class ScreenChangeTest {
         String[] song = SourceQuality.steps(web);
         assertEquals("the song's resolution too", "AAC 256kbps 44.1kHz", song[0]);
         String[] st = NowPlaying.withLink(song, true, bt, "(est.)");
-        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[0]);
-        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[1]);
+        assertEquals("AAC 256kbps 44.1kHz · SSC (est.)", st[0]);
+        assertEquals("AAC 256kbps 44.1kHz · SSC (est.)", st[1]);
         assertEquals("AAC 256kbps 44.1kHz", st[2]);
         String[] ld = NowPlaying.withLink(song, true, named, "(est.)");
-        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz → LDAC 24bit/96kHz", ld[0]);
-        assertEquals("AAC 256kbps 44.1kHz → LDAC", ld[1]);
+        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz · LDAC 24bit/96kHz", ld[0]);
+        assertEquals("AAC 256kbps 44.1kHz · LDAC", ld[1]);
         String[] out = NowPlaying.withLink(NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE), false, bt, "(est.)");
         for (String x : out) assertTrue("no bare Bluetooth: " + x, x.startsWith("SSC") && x.contains("(est.)"));
+        // (user 2026-12-02, "ssc라고만 쓰고 예상은 떼": the player passes no mark)
+        assertEquals("no mark when none is given", "AAC 256kbps 44.1kHz · SSC", NowPlaying.withLink(song, true, bt, "")[1]);
         AudioInfo.OutputSpec phone = new AudioInfo.OutputSpec();
         assertArrayEquals("the phone's own output: unchanged", NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE),
                 NowPlaying.withLink(NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE), false, phone, "(est.)"));

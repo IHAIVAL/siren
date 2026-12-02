@@ -126,11 +126,21 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         splitter = new SplitHandle(this, new SplitHandle.Owner() {
             @Override public float clampX(float x) {
                 float[] st = SplitRatio.panelStops(root.getWidth() / Ui.density);
-                return Ui.clamp(x, bandCentre(st[st.length - 1]), bandCentre(st[0]));
+                // (user 2026-12-02, "중간 끌어서 놓는걸로 전체화면 전환": past the widest stop it may go on toward the
+                // left edge; let go far enough there, the player takes the whole window)
+                return Ui.clamp(x, Ui.dpf(24), bandCentre(st[0]));
             }
 
             @Override public void settle(float x) {
                 int W = root.getWidth();
+                float[] st0 = SplitRatio.panelStops(W / Ui.density);
+                float widest = bandCentre(st0[st0.length - 1]);
+                if (x < widest - Math.max(Ui.dpf(72), W * FULL_DRAG_SHARE)) {
+                    splitBand.invalidate();
+                    np.expand();
+                    return;
+                }
+                x = Math.max(x, widest);
                 float band = Ui.dpf(SplitRatio.BAND_DP);
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 SplitRatio.put("panel", W / Ui.density, SplitRatio.nearest(st, (W - band / 2f - x) / Math.max(1f, W - band)));
@@ -477,6 +487,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         void push(Page p) {
             Page prev = top();
+            // (everything opened from Explore has its album-colour wash too: Page.albumWash)
+            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
             stack.add(p);
             addView(p, match());
             p.show();
@@ -790,6 +802,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     SplitHandle splitter;
 
     /** Centre of the band where the player panel takes {@code share} of the window (less the band). */
+    /** How far past the widest stop (share of the window) the band is let go for the player to go full window. */
+    static final float FULL_DRAG_SHARE = 0.10f;
+
     private float bandCentre(float share) {
         int W = root.getWidth();
         float band = Ui.dpf(SplitRatio.BAND_DP);
