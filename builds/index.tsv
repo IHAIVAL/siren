@@ -257,3 +257,4 @@ run	version	sha	label	built_at	file	summary
 279	0.1.0-dev.279	e24e2b8		2026-12-02T01:13:15Z	siren-0.1.0-dev.279-e24e2b8.apk	U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it
 280	0.1.0-dev.280	a170ae6		2026-12-02T01:14:00Z	siren-0.1.0-dev.280-a170ae6.apk	U1: record the strip change's final shape in PROGRESS
 281	0.1.0-dev.281	282d68b		2026-12-02T01:14:29Z	siren-0.1.0-dev.281-282d68b.apk	U1-fb: side panel lyrics full screen test ends above the transport too
+282	0.1.0-dev.282	b389797		2026-12-02T01:16:44Z	siren-0.1.0-dev.282-b389797.apk	U1-fb: explore covers keep their size when the player's side panel opens, as home's
