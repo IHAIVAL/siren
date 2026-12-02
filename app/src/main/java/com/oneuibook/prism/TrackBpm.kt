@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 object TrackBpm {
     private const val API = "https://api.deezer.com"
     private const val MISS_TTL_MS = 7L * 24 * 3600 * 1000
-    private const val FILE = "bpm_v1.json"
+    private const val FILE = "bpm_v2.json"   // (v2, 12-03: v1's misses came from a search that missed most songs)
     private const val HEAD = 512 * 1024
 
     /** Tests: no network. */
@@ -66,7 +66,7 @@ object TrackBpm {
                 val bpm = try {
                     if (uri != null && uri.startsWith("content://")) (app?.let { fromFile(it, Uri.parse(uri)) } ?: 0f)
                     else if (off) 0f
-                    else fromDeezer(isrc, artist, name, dur)
+                    else fromDeezer(isrc ?: spotifyIsrc(id), artist, name, dur)
                 } catch (_: Throwable) { 0f }
                 put(app, id, bpm)
                 if (bpm > 0f && done != null) Spotify.MAIN.post(done)
@@ -91,6 +91,18 @@ object TrackBpm {
 
     // ------------------------------------------------------------------------------------------- Deezer
 
+    /**
+     * User 2026-12-03 ("BPM 표시 안먹"): the song playing through the web player or Connect carries no ISRC, and Deezer's
+     * search by name misses most Korean and Japanese titles, so nearly every song had none. Spotify's own track answer
+     * (cached, the one the song info panel asks for too) has it.
+     */
+    private fun spotifyIsrc(id: String): String? {
+        if (!Regex("[A-Za-z0-9]{22}").matches(id) || !Spotify.loggedIn() || Spotify.isRateLimited()) return null
+        return try {
+            Spotify.callCached("/tracks/$id")?.optJSONObject("external_ids")?.optString("isrc", "")?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (_: Throwable) { null }
+    }
+
     private fun fromDeezer(isrc: String?, artist: String?, title: String?, durationMs: Long): Float {
         if (!isrc.isNullOrBlank() && Regex("[A-Za-z0-9]{12}").matches(isrc)) {
             LyricsNet.get("$API/track/isrc:" + isrc.uppercase(), 6000)?.let { body ->
@@ -102,7 +114,10 @@ object TrackBpm {
         val n = Lyrics.cleanTitle(title ?: "")
         if (a.isEmpty() || n.isEmpty()) return 0f
         val body = LyricsNet.get("$API/search?limit=15&q=" + Spotify.enc("artist:\"$a\" track:\"$n\""), 6000) ?: return 0f
-        val id = pick(JSONObject(body), a, durationMs) ?: return 0f
+        // (the field search wants Deezer's exact spelling; a plain search finds romanised or differently written titles)
+        val id = pick(JSONObject(body), a, durationMs)
+            ?: LyricsNet.get("$API/search?limit=25&q=" + Spotify.enc("$a $n"), 6000)?.let { pick(JSONObject(it), a, durationMs) }
+            ?: return 0f
         val tb = LyricsNet.get("$API/track/$id", 6000) ?: return 0f
         return Math.max(0f, JSONObject(tb).optDouble("bpm", 0.0).toFloat())
     }
