@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.10
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.10.0 `1dp5eu` | 610 | 12-03 08:33 | `cadf7288` | A6: the equalizer page moves to Compose (the ten-band view stays a View inside it) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.10.0-1dp5eu-b610-cadf7288.apk) |
+
 ## 0.9
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

@@ -529,3 +529,4 @@ run	version	sha	label	built_at	file	summary
 598	0.10.0	868575fc	l4tmo2	2026-12-02T23:11:17Z	siren-0.10.0-l4tmo2-b598-868575fc.apk	L1-H: lyrics start button beside Aa for another version's lyrics
 599	0.9.3	91c17c44		2026-12-02T23:08:59Z	siren-0.9.3-b599-91c17c44.apk	U1-fb: pulling the side panel down widens the pages at the drag's start (no edge in the middle)
 603	0.9.4	5dd21925		2026-12-02T23:22:20Z	siren-0.9.4-b603-5dd21925.apk	U1-fb: side mirrors of an extended cover from the 3:4 picture
+610	0.10.0	cadf7288	1dp5eu	2026-12-02T23:33:25Z	siren-0.10.0-1dp5eu-b610-cadf7288.apk	A6: the equalizer page moves to Compose (the ten-band view stays a View inside it)
