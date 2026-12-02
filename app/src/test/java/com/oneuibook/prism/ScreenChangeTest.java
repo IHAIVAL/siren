@@ -10103,4 +10103,32 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /** User 2026-12-02 ("가사 미리보기 번역도 두줄까지(총 네줄)"): a long sung line keeps two rows and its translation two. */
+    @Test public void lyricPreviewTranslationTakesTwoRows() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-w411dp-h915dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t = LocalMusic.songs.get(0);
+            seedArt(t);
+            Lyrics.Result r = new Lyrics.Result();
+            r.synced = true;
+            r.lines.add(new Lyrics.Line(2000L, 0L, "あなたの言葉を胸に抱いて、yeah 僕はもう独りじゃないね 明日の風が吹くまで", 
+                    "당신이 했던 말을 가슴에 품고, yeah 나는 이제 혼자가 아니야 내일의 바람이 불 때까지 계속 걸어갈게", null));
+            r.lines.add(new Lyrics.Line(9000L, "Next line"));
+            cacheLyrics(t.id, r);
+            playTrack(t, 3000);
+            a.np.open(); idle(1200);
+            View line = (View) field(a.np, "nowLine");
+            android.text.StaticLayout cur = (android.text.StaticLayout) own(line, "cur");
+            android.text.StaticLayout tl = (android.text.StaticLayout) own(line, "transL");
+            shot(a, "u1_now_line_translation_two_rows");
+            assertTrue("the sung line shown", cur != null && cur.getLineCount() <= 2);
+            assertTrue("its translation shown", tl != null);
+            assertEquals("the translation in two rows", 2, tl.getLineCount());
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
 }

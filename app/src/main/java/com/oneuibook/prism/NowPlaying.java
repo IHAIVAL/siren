@@ -3398,7 +3398,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: the line sat on the top of the stage card; it ends above the card, card2's top less 10dp)
         float lineBottom2 = title2Y - Ui.dpf(cardPadT2 + 10);
         boolean tr3 = nowLine != null && nowLine.hasTrans;
-        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol || tr3 ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
+        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - (twoCol || tr3 ? NOW_LINE_ROOM_SP() : Ui.sp(22) * 1.3f * 2f), col2X + seekW2 / 2f, lineBottom2);
         // (user 2026-12-02, "가사 줄 수 제한": two columns, the lines never reach under the status bar; NowLine shows only
         // as many rows as its height holds, see rowRoom)
         if (twoCol) nowLineRect.top = Math.min(nowLineRect.bottom - Ui.sp(22) * 1.3f, Math.max(nowLineRect.top, top + Ui.dpf(4)));
@@ -3937,7 +3937,8 @@ final class NowPlaying extends FrameLayout {
         // (with the glass card option the card starts 16dp above the title: the line ends 8dp above the card, user
         // 2026-12-01 "노래가사 미리보기 겹침")
         float lineBottom = titleBigY - Ui.dpf(cardPref ? 16 + 8 : 10);
-        nowLineRect.set(Ui.dpf(24), lineBottom - Ui.sp(22) * 1.3f * 3f, W - Ui.dpf(24), lineBottom);
+        // (room for three sung rows, or two and a two-row translation: user 2026-12-02 "번역도 두줄까지(총 네줄)")
+        nowLineRect.set(Ui.dpf(24), lineBottom - NOW_LINE_ROOM_SP(), W - Ui.dpf(24), lineBottom);
         nowLineTapTop = lineBottom - Ui.dpf(48);
         coverFit(W, top, dotsY0 - Ui.dpf(c ? 40 : 64));
         // what turns over to the album: the whole top down to just above the live lyric line (and all of the cover)
@@ -7762,6 +7763,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The quality text in moving rainbow letters whatever the quality (off by default). */
     static final String PREF_BADGE_RAINBOW = "badge_rainbow";
+    /** The live line's room: three 22sp rows, or two and a two-row 15sp translation, whichever is taller. */
+    static float NOW_LINE_ROOM_SP() { return Math.max(Ui.sp(22) * 1.3f * 3f, Ui.sp(22) * 1.3f * 2f + Ui.sp(15) * 1.3f * 2f); }
     /** Shuffle / repeat when on: the accent colour instead of white (user 2026-12-02, the alternative). */
     static final String PREF_TOGGLE_ACCENT = "toggle_accent";
     /** Shuffle / repeat grow this much when on. */
@@ -10334,7 +10337,11 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutTrans() {
             if (transText == null || text == null) return null;
-            int left = rowRoom() - (cur != null ? cur.getLineCount() : 0);
+            // (user 2026-12-02, "가사 미리보기 번역도 두줄까지(총 네줄)": the translation's own 15sp rows in the height the
+            // sung line leaves, up to two)
+            float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
+            float used = cur != null ? cur.getHeight() + Ui.dpf(2) : 0f;
+            int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(15) * 1.05f * 1.2f));
             if (left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
