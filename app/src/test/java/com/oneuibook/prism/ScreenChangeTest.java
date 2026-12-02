@@ -9898,13 +9898,23 @@ public class ScreenChangeTest {
      * wider than the lyrics. A shot of each.
      */
     @Test public void everyPanelOnEveryScreenUprightAndOnItsSide() throws Exception {
-        String[][] screens = {
-                {"ko-w411dp-h915dp-420dpi", "phone"}, {"ko-w915dp-h411dp-420dpi", "phone_side"},
-                {"ko-" + FOLDED, "ultra_cover"}, {"ko-w905dp-h369dp-420dpi", "ultra_cover_side"},
-                {"ko-w707dp-h700dp-420dpi", "ultra_main"}, {"ko-w700dp-h707dp-420dpi", "ultra_main_turned"},
-                {"ko-w352dp-h880dp-420dpi", "wide_cover"}, {"ko-w880dp-h352dp-420dpi", "wide_cover_side"},
-                {"ko-w749dp-h832dp-420dpi", "wide_main"}, {"ko-w832dp-h749dp-420dpi", "wide_main_side"},
-                {"ko-w800dp-h1280dp-xhdpi", "tablet"}, {"ko-w1280dp-h800dp-xhdpi", "tablet_side"}};
+        sweepScreens(new String[][]{{"ko-w411dp-h915dp-420dpi", "phone"}, {"ko-w915dp-h411dp-420dpi", "phone_side"},
+                {"ko-" + FOLDED, "ultra_cover"}, {"ko-w905dp-h369dp-420dpi", "ultra_cover_side"}});
+    }
+
+    /** {@link #everyPanelOnEveryScreenUprightAndOnItsSide}, the unfolded 폴드 울트라 and the 와이드 폴드's cover screen. */
+    @Test public void everyPanelOnTheFoldsUprightAndOnItsSide() throws Exception {
+        sweepScreens(new String[][]{{"ko-w707dp-h700dp-420dpi", "ultra_main"}, {"ko-w700dp-h707dp-420dpi", "ultra_main_turned"},
+                {"ko-w352dp-h880dp-420dpi", "wide_cover"}, {"ko-w880dp-h352dp-420dpi", "wide_cover_side"}});
+    }
+
+    /** {@link #everyPanelOnEveryScreenUprightAndOnItsSide}, the unfolded 와이드 폴드 and a tablet. */
+    @Test public void everyPanelOnWideFoldAndTabletUprightAndOnItsSide() throws Exception {
+        sweepScreens(new String[][]{{"ko-w749dp-h832dp-420dpi", "wide_main"}, {"ko-w832dp-h749dp-420dpi", "wide_main_side"},
+                {"ko-w800dp-h1280dp-xhdpi", "tablet"}, {"ko-w1280dp-h800dp-xhdpi", "tablet_side"}});
+    }
+
+    private void sweepScreens(String[][] screens) throws Exception {
         StringBuilder bad = new StringBuilder();
         // (a quality line to show: user 2026-12-02, "이 플래토에서 음질 표기 안나오네", every card with the transport has it)
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
@@ -9931,7 +9941,9 @@ public class ScreenChangeTest {
                 for (int i = 0; i < pron.length; i++) r.lines.get(i).pron = pron[i];
                 cacheLyrics(t.id, r);
                 playTrack(t, 6000);
-                a.np.open(); idle(1200);
+                // (from the mini player, as a tap on it does: wide windows open as the split beside the pages)
+                a.onMini(); idle(1200);
+                if (!a.np.isOpen()) { a.np.open(); idle(1200); }
                 java.util.List<Boolean> passes = new java.util.ArrayList<>();
                 passes.add(a.np.isSide());
                 if (a.np.isSide()) passes.add(false);
@@ -9971,7 +9983,8 @@ public class ScreenChangeTest {
                 qb.invoke(a.np); idle(900);
                 qb.invoke(a.np); idle(900);
             } else if (a.np.wide) {
-                sp.invoke(a.np, panel); idle(1500);
+                // (as the swipe up does)
+                a.np.showWideInfo(true); idle(1500);
             } else return;   // (no song info pane in this layout)
         } else {
             sp.invoke(a.np, panel); idle(1500);
@@ -9997,9 +10010,10 @@ public class ScreenChangeTest {
             if (!seen(v)) continue;
             android.graphics.RectF b = winBox(v, base);
             if (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1) bad.append(w).append(": ").append(f).append(" outside the window ").append(b).append("; ");
-            // (the drawn button, not its grown touch area)
+            // (the drawn button, not its grown touch area; ⋮ is a narrow column of dots)
             float in = Math.min(Ui.dpf(6), Math.min(b.width(), b.height()) / 4f);
             b.inset(in, in);
+            if (f.equals("more")) b.inset(Math.max(0f, b.width() / 2f - Ui.dpf(3)), 0f);
             buttons.add(b); names.add(f);
         }
         if (a.np.wide && names.contains("play") && !seen((View) field(a.np, "audioBadge")))
@@ -10027,11 +10041,23 @@ public class ScreenChangeTest {
             if (sing && ((android.graphics.RectF) own(lv, "singRect")).isEmpty()) bad.append(w).append(": no Sing chip; ");
         } else {
             View pane = panel == 2 ? (View) field(a.np, "queueScroll") : fb ? (View) field(a.np, "songInfo") : (View) field(a.np, "wideInfo");
-            if (pane == null || !seen(pane)) { bad.append(w).append(": not shown; "); return; }
+            if (pane == null || !seen(pane)) { bad.append(w).append(": not shown (").append(why(pane)).append("); "); return; }
             android.graphics.RectF pb = winBox(pane, base);
             if (pb.left < -1 || pb.right > W + 1) bad.append(w).append(": past the window's sides ").append(pb).append("; ");
             if (pb.top > H - Ui.dpf(48)) bad.append(w).append(": below the window ").append(pb).append("; ");
         }
+    }
+
+    /** Why {@link #seen} said no: the view's and its parents' visibility and alpha. */
+    private static String why(View v) {
+        if (v == null) return "none";
+        StringBuilder b = new StringBuilder();
+        for (Object p = v; p instanceof View; p = ((View) p).getParent()) {
+            View q = (View) p;
+            b.append(q.getClass().getSimpleName()).append(q.getVisibility() == View.VISIBLE ? "" : q.getVisibility() == View.GONE ? ":G" : ":I")
+                    .append(q.getAlpha() < 0.999f ? "@" + q.getAlpha() : "").append(' ');
+        }
+        return b.toString().trim();
     }
 
     /** Shown and not faded out (its own and its parents' alpha). */

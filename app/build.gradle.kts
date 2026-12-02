@@ -87,6 +87,8 @@ android {
                 // right after asking for one; NowPlaying.inlineBuilds is turned off where the threaded builds are tested
                 it.systemProperty("siren.inlineBlur", "true")
                 it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
+                // (the every-panel sweep launches many window sizes with full-size frames: more room than the default)
+                it.maxHeapSize = "4g"
             }
         }
     }
