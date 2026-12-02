@@ -566,24 +566,17 @@ final class Dock extends FrameLayout {
             // still fits beside the panel)
             float tw = keptTabW(W, cl, cw, ld, mv);
             float pw = ld + rowTabs() * tw;
-            // (user 2026-12-02, tablet, "하단바 위치 안바뀌게 고정하고 재생바 크기를 키워서 맞추기": the music bar takes all the
-            // row beside the tabs, so the tabs sit at the left margin with or without the player open beside the pages)
-            float mw = Math.max(0f, cw - 2f * m - pw - tw - gap);
-            // (user 2026-12-01 "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar keeps
-            // to the content area's right end, growing and shrinking there; the tabs and search stay centred while they
-            // fit beside it, else they keep clear of it)
-            float mRight = cl + cw - m, mLeft = mRight - mw * mv;
+            // (user 12-03 "이제 5:5라서 하단바도 5:5": the row is split as the screen is, like the unfolded phone's row:
+            // the tabs and search centred in the left half, the music bar centred in the right half, where the player
+            // opens; the halves are the window's without the player, so opening it moves nothing on the left)
+            float half = (W - cl) / 2f;
+            float mw = Math.max(0f, Math.min(half - 2f * m, Ui.dpf(MINI_MAX)));
+            float mc = cl + half + half / 2f;
+            float mLeft = mc - mw / 2f * mv, mRight = mc + mw / 2f * mv;
+            if (mv <= 0.001f) { mLeft = mRight = mc; }
             float group = pw + tw;
-            float left = Math.max(cl + m, Math.min(cl + (cw - group) / 2f, mLeft - gap * mv - group));
-            // (user 2026-12-02 on the Fold6 50:50 split, "5:5로 쪼개는데 하단바 왜이래": as the player opened beside the pages
-            // the music bar went and the tabs slid right to the middle of the left half; they keep the place they have
-            // beside the music bar, as long as they fit beside the panel)
-            if (playerP > 0f && miniShow > 0f) {
-                float cw0 = W - cl, mw0 = Math.max(0f, cw0 - 2f * m - pw - tw - gap);
-                float mLeft0 = cl + cw0 - m - mw0 * miniShow;
-                float left0 = Math.max(cl + m, Math.min(cl + (cw0 - group) / 2f, mLeft0 - gap * miniShow - group));
-                if (left0 + group <= cl + cw - m) left = Ui.lerp(left, left0, Math.min(playerP, miniShow));
-            }
+            float lc = Ui.lerp(cl + cw / 2f, cl + half / 2f, Math.max(miniShow, playerP));
+            float left = Math.max(cl + m, lc - group / 2f);
             float cRight = left + group;
             // the pill holds the tabs and, at its right end, the search slot; in search the slot spreads over the
             // whole pill as the field; the music bar stays on the right
@@ -815,7 +808,26 @@ final class Dock extends FrameLayout {
         drawBar(canvas, k, l);
     }
 
+    private final Glass.Surface navGlass = new Glass.Surface();
+    private final RectF navBand = new RectF();
+
+    /**
+     * User 12-03, the Tab with the button navigation bar ("반투명으로 떠서 뒤는 보이니까, 자꾸 하단바도 붕 떠보이고"): the
+     * see-through system bar showed the pages scrolling under it and the floating bar hung over that strip. Where the
+     * navigation bar has buttons, its strip gets the bar's own frosted glass, so the pages end there; the gesture handle
+     * stays as it is.
+     */
+    private void drawNavBand(Canvas c) {
+        if (!Ui.buttonNav || Ui.navInset <= 0 || getWidth() <= 0) return;
+        navBand.set(0, getHeight() - Ui.navInset, getWidth(), getHeight());
+        navGlass.shapes(navBand, 0f, null, 0, null, 0);
+        navGlass.tint = Ui.barTint();
+        navGlass.blurDp = Ui.barBlur();
+        navGlass.draw(c, this, backdrop);
+    }
+
     private void drawBar(Canvas c, float k, float l) {
+        drawNavBand(c);
         // frosted glass: the pill and the search bubble
         // (the tablet's search slot is inside the pill: one glass shape on phones and tablets alike)
         if (!tablet && !foldTab.isEmpty()) barGlass.shapes(pill, cardR(pill), foldTab, cardR(foldTab), null, 0);
@@ -870,8 +882,16 @@ final class Dock extends FrameLayout {
         if (circle.isEmpty()) return;
         float sp = searchPress.value;
         float iconCx = Ui.lerp(circle.centerX(), circle.left + Ui.dpf(26), search);
-        Icons.draw(c, Icons.SEARCH, iconCx, circle.centerY(), Ui.dpf(25) * (1f - 0.08f * sp) * Ui.lerp(1f, 0.82f, search),
+        // (its label under it like the tabs beside it, user 12-03: "검색" was missing; gone as the field opens)
+        float la = Ui.clamp(1f - k * 2.2f, 0f, 1f) * Ui.clamp(1f - search * 2.4f, 0f, 1f);
+        float iconCy = circle.centerY() - Ui.dpf(7.5f) * (1f - k) * Ui.clamp(1f - search * 2.4f, 0f, 1f);
+        Icons.draw(c, Icons.SEARCH, iconCx, iconCy, Ui.dpf(23) * (1f - 0.08f * sp) * Ui.lerp(1f, 0.82f, search),
                 search > 0.5f ? Ui.text2() : Ui.text());
+        if (la > 0.01f) {
+            label.setColor(Ui.alpha(Ui.text(), la));
+            label.setTypeface(Ui.medium);
+            c.drawText(getContext().getString(R.string.search), iconCx, circle.centerY() + Ui.dpf(17f), label);
+        }
         if (sp > 0.01f && !Glass.shadersOk) {
             fill.setColor(Ui.alpha(Ui.pressed(), sp));
             float pr = Math.min(circle.height() / 2f, Ui.dpf(CARD_R_DP - 6f));
@@ -929,7 +949,22 @@ final class Dock extends FrameLayout {
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
     private float miniNextA() { return tablet && miniCompact ? 0f : 1f; }
     /** The full-screen button at the bar's right end: only where the bar's tap opens the split player (U1 6.1). */
-    private float miniFullA() { return (tablet || phoneRow(getWidth())) && ScreenClass.splitPlayer(getWidth(), getHeight()) ? 1f : 0f; }
+    /**
+     * The music bar's full-screen button: none any more (user 12-03 "스플릿에서도 확장 없애"). Full screen is the split
+     * handle dragged across, or the bar's cover held for {@link #ART_HOLD_MS} where the bar opens the split player.
+     */
+    private float miniFullA() { return 0f; }
+    /** The bar's cover held this long opens the player full screen (user 12-03: "앨범아트 2초 꾹"). */
+    static final long ART_HOLD_MS = 2000L;
+    private boolean artHoldOpens() { return (tablet || phoneRow(getWidth())) && ScreenClass.splitPlayer(getWidth(), getHeight()); }
+    private boolean artHeld;
+    private final Runnable artHold = () -> {
+        if (touch != T_MINI) return;
+        artHeld = true;
+        miniPress.to(0f);
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        if (listener != null) listener.onMiniFull();
+    };
     /** Centre of the music bar's {@code i}-th button counted from the right end, after {@code before} buttons. */
     private float miniBtnCx(float before) { return mini.right - Ui.dpf(14) - Ui.dpf(40) * (0.5f + before); }
 
@@ -1009,8 +1044,9 @@ final class Dock extends FrameLayout {
             progressLine.radius = mr;
             // (user 2026-12-02, "하단바 남은 시간 이제 아래 붙이지 말고 가운데줄에, 글자 크기 조금 키우기": on the bar's
             // middle line, a little larger)
-            float tSize = Ui.sp(tablet ? 14.5f : 14f);
-            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(6) : -1f, mini.centerY() + tSize * 0.36f, tSize,
+            // (user 12-03: on the second line, the artist's, so the title has the whole width and is not cut short)
+            float tSize = Ui.sp(tablet ? 13f : 12.5f);
+            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(6) : -1f, mini.centerY() + Ui.dpf(13.5f), tSize,
                     Ui.alpha(fg2, show));
             progressLine.set(tmp, show);
         } else {
@@ -1077,6 +1113,9 @@ final class Dock extends FrameLayout {
                     pressTab = slotAt(x);
                 } else if (touch == T_MINI) {
                     miniPress.to(1f);
+                    artHeld = false;
+                    float as = miniArtSize(mini.height()), ax = miniArtX();
+                    if (artHoldOpens() && x >= ax - Ui.dpf(4) && x <= ax + as + Ui.dpf(4)) postDelayed(artHold, ART_HOLD_MS);
                 } else if (touch == T_SEARCH) {
                     searchPress.to(1f);
                 }
@@ -1104,11 +1143,14 @@ final class Dock extends FrameLayout {
                 } else if (touch == T_MINI && Math.hypot(x - downX, y - downY) > Ui.dpf(12)) {
                     miniPress.to(0f);
                 }
+                if (touch != T_MINI || Math.hypot(x - downX, y - downY) > Ui.dpf(12)) removeCallbacks(artHold);
                 return true;
             }
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
+                removeCallbacks(artHold);
+                if (artHeld) { artHeld = false; touch = T_NONE; miniPress.to(0f); barPress.to(0f); return true; }
                 int t = touch;
                 touch = T_NONE;
                 lensVel = 0;

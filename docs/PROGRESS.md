@@ -2990,6 +2990,17 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 전체화면 플래토 재정의(사용자 01:35, 01:36): 폴드 울트라·태블릿 가로에서 가사·대기열·곡 정보를 열면 플래토는 축소 없이 통째로 커버 아래 왼쪽, 발끝은 오른쪽 재생 중 바와 같은 줄. 폰·커버 화면 가로는 축소 유지. 폴드 울트라 세로 분할은 재생 중 바도 플래토와 함께 커버 아래(왼쪽 칸). 테스트 기대값을 이 결정에 맞게 바꿈(`assertSidePaneCardLeft`, 세로 분할의 바 위치 단언 2곳, `infoStageCardAlwaysHoldsTheControls`의 접힘 조건).
 - 14 확장 커버(사용자 결정 01:30): 3:4 하나, 아래로만 확장. 위는 항상 미러, 확장 아래로 미러 계속. 한 번 만든 확장본을 모든 배치(전체화면, 가로)에서 바로 씀. 테스트 `coverFillReplacesTheMirrorsWhereThereIsOne` 기대값을 이 결정에 맞게 바꿈(위: 채움 → 미러, 요청 크기: 0 / 171).
 
+### 2026-12-03 02:4x 0.7.0 피드백 묶음
+
+- 오른쪽 열 시안 B(세로 가운데), 왼쪽 커버 B-2(왼쪽 폭 그대로, 아래 끝을 재생 띠에 맞춤, 3:4 확장도 같은 정렬, 가사 열면 위로) 사용자 선택. 이 화면 상단바 블러 없음. 가로 키 큰 창(폴드 울트라·태블릿)은 5:5 고정 (`landB()`).
+- 커넥트 튐 원인: 태블릿의 Siren이 반복 상태가 자기 선택과 다르다고 보고 자기 인앱 플레이어 id를 붙여 반복을 다시 보냄 → 기기를 지정한 명령이 세션을 태블릿으로 옮김 → 폰도 똑같이 되돌림. `activeDeviceId`는 스포티파이가 알려준 재생 기기, 반복 복원은 재생 중인 기기만.
+- 확장·분할 복귀 버튼 제거. 전체화면에서 핸들이 왼쪽 끝에 머무르고 오른쪽으로 끌면 분할로. 하단바 전체화면 버튼 제거, 커버 2초 길게 누르기로 전체화면.
+- 라이브 드래그: 끄는 동안 페이지는 폭만 다시 배치, 재구성은 놓은 뒤 한 번. 분할 열고 닫을 때 타일이 새 칸으로 미끄러짐(배치 한 번, 변환만). 뒤로가기는 페이지를 플레이어 밑에서 먼저 재구성.
+- 셸프 모션: Cider 녹화처럼 평평·같은 크기. 테스트 `cardPoseIsFullSizeInTheMiddle…`를 `cardPoseStaysFlatAndFullSizeLikeTheModelPlayer`로 바꿈(사용자 결정).
+- 테스트 기대값 변경(사용자 결정): 반복 한 곡 '1' 흰색, 확장 버튼/분할 복귀 버튼 없음(핸들 확인으로), 하단바 전체화면 버튼 없음(커버 2초 누르기로).
+- 보류: 펼칠 때 확대·새로고침은 안쪽·바깥 화면 밀도가 달라 액티비티가 다시 만들어지는 것이 원인(`onConfigurationChanged`의 `recreate()`). 고치려면 밀도 변경을 앱 안에서 처리하는 큰 변경이 필요. 자가 진단 화면 녹화는 MediaProjection 동의 창과 포그라운드 서비스가 필요해 다음 묶음으로.
+- 폰 가로 오른쪽 세로 알약은 시스템 볼륨 패널(앱 요소 아님).
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
@@ -3672,6 +3683,15 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
 
+### 2026-12-03 가사 출처를 표 하나로 (L1-H, 코드 정리, 동작 그대로; 사용자 "라이브러리 없이 정리")
+
+- `LyricsProviders.kt`(새 파일): 출처마다 id, 이름, 싱크 묶음 여부, 자체 한국어 줄 여부, 한국어 앱 밖 기본 꺼짐 여부를 한 줄로. 표 순서가 기본 순서입니다.
+  전에는 `PROVIDER_IDS`/`PROVIDER_NAMES` 두 배열과 `API`/`TRANSLATING` 두 집합을 손으로 맞췄고, 한쪽만 바꿔 이름이 어긋난 적이 있습니다.
+- `Lyrics.askProvider`: 출처별 조회 호출이 `lookup`과 `lookupOne` 두 곳에 같은 switch로 있던 것을 한 곳으로. `isProviderEnabled` 기본값은 표의 `koreanOnly`로.
+- `LyricsEdit`, `LyricsPick`, `SelfTest`의 `PROVIDER_IDS.indexOf` → `PROVIDER_NAMES[i]` 이름 찾기를 표 조회로.
+- 코루틴 라이브러리는 넣지 않았습니다(결정 카드). 스레드 풀과 조회 순서, 화면은 그대로입니다.
+- 테스트: `LyricsProvidersTest` 7개(기본 순서, 이름 짝, 싱크 묶음과 한국어 줄 묶음, 한국어 앱/그 밖의 기본 켜짐, 사용자 스위치 우선, 표에 없는 출처).
+
 ## 코드 현대화 조각 2: 설정 > 정보를 Compose로 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
 
 사용자(00:36 KST 12-03): "compose로 바꿀 예정이잖아. 걍 compose로 만들지" → 다음 조각부터 따로 떨어진 화면을 Compose로 옮김.
@@ -3686,3 +3706,11 @@ Compose 기본 설정(BOM 2026.11.01, compileSdk 37.1, `ComposeHost`)은 폴더�
   `SirenForkTest`의 글자 모으기가 Compose 글자도 읽음(`ComposeText`).
 - 테스트 446개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz에도 있던 실패.
 - 크기: 배포 APK(서명 전) 16.0MB → 19.3MB(Compose 라이브러리). 디버그 APK는 R8이 없어 더 큼.
+
+## 코드 현대화 조각 3: 스위치·아이콘 Compose, 설정 > 일반 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- `OneUiSwitch`: `Widgets.Toggle`과 같은 트랙·손잡이·크기, 같은 `Ui.Spring`(손잡이 380, 눌림 460), 탭·끌기 처리 그대로. 접근성에 스위치로 알림.
+- `SettingsIcon`: `Icons.draw`로 그려 설정 줄에 View를 더 얹지 않음. `SettingsOptionRow`: `Widgets.Group.option`(체크 표시).
+- `Settings.GeneralPage`(앱 언어)를 Compose로. View `Widgets.Toggle`은 아직 View 화면들이 써서 그대로 둠.
+- `SettingsComposeTest`: 일반 화면도 예전 View 화면과 비교(밝은 0.11%, 어두운 0.11%), 언어 고르면 저장되는지, 정보 화면 스위치는 Compose 스위치로 눌러 확인.
+- CI 6fc87db: 453개 중 실패 4개(`ScreenChangeTest`의 split grip, reflection, infoStage 2개)는 nxjbhz 91e1823과 같은 기존 실패.

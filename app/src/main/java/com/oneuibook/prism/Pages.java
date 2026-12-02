@@ -1848,6 +1848,8 @@ final class Pages {
         LibraryPage(MainActivity m) {
             super(m, m.getString(R.string.tab_library), true);
             setGrouped(true);
+            // (the album-colour wash as on Home: user 2026-12-03 "여기여기여기 배경 그라데이션 안먹넹")
+            if (AlbumTint.enabled(m)) albumWash();
         }
 
         @Override void build() {

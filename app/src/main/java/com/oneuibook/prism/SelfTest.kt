@@ -1011,9 +1011,10 @@ object SelfTest {
         val tracks = samples(now)
         val pool = Executors.newFixedThreadPool(4)
         try {
-            for ((i, id) in Lyrics.PROVIDER_IDS.withIndex()) {
+            for (p in LyricsProviders.ALL) {
+                val id = p.id
                 if (id == Lyrics.SRC_NAMU) continue   // its own section
-                val name = Lyrics.PROVIDER_NAMES[i]
+                val name = p.name
                 val it = add("lyrics", "provider: $name")
                 val t0 = SystemClock.elapsedRealtime()
                 val jobs: List<Pair<Player.Track, Future<String>>> = tracks.map { t ->

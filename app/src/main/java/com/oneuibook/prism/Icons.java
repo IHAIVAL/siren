@@ -843,6 +843,16 @@ final class Icons {
                 c.drawText("1", 12f, 14.6f, P);
                 break;
             }
+            case SIDEBAR: {
+                // (the bottom bar: a screen with its bar along the bottom; it had no drawing and showed as an empty dot)
+                stroke(1.8f);
+                R.set(4.5f, 3.5f, 19.5f, 20.5f);
+                c.drawRoundRect(R, 3f, 3f, P);
+                fill();
+                R.set(7f, 15.2f, 17f, 18f);
+                c.drawRoundRect(R, 1.4f, 1.4f, P);
+                break;
+            }
             default:
                 break;
         }
