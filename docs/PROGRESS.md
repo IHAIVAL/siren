@@ -3714,3 +3714,13 @@ Compose 기본 설정(BOM 2026.11.01, compileSdk 37.1, `ComposeHost`)은 폴더�
 - `Settings.GeneralPage`(앱 언어)를 Compose로. View `Widgets.Toggle`은 아직 View 화면들이 써서 그대로 둠.
 - `SettingsComposeTest`: 일반 화면도 예전 View 화면과 비교(밝은 0.11%, 어두운 0.11%), 언어 고르면 저장되는지, 정보 화면 스위치는 Compose 스위치로 눌러 확인.
 - CI 6fc87db: 453개 중 실패 4개(`ScreenChangeTest`의 split grip, reflection, infoStage 2개)는 nxjbhz 91e1823과 같은 기존 실패.
+
+## U1-design: 디자인 스킬 검토의 작은 제안 적용 (2026-12-03, 사용자 선택 "작은 것 먼저 (2, 3, 5, 6)")
+
+Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "한 체계" 규칙으로 검토한 제안 6개 중 4개.
+- 2 최소 글자 12sp: 탭 라벨 10.5→12sp, 카드 부제·칩·배지·EQ 라벨 10.5~11.5→12sp. 태블릿 탭 라벨 자동 축소 하한 8→10.5sp.
+- 3 하단 바 커버 모서리: 바 모서리에서 커버 안쪽 여백을 뺀 값(폰 7→10dp). 플레이어 열기/닫기 변형도 같은 값에서 시작(`Dock.miniArtRadius`).
+- 5 누름 효과: `Ui.PRESS_ICON` 0.90, `PRESS_BUTTON` 0.96, `PRESS_ROW` 0.98 (값 9개 → 3개, 45곳).
+- 6 플레이어 경과·남은 시간과 앨범 뒷면 곡 길이에 `tnum`.
+- 보류: 1 글자 크기 8단계 정리, 4 앨범 아트 모서리 통일(화면 전체가 바뀜).
+- CI 9e4388a: 461개 중 실패 4개는 기준 1d215b1과 같은 기존 실패(tablet bottom row, split band, infoStage 2개).
