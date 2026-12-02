@@ -11427,9 +11427,12 @@ final class NowPlaying extends FrameLayout {
                 }
             }
             // (cached while the viewport stays: it only changes while the controls fade in or out)
-            if (fadeShader == null || fadeT != vt || fadeB != vb) {
-                fadeT = vt; fadeB = vb;
-                fadeShader = new LinearGradient(0, vt, 0, vb, new int[]{0, 0xFF000000, 0xFF000000, 0},
+            // (user 2026-12-02, the Tab upright: the lines scrolled on under the list / Aa / Sing buttons at the top; where
+            // the buttons sit at the top the lines fade out just under them instead)
+            float ft = vt + chipBand();
+            if (fadeShader == null || fadeT != ft || fadeB != vb) {
+                fadeT = ft; fadeB = vb;
+                fadeShader = new LinearGradient(0, ft, 0, vb, new int[]{0, 0xFF000000, 0xFF000000, 0},
                         new float[]{0f, 0.08f, 0.85f, 1f}, Shader.TileMode.CLAMP);
             }
             fade.setShader(fadeShader);
@@ -11458,6 +11461,13 @@ final class NowPlaying extends FrameLayout {
             if (res == null || !LyricsPron.shown(getContext())) return false;
             for (Lyrics.Line l : res.lines) if (l.pron != null && !l.pron.isEmpty()) return true;
             return false;
+        }
+
+        /** How much of the viewport's top the buttons take where they sit there (not at the foot, not on ⋮'s row). */
+        private float chipBand() {
+            if (res == null || res.lines == null || res.lines.isEmpty()) return 0f;
+            if ((fullBleed && keepTransport()) || lyricsChipsOnMoreRow()) return 0f;
+            return Ui.dpf(LYRICS_CHIP_TOP_DP + LYRICS_CHIP_H_DP + 2f);
         }
 
         private void drawSing(Canvas c, float vt, float vb) {
