@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.87 | 338 | 12-02 13:45 | `064e74c` | U1-selftest: measure the cover against its own column in two columns; the lyrics header thumbnail is not a shrunken cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.87-064e74c.apk) |
 | 0.9.85 | 336 | 12-02 12:16 | `2d2eb12` | U1-fb: only a tall upright inner screen (Fold8-like, 1.25 to 1.45) drops the split; the Fold6 keeps it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.85-2d2eb12.apk) |
 | 0.9.84 | 335 | 12-02 12:14 | `de1d0b3` | U1-fb: tests look at the mirror only where the card does not cover it; the sharp start's period ripple | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.84-de1d0b3.apk) |
 | 0.9.83 | 334 | 12-02 12:02 | `26594cd` | ST: the send row shows the relay's budget or credit notice; record the alerts in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.83-26594cd.apk) |
