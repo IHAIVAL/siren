@@ -9895,6 +9895,15 @@ public class ScreenChangeTest {
                 {"ko-w749dp-h832dp-420dpi", "wide_main"}, {"ko-w832dp-h749dp-420dpi", "wide_main_side"},
                 {"ko-w800dp-h1280dp-xhdpi", "tablet"}, {"ko-w1280dp-h800dp-xhdpi", "tablet_side"}};
         StringBuilder bad = new StringBuilder();
+        // (a quality line to show: user 2026-12-02, "이 플래토에서 음질 표기 안나오네", every card with the transport has it)
+        AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
+        spec.deviceName = "USB DAC";
+        spec.codec = "FLAC";
+        spec.bits = 24;
+        spec.khz = 96f;
+        spec.external = true;
+        AudioInfo.testSpec = spec;
+        try {
         for (String[] sc : screens) {
             ActivityController<MainActivity> c = launch(sc[0]);
             MainActivity a = c.get();
@@ -9929,6 +9938,9 @@ public class ScreenChangeTest {
             } finally {
                 c.pause().stop().destroy();
             }
+        }
+        } finally {
+            AudioInfo.testSpec = null;
         }
         assertTrue("every panel on every screen: " + bad, bad.length() == 0);
     }
@@ -9979,6 +9991,8 @@ public class ScreenChangeTest {
             b.inset(in, in);
             buttons.add(b); names.add(f);
         }
+        if (a.np.wide && names.contains("play") && !seen((View) field(a.np, "audioBadge")))
+            bad.append(w).append(": the transport without the quality line; ");
         for (int i = 0; i < buttons.size(); i++) for (int j = i + 1; j < buttons.size(); j++)
             if (android.graphics.RectF.intersects(buttons.get(i), buttons.get(j)))
                 bad.append(w).append(": ").append(names.get(i)).append(" covers ").append(names.get(j)).append("; ");

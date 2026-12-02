@@ -29,6 +29,8 @@ final class Ui {
     static int statusInset, navInset, imeInset;
     /** The bottom system-gesture area (the gesture handle), which some devices report though the nav bar inset is 0. */
     static int gestureInset;
+    /** The display cutout (punch hole) at the window's left / right edge: on its side a phone's camera sits there. */
+    static int cutL, cutR;
 
     static final int ACCENT_DEFAULT = 0xFFE92D44;
     static int ACCENT = ACCENT_DEFAULT;
