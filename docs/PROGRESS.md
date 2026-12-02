@@ -2839,6 +2839,21 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 
 - 남은 시간(-0:22)을 아티스트 줄 높이에서 바의 세로 가운데로 옮기고 12sp → 14sp(태블릿 12.5 → 14.5)로 키웠습니다. 제목·아티스트가 쓰는 폭에서 빼는 자리도 48 → 58dp.
 
+### 2026-12-02 21:1x 테스트 기준 갱신 2: 가로 4:6과 커버 아래 카드 (사용자 "16개 말인데 검사 기준 바꿔야지 그럼")
+
+- 코드: 가로(높이 480dp 이상)에서 커버 위 여백을 셀 때 카드의 최종 자리(띠 아래 줄에 맞춘 A)까지로 셉니다. 그 전에는 옮기기 전 카드 높이로 세어 여백이 0이 됐습니다(`tabletOnItsSideKeepsTheBigCover…` 70 vs 0).
+- 테스트 기준을 새 디자인으로 바꾼 것(사용자 결정: "가로 앨범 4:6", 가로 플래토 A "아래 줄 맞춤", 접힌 카드는 곡만). 확인 항목을 빼지 않고 새 배치의 같은 항목으로 바꿨습니다.
+  - 커버 칸 폭 W/2 → `stageHalf`/`stageShare`: `wideFoldableUsesTabletLayout`, `tabletTwoColumns…`, `nonSquareCoverFitsWithoutHeavyCrop`, `infoStageCoverAndColourBackground`, `threeStagePlayerOnTabletWindows`.
+  - 미리보기(창 닫힘)의 커버 아래 전체 카드(곡·＋·진행 바·재생 버튼이 카드 안, 카드 아래 = 띠 아래, 띠는 오른쪽 칸): `threeStage…`, `tabletTwoColumns…`, `fullWindowSwipeUpShowsTheSongInfo`(위로 밀기 동작 단정은 그대로 통과).
+  - 창이 열린 3단계의 접힌 카드(오른쪽 칸, 곡만, 재생 버튼·배지 없음): `infoStageCardAlwaysHoldsTheControls`(재생 버튼 탭 확인은 미리보기에서), `infoStageCardHoldsTheQualityBadge`(배지는 미리보기 전체 카드에서), `foldSplitPanesSwipeToTheSongInfo`(스와이프 동작 단정은 그대로), `threeStage…`.
+  - 가로 폰 접힌 카드에서 진행 바·재생 버튼은 사라졌는지만 확인: `landscapePhonePlayerFitsTheWindow`. `extremeAspectRatios…`는 화면 종류별로 보일 항목을 나눔.
+  - `infoStageGapMeetsTheCoverWithoutASeam`: 1280x600dp는 4:6에서 커버 옆 틈이 없어져 1600x600dp로 바꿈(같은 이음새 검사).
+  - `infoStageShowsTheWholeCover`: 가로 번짐이 절반(0.05)이 된 뒤, 비교 지점을 가장자리 밖 12dp 대신 번짐 폭의 40%로.
+
+### 2026-12-02 21:1x 폰 가사 화면 머리줄을 위로 (사용자 0.9.218 화면, "앨범커버랑 제목 좀 더 위로 올려도 되지 않을까")
+
+- 작은 커버·제목·아티스트 줄(`artSmall`)을 상태 표시줄 아래 30dp → 12dp로 올렸습니다. 가사는 그 아래 그대로 따라오고, ⋮는 0.9.235부터 작은 커버의 세로 가운데에 맞춰 함께 올라갑니다.
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
