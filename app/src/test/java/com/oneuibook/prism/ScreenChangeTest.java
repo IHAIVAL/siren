@@ -1508,6 +1508,7 @@ public class ScreenChangeTest {
                         ViewGroup cardView = (ViewGroup) own(m, "card");
                         assertTrue(n + ": the heading is outside the scrolling rows", cardView.getChildAt(0) instanceof TextView);
                     }
+                    sv.setSmoothScrollingEnabled(false);  // (no frames are drawn here to run a smooth scroll)
                     sv.fullScroll(View.FOCUS_DOWN); idle(400);
                     assertFalse(n + ": scrolled to the end", sv.canScrollVertically(1));
                     if (q.startsWith("w393")) shot(a, "menu_long_" + (sheet ? "popover" : "menu"));
