@@ -4114,6 +4114,13 @@ final class NowPlaying extends FrameLayout {
             float cx0 = cardX + Ui.dpf(CARD_IN_DP), cin = cardW - 2 * Ui.dpf(CARD_IN_DP);
             // song info: bottom left → top of the card
             float it2x = side, it2y = corner2Y - Ui.dpf(23);
+            // (user 2026-12-02, Fold6 on its side, "곡 제목이 플래토 있는걸 데려가지 않고 어디선가 솟아옴": where stage 2 shows
+            // the song only as the card's big title, the card's small one starts from that title's place and goes with
+            // the card, taking over from it at once, so the title travels with the plateau)
+            if (cornersBelow || twoCol) {
+                it2x = col2X - seekW2 / 2f;
+                it2y = title2Y + (title.getMeasuredHeight() - infoTitle.getMeasuredHeight()) / 2f;
+            }
             float it3x = cx0, it3y = cardY + Ui.dpf(14);
             int itx = (int) Ui.lerp(it2x, it3x, k), ity = (int) Ui.lerp(it2y, it3y, k);
             place(infoTitle, itx, ity);
@@ -4681,7 +4688,8 @@ final class NowPlaying extends FrameLayout {
             title.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
             artist.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
             // (U1 7.1: two columns show the song once, in the right column: the card's copy only in stage 3)
-            float infoA = Ui.lerp(cornersBelow || twoCol ? 0f : 1f, 1f, Ui.clamp((sideK - 0.3f) / 0.7f, 0f, 1f));
+            float infoA = cornersBelow || twoCol ? (sideK < 0.35f ? 0f : 1f)
+                    : 1f;
             infoTitle.setAlpha(infoA);
             infoArtist.setAlpha(infoA);
             // hidden (narrower window, stage 2): like / more sit in its place, so it must not take their taps
@@ -6259,7 +6267,10 @@ final class NowPlaying extends FrameLayout {
         if (artBmp != null) {
             if (swap < 1f && prevBmp != null && prevPaint.getShader() != null) {
                 // (edge to edge there is no card to sink back or settle in: the old cover stays put under the new one)
-                if (fullBleed && mode < 0.5f) {
+                // (user 2026-12-02, Fold6 on its side, "미러 버그" (recording): on the wide player the cover runs to its
+                // column's edges too; the old cover shrinking to 0.88 while both were see-through showed a lighter frame
+                // inside the new cover and the backdrop through both)
+                if ((fullBleed && mode < 0.5f) || wide) {
                     drawCover(c, prevBmp, prevPaint, 1f, 1f, radius);
                     drawCover(c, artBmp, artPaint, 1f, swap, radius);
                 } else {

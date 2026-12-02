@@ -5832,6 +5832,49 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-02 on the Fold6 on its side (recording), "곡 제목이 플래토 있는걸 데려가지 않고 어디선가 솟아옴": as the lyrics
+     * open the card glides from the right column to under the cover; the song's title goes with it, on the card all the
+     * way, never rising from the bottom-left corner.
+     */
+    @Test public void titleTravelsWithThePlateau() throws Exception {
+        ActivityController<MainActivity> c = launch("w873dp-h750dp-396dpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            if (a.np.isSide()) { a.np.expand(); idle(1200); }
+            assertTrue("the wide player", a.np.wide);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1);
+            StringBuilder bad = new StringBuilder();
+            int seen = 0;
+            for (int i = 0; i < 60; i++) {
+                idle(16);
+                View card = (View) field(a.np, "infoCard");
+                android.graphics.RectF cb = boxOf(card);
+                for (String f : new String[]{"title", "infoTitle"}) {
+                    View v = (View) field(a.np, f);
+                    if (!v.isShown() || v.getAlpha() < 0.05f) continue;
+                    seen++;
+                    android.graphics.RectF vb = boxOf(v);
+                    if (!(vb.centerX() >= cb.left && vb.centerX() <= cb.right && vb.centerY() >= cb.top && vb.centerY() <= cb.bottom))
+                        bad.append(i).append(' ').append(f).append(' ').append(vb).append(" card ").append(cb).append("; ");
+                }
+            }
+            assertTrue("a title shown while it glides", seen > 20);
+            assertTrue("the title is on the card all the way: " + bad, bad.length() == 0);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsPageGoesFullScreen() throws Exception {
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
