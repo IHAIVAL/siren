@@ -3974,7 +3974,7 @@ final class NowPlaying extends FrameLayout {
         // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
         // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
         // mirror under it. No spare height: no band, the cover cropped by up to 12%, then a whole square with gutters)
-        float band = autoTopBand(Math.max(0f, room - W), Ui.cover() ? topShare(true) : phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
+        float band = autoTopBand(Math.max(0f, room - W), phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
         // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
         // as a light line)
         band = (float) Math.floor(band);
@@ -4030,10 +4030,13 @@ final class NowPlaying extends FrameLayout {
      * cover screen, about half the width free) moves towards 1:1, so the cover does not sit high over a long, empty mirror.
      */
     static float phoneTopShare(float free, float width) {
-        if (width <= 0f) return topShare(false);
-        float t = Math.max(0f, Math.min(1f, (free / width - 0.2f) / 0.3f));
-        return topShare(false) + (topShare(true) - topShare(false)) * t;
+        // (user 2026-12-02, picked "Cider처럼 위로 (약 1:4)" over the rule above, Cider's screen of the same album: the cover
+        // right under the status bar, most of the free height to the mirror under it, on every portrait phone and the
+        // Fold's cover screen alike)
+        return CIDER_TOP_SHARE;
     }
+    /** Share of the free height above the cover in the portrait phone player (1:4, Cider). */
+    static final float CIDER_TOP_SHARE = 0.2f;
 
     /** The Top reflection setting's default: 2x the status bar's height. */
     static final float REFL_TOP_DEFAULT = 2f;

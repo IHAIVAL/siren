@@ -8272,10 +8272,10 @@ public class ScreenChangeTest {
         assertEquals("1:1", 75f, NowPlaying.autoTopBand(150f, half, 0f, 48f), 0.01f);
         assertEquals("the split: at least 24 above", 24f, NowPlaying.autoTopBand(60f, third, 24f, 48f), 0.01f);
         assertTrue("grows with the room", NowPlaying.autoTopBand(90f, third, 0f, 48f) > NowPlaying.autoTopBand(60f, third, 0f, 48f));
-        // (user 2026-12-02, "폴드 기준으로 말하면 조금 높은거같아": a bar phone keeps 1:2, a tall phone moves towards 1:1)
-        assertEquals("bar phone: 1:2", third, NowPlaying.phoneTopShare(150f, 1080f), 0.001f);
-        assertEquals("tall phone: 1:1", half, NowPlaying.phoneTopShare(560f, 1080f), 0.001f);
-        assertTrue("between: between", NowPlaying.phoneTopShare(380f, 1080f) > third && NowPlaying.phoneTopShare(380f, 1080f) < half);
+        // (user 2026-12-02, picked "Cider처럼 위로 (약 1:4)": every portrait phone, the Fold's cover screen too, 1:4 like Cider;
+        // before, a bar phone 1:2 and a tall one towards 1:1)
+        assertEquals("bar phone: 1:4", 0.2f, NowPlaying.phoneTopShare(150f, 1080f), 0.001f);
+        assertEquals("tall phone: 1:4", 0.2f, NowPlaying.phoneTopShare(560f, 1080f), 0.001f);
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w393dp-h852dp-xxhdpi", "w393dp"}, {"w707dp-h700dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
             MainActivity a = c.get();
