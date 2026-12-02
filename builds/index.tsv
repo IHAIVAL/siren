@@ -252,4 +252,5 @@ run	version	sha	label	built_at	file	summary
 272	0.9.21	ac32cda		2026-12-02T01:05:37Z	siren-0.9.21-ac32cda.apk	U1: version every debug APK as 0.1.0-dev.<run> and keep a build list on u1-shots
 273	0.9.22	d303e2e		2026-12-02T01:06:29Z	siren-0.9.22-d303e2e.apk	U1-fb: dragging the side panel down widens the pages with the finger; the close runs on from there
 274	0.9.23	1957d6c		2026-12-02T01:08:59Z	siren-0.9.23-1957d6c.apk	U1-fb: glass grain is a faint film grain at screen resolution, the blur lifts saturation
+277	0.1.0-dev.277	5fcbb8f		2026-12-02T01:11:13Z	siren-0.1.0-dev.277-5fcbb8f.apk	U1-fb: test that the side panel's cover spans the panel
 278	0.1.0-dev.278	691b7cf		2026-12-02T01:10:40Z	siren-0.1.0-dev.278-691b7cf.apk	U1-fb: test that the side panel's cover spans the panel

@@ -13,6 +13,7 @@
 | 버전 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|
 | 0.1.0-dev.278 | 10:10 | `691b7cf` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.278-691b7cf.apk) |
+| 0.1.0-dev.277 | 10:11 | `5fcbb8f` | U1-fb: test that the side panel's cover spans the panel | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.277-5fcbb8f.apk) |
 | 0.9.23 | 10:08 | `1957d6c` | U1-fb: glass grain is a faint film grain at screen resolution, the blur lifts saturation | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.23-1957d6c.apk) |
 | 0.9.22 | 10:06 | `d303e2e` | U1-fb: dragging the side panel down widens the pages with the finger; the close runs on from there | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.22-d303e2e.apk) |
 | 0.9.21 | 10:05 | `ac32cda` | U1: version every debug APK as 0.1.0-dev.<run> and keep a build list on u1-shots | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.21-ac32cda.apk) |
