@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.119 | 370 | 12-02 15:09 | `07bf817` | U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.119-07bf817.apk) |
 | 0.9.118 | 369 | 12-02 15:08 | `d39bfcc` | U1-fb: stronger plateau wash, strip on one line where it fits, artist page moves into its new layout, card bottom on the strip's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.118-d39bfcc.apk) |
 | 0.9.117 `nvyfdr` | 368 | 12-02 15:08 | `202f9ba` | U1-fb: bottom bar editing: choose up to 4 tabs, their order, a local/streaming switch, folding and the search side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.117-nvyfdr-202f9ba.apk) |
 | 0.9.116 | 367 | 12-02 15:06 | `12e3e4d` | U1-fb: full-screen cover at most 560dp with mirrors round it, smaller cover on its side, band after the split, shared lyric line rewraps | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.116-12e3e4d.apk) |
