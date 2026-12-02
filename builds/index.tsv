@@ -497,3 +497,4 @@ run	version	sha	label	built_at	file	summary
 551	0.3.2	a48c2d7f	1dp5eu	2026-12-02T15:10:21Z	siren-0.3.2-1dp5eu-b551-a48c2d7f.apk	A1: turn on R8 for release builds, keeping all app code as written (only unused library code is dropped)
 553	0.5.0	51724404		2026-12-02T15:21:43Z	siren-0.5.0-b553-51724404.apk	U1-fb: the folded landscape card under the cover shows the song as infoTitle in the tests
 554	0.5.1	351f377b		2026-12-02T15:34:29Z	siren-0.5.1-b554-351f377b.apk	A1: note the size chunk in PROGRESS
+555	0.5.1	027eb727		2026-12-02T15:47:55Z	siren-0.5.1-b555-027eb727.apk	U1-fb: ratio preview keyed by the controls' width; folded landscape card leaves the strip in the right column
