@@ -5020,8 +5020,15 @@ final class NowPlaying extends FrameLayout {
                 // little; closing runs it backwards, the lyrics folding into the line
                 float t = slideT, k = slideDir > 0 ? t : 1f - t;
                 float W0 = getWidth(), H0 = getHeight();
+                // (user 2026-12-02, split, "스플릿뷰 가사 확장 애니메이션 이상한데서 나옴": the player view spans the whole
+                // window there; the window grows to the side panel only, everything happens inside it, and the pages
+                // beside it (in the copy too) are left alone)
+                float P0 = side ? content.getLeft() + content.getTranslationX() : 0f;
                 RectF from = expandFrom;
-                expandCur.set(Ui.lerp(from.left, 0f, k), Ui.lerp(from.top, 0f, k), Ui.lerp(from.right, W0, k), Ui.lerp(from.bottom, H0, k));
+                expandCur.set(Ui.lerp(from.left, P0, k), Ui.lerp(from.top, 0f, k), Ui.lerp(from.right, W0, k), Ui.lerp(from.bottom, H0, k));
+                int sp = rc.save();
+                if (P0 > 0f) rc.clipRect(P0, 0f, W0, H0);
+                float pivotX = (P0 + W0) / 2f;
                 // (the lyrics expand spec: the corners square off over the first three quarters, the dim comes in over
                 // the first 60%)
                 float rad = Ui.lerp(Ui.dpf(20), 0f, Ui.clamp(k / 0.75f, 0f, 1f));
@@ -5030,7 +5037,7 @@ final class NowPlaying extends FrameLayout {
                 if (slideDir > 0) {
                     // the cover page (the copy) under, the lyrics page in the growing window
                     int s0 = rc.save();
-                    rc.scale(under, under, W0 / 2f, expandFrom.centerY());
+                    rc.scale(under, under, pivotX, expandFrom.centerY());
                     rc.drawBitmap(snap, 0f, 0f, null);
                     rc.restoreToCount(s0);
                     rc.drawColor(((int) (0x66 * dim) << 24));
@@ -5043,7 +5050,7 @@ final class NowPlaying extends FrameLayout {
                 } else {
                     // the cover page (live) under, the lyrics (the copy) folding into the line and fading at the end
                     int s0 = rc.save();
-                    rc.scale(under, under, W0 / 2f, expandFrom.centerY());
+                    rc.scale(under, under, pivotX, expandFrom.centerY());
                     super.draw(rc);
                     rc.restoreToCount(s0);
                     rc.drawColor(((int) (0x66 * dim) << 24));
@@ -5054,6 +5061,7 @@ final class NowPlaying extends FrameLayout {
                     rc.drawBitmap(snap, 0f, 0f, null);
                     rc.restoreToCount(s1);
                 }
+                rc.restoreToCount(sp);
             } else if (snap != null && !snap.isRecycled()) {
                 // a page slide: the new page comes in from one side while the old one (a copy) goes out the other
                 float x = slideDir * (1f - slideT) * getWidth();
