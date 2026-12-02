@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.183 | 434 | 12-02 18:48 | `7d529fe` | U1-fb: the music bar's progress fills the whole bar instead of a hairline | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.183-7d529fe.apk) |
 | 0.9.181 | 432 | 12-02 18:46 | `dca301c` | U1-fb: badge says SSC with a middle dot; folded controls come back after rotating; lyrics-page ⋮ stays on screen | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.181-dca301c.apk) |
 | 0.9.180 | 431 | 12-02 18:44 | `8b5472f` | U1-fb: tablet strip stays put on its side; side-mirror builds skip covers no longer kept; lyrics-page tap test on next | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.180-8b5472f.apk) |
 | 0.9.179 | 430 | 12-02 18:00 | `019a70b` | U1: background effect draws blur and glows as one small picture, tint undithered (mirror melt grain) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.179-019a70b.apk) |
