@@ -3543,3 +3543,13 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 
 - `Lyrics.lineAt`이 크레딧·저작권 줄(作词/作曲/编曲/制作人…, Composer:, Lyrics by…, "著作权")을 건너뜁니다. 첫 가사 전에는 현재 줄이 없고, 중간 크레딧에서는 앞 가사 줄이 그대로 현재 줄입니다. 크레딧 줄은 지우지 않고 흐리게 보입니다(`Lyrics.isCreditLine`, 줄마다 한 번 판정).
 - 테스트: `LyricsEndsTest.creditLinesAreNeverTheSungLine`.
+
+### 2026-12-02 Spotify Wrapped 카드 (사용자 "spotify wrapped 나왔던데 이 앱에선 못보나?", "ㅇㅇ 랩드 보고싶어", "랩드 카드 리캡자리에 넣고 디자인 좀 꽉 채워서")
+
+- Web API에 Wrapped가 없어서, 시즌(12월 1일~1월 7일, `Wrapped.inSeason`)에는 Spotify 홈의 리캡 자리(제목 줄 pill)에 꽉 찬 Wrapped 카드를 넣음.
+  카드는 진한 그라디언트(앨범 강조색 섞음)에 사용자의 많이 들은 아티스트 사진 3장을 기울여 오른쪽 끝까지, 연도를 크게. 시즌 밖에는 리캡 pill 그대로.
+- 누르면 앱 안 전체 화면 창에서 `https://www.spotify.com/wrapped/`를 엶. 웹 플레이어 로그인과 같은 쿠키(로그인 다시 안 함), *.spotify.com만 안에서 열리고
+  spotify:/intent: 링크는 Spotify 앱으로. 아래 "Spotify 앱에서 열기"·"닫기". Spotify가 2025년부터 Wrapped를 모바일 앱에서만 보여 준다는 보도가 있어
+  웹 페이지가 안내만 보이면 앱 버튼으로 봄.
+- 테스트 `WrappedTest`(시즌 날짜, 허용 주소, 12월엔 카드·6월엔 리캡).
+- [실기기] 카드 모양, 웹 페이지에서 Wrapped가 보이는지(웹 플레이어 로그인 상태), "Spotify 앱에서 열기".
