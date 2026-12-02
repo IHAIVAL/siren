@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.96 | 347 | 12-02 14:04 | `e443328` | U1-selftest: the device run goes through the same states as the CI's screen-ratio pictures, plus Android split screen | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.96-e443328.apk) |
 | 0.9.95 | 346 | 12-02 14:02 | `6f332ce` | ST: each report folder gets a README page with the summary, the FAIL/WARN rows and every screenshot under the check that took it; the issue shows them too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.95-6f332ce.apk) |
 | 0.9.94 `daswm8` | 345 | 12-02 14:00 | `23373fd` | U1-fb: while Spotify waits, read playlists (and, signed in to the web player, the library) from the web player | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.94-daswm8-23373fd.apk) |
 | 0.9.93 | 344 | 12-02 13:57 | `3f6ad22` | U1-fb: numbered pictures of every device window and player state for the user's review | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.93-3f6ad22.apk) |
