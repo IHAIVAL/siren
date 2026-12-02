@@ -422,4 +422,5 @@ run	version	sha	label	built_at	file	summary
 451	0.9.200	0b737a2		2026-12-02T10:19:08Z	siren-0.9.200-0b737a2.apk	U1-fb: a lighter veil behind the lyrics; brighter next lines and a soft text shadow keep them readable
 452	0.9.201	bf498b0		2026-12-02T10:19:35Z	siren-0.9.201-bf498b0.apk	U1-fb: the side panel opens and closes over pages laid out once, no per-frame squeeze
 453	0.9.202	9e3f6df		2026-12-02T10:23:06Z	siren-0.9.202-9e3f6df.apk	U1-fb: the music bar test checks the bar-wide progress tint
+454	0.9.203	80e0d12		2026-12-02T10:24:17Z	siren-0.9.203-80e0d12.apk	U1-fb: on its side the card stays under the cover with the strip under it
 455	0.9.204	b0861c7		2026-12-02T10:24:38Z	siren-0.9.204-b0861c7.apk	U1-fb: every screen on its side splits cover 4 : 6 by default, the Tab too
