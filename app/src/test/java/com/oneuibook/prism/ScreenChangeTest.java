@@ -6044,6 +6044,12 @@ public class ScreenChangeTest {
             int above = f.getPixel(x, (int) art.top - Ui.dp(4)), below = f.getPixel(x, (int) art.bottom + Ui.dp(8));
             assertTrue("the red cover mirrored above it (" + Integer.toHexString(above) + ")", red(above) > (above >> 8 & 0xFF) + 40);
             assertTrue("the fill under the cover (" + Integer.toHexString(below) + ")", (below >> 8 & 0xFF) > (below >> 16 & 0xFF) + 40);
+            // (user 2026-12-03, "3바이4로 강하게 제한. 미러": past the 3:4 line it is the mirror, never the fill)
+            int past = (int) (art.bottom + art.width() / 3f) + Ui.dp(4);
+            if (past < f.getHeight()) {
+                int p34 = f.getPixel(x, past);
+                assertTrue("past 3:4 the mirror, not the fill (" + Integer.toHexString(p34) + ")", (p34 >> 8 & 0xFF) <= (p34 >> 16 & 0xFF) + 40);
+            }
             f.recycle();
             shot(a, "u1_cover_fill_b");
             // (user 2026-12-02, "확장된 앨범인지 아닌지 구분법이 뭐지?" → "ㅇㅇ": the ⋮ menu's "Extended cover" shows only now)

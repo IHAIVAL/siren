@@ -2727,7 +2727,8 @@ final class NowPlaying extends FrameLayout {
         Bitmap f = coverFill(cover, true);   // (user 2026-12-02: every layout with mirrors, not only a cover across the player)
         if (f == null || fillBottomU <= 0) return;
         placeFill(f);
-        float t = (float) Math.floor(art.bottom), b = Math.min(rect.bottom, art.bottom + fillBottomU * fillScale);
+        // (user 2026-12-03 "3바이4로 강하게 제한": never past the 3:4 line, the cover's width x 4/3, on any screen)
+        float t = (float) Math.floor(art.bottom), b = Math.min(rect.bottom, art.bottom + Math.min(fillBottomU * fillScale, art.width() / 3f));
         if (b - t < 1f) return;
         int sl = c.saveLayer(art.left, t, art.right, b, null);
         c.clipRect(art.left, t, art.right, b);

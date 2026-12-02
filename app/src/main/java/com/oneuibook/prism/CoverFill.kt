@@ -32,6 +32,8 @@ object CoverFill {
     const val SIZE = 512
     /** At most this much (model units) is filled above or below: the rest of the square is the cover, as context. */
     const val MAX_EXTRA = 384
+    /** The most ever filled: the rows under the square cover that make it 3:4 (user 2026-12-03, a hard cap). */
+    const val MAX_34 = (SIZE * 4 + 1) / 3 - SIZE   // 171 (683 high: 512 x 4/3 rounded)
 
     // (pinned: the revision and the file's SHA-256 as checked by CI's lama-probe job, 2026-12-01: 208,044,816 bytes,
     // inputs image [1,3,512,512] 0..1 and mask [1,1,512,512], output [1,3,512,512] 0..255, opset 17, 2.5 s on CI's CPU)
@@ -75,8 +77,10 @@ object CoverFill {
     @JvmStatic
     fun get(ctx: Context, cover: Bitmap?, top: Int, bottom: Int, label: String?, onReady: Runnable): Bitmap? {
         if (cover == null || cover.isRecycled) return null
-        val t = top.coerceIn(0, MAX_EXTRA)
-        val b = bottom.coerceIn(0, MAX_EXTRA)
+        // (user 2026-12-03, "3바이4로 강하게 제한. 미러": never more than the square made 3:4 downward; above the cover
+        // and past 3:4 it is always the mirror, whatever size a layout or an older noted shape asks for)
+        val t = 0
+        val b = bottom.coerceIn(0, MAX_34)
         if (t + b < 8) return null
         testFill?.let { val f = it.fill(cover, t, b); if (f != null) tops[f] = t; return f }
         val id = coverId(cover)
