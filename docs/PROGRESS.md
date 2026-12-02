@@ -2898,6 +2898,11 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - "앨범아트 롱프레스로 넘어갈때 넘어가기 전에 살짝 들리는 애니메이션": 누른 지 110ms 뒤부터 롱프레스 시간까지 커버가 3.5% 커짐(LIFT_GROW), 손을 떼거나 움직이면 내려앉고, 확정되면 뒤집히며 내려앉음.
 - 테스트: 스윕은 재생 중을 큐 버튼처럼 올림(sheetInfo 기본값이 곡 정보라서 setPanel(2)만으론 곡 정보가 떴음), 음질 줄 누락 이유 출력. lyricsPageGoesFullScreen 3.5초 기준. infoStageCoverAndColour·tabletOnItsSide 4:6/landSwap 기준.
 
+### 2026-12-02 22:0x PrismUiTest.deviceMusicAndPlayerStyles 실패 (0.9.269)
+
+- 실패 문구: "Album recovered tracks via search fallback expected:<1> but was:<0>". 가사 가림막 변경(546c62f, `SIDE_LYRICS_VEIL` 0)과는 무관합니다. 앨범 검색 대체는 `Spotify.IO` 실제 스레드에서 돌고, 테스트는 메인 루퍼 시계만 700ms 넘긴 뒤 바로 판정해서 CI가 바쁘면 스레드가 아직 안 끝납니다(타이밍 경합).
+- 수정: 판정 전에 실제 시간으로 최대 5초까지 결과를 기다립니다. 기대값(1곡)은 그대로입니다.
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
