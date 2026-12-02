@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.7
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.7.0 | 572 | 12-03 01:57 | `f09d1350` | U1-fb: both sides follow the split handle live while it is dragged and glides (the Claude app's split); back from the whole window returns to the split first | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.7.0-b572-f09d1350.apk) |
+
 ## 0.6
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
