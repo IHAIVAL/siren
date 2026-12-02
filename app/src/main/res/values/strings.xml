@@ -933,4 +933,8 @@
     <string name="feedback_note">What you write and the pictures go to the %1$s repository on GitHub (public), with the app version, the phone model and window size, and the last few plays. Account names, tokens and Bluetooth names are left out.</string>
     <string name="cover_fill_all">Extend every album (experimental)</string>
     <string name="cover_fill_all_note">Covers with big lettering are extended too; their letters may smear. Liked songs are still extended ahead only while charging. Fills already made stay until deleted in Extended covers.</string>
+    <!-- Spotify Wrapped card on Home (user 2026-12-02) -->
+    <string name="wrapped_label">Spotify Wrapped</string>
+    <string name="wrapped_sub">Your %1$d in music</string>
+    <string name="wrapped_open_app">Open in the Spotify app</string>
 </resources>

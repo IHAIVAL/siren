@@ -933,4 +933,8 @@
     <string name="feedback_note">적은 글과 사진은 GitHub의 %1$s 저장소(공개)에 올라가고, 앱 버전, 폰 모델과 화면 크기, 최근 재생 기록이 함께 갑니다. 계정 이름, 토큰, 블루투스 기기 이름은 빠집니다.</string>
     <string name="cover_fill_all">모든 앨범 확장 (실험적)</string>
     <string name="cover_fill_all_note">큰 글자 커버도 늘려요. 글자가 뭉개질 수 있어요. 좋아요한 곡은 그대로 충전 중일 때만 미리 늘려요. 이미 만든 확장은 생성된 확장 커버에서 지울 때까지 남아요.</string>
+    <!-- Spotify Wrapped card on Home (user 2026-12-02) -->
+    <string name="wrapped_label">Spotify Wrapped</string>
+    <string name="wrapped_sub">%1$d년 내 음악 돌아보기</string>
+    <string name="wrapped_open_app">Spotify 앱에서 열기</string>
 </resources>

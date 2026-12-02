@@ -685,7 +685,9 @@ final class Pages {
             // (user 2026-12-01 "인사말 삭제": no greeting; then "리캡 제목열 에 pill로 만들어서 넣어": the recap, when on,
             // is a pill in the title's row, after the title)
             recapPill = null;
-            if (Settings.pref(m, "home_recap", true)) addRecapPill();
+            // (user 2026-12-02 "랩드 카드 리캡자리에 넣고 디자인 좀 꽉 채워서": in Wrapped's season its card takes the recap's place)
+            if (Wrapped.inSeason()) slot().addView(Wrapped.card(m), Widgets.MW);
+            else if (Settings.pref(m, "home_recap", true)) addRecapPill();
             // the user's five sections stand in their places here; an order set in Settings → Home order fills those five
             // places in that order
             boolean custom = MainActivity.prefs(m).getString("home_order", null) != null;
