@@ -2794,6 +2794,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - `MainActivity.onPageScroll`: 원본 Prism 규칙 그대로 — 아래로 28dp 넘게 스크롤하면 접고, 위로 14dp 넘거나 맨 위 60dp 안이면 펼침. 탭 바꿈, 페이지 이동(push/pop), 검색에서도 펼침.
 - 페이지 아래 여백(`chromeHeight`)은 펼친 바 기준 그대로라 접히고 펼쳐질 때 내용이 튀지 않습니다.
 - 테스트 변경(사용자 지시로 동작이 바뀜): `tabHighlightFollowsTheTabWhileTheDockIsFolded`의 "the G dock does not fold" → "폰 바만 접힘". 새 테스트 `phoneBarFoldsWhileScrolling`(폰, 폴드6 커버, 폴드8 커버 크기; 스크린샷 `dock_folded_*`).
+- (같은 날, 사용자 "하단바 축소 매끄럽게 잘 됨. 근데 왼쪽에 홈 탭 버튼도 남겨야 할듯?") 접히면 탭 알약이 두 정사각형으로 갈라집니다: 왼쪽 끝 첫 탭(홈, 선택 중이면 강조색) 버튼, 오른쪽 끝 검색 버튼, 그 사이에 재생바. 홈 버튼을 누르면 홈으로 가고 바가 펼쳐집니다. 첫 탭은 `tabOfSlot(0)`이라 하단바 편집으로 순서가 바뀌면 그 탭을 따릅니다. 테스트 `phoneBarFoldsWhileScrolling`에 홈 버튼 위치와 누르기 확인 추가.
 
 ### 2026-12-01 알파 배포 준비 (M4-α, 지인 배포, 브랜치 `claude/project-thread-3i0urn`)
 
@@ -2824,4 +2825,3 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 직접 입력 창도 같은 검사(`Settings.saveClientId`): 형식이 틀리면 저장 안 하고 알림. 빈 값은 지금처럼 지움.
 - 테스트 `SetupGuideTest`(ID 찾기, 복사·거절·저장, 연결 카드가 안내를 엶), 스크린샷 `guide_setup_*`.
 - 릴리스 노트 `v0.1.0-alpha.1.md`에 같은 설정 안내, 한도, 알려진 제한(영상 자막 가사, 웹 검색) 추가. 태그는 아직.
-- (같은 날, 사용자 "하단바 축소 매끄럽게 잘 됨. 근데 왼쪽에 홈 탭 버튼도 남겨야 할듯?") 접히면 탭 알약이 두 정사각형으로 갈라집니다: 왼쪽 끝 첫 탭(홈, 선택 중이면 강조색) 버튼, 오른쪽 끝 검색 버튼, 그 사이에 재생바. 홈 버튼을 누르면 홈으로 가고 바가 펼쳐집니다. 첫 탭은 `tabOfSlot(0)`이라 하단바 편집으로 순서가 바뀌면 그 탭을 따릅니다. 테스트 `phoneBarFoldsWhileScrolling`에 홈 버튼 위치와 누르기 확인 추가.
