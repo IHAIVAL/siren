@@ -4269,9 +4269,10 @@ final class NowPlaying extends FrameLayout {
     }
     /**
      * The lyrics page's full screen keeps previous / play / next at its foot (user 2026-12-01), on the cover screen only
-     * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐").
+     * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐"), and in the split's side panel too (user 2026-12-02,
+     * "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가").
      */
-    private boolean keepTransport() { return !side && !wide; }
+    private boolean keepTransport() { return !wide; }
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */

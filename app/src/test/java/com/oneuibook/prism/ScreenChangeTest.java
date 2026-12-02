@@ -5521,8 +5521,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
                 idleUntil(t0 + 6400);
                 // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" / "커버화면만": on the cover screen
-                // previous / play / next stay; elsewhere they hide with the rest)
-                boolean keep = n.equals("folded");
+                // previous / play / next stay; in the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면
+                // 아래쪽 플레이어 추가"; elsewhere they hide with the rest)
+                boolean keep = n.equals("folded") || n.equals("side707");
                 for (String f : keep ? new String[]{"seek", "actionPill", "title", "fromName"} : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName"}) {
                     View v = (View) field(a.np, f);
                     assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
