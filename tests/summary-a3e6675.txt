@@ -1,0 +1,151 @@
+a3e6675: 313 tests, 10 failed, 1 skipped
+
+### com.oneuibook.prism.ScreenChangeTest.bottomStripShowsWhereItPlaysFrom
+java.lang.AssertionError: strip: more RectF(987.0, 1593.0, 1131.0, 1737.0) does not cover title RectF(72.0, 1614.0, 999.0, 1716.0)
+java.lang.AssertionError: strip: more RectF(987.0, 1593.0, 1131.0, 1737.0) does not cover title RectF(72.0, 1614.0, 999.0, 1716.0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:3294)
+	at com.oneuibook.prism.ScreenChangeTest.bottomStripShowsWhereItPlaysFrom(ScreenChangeTest.java:3454)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.phonePlayerCoverFillsTheTop
+java.lang.AssertionError: w369dp: more RectF(800.0, 1532.0, 926.0, 1658.0) does not cover title RectF(63.0, 1550.0, 810.0, 1639.0)
+java.lang.AssertionError: w369dp: more RectF(800.0, 1532.0, 926.0, 1658.0) does not cover title RectF(63.0, 1550.0, 810.0, 1639.0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:3294)
+	at com.oneuibook.prism.ScreenChangeTest.phonePlayerCoverFillsTheTop(ScreenChangeTest.java:3382)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.fullScreenLyricsReachTheTop
+java.lang.AssertionError: folded: the transport row's … takes its tap expected:<1> but was:<0>
+java.lang.AssertionError: folded: the transport row's … takes its tap expected:<1> but was:<0>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:647)
+	at com.oneuibook.prism.ScreenChangeTest.fullScreenLyricsReachTheTop(ScreenChangeTest.java:7556)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.otherStylesAndLayoutsKeepTheirPlayer
+java.lang.AssertionError: G phone: more on the transport row
+java.lang.AssertionError: G phone: more on the transport row
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.otherStylesAndLayoutsKeepTheirPlayer(ScreenChangeTest.java:4616)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground
+java.lang.AssertionError: w1280dp: the cover's reflection under it at 1184,1328 (ffcfb73d, card RectF(128.0, 984.0, 1152.0, 1432.0))
+java.lang.AssertionError: w1280dp: the cover's reflection under it at 1184,1328 (ffcfb73d, card RectF(128.0, 984.0, 1152.0, 1432.0))
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.infoStageCoverAndColourBackground(ScreenChangeTest.java:4247)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.mirrorCarriesAFramedCoverOn
+java.lang.AssertionError: the mirror carries the frame on: preview RectF(199.59998, 0.0, 1300.4, 1100.8): below differs by 27 (in ffc8d1dd, out ffb1bac4); 
+java.lang.AssertionError: the mirror carries the frame on: preview RectF(199.59998, 0.0, 1300.4, 1100.8): below differs by 27 (in ffc8d1dd, out ffb1bac4); 
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.mirrorCarriesAFramedCoverOn(ScreenChangeTest.java:978)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+
+### com.oneuibook.prism.ScreenChangeTest.sheetMorphLeavesNothingBehind
+java.lang.AssertionError: folded cover page at 0.05: … rises with the transport row it belongs to (U1 4.3) expected:<-423.5> but was:<-402.32495>
+java.lang.AssertionError: folded cover page at 0.05: … rises with the transport row it belongs to (U1 4.3) expected:<-423.5> but was:<-402.32495>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:577)
+	at com.oneuibook.prism.ScreenChangeTest.sheetMorphLeavesNothingBehind(ScreenChangeTest.java:7886)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.gPhoneHasTheNewLayoutAndGLook
+java.lang.AssertionError: w369dp: more RectF(800.0, 1469.0, 926.0, 1595.0) does not cover title RectF(63.0, 1487.0, 810.0, 1576.0)
+java.lang.AssertionError: w369dp: more RectF(800.0, 1469.0, 926.0, 1595.0) does not cover title RectF(63.0, 1487.0, 810.0, 1576.0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:3294)
+	at com.oneuibook.prism.ScreenChangeTest.gPhoneHasTheNewLayoutAndGLook(ScreenChangeTest.java:5169)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.sidePanelHasTheTopStackSmoothMirrorsAndLyricLine
+java.lang.AssertionError: side707: more RectF(754.0, 1307.0, 880.0, 1433.0) does not cover title RectF(63.0, 1325.0, 764.0, 1414.0)
+java.lang.AssertionError: side707: more RectF(754.0, 1307.0, 880.0, 1433.0) does not cover title RectF(63.0, 1325.0, 764.0, 1414.0)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.assertBleedLayout(ScreenChangeTest.java:3294)
+	at com.oneuibook.prism.ScreenChangeTest.sidePanelHasTheTopStackSmoothMirrorsAndLyricLine(ScreenChangeTest.java:8135)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+
+### com.oneuibook.prism.ScreenChangeTest.storedPrismStyleIsIgnored
+java.lang.AssertionError: en: … at the end of the transport row (U1 4.3)
+java.lang.AssertionError: en: … at the end of the transport row (U1 4.3)
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.ScreenChangeTest.storedPrismStyleIsIgnored(ScreenChangeTest.java:4688)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
