@@ -79,45 +79,45 @@ object Wrapped {
                 c.drawRect(r, p)
                 p.shader = RadialGradient(w * 0.78f, hh * 0.05f, hh * 0.9f, intArrayOf(0x88FFD54F.toInt(), 0), null, Shader.TileMode.CLAMP)
                 c.drawRect(r, p)
-                // a bold diagonal band behind the text
-                p.shader = null
-                p.color = 0x22FFFFFF
-                val path = android.graphics.Path()
-                path.moveTo(0f, hh * 0.62f); path.lineTo(w, hh * 0.18f); path.lineTo(w, hh * 0.34f); path.lineTo(0f, hh * 0.78f); path.close()
-                c.drawPath(path, p)
             }
         }
         card.clipToOutline = true
         card.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, Ui.dpf(26f)) }
         }
-        // the user's top artists, large and tilted, running off the right edge
+        // the user's top artist as one straight rectangle filling the card's right side, top to bottom (user 2026-12-03:
+        // no tilted pictures, a rectangle as big as the space, in One UI's plain shapes); its left edge melts into the
+        // colour so the text keeps its side
         val art = FrameLayout(m)
-        val s = (h * 0.78f).toInt()
-        val tilt = floatArrayOf(-12f, 8f, -4f)
-        val dx = intArrayOf(-Ui.dp(6f), Ui.dp(56f), Ui.dp(118f))
-        val dy = intArrayOf(Ui.dp(26f), -Ui.dp(8f), Ui.dp(40f))
         val views = ArrayList<Img.ArtView>()
-        for (i in 2 downTo 0) {
-            val a = Img.ArtView(m, 18f)
-            a.placeholderIcon = Icons.ARTIST
-            a.rotation = tilt[i]
-            a.elevation = Ui.dpf(8f)
-            a.alpha = 0f
-            val lp = FrameLayout.LayoutParams(s, s, Gravity.END or Gravity.TOP)
-            lp.rightMargin = -dx[i] - Ui.dp(40f)
-            lp.topMargin = dy[i]
-            art.addView(a, lp)
-            views.add(0, a)
+        val a = Img.ArtView(m, 0f)
+        a.placeholderIcon = Icons.ARTIST
+        a.alpha = 0f
+        art.addView(a, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        views.add(a)
+        val melt = object : View(m) {
+            private val mp = Paint()
+            override fun onDraw(c: Canvas) {
+                val w = width.toFloat()
+                mp.shader = LinearGradient(0f, 0f, w * 0.45f, 0f, Ui.alpha(palette()[1], 0.95f), 0, Shader.TileMode.CLAMP)
+                c.drawRect(0f, 0f, w, height.toFloat(), mp)
+            }
         }
-        card.addView(art, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        art.addView(melt, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        art.tag = "wrapped_art"
+        card.addView(art, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END))
+        card.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val want = Math.round((r - l) * 0.5f)
+            val lp = art.layoutParams
+            if (lp.width != want) { lp.width = want; art.layoutParams = lp }
+        }
         Spotify.getQuick("/me/top/artists?limit=20&time_range=medium_term", object : Spotify.Cb {
             override fun ok(o: JSONObject) {
                 val items = o.optJSONArray("items") ?: return
                 var k = 0
                 for (i in 0 until items.length()) {
                     if (k >= views.size) break
-                    val u = Spotify.image(items.optJSONObject(i), 300)
+                    val u = Spotify.image(items.optJSONObject(i), 640)
                     if (u.isNullOrEmpty()) continue
                     val v = views[k++]
                     v.setUrl(u)

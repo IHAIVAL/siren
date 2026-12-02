@@ -401,6 +401,19 @@ final class SpotifyWeb {
     private static void preTransfer(String id) {
         if (id == null || !Spotify.loggedIn() || Spotify.fixtures != null) return;
         if (Player.playing || Player.hasDevice || LocalMusic.isLocal(Player.track)) return;
+        // (user 2026-12-03: listening on the phone, Siren starting on the tablet took the session there and the phone
+        // took it back. This app's own state is not known yet when the device registers, so ask Spotify first and only
+        // take an empty session: never one that lives on another device, playing or paused.)
+        Spotify.get("/me/player", new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                if (o != null && o.length() > 0) { Player.apply(o); return; }
+                if (Player.playing || Player.hasDevice || LocalMusic.isLocal(Player.track) || !id.equals(deviceId)) return;
+                takeEmptySession(id);
+            }
+        });
+    }
+
+    private static void takeEmptySession(String id) {
         try {
             JSONObject b = new JSONObject().put("device_ids", new JSONArray().put(id)).put("play", false);
             Spotify.sendPlay("PUT", "/me/player", b.toString(), new Spotify.Cb() {

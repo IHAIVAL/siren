@@ -135,7 +135,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 int W = root.getWidth();
                 float[] st0 = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st0[st0.length - 1]);
-                if (x < widest - Math.max(Ui.dpf(72), W * FULL_DRAG_SHARE)) {
+                if (x < widest - fullDragAt(W, st0.length)) {
                     splitBand.invalidate();
                     np.expand();
                     return;
@@ -155,7 +155,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st[st.length - 1]);
                 // (far enough past the widest stop: the player takes the whole window, no glide)
-                if (x < widest - Math.max(Ui.dpf(72), W * FULL_DRAG_SHARE)) return Float.NaN;
+                if (x < widest - fullDragAt(W, st.length)) return Float.NaN;
                 float[] xs = new float[st.length];
                 for (int i = 0; i < st.length; i++) xs[i] = bandCentre(st[i]);
                 return SplitHandle.pick(xs, Math.max(x, widest), vx);
@@ -528,6 +528,62 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             syncHeader();
         }
 
+        /**
+         * Shelf motion's card-style opening (user 2026-12-02 directive): the page grows out of the card at {@code from}
+         * (this stack's coordinates) to the whole page, its corners rounding off as it comes, while the page under it
+         * steps back a little. Only transforms and the outline change per frame (no layout). Without a size, as push.
+         */
+        void pushFrom(Page p, android.graphics.RectF from) {
+            final int W = getWidth(), H = getHeight();
+            if (W <= 0 || H <= 0 || from == null || from.width() < 2f || !Motion.enabled()) { push(p); return; }
+            Page prev = top();
+            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
+            stack.add(p);
+            addView(p, match());
+            p.show();
+            p.setElevation(Ui.dpf(1));
+            final float s0 = from.width() / W, l0 = from.left, t0 = from.top, h0 = from.height() / s0;
+            final float r0 = Ui.dpf(16) / s0;
+            final float[] k = {0f};
+            final android.view.ViewOutlineProvider was = p.getOutlineProvider();
+            final boolean clipWas = p.getClipToOutline();
+            p.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    float e = k[0];
+                    o.setRoundRect(0, 0, W, Math.round(Ui.lerp(h0, H, e)), Ui.lerp(r0, 0f, e));
+                }
+            });
+            p.setClipToOutline(true);
+            p.setPivotX(0f);
+            p.setPivotY(0f);
+            final java.util.function.Consumer<Float> at = e -> {
+                k[0] = e;
+                float sc = Ui.lerp(s0, 1f, e);
+                p.setScaleX(sc);
+                p.setScaleY(sc);
+                p.setTranslationX(Ui.lerp(l0, 0f, e));
+                p.setTranslationY(Ui.lerp(t0, 0f, e));
+                p.setAlpha(Math.min(1f, e * 4f));
+                p.invalidateOutline();
+            };
+            at.accept(0f);
+            android.animation.ValueAnimator a = Ui.animate(0f, 1f, Motion.OPEN_MS, Motion.SPATIAL, v -> at.accept((float) v.getAnimatedValue()));
+            a.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(android.animation.Animator an) {
+                    p.setOutlineProvider(was);
+                    p.setClipToOutline(clipWas);
+                    p.resetPivot();
+                    p.setScaleX(1f);
+                    p.setScaleY(1f);
+                    p.setTranslationX(0f);
+                    p.setTranslationY(0f);
+                    p.setAlpha(1f);
+                }
+            });
+            prev.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.6f).setDuration(Motion.OPEN_MS).setInterpolator(Motion.SPATIAL).start();
+            syncHeader();
+        }
+
         boolean pop() {
             if (stack.size() <= 1) return false;
             Page p = stack.remove(stack.size() - 1);
@@ -536,7 +592,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             int W = getWidth();
             android.animation.TimeInterpolator interp = Ui.ONEUI_SINE_80;
             p.animate().translationX(W).setDuration(350).setInterpolator(interp).withEndAction(() -> removeView(p)).start();
-            prev.animate().translationX(0).alpha(1f).setDuration(350).setInterpolator(interp).start();
+            // (scale: a page a shelf card opened over stepped back; it comes forward again)
+            prev.animate().translationX(0).alpha(1f).scaleX(1f).scaleY(1f).setDuration(350).setInterpolator(interp).start();
             syncHeader();
             return true;
         }
@@ -842,6 +899,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Centre of the band where the player panel takes {@code share} of the window (less the band). */
     /** How far past the widest stop (share of the window) the band is let go for the player to go full window. */
     static final float FULL_DRAG_SHARE = 0.10f;
+    /**
+     * With one place only (a nearly square screen, 5:5 fixed, user 2026-12-03 01:08 KST) the old 40% / 60% places are
+     * gone; a drag as far as one of them still comes back to half, and only one well past it takes the whole window.
+     */
+    static final float FULL_DRAG_SHARE_ONE_STOP = 0.18f;
+
+    /** How far past the widest place a let-go takes the player to the whole window (px). */
+    static float fullDragAt(int W, int stops) {
+        return Math.max(Ui.dpf(72), W * (stops <= 1 ? FULL_DRAG_SHARE_ONE_STOP : FULL_DRAG_SHARE));
+    }
 
     private float bandCentre(float share) {
         int W = root.getWidth();
@@ -1806,6 +1873,23 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     // ------------------------------------------------------------------ actions
+    /**
+     * A shelf card at {@code at} (window coordinates) was tapped: an album, playlist or artist page grows out of the
+     * card ({@link NavStack#pushFrom}); anything else (a song, an action) as {@link #openItem}.
+     */
+    void openItemFrom(Widgets.Item it, android.graphics.RectF at) {
+        if (it == null) return;
+        boolean song = "track".equals(it.type) || "ltrack".equals(it.type) || "episode".equals(it.type) || "chapter".equals(it.type);
+        if (it.action != null || song || searching || at == null || at.width() < 2f) { openItem(it); return; }
+        Page p = "lalbum".equals(it.type) || "lartist".equals(it.type) ? new Pages.LocalListPage(this, it) : new Pages.DetailPage(this, it);
+        int[] w = new int[2];
+        tabs[tab].getLocationInWindow(w);
+        android.graphics.RectF local = new android.graphics.RectF(at);
+        local.offset(-w[0], -w[1]);
+        tabs[tab].pushFrom(p, local);
+        dock.setCollapsed(false);
+    }
+
     void openItem(Widgets.Item it) {
         if (it == null) return;
         if (it.action != null) { it.action.run(); return; }

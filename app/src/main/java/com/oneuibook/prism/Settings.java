@@ -512,6 +512,11 @@ final class Settings {
             toggleRow(wg, Icons.EXPLORE, m.getString(R.string.explore_wash), AlbumTint.PREF, true, null);
             content.addView(wg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.explore_wash_note)));
+            // (user 2026-12-02, shelf motion: off puts the titles on the covers and lets the shelves move with the scroll)
+            Widgets.Group sg = new Widgets.Group(m, null);
+            toggleRow(sg, Icons.ALBUM, m.getString(R.string.shelf_titles_below), ShelfMotion.PREF, true, m::reloadContent);
+            content.addView(sg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.shelf_titles_below_note)));
             // (user 2026-12-01: no glass transparency or glass effect choice; the glass is always the frosted blur)
         }
 

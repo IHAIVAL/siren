@@ -74,7 +74,21 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
     private val glide = Ui.Spring(Motion.SNAP_STIFFNESS, Motion.SNAP_DAMPING, 0.5f)
     private var glideTo = Float.NaN
 
+    /**
+     * How far the grip has grown under a finger, 0 (resting) to 1 (held) (user 2026-12-03, "애니메이션은 별로 ... 클로드
+     * 안드앱 핸들 움직임이 더 나아"): as the Claude app's handle, the grip swells softly when touched, stays big and bright
+     * while it is dragged, and settles back on a spring once the boundary rests, instead of popping between two looks.
+     */
+    private val press = Ui.Spring(Motion.PRESS_STIFFNESS, Motion.PRESS_DAMPING, 0.002f)
+
+    /** Grown under a finger (tests). */
+    val pressAmount: Float get() = press.value
+
+    private fun hold(on: Boolean) { press.to(if (on) 1f else 0f) }
+
     init {
+        press.onUpdate = Runnable { invalidate() }
+        press.onEnd = Runnable { invalidate() }
         glide.onUpdate = Runnable { translationX = glide.value - (left + width / 2f); invalidate() }
         glide.onEnd = Runnable { endGlide() }
     }
@@ -87,6 +101,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         if (glide.running) glide.snap(to)
         dragging = false
         translationX = 0f
+        hold(false)
         invalidate()
         owner.dragChanged(false)
         owner.settle(to)
@@ -98,6 +113,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         if (to.isNaN() || !Motion.enabled() || !isAttachedToWindow || Math.abs(to - at) < 1f) {
             dragging = false
             translationX = 0f
+            hold(false)
             invalidate()
             owner.dragChanged(false)
             owner.settle(if (to.isNaN()) at else to)
@@ -130,6 +146,7 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                 vt = VelocityTracker.obtain()
                 trackRaw(e)
                 parent?.requestDisallowInterceptTouchEvent(true)
+                hold(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -157,6 +174,8 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
                         owner.dragChanged(false)
                     }
                 }
+                // (a tap, or a drag cut short: the grip settles back now; a let-go settles it when the boundary rests)
+                if (glideTo.isNaN()) hold(false)
                 return true
             }
         }
@@ -177,15 +196,20 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         if (bandPx > 0f) {
             paint.color = 0xFF000000.toInt()
             c.drawRect(cx - bandPx / 2f, 0f, cx + bandPx / 2f, height.toFloat(), paint)
-        } else if (dragging) {
-            paint.color = 0x66FFFFFF
+        }
+        val k = Ui.clamp(press.value, 0f, 1.2f)
+        if (bandPx <= 0f && k > 0.01f) {
+            // (the boundary line fades in with the grip rather than appearing at the drag's first move)
+            paint.color = Ui.alpha(0xFFFFFFFF.toInt(), 0.4f * Ui.clamp(k, 0f, 1f))
             c.drawRect(cx - Ui.dpf(1f), 0f, cx + Ui.dpf(1f), height.toFloat(), paint)
         }
-        if (grip || dragging) {
-            val len = Ui.dpf(24f)
-            val w = Ui.dpf(4f)
+        if (grip || dragging || k > 0.01f) {
+            // resting: a 4 x 24dp pill at half white; held: 6 x 48dp, nearly white (a little past while it springs)
+            val len = Ui.dpf(24f + 24f * k)
+            val w = Ui.dpf(4f + 2f * k)
             r.set(cx - w / 2f, height / 2f - len / 2f, cx + w / 2f, height / 2f + len / 2f)
-            paint.color = if (dragging) 0xCCFFFFFF.toInt() else 0x80FFFFFF.toInt()
+            val a = (if (grip) 0.5f else 0f) + (0.9f - (if (grip) 0.5f else 0f)) * Ui.clamp(k, 0f, 1f)
+            paint.color = Ui.alpha(0xFFFFFFFF.toInt(), a)
             c.drawRoundRect(r, w / 2f, w / 2f, paint)
         }
     }

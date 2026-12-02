@@ -454,7 +454,11 @@ public final class Player {
      * Label for the output chip: on this phone → the connected earphones/headset/DAC by name, else "이 휴대전화";
      * on another Spotify Connect device → that device's name.
      */
+    /** Test seam: the output's name as if the system reported it (UI tests only; null: the real one). */
+    static String outputForTests;
+
     static String outputName(android.content.Context c) {
+        if (outputForTests != null) return outputForTests;
         if (!onThisPhone()) return deviceName == null || deviceName.isEmpty() ? "Spotify" : DeviceNames.label(c, deviceName);
         android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(android.content.Context.AUDIO_SERVICE);
         if (am != null) {

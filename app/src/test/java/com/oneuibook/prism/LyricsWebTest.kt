@@ -305,14 +305,18 @@ class LyricsWebTest {
         assertEquals("달리기 시작한 밤 너머로", r.lines[5].trans)
     }
 
-    /** User 2026-12-02, "웹 가사 우선도 나무위키. 그다음 티스토리(어디든). 그다음 네이버 블로그(어디든)". */
-    @Test fun tistoryThenNaverBlogsThenTheRest() {
-        val found = listOf("https://example.com/a", "https://www.yure.me/translation/x", "https://m.blog.naver.com/b/1",
-            "https://someone.tistory.com/3", "https://blog.example.org/c", "https://Other.Tistory.com/m/4")
-        assertEquals(listOf("https://someone.tistory.com/3", "https://Other.Tistory.com/m/4", "https://m.blog.naver.com/b/1",
-            "https://www.yure.me/translation/x", "https://blog.example.org/c", "https://example.com/a"), found.sortedBy { LyricsWeb.rank(it) })
-        assertEquals("Namuwiki is asked before the web search", true,
-            Lyrics.PROVIDER_IDS.indexOf(Lyrics.SRC_NAMU) < Lyrics.PROVIDER_IDS.indexOf(Lyrics.SRC_WEB))
+    /**
+     * User 2026-12-02, "나무위키보다 웹 검색 결과(순위순 우선으로)": the web search is asked before Namuwiki, and its pages
+     * are read in the search's own order (a Naver post ranked above a Tistory post is read first).
+     */
+    @Test fun theWebSearchComesFirstInItsOwnOrder() {
+        assertEquals(Lyrics.PROVIDER_IDS.indexOf(Lyrics.SRC_WEB) + 1, Lyrics.PROVIDER_IDS.indexOf(Lyrics.SRC_NAMU))
+        LyricsGoogle.forTest = { q -> if (q.contains("가사 번역")) listOf("https://blog.naver.com/someone_fan/223344", "https://someone-lyrics.tistory.com/12") else null }
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        serve("lrclib.net/api/search" to lrclib("夕焼け"), "m.blog.naver.com/someone_fan/223344" to blogPost, "someone-lyrics.tistory.com/12" to tistoryPost)
+        val r = fetch(track("web-rank", "夕焼け", "Someone", 200_000L))!!
+        assertEquals("https://m.blog.naver.com/someone_fan/223344", r.webPage)
+        assertTrue("the second page is not read: $asked", asked.none { it.contains("someone-lyrics.tistory.com") })
     }
 
     @Test fun theNamuwikiArticleNaversWebSearchFinds() {

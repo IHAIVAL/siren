@@ -301,6 +301,13 @@ final class DeviceNames {
         String t = type == null ? "" : type.trim().toLowerCase(Locale.US);
         String n = name == null ? "" : name;
         String u = n.toUpperCase(Locale.US);
+        // Siren's own Connect device is the Web Playback SDK, which always says "Computer"; it only runs on Android
+        // phones, foldables and tablets, so its icon comes from the name inside the brackets (user 2026-12-03).
+        if (isSirenConnectName(n.trim())) {
+            if (looksFoldable(n)) return Icons.DEVICE_FOLDABLE;
+            if (u.contains("TAB") || n.contains("탭") || u.matches(".*\\bSM-[TXP][0-9]{3}.*")) return Icons.DEVICE_TABLET;
+            return Icons.DEVICE_PHONE;
+        }
         switch (t) {
             case "smartphone":
                 return looksFoldable(n) ? Icons.DEVICE_FOLDABLE : Icons.DEVICE_PHONE;

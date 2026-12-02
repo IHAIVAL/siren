@@ -134,6 +134,11 @@ class UpstreamA1Test {
         assertEquals(Icons.DEVICE_TABLET, DeviceNames.icon("Tablet", "SM-X826N"))
         assertEquals(Icons.DEVICE_PC, DeviceNames.icon("Computer", "DESKTOP-1"))
         assertEquals(Icons.DEVICE, DeviceNames.icon("Speaker", "Kitchen"))
+        // Siren's own device says "Computer" (Web Playback SDK) but is a phone, foldable or tablet (user 2026-12-03)
+        assertEquals(Icons.DEVICE_FOLDABLE, DeviceNames.icon("Computer", "Siren (승원의 Z Fold6)"))
+        assertEquals(Icons.DEVICE_TABLET, DeviceNames.icon("Computer", "Siren (승원의 Tab S10+)"))
+        assertEquals(Icons.DEVICE_TABLET, DeviceNames.icon("Computer", "Siren (SM-X826N)"))
+        assertEquals(Icons.DEVICE_PHONE, DeviceNames.icon("Computer", "Siren (Galaxy S25)"))
         for (i in intArrayOf(Icons.DEVICE_PHONE, Icons.DEVICE_FOLDABLE, Icons.DEVICE_TABLET, Icons.DEVICE_PC)) {
             assertNotNull(Icons.IconView(ctx, i, 24f, 0xFF000000.toInt()))
         }
