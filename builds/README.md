@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.204 | 455 | 12-02 19:24 | `b0861c7` | U1-fb: every screen on its side splits cover 4 : 6 by default, the Tab too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.204-b0861c7.apk) |
 | 0.9.202 | 453 | 12-02 19:23 | `9e3f6df` | U1-fb: the music bar test checks the bar-wide progress tint | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.202-9e3f6df.apk) |
 | 0.9.201 | 452 | 12-02 19:19 | `bf498b0` | U1-fb: the side panel opens and closes over pages laid out once, no per-frame squeeze | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.201-bf498b0.apk) |
 | 0.9.200 | 451 | 12-02 19:19 | `0b737a2` | U1-fb: a lighter veil behind the lyrics; brighter next lines and a soft text shadow keep them readable | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.200-0b737a2.apk) |
