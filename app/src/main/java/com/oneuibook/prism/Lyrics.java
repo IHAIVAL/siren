@@ -313,6 +313,8 @@ public final class Lyrics {
         String copyright;
         /** L1-B1: URL the provider asks to be called when the lyrics are shown (disk key "tk"). */
         String trackingUrl;
+        /** The web page the lyrics or translation came from (web search or a page linked by hand; disk key "wp"). */
+        String webPage;
     }
 
     /** Index of the line sung at {@code pos} (ms, sync offset already applied), or -1 before the first one / no lines. */
@@ -459,7 +461,9 @@ public final class Lyrics {
         String namuArtist = primaryArtist(t.artist);
         String namuTitle = t.name == null ? "" : t.name.trim();
         String namuClean = cleanTitle(namuTitle);
-        if (r != null && hasJunkLines(r)) r = null;   // saved from a page read wrongly (yure.me's "$L9", 2026-12-02)
+        if (r != null && hasJunkLines(r)) r = null;
+        // (user 2026-12-02, "가사 출처 블로그인데 안보여줌") web lyrics saved before the page was kept: looked up again once
+        if (r != null && r.webPage == null && r.source != null && r.source.startsWith("Web")) r = null;   // saved from a page read wrongly (yure.me's "$L9", 2026-12-02)
         LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, LyricsPin.keyOf(t)) : null;
         if (pin != null && !pin.getNone() && hasJunkLines(pin.getResult()) && RELINKED.add(String.valueOf(t.id))) {
             // (user 2026-12-02, "유레.미 연결 결과 왜이랴") a page linked by hand that the old reader got wrong: linked again
@@ -2282,6 +2286,8 @@ public final class Lyrics {
         r.copyright = cr.isEmpty() ? null : cr;
         String tk = o.optString("tk", "");
         r.trackingUrl = tk.isEmpty() ? null : tk;
+        String wp = o.optString("wp", "");
+        r.webPage = wp.startsWith("https://") ? wp : null;
         JSONArray la = o.optJSONArray("lines");
         if (la == null) return null;
         for (int i = 0; i < la.length(); i++) {
@@ -2333,6 +2339,7 @@ public final class Lyrics {
         if (r.srcDurationMs > 0) o.put("sd", r.srcDurationMs);
         if (r.copyright != null && !r.copyright.isEmpty()) o.put("cr", r.copyright);
         if (r.trackingUrl != null && !r.trackingUrl.isEmpty()) o.put("tk", r.trackingUrl);
+        if (r.webPage != null && !r.webPage.isEmpty()) o.put("wp", r.webPage);
         return o;
     }
 

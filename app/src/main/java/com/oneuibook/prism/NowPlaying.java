@@ -3262,7 +3262,9 @@ final class NowPlaying extends FrameLayout {
         bottomY = stripTop + Ui.dpf(STRIP_H_DP / 2f);
         // (Settings > Player screen > Controls position: Raised lifts the transport and everything above it; the strip
         // stays, and the cover makes room the way coverFit does, the top band first)
-        ctrlY = stripTop - Ui.dpf(c ? 46 : 68) - ctrlRaise();
+        // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
+        // and everything above it stay where they were with the 64dp strip)
+        ctrlY = stripTop + Ui.dpf(STRIP_H_DP - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
         timesY = ctrlY - Ui.dpf(c ? 62 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
@@ -7515,8 +7517,12 @@ final class NowPlaying extends FrameLayout {
         Lyrics.Result r = lyrics.res;
         if (r == null) return;
         List<String> head = new ArrayList<>();
-        head.add(c.getString(R.string.lyrics_info_lyrics, r.source == null ? "?" : r.source));
+        // (user 2026-12-02, "가사 출처 블로그인데 안보여줌"): "Web" named by the page's site ("blog.naver.com/someone")
+        String site = LyricsWeb.siteName(r.webPage);
+        String src = r.source == null ? "?" : site == null ? r.source : r.source.replaceFirst("^Web(?= ·|$)", java.util.regex.Matcher.quoteReplacement(site));
+        head.add(c.getString(R.string.lyrics_info_lyrics, src));
         String ts = Lyrics.translationSource(r);
+        if (ts != null && site != null) ts = ts.replaceFirst("^Web(?= \\+|$)", java.util.regex.Matcher.quoteReplacement(site));
         head.add(c.getString(R.string.lyrics_info_trans, ts == null ? c.getString(R.string.lyrics_info_none) : ts));
         String linked = LyricsPick.describe(c, t);
         if (linked != null) head.add(c.getString(R.string.lyrics_info_pinned, linked));
@@ -7539,12 +7545,26 @@ final class NowPlaying extends FrameLayout {
                 R.string.lyrics_info_video_ocr, R.string.lyrics_info_genius};
         String[] diags = {Lyrics.namuBusy(t.id) ? null : d, LyricsWeb.diag(t.id), LyricsYouTube.diag(t.id),
                 LyricsVideoOcr.diag(t.id), LyricsGenius.diag(t.id)};
+        String webLine = null;   // the web search's line: a tap opens the page
         for (int k = 0; k < labels.length; k++) {
-            if (diags[k] == null) continue;
+            boolean web = labels[k] == R.string.lyrics_info_web;
+            if (diags[k] == null) {
+                // lyrics saved in an earlier run from a web page: still named before the details
+                if (web && site != null && LyricsPick.describe(c, t) == null) {
+                    webLine = c.getString(labels[k], c.getString(R.string.lyrics_info_used_saved) + " · " + site);
+                    brief.add(webLine);
+                    full.add(webLine);
+                }
+                continue;
+            }
             String[] dl = diags[k].split("\n");
             full.add(c.getString(labels[k], dl[0]));
             for (int i = 1; i < dl.length && i < 12; i++) full.add("  " + dl[i]);
-            if (diagUsed(dl[0])) brief.add(c.getString(labels[k], c.getString(R.string.lyrics_info_used)));
+            if (diagUsed(dl[0])) {
+                String l = c.getString(labels[k], c.getString(R.string.lyrics_info_used) + (web && site != null ? " · " + site : ""));
+                if (web && site != null) webLine = l;
+                brief.add(l);
+            }
             else if (dl[0].startsWith("asked") || dl[0].startsWith("no answer"))
                 missed.add(c.getString(labels[k], "").replaceAll("[:：]\\s*$", "").trim());
             else if (!dl[0].startsWith("not asked")) brief.add(c.getString(labels[k], dl[0]));   // still working on it
@@ -7553,7 +7573,16 @@ final class NowPlaying extends FrameLayout {
         StringBuilder all = new StringBuilder(t.name).append(" / ").append(t.artist).append('\n');
         for (String l : full) all.append(l).append('\n');
         List<GlassMenu.Entry> e = new ArrayList<>();
-        for (String l : details ? full : brief) e.add(new GlassMenu.Entry(l.length() > 60 ? l.substring(0, 59) + "…" : l, 0, false, null));
+        final String page = r.webPage;
+        for (String l : details ? full : brief) {
+            String shown = l.length() > 60 ? l.substring(0, 59) + "…" : l;
+            if (l.equals(webLine) && page != null) e.add(new GlassMenu.Entry(shown, Icons.GLOBE, false, () -> {
+                try {
+                    c.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)));
+                } catch (Exception ignored) {}
+            }));
+            else e.add(new GlassMenu.Entry(shown, 0, false, null));
+        }
         if (!details && full.size() > brief.size())
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(v, t, true)));
         e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_copy), Icons.LINK, false, () -> {
