@@ -77,6 +77,8 @@ object CoverFill {
         if (t + b < 8) return null
         testFill?.let { return it.fill(cover, t, b) }
         val id = coverId(cover)
+        // (the sizes this player asks for, so liked songs' fills can be made ahead in them, see Pregen)
+        if (id != lastNoted || t != lastT || b != lastB) { lastNoted = id; lastT = t; lastB = b; Pregen.noteFill(t, b, id) }
         if (id in noPerson) return null
         // (user 2026-12-02: a cover turned back to the mirrors in Settings stays so)
         if (id in off || File(dir(ctx), "$id$OFF").isFile) { off.add(id); return null }
@@ -95,6 +97,47 @@ object CoverFill {
             }
         }
         return null
+    }
+
+    private var lastNoted = 0
+    private var lastT = -1
+    private var lastB = -1
+
+    /** What [prepare] came to. */
+    const val MADE = 0
+    const val NO_PERSON = 1
+    const val TURNED_OFF = 2
+    const val NO_MODEL = 3
+
+    /**
+     * Worker thread (Pregen, user 2026-12-02 "좋아요 표기한 노래들은 미리 생성"): makes [cover]'s fills in each of [sizes]
+     * ({top, bottom} in model units) now, on the fill thread (one model in memory at a time), and keeps them on disk for
+     * when the cover is shown. Returns [MADE] (made now or before), [NO_PERSON], [TURNED_OFF] or [NO_MODEL] (not there and
+     * not downloadable now). [made] counts the fills made by this call.
+     */
+    @JvmStatic
+    fun prepare(ctx: Context, cover: Bitmap, sizes: List<IntArray>, label: String?, made: IntArray?): Int {
+        val app = ctx.applicationContext
+        val id = coverId(cover)
+        if (id in off || File(dir(app), "$id$OFF").isFile) return TURNED_OFF
+        if (sizes.isEmpty()) return MADE
+        val task = java.util.concurrent.Callable<Int> {
+            var out = MADE
+            for (sz in sizes) {
+                val t = sz[0].coerceIn(0, MAX_EXTRA)
+                val b = sz[1].coerceIn(0, MAX_EXTRA)
+                if (t + b < 8) continue
+                if (File(dir(app), "$id-$t-$b.png").isFile) continue
+                if (id in noPerson) { out = NO_PERSON; break }
+                if (!hasPerson(cover)) { main.post { noPerson.add(id) }; out = NO_PERSON; break }
+                if (!hasModel(app) && model(app) == null) { out = NO_MODEL; break }
+                val f = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
+                if (f == null) { out = NO_MODEL; break }
+                if (made != null) made[0]++
+            }
+            out
+        }
+        return try { work.submit(task).get() } catch (e: Throwable) { NO_MODEL }
     }
 
     private fun make(ctx: Context, cover: Bitmap, id: Int, t: Int, b: Int, label: String?): Bitmap? {

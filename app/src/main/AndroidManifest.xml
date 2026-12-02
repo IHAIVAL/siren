@@ -58,6 +58,12 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- liked songs' lyrics, mirrors and extended covers made ahead (Pregen) -->
+        <service
+            android:name=".PregenJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+
         <!-- media keys from other apps (music widgets such as KWGT list the apps that have this receiver) -->
         <receiver
             android:name=".MediaButtons"
