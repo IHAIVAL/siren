@@ -5554,9 +5554,11 @@ public class ScreenChangeTest {
             // (the blue bottom 4px (about 2dp here): since the mirror shows the cover's rows stretched MIRROR_STRETCH
             // times and blurs fast from its short sharp start (user 2026-12-01, "이건 미러하니까 보기 좀 그런데"), the
             // stripes have to start right at the edge to be seen sharp in it; with 64px the sharp part was all blue)
-            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 636, paint(0xFFF4F4F4));
-            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 636, paint(0xFF181818));
-            cc.drawRect(0, 636, 640, 640, paint(BLUE));
+            // (user 2026-12-02, "이렇게 자연스럽게 만들어": the mirror shows the rows one for one again (MIRROR_STRETCH 1),
+            // so the blue bottom is 10px (5dp) to be under the 4dp point, the stripes still within the 8dp point)
+            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 630, paint(0xFFF4F4F4));
+            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 630, paint(0xFF181818));
+            cc.drawRect(0, 630, 640, 640, paint(BLUE));
             seedBitmap(LocalMusic.songs.get(0), cover);
             playFirstSong(a);
             a.np.open(); idle(1000);
