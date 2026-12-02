@@ -12,6 +12,7 @@
 
 | 버전 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|
+| 0.1.0-dev.273 | 10:06 | `d303e2e` | U1-fb: dragging the side panel down widens the pages with the finger; the close runs on from there | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.273-d303e2e.apk) |
 | 0.1.0-dev.272 | 10:05 | `ac32cda` | U1: version every debug APK as 0.1.0-dev.<run> and keep a build list on u1-shots | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.272-ac32cda.apk) |
 | 0.1.0-dev.268 | 09:59 | `4ca8c37` | U1-fb: album colour wash covers the whole screen behind home and explore, fixed while scrolling, no edge | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.268-4ca8c37.apk) |
 | 0.1.0-dev.267 | 09:58 | `6456b72` | U1-fb: in the split, back goes back in the explorer before closing the player | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-dev.267-6456b72.apk) |
