@@ -817,7 +817,9 @@ public class PrismUiTest {
         Spotify.fixtures = null;
         assertTrue("recently-played is cacheable", Spotify.cacheable("GET", "/me/player/recently-played?limit=50"));
         assertTrue("live /me/player is not cached", !Spotify.cacheable("GET", "/me/player?additional_types=track"));
-        assertEquals("catalog TTL is 30 min", 30L * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/albums"));
+        assertEquals("catalog TTL is 30 min", 30L * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/top-tracks"));
+        // (2026-12-02 quota: an artist's release list and albums change seldom, so they stay fresh 12 hours)
+        assertEquals("release list TTL is 12 h", 12L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/albums"));
         Spotify.fixtures = savedFix;
 
         // (c) NowPlaying ticker stays alive immediately after open() even before openP > 0

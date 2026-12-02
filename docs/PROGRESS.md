@@ -2424,3 +2424,4 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 확인: 앨범 색 그라데이션(`AlbumTint`)은 D4(2322be5)부터 탐색 화면에만 있었고, 홈에는 들어간 적이 없습니다(지워진 것 아님).
 - 홈(`Pages.HomePage`)에도 탐색과 같은 방식으로 깔았습니다: 페이지 내용의 배경, 화면에 보일 때만 곡을 따라감. 설정 스위치는 같은 것 하나(`explore_album_wash`), 이름을 "홈·탐색 화면에 앨범 색"으로 바꿈(3개 언어).
 - 테스트: `ScreenChangeTest.homeAlbumWashShows` 추가(스크린샷 `home_album_wash`).
+- 테스트 변경(0c2395f에서 실패, 내 변경 때문): `PrismUiTest.deviceMusicAndPlayerStyles`의 "catalog TTL is 30 min"은 `/artists/abc/albums`로 쟀는데, 0c2395f에서 아티스트 발매 목록·앨범을 12시간으로 늘렸습니다(사용자 지시: 할당량 소진 대응). 30분 확인은 다른 카탈로그 경로(`/artists/abc/top-tracks`)로 옮기고, 발매 목록 12시간 확인을 새로 넣었습니다.
