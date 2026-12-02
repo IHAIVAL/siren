@@ -433,3 +433,4 @@ run	version	sha	label	built_at	file	summary
 461	0.9.210	ef9c7bf	l4tmo2	2026-12-02T10:28:30Z	siren-0.9.210-l4tmo2-ef9c7bf.apk	L1-H: lyrics picked by hand keep the synced lyrics and the filled lines apart
 462	0.9.211	7b33c8d		2026-12-02T10:39:04Z	siren-0.9.211-7b33c8d.apk	U1-fb: tests follow the short screen's cover running up under the status bar
 465	0.9.214	8498b30	l4tmo2	2026-12-02T10:32:21Z	siren-0.9.214-l4tmo2-8498b30.apk	F1: liked-song preparation shows how far it is (percent, current song, a notification)
+467	0.9.216	184319f	l4tmo2	2026-12-02T10:37:51Z	siren-0.9.216-l4tmo2-184319f.apk	F1: liked songs without synced lyrics or an exact translation are listed (Settings > Storage, end-of-run summary)
