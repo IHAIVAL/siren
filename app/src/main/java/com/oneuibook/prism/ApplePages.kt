@@ -121,6 +121,14 @@ object ApplePages {
         fill(p, p.slot(), "/v1/me/recent/played/tracks?limit=30", null, null)
     }
 
+    /** A bottom-bar tab's page for the Apple source ([NavTabs]): songs, playlists or albums of the library. */
+    @JvmStatic fun libraryPage(m: MainActivity, kind: String): android.widget.FrameLayout? = when (kind) {
+        NavTabs.SONGS -> ListPage(m, m.getString(R.string.all_songs), "/v1/me/library/songs?limit=100", null)
+        NavTabs.PLAYLISTS -> ListPage(m, m.getString(R.string.lib_playlists), "/v1/me/library/playlists?limit=100", null)
+        NavTabs.ALBUMS -> ListPage(m, m.getString(R.string.lib_albums), "/v1/me/library/albums?limit=100", null)
+        else -> null
+    }
+
     /**
      * Loads [path] into [into] as rows. Songs play from the tapped one (as the [collection] when given: the whole
      * playlist / album in Apple's order); collections open their own page.

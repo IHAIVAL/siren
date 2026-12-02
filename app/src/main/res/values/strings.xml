@@ -741,6 +741,27 @@
     <string name="selftest_step_unsplit">Make Siren full screen again (drag the divider to the edge)</string>
     <string name="selftest_skip_step">Skip</string>
     <string name="selftest_sec_transitions">Rotation and fold</string>
+    <string name="nav_bar">Bottom bar</string>
+    <string name="nav_songs">Songs</string>
+    <string name="nav_shared">Shared</string>
+    <string name="nav_source_local">Device</string>
+    <string name="nav_source_spotify">Spotify</string>
+    <string name="nav_source_apple">Apple Music</string>
+    <string name="nav_source_switch">Source switch</string>
+    <string name="nav_behavior">Behavior</string>
+    <string name="nav_collapse">Fold while scrolling</string>
+    <string name="nav_collapse_note">On phones the tabs fold into a search button while a page scrolls down, and the music bar comes down beside it.</string>
+    <string name="nav_side">Search side</string>
+    <string name="nav_side_left">Left</string>
+    <string name="nav_side_right">Right</string>
+    <string name="nav_side_note">The end of the bar where Search sits. On tablets the music bar docks at that end too.</string>
+    <string name="nav_tabs">Tabs</string>
+    <string name="nav_add_tab">Add tab</string>
+    <string name="nav_reset">Reset to default</string>
+    <string name="nav_tabs_note">Choose up to %1$d tabs. The top of the list is the left end of the bar. The switch flips between the music on this device and the streaming service used last.</string>
+    <string name="nav_move_up">Move up</string>
+    <string name="nav_move_down">Move down</string>
+    <string name="nav_remove_tab">Remove</string>
     <!-- first-run setup guide (alpha for friends, 2026-12-02) -->
     <string name="guide_open">First-time setup guide (step by step)</string>
     <string name="guide_title">Spotify first-time setup</string>

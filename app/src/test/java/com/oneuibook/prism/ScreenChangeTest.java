@@ -854,7 +854,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", sr.left >= halfS && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
                 } else {
                     assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
-                    assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
+                    // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": a strip in the right column has the card in the
+                    // left one ending where it does)
+                    if (sr.left >= halfS - 1 && cr.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sr.bottom, cr.bottom, Ui.dpf(2));
+                    else assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
                 }
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
@@ -1661,6 +1664,12 @@ public class ScreenChangeTest {
                     if ((boolean) field(a.np, "landStage")) {
                         android.graphics.RectF a3 = (android.graphics.RectF) field(a.np, "art3");
                         wantX = (a3.right + a3.width() * 0.10f + W) / 2f;
+                        // (user 2026-12-02, option B "칸이 넓으면 칸에 맞춰 넓히기": a card in a column wider than the cover-based
+                        // card fills the column between its margins)
+                        float colW = W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (a3.right + a3.width() * 0.10f + Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP));
+                        float cw = (float) field(a.np, "cardW");
+                        if (colW > cw)
+                            assertEquals(n + ": the card fills its wider column", Math.max(Ui.dpf(160), colW), (float) field(a.np, "seekW2") + Ui.dpf(48), Ui.dpf(2));
                     }
                     assertEquals(n + ": the right column centred in the right half", wantX, (float) field(a.np, "col2X"), Ui.dpf(2));
                     assertEquals(n + ": title at the right column's left edge", colL, title.getLeft(), Ui.dpf(2));
@@ -2071,6 +2080,11 @@ public class ScreenChangeTest {
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
                     if (p == 1) assertLyricsNoticeFits(w, a);
+                    // (user 2026-12-02, "이럴땐 플래토 축소를 쓰는거야": on a short window on its side the card over the cover
+                    // folds with the lyrics or the queue open, so it covers no more than half the cover)
+                    assertTrue(w + ": the card folded (" + field(a.np, "foldAmt") + ")", (float) field(a.np, "foldAmt") > 0.99f);
+                    android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
+                    assertTrue(w + ": the folded card over no more than half the cover " + cb + " " + art, cb.height() <= art.height() * NowPlaying.LAND_FOLD_SHARE + Ui.dpf(2));
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
                 a.np.close(); idle(800);
@@ -4469,7 +4483,10 @@ public class ScreenChangeTest {
                     // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
                     assertTrue(n + ": the strip in the right column (" + boxOf(chip) + ")", boxOf(chip).left >= halfS);
                 } else {
-                    assertTrue(n + ": the strip below the card", boxOf(chip).top >= card.getBottom());
+                    // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": in the right column, bottoms lined up)
+                    android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
+                    if (sb0.left >= halfS - 1 && cb0.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
+                    else assertTrue(n + ": the strip below the card", sb0.top >= cb0.bottom);
                     assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
                 }
                 for (String f : new String[]{"lyricsBtn"}) {
@@ -9129,8 +9146,22 @@ public class ScreenChangeTest {
                 assertEquals(q + ": music bar down in the bar's row", barBottom, d.mini.bottom, 1f);
                 assertEquals(q + ": the tabs a square button", d.pill.height(), d.pill.width(), 1f);
                 assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
+                // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯") and the first tab, home, a square at the left end
+                assertEquals(q + ": home button square", d.foldTab.height(), d.foldTab.width(), 1f);
+                assertEquals(q + ": home button in the bar's row", barBottom, d.foldTab.bottom, 1f);
+                assertTrue(q + ": home button left of the music bar", d.foldTab.right <= d.mini.left);
                 assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
                 shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+                // the home button: home, and the bar opens
+                a.onTab(1, false); idle(700);
+                p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40)); idle(700); drawFrame(a);
+                assertTrue(q + ": folded on explore", d.isCollapsed());
+                tap(d, d.foldTab.centerX(), d.foldTab.centerY()); idle(900); drawFrame(a);
+                assertEquals(q + ": the home button goes home", 0, d.selected);
+                assertTrue(q + ": and opens the bar", !d.isCollapsed());
+                p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40)); idle(700); drawFrame(a);
                 a.onPageScroll(p, Ui.dp(380), -Ui.dp(20));
                 idle(700);
                 drawFrame(a);

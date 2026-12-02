@@ -2199,17 +2199,6 @@ final class NowPlaying extends FrameLayout {
     /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
     static final float LAND_COVER_SCALE = 1f;
 
-    /**
-     * On its side the widest cover that leaves the right column room for a card as wide as the one under it (user
-     * 2026-12-02, "우측 보낸 플래토 폭 작은거 여전함", again after "폭 좌든 우든 유지"): the column runs from past the cover's
-     * melt (a tenth of it) to the window's edge, LAND_COL_MARGIN_DP inside both, and the card under the cover is the
-     * cover less PLATEAU_FLOAT_DP each side.
-     */
-    private float landCoverMaxW(int W) {
-        float m = Ui.dpf(LAND_COL_MARGIN_DP), f = Ui.dpf(PLATEAU_FLOAT_DP);
-        return Math.max(Ui.dpf(200), (W - 2f * m + 2f * f) / 2.1f);
-    }
-
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
         return c.saveLayer(l, t, r, b, null);
@@ -3114,7 +3103,6 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "가운데 분할 블러 ... 지금은 앨범이 조금 넘어감. 약간 앨범이 작아지게(처음처럼 너무 작아지면
         // 안됨)": on its side the cover, with its melt, crossed the middle; 8% smaller, from the same top left corner)
         if (landStage) { cw3 *= LAND_COVER_SCALE; ch3 *= LAND_COVER_SCALE; }
-        if (landStage && cw3 > landCoverMaxW(W)) { float k3 = landCoverMaxW(W) / cw3; cw3 *= k3; ch3 *= k3; }
         art3.set(0, top3, cw3, top3 + ch3);
         stageFill.set(0, art3.bottom, half, H);
         stageGap.set(Math.min(half, art3.right), 0, half, H);
@@ -3190,7 +3178,6 @@ final class NowPlaying extends FrameLayout {
                         Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
-                if (w > landCoverMaxW(W)) { w = landCoverMaxW(W); h = w / aspect; }
                 art3.set(0f, s + band, w, s + band + h);
             }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
@@ -3264,7 +3251,11 @@ final class NowPlaying extends FrameLayout {
             // (the card over the cover folds while the lyrics are open: see animateFold)
             // (user 2026-12-02, "가로모드 플래토 확장축소에 의미가 없음 / 정보량 변동 없음": on its side the card never folds;
             // both forms carried the same rows and the open one hid nothing)
-            boolean fw = !WIDE_INLINE && !landStage && panel == 1 && !foldOpened
+            // (user 2026-12-02, a phone on its side with the queue open, the card over most of the cover: "이럴땐 플래토
+            // 축소를 쓰는거야": on its side the card folds after all where it would cover more than half the cover's height,
+            // with the lyrics or the queue open; a tall window (tablet, Fold) keeps it whole)
+            boolean shortSide = landStage && cardH > art3.height() * LAND_FOLD_SHARE && (panel == 1 || panel == 2);
+            boolean fw = !WIDE_INLINE && ((!landStage && panel == 1) || shortSide) && !foldOpened
                     && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1);
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
             float f = foldAmt;
@@ -3310,7 +3301,10 @@ final class NowPlaying extends FrameLayout {
             float l = seam + m, r = W - m;
             // (user 2026-12-02, "가로모드시 플래토 오른쪽으로 보냈을때 폭이 달라짐 - 폭 좌든 우든 유지": the card here is as
             // wide as the one under the cover in the left column, so it keeps its width wherever it goes)
-            float rw = Math.max(Ui.dpf(160), Math.min(r - l, cardW));
+            // (user 2026-12-02, "플래토가 앨범과 다름 화면으로 갔을땐 1차 앨범보다 여유가 작으면 앨범폭과 동일 2차 여유가
+            // 앨범보다 크면 맞추기", option B "칸이 넓으면 칸에 맞춰 넓히기": a column wider than the cover-based card has the
+            // card fill it; a narrower one keeps the cover-based width as far as the column allows)
+            float rw = Math.max(Ui.dpf(160), r - l > cardW ? r - l : Math.min(r - l, cardW));
             col2X = (l + r) / 2f;
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
@@ -4966,6 +4960,8 @@ final class NowPlaying extends FrameLayout {
     private boolean foldWant, foldOpened;
     private ValueAnimator foldAnim;
     static final float FOLD_CARD_DP = 62 + 8 + 44 + 34;
+    /** On its side the card folds over a cover when it would cover more than this share of the cover's height. */
+    static final float LAND_FOLD_SHARE = 0.5f;
 
     private void animateFold(float to) {
         if (foldAnim != null) foldAnim.cancel();

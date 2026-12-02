@@ -59,6 +59,8 @@ final class Settings {
             Widgets.Group app = new Widgets.Group(m, m.getString(R.string.set_application));
             app.row(Icons.SETTINGS, Ui.ACCENT, m.getString(R.string.set_general), null, true, v -> m.push(new GeneralPage(m)));
             app.row(Icons.APPEARANCE, Ui.ACCENT, m.getString(R.string.set_appearance), null, true, v -> m.push(new AppearancePage(m)));
+            // (user 2026-12-02: the bottom bar's tabs, their order, the source switch, folding and the search side)
+            app.row(Icons.SIDEBAR, Ui.ACCENT, m.getString(R.string.nav_bar), null, true, v -> m.push(new NavBarPage(m)));
             app.row(Icons.CONTENT, Ui.ACCENT, m.getString(R.string.set_content), null, true, v -> m.push(new ContentPage(m)));
             app.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.set_playback), null, true, v -> m.push(new PlaybackPage(m)));
             app.row(Icons.HEADPHONES, Ui.ACCENT, m.getString(R.string.sound_title), null, true, v -> m.push(new BitPerfectAssistPage(m)));
