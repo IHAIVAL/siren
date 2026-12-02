@@ -1819,10 +1819,10 @@ final class NowPlaying extends FrameLayout {
         // phone) and grows over the rest, a small even share keeping it from standing still near the edge)
         // (a hard wait left the sharpness flat there, rippling with the cover's rows (CI f756d63): a smootherstep from
         // the edge instead, near flat over that first stretch (a tenth of the blur by BLUR_WAIT) but always growing)
-        // (CI ed85f82: the even share alone was too little near the edge, the sharpness still rose a little row to row
-        // there; the tenth of the old fast curve, as before 0.5.2, keeps it falling from the first row)
-        float u = Ui.clamp(t / BLUR_FULL_AT, 0f, 1f), q = 1f - Ui.clamp(t / BLUR_FULL_AT, 0f, 1f);
-        return (1f - BLUR_EVEN) * u * u * u * (u * (6f * u - 15f) + 10f) + BLUR_EVEN * (1f - q * q);
+        // (CI ed85f82, 43dba4e: any curve flat at the edge let the sharpness rise a little row to row there; the curve
+        // from before 0.5.2 (a smoothstep plus a tenth of the fast curve), only reaching its whole a little further down)
+        float u = Math.min(1f, t / BLUR_FULL_AT), q = 1f - u;
+        return (1f - BLUR_EVEN) * u * u * (3f - 2f * u) + BLUR_EVEN * (1f - q * q);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
