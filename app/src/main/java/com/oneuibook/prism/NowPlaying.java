@@ -1903,6 +1903,11 @@ final class NowPlaying extends FrameLayout {
         if (w < 2 || h < 2) return m.fx;
         boolean dark = Ui.dark;
         if (m.fx != null && m.fxW == w && m.fxH == h && m.fxDark == dark) return m.fx;
+        // (user 2026-12-03, a recording of the panel opening and closing: "버벅이고 유동감 부족. 사진같은건 이동해두 되잖아":
+        // the player's rect changes size every frame while it opens, closes, drags or changes stage, and each new size
+        // asked for a background of its own; in motion the one there is is stretched over the rect as it moves, and the
+        // right size is asked for once it rests)
+        if (m.fx != null && m.fxDark == dark && inMotion()) return m.fx;
         String ask = w + "x" + h + (dark ? "d" : "l");
         if (ask.equals(m.fxAsk)) return m.fx;
         m.fxAsk = ask;
@@ -3282,6 +3287,8 @@ final class NowPlaying extends FrameLayout {
             @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
             @Override public void onAnimationEnd(android.animation.Animator a) {
                 if (canceled) return;
+                // (at rest: the background for this size and the plateau's backdrop, held while it moved)
+                if (to > 0f) { invalidate(); if (infoCard != null) infoCard.invalidate(); }
                 if (to == 0f) {
                     setVisibility(GONE);
                     dock.setMiniHidden(false);
@@ -6229,6 +6236,11 @@ final class NowPlaying extends FrameLayout {
         canvas.drawRenderNode(node);
     }
 
+    /** The player is moving between places (opening, closing, dragged, changing stage or window size). */
+    private boolean inMotion() {
+        return openP < 0.999f || stageT < 1f || dragY != 0 || (openAnim != null && openAnim.isRunning());
+    }
+
     /** What the plateau last drew behind itself was laid over (see dispatchDraw). */
     private final RectF plateauBehindRect = new RectF();
     private Bitmap plateauBehindArt;
@@ -6252,7 +6264,9 @@ final class NowPlaying extends FrameLayout {
         // draws what lies behind it, laid over the player's rect; it was last drawn while the player rose out of the
         // narrow bar, so it kept the bar's width with bands at its sides; it is drawn again whenever what lies behind
         // it moves)
-        if (!rect.equals(plateauBehindRect) || plateauBehindArt != artBmp || plateauBehindRefl != reflA) {
+        // (not every frame while the player moves: the plateau's blurred backdrop is costly; it is drawn again as soon
+        // as the player rests, user 2026-12-03 "버벅이고")
+        if (!inMotion() && (!rect.equals(plateauBehindRect) || plateauBehindArt != artBmp || plateauBehindRefl != reflA)) {
             plateauBehindRect.set(rect); plateauBehindArt = artBmp; plateauBehindRefl = reflA;
             if (infoCard != null) infoCard.invalidate();
         }
