@@ -8327,7 +8327,7 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(getContext().getString(R.string.open_spotify_app), Icons.LINK, false, () -> Player.openInSpotify("spotify:")));
                 GlassMenu.sheet(main, a, getContext().getString(R.string.devices), e, v);
             }
-            @Override public void err(int c, String m) { Player.toast(R.string.load_failed); }
+            @Override public void err(int c, String m) { Player.deviceFailed(c); }
         });
     }
 
@@ -8347,7 +8347,7 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(getContext().getString(R.string.open_spotify_app), Icons.LINK, false, () -> Player.openInSpotify("spotify:")));
                 GlassMenu.show(main, a, e, darkStyle);
             }
-            @Override public void err(int c, String m) { Player.toast(R.string.load_failed); }
+            @Override public void err(int c, String m) { Player.deviceFailed(c); }
         });
     }
 

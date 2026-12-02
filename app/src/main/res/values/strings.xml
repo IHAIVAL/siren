@@ -25,6 +25,9 @@
     <string name="n_minutes">%d min</string>
     <string name="empty">Nothing here yet</string>
     <string name="load_failed">Couldn\'t load. Check your connection and try again.</string>
+    <string name="devices_limit">Spotify\'s request limit is on, so the device list can\'t be loaded now. Try again in a moment.</string>
+    <string name="devices_limit_hours">Spotify\'s daily request limit is used up, so the device list can\'t be loaded. It resets in about %1$d h.</string>
+    <string name="devices_limit_last">Spotify\'s request limit is on: this is the device list from last time.</string>
     <string name="search_rate_limited">Spotify asked the app to wait. Searching again in %1$d s.</string>
     <string name="loading">Loading…</string>
 
