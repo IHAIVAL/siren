@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.2 | 596 | 12-03 07:01 | `34486aab` | A4: note the scrobbling chunk in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.2-b596-34486aab.apk) |
 | 0.9.2 `1dp5eu` | 595 | 12-03 06:38 | `e76ce3b1` | A4: SettingsComposeTest checks the About switch's new state on a reopened page (Robolectric keeps Compose's frame clock on the first test's Choreographer) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.2-1dp5eu-b595-e76ce3b1.apk) |
 | 0.9.2 `1dp5eu` | 594 | 12-03 06:12 | `3aad537a` | A4: the Compose switch tells accessibility its new state after a flip (the state was read only inside the semantics block, so nothing recomposed) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.2-1dp5eu-b594-3aad537a.apk) |
 | 0.9.2 `1dp5eu` | 593 | 12-03 05:46 | `3b7e2988` | A4: SettingsComposeTest waits for the next recomposition before reading the About switch's state (flaky on CI) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.2-1dp5eu-b593-3b7e2988.apk) |
