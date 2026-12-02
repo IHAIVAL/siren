@@ -525,3 +525,4 @@ run	version	sha	label	built_at	file	summary
 594	0.9.2	3aad537a	1dp5eu	2026-12-02T21:12:45Z	siren-0.9.2-1dp5eu-b594-3aad537a.apk	A4: the Compose switch tells accessibility its new state after a flip (the state was read only inside the semantics block, so nothing recomposed)
 595	0.9.2	e76ce3b1	1dp5eu	2026-12-02T21:38:12Z	siren-0.9.2-1dp5eu-b595-e76ce3b1.apk	A4: SettingsComposeTest checks the About switch's new state on a reopened page (Robolectric keeps Compose's frame clock on the first test's Choreographer)
 596	0.9.2	34486aab		2026-12-02T22:01:09Z	siren-0.9.2-b596-34486aab.apk	A4: note the scrobbling chunk in PROGRESS
+597	0.9.3	e53a0491	1dp5eu	2026-12-02T23:00:18Z	siren-0.9.3-1dp5eu-b597-e53a0491.apk	A5: One UI slider in Compose; the ReplayGain / channel balance page moves to Compose
