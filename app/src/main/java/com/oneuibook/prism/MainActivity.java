@@ -119,13 +119,13 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         root.addView(dock, match());
         // (user 12-03: Settings' last row sat under the bar. A page's bottom room was set once, from the bar's estimate
         // before it was laid out; it follows what the bar really covers whenever that changes.)
-        dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+        dock.addOnLayoutChangeListener((dv, dl, dt, dr, db, dol, dot, dor, dob) -> {
             int pad = bottomPadding();
             if (pad == lastBottomPad) return;
             lastBottomPad = pad;
-            for (NavStack st : tabs) if (st != null) for (Page p : st.stack) {
-                android.view.View c = p.content;
-                if (c != null && c.getPaddingBottom() != pad && c.getPaddingBottom() > 0) c.setPadding(c.getPaddingLeft(), c.getPaddingTop(), c.getPaddingRight(), pad);
+            for (NavStack ns : tabs) if (ns != null) for (Page pg : ns.stack) {
+                android.view.View pc = pg.content;
+                if (pc != null && pc.getPaddingBottom() != pad && pc.getPaddingBottom() > 0) pc.setPadding(pc.getPaddingLeft(), pc.getPaddingTop(), pc.getPaddingRight(), pad);
             }
         });
 
