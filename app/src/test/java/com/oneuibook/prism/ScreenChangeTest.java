@@ -2659,6 +2659,30 @@ public class ScreenChangeTest {
     }
 
     /** The player drawn on its own (software canvas: background, cover and controls), in its own coordinates. */
+    /** The shown views of {@code root} (its own coordinates) over the point, with their class, bounds and alpha. */
+    static String viewsAt(View root, float x, float y) {
+        StringBuilder sb = new StringBuilder();
+        int[] r0 = new int[2], v0 = new int[2];
+        root.getLocationInWindow(r0);
+        java.util.ArrayDeque<View> q = new java.util.ArrayDeque<>();
+        q.add(root);
+        while (!q.isEmpty()) {
+            View v = q.poll();
+            if (v != root && v.isShown() && v.getAlpha() > 0.01f) {
+                v.getLocationInWindow(v0);
+                float l = v0[0] - r0[0], t = v0[1] - r0[1];
+                if (x >= l && x < l + v.getWidth() && y >= t && y < t + v.getHeight())
+                    sb.append(v.getClass().getSimpleName()).append('[').append((int) l).append(',').append((int) t).append(' ')
+                            .append(v.getWidth()).append('x').append(v.getHeight()).append(" a").append(v.getAlpha()).append("] ");
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) q.add(g.getChildAt(i));
+            }
+        }
+        return sb.length() == 0 ? "none" : sb.toString();
+    }
+
     static android.graphics.Bitmap npFrame(MainActivity a) {
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(a.np.getWidth(), a.np.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
         a.np.draw(new android.graphics.Canvas(b));
@@ -5450,7 +5474,9 @@ public class ScreenChangeTest {
             int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, W - 2, Math.round(art.top));
             assertTrue("most of both edges looked at (" + seam[3] + ", " + topSeam[3] + " columns)", seam[3] > W / 9 && topSeam[3] > W / 9);
             assertTrue("no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
-            assertTrue("no hard seam where the cover meets the top band (a step of " + topSeam[0] + "/255 at x=" + topSeam[1] + ", rows " + topSeam[2] + "-" + (topSeam[2] + 1) + ")", topSeam[0] <= 6);
+            if (topSeam[0] > 6) shot(a, "u1_debug_reflection_top_seam");
+            assertTrue("no hard seam where the cover meets the top band (a step of " + topSeam[0] + "/255 at x=" + topSeam[1] + ", rows " + topSeam[2] + "-" + (topSeam[2] + 1)
+                    + "; views there: " + viewsAt(a.np, topSeam[1], topSeam[2] - 3) + ")", topSeam[0] <= 6);
             // (round 2, user item G) the top band mirrors the cover upward into the status-bar wash, as smoothly (left of
             // the grabber, above the sharp seam at the cover's top edge)
             // (U1 4.2: sharp next to the cover, deep by the wash: the part towards the wash)
