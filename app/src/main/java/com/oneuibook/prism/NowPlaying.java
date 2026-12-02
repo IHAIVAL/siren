@@ -128,7 +128,10 @@ final class NowPlaying extends FrameLayout {
     /** Full window: the collapsed song info at the foot (see {@link #wideStripRect}). */
     private final GlassChip wideStrip;
     private final RectF wideStripRect = new RectF(), wideStrip3 = new RectF();
-    static final float WIDE_STRIP_H_DP = 56f;
+    // (user 12-03, "하단바랑 지금 재생중 둘 다 높이 좀 키워야겠다", picked "+18%, 태블릿 제외": 66dp, the tablet keeps 56dp;
+    // set per layout in wideSlots)
+    static float WIDE_STRIP_H_DP = 66f;
+    static final float WIDE_STRIP_H_TABLET_DP = 56f, WIDE_STRIP_H_TALL_DP = 66f;
     private final VolumeBar vol;
     /**
      * Portrait phone player: the cover fills the top edge to edge, the "playing from" strip ({@link #actionPill} as a
@@ -3476,9 +3479,10 @@ final class NowPlaying extends FrameLayout {
     /** Two columns on a short window: how much the card's rows close up (dp), title to bar and bar to transport. */
     static final float SHORT_CARD_CUT_DP = 30f;
     /** Two columns on a short window: the strip's height (dp) instead of {@link #WIDE_STRIP_H_DP}. */
-    static final float SHORT_STRIP_H_DP = 46f;
+    static final float SHORT_STRIP_H_DP = 54f;   // (46, +18%: user 12-03)
 
     private void wideSlots(int W, int H, float top) {
+        WIDE_STRIP_H_DP = Dock.tabletFor(W, H) ? WIDE_STRIP_H_TABLET_DP : WIDE_STRIP_H_TALL_DP;
         float side = Ui.dpf(24);
         bottomY = H - Ui.navInset - Ui.dpf(20);
         cornersBelow = W < Ui.dpf(900);
