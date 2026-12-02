@@ -7982,6 +7982,9 @@ public class ScreenChangeTest {
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 float bandH = (float) field(a.np, "topBandH");
                 boolean gutters = (boolean) field(a.np, "gutters");
+                // (user 2026-12-02 "앨범이 좌우 꽉 차야하는데": the split's side panel never has a smaller cover between
+                // gutters; it spans the panel, so its mirror and the plateau's width stay)
+                assertTrue(n + ": the cover spans the side panel " + art, !gutters);
                 assertTrue(n + ": the sharp cover starts under the status bar " + art, art.top >= s);
                 android.graphics.Bitmap f = npFrame(a);
                 // the panel's status-bar area: a soft wash, not the sharp checkered cover
