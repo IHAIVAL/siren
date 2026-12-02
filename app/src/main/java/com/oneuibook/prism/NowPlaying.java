@@ -4189,6 +4189,13 @@ final class NowPlaying extends FrameLayout {
         @Override protected void onLayout(boolean ch, int l, int t, int r, int b) {
             int W = r - l, H = b - t;
             computeSlots(W, H);
+            if (!wide) {
+                foldHide(false);
+                // (the card folded on the wide layout: the other layouts have no fold, their controls whole)
+                if (foldAnim != null) foldAnim.cancel();
+                foldAmt = 0f; foldWant = false;
+                if (foldFaded) { for (View v : new View[]{seek, shuffleBtn, prev, play, next, repeatBtn}) v.setAlpha(1f); foldFaded = false; }
+            }
             // the phone strip (full-bleed layout) holds where it plays from, add, lyrics and output; elsewhere the
             // shuffle / repeat / queue buttons and the volume bar are used as before
             boolean fb = fullBleed;
@@ -4527,12 +4534,7 @@ final class NowPlaying extends FrameLayout {
             place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
             vol.setVisibility(volOn() ? (foldAmt * k > 0.5f ? INVISIBLE : VISIBLE) : GONE);
             // (folded: the song alone; the controls under it take no taps, the card's tap opens it again)
-            boolean folded = foldAmt * k > 0.5f;
-            for (View v : new View[]{seek, prev, play, next}) {
-                int want = folded ? INVISIBLE : VISIBLE;
-                if (v.getVisibility() != want && v.getVisibility() != GONE) v.setVisibility(want);
-            }
-            if (folded) for (View v : new View[]{shuffleBtn, repeatBtn}) if (v.getVisibility() == VISIBLE) v.setVisibility(INVISIBLE);
+            foldHide(foldAmt * k > 0.5f);
             applyFoldAlpha();
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
@@ -5147,7 +5149,9 @@ final class NowPlaying extends FrameLayout {
         artist.setTranslationX(tx); artist.setTranslationY(aty);
         // (user 2026-12-02, "삼점메뉴 겹침. 가사 전체에선 맨 위로 보내자": on the phone the … sits on the title's row, so on the
         // lyrics page it goes up with the title to the header, at its right end, clear of the Aa / Sing chips)
-        moreDy = fullBleed ? tyPage : 0f;
+        // (user 2026-12-02, "가사화면에 삼점메뉴 안보임": ⋮ sits at the top right already (Spotify's layout), so it no longer
+        // rises with the title; risen too, it left the screen)
+        moreDy = 0f;
         if (fullBleed) more.setTranslationY(Ui.lerp(moreDy, (cRowCy - (more.getTop() + more.getBottom()) / 2f), sk));
         // (the queue sheet coming up: how far the title row has risen towards the compact row; what sits on it or just
         // above it rises with it while it fades, so the transport rising under it never passes over it: round 2 review)
@@ -5248,12 +5252,30 @@ final class NowPlaying extends FrameLayout {
         });
     }
 
+    /** The controls the folded card hid (given back when it opens, or in any other layout: user 2026-12-02, "축소
+     * 플래토인채 회전시키면 컨트롤버튼 실종되는 버그"). */
+    private final java.util.Set<View> foldHidden = new java.util.HashSet<>();
+    private boolean foldFaded;
+    private void foldHide(boolean hide) {
+        if (hide) {
+            for (View v : new View[]{seek, prev, play, next, shuffleBtn, repeatBtn})
+                if (v.getVisibility() == VISIBLE) { v.setVisibility(INVISIBLE); foldHidden.add(v); }
+        } else if (!foldHidden.isEmpty()) {
+            for (View v : foldHidden) {
+                if (v.getVisibility() == INVISIBLE && !chromeHidden.contains(v)) v.setVisibility(VISIBLE);
+                v.setAlpha(1f);
+            }
+            foldHidden.clear();
+        }
+    }
+
     private void applyFoldAlpha() {
         if (!wide) return;
         float fk = Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f);
         // (folded, the controls too: set, not multiplied, so they come back whole when it opens)
         for (View v : new View[]{seek, shuffleBtn, prev, play, next, repeatBtn})
             if (!GlassMenu.isSourceHidden(v)) v.setAlpha(1f - fk);
+        foldFaded = fk > 0.001f;
         if (fk <= 0.001f) return;
         for (View v : new View[]{elapsed, remain, audioBadge, vol}) {
             if (v.getVisibility() == GONE || GlassMenu.isSourceHidden(v)) continue;
@@ -7360,7 +7382,8 @@ final class NowPlaying extends FrameLayout {
         SourceQuality.Q sq = SourceQuality.of(getContext(), Player.track);
         String[] steps = sq != null ? SourceQuality.steps(sq) : badgeSteps(spec, tier);
         // (user 2026-12-02, "블투 코덱(예상) 띄우기": the earbuds' codec after the song's own, a guess marked as one)
-        steps = withLink(steps, sq != null, spec, getContext().getString(R.string.badge_est));
+        // (user 2026-12-02, "ssc라고만 쓰고 예상은 떼. 화살표 대신 가운데점": no mark on the guess)
+        steps = withLink(steps, sq != null, spec, "");
         audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
         String label = steps[0];
         boolean show = !label.isEmpty();
@@ -7390,9 +7413,11 @@ final class NowPlaying extends FrameLayout {
      * where the link reports them, its bits / rate ("AAC 256kbps 44.1kHz → SSC (est.)"); on the output's own steps the
      * guessed codec is marked. {@code est}: the guess's mark, e.g. "(est.)".
      */
+    /** Between the song's quality and the link's codec (user 2026-12-02: a middle dot, not an arrow). */
+    static final String LINK_SEP = " · ";
     static String[] withLink(String[] steps, boolean songKnown, AudioInfo.OutputSpec spec, String est) {
         if (spec == null || !spec.isBt || spec.codec == null || spec.codec.isEmpty()) return steps;
-        String mark = spec.codecGuess ? " " + est : "";
+        String mark = spec.codecGuess && est != null && !est.isEmpty() ? " " + est : "";
         if (!songKnown) {
             if (!spec.codecGuess) return steps;
             String[] r = steps.clone();
@@ -7406,8 +7431,8 @@ final class NowPlaying extends FrameLayout {
         String rate = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
         String song = steps[0] == null ? "" : steps[0];
         if (song.isEmpty()) return steps;
-        String full = song + " → " + spec.codec + (rate.isEmpty() ? "" : " " + rate) + mark;
-        String mid = song + " → " + spec.codec + mark;
+        String full = song + LINK_SEP + spec.codec + (rate.isEmpty() ? "" : " " + rate) + mark;
+        String mid = song + LINK_SEP + spec.codec + mark;
         return new String[]{full, mid, song};
     }
 

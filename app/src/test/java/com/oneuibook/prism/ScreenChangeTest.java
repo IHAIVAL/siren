@@ -8902,14 +8902,16 @@ public class ScreenChangeTest {
         String[] song = SourceQuality.steps(web);
         assertEquals("the song's resolution too", "AAC 256kbps 44.1kHz", song[0]);
         String[] st = NowPlaying.withLink(song, true, bt, "(est.)");
-        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[0]);
-        assertEquals("AAC 256kbps 44.1kHz → SSC (est.)", st[1]);
+        assertEquals("AAC 256kbps 44.1kHz · SSC (est.)", st[0]);
+        assertEquals("AAC 256kbps 44.1kHz · SSC (est.)", st[1]);
         assertEquals("AAC 256kbps 44.1kHz", st[2]);
         String[] ld = NowPlaying.withLink(song, true, named, "(est.)");
-        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz → LDAC 24bit/96kHz", ld[0]);
-        assertEquals("AAC 256kbps 44.1kHz → LDAC", ld[1]);
+        assertEquals("a named codec: no mark, with the link's bits / rate", "AAC 256kbps 44.1kHz · LDAC 24bit/96kHz", ld[0]);
+        assertEquals("AAC 256kbps 44.1kHz · LDAC", ld[1]);
         String[] out = NowPlaying.withLink(NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE), false, bt, "(est.)");
         for (String x : out) assertTrue("no bare Bluetooth: " + x, x.startsWith("SSC") && x.contains("(est.)"));
+        // (user 2026-12-02, "ssc라고만 쓰고 예상은 떼": the player passes no mark)
+        assertEquals("no mark when none is given", "AAC 256kbps 44.1kHz · SSC", NowPlaying.withLink(song, true, bt, "")[1]);
         AudioInfo.OutputSpec phone = new AudioInfo.OutputSpec();
         assertArrayEquals("the phone's own output: unchanged", NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE),
                 NowPlaying.withLink(NowPlaying.badgeSteps(phone, AudioInfo.TIER_NONE), false, phone, "(est.)"));
