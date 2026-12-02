@@ -2250,6 +2250,8 @@ final class NowPlaying extends FrameLayout {
     };
     /** How much the side mirrors darken at their outer end. */
     static final float V4_SIDE_DARK_END = 0.3f;
+    /** On its side: the strip's width as the preview has it (the card's), kept while a pane is open. */
+    private float landStripW = -1f;
     /** The cover whose side mirrors drawV4Side draws now. */
     private Bitmap v4SideCover;
 
@@ -3534,9 +3536,13 @@ final class NowPlaying extends FrameLayout {
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
             colW = seekW2;
-            // (the strip and the live lines stay in the column; only the card reaches over the melt)
+            // (the live lines stay in the column; user 2026-12-02, "아래 재생바 폭도 플래토랑 똑같게": the strip is the
+            // card's width, on its edges, and keeps the preview's width when a pane opens (it does not move then))
             float sw0 = Math.min(rw, Math.max(Ui.dpf(160), r - l)), sx0 = rw > r - l ? r - sw0 / 2f : col2X;
-            wideStripRect.set(sx0 - sw0 / 2f, wideStripRect.top, sx0 + sw0 / 2f, wideStripRect.bottom);
+            if (panel == 0 && sideK < 0.001f) landStripW = rw;
+            float stw = landStripW > 0f ? Math.min(landStripW, W - 2f * m) : rw;
+            wideStripRect.set(r - stw, wideStripRect.top, r, wideStripRect.bottom);
+            if (stw <= r - l) wideStripRect.offset(col2X - wideStripRect.centerX(), 0f);
             nowLineRect.set(sx0 - sw0 / 2f + Ui.dpf(24), nowLineRect.top, sx0 + sw0 / 2f - Ui.dpf(24), nowLineRect.bottom);
             // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
             // (a card wider than the column reaches over the melt; the lyrics' rows still start past it, at the column's edge)
