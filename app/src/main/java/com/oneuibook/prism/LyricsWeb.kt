@@ -111,6 +111,7 @@ object LyricsWeb {
                 val n = applyPairs(r, pairs)
                 if (n > 0) {
                     r.source = if (r.source.isNullOrEmpty()) "Web" else "Web · " + r.source
+                    r.webPage = url
                     note(t, "asked: used ($n translated lines, " + hostOf(url) + ")", log)
                     return true
                 }
@@ -167,6 +168,7 @@ object LyricsWeb {
                 val res = Lyrics.Result()
                 res.synced = false
                 res.source = "Web"
+                res.webPage = url
                 for (p in pairs) {
                     val l = Lyrics.Line(-1, 0, p[0], if (wantKo) p[1] else null, null)
                     if (wantKo && p.size > 2) l.pron = p[2]
@@ -254,6 +256,22 @@ object LyricsWeb {
             return null
         }
         return s
+    }
+
+    /**
+     * A page's site as the lyrics info sheet names it (user 2026-12-02, "가사 출처 블로그인데 안보여줌"): a Naver blog
+     * with its blog id ("blog.naver.com/someone"), else the host without "www." / "m.".
+     */
+    @JvmStatic
+    fun siteName(url: String?): String? {
+        if (url == null) return null
+        val u = try { URI(url) } catch (e: Exception) { return null }
+        val host = (u.host ?: return null).lowercase(Locale.ROOT).removePrefix("www.").removePrefix("m.")
+        if (host == "blog.naver.com") {
+            val id = (u.rawPath ?: "").trim('/').substringBefore('/')
+            if (id.isNotEmpty()) return "$host/$id"
+        }
+        return host
     }
 
     private fun hostOf(url: String): String = try { URI(url).host ?: url } catch (e: Exception) { url }

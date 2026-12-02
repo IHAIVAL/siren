@@ -75,6 +75,7 @@ object LyricsBorrow {
         d.srcDurationMs = r.srcDurationMs
         d.copyright = r.copyright
         d.trackingUrl = r.trackingUrl
+        d.webPage = r.webPage
         for (l in r.lines) {
             val words = l.words?.map { w -> Lyrics.Word(at(w.start), Math.max(1L, Math.round(w.duration / k)), w.text) }
             val end = if (l.explicitEnd) Math.max(at(l.time) + 1, at(l.endTime)) else 0L
