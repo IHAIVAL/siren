@@ -1697,6 +1697,49 @@ public class ScreenChangeTest {
         } finally { c.pause().stop().destroy(); }
     }
 
+    /**
+     * User 2026-12-02 ("모든 스플릿뷰 관련 애니메이션 재검토"): frames of every split move, for review (shots only): the
+     * lyrics / queue pane opening beside the cover and closing, lyrics → queue, and on the tablet the side panel going
+     * full window and back.
+     */
+    @Test public void splitAnimationFrames() throws Exception {
+        for (String q : new String[]{"w873dp-h750dp-396dpi", "w1280dp-h800dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.startsWith("w873") ? "fold" : "tab";
+            try {
+                seedArt(LocalMusic.songs.get(0));
+                playFirstSong(a);
+                a.np.open(); idle(1200);
+                if (a.np.isSide()) { a.np.expand(); idle(1200); }
+                drawFrame(a); idle(300);
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1);
+                animFrames(a, "anim_" + n + "_1_lyrics_open");
+                sp.invoke(a.np, 2);
+                animFrames(a, "anim_" + n + "_2_to_queue");
+                sp.invoke(a.np, 0);
+                animFrames(a, "anim_" + n + "_3_close");
+                if (n.equals("tab")) {
+                    a.np.collapse();
+                    animFrames(a, "anim_" + n + "_4_to_side");
+                    a.np.expand();
+                    animFrames(a, "anim_" + n + "_5_to_full");
+                }
+            } finally { c.pause().stop().destroy(); }
+        }
+    }
+
+    private static void animFrames(MainActivity a, String name) throws Exception {
+        for (int i = 0; i < 8; i++) {
+            idle(64);
+            drawFrame(a);
+            shot(a, name + "_" + i);
+        }
+        idle(800);
+    }
+
     @Test public void threeStagePlayerOnTabletWindows() throws Exception {
         for (String[] size : new String[][]{{"w707dp-h700dp-420dpi", "707"}, {"w1280dp-h800dp-xhdpi", "1280"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
