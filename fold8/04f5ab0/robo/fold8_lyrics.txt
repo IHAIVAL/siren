@@ -1,0 +1,11 @@
+INFO	fold8_cover	lyrics	panel open, layout phone
+INFO	fold8_cover_land	lyrics	panel open, layout wide
+INFO	fold8_inner_land	lyrics	panel open, layout wide
+INFO	fold8_inner_port	lyrics	panel open, layout wide
+INFO	fold8_split_lr	lyrics	panel open, layout phone
+INFO	fold8_split_tb	lyrics	panel open, layout wide
+INFO	fold8u_cover	lyrics	panel open, layout phone
+INFO	fold8u_cover_land	lyrics	panel open, layout wide
+INFO	fold8u_inner	lyrics	panel open, layout wide
+INFO	fold8u_inner_land	lyrics	panel open, layout wide
+INFO	fold8u_split_lr	lyrics	panel open, layout phone
