@@ -307,3 +307,4 @@ run	version	sha	label	built_at	file	summary
 331	0.9.80	9143a2f		2026-12-02T02:53:51Z	siren-0.9.80-9143a2f.apk	ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e]
 332	0.9.81	feb42b9		2026-12-02T02:55:17Z	siren-0.9.81-feb42b9.apk	ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e]
 333	0.9.82	74800c8		2026-12-02T02:59:35Z	siren-0.9.82-74800c8.apk	U1-fb: landscape lyrics plateau is the cover's width; tests follow the header that stays, the cover under the card and the fold-upright rule
+334	0.9.83	26594cd		2026-12-02T03:02:00Z	siren-0.9.83-26594cd.apk	ST: the send row shows the relay's budget or credit notice; record the alerts in PROGRESS
