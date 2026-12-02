@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.oneuibook.prism.Fold8VirtualTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-02T05:15:30.518Z" hostname="runnervm3lb7s" time="132.796">
+  <properties/>
+  <testcase name="fold8WindowsWithLyrics" classname="com.oneuibook.prism.Fold8VirtualTest" time="26.026"/>
+  <testcase name="fold8FoldUnfoldRotateAndSplit" classname="com.oneuibook.prism.Fold8VirtualTest" time="60.622"/>
+  <testcase name="fold8WindowsKeepThePlayerRules" classname="com.oneuibook.prism.Fold8VirtualTest" time="44.029"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
