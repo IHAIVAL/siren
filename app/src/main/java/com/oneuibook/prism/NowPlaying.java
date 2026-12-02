@@ -5294,7 +5294,7 @@ final class NowPlaying extends FrameLayout {
      * card never crosses to the right column; it stays under the cover, with the strip under it, whether a pane is
      * open or not. The right column holds the live lines, or the lyrics / the queue.
      */
-    static final boolean LAND_CARD_LEFT = true;
+    static final boolean LAND_CARD_LEFT = false;   // (on hold: the user mixed up the option numbers, 2026-12-02 19:09)
 
     /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
     private float layK() { return landStage && LAND_CARD_LEFT ? 1f : sideK; }
