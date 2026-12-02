@@ -2525,3 +2525,12 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 검색 화면 장르 칸(`SearchPage.genreTile`): 색 그라데이션과 이름은 그대로 두고, 오른쪽 아래에 그 장르 노래의 앨범 덮개를 25° 기울여 넣었습니다(72dp, 칸 밖으로 조금 나가게 잘림). 불러오면 서서히 나타나고, 로컬 음악이거나 로그인 전에는 전처럼 색만.
 - 덮개는 탐색 화면 장르 줄과 같은 검색(`ExplorePage.GENRE_QUERY`, 첫 페이지)의 첫 앨범 덮개입니다. `Spotify.getQuick`이라 탐색을 한 번 봤으면 요청 없이 저장된 답으로 바로 나옵니다.
 - 테스트: `ScreenChangeTest.genreTilesHaveArt` 추가.
+
+
+### 2026-12-02 02:xx Apple Music 로그인이 튕김 (사용자 "애플뮤직 로그인 튕기는건 여전하네")
+
+- 원인: Android WebView에서 Apple 로그인 팝업(`authorize.music.apple.com`)이 끝나면 세션 쿠키(`media-user-token`, `itre`, `itspod`, `itua`, `pldfltcid`, `pltvcid`)가 로그인 호스트(`.authorize.music.apple.com`, `.mediaauth.apple.com`)에만 남고 `music.apple.com`에는 오지 않음. 그래서 페이지가 `auth.music.apple.com/auth/v2/web`에서 403을 받고 1초쯤 뒤 MusicKit이 스스로 로그아웃함. 같은 증상과 해결: megarohas/apple-music-android-tv 이슈 #2(v1.0.7에서 해결). 앞서 넣은 flush/복원 대기는 이 문제를 고치지 못함.
+- 수정: 로그인 창이 닫힐 때와 앱 시작 때, `music.apple.com`에 `media-user-token`이 없고 로그인 호스트에는 있으면 위 쿠키만 `Domain=.apple.com; Path=/; Secure`(180일)로 같은 WebView 쿠키 저장소 안에서 옮기고 flush 후 페이지를 다시 엶. 다른 쿠키는 옮기지 않음. 값은 로그·설정·파일 어디에도 남기지 않고 네이티브 코드가 보관하지 않음(CookieManager 안에서만 이동).
+- 2c54dd7의 페이지 저장소 토큰 백업(`siren.am.mut`)과 `'restore'` 명령은 뺌(지금은 남은 값을 지우기만 함). MusicKit이 받은 토큰을 다른 경로로 되밀어 넣으면 오히려 403 뒤 로그아웃을 부를 수 있어서.
+- 테스트: `AppleMusicTest.signInCookiesLeftOnTheSignInHostAreCopiedToAppleCom`, `cookieHeaderParsing`.
+- [실기기] 이 APK에서 한 번 로그인 → 보관함이 계속 보이는지(1~2초 뒤 로그인 카드로 돌아가지 않는지) → 앱을 최근 앱에서 지우고 다시 열어도 로그인 상태인지.
