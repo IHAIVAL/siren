@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.128 `nvyfdr` | 379 | 12-02 15:22 | `f26283b` | U1-fb: the folded bar's first-tab button follows the chosen tabs and the search side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.128-nvyfdr-f26283b.apk) |
 | 0.9.127 | 378 | 12-02 15:21 | `e9033a2` | U1-fb: folded bar: own name for its gap (compile fix) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.127-e9033a2.apk) |
 | 0.9.126 `l4tmo2` | 377 | 12-02 15:21 | `81c7c96` | L1-H: a lyric video refused as a file is watched on YouTube's page instead | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.126-l4tmo2-81c7c96.apk) |
 | 0.9.123 | 374 | 12-02 15:18 | `1886910` | U1-fb: keep the cover's size on its side for now; tests line the card's bottom up with a right-column strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.123-1886910.apk) |

@@ -348,3 +348,4 @@ run	version	sha	label	built_at	file	summary
 374	0.9.123	1886910		2026-12-02T06:18:57Z	siren-0.9.123-1886910.apk	U1-fb: keep the cover's size on its side for now; tests line the card's bottom up with a right-column strip
 377	0.9.126	81c7c96	l4tmo2	2026-12-02T06:21:11Z	siren-0.9.126-l4tmo2-81c7c96.apk	L1-H: a lyric video refused as a file is watched on YouTube's page instead
 378	0.9.127	e9033a2		2026-12-02T06:21:56Z	siren-0.9.127-e9033a2.apk	U1-fb: folded bar: own name for its gap (compile fix)
+379	0.9.128	f26283b	nvyfdr	2026-12-02T06:22:37Z	siren-0.9.128-nvyfdr-f26283b.apk	U1-fb: the folded bar's first-tab button follows the chosen tabs and the search side
