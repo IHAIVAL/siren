@@ -255,3 +255,4 @@ run	version	sha	label	built_at	file	summary
 277	0.1.0-dev.277	5fcbb8f		2026-12-02T01:11:13Z	siren-0.1.0-dev.277-5fcbb8f.apk	U1-fb: test that the side panel's cover spans the panel
 278	0.1.0-dev.278	691b7cf		2026-12-02T01:10:40Z	siren-0.1.0-dev.278-691b7cf.apk	U1-fb: test that the side panel's cover spans the panel
 279	0.1.0-dev.279	e24e2b8		2026-12-02T01:13:15Z	siren-0.1.0-dev.279-e24e2b8.apk	U1-fb: tablet row's search sits in the tab pill as its last slot, not a circle beside it
+280	0.1.0-dev.280	a170ae6		2026-12-02T01:14:00Z	siren-0.1.0-dev.280-a170ae6.apk	U1: record the strip change's final shape in PROGRESS
