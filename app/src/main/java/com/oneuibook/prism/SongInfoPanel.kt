@@ -737,8 +737,6 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         const val SLOT_ARTIST_TOP = 11
         const val SLOT_ALBUM_PROGRESS = 12
 
-        /** "spotify:artist:ID" → ID (null for other kinds or none). */
-        @JvmStatic
         /**
          * A song title as a search asks for it: version notes such as " - replica -", "(Live)", "[Remastered]" and
          * "feat. ..." are left out ("逆光 - replica -" → "逆光"). The title itself when nothing would be left.
@@ -753,6 +751,8 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
             return if (s.isEmpty()) name.trim() else s
         }
 
+        /** "spotify:artist:ID" → ID (null for other kinds or none). */
+        @JvmStatic
         fun idOf(uri: String?, kind: String): String? {
             val p = "spotify:$kind:"
             return if (uri != null && uri.startsWith(p) && uri.length > p.length) uri.substring(p.length) else null
