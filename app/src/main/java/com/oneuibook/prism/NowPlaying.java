@@ -2252,16 +2252,34 @@ final class NowPlaying extends FrameLayout {
         // outward over the whole height, beside the cover and beside its mirrors above and below, melting into the
         // blurred background
         if (sw >= 1f) {
-            Bitmap soft = v4Soft(bm);
             float top = T - Math.max(0f, th), bot = B + Math.max(0f, bh2);
-            v4SideCover = bm;
-            drawV4Side(c, soft, true, sw, top, bot, th, bh2, al);
-            drawV4Side(c, soft, false, sw, top, bot, th, bh2, al);
-            if (bh2 >= 1f) {
+            // (user 12-03, "좌우 미러가 확장 기준이 아님": where the cover is extended to 3:4, the side mirrors are the
+            // extended picture's columns, beside it from its top to its foot, and the corners sit at its foot)
+            Bitmap side = bm;
+            float footB = B;
+            Bitmap ext = coverFill(bm, true);
+            if (ext != null && fillBottomU > 0) {
+                placeFill(ext);
+                float fb = Math.min(bot, Math.min(fillDst.bottom, art.bottom + art.width() / 3f));
+                if (fb > B + 1f) {
+                    side = ext;
+                    footB = fb - 0.5f;
+                    v4SideT = T;
+                    v4SideB = footB;
+                }
+            }
+            Bitmap soft = v4Soft(side);
+            v4SideCover = side;
+            try {
+                drawV4Side(c, soft, true, sw, top, bot, th, bh2, al);
+                drawV4Side(c, soft, false, sw, top, bot, th, bh2, al);
+            } finally { v4SideT = Float.NaN; v4SideB = Float.NaN; }
+            float bh3 = bot - footB;
+            if (bh3 >= 1f) {
                 Bitmap[] st = immStrips(bm, w, h, bh2, false);
                 Bitmap low = st != null ? st[0] : null;
-                drawV4Corner(c, low, true, L, B, sw, bh2, al);
-                drawV4Corner(c, low, false, R, B, sw, bh2, al);
+                drawV4Corner(c, low, true, L, footB, sw, bh3, al);
+                drawV4Corner(c, low, false, R, footB, sw, bh3, al);
             }
         }
         v4Mask.setShader(null);
@@ -2434,7 +2452,7 @@ final class NowPlaying extends FrameLayout {
 
     /** The side mirrors beside the full screen's cover, by cover: [left, right] strips as {@link #mirrorStrips} makes them. */
     private final java.util.LinkedHashMap<Bitmap, Object[]> v4Sides = new java.util.LinkedHashMap<Bitmap, Object[]>(4, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Object[]> e) { return size() > 3; }
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Object[]> e) { return size() > 5; }
     };
     private void v4SidesDropped(Bitmap bm) { post(() -> v4Sides.remove(bm)); }
     /** How much the side mirrors darken at their outer end. */
