@@ -26,3 +26,4 @@ settings_lyrics_order
 settings_content_home_rows
 u1_mirror_frame
 u1_fold6dev_
+u1_split_tabs

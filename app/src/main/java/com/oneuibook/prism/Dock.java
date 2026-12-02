@@ -435,13 +435,24 @@ final class Dock extends FrameLayout {
             float mv = miniShow * (1f - playerP);
             float tw = rowTabW(cw, ld, mv);
             float pw = ld + ROW_TABS * tw;
-            float mw = Ui.clamp(cw - 2f * m - pw - tw - gap, 0f, Ui.dpf(MINI_MAX));
+            // (user 2026-12-02, tablet, "하단바 위치 안바뀌게 고정하고 재생바 크기를 키워서 맞추기": the music bar takes all the
+            // row beside the tabs, so the tabs sit at the left margin with or without the player open beside the pages)
+            float mw = Math.max(0f, cw - 2f * m - pw - tw - gap);
             // (user 2026-12-01 "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar keeps
             // to the content area's right end, growing and shrinking there; the tabs and search stay centred while they
             // fit beside it, else they keep clear of it)
             float mRight = cl + cw - m, mLeft = mRight - mw * mv;
             float group = pw + tw;
             float left = Math.max(cl + m, Math.min(cl + (cw - group) / 2f, mLeft - gap * mv - group));
+            // (user 2026-12-02 on the Fold6 50:50 split, "5:5로 쪼개는데 하단바 왜이래": as the player opened beside the pages
+            // the music bar went and the tabs slid right to the middle of the left half; they keep the place they have
+            // beside the music bar, as long as they fit beside the panel)
+            if (playerP > 0f && miniShow > 0f) {
+                float cw0 = W - cl, mw0 = Math.max(0f, cw0 - 2f * m - pw - tw - gap);
+                float mLeft0 = cl + cw0 - m - mw0 * miniShow;
+                float left0 = Math.max(cl + m, Math.min(cl + (cw0 - group) / 2f, mLeft0 - gap * miniShow - group));
+                if (left0 + group <= cl + cw - m) left = Ui.lerp(left, left0, Math.min(playerP, miniShow));
+            }
             float cRight = left + group;
             // the pill holds the tabs and, at its right end, the search slot; in search the slot spreads over the
             // whole pill as the field; the music bar stays on the right
