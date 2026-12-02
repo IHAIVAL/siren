@@ -5027,7 +5027,9 @@ public class ScreenChangeTest {
             // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast from the edge, so over the first
             // 24dp a 4dp stretch may lose up to 45% of the edge's sharpness; past them 20%, as before)
             for (int y = 0; y + step < n; y++) {
-                if (Math.abs(sm[y] - sm[y + step]) > edge * (y < Ui.dp(24) ? 0.45f : 0.2f)) {
+                // (user 2026-12-02, "미러 블러 관해서ㅡ 지금 너무 떠서 이어진다는 느낌은 아님": the blur comes in faster
+                // still (BLUR_HOLD 0.04, SHARP_SHARE 0.2), so the fast stretch is the first 32dp)
+                if (Math.abs(sm[y] - sm[y + step]) > edge * (y < Ui.dp(32) ? 0.45f : 0.2f)) {
                     StringBuilder prof = new StringBuilder();
                     for (int j = 0; j < Math.min(n, 160); j += 6) prof.append(j).append(':').append(Math.round(sm[j] * 10) / 10f).append(' ');
                     fail("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge
@@ -7735,13 +7737,17 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                assertTrue(n + ": gutters beside the cover", (boolean) field(a.np, "fullBleed") && (boolean) field(a.np, "gutters"));
+                // (user 2026-12-02, "앨범이 좌우 꽉 차야" / "미러를 쪽 남기지 않아도 될거같은데": there are no gutters any more;
+                // the cover spans the width, and the wash runs into the cover's top with no line beside it)
+                assertTrue(n + ": no gutters, the cover spans the width", (boolean) field(a.np, "fullBleed") && !(boolean) field(a.np, "gutters"));
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 android.graphics.Bitmap f = npFrame(a);
                 int pl = playerLeft(a), W = ((View) field(a.np, "content")).getWidth();
                 int y0 = Ui.statusInset / 2, y1 = (int) art.top + Ui.dp(24);
                 // (in the left gutter, and in the right one next to the cover: clear of the side panel's expand button)
                 int[] xs = {(int) ((pl + art.left) / 2f), (int) art.right + Ui.dp(8)};   // (art: the player's coordinates)
+                assertTrue(n + ": the cover spans the width (" + art + ")", art.left <= 1f && art.right >= W - 1f);
+                xs = new int[0];
                 for (int x : xs) {
                     int step = columnStep(f, x, y0, y1), at = -1;
                     for (int y = y0 + 1; y <= y1 && at < 0; y++) if (columnStep(f, x, y, y) == step) at = y;
@@ -7776,9 +7782,11 @@ public class ScreenChangeTest {
             idle(1000);
             bars(a);
             relayout(a);
-            assertTrue("gutters", (boolean) field(a.np, "gutters"));
+            // (user 2026-12-02: no gutters any more, the cover spans the width; the blurred backdrop is measured in the
+            // status bar's wash above the cover instead)
+            assertTrue("no gutters", !(boolean) field(a.np, "gutters"));
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
-            int gx = (int) (art.left / 2f), gy = (int) art.centerY();
+            int gx = (int) art.centerX(), gy = Math.max(1, Ui.statusInset / 2);
             android.graphics.Bitmap f = npFrame(a);
             int pa = f.getPixel(gx, gy);
             f.recycle();
