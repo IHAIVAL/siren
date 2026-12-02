@@ -6002,7 +6002,10 @@ final class NowPlaying extends FrameLayout {
                     rc.drawColor(((int) (0x66 * dim) << 24));
                     expandPath.reset();
                     expandPath.addRoundRect(expandCur, rad, rad, android.graphics.Path.Direction.CW);
-                    int s1 = rc.saveLayerAlpha(null, (int) (255 * Ui.clamp(k / 0.35f, 0f, 1f)));
+                    // (user 2026-12-02, a recording on 0.9.218: the copy stayed whole until the end, so the shrinking
+                    // window showed the lines cut off over the card and a tinted box around the preview line; it fades
+                    // out over the first half now, the sung line going back on its own)
+                    int s1 = rc.saveLayerAlpha(null, (int) (255 * Ui.clamp((k - 0.5f) / 0.5f, 0f, 1f)));
                     rc.clipPath(expandPath);
                     rc.drawBitmap(snap, 0f, 0f, null);
                     rc.restoreToCount(s1);
@@ -8188,6 +8191,8 @@ final class NowPlaying extends FrameLayout {
         if (!java.util.Objects.equals(shareTrack, Player.track == null ? null : Player.track.id)) { post(this::endShare); return; }
         if (!shareAFixed && !previewTextAt(shareA)) return;
         if (!shareBFixed && !lyricsSlotAt(shareB)) return;
+        // (not while the lyrics still draw it themselves: one frame showed the sung line twice, a little apart)
+        if (!lyrics.sharing) return;
         float k = Ui.clamp(shareK, 0f, 1f);
         float x = Ui.lerp(shareA[0], shareB[0], k), y = Ui.lerp(shareA[1], shareB[1], k), sc = Ui.lerp(shareA[2], shareB[2], k);
         lyrics.drawShared(c, x, y, sc, nowLine.getWidth());
@@ -10997,6 +11002,8 @@ final class NowPlaying extends FrameLayout {
 
     /** Unfolding lyrics: each line this much of the way later per line away from the sung one, at most the max. */
     static final float UNFOLD_STAGGER = 0.07f, UNFOLD_STAGGER_MAX = 0.4f;
+    /** The share of the unfold the other lines wait for the shared line to come near its row. */
+    static final float UNFOLD_WAIT = 0.45f;
     /** How far the lines start towards the sung line as they unfold. */
     // (user 2026-12-02 screen recording, "가사 애니메이션 추가 조정": at 34dp the line under the sung one ran over its
     // translation while it unfolded; 12dp keeps them apart)
@@ -11615,7 +11622,10 @@ final class NowPlaying extends FrameLayout {
                     if (d == 0) {
                         if (sharing) ua = 0f;
                     } else {
-                        float delay = Math.min(Math.abs(d) * UNFOLD_STAGGER, UNFOLD_STAGGER_MAX);
+                        // (user 2026-12-02, a recording on 0.9.218, "또 찾은 애니메이션 버그": the shared line, still on
+                        // its way up, ran over the lines around its row; they come out only in the second half now, once
+                        // it is nearly there, and on the way back they are gone before it leaves)
+                        float delay = UNFOLD_WAIT + Math.min(Math.abs(d) * UNFOLD_STAGGER, UNFOLD_STAGGER_MAX) * (1f - UNFOLD_WAIT);
                         float e = Ui.clamp((unfold - delay) / (1f - delay), 0f, 1f);
                         e = 1f - (1f - e) * (1f - e) * (1f - e);
                         ua = e;
