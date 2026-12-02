@@ -3297,7 +3297,10 @@ final class NowPlaying extends FrameLayout {
             float l = seam + m, r = W - m;
             // (user 2026-12-02, "가로모드시 플래토 오른쪽으로 보냈을때 폭이 달라짐 - 폭 좌든 우든 유지": the card here is as
             // wide as the one under the cover in the left column, so it keeps its width wherever it goes)
-            float rw = Math.max(Ui.dpf(160), Math.min(r - l, cardW));
+            // (user 2026-12-02, "플래토가 앨범과 다름 화면으로 갔을땐 1차 앨범보다 여유가 작으면 앨범폭과 동일 2차 여유가
+            // 앨범보다 크면 맞추기", option B "칸이 넓으면 칸에 맞춰 넓히기": a column wider than the cover-based card has the
+            // card fill it; a narrower one keeps the cover-based width as far as the column allows)
+            float rw = Math.max(Ui.dpf(160), r - l > cardW ? r - l : Math.min(r - l, cardW));
             col2X = (l + r) / 2f;
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;

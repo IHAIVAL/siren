@@ -1664,6 +1664,12 @@ public class ScreenChangeTest {
                     if ((boolean) field(a.np, "landStage")) {
                         android.graphics.RectF a3 = (android.graphics.RectF) field(a.np, "art3");
                         wantX = (a3.right + a3.width() * 0.10f + W) / 2f;
+                        // (user 2026-12-02, option B "칸이 넓으면 칸에 맞춰 넓히기": a card in a column wider than the cover-based
+                        // card fills the column between its margins)
+                        float colW = W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (a3.right + a3.width() * 0.10f + Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP));
+                        float cw = (float) field(a.np, "cardW");
+                        if (colW > cw)
+                            assertEquals(n + ": the card fills its wider column", Math.max(Ui.dpf(160), colW), (float) field(a.np, "seekW2") + Ui.dpf(48), Ui.dpf(2));
                     }
                     assertEquals(n + ": the right column centred in the right half", wantX, (float) field(a.np, "col2X"), Ui.dpf(2));
                     assertEquals(n + ": title at the right column's left edge", colL, title.getLeft(), Ui.dpf(2));
