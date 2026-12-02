@@ -139,7 +139,7 @@ object SpotifyApps {
     private val LOCK = Any()
 
     /** An access token for app [slot] (app 1: the account's own), refreshed with that app's Client ID. */
-    @JvmStatic fun token(slot: Int): String {
+    @JvmStatic @Throws(Exception::class) fun token(slot: Int): String {
         if (slot == 0) return Spotify.token()
         val p = Spotify.prefs ?: throw Spotify.ApiError(401, "not logged in", "login")
         synchronized(LOCK) {
@@ -220,7 +220,7 @@ object SpotifyApps {
      * The sign-in came back for app [slot] (2–5): the code becomes that app's tokens, then /me through that app must be
      * the account already signed in (another account's library and playlists would mix in). Off the main thread.
      */
-    @JvmStatic fun finishLogin(slot: Int, code: String, verifier: String) {
+    @JvmStatic @Throws(Exception::class) fun finishLogin(slot: Int, code: String, verifier: String) {
         val t = Spotify.tokenRequest("grant_type=authorization_code&code=" + Spotify.enc(code) +
             "&redirect_uri=" + Spotify.enc(Spotify.REDIRECT) + "&client_id=" + Spotify.enc(clientId(slot)) +
             "&code_verifier=" + Spotify.enc(verifier))
