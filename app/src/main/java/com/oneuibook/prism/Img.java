@@ -88,30 +88,7 @@ final class Img {
                 });
                 return;
             }
-            try {
-                File f = new File(dir, hash(url));
-                if (!f.exists()) {
-                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(15000);
-                    c.setReadTimeout(20000);
-                    File tmp = new File(dir, f.getName() + ".part");
-                    try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
-                        byte[] buf = new byte[16384];
-                        int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    }
-                    tmp.renameTo(f);
-                }
-                // decode no larger than ~640px: smaller bitmaps upload faster and keep scrolling smooth
-                BitmapFactory.Options probe = new BitmapFactory.Options();
-                probe.inJustDecodeBounds = true;
-                BitmapFactory.decodeFile(f.getAbsolutePath(), probe);
-                BitmapFactory.Options o = new BitmapFactory.Options();
-                o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-                o.inSampleSize = 1;
-                while (Math.max(probe.outWidth, probe.outHeight) / (o.inSampleSize * 2) >= 640) o.inSampleSize *= 2;
-                bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
-            } catch (Exception ignored) {}
+            bm = remote(url);
             final Bitmap res = bm;
             if (res != null) MEM.put(url, res);
             Spotify.MAIN.post(() -> {
@@ -120,6 +97,48 @@ final class Img {
                 if (l != null) for (Consumer<Bitmap> c : l) c.accept(res);
             });
         });
+    }
+
+    /**
+     * Worker thread (Pregen: liked songs' covers made ahead, user 2026-12-02): the picture as {@link #load} gives it (the
+     * same file on disk, decoded the same way, so it names the same mirrors and fills), without keeping it in memory.
+     */
+    static Bitmap loadSync(String url) {
+        if (url == null || url.isEmpty()) return null;
+        Bitmap b = MEM.get(url);
+        if (b != null) return b;
+        if (url.startsWith("content://") || url.startsWith("file://")) return localArt(url);
+        return remote(url);
+    }
+
+    /** Worker thread: a web picture from the disk cache (downloaded there first), no larger than ~640px. */
+    private static Bitmap remote(String url) {
+        Bitmap bm = null;
+        try {
+            File f = new File(dir, hash(url));
+            if (!f.exists()) {
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(20000);
+                File tmp = new File(dir, f.getName() + ".part");
+                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                tmp.renameTo(f);
+            }
+            // decode no larger than ~640px: smaller bitmaps upload faster and keep scrolling smooth
+            BitmapFactory.Options probe = new BitmapFactory.Options();
+            probe.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), probe);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            o.inSampleSize = 1;
+            while (Math.max(probe.outWidth, probe.outHeight) / (o.inSampleSize * 2) >= 640) o.inSampleSize *= 2;
+            bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+        } catch (Exception ignored) {}
+        return bm;
     }
 
     /**

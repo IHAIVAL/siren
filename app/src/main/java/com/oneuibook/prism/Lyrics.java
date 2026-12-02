@@ -289,6 +289,17 @@ public final class Lyrics {
      * L1-B6: drops one song's lyrics from the memory cache, "no lyrics" memory and disk cache, then tells an open lyrics
      * pane to reload. Used after lyrics are picked or set back to automatic. A lookup still running is thrown away.
      */
+    /**
+     * (Pregen, 2026-12-02) drops a song's lyrics from memory only (they stay on disk), unless it is the one playing: a run
+     * over hundreds of liked songs does not keep them all in memory.
+     */
+    static void evict(String trackId) {
+        if (trackId == null) return;
+        Player.Track now = Player.track;
+        if (now != null && trackId.equals(now.id)) return;
+        synchronized (CACHE) { CACHE.remove(trackId); }
+    }
+
     static void forget(Context c, String trackId) {
         if (trackId == null) return;
         synchronized (CACHE) { CACHE.remove(trackId); MISSING.remove(trackId); FAILED.remove(trackId); generation++; }

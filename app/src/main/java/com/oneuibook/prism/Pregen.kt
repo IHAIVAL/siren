@@ -1,0 +1,424 @@
+package com.oneuibook.prism
+
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
+import android.content.Context
+import android.net.ConnectivityManager
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Liked songs made ready ahead (user 2026-12-02, "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능 놓자"): for
+ * every song in Spotify's Liked Songs, in the background, the lyrics are looked up as when the song plays (sources,
+ * translation, pronunciation, and the lyric video read for Korean lines, see [Lyrics.fetch] and [LyricsVideoOcr]), the
+ * cover is downloaded, its mirrors are made in the sizes this device's player uses ([NowPlaying.pregenMirror]) and, for a
+ * cover with a person, its extended cover ([CoverFill.prepare]). Everything goes into the caches the player already
+ * reads, so a liked song shows them at once.
+ *
+ * Runs as a [JobScheduler] job (no library) on an unmetered network, with the battery not low and, unless turned off,
+ * while charging; or at once from Settings ("Run now"). One song at a time, in the order they were liked (newest first),
+ * remembering what is done in `files/pregen/state.json`, so a stopped run carries on where it was.
+ */
+object Pregen {
+    const val PREF_ON = "pregen_liked"
+    const val PREF_CHARGING = "pregen_charging"
+    private const val PREF_SHAPES = "pregen_shapes"
+    private const val PREF_LAST = "pregen_last"
+    const val JOB_PERIODIC = 0x5173
+    const val JOB_SOON = 0x5174
+    /** At most this many liked songs (newest first). */
+    const val MAX_SONGS = 3000
+    /** Mirrors made ahead are kept up to this many bytes; past it the rest of the songs get no mirrors made ahead. */
+    const val MIRROR_BUDGET = 400L * 1024 * 1024
+    /** A song whose lyrics were not found is looked up again after this long. */
+    private const val NONE_RETRY_MS = 7L * 24 * 3600 * 1000
+    /** Sizes used for at least this many covers count as this device's player sizes (one-off sizes mid-animation don't). */
+    private const val SHAPE_MIN_COVERS = 2
+
+    @JvmStatic fun enabled(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_ON, false)
+    @JvmStatic fun chargingOnly(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_CHARGING, true)
+
+    // ---- what Settings shows ----
+
+    /** True while a run is going. */
+    @Volatile @JvmStatic var running = false
+        private set
+    /** Liked songs in the last run, and how many are fully done / have lyrics / mirrors / an extended cover. */
+    @Volatile @JvmStatic var total = 0
+        private set
+    @Volatile @JvmStatic var ready = 0
+        private set
+    @Volatile @JvmStatic var withLyrics = 0
+        private set
+    @Volatile @JvmStatic var withMirrors = 0
+        private set
+    @Volatile @JvmStatic var withFills = 0
+        private set
+    /** Songs whose lyric video is still to be read. */
+    @Volatile @JvmStatic var videoLeft = 0
+        private set
+    /** Why the last run stopped short (null: it did not): [STOP_LOGIN], [STOP_NETWORK], [STOP_LIST]. */
+    @Volatile @JvmStatic var stopped: String? = null
+        private set
+    const val STOP_LOGIN = "login"
+    const val STOP_NETWORK = "network"
+    const val STOP_LIST = "list"
+
+    @Volatile private var cancel = false
+
+    /** Settings: the toggles changed (or the app started): the background job is set up, or taken away. */
+    @JvmStatic
+    fun schedule(c: Context) {
+        val ctx = c.applicationContext
+        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
+        if (!enabled(ctx)) {
+            js.cancel(JOB_PERIODIC); js.cancel(JOB_SOON)
+            stop()
+            return
+        }
+        val charging = chargingOnly(ctx)
+        val have = try { js.getPendingJob(JOB_PERIODIC) } catch (e: Throwable) { null }
+        // (scheduled again only when it changed: scheduling resets the period)
+        if (have == null || have.isRequireCharging != charging) {
+            js.schedule(builder(ctx, JOB_PERIODIC, charging).setPeriodic(6 * 3600_000L, 3600_000L).build())
+            // the first run as soon as the conditions are met
+            js.schedule(builder(ctx, JOB_SOON, charging).build())
+        }
+    }
+
+    private fun builder(ctx: Context, id: Int, charging: Boolean): JobInfo.Builder =
+        JobInfo.Builder(id, ComponentName(ctx, PregenJob::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+            .setRequiresBatteryNotLow(true)
+            .setRequiresCharging(charging)
+
+    /**
+     * Starts a run on its own thread unless one is going; [done] gets whether it got through every song (on that thread).
+     * [byHand]: asked in Settings, so it also runs on mobile data (the video reading and the model download still wait
+     * for Wi-Fi). False when a run was going already.
+     */
+    @JvmStatic
+    fun start(c: Context, byHand: Boolean, done: ((Boolean) -> Unit)?): Boolean {
+        val ctx = c.applicationContext
+        synchronized(this) {
+            if (running) return false
+            running = true
+            cancel = false
+        }
+        Thread({
+            var complete = false
+            try { complete = run(ctx, byHand) } catch (e: Throwable) { complete = false }
+            finally {
+                running = false
+                MainActivity.prefs(ctx).edit().putLong(PREF_LAST, System.currentTimeMillis()).apply()
+            }
+            done?.invoke(complete)
+        }, "siren-pregen").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+        return true
+    }
+
+    /** Stops a run after the song it is on. */
+    @JvmStatic fun stop() { cancel = true }
+
+    @JvmStatic fun lastRun(c: Context): Long = MainActivity.prefs(c).getLong(PREF_LAST, 0L)
+
+    // ---- the player's sizes (noted by NowPlaying and CoverFill as they build) ----
+
+    private class Shape(val kind: Char, val v: IntArray, var n: Int, var at: Long) {
+        val covers = HashSet<Int>()
+        fun key() = kind + v.joinToString(",")
+    }
+
+    private val shapes = LinkedHashMap<String, Shape>()
+    private var shapesLoaded = false
+
+    /** NowPlaying (main thread): a mirror was built in this size, for the cover [cover] (its identity). */
+    @JvmStatic
+    fun noteMirror(aw: Float, ah: Float, mh: Float, up: Boolean, blur: Float, cover: Int) =
+        note('m', intArrayOf(Math.round(aw), Math.round(ah), Math.round(mh), if (up) 1 else 0, Math.round(blur)), cover)
+
+    /** CoverFill: a fill of this size was asked for, for the cover [cover] (its id). */
+    @JvmStatic
+    fun noteFill(top: Int, bottom: Int, cover: Int) = note('f', intArrayOf(top, bottom), cover)
+
+    private fun note(kind: Char, v: IntArray, cover: Int) {
+        val c = Img.appContext ?: return
+        synchronized(shapes) {
+            loadShapes(c)
+            val k = kind + v.joinToString(",")
+            val s = shapes.getOrPut(k) { Shape(kind, v, 0, 0L) }
+            s.at = System.currentTimeMillis()
+            if (s.covers.add(cover) && s.n < SHAPE_MIN_COVERS) {
+                s.n++
+                // (only the newest 16 sizes are kept)
+                while (shapes.size > 16) shapes.remove(shapes.values.minByOrNull { it.at }!!.key())
+                saveShapes(c)
+            }
+        }
+    }
+
+    private fun loadShapes(c: Context) {
+        if (shapesLoaded) return
+        shapesLoaded = true
+        try {
+            val a = JSONArray(MainActivity.prefs(c).getString(PREF_SHAPES, "[]"))
+            for (i in 0 until a.length()) {
+                val o = a.getJSONObject(i)
+                val va = o.getJSONArray("v")
+                val s = Shape(o.getString("k")[0], IntArray(va.length()) { va.getInt(it) }, o.optInt("n"), o.optLong("at"))
+                shapes[s.key()] = s
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun saveShapes(c: Context) {
+        val a = JSONArray()
+        for (s in shapes.values) a.put(JSONObject().put("k", s.kind.toString()).put("v", JSONArray(s.v.toList())).put("n", s.n).put("at", s.at))
+        MainActivity.prefs(c).edit().putString(PREF_SHAPES, a.toString()).apply()
+    }
+
+    /** The sizes of [kind] this device's player uses, newest first (at most [max]). */
+    @JvmStatic
+    fun shapesOf(c: Context, kind: Char, max: Int): List<IntArray> = synchronized(shapes) {
+        loadShapes(c)
+        shapes.values.filter { it.kind == kind && it.n >= SHAPE_MIN_COVERS }.sortedByDescending { it.at }.take(max).map { it.v.clone() }
+    }
+
+    /** Tests: forgets the sizes noted. */
+    @JvmStatic
+    fun clearShapes(c: Context) = synchronized(shapes) {
+        shapes.clear(); shapesLoaded = true
+        MainActivity.prefs(c).edit().remove(PREF_SHAPES).apply()
+    }
+
+    // ---- what is done, per song ----
+
+    /**
+     * One liked song's state: when its lyrics were looked up (0: not yet) and whether found, its lyric video still to read,
+     * its extended cover looked at (and made: [person]), the mirror sizes it was made in and the mirrors' names.
+     */
+    class Song(@JvmField var lyricsAt: Long = 0L, @JvmField var found: Boolean = false, @JvmField var video: Boolean = false,
+               @JvmField var fill: Boolean = false, @JvmField var mirrorSig: String = "", @JvmField var mirrors: List<String> = emptyList(),
+               @JvmField var person: Boolean = false) {
+        fun toJson(): JSONObject = JSONObject().put("l", lyricsAt).put("lf", found).put("o", video).put("f", fill)
+            .put("ms", mirrorSig).put("m", JSONArray(mirrors)).put("p", person)
+        companion object {
+            fun of(o: JSONObject): Song {
+                val m = o.optJSONArray("m")
+                return Song(o.optLong("l"), o.optBoolean("lf"), o.optBoolean("o"), o.optBoolean("f"), o.optString("ms"),
+                    if (m == null) emptyList() else (0 until m.length()).map { m.getString(it) }, o.optBoolean("p"))
+            }
+        }
+    }
+
+    @JvmStatic fun dir(c: Context) = File(c.filesDir, "pregen").apply { mkdirs() }
+
+    @JvmStatic
+    fun readState(c: Context): LinkedHashMap<String, Song> {
+        val out = LinkedHashMap<String, Song>()
+        try {
+            val f = File(dir(c), "state.json")
+            if (!f.isFile) return out
+            val o = JSONObject(f.readText())
+            for (k in o.keys()) out[k] = Song.of(o.getJSONObject(k))
+        } catch (_: Exception) { }
+        return out
+    }
+
+    @JvmStatic
+    fun writeState(c: Context, st: Map<String, Song>) {
+        val o = JSONObject()
+        for ((k, v) in st) o.put(k, v.toJson())
+        val f = File(dir(c), "state.json")
+        val tmp = File(f.path + ".tmp")
+        try { tmp.writeText(o.toString()); tmp.renameTo(f) } catch (_: Exception) { }
+    }
+
+    /** The mirrors' signature for a set of sizes: a song made in other sizes is made again in these. */
+    @JvmStatic fun sig(sizes: List<IntArray>): String = sizes.joinToString(";") { it.joinToString(",") }
+
+    /** True when nothing is left to do for [s] with these mirror sizes ([mirrorsWanted]: within the disk budget). */
+    @JvmStatic
+    fun isReady(s: Song, mirrorSig: String, mirrorsWanted: Boolean, fillsWanted: Boolean): Boolean =
+        s.lyricsAt > 0 && !s.video && (!fillsWanted || s.fill) && (!mirrorsWanted || s.mirrorSig == mirrorSig)
+
+    /** Bytes of mirrors made ahead. */
+    @JvmStatic
+    fun mirrorBytes(): Long = NowPlaying.MirrorDisk.likedDir()?.listFiles()?.sumOf { it.length() } ?: 0L
+
+    /** Settings: deletes the mirrors made ahead (they are made again on the next run unless turned off). */
+    @JvmStatic
+    fun clearMirrors(c: Context) {
+        NowPlaying.MirrorDisk.likedDir()?.listFiles()?.forEach { it.delete() }
+        val st = readState(c)
+        for (s in st.values) { s.mirrorSig = ""; s.mirrors = emptyList() }
+        writeState(c, st)
+        withMirrors = 0
+    }
+
+    // ---- the run ----
+
+    private fun unmetered(c: Context): Boolean {
+        val cm = c.getSystemService(ConnectivityManager::class.java) ?: return false
+        return cm.activeNetwork != null && !cm.isActiveNetworkMetered
+    }
+
+    private fun online(c: Context): Boolean = c.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
+
+    /** The liked songs, newest first; null when Spotify could not be read. */
+    private fun liked(): List<Player.Track>? {
+        val out = ArrayList<Player.Track>()
+        val seen = HashSet<String>()
+        var offset = 0
+        while (out.size < MAX_SONGS && !cancel) {
+            val o = (try { Spotify.callCached("/me/tracks?limit=50&offset=$offset") } catch (e: Exception) { null })
+                ?: return if (offset == 0) null else out
+            val items = o.optJSONArray("items") ?: break
+            for (i in 0 until items.length()) {
+                val tj = Spotify.itemTrack(items.optJSONObject(i)) ?: continue
+                if (tj.optBoolean("is_local")) continue
+                val t = Player.Track.from(tj) ?: continue
+                if (t.id.isNullOrEmpty() || !seen.add(t.id)) continue
+                out.add(t)
+            }
+            if (items.length() < 50 || o.isNull("next")) break
+            offset += 50
+        }
+        return out
+    }
+
+    /** Looks up [t]'s lyrics as when it plays: true found, false none, null when no lyrics server answered. */
+    private fun lyrics(t: Player.Track): Boolean? {
+        val latch = CountDownLatch(1)
+        var res: Lyrics.Result? = null
+        Spotify.MAIN.post { Lyrics.fetch(t) { r -> res = r; latch.countDown() } }
+        if (!latch.await(3, TimeUnit.MINUTES)) return null
+        if (res == null && Lyrics.lastFailed(t.id)) return null
+        return res != null
+    }
+
+    private fun run(ctx: Context, byHand: Boolean): Boolean {
+        stopped = null
+        // (a run from the job may start the app's process without its window: what MainActivity sets up first)
+        if (Img.appContext == null) Img.init(ctx)
+        if (Spotify.prefs == null) Spotify.init(MainActivity.prefs(ctx))
+        Ui.density = ctx.resources.displayMetrics.density
+        if (!Spotify.loggedIn()) { stopped = STOP_LOGIN; return true }
+        if (!(if (byHand) online(ctx) else unmetered(ctx))) { stopped = STOP_NETWORK; return false }
+        val songs = liked() ?: run { stopped = STOP_LIST; return false }
+        val st = readState(ctx)
+        // songs no longer liked: their state and the mirrors made for them go
+        val ids = songs.mapTo(HashSet()) { it.id }
+        val gone = st.keys.filter { it !in ids }
+        if (gone.isNotEmpty()) {
+            val keep = HashSet<String>()
+            for ((k, s) in st) if (k in ids) keep.addAll(s.mirrors)
+            val ld = NowPlaying.MirrorDisk.likedDir()
+            for (k in gone) {
+                for (n in st[k]!!.mirrors) if (n !in keep && ld != null) { File(ld, n + "_l.png").delete(); File(ld, n + "_s.png").delete() }
+                st.remove(k)
+            }
+        }
+        total = songs.size
+        val mSizes = shapesOf(ctx, 'm', 4)
+        val fSizes = shapesOf(ctx, 'f', 3)
+        val mSig = sig(mSizes)
+        val videoOn = LyricsVideoOcr.enabled(ctx)
+        var dirty = 0
+        var complete = true
+        val asked = HashSet<String>()
+        fun count() {
+            var r = 0; var l = 0; var m = 0; var f = 0; var v = 0
+            val wantM = mSizes.isNotEmpty()
+            for (t in songs) {
+                val s = st[t.id] ?: continue
+                if (s.found) l++
+                if (wantM && s.mirrorSig == mSig) m++
+                if (s.person) f++
+                if (s.video) v++
+                if (isReady(s, mSig, wantM, fSizes.isNotEmpty())) r++
+            }
+            ready = r; withLyrics = l; withMirrors = m; withFills = f; videoLeft = v
+        }
+        count()
+        for (t in songs) {
+            if (cancel) { complete = false; break }
+            if (!(if (byHand) online(ctx) else unmetered(ctx))) { stopped = STOP_NETWORK; complete = false; break }
+            val id = t.id
+            val s = st.getOrPut(id) { Song() }
+            // lyrics: once, and again a week later when none were found
+            val now = System.currentTimeMillis()
+            if (s.lyricsAt == 0L || (!s.found && now - s.lyricsAt > NONE_RETRY_MS)) {
+                val r = lyrics(t)
+                if (r != null) {
+                    s.lyricsAt = now; s.found = r
+                    s.video = videoOn && LyricsVideoOcr.pending(id)
+                    dirty++
+                }
+                Lyrics.evict(id)
+            } else if (s.video) {
+                // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
+                if (!videoOn || LyricsVideoOcr.settled(ctx, id)) { s.video = false; dirty++ }
+                else if (!LyricsVideoOcr.pending(id) && asked.add(id)) LyricsVideoOcr.request(ctx, t)
+            }
+            // the cover: its mirrors in this player's sizes, and its extended cover when it shows a person
+            val wantMirrors = mSizes.isNotEmpty() && s.mirrorSig != mSig && mirrorBytes() < MIRROR_BUDGET
+            val wantFill = fSizes.isNotEmpty() && !s.fill
+            if ((wantMirrors || wantFill) && !cancel) {
+                val cover = Img.loadSync(t.art)
+                if (cover != null) {
+                    if (wantMirrors) {
+                        val names = ArrayList<String>()
+                        for (v in mSizes) {
+                            val n = try {
+                                NowPlaying.pregenMirror(cover, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), v[3] == 1, v[4].toFloat(), null)
+                            } catch (e: Throwable) { null } ?: break
+                            names.add(n)
+                        }
+                        if (names.size == mSizes.size) { s.mirrorSig = mSig; s.mirrors = names; dirty++ }
+                    }
+                    if (wantFill) {
+                        val label = Widgets.nonEmpty(t.album, t.name) + if (t.artist.isNullOrEmpty()) "" else " · " + t.artist
+                        val r = CoverFill.prepare(ctx, cover, fSizes, label, null)
+                        if (r != CoverFill.NO_MODEL) { s.fill = true; s.person = r == CoverFill.MADE; dirty++ }
+                    }
+                }
+            }
+            if (dirty >= 5) { writeState(ctx, st); dirty = 0; count() }
+        }
+        if (dirty > 0) writeState(ctx, st)
+        count()
+        // the lyric videos asked for meanwhile: waited for (one at a time, as long as the run may go on)
+        while (!cancel && LyricsVideoOcr.pendingCount() > 0) {
+            try { Thread.sleep(5000) } catch (e: InterruptedException) { break }
+            var changed = false
+            for (t in songs) {
+                val s = st[t.id] ?: continue
+                if (s.video && (!LyricsVideoOcr.pending(t.id) && LyricsVideoOcr.settled(ctx, t.id))) { s.video = false; changed = true }
+            }
+            if (changed) { writeState(ctx, st); count() }
+        }
+        if (cancel) complete = false
+        return complete
+    }
+}
+
+/** The background job that runs [Pregen] (on Wi-Fi, battery not low, while charging unless turned off). */
+class PregenJob : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        if (!Pregen.enabled(this)) return false
+        // (the first run, cut short by the network: tried again; the periodic one comes again by itself)
+        return Pregen.start(this, false) { complete -> jobFinished(params, !complete && params.jobId == Pregen.JOB_SOON) }
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        Pregen.stop()
+        return true
+    }
+}
