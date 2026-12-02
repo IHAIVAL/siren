@@ -5321,6 +5321,8 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "가사화면에 삼점메뉴 안보임": ⋮ sits at the top right already (Spotify's layout), so it no longer
         // rises with the title; risen too, it left the screen)
         moreDy = 0f;
+        // (user 2026-12-02, "이거 삼점메뉴 정렬 앨범아트랑 맞추자": on the lyrics page ⋮ comes down to the small cover's middle)
+        if (fullBleed && more.getHeight() > 0) moreDy = Ui.clamp(k, 0f, 1f) * (artSmall.centerY() - (more.getTop() + more.getBottom()) / 2f);
         if (fullBleed) more.setTranslationY(Ui.lerp(moreDy, (cRowCy - (more.getTop() + more.getBottom()) / 2f), sk));
         // (the queue sheet coming up: how far the title row has risen towards the compact row; what sits on it or just
         // above it rises with it while it fades, so the transport rising under it never passes over it: round 2 review)
