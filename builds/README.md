@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.3
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.3.2 `1dp5eu` | 551 | 12-03 00:10 | `a48c2d7f` | A1: turn on R8 for release builds, keeping all app code as written (only unused library code is dropped) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.3.2-1dp5eu-b551-a48c2d7f.apk) |
+
 ## 0.4
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
