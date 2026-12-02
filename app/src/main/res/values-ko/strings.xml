@@ -701,6 +701,9 @@
     <string name="selftest_send_limit">오늘 보낼 수 있는 보고서 수를 넘었어요. 내일 다시 보내 주세요</string>
     <string name="selftest_send_auto">검사 후 자동으로 보내기</string>
     <string name="selftest_relay_note">보고서는 Siren 중계 서버를 거쳐 %1$s 저장소(공개)의 %2$s 브랜치에 올라가고, 개발자에게 알림이 가요. 토큰, 비밀번호, 쿠키 값, 계정 이름, 블루투스 기기 이름은 넣지 않아요. 연결이 안 되면 zip으로 공유해 주세요.</string>
+    <string name="selftest_notice_budget80" formatted="false">이번 달 요약 예산 80% 사용</string>
+    <string name="selftest_notice_budget">요약 예산 소진, 요약 없이 보냄</string>
+    <string name="selftest_notice_credit">API 크레딧 부족, 요약 없이 보냄</string>
     <string name="snd_song_fmt">곡: %1$s</string>
     <string name="snd_song_file">파일 기준</string>
     <string name="snd_song_web">웹 플레이어 기준</string>

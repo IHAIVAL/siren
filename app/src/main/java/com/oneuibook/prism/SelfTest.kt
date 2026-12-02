@@ -71,6 +71,9 @@ object SelfTest {
         private set
     @JvmStatic @Volatile var uploadUrl: String? = null
         private set
+    /** What the relay said about the Claude summaries after the last send: "budget80", "budget", "credit" or null. */
+    @JvmStatic @Volatile var relayNotice: String? = null
+        private set
     @JvmStatic @Volatile var phase: String = ""
         private set
     /** Names seen during the run that could identify a person (Bluetooth device names), hidden in the report. */
@@ -751,6 +754,7 @@ object SelfTest {
         if (!hasRelay() && token.isNullOrBlank()) { upload = app.getString(R.string.selftest_no_token); notifyUi(); return }
         if (upload == "uploading") return
         upload = "uploading"
+        relayNotice = null
         notifyUi()
         Thread({
             try {
@@ -795,6 +799,7 @@ object SelfTest {
             files.put(JSONObject().put("name", f.name).put("sha", r.getString("sha")))
         }
         val fin = relay("/v1/finish", "application/json", JSONObject().put("ticket", ticket).put("files", files).toString())
+        relayNotice = fin.optString("notice").takeIf { it == "budget80" || it == "budget" || it == "credit" }
         return fin.optString("issue").takeIf { it.startsWith("https://") } ?: fin.getString("url")
     }
 

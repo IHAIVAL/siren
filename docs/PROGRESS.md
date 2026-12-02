@@ -2570,6 +2570,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 배포: `.github/workflows/selftest-relay.yml`(테스트, 번들 확인, secret이 있으면 `wrangler deploy` + `secret bulk`). 버전 고정: wrangler 4.165.0, @anthropic-ai/sdk 1.14.0 (npm 배포일 2026-11-18, 11-24).
 - 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
 - 2026-12-02 11:4x KST 사용자가 secret 4개를 넣음 → 배포 성공. 배포 후 `relay/scripts/check.mjs`가 실제 서버를 점검(응답, 틀린 키 거절, begin). 커밋 메시지에 `[relay-e2e]`가 있으면 가짜 보고서를 끝까지 보내 커밋·요약·이슈까지 확인. 서버 주소(workers.dev 하위 도메인)는 로그에 가림.
+- 2026-12-02 12:0x 예산 알림 (사용자 "토큰 바닥나면 안내"): 이번 달 요약 사용액이 상한의 80%를 넘을 때, 상한에 닿을 때(각각 한 달 한 번), Anthropic API가 크레딧·사용 한도 오류를 줄 때(하루 한 번) `[relay] …` 이슈를 엶. 표시는 `usage/<월>.json`의 `alerts`. finish 응답의 `notice`(budget80/budget/credit)를 앱이 "개발자에게 보내기" 줄에 덧붙여 보여 줌. 테스트 2개 추가/수정.
 - 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")

@@ -701,6 +701,9 @@
     <string name="selftest_send_limit">今日送れるレポートの上限に達しました。明日もう一度送ってください</string>
     <string name="selftest_send_auto">検査のたびに自動で送る</string>
     <string name="selftest_relay_note">レポートはSirenの中継サーバーを通して%1$s（公開リポジトリ）の%2$sブランチに上がり、開発者に通知されます。トークン、パスワード、Cookieの値、アカウント名、Bluetooth機器名は含みません。つながらない時はzipで共有してください。</string>
+    <string name="selftest_notice_budget80" formatted="false">今月の要約予算の80%を使用</string>
+    <string name="selftest_notice_budget">要約予算を使い切り、要約なしで送信</string>
+    <string name="selftest_notice_credit">APIクレジット不足、要約なしで送信</string>
     <string name="snd_song_fmt">曲: %1$s</string>
     <string name="snd_song_file">ファイル基準</string>
     <string name="snd_song_web">ウェブプレーヤー基準</string>
