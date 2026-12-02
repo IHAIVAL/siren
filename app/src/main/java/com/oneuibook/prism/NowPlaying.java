@@ -5854,6 +5854,9 @@ final class NowPlaying extends FrameLayout {
      * 그라데이션 더 세게": 2.2 → 3.4, about 0.68 of the colour on the light plateau). */
     static final float PLATEAU_WASH = 3.4f;
     /** The plateau's ground is the open lyrics' background (user 2026-12-02), not frosted glass over what is behind it. */
+    /** The phone card shows the mirror behind it blurred, its top melting into it (user 2026-12-02, "깊이감있는 블러"). */
+    static final boolean PLATEAU_MIRROR_BG = true;
+    static final float PLATEAU_BLUR_DP = 22f, PLATEAU_FADE_DP = 36f;
     static final boolean PLATEAU_LYRICS_BG = true;
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
@@ -9961,21 +9964,87 @@ final class NowPlaying extends FrameLayout {
             c.clipPath(plateauClip);
             NowPlaying.this.getLocationInWindow(plateauLocA);
             getLocationInWindow(plateauLocB);
-            c.save();
-            c.translate(plateauLocA[0] - plateauLocB[0], plateauLocA[1] - plateauLocB[1]);
-            drawImmersiveBack(c, 1f);
-            c.restore();
+            float dx = plateauLocA[0] - plateauLocB[0], dy = plateauLocA[1] - plateauLocB[1];
+            // (user 2026-12-02, "플레이어 플래토에 깊이감있는 블러" → "미러를 흐리게 보이게 하고 위쪽에 그라데이션": on the
+            // phone the card shows what lies behind it, the background and the cover's mirror, blurred, and its top edge
+            // melts into the mirror above it: the blur, the shade and the rim come in over its first PLATEAU_FADE_DP)
+            boolean depth = PLATEAU_MIRROR_BG && fullBleed;
+            float fadeB = bounds.top + Math.min(bounds.height() * 0.5f, Ui.dpf(PLATEAU_FADE_DP));
+            if (depth) {
+                // the sharp mirror at the very top, where the card begins
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                drawImmersiveMirror(c, 1f);
+                c.restore();
+                int ly = c.saveLayer(bounds, null);
+                drawBehindBlurred(c, dx, dy);
+                fadeIn(c, fadeB);
+                c.restoreToCount(ly);
+            } else {
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                c.restore();
+            }
             plateauFill.setStyle(Paint.Style.FILL);
-            plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, stageScrim()) : LIGHT_PLATEAU);
-            c.drawRect(bounds, plateauFill);
+            plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, depth ? stageScrim() * 0.8f : stageScrim()) : LIGHT_PLATEAU);
+            if (depth) {
+                int ly = c.saveLayer(bounds, null);
+                c.drawRect(bounds, plateauFill);
+                fadeIn(c, fadeB);
+                c.restoreToCount(ly);
+            } else c.drawRect(bounds, plateauFill);
             c.restore();
             plateauFill.setStyle(Paint.Style.STROKE);
             plateauFill.setStrokeWidth(Ui.dpf(1));
             plateauFill.setColor(0x5CFFFFFF);
             plateauRim.set(bounds);
             plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
-            c.drawRoundRect(plateauRim, r, r, plateauFill);
+            if (depth) {
+                int ly = c.saveLayer(bounds, null);
+                c.drawRoundRect(plateauRim, r, r, plateauFill);
+                fadeIn(c, fadeB);
+                c.restoreToCount(ly);
+            } else c.drawRoundRect(plateauRim, r, r, plateauFill);
         }
+
+        /** Keeps what was drawn in the current layer from nothing at the card's top to all of it at {@code endY}. */
+        private void fadeIn(Canvas c, float endY) {
+            plateauMask.setShader(new LinearGradient(0, bounds.top, 0, endY, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
+            c.drawRect(bounds, plateauMask);
+        }
+
+        /** The background and the mirror behind the card, blurred (a hardware canvas; drawn as they are otherwise). */
+        private void drawBehindBlurred(Canvas c, float dx, float dy) {
+            int w = getWidth(), h = getHeight();
+            if (!c.isHardwareAccelerated() || w <= 0 || h <= 0) {
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                drawImmersiveMirror(c, 1f);
+                c.restore();
+                return;
+            }
+            if (behindNode == null) {
+                behindNode = new android.graphics.RenderNode("plateau-behind");
+                float rad = Ui.dpf(PLATEAU_BLUR_DP);
+                behindNode.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(rad, rad, Shader.TileMode.CLAMP));
+            }
+            behindNode.setPosition(0, 0, w, h);
+            android.graphics.RecordingCanvas rc = behindNode.beginRecording(w, h);
+            try {
+                rc.translate(dx, dy);
+                drawImmersiveBack(rc, 1f);
+                drawImmersiveMirror(rc, 1f);
+            } finally {
+                behindNode.endRecording();
+            }
+            c.drawRenderNode(behindNode);
+        }
+        private android.graphics.RenderNode behindNode;
+        private final Paint plateauMask = new Paint();
+        { plateauMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
 
         void updateTargets(boolean b0, boolean b1, boolean b2, boolean b3, boolean animate) {
             boolean[] targets = {b0, b1, b2, b3};
