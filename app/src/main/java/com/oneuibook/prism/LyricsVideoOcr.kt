@@ -104,48 +104,92 @@ object LyricsVideoOcr {
         }
     }
 
-    private fun run(ctx: Context, t: Player.Track) {
-        val id = t.id ?: return
-        // lines read before: put on the lyrics again (no network)
-        readCues(ctx, id)?.let { saved ->
-            Lyrics.addLateTranslation(id) { r -> applyCues(r, saved.cues, id, saved.title) > 0 }
-            return
+    /** What a reading asked by hand ([readNow]) came to. */
+    const val FOUND = 0
+    const val NO_VIDEO = 1
+    const val BLOCKED = 2
+    const val NO_MATCH = 3
+    const val NO_MODELS = 4
+    const val SKIPPED = 5
+
+    /**
+     * Reads a lyric video for [t] now (user 2026-12-02, "유튜브 영상으로 된 가사들 직접 읽는 기능을 호출할 스위치"), from the
+     * "link lyrics by hand" sheet: [videoId] when given, else the same search as the background one. Asked by hand, so it
+     * also runs on mobile data and for a song remembered as having no such video. [done] gets one of the codes above on
+     * the main thread. Returns at once.
+     */
+    @JvmStatic
+    fun readNow(ctx: Context, t: Player.Track, videoId: String?, done: (Int) -> Unit) {
+        val id = t.id
+        if (off || id == null) { Spotify.MAIN.post { done(SKIPPED) }; return }
+        val app = ctx.applicationContext
+        note(id, "waiting (asked by hand)")
+        work.execute {
+            val code = try { run(app, t, true, videoId) } catch (e: Throwable) {
+                note(id, "stopped (" + e.javaClass.simpleName + ": " + e.message + ")"); NO_MATCH
+            }
+            Spotify.MAIN.post { done(code) }
         }
-        if (isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return }
+    }
+
+    private fun run(ctx: Context, t: Player.Track, byHand: Boolean = false, videoId: String? = null): Int {
+        val id = t.id ?: return SKIPPED
+        // lines read before: put on the lyrics again (no network)
+        if (videoId == null) readCues(ctx, id)?.let { saved ->
+            Lyrics.addLateTranslation(id) { r -> applyCues(r, saved.cues, id, saved.title) > 0 }
+            return FOUND
+        }
+        if (!byHand && isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return SKIPPED }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
-        if (cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered) {
+        if (!byHand && (cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered)) {
             queued.remove(id)   // asked again when the song plays on Wi-Fi
             note(id, "not asked: waits for Wi-Fi (a video is downloaded)")
-            return
+            return SKIPPED
         }
         val log = StringBuilder()
+        if (byHand) log.append("asked by hand").append(if (videoId != null) " for video $videoId" else "").append('\n')
         val engine = engine(ctx, log)
-        if (engine == null) { queued.remove(id); note(id, "no answer: the reading models could not be downloaded", log); return }
+        if (engine == null) { queued.remove(id); note(id, "no answer: the reading models could not be downloaded", log); return NO_MODELS }
         val artist = Lyrics.primaryArtist(t.artist)
         val clean = Lyrics.cleanTitle(t.name ?: "")
         val alt = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() }
         var answered = false
-        for (q in listOf("$artist ${alt ?: clean} 가사 번역", "$artist ${alt ?: clean} 한글 자막")) {
-            note(id, "searching YouTube", log)
-            val body = LyricsNet.get("$YT/results?search_query=" + Spotify.enc(q) + "&hl=ko", "Accept-Language", "ko-KR,ko;q=0.9", 8000)
-            if (body == null) { log.append("search: HTTP ").append(LyricsNet.lastStatus()).append('\n'); continue }
-            answered = true
-            val list = pick(LyricsYouTube.parseSearch(body), artist, clean, alt, t.duration)
+        var videos = 0
+        var unread = 0
+        val queries = if (videoId != null) listOf("") else listOf("$artist ${alt ?: clean} 가사 번역", "$artist ${alt ?: clean} 한글 자막")
+        for (q in queries) {
+            val list = if (videoId != null) {
+                answered = true
+                listOf(LyricsYouTube.Video(videoId, videoId, "", t.duration, false))
+            } else {
+                note(id, "searching YouTube", log)
+                val body = LyricsNet.get("$YT/results?search_query=" + Spotify.enc(q) + "&hl=ko", "Accept-Language", "ko-KR,ko;q=0.9", 8000)
+                if (body == null) { log.append("search: HTTP ").append(LyricsNet.lastStatus()).append('\n'); continue }
+                answered = true
+                pick(LyricsYouTube.parseSearch(body), artist, clean, alt, t.duration)
+            }
             if (list.isEmpty()) { log.append("search \"").append(q).append("\": no lyric video\n"); continue }
             for (v in list.take(2)) {
-                val cues = read(ctx, engine, v, id, log) ?: continue
+                videos++
+                val cues = read(ctx, engine, v, id, log)
+                if (cues == null) { unread++; continue }
                 if (cues.size < 4) { log.append(v.title).append(": ").append(cues.size).append(" Korean lines on screen\n"); continue }
                 var used = 0
                 val done = java.util.concurrent.CountDownLatch(1)
                 Lyrics.addLateTranslation(id) { r -> val n = applyCues(r, cues, id, v.title, log); used = n; done.countDown(); n > 0 }
                 done.await(5, java.util.concurrent.TimeUnit.SECONDS)
-                if (used > 0) { saveCues(ctx, id, v.title, cues); return }
+                if (used > 0) { saveCues(ctx, id, v.title, cues); return FOUND }
                 log.append(v.title).append(": ").append(cues.size).append(" lines did not line up with these lyrics\n")
             }
             break
         }
         note(id, "asked: nothing usable found", log)
-        if (answered) miss(ctx, id)
+        if (answered && !byHand) miss(ctx, id)
+        return when {
+            videos == 0 -> NO_VIDEO
+            unread == videos -> BLOCKED
+            else -> NO_MATCH
+        }
     }
 
     // ---- self test (Settings > Debug) ------------------------------------------------------------------------------

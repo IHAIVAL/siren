@@ -181,6 +181,34 @@ class LyricsYouTubeTest {
         assertTrue("the auto-generated track is not read: $asked", asked.none { it.contains("kind=asr") })
     }
 
+    /**
+     * The lyrics browser is Siren's own now (user 2026-12-02, "삼브 호출 하지 말고 그걸로 링크 따자고"): a link to the
+     * YouTube app or another scheme never leaves it; an app link's https fallback opens in it.
+     */
+    @Test fun theInAppBrowserKeepsLinksInside() {
+        assertEquals("https://m.youtube.com/watch?v=abc", LyricsPick.inAppTarget("https://m.youtube.com/watch?v=abc"))
+        assertNull(LyricsPick.inAppTarget("vnd.youtube:abc"))
+        assertNull(LyricsPick.inAppTarget("market://details?id=x"))
+        assertNull(LyricsPick.inAppTarget("http://example.com/"))
+        assertEquals("https://m.youtube.com/watch?v=abc", LyricsPick.inAppTarget(
+            "intent://m.youtube.com/watch?v=abc#Intent;scheme=https;package=com.google.android.youtube;S.browser_fallback_url=https%3A%2F%2Fm.youtube.com%2Fwatch%3Fv%3Dabc;end"))
+        assertNull(LyricsPick.inAppTarget("intent://x#Intent;package=com.google.android.youtube;end"))
+        assertNull(LyricsPick.inAppTarget("intent://x#Intent;S.browser_fallback_url=javascript%3Aalert(1);end"))
+    }
+
+    /** A lyric video read by hand answers once, on the main thread (off in tests: nothing is downloaded). */
+    @Test fun aLyricVideoReadByHandAnswers() {
+        var got = -1
+        val t = Player.Track(); t.id = "sp:ocr1"; t.name = "Made Up Song"; t.artist = "Some Band"
+        val was = LyricsVideoOcr.off
+        LyricsVideoOcr.off = true
+        try {
+            LyricsVideoOcr.readNow(RuntimeEnvironment.getApplication(), t, "abcdefghijk") { got = it }
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(LyricsVideoOcr.SKIPPED, got)
+        } finally { LyricsVideoOcr.off = was }
+    }
+
     @Test fun aVideoLinkPastedByHandGivesItsCaptions() {
         // (user 2026-12-02, "유튜브는 앱으로 넘어가져서 손택이 안됨", "아니면 링크 붙여넣기를 넣어줘")
         LyricsPin.clearAll(ctx)
