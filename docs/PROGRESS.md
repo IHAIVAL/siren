@@ -3724,3 +3724,13 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 6 플레이어 경과·남은 시간과 앨범 뒷면 곡 길이에 `tnum`.
 - 보류: 1 글자 크기 8단계 정리, 4 앨범 아트 모서리 통일(화면 전체가 바뀜).
 - CI 9e4388a: 461개 중 실패 4개는 기준 1d215b1과 같은 기존 실패(tablet bottom row, split band, infoStage 2개).
+
+## 코드 현대화 조각 4: 설정 > 스크로블 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- `Settings.ScrobblePage`를 Compose로(`SettingsCompose.scrobble`). Last.fm·ListenBrainz 로그인 창(AlertDialog + EditText)은 View 그대로,
+  Compose 화면이 부르도록 `lastfmDialog()`/`listenBrainzDialog()`를 private에서 package-private으로(이름은 그대로).
+- 고친 점: Compose 스위치가 켜고 끈 뒤 접근성에 새 상태를 알리지 않았음(상태를 semantics 블록 안에서만 읽어 다시 그리지 않음). 컴포지션에서 읽도록 고침.
+- 테스트: 스크로블도 예전 View 화면과 비교(밝은 0.17%, 어두운 0.17%), Spotify 스위치 저장, "연결"이 로그인 창을 여는지.
+  정보 화면 스위치는 같은 화면에서 다시 읽지 않고 화면을 다시 열어 새 상태를 확인(Robolectric에서는 Compose 프레임 시계가 첫 테스트의
+  Choreographer에 남아 이후 테스트에서 다시 그리기가 돌지 않음. 기기와는 무관한 테스트 환경 차이).
+- CI e76ce3b: 462개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz와 같은 기존 실패. CI의 Maven Central 429는 실패한 job만 다시 돌려 해결.
