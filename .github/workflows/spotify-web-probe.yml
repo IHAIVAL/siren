@@ -1,0 +1,35 @@
+name: spotify-web-probe
+# thread "Get around Spotify request limits" (2026-12-02): one run on CI, where open.spotify.com can be reached, to see
+# how the web player gets its token and whether it answers the app's catalog paths. Prints no token.
+on:
+  push:
+    branches: [claude/project-thread-daswm8]
+    paths: ['.github/spotify-web/**', '.github/workflows/spotify-web-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd .github/spotify-web
+          npm init -y > /dev/null
+          npm i -s playwright@1.49.1
+          npx playwright install --with-deps chromium > /dev/null
+          SHA=$(git rev-parse --short HEAD)
+          export OUT_DIR=/tmp/sw-out/$SHA
+          node probe.mjs || true
+      - if: always()
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin u1-shots
+          git checkout -q -B u1-shots FETCH_HEAD
+          mkdir -p probe/spotify-web
+          cp -r "/tmp/sw-out/$SHA" "probe/spotify-web/$SHA" 2>/dev/null || { mkdir -p "probe/spotify-web/$SHA"; echo "no output" > "probe/spotify-web/$SHA/probe.txt"; }
+          git add -f probe
+          git commit -q -m "Spotify web probe $SHA" || exit 0
+          for i in 1 2 3 4 5; do git push -q origin HEAD:u1-shots && break; git fetch -q origin u1-shots && git rebase -q FETCH_HEAD; done

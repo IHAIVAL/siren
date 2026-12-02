@@ -30,8 +30,8 @@ import android.widget.FrameLayout;
 
 /**
  * Floating bottom chrome. Phones: one glass pill with the tabs and search, the music bar above it. Tablet-sized windows: one
- * row at the bottom with the tab pill (sidebar button + tabs), the search circle and the music bar. Search mode morphs the
- * pill (and the circle) into a field.
+ * row at the bottom with the tab pill (tabs, then search as its last slot) and the music bar. Search mode morphs the
+ * search slot over the whole pill into a field.
  */
 final class Dock extends FrameLayout {
     interface Listener {
@@ -231,7 +231,11 @@ final class Dock extends FrameLayout {
      * right; its page is still tab 3. The slots show home, explore, library (and search on the phone).
      */
     private int slotCount() { return !tablet ? 4 : 3; }
-    /** Tabs in the tablet row's pill (home, explore, library; search is the circle beside it). */
+    /**
+     * Tabs in the tablet row's pill (home, explore, library). Search is a fourth slot at the pill's right end, as wide as a
+     * tab (user 2026-12-02, "검색이 바에서 독립하는데?": no longer a circle of its own beside the pill); {@link #circle} is
+     * that slot.
+     */
     private static final float ROW_TABS = 3f;
     /** The tab a slot shows (4: search). */
     private static int tabOfSlot(int s) { return s < 3 ? s : 4; }
@@ -340,8 +344,8 @@ final class Dock extends FrameLayout {
     private static float rowTabW(float cw, float ld, float mv) {
         float m = Ui.dpf(ROW_M), gap = Ui.dpf(ROW_GAP), h = Ui.dpf(ROW_H), full = Ui.dpf(MINI_FULL);
         float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(76), Ui.dpf(112));
-        float room = cw - 2f * m - ld - ROW_TABS * tw - h - 2f * gap;
-        if (room < full) tw = Math.max(Ui.dpf(68), tw - mv * (full - room) / ROW_TABS);
+        float room = cw - 2f * m - ld - (ROW_TABS + 1f) * tw - gap;
+        if (room < full) tw = Math.max(Ui.dpf(68), tw - mv * (full - room) / (ROW_TABS + 1f));
         return tw;
     }
 
@@ -419,18 +423,21 @@ final class Dock extends FrameLayout {
             float ld = lead();
             // the music bar: with a song, and not while the player is open beside the pages (it is the player)
             float mv = miniShow * (1f - playerP);
-            float pw = ld + ROW_TABS * rowTabW(cw, ld, mv);
-            float mw = Ui.clamp(cw - 2f * m - pw - h - 2f * gap, 0f, Ui.dpf(MINI_MAX));
+            float tw = rowTabW(cw, ld, mv);
+            float pw = ld + ROW_TABS * tw;
+            float mw = Ui.clamp(cw - 2f * m - pw - tw - gap, 0f, Ui.dpf(MINI_MAX));
             // (user 2026-12-01 "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar keeps
             // to the content area's right end, growing and shrinking there; the tabs and search stay centred while they
             // fit beside it, else they keep clear of it)
             float mRight = cl + cw - m, mLeft = mRight - mw * mv;
-            float group = pw + gap + h;
+            float group = pw + tw;
             float left = Math.max(cl + m, Math.min(cl + (cw - group) / 2f, mLeft - gap * mv - group));
-            float cRight = left + pw + gap + h;
-            // search: the tab pill grows over the search circle into one field; the music bar stays on the right
-            pill.set(left, top, Ui.lerp(left + pw, cRight, search), bottom);
-            circle.set(Ui.lerp(left + pw + gap, left, search), top, cRight, bottom);
+            float cRight = left + group;
+            // the pill holds the tabs and, at its right end, the search slot; in search the slot spreads over the
+            // whole pill as the field; the music bar stays on the right
+            pill.set(left, top, cRight, bottom);
+            searchSlotW = tw;
+            circle.set(Ui.lerp(left + pw, left, search), top, cRight, bottom);
             mini.set(mLeft, top, mRight, bottom);
             miniCompact = mw < Ui.dpf(MINI_FULL);
             return;
@@ -443,7 +450,8 @@ final class Dock extends FrameLayout {
         // (user 2026-12-01, "하단바 둘 다 조금 더 두께 주고, 가운데로 더 늘려줘. 화면 최대 활용": 10dp from the
         // window's sides instead of 16, up to 460dp, and a little taller)
         float barW = Math.min(aw - Ui.dpf(PHONE_BAR_SIDE_DP * 2), Ui.dpf(PHONE_BAR_MAX_DP));
-        float h = Ui.lerp(Ui.dpf(PHONE_TABS_H_DP), Ui.dpf(58), search);
+        // (user 2026-12-02, "검색 들어갈때 바 작아지려고 함": the bar keeps its height in search; it was 58dp there)
+        float h = Ui.dpf(PHONE_TABS_H_DP);
         float gmh = Ui.dpf(PHONE_MINI_H_DP);
         circle.setEmpty();
         if (phoneRow((int) W)) {
@@ -481,7 +489,9 @@ final class Dock extends FrameLayout {
 
     private float slotPadPx() { return Ui.dpf(5f); }
     private float axisStart() { return pill.left + lead(); }
-    private float axisLen() { return pill.width() - lead(); }
+    private float axisLen() { return pill.width() - lead() - (tablet ? searchSlotW : 0f); }
+    /** Width of the tablet pill's search slot (its right end). */
+    private float searchSlotW;
     private float slotW() { return (axisLen() - slotPadPx() * 2f) / (float) slotCount(); }
     /** Centre of the slot that shows tab {@code i} (Settings: off the pill's right end, so no slot looks chosen). */
     private float slotCenter(int i) {
@@ -538,7 +548,7 @@ final class Dock extends FrameLayout {
     private float tabletFieldSpan(int W) {
         float cw = W - (playerTarget > 0f ? playerW : 0f);
         float mv = miniVisible && playerTarget <= 0f ? 1f : 0f;
-        return ROW_TABS * rowTabW(cw, 0f, mv) + Ui.dpf(ROW_GAP + ROW_H);
+        return (ROW_TABS + 1f) * rowTabW(cw, 0f, mv);
     }
     private int fieldLeft(int W, int H) {
         if (areaTablet(W, H)) return Ui.dp(ROW_M + 46);
@@ -602,8 +612,8 @@ final class Dock extends FrameLayout {
 
     private void drawBar(Canvas c, float k, float l) {
         // frosted glass: the pill and the search bubble
-        RectF second = circle.isEmpty() ? null : circle;
-        barGlass.shapes(pill, cardR(pill), second, second == null ? 0 : circle.height() / 2f, null, lens.height() / 2f);
+        // (the tablet's search slot is inside the pill: one glass shape on phones and tablets alike)
+        barGlass.shapes(pill, cardR(pill), null, 0, null, 0);
         barGlass.tint = Ui.barTint();
         barGlass.blurDp = Ui.barBlur();
         barGlass.draw(c, this, backdrop);
@@ -638,7 +648,7 @@ final class Dock extends FrameLayout {
             return;
         }
 
-        // search circle glyph (tablet)
+        // search slot glyph (tablet: the pill's right end)
         if (circle.isEmpty()) return;
         float sp = searchPress.value;
         float iconCx = Ui.lerp(circle.centerX(), circle.left + Ui.dpf(26), search);
@@ -646,7 +656,8 @@ final class Dock extends FrameLayout {
                 search > 0.5f ? Ui.text2() : Ui.text());
         if (sp > 0.01f && !Glass.shadersOk) {
             fill.setColor(Ui.alpha(Ui.pressed(), sp));
-            c.drawRoundRect(circle, circle.height() / 2f, circle.height() / 2f, fill);
+            float pr = Math.min(circle.height() / 2f, Ui.dpf(CARD_R_DP - 6f));
+            c.drawRoundRect(circle, pr, pr, fill);
         }
     }
 

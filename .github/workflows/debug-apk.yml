@@ -12,6 +12,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50  # the build list's summary is the newest non-merge commit's title
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,25 +37,48 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
-      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug
+      # version name (docs/VERSIONING.md): "<minor>.<patch>" from the last line of .github/versions.tsv, patch = run number
+      # minus that minor's first run + 1; versionCode = the run number, which only grows, so each APK installs over the last
+      - run: |
+          RUN=${{ github.run_number }}
+          read -r MINOR FIRST _ < <(grep -v '^#' .github/versions.tsv | tail -n 1)
+          echo "VER=$MINOR.$((RUN - FIRST + 1))" >> "$GITHUB_ENV"
+          echo "CODE=$RUN" >> "$GITHUB_ENV"
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug -PsirenVersionName="$VER" -PsirenVersionCode="$CODE"
       - uses: actions/upload-artifact@v4
         with:
           name: siren-u1-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
-      # (also onto the u1-shots branch, where the session can fetch it with git)
+      # (also onto the u1-shots branch, where the session can fetch it with git): under its old name in apk/ (links other
+      # threads give) and under its version name in builds/ with a row in builds/index.tsv and builds/README.md (same file
+      # content, so git stores it once). Each try starts again from the newest u1-shots, so two builds never conflict.
       - run: |
           SHA=$(git rev-parse --short HEAD)
+          BRANCH="${GITHUB_REF_NAME}"
+          LABEL=""; [ "$BRANCH" = "claude/project-thread-nxjbhz" ] || LABEL="${BRANCH##*-}"
+          FILE="siren-$VER${LABEL:+-$LABEL}-$SHA.apk"
+          SUMMARY=$(git log -1 --no-merges --format=%s HEAD)
+          BUILT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/siren.apk
+          cp .github/builds_index.py /tmp/builds_index.py
+          cp .github/versions.tsv /tmp/versions.tsv
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch --depth=1 origin u1-shots
-          git checkout -q -B u1-shots FETCH_HEAD
-          mkdir -p apk
-          cp /tmp/siren.apk "apk/siren-u1-debug-ci-$SHA.apk"
-          git add -f "apk/siren-u1-debug-ci-$SHA.apk"
-          git commit -q -m "U1: CI debug APK for $SHA"
-          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
+          for i in 1 2 3 4 5; do
+            git fetch -q --depth=1 origin u1-shots
+            git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p apk builds
+            cp /tmp/versions.tsv builds/versions.tsv
+            cp /tmp/siren.apk "apk/siren-u1-debug-ci-$SHA.apk"
+            cp /tmp/siren.apk "builds/$FILE"
+            python3 /tmp/builds_index.py add builds "$CODE" "$VER" "$SHA" "$LABEL" "$BUILT" "$FILE" "$SUMMARY"
+            git add -f "apk/siren-u1-debug-ci-$SHA.apk" "builds/$FILE" builds/index.tsv builds/versions.tsv builds/README.md
+            git commit -q -m "U1: CI debug APK $VER (build $CODE) for $SHA"
+            git push -q origin u1-shots && break
+            sleep $((i * 3))
+          done
+          echo "::notice::$VER -> https://github.com/IHAIVAL/siren/raw/u1-shots/builds/$FILE"
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 150

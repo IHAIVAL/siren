@@ -663,6 +663,48 @@ public class ScreenChangeTest {
      * no volume row in the card; with the lyrics open the card lies folded on the cover's foot, and the card in the split
      * is no taller than the preview's.
      */
+    /**
+     * User 2026-12-02 ("지금은 플래토 색 검은 일변도인데 라이트 모드 쫓아가게 못해?"): in the light theme the plateau is
+     * light frost and the song's title and transport on it are dark; in the dark theme it stays dark with white controls.
+     */
+    @Test public void plateauFollowsTheTheme() throws Exception {
+        boolean savedDark = Ui.dark;
+        for (boolean dark : new boolean[]{false, true}) {
+            Ui.dark = dark;
+            ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+            MainActivity a = c.get();
+            try {
+                Ui.dark = dark;
+                Player.Track t1 = LocalMusic.songs.get(0);
+                seedArt(t1);
+                playFirstSong(a);
+                a.onMini(); idle(1000);
+                a.np.expand(); idle(1200);
+                drawFrame(a);
+                View card = (View) field(a.np, "infoCard");
+                assertTrue(dark + ": the plateau shown", card.isShown() && card.getAlpha() > 0.99f);
+                float ink = (float) field(a.np, "ink");
+                TextView title = (TextView) field(a.np, "title");
+                double lum = android.graphics.Color.luminance(title.getCurrentTextColor() | 0xFF000000);
+                Icons.IconView play = (Icons.IconView) field(a.np, "play");
+                double playLum = android.graphics.Color.luminance(((int) own(play, "color")) | 0xFF000000);
+                if (dark) {
+                    assertEquals("dark: white controls", 0f, ink, 0.001f);
+                    assertTrue("dark: white title (" + lum + ")", lum > 0.9);
+                } else {
+                    assertEquals("light: dark ink on the plateau", 1f, ink, 0.001f);
+                    assertTrue("light: dark title (" + lum + ")", lum < 0.05);
+                    assertTrue("light: dark play button (" + playLum + ")", playLum < 0.05);
+                    assertTrue("light: a light plateau", android.graphics.Color.luminance(NowPlaying.LIGHT_PLATEAU | 0xFF000000) > 0.85);
+                }
+                shot(a, "plateau_" + (dark ? "dark" : "light"));
+            } finally {
+                c.pause().stop().destroy();
+                Ui.dark = savedDark;
+            }
+        }
+    }
+
     @Test public void tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting() throws Exception {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();
@@ -683,9 +725,11 @@ public class ScreenChangeTest {
             android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
             assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
             // (user 2026-12-01, "앨범 너무 위로 가있네 ... 여유 있으니 좀 줘도": a little room under the status bar)
-            // (the rule on its side, 1:1: half the free height above the cover)
-            float free = a.np.getHeight() - s - prev.height();
-            assertEquals("preview: half the free height under the status bar " + prev, s + (float) Math.floor(free / 2f), prev.top, 2f);
+            // (the rule on its side, 1:1: half the free height above the cover; the free height runs down to the card,
+            // user 2026-12-02 "상단 미러 줄이고 앨범을 위쪽으로": none where the card lies over the cover's foot)
+            float free = (float) field(a.np, "cardY") - Ui.dpf(NowPlaying.STAGE_CARD_GAP_DP) - s - prev.height();
+            float want = (float) Math.floor(NowPlaying.autoTopBand(Math.max(0f, free), NowPlaying.topShare(true), 0f, Ui.dpf(NowPlaying.TOP_SHARE_MIN_FREE_DP)));
+            assertEquals("preview: half the free height above the card under the status bar " + prev, s + want, prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
@@ -2160,6 +2204,12 @@ public class ScreenChangeTest {
      * Round 2, user item E: the tablet's bottom row (tabs, search) is in the area beside the player's side panel, at the
      * bottom, and the music bar is hidden (the player is open).
      */
+    /** The tablet row's search is the last slot inside the tab pill (user 2026-12-02), not a circle of its own beside it. */
+    private static boolean searchInPill(Dock d) {
+        return !d.circle.isEmpty() && d.circle.left > d.pill.left + Ui.dpf(100) && d.circle.left < d.circle.right
+                && Math.abs(d.circle.right - d.pill.right) < 1f && d.circle.top >= d.pill.top - 1f && d.circle.bottom <= d.pill.bottom + 1f;
+    }
+
     private static void assertBottomRowBesidePanel(String where, MainActivity a) throws Exception {
         drawFrame(a);
         Dock d = a.dock;
@@ -2167,7 +2217,7 @@ public class ScreenChangeTest {
         // (user 2026-12-01, "태블릿 모드 하단바 ... 큰채로 고정": a tablet window keeps its bottom row beside the panel)
         if (d.tablet) {
             assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
-                    d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
+                    d.circle.right <= playerLeft(a) && searchInPill(d));
         } else {
             // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, centred in it)
             assertTrue(where + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + playerLeft(a) + ")",
@@ -2561,7 +2611,7 @@ public class ScreenChangeTest {
             Field f = Pages.ExplorePage.class.getDeclaredField("tint");
             f.setAccessible(true);
             AlbumTint tint = (AlbumTint) f.get(page);
-            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            assertSame("the wash is behind the whole page, fixed to the screen", tint, page.scroll.getBackground());
             tint.setColors(0xFFC83C78, 0xFF3C78C8);
             tint.finish();
             page.content.invalidate(); idle(100);
@@ -2582,7 +2632,7 @@ public class ScreenChangeTest {
             Field f = Pages.HomePage.class.getDeclaredField("tint");
             f.setAccessible(true);
             AlbumTint tint = (AlbumTint) f.get(page);
-            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            assertSame("the wash is behind the whole page, fixed to the screen", tint, page.scroll.getBackground());
             tint.setColors(0xFFC83C78, 0xFF3C78C8);
             tint.finish();
             page.content.invalidate(); idle(100);
@@ -2671,6 +2721,27 @@ public class ScreenChangeTest {
             assertEquals("still Explore", 1, a.dock.selected);
         } finally {
             c.pause().stop().destroy();
+        }
+    }
+
+    /** User 2026-12-02 ("검색 들어갈때 바 작아지려고 함"): the bar keeps its height (and the music bar beside it) in search. */
+    @Test public void searchKeepsTheBarsHeight() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", "w823dp-h707dp-xxhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                drawFrame(a);
+                Dock d = a.dock;
+                float h0 = d.pill.height(), m0 = d.mini.height();
+                a.onSearch();
+                idle(600);
+                drawFrame(a);
+                assertTrue(q + ": in search", d.inSearch());
+                assertEquals(q + ": the bar as tall as before", h0, d.pill.height(), 1f);
+                if (m0 > 0) assertEquals(q + ": the music bar as tall as before", m0, d.mini.height(), 1f);
+            } finally {
+                c.pause().stop().destroy();
+            }
         }
     }
 
@@ -5494,6 +5565,39 @@ public class ScreenChangeTest {
      * brings them back and presses nothing; they hide again later. Scrolling the lyrics puts it off; with TalkBack
      * exploring by touch they never hide; a longer accessibility timeout ("Time to take action") is honoured.
      */
+    /** User 2026-12-02, "왜 탐색기 뒤로 가는데 스플릿뷰가 닫히지?": in the split, back goes back in the explorer first. */
+    @Test public void splitBackGoesBackInTheExplorerFirst() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            playTrack(t1, 6000);
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            a.onMini(); idle(1000);
+            assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            // (user 2026-12-02 "끌고가는거에 맞출수 있나?": a drag down of the panel widens the pages with the finger)
+            Field hf = MainActivity.class.getDeclaredField("pageHost");
+            hf.setAccessible(true);
+            View host = (View) hf.get(a);
+            int inset = a.playerInsetPx();
+            a.splitDrag(0.5f); idle(100);
+            assertEquals("half a drag: the pages take half the panel's room", inset / 2f,
+                    ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin, 2f);
+            a.splitDrag(0f); idle(100);
+            assertEquals("back: the panel's room again", inset, ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin);
+            a.onBackPressed(); idle(900);
+            assertTrue("back: the split stays", a.np.isSide() && a.np.isOpen());
+            assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
+            a.onBackPressed(); idle(900);
+            assertTrue("back from the explorer's first page: the split closes", !a.np.isOpen() || a.np.openP < 0.5f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsPageGoesFullScreen() throws Exception {
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
@@ -6903,10 +7007,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": the row ends above the gesture bar", dockBottomY(a), d.pill.bottom, 1f);
                 assertEquals(n + ": the search circle in the same row", d.pill.centerY(), d.circle.centerY(), Ui.dpf(1));
                 assertEquals(n + ": the music bar in the same row", d.circle.centerY(), d.mini.centerY(), Ui.dpf(1));
+                // (user 2026-12-02, "검색이 바에서 독립하는데?": search is the pill's last slot, not a circle beside it)
                 assertTrue(n + ": in order tabs, search, music bar (" + d.pill + " " + d.circle + " " + d.mini + ")",
-                        d.pill.right < d.circle.left && d.circle.left < d.circle.right && d.circle.right < d.mini.left);
+                        searchInPill(d) && d.circle.right < d.mini.left);
                 assertTrue(n + ": inside the 16dp margins", d.pill.left >= Ui.dpf(16) - 1 && d.mini.right <= W - Ui.dpf(16) + 1);
-                assertTrue(n + ": the search circle is round", Math.abs(d.circle.width() - d.circle.height()) < 1f);
+                assertTrue(n + ": the search slot as wide as a tab (" + d.circle.width() / Ui.density + "dp)", d.circle.width() >= Ui.dpf(68) - 1);
                 assertTrue(n + ": the music bar has room for the title (" + d.mini.width() / Ui.density + "dp)", d.mini.width() >= Ui.dpf(220));
                 // the header's row: no tab pill there, its own pill (source, account) on the right
                 assertTrue(n + ": no tab pill in the header's row", d.pill.top > a.header.getBottom() && d.pill.top > a.header.barBottom());
@@ -6997,7 +7102,7 @@ public class ScreenChangeTest {
                 if (d.tablet) {
                     assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
                             // (its size kept, it can come closer to a wide panel than 16dp: clear of it, as there)
-                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && searchInPill(d));
                 } else {
                     // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, no search circle)
                     assertTrue(n + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + pl + ")",
@@ -7339,8 +7444,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
                 // (cover screen: down to just above the transport that stays there, user 2026-12-01)
                 View pv = (View) field(a.np, "play");
-                float foot = n.equals("folded") ? topIn(pv, a.np) + pv.getTranslationY() : a.np.getHeight() - Ui.navInset;
-                if (n.equals("folded")) foot -= Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
+                // (and the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가")
+                float foot = topIn(pv, a.np) + pv.getTranslationY() - Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
                 assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
                 android.graphics.Bitmap f = npFrame(a);
@@ -7947,6 +8052,9 @@ public class ScreenChangeTest {
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 float bandH = (float) field(a.np, "topBandH");
                 boolean gutters = (boolean) field(a.np, "gutters");
+                // (user 2026-12-02 "앨범이 좌우 꽉 차야하는데": the split's side panel never has a smaller cover between
+                // gutters; it spans the panel, so its mirror and the plateau's width stay)
+                assertTrue(n + ": the cover spans the side panel " + art, !gutters);
                 assertTrue(n + ": the sharp cover starts under the status bar " + art, art.top >= s);
                 android.graphics.Bitmap f = npFrame(a);
                 // the panel's status-bar area: a soft wash, not the sharp checkered cover
@@ -8096,6 +8204,11 @@ public class ScreenChangeTest {
         AudioInfo.OutputSpec unknown = new AudioInfo.OutputSpec();
         unknown.bits = 0; unknown.khz = 0f;
         assertEquals("no badge", "", NowPlaying.badgeSteps(unknown, AudioInfo.TIER_NONE)[0]);
+        // (user 2026-12-02 "음질표기 자꾸 실종됨": earbuds that report neither codec nor bits / rate keep a badge naming the
+        // output's kind)
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        assertEquals("Bluetooth with nothing reported", "Bluetooth", NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE)[0]);
         // (user 2026-12-01: NPU assist on an ordinary output keeps its bits / rate beside the grade)
         String[] npu = NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_GOLD);
         assertEquals("HI-RES · NPU · 16bit/48kHz", npu[0]);
@@ -8505,6 +8618,26 @@ public class ScreenChangeTest {
                 assertTrue(pageDp + "dp: four covers fit between the margins", row <= between);
                 assertTrue(pageDp + "dp: and fill the row", row > between - 4);
             }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** (user 2026-12-02 "탐색은 앨범 크기가 작아지네") the player's side panel opening leaves Explore's covers their size, as home's. */
+    @Test public void exploreCoversKeepTheirSizeWhenTheSidePanelOpens() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            int before = Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW());
+            int home = Ui.dp(Widgets.squareDp());
+            int pageW = Widgets.contentW(a);
+            a.setPlayerInset(Ui.screenW / 2);
+            idle(300);
+            assertTrue("the panel narrows the page", Widgets.contentW(a) < pageW);
+            assertEquals("explore covers keep their size", before, Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW()));
+            assertEquals("home covers keep theirs", home, Ui.dp(Widgets.squareDp()));
+            a.setPlayerInset(0);
+            idle(300);
         } finally {
             c.pause().stop().destroy();
         }

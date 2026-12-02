@@ -94,7 +94,7 @@
     <string name="not_set">未設定</string>
     <string name="copied">コピーしました</string>
     <string name="open_dashboard">Spotify開発者ダッシュボードを開く</string>
-    <string name="setup_steps">1. Spotify開発者ダッシュボードでアプリを作成し、Web APIを選択します。\n2. Redirect URIsに %1$s を追加します。\n3.（開発モード）User Managementに自分のSpotifyアカウントを追加します。\n4. 上にアプリのClient IDを貼り付けて「Spotifyと連携」を押します。\nパッケージ名: %2$s</string>
+    <string name="setup_steps">自分のClient IDを作る(約5分、リクエスト上限はClient IDごとに別です)\n1. Spotify開発者ダッシュボードを開き、SpotifyアカウントでログインしてCreate appを押します。\n2. 名前と説明は自由。Redirect URIsに %1$s を入れてAdd、Web APIとWeb Playback SDKにチェックしてSave。\n3. User Managementに、ここでログインするSpotifyアカウントを追加します(開発モード)。\n4. アプリのBasic InformationにあるClient IDをコピーして上に貼り付け、「Spotifyと連携」を押します。\nパッケージ名: %2$s</string>
     <string name="client_id_help">Spotify開発者アプリに表示されているClient IDを貼り付けてください。PKCE方式のためClient Secretは不要です。</string>
     <string name="save">保存</string>
     <string name="cancel">キャンセル</string>
@@ -651,4 +651,9 @@
     <string name="lyrics_info_used_saved">使用 (以前に保存した歌詞)</string>
     <string name="lyrics_info_missed">見つからず: %1$s</string>
     <string name="lyrics_info_details">詳細を見る</string>
+    <string name="quota_status">このClient IDはSpotifyの1日のリクエスト上限に達しました。約%1$d時間後に解除されます。同じClient IDを使う人は上限を共有します。下の手順で自分の開発者アプリを作ってClient IDを入れると、上限を別に使えます。その間、アーティスト・アルバム・検索は保存済みの情報とSpotifyのウェブプレーヤーから読み込みます。</string>
+    <string name="open_fallback">制限中はウェブプレーヤーから読み込む</string>
+    <string name="open_fallback_note">Spotifyの開発者APIが待機を求めたとき、アーティスト・アルバム・曲・検索の画面をSpotifyのウェブプレーヤー(open.spotify.com)からバックグラウンドで読み込みます。非公式の方法のため、Spotifyがウェブプレーヤーを変えると使えなくなることがあります。</string>
+    <string name="client_id_relogin">新しいClient IDでSpotifyにもう一度ログインしてください。</string>
+    <string name="open_dashboard_short">ダッシュボード</string>
 </resources>

@@ -510,7 +510,7 @@ final class Pages {
 
         HomePage(MainActivity m) {
             super(m, m.getString(R.string.tab_home), true);
-            content.setBackground(tint);
+            scroll.setBackground(tint);   // fixed behind the whole page (user 2026-12-02 "그라데이션 전체 화면으로 적용")
             // (user 2026-12-01 "플레이리스트 두개 더 틀었는데 최근 재생에 추가 안됨": what starts playing goes to the front of
             // the recent grid at once; Spotify's own history lists a song only after it has played a while)
             Player.listeners.add(() -> { if (RecentSeen.note(main)) refreshRecentGrid(); });
@@ -1240,7 +1240,7 @@ final class Pages {
 
         ExplorePage(MainActivity m) {
             super(m, m.getString(R.string.tab_explore), true);
-            content.setBackground(tint);
+            scroll.setBackground(tint);   // fixed behind the whole page (user 2026-12-02 "그라데이션 전체 화면으로 적용")
         }
 
         /** Follows the song only while the page is on screen (no cover loads for a hidden tab); catches up when shown. */
@@ -1334,6 +1334,13 @@ final class Pages {
             int four = (pageW - Ui.dp(Widgets.PAGE_MARGIN_DP * 2) - 3 * gap) / 4;
             return Math.max(Ui.dp(SHELF_DP), four);
         }
+
+        /**
+         * The page width the covers are sized for: the window's, as on home (Widgets.squareDp), so the player's side
+         * panel opening leaves them their size and the row shows fewer of them (user 2026-12-02 "탐색은 앨범 크기가
+         * 작아지네": they shrank to keep four across the narrower page).
+         */
+        static int shelfPageW() { return Ui.screenW; }
 
         static final int SHELF_GAP_DP = 6;
         /** The shelf card size the page was last built with ({@link #shelfPx}). */
@@ -1496,8 +1503,8 @@ final class Pages {
 
         /**
          * (user 2026-12-01 "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건") the side panel opening or closing never builds the
-         * Spotify rows again (no placeholders, no rows starting over at their first card): the covers already shown take
-         * their size for the new width where they are.
+         * Spotify rows again (no placeholders, no rows starting over at their first card); the covers keep their size
+         * ({@link #shelfPageW}), and are resized in place only if the window itself changed.
          */
         @Override void insetChanged(boolean now) {
             if (rebuildsForWidth() || body == null || shelves.isEmpty()) { super.insetChanged(now); return; }
@@ -1506,7 +1513,7 @@ final class Pages {
         }
 
         private final Runnable resizeShelves = () -> {
-            int px = shelfPx(Widgets.contentW(main));
+            int px = shelfPx(shelfPageW());
             if (px == shelfPx) return;
             shelfPx = px;
             for (Shelf s : shelves) for (int i = 0; i < s.rail.getChildCount(); i++) sizeShelfCard(s.rail.getChildAt(i), px);
@@ -1534,7 +1541,7 @@ final class Pages {
             body.removeAllViews();
             shelves.clear();
             if (shownSalt != seedSalt) { shown.clear(); shownTitles.clear(); shownSalt = seedSalt; }
-            shelfPx = shelfPx(Widgets.contentW(m));
+            shelfPx = shelfPx(shelfPageW());
             int n = 0;
             for (Shelf s : shelfSpecs()) {
                 n++;
