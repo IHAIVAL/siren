@@ -3683,6 +3683,13 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
 
+### 2026-12-03 "지금 시작" 버튼을 Aa 옆으로 (L1-H, 사용자 "그거는 aa옆에 버튼으로 빼라", "가사시작 출현 조건은 싱크 길이 많이 다를때만")
+
+- 다른 버전 가사(곡 길이와 4.5초 넘게 다른 싱크 가사, `LyricsBorrow.applies`)일 때만 가사 화면 Aa 왼쪽에 "지금 시작" 칩이 보입니다. 한 번 누르면 지금 위치(반응 0.25초 뺌)에 첫 가사 줄을 맞춥니다.
+- Aa 메뉴의 "지금부터 가사 시작"은 빼고, "가사 시작 추정값으로 되돌리기"는 메뉴에 남겼습니다. 문자열 `lyrics_start_here` → `lyrics_start_chip`(영·한·일).
+- 계기: 라이브 호문클루스(3:57)에 스튜디오 가사(3:51)를 쓰면 자동으로 3초(차이의 절반)만 밀어 간주 중에 가사가 시작됨.
+- 테스트: `ScreenChangeTest.lyricsStartButtonBesideAaOnlyForAnotherVersion`, 화면 점검(`sweepPanel`)에 `startRect` 추가.
+
 ### 2026-12-03 가사 출처를 표 하나로 (L1-H, 코드 정리, 동작 그대로; 사용자 "라이브러리 없이 정리")
 
 - `LyricsProviders.kt`(새 파일): 출처마다 id, 이름, 싱크 묶음 여부, 자체 한국어 줄 여부, 한국어 앱 밖 기본 꺼짐 여부를 한 줄로. 표 순서가 기본 순서입니다.

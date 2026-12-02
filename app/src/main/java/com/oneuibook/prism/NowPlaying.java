@@ -5229,7 +5229,7 @@ final class NowPlaying extends FrameLayout {
             int[] me = new int[2], lv = new int[2];
             getLocationInWindow(me); lyrics.getLocationInWindow(lv);
             float lx = e.getX() + me[0] - lv[0], ly = e.getY() + me[1] - lv[1];
-            for (RectF r : new RectF[]{lyrics.singRect, lyrics.setRect, lyrics.queueRect})
+            for (RectF r : new RectF[]{lyrics.singRect, lyrics.setRect, lyrics.startRect, lyrics.queueRect})
                 if (!r.isEmpty() && r.contains(lx, ly)) return true;
         }
         return false;
@@ -11531,12 +11531,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
             // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
             if (t.id != null && LyricsBorrow.applies(lyrics.res)) {
-                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, () -> {
-                    if (LyricsBorrow.setStartHere(c, t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
-                        loadLyrics();
-                        reloadNowLine();
-                    }
-                }));
+                // ("the singing starts now" moved out of this menu to its own button beside Aa, user 2026-12-03)
                 if (LyricsBorrow.savedStart(c, t.id) >= 0) {
                     e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_guess), Icons.CLOCK, false, () -> {
                         LyricsBorrow.clearStart(c, t.id);
@@ -12233,7 +12228,12 @@ final class NowPlaying extends FrameLayout {
         final RectF singRect = new RectF();
         /** The lyrics' settings button, left of Sing. */
         final RectF setRect = new RectF();
-        /** Beside the cover: the way over to the queue, left of the settings button. */
+        /**
+         * Lyrics of another version (borrowed timing): "the singing starts now" in one tap, left of the settings button
+         * (user 2026-12-03, "그거는 aa옆에 버튼으로 빼라. 찾아들어가기보단"; it was in Aa's menu).
+         */
+        final RectF startRect = new RectF();
+        /** Beside the cover: the way over to the queue, left of the settings button (and of the start button). */
         final RectF queueRect = new RectF();
         private final Paint singBg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] locA = new int[2], locB = new int[2];
@@ -12259,7 +12259,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
             // shown on the lyrics page whether Sing is offered or not)
             // (not over a notice: no lyrics, nothing to set or sing)
-            if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
+            if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); startRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(LYRICS_CHIP_H_DP), t = Math.max(0f, vt) + Ui.dpf(LYRICS_CHIP_TOP_DP);
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
@@ -12292,10 +12292,22 @@ final class NowPlaying extends FrameLayout {
             Paint.FontMetrics fm0 = singTp.getFontMetrics();
             float aw = singTp.measureText("Aa");
             c.drawText("Aa", setRect.centerX() - aw / 2f, setRect.centerY() - (fm0.ascent + fm0.descent) / 2f, singTp);
+            float left = setRect.left;
+            if (startOffered()) {
+                String sl = getContext().getString(R.string.lyrics_start_chip);
+                float sw = singTp.measureText(sl);
+                float sr = left - Ui.dpf(8);
+                startRect.set(sr - sw - Ui.dpf(28), t, sr, t + h);
+                singBg.setColor(0x33FFFFFF);
+                c.drawRoundRect(startRect, h * 0.32f, h * 0.32f, singBg);
+                singTp.setColor(0xFFFFFFFF);
+                c.drawText(sl, startRect.centerX() - sw / 2f, startRect.centerY() - (fm0.ascent + fm0.descent) / 2f, singTp);
+                left = startRect.left;
+            } else startRect.setEmpty();
             // (user 2026-12-01: beside the cover, the lyrics' way over to what plays next, as the queue has its way to
             // the lyrics)
             if (wide && !fullBleed) {
-                float qr = setRect.left - Ui.dpf(8);
+                float qr = left - Ui.dpf(8);
                 queueRect.set(qr - h, t, qr, t + h);
                 singBg.setColor(0x33FFFFFF);
                 c.drawRoundRect(queueRect, h * 0.32f, h * 0.32f, singBg);
@@ -12310,6 +12322,22 @@ final class NowPlaying extends FrameLayout {
             singTp.setColor(on ? 0xFF1C1C1E : 0xFFFFFFFF);
             Paint.FontMetrics fm = singTp.getFontMetrics();
             c.drawText(label, singRect.centerX() - tw / 2f, singRect.centerY() - (fm.ascent + fm.descent) / 2f, singTp);
+        }
+
+        /** The lyrics shown are another version's, timed for this recording: the start button is offered. */
+        boolean startOffered() {
+            Player.Track t = Player.track;
+            return t != null && t.id != null && LyricsBorrow.applies(res);
+        }
+
+        /** "The singing starts now": the first sung line moves to this moment (a little before, for the reaction). */
+        void startHere() {
+            Player.Track t = Player.track;
+            if (t == null || t.id == null) return;
+            if (LyricsBorrow.setStartHere(getContext(), t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
+                loadLyrics();
+                reloadNowLine();
+            }
         }
 
         /** Turns Sing on or off: the lines are laid out again with or without their pronunciation. */
@@ -12361,6 +12389,11 @@ final class NowPlaying extends FrameLayout {
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !singRect.isEmpty()
                             && singRect.contains(e.getX(), e.getY()) && singRect.contains(e.getX(), startY)) {
                         toggleSing();
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !startRect.isEmpty()
+                            && startRect.contains(e.getX(), e.getY()) && startRect.contains(e.getX(), startY)) {
+                        startHere();
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !queueRect.isEmpty()
