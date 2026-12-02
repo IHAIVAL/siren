@@ -401,3 +401,4 @@ run	version	sha	label	built_at	file	summary
 429	0.9.178	7f12b20		2026-12-02T08:59:50Z	siren-0.9.178-7f12b20.apk	U1-fb: phone card: title 72dp over the bar so its touch area clears the artist
 430	0.9.179	019a70b		2026-12-02T09:00:21Z	siren-0.9.179-019a70b.apk	U1: background effect draws blur and glows as one small picture, tint undithered (mirror melt grain)
 431	0.9.180	8b5472f		2026-12-02T09:44:44Z	siren-0.9.180-8b5472f.apk	U1-fb: tablet strip stays put on its side; side-mirror builds skip covers no longer kept; lyrics-page tap test on next
+432	0.9.181	dca301c		2026-12-02T09:46:45Z	siren-0.9.181-dca301c.apk	U1-fb: badge says SSC with a middle dot; folded controls come back after rotating; lyrics-page ⋮ stays on screen
