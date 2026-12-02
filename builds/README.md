@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.108 | 359 | 12-02 14:38 | `b81916a` | U1-fb: the mirror under the cover melts out only at a side with a gutter beside the cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.108-b81916a.apk) |
 | 0.9.107 | 358 | 12-02 14:32 | `863e021` | U1-fb: pages pad again for the bottom bar when its size changes, and never less than the bar covers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.107-863e021.apk) |
 | 0.9.106 | 357 | 12-02 14:23 | `a3cf9c2` | U1-selftest: check the "Playing from" strip with lyrics or the queue open against the preview's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.106-a3cf9c2.apk) |
 | 0.9.105 | 356 | 12-02 14:23 | `fbcc55b` | U1-fb: the self test's layout report carries the strip, the preview's strip and the half | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.105-fbcc55b.apk) |
