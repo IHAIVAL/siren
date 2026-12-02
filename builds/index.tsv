@@ -517,3 +517,4 @@ run	version	sha	label	built_at	file	summary
 584	0.8.2	9e4388ae	6bt3lz	2026-12-02T19:10:52Z	siren-0.8.2-6bt3lz-b584-9e4388ae.apk	U1-design: tabular digits on the player times and album track lengths
 585	0.8.2	1d215b1b		2026-12-02T19:11:45Z	siren-0.8.2-b585-1d215b1b.apk	U1-fb: fix 0.8.0 test failures: tablet row stays beside the panel, handle parked on the fold too, strip output box, vivid rainbow, B-layout test expectations
 587	0.8.3	47432eee		2026-12-02T19:24:19Z	siren-0.8.3-b587-47432eee.apk	U1-fb: CI probe of Deezer's tempo answers (BPM line empty on the device)
+588	0.9.0	746890e8		2026-12-02T20:04:08Z	siren-0.9.0-b588-746890e8.apk	U1-fb: test expectations for the parked handle and the 5:5 tablet row

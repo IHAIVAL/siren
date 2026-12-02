@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.9
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.9.0 | 588 | 12-03 05:04 | `746890e8` | U1-fb: test expectations for the parked handle and the 5:5 tablet row | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.0-b588-746890e8.apk) |
+
 ## 0.8
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
