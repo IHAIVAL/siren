@@ -507,3 +507,4 @@ run	version	sha	label	built_at	file	summary
 567	0.5.4	293af537		2026-12-02T16:29:19Z	siren-0.5.4-b567-293af537.apk	U1-fb: tablet bottom bar one size with or without the player; nearly square screens split pages and player 5:5 only
 569	0.6.0	ed85f82b		2026-12-02T16:41:26Z	siren-0.6.0-b569-ed85f82b.apk	U1-fb: fixes for CI f756d63: mirror blur grows from the edge without a flat stretch; tablet search field and bar width from the panel's real width; one-stop split needs a longer drag to go full; strip test names its output through a test seam
 572	0.7.0	f09d1350		2026-12-02T16:57:26Z	siren-0.7.0-b572-f09d1350.apk	U1-fb: both sides follow the split handle live while it is dragged and glides (the Claude app's split); back from the whole window returns to the split first
+574	0.7.1	43dba4ec		2026-12-02T17:14:39Z	siren-0.7.1-b574-43dba4ec.apk	U1-fb: compact Wrapped card (96dp); a tap opens Wrapped in the Spotify app, its home or the web page as fallbacks
