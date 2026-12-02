@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.210 `l4tmo2` | 461 | 12-02 19:28 | `ef9c7bf` | L1-H: lyrics picked by hand keep the synced lyrics and the filled lines apart | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.210-l4tmo2-ef9c7bf.apk) |
 | 0.9.204 | 455 | 12-02 19:24 | `b0861c7` | U1-fb: every screen on its side splits cover 4 : 6 by default, the Tab too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.204-b0861c7.apk) |
 | 0.9.203 | 454 | 12-02 19:24 | `80e0d12` | U1-fb: on its side the card stays under the cover with the strip under it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.203-80e0d12.apk) |
 | 0.9.202 | 453 | 12-02 19:23 | `9e3f6df` | U1-fb: the music bar test checks the bar-wide progress tint | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.202-9e3f6df.apk) |
