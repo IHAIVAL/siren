@@ -339,3 +339,4 @@ run	version	sha	label	built_at	file	summary
 363	0.9.112	19dc5b2		2026-12-02T05:54:12Z	siren-0.9.112-19dc5b2.apk	U1-fb: the phone's bottom bar folds while scrolling down: tabs into a search button, the music bar down beside it
 364	0.9.113	3ecc689		2026-12-02T05:59:47Z	siren-0.9.113-3ecc689.apk	U1-fb: the quality badge names the Bluetooth codec (a guess marked), the web streams' rate, and a rainbow option
 365	0.9.114	06b80e4		2026-12-02T06:00:26Z	siren-0.9.114-06b80e4.apk	U1-fb: the quality badge names the Bluetooth codec (a guess marked), the web streams' rate, and a rainbow option
+366	0.9.115	f36dc2b		2026-12-02T06:02:18Z	siren-0.9.115-f36dc2b.apk	U1-fb: the plateau floats 8dp inside the cover's edges instead of touching the window's
