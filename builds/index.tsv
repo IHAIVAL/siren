@@ -408,3 +408,4 @@ run	version	sha	label	built_at	file	summary
 436	0.9.185	31360f0	daswm8	2026-12-02T09:49:07Z	siren-0.9.185-daswm8-31360f0.apk	U1-fb: web player first only when it is up and knows the query; nameless list answers are not taken or reused (blank Home cards)
 437	0.9.186	7211d25		2026-12-02T09:53:33Z	siren-0.9.186-7211d25.apk	U1-fb: the song info pane stops above the now-playing strip
 438	0.9.187	60eb27e		2026-12-02T09:54:14Z	siren-0.9.187-60eb27e.apk	U1-fb: in a split the song info opens only from a swipe on the cover, card or strip
+440	0.9.189	6ef6dcf		2026-12-02T09:57:23Z	siren-0.9.189-6ef6dcf.apk	U1-fb: the plateau's ground is the open lyrics' background
