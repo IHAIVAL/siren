@@ -5496,6 +5496,29 @@ public class ScreenChangeTest {
      * brings them back and presses nothing; they hide again later. Scrolling the lyrics puts it off; with TalkBack
      * exploring by touch they never hide; a longer accessibility timeout ("Time to take action") is honoured.
      */
+    /** User 2026-12-02, "왜 탐색기 뒤로 가는데 스플릿뷰가 닫히지?": in the split, back goes back in the explorer first. */
+    @Test public void splitBackGoesBackInTheExplorerFirst() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            playTrack(t1, 6000);
+            a.onTab(2, false); idle(500);
+            Widgets.Item album = LocalMusic.group("lalbum:5", LocalMusic.tracksFor("lalbum:5"), true);
+            a.push(new Pages.LocalListPage(a, album)); idle(900);
+            a.onMini(); idle(1000);
+            assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            a.onBackPressed(); idle(900);
+            assertTrue("back: the split stays", a.np.isSide() && a.np.isOpen());
+            assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
+            a.onBackPressed(); idle(900);
+            assertTrue("back from the explorer's first page: the split closes", !a.np.isOpen() || a.np.openP < 0.5f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsPageGoesFullScreen() throws Exception {
         for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h823dp-420dpi", "side707"}}) {
             ActivityController<MainActivity> c = launch(size[0]);
