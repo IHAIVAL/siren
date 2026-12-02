@@ -352,4 +352,5 @@ run	version	sha	label	built_at	file	summary
 380	0.9.129	877d9ca		2026-12-02T06:24:51Z	siren-0.9.129-877d9ca.apk	U1-fb: the folded bar's first-tab button follows the chosen tabs and the search side
 381	0.9.130	5677a55		2026-12-02T06:24:47Z	siren-0.9.130-5677a55.apk	U1-fb: plateau in another column fills a wider column (user option B)
 382	0.9.131	f792821		2026-12-02T06:25:13Z	siren-0.9.131-f792821.apk	U1-fb: plateau folds on a short window on its side (lyrics/queue)
+383	0.9.132	f325261		2026-12-02T06:28:21Z	siren-0.9.132-f325261.apk	U1-fb: plateau folds on a short window on its side (lyrics/queue)
 384	0.9.133	08972ab		2026-12-02T06:28:52Z	siren-0.9.133-08972ab.apk	U1-fb: mirror continues the cover (no stretch, gentler blur ramp)
