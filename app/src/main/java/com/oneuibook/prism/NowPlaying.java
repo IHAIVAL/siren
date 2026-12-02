@@ -2832,6 +2832,8 @@ final class NowPlaying extends FrameLayout {
     // the split comes back: the cover and the player card on the left, lyrics / the queue on the right, reached with the
     // same unfolding motion from the preview line. The in-place way stays here, off, for the phone-like look.)
     static final boolean WIDE_INLINE = false;
+    /** The card's widest on the one-column full-window player (dp), user 2026-12-02 "플래토만 최대 560dp". */
+    static final float V4_CARD_MAX_DP = 560f;
     private float inlineK;
     private final RectF thumbRect = new RectF();
     /** How far the title moves right for the thumbnail on its row. */
@@ -3048,8 +3050,10 @@ final class NowPlaying extends FrameLayout {
             // it), the cover cut down to the card's otherwise; the cover keeps its foot)
             float rw = Math.max(Ui.dpf(STAGE_CARD_MIN_W + 48), Math.min(size, seekFull + Ui.dpf(48)));
             // (v4: the card as wide as the full-width cover, "플래토 너비 = 앨범 너비")
-            if (v4) rw = size;
-            if (size > rw) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
+            // (user 2026-12-02, decision "플래토만 최대 560dp": on a wide full screen the cover keeps the window's width
+            // and the card stops at V4_CARD_MAX_DP, centred under it: the one exception to "플래토 = 앨범 폭")
+            if (v4) rw = Math.min(size, Ui.dpf(V4_CARD_MAX_DP));
+            if (size > rw && !v4) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
             float rl2 = col2X - rw / 2f;
