@@ -954,7 +954,7 @@ final class Dock extends FrameLayout {
         float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
         // (user 2026-12-01: the remaining time beside the artist, and the progress line, on the music bar)
         boolean timed = Player.track != null && Player.track.duration > 0 && !(tablet && miniCompact) && avail > Ui.dpf(120);
-        float timeW = timed ? Ui.dpf(48) : 0f;
+        float timeW = timed ? Ui.dpf(58) : 0f;
         if (Player.track != null && Player.track.duration > 0 && true) {
             // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine), and the time
             // left at the right end of the artist's line (drawn by the same view, so it ticks without the dock)
@@ -962,7 +962,10 @@ final class Dock extends FrameLayout {
             // whole bar from its left end, a light wash in the accent, instead of a hairline at its foot)
             tmp.set(mini);
             progressLine.radius = mr;
-            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(4) : -1f, mini.centerY() + Ui.dpf(13.5f), Ui.sp(tablet ? 12.5f : 12f),
+            // (user 2026-12-02, "하단바 남은 시간 이제 아래 붙이지 말고 가운데줄에, 글자 크기 조금 키우기": on the bar's
+            // middle line, a little larger)
+            float tSize = Ui.sp(tablet ? 14.5f : 14f);
+            progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(6) : -1f, mini.centerY() + tSize * 0.36f, tSize,
                     Ui.alpha(fg2, show));
             progressLine.set(tmp, show);
         } else {

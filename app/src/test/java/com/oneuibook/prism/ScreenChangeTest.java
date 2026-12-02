@@ -5486,7 +5486,11 @@ public class ScreenChangeTest {
             // (round 2 review: a hard step of the size the user saw, 17-21/255 in one row, stays within 24 of a straight
             // blend over five rows; here no two rows next to the cover's bottom and top edges differ by more than the
             // 6/255 allowed between neighbours inside the mirror)
-            int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, W - 2, Math.round(art.top));
+            // (user 2026-12-02, Spotify's layout: ⋮ sits at the top right, under the status bar, over the cover's top edge
+            // on this screen; its own edges are not a seam: the columns under it are left out)
+            android.graphics.RectF moreBox = boxOf((View) field(a.np, "more"));
+            int topEnd = moreBox.top <= art.top + 2 && moreBox.bottom >= art.top - 2 ? Math.min(W - 2, (int) moreBox.left - 2) : W - 2;
+            int[] seam = seamStep(f, 2, W - 2, sy), topSeam = seamStep(f, 2, topEnd, Math.round(art.top));
             assertTrue("most of both edges looked at (" + seam[3] + ", " + topSeam[3] + " columns)", seam[3] > W / 9 && topSeam[3] > W / 9);
             assertTrue("no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
             if (topSeam[0] > 6) shot(a, "u1_debug_reflection_top_seam");

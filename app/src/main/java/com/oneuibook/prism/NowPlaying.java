@@ -2463,7 +2463,7 @@ final class NowPlaying extends FrameLayout {
             c.drawBitmap(soft, softM, topFlipP);
             c.restoreToCount(sv2);
             softMask.setShader(new LinearGradient(0, bt, 0, be, new int[]{0xFF000000, 0xFF000000, 0x00000000},
-                    new float[]{0f, Math.min(0.99f, Ui.statusInset * 0.6f / Math.max(1f, be - bt)), 1f}, Shader.TileMode.CLAMP));
+                    new float[]{0f, Math.min(0.99f, Ui.statusInset / Math.max(1f, be - bt)), 1f}, Shader.TileMode.CLAMP));
             c.drawRect(art.left, bt, art.right, be, softMask);
             c.restoreToCount(ly);
         }
