@@ -57,10 +57,11 @@ object BlurBitmapCache {
     @JvmStatic
     fun blurBytesUsed(): Int = blurs.size()
 
-    /** Everything dropped (tests; a low-memory call). */
+    /** Everything dropped, counts back to 0 (tests). */
     @JvmStatic
     fun clear() {
         blurs.evictAll(); colors.evictAll(); glows.evictAll(); tints.evictAll(); states.evictAll()
         keys.clear()
+        blurBuilds = 0; colorBuilds = 0; stateHits = 0; stateBuilds = 0
     }
 }

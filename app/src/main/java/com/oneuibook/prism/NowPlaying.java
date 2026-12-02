@@ -5856,7 +5856,9 @@ final class NowPlaying extends FrameLayout {
             // (user brief 2026-12-02, Samsung Music-style background: "가로 화면에서 오른쪽 영역까지 색상이 자연스럽게
             // 이어진다": with no lyrics or queue in the right column (the card alone, on its own glass) the veil kept for
             // the lines is lighter there, so the glows reach across it; it comes back in full as the lyrics / queue open)
-            if (wide) sa *= Ui.lerp(PREVIEW_VEIL, 1f, panelHost.getVisibility() == VISIBLE ? Ui.clamp(panelHost.getAlpha(), 0f, 1f) : 0f);
+            // (a panel open: full veil at once; closing: down with the panel's fade)
+            if (wide) sa *= Ui.lerp(PREVIEW_VEIL, 1f, panel != 0 ? 1f
+                    : panelHost.getVisibility() == VISIBLE ? Ui.clamp(panelHost.getAlpha(), 0f, 1f) : 0f);
             if (wide) {
                 // (user 2026-12-01, "중간 블러 고칠거지?": the darkening for the lines comes in across the seam, from none
                 // where the cover's edge melts out to the full veil a little past it, so the cover blends into the
