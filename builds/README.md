@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.133 | 384 | 12-02 15:28 | `08972ab` | U1-fb: mirror continues the cover (no stretch, gentler blur ramp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.133-08972ab.apk) |
 | 0.9.131 | 382 | 12-02 15:25 | `f792821` | U1-fb: plateau folds on a short window on its side (lyrics/queue) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.131-f792821.apk) |
 | 0.9.130 | 381 | 12-02 15:24 | `5677a55` | U1-fb: plateau in another column fills a wider column (user option B) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.130-5677a55.apk) |
 | 0.9.129 | 380 | 12-02 15:24 | `877d9ca` | U1-fb: the folded bar's first-tab button follows the chosen tabs and the search side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.129-877d9ca.apk) |
