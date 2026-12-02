@@ -104,6 +104,8 @@ final class NowPlaying extends FrameLayout {
     private final SplitHandle stageSplitter;
     /** Stage 3: the cover side's share of the window (U1 6.5: 0.4, 0.5 or 0.6, remembered per window width). */
     float stageShare = 0.5f;
+    /** The split's key for a near-square window on its side (the Fold). */
+    static final String STAGE_LAND_KIND = "stage_land";
     /** Stage 3's card is too narrow for shuffle and repeat beside the transport (they stay in the queue screen). */
     private boolean cardTight;
     /** Least distance between the card's transport buttons' centres (prev and play clear of each other). */
@@ -501,7 +503,7 @@ final class NowPlaying extends FrameLayout {
             @Override public void settle(float x) {
                 float W = Math.max(1f, content.getWidth());
                 float share = SplitRatio.nearest(SplitRatio.STOPS, x / W);
-                SplitRatio.put("stage", W / Ui.density, share);
+                SplitRatio.put(landStage && SplitRatio.nearSquareScreen() ? STAGE_LAND_KIND : "stage", W / Ui.density, share);
                 content.requestLayout();
                 invalidate();
             }
@@ -3300,7 +3302,11 @@ final class NowPlaying extends FrameLayout {
         }
         // ---- stage 3: the whole cover (never cropped) at the top of the left half, under the status-bar wash and the top
         // band; its reflection fills the rest of the half (fading out at the half's right edge); a card holds song + controls
-        stageShare = SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
+        // (user 2026-12-02, picked on a card: a near-square window on its side (the Fold) splits cover 4 : 6, so the right
+        // column holds a card as wide as the one under the cover; its own key, so an older 50% pick does not hold it)
+        stageShare = landStage && SplitRatio.nearSquareScreen()
+                ? SplitRatio.get(STAGE_LAND_KIND, W / Ui.density, SplitRatio.STOPS, 0.4f)
+                : SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
         float half = W * stageShare, s = top;
         Bitmap ab = artBmp;
         float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
@@ -4120,13 +4126,15 @@ final class NowPlaying extends FrameLayout {
         /** Full window: sizes between the centred layout and the info card follow the pane slide (sideK). */
         private void measureWide(int W) {
             float k = sideK;
-            int titleW = (int) (seekW2 - Ui.dpf(38 * 3 + 8) - Ui.dpf(THUMB_SHIFT_DP) * inlineK);   // (+ add, ♡, ⋮ at its right: user 2026-12-02)
+            // (user 2026-12-02, "공간 충분한데 곡 제목 줄이려고 하는거 시정": only the one ＋ at its right now (Spotify's layout),
+            // not room for three buttons)
+            int titleW = (int) (seekW2 - Ui.dpf(38 + 8) - Ui.dpf(THUMB_SHIFT_DP) * inlineK);
             baseTitleW = titleW;
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
             int cin = (int) cardW - 2 * Ui.dp(CARD_IN_DP);
-            int infoW = (int) Ui.lerp(Ui.dp(200), cin - Ui.dp(162), k);
+            int infoW = (int) Ui.lerp(Ui.dp(200), cin - Ui.dp(38 + 8), k);
             exact(infoTitle, Math.max(Ui.dp(60), infoW), Ui.dp(24));
             exact(infoArtist, Math.max(Ui.dp(60), infoW), Ui.dp(20));
             int sw = (int) Ui.lerp(seekW2, cin, k);
