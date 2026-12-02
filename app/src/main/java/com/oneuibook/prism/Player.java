@@ -676,6 +676,10 @@ public final class Player {
         }
         if (to == null || to.id == null || to.id.isEmpty() || to.id.equals(from)) return;
         track = to;
+        // (user 2026-12-02, "곡이 아직 시작 안했는데 가사가 중간에 가있음"): the song's listeners (the lyrics) read the
+        // position at once; the song left's position put the new song's lyrics in its middle until the caller reset it
+        progress = 0;
+        stamp = SystemClock.elapsedRealtime();
         checkLiked();
         for (Runnable r : new ArrayList<>(trackListeners)) r.run();
     }

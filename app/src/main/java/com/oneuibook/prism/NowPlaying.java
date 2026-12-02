@@ -11319,6 +11319,8 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
         private long lastDrawnMs;
+        /** New lyrics not yet placed at the current line ({@link #set}). */
+        private boolean placePending;
 
         /** Stage 3: large lines for the pane's width (30–42sp), a wider gap, the current line a little lower. */
         void setBig(boolean b, float paneWpx) {
@@ -11460,6 +11462,11 @@ final class NowPlaying extends FrameLayout {
             current = -1;
             manual = 0;
             offset.snap(0);
+            // (user 2026-12-02, "곡이 아직 시작 안했는데 가사가 중간에 가있음"): before the first line is sung nothing moved
+            // the lyrics from 0, which put the first lines under the header (the small cover row) so the page looked
+            // scrolled into the song; they are placed once laid out, at the current line's place (the first line's
+            // when none is sung yet)
+            placePending = true;
             invalidate();
         }
 
@@ -11675,6 +11682,10 @@ final class NowPlaying extends FrameLayout {
             }
             float vt = vpTop, vb = vpBottom();
             if (vb - vt < 1f) return;
+            if (placePending && !layouts.isEmpty()) {
+                placePending = false;
+                if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
+            }
             stepFocus();
             int sc = c.saveLayer(0, vt, getWidth(), vb, null);
             float y = -offset.value - manual + Ui.dpf(16);
