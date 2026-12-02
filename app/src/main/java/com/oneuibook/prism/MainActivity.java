@@ -417,6 +417,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.morphFrom(g);
     }
 
+    // (the self test's CPU-in-the-background figure, user 2026-12-02: the battery complaint)
+    @Override protected void onStart() { super.onStart(); PlayWatch.foreground(); }
+
+    @Override protected void onStop() { super.onStop(); PlayWatch.background(); }
+
     @Override protected void onResume() {
         super.onResume();
         Player.activity = this;

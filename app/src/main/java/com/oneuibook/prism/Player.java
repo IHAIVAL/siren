@@ -247,6 +247,8 @@ public final class Player {
     }
 
     static void toggle() {
+        // (the self test looks at whether a play kept playing, user 2026-12-02)
+        PlayWatch.pressed(!playing, false);
         if (local()) { LocalMusic.toggle(); return; }
         if (AppleMusic.owns()) { AppleMusic.toggle(); return; }
         if (track == null && !hasDevice) { toast(R.string.nothing_playing); return; }
@@ -591,6 +593,7 @@ public final class Player {
         progress = 0;
         stamp = SystemClock.elapsedRealtime();
         optimistic();
+        PlayWatch.pressed(true, true);
         // play inside Prism (in-app Spotify Connect device) instead of handing off to the Spotify app
         if ((SpotifyWeb.web == null || SpotifyWeb.failed) && activity instanceof MainActivity) ((MainActivity) activity).startSpotifyPlayer();
         SpotifyWeb.activate();
