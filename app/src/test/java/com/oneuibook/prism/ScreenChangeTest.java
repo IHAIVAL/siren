@@ -3099,7 +3099,9 @@ public class ScreenChangeTest {
             LyricsBorrow.clearStart(a, t.id);
             seedArt(t);
             long len = t.duration > 0 ? t.duration : 240_000L;
-            Lyrics.Result r = lyricsOf(true, "First made-up line", "Second made-up line", "Third made-up line", "Fourth made-up line");
+            String[] lines = new String[30];
+            for (int i = 0; i < lines.length; i++) lines[i] = "Made-up line number " + (i + 1);
+            Lyrics.Result r = lyricsOf(true, lines);
             r.loose = true;
             r.srcDurationMs = len - 30_000L;
             cacheLyrics(t.id, r);
@@ -3119,6 +3121,31 @@ public class ScreenChangeTest {
             tap(lv, st.centerX(), st.centerY());
             assertEquals("one tap: the singing starts now (less the reaction time)", 42_000L - LyricsBorrow.REACTION_MS, LyricsBorrow.savedStart(a, t.id));
             assertNull("Aa's menu did not open", glassMenu(a));
+
+            // (user 2026-12-03, "가사 화면 스크롤 반응성 조금 개선 바람"): a quick swipe glides on after the finger lifts,
+            // and a touch catches it without seeking
+            LyricsBorrow.clearStart(a, t.id);
+            float x = lv.getWidth() / 2f, y0 = lv.getHeight() * 0.7f;
+            long t0 = android.os.SystemClock.uptimeMillis();
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, x, y0, 0));
+            for (int k = 1; k <= 5; k++)
+                lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + k * 10, android.view.MotionEvent.ACTION_MOVE, x, y0 - k * Ui.dpf(24), 0));
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 55, android.view.MotionEvent.ACTION_UP, x, y0 - 5 * Ui.dpf(24), 0));
+            float m0 = (float) own(lv, "manual");
+            assertTrue("the swipe moved the lines (" + m0 + ")", m0 >= 5 * Ui.dpf(24) - 1);
+            assertTrue("let go while moving: it glides (" + own(lv, "flingV") + ")", (float) own(lv, "flingV") > 0f);
+            idle(16);
+            npFrame(a);
+            idle(40);
+            npFrame(a);
+            float m1 = (float) own(lv, "manual");
+            assertTrue("the lines move on after the finger lifted (" + m0 + " -> " + m1 + ")", m1 > m0 + Ui.dpf(4));
+            long prog = Player.progress;
+            long t1 = android.os.SystemClock.uptimeMillis();
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1, android.view.MotionEvent.ACTION_DOWN, x, y0, 0));
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1 + 40, android.view.MotionEvent.ACTION_UP, x, y0, 0));
+            assertEquals("a touch stops the glide", 0f, (float) own(lv, "flingV"), 0f);
+            assertEquals("and does not seek to a line", prog, Player.progress);
 
             // the same recording's lyrics (lengths within a few seconds): no button
             LyricsBorrow.clearStart(a, t.id);

@@ -11683,6 +11683,15 @@ final class NowPlaying extends FrameLayout {
         private float manual;
         private long manualUntil;
         private float lastY, startY;
+        // (user 2026-12-03, "가사 화면 스크롤 반응성 조금 개선 바람"): a swipe let go while moving glides on and slows down,
+        // as lists do, instead of stopping where the finger left; a touch catches it (and is not a tap)
+        private VelocityTracker scrollVt;
+        /** The glide's speed in px/s (positive: the lines move up), 0 when not gliding. */
+        float flingV;
+        private long flingLast;
+        private boolean caught;
+        /** The glide loses this share of its speed per second (e^-k): about a third of a second to slow down. */
+        static final float FLING_DECAY = 4.2f;
         /** How far a swipe pulled on past the last line. */
         private float over;
 
@@ -12094,6 +12103,7 @@ final class NowPlaying extends FrameLayout {
                     if (SystemClock.uptimeMillis() > manualUntil) { manual = 0; offset.to(targetOffset()); }
                 }
             }
+            stepFling();
             float vt = vpTop, vb = vpBottom();
             if (vb - vt < 1f) return;
             if (placePending && !layouts.isEmpty()) {
@@ -12362,12 +12372,35 @@ final class NowPlaying extends FrameLayout {
             return y;
         }
 
+        /** One frame of the glide: moves the lines on, slows down, stops at either end of the lyrics. */
+        private void stepFling() {
+            if (flingV == 0f) return;
+            long now = SystemClock.uptimeMillis();
+            float dt = Math.min(0.05f, Math.max(0f, (now - flingLast) / 1000f));
+            flingLast = now;
+            manual += flingV * dt;
+            flingV *= (float) Math.exp(-FLING_DECAY * dt);
+            manualUntil = now + 3000;
+            float firstTop = -offset.value - manual + Ui.dpf(16);
+            float anchorY = vpTop + (vpBottom() - vpTop) * anchor;
+            if (Math.abs(flingV) < Ui.dpf(40) || (flingV > 0f && pastEnd()) || (flingV < 0f && firstTop >= anchorY)) flingV = 0f;
+            if (flingV != 0f) postInvalidateOnAnimation();
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
+            if (scrollVt == null) scrollVt = VelocityTracker.obtain();
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) scrollVt.clear();
+            scrollVt.addMovement(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     lastY = startY = e.getY();
                     over = 0;
+                    caught = flingV != 0f;
+                    flingV = 0f;
                     getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    caught = false;
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     // (user 2026-12-01, "가사/다음 재생 나와있을때 똑같이 스크롤로 곡 정보로": in the wide split, pulled up
@@ -12386,6 +12419,18 @@ final class NowPlaying extends FrameLayout {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
+                    if (Math.abs(e.getY() - startY) >= Ui.dpf(8) && res != null) {
+                        scrollVt.computeCurrentVelocity(1000, android.view.ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity());
+                        float v = -scrollVt.getYVelocity();
+                        if (Math.abs(v) >= android.view.ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity() * 2f) {
+                            flingV = v;
+                            flingLast = SystemClock.uptimeMillis();
+                            manualUntil = flingLast + 3000;
+                            postInvalidateOnAnimation();
+                        }
+                        return true;
+                    }
+                    if (caught) { caught = false; return true; }   // (the touch only caught the glide)
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !singRect.isEmpty()
                             && singRect.contains(e.getX(), e.getY()) && singRect.contains(e.getX(), startY)) {
                         toggleSing();
