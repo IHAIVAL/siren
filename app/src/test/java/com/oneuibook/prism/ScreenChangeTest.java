@@ -3725,6 +3725,11 @@ public class ScreenChangeTest {
             assertEquals("\"Playing from\" stays", pf, label.getText().toString());
             assertTrue("the top line shown", label.isShown());
             assertTrue("the name on the playlist's line", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3));
+            // (user 12-03 "정렬 깨짐": the icon on that line with its name, and the count on the playlist's baseline)
+            assertTrue("the icon on the playlist's line", Math.abs((out.getTop() + out.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3));
+            View count = (View) field(a.np, "fromCount");
+            if (count.getVisibility() == View.VISIBLE)
+                assertEquals("the count on the playlist's baseline", from.getTop() + from.getBaseline(), count.getTop() + count.getBaseline(), 1);
             // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's padding)
             assertEquals("the name close to the icon", out.getLeft() + Ui.dp(NowPlaying.STRIP_OUT_INTO_ICON_DP), name.getRight(), 1);
             assertTrue("the name chip still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));

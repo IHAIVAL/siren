@@ -4715,10 +4715,14 @@ final class NowPlaying extends FrameLayout {
                 int t0 = by - (lh + nh) / 2;
                 place(fromLabel, tx, t0);
                 place(fromName, tx, t0 + lh);
-                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+                // (user 12-03 "정렬 깨짐": the count on the playlist's baseline, and the output's icon on the playlist's
+                // line with its name, not in the strip's middle a little above them)
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + fromName.getBaseline() - fromCount.getBaseline());
+                int lineMid = t0 + lh + nh / 2;
+                place(outBtn, ox, lineMid - bh / 2);
                 // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's own padding, on the
                 // playlist's line)
-                place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), t0 + lh + nh / 2 - outName.getMeasuredHeight() / 2);
+                place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), lineMid - outName.getMeasuredHeight() / 2);
             } else {
                 if (outName.getVisibility() != GONE) outName.setVisibility(GONE);
                 if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
@@ -4726,7 +4730,7 @@ final class NowPlaying extends FrameLayout {
                 int t0 = by - (lh + nh) / 2;
                 place(fromLabel, tx, t0);
                 place(fromName, tx, t0 + lh);
-                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + fromName.getBaseline() - fromCount.getBaseline());
             }
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
             place(sheetBody, 0, (int) stripTop + Ui.dp(stripHDp()));
@@ -9237,7 +9241,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id"), d.optString("name")));
                     en.checkable = true;
                     e.add(en);
                 }
@@ -9257,7 +9261,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id"), d.optString("name")));
                     en.checkable = true;
                     e.add(en);
                 }

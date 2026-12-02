@@ -982,11 +982,25 @@ public final class Player {
         } else toast(R.string.load_failed);
     }
 
-    static void transfer(String id) {
+    static void transfer(String id) { transfer(id, null); }
+
+    /**
+     * Playback to device {@code id} (named {@code name}). Once Spotify takes it, the player names that device at once
+     * (user 12-03: sent to the Tab, the strip still said "이 휴대폰" until the next state came, which could be long under
+     * the request limit or never while this phone's own player still reported itself).
+     */
+    static void transfer(String id, String name) {
         try {
             JSONObject b = new JSONObject().put("device_ids", new JSONArray().put(id)).put("play", playing);
             Spotify.send("PUT", "/me/player", b.toString(), new Spotify.Cb() {
-                @Override public void ok(JSONObject o) { later(); }
+                @Override public void ok(JSONObject o) {
+                    if (id != null && !id.isEmpty()) {
+                        deviceId = id;
+                        if (name != null) deviceName = name;
+                        notifyAll0();
+                    }
+                    later();
+                }
                 @Override public void err(int c, String m) { if (c == 429) deviceFailed(c); else toast(R.string.playback_failed); }
             });
         } catch (Exception ignored) {}
