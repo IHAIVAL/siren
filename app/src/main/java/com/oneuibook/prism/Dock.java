@@ -39,6 +39,15 @@ final class Dock extends FrameLayout {
         void onMini();
         /** Unfolded / wide windows: the music bar's full-screen button opens the player full screen (no split). */
         default void onMiniFull() {}
+        /**
+         * User 2026-12-01/02 (drag to open the split, following the finger): a drag up on the music bar starts; true when
+         * the player follows it ({@link #onMiniDrag}, {@link #onMiniDragEnd}), false for the usual open.
+         */
+        default boolean onMiniDragStart() { return false; }
+        /** The drag is {@code dy} px above where it went down. */
+        default void onMiniDrag(float dy) {}
+        /** Let go {@code dy} px up, moving up at {@code vy} px/s (negative: up). */
+        default void onMiniDragEnd(float dy, float vy) {}
         void onSearch();
         void onExitSearch();
         void onQuery(String q, boolean submit);
@@ -133,7 +142,7 @@ final class Dock extends FrameLayout {
     private ValueAnimator miniShowAnim;
 
     // touch
-    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7;
+    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7, T_MINI_DRAG = 8;
     private int touch = T_NONE;
     /** The tab a finger went down on (it chooses that tab only if it comes up there). */
     private int pressTab = -1;
@@ -858,6 +867,14 @@ final class Dock extends FrameLayout {
                     // (One UI: the finger leaving the tab it went down on lets the press go; nothing slides)
                     if (slotAt(x) != pressTab || Math.abs(y - downY) > Ui.dpf(40)) dragging = true;
                     invalidate();
+                } else if (touch == T_MINI_DRAG) {
+                    if (listener != null) listener.onMiniDrag(Math.max(0f, downY - y));
+                } else if (touch == T_MINI && downY - y > Ui.dpf(12) && listener != null && listener.onMiniDragStart()) {
+                    miniPress.to(0f);
+                    touch = T_MINI_DRAG;
+                    // (the drag runs from here: no jump by the 12dp it took to tell it from a tap)
+                    downY = y;
+                    listener.onMiniDrag(0f);
                 } else if (touch == T_MINI && downY - y > Ui.dpf(24)) {
                     miniPress.to(0f);
                     touch = T_NONE;
@@ -886,6 +903,10 @@ final class Dock extends FrameLayout {
                 } else if (t == T_MINI) {
                     miniPress.to(0f);
                     if (up && Math.hypot(x - downX, y - downY) < Ui.dpf(12) && listener != null) listener.onMini();
+                } else if (t == T_MINI_DRAG) {
+                    float vy = 0f;
+                    if (vt != null) { vt.addMovement(e); vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
+                    if (listener != null) listener.onMiniDragEnd(up ? Math.max(0f, downY - y) : 0f, up ? vy : 0f);
                 } else if (t == T_MINI_PLAY && up) {
                     Player.toggle();
                 } else if (t == T_MINI_NEXT && up) {

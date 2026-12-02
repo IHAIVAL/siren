@@ -2429,6 +2429,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 정리 (설계 결정): `washMeetsTheGuttersWithoutASeam`, `gutterBackdropCrossFadesOnASongChange`는 거터가 없어진 뒤("앨범이 좌우 꽉 차야") 거터가 없고 표지가 폭 전체임을 확인하고, 교차 페이드는 상단바 워시에서 잼. `reflectionIsSharpAtTheEdgeAndBlursWithoutSteps` (3)의 빠른 구간을 24dp → 32dp (미러 블러를 더 빨리 들어오게 한 사용자 결정 "너무 떠서").
 - 펼친 안쪽 화면 세로 = 커버 화면 방식 (사용자 12-02 "메인화면 세로보기(길게)에서는 스플릿뷰, 태블릿전체화면 안쓰고 커버화면처럼 하면 어때?", 결정 카드에서 "폴드 안쪽 세로만" 선택): `ScreenClass.foldUpright` (가로보다 세로가 길고 1.45배 미만, 폴드6 707x823, 폴드8 704x933)이면 옆 패널 분할 없이 전체 화면, 휴대전화 플레이어(fullBleed). 탭 세로(약 1.6배)는 그대로.
 - 가사 애니메이션 조정 (사용자 12-02 화면 녹화 "가사 야니메이션 추가 조정"): 녹화에서 본 것 ① 닫을 때 부른 줄이 약 0.5초 사라진 채 멈췄다가 애니메이션 없이 커버 화면으로 튐 ② 열 때 아래 줄이 부른 줄의 번역 위로 겹쳐 지나감. 고침: 닫을 때 한 프레임만 기다리고, 페이지 복사가 실패하거나 200ms 넘게 걸리면 튀지 않고 보통 전환(520ms)으로 감(`plainModeChange`, `SLIDE_COPY_WAIT_MS`). 펼칠 때 다른 줄이 미끄러지는 거리 34dp → 12dp(`UNFOLD_SLIDE_DP`).
+- 끌어서 스플릿 열기 (사용자 12-02 "열고 닫을때 누르면 자동이 아니라 끌고가는거에 맞출수 있나?"의 여는 쪽, 코디네이터가 진행 요청): 스플릿 창에서 뮤직 바를 위로 12dp 넘게 끌면 패널이 손가락을 따라 열리고 옆 페이지도 같이 좁아짐(`Dock.onMiniDragStart/onMiniDrag/onMiniDragEnd`, `NowPlaying.beginOpenDrag/openDrag/endOpenDrag`, `MainActivity.splitOpenDrag`). 280dp가 끝까지. 놓으면 35% 넘거나 위로 빠르면 탭으로 열 때와 같은 움직임(같은 squeeze, 같은 곡선)으로 마저 열리고, 아니면 뮤직 바로 돌아감. 휴대전화 창은 그대로(24dp 끌면 열림).
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
