@@ -3668,3 +3668,18 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 웹 검색 페이지는 검색 엔진 순위 그대로 읽습니다(오늘 넣은 티스토리→네이버 재정렬과 그 전의 "블로그 먼저"도 뺌).
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
+
+## 코드 현대화 조각 2: 설정 > 정보를 Compose로 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자(00:36 KST 12-03): "compose로 바꿀 예정이잖아. 걍 compose로 만들지" → 다음 조각부터 따로 떨어진 화면을 Compose로 옮김.
+Compose 기본 설정(BOM 2026.11.01, compileSdk 37.1, `ComposeHost`)은 폴더블 애니메이션 스레드의 `cc6f859a`를 그대로 씀(중복 설정 없음).
+
+- `SettingsCompose.kt`: `Widgets.Group`·행·`Settings.toggleRow`·`Widgets.caption`과 같은 크기·색·글꼴·One UI 눌림을 그리는 Compose 부품.
+  아이콘(`Icons.IconView`)과 One UI 스위치(`Widgets.Toggle`)는 기존 View를 그대로 얹음(다음 조각에서 Compose로).
+  행 물결 효과용으로 `androidx.compose.material:material-ripple`(같은 BOM) 추가. Material 전체는 넣지 않음.
+- `Settings.AboutPage.build()`가 `SettingsCompose.about()`을 씀. 클래스 이름은 그대로(테스트가 씀).
+- `SettingsComposeTest`: 예전 View 정보 화면을 테스트 안에서 다시 만들어 Compose 화면과 비교. 같은 글자, 밝은·어두운 테마 모두
+  픽셀 차이 1% 미만(CI 8355b01에서 0.17%, 글자 안티앨리어싱만 다름), 자동 업데이트 스위치 저장 확인. 스크린샷 `about_views*`/`about_compose*`.
+  `SirenForkTest`의 글자 모으기가 Compose 글자도 읽음(`ComposeText`).
+- 테스트 446개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz에도 있던 실패.
+- 크기: 배포 APK(서명 전) 16.0MB → 19.3MB(Compose 라이브러리). 디버그 APK는 R8이 없어 더 큼.
