@@ -664,7 +664,7 @@
     <string name="selftest_never">아직 실행 안 함</string>
     <string name="selftest_counts">실패 %1$d · 주의 %2$d · 통과 %3$d</string>
     <string name="selftest_run">전체 점검 실행</string>
-    <string name="selftest_note">이 폰에서만 확인할 수 있는 것을 한 번에 점검해요(2~4분): 플레이어 배치와 화면별 캡처, 소리 출력과 음질 배지, Spotify 로그인·요청 한도·웹 플레이어, Apple Music 로그인 유지, 가사 제공처 전부(샘플 곡과 지금 곡), 나무위키, 웹 검색 엔진별, 영상 가사 읽기, 접기·펴기, 프레임. 재생은 건드리지 않고, 캡처하는 동안 플레이어가 잠깐 열렸다 돌아와요.</string>
+    <string name="selftest_note">이 폰에서만 확인할 수 있는 것을 한 번에 점검해요(2~4분): 플레이어 배치와 화면별 캡처, 소리 출력과 음질 배지, Spotify 로그인·요청 한도·웹 플레이어, Apple Music 로그인 유지, 가사 제공처 전부(샘플 곡과 지금 곡), 나무위키, 웹 검색 엔진별, 영상 가사 읽기, 회전·접기·펴기(화면 아래 안내를 따라 하면 돼요), 프레임. 재생은 건드리지 않고, 캡처하는 동안 플레이어가 잠깐 열렸다 돌아와요.</string>
     <string name="selftest_show_browser">검색하는 동안 숨은 브라우저 보기</string>
     <string name="selftest_report">보고서</string>
     <string name="selftest_share">보고서 공유 (zip)</string>
@@ -709,4 +709,10 @@
     <string name="snd_volume_fmt">미디어 볼륨 %1$d%%</string>
     <string name="snd_switch_output">출력 기기 바꾸기</string>
     <string name="snd_system">휴대전화 소리 설정</string>
+    <string name="selftest_step_land">가로로 돌려 주세요 (자동 회전이 켜져 있어야 해요)</string>
+    <string name="selftest_step_port">세로로 돌려 주세요</string>
+    <string name="selftest_step_unfold">펼쳐 주세요</string>
+    <string name="selftest_step_fold">접어 주세요 (커버 화면에 \'위로 밀어서 계속\'이 나오면 위로 밀어 주세요)</string>
+    <string name="selftest_skip_step">건너뛰기</string>
+    <string name="selftest_sec_transitions">회전·접기</string>
 </resources>
