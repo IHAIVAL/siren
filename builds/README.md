@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.1.10 | 539 | 12-02 22:38 | `886f4ed0` | U1-fb: wide strip: the output icon nearer the end and its name into the icon's padding, so the device name shows whole; the playlist's title is never cut for it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.10-b539-886f4ed0.apk) |
 | 0.1.9 | 538 | 12-02 22:34 | `5588bbe3` | U1-fb: drop a Python cache file committed by mistake | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.9-b538-5588bbe3.apk) |
 | 0.1.0 | 537 | 12-02 22:27 | `d06eab01` | U1-fb: drop a Python cache file committed by mistake | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-b537-d06eab01.apk) |
 | 0.1.0 | 536 | 12-02 22:22 | `9c95cd7f` | U1-fb: drop a Python cache file committed by mistake | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-b536-9c95cd7f.apk) |

@@ -484,3 +484,4 @@ run	version	sha	label	built_at	file	summary
 536	0.1.0	9c95cd7f		2026-12-02T13:22:50Z	siren-0.1.0-b536-9c95cd7f.apk	U1-fb: drop a Python cache file committed by mistake
 537	0.1.0	d06eab01		2026-12-02T13:27:11Z	siren-0.1.0-b537-d06eab01.apk	U1-fb: drop a Python cache file committed by mistake
 538	0.1.9	5588bbe3		2026-12-02T13:34:02Z	siren-0.1.9-b538-5588bbe3.apk	U1-fb: drop a Python cache file committed by mistake
+539	0.1.10	886f4ed0		2026-12-02T13:38:16Z	siren-0.1.10-b539-886f4ed0.apk	U1-fb: wide strip: the output icon nearer the end and its name into the icon's padding, so the device name shows whole; the playlist's title is never cut for it
