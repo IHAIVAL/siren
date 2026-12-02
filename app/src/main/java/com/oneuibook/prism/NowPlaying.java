@@ -3736,6 +3736,9 @@ final class NowPlaying extends FrameLayout {
             // 포함시키고" (the card in the left column): where the cover melts on past its right edge (outBleed), the cover
             // as seen runs to the melt's end; the card spans that, PLATEAU_FLOAT_DP in from both ends)
             float vis = landStage ? art3.width() * LAND_BLEED_SHARE : 0f;   // (on its side the melt is always there; upright it grows in with the pane)
+            // (user 12-03, a phone on its side, "플래토 축소 이상해짐": the folded card ran past the cover over its melt; on a
+            // phone it stays on the cover's own edges)
+            if (phoneSide) vis = 0f;
             float lim = half + vis;
             float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() + vis - 2f * fl);
             // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": clear of the camera's cutout at the left edge)
@@ -3859,6 +3862,8 @@ final class NowPlaying extends FrameLayout {
                 // on the same edges; the full card is the one under the cover once a pane opens)
                 rw = r - l;
                 col2X = (l + r) / 2f;
+                // (user 12-03, a phone on its side, "재생바 과하게 김": the card and the strip no wider than a phone's)
+                if (phoneSide && rw > Ui.dpf(PHONE_STRIP_MAX_DP)) { rw = Ui.dpf(PHONE_STRIP_MAX_DP); l = col2X - rw / 2f; r = col2X + rw / 2f; }
                 seekW2 = rw - Ui.dpf(48);
                 volW2 = seekW2;
                 colW = seekW2;
@@ -5696,6 +5701,8 @@ final class NowPlaying extends FrameLayout {
      * card under the cover in the left column, folded (the song alone).
      */
     static final boolean LAND_SWAP = true;
+    /** A phone on its side: the strip at most this wide (dp), about a portrait phone's width (user 12-03). */
+    static final float PHONE_STRIP_MAX_DP = 420f;
     /** A tall window on its side (the 폴드 울트라, the tablet), not a phone: the 5:5 B / B-2 layout (user 12-03). */
     private boolean landB() { return landStage && landSwap && !phoneSide && !WIDE_INLINE; }
     /** B: the right block's foot with the lyrics closed (-1: not B). */
@@ -7043,10 +7050,29 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed && artBmp == null) thumbA *= 1f - Ui.clamp(sheetK, 0f, 1f);
         if (thumbA > 0.004f) {
             int ts = thumbA < 0.999f ? c.saveLayerAlpha(art.left - 1f, art.top - 1f, art.right + 1f, art.bottom + 1f, Math.round(255 * thumbA)) : -1;
+            if (landStage && phoneSide) drawLeftMelt(c, artBmp);
             drawCoverImage(c, radius);
             if (ts >= 0) c.restoreToCount(ts);
         }
         if (fullBleed) drawReflection(c, bgMix);
+    }
+
+    /**
+     * User 12-03, a phone on its side: the cover stays clear of the camera's cutout at the left edge ("이건 잘됨"), but the
+     * strip left beside it was the background ("블러같은거 채워서 자연스럽게 하기가 안됨"): it holds the cover's own left
+     * edge turned over and softened, so the cover runs on to the window's edge.
+     */
+    private void drawLeftMelt(Canvas c, Bitmap cover) {
+        if (cover == null || cover.isRecycled() || art.left < 1f || art.width() < 1f) return;
+        Bitmap soft = softCover(cover);
+        if (soft == null) return;
+        int sv = c.save();
+        c.clipRect(0f, art.top, art.left + 0.5f, art.bottom);
+        c.scale(-1f, 1f, art.left, 0f);
+        landDst.set(art);
+        landPaint.setAlpha(255);
+        c.drawBitmap(soft, null, landDst, landPaint);
+        c.restoreToCount(sv);
     }
 
     private final RectF layerR = new RectF();
