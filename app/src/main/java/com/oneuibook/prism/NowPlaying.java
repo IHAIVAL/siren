@@ -1782,7 +1782,8 @@ final class NowPlaying extends FrameLayout {
         // so the cover runs on into its mirror and melts away further down; whole by 80% of the length, so the far end is
         // the even blur it was, with a little of the old fast curve in it so it never stands still near the edge)
         float u = Math.min(1f, t / 0.8f), q = 1f - u;
-        return 0.75f * u * u * (3f - 2f * u) + 0.25f * (1f - q * q);
+        // (CI 53da4cc: a quarter of the fast curve blurred the cover's own fine rows within a few dp; a tenth keeps them)
+        return 0.9f * u * u * (3f - 2f * u) + 0.1f * (1f - q * q);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
@@ -5501,7 +5502,7 @@ final class NowPlaying extends FrameLayout {
         }
         for (Icons.IconView v : new Icons.IconView[]{prev, play, next, more}) v.setColor(ink(0xFFFFFFFF));
         star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
-        plus.setColor(!Player.local() && Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        plus.setColor(localLiked() ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(false);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -6973,7 +6974,7 @@ final class NowPlaying extends FrameLayout {
         chipText.setTextColor(cfg);
         chip.invalidate();
         star.setColor(Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
-        plus.setColor(!Player.local() && Player.liked ? Ui.ACCENT : ink(0xFFFFFFFF));
+        plus.setColor(localLiked() ? Ui.ACCENT : ink(0xFFFFFFFF));
         syncActionButtons(getVisibility() == VISIBLE && openP > 0.5f);
         seek.invalidate();
         if (vol != null) vol.invalidate();
@@ -7092,12 +7093,21 @@ final class NowPlaying extends FrameLayout {
     private void plusTap(View v) {
         Player.Track t = Player.track;
         if (t == null) return;
-        if (!Player.local() && !Player.liked) Player.toggleLike();
+        // (user 2026-12-02, "그럼 저거 로컬 플레이리스트, 좋아요만 동작하게 하자": the like is the app's own, no Spotify
+        // call, for every source; the sheet adds to the app's playlists only)
+        if (!localLiked()) { UnifiedPlaylist.toggleLiked(getContext(), t); likeChanged(); }
         addMenu(v);
     }
 
-    /** ＋ when the song is not liked, a check when it is (device music: ＋ only, nothing to like). */
-    private int plusIcon() { return !Player.local() && Player.liked ? Icons.CHECK : Icons.PLUS; }
+    private boolean localLiked() { return UnifiedPlaylist.isLiked(getContext(), Player.track); }
+
+    private void likeChanged() {
+        plus.set(plusIcon(), getVisibility() == VISIBLE);
+        plus.setColor(localLiked() ? Ui.ACCENT : ink(0xFFFFFFFF));
+    }
+
+    /** ＋ when the song is not liked (in the app), a check when it is. */
+    private int plusIcon() { return localLiked() ? Icons.CHECK : Icons.PLUS; }
 
     private void addMenu(View v) {
         Player.Track t = Player.track;
@@ -7107,15 +7117,14 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.bottomSheet(main, getContext().getString(R.string.pl_add_track), t.name, t.artSmall != null ? t.artSmall : t.art, addEntries(t));
     }
 
-    /** "Add to playlist" (Spotify songs) and "Add to shared playlist". */
+    /** The app's own like (taken back here) and its playlists; nothing goes to Spotify (user 2026-12-02). */
     private List<GlassMenu.Entry> addEntries(Player.Track t) {
         Context c = getContext();
         List<GlassMenu.Entry> e = new ArrayList<>();
-        // (the like rides on ＋ now: taken back here)
-        if (!Player.local() && Player.liked) e.add(new GlassMenu.Entry(c.getString(R.string.unlike), Icons.HEART, false, Player::toggleLike));
-        if (!Player.local() && t.uri != null && t.uri.startsWith("spotify:track:")) {
-            e.add(new GlassMenu.Entry(c.getString(R.string.pl_add_track), Icons.QUEUE, false, () -> main.addToPlaylistDialog(t.uri)));
-        }
+        if (UnifiedPlaylist.isLiked(c, t)) e.add(new GlassMenu.Entry(c.getString(R.string.unlike), Icons.HEART, false, () -> {
+            UnifiedPlaylist.toggleLiked(c, t);
+            likeChanged();
+        }));
         e.add(new GlassMenu.Entry(c.getString(R.string.upl_add_track), Icons.LIST, false, () -> main.addToUnifiedPlaylistDialog(UnifiedPlaylist.Entry.fromTrack(t))));
         return e;
     }

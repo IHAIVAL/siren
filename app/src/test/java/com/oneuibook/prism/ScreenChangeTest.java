@@ -4823,9 +4823,8 @@ public class ScreenChangeTest {
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
             View gp = (View) field(a.np, "play");
             int ctrlMid = (gp.getTop() + gp.getBottom()) / 2;
-            // (user 2026-12-02: + and ♡ at the ends of the transport row, ⋮ on the title's row)
-            for (String f : new String[]{"star", "plus"}) {
-                if (f.equals("star") && Player.local()) continue;   // (no like for device music)
+            // (user 2026-12-02, Spotify's layout: one + where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            for (String f : new String[]{"shuffleBtn", "repeatBtn"}) {
                 View v = (View) field(a.np, f);
                 // (U1 4.3: at the ends of the transport row)
                 assertTrue("G phone: " + f + " on the transport row", v.isShown() && v.getTop() > ga.getBottom()

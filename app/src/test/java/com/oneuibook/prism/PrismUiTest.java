@@ -1125,10 +1125,11 @@ public class PrismUiTest {
                 elF.setAccessible(true); rmF.setAccessible(true); abF.setAccessible(true); chF.setAccessible(true);
                 View elV = (View) elF.get(gha.np), rmV = (View) rmF.get(gha.np), abV = (View) abF.get(gha.np), chV = (View) chF.get(gha.np);
                 // (round 2: the G phone player is full-bleed, the badge sits by the page dots)
-                java.lang.reflect.Field stF = NowPlaying.class.getDeclaredField("star"), moF = NowPlaying.class.getDeclaredField("more");
+                // (user 2026-12-02, Spotify's layout: one + where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+                java.lang.reflect.Field stF = NowPlaying.class.getDeclaredField("plus"), moF = NowPlaying.class.getDeclaredField("more");
                 stF.setAccessible(true); moF.setAccessible(true);
                 View[] vs = {abV, elV, rmV, chV, (View) stF.get(gha.np), (View) moF.get(gha.np)};
-                String[] ns = {"audioBadge", "elapsed", "remain", "outBtn", "star", "more"};
+                String[] ns = {"audioBadge", "elapsed", "remain", "outBtn", "plus", "more"};
                 for (int i = 0; i < vs.length; i++) {
                     if (i == 0 && !vs[0].isShown()) continue;   // (no badge for this song)
                     assertTrue("G-style " + ns[i] + " shown", vs[i].isShown());

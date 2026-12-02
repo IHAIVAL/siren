@@ -833,4 +833,5 @@
     <string name="cover_fills_off_done">이 커버는 이제 미러로 보여요</string>
     <string name="like_queued">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 한도가 풀리면 보낼게요.</string>
     <string name="like_queued_hours">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 약 %1$d시간 뒤 한도가 풀리면 보낼게요.</string>
+    <string name="local_liked">좋아요한 곡</string>
 </resources>
