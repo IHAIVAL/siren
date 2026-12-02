@@ -468,8 +468,17 @@ object SelfTest {
         if (p != panel) warn("asked for panel " + panel + ", the player shows " + p)
         // plateau width = album width (exception: the half-screen preview keeps it in the right column)
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
-        else if (wide && panel == 0) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
+        else if (wide && panel == 0 && o.optBoolean("twoCol")) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
         else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
+        else if (wide && panel == 0) {
+            // (user 2026-12-02 "플래토만 최대 560dp": the wide one-column full screen keeps the cover across the window and
+            // the plateau at most 560dp, centred under it)
+            fun mid(k: String) = o.optJSONArray(k)?.let { (it.optInt(0) + it.optInt(2)) / 2f / d } ?: 0f
+            val off = Math.abs(mid("plateau") - mid("art"))
+            if (plateauW <= 562f && artW > plateauW && off <= 4f) ok(String.format(Locale.US, "plateau %.0fdp (at most 560), centred under the %.0fdp cover", plateauW, artW))
+            else if (plateauW > 562f) fail(String.format(Locale.US, "plateau %.0fdp, wider than 560dp and not the cover's %.0fdp", plateauW, artW))
+            else fail(String.format(Locale.US, "plateau %.0fdp off the cover's centre by %.0fdp", plateauW, off))
+        }
         else fail(String.format(Locale.US, "plateau %.0fdp but cover %.0fdp wide", plateauW, artW))
         // mirror
         val refl = o.optDouble("reflA", 0.0)
