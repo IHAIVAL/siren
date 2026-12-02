@@ -2168,7 +2168,7 @@ final class NowPlaying extends FrameLayout {
         if (f == null) return false;
         placeFill(f);
         float sw = v4SideW();
-        float top = Math.max(rect.top, fillDst.top), bot = Math.min(rect.bottom, fillDst.bottom);
+        float top = Math.max(rect.top, fillDst.top), bot = Math.min(rect.bottom, Math.min(fillDst.bottom, art.bottom + fillBottomU * fillScale));
         if (bot - top < 2f) return false;
         int al = Math.round(255 * Ui.clamp(a, 0f, 1f));
         int sl = c.saveLayerAlpha(art.left - sw, top, art.right + sw, bot, al);
@@ -2184,7 +2184,7 @@ final class NowPlaying extends FrameLayout {
         if (sw >= 1f) {
             v4Masks();
             v4SideT = fillDst.top + 0.5f;
-            v4SideB = fillDst.bottom - 0.5f;
+            v4SideB = Math.min(fillDst.bottom, bot) - 0.5f;
             v4SideCover = f;
             Bitmap soft = v4Soft(f);
             try {
@@ -2745,9 +2745,12 @@ final class NowPlaying extends FrameLayout {
         Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, label, this::invalidate);
         if (cover == artBmp) fillOnCover = f != null;
         if (f == null) return null;
-        // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA)
-        fillTopU = Math.min(fillTopU, CoverFill.MAX_EXTRA);
-        fillBottomU = f.getHeight() - CoverFill.SIZE - fillTopU;
+        // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA,
+        // or more or fewer where one made for another layout stands in)
+        int madeTop = CoverFill.topOf(f);
+        fillTopU = madeTop >= 0 ? madeTop : Math.min(fillTopU, CoverFill.MAX_EXTRA);
+        int askedB = fillBottomU;
+        fillBottomU = Math.min(askedB, f.getHeight() - CoverFill.SIZE - fillTopU);
         return f;
     }
     /** How far under the cover B fills (a share of its width), melting out over its last {@link #FILL_FADE}. */

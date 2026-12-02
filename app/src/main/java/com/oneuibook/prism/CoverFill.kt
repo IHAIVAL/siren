@@ -78,7 +78,7 @@ object CoverFill {
         val t = top.coerceIn(0, MAX_EXTRA)
         val b = bottom.coerceIn(0, MAX_EXTRA)
         if (t + b < 8) return null
-        testFill?.let { return it.fill(cover, t, b) }
+        testFill?.let { val f = it.fill(cover, t, b); if (f != null) tops[f] = t; return f }
         val id = coverId(cover)
         // (the sizes this player asks for, so liked songs' fills can be made ahead in them, see Pregen)
         if (id != lastNoted || t != lastT || b != lastB) { lastNoted = id; lastT = t; lastB = b; Pregen.noteFill(t, b, id) }
@@ -87,30 +87,75 @@ object CoverFill {
         if (id in off || File(dir(ctx), "$id$OFF").isFile) { off.add(id); return null }
         val key = "$id-$t-$b"
         mem[key]?.let { return it }
+        // (user 2026-12-03, "전체화면 세로가로에선 안나와": every layout asked for a fill of its own size, so a new layout
+        // (the full window, on its side) waited for the model again, seconds or more on the phone; a fill this cover
+        // already has with at least that much room above and below serves as it is (its extra rows are cut away), and
+        // until the right one is made, the nearest one it has stands in)
+        var interim: Bitmap? = null
+        var interimRoom = -1
+        for ((k, v) in mem) {
+            val tb = unitsOf(k, id) ?: continue
+            if (tb[0] >= t && tb[1] >= b) return v
+            val room = Math.min(tb[0], t) + Math.min(tb[1], b)
+            if (room > interimRoom) { interim = v; interimRoom = room }
+        }
         val now = android.os.SystemClock.uptimeMillis()
-        if ((retryAt[key] ?: 0L) > now) return null
-        if (!pending.add(key)) return null
         val app = ctx.applicationContext
-        val onDisk = File(dir(app), "$key.png")
+        var onDisk = File(dir(app), "$key.png")
+        var diskKey = key
+        if (!onDisk.isFile) {
+            val pre = "$id-"
+            dir(app).listFiles()?.forEach { f ->
+                val n = f.name
+                if (!n.startsWith(pre) || !n.endsWith(".png")) return@forEach
+                val tb = unitsOf(n.removeSuffix(".png"), id) ?: return@forEach
+                if (tb[0] >= t && tb[1] >= b && !onDisk.isFile) { onDisk = f; diskKey = n.removeSuffix(".png") }
+            }
+        }
+        if ((retryAt[key] ?: 0L) > now) return interim
+        if (!pending.add(diskKey)) return interim
         if (onDisk.isFile) {
+            val dk = diskKey
+            val df = onDisk
             io.execute {
-                val out = try { android.graphics.BitmapFactory.decodeFile(onDisk.absolutePath) } catch (e: Throwable) { null }
+                val out = try { android.graphics.BitmapFactory.decodeFile(df.absolutePath) } catch (e: Throwable) { null }
                 main.post {
-                    pending.remove(key)
-                    if (out != null) { mem[key] = out; onReady.run() }
+                    pending.remove(dk)
+                    if (out != null) { put(dk, out); onReady.run() }
                 }
             }
-            return null
+            return interim
         }
         work.execute {
             val out = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
             main.post {
                 pending.remove(key)
-                if (out != null) { mem[key] = out; retryAt.remove(key); onReady.run() }
+                if (out != null) { put(key, out); retryAt.remove(key); onReady.run() }
                 else retryAt[key] = android.os.SystemClock.uptimeMillis() + 60_000L
             }
         }
-        return null
+        return interim
+    }
+
+    /** Model units of room above the cover in [fill] (a fill handed out by [get]), or -1 when it is not one. */
+    @JvmStatic fun topOf(fill: Bitmap?): Int = if (fill == null) -1 else tops[fill] ?: -1
+    private val tops = java.util.WeakHashMap<Bitmap, Int>()
+
+    private fun put(key: String, b: Bitmap) {
+        mem[key] = b
+        val dash = key.lastIndexOf('-')
+        val dash0 = key.lastIndexOf('-', dash - 1)
+        key.substring(dash0 + 1, dash).toIntOrNull()?.let { tops[b] = it }
+    }
+
+    /** {top, bottom} of a fill's key "<id>-<top>-<bottom>" when it is [id]'s. */
+    private fun unitsOf(key: String, id: Int): IntArray? {
+        if (!key.startsWith("$id-")) return null
+        val rest = key.substring("$id-".length).split('-')
+        if (rest.size != 2) return null
+        val t = rest[0].toIntOrNull() ?: return null
+        val b = rest[1].toIntOrNull() ?: return null
+        return intArrayOf(t, b)
     }
 
     private var lastNoted = 0
@@ -267,7 +312,7 @@ object CoverFill {
                 } catch (_: Throwable) { tmp.delete(); continue }
                 n++
                 val key = "$fid-$t-$b"
-                main.post { mem[key] = out; retryAt.remove(key) }
+                main.post { put(key, out); retryAt.remove(key) }
             }
             val made = n
             main.post {
