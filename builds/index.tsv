@@ -449,4 +449,5 @@ run	version	sha	label	built_at	file	summary
 492	0.9.241	abedc18		2026-12-02T11:41:37Z	siren-0.9.241-abedc18.apk	U1-fb: the quality text's colour setting is a calm shimmer in the album's hue, not the bright rainbow
 493	0.9.242	a207b10		2026-12-02T11:42:28Z	siren-0.9.242-a207b10.apk	U1-fb: a song change no longer waits for a top mirror strip that is not drawn any more
 500	0.9.249	b1f61d0		2026-12-02T11:58:23Z	siren-0.9.249-b1f61d0.apk	U1-fb: fix the build: the top mirror's soft copy has its own field names
+501	0.9.250	3418375	l4tmo2	2026-12-02T12:02:10Z	siren-0.9.250-l4tmo2-3418375.apk	L1-H: Bugs lyrics asked after the web search; synced lyrics with Korean lines in the originals' places are the last choice
 503	0.9.252	4608504		2026-12-02T12:02:58Z	siren-0.9.252-4608504.apk	U1-fb: the phone lyrics page's header sits 12dp under the status bar
