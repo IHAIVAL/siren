@@ -276,7 +276,10 @@ class SpotifyOpenMapTest {
         val day = 24L * 60 * 60 * 1000L
         assertEquals(7 * day, Spotify.cacheTtlMs("/albums/abc/tracks?limit=50"))
         assertEquals(day, Spotify.cacheTtlMs("/artists/abc"))
-        assertEquals(5L * 60 * 1000L, Spotify.cacheTtlMs("/me/albums?limit=50"))
+        // (user 2026-12-02 "api 호출은 중요한거에만": the library half an hour, most played six hours)
+        assertEquals(30L * 60 * 1000L, Spotify.cacheTtlMs("/me/albums?limit=50"))
+        assertEquals(30L * 60 * 1000L, Spotify.cacheTtlMs("/me/player/recently-played?limit=50"))
+        assertEquals(6L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/me/top/tracks?limit=50&time_range=long_term"))
         assertEquals(30 * day, Spotify.staleMaxMs("/artists/abc/albums?include_groups=album,single"))
         assertEquals(30 * day, Spotify.staleMaxMs("/search?type=album&q=x"))
         assertEquals(60 * day, Spotify.staleMaxMs("/albums/abc"))

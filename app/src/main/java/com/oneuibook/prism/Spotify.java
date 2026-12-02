@@ -275,6 +275,15 @@ final class Spotify {
         // (user 2026-12-02 "커넥트 눌러도 이래": the device list is asked only on a tap, so it is sent as a playback command is,
         // not refused at once by the browsing wait, which can last hours under the daily quota)
         final boolean isPlayCmd = path.startsWith("/me/player") && (!"GET".equals(method) || path.startsWith("/me/player/devices"));
+        // (user 2026-12-02 "api 호출은 중요한거에만": past the day's browsing budget, a browsing GET is not sent at all, so
+        // what is left of Spotify's daily quota stays for Connect, playback and saving; screens then use what is saved
+        // and the web player, as under Spotify's own limit, without the screens' wait)
+        // (the player's own state, queue and devices are not browsing: they keep working past the budget)
+        final boolean browsing = "GET".equals(method) && (!path.startsWith("/me/player") || path.startsWith("/me/player/recently-played"));
+        if (browsing && browseToday() >= BROWSE_BUDGET) {
+            statBudget.incrementAndGet();
+            throw new ApiError(429, "daily browsing budget", "budget");
+        }
         for (int attempt = 0; attempt < 2; attempt++) {
             long until = isPlayCmd ? playCooldownUntil : cooldownUntil;
             long cool = until - System.currentTimeMillis();
@@ -307,6 +316,7 @@ final class Spotify {
                 }
                 int code = c.getResponseCode();
                 statNet.incrementAndGet();
+                countToday(browsing);
                 if (code == 429) stat429.incrementAndGet();
                 if (code == 401 && attempt == 0) {
                     prefs.edit().putLong("expires_at", 0).apply();
@@ -435,6 +445,37 @@ final class Spotify {
             stat429 = new java.util.concurrent.atomic.AtomicInteger(), statWeb = new java.util.concurrent.atomic.AtomicInteger(),
             statWebFail = new java.util.concurrent.atomic.AtomicInteger();
     static volatile long playCooldownUntil;
+
+    /**
+     * Requests sent today (local day), all and browsing GETs, kept across restarts; browsing stops at {@link #BROWSE_BUDGET}
+     * (user 2026-12-02). Spotify does not say how large its daily quota is: the self test shows these counts so the budget
+     * can be set from a real day's use.
+     */
+    static final int BROWSE_BUDGET = 1500;
+    static final java.util.concurrent.atomic.AtomicInteger statBudget = new java.util.concurrent.atomic.AtomicInteger();
+    private static final Object DAY_LOCK = new Object();
+
+    private static String today() { return new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date()); }
+
+    static int apiToday() { return dayCount("api_day_all"); }
+    static int browseToday() { return dayCount("api_day_browse"); }
+
+    private static int dayCount(String key) {
+        if (prefs == null) return 0;
+        synchronized (DAY_LOCK) {
+            return today().equals(prefs.getString("api_day", "")) ? prefs.getInt(key, 0) : 0;
+        }
+    }
+
+    private static void countToday(boolean browse) {
+        if (prefs == null) return;
+        synchronized (DAY_LOCK) {
+            String d = today();
+            boolean same = d.equals(prefs.getString("api_day", ""));
+            int all = same ? prefs.getInt("api_day_all", 0) : 0, br = same ? prefs.getInt("api_day_browse", 0) : 0;
+            prefs.edit().putString("api_day", d).putInt("api_day_all", all + 1).putInt("api_day_browse", br + (browse ? 1 : 0)).apply();
+        }
+    }
     static volatile String lastRateReason = "";
     /** The last browsing wait was Spotify's daily quota for this Client ID (not a short burst limit). */
     static volatile boolean lastRateQuota;
@@ -477,8 +518,11 @@ final class Spotify {
 
     static long cacheTtlMs(String path) {
         if (path == null) return 5 * 60 * 1000L;
-        if (path.startsWith("/me/player/recently-played")) return 2 * 60 * 1000L;
-        if (path.startsWith("/me/") || path.startsWith("/playlists/")) return 5 * 60 * 1000L;
+        // (user 2026-12-02 "api 호출은 중요한거에만": the library is asked again after half an hour, most played after six
+        // hours, not every five minutes; a change made in this app clears them at once as before)
+        if (path.startsWith("/me/player/recently-played")) return 30 * 60 * 1000L;
+        if (path.startsWith("/me/top/")) return 6 * HOUR;
+        if (path.startsWith("/me/") || path.startsWith("/playlists/")) return 30 * 60 * 1000L;
         // albums and songs: a week; an artist, their releases and top songs: a day; a search: six hours
         if (fixedCatalog(path)) return 7 * DAY;
         if (path.startsWith("/search")) return 6 * HOUR;
@@ -709,8 +753,17 @@ final class Spotify {
                 throw new RuntimeException(cause);
             }
         }
+        boolean triedWeb = false;
         try {
-            JSONObject o = call("GET", path, null);
+            // (user 2026-12-02 "api 호출은 중요한거에만": what the web player can answer is asked there first, the developer
+            // API only when it cannot)
+            JSONObject o = null;
+            if (SpotifyOpen.handles(path) && SpotifyOpen.usable()) {
+                triedWeb = true;
+                try { o = SpotifyOpen.get(path); } catch (Exception ignored) { }
+                (o != null ? statWeb : statWebFail).incrementAndGet();
+            }
+            if (o == null) o = call("GET", path, null);
             if (path.startsWith("/me/playlists") || path.startsWith("/search")) filterPlaylists(o, path);
             long now = System.currentTimeMillis();
             GET_CACHE.put(path, new Object[]{now, o});
@@ -727,12 +780,12 @@ final class Spotify {
             // (user 2026-12-02: while Spotify asks the app to wait (a 429, or the daily quota for hours), an artist, album,
             // song or search never saved before is read from Spotify's web player instead, and saved as usual; signed in to
             // the web player, the library and playlists too)
-            if (e instanceof ApiError && ((ApiError) e).code == 429 && SpotifyOpen.handles(path)) {
+            if (!triedWeb && e instanceof ApiError && ((ApiError) e).code == 429 && SpotifyOpen.handles(path)) {
                 JSONObject w = null;
                 try { w = SpotifyOpen.get(path); } catch (Exception ignored) { }
                 (w != null ? statWeb : statWebFail).incrementAndGet();
                 if (w != null) {
-                    if (path.startsWith("/me/playlists")) filterPlaylists(w, path);
+                    if (path.startsWith("/me/playlists") || path.startsWith("/search")) filterPlaylists(w, path);
                     long now = System.currentTimeMillis();
                     GET_CACHE.put(path, new Object[]{now, w});
                     writeDiskCache(path, now, w);
