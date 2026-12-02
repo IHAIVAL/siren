@@ -2469,10 +2469,17 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 `phoneOutputNameIsInTheStrip`는 U1 3.3(이름을 아이콘 옆 96dp)에서 새 요청대로 바꿈: 윗줄 이름, 아이콘과 겹치지 않음, 흐름 켜짐, 스피커면 "재생 중".
 - [실기기] 버즈 연결 시 윗줄 이름, 긴 플레이리스트 이름 흐름, 띠 두께.
 
+### 2026-12-02 탐색 앨범 크기 고정 (U1-fb, 사용자 "탐색은 앨범 크기가 작아지네", 녹화)
+
+- 원인: 탐색 칸 크기를 페이지 폭(창 − 플레이어 옆 패널)에 맞춰 한 줄에 4개가 들어가게 했기 때문에, 패널이 열리면 덮개가 작아졌습니다(1759757에서 제자리 크기 조정으로 바꾼 뒤에도 같음). 홈은 창 폭 기준(`Widgets.squareDp`)이라 그대로였습니다.
+- `ExplorePage.shelfPageW()` = 창 폭. 패널이 열려도 덮개 크기는 그대로이고, 한 줄에 보이는 개수만 줄어듭니다. 폴드를 펴고 접을 때(창 폭이 바뀔 때)는 전처럼 새 크기.
+- 테스트: `ScreenChangeTest.exploreCoversKeepTheirSizeWhenTheSidePanelOpens` 추가.
+
 ## 버전 관리 (2026-12-02, 브랜치 `claude/project-thread-et5off` → CI 브랜치 `claude/project-thread-nxjbhz`)
 
 - 사용자 요청: 지금까지의 모든 APK와 앞으로의 APK에 버전 이름. 규칙은 `docs/VERSIONING.md`.
-- 개발용 디버그 APK = `0.1.0-dev.<debug-apk 실행 번호>`, versionCode = 실행 번호. `app/build.gradle.kts`는 알파 브랜치(`3i0urn`)와
+- 개발용 디버그 APK = `0.<묶음>.<번호>` (`.github/versions.tsv`, 사용자 "버전 좀 올려야 볼만한데"로 `0.1.0-dev.N`에서 바꿈),
+  versionCode = debug-apk 실행 번호. `app/build.gradle.kts`는 알파 브랜치(`3i0urn`)와
   같은 `sirenVersionName`/`sirenVersionCode` 줄이라 나중에 병합할 때 충돌이 없습니다.
 - `u1-shots`의 `builds/`에 버전 이름 붙은 APK와 목록(`builds/README.md`). 예전 `apk/` 이름도 계속 올립니다.
 - 태그와 GitHub 릴리스는 만들지 않았습니다(알파는 나중에).
