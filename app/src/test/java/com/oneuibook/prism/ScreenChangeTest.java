@@ -5509,6 +5509,16 @@ public class ScreenChangeTest {
             a.push(new Pages.LocalListPage(a, album)); idle(900);
             a.onMini(); idle(1000);
             assertTrue("the split", a.np.isSide() && a.np.isOpen());
+            // (user 2026-12-02 "끌고가는거에 맞출수 있나?": a drag down of the panel widens the pages with the finger)
+            Field hf = MainActivity.class.getDeclaredField("pageHost");
+            hf.setAccessible(true);
+            View host = (View) hf.get(a);
+            int inset = a.playerInsetPx();
+            a.splitDrag(0.5f); idle(100);
+            assertEquals("half a drag: the pages take half the panel's room", inset / 2f,
+                    ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin, 2f);
+            a.splitDrag(0f); idle(100);
+            assertEquals("back: the panel's room again", inset, ((android.widget.FrameLayout.LayoutParams) host.getLayoutParams()).rightMargin);
             a.onBackPressed(); idle(900);
             assertTrue("back: the split stays", a.np.isSide() && a.np.isOpen());
             assertTrue("back: the explorer went back", !(a.currentPage() instanceof Pages.LocalListPage));
@@ -7972,6 +7982,9 @@ public class ScreenChangeTest {
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 float bandH = (float) field(a.np, "topBandH");
                 boolean gutters = (boolean) field(a.np, "gutters");
+                // (user 2026-12-02 "앨범이 좌우 꽉 차야하는데": the split's side panel never has a smaller cover between
+                // gutters; it spans the panel, so its mirror and the plateau's width stay)
+                assertTrue(n + ": the cover spans the side panel " + art, !gutters);
                 assertTrue(n + ": the sharp cover starts under the status bar " + art, art.top >= s);
                 android.graphics.Bitmap f = npFrame(a);
                 // the panel's status-bar area: a soft wash, not the sharp checkered cover
@@ -8121,6 +8134,11 @@ public class ScreenChangeTest {
         AudioInfo.OutputSpec unknown = new AudioInfo.OutputSpec();
         unknown.bits = 0; unknown.khz = 0f;
         assertEquals("no badge", "", NowPlaying.badgeSteps(unknown, AudioInfo.TIER_NONE)[0]);
+        // (user 2026-12-02 "음질표기 자꾸 실종됨": earbuds that report neither codec nor bits / rate keep a badge naming the
+        // output's kind)
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        assertEquals("Bluetooth with nothing reported", "Bluetooth", NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE)[0]);
         // (user 2026-12-01: NPU assist on an ordinary output keeps its bits / rate beside the grade)
         String[] npu = NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_GOLD);
         assertEquals("HI-RES · NPU · 16bit/48kHz", npu[0]);

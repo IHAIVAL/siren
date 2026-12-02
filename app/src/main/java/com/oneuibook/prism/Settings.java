@@ -109,6 +109,11 @@ final class Settings {
             content.addView(st, Widgets.MW);
             if (Spotify.loggedIn() && !Spotify.isPremium())
                 content.addView(Widgets.caption(m, m.getString(R.string.free_note)));
+            // (user 2026-12-02: the shared developer app ran out of its daily quota; it says so here, where the Client ID is changed)
+            if (Spotify.isRateLimited() && Spotify.lastRateQuota) {
+                long h = Math.max(1, Math.round(Spotify.rateLimitLeftMs() / 3_600_000.0));
+                content.addView(Widgets.caption(m, m.getString(R.string.quota_status, (int) h)));
+            }
 
             Widgets.Group dev = new Widgets.Group(m, m.getString(R.string.set_developer));
             String id = Spotify.clientId();
@@ -123,6 +128,11 @@ final class Settings {
             });
             content.addView(dev, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.setup_steps, Spotify.REDIRECT, m.getPackageName())));
+
+            Widgets.Group fb = new Widgets.Group(m, null);
+            toggleRow(fb, Icons.GLOBE, m.getString(R.string.open_fallback), SpotifyOpen.PREF, true, null);
+            content.addView(fb, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
         }
 
         private static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }
@@ -143,8 +153,16 @@ final class Settings {
                     .setView(f)
                     .setPositiveButton(R.string.save, (d, w) -> {
                         String v = e.getText().toString().trim().replaceAll("[^A-Za-z0-9]", "");
-                        MainActivity.prefs(m).edit().putString("client_id", v).apply();
+                        // another app's ID: the old sign-in and Spotify's wait go with the old app; sign in with the new one
+                        boolean again = Spotify.switchClient(v);
                         rebuild();
+                        if (again && Spotify.configured()) {
+                            Toast.makeText(m, R.string.client_id_relogin, Toast.LENGTH_LONG).show();
+                            Spotify.login(m);
+                        }
+                    })
+                    .setNeutralButton(R.string.open_dashboard_short, (d, w) -> {
+                        try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } catch (Exception ignored) {}
                     })
                     .setNegativeButton(R.string.cancel, null)
                     .show();

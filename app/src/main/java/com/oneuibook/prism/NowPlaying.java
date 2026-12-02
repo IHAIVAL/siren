@@ -2515,6 +2515,9 @@ final class NowPlaying extends FrameLayout {
         invalidate();
     }
 
+    /** How far a drag down has taken the side panel toward closing (0..1): the pages beside it follow (splitDrag). */
+    private float sideDragK() { return Ui.clamp(dragY / Math.max(1f, getHeight() * 0.5f), 0f, 1f); }
+
     /** Side panel → the whole window, with cover and controls centred (or beside the open lyrics / queue). */
     void expand() {
         if (!side || getVisibility() != VISIBLE) return;
@@ -3264,11 +3267,12 @@ final class NowPlaying extends FrameLayout {
         // stays, and the cover makes room the way coverFit does, the top band first)
         // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
         // and everything above it stay where they were with the 64dp strip)
-        ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : 68) - ctrlRaise();
-        timesY = ctrlY - Ui.dpf(c ? 62 : 74);
+        // (user 2026-12-02, side panel "플래토 왜 저리 두꺼워": the split's side panel stacks its rows a little closer)
+        ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : side ? 60 : 68) - ctrlRaise();
+        timesY = ctrlY - Ui.dpf(c ? 62 : side ? 64 : 74);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
-        titleBigY = seekY - Ui.dpf(c ? 72 : 76);
+        titleBigY = seekY - Ui.dpf(c ? 72 : side ? 68 : 76);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
@@ -3325,6 +3329,12 @@ final class NowPlaying extends FrameLayout {
         // (the rule: the reflection keeps a least height; the cover gives way for it, by a crop of 12% at most)
         float minRefl = Ui.dpf(MIN_REFLECTION_DP);
         if (room - band - h < minRefl) h = Math.max(Math.min(h, W * 0.88f), room - band - minRefl);
+        // (user 2026-12-02, side panel: "미러 왜 자꾸 고장나는데 / 플래토 왜 저리 두꺼워", "앨범이 좌우 꽉 차야하는데",
+        // "작아지니까 그런거고": in the split's side panel the cover always spans the panel's width, as the plateau does;
+        // where the controls leave too little height it runs on under the lyric line and the card (cropped by 12% at
+        // most), instead of turning into a smaller square between gutters, which took the mirror and the width rule away
+        // every time something under it grew)
+        if (side && h < W * 0.88f) h = W * 0.88f;
         if (h >= W * 0.88f - 0.01f) {
             artBig.set(0, s + band, W, s + band + h);
         } else {
@@ -6690,6 +6700,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: with Bit-Perfect Assist off the player showed nothing about the sound; the output's
         // bits / rate are shown whatever the device, as long as they are known)
         String plain = spec.bits > 0 && spec.khz > 0 ? spec.bits + "bit/" + spec.khzText() : spec.khz > 0 ? spec.khzText() : "";
+        // (user 2026-12-02, "음질표기 자꾸 실종됨": the plateau always has its badge; where the system reports no bits / rate
+        // (Bluetooth earbuds often do not), it names the kind of output, which is known, instead of going away)
+        if (plain.isEmpty()) plain = spec.isBt ? "Bluetooth" : spec.isUsbDac ? "USB" : spec.isWired ? "Wired" : "";
         return new String[]{plain, plain, plain};
     }
 
@@ -8365,6 +8378,7 @@ final class NowPlaying extends FrameLayout {
                     if (dragAnim != null) dragAnim.cancel();
                     dragY = Math.max(0, e.getY() - downY);
                     main.onPlayerProgress(openP * fullK * (1f - Ui.clamp(dragY / getHeight(), 0f, 1f) * 0.6f));
+                    if (side) main.splitDrag(sideDragK());
                     invalidate();
                     content.invalidate();
                 }
@@ -8398,7 +8412,13 @@ final class NowPlaying extends FrameLayout {
                     if (dragY > getHeight() * 0.16f || vy > 1400) {
                         close();
                     } else {
-                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> { dragY = (float) a.getAnimatedValue(); main.onPlayerProgress(openP * fullK); invalidate(); content.invalidate(); });
+                        dragAnim = Ui.animate(dragY, 0f, 380, Ui.EMPHASIZED, a -> {
+                            dragY = (float) a.getAnimatedValue();
+                            main.onPlayerProgress(openP * fullK);
+                            if (side) main.splitDrag(sideDragK());
+                            invalidate();
+                            content.invalidate();
+                        });
                     }
                 } else if (e.getActionMasked() == MotionEvent.ACTION_UP && openP > 0.9f && !sheetUp
                         && Math.hypot(e.getX() - downX, e.getY() - downY) < slop && flipHolds(downX, downY) && flipHolds(e.getX(), e.getY())) {

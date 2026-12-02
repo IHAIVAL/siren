@@ -817,9 +817,15 @@ public class PrismUiTest {
         Spotify.fixtures = null;
         assertTrue("recently-played is cacheable", Spotify.cacheable("GET", "/me/player/recently-played?limit=50"));
         assertTrue("live /me/player is not cached", !Spotify.cacheable("GET", "/me/player?additional_types=track"));
-        assertEquals("catalog TTL is 30 min", 30L * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/top-tracks"));
-        // (2026-12-02 quota: an artist's release list and albums change seldom, so they stay fresh 12 hours)
-        assertEquals("release list TTL is 12 h", 12L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/albums"));
+        // (2026-12-02 "캐시 강화", user-approved: artist answers stay fresh a day, albums and songs a week, searches six
+        // hours; the 30-minute catalog default stays for shows and the rest)
+        assertEquals("other catalog TTL is 30 min", 30L * 60 * 1000L, Spotify.cacheTtlMs("/shows/abc/episodes?limit=50"));
+        assertEquals("artist top songs TTL is a day", 24L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/top-tracks"));
+        assertEquals("release list TTL is a day", 24L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/artists/abc/albums"));
+        assertEquals("album TTL is a week", 7L * 24 * 60 * 60 * 1000L, Spotify.cacheTtlMs("/albums/abc"));
+        assertEquals("search TTL is 6 h", 6L * 60 * 60 * 1000L, Spotify.cacheTtlMs("/search?type=track&q=x"));
+        assertEquals("albums kept 60 days", 60L * 24 * 60 * 60 * 1000L, Spotify.staleMaxMs("/albums/abc/tracks"));
+        assertEquals("library kept a day", 24L * 60 * 60 * 1000L, Spotify.staleMaxMs("/me/albums"));
         Spotify.fixtures = savedFix;
 
         // (c) NowPlaying ticker stays alive immediately after open() even before openP > 0
