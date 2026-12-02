@@ -36,6 +36,7 @@ final class GlassMenu extends FrameLayout {
     private final MainActivity main;
     private final RectF anchor, target = new RectF(), cur = new RectF();
     private final Glass.Surface glass = new Glass.Surface();
+    { glass.moving = true; }
     private final LinearLayout list;
     private final Ui.Spring p = new Ui.Spring(420f, 0.82f, 0.002f);
     private boolean closing;

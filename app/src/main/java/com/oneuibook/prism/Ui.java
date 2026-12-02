@@ -134,7 +134,9 @@ final class Ui {
         int a = t >>> 24;
         if (a >= 242) return t;
         int rgb = (dark ? 0xFF3A3A3D : 0xFFFCFCFF) & 0xFFFFFF;
-        int minA = Math.round(lerp(dark ? 236f : 244f, dark ? 182f : 188f, glassT));
+        // (user 2026-12-02, approved, after Morphe's glass: about half the frost over the blur, not 82-85%, so the blurred
+        // colours show through; the saturation lift in Glass keeps them clear)
+        int minA = 0x80;
         int ga = Math.max(a, minA);
         return (ga << 24) | rgb;
     }
@@ -142,7 +144,7 @@ final class Ui {
         return glassT >= 0.5f ? mix(medium, high, (glassT - 0.5f) * 2f) : mix(opaque, medium, glassT * 2f);
     }
     static int barTint() {
-        return dark ? glassBlend(0xFF1C1C1E, 0xA61C1C1E, 0x521C1C1E) : glassBlend(0xFFFAFAFC, 0xA8FAFAFC, 0x40FFFFFF);
+        return dark ? glassBlend(0xFF1C1C1E, 0x801C1C1E, 0x521C1C1E) : glassBlend(0xFFFAFAFC, 0x80FAFAFC, 0x40FFFFFF);
     }
     static float barBlur() { return glassT >= 0.5f ? lerp(6f, 2f, (glassT - 0.5f) * 2f) : 6f; }
     static int menuTint() {

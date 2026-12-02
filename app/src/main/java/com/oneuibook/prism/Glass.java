@@ -63,11 +63,36 @@ final class Glass {
 
     /** The playing cover's colours changed (null: no cover). */
     static void setWash(int[] pal) {
-        wash = pal == null ? null : AlbumTint.pick(pal);
+        if (pal == null) { wash = null; return; }
+        int[] w = AlbumTint.pick(pal);
+        for (int i = 0; i < w.length; i++) w[i] = washColour(w[i]);
+        wash = w;
     }
 
-    /** Saturation of what shows through the blur (a blur alone greys colours out; One UI and acrylic lift it). */
-    static final float BLUR_SATURATION = 1.25f;
+    /**
+     * A cover colour made to show in the wash (user 2026-12-02, approved: the approach read from Morphe's glass, values
+     * only): saturation held to 0.48-0.88 and brightness to 0.58-0.88, so a dark or muddy cover still tints the glass; a
+     * grey stays grey.
+     */
+    static int washColour(int c) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(c, hsv);
+        if (hsv[1] >= 0.12f) hsv[1] = Ui.clamp(hsv[1], 0.48f, 0.88f);
+        hsv[2] = Ui.clamp(hsv[2], 0.58f, 0.88f);
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
+    /**
+     * Saturation and brightness lift (added to each of R, G, B, out of 255) of what shows through the blur: a blur alone
+     * greys colours out. (User 2026-12-02, approved: Morphe's glass values, 1.5x and +15; was 1.25x.)
+     */
+    static final float BLUR_SATURATION = 1.5f, BLUR_LIFT = 15f;
+
+    /**
+     * Android 12 and 13 can crash re-rendering a blur RenderEffect on a surface that moves (the reason Morphe keeps its
+     * in-app blur to Android 14+): there, a {@link Surface#moving} surface gets the flat fill instead.
+     */
+    static boolean movingBlurOk = Build.VERSION.SDK_INT >= 34;
 
     /** Wash strength (alpha of the cover's colour at its brightest corner). */
     static final float WASH_DARK = 0.30f, WASH_LIGHT = 0.20f;
@@ -115,6 +140,10 @@ final class Glass {
         private final Matrix texM = new Matrix();
         private RadialGradient washA, washB;
         private int washAC, washBC;
+        /** It moves or morphs (bars, menus, the player's panels): no blur on Android 12 and 13 ({@link #movingBlurOk}). */
+        boolean moving;
+        /** How strong the cover's wash is here, times {@link #WASH_DARK} / {@link #WASH_LIGHT} (the plateau: stronger). */
+        float washScale = 1f;
         /** The cover's wash inside (false: a plain frost). */
         boolean textured = true;
         private final Path path = new Path();
@@ -155,7 +184,7 @@ final class Glass {
                 fill.clearShadowLayer();
             }
             // a surface frosts the page (backdrop) and/or its own host content (extra), e.g. a slider thumb over its track
-            boolean hw = canvas.isHardwareAccelerated() && Ui.glass && !powerSave
+            boolean hw = canvas.isHardwareAccelerated() && Ui.glass && !powerSave && (!moving || movingBlurOk)
                     && ((backdrop != null && backdrop.recorded) || extra != null);
             if (hw) {
                 float pad = Ui.dpf(blurDp) * 2f + Ui.dpf(padDp);
@@ -175,6 +204,11 @@ final class Glass {
                     if (br != lastBlur || blurEffect == null) {
                         android.graphics.ColorMatrix sat = new android.graphics.ColorMatrix();
                         sat.setSaturation(BLUR_SATURATION);
+                        sat.postConcat(new android.graphics.ColorMatrix(new float[]{
+                                1, 0, 0, 0, BLUR_LIFT,
+                                0, 1, 0, 0, BLUR_LIFT,
+                                0, 0, 1, 0, BLUR_LIFT,
+                                0, 0, 0, 1, 0}));
                         blurEffect = RenderEffect.createChainEffect(
                                 RenderEffect.createColorFilterEffect(new android.graphics.ColorMatrixColorFilter(sat)),
                                 RenderEffect.createBlurEffect(br, br, Shader.TileMode.CLAMP));
@@ -237,7 +271,7 @@ final class Glass {
             canvas.clipPath(path);
             int[] wc = wash;
             if (wc != null && wc.length >= 2) {
-                float wa = (Ui.dark ? WASH_DARK : WASH_LIGHT) * alpha;
+                float wa = Math.min(0.85f, (Ui.dark ? WASH_DARK : WASH_LIGHT) * washScale) * alpha;
                 float rad = Math.max(tmp.width(), tmp.height());
                 if (washA == null || washAC != wc[0]) {
                     washA = new RadialGradient(0, 0, 1f, new int[]{wc[0] | 0xFF000000, wc[0] & 0xFFFFFF}, null, Shader.TileMode.CLAMP);

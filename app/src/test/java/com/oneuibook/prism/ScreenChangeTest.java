@@ -691,11 +691,16 @@ public class ScreenChangeTest {
                 if (dark) {
                     assertEquals("dark: white controls", 0f, ink, 0.001f);
                     assertTrue("dark: white title (" + lum + ")", lum > 0.9);
+                    assertEquals("dark: white on the strip", 0f, (float) field(a.np, "stripInk"), 0.001f);
                 } else {
                     assertEquals("light: dark ink on the plateau", 1f, ink, 0.001f);
                     assertTrue("light: dark title (" + lum + ")", lum < 0.05);
                     assertTrue("light: dark play button (" + playLum + ")", playLum < 0.05);
                     assertTrue("light: a light plateau", android.graphics.Color.luminance(NowPlaying.LIGHT_PLATEAU | 0xFF000000) > 0.85);
+                    // (user 2026-12-02, "지금 재생중 바도 라이트모드 적용되게": the strip under it too)
+                    assertEquals("light: dark ink on the strip", 1f, (float) field(a.np, "stripInk"), 0.001f);
+                    TextView from = (TextView) field(a.np, "fromName");
+                    assertTrue("light: the strip's title dark", android.graphics.Color.luminance(from.getCurrentTextColor() | 0xFF000000) < 0.05);
                 }
                 shot(a, "plateau_" + (dark ? "dark" : "light"));
             } finally {
@@ -3194,7 +3199,10 @@ public class ScreenChangeTest {
                 assertTrue("scrolling on", tv.isSelected() && tv.getLineCount() <= 1);
             }
             int col = label.getCurrentTextColor();
-            assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
+            // (it stands out from the strip: light text on the dark theme's dark strip, dark text on the light theme's light
+            // strip, user 2026-12-02 "지금 재생중 바도 라이트모드 적용되게")
+            if (Ui.dark) assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
+            else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
             set.invoke(a.np, a.getString(R.string.this_phone));
             relayout(a);
@@ -4621,7 +4629,8 @@ public class ScreenChangeTest {
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
             View gp = (View) field(a.np, "play");
             int ctrlMid = (gp.getTop() + gp.getBottom()) / 2;
-            for (String f : new String[]{"star", "more"}) {
+            // (user 2026-12-02: + and ♡ at the ends of the transport row, ⋮ on the title's row)
+            for (String f : new String[]{"star", "plus"}) {
                 if (f.equals("star") && Player.local()) continue;   // (no like for device music)
                 View v = (View) field(a.np, f);
                 // (U1 4.3: at the ends of the transport row)
@@ -4695,9 +4704,10 @@ public class ScreenChangeTest {
                 Field thin = seek.getClass().getDeclaredField("thin");
                 thin.setAccessible(true);
                 assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
-                View more = (View) field(a.np, "more"), play = (View) field(a.np, "play");
+                View more = (View) field(a.np, "plus"), play = (View) field(a.np, "play");
                 int rowMid = (play.getTop() + play.getBottom()) / 2;
-                assertTrue(lang + ": … at the end of the transport row (U1 4.3)", more.isShown() && more.getLeft() >= play.getRight()
+                // (user 2026-12-02: + at the start of the transport row, ⋮ moved up to the title's row)
+                assertTrue(lang + ": + at the start of the transport row (U1 4.3)", more.isShown() && more.getRight() <= play.getLeft()
                         && Math.abs((more.getTop() + more.getBottom()) / 2 - rowMid) <= Ui.dp(2));
                 if (lang.equals("en")) shot(a, "round2_g_phone_stored_prism");
                 a.np.close(); idle(800);
@@ -5017,7 +5027,9 @@ public class ScreenChangeTest {
             // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": the blur comes in fast from the edge, so over the first
             // 24dp a 4dp stretch may lose up to 45% of the edge's sharpness; past them 20%, as before)
             for (int y = 0; y + step < n; y++) {
-                if (Math.abs(sm[y] - sm[y + step]) > edge * (y < Ui.dp(24) ? 0.45f : 0.2f)) {
+                // (user 2026-12-02, "미러 블러 관해서ㅡ 지금 너무 떠서 이어진다는 느낌은 아님": the blur comes in faster
+                // still (BLUR_HOLD 0.04, SHARP_SHARE 0.2), so the fast stretch is the first 32dp)
+                if (Math.abs(sm[y] - sm[y + step]) > edge * (y < Ui.dp(32) ? 0.45f : 0.2f)) {
                     StringBuilder prof = new StringBuilder();
                     for (int j = 0; j < Math.min(n, 160); j += 6) prof.append(j).append(':').append(Math.round(sm[j] * 10) / 10f).append(' ');
                     fail("(3) no step: rows " + y + " and " + (y + step) + " (" + sm[y] + ", " + sm[y + step] + ", edge " + edge
@@ -7560,12 +7572,13 @@ public class ScreenChangeTest {
                 tapGrabber(a);
                 assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
                 assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
-                View more = (View) field(a.np, "more");
+                // (user 2026-12-02: + is the transport row's end button now, ⋮ is on the title's row)
+                View more = (View) field(a.np, "plus");
                 int[] taps = {0};
                 more.setOnClickListener(v -> taps[0]++);
                 android.graphics.RectF mb = drawnBox(more);
                 tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the transport row's … takes its tap", 1, taps[0]);
+                assertEquals(n + ": the transport row's + takes its tap", 1, taps[0]);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
@@ -7724,13 +7737,17 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                assertTrue(n + ": gutters beside the cover", (boolean) field(a.np, "fullBleed") && (boolean) field(a.np, "gutters"));
+                // (user 2026-12-02, "앨범이 좌우 꽉 차야" / "미러를 쪽 남기지 않아도 될거같은데": there are no gutters any more;
+                // the cover spans the width, and the wash runs into the cover's top with no line beside it)
+                assertTrue(n + ": no gutters, the cover spans the width", (boolean) field(a.np, "fullBleed") && !(boolean) field(a.np, "gutters"));
                 android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                 android.graphics.Bitmap f = npFrame(a);
                 int pl = playerLeft(a), W = ((View) field(a.np, "content")).getWidth();
                 int y0 = Ui.statusInset / 2, y1 = (int) art.top + Ui.dp(24);
                 // (in the left gutter, and in the right one next to the cover: clear of the side panel's expand button)
                 int[] xs = {(int) ((pl + art.left) / 2f), (int) art.right + Ui.dp(8)};   // (art: the player's coordinates)
+                assertTrue(n + ": the cover spans the width (" + art + ")", art.left <= 1f && art.right >= W - 1f);
+                xs = new int[0];
                 for (int x : xs) {
                     int step = columnStep(f, x, y0, y1), at = -1;
                     for (int y = y0 + 1; y <= y1 && at < 0; y++) if (columnStep(f, x, y, y) == step) at = y;
@@ -7765,9 +7782,11 @@ public class ScreenChangeTest {
             idle(1000);
             bars(a);
             relayout(a);
-            assertTrue("gutters", (boolean) field(a.np, "gutters"));
+            // (user 2026-12-02: no gutters any more, the cover spans the width; the blurred backdrop is measured in the
+            // status bar's wash above the cover instead)
+            assertTrue("no gutters", !(boolean) field(a.np, "gutters"));
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
-            int gx = (int) (art.left / 2f), gy = (int) art.centerY();
+            int gx = (int) art.centerX(), gy = Math.max(1, Ui.statusInset / 2);
             android.graphics.Bitmap f = npFrame(a);
             int pa = f.getPixel(gx, gy);
             f.recycle();
@@ -7875,7 +7894,8 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                View title = (View) field(a.np, "title"), more = (View) field(a.np, "more");
+                // (user 2026-12-02: the transport row's end button is + now; ⋮ is on the title's row)
+                View title = (View) field(a.np, "title"), more = (View) field(a.np, "plus");
                 View chip = (View) field(a.np, "chip");
                 View[] tr = {(View) field(a.np, "prev"), (View) field(a.np, "play"), (View) field(a.np, "next")};
                 float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel"), sheetTop = (float) field(a.np, "sheetTop");
