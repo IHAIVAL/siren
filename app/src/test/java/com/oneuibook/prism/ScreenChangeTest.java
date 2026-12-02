@@ -2660,6 +2660,11 @@ public class ScreenChangeTest {
 
     /** The player drawn on its own (software canvas: background, cover and controls), in its own coordinates. */
     /** The shown views of {@code root} (its own coordinates) over the point, with their class, bounds and alpha. */
+    static double colorDist(int a, int b) {
+        int dr = ((a >> 16) & 255) - ((b >> 16) & 255), dg = ((a >> 8) & 255) - ((b >> 8) & 255), db = (a & 255) - (b & 255);
+        return Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
     static String viewsAt(View root, float x, float y) {
         StringBuilder sb = new StringBuilder();
         int[] r0 = new int[2], v0 = new int[2];
@@ -7709,11 +7714,14 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the cover at the music bar's left end (" + (art.left - d.mini.left) / Ui.density + "dp)",
                         art.left - d.mini.left < Ui.dpf(24) && art.left > d.mini.left && art.centerY() == d.mini.centerY());
                 android.graphics.Bitmap f = windowFrame(a);
-                int px = f.getPixel((int) d.mini.centerX(), (int) (d.mini.bottom - Ui.dpf(2.1f)));
+                // (user 2026-12-02, "하단바 재생중 표기 얇은 줄이 아니라 재생바 전체를 채우는 스타일": the played part fills
+                // the bar in an accent tint; at 80% the middle is played and the last tenth is not)
+                int py = (int) (d.mini.bottom - Ui.dpf(4));
+                int px = f.getPixel((int) d.mini.centerX(), py), un = f.getPixel((int) (d.mini.left + d.mini.width() * 0.93f), py);
                 int ac = Ui.ACCENT;
-                assertTrue(n + ": the progress hairline is the accent (" + Integer.toHexString(px) + ", accent " + Integer.toHexString(ac) + ")",
-                        Math.abs(((px >> 16) & 255) - ((ac >> 16) & 255)) <= 48 && Math.abs(((px >> 8) & 255) - ((ac >> 8) & 255)) <= 48
-                                && Math.abs((px & 255) - (ac & 255)) <= 48);
+                double dPlayed = colorDist(px, ac), dUn = colorDist(un, ac);
+                assertTrue(n + ": the played part leans to the accent (" + Integer.toHexString(px) + " vs unplayed " + Integer.toHexString(un)
+                        + ", accent " + Integer.toHexString(ac) + ")", dPlayed + 6 < dUn);
                 f.recycle();
                 shot(a, "round2_bottom_bar_" + n);
 
