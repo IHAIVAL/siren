@@ -624,6 +624,15 @@
     <string name="lyrics_hook_failed">Couldn\'t load the lyrics</string>
     <string name="lyrics_hook_done">Lyrics changed</string>
     <string name="lyrics_hook_unsupported">Use the button on a page with the lyrics (Namuwiki, Genius, a blog…)</string>
+    <string name="lyrics_hook_video">Read the Korean lines in a lyric video</string>
+    <string name="lyrics_hook_video_sub">Copy a YouTube link first to read that video; otherwise one is searched for</string>
+    <string name="lyrics_video_no_sync">Synced lyrics are needed to put the lines on</string>
+    <string name="lyrics_video_reading">Reading the video… the lines go on the lyrics when done (it can take a few minutes)</string>
+    <string name="lyrics_video_done">Lines from the lyric video were added</string>
+    <string name="lyrics_video_none">No lyric video with Korean lines was found</string>
+    <string name="lyrics_video_blocked">YouTube did not let the video be downloaded</string>
+    <string name="lyrics_video_models">The reading models could not be downloaded</string>
+    <string name="lyrics_video_nomatch">The lines read did not match these lyrics</string>
     <string name="lyrics_hook_link">Link</string>
     <string name="lyrics_hook_synced">synced</string>
     <string name="lyrics_hook_plain">plain</string>

@@ -624,6 +624,15 @@
     <string name="lyrics_hook_failed">歌詞を読み込めませんでした</string>
     <string name="lyrics_hook_done">歌詞を変更しました</string>
     <string name="lyrics_hook_unsupported">歌詞のあるページ(Namuwiki、Genius、ブログなど)で押してください</string>
+    <string name="lyrics_hook_video">動画内の韓国語訳を読む</string>
+    <string name="lyrics_hook_video_sub">YouTubeのリンクをコピーしておくとその動画を、なければ検索して読みます</string>
+    <string name="lyrics_video_no_sync">訳を付けるには同期歌詞が必要です</string>
+    <string name="lyrics_video_reading">動画を読んでいます。終わると歌詞に付きます（数分かかることがあります）</string>
+    <string name="lyrics_video_done">歌詞動画の訳を付けました</string>
+    <string name="lyrics_video_none">韓国語訳のある歌詞動画が見つかりませんでした</string>
+    <string name="lyrics_video_blocked">YouTubeが動画のダウンロードを許可しませんでした</string>
+    <string name="lyrics_video_models">読み取りモデルをダウンロードできませんでした</string>
+    <string name="lyrics_video_nomatch">読み取った行がこの歌詞と合いませんでした</string>
     <string name="lyrics_hook_link">設定</string>
     <string name="lyrics_hook_synced">同期</string>
     <string name="lyrics_hook_plain">通常</string>

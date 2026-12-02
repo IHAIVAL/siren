@@ -624,6 +624,15 @@
     <string name="lyrics_hook_failed">가사를 불러오지 못했어요</string>
     <string name="lyrics_hook_done">가사를 바꿨어요</string>
     <string name="lyrics_hook_unsupported">가사가 있는 페이지(나무위키, Genius, 블로그 등)에서 눌러 주세요</string>
+    <string name="lyrics_hook_video">영상 속 한글 번역 읽기</string>
+    <string name="lyrics_hook_video_sub">유튜브 링크를 복사해 두면 그 영상을, 아니면 찾아서 읽어요</string>
+    <string name="lyrics_video_no_sync">싱크 가사가 있어야 번역을 붙일 수 있어요</string>
+    <string name="lyrics_video_reading">영상을 읽는 중이에요. 끝나면 가사에 붙어요(몇 분 걸릴 수 있어요)</string>
+    <string name="lyrics_video_done">가사 영상의 번역을 붙였어요</string>
+    <string name="lyrics_video_none">한글 번역이 있는 가사 영상을 못 찾았어요</string>
+    <string name="lyrics_video_blocked">유튜브가 영상 받기를 막았어요</string>
+    <string name="lyrics_video_models">읽기 모델을 받지 못했어요</string>
+    <string name="lyrics_video_nomatch">읽은 줄이 이 가사와 맞지 않았어요</string>
     <string name="lyrics_hook_link">연결</string>
     <string name="lyrics_hook_synced">싱크</string>
     <string name="lyrics_hook_plain">일반</string>

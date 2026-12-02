@@ -1,15 +1,19 @@
 package com.oneuibook.prism
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
+import android.app.Dialog
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
-import android.os.Bundle
+import android.view.KeyEvent
+import android.view.ViewGroup
+import android.view.Window
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -24,9 +28,9 @@ import android.widget.Toast
  * L1-H, and lyrics the user links by hand (user 2026-12-01: "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘", and for
  * files on the phone too). One dialog from the player's "…" menu:
  *  - a search box (artist + title at first) and the providers' candidates (LRCLIB, NetEase, QQ, Kugou, Genius);
- *  - "find in the browser": a Custom Tab (Samsung Internet when installed) with a search; on a Namuwiki or Genius page the
- *    tab's "link these lyrics" button sends the page address back, and Siren reads that page itself (a Custom Tab only
- *    gives the address, never the page);
+ *  - "find in the browser": Siren's own browser with a search; its "link these lyrics" button links the page on screen,
+ *    which Siren reads itself;
+ *  - a lyric video's burned-in Korean lines read now ([LyricsVideoOcr.readNow]);
  *  - a Namuwiki article name or a Namuwiki / Genius address typed or pasted;
  *  - lyrics text pasted (original, pronunciation and translation lines as Namuwiki writes them are recognised);
  *  - back to automatic, and "no lyrics for this song".
@@ -38,12 +42,8 @@ object LyricsPick {
     const val OK = 0
     const val UNSUPPORTED = 1
     const val NOTHING = 2
-    private const val SAMSUNG_INTERNET = "com.sec.android.app.sbrowser"
-    private const val CT = "android.support.customtabs."
-
-    /** The song the browser was opened for (its button may come back after the next song started). */
-    @Volatile private var pendingTrack: Player.Track? = null
-    @Volatile private var pendingBase: Lyrics.Result? = null
+    /** A YouTube video without captions: its burned-in lines are being read ([LyricsVideoOcr.readNow]). */
+    const val READING = 3
 
     // ---- linking (worker thread) --------------------------------------------------------------------------------
 
@@ -110,8 +110,17 @@ object LyricsPick {
         }
         val video = LyricsYouTube.videoIdOf(url)
         if (video != null) {
-            // a YouTube video: its own captions (a lyric video's burned-in lines are read by the background search only)
-            val r = LyricsYouTube.timedForVideo(t, video, wantKo, StringBuilder()) ?: return NOTHING
+            // a YouTube video: its own captions
+            val r = LyricsYouTube.timedForVideo(t, video, wantKo, StringBuilder())
+            if (r == null) {
+                // (user 2026-12-02, "유튜브 영상을 출처로 지정할 방법이 없다"): no captions: the Korean lines burned into the
+                // picture are read and put on the song's synced lyrics; kept for the song, so this video stays its source
+                val cur = base ?: Lyrics.current(t.id)
+                if (cur == null || !cur.synced) return NOTHING
+                val app = ctx.applicationContext
+                LyricsVideoOcr.readNow(app, t, video) { code -> toast(app, videoOutcome(code)) }
+                return READING
+            }
             val c = LyricsCandidate(Lyrics.SRC_YOUTUBE, video, t.name ?: "", t.artist ?: "", "", r.srcDurationMs, LyricsCandidate.SYNC_YES)
             return if (save(ctx, t, c, r)) OK else NOTHING
         }
@@ -216,8 +225,19 @@ object LyricsPick {
 
     private fun outcomeText(code: Int) = when (code) {
         OK -> R.string.lyrics_hook_done
+        READING -> R.string.lyrics_video_reading
         UNSUPPORTED -> R.string.lyrics_hook_unsupported
         else -> R.string.lyrics_hook_failed
+    }
+
+    /** What a lyric video reading came to ([LyricsVideoOcr.readNow]). */
+    private fun videoOutcome(code: Int) = when (code) {
+        LyricsVideoOcr.FOUND -> R.string.lyrics_video_done
+        LyricsVideoOcr.NO_VIDEO -> R.string.lyrics_video_none
+        LyricsVideoOcr.BLOCKED -> R.string.lyrics_video_blocked
+        LyricsVideoOcr.NO_MODELS -> R.string.lyrics_video_models
+        LyricsVideoOcr.SKIPPED -> R.string.lyrics_hook_failed
+        else -> R.string.lyrics_video_nomatch
     }
 
     private fun clock(ms: Long): String {
@@ -308,6 +328,18 @@ object LyricsPick {
         root.addView(row(m.getString(R.string.lyrics_hook_link_paste), null) {
             ask(m, R.string.lyrics_hook_link_paste, clipLink(m) ?: "", false) { s -> runLink { linkAddress(m, t, s, base) } }
         })
+        // (user 2026-12-02, "유튜브 영상으로 된 가사들 직접 읽는 기능을 호출할 스위치"): a lyric video's burned-in Korean
+        // lines read now, from a YouTube link on the clipboard or from the same search the background reading does
+        root.addView(row(m.getString(R.string.lyrics_hook_video), m.getString(R.string.lyrics_hook_video_sub)) {
+            val cur = base ?: Lyrics.current(t.id)
+            if (cur == null || !cur.synced) { status.setText(R.string.lyrics_video_no_sync); return@row }
+            val video = clipLink(m)?.let { LyricsYouTube.videoIdOf(it) }
+            status.setText(R.string.lyrics_video_reading)
+            LyricsVideoOcr.readNow(m, t, video) { code ->
+                val msg = videoOutcome(code)
+                if (alive) status.setText(msg) else toast(m, msg)
+            }
+        })
         root.addView(row(m.getString(R.string.lyrics_hook_address), null) {
             ask(m, R.string.lyrics_hook_address, guessDoc(t), false) { s -> runLink { linkAddress(m, t, s, base) } }
         })
@@ -377,57 +409,120 @@ object LyricsPick {
     // ---- the browser ----------------------------------------------------------------------------------------------
 
     /**
-     * A Custom Tab (Samsung Internet when it is installed, else the default browser) on a web search for the lyrics. Its
-     * toolbar button and menu item send the page's address to [HookReceiver].
+     * The search in Siren's own browser (user 2026-12-02, "삼브 호출 하지 말고 그걸로 링크 따자고 그러면 유튜브앱으로 넘어가질일도
+     * 없잖아"; was a Custom Tab in Samsung Internet): full screen, its "link these lyrics" button links the page on screen
+     * ([linkUrl]). Pages stay in it: only https loads, an app link's https fallback opens here, and other schemes (the
+     * YouTube app, the store, intents) are never handed to another app. No bridge to the page, no file access.
      */
+    @SuppressLint("SetJavaScriptEnabled")
     @JvmStatic
     fun openBrowser(m: MainActivity, t: Player.Track, base: Lyrics.Result?, query: String) {
-        pendingTrack = t
-        pendingBase = base
         val q = (query.trim().ifEmpty { Lyrics.primaryArtist(t.artist) + " " + Lyrics.cleanTitle(t.name ?: "") }) + " " +
             m.getString(R.string.lyrics_hook_search_word)
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Spotify.enc(q)))
-        i.putExtras(Bundle().apply { putBinder(CT + "extra.SESSION", null) })
-        val back = Intent(m, HookReceiver::class.java).putExtra("track", t.id)
-        val pi = PendingIntent.getBroadcast(m, 7, back, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-        val label = m.getString(R.string.lyrics_hook_browser_button)
-        val size = Ui.dp(24f)
-        val icon = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        Icons.draw(Canvas(icon), Icons.LINK, size / 2f, size / 2f, size.toFloat(), Color.WHITE)
-        i.putExtra(CT + "extra.ACTION_BUTTON_BUNDLE", Bundle().apply {
-            putParcelable(CT + "customaction.ICON", icon)
-            putString(CT + "customaction.DESCRIPTION", label)
-            putParcelable(CT + "customaction.PENDING_INTENT", pi)
-        })
-        i.putExtra(CT + "extra.TINT_ACTION_BUTTON", true)
-        i.putParcelableArrayListExtra(CT + "extra.MENU_ITEMS", arrayListOf(Bundle().apply {
-            putString(CT + "customaction.MENU_ITEM_TITLE", label)
-            putParcelable(CT + "customaction.PENDING_INTENT", pi)
-        }))
-        val samsung = Intent(i).setPackage(SAMSUNG_INTERNET)
-        val target = if (samsung.resolveActivity(m.packageManager) != null) samsung else i
-        try { m.startActivity(target) } catch (e: Exception) {
-            try { m.startActivity(i) } catch (_: Exception) { toast(m, R.string.lyrics_hook_failed) }
+        val w = try { WebView(m) } catch (e: Throwable) { toast(m, R.string.lyrics_hook_failed); return }
+        val d = Dialog(m, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val s = w.settings
+        s.allowFileAccess = false
+        s.allowContentAccess = false
+        @Suppress("DEPRECATION") run {
+            s.allowFileAccessFromFileURLs = false
+            s.allowUniversalAccessFromFileURLs = false
+            s.saveFormData = false
         }
-    }
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.setSupportMultipleWindows(false)   // (a page's new window opens here)
 
-    /** The Custom Tab's "link these lyrics" button: the page's address arrives as the intent's data. */
-    class HookReceiver : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val url = intent.dataString
-            val app = context.applicationContext
-            val id = intent.getStringExtra("track")
-            val t = pendingTrack?.takeIf { it.id == id } ?: Player.track?.takeIf { it.id == id }
-            if (url == null || t == null) { toast(app, R.string.lyrics_hook_failed); return }
-            val base = pendingBase
-            val done = goAsync()
+        val bar = LinearLayout(m).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.rgb(24, 24, 24))
+            setPadding(Ui.dp(8f), Ui.dp(6f), Ui.dp(8f), Ui.dp(6f))
+        }
+        val close = Ui.text(m, m.getString(R.string.apple_close), 15f, Ui.semibold, Color.WHITE)
+        close.setPadding(Ui.dp(12f), Ui.dp(10f), Ui.dp(12f), Ui.dp(10f))
+        close.setOnClickListener { d.dismiss() }
+        val address = Ui.text(m, "", 14f, Ui.medium, Color.argb(190, 255, 255, 255)).apply {
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        bar.addView(close)
+        bar.addView(address, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val link = Ui.text(m, m.getString(R.string.lyrics_hook_browser_button), 15f, Ui.semibold, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setPadding(Ui.dp(16f), Ui.dp(12f), Ui.dp(16f), Ui.dp(12f))
+            background = Ui.round(Ui.ACCENT, 14f)
+        }
+        val status = Ui.text(m, "", 13f, Ui.medium, Color.argb(200, 255, 255, 255)).apply { gravity = Gravity.CENTER }
+        val bottom = LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.rgb(24, 24, 24))
+            setPadding(Ui.dp(16f), Ui.dp(8f), Ui.dp(16f), Ui.dp(20f))
+            addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(link, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val root = LinearLayout(m).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(w, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        fun shown(url: String?) {
+            address.text = try { Uri.parse(url ?: "").host ?: "" } catch (_: Exception) { "" }
+            status.text = ""
+        }
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest?): Boolean {
+                val u = req?.url ?: return true
+                val target = inAppTarget(u.toString()) ?: return true
+                if (target != u.toString()) view.loadUrl(target)
+                return target != u.toString()
+            }
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) { shown(url) }
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) { shown(url) }
+        }
+        var linking = false
+        link.setOnClickListener {
+            val url = w.url
+            if (linking || url == null) return@setOnClickListener
+            linking = true
+            status.setText(R.string.lyrics_hook_loading)
+            val app = m.applicationContext
             Spotify.IO.execute {
                 val code = try { linkUrl(app, t, url, base) } catch (e: Exception) { NOTHING }
                 Spotify.MAIN.post {
-                    toast(app, outcomeText(code))
-                    done.finish()
+                    linking = false
+                    if (code == OK || code == READING) { toast(app, outcomeText(code)); try { d.dismiss() } catch (_: Exception) {} }
+                    else status.setText(outcomeText(code))
                 }
             }
         }
+        d.setOnKeyListener { _, key, e ->
+            if (key == KeyEvent.KEYCODE_BACK && e.action == KeyEvent.ACTION_UP && w.canGoBack()) { w.goBack(); true }
+            else key == KeyEvent.KEYCODE_BACK && w.canGoBack()
+        }
+        d.setContentView(root)
+        d.setOnDismissListener { try { w.stopLoading(); w.destroy() } catch (_: Exception) {} }
+        d.show()
+        w.loadUrl("https://www.google.com/search?q=" + Spotify.enc(q))
+    }
+
+    /**
+     * Where the in-app browser goes for a link to [url]: the address itself for https, the https fallback of an app link
+     * ("intent://…;S.browser_fallback_url=…"), and null (stay on the page) for anything else. Pure, for tests.
+     */
+    @JvmStatic
+    fun inAppTarget(url: String): String? {
+        val lower = url.lowercase()
+        if (lower.startsWith("https://")) return url
+        if (lower.startsWith("intent:")) {
+            val fb = Regex("S\\.browser_fallback_url=([^;]+)").find(url)?.groupValues?.get(1) ?: return null
+            val dec = try { java.net.URLDecoder.decode(fb, "UTF-8") } catch (_: Exception) { return null }
+            return if (dec.lowercase().startsWith("https://")) dec else null
+        }
+        return null
     }
 }
