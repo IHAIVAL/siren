@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.62 | 313 | 12-02 11:19 | `b05a06a` | U1-fb: lyrics close never stalls or jumps (one-frame wait, glide when the copy fails or is late); unfold slide 12dp so lines do not cross | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.62-b05a06a.apk) |
 | 0.9.61 | 312 | 12-02 11:16 | `5f6850b` | U1-fb: unfolded inner screen upright gets the cover screen's player, no split | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.61-5f6850b.apk) |
 | 0.9.60 | 311 | 12-02 11:14 | `c5d8d90` | U1-fb: tests follow the no-gutter cover and the faster mirror blur | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.60-c5d8d90.apk) |
 | 0.9.59 | 310 | 12-02 11:14 | `631b57f` | U1-fb: short windows cut the bar-to-transport gap first, thinner strip; phone lyrics page lifts … to the header | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.59-631b57f.apk) |
