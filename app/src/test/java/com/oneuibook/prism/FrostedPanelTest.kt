@@ -86,4 +86,14 @@ class FrostedPanelTest {
         dr /= 40f * 60f
         assertTrue("red rises by $dr", dr > 12f)
     }
+
+    /** (User 2026-12-02, approved) A dark or muddy cover still tints the glass; a grey stays grey. */
+    @Test fun washColoursShowOnDarkCovers() {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(Glass.washColour(0xFF2A1A14.toInt()), hsv)   // a dark brown
+        assertTrue("bright enough (${hsv[2]})", hsv[2] >= 0.58f - 0.01f)
+        assertTrue("coloured enough (${hsv[1]})", hsv[1] >= 0.48f - 0.01f)
+        Color.colorToHSV(Glass.washColour(0xFF303030.toInt()), hsv)   // a grey
+        assertTrue("a grey stays grey (${hsv[1]})", hsv[1] < 0.05f)
+    }
 }

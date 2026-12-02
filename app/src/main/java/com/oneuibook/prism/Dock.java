@@ -160,6 +160,7 @@ final class Dock extends FrameLayout {
         // the music bar is far clearer and lets the colours behind come through vividly
         miniGlass.blurDp = 2f;
         miniGlass.padDp = 17f;
+        barGlass.moving = miniGlass.moving = true;
 
         Runnable inv = this::invalidate;
         lensX.onUpdate = inv;
