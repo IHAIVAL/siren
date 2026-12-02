@@ -428,3 +428,4 @@ run	version	sha	label	built_at	file	summary
 456	0.9.205	0c6cfd7		2026-12-02T10:30:51Z	siren-0.9.205-0c6cfd7.apk	U1-fb: hold the card-stays-left layout until the pick is confirmed
 457	0.9.206	bc056f6		2026-12-02T10:31:24Z	siren-0.9.206-bc056f6.apk	U1-fb: on its side the card in the right column is the folded one, the column's width, the strip under it
 461	0.9.210	ef9c7bf	l4tmo2	2026-12-02T10:28:30Z	siren-0.9.210-l4tmo2-ef9c7bf.apk	L1-H: lyrics picked by hand keep the synced lyrics and the filled lines apart
+465	0.9.214	8498b30	l4tmo2	2026-12-02T10:32:21Z	siren-0.9.214-l4tmo2-8498b30.apk	F1: liked-song preparation shows how far it is (percent, current song, a notification)
