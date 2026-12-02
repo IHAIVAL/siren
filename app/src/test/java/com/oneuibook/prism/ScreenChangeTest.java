@@ -9878,4 +9878,161 @@ public class ScreenChangeTest {
             c.pause().stop().destroy();
         }
     }
+
+    /**
+     * Every panel on every screen (user 2026-12-02, "검증할때 가사 켜보고 sing도 켜보고(모든 화면, 모든 방향)" and
+     * "가사 뿐 아니라 재생중 곡정보 등 펼쳐지는 모든거"): on each screen, upright and on its side, split and full window,
+     * the lyrics, the lyrics with Sing on, the queue and the song info open in turn; nothing they show leaves the window,
+     * the transport buttons never cover each other, the lyrics' Aa / Sing chips cover no button, and no lyric line is
+     * wider than the lyrics. A shot of each.
+     */
+    @Test public void everyPanelOnEveryScreenUprightAndOnItsSide() throws Exception {
+        String[][] screens = {
+                {"ko-w411dp-h915dp-420dpi", "phone"}, {"ko-w915dp-h411dp-420dpi", "phone_side"},
+                {"ko-" + FOLDED, "ultra_cover"}, {"ko-w905dp-h369dp-420dpi", "ultra_cover_side"},
+                {"ko-w707dp-h700dp-420dpi", "ultra_main"}, {"ko-w700dp-h707dp-420dpi", "ultra_main_turned"},
+                {"ko-w352dp-h880dp-420dpi", "wide_cover"}, {"ko-w880dp-h352dp-420dpi", "wide_cover_side"},
+                {"ko-w749dp-h832dp-420dpi", "wide_main"}, {"ko-w832dp-h749dp-420dpi", "wide_main_side"},
+                {"ko-w800dp-h1280dp-xhdpi", "tablet"}, {"ko-w1280dp-h800dp-xhdpi", "tablet_side"}};
+        StringBuilder bad = new StringBuilder();
+        for (String[] sc : screens) {
+            ActivityController<MainActivity> c = launch(sc[0]);
+            MainActivity a = c.get();
+            String n = sc[1];
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).putBoolean(NowPlaying.SING_PREF, false).commit();
+                Player.Track t = LocalMusic.songs.get(0);
+                seedArt(t);
+                Lyrics.Result r = lyricsOf(true, "夜空に光る星を数えて", "君の名前をそっと呼んだ", "明日の風が吹くまで",
+                        "A very long sung line that keeps going on and on across the screen so that it has to wrap",
+                        "涙の色は青いままで", "遠く離れても忘れない", "この歌が届くように", "最後の夜を抱きしめて");
+                String[] pron = {"요조라니 히카루 호시오 카조에테", "키미노 나마에오 솟토 욘다", "아시타노 카제가 후쿠마데", null,
+                        "나미다노 이로와 아오이 마마데", "토오쿠 하나레테모 와스레나이", "코노 우타가 토도쿠요오니", "사이고노 요루오 다키시메테"};
+                for (int i = 0; i < pron.length; i++) r.lines.get(i).pron = pron[i];
+                cacheLyrics(t.id, r);
+                playTrack(t, 6000);
+                a.np.open(); idle(1200);
+                java.util.List<Boolean> passes = new java.util.ArrayList<>();
+                passes.add(a.np.isSide());
+                if (a.np.isSide()) passes.add(false);
+                for (boolean split : passes) {
+                    if (!split && a.np.isSide()) { a.np.expand(); idle(1200); }
+                    String m = n + (split ? "_split" : "");
+                    sweepPanel(a, m, "lyrics", 1, false, bad);
+                    sweepPanel(a, m, "sing", 1, true, bad);
+                    sweepPanel(a, m, "queue", 2, false, bad);
+                    sweepPanel(a, m, "info", NowPlaying.PANEL_INFO, false, bad);
+                    MainActivity.prefs(a).edit().putBoolean(NowPlaying.SING_PREF, false).commit();
+                }
+            } catch (Throwable e) {
+                bad.append(n).append(": ").append(e).append("; ");
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+        assertTrue("every panel on every screen: " + bad, bad.length() == 0);
+    }
+
+    /** One panel of {@link #everyPanelOnEveryScreenUprightAndOnItsSide}: opened from the cover page, checked, shot. */
+    private static void sweepPanel(MainActivity a, String n, String what, int panel, boolean sing, StringBuilder bad) throws Exception {
+        java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+        sp.setAccessible(true);
+        sp.invoke(a.np, 0); idle(900);
+        boolean fb = (boolean) field(a.np, "fullBleed");
+        String w = n + " " + what;
+        if (panel == NowPlaying.PANEL_INFO) {
+            if (fb) {
+                // (the phone sheet: the queue up first, then switched to the song info)
+                java.lang.reflect.Method qb = NowPlaying.class.getDeclaredMethod("queueButton");
+                qb.setAccessible(true);
+                qb.invoke(a.np); idle(900);
+                qb.invoke(a.np); idle(900);
+            } else if (a.np.wide) {
+                sp.invoke(a.np, panel); idle(1500);
+            } else return;   // (no song info pane in this layout)
+        } else {
+            sp.invoke(a.np, panel); idle(1500);
+        }
+        View lv = (View) field(a.np, "lyrics");
+        if (sing) {
+            drawFrame(a); idle(200);
+            boolean offered = (boolean) callOwn(lv, "singOffered");
+            if (!offered) bad.append(w).append(": Sing not offered for lyrics with a pronunciation; ");
+            else if (!(boolean) callOwn(lv, "singOn")) { callOwn(lv, "toggleSing"); idle(800); }
+            if (offered && !(boolean) callOwn(lv, "singOn")) bad.append(w).append(": Sing did not turn on; ");
+        }
+        drawFrame(a); idle(300);
+        shot(a, "u1_sweep_" + n + "_" + what);
+        int W = a.np.getWidth(), H = a.np.getHeight();
+        int[] base = new int[2];
+        a.np.getLocationInWindow(base);
+        // the transport and ⋮, where they show
+        java.util.List<android.graphics.RectF> buttons = new java.util.ArrayList<>();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (String f : new String[]{"prev", "play", "next", "more"}) {
+            View v = (View) field(a.np, f);
+            if (!seen(v)) continue;
+            android.graphics.RectF b = winBox(v, base);
+            if (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1) bad.append(w).append(": ").append(f).append(" outside the window ").append(b).append("; ");
+            // (the drawn button, not its grown touch area)
+            float in = Math.min(Ui.dpf(6), Math.min(b.width(), b.height()) / 4f);
+            b.inset(in, in);
+            buttons.add(b); names.add(f);
+        }
+        for (int i = 0; i < buttons.size(); i++) for (int j = i + 1; j < buttons.size(); j++)
+            if (android.graphics.RectF.intersects(buttons.get(i), buttons.get(j)))
+                bad.append(w).append(": ").append(names.get(i)).append(" covers ").append(names.get(j)).append("; ");
+        if (panel == 1) {
+            if (!seen(lv)) { bad.append(w).append(": lyrics not shown; "); return; }
+            android.graphics.RectF lb = winBox(lv, base);
+            if (lb.left < -1 || lb.right > W + 1) bad.append(w).append(": lyrics past the window's sides ").append(lb).append("; ");
+            @SuppressWarnings("unchecked")
+            java.util.List<android.text.StaticLayout> ls = (java.util.List<android.text.StaticLayout>) own(lv, "layouts");
+            for (android.text.StaticLayout l : ls)
+                for (int k = 0; k < l.getLineCount(); k++)
+                    if (l.getLineWidth(k) > lv.getWidth() + 1) { bad.append(w).append(": a lyric line wider than the lyrics; "); break; }
+            for (String chip : new String[]{"setRect", "singRect"}) {
+                android.graphics.RectF cr = new android.graphics.RectF((android.graphics.RectF) own(lv, chip));
+                if (cr.isEmpty()) continue;
+                cr.offset(lb.left, lb.top);
+                if (cr.left < -1 || cr.top < -1 || cr.right > W + 1 || cr.bottom > H + 1) bad.append(w).append(": ").append(chip).append(" outside the window ").append(cr).append("; ");
+                for (int i = 0; i < buttons.size(); i++)
+                    if (android.graphics.RectF.intersects(cr, buttons.get(i))) bad.append(w).append(": ").append(chip).append(" covers ").append(names.get(i)).append("; ");
+            }
+            if (sing && ((android.graphics.RectF) own(lv, "singRect")).isEmpty()) bad.append(w).append(": no Sing chip; ");
+        } else {
+            View pane = panel == 2 ? (View) field(a.np, "queueScroll") : fb ? (View) field(a.np, "songInfo") : (View) field(a.np, "wideInfo");
+            if (pane == null || !seen(pane)) { bad.append(w).append(": not shown; "); return; }
+            android.graphics.RectF pb = winBox(pane, base);
+            if (pb.left < -1 || pb.right > W + 1) bad.append(w).append(": past the window's sides ").append(pb).append("; ");
+            if (pb.top > H - Ui.dpf(48)) bad.append(w).append(": below the window ").append(pb).append("; ");
+        }
+    }
+
+    /** Shown and not faded out (its own and its parents' alpha). */
+    private static boolean seen(View v) {
+        if (v == null || !v.isShown()) return false;
+        float al = 1f;
+        for (android.view.ViewParent p = v.getParent(); ; p = p.getParent()) {
+            if (al <= 0.05f) return false;
+            if (!(p instanceof View)) break;
+            al *= ((View) p).getAlpha();
+        }
+        return al * v.getAlpha() > 0.05f;
+    }
+
+    /** {@code v}'s box in the player's coordinates (translations included). */
+    private static android.graphics.RectF winBox(View v, int[] base) {
+        int[] l = new int[2];
+        v.getLocationInWindow(l);
+        float x = l[0] - base[0], y = l[1] - base[1];
+        return new android.graphics.RectF(x, y, x + v.getWidth() * v.getScaleX(), y + v.getHeight() * v.getScaleY());
+    }
+
+    /** Calls a no-argument method of the object's own class (NowPlaying's inner views). */
+    private static Object callOwn(Object o, String name) throws Exception {
+        java.lang.reflect.Method m = o.getClass().getDeclaredMethod(name);
+        m.setAccessible(true);
+        return m.invoke(o);
+    }
 }
