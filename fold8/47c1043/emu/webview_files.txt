@@ -1,0 +1,37 @@
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell 'run-as io.github.ihaival.siren find app_webview -maxdepth 3'
+app_webview
+app_webview/variations_seed_new
+app_webview/webview_data.lock
+app_webview/variations_stamp
+app_webview/pref_store
+app_webview/Default
+app_webview/Default/Web Data
+app_webview/Default/Web Data-journal
+app_webview/Default/Local Storage
+app_webview/Default/Local Storage/leveldb
+app_webview/Default/PersistentOriginTrials
+app_webview/Default/PersistentOriginTrials/LOG
+app_webview/Default/PersistentOriginTrials/LOCK
+app_webview/Default/Shared Dictionary
+app_webview/Default/Shared Dictionary/db
+app_webview/Default/Shared Dictionary/db-journal
+app_webview/Default/Shared Dictionary/cache
+app_webview/Default/Cookies
+app_webview/Default/Cookies-journal
+app_webview/Default/blob_storage
+app_webview/Default/blob_storage/ecf3c439-99fc-495b-aca6-d8baf4e5689a
+app_webview/Default/shared_proto_db
+app_webview/Default/shared_proto_db/metadata
+app_webview/Default/shared_proto_db/LOG
+app_webview/Default/shared_proto_db/LOCK
+app_webview/Default/shared_proto_db/000003.log
+app_webview/Default/shared_proto_db/CURRENT
+app_webview/Default/shared_proto_db/MANIFEST-000002
+app_webview/Default/Session Storage
+app_webview/Default/Session Storage/LOG
+app_webview/Default/Session Storage/LOCK
+app_webview/Default/Session Storage/000003.log
+app_webview/Default/Session Storage/CURRENT
+app_webview/Default/Session Storage/MANIFEST-000002
+app_webview/last-exit-info
+app_webview/BrowserMetrics-spare.pma

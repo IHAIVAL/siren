@@ -1,0 +1,15 @@
+PASS	install	apk	installed
+INFO	music	on the device	6 songs in MediaStore
+INFO	apple	WebView on the emulator	  Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219)     Valid package com.google.android.webview (versionName: 124.0.6367.219, versionCode: 636771938, targetSdkVersion: 34) is  installed/enabled for all users 
+INFO	apple	web player loads, sign-in card	no known text in the UI dump: see a01_apple_60s.png
+PASS	apple -> cover_land	same process and window	Local_Activity_f9e3809
+PASS	apple -> cover	same process and window	Local_Activity_f9e3809
+INFO	apple	apple.com cookies on disk after Home + kill 1s later	1 .apple.com:geo
+PASS	apple	cookies flushed on pause	1 on disk
+PASS	apple	cookies survive a restart	1 on disk
+INFO	apple	'signing back in' wait shows	not in the dump at 6s (see a05_restore_6s.png)
+PASS	apple	the wait ends	no longer waiting at 60s (see a05_restore_60s.png)
+PASS	apple	no crash	crash buffer empty
+FAIL	cover 1248x1972	app starts	no process
+INFO	cover 1248x1972	start a song	no
+FAIL	emulator	survives 2448x1848 with Siren in the background	gone: the emulator, not Siren
