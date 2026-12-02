@@ -62,7 +62,8 @@ object Wrapped {
         val wrap = FrameLayout(m)
         wrap.clipChildren = false
         wrap.setPadding(Ui.dp(16f), Ui.dp(4f), Ui.dp(16f), Ui.dp(18f))
-        val h = Ui.dp(184f)
+        // (user 2026-12-03, "랩드 작게 만드는건 아직?": a compact card, not a hero block)
+        val h = Ui.dp(96f)
         val card = object : FrameLayout(m) {
             private val p = Paint(Paint.ANTI_ALIAS_FLAG)
             private val r = RectF()
@@ -83,7 +84,7 @@ object Wrapped {
         }
         card.clipToOutline = true
         card.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, Ui.dpf(26f)) }
+            override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, Ui.dpf(20f)) }
         }
         // the user's top artist as one straight rectangle filling the card's right side, top to bottom (user 2026-12-03:
         // no tilted pictures, a rectangle as big as the space, in One UI's plain shapes); its left edge melts into the
@@ -127,26 +128,27 @@ object Wrapped {
         })
         val col = LinearLayout(m)
         col.orientation = LinearLayout.VERTICAL
-        col.gravity = Gravity.BOTTOM
-        col.setPadding(Ui.dp(20f), Ui.dp(18f), Ui.dp(12f), Ui.dp(18f))
-        val label = Ui.text(m, m.getString(R.string.wrapped_label), 13f, Ui.bold, Color.WHITE)
+        col.gravity = Gravity.CENTER_VERTICAL
+        col.setPadding(Ui.dp(18f), Ui.dp(8f), Ui.dp(12f), Ui.dp(8f))
+        val label = Ui.text(m, m.getString(R.string.wrapped_label), 12f, Ui.bold, Color.WHITE)
         label.letterSpacing = 0.04f
         col.addView(label)
-        val yr = Ui.text(m, year().toString(), 54f, Ui.heavy, Color.WHITE)
+        val yr = Ui.text(m, year().toString(), 30f, Ui.heavy, Color.WHITE)
         yr.letterSpacing = -0.04f
         yr.includeFontPadding = false
         yr.setShadowLayer(Ui.dpf(10f), 0f, Ui.dpf(2f), 0x55000000)
         val yl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        yl.topMargin = Ui.dp(2f)
+        yl.topMargin = 0
         col.addView(yr, yl)
-        val sub = Ui.text(m, m.getString(R.string.wrapped_sub, year()), 14f, Ui.semibold, 0xF2FFFFFF.toInt())
+        val sub = Ui.text(m, m.getString(R.string.wrapped_sub, year()), 12f, Ui.semibold, 0xF2FFFFFF.toInt())
         sub.setShadowLayer(Ui.dpf(6f), 0f, Ui.dpf(1f), 0x44000000)
         val sl = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        sl.topMargin = Ui.dp(4f)
+        sl.topMargin = Ui.dp(1f)
         col.addView(sub, sl)
         card.addView(col, FrameLayout.LayoutParams((Ui.dp(240f)), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
         card.contentDescription = m.getString(R.string.wrapped_label) + " " + year()
-        card.setOnClickListener { open(m) }
+        // (user 2026-12-03, "어차피 실행도 안됨": Spotify's web page only says to use the app; the tap goes to the app)
+        card.setOnClickListener { openApp(m) }
         Ui.press(card, 0.97f)
         card.elevation = Ui.dpf(4f)
         wrap.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h))
@@ -222,6 +224,11 @@ object Wrapped {
 
     /** Spotify's app (its Wrapped sits on its home in the season); the web page when the app is not there. */
     @JvmStatic fun openApp(c: Context) {
+        // (Wrapped itself in the app where its link opens it; else the app's home, which carries Wrapped in the season)
+        try {
+            val w = Intent(Intent.ACTION_VIEW, Uri.parse("spotify:wrapped")).setPackage("com.spotify.music")
+            if (w.resolveActivity(c.packageManager) != null) { w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(w); return }
+        } catch (_: Exception) {}
         try {
             val i = c.packageManager.getLaunchIntentForPackage("com.spotify.music")
             if (i != null) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); c.startActivity(i); return }
