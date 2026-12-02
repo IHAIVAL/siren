@@ -42,7 +42,7 @@ class SelfTestTest {
     }
 
     @Test fun halfScreenPreviewIsTheRulesException() {
-        assertEquals("PASS", judged(layout(360, 300, wide = true)).status)
+        assertEquals("PASS", judged(layout(360, 300, wide = true).put("twoCol", true)).status)
     }
 
     /** 0.9.81 report: two false warnings about the cover's share of its column. */
@@ -55,6 +55,17 @@ class SelfTestTest {
         assertEquals("PASS", judged(head, 1).status)
         // a real shrink still warns
         assertEquals("WARN", judged(layout(120, 120)).status)
+    }
+
+    /** User 2026-12-02 "플래토만 최대 560dp": the wide one-column full screen, cover across the window. */
+    @Test fun widePlateauIsCappedAndCentred() {
+        fun wideFull(plL: Int, plR: Int) = layout(900, 0, wide = true).put("column", JSONArray(listOf(0, 0, 900, 700)))
+            .put("plateau", JSONArray(listOf(plL, 600, plR, 720)))
+        assertEquals("PASS", judged(wideFull(170, 730)).status)
+        assertEquals("FAIL", judged(wideFull(20, 580)).status)
+        assertEquals("FAIL", judged(wideFull(100, 800)).status)
+        // the half-screen preview stays the exception
+        assertEquals("PASS", judged(layout(360, 300, wide = true).put("twoCol", true)).status)
     }
 
     @Test fun mirrorAndBadgeAreChecked() {
