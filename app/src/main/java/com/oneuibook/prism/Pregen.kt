@@ -41,7 +41,7 @@ object Pregen {
     /** Sizes used for at least this many covers count as this device's player sizes (one-off sizes mid-animation don't). */
     private const val SHAPE_MIN_COVERS = 2
 
-    @JvmStatic fun enabled(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_ON, false)
+    @JvmStatic fun enabled(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_ON, true)
     @JvmStatic fun chargingOnly(c: Context): Boolean = MainActivity.prefs(c).getBoolean(PREF_CHARGING, true)
 
     // ---- what Settings shows ----

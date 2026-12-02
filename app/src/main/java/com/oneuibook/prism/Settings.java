@@ -1520,7 +1520,7 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
             // (user 2026-12-02, "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능 놓자")
             Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.pregen_group));
-            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, false, () -> Pregen.schedule(m));
+            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, true, () -> Pregen.schedule(m));
             toggleRow(pg, Icons.CLOCK, m.getString(R.string.pregen_charging), Pregen.PREF_CHARGING, true, () -> {
                 // (taken away and set up again with the new condition)
                 android.app.job.JobScheduler js = m.getSystemService(android.app.job.JobScheduler.class);
