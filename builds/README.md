@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.163 | 414 | 12-02 17:02 | `8938f9f` | U1-fb: the card under the cover spans the cover as seen, its melt included | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.163-8938f9f.apk) |
 | 0.9.162 | 413 | 12-02 16:59 | `846cc67` | U1-fb: full-screen Fold: no card fold, right-column card keeps the cover's width, row mirror below, lyrics over the album blur | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.162-846cc67.apk) |
 | 0.9.161 | 412 | 12-02 16:54 | `4a48c19` | U1-fb: + likes and adds in the app only (no Spotify call); tests follow the button move | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.161-4a48c19.apk) |
 | 0.9.160 `daswm8` | 411 | 12-02 16:53 | `e8ee7fb` | U1-fb: Web API kept for what only it does: web player first for browsing, longer library caches, a daily browsing budget, the Spotify app's media session for state and remote | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.160-daswm8-e8ee7fb.apk) |
