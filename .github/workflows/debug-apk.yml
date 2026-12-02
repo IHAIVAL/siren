@@ -8,6 +8,11 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # one APK build at a time, so each reads the build before it from the list (no two builds with one version name);
+    # a newer push waiting replaces an older one waiting
+    concurrency:
+      group: debug-apk-version-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
@@ -38,11 +43,13 @@ jobs:
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
       # version name (docs/VERSIONING.md, user 2026-12-02 "다시 정리" → "그랴"): MAJOR.MINOR.PATCH from the branch's history
-      # (.github/semver.py: a feature raises MINOR, a fix raises PATCH, from 0.1.0); versionCode = the run number, which
+      # (.github/semver.py: one step per build from the last listed build: a feature raises MINOR, only fixes PATCH, no app
+      # change keeps it; from 0.1.0); versionCode = the run number, which
       # only grows, so each APK installs over the last. The whole branch history is fetched for it (this branch only).
       - run: |
           git fetch -q --unshallow --no-tags origin "$GITHUB_REF" || git fetch -q --deepen=100000 --no-tags origin "$GITHUB_REF"
-          VER=$(python3 .github/semver.py HEAD)
+          git fetch -q --depth=1 origin u1-shots && git show FETCH_HEAD:builds/index.tsv > /tmp/index.tsv || : > /tmp/index.tsv
+          VER=$(python3 -B .github/semver.py HEAD /tmp/index.tsv)
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
           echo "version $VER, build ${{ github.run_number }}"
