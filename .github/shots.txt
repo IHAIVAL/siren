@@ -31,3 +31,5 @@ u1_matrix_
 u1_bottom_clear_
 guide_setup
 u1_phone_output_name
+u1_storage_cover_model
+u1_storage_cover_fills

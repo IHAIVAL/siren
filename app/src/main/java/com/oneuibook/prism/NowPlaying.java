@@ -1584,7 +1584,7 @@ final class NowPlaying extends FrameLayout {
     /** The top mirror blurs to this share of the full blur at the window's top edge, and darkens by this much there. */
     static final float IMM_TOP_BLUR_SHARE = 1.2f, IMM_TOP_DARK_END = 0.35f;
     /** Bumped when the mirrors' look changes: mirrors kept on disk from an older look are not used. */
-    static final int MIRROR_LOOK = 4;
+    static final int MIRROR_LOOK = 5;
     /**
      * How much of the background's blur the bottom mirror reaches at its far end (user 2026-12-01, Fold: "미러 이상함", the
      * bottom reflection blurred too heavily: it stays readable as the cover's mirror further down).
@@ -1618,7 +1618,9 @@ final class NowPlaying extends FrameLayout {
         // as many of the cover's rows as the mirror is long (1:1), all of them at most (then drawn a little stretched)
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
         float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
-        int outW = 160, outH = Math.max(4, Math.round(outW * mh / aw));
+        // (user 2026-12-02, "이렇게 자연스럽게 만들어": 160 across, the long strip was visibly coarser than the sharp start
+        // where one handed over to the other; twice that, the hand-over does not show)
+        int outW = 320, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1708,8 +1710,10 @@ final class NowPlaying extends FrameLayout {
         // 1-(1-t)^2 keeps the first stretch close to the cover while the far end still melts)
         // (U1 4.2: as sharp as the cover for its first few dp: the blur starts after BLUR_HOLD of the length)
         t = Math.max(0f, (t - BLUR_HOLD) / (1f - BLUR_HOLD));
-        float u = 1f - t;
-        return 1f - u * u;
+        // (user 2026-12-02, comparing with another player, "이렇게 자연스럽게 만들어": the blur came in fast and read as a
+        // soft band pasted under a short sharp strip; it now starts gently and grows along the mirror (a smoothstep),
+        // so the cover runs on into its mirror and melts away further down)
+        return t * t * (3f - 2f * t);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
@@ -1717,7 +1721,9 @@ final class NowPlaying extends FrameLayout {
     static final float BLUR_HOLD = 0.04f;
 
     /** Share of the reflection's length that starts sharp (fading into the blurred one). */
-    static final float SHARP_SHARE = 0.2f;
+    // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the slower blur the sharp start covers twice the length, so the
+    // fine detail is drawn at the screen's resolution for as long as it can be seen)
+    static final float SHARP_SHARE = 0.4f;
 
     /** Under the cover: the blurred cover over the whole player (the old one under the new one), then the darkening. */
     private void drawImmersiveBack(Canvas c, float k) {
@@ -2037,7 +2043,9 @@ final class NowPlaying extends FrameLayout {
     /** The mirrors above / below fade out over this share of their room (user 2026-12-01: a faster fade). */
     static final float MIRROR_FADE_K = 0.7f;
     /** A mirror shows this many times fewer of the cover's rows than it is long (stretched: no recognisable shapes). */
-    static final float MIRROR_STRETCH = 2.2f;
+    // (user 2026-12-02, comparing with another player, "이렇게 자연스럽게 만들어": the stretched rows read as streaks
+    // smeared down from the cover's edge; the mirror is the cover's rows one for one, so it continues the cover)
+    static final float MIRROR_STRETCH = 1f;
 
     /** One side of the v4 mirror: the soft cover's border flipped outward, beside the cover and its top / bottom mirrors. */
     private void drawV4Side(Canvas c, Bitmap soft, boolean left, float sw, float top, float bot, float th, float bh2, int al) {
@@ -2272,7 +2280,10 @@ final class NowPlaying extends FrameLayout {
         fillTopU = (int) Math.ceil(Math.max(0f, art.top - rect.top) * u / 32f) * 32;
         fillBottomU = (int) Math.ceil(Math.max(0f, Math.min(art.width() * FILL_BELOW, rect.bottom - art.bottom)) * u / 32f) * 32;
         fillScale = art.width() / CoverFill.SIZE;
-        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, this::invalidate);
+        // (named after the song playing, for the list in Settings; only for the playing cover, not one fading out)
+        Player.Track tr = Player.track;
+        String label = cover == artBmp && tr != null ? Widgets.nonEmpty(tr.album, tr.name) + (TextUtils.isEmpty(tr.artist) ? "" : " · " + tr.artist) : null;
+        Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, label, this::invalidate);
         if (f == null) return null;
         // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA)
         fillTopU = Math.min(fillTopU, CoverFill.MAX_EXTRA);

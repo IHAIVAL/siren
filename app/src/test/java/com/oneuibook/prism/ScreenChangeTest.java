@@ -5554,9 +5554,11 @@ public class ScreenChangeTest {
             // (the blue bottom 4px (about 2dp here): since the mirror shows the cover's rows stretched MIRROR_STRETCH
             // times and blurs fast from its short sharp start (user 2026-12-01, "이건 미러하니까 보기 좀 그런데"), the
             // stripes have to start right at the edge to be seen sharp in it; with 64px the sharp part was all blue)
-            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 636, paint(0xFFF4F4F4));
-            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 636, paint(0xFF181818));
-            cc.drawRect(0, 636, 640, 640, paint(BLUE));
+            // (user 2026-12-02, "이렇게 자연스럽게 만들어": the mirror shows the rows one for one again (MIRROR_STRETCH 1),
+            // so the blue bottom is 10px (5dp) to be under the 4dp point, the stripes still within the 8dp point)
+            for (int x = 0; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 630, paint(0xFFF4F4F4));
+            for (int x = 40; x < 640; x += 80) cc.drawRect(x, 24, x + 40, 630, paint(0xFF181818));
+            cc.drawRect(0, 630, 640, 640, paint(BLUE));
             seedBitmap(LocalMusic.songs.get(0), cover);
             playFirstSong(a);
             a.np.open(); idle(1000);
@@ -8646,6 +8648,69 @@ public class ScreenChangeTest {
             }
         } finally {
             Player.playing = false;
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * (user 2026-12-02, "그거 어디서 받는데"): Settings > Storage shows the person-cover model's state, with a download and
+     * a delete; with no model it says so, and a delete with none there leaves it so.
+     */
+    @Test public void storageShowsThePersonCoverModel() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            CoverFill.modelFile(a).delete();
+            a.push(new Settings.StoragePage(a)); idle(800);
+            View root = a.getWindow().getDecorView();
+            assertNotNull("the group", findText(root, a.getString(R.string.cover_model_group)));
+            assertNotNull("not downloaded", findText(root, a.getString(R.string.cover_model_none)));
+            assertNotNull("a download", findText(root, a.getString(R.string.cover_model_download)));
+            TextView del = findText(root, a.getString(R.string.cover_model_delete));
+            assertNotNull("a delete", del);
+            shot(a, "u1_storage_cover_model");
+            // a model there: its size
+            java.io.File f = CoverFill.modelFile(a);
+            f.getParentFile().mkdirs();
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(new byte[3 * 1048576]); }
+            assertEquals(a.getString(R.string.cover_model_ready, "3 MB"), Settings.StoragePage.modelState(a));
+            CoverFill.deleteModel(a); idle(100);
+            assertTrue("deleted", !CoverFill.hasModel(a));
+            assertEquals(a.getString(R.string.cover_model_none), Settings.StoragePage.modelState(a));
+
+            // (user 2026-12-02, "거기에 생성된 확장 인물커버 관리 넣고 재생성도 되게"): the fills made so far, each to make
+            // again or to turn back to the mirrors
+            java.io.File dir = CoverFill.dir(a);
+            for (String n : new String[]{"-17-0-384.png", "42-32-128.png"}) {
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, n))) {
+                    solid(CoverFill.SIZE, CoverFill.SIZE + 128, 0xFF336699).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o);
+                }
+            }
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "-17.label"))) { o.write("Album · Artist".getBytes("UTF-8")); }
+            assertEquals("two covers", 2, CoverFill.entries(a).size());
+            assertEquals(a.getString(R.string.cover_fills_count, 2, Settings.StoragePage.mb(CoverFill.entries(a).get(0).bytes + CoverFill.entries(a).get(1).bytes)),
+                    Settings.StoragePage.fillsSummary(a));
+            Settings.CoverFillPage fp = new Settings.CoverFillPage(a);
+            a.push(fp); idle(800);
+            root = a.getWindow().getDecorView();
+            assertNotNull("named after its song", findText(root, "Album · Artist"));
+            assertNotNull("an unnamed one", findText(root, a.getString(R.string.cover_fills_unnamed)));
+            assertNotNull("make all again", findText(root, a.getString(R.string.cover_fills_redo_all)));
+            shot(a, "u1_storage_cover_fills");
+            // turned back to the mirrors: no fill, still listed (by its name), to extend again
+            CoverFill.forget(a, -17, true);
+            CoverFill.Entry e = null;
+            for (CoverFill.Entry x : CoverFill.entries(a)) if (x.id == -17) e = x;
+            assertNotNull("still listed", e);
+            assertTrue("mirrored now, no fill", e.off && e.files.isEmpty() && "Album · Artist".equals(e.label));
+            // made again: listed no longer as off
+            CoverFill.forget(a, -17, false);
+            for (CoverFill.Entry x : CoverFill.entries(a)) assertTrue("not off any more", x.id != -17);
+            CoverFill.forget(a, null, false);
+            assertEquals("all gone", 0, CoverFill.entries(a).size());
+        } finally {
+            CoverFill.forget(a, null, false);
+            CoverFill.modelFile(a).delete();
             c.pause().stop().destroy();
         }
     }
