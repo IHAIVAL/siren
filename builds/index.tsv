@@ -458,4 +458,5 @@ run	version	sha	label	built_at	file	summary
 507	0.9.256	638ed73		2026-12-02T12:17:39Z	siren-0.9.256-638ed73.apk	U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side
 508	0.9.257	1209f8e		2026-12-02T12:19:41Z	siren-0.9.257-1209f8e.apk	U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side
 509	0.9.258	706adcc		2026-12-02T12:19:58Z	siren-0.9.258-706adcc.apk	U1-fb: phone on its side: quality line comes back after the card unfolds, cutout clearance, folded card as tall as the strip
+510	0.9.259	d0807a2	ix3nug	2026-12-02T12:22:24Z	siren-0.9.259-ix3nug-d0807a2.apk	ST: Settings > Send feedback: testers write what went wrong, add screenshots and send it to a GitHub issue through the relay
 511	0.9.260	f0549fd		2026-12-02T12:21:37Z	siren-0.9.260-f0549fd.apk	U1-fb: the status bar's soft layer is a true blur; tests follow the 4:6 landscape and the 1:4 top

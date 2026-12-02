@@ -15,6 +15,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.260 | 511 | 12-02 21:21 | `f0549fd` | U1-fb: the status bar's soft layer is a true blur; tests follow the 4:6 landscape and the 1:4 top | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.260-f0549fd.apk) |
+| 0.9.259 `ix3nug` | 510 | 12-02 21:22 | `d0807a2` | ST: Settings > Send feedback: testers write what went wrong, add screenshots and send it to a GitHub issue through the relay | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.259-ix3nug-d0807a2.apk) |
 | 0.9.258 | 509 | 12-02 21:19 | `706adcc` | U1-fb: phone on its side: quality line comes back after the card unfolds, cutout clearance, folded card as tall as the strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.258-706adcc.apk) |
 | 0.9.257 | 508 | 12-02 21:19 | `1209f8e` | U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.257-1209f8e.apk) |
 | 0.9.256 | 507 | 12-02 21:17 | `638ed73` | U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.256-638ed73.apk) |
