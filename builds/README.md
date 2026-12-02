@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.234 | 485 | 12-02 20:21 | `cb4c230` | U1-fb: Make again in the extended covers list makes the cover again now, keeping the old one until then | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.234-cb4c230.apk) |
 | 0.9.233 | 484 | 12-02 20:18 | `c5ea11d` | U1-fb: fix the build: the side panel check in the stage layout uses isSide() | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.233-c5ea11d.apk) |
 | 0.9.218 | 469 | 12-02 19:48 | `d491148` | U1-fb: with the still split the bottom bar takes its new place at once, no shrinking | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.218-d491148.apk) |
 | 0.9.217 | 468 | 12-02 19:46 | `032d18a` | U1-fb: the song info pane starts under the ⋮ instead of under it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.217-032d18a.apk) |
