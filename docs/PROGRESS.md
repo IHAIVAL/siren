@@ -2608,3 +2608,5 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - SimpMusic: API가 `403 "This API is only available to SimpMusic clients"`. 다른 앱에는 닫힘. 자가 진단 줄에 HTTP 코드를 보이게 함.
   출처를 뺄지는 사용자에게 제안.
 - 테스트 추가: `aNamuwikiArticleOfAnotherSongIsNotTaken`, `daumAndBingAreAskedAsSirenNotAPhoneBrowser`, `thePhonePagesQuotedDataIsReadToo`.
+- SimpMusic 출처 삭제 (사용자 결정 카드 "빼기", 02:43): 출처 목록·조회·설정 요약에서 뺌. 저장된 순서에 남은 "simpmusic"은 `order()`가 무시.
+  `PrismUiTest`의 출처 수 12 → 11 (삭제한 기능의 테스트 정리).
