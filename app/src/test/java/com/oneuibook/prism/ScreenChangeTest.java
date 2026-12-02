@@ -791,7 +791,11 @@ public class ScreenChangeTest {
             android.graphics.RectF lyrCov = artBig(a);
             // (user 2026-12-02, "블러도 포함시키고": the cover as seen, its melt past the right edge included)
             float lyrMelt = meltW(a.np, lyrCov);
-            assertEquals("lyrics: the card as wide as the cover (" + lyrCov + ")", Math.min(lyrCov.width() + lyrMelt, a.np.getWidth() / 2f + lyrMelt) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dpf(2));
+            // (user 2026-12-02, landscape plateau, picked A: a tall window on its side (landSwap) has the card in the right
+            // column, above the strip, with a pane open; the cover's width is the rule for a card under the cover)
+            if ((boolean) field(a.np, "landSwap"))
+                assertTrue("lyrics: the card in the right column (" + boxOf(card) + ")", boxOf(card).left >= (float) field(a.np, "stageHalf") - 1f);
+            else assertEquals("lyrics: the card as wide as the cover (" + lyrCov + ")", Math.min(lyrCov.width() + lyrMelt, a.np.getWidth() / 2f + lyrMelt) - 2f * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dpf(2));
             assertEquals("lyrics: the strip as wide as the preview's", strip2.width(), boxOf((View) field(a.np, "wideStrip")).width(), Ui.dpf(2));
             tap(a.np, boxOf(card).centerX(), boxOf(card).top + Ui.dpf(12));
             idle(800);
@@ -4660,9 +4664,11 @@ public class ScreenChangeTest {
                 android.graphics.RectF cardBox = boxOf(card);
                 int bottomY = (int) Math.ceil(art.bottom) - 2;
                 // (and where the card's shadow reaches below it: on its side the card ends 8px above the cover's foot)
-                if (card.isShown() && W / 4f >= cardBox.left && W / 4f <= cardBox.right && bottomY >= cardBox.top
+                // (30% into the cover, its blue part: with the 4:6 column (user 2026-12-02) W / 4 fell on its yellow part)
+                int qx = (int) (art.left + art.width() * 0.3f);
+                if (card.isShown() && qx >= cardBox.left && qx <= cardBox.right && bottomY >= cardBox.top
                         && bottomY <= cardBox.bottom + Ui.dp(20)) bottomY = (int) cardBox.top - Ui.dp(24);
-                int[][] edges = {{1, cy}, {W / 4, (int) art.top + 1}, {W / 4, bottomY}};
+                int[][] edges = {{1, cy}, {qx, (int) art.top + 1}, {qx, bottomY}};
                 for (int[] e : edges) {
                     int px = f1.getPixel(e[0], e[1]);
                     assertTrue(n + ": not faded at " + e[0] + "," + e[1] + " (" + Integer.toHexString(px) + ", cover " + art + ", card "
@@ -4671,7 +4677,7 @@ public class ScreenChangeTest {
                 // (round 2, user item D) under the cover its reflection: the cover's blue bottom, mirrored, 24dp down
                 // (U1 6.5: below the card with the controls where it lies there, as in infoStageShowsTheWholeCover)
                 // (beside it, still short of the fade at the half's right edge, where it lies there)
-                int reflY = (int) art.bottom + Ui.dp(24), reflX = W / 4;
+                int reflY = (int) art.bottom + Ui.dp(24), reflX = qx;
                 // (the strip docked under the card, user 2026-12-01, is part of the same glass block)
                 View stripV = (View) field(a.np, "wideStrip");
                 android.graphics.RectF block = new android.graphics.RectF(cardBox);
@@ -4681,7 +4687,7 @@ public class ScreenChangeTest {
                 if (reflX < W - Ui.dp(8) && (!beside0(reflX, W) || reflX < art.right - Ui.dp(8))) {
                 int refl = f1.getPixel(reflX, reflY);
                 // (beside the card the cover is its light yellow part: the mirror shows that, not the darker stage colour)
-                boolean beside = reflX != W / 4;
+                boolean beside = reflX != qx;
                 assertTrue(n + ": the cover's reflection under it at " + reflX + "," + reflY + " (" + Integer.toHexString(refl) + ", card "
                         + (card.isShown() ? cardBox.toString() : "hidden") + ")", beside ? near(refl, yellow, 40) || (isYellowish(refl) && (refl & 0xFF) < 0x80 && ((refl >> 16) & 0xFF) > 0xA0) : blueish(refl));
                 // (user 2026-12-02, "폭 좌든 우든 유지": on its side the card can be narrower than the cover now, so the point
@@ -6508,9 +6514,10 @@ public class ScreenChangeTest {
                 ((View) field(a.np, "nowLine")).performClick(); idle(900);
                 assertEquals(n + ": lyrics page", 1, panel(a));
                 float vb0 = lyricsViewportBottom(a);
-                idleUntil(t0 + 4400);
-                assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
-                idleUntil(t0 + 6400);
+                // (user 2026-12-02, "가사 전체화면 진입 ... 3.5초": the wait is 3.5 s from the page settling, not 5)
+                idleUntil(t0 + 2800);
+                assertTrue(n + ": still there after 2.8 s", shown(a, "play") && shown(a, "seek"));
+                idleUntil(t0 + 4900);
                 // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" / "커버화면만": on the cover screen
                 // previous / play / next stay; in the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면
                 // 아래쪽 플레이어 추가"; elsewhere they hide with the rest)
@@ -6518,7 +6525,7 @@ public class ScreenChangeTest {
                 // (the header (title, artist, …) stays at the top, user 2026-12-02 "스플릿뷰 가사모드 맨 위에 그거 없다")
                 for (String f : keep ? new String[]{"seek", "actionPill", "fromName"} : new String[]{"seek", "prev", "play", "next", "actionPill", "fromName"}) {
                     View v = (View) field(a.np, f);
-                    assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
+                    assertEquals(n + ": after 3.5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
                 }
                 for (String f : new String[]{"title", "more"}) assertTrue(n + ": the header's " + f + " stays", shown(a, f));
                 if (keep) for (String f : new String[]{"prev", "play", "next"}) assertTrue(n + ": " + f + " stays at the foot", shown(a, f));
@@ -9992,6 +9999,11 @@ public class ScreenChangeTest {
                 // (as the swipe up does)
                 a.np.showWideInfo(true); idle(1500);
             } else return;   // (no song info pane in this layout)
+        } else if (panel == 2 && fb) {
+            // (the phone sheet: raised with the queue, as its button does; setPanel(2) alone keeps the sheet's last page)
+            java.lang.reflect.Method qb = NowPlaying.class.getDeclaredMethod("queueButton");
+            qb.setAccessible(true);
+            qb.invoke(a.np); idle(1500);
         } else {
             sp.invoke(a.np, panel); idle(1500);
         }
@@ -10023,7 +10035,9 @@ public class ScreenChangeTest {
             buttons.add(b); names.add(f);
         }
         if (a.np.wide && names.contains("play") && !seen((View) field(a.np, "audioBadge")))
-            bad.append(w).append(": the transport without the quality line; ");
+            bad.append(w).append(": the transport without the quality line (").append(why((View) field(a.np, "audioBadge")))
+                    .append(", text ").append(callOwn(field(a.np, "audioBadge"), "hasText")).append(", side ").append(a.np.isSide())
+                    .append(", fullBleed ").append(fb).append(", panel ").append(panel(a)).append("); ");
         for (int i = 0; i < buttons.size(); i++) for (int j = i + 1; j < buttons.size(); j++)
             if (android.graphics.RectF.intersects(buttons.get(i), buttons.get(j)))
                 bad.append(w).append(": ").append(names.get(i)).append(" covers ").append(names.get(j)).append("; ");
