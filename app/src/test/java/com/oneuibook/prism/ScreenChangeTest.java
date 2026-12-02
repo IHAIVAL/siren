@@ -8131,6 +8131,11 @@ public class ScreenChangeTest {
         AudioInfo.OutputSpec unknown = new AudioInfo.OutputSpec();
         unknown.bits = 0; unknown.khz = 0f;
         assertEquals("no badge", "", NowPlaying.badgeSteps(unknown, AudioInfo.TIER_NONE)[0]);
+        // (user 2026-12-02 "음질표기 자꾸 실종됨": earbuds that report neither codec nor bits / rate keep a badge naming the
+        // output's kind)
+        AudioInfo.OutputSpec bt = new AudioInfo.OutputSpec();
+        bt.bits = 0; bt.khz = 0f; bt.isBt = true; bt.external = true;
+        assertEquals("Bluetooth with nothing reported", "Bluetooth", NowPlaying.badgeSteps(bt, AudioInfo.TIER_NONE)[0]);
         // (user 2026-12-01: NPU assist on an ordinary output keeps its bits / rate beside the grade)
         String[] npu = NowPlaying.badgeSteps(new AudioInfo.OutputSpec(), AudioInfo.TIER_GOLD);
         assertEquals("HI-RES · NPU · 16bit/48kHz", npu[0]);
