@@ -2425,3 +2425,10 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 홈(`Pages.HomePage`)에도 탐색과 같은 방식으로 깔았습니다: 페이지 내용의 배경, 화면에 보일 때만 곡을 따라감. 설정 스위치는 같은 것 하나(`explore_album_wash`), 이름을 "홈·탐색 화면에 앨범 색"으로 바꿈(3개 언어).
 - 테스트: `ScreenChangeTest.homeAlbumWashShows` 추가(스크린샷 `home_album_wash`).
 - 테스트 변경(0c2395f에서 실패, 내 변경 때문): `PrismUiTest.deviceMusicAndPlayerStyles`의 "catalog TTL is 30 min"은 `/artists/abc/albums`로 쟀는데, 0c2395f에서 아티스트 발매 목록·앨범을 12시간으로 늘렸습니다(사용자 지시: 할당량 소진 대응). 30분 확인은 다른 카탈로그 경로(`/artists/abc/top-tracks`)로 옮기고, 발매 목록 12시간 확인을 새로 넣었습니다.
+
+### 2026-12-02 앨범 색 전체 화면 (U1-fb, 사용자 "그라데이션 전체 화면으로 적용")
+
+- 원인: 앨범 색은 페이지 내용 위쪽 380dp에만 그렸고, 태블릿처럼 넓은 화면에서는 반경이 커서 380dp 지점에서도 색이 남아 줄처럼 끊겼습니다.
+- `AlbumTint`: 이제 화면 전체에 그립니다. 포인트 색은 왼쪽 위, 보조 색은 오른쪽 아래에서 번지고, 각각 반경 끝에서 정확히 0이 되어 어디에도 경계가 없습니다. `HEIGHT_DP` 삭제.
+- 홈·탐색: 내용(`content`)이 아니라 스크롤 뷰(`scroll`)의 배경으로 옮겨, 스크롤해도 화면에 고정됩니다.
+- 테스트 변경(사용자 지시로 동작이 바뀜): `AlbumTintTest.exploreTintWashesTheTopOnly` → `albumTintCoversTheScreenWithoutAnEdge`. "380dp 아래는 색 없음" 확인을 "아래쪽도 보조 색이 있음 + 세 세로줄에서 한 줄 차이가 알파 3 이하(경계 없음)"로 바꿈. `ScreenChangeTest`의 두 앨범 색 테스트는 배경 위치를 `content` → `scroll`로.

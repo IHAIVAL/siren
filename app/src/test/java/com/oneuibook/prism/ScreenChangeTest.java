@@ -2561,7 +2561,7 @@ public class ScreenChangeTest {
             Field f = Pages.ExplorePage.class.getDeclaredField("tint");
             f.setAccessible(true);
             AlbumTint tint = (AlbumTint) f.get(page);
-            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            assertSame("the wash is behind the whole page, fixed to the screen", tint, page.scroll.getBackground());
             tint.setColors(0xFFC83C78, 0xFF3C78C8);
             tint.finish();
             page.content.invalidate(); idle(100);
@@ -2582,7 +2582,7 @@ public class ScreenChangeTest {
             Field f = Pages.HomePage.class.getDeclaredField("tint");
             f.setAccessible(true);
             AlbumTint tint = (AlbumTint) f.get(page);
-            assertSame("the wash is the page content's background", tint, page.content.getBackground());
+            assertSame("the wash is behind the whole page, fixed to the screen", tint, page.scroll.getBackground());
             tint.setColors(0xFFC83C78, 0xFF3C78C8);
             tint.finish();
             page.content.invalidate(); idle(100);
