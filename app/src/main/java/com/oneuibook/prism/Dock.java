@@ -51,6 +51,11 @@ final class Dock extends FrameLayout {
         void onSearch();
         void onExitSearch();
         void onQuery(String q, boolean submit);
+        /** The bar's source switch ({@link NavTabs#SOURCE}) was tapped. */
+        default void onSourceSwitch() {}
+        /** The glyph and the name of tab {@code tab} ({@link #SOURCE_TAB}: the source switch). */
+        default int tabIcon(int tab) { return tab >= 0 && tab < 4 ? TAB_ICONS[tab] : Icons.HOME; }
+        default String tabLabel(int tab) { return ""; }
     }
 
     /** (user 2026-12-01: no sidebar any more; the tablet row starts at the window's left) */
@@ -99,8 +104,17 @@ final class Dock extends FrameLayout {
 
     private final Glass.Backdrop backdrop;
     private Listener listener;
-    private final String[] labels;
     int selected;
+    /**
+     * The tabs the bar shows, left to right (user 2026-12-02, "탭 추가하기 최대 네 개": chosen in Settings, see
+     * {@link NavTabs}): the activity's tab numbers, or {@link #SOURCE_TAB} for the source switch. Search is not among
+     * them: it is a slot of its own at the end {@link #searchLeft} says.
+     */
+    private int[] slotTabs = {0, 1, 2};
+    /** Search (and the tablet's music bar) at the bar's left end (user 2026-12-02, the bar's "button side"). */
+    private boolean searchLeft;
+    /** The search slot's and the source switch's places among the tabs (not tabs of the activity). */
+    static final int SEARCH_TAB = -2, SOURCE_TAB = -3;
 
     // geometry state
     float search;          // 0..1 animated
@@ -149,10 +163,9 @@ final class Dock extends FrameLayout {
     private float downX, downY;
     private boolean dragging;
 
-    Dock(Context c, Glass.Backdrop backdrop, String[] labels) {
+    Dock(Context c, Glass.Backdrop backdrop) {
         super(c);
         this.backdrop = backdrop;
-        this.labels = labels;
         setWillNotDraw(false);
         setClipChildren(false);
         label.setTypeface(Ui.semibold);
@@ -215,6 +228,18 @@ final class Dock extends FrameLayout {
 
     void setListener(Listener l) { listener = l; }
 
+    /** The tabs to show, left to right, and the end search sits at (see {@link #slotTabs}). */
+    void setSlots(int[] tabs, boolean searchAtLeft) {
+        slotTabs = tabs.clone();
+        searchLeft = searchAtLeft;
+        layoutGeometry();
+        lensX.snap(slotCenter(selected));
+        requestLayout();
+        invalidate();
+    }
+
+    int[] slots() { return slotTabs.clone(); }
+
     void select(int i, boolean animate) {
         selected = i;
         layoutGeometry();
@@ -240,17 +265,29 @@ final class Dock extends FrameLayout {
      * User 2026-12-01 ("하단바 설정버튼 우상단 이미지에 통합"): Settings left the tabs for the profile menu at the top
      * right; its page is still tab 3. The slots show home, explore, library (and search on the phone).
      */
-    private int slotCount() { return !tablet ? 4 : 3; }
+    private int slotCount() { return slotTabs.length + (tablet ? 0 : 1); }
     /**
      * Tabs in the tablet row's pill (home, explore, library). Search is a fourth slot at the pill's right end, as wide as a
      * tab (user 2026-12-02, "검색이 바에서 독립하는데?": no longer a circle of its own beside the pill); {@link #circle} is
      * that slot.
      */
-    private static final float ROW_TABS = 3f;
-    /** The tab a slot shows (4: search). */
-    private static int tabOfSlot(int s) { return s < 3 ? s : 4; }
-    /** The slot that shows tab {@code t} (-1: Settings, which has none). */
-    private static int slotOfTab(int t) { return t < 3 ? t : (t == 4 ? 3 : -1); }
+    private float rowTabs() { return Math.max(1, slotTabs.length); }
+    /** The tab a slot shows ({@link #SEARCH_TAB}: search, on phones a slot of the pill). */
+    private int tabOfSlot(int s) {
+        int n = slotTabs.length;
+        if (!tablet) {
+            if (searchLeft) { if (s == 0) return SEARCH_TAB; s--; }
+            else if (s >= n) return SEARCH_TAB;
+        }
+        return slotTabs[Math.max(0, Math.min(n - 1, s))];
+    }
+    /** The slot that shows tab {@code t} (-1: a tab not in the bar, such as Settings when it is not chosen). */
+    private int slotOfTab(int t) {
+        int n = slotTabs.length, lead = !tablet && searchLeft ? 1 : 0;
+        if (t == SEARCH_TAB) return tablet ? -1 : (searchLeft ? 0 : n);
+        for (int i = 0; i < n; i++) if (slotTabs[i] == t) return i + lead;
+        return -1;
+    }
 
     /**
      * The phone's bar folds while a page scrolls down (user 2026-12-02 "커버 위아래가 짧아서 탐색시 불편. 원본 prism에서는
@@ -260,7 +297,8 @@ final class Dock extends FrameLayout {
      * Tablets and the wide phone row (music bar already beside the tabs) never fold.
      */
     void setCollapsed(boolean c) {
-        float target = c && folds() && search < 0.01f ? 1f : 0f;
+        // (user 2026-12-02: the folding can be switched off in Settings → Bottom bar)
+        float target = c && folds() && search < 0.01f && NavTabs.collapses(getContext()) ? 1f : 0f;
         // slow scrolls call this on every scroll event: never restart an animation already heading there
         if (target == collapseTarget && ((collapseAnim != null && collapseAnim.isRunning()) || Math.abs(collapse - target) < 0.001f)) return;
         collapseTarget = target;
@@ -388,11 +426,11 @@ final class Dock extends FrameLayout {
      * Width of one tab in the tablet pill, in a content area {@code cw} wide with a sidebar button {@code ld} wide: 9% of
      * the row (56-96dp), narrower (down to 52dp) when the music bar ({@code mv} = how far it is shown) is short of room.
      */
-    private static float rowTabW(float cw, float ld, float mv) {
+    private static float rowTabW(float cw, float ld, float mv, float tabs) {
         float m = Ui.dpf(ROW_M), gap = Ui.dpf(ROW_GAP), h = Ui.dpf(ROW_H), full = Ui.dpf(MINI_FULL);
         float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(76), Ui.dpf(112));
-        float room = cw - 2f * m - ld - (ROW_TABS + 1f) * tw - gap;
-        if (room < full) tw = Math.max(Ui.dpf(68), tw - mv * (full - room) / (ROW_TABS + 1f));
+        float room = cw - 2f * m - ld - (tabs + 1f) * tw - gap;
+        if (room < full) tw = Math.max(Ui.dpf(68), tw - mv * (full - room) / (tabs + 1f));
         return tw;
     }
 
@@ -471,8 +509,8 @@ final class Dock extends FrameLayout {
             float ld = lead();
             // the music bar: with a song, and not while the player is open beside the pages (it is the player)
             float mv = miniShow * (1f - playerP);
-            float tw = rowTabW(cw, ld, mv);
-            float pw = ld + ROW_TABS * tw;
+            float tw = rowTabW(cw, ld, mv, rowTabs());
+            float pw = ld + rowTabs() * tw;
             // (user 2026-12-02, tablet, "하단바 위치 안바뀌게 고정하고 재생바 크기를 키워서 맞추기": the music bar takes all the
             // row beside the tabs, so the tabs sit at the left margin with or without the player open beside the pages)
             float mw = Math.max(0f, cw - 2f * m - pw - tw - gap);
@@ -499,6 +537,9 @@ final class Dock extends FrameLayout {
             circle.set(Ui.lerp(left + pw, left, search), top, cRight, bottom);
             mini.set(mLeft, top, mRight, bottom);
             miniCompact = mw < Ui.dpf(MINI_FULL);
+            // (user 2026-12-02, the bar's button side: search and the music bar at the left end, the row mirrored in
+            // the content area)
+            if (searchLeft) { float ax = 2f * cl + cw; mirror(pill, ax); mirror(circle, ax); mirror(mini, ax); }
             return;
         }
         // phones: one centred floating pill holding tabs + search (One UI 8.5/9.x); search morphs the pill itself into
@@ -549,13 +590,24 @@ final class Dock extends FrameLayout {
             foldTab.set(left, st, Ui.lerp(right, left + sq, k), bottom);
             mini.set(Ui.lerp(left, left + sq + fg, k), Ui.lerp(expBottom - gmh, bottom - gmh, k),
                     Ui.lerp(right, right - sq - fg, k), Ui.lerp(expBottom, bottom, k));
+            // (search at the left end, user 2026-12-02: it folds into the button there and the first tab's button sits
+            // at the right end)
+            if (searchLeft) { mirror(pill, aw); mirror(foldTab, aw); mirror(mini, aw); }
         }
+    }
+
+    /** Mirrors {@code r} across the vertical line at {@code ax / 2}. */
+    private static void mirror(RectF r, float ax) {
+        if (r.isEmpty()) return;
+        float l = ax - r.right, rr = ax - r.left;
+        r.left = l;
+        r.right = rr;
     }
 
     /** The folded bar's first-tab button (empty while the bar is open). */
     final RectF foldTab = new RectF();
-    /** The tab the folded bar keeps at its left end: the bar's first slot. */
-    private static int foldTabIndex() { return tabOfSlot(0); }
+    /** The tab the folded bar keeps beside search: the bar's first tab (the source switch when that is first). */
+    private int foldTabIndex() { return slotTabs[0]; }
 
     /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
     static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
@@ -564,7 +616,7 @@ final class Dock extends FrameLayout {
     private boolean phoneRow(int W) { return !tablet && W / Ui.density >= PHONE_ROW_MIN_W; }
 
     private float slotPadPx() { return Ui.dpf(5f); }
-    private float axisStart() { return pill.left + lead(); }
+    private float axisStart() { return pill.left + lead() + (tablet && searchLeft ? searchSlotW : 0f); }
     private float axisLen() { return pill.width() - lead() - (tablet ? searchSlotW : 0f); }
     /** Width of the tablet pill's search slot (its right end). */
     private float searchSlotW;
@@ -634,7 +686,7 @@ final class Dock extends FrameLayout {
     private float tabletFieldSpan(int W) {
         float cw = W - (playerTarget > 0f ? playerW : 0f);
         float mv = miniVisible && playerTarget <= 0f ? 1f : 0f;
-        return (ROW_TABS + 1f) * rowTabW(cw, 0f, mv);
+        return (rowTabs() + 1f) * rowTabW(cw, 0f, mv, rowTabs());
     }
     private int fieldLeft(int W, int H) {
         if (areaTablet(W, H)) return Ui.dp(ROW_M + 46);
@@ -734,7 +786,7 @@ final class Dock extends FrameLayout {
                 Icons.draw(c, Icons.SEARCH, pill.centerX(), pill.centerY(), Ui.dpf(24) * (1f - 0.08f * searchPress.value), Ui.alpha(Ui.text(), fa));
                 if (!foldTab.isEmpty()) {
                     int ft = foldTabIndex();
-                    Icons.draw(c, TAB_ICONS[ft], foldTab.centerX(), foldTab.centerY(), Ui.dpf(24),
+                    Icons.draw(c, tabIcon(ft), foldTab.centerX(), foldTab.centerY(), Ui.dpf(24),
                             Ui.alpha(selected == ft ? Ui.ACCENT : Ui.text(), fa));
                 }
             }
@@ -775,8 +827,8 @@ final class Dock extends FrameLayout {
             // while the bar re-shapes itself for the other screen, its glyphs dip out and come back in place
             if (morph < 1f) a *= Ui.clamp(Math.abs(morph * 2f - 1f) * 1.3f - 0.15f, 0f, 1f);
             if (a <= 0.01f) continue;
-            int iconId = i < 4 ? TAB_ICONS[i] : Icons.SEARCH;
-            String text = i < 4 ? labels[i] : getContext().getString(R.string.search);
+            int iconId = i == SEARCH_TAB ? Icons.SEARCH : tabIcon(i);
+            String text = i == SEARCH_TAB ? getContext().getString(R.string.search) : tabLabel(i);
             float iy = cy - Ui.dpf(7.5f) * (1f - k);
             int col = Ui.alpha(color, a);
             Icons.draw(c, iconId, cx, iy, iconSize * Ui.lerp(1f, 0.92f, k), col);
@@ -788,6 +840,9 @@ final class Dock extends FrameLayout {
         }
     }
 
+    private int tabIcon(int t) { return listener != null ? listener.tabIcon(t) : (t >= 0 && t < 4 ? TAB_ICONS[t] : Icons.HOME); }
+    private String tabLabel(int t) { return listener != null ? listener.tabLabel(t) : ""; }
+
     /** Tab labels at 10.5sp; on a tablet smaller when a tab is too narrow for them (the row beside the side panel). */
     private void fitTabLabels() {
         float size = Ui.sp(10.5f);
@@ -796,7 +851,7 @@ final class Dock extends FrameLayout {
         android.graphics.Typeface keep = label.getTypeface();
         label.setTypeface(Ui.bold);   // (the selected tab's, the widest)
         float widest = 0;
-        for (String l : labels) widest = Math.max(widest, label.measureText(l));
+        for (int t : slotTabs) widest = Math.max(widest, label.measureText(tabLabel(t)));
         label.setTypeface(keep);
         float room = slotW() - Ui.dpf(6);
         if (widest > room && widest > 0) label.setTextSize(Math.max(Ui.sp(8), size * room / widest));
@@ -984,8 +1039,11 @@ final class Dock extends FrameLayout {
                 barPress.to(0f);
                 if (t == T_TAB) {
                     int target = up && !dragging ? slotAt(x) : selected;
-                    if (!tablet && target == 4) {
+                    if (!tablet && target == SEARCH_TAB) {
                         if (up && listener != null) listener.onSearch();
+                    } else if (target == SOURCE_TAB) {
+                        // (the source switch is a button: it flips the source, the selection stays where it is)
+                        if (up && !dragging && listener != null) listener.onSourceSwitch();
                     } else if (up && !dragging) {
                         boolean re = target == selected;
                         if (!re) { selected = target; lensX.snap(slotCenter(target)); }
@@ -1009,10 +1067,15 @@ final class Dock extends FrameLayout {
                     if (up && !inSearch() && listener != null) listener.onSearch();
                 } else if (t == T_FOLD_TAB && up) {
                     int ft = foldTabIndex();
-                    boolean re = ft == selected;
-                    if (!re) { selected = ft; lensX.snap(slotCenter(ft)); }
-                    setCollapsed(false);
-                    if (listener != null) listener.onTab(ft, re);
+                    if (ft == SOURCE_TAB) {
+                        // (the source switch first in the bar: its button flips the source and the bar stays folded)
+                        if (listener != null) listener.onSourceSwitch();
+                    } else {
+                        boolean re = ft == selected;
+                        if (!re) { selected = ft; lensX.snap(slotCenter(ft)); }
+                        setCollapsed(false);
+                        if (listener != null) listener.onTab(ft, re);
+                    }
                 } else if (t == T_HOME_CIRCLE && up) {
                     if (inSearch()) { if (listener != null) listener.onExitSearch(); }
                     else { if (listener != null) listener.onTab(selected, false); }

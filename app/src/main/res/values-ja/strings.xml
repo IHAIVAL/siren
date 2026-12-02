@@ -732,6 +732,27 @@
     <string name="selftest_step_unsplit">全画面に戻してください（中央のバーを端までドラッグ）</string>
     <string name="selftest_skip_step">スキップ</string>
     <string name="selftest_sec_transitions">回転・折りたたみ</string>
+    <string name="nav_bar">下部バー</string>
+    <string name="nav_songs">曲</string>
+    <string name="nav_shared">共有</string>
+    <string name="nav_source_local">デバイス</string>
+    <string name="nav_source_spotify">Spotify</string>
+    <string name="nav_source_apple">Apple Music</string>
+    <string name="nav_source_switch">ソース切替</string>
+    <string name="nav_behavior">動作</string>
+    <string name="nav_collapse">スクロールで折りたたむ</string>
+    <string name="nav_collapse_note">スマートフォンでページを下へスクロールすると、タブが検索ボタンにたたまれ、音楽バーがその横に下りてきます。</string>
+    <string name="nav_side">検索ボタンの位置</string>
+    <string name="nav_side_left">左</string>
+    <string name="nav_side_right">右</string>
+    <string name="nav_side_note">バーの中で検索を置く側です。タブレットでは音楽バーも同じ側に付きます。</string>
+    <string name="nav_tabs">タブ</string>
+    <string name="nav_add_tab">タブを追加</string>
+    <string name="nav_reset">デフォルトに戻す</string>
+    <string name="nav_tabs_note">タブは%1$d個まで選べます。リストのいちばん上がバーの左端です。切替ボタンはこのデバイスの音楽と最後に使ったストリーミングサービスを切り替えます。</string>
+    <string name="nav_move_up">上へ</string>
+    <string name="nav_move_down">下へ</string>
+    <string name="nav_remove_tab">外す</string>
     <!-- first-run setup guide (alpha for friends, 2026-12-02) -->
     <string name="guide_open">初回設定ガイド(手順つき)</string>
     <string name="guide_title">Spotify 初回設定</string>
