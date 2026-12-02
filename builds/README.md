@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.8
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.8.0 | 582 | 12-03 03:29 | `db0d83e7` | U1-fb: fix duplicate variable in the dock layout listener | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.0-b582-db0d83e7.apk) |
+
 ## 0.7
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
