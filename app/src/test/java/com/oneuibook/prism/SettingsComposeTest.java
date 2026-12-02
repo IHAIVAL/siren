@@ -206,6 +206,8 @@ public class SettingsComposeTest {
             ComposeText.tapSwitch(cv, 0);
             idle(400);
             assertEquals(!before, MainActivity.prefs(a).getBoolean(Updater.PREF_AUTO, true));
+            // (the switch's state reaches the semantics on the next recomposition: give it up to 2 s of frames)
+            for (int i = 0; i < 20 && ComposeText.switchOn(cv, 0) == before; i++) idle(100);
             assertEquals(!before, ComposeText.switchOn(cv, 0));
             c.pause().stop().destroy();
         }
