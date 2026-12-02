@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.82 | 333 | 12-02 11:59 | `74800c8` | U1-fb: landscape lyrics plateau is the cover's width; tests follow the header that stays, the cover under the card and the fold-upright rule | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.82-74800c8.apk) |
 | 0.9.81 | 332 | 12-02 11:55 | `feb42b9` | ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e] | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.81-feb42b9.apk) |
 | 0.9.80 | 331 | 12-02 11:53 | `9143a2f` | ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e] | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.80-9143a2f.apk) |
 | 0.9.79 | 330 | 12-02 11:50 | `e0f7dc3` | ST: the relay's end-to-end marker counts every pushed commit, not only the merge on top [relay-e2e] | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.79-e0f7dc3.apk) |
