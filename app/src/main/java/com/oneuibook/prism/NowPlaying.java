@@ -5943,7 +5943,10 @@ final class NowPlaying extends FrameLayout {
                 // not black, so the lyrics' side keeps the cover's tint at the same darkness for the lines)
                 // (user 2026-12-02, "앨범색/보조색 블러 어디?": from the cover's colour at the top to its most vivid one
                 // toward the bottom)
-                int col = Ui.alpha(veilTint(), sa), col2 = Ui.alpha(veilTint2(), sa);
+                // (user 2026-12-02, "가사 배경 컬러. 이거 아까 따온 앨범아트 블러 사용할것": the lyrics sit on the album
+                // background itself (blur, glows, tint), only darkened: a black veil keeps its colours and shapes in
+                // proportion, where a veil in one colour flattened them into a single dark tone)
+                int col = Ui.alpha(0xFF000000, sa), col2 = col;
                 if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col || seamVeilC2 != col2
                         || seamVeilH != rect.height()) {
                     seamVeilX = x0; seamVeilW = ramp; seamVeilC = col; seamVeilC2 = col2; seamVeilH = rect.height();
@@ -6148,7 +6151,9 @@ final class NowPlaying extends FrameLayout {
             // left a vivid cover's blurred background at 2.8:1 for the next lines)
             // (in the sRGB values the veil is blended in, over the veil's own colour: wide, the cover's colour at value
             // VEIL_V, not black; the old formula took black and a gamma guess, and left 2.8:1 under the tinted veil)
-            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(0.022, 1 / 2.2), tS = wide ? VEIL_V : 0f;
+            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(wide ? 0.016 : 0.022, 1 / 2.2), tS = 0f;
+            // (wide: a black veil over the coloured album background; a vivid red edge came out a hair under 3:1 for the
+            // next lines at 0.022, the sRGB guess being rough for one strong channel: a little margin)
             float need = bgS <= targetS ? 0f : (bgS - targetS) / Math.max(0.05f, bgS - tS);
             scrimA = Math.max(0.38f, Math.min(0.97f, need));
         }
