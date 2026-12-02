@@ -123,6 +123,8 @@ final class NowPlaying extends FrameLayout {
     private final TextView infoTitle, infoArtist;
     /** Full window with lyrics / queue: floating card over the cover holding the song and every playback control. */
     private final GlassChip infoCard;
+    /** The folded card on a phone on its side, drawn as the music bar (see FoldBar). */
+    private final FoldBar foldBar;
     /** Full window: the collapsed song info at the foot (see {@link #wideStripRect}). */
     private final GlassChip wideStrip;
     private final RectF wideStripRect = new RectF(), wideStrip3 = new RectF();
@@ -369,6 +371,8 @@ final class NowPlaying extends FrameLayout {
         infoCard.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         infoCard.setVisibility(GONE);
         content.addView(infoCard, 0);  // behind the controls it holds
+        foldBar = new FoldBar(m);
+        foldBar.setVisibility(GONE);
         // (user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기", picked "맨 아래, 스플릿과 같게": the full window
         // has the side panel's strip at its foot too: the cover, "Playing from" and where; a tap opens the song info pane)
         wideStrip = new GlassChip(m);
@@ -4925,6 +4929,21 @@ final class NowPlaying extends FrameLayout {
 
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
+        /** The music bar over the folded card on a phone on its side, on the card's place and size. */
+        private void syncFoldBar() {
+            float fk = Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f);
+            boolean on = wide && landStage && phoneSide && fk > 0.01f && infoCard.getVisibility() == VISIBLE;
+            if (foldBar.getParent() == null) content.addView(foldBar);
+            if (on) {
+                exact(foldBar, infoCard.getMeasuredWidth(), infoCard.getMeasuredHeight());
+                place(foldBar, infoCard.getLeft(), infoCard.getTop());
+                foldBar.setAlpha(fk);
+                foldBar.bringToFront();
+            }
+            int v = on ? VISIBLE : GONE;
+            if (foldBar.getVisibility() != v) foldBar.setVisibility(v);
+        }
+
         /** ⋮ at the top right of the player, under the status bar (user 2026-12-02, Spotify's layout). */
         /** The middle of a title's capitals when its top is at {@code top}: where a button on its row centres. */
         private float capMid(TextView t, float top) {
@@ -5010,6 +5029,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01: "전체화면에서도 정보카드": in stage 2 too, behind the title, progress bar and transport;
             // it glides to its stage 3 place with the pane)
             place(infoCard, (int) Ui.lerp(card2.left, cardX, k), (int) Ui.lerp(card2.top, cardY, k));
+            syncFoldBar();
             float cx0 = cardX + Ui.dpf(CARD_IN_DP), cin = cardW - 2 * Ui.dpf(CARD_IN_DP);
             // song info: bottom left → top of the card
             float it2x = side, it2y = corner2Y - Ui.dpf(23);
@@ -12591,4 +12611,128 @@ final class NowPlaying extends FrameLayout {
     }
 
     static String ellipsize(String s, TextPaint p, float w) { return TextUtils.ellipsize(s, p, w, TextUtils.TruncateAt.END).toString(); }
+
+    /**
+     * The folded plateau on a phone on its side (user 12-03, "축소 플래토 너무 볼품없잖아" → "아예 하단바 디자인을 가져와" →
+     * "C안인데 하단바처럼 스퀘어클. 내부에 시간 진행바 들어가고. 걍 렌더 규칙을 거기서 가져와 위아래 폭만 지금 재생중이랑
+     * 맞추고"): the music bar's look (Dock.drawMini): its squircle, the cover's middle band blurred under a dark film, the
+     * small cover, title and artist with the time left on the artist's line, play / pause and next, and the played part
+     * filling the bar from its left end; as tall as the now-playing strip beside it. A tap elsewhere opens the card.
+     */
+    private final class FoldBar extends View {
+        private final RectF r = new RectF(), tmp = new RectF();
+        private final android.graphics.Path clip = new android.graphics.Path();
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint washPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+        private final Paint artPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final TextPaint title = new TextPaint(Paint.ANTI_ALIAS_FLAG), sub = new TextPaint(Paint.ANTI_ALIAS_FLAG),
+                timeP = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Rect washSrc = new android.graphics.Rect();
+        private final android.graphics.Matrix artM = new android.graphics.Matrix();
+        private Bitmap wash, washFor;
+        private int downOn;
+
+        FoldBar(Context c) {
+            super(c);
+            title.setTypeface(Ui.semibold);
+            sub.setTypeface(Ui.regular);
+            timeP.setTypeface(Ui.regular);
+            timeP.setTextAlign(Paint.Align.RIGHT);
+            timeP.setFontFeatureSettings("tnum");
+            setContentDescription(c.getString(R.string.np_playing_from));
+        }
+
+        private float btnCx(float before) { return r.right - Ui.dpf(14) - Ui.dpf(40) * (0.5f + before); }
+
+        @Override protected void onDraw(Canvas c) {
+            r.set(0, 0, getWidth(), getHeight());
+            if (r.width() < 2f || r.height() < 2f) return;
+            float mr = Math.min(r.height() / 2f, Ui.dpf(Dock.CARD_R_DP));
+            int sv = c.save();
+            clip.rewind();
+            clip.addRoundRect(r, mr, mr, android.graphics.Path.Direction.CW);
+            c.clipPath(clip);
+            Bitmap a = artBmp;
+            if (a != null && !a.isRecycled() && washFor != a) { wash = Dock.washOf(a); washFor = a; }
+            boolean onArt = wash != null && !wash.isRecycled();
+            if (onArt) {
+                int ww = wash.getWidth(), wh = wash.getHeight();
+                int bandH = Math.max(1, Math.round(ww * r.height() / Math.max(1f, r.width())));
+                int y0 = Math.max(0, (wh - bandH) / 2);
+                washSrc.set(0, y0, ww, Math.min(wh, y0 + bandH));
+                c.drawBitmap(wash, washSrc, r, washPaint);
+                fill.setColor(Ui.alpha(0xFF101012, 0.42f));
+                c.drawRect(r, fill);
+            } else {
+                fill.setColor(0xFF1C1C1F);
+                c.drawRect(r, fill);
+            }
+            int fg = 0xFFFFFFFF, fg2 = 0xB3FFFFFF;
+            Player.Track t = Player.track;
+            long pos = Player.position();
+            if (t != null && t.duration > 0) {
+                float frac = Ui.clamp(pos / (float) t.duration, 0f, 1f);
+                fill.setColor(Ui.alpha(Ui.ACCENT, Ui.dark ? 0.22f : 0.18f));
+                if (frac > 0.002f) c.drawRect(r.left, r.top, r.left + r.width() * frac, r.bottom, fill);
+            }
+            float artS = r.height() - Ui.dpf(20), ax = r.left + Ui.dpf(15), ay = r.centerY() - artS / 2f;
+            float artR = Math.max(Ui.dpf(6), mr - (r.height() - artS) / 2f);
+            if (a != null && !a.isRecycled()) {
+                float sc = Math.max(artS / a.getWidth(), artS / a.getHeight());
+                artM.setScale(sc, sc);
+                artM.postTranslate(ax, ay);
+                BitmapShader bs = new BitmapShader(a, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+                bs.setLocalMatrix(artM);
+                artPaint.setShader(bs);
+                tmp.set(ax, ay, ax + artS, ay + artS);
+                c.drawRoundRect(tmp, artR, artR, artPaint);
+                artPaint.setShader(null);
+            }
+            float btnW = Ui.dpf(40);
+            float playCx = btnCx(1f), nextCx = btnCx(0f);
+            Icons.draw(c, Player.playing ? Icons.PAUSE : Icons.PLAY, playCx, r.centerY(), Ui.dpf(Player.playing ? 22 : 21), fg);
+            Icons.draw(c, Icons.NEXT, nextCx, r.centerY(), Ui.dpf(25), fg);
+            float tx = ax + artS + Ui.dpf(10);
+            float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
+            boolean timed = t != null && t.duration > 0 && avail > Ui.dpf(120);
+            float timeW = timed ? Ui.dpf(58) : 0f;
+            if (t != null && avail > Ui.dpf(20)) {
+                title.setTextSize(Ui.sp(14f));
+                sub.setTextSize(Ui.sp(12f));
+                title.setColor(fg);
+                sub.setColor(fg2);
+                CharSequence tt = TextUtils.ellipsize(t.name == null ? "" : t.name, title, avail, TextUtils.TruncateAt.END);
+                CharSequence ss = TextUtils.ellipsize(t.artist == null ? "" : t.artist, sub, avail - timeW, TextUtils.TruncateAt.END);
+                c.drawText(tt, 0, tt.length(), tx, r.centerY() - Ui.dpf(2.5f), title);
+                c.drawText(ss, 0, ss.length(), tx, r.centerY() + Ui.dpf(13.5f), sub);
+                if (timed) {
+                    timeP.setTextSize(Ui.sp(12.5f));
+                    timeP.setColor(fg2);
+                    c.drawText("-" + Ui.time(Math.max(0L, t.duration - pos)), playCx - btnW / 2f - Ui.dpf(6), r.centerY() + Ui.dpf(13.5f), timeP);
+                }
+            }
+            c.restoreToCount(sv);
+            if (Player.playing && isShown()) postInvalidateDelayed(250);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            float x = e.getX();
+            float btnW = Ui.dpf(40);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    r.set(0, 0, getWidth(), getHeight());
+                    downOn = x >= btnCx(1f) - btnW / 2f && x < btnCx(1f) + btnW / 2f ? 1
+                            : x >= btnCx(0f) - btnW / 2f && x <= btnCx(0f) + btnW / 2f ? 2 : 0;
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (downOn == 1) play.performClick();
+                    else if (downOn == 2) next.performClick();
+                    else infoCard.performClick();
+                    invalidate();
+                    return true;
+                default:
+                    return true;
+            }
+        }
+    }
 }

@@ -984,7 +984,7 @@ final class Dock extends FrameLayout {
     private final android.graphics.Rect washSrc = new android.graphics.Rect();
     private final android.graphics.Path miniClip = new android.graphics.Path();
 
-    private static Bitmap washOf(Bitmap b) {
+    static Bitmap washOf(Bitmap b) {
         try {
             Bitmap small = Blur.downscale(b, new android.graphics.Rect(0, 0, b.getWidth(), b.getHeight()), 32);
             int w = small.getWidth(), h = small.getHeight();
