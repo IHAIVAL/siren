@@ -2162,6 +2162,12 @@ public class ScreenChangeTest {
      * Round 2, user item E: the tablet's bottom row (tabs, search) is in the area beside the player's side panel, at the
      * bottom, and the music bar is hidden (the player is open).
      */
+    /** The tablet row's search is the last slot inside the tab pill (user 2026-12-02), not a circle of its own beside it. */
+    private static boolean searchInPill(Dock d) {
+        return !d.circle.isEmpty() && d.circle.left > d.pill.left + Ui.dpf(100) && d.circle.left < d.circle.right
+                && Math.abs(d.circle.right - d.pill.right) < 1f && d.circle.top >= d.pill.top - 1f && d.circle.bottom <= d.pill.bottom + 1f;
+    }
+
     private static void assertBottomRowBesidePanel(String where, MainActivity a) throws Exception {
         drawFrame(a);
         Dock d = a.dock;
@@ -2169,7 +2175,7 @@ public class ScreenChangeTest {
         // (user 2026-12-01, "태블릿 모드 하단바 ... 큰채로 고정": a tablet window keeps its bottom row beside the panel)
         if (d.tablet) {
             assertTrue(where + ": the row beside the panel (search ends at " + d.circle.right + ", panel at " + playerLeft(a) + ")",
-                    d.circle.right <= playerLeft(a) && d.pill.right < d.circle.left);
+                    d.circle.right <= playerLeft(a) && searchInPill(d));
         } else {
             // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, centred in it)
             assertTrue(where + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + playerLeft(a) + ")",
@@ -6938,10 +6944,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": the row ends above the gesture bar", dockBottomY(a), d.pill.bottom, 1f);
                 assertEquals(n + ": the search circle in the same row", d.pill.centerY(), d.circle.centerY(), Ui.dpf(1));
                 assertEquals(n + ": the music bar in the same row", d.circle.centerY(), d.mini.centerY(), Ui.dpf(1));
+                // (user 2026-12-02, "검색이 바에서 독립하는데?": search is the pill's last slot, not a circle beside it)
                 assertTrue(n + ": in order tabs, search, music bar (" + d.pill + " " + d.circle + " " + d.mini + ")",
-                        d.pill.right < d.circle.left && d.circle.left < d.circle.right && d.circle.right < d.mini.left);
+                        searchInPill(d) && d.circle.right < d.mini.left);
                 assertTrue(n + ": inside the 16dp margins", d.pill.left >= Ui.dpf(16) - 1 && d.mini.right <= W - Ui.dpf(16) + 1);
-                assertTrue(n + ": the search circle is round", Math.abs(d.circle.width() - d.circle.height()) < 1f);
+                assertTrue(n + ": the search slot as wide as a tab (" + d.circle.width() / Ui.density + "dp)", d.circle.width() >= Ui.dpf(68) - 1);
                 assertTrue(n + ": the music bar has room for the title (" + d.mini.width() / Ui.density + "dp)", d.mini.width() >= Ui.dpf(220));
                 // the header's row: no tab pill there, its own pill (source, account) on the right
                 assertTrue(n + ": no tab pill in the header's row", d.pill.top > a.header.getBottom() && d.pill.top > a.header.barBottom());
@@ -7032,7 +7039,7 @@ public class ScreenChangeTest {
                 if (d.tablet) {
                     assertTrue(n + ": the row beside the panel (circle ends at " + d.circle.right + ", panel at " + pl + ")",
                             // (its size kept, it can come closer to a wide panel than 16dp: clear of it, as there)
-                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && d.pill.right < d.circle.left);
+                            d.circle.right <= pl && d.pill.left >= Ui.dpf(16) - 1 && searchInPill(d));
                 } else {
                     // (U1 6.2: a phone-sized area beside the panel has the phone's tab bar, no search circle)
                     assertTrue(n + ": the phone tab bar beside the panel (" + d.pill + ", panel at " + pl + ")",
