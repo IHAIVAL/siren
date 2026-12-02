@@ -133,10 +133,7 @@ object LyricsEdit {
     /** Template sources: provider ids and names (Namuwiki's lines go on NetEase's timing when it has the song). */
     private val TEMPLATES = arrayOf(Lyrics.SRC_NETEASE, Lyrics.SRC_LRCLIB, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU, Lyrics.SRC_NAMU)
 
-    private fun providerName(id: String): String {
-        val i = Lyrics.PROVIDER_IDS.indexOf(id)
-        return if (i >= 0) Lyrics.PROVIDER_NAMES[i] else id
-    }
+    private fun providerName(id: String): String = LyricsProviders.of(id)?.name ?: id
 
     /** One provider's lyrics for [t] as a template. Worker thread. */
     @JvmStatic

@@ -296,12 +296,10 @@ object LyricsPick {
         if (e.none) return null to null
         if (e.provider == LyricsEdit.SRC_LOCAL) return ctx.getString(R.string.lyrics_local_label) to null
         val s = syncOf(e)?.first?.let { c ->
-            val pi = Lyrics.PROVIDER_IDS.indexOf(c.provider)
-            (if (pi >= 0) Lyrics.PROVIDER_NAMES[pi] else c.provider) + if (c.title.isNotEmpty()) " · " + c.title else ""
+            (LyricsProviders.of(c.provider)?.name ?: c.provider) + if (c.title.isNotEmpty()) " · " + c.title else ""
         }
         val f = fillOf(e)?.let { x ->
-            val pi = Lyrics.PROVIDER_IDS.indexOf(x.provider)
-            val name = if (x.provider == SRC_PASTE) ctx.getString(R.string.lyrics_src_pasted) else if (pi >= 0) Lyrics.PROVIDER_NAMES[pi] else x.label
+            val name = if (x.provider == SRC_PASTE) ctx.getString(R.string.lyrics_src_pasted) else LyricsProviders.of(x.provider)?.name ?: x.label
             val what = when (x.provider) {
                 Lyrics.SRC_NAMU -> x.id
                 Lyrics.SRC_WEB -> (try { java.net.URI(x.id).host } catch (_: Exception) { null }) ?: x.id
@@ -334,7 +332,7 @@ object LyricsPick {
             LyricsPin.NONE -> return ctx.getString(R.string.lyrics_hook_none)
             LyricsEdit.SRC_LOCAL -> return ctx.getString(R.string.lyrics_local_label)
             SRC_PASTE -> return ctx.getString(R.string.lyrics_src_pasted)
-            else -> Lyrics.PROVIDER_IDS.indexOf(e.provider).let { if (it >= 0) Lyrics.PROVIDER_NAMES[it] else e.provider }
+            else -> LyricsProviders.of(e.provider)?.name ?: e.provider
         }
         val what = if (e.provider == Lyrics.SRC_NAMU) e.id else if (e.provider == Lyrics.SRC_GENIUS) e.id.substringAfterLast('/')
             else if (e.provider == Lyrics.SRC_WEB || e.provider == "yure") (try { java.net.URI(e.id).host } catch (x: Exception) { null }) ?: e.id else e.title
@@ -435,8 +433,7 @@ object LyricsPick {
                     if (!alive) return@post
                     status.text = if (out.isEmpty()) m.getString(R.string.lyrics_hook_not_found) else ""
                     for (c in out) {
-                        val pi = Lyrics.PROVIDER_IDS.indexOf(c.provider)
-                        val sb = StringBuilder(if (pi >= 0) Lyrics.PROVIDER_NAMES[pi] else c.provider)
+                        val sb = StringBuilder(LyricsProviders.of(c.provider)?.name ?: c.provider)
                         if (c.durationMs > 0) {
                             sb.append(" · ").append(clock(c.durationMs))
                             if (t.duration > 0) {

@@ -3672,6 +3672,15 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
 
+### 2026-12-03 가사 출처를 표 하나로 (L1-H, 코드 정리, 동작 그대로; 사용자 "라이브러리 없이 정리")
+
+- `LyricsProviders.kt`(새 파일): 출처마다 id, 이름, 싱크 묶음 여부, 자체 한국어 줄 여부, 한국어 앱 밖 기본 꺼짐 여부를 한 줄로. 표 순서가 기본 순서입니다.
+  전에는 `PROVIDER_IDS`/`PROVIDER_NAMES` 두 배열과 `API`/`TRANSLATING` 두 집합을 손으로 맞췄고, 한쪽만 바꿔 이름이 어긋난 적이 있습니다.
+- `Lyrics.askProvider`: 출처별 조회 호출이 `lookup`과 `lookupOne` 두 곳에 같은 switch로 있던 것을 한 곳으로. `isProviderEnabled` 기본값은 표의 `koreanOnly`로.
+- `LyricsEdit`, `LyricsPick`, `SelfTest`의 `PROVIDER_IDS.indexOf` → `PROVIDER_NAMES[i]` 이름 찾기를 표 조회로.
+- 코루틴 라이브러리는 넣지 않았습니다(결정 카드). 스레드 풀과 조회 순서, 화면은 그대로입니다.
+- 테스트: `LyricsProvidersTest` 7개(기본 순서, 이름 짝, 싱크 묶음과 한국어 줄 묶음, 한국어 앱/그 밖의 기본 켜짐, 사용자 스위치 우선, 표에 없는 출처).
+
 ## 코드 현대화 조각 2: 설정 > 정보를 Compose로 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
 
 사용자(00:36 KST 12-03): "compose로 바꿀 예정이잖아. 걍 compose로 만들지" → 다음 조각부터 따로 떨어진 화면을 Compose로 옮김.
