@@ -8828,8 +8828,13 @@ public class ScreenChangeTest {
                 // bottom edge is the square's outline, like its sides beside the gutters)
                 int sx0 = gutters ? mx0 : (int) Math.ceil(art.left) + 2, sx1 = gutters ? mx1 : (int) art.right - 2;
                 int[] seam = seamStep(f, sx0, sx1, Math.round(art.bottom));
-                assertTrue(n + ": most of the edge looked at (" + seam[3] + " columns)", seam[3] > (sx1 - sx0) / 9);
-                assertTrue(n + ": no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", seam[0] <= 6);
+                // (user 2026-12-02, "가사를 펼쳤을때의 배경을 플래토에 적용": the plateau is the lyrics' background, not glass
+                // showing the mirror through; where it lies over the cover's bottom edge there is no seam to see)
+                View pc = (View) field(a.np, "infoCard");
+                android.graphics.RectF pcb = pc.isShown() && pc.getAlpha() > 0.5f ? boxOf(pc) : null;
+                boolean underCard = pcb != null && NowPlaying.PLATEAU_LYRICS_BG && pcb.top <= art.bottom + 2 && pcb.bottom >= art.bottom - 2;
+                assertTrue(n + ": most of the edge looked at (" + seam[3] + " columns)", underCard || seam[3] > (sx1 - sx0) / 9);
+                assertTrue(n + ": no hard seam where the cover meets its mirror (a step of " + seam[0] + "/255 at x=" + seam[1] + ", rows " + seam[2] + "-" + (seam[2] + 1) + ")", underCard || seam[0] <= 6);
                 if (bandH > 0f) {
                     int[] top = seamStep(f, sx0, sx1, Math.round(art.top));
                     assertTrue(n + ": most of the top edge looked at (" + top[3] + " columns)", top[3] > (sx1 - sx0) / 9);
