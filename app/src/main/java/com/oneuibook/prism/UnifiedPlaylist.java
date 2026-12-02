@@ -254,6 +254,7 @@ final class UnifiedPlaylist {
             if (id.equals(cache.get(i).id)) {
                 cache.remove(i);
                 saveLocked(c);
+                SpotifySync.appPlaylistDeleted(c, id);
                 return true;
             }
         }
@@ -296,7 +297,10 @@ final class UnifiedPlaylist {
         if (t == null || c == null) return false;
         if (isLiked(c, t)) {
             Playlist p = liked(c, false);
-            for (java.util.Iterator<Entry> it = p.tracks.iterator(); it.hasNext(); ) if (same(it.next(), t)) it.remove();
+            for (java.util.Iterator<Entry> it = p.tracks.iterator(); it.hasNext(); ) {
+                Entry x = it.next();
+                if (same(x, t)) { it.remove(); SpotifySync.liked(c, x.uri, false); }
+            }
             saveLocked(c);
             return false;
         }
@@ -304,6 +308,8 @@ final class UnifiedPlaylist {
         if (e == null || e.uri.isEmpty()) return false;
         liked(c, true).tracks.add(0, e);
         saveLocked(c);
+        // (user 2026-12-02: the app's likes go to Spotify too, gathered and sent together; files on the phone stay here)
+        SpotifySync.liked(c, e.uri, true);
         return true;
     }
 
@@ -312,6 +318,7 @@ final class UnifiedPlaylist {
         if (p == null || e == null || e.uri.isEmpty()) return false;
         p.tracks.add(e);
         saveLocked(c);
+        SpotifySync.addedToAppPlaylist(c, id, Collections.singletonList(e.uri));
         return true;
     }
 
@@ -320,16 +327,22 @@ final class UnifiedPlaylist {
         Playlist p = get(c, id);
         if (p == null || es == null) return 0;
         int n = 0;
-        for (Entry e : es) if (e != null && !e.uri.isEmpty()) { p.tracks.add(e); n++; }
-        if (n > 0) saveLocked(c);
+        List<String> uris = new ArrayList<>();
+        for (Entry e : es) if (e != null && !e.uri.isEmpty()) { p.tracks.add(e); uris.add(e.uri); n++; }
+        if (n > 0) {
+            saveLocked(c);
+            SpotifySync.addedToAppPlaylist(c, id, uris);
+        }
         return n;
     }
 
     static synchronized boolean removeTrack(Context c, String id, int index) {
         Playlist p = get(c, id);
         if (p == null || index < 0 || index >= p.tracks.size()) return false;
-        p.tracks.remove(index);
+        Entry gone = p.tracks.remove(index);
         saveLocked(c);
+        // (taken out of the liked songs is a like taken back; other playlists' removals stay in the app)
+        if (LIKED_ID.equals(id)) SpotifySync.liked(c, gone.uri, false);
         return true;
     }
 

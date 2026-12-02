@@ -421,6 +421,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         super.onResume();
         Player.activity = this;
         Player.start(this);
+        SpotifySync.onAppEvent(this);   // (likes and playlist songs that waited an hour go to Spotify; once, the old ones)
     }
 
     @Override protected void onPause() {
@@ -431,6 +432,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             LocalMusic.PlaybackService.claimControl(getApplicationContext());
         }
         Player.stop();
+        SpotifySync.onAppEvent(this);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -750,7 +752,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         int W = root.getWidth();
         setSqueezeMargin(Math.max(0, m));
         splitter.setVisibility(View.GONE);
-        splitBand.setBandLeft(m > 0 && W > 0 ? W - m : -1f);
+        // (user 2026-12-02, recording, "애니메이션에 띠 따라다녀 자꾸": the band followed the pages' edge over the moving
+        // panel; it shows only where the split rests (syncSplit), none while the panel moves with the finger)
+        splitBand.setBandLeft(-1f);
     }
 
     // (user 2026-12-01, "사이드 탭 완전삭제": the tablet's left sidebar is gone; the bottom row holds the tabs)
@@ -825,7 +829,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (sliding in with the panel: the slide places the band, the handle shows when it is there)
         if (slideTo >= 0f) { slideTo = left; splitter.setVisibility(View.GONE); return; }
         splitBand.setBandLeft(left);
-        boolean drag = SplitRatio.panelStops(W / Ui.density).length > 1;
+        // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?": with one place only (the tablet) the handle was hidden,
+        // so the drag to the whole window could not start; it shows wherever there is a band)
+        boolean drag = true;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
         int ml = Math.round(left + band / 2f - lp.width / 2f);
         if (lp.leftMargin != ml) { lp.leftMargin = ml; splitter.requestLayout(); }
@@ -1045,7 +1051,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         setSqueezeMargin(m);
         if (m >= playerInset) { syncSplit(playerInset); return; }
         splitter.setVisibility(View.GONE);
-        splitBand.setBandLeft(m > 0 && W > 0 ? W - m : -1f);
+        // (user 2026-12-02, recording, "애니메이션에 띠 따라다녀 자꾸": the band followed the pages' edge over the moving
+        // panel; it shows only where the split rests (syncSplit), none while the panel moves with the finger)
+        splitBand.setBandLeft(-1f);
     }
 
     private void setSqueezeMargin(int m) {
@@ -1061,7 +1069,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         int W = root.getWidth();
         int m = Math.round(squeezeFrom + (squeezeTo - squeezeFrom) * e);
         setSqueezeMargin(m);
-        if (m > 0 && W > 0) splitBand.setBandLeft(W - m); else splitBand.setBandLeft(-1f);
+        // (no band while it moves: it appears where the split rests)
+        splitBand.setBandLeft(e >= 1f && m > 0 && W > 0 ? W - m : -1f);
         if (!squeezeTilesFound) {
             Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
             java.util.Map<String, View> now = front.tiles();
@@ -1264,7 +1273,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Split motion with a still of the pages (see {@link #squeezePlayer}); false: the tile glide of the demo. */
     // (user 2026-12-01 "아니 움직이는 애니메이션들 다 어디가고 이런거만 남았니?": the moving split is back, the pages
     // narrowing and widening along with the panel and their tiles gliding; the still-based handover is kept for reference)
-    static final boolean STILL_SPLIT = false;
+    // (user 2026-12-02, recording "사이드바 옆으로 쪼그라듬" and the pick "한 번에 폭 변경, 패널이 덮기": the moving split
+    // laid the pages out every frame and scaled their tiles; the pages take their new width once and the panel comes over
+    // them)
+    static final boolean STILL_SPLIT = true;
     /** setPlayerInset is called with a still of the pages over them: they are rebuilt at once, under it. */
     private boolean underStill;
 
@@ -1925,9 +1937,18 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         org.json.JSONArray ar = it.raw == null ? null : it.raw.optJSONArray("artists");
         if (ar != null && ar.length() > 0)
             e.add(new GlassMenu.Entry(getString(R.string.go_artist), Icons.ARTIST, false, () -> openUri(ar.optJSONObject(0).optString("uri"), ar.optJSONObject(0).optString("name"))));
+        addRadioEntry(e, it);
         e.add(new GlassMenu.Entry(getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(it.uri)));
         if (LyricsCard.webUrl(it.uri) != null) e.add(new GlassMenu.Entry(getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(this, it.uri, it.title, it.subtitle)));
         GlassMenu.bottomSheet(this, it.title, it.subtitle, it.image, e);
+    }
+
+    /** "Go to song radio" for a Spotify song (user 2026-12-02 pick, {@link SpotifyRadio}). */
+    void addRadioEntry(List<GlassMenu.Entry> e, Widgets.Item it) {
+        if (it == null || it.uri == null || !it.uri.startsWith("spotify:track:")) return;
+        org.json.JSONArray ar = it.raw == null ? null : it.raw.optJSONArray("artists");
+        String artist = ar != null && ar.length() > 0 && ar.optJSONObject(0) != null ? ar.optJSONObject(0).optString("name") : it.subtitle;
+        e.add(new GlassMenu.Entry(getString(R.string.radio_song), Icons.INFINITY, false, () -> SpotifyRadio.start(this, it.uri, it.title, artist)));
     }
 
     /** Builds the clickable cover-image picker row shared by createPlaylistDialog & editPlaylistDialog. */
@@ -2314,11 +2335,43 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         List<UnifiedPlaylist.Entry> es = new ArrayList<>();
         if (entries != null) for (UnifiedPlaylist.Entry x : entries) if (x != null && x.uri != null && !x.uri.isEmpty()) es.add(x);
         if (es.isEmpty()) { Player.toast(R.string.action_failed); return; }
+        // (user 2026-12-02, "이미 있는 플리에 추가할수 있어야해. 그거는 요청 늘어나도 어쩔수 없고": the user's own Spotify
+        // playlists are listed under the app's; their list is asked of Spotify, or the saved one is used)
+        if (!Spotify.loggedIn()) { showAddToPlaylist(es, null); return; }
+        Spotify.IO.execute(() -> {
+            JSONObject res = null;
+            try { res = Spotify.callCached("/me/playlists?limit=50"); } catch (Exception ignored) {}
+            final JSONObject o = res;
+            Spotify.MAIN.post(() -> showAddToPlaylist(es, o));
+        });
+    }
+
+    private void showAddToPlaylist(List<UnifiedPlaylist.Entry> es, JSONObject spotifyLists) {
+        if (isFinishing()) return;
         List<UnifiedPlaylist.Playlist> pls = UnifiedPlaylist.list(this);
         List<String> names = new ArrayList<>();
         names.add("+ " + getString(R.string.upl_create));
         for (UnifiedPlaylist.Playlist p : pls) {
             names.add(p.name + "  (" + p.tracks.size() + ")");
+        }
+        // the user's own (or shared) Spotify playlists, but not the copies made of the app's playlists
+        List<String> spIds = new ArrayList<>();
+        org.json.JSONArray arr = spotifyLists == null ? null : spotifyLists.optJSONArray("items");
+        if (arr != null) {
+            String myUid = Spotify.userId();
+            java.util.Set<String> linked = SpotifySync.linkedSpotifyIds(this);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject pl = arr.optJSONObject(i);
+                if (pl == null) continue;
+                String pid = pl.optString("id", "");
+                if (pid.isEmpty() || linked.contains(pid)) continue;
+                JSONObject owner = pl.optJSONObject("owner");
+                String oid = owner == null ? "" : owner.optString("id", "");
+                boolean collab = pl.optBoolean("collaborative", false);
+                if (!myUid.isEmpty() && !oid.isEmpty() && !oid.equals(myUid) && !collab) continue;
+                names.add(getString(R.string.sync_spotify_playlist, pl.optString("name")));
+                spIds.add(pid);
+            }
         }
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.upl_add_track)
@@ -2331,6 +2384,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                         });
                         return;
                     }
+                    if (which - 1 >= pls.size()) {
+                        addToSpotifyPlaylist(spIds.get(which - 1 - pls.size()), es);
+                        return;
+                    }
                     UnifiedPlaylist.Playlist target = pls.get(which - 1);
                     if (UnifiedPlaylist.addEntries(this, target.id, es) > 0) {
                         Player.toast(R.string.upl_added);
@@ -2338,5 +2395,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /** Songs for a Spotify playlist: written down and sent with the next batch; files on the phone cannot go. */
+    private void addToSpotifyPlaylist(String spotifyId, List<UnifiedPlaylist.Entry> es) {
+        List<String> uris = new ArrayList<>();
+        for (UnifiedPlaylist.Entry e : es) uris.add(e.uri);
+        int n = SpotifySync.addToSpotifyPlaylist(this, spotifyId, uris);
+        int skipped = es.size() - n;
+        if (n == 0) { Player.toast(R.string.sync_local_only); return; }
+        String msg = getString(R.string.sync_queued, n);
+        if (skipped > 0) msg += " " + getString(R.string.sync_skipped_files, skipped);
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 }

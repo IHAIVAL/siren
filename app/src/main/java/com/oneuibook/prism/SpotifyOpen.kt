@@ -88,22 +88,45 @@ object SpotifyOpen {
      * The answer for a developer-API catalog [path], in that API's shape, or null (not a path it knows, the page did not
      * come up, or the query failed). Blocks: call off the main thread only.
      */
-    @JvmStatic fun get(path: String): JSONObject? {
+    @JvmStatic fun get(path: String): JSONObject? = get(path, false)
+
+    /**
+     * [quick] (the web player asked first, before the developer API; user 2026-12-02 "앨범커버 로딩이 안된다": screens
+     * waited on a page still starting or learning its queries): only when the page is already up and knows every query
+     * the path needs, otherwise null at once (the page is started for next time) and the caller asks the developer API.
+     */
+    @JvmStatic fun get(path: String, quick: Boolean): JSONObject? {
         if (!handles(path) || Looper.myLooper() == Looper.getMainLooper()) return null
         val plan = SpotifyOpenMap.plan(path) ?: return null
         lastUse = System.currentTimeMillis()
-        if (!awaitReady(30_000)) return null
+        if (quick) {
+            if (!ready || web == null) { warm(); return null }
+            if (plan.queries.any { hashFor(it.op) == null }) return null
+        } else if (!awaitReady(30_000)) return null
         val parts = ArrayList<JSONObject>()
         for (q in plan.queries) {
-            val raw = query(q.op, merged(q), q.learnPath)
+            val raw = query(q.op, merged(q), if (quick) null else q.learnPath, quick)
             if (raw == null) { lastFailure = q.op + ": no answer"; return null }
             parts.add(raw)
         }
-        return try { plan.build(parts) } catch (e: Exception) {
+        val out = try { plan.build(parts) } catch (e: Exception) {
             lastFailure = plan.queries.joinToString(",") { it.op } + ": " + e.javaClass.simpleName + " " + e.message + "\n" +
                 parts.joinToString("\n") { SpotifyOpenMap.skeleton(it, 6).take(1500) }
-            null
+            return null
         }
+        // (a list whose rows came out without names would show as blank cards and be saved: not taken)
+        if (!SpotifyOpenMap.sane(out)) {
+            lastFailure = plan.queries.joinToString(",") { it.op } + ": rows without names\n" +
+                parts.joinToString("\n") { SpotifyOpenMap.skeleton(it, 7).take(1500) }
+            return null
+        }
+        return out
+    }
+
+    /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
+    private fun warm() {
+        if (web != null || broken != null || System.currentTimeMillis() < failedUntil || !enabled()) return
+        Spotify.MAIN.post { if (web == null) start() }
     }
 
     /**
@@ -124,9 +147,9 @@ object SpotifyOpen {
 
     private fun hashFor(op: String): String? = hashes[op] ?: savedHash(op) ?: SpotifyOpenMap.DEFAULT_HASHES[op]
 
-    private fun query(op: String, vars: JSONObject, learnPath: String?): JSONObject? {
+    private fun query(op: String, vars: JSONObject, learnPath: String?, quick: Boolean = false): JSONObject? {
         var learned = false
-        var restarted = false
+        var restarted = quick
         while (true) {
             var hash = hashFor(op)
             if (hash == null) {
@@ -161,17 +184,51 @@ object SpotifyOpen {
 
     @Volatile private var coolUntil = 0L
 
+    // ------------------------------------------------------------------ radio (user 2026-12-02, "곡·아티스트 라디오" pick)
+
+    /** Spotify's own "radio" playlist maker, as the web player's "Go to song radio" asks it. Nothing else is asked there. */
+    private const val RADIO = "https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/"
+    private val SEED = Regex("spotify:(track|artist|album|playlist):[A-Za-z0-9]{22}")
+
+    /** The URL asked for [seedUri]'s radio, or null for anything but a song, artist, album or playlist id. */
+    @JvmStatic fun radioUrl(seedUri: String?): String? =
+        if (seedUri != null && SEED.matches(seedUri)) "$RADIO$seedUri?response-format=json" else null
+
+    /**
+     * The id of the radio playlist Spotify makes for [seedUri] (a song or an artist), asked from inside the web player's
+     * page with its own session as the page itself does; null when the page cannot (not up, refused, no answer). Blocks:
+     * off the main thread only.
+     */
+    @JvmStatic fun radioPlaylist(seedUri: String?): String? {
+        val url = radioUrl(seedUri) ?: return null
+        if (!usable() || Looper.myLooper() == Looper.getMainLooper()) return null
+        lastUse = System.currentTimeMillis()
+        if (!awaitReady(30_000)) return null
+        val (code, text) = send { id ->
+            "window.__sirenG && window.__sirenG(" + id + "," + JSONObject.quote(nonce) + "," + JSONObject.quote(url) + ")"
+        } ?: return null
+        if (code != 200) { lastFailure = "radio: $code"; return null }
+        return SpotifyOpenMap.radioId(text) ?: run { lastFailure = "radio: no playlist in the answer"; null }
+    }
+
     private fun send(op: String, hash: String, vars: JSONObject): Pair<Int, String>? {
+        val body = JSONObject().put("variables", vars).put("operationName", op)
+            .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
+        return send { id ->
+            "window.__sirenQ && window.__sirenQ(" + id + "," + JSONObject.quote(nonce) + "," +
+                JSONObject.quote(QUERY) + "," + JSONObject.quote(body.toString()) + ")"
+        }
+    }
+
+    /** Runs the page call [js] makes for an answer number, and waits for that answer (status, body). */
+    private fun send(call: (Int) -> String): Pair<Int, String>? {
         if (System.currentTimeMillis() < coolUntil) return null
         if (!slots.tryAcquire(20, TimeUnit.SECONDS)) return null
         try {
             val id = seq.incrementAndGet()
             val f = CompletableFuture<Pair<Int, String>>()
             answers[id] = f
-            val body = JSONObject().put("variables", vars).put("operationName", op)
-                .put("extensions", JSONObject().put("persistedQuery", JSONObject().put("version", 1).put("sha256Hash", hash)))
-            val js = "window.__sirenQ && window.__sirenQ(" + id + "," + JSONObject.quote(nonce) + "," +
-                JSONObject.quote(QUERY) + "," + JSONObject.quote(body.toString()) + ")"
+            val js = call(id)
             Spotify.MAIN.post {
                 val w = web
                 if (w == null) f.complete(Pair(0, "")) else w.evaluateJavascript(js, null)
@@ -503,6 +560,15 @@ object SpotifyOpen {
     if (S.ct) h['client-token'] = S.ct;
     for (var k in S.hdr) h[k] = S.hdr[k];
     S.fetch.call(window, url, { method: 'POST', headers: h, body: body })
+      .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
+      .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
+  };
+  window.__sirenG = function (id, n, url) {
+    if (n !== S.n || typeof url !== 'string' || url.indexOf('$RADIO') !== 0) return;
+    var h = { 'accept': 'application/json', 'authorization': S.auth };
+    if (S.ct) h['client-token'] = S.ct;
+    for (var k in S.hdr) h[k] = S.hdr[k];
+    S.fetch.call(window, url, { method: 'GET', headers: h })
       .then(function (r) { return r.text().then(function (t) { SirenOpen.answer(n, id, r.status, t); }); })
       .catch(function (e) { SirenOpen.answer(n, id, 0, String(e)); });
   };

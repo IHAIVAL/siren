@@ -375,6 +375,8 @@ public final class Lyrics {
         boolean pinned;
         /** L1-B1: length in ms of the recording these lyrics belong to, 0 when unknown (disk key "sd"). */
         long srcDurationMs;
+        /** The tempo of the recording these lyrics belong to (borrowed lyrics only), 0 when unknown (disk key "sb"). */
+        float srcBpm;
         /** L1-B1: the provider's copyright line (disk key "cr"). */
         String copyright;
         /** L1-B1: URL the provider asks to be called when the lyrics are shown (disk key "tk"). */
@@ -737,6 +739,8 @@ public final class Lyrics {
         if (c == null || r == null || !r.synced || !r.loose || LyricsSync.hasCurve(c, trackId, r)) return r;
         Player.Track t = Player.track;
         boolean same = t != null && trackId != null && trackId.equals(t.id);
+        // (user 2026-12-02, "BPM 비교해서 간격 조정하기") this recording's tempo, then the lyrics are spaced again
+        if (same && r.srcBpm > 0f && TrackBpm.cached(trackId) <= 0f) TrackBpm.request(c, t, Lyrics::settingsChanged);
         return LyricsBorrow.forTrack(c, trackId, same ? t.name : null, same ? t.duration : 0L, r,
                 c.getString(R.string.lyr_other_version_timed));
     }
@@ -816,7 +820,7 @@ public final class Lyrics {
      * Synced lyrics with the song's own Korean lines win at once; synced lyrics without them win unless a provider that
      * can carry them ({@link #TRANSLATING}) has them further down; then the first plain lyrics.
      */
-    private static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
+    static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
         String artist = primaryArtist(t.artist);
         String name = t.name == null ? "" : t.name.trim();
         String clean = cleanTitle(name);
@@ -1244,7 +1248,7 @@ public final class Lyrics {
         return true;
     }
 
-    private static boolean hasTranslations(Result r) {
+    static boolean hasTranslations(Result r) {
         for (Line l : r.lines) if (l.trans != null && !l.trans.isEmpty()) return true;
         return false;
     }
@@ -2347,6 +2351,7 @@ public final class Lyrics {
         r.loose = o.optBoolean("lz", false);
         r.pinned = o.optBoolean("pn", false);
         r.srcDurationMs = o.optLong("sd", 0L);
+        r.srcBpm = (float) o.optDouble("sb", 0.0);
         String cr = o.optString("cr", "");
         r.copyright = cr.isEmpty() ? null : cr;
         String tk = o.optString("tk", "");
@@ -2404,6 +2409,7 @@ public final class Lyrics {
         if (r.loose) o.put("lz", true);
         if (r.pinned) o.put("pn", true);
         if (r.srcDurationMs > 0) o.put("sd", r.srcDurationMs);
+        if (r.srcBpm > 0f) o.put("sb", (double) r.srcBpm);
         if (r.copyright != null && !r.copyright.isEmpty()) o.put("cr", r.copyright);
         if (r.trackingUrl != null && !r.trackingUrl.isEmpty()) o.put("tk", r.trackingUrl);
         if (r.webPage != null && !r.webPage.isEmpty()) o.put("wp", r.webPage);

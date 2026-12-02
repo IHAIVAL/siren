@@ -3,6 +3,7 @@ package com.oneuibook.prism
 import android.content.Context
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -54,8 +55,9 @@ class LyricsBorrowTest {
         return t
     }
 
-    @Test fun startGuessMovesTheFirstLineByAThirdOfTheExtraLengthAtMostTenSeconds() {
-        assertEquals(24_000L, LyricsBorrow.guessStartMs(20_000, 200_000, 212_000))
+    // (user 2026-12-02, "싱크가사랑 파일 시간 비교해서 /2로 맞추기": half the extra length, was a third)
+    @Test fun startGuessMovesTheFirstLineByHalfTheExtraLengthAtMostTenSeconds() {
+        assertEquals(26_000L, LyricsBorrow.guessStartMs(20_000, 200_000, 212_000))
         assertEquals(30_000L, LyricsBorrow.guessStartMs(20_000, 200_000, 300_000))
         assertEquals("shorter recording", 20_000L, LyricsBorrow.guessStartMs(20_000, 200_000, 180_000))
         assertEquals("length unknown", 20_000L, LyricsBorrow.guessStartMs(20_000, 0, 180_000))
@@ -88,6 +90,19 @@ class LyricsBorrowTest {
         assertEquals(800L, d.lines[1].words[0].duration)
     }
 
+    // (user 2026-12-02, "BPM 비교해서 간격 조정하기")
+    @Test fun otherVersionsAreSpacedByTheirTempos() {
+        assertNull("unknown", LyricsBorrow.rateFromBpm(0f, 120f))
+        assertNull("within 2 %", LyricsBorrow.rateFromBpm(121f, 120f))
+        assertEquals(1.05, LyricsBorrow.rateFromBpm(126f, 120f)!!, 1e-6)
+        assertEquals("double counted", 1.05, LyricsBorrow.rateFromBpm(252f, 120f)!!, 1e-6)
+        assertEquals("half counted", 1.05, LyricsBorrow.rateFromBpm(63f, 120f)!!, 1e-6)
+        assertEquals(1.05, LyricsBorrow.rateFor("Made Up Song - Live at the Hall", 200_000, 260_000, 126f, 120f), 1e-6)
+        assertEquals("a sped-up version keeps the lengths' ratio", 1.25, LyricsBorrow.rateFor("Made Up Song (Sped Up)", 200_000, 160_000, 126f, 120f), 1e-9)
+        // the lyric version on this recording's clock: first line 20 s → 19.05 s, length 200 s → 190.5 s, then half the extra
+        assertEquals(19_048L + 9_762L, LyricsBorrow.guessStartMs(20_000, 200_000, 210_000, 1.05))
+    }
+
     @Test fun theUsersStartWinsAndClearsTheNudge() {
         val id = "b-start"
         Lyrics.setSyncOffsetMs(ctx, id, 750)
@@ -109,7 +124,7 @@ class LyricsBorrowTest {
         val d = Lyrics.forDisplay(ctx, "b-show", r)
         assertTrue("timed, not plain", d.synced)
         assertEquals(ctx.getString(R.string.lyr_other_version_timed), d.lines[0].text)
-        assertEquals(30_000L, d.lines[2].time)               // +10 s: a third of 30 s
+        assertEquals(30_000L, d.lines[2].time)               // +10 s: half of 30 s, at most 10 s
         assertEquals("the cached result is untouched", 20_000L, r.lines[1].time)
 
         // lyrics of the same length, or plain lyrics, are shown as they are

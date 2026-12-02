@@ -11,7 +11,8 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Covered: `/artists/{id}` (profile), `/artists/{id}/top-tracks`, `/artists/{id}/related-artists`,
  * `/artists/{id}/albums` (own releases page by page; appears-on from the profile), `/albums/{id}`, `/albums/{id}/tracks`,
- * `/search` (tracks, artists, albums, playlists). Not covered (no query seen for it): `/tracks/{id}`.
+ * `/search` (tracks, artists, albums, playlists, podcasts, episodes, audiobooks), and Siren's own
+ * `/artists/{id}/overview` (top songs, related artists, about). Not covered (no query seen for it): `/tracks/{id}`.
  * Playlists by id (`/playlists/{id}`, `/playlists/{id}/items|tracks`): public ones signed out, the user's own signed in.
  * Signed in to the web player only ([Plan.signIn]): `/me/tracks`, `/me/playlists`, `/me/albums`,
  * `/me/following?type=artist` (user 2026-12-02, "웹 플레이어로 넓히기").
@@ -66,6 +67,9 @@ object SpotifyOpenMap {
                     "" -> Plan(listOf(ov)) { artist(it[0]) }
                     "top-tracks" -> Plan(listOf(ov)) { topTracks(it[0]) }
                     "related-artists" -> Plan(listOf(ov)) { related(it[0]) }
+                    // (Siren's own path, no developer-API twin: top songs, related artists and the "About" numbers from the
+                    // one profile query, for the artist page; user 2026-12-02 "아티스트 페이지" pick)
+                    "overview" -> Plan(listOf(ov)) { overview(it[0]) }
                     "albums" -> {
                         val groups = (u.getQueryParameter("include_groups") ?: "album,single").split(',')
                         val limit = num("limit", 20).coerceIn(1, 50)
@@ -135,7 +139,7 @@ object SpotifyOpenMap {
                 val offset = num("offset", 0).coerceAtLeast(0)
                 val learn = "/search/" + Uri.encode(term)
                 val base = JSONObject().put("searchTerm", term).put("offset", offset).put("limit", limit)
-                    .put("numberOfTopResults", 5).put("includeAudiobooks", false).put("includePreReleases", false)
+                    .put("numberOfTopResults", 5).put("includeAudiobooks", "audiobook" in types).put("includePreReleases", false)
                     .put("includeAlbumPreReleases", false).put("includeAuthors", false)
                     .put("includeEpisodeContentRatingsV2", false)
                 return when {
@@ -267,6 +271,61 @@ object SpotifyOpenMap {
         return JSONObject().put("artists", out)
     }
 
+    /**
+     * Everything the artist page reads from the profile in one answer: `tracks` (their real top songs, which the developer
+     * API no longer gives), `artists` (fans also like) and `about` (biography as Spotify's HTML, monthly listeners,
+     * followers, world rank, top cities).
+     */
+    @JvmStatic fun overview(o: JSONObject): JSONObject {
+        val a = data(o, "artistUnion")
+        artist(o)
+        val about = JSONObject()
+        a.optJSONObject("profile")?.optJSONObject("biography")?.optString("text")?.takeIf { it.isNotBlank() }?.let { about.put("biography", it) }
+        a.optJSONObject("stats")?.let { st ->
+            if (st.has("monthlyListeners")) about.put("monthly_listeners", st.optLong("monthlyListeners"))
+            if (st.has("followers")) about.put("followers", st.optLong("followers"))
+            if (st.optInt("worldRank", 0) > 0) about.put("world_rank", st.optInt("worldRank"))
+            val cities = JSONArray()
+            val items = st.optJSONObject("topCities")?.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until items.length()) {
+                val c = items.optJSONObject(i) ?: continue
+                val city = c.optString("city")
+                if (city.isEmpty()) continue
+                cities.put(JSONObject().put("city", city).put("country", c.optString("country")).put("listeners", c.optLong("numberOfListeners")))
+            }
+            if (cities.length() > 0) about.put("top_cities", cities)
+        }
+        return JSONObject().put("tracks", topTracks(o).getJSONArray("tracks"))
+            .put("artists", related(o).getJSONArray("artists")).put("about", about)
+    }
+
+    /** The playlist a song / artist radio answer names (`spotify:playlist:<id>` anywhere in it), or null. */
+    @JvmStatic fun radioId(text: String?): String? =
+        text?.let { Regex("spotify:playlist:([A-Za-z0-9]{22})").find(it)?.groupValues?.get(1) }
+
+    /**
+     * Spotify's own "<artist> Radio" playlist among a playlist search's answer (owner Spotify, name the artist's and
+     * "Radio"), or null.
+     */
+    @JvmStatic fun pickArtistRadio(search: JSONObject?, artist: String?): String? {
+        val want = artist?.trim()?.lowercase() ?: return null
+        if (want.isEmpty()) return null
+        val items = search?.optJSONObject("playlists")?.optJSONArray("items") ?: return null
+        var loose: String? = null
+        for (i in 0 until items.length()) {
+            val p = items.optJSONObject(i) ?: continue
+            val id = p.optString("id").ifEmpty { idOf(p.optString("uri")) }
+            if (!ID.matches(id)) continue
+            val owner = p.optJSONObject("owner")
+            val byOwner = owner?.optString("id").equals("spotify", true) || owner?.optString("display_name").equals("Spotify", true)
+            if (!byOwner) continue
+            val name = p.optString("name").trim().lowercase()
+            if (name == "$want radio" || name == "$want 라디오" || name == "$want ラジオ") return id
+            if (loose == null && name.contains(want) && (name.contains("radio") || name.contains("라디오") || name.contains("ラジオ"))) loose = id
+        }
+        return loose
+    }
+
     /** One page of an artist's own releases (`parts[1]`, when there, is their profile for the name). */
     @JvmStatic fun releases(parts: List<JSONObject>, artistId: String, limit: Int, offset: Int): JSONObject {
         if (parts.size > 1) try { artist(parts[1]) } catch (_: Exception) {}
@@ -368,6 +427,40 @@ object SpotifyOpenMap {
                 .put("description", d.optString("description")).put("images", images(img))
                 .put("owner", JSONObject().put("id", owner?.optString("username").orEmpty())
                     .put("display_name", owner?.optString("name").orEmpty()))
+        })
+        // (user 2026-12-02 "검색에서 팟캐스트·에피소드·오디오북" pick)
+        if ("show" in types) out.put("shows", section("podcasts") { d ->
+            if (d.optString("__typename") != "Podcast") null
+            else JSONObject().put("id", idOf(d.optString("uri"))).put("name", d.optString("name")).put("uri", d.optString("uri"))
+                .put("type", "show").put("publisher", d.optJSONObject("publisher")?.optString("name").orEmpty())
+                .put("images", images(d.optJSONObject("coverArt")))
+        })
+        if ("episode" in types) out.put("episodes", section("episodes") { d ->
+            if (d.optString("__typename") != "Episode") return@section null
+            val uri = d.optString("uri")
+            val e = JSONObject().put("id", idOf(uri)).put("name", d.optString("name")).put("uri", uri).put("type", "episode")
+                .put("duration_ms", d.optJSONObject("duration")?.optLong("totalMilliseconds") ?: 0L)
+                .put("images", images(d.optJSONObject("coverArt")))
+            releaseDate(d.optJSONObject("releaseDate")?.let { r -> JSONObject(r.toString()).put("precision", "DAY") }, e)
+            d.optJSONObject("podcastV2")?.optJSONObject("data")?.takeIf { it.optString("__typename") == "Podcast" }?.let { sh ->
+                e.put("show", JSONObject().put("id", idOf(sh.optString("uri"))).put("name", sh.optString("name"))
+                    .put("uri", sh.optString("uri")).put("type", "show").put("images", images(sh.optJSONObject("coverArt"))))
+            }
+            d.optJSONObject("playedState")?.let { ps ->
+                e.put("resume_point", JSONObject().put("resume_position_ms", ps.optLong("playPositionMilliseconds"))
+                    .put("fully_played", ps.optString("state") == "COMPLETED"))
+            }
+            e
+        })
+        // (the web player names an audiobook spotify:show:<id>; the developer API's id is the same, as an audiobook)
+        if ("audiobook" in types) out.put("audiobooks", section("audiobooks") { d ->
+            if (d.optString("__typename") != "Audiobook") return@section null
+            val id = idOf(d.optString("uri"))
+            val authors = JSONArray()
+            val au = d.optJSONArray("authorsV2") ?: JSONArray()
+            for (i in 0 until au.length()) au.optJSONObject(i)?.optString("name")?.takeIf { it.isNotEmpty() }?.let { authors.put(JSONObject().put("name", it)) }
+            JSONObject().put("id", id).put("name", d.optString("name")).put("uri", "spotify:audiobook:$id").put("type", "audiobook")
+                .put("authors", authors).put("images", images(d.optJSONObject("coverArt")))
         })
         return out
     }
@@ -500,5 +593,26 @@ object SpotifyOpenMap {
         v is Number -> "n"
         v is Boolean -> "b"
         else -> "-"
+    }
+
+    /** Every list in the answer has at least one row with a name (a row, its song, album or artist). */
+    @JvmStatic fun sane(o: JSONObject): Boolean {
+        fun named(r: JSONObject?): Boolean {
+            if (r == null) return false
+            if (r.optString("name").isNotEmpty()) return true
+            for (k in listOf("track", "item", "album", "artist")) if (r.optJSONObject(k)?.optString("name")?.isNotEmpty() == true) return true
+            return false
+        }
+        fun ok(page: JSONObject?): Boolean {
+            val a = page?.optJSONArray("items") ?: return true
+            if (a.length() == 0) return true
+            for (i in 0 until a.length()) if (named(a.optJSONObject(i))) return true
+            return false
+        }
+        if (!ok(o)) return false
+        for (k in listOf("tracks", "artists", "albums", "playlists", "shows", "episodes", "audiobooks", "items")) if (!ok(o.optJSONObject(k))) return false
+        val arr = o.optJSONArray("tracks") ?: o.optJSONArray("artists")
+        if (arr != null && arr.length() > 0 && (0 until arr.length()).none { named(arr.optJSONObject(it)) }) return false
+        return true
     }
 }

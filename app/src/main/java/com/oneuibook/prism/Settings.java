@@ -161,6 +161,30 @@ final class Settings {
             content.addView(fb, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.session_note)));
+
+            // (user 2026-12-02: the app's likes and playlist songs go to Spotify, gathered and sent together)
+            Widgets.Group sy = new Widgets.Group(m, m.getString(R.string.sync_group));
+            toggleRow(sy, Icons.HEART, m.getString(R.string.sync_toggle), SpotifySync.PREF, true, () -> {
+                if (SpotifySync.enabled(m)) Spotify.IO.execute(() -> SpotifySync.backfill(m, true));
+                rebuild();
+            });
+            if (SpotifySync.enabled(m)) {
+                int waiting = SpotifySync.pending(m);
+                sy.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.sync_now),
+                        waiting > 0 ? m.getString(R.string.sync_waiting, waiting) : m.getString(R.string.sync_nothing), false, v ->
+                        SpotifySync.flushAsync(m, r -> {
+                            String msg;
+                            if ("login".equals(r.error)) msg = m.getString(R.string.login_needed);
+                            else if ("429".equals(r.error)) msg = m.getString(R.string.sync_wait);
+                            else if ("scope".equals(r.error)) msg = m.getString(R.string.pl_relogin_scope);
+                            else if ("busy".equals(r.error)) msg = m.getString(R.string.sync_busy);
+                            else msg = m.getString(R.string.sync_sent, r.sent, r.left);
+                            Toast.makeText(m, msg, Toast.LENGTH_SHORT).show();
+                            rebuild();
+                        }));
+            }
+            content.addView(sy, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.sync_note, SpotifySync.THRESHOLD)));
         }
 
         static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }
@@ -1299,6 +1323,8 @@ final class Settings {
             fg.addBlock(new ProviderOrder(m, false));
             // (user 2026-12-02, "유튜브 가사 직접 읽기는 설정 접근법이 없나?"): fan lyric videos' burned-in Korean lines
             toggleRow(fg, Icons.PLAY, m.getString(R.string.lyrics_video_ocr), LyricsVideoOcr.PREF_ENABLED, true, () -> Lyrics.clearCache(m));
+            // (user 2026-12-02, "배터리 소모 좀 빠른거같은데") the app's own video readings wait for the charger
+            toggleRow(fg, Icons.CLOCK, m.getString(R.string.lyrics_video_ocr_charging), LyricsVideoOcr.PREF_CHARGING, true, null);
             content.addView(fg, Widgets.MW);
             // (user 2026-12-02, "한 줄로"): one line under the lists; the group titles say what each group does
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
@@ -1520,7 +1546,7 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
             // (user 2026-12-02, "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능 놓자")
             Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.pregen_group));
-            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, false, () -> Pregen.schedule(m));
+            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, true, () -> Pregen.schedule(m));
             toggleRow(pg, Icons.CLOCK, m.getString(R.string.pregen_charging), Pregen.PREF_CHARGING, true, () -> {
                 // (taken away and set up again with the new condition)
                 android.app.job.JobScheduler js = m.getSystemService(android.app.job.JobScheduler.class);
@@ -1534,6 +1560,14 @@ final class Settings {
                 else Pregen.start(m, true, null);
                 v.postDelayed(pRefresh[0], 200);
             });
+            // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+            View pgap = pg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.pregen_gaps), "…", true, v -> PregenGaps.show(m));
+            Runnable gapRefresh = () -> PregenGaps.summary(m, text -> {
+                Object gv = pgap.getTag();
+                if (gv instanceof TextView) ((TextView) gv).setText(text);
+                return kotlin.Unit.INSTANCE;
+            });
+            gapRefresh.run();
             View pc = pg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.pregen_clear), mb(Pregen.mirrorBytes()), false, v -> {
                 if (Pregen.getRunning()) return;
                 Pregen.clearMirrors(m);
@@ -1550,6 +1584,7 @@ final class Settings {
                     Object cv = pc.getTag();
                     if (cv instanceof TextView) ((TextView) cv).setText(mb(Pregen.mirrorBytes()));
                     if (Pregen.getRunning() && ps.isAttachedToWindow()) ps.postDelayed(this, 1000);
+                    if (!Pregen.getRunning() || System.currentTimeMillis() % 10_000 < 1000) gapRefresh.run();
                 }
             };
             if (Pregen.getRunning()) ps.postDelayed(pRefresh[0], 1000);
@@ -1568,9 +1603,13 @@ final class Settings {
         /** The liked songs made ready ahead: how far, or why the last run stopped, or not run yet. */
         static String pregenState(MainActivity m) {
             if (Pregen.getRunning() || Pregen.getTotal() > 0) {
-                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal()) + "\n"
+                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal(), Pregen.percent()) + "\n"
                         + m.getString(R.string.pregen_detail, Pregen.getWithLyrics(), Pregen.getWithMirrors(), Pregen.getWithFills());
                 if (Pregen.getVideoLeft() > 0) s += "\n" + m.getString(R.string.pregen_video_left, Pregen.getVideoLeft());
+                // (user 2026-12-02, "가사 일괄생성 진도는?") where the run is now
+                String cur = Pregen.getCurrent();
+                if (Pregen.getRunning() && cur != null) s += "\n" + m.getString(R.string.pregen_notify_title, Math.min(Pregen.getPosition() + 1, Pregen.getTotal()), Pregen.getTotal())
+                        + "\n" + m.getString(R.string.pregen_now, cur);
                 if (!Pregen.getRunning() && Pregen.STOP_NETWORK.equals(Pregen.getStopped())) s += "\n" + m.getString(R.string.pregen_wait_wifi);
                 return s;
             }
@@ -1636,10 +1675,8 @@ final class Settings {
             MainActivity m = main;
             java.util.List<CoverFill.Entry> es = CoverFill.entries(m);
             Widgets.Group all = new Widgets.Group(m, null);
-            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> {
-                CoverFill.forget(m, null, false);
-                changed(m, R.string.cover_fills_redone);
-            });
+            // (user 2026-12-02, "재생성 로직이 왜 다음에 보일때야, 그러면 걍 삭제잖아": made again now, the old one kept till then)
+            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> redo(m, null));
             all.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_delete_all), null, false, v -> {
                 CoverFill.forget(m, null, false);
                 changed(m, R.string.cleared);
@@ -1661,9 +1698,12 @@ final class Settings {
                     g.addBlock(iv);
                 }
                 g.row(Icons.REPEAT, Ui.ACCENT, m.getString(e.off ? R.string.cover_fills_on : R.string.cover_fills_redo),
-                        e.off ? m.getString(R.string.cover_fills_off_now) : StoragePage.mb(e.bytes), false, v -> {
-                    CoverFill.forget(m, e.id, false);
-                    changed(m, R.string.cover_fills_redone);
+                        e.off ? m.getString(R.string.cover_fills_off_now)
+                                : CoverFill.isRedoing(e.id) ? m.getString(R.string.cover_fills_redoing) : StoragePage.mb(e.bytes), false, v -> {
+                    if (e.off) {
+                        CoverFill.forget(m, e.id, false);
+                        changed(m, R.string.cover_fills_redone);
+                    } else redo(m, e.id);
                 });
                 if (!e.off) g.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_off), null, false, v -> {
                     CoverFill.forget(m, e.id, true);
@@ -1671,6 +1711,16 @@ final class Settings {
                 });
                 content.addView(g, Widgets.MW);
             }
+        }
+
+        private void redo(MainActivity m, Integer id) {
+            Toast.makeText(m, R.string.cover_fills_redoing, Toast.LENGTH_SHORT).show();
+            CoverFill.redo(m, id, new CoverFill.Made() {
+                @Override public void run() {
+                    changed(m, made > 0 ? R.string.cover_fills_redo_done : R.string.cover_fills_redo_failed);
+                }
+            });
+            rebuild();
         }
 
         private void changed(MainActivity m, int toast) {

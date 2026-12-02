@@ -724,7 +724,10 @@ final class Spotify {
      */
     static JSONObject callCached(String path) throws Exception {
         final boolean cache = cacheable("GET", path);
-        final Object[] hit = cache ? lookupCache(path) : null;
+        Object[] h0 = cache ? lookupCache(path) : null;
+        // (0.9.16x could save web player lists whose rows had no names: blank cards on Home; such an answer is not used)
+        if (h0 != null && h0[1] instanceof JSONObject && !SpotifyOpenMap.sane((JSONObject) h0[1])) h0 = null;
+        final Object[] hit = h0;
         if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
             statFresh.incrementAndGet();
             return (JSONObject) hit[1];
@@ -760,8 +763,9 @@ final class Spotify {
             JSONObject o = null;
             if (SpotifyOpen.handles(path) && SpotifyOpen.usable()) {
                 triedWeb = true;
-                try { o = SpotifyOpen.get(path); } catch (Exception ignored) { }
-                (o != null ? statWeb : statWebFail).incrementAndGet();
+                try { o = SpotifyOpen.get(path, true); } catch (Exception ignored) { }
+                if (o != null) statWeb.incrementAndGet();
+                else triedWeb = false;   // (not ready or not known yet: the full wait stays for Spotify's limit below)
             }
             if (o == null) o = call("GET", path, null);
             if (path.startsWith("/me/playlists") || path.startsWith("/search")) filterPlaylists(o, path);
@@ -798,6 +802,37 @@ final class Spotify {
         } finally {
             IN_FLIGHT.remove(path, mine);
         }
+    }
+
+    /**
+     * An answer only Spotify's web player has (no developer-API endpoint for it: an artist's real top songs, related
+     * artists and "About", Siren's {@code /artists/{id}/overview}), saved like every other answer (user 2026-12-02,
+     * "아티스트 페이지" pick). {@code wait}: false gives only a saved answer still fresh (no request); true asks the web
+     * player when there is none (its page may take a while to start), else the last saved answer however old. Null when
+     * there is none. Off the main thread.
+     */
+    static JSONObject callWeb(String path, boolean wait) {
+        if (fixtures != null) {
+            try { return wait ? fixtures.apply("WEB " + path) : null; } catch (Exception e) { return null; }
+        }
+        Object[] hit = lookupCache(path);
+        if (hit != null && System.currentTimeMillis() - (long) hit[0] < cacheTtlMs(path)) {
+            statFresh.incrementAndGet();
+            return (JSONObject) hit[1];
+        }
+        if (!wait) return null;
+        JSONObject w = null;
+        if (SpotifyOpen.handles(path) && SpotifyOpen.usable()) {
+            try { w = SpotifyOpen.get(path); } catch (Exception ignored) { }
+            (w != null ? statWeb : statWebFail).incrementAndGet();
+        }
+        if (w != null) {
+            long now = System.currentTimeMillis();
+            GET_CACHE.put(path, new Object[]{now, w});
+            writeDiskCache(path, now, w);
+            return w;
+        }
+        return hit == null ? null : (JSONObject) hit[1];
     }
 
     /**

@@ -327,7 +327,11 @@ object LyricsSearch {
         for (c in studioFirst.take(3)) {
             val r = try { load(ctx, c, wantKoSub) } catch (e: Exception) { null } ?: continue
             r.loose = isLooseLength(track.duration, c.durationMs)
-            if (r.synced) return r
+            if (r.synced) {
+                // (user 2026-12-02) the lyric version's tempo, to space its lines on this recording's
+                if (r.loose) r.srcBpm = TrackBpm.forVersion(c.artist, c.title, c.durationMs)
+                return r
+            }
             if (plain == null) plain = r
         }
         return plain

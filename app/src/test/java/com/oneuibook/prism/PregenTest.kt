@@ -69,4 +69,21 @@ class PregenTest {
         Pregen.clearMirrors(app)
         assertEquals(0L, Pregen.mirrorBytes())
     }
+
+    // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+    @Test fun whatASongsLyricsLack() {
+        fun res(synced: Boolean, trans: String?, engine: String?): Lyrics.Result {
+            val r = Lyrics.Result(); r.synced = synced; r.source = "LRCLIB"; r.transEngine = engine
+            for (i in 0 until 4) r.lines.add(Lyrics.Line(i * 1000L, "夢の中で歌う声 $i").also { it.trans = trans })
+            return r
+        }
+        assertEquals(Pregen.GAP_LYRICS or Pregen.GAP_SYNC, Pregen.gapOf(null, true))
+        assertEquals(0, Pregen.gapOf(res(true, "꿈속에서", null), true))
+        assertEquals(Pregen.GAP_SYNC, Pregen.gapOf(res(false, "꿈속에서", null), true))
+        assertEquals(Pregen.GAP_TRANS, Pregen.gapOf(res(true, null, null), true))
+        assertEquals(Pregen.GAP_ENGINE or Pregen.GAP_SYNC, Pregen.gapOf(res(false, "꿈속에서", "google"), true))
+        assertEquals("no translation wanted", 0, Pregen.gapOf(res(true, null, null), false))
+        val ko = Lyrics.Result(); ko.synced = true; ko.lines.add(Lyrics.Line(0, "한국어 가사 한 줄"))
+        assertEquals("a Korean song needs none", 0, Pregen.gapOf(ko, true))
+    }
 }

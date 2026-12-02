@@ -212,6 +212,60 @@ object CoverFill {
         retryAt.keys.removeAll { pre == null || it.startsWith(pre) }
     }
 
+    /** Covers being made again now (by id), for the list in Settings. */
+    private val redoing = HashSet<Int>()
+    @JvmStatic fun isRedoing(id: Int) = synchronized(redoing) { id in redoing }
+
+    /**
+     * Makes [id]'s fills again now (every cover's when null), in the background (user 2026-12-02, "재생성 로직이 왜 다음에
+     * 보일때야, 그러면 걍 삭제잖아"): the cover is taken back out of its old fill (it sits at rows `top until top + SIZE`),
+     * the old fill stays until the new one replaces it. [done] runs on the UI thread with how many fills were made
+     * (0 when the model is not there and cannot be downloaded now).
+     */
+    @JvmStatic fun redo(ctx: Context, id: Int?, done: Runnable?) {
+        val app = ctx.applicationContext
+        val jobs = ArrayList<Pair<Int, File>>()
+        for (f in dir(app).listFiles() ?: emptyArray()) {
+            if (!f.name.endsWith(".png")) continue
+            val fid = idOf(f.name) ?: continue
+            if (id == null || fid == id) jobs.add(fid to f)
+        }
+        val ids = jobs.map { it.first }.toSet()
+        synchronized(redoing) { redoing.addAll(ids) }
+        for (i in ids) { off.remove(i); noPerson.remove(i); File(dir(app), "$i$OFF").delete() }
+        work.execute {
+            var n = 0
+            for ((fid, f) in jobs) {
+                val tb = f.name.removeSuffix(".png").substring(fid.toString().length + 1).split("-")
+                val t = tb.getOrNull(0)?.toIntOrNull() ?: continue
+                val b = tb.getOrNull(1)?.toIntOrNull() ?: continue
+                val old = try { android.graphics.BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null } ?: continue
+                if (old.width < SIZE || old.height < t + SIZE) continue
+                val cover = Bitmap.createBitmap(old, 0, t, SIZE, SIZE)
+                val out = try {
+                    testFill?.fill(cover, t, b) ?: model(app)?.let { m -> Lama(m).use { it.outpaint(cover, t, b) } }
+                } catch (_: Throwable) { null } ?: continue
+                builds++
+                val tmp = File(f.parentFile, f.name + ".part")
+                try {
+                    FileOutputStream(tmp).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+                } catch (_: Throwable) { tmp.delete(); continue }
+                n++
+                val key = "$fid-$t-$b"
+                main.post { mem[key] = out; retryAt.remove(key) }
+            }
+            val made = n
+            main.post {
+                synchronized(redoing) { redoing.removeAll(ids) }
+                done?.let { if (it is Made) it.made = made; it.run() }
+            }
+        }
+    }
+
+    /** A [redo] callback that learns how many fills were made. */
+    abstract class Made : Runnable { @JvmField var made = 0 }
+
     /** The cover at [SIZE] across (its middle square). */
     private fun scaled(cover: Bitmap): Bitmap {
         val s = minOf(cover.width, cover.height)
