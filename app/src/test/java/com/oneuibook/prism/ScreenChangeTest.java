@@ -2696,6 +2696,9 @@ public class ScreenChangeTest {
             for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(Lyrics.isSyncSource(id) ? list : fillList, Lyrics.providerName(id)));
             assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_sync)));
             assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_fill)));
+            // the lyric-video reading has its own switch there (user 2026-12-02, "설정 접근법이 없나?"), on by default
+            assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_video_ocr)));
+            assertTrue(LyricsVideoOcr.enabled(a));
             shot(a, "settings_lyrics_order");
 
             // drag LRCLIB (first) down past two rows

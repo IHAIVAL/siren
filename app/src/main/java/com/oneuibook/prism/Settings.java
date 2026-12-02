@@ -106,7 +106,7 @@ final class Settings {
             } else {
                 st.row(Icons.PROFILE, Ui.ACCENT, m.getString(R.string.not_connected), null, false, null);
                 st.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.connect_spotify), null, true, v -> {
-                    if (!Spotify.configured()) { editClientId(); return; }
+                    if (!Spotify.configured()) { m.push(new SetupGuidePage(m)); return; }
                     Spotify.login(m);
                 });
             }
@@ -120,6 +120,8 @@ final class Settings {
             }
 
             Widgets.Group dev = new Widgets.Group(m, m.getString(R.string.set_developer));
+            // step-by-step first-run guide for friends (alpha, 2026-12-02)
+            dev.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.guide_open), null, true, v -> m.push(new SetupGuidePage(m)));
             String id = Spotify.clientId();
             dev.row(Icons.KEY, Ui.ACCENT, "Client ID", id.isEmpty() ? m.getString(R.string.not_set) : mask(id), true, v -> editClientId());
             dev.row(Icons.LINK, Ui.ACCENT, "Redirect URI", Spotify.REDIRECT, false, v -> {
@@ -152,37 +154,134 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
         }
 
-        private static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }
+        static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }
 
-        private void editClientId() {
+        private void editClientId() { clientIdDialog(main, this::rebuild); }
+    }
+
+    /** Spotify Client IDs are 32 hex characters; finds one inside pasted text (null if there is none). */
+    static String findClientId(CharSequence text) {
+        if (text == null) return null;
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(?<![0-9A-Fa-f])[0-9A-Fa-f]{32}(?![0-9A-Fa-f])").matcher(text);
+        return mt.find() ? mt.group().toLowerCase(java.util.Locale.ROOT) : null;
+    }
+
+    /** Saves a new Client ID; another app's ID drops the old sign-in (Spotify.switchClient). True if it was saved. */
+    static boolean saveClientId(MainActivity m, String raw, boolean loginAfter) {
+        String v = raw == null ? "" : raw.trim();
+        if (!v.isEmpty()) {
+            String found = findClientId(v);
+            if (found == null) { Toast.makeText(m, R.string.guide_id_invalid, Toast.LENGTH_LONG).show(); return false; }
+            v = found;
+        }
+        boolean again = Spotify.switchClient(v);
+        if (again && loginAfter && Spotify.configured()) {
+            Toast.makeText(m, R.string.client_id_relogin, Toast.LENGTH_LONG).show();
+            Spotify.login(m);
+        }
+        return true;
+    }
+
+    static void clientIdDialog(MainActivity m, Runnable after) {
+        EditText e = new EditText(m);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setText(Spotify.clientId());
+        e.setHint("0123456789abcdef…");
+        FrameLayout f = new FrameLayout(m);
+        f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
+        f.addView(e);
+        new AlertDialog.Builder(m)
+                .setTitle("Spotify Client ID")
+                .setMessage(R.string.client_id_help)
+                .setView(f)
+                .setPositiveButton(R.string.save, (d, w) -> {
+                    // another app's ID: the old sign-in and Spotify's wait go with the old app; sign in with the new one
+                    saveClientId(m, e.getText().toString(), true);
+                    if (after != null) after.run();
+                })
+                .setNeutralButton(R.string.open_dashboard_short, (d, w) -> {
+                    try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } catch (Exception ignored) {}
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------ first-run guide (alpha, friends)
+    /**
+     * Step by step: every friend makes their own Spotify developer app (the daily request quota is per account and
+     * per Client ID), copies the redirect URI, pastes the Client ID (checked), signs in, and what to do when the
+     * quota runs out (web player sign-in). User 2026-12-02 ("ㅇㅇ" to the first-run guide before the alpha).
+     */
+    static final class SetupGuidePage extends Sub {
+        static final String DASHBOARD = "https://developer.spotify.com/dashboard";
+
+        SetupGuidePage(MainActivity m) { super(m, R.string.guide_title); }
+
+        @Override void build() {
             MainActivity m = main;
-            EditText e = new EditText(m);
-            e.setSingleLine(true);
-            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            e.setText(Spotify.clientId());
-            e.setHint("0123456789abcdef…");
-            FrameLayout f = new FrameLayout(m);
-            f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
-            f.addView(e);
-            new AlertDialog.Builder(m)
-                    .setTitle("Spotify Client ID")
-                    .setMessage(R.string.client_id_help)
-                    .setView(f)
-                    .setPositiveButton(R.string.save, (d, w) -> {
-                        String v = e.getText().toString().trim().replaceAll("[^A-Za-z0-9]", "");
-                        // another app's ID: the old sign-in and Spotify's wait go with the old app; sign in with the new one
-                        boolean again = Spotify.switchClient(v);
-                        rebuild();
-                        if (again && Spotify.configured()) {
-                            Toast.makeText(m, R.string.client_id_relogin, Toast.LENGTH_LONG).show();
-                            Spotify.login(m);
-                        }
-                    })
-                    .setNeutralButton(R.string.open_dashboard_short, (d, w) -> {
-                        try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } catch (Exception ignored) {}
-                    })
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_intro)));
+
+            Widgets.Group g1 = new Widgets.Group(m, m.getString(R.string.guide_step1));
+            g1.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), "developer.spotify.com", true, v -> openDashboard(m));
+            content.addView(g1, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step1_note)));
+
+            Widgets.Group g2 = new Widgets.Group(m, m.getString(R.string.guide_step2));
+            g2.row(Icons.LINK, Ui.ACCENT, "Redirect URI", Spotify.REDIRECT, false, v -> {
+                ClipboardManager cm = (ClipboardManager) m.getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("Redirect URI", Spotify.REDIRECT));
+                Toast.makeText(m, R.string.copied, Toast.LENGTH_SHORT).show();
+            });
+            content.addView(g2, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step2_note, Spotify.REDIRECT)));
+
+            Widgets.Group g3 = new Widgets.Group(m, m.getString(R.string.guide_step3));
+            String id = Spotify.clientId();
+            g3.row(Icons.KEY, Ui.ACCENT, "Client ID", id.isEmpty() ? m.getString(R.string.not_set) : AccountPage.mask(id), false, null);
+            g3.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.guide_paste), null, true, v -> {
+                ClipboardManager cm = (ClipboardManager) m.getSystemService(Context.CLIPBOARD_SERVICE);
+                CharSequence clip = null;
+                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0)
+                    clip = cm.getPrimaryClip().getItemAt(0).coerceToText(m);
+                if (clip == null || clip.toString().trim().isEmpty()) { Toast.makeText(m, R.string.guide_clip_empty, Toast.LENGTH_LONG).show(); return; }
+                if (saveClientId(m, clip.toString(), false)) {
+                    Toast.makeText(m, R.string.guide_id_saved, Toast.LENGTH_LONG).show();
+                    rebuild();
+                }
+            });
+            g3.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.guide_type), null, true, v -> clientIdDialog(m, this::rebuild));
+            content.addView(g3, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step3_note)));
+
+            Widgets.Group g4 = new Widgets.Group(m, m.getString(R.string.guide_step4));
+            if (Spotify.loggedIn()) {
+                g4.row(Icons.CHECK, Ui.ACCENT, Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)), null, false, null);
+            } else {
+                g4.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.connect_spotify), Spotify.configured() ? null : m.getString(R.string.guide_need_id), true, v -> {
+                    if (!Spotify.configured()) { Toast.makeText(m, R.string.guide_need_id, Toast.LENGTH_LONG).show(); return; }
+                    Spotify.login(m);
+                });
+            }
+            content.addView(g4, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step4_note)));
+
+            Widgets.Group g5 = new Widgets.Group(m, m.getString(R.string.guide_quota));
+            boolean webIn = SpotifyOpen.signedIn();
+            g5.row(Icons.PROFILE, Ui.ACCENT, m.getString(R.string.open_signin), m.getString(webIn ? R.string.open_signed_in : R.string.open_signed_out), true, v -> {
+                if (!SpotifyOpen.signedIn()) SpotifyOpen.signIn(m, this::rebuild);
+            });
+            content.addView(g5, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_quota_note)));
+
+            Widgets.Group g6 = new Widgets.Group(m, m.getString(R.string.guide_trouble));
+            g6.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), null, true, v -> openDashboard(m));
+            content.addView(g6, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_trouble_note, Spotify.REDIRECT)));
+        }
+
+        static void openDashboard(MainActivity m) {
+            try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DASHBOARD))); } catch (Exception ignored) {}
         }
     }
 
@@ -1189,6 +1288,8 @@ final class Settings {
             content.addView(pg, Widgets.MW);
             Widgets.Group fg = new Widgets.Group(m, m.getString(R.string.lyrics_group_fill));
             fg.addBlock(new ProviderOrder(m, false));
+            // (user 2026-12-02, "유튜브 가사 직접 읽기는 설정 접근법이 없나?"): fan lyric videos' burned-in Korean lines
+            toggleRow(fg, Icons.PLAY, m.getString(R.string.lyrics_video_ocr), LyricsVideoOcr.PREF_ENABLED, true, () -> Lyrics.clearCache(m));
             content.addView(fg, Widgets.MW);
             // (user 2026-12-02, "한 줄로"): one line under the lists; the group titles say what each group does
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));

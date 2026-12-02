@@ -1777,6 +1777,16 @@ F: 바꾼 것 없음(새 테스트와 도우미만).
   `storeFile=<jks 경로>`, `storePassword=…`, `keyAlias=siren`, `keyPassword=…`를 적은 뒤 `assembleRelease`.
 - 지금까지 폰에 깐 시험용 APK는 디버그 키로 서명돼 있어, 배포용 APK로 바꿔 깔 때 한 번 지워야 함(M4 첫 배포 때 안내).
 
+### 배포용 서명 키 교체 (2026-12-01, 위 2026-11-29 키는 폐기)
+
+- 이유: 2026-11-30 옛 키 비밀번호가 PC 세션 기록에 찍힘(아래 1893행 근처). 옛 키로 서명한 APK는 공개한 적 없음.
+- 새 키: `siren-release-2026-12-01.jks`, PKCS12, RSA 4096, 별칭 `siren`, DN `CN=Siren, O=IHAIVAL`, 유효 10000일, store/key 비밀번호 같음(32자 무작위).
+  클라우드 세션에서 만들었고 비밀번호는 화면·로그·저장소에 찍지 않음.
+- 인증서 SHA-256(공개 정보): `21ee1b8dc60d1f7763e16dca4a1cc0c8e6b62c9b0e2d9bc52d43129ea8eeb747`. `release.yml`이 태그 빌드의 서명을 이 값과 대조.
+- GitHub Actions 시크릿 2개: `SIREN_KEYSTORE_B64`(jks의 base64 한 줄), `SIREN_KEYSTORE_PASSWORD`. 클라우드 세션 프록시가 시크릿 API를 막아
+  사용자가 저장소 Settings에서 직접 넣음.
+- 보관: 사용자에게 키 파일과 비밀번호 파일 전달(방법은 사용자 선택 대기). Drive "Siren 서명 키"의 옛 파일은 폐기 표시 또는 삭제.
+
 ## M0 작업 현황
 
 | # | 작업 | 상태 |
@@ -2770,6 +2780,13 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 큰 파일을 위해 스트림으로 읽고 씀(`android.util.JsonReader`, 새 라이브러리 없음). 상한 4 MB → 512 MB, 파일 하나 4 MB.
   파일은 `format`으로 시작해야 하고, 예전 백업(설정만, 들여쓰기)도 그대로 읽힘.
 - 테스트: `F1FeaturesTest.settingsBackupCarriesLyricsWhenAsked`.
+
+### 2026-12-02 가사 영상 읽기 스위치 (사용자 "유튜브 가사 직접 읽기는 설정 접근법이 없나?")
+
+- 가사 영상 속 한글 번역 OCR(`LyricsVideoOcr`)은 YouTube 출처 스위치에만 묶여 있고 자기 설정이 없었음.
+  설정 > 가사 "번역·발음 채우기" 묶음 아래에 "가사 영상 속 번역 읽기 (Wi-Fi)" 스위치 추가(`lyr_video_ocr`, 기본 켬).
+  YouTube 출처와 이 스위치가 둘 다 켜져야 읽음. 바꾸면 가사 캐시를 비워 바로 반영.
+- 해석: "직접 읽기"를 영상 속 자막 읽기(OCR)로 봄. 영상 링크를 곡에 직접 연결하는 건 플레이어 ⋯ > 가사 직접 연결 > 링크 붙여넣기.
 ### 2026-12-02 바형폰 하단바 접힘 (U1-fb, 사용자 "커버 위아래가 짧아서 탐색시 불편 ... 원본 prism에서는 스크롤 내리면 하단바 접히고 재생바가 아래로 들어갔는데 ... one ui 9.5 ... 검색창만 남기고 하단바가 접히는", "이건 폴드8 만이 아니라 전체 바형폰 적용")
 
 - `Dock.setCollapsed`(M3 cc7dda8에서 빈 함수로 남겨 둔 것)를 다시 살렸습니다. 폰의 2단 바(일반 바형폰, 폴드 커버)에서만 접히고, 태블릿 줄과 넓은 폰 줄(재생바가 이미 탭 옆)은 접히지 않습니다.
@@ -2777,3 +2794,33 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - `MainActivity.onPageScroll`: 원본 Prism 규칙 그대로 — 아래로 28dp 넘게 스크롤하면 접고, 위로 14dp 넘거나 맨 위 60dp 안이면 펼침. 탭 바꿈, 페이지 이동(push/pop), 검색에서도 펼침.
 - 페이지 아래 여백(`chromeHeight`)은 펼친 바 기준 그대로라 접히고 펼쳐질 때 내용이 튀지 않습니다.
 - 테스트 변경(사용자 지시로 동작이 바뀜): `tabHighlightFollowsTheTabWhileTheDockIsFolded`의 "the G dock does not fold" → "폰 바만 접힘". 새 테스트 `phoneBarFoldsWhileScrolling`(폰, 폴드6 커버, 폴드8 커버 크기; 스크린샷 `dock_folded_*`).
+
+### 2026-12-01 알파 배포 준비 (M4-α, 지인 배포, 브랜치 `claude/project-thread-3i0urn`)
+
+사용자: "지인배포용이니까 약관 무시" (Genius 가사, 비공식 Apple Music 웹 연동 그대로 켬).
+- 버전: `versionName` 기본 `0.1.0-alpha`. 릴리스 워크플로가 태그에서 `-PsirenVersionName=0.1.0-alpha.N`, `-PsirenVersionCode=100+실행번호`를 넘김.
+- R8(minify/shrinkResources)은 끔: 축소 빌드를 기기에서 확인할 방법이 없고(WebView 브리지, ONNX Runtime JNI, 리플렉션), APK가 작으며, 오류 스택이 읽혀야 함.
+- `.github/workflows/release.yml`: `v*` 태그 → 시크릿 키로 `assembleRelease` → apksigner로 서명·인증서·패키지·버전 확인 →
+  `siren-<버전>.apk`와 `.sha256`을 GitHub 릴리스로 올림. 태그에 `-`가 있으면 pre-release. 시크릿이 없으면 서명 안 된 APK를 올리지 않고 실패.
+  이 브랜치에 push하면 임시 키로 빌드만 하는 시험 실행(+ `UpdaterChannelTest`).
+- 릴리스 노트: `docs/release-notes/<태그>.md`(없으면 제목만). `v0.1.0-alpha.1.md` 초안 있음, "들어간 것"은 태그 직전에 채움.
+- 업데이트 확인: 알파 빌드(버전에 `-`)는 `releases?per_page=30`에서 초안이 아닌 가장 높은 버전(프리릴리스 포함)을 고르고,
+  정식 빌드는 지금처럼 `releases/latest`만 봄. 버전 비교에 SemVer 프리릴리스 순서 추가(`alpha.2` > `alpha.1`, `0.1.0` > `0.1.0-rc.1`).
+  디버그 빌드는 하루 1회 자동 확인을 건너뜀(디버그 키라 배포 APK가 덮어 설치되지 않음). 설정의 수동 확인은 그대로.
+- 남은 것: 사용자 시크릿 입력, U1·가사·홈·Apple Music 작업이 통합 브랜치에 들어간 뒤 이 브랜치를 `claude/project-thread-nxjbhz`에 병합하고 `v0.1.0-alpha.1` 태그.
+- 주의: 저장소가 공개라 GitHub 릴리스도 누구나 볼 수 있음(지인 한정은 링크를 아는 사람 기준).
+- 2026-12-01 15:1x 사용자 "이제 siren d가 기본이다": 알파는 Siren D 디자인으로 나감. 디자인 브랜치(`claude/project-thread-1dj7zq`)를
+  통합 브랜치에 병합하고(통합 브랜치의 `debug-apk.yml` 유지, D 쪽 이름 바꾸기 단계는 들어오지 않음) 태그는 통합 브랜치에서 찍음.
+  앱 ID `io.github.ihaival.siren`, 이름 "Siren" 그대로. `release.yml`이 패키지와 앱 이름("Siren")을 확인하고 다르면 올리지 않음.
+- 2026-12-01 15:4x 사용자 "그럼 D빌드 다 ditch 하고 일반 빌드에 개선점 넣어": 따로 된 "Siren D" 빌드는 없앰. 알파는 통합 브랜치의 일반 Siren 빌드.
+  `release.yml`의 이름("Siren")·패키지 확인은 그대로 둠.
+
+### 2026-12-02 지인용 첫 실행 안내 (알파 전, 사용자 "ㅇㅇ")
+
+- `Settings.SetupGuidePage`: Spotify 처음 설정 단계별 화면. 1 대시보드 열기 → 2 앱 만들기(Redirect URI 눌러 복사, Web API·Web Playback SDK 체크) →
+  3 Client ID 붙여 넣기(클립보드에서 32자리 16진수를 찾아 저장, 아니면 거절) / 직접 입력 → 4 Spotify 연결(다른 계정은 User Management 추가, 전곡은 Premium) →
+  한도에 걸렸을 때(웹 플레이어 로그인) → 안 될 때(INVALID_CLIENT 두 가지, 403, 30초 재생).
+- Client ID가 없을 때 홈·보관함 카드, 계정 메뉴, 계정 화면의 "Spotify 연결"은 이 안내로 감. 계정 화면 개발자 앱 묶음에 "처음 설정 안내" 줄 추가.
+- 직접 입력 창도 같은 검사(`Settings.saveClientId`): 형식이 틀리면 저장 안 하고 알림. 빈 값은 지금처럼 지움.
+- 테스트 `SetupGuideTest`(ID 찾기, 복사·거절·저장, 연결 카드가 안내를 엶), 스크린샷 `guide_setup_*`.
+- 릴리스 노트 `v0.1.0-alpha.1.md`에 같은 설정 안내, 한도, 알려진 제한(영상 자막 가사, 웹 검색) 추가. 태그는 아직.

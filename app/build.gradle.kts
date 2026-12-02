@@ -65,6 +65,8 @@ android {
 
     buildTypes {
         release {
+            // R8 stays off for the alpha: nothing here checks a shrunk build on a device (WebView bridges, ONNX
+            // Runtime's JNI, reflection), the APK is ~6 MB anyway, and crash reports keep readable stack traces.
             isMinifyEnabled = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }

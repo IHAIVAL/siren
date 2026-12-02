@@ -433,6 +433,7 @@
     <string name="upl_empty">Spotifyと端末の曲をまとめる共有プレイリストを作成しましょう。</string>
     <string name="lyrics_order_drag">%1$sをドラッグして移動</string>
     <string name="lyrics_group_sync">同期歌詞</string>
+    <string name="lyrics_video_ocr">歌詞動画の翻訳を読む（Wi-Fi）</string>
     <string name="lyrics_group_fill">翻訳・読みの補完</string>
     <string name="lyrics_priority_note">ハンドルをドラッグして、グループ内の順番を変えます。</string>
     <string name="key_set">設定済み</string>
@@ -731,6 +732,28 @@
     <string name="selftest_step_unsplit">全画面に戻してください（中央のバーを端までドラッグ）</string>
     <string name="selftest_skip_step">スキップ</string>
     <string name="selftest_sec_transitions">回転・折りたたみ</string>
+    <!-- first-run setup guide (alpha for friends, 2026-12-02) -->
+    <string name="guide_open">初回設定ガイド(手順つき)</string>
+    <string name="guide_title">Spotify 初回設定</string>
+    <string name="guide_intro">Sirenは、自分で作ったSpotify開発者アプリのキー(Client ID)でSpotifyアカウントにつなぎます。一人ひとつ作ってください。同じキーを何人かで使うと、1日のリクエスト上限を分け合うことになります。最初の一度だけ5分ほどかかり、スマホのブラウザでもできます。</string>
+    <string name="guide_step1">1. 開発者ダッシュボードを開く</string>
+    <string name="guide_step1_note">Sirenで使うSpotifyアカウントでログインします。初めてならメール確認と開発者規約への同意を求められます。</string>
+    <string name="guide_step2">2. アプリを作る</string>
+    <string name="guide_step2_note">Create appをタップします。\n• App name、App description: 何でも(例: Siren)\n• Redirect URIs: 上のアドレスをタップしてコピーし、貼り付けてAdd(%1$s、一文字も違わないように)\n• Which API/SDKs: Web APIとWeb Playback SDKにチェック\n• 規約に同意してSave</string>
+    <string name="guide_step3">3. Client IDを貼り付ける</string>
+    <string name="guide_paste">コピーしたClient IDを貼り付け</string>
+    <string name="guide_type">手入力</string>
+    <string name="guide_step3_note">作ったアプリのSettings(Basic Information)にあるClient IDをコピーし、上の「貼り付け」をタップします。英数字32文字です。Client Secretは不要です。</string>
+    <string name="guide_step4">4. Spotifyに接続</string>
+    <string name="guide_need_id">先にClient IDを入れてください</string>
+    <string name="guide_step4_note">Spotifyのログイン画面で同意するとSirenに戻ります。アプリを作ったアカウントと別のSpotifyアカウントでログインするなら、先にダッシュボードのUser Managementにそのアカウントの名前とメールを追加してください。全曲再生にはSpotify Premiumが必要です。</string>
+    <string name="guide_quota">リクエスト上限に達したとき</string>
+    <string name="guide_quota_note">Spotify開発者アプリは1日に送れるリクエスト数が決まっています。上限に達すると数時間後に戻り、その間アーティスト・アルバム・検索は保存済みの情報とSpotifyウェブプレーヤーから読み込みます。上でウェブプレーヤーにログインしておくと、ライブラリとプレイリストも表示され続けます。</string>
+    <string name="guide_trouble">うまくいかないとき</string>
+    <string name="guide_trouble_note">• INVALID_CLIENT: Invalid redirect URI → 手順2のRedirect URIが正確に %1$s か確認\n• INVALID_CLIENT: Invalid client → Client IDをもう一度コピーして貼り付け\n• ログイン後「登録されていないユーザー」(403) → 手順4のようにUser Managementにアカウントを追加\n• 30秒しか再生されない・再生できない → Spotify Premiumか確認</string>
+    <string name="guide_id_invalid">Client IDの形式ではありません。ダッシュボードの英数字32文字をコピーしたか確認してください。</string>
+    <string name="guide_id_saved">Client IDを保存しました。「Spotifyに接続」をタップしてください。</string>
+    <string name="guide_clip_empty">クリップボードが空です。先にダッシュボードでClient IDをコピーしてください。</string>
     <string name="badge_est">(推定)</string>
     <string name="badge_rainbow">音質表示を虹色に</string>
 </resources>
