@@ -168,6 +168,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         root.addView(splitter, new FrameLayout.LayoutParams(Ui.dp(24), ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        // (user 2026-12-02: Compose for the album shelf motion inside the View pages; ComposeViews need these owners)
+        ComposeHost.install(this, root);
         FrameStats.install(this);   // debug builds: Settings > About > Frame report
 
         // fold / unfold, rotation and split-screen resizing reach this window without a re-creation (configChanges in the
