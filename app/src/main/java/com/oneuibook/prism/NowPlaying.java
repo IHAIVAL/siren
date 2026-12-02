@@ -8645,9 +8645,15 @@ final class NowPlaying extends FrameLayout {
         }
         // (user 2026-12-01: the phone's cover <-> lyrics change is a plain page slide, not the cover shrinking into the corner)
         pageWasLyrics = old == 1;
-        if (fullBleed && slidePage(to)) return;
+        // (user 12-03, "가사 화면 이제 배경은 공통인데 다른창으로 넘어가는듯한 애니메이션 필요한지?" → "ㄱㄱ": the background
+        // is the same on both, so no page slide: it stays put, the cover glides into the title row's thumbnail and the
+        // lyrics come in where they are, and back)
+        if (fullBleed && PAGE_SLIDE && slidePage(to)) return;
         plainModeChange(to);
     }
+
+    /** The phone's cover ↔ lyrics change as a page slide (off: in place, user 12-03). */
+    static boolean PAGE_SLIDE = false;
 
     /** The cover ↔ lyrics change without a copy of the page: the mode glides (also when a copy fails or is late). */
     private void plainModeChange(float to) {
