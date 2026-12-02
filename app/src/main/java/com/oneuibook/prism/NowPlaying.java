@@ -1591,6 +1591,11 @@ final class NowPlaying extends FrameLayout {
      */
     /** The wide card's margin from its column's edges (upright split) and its content's inset inside it. */
     static final float CARD_SIDE_DP = 16f, CARD_IN_DP = 12f;
+    /**
+     * (user 2026-12-02, "플래토 여유가 아예 없어지면 안돼지 떠 있어야지") The plateau floats: where it is as wide as the
+     * cover it keeps this much from the cover's edges on each side (was 0 since "플래토 작음", 16 before that).
+     */
+    static final float PLATEAU_FLOAT_DP = 8f;
     // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": 0.55 left a person's shapes readable; the mirror is colour and light)
     static final float IMM_BOTTOM_BLUR_SHARE = 1.5f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
@@ -2193,6 +2198,17 @@ final class NowPlaying extends FrameLayout {
 
     /** On its side (landStage) the cover's share of the left column's width (user 2026-12-01: a little smaller). */
     static final float LAND_COVER_SCALE = 1f;
+
+    /**
+     * On its side the widest cover that leaves the right column room for a card as wide as the one under it (user
+     * 2026-12-02, "우측 보낸 플래토 폭 작은거 여전함", again after "폭 좌든 우든 유지"): the column runs from past the cover's
+     * melt (a tenth of it) to the window's edge, LAND_COL_MARGIN_DP inside both, and the card under the cover is the
+     * cover less PLATEAU_FLOAT_DP each side.
+     */
+    private float landCoverMaxW(int W) {
+        float m = Ui.dpf(LAND_COL_MARGIN_DP), f = Ui.dpf(PLATEAU_FLOAT_DP);
+        return Math.max(Ui.dpf(200), (W - 2f * m + 2f * f) / 2.1f);
+    }
 
     private int featherLayer(Canvas c, float l, float t, float r, float b) {
         if (!featherMirrors() || r - l < 2f || b - t < 2f) return -1;
@@ -3063,7 +3079,13 @@ final class NowPlaying extends FrameLayout {
             // (v4: the card as wide as the full-width cover, "플래토 너비 = 앨범 너비")
             // (user 2026-12-02, decision "플래토만 최대 560dp": on a wide full screen the cover keeps the window's width
             // and the card stops at V4_CARD_MAX_DP, centred under it: the one exception to "플래토 = 앨범 폭")
-            if (v4) rw = Math.min(size, Ui.dpf(V4_CARD_MAX_DP));
+            // (user 2026-12-02 on the Fold6, "전체화면 앨범커버 너어어무 큼. 상하좌우 미러는 어디?": the cover too stops at
+            // V4_CARD_MAX_DP, centred, the mirrors round it; the card floats PLATEAU_FLOAT_DP inside its edges)
+            if (v4) {
+                float cov = Math.min(size, Ui.dpf(V4_CARD_MAX_DP));
+                if (size > cov) art2.set((W - cov) / 2f, art2.top, (W + cov) / 2f, art2.top + cov);
+                rw = cov - 2f * Ui.dpf(PLATEAU_FLOAT_DP);
+            }
             if (size > rw && !v4) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
@@ -3092,6 +3114,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "가운데 분할 블러 ... 지금은 앨범이 조금 넘어감. 약간 앨범이 작아지게(처음처럼 너무 작아지면
         // 안됨)": on its side the cover, with its melt, crossed the middle; 8% smaller, from the same top left corner)
         if (landStage) { cw3 *= LAND_COVER_SCALE; ch3 *= LAND_COVER_SCALE; }
+        if (landStage && cw3 > landCoverMaxW(W)) { float k3 = landCoverMaxW(W) / cw3; cw3 *= k3; ch3 *= k3; }
         art3.set(0, top3, cw3, top3 + ch3);
         stageFill.set(0, art3.bottom, half, H);
         stageGap.set(Math.min(half, art3.right), 0, half, H);
@@ -3167,6 +3190,7 @@ final class NowPlaying extends FrameLayout {
                         Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
+                if (w > landCoverMaxW(W)) { w = landCoverMaxW(W); h = w / aspect; }
                 art3.set(0f, s + band, w, s + band + h);
             }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
@@ -3220,9 +3244,11 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, a standing rule: "플래토 크기는 앨범 좌우폭에 맞추는거야 외워": the card is exactly as wide as
             // the cover above it, on its edges, on every layout; a cover narrower than the card's least width has the card
             // centred under it at that width)
-            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width());
-            cardW = Math.min(cw, half);
-            cardX = Ui.clamp(art3.centerX() - cardW / 2f, 0f, Math.max(0f, half - cardW));
+            // (user 2026-12-02, "떠 있어야지": PLATEAU_FLOAT_DP inside the cover's edges, never touching the window's)
+            float fl = Ui.dpf(PLATEAU_FLOAT_DP);
+            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() - 2f * fl);
+            cardW = Math.min(cw, half - 2f * fl);
+            cardX = Ui.clamp(art3.centerX() - cardW / 2f, fl, Math.max(fl, half - cardW - fl));
             // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
@@ -3308,6 +3334,14 @@ final class NowPlaying extends FrameLayout {
                 wideStrip3.set(panelRect.left, wideStripRect.top, panelRect.right, wideStripRect.bottom);
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
+            // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": with the strip in the right column the card in the
+            // left one ends where the strip does, its rows moving down with it)
+            if (wideStrip3.left >= stageHalf - Ui.dpf(1) && cardX + cardW <= stageHalf + Ui.dpf(1)) {
+                float dy = wideStrip3.bottom - (cardY + cardH);
+                if (Math.abs(dy) > 0.5f) {
+                    cardY += dy; seek3Y += dy; ctrl3Y += dy; vol3Y += dy;
+                }
+            }
         }
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
@@ -3938,7 +3972,7 @@ final class NowPlaying extends FrameLayout {
             if (fb || wide) { chip.setVisibility(GONE); chromeHidden.remove(chip); }
             else if (chip.getVisibility() == GONE) chip.setVisibility(VISIBLE);
             if (!outShown().contentEquals(outName.getText())) outName.setText(outShown());
-            if (fb || !wide) outName.setVisibility(GONE);
+            if ((fb && !stripOneLine) || (!fb && !wide)) outName.setVisibility(GONE);
             else if (outName.getVisibility() == GONE && outName.length() > 0) outName.setVisibility(VISIBLE);
             fromCount.setVisibility(fb && Player.contextCount() > 0 ? VISIBLE : GONE);
             for (View v : new View[]{shuffleBtn, repeatBtn}) v.setVisibility(fb ? GONE : VISIBLE);
@@ -4014,7 +4048,8 @@ final class NowPlaying extends FrameLayout {
             if (cardPref) {
                 // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
                 // (user 2026-12-02 on the Fold6, "플래토 작음": the card spans the cover's width, the window's, no 12dp margins)
-                int cl = 0, ct = ty - Ui.dp(16);
+                // (user 2026-12-02, "떠 있어야지": never quite to the edges, PLATEAU_FLOAT_DP inside them)
+                int cl = Ui.dp(PLATEAU_FLOAT_DP), ct = ty - Ui.dp(16);
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
                 if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
@@ -4038,11 +4073,39 @@ final class NowPlaying extends FrameLayout {
             place(queueBtn, ox - Ui.dp(56), by - bh / 2);
             place(addBtn, ox - Ui.dp(112), by - bh / 2);
             int tx = si + Ui.dp(12 + 40 + 12);
-            int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
-            int t0 = by - (lh + nh) / 2;
-            place(fromLabel, tx, t0);
-            place(fromName, tx, t0 + lh);
-            place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+            // (user 2026-12-02, "플리/재생 디바이스 ... 두개 다 합쳐서 한줄에 들어가면 한줄 안되면 디바이스가 작은 글씨"): the
+            // playlist and the output on one line where both fit, the output at the right; else two lines, the output
+            // small on top
+            boolean one = false;
+            int avail = ox - Ui.dp(8) - tx;
+            if (stripNamesOutput()) {
+                CharSequence nm = fromName.getText();
+                float nw = fromName.getPaint().measureText(nm == null ? "" : nm.toString());
+                if (fromCount.getVisibility() == VISIBLE) nw += fromCount.getMeasuredWidth() + Ui.dp(8);
+                if (outName.getTextSize() != Ui.sp(13f)) outName.setTextSize(13f);
+                float dw = outName.getPaint().measureText(outRaw);
+                one = nw + Ui.dp(12) + dw <= avail;
+            }
+            stripOneLine = one;
+            if (one) {
+                if (!outRaw.contentEquals(outName.getText())) outName.setText(outRaw);
+                if (outName.getVisibility() != VISIBLE && !sheetHidden.contains(outName)) outName.setVisibility(VISIBLE);
+                outName.setAlpha(1f);
+                outName.measure(MeasureSpec.makeMeasureSpec(Math.max(1, avail), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
+                place(outName, ox - Ui.dp(4) - outName.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
+                if (fromLabel.getVisibility() == VISIBLE) fromLabel.setVisibility(INVISIBLE);
+                int nh = fromName.getMeasuredHeight();
+                place(fromName, tx, by - nh / 2);
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), by + nh / 2 - fromCount.getMeasuredHeight() - Ui.dp(1));
+            } else {
+                if (outName.getVisibility() != GONE) outName.setVisibility(GONE);
+                if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
+                int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
+                int t0 = by - (lh + nh) / 2;
+                place(fromLabel, tx, t0);
+                place(fromName, tx, t0 + lh);
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+            }
             // the sheet's list, under the strip's row (all of it moves up with the sheet: applySheetLook)
             place(sheetBody, 0, (int) stripTop + Ui.dp(stripHDp()));
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
@@ -5232,8 +5295,9 @@ final class NowPlaying extends FrameLayout {
     float ink;
     /** The dark ink (One UI's near-black text). */
     static final int INK = 0xFF1C1C1E;
-    /** The cover's wash on the plateau, times the other glass's (user 2026-12-02: "좀 세게"). */
-    static final float PLATEAU_WASH = 2.2f;
+    /** The cover's wash on the plateau, times the other glass's (user 2026-12-02: "좀 세게"; then 15:04 KST "플래토 뒤 컬러
+     * 그라데이션 더 세게": 2.2 → 3.4, about 0.68 of the colour on the light plateau). */
+    static final float PLATEAU_WASH = 3.4f;
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
 
@@ -6910,7 +6974,9 @@ final class NowPlaying extends FrameLayout {
     private String outRaw = "";
 
     /** Beside the output icon: the full window's strip only, always the name (the phone strip has it on its top line). */
-    private String outShown() { return wide && !fullBleed ? outRaw : ""; }
+    private String outShown() { return (wide && !fullBleed) || (fullBleed && stripOneLine) ? outRaw : ""; }
+    /** The phone strip has the playlist and the output on one line (both fit): see layoutBleed. */
+    private boolean stripOneLine;
 
     /** The phone strip's top line names the output (not this phone's own speaker): user 2026-12-02. */
     private boolean stripNamesOutput() { return fullBleed && !outSpeaker && !outRaw.isEmpty(); }
@@ -7427,7 +7493,7 @@ final class NowPlaying extends FrameLayout {
         if (!shareBFixed && !lyricsSlotAt(shareB)) return;
         float k = Ui.clamp(shareK, 0f, 1f);
         float x = Ui.lerp(shareA[0], shareB[0], k), y = Ui.lerp(shareA[1], shareB[1], k), sc = Ui.lerp(shareA[2], shareB[2], k);
-        lyrics.drawShared(c, x, y, sc);
+        lyrics.drawShared(c, x, y, sc, nowLine.getWidth());
         if (k > 0f && k < 1f) postInvalidateOnAnimation();
     }
 
@@ -10220,13 +10286,25 @@ final class NowPlaying extends FrameLayout {
          * The sung line and its translation with their top-left at {@code x, y} (the canvas's coordinates), at {@code s}
          * of their size: the preview line growing into the lyrics' sung line, or shrinking back.
          */
-        void drawShared(Canvas c, float x, float y, float s) {
+        void drawShared(Canvas c, float x, float y, float s, int previewW) {
             if (res == null || !res.synced || layouts.isEmpty()) return;
             long pos = effectivePos(Player.position());
             int i = current >= 0 && current < layouts.size() ? current : Lyrics.lineAt(res, pos);
             if (i < 0 || i >= layouts.size()) return;
             StaticLayout l = layouts.get(i);
             StaticLayout tl = i < transLayouts.size() ? transLayouts.get(i) : null;
+            // (user 2026-12-02, "원어가 두줄이면 번역이 튐": the lyrics wrap the line at their width, the preview at its own,
+            // so a line on two rows here was one there and the translation jumped up when the preview took over; on its
+            // way the line wraps at a width going from the preview's (at its size) to the lyrics', so both ends match)
+            float uw = Ui.clamp(unfold, 0f, 1f);
+            if (previewW > 0 && s > 0.01f && uw < 0.999f) {
+                int w0 = Math.max(1, Math.round(previewW / s));
+                int ww = Math.max(1, Math.round(Ui.lerp(w0, l.getWidth(), uw)));
+                if (ww != l.getWidth()) {
+                    l = rewrap(l, ww);
+                    if (tl != null) tl = rewrap(tl, ww);
+                }
+            }
             int sc = c.save();
             c.translate(x, y);
             c.scale(s, s);
@@ -10255,6 +10333,20 @@ final class NowPlaying extends FrameLayout {
             }
             c.restoreToCount(sc);
         }
+
+        /** {@code l}'s text and paint wrapped at {@code w} (the last one is kept: the shared line asks every frame). */
+        private StaticLayout rewrap(StaticLayout l, int w) {
+            CharSequence t = l.getText();
+            if (rewrapSrc == l && rewrapW == w && rewrapOut != null) return rewrapOut;
+            if (rewrapSrc2 == l && rewrapW2 == w && rewrapOut2 != null) return rewrapOut2;
+            StaticLayout out = StaticLayout.Builder.obtain(t, 0, t.length(), l.getPaint(), w)
+                    .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.05f).build();
+            rewrapSrc2 = rewrapSrc; rewrapW2 = rewrapW; rewrapOut2 = rewrapOut;
+            rewrapSrc = l; rewrapW = w; rewrapOut = out;
+            return out;
+        }
+        private StaticLayout rewrapSrc, rewrapOut, rewrapSrc2, rewrapOut2;
+        private int rewrapW = -1, rewrapW2 = -1;
 
         /** Lines below the sung one trail the scroll a little more each (up to 30% of what is left), a soft wave. */
         private float lagY(int i) {

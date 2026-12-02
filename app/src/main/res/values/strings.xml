@@ -732,6 +732,28 @@
     <string name="selftest_step_unsplit">Make Siren full screen again (drag the divider to the edge)</string>
     <string name="selftest_skip_step">Skip</string>
     <string name="selftest_sec_transitions">Rotation and fold</string>
+    <!-- first-run setup guide (alpha for friends, 2026-12-02) -->
+    <string name="guide_open">First-time setup guide (step by step)</string>
+    <string name="guide_title">Spotify first-time setup</string>
+    <string name="guide_intro">Siren connects to your Spotify account with the key (Client ID) of a Spotify developer app you make yourself. Everyone needs their own: people sharing one key share its daily request limit. It takes about 5 minutes once, and a phone browser is fine.</string>
+    <string name="guide_step1">1. Open the developer dashboard</string>
+    <string name="guide_step1_note">Sign in with the Spotify account you will use in Siren. The first time, it asks you to verify your email and accept the developer terms.</string>
+    <string name="guide_step2">2. Create an app</string>
+    <string name="guide_step2_note">Tap Create app.\n• App name, App description: anything (e.g. Siren)\n• Redirect URIs: tap the address above to copy it, paste it and tap Add (%1$s, exactly)\n• Which API/SDKs: tick Web API and Web Playback SDK\n• Accept the terms and Save</string>
+    <string name="guide_step3">3. Paste the Client ID</string>
+    <string name="guide_paste">Paste the copied Client ID</string>
+    <string name="guide_type">Type it in</string>
+    <string name="guide_step3_note">Copy the Client ID from your app\'s Settings (Basic Information), then tap Paste above. It is 32 letters and digits. No Client Secret is needed.</string>
+    <string name="guide_step4">4. Connect Spotify</string>
+    <string name="guide_need_id">Add the Client ID first</string>
+    <string name="guide_step4_note">Agree on the Spotify sign-in page and you come back to Siren. To sign in with a different Spotify account than the one that made the app, first add that account\'s name and email under User Management in the dashboard. Full playback needs Spotify Premium.</string>
+    <string name="guide_quota">When the request limit runs out</string>
+    <string name="guide_quota_note">A Spotify developer app may send only so many requests a day. When it runs out it resets after a few hours; meanwhile artists, albums and search come from saved data and the Spotify web player. Sign in to the web player above and your library and playlists keep showing too.</string>
+    <string name="guide_trouble">If it does not work</string>
+    <string name="guide_trouble_note">• INVALID_CLIENT: Invalid redirect URI → check that the Redirect URI in step 2 is exactly %1$s\n• INVALID_CLIENT: Invalid client → copy and paste the Client ID again\n• \'User not registered\' (403) after signing in → add the account under User Management (step 4)\n• Songs play only 30 seconds or not at all → check that the account has Spotify Premium</string>
+    <string name="guide_id_invalid">That is not a Client ID. Check that you copied the 32 letters and digits from the dashboard.</string>
+    <string name="guide_id_saved">Client ID saved. Now tap Connect Spotify.</string>
+    <string name="guide_clip_empty">The clipboard is empty. Copy the Client ID in the dashboard first.</string>
     <string name="badge_est">(est.)</string>
     <string name="badge_rainbow">Rainbow quality text</string>
 </resources>
