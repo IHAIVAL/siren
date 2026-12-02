@@ -50,7 +50,7 @@ final class Header extends View {
         titlePaint.setTextSize(Ui.sp(17));
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         pillGlass.blurDp = 10;
-        pillGlass.refractDp = 15;
+        pillGlass.padDp = 15;
         pillGlass.shadowAlpha = 0.07f;
         press.onUpdate = this::invalidate;
         morph.onUpdate = this::invalidate;

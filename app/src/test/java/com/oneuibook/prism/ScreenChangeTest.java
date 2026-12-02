@@ -5521,8 +5521,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": still there after 4.4 s", shown(a, "play") && shown(a, "seek"));
                 idleUntil(t0 + 6400);
                 // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" / "커버화면만": on the cover screen
-                // previous / play / next stay; elsewhere they hide with the rest)
-                boolean keep = n.equals("folded");
+                // previous / play / next stay; in the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면
+                // 아래쪽 플레이어 추가"; elsewhere they hide with the rest)
+                boolean keep = n.equals("folded") || n.equals("side707");
                 for (String f : keep ? new String[]{"seek", "actionPill", "title", "fromName"} : new String[]{"seek", "prev", "play", "next", "actionPill", "title", "fromName"}) {
                     View v = (View) field(a.np, f);
                     assertEquals(n + ": after 5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
@@ -5553,6 +5554,19 @@ public class ScreenChangeTest {
                     assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
                             !sr.isEmpty() && sBot <= pTop && sBot >= pTop - Ui.dp(48));
                     assertTrue(n + ": the lines end above the buttons (" + (topIn(lv, a.np) + vb1) + ", buttons from " + sTop + ")", topIn(lv, a.np) + vb1 <= sTop);
+                    // (user 2026-12-02 "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게":
+                    // Aa pressed while the rest is hidden keeps the full screen, and its menu opens at the button)
+                    int[] npAt = new int[2], lvAt = new int[2];
+                    a.np.getLocationInWindow(npAt); lv.getLocationInWindow(lvAt);
+                    tap(a.np, lvAt[0] - npAt[0] + sr.centerX(), lvAt[1] - npAt[1] + sr.centerY());
+                    assertEquals(n + ": Aa keeps the lyrics full screen", 0f, chromeK(a), 0.001f);
+                    GlassMenu am0 = glassMenu(a);
+                    assertNotNull(n + ": Aa opens its menu", am0);
+                    android.graphics.RectF anc = (android.graphics.RectF) own(am0, "anchor");
+                    assertEquals(n + ": the menu opens at the button (" + anc + ")", Glass.abs(lv)[1] + sr.top, anc.top, Ui.dp(2));
+                    am0.dismiss(); idle(600);
+                    idleUntil(now() + hideMs + 1500);
+                    assertEquals(n + ": still full screen after the menu", 0f, chromeK(a), 0.001f);
                 }
                 if (n.equals("folded")) shot(a, "round2_lyrics_full");
                 if (n.equals("side707")) shot(a, "round2_lyrics_full_side_707");

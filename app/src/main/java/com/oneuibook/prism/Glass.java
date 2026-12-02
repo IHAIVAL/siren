@@ -1,12 +1,16 @@
 package com.oneuibook.prism;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RecordingCanvas;
 import android.graphics.RectF;
 import android.graphics.RenderEffect;
+import android.graphics.RadialGradient;
 import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.os.Build;
@@ -22,6 +26,10 @@ import android.widget.FrameLayout;
  * tint and a One UI hairline: no refraction, lens, rim light or specular highlight. The blur runs on a copy
  * {@link Design#BLUR_DOWNSAMPLE} times smaller per side to keep GPU fill low. It is always on (no setting); software
  * canvases and battery saver get a flat, nearly opaque fill instead.
+ * <p>
+ * User 2026-12-02 ("아래 패널들 테두리 유광이 애플느낌을 계속 줌 / 내부 입자를 굵게하고 앨범 강조색 그라데이션 블러를 넣기"):
+ * no light rim in the dark theme (only the light theme's dark hairline stays), a coarse frosted grain inside every
+ * surface, and a soft gradient of the playing cover's colours ({@link #setWash}) washed through it.
  */
 final class Glass {
     private Glass() {}
@@ -49,6 +57,38 @@ final class Glass {
         } catch (RuntimeException ignored) {
             // (no receiver: the state read at start stays)
         }
+    }
+
+    /** Colours of the playing cover's wash ({@link AlbumTint#pick}: point, sub); null without a song. */
+    static volatile int[] wash;
+
+    /** The playing cover's colours changed (null: no cover). */
+    static void setWash(int[] pal) {
+        wash = pal == null ? null : AlbumTint.pick(pal);
+    }
+
+    /** Wash strength (alpha of the cover's colour at its brightest corner). */
+    static final float WASH_DARK = 0.30f, WASH_LIGHT = 0.20f;
+    /** Size of one grain cell, in dp (coarse on purpose: a fine grain read as a smooth Apple pane). */
+    static final float GRAIN_DP = 1.6f;
+    /** Grain strength (alpha of the grain layer). */
+    static final float GRAIN_DARK = 1f, GRAIN_LIGHT = 0.75f;
+
+    private static Bitmap grainBmp;
+
+    /** A tile of monochrome noise: each cell a little lighter or darker (fixed seed, so it never shimmers). */
+    static Bitmap grain() {
+        if (grainBmp == null) {
+            int n = 64;
+            int[] px = new int[n * n];
+            java.util.Random rnd = new java.util.Random(0x51CE);
+            for (int i = 0; i < px.length; i++) {
+                int a = 6 + rnd.nextInt(22);
+                px[i] = (a << 24) | (rnd.nextBoolean() ? 0xFFFFFF : 0x000000);
+            }
+            grainBmp = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
+        }
+        return grainBmp;
     }
 
     /** Container whose drawing is mirrored into a RenderNode so glass can sample it. */
@@ -80,7 +120,7 @@ final class Glass {
         float ra, rb, rc;
         float blurDp = 14f;
         /** Extra room around the shapes sampled from the backdrop, so the blur has real content at the edges. */
-        float refractDp = 9f;
+        float padDp = 9f;
         int tint = Ui.glassTint();
         /** Use {@link #tint} as given (a dark card over a light backdrop), not the theme's frosted glass colour. */
         boolean rawTint;
@@ -91,6 +131,14 @@ final class Glass {
         private final RenderNode node = new RenderNode("glass");
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint texture = new Paint();
+        private final Matrix texM = new Matrix();
+        private BitmapShader grainShader;
+        private float grainScale = -1;
+        private RadialGradient washA, washB;
+        private int washAC, washBC;
+        /** Grain and the cover's wash inside (false: a plain frost, e.g. a surface too small to show them). */
+        boolean textured = true;
         private final Path path = new Path();
         private final RectF tmp = new RectF();
         private float lastBlur = -1;
@@ -100,6 +148,7 @@ final class Glass {
 
         Surface() {
             stroke.setStyle(Paint.Style.STROKE);
+            texture.setFilterBitmap(false);   // (grain cells stay square and crisp when scaled up)
             stroke.setStrokeWidth(Math.max(1f, Ui.dpf(0.6f)));
         }
 
@@ -132,7 +181,7 @@ final class Glass {
             boolean hw = canvas.isHardwareAccelerated() && Ui.glass && !powerSave
                     && ((backdrop != null && backdrop.recorded) || extra != null);
             if (hw) {
-                float pad = Ui.dpf(blurDp) * 2f + Ui.dpf(refractDp);
+                float pad = Ui.dpf(blurDp) * 2f + Ui.dpf(padDp);
                 tmp.set(a);
                 if (!b.isEmpty()) tmp.union(b);
                 if (!c.isEmpty()) tmp.union(c);
@@ -182,13 +231,65 @@ final class Glass {
                 fill.setColor(Ui.alpha(base, Design.NON_BLUR_LG * alpha));
                 canvas.drawPath(path, fill);
             }
-            if (strokeColor != 0) {
+            if (textured) drawTexture(canvas);
+            // (user 2026-12-02: a light rim reads as Apple's glass: the dark theme has none, the light theme keeps One
+            // UI's faint dark hairline)
+            if (strokeColor != 0 && !Ui.dark) {
                 // One UI hairline around a floating surface; no top highlight (that read as liquid glass)
                 stroke.setShader(null);
                 stroke.setStrokeWidth(Math.max(1f, Ui.dpf(Design.HAIRLINE_DP)));
                 stroke.setColor(Ui.alpha(Ui.gStroke(), alpha));
                 canvas.drawPath(path, stroke);
             }
+        }
+
+        /** The cover's colours washed from two corners, then the grain, both inside the outline. */
+        private void drawTexture(Canvas canvas) {
+            tmp.set(a);
+            if (!b.isEmpty()) tmp.union(b);
+            if (!c.isEmpty()) tmp.union(c);
+            if (tmp.width() < 2f || tmp.height() < 2f) return;
+            int sv = canvas.save();
+            canvas.clipPath(path);
+            int[] wc = wash;
+            if (wc != null && wc.length >= 2) {
+                float wa = (Ui.dark ? WASH_DARK : WASH_LIGHT) * alpha;
+                float rad = Math.max(tmp.width(), tmp.height());
+                if (washA == null || washAC != wc[0]) {
+                    washA = new RadialGradient(0, 0, 1f, new int[]{wc[0] | 0xFF000000, wc[0] & 0xFFFFFF}, null, Shader.TileMode.CLAMP);
+                    washAC = wc[0];
+                }
+                if (washB == null || washBC != wc[1]) {
+                    washB = new RadialGradient(0, 0, 1f, new int[]{wc[1] | 0xFF000000, wc[1] & 0xFFFFFF}, null, Shader.TileMode.CLAMP);
+                    washBC = wc[1];
+                }
+                // point colour from the bottom left, the second colour from the top right
+                texM.setScale(rad * 0.95f, rad * 0.95f);
+                texM.postTranslate(tmp.left + tmp.width() * 0.12f, tmp.bottom);
+                washA.setLocalMatrix(texM);
+                texture.setShader(washA);
+                texture.setAlpha(Math.round(255 * wa));
+                canvas.drawRect(tmp, texture);
+                texM.setScale(rad * 0.8f, rad * 0.8f);
+                texM.postTranslate(tmp.right - tmp.width() * 0.1f, tmp.top);
+                washB.setLocalMatrix(texM);
+                texture.setShader(washB);
+                texture.setAlpha(Math.round(255 * wa * 0.75f));
+                canvas.drawRect(tmp, texture);
+            }
+            // coarse grain: one noise pixel per GRAIN_DP square, unfiltered so the cells stay crisp
+            float gs = Ui.dpf(GRAIN_DP);
+            if (grainShader == null) grainShader = new BitmapShader(grain(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            if (gs != grainScale) {
+                texM.setScale(gs, gs);
+                grainShader.setLocalMatrix(texM);
+                grainScale = gs;
+            }
+            texture.setShader(grainShader);
+            texture.setAlpha(Math.round(255 * (Ui.dark ? GRAIN_DARK : GRAIN_LIGHT) * alpha));
+            canvas.drawRect(tmp, texture);
+            texture.setShader(null);
+            canvas.restoreToCount(sv);
         }
     }
 
