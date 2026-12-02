@@ -63,6 +63,32 @@ class SelfTestTest {
         assertEquals("FAIL", j.getJSONObject(0).getString("status"))
     }
 
+    @Test fun reportHoldsNoSecretsOrAccounts() {
+        SelfTest.items.add(SelfTest.Item("spotify", "sign-in").apply {
+            status = "PASS"; summary = "signed in as me@example.com"
+            detail.append("Authorization: Bearer BQDabcdefghijklmnop\nclient 0123456789abcdef0123456789abcdef\nsp_dc=AQBsecretvalue12; github_pat_11ABCDEFG0123456789_abcdefghij\nspotify:user:someone123\nmedia-user-token cookie: true")
+        })
+        val md = SelfTest.markdown()
+        val js = SelfTest.json().toString()
+        for (bad in listOf("me@example.com", "BQDabcdefghijklmnop", "0123456789abcdef0123456789abcdef", "AQBsecretvalue12", "github_pat_11", "someone123")) {
+            assertFalse(bad, md.contains(bad))
+            assertFalse(bad, js.contains(bad))
+        }
+        assertTrue(md, md.contains("media-user-token cookie: true"))
+        assertTrue(md, md.contains("| PASS | spotify | sign-in |"))
+    }
+
+    @Test fun scrubKeepsOrdinaryLines() {
+        val line = "| WARN | lyrics | Musixmatch | 404 after 1200 ms, LRCLIB 23 lines |"
+        assertEquals(line, SelfTest.scrub(line))
+    }
+
+    @Test fun testBuildsHaveNoRelay() {
+        // the relay's address and key only come from CI; without them the token and zip paths remain
+        assertFalse(SelfTest.hasRelay())
+        assertFalse(SelfTest.canSend(RuntimeEnvironment.getApplication()))
+    }
+
     @Test fun shareProviderServesTheReportZipOnly() {
         val c = RuntimeEnvironment.getApplication()
         val f = java.io.File(ShareProvider.dir(c), "siren_selftest.zip").apply { writeText("x") }
