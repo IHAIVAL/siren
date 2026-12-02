@@ -937,4 +937,5 @@
     <string name="wrapped_label">Spotify Wrapped</string>
     <string name="wrapped_sub">%1$d年のあなたの音楽</string>
     <string name="wrapped_open_app">Spotifyアプリで開く</string>
+    <string name="cover_fill_this">拡張したジャケット</string>
 </resources>

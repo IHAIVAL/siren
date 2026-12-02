@@ -5861,6 +5861,8 @@ public class ScreenChangeTest {
             assertTrue("the fill under the cover (" + Integer.toHexString(below) + ")", (below >> 8 & 0xFF) > (below >> 16 & 0xFF) + 40);
             f.recycle();
             shot(a, "u1_cover_fill_b");
+            // (user 2026-12-02, "확장된 앨범인지 아닌지 구분법이 뭐지?" → "ㅇㅇ": the ⋮ menu's "Extended cover" shows only now)
+            assertTrue("extended: the ⋮ menu offers Extended cover", (boolean) field(a.np, "fillOnCover"));
 
             CoverFill.setTestFill((cov, top, bottom) -> null);
             a.np.invalidate(); idle(300);
@@ -5868,6 +5870,7 @@ public class ScreenChangeTest {
             int under = g.getPixel(x, (int) art.bottom + Ui.dp(8));
             assertTrue("C: the red cover mirrored under it (" + Integer.toHexString(under) + ")", red(under) > (under >> 8 & 0xFF) + 40);
             g.recycle();
+            assertTrue("mirrors: no Extended cover in the ⋮ menu", !(boolean) field(a.np, "fillOnCover"));
         } finally {
             CoverFill.setTestFill(null);
             MainActivity.prefs(a).edit().remove("reflection").commit();

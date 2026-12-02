@@ -2615,6 +2615,8 @@ final class NowPlaying extends FrameLayout {
 
     // ---- cover fill B (user 2026-12-01: "기본은 C로 하고 인물 인식되면 B로", see CoverFill) ----
 
+    /** The playing cover was last drawn extended (B), for the ⋮ menu's "Extended cover" (user 2026-12-02). */
+    private boolean fillOnCover;
     /** Room above / below the cover filled by B, in CoverFill's units (32 at a time, so a moving layout reuses one). */
     private int fillTopU, fillBottomU;
     private float fillScale;
@@ -2624,7 +2626,10 @@ final class NowPlaying extends FrameLayout {
 
     /** {@code narrow}: also where the cover is narrower than the player (the wide full screen's centred cover, drawV4Fill). */
     private Bitmap coverFill(Bitmap cover, boolean narrow) {
-        if (cover == null || art.width() < 2f || (!narrow && art.width() < rect.width() - Ui.dpf(8))) return null;
+        if (cover == null || art.width() < 2f || (!narrow && art.width() < rect.width() - Ui.dpf(8))) {
+            if (cover == artBmp) fillOnCover = false;
+            return null;
+        }
         float u = CoverFill.SIZE / art.width();
         fillTopU = (int) Math.ceil(Math.max(0f, art.top - rect.top) * u / 32f) * 32;
         fillBottomU = (int) Math.ceil(Math.max(0f, Math.min(art.width() * FILL_BELOW, rect.bottom - art.bottom)) * u / 32f) * 32;
@@ -2633,6 +2638,7 @@ final class NowPlaying extends FrameLayout {
         Player.Track tr = Player.track;
         String label = cover == artBmp && tr != null ? Widgets.nonEmpty(tr.album, tr.name) + (TextUtils.isEmpty(tr.artist) ? "" : " · " + tr.artist) : null;
         Bitmap f = CoverFill.get(getContext(), cover, fillTopU, fillBottomU, label, this::invalidate);
+        if (cover == artBmp) fillOnCover = f != null;
         if (f == null) return null;
         // (the fill as made: its rows above the cover may be fewer than asked, where the room was past CoverFill.MAX_EXTRA)
         fillTopU = Math.min(fillTopU, CoverFill.MAX_EXTRA);
@@ -7360,6 +7366,7 @@ final class NowPlaying extends FrameLayout {
         artTrackId = id;
         Bitmap old = artBmp;
         artBmp = b;
+        fillOnCover = false;
         // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
         if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
@@ -8834,6 +8841,32 @@ final class NowPlaying extends FrameLayout {
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
+        // (user 2026-12-02, "확장된 앨범인지 아닌지 구분법이 뭐지?" → "ㄱㄱ"/"ㅇㅇ": shown only while the playing cover is drawn
+        // extended; it offers making it again or the mirrors for this cover, as in Settings' list)
+        Bitmap cov = artBmp;
+        if (fillOnCover && cov != null) {
+            int fid = CoverFill.coverId(cov);
+            e.add(new GlassMenu.Entry(c.getString(R.string.cover_fill_this), Icons.ALBUM, false, () -> {
+                List<GlassMenu.Entry> f = new ArrayList<>();
+                f.add(new GlassMenu.Entry(c.getString(R.string.cover_fills_redo), Icons.REPEAT, false, () -> {
+                    android.widget.Toast.makeText(c, R.string.cover_fills_redoing, android.widget.Toast.LENGTH_SHORT).show();
+                    CoverFill.redo(c, fid, new CoverFill.Made() {
+                        @Override public void run() {
+                            android.widget.Toast.makeText(c, made > 0 ? R.string.cover_fills_redo_done : R.string.cover_fills_redo_failed,
+                                    android.widget.Toast.LENGTH_SHORT).show();
+                            invalidate();
+                        }
+                    });
+                }));
+                f.add(new GlassMenu.Entry(c.getString(R.string.cover_fills_off), Icons.CLOSE, false, () -> {
+                    CoverFill.forget(c, fid, true);
+                    fillOnCover = false;
+                    android.widget.Toast.makeText(c, R.string.cover_fills_off_done, android.widget.Toast.LENGTH_SHORT).show();
+                    invalidate();
+                }));
+                GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.cover_fill_this), f, v);
+            }));
+        }
         // (user 2026-12-02, Spotify screenshot, "삼점메뉴도 작게 팝업이 아니라 이런식 전체 메뉴로": the song's actions rise
         // from the bottom as a sheet with the song on top, not a small popover at the button)
         GlassMenu.bottomSheet(main, t.name, t.artist, t.artSmall != null ? t.artSmall : t.art, e);
