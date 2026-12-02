@@ -1680,8 +1680,14 @@ final class Settings {
             // (user 2026-12-02, "거기에 생성된 확장 인물커버 관리 넣고 재생성도 되게")
             mg.row(Icons.ALBUM, Ui.ACCENT, m.getString(R.string.cover_fills), fillsSummary(m), true, v -> m.push(new CoverFillPage(m)));
             if (CoverFill.isDownloading()) st.postDelayed(refresh, 500);
+            // (user 2026-12-02, "3:4 확장기능에 실험적으로 모든 앨범 적용하는 기능 넣자": off by default)
+            toggleRow(mg, Icons.ALBUM, m.getString(R.string.cover_fill_all), CoverFill.PREF_ALL, false, () -> {
+                CoverFill.rejudge();
+                if (m.np != null) m.np.invalidate();
+            });
             content.addView(mg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.cover_fill_all_note)));
             // (user 2026-12-02, "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능 놓자")
             Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.pregen_group));
             toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, true, () -> Pregen.schedule(m));
