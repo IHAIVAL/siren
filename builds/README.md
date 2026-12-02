@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.47 | 298 | 12-02 10:52 | `d4c6451` | U1-fb: the artist page fades through its rebuild when the split opens or closes | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.47-d4c6451.apk) |
 | 0.9.46 | 297 | 12-02 10:51 | `a3e6675` | U1-fb: quality badge shows the song's own codec and quality; a fuller sound sheet; add gets its own button, more becomes a vertical ⋮ on the title row | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.46-a3e6675.apk) |
 | 0.9.44 | 295 | 12-02 10:47 | `ec2ffc8` | U1-fb: search's genre tiles get a tilted cover from the genre's songs (same search as Explore's genre row) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.44-ec2ffc8.apk) |
 | 0.9.43 `l4tmo2` | 294 | 12-02 10:47 | `37dac45` | L1-H: per-engine LyricsWeb.probe for the self test, pages named by their site (og:site_name) instead of the address, Lyrics.sourceLine for the line above the lyrics | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.43-l4tmo2-37dac45.apk) |
