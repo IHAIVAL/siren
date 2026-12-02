@@ -2175,6 +2175,9 @@ final class NowPlaying extends FrameLayout {
             int sv = c.save();
             c.scale(1f, -1f, 0f, T);
             drawV4Flip(c, bm, true, L, T, R, th, h);
+            // (user 2026-12-02, the Tab, "미러 상하좌우 전부 이상한걸": the mirror above stopped at the cover's edges, a
+            // box with hard sides; its first and last columns run on over the sides, melting out with the side masks)
+            sideExtend(c, v4EdgeWash(bm, true), L, T, R, T + th, sw);
             c.restoreToCount(sv);
             v4Mask.setShader(v4Top); c.drawRect(L - sw, T - th, R + sw, T, v4Mask);
             v4Mask.setShader(v4SideL); c.drawRect(L - sw, T - th, L + sw, T, v4Mask);
@@ -2191,11 +2194,13 @@ final class NowPlaying extends FrameLayout {
             Bitmap[] st = immStrips(bm, w, h, bh2, false);
             if (st != null) {
                 drawStretched(c, st[0], L, B, R, B + bh2, 1f);
+                sideExtend(c, st[0], L, B, R, B + bh2, sw);
                 if (st[1] != null) drawStretched(c, st[1], L, B, R, B + bh2 * SHARP_SHARE, 1f);
             } else {
                 int sv = c.save();
                 c.scale(1f, -1f, 0f, B);
                 drawV4Flip(c, bm, false, L, B, R, bh2, h);
+                sideExtend(c, v4EdgeWash(bm, false), L, B - bh2, R, B, sw);
                 c.restoreToCount(sv);
             }
             v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
@@ -2251,6 +2256,19 @@ final class NowPlaying extends FrameLayout {
     private final Paint v4Edge = new Paint();
     { v4Edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
 
+    /** {@code b}'s first and last columns stretched out {@code sw} beyond {@code l} and {@code r} (rows t to bt). */
+    private void sideExtend(Canvas c, Bitmap b, float l, float t, float r, float bt, float sw) {
+        if (b == null || b.isRecycled() || sw < 1f || bt - t < 0.5f) return;
+        int bw = b.getWidth(), bh = b.getHeight();
+        reflPaint.setAlpha(255);
+        reflSrc.set(0, 0, 1, bh);
+        stretchDst.set(l - sw, t, l + 0.5f, bt);
+        c.drawBitmap(b, reflSrc, stretchDst, reflPaint);
+        reflSrc.set(bw - 1, 0, bw, bh);
+        stretchDst.set(r - 0.5f, t, r + sw, bt);
+        c.drawBitmap(b, reflSrc, stretchDst, reflPaint);
+    }
+
     /** The sharp start of a mirror under / over the cover (user 2026-12-01: colour and light, not a picture). */
     static final float MIRROR_EDGE_DP = 18f;
     /** The mirrors above / below fade out over this share of their room (user 2026-12-01: a faster fade). */
@@ -2280,23 +2298,29 @@ final class NowPlaying extends FrameLayout {
         // above and below)
         Bitmap[] ss = v4SideStrips(v4SideCover, left, w, h, sw);
         if (ss != null) {
-            int s1 = c.save();
-            if (left) { c.translate(L, T); c.rotate(90f); } else { c.translate(R, B); c.rotate(-90f); }
-            drawStretched(c, ss[0], 0f, 0f, B - T, sw, 1f);
-            if (ss[1] != null) drawStretched(c, ss[1], 0f, 0f, B - T, sw * SHARP_SHARE, 1f);
-            c.restoreToCount(s1);
+            // (user 2026-12-02, the Tab, "미러 상하좌우 전부 이상한걸": beside the mirrors above and below the soft border
+            // was drawn instead of these strips, a hard cut where the cover ends; the same strips are flipped there)
+            for (int f = 0; f < 3; f++) {
+                if ((f == 1 && th < 1f) || (f == 2 && bh2 < 1f)) continue;
+                int s1 = c.save();
+                if (f == 1) c.scale(1f, -1f, 0f, T); else if (f == 2) c.scale(1f, -1f, 0f, B);
+                if (left) { c.translate(L, T); c.rotate(90f); } else { c.translate(R, B); c.rotate(-90f); }
+                drawStretched(c, ss[0], 0f, 0f, B - T, sw, 1f);
+                if (ss[1] != null) drawStretched(c, ss[1], 0f, 0f, B - T, sw * SHARP_SHARE, 1f);
+                c.restoreToCount(s1);
+            }
         }
         int sv = c.save();
         c.scale(-1f, 1f, edge, 0f);
         if (ss == null) c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
         // beside the mirror above and the one below: the same strip flipped up / down too
-        if (th >= 1f) {
+        if (ss == null && th >= 1f) {
             int s2 = c.save();
             c.scale(1f, -1f, 0f, T);
             c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
             c.restoreToCount(s2);
         }
-        if (bh2 >= 1f) {
+        if (ss == null && bh2 >= 1f) {
             int s2 = c.save();
             c.scale(1f, -1f, 0f, B);
             c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
