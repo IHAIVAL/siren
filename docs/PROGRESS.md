@@ -2465,3 +2465,11 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 띠 높이 64dp → 72dp (`STRIP_H_DP`), 대기열 시트 머리 줄과 터치 영역도 같은 값을 씀.
 - 테스트 `phoneOutputNameIsInTheStrip`는 U1 3.3(이름을 아이콘 옆 96dp)에서 새 요청대로 바꿈: 윗줄 이름, 아이콘과 겹치지 않음, 흐름 켜짐, 스피커면 "재생 중".
 - [실기기] 버즈 연결 시 윗줄 이름, 긴 플레이리스트 이름 흐름, 띠 두께.
+
+## 버전 관리 (2026-12-02, 브랜치 `claude/project-thread-et5off` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- 사용자 요청: 지금까지의 모든 APK와 앞으로의 APK에 버전 이름. 규칙은 `docs/VERSIONING.md`.
+- 개발용 디버그 APK = `0.1.0-dev.<debug-apk 실행 번호>`, versionCode = 실행 번호. `app/build.gradle.kts`는 알파 브랜치(`3i0urn`)와
+  같은 `sirenVersionName`/`sirenVersionCode` 줄이라 나중에 병합할 때 충돌이 없습니다.
+- `u1-shots`의 `builds/`에 버전 이름 붙은 APK와 목록(`builds/README.md`). 예전 `apk/` 이름도 계속 올립니다.
+- 태그와 GitHub 릴리스는 만들지 않았습니다(알파는 나중에).
