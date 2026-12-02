@@ -5842,10 +5842,11 @@ public class ScreenChangeTest {
      * starts below it. The reflection is built once.
      */
     /**
-     * User 2026-12-02 ("aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게"): with the setting on, the quality text of an
-     * ordinary song is a soft shimmer in the album's hue, not the bright rainbow: no strongly saturated letter.
+     * User 2026-12-02 ("aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게") asked for a calm shimmer; user 2026-12-03 ("음질표시
+     * 무지개색 이거 적용안될때도 이씀 / 색도 별로 좀 더 눈에 띄는") reversed it: with the setting on, the quality text of an ordinary
+     * song is a vivid rainbow, clearly coloured letters.
      */
-    @Test public void calmQualityTextWithTheSettingOn() throws Exception {
+    @Test public void vividQualityTextWithTheSettingOn() throws Exception {
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
         spec.deviceName = "Buds"; spec.codec = "AAC"; spec.bits = 16; spec.khz = 44.1f; spec.external = true;
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -5885,8 +5886,8 @@ public class ScreenChangeTest {
                     if (hsv[2] > 0.8f) maxSat = Math.max(maxSat, hsv[1]);
                 }
             }
-            shot(a, "u1_badge_calm");
-            assertTrue("calm letters, no bright rainbow (saturation " + maxSat + ")", maxSat < 0.5f);
+            shot(a, "u1_badge_vivid");
+            assertTrue("vivid rainbow letters (saturation " + maxSat + ")", maxSat > 0.5f);
         } finally {
             AudioInfo.testSpec = null;
             MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();

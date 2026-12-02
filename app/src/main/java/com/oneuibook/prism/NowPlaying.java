@@ -8076,7 +8076,8 @@ final class NowPlaying extends FrameLayout {
             TrackBpm.request(getContext(), bt, () -> { if (Player.track != null && forId.equals(Player.track.id)) refreshAudioBadge(); });
         }
         steps = withBpm(steps, bpm);
-        audioBadge.rainbow = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
+        boolean rb = MainActivity.prefs(getContext()).getBoolean(PREF_BADGE_RAINBOW, false);
+        if (rb != audioBadge.rainbow) { audioBadge.rainbow = rb; audioBadge.invalidate(); }
         String label = steps[0];
         boolean show = !label.isEmpty();
         boolean changed = !label.equals(lastBadgeLabel) || tier != lastBadgeTier;
@@ -10264,6 +10265,15 @@ final class NowPlaying extends FrameLayout {
 
         boolean hasText() { return steps[0] != null && !steps[0].isEmpty(); }
 
+        /** The setting's rainbow: red, orange, yellow, green, cyan, blue, violet, magenta and back to red. */
+        static final float[] RAINBOW_HUES = {0f, 30f, 55f, 130f, 190f, 225f, 275f, 320f, 360f};
+
+        /** (the moving letters stop drawing while hidden; shown again, they start moving again: else they froze) */
+        @Override public void onVisibilityAggregated(boolean isVisible) {
+            super.onVisibilityAggregated(isVisible);
+            if (isVisible && (rainbow || tier > AudioInfo.TIER_NONE)) invalidate();
+        }
+
         void update(String[] st, int newTier) {
             if (st == null || st.length == 0) st = new String[]{"", "", ""};
             if (st.length < 3) {
@@ -10301,19 +10311,17 @@ final class NowPlaying extends FrameLayout {
             float w = getWidth(), h = getHeight();
             tp.setTypeface(Ui.medium);
             tp.setTextSize(Ui.sp(12));
-            if (rainbow && tier <= AudioInfo.TIER_NONE) {
-                // (user 2026-12-02, "aac256 저거 무지개 뭔가 촌스러... 좀 더 차분하게": the setting's letters are a slow, soft
-                // shimmer in the album's own hue at low saturation between near-white, not the bright rainbow)
+            if (rainbow) {
+                // (user 2026-12-03, "음질표시 무지개색 이거 적용안될때도 이씀 / 색도 별로 좀 더 눈에 띄는": the setting wins over
+                // every tier, and the letters are a vivid moving rainbow, not the calm album-hue shimmer of 12-02 that read
+                // as plain white on a grey cover. Bright enough for the dark plateau; deeper under a light one)
                 double t = SystemClock.uptimeMillis() / 1000.0;
-                float[] hsv = new float[3];
-                android.graphics.Color.colorToHSV(np != null ? np.stageColor : 0xFF8090A0, hsv);
-                hsv[1] = Math.min(hsv[1], 0.32f);
-                hsv[2] = 0.93f;
-                int tint = android.graphics.Color.HSVToColor(0xFF, hsv);
-                int soft = 0xFFEDEDED;
-                LinearGradient lg = new LinearGradient(0, 0, w * 1.5f, 0,
-                        new int[]{soft, tint, soft}, null, Shader.TileMode.MIRROR);
-                m.setTranslate((float) ((t * w * 0.12) % (w * 3f)), 0);
+                float k = np != null ? Ui.clamp(np.ink, 0f, 1f) : 0f;
+                float v = Ui.lerp(1f, 0.72f, k), sat = Ui.lerp(0.78f, 0.95f, k);
+                int[] cols = new int[RAINBOW_HUES.length];
+                for (int i = 0; i < cols.length; i++) cols[i] = android.graphics.Color.HSVToColor(new float[]{RAINBOW_HUES[i], sat, v});
+                LinearGradient lg = new LinearGradient(0, 0, Math.max(1f, w * 1.2f), 0, cols, null, Shader.TileMode.REPEAT);
+                m.setTranslate((float) ((t * w * 0.35) % (w * 1.2f)), 0);
                 lg.setLocalMatrix(m);
                 tp.setShader(lg);
                 tp.setColor(0xFFFFFFFF);
