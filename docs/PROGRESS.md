@@ -3661,3 +3661,10 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 테스트 `ShelfMotionTest` 4개(기본 켬·View 줄 유지, 끔·Compose 줄과 되돌리기, 자세 계산·제한·애니메이션 끔, 카드에서 열기와 뒤로). CI 5a8cce0: 449개 중 실패 2개(전부터 있던 infoStage*).
   비교 스크린샷: 프로젝트 파일 shelf-motion/shelf_on_off_compare.jpg.
 - [실기기] 끔에서 스크롤 느낌(기울기 크기·정착), 카드에서 열기, 폴드 접기·펴기 뒤 줄 모양, APK 크기 변화.
+
+### 2026-12-02 웹 검색이 나무위키보다 먼저, 검색 순위대로 (L1-H, 사용자 "나무위키보다 웹 검색 결과(순위순 우선으로)", 0.5.1 확인 후)
+
+- 채우기 기본 순서: 웹 검색 → 나무위키 → 벅스 → YouTube → Genius. 저장된 순서에 나무위키가 웹 위에 있으면 한 번만 웹을 나무위키 바로 위로 옮깁니다(`lyrics_order_web_first`, 벅스는 둘 다의 아래).
+- 웹 검색 페이지는 검색 엔진 순위 그대로 읽습니다(오늘 넣은 티스토리→네이버 재정렬과 그 전의 "블로그 먼저"도 뺌).
+- 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
+- 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
