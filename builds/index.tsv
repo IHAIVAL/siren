@@ -322,3 +322,4 @@ run	version	sha	label	built_at	file	summary
 346	0.9.95	6f332ce		2026-12-02T05:02:59Z	siren-0.9.95-6f332ce.apk	ST: each report folder gets a README page with the summary, the FAIL/WARN rows and every screenshot under the check that took it; the issue shows them too
 347	0.9.96	e443328		2026-12-02T05:04:20Z	siren-0.9.96-e443328.apk	U1-selftest: the device run goes through the same states as the CI's screen-ratio pictures, plus Android split screen
 348	0.9.97	4d151aa		2026-12-02T05:04:44Z	siren-0.9.97-4d151aa.apk	U1-selftest: progress note for the per-ratio device checks
+349	0.9.98	81cb0f4		2026-12-02T05:06:31Z	siren-0.9.98-81cb0f4.apk	ST: every screenshot in the report page and issue starts with its file name
