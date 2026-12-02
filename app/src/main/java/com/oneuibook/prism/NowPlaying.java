@@ -1619,8 +1619,8 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": stretched, so no shapes read)
         float rows = Math.min(ch, mh / s / MIRROR_STRETCH);
         // (user 2026-12-02, "이렇게 자연스럽게 만들어": 160 across, the long strip was visibly coarser than the sharp start
-        // where one handed over to the other; twice that, the hand-over does not show)
-        int outW = 320, outH = Math.max(4, Math.round(outW * mh / aw));
+        // where one handed over to the other; 200, still a small bitmap)
+        int outW = 200, outH = Math.max(4, Math.round(outW * mh / aw));
         Bitmap small = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(small);
         immM.reset();
@@ -1712,8 +1712,10 @@ final class NowPlaying extends FrameLayout {
         t = Math.max(0f, (t - BLUR_HOLD) / (1f - BLUR_HOLD));
         // (user 2026-12-02, comparing with another player, "이렇게 자연스럽게 만들어": the blur came in fast and read as a
         // soft band pasted under a short sharp strip; it now starts gently and grows along the mirror (a smoothstep),
-        // so the cover runs on into its mirror and melts away further down)
-        return t * t * (3f - 2f * t);
+        // so the cover runs on into its mirror and melts away further down; whole by 80% of the length, so the far end is
+        // the even blur it was, with a little of the old fast curve in it so it never stands still near the edge)
+        float u = Math.min(1f, t / 0.8f), q = 1f - u;
+        return 0.75f * u * u * (3f - 2f * u) + 0.25f * (1f - q * q);
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,
@@ -8095,7 +8097,7 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
     }
 
-    private void lyricsInfo(View v, Player.Track t) { lyricsInfo(v, t, false); }
+    private void lyricsInfo(RectF anchor, Player.Track t) { lyricsInfo(anchor, t, false); }
 
     /** A web source's diagnostic first line says its lines were used. */
     private static boolean diagUsed(String first) {
@@ -8108,7 +8110,7 @@ final class NowPlaying extends FrameLayout {
      * sources used, then one line naming those asked without a result; "자세히 보기" shows every source's log (the earlier
      * sheet), and the copy always takes the whole log.
      */
-    private void lyricsInfo(View v, Player.Track t, boolean details) {
+    private void lyricsInfo(RectF anchor, Player.Track t, boolean details) {
         Context c = getContext();
         Lyrics.Result r = lyrics.res;
         if (r == null) return;
@@ -8181,7 +8183,7 @@ final class NowPlaying extends FrameLayout {
             else e.add(new GlassMenu.Entry(shown, 0, false, null));
         }
         if (!details && full.size() > brief.size())
-            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(v, t, true)));
+            e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_details), Icons.LYRICS, false, () -> lyricsInfo(anchor, t, true)));
         // (user 2026-12-02, "가사 웹 땡겨오기 또 안된다"): every source asked again for this song, misses forgotten
         if (!r.pinned) e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info_search_again), Icons.REPEAT, false,
                 () -> Lyrics.searchAgain(c, t.id)));
@@ -8189,7 +8191,9 @@ final class NowPlaying extends FrameLayout {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("lyrics", all.toString()));
         }));
-        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_info), e, v);
+        // (user 2026-12-02, "가사 출처 띄울때 번쩍임"): grows from where it was opened, and nothing is hidden for it (the
+        // whole lyrics view was passed as the button that "goes into" the sheet, so the lyrics vanished while it was open)
+        GlassMenu.sheet(main, anchor, c.getString(R.string.lyrics_info), e, null);
     }
 
     private void goArtist() {
@@ -10236,7 +10240,7 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
             // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, translation and pronunciation came from
             if (t.id != null && lyrics.res != null)
-                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(v, t)));
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(anchor, t)));
         }
         e.add(new GlassMenu.Entry(c.getString(R.string.set_lyrics), Icons.LYRICS, false, () -> { close(); main.push(new Settings.LyricsPage(main)); }));
         GlassMenu.sheet(main, anchor, c.getString(R.string.set_lyrics), e, null);
@@ -10985,7 +10989,8 @@ final class NowPlaying extends FrameLayout {
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !srcRect.isEmpty()
                             && srcRect.contains(e.getX(), e.getY()) && srcRect.contains(e.getX(), startY)) {
-                        lyricsInfo(this, Player.track);
+                        float[] o = Glass.abs(this);
+                        lyricsInfo(new RectF(o[0] + srcRect.left, o[1] + srcRect.top, o[0] + srcRect.right, o[1] + srcRect.bottom), Player.track);
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && res != null && res.synced) {
