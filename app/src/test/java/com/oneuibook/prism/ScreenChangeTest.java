@@ -616,7 +616,13 @@ public class ScreenChangeTest {
             for (String f : order) {
                 View v = (View) field(a.np, f);
                 android.graphics.RectF b = boxOf(v);
-                assertTrue(f + " in the right half (" + b + ")", b.left >= W / 2f - 1);
+                // (user 2026-12-02, "우측으로 보낼때 플래토 ... 좌측에 있을때 사이즈로 유지하고 앨범 조금 침범해도": on its side the
+                // card's rows keep the left column's width on the right margin, reaching over the cover where the column
+                // is narrower)
+                boolean onCard = f.equals("title") || f.equals("seek") || f.equals("play");
+                float minL = onCard && (boolean) field(a.np, "landStage")
+                        ? Math.min(W / 2f, W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (float) field(a.np, "cardW")) : W / 2f;
+                assertTrue(f + " in the right half (" + b + ")", b.left >= minL - 1);
                 assertTrue(f + " below the one before (" + b.top + " after " + prevTop + ")", b.top > prevTop);
                 prevTop = b.top;
             }
@@ -1813,7 +1819,9 @@ public class ScreenChangeTest {
                 assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
                 assertTrue(n + ": the queue button lit", ((View) field(a.np, "queueBtn")).getBackground() != null);
                 View card = (View) field(a.np, "infoCard");
-                assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2);
+                // (user 2026-12-02, "블러도 포함시키고": on its side the card spans the cover's melt past the half)
+                float melt3 = meltW(a.np, artBig(a));
+                assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2 + melt3);
                 assertPlaybackControls(n + " stage 3", a);
                 View play = (View) field(a.np, "play");
                 assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
