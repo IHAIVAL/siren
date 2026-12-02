@@ -2620,13 +2620,17 @@ final class NowPlaying extends FrameLayout {
         if (act == MotionEvent.ACTION_DOWN) {
             chromeSwallow = false;
             removeCallbacks(hideChrome);
-            if (fullBleed && chromeK < 0.5f && !(keepTransport() && onTransport(e))) {
+            boolean onKept = fullBleed && keepTransport() && onTransport(e);
+            if (fullBleed && chromeK < 0.5f && !onKept) {
                 // lyrics page with the controls hidden: this touch only brings them back (it presses nothing under it)
                 animateChrome(1f);
                 chromeSwallow = true;
                 return true;
             }
-            if (chromeTo < 1f || chromeK < 1f) animateChrome(1f);
+            // (user 2026-12-02, "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게": a
+            // press on the transport or the lyrics' buttons that stay at the foot leaves the full screen as it is, so Aa's
+            // menu opens where the button is, not where it would be once the controls are back)
+            if (!(onKept && chromeTo < 1f) && (chromeTo < 1f || chromeK < 1f)) animateChrome(1f);
         }
         if (chromeSwallow) {
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { chromeSwallow = false; armChrome(); }
