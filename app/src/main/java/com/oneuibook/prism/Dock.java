@@ -808,7 +808,26 @@ final class Dock extends FrameLayout {
         drawBar(canvas, k, l);
     }
 
+    private final Glass.Surface navGlass = new Glass.Surface();
+    private final RectF navBand = new RectF();
+
+    /**
+     * User 12-03, the Tab with the button navigation bar ("반투명으로 떠서 뒤는 보이니까, 자꾸 하단바도 붕 떠보이고"): the
+     * see-through system bar showed the pages scrolling under it and the floating bar hung over that strip. Where the
+     * navigation bar has buttons, its strip gets the bar's own frosted glass, so the pages end there; the gesture handle
+     * stays as it is.
+     */
+    private void drawNavBand(Canvas c) {
+        if (!Ui.buttonNav || Ui.navInset <= 0 || getWidth() <= 0) return;
+        navBand.set(0, getHeight() - Ui.navInset, getWidth(), getHeight());
+        navGlass.shapes(navBand, 0f, null, 0, null, 0);
+        navGlass.tint = Ui.barTint();
+        navGlass.blurDp = Ui.barBlur();
+        navGlass.draw(c, this, backdrop);
+    }
+
     private void drawBar(Canvas c, float k, float l) {
+        drawNavBand(c);
         // frosted glass: the pill and the search bubble
         // (the tablet's search slot is inside the pill: one glass shape on phones and tablets alike)
         if (!tablet && !foldTab.isEmpty()) barGlass.shapes(pill, cardR(pill), foldTab, cardR(foldTab), null, 0);

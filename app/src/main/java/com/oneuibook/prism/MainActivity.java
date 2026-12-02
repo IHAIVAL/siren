@@ -227,6 +227,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             Ui.imeInset = ime;
             int gest = insets.getInsets(WindowInsets.Type.mandatorySystemGestures()).bottom;
             if (gest != Ui.gestureInset) { Ui.gestureInset = gest; changed = true; }
+            boolean btn = insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0;
+            if (btn != Ui.buttonNav) { Ui.buttonNav = btn; dock.invalidate(); }
             // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": the camera's cutout at the left or right edge)
             android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
             if (cut.left != Ui.cutL || cut.right != Ui.cutR) { Ui.cutL = cut.left; Ui.cutR = cut.right; changed = true; }
