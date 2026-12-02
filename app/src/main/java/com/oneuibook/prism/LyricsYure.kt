@@ -184,56 +184,13 @@ object LyricsYure {
 
     // ---- a page's lines -------------------------------------------------------------------------------------------
 
-    private val RUBY = Regex("(?is)<(rt|rp)\\b[^>]*>.*?</\\1\\s*>")
-    private val SPAN_END = Regex("(?i)</span\\s*>")
-    private val SCRIPT = Regex("(?is)<script\\b[^>]*>(.*?)</script\\s*>")
-    /** A JS / JSON string literal, and whether a ":" follows it (an object's key, not text). */
-    private val LITERAL = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"(\\s*:)?")
-    private val ESCAPE = Regex("\\\\(u[0-9a-fA-F]{4}|.)")
-
-    private fun unescape(s: String): String = ESCAPE.replace(s) { e ->
-        val g = e.groupValues[1]
-        when {
-            g.length == 5 && g[0] == 'u' -> g.substring(1).toInt(16).toChar().toString()
-            g == "n" -> "\n"
-            g == "r" || g == "t" -> " "
-            else -> g
-        }
-    }
-
-    /** The text in a script's string literals (not the keys), one line per literal or line break, nested data too. */
-    private fun literalLines(js: String, out: MutableList<String>, depth: Int) {
-        for (m in LITERAL.findAll(js)) {
-            if (m.groupValues[2].isNotEmpty()) continue
-            val v = unescape(m.groupValues[1])
-            if (v.isBlank()) continue
-            if (depth < 2 && v.contains('"') && (v.contains("\":") || v.contains("\","))) { literalLines(v, out, depth + 1); continue }
-            for (l in Lyrics.decodeHtmlEntities(v.replace(Regex("(?i)<br\\s*/?>|</p>|</div>"), "\n").replace(Regex("<[^>]+>"), "")).split('\n')) {
-                val t = l.replace(Regex("\\s+"), " ").trim()
-                if (t.isNotEmpty() && !t.startsWith("http") && !t.startsWith("/") && t.length <= 120) out.add(t)
-            }
-        }
-    }
-
     /**
-     * (original, Korean, pronunciation?) lines on a yure.me page: from its text, or, when the page draws the lyrics
-     * from data, from the strings in its scripts (JSON, escaped text) taken one line per string or line break.
+     * (original, Korean, pronunciation?) lines on a yure.me page. Its lyrics come as HTML inside the Next.js data stream
+     * (`self.__next_f.push`), read by [LyricsWeb.pagePairs] (user 2026-12-02: the old reader took the page's script
+     * strings and showed "$L9" and the site's menu as lyrics).
      */
     @JvmStatic
-    fun pagePairs(html: String): List<Array<String>> {
-        // furigana (<rt>) is not part of the line; a page that puts a line's parts in <span>s side by side is read
-        // with each span on its own line when the page as it is gives nothing
-        val base = RUBY.replace(html, "")
-        var fromText = LyricsWeb.extractPairs(LyricsWeb.pageLines(base))
-        if (fromText.size >= 3) return fromText
-        val spans = LyricsWeb.extractPairs(LyricsWeb.pageLines(SPAN_END.replace(base, "<br>")))
-        if (spans.size > fromText.size) fromText = spans
-        if (fromText.size >= 3) return fromText
-        val lines = ArrayList<String>()
-        for (m in SCRIPT.findAll(base)) if (m.groupValues[1].isNotBlank()) literalLines(m.groupValues[1], lines, 0)
-        val fromData = LyricsWeb.extractPairs(lines)
-        return if (fromData.size > fromText.size) fromData else fromText
-    }
+    fun pagePairs(html: String): List<Array<String>> = LyricsWeb.pagePairs(html)
 
     // ---- "nothing there" memory -------------------------------------------------------------------------------------
 

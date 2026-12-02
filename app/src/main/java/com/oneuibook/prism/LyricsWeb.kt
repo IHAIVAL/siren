@@ -159,7 +159,7 @@ object LyricsWeb {
                 val titled = listOfNotNull(clean, alt).any { val n = Lyrics.norm(it); n.length >= 2 && page.contains(n) }
                 val na = Lyrics.norm(artist)
                 if (!titled || na.isEmpty() || !page.contains(na)) { log.append(hostOf(url)).append(": another song\n"); continue }
-                val pairs = extractPairs(pageLines(html))
+                val pairs = pagePairs(html)
                 log.append(hostOf(url)).append(": ").append(pairs.size).append(" lines with a translation\n")
                 if (pairs.size < 6) continue
                 val res = Lyrics.Result()
@@ -185,7 +185,7 @@ object LyricsWeb {
     @JvmStatic
     internal fun pageMatch(url: String): Lyrics.NamuMatch? {
         val html = LyricsNet.get(pageUrl(url) ?: return null, 7000) ?: return null
-        val pairs = extractPairs(pageLines(html))
+        val pairs = pagePairs(html)
         if (pairs.size < 3) return null
         return Lyrics.NamuMatch(ArrayList(pairs), pairs.map { it[0] })
     }
@@ -215,7 +215,7 @@ object LyricsWeb {
     private fun pairs(url: String, log: StringBuilder): List<Array<String>>? {
         val html = LyricsNet.get(url, 7000)
         if (html == null) { log.append(hostOf(url)).append(": HTTP ").append(LyricsNet.lastStatus()).append('\n'); return null }
-        val p = extractPairs(pageLines(html))
+        val p = pagePairs(html)
         log.append(hostOf(url)).append(": ").append(p.size).append(" lines with a translation\n")
         return p
     }
@@ -374,6 +374,62 @@ object LyricsWeb {
             if (l.isNotEmpty()) out.add(l)
         }
         return out
+    }
+
+    private val RUBY = Regex("(?is)<(rt|rp)\\b[^>]*>.*?</\\1\\s*>")
+    private val SPAN_END = Regex("(?i)</span\\s*>")
+    /** A Next.js page's data stream: `self.__next_f.push([1,"…"])` (its text rows hold the article's HTML). */
+    private val PUSH = Regex("self\\.__next_f\\.push\\(\\[1,\"((?:[^\"\\\\]|\\\\.)*)\"\\]\\)")
+    private val SCRIPT = Regex("(?is)<script\\b[^>]*>(.*?)</script\\s*>")
+    private val LITERAL = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"(\\s*:)?")
+    private val ESCAPE = Regex("\\\\(u[0-9a-fA-F]{4}|.)")
+    /** Not text: a Next.js reference ("$L9"), data, a class list. */
+    private val NOT_TEXT = Regex("^\\$|[{\\[]\"|\":|-\\[#|^[a-z]+:[a-z]")
+
+    private fun unescape(s: String): String = ESCAPE.replace(s) { e ->
+        val g = e.groupValues[1]
+        when {
+            g.length == 5 && g[0] == 'u' -> g.substring(1).toInt(16).toChar().toString()
+            g == "n" -> "\n"
+            g == "r" || g == "t" -> " "
+            else -> g
+        }
+    }
+
+    private fun textLines(lines: List<String>) = lines.filter { !NOT_TEXT.containsMatchIn(it) }
+
+    /**
+     * (original, Korean, pronunciation?) lines on any page: its text (furigana left out; a line's parts side by side in
+     * spans read one per line when that finds more), the HTML a Next.js page sends in its data stream (user
+     * 2026-12-02: yure.me showed "$L9" and its menu as lyrics), or the strings in its scripts. The read that finds the
+     * most lines wins.
+     */
+    @JvmStatic
+    fun pagePairs(html: String): List<Array<String>> {
+        val base = RUBY.replace(html, "")
+        var best = extractPairs(textLines(pageLines(base)))
+        fun take(p: List<Array<String>>) { if (p.size > best.size) best = p }
+        if (best.size < 3) take(extractPairs(textLines(pageLines(SPAN_END.replace(base, "<br>")))))
+        val stream = StringBuilder()
+        for (m in PUSH.findAll(html)) stream.append(unescape(m.groupValues[1]))
+        if (stream.isNotEmpty()) take(extractPairs(textLines(pageLines(RUBY.replace(stream.toString(), "")))))
+        if (best.size < 3) {
+            val lines = ArrayList<String>()
+            for (m in SCRIPT.findAll(base)) if (m.groupValues[1].isNotBlank() && !m.groupValues[1].contains("__next_f")) literalLines(m.groupValues[1], lines, 0)
+            take(extractPairs(textLines(lines)))
+        }
+        return best
+    }
+
+    /** The text in a script's string literals (not the keys), one line per literal or line break, nested data too. */
+    private fun literalLines(js: String, out: MutableList<String>, depth: Int) {
+        for (m in LITERAL.findAll(js)) {
+            if (m.groupValues[2].isNotEmpty()) continue
+            val v = unescape(m.groupValues[1])
+            if (v.isBlank()) continue
+            if (depth < 2 && v.contains('"') && (v.contains("\":") || v.contains("\","))) { literalLines(v, out, depth + 1); continue }
+            for (l in pageLines(v)) if (!l.startsWith("http") && !l.startsWith("/")) out.add(l)
+        }
     }
 
     private fun hasKana(s: String) = s.any { it in 'ぁ'..'ゟ' || it in '゠'..'ヿ' }

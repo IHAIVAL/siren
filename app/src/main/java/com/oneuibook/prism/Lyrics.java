@@ -412,6 +412,17 @@ public final class Lyrics {
         });
     }
 
+    private static final java.util.Set<String> RELINKED = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+    /** A Next.js reference ("$L9", "$Sreact.fragment") read as a line. */
+    private static final java.util.regex.Pattern JUNK_LINE = java.util.regex.Pattern.compile("^\\$[A-Za-z@]*[0-9a-f]*(\\.[a-z]+)?$");
+
+    /** True for lyrics with lines that are a page's data rather than words (2026-12-02: yure.me's old reader). */
+    static boolean hasJunkLines(Result r) {
+        if (r == null) return false;
+        for (Line l : r.lines) if (l.text != null && JUNK_LINE.matcher(l.text.trim()).matches()) return true;
+        return false;
+    }
+
     /** Worker thread: disk cache → providers (Namuwiki first when enabled), honouring the current settings. */
     private static Result resolve(Context ctx, Player.Track t, int gen) {
         Result r = readDisk(t.id);
@@ -426,7 +437,19 @@ public final class Lyrics {
         String namuArtist = primaryArtist(t.artist);
         String namuTitle = t.name == null ? "" : t.name.trim();
         String namuClean = cleanTitle(namuTitle);
+        if (r != null && hasJunkLines(r)) r = null;   // saved from a page read wrongly (yure.me's "$L9", 2026-12-02)
         LyricsPin.Entry pin = r == null ? LyricsPin.read(ctx, LyricsPin.keyOf(t)) : null;
+        if (pin != null && !pin.getNone() && hasJunkLines(pin.getResult()) && RELINKED.add(String.valueOf(t.id))) {
+            // (user 2026-12-02, "유레.미 연결 결과 왜이랴") a page linked by hand that the old reader got wrong: linked again
+            // from the same address onto the providers' lyrics; when that finds nothing the song goes back to automatic
+            String url = pin.getId();
+            LyricsPin.remove(ctx, LyricsPin.keyOf(t));
+            if (url.startsWith("https://")) {
+                try { LyricsPick.linkUrl(ctx, t, url, lookup(ctx, t, wantKoSub, null)); } catch (Exception ignored) {}
+            }
+            pin = LyricsPin.read(ctx, LyricsPin.keyOf(t));
+            if (pin != null && hasJunkLines(pin.getResult())) { LyricsPin.remove(ctx, LyricsPin.keyOf(t)); pin = null; }
+        }
         if (pin != null) {
             // L1-B6: lyrics the user picked (or "no lyrics for this song") win over every provider
             if (pin.getNone()) return null;
