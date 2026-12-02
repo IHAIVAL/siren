@@ -2916,7 +2916,10 @@ final class NowPlaying extends FrameLayout {
                 // (the right pane of the split: beside the left column, down to the strip)
                 // (in the content's own width: beside the split's list the player is only part of the window)
                 iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - paneInset - paneInsetR);
-                ih = Math.max(1, Math.round(panelRect.bottom) - Ui.statusInset - Ui.dp(8));
+                // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
+                float infoBot = panelRect.bottom;
+                if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
+                ih = Math.max(1, Math.round(infoBot) - Ui.statusInset - Ui.dp(8));
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
         }
