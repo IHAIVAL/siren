@@ -426,10 +426,6 @@ object SelfTest {
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
         else if (wide && panel == 0) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
         else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
-        // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge the plateau keeps
-        // 16dp on both sides under it)
-        else if (o.optJSONArray("art")?.optInt(0) == 0 && Math.abs(plateauW - (artW - 2 * NowPlaying.CARD_SIDE_DP)) <= 2f)
-            ok(String.format(Locale.US, "plateau under the cover with its 16dp margins (%.0fdp of %.0fdp, the cover at the window's edge)", plateauW, artW))
         else fail(String.format(Locale.US, "plateau %.0fdp but cover %.0fdp wide", plateauW, artW))
         // mirror
         val refl = o.optDouble("reflA", 0.0)

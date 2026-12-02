@@ -68,13 +68,15 @@ class ScreenClassTest {
     @Test fun splitPlayerOnlyInWindowsThatAreNotTall() {
         Ui.density = 2f // (whole pixels at the 1.3 boundary)
         val split = mapOf(
-            "Fold6 inner" to Pair(707 to 823, true),
+            // (user 2026-12-02, decision card "폴드 안쪽 세로만 커버 방식": the unfolded inner screen upright has no split)
+            "Fold6 inner" to Pair(707 to 823, false),
+            "a squarish window, wider than tall" to Pair(707 to 700, true),
             "Fold6 inner, landscape" to Pair(823 to 707, true),
             "Tab S10+ landscape" to Pair(1400 to 876, true),
             "Tab S10+ portrait" to Pair(876 to 1400, false),
             "Tab S10+ portrait (2.125)" to Pair(824 to 1318, false),
             "exactly 1.3 times as tall" to Pair(700 to 910, false),
-            "just under 1.3" to Pair(700 to 909, true),
+            "just under 1.3 (upright: the cover screen's player)" to Pair(700 to 909, false),
             "phone" to Pair(393 to 852, false),
             "Fold6 cover" to Pair(369 to 905, false),
         )
@@ -82,6 +84,28 @@ class ScreenClassTest {
             val w = Math.round(v.first.first * Ui.density)
             val h = Math.round(v.first.second * Ui.density)
             assertEquals("$name: split player", v.second, ScreenClass.splitPlayer(w, h))
+        }
+    }
+
+    /**
+     * User 2026-12-02 ("메인화면 세로보기(길게)에서는 스플릿뷰, 태블릿전체화면 안쓰고 커버화면처럼 하면 어때?", decision card: fold
+     * inner upright only): taller than wide and under 1.45 times: the unfolded inner screens upright; not a tablet upright.
+     */
+    @Test fun foldInnerUprightGetsTheCoverScreensPlayer() {
+        Ui.density = 2.625f
+        val cases = mapOf(
+            "Fold6 inner" to Pair(707 to 823, true),
+            "Fold6 inner (device)" to Pair(750 to 873, true),
+            "Fold8 inner" to Pair(704 to 933, true),
+            "Fold6 inner, landscape" to Pair(823 to 707, false),
+            "Tab S10+ portrait" to Pair(824 to 1318, false),
+            "phone" to Pair(393 to 852, false),
+            "Fold6 cover" to Pair(369 to 905, false),
+        )
+        for ((name, v) in cases) {
+            val w = v.first.first * Ui.density
+            val h = v.first.second * Ui.density
+            assertEquals("$name: fold upright", v.second, ScreenClass.foldUpright(w, h))
         }
     }
 
