@@ -5368,7 +5368,13 @@ public class ScreenChangeTest {
                 if (!upright) assertTrue(n + ": the two-pane player", a.np.wide && !a.np.isSide());
                 // (user 2026-12-02 "폴드8 메인같은 긴 비율에서 좌우 스플릿을 사용 안하는걸로. 전체화면은 사용": the tall inner
                 // screen has no split beside the pages, the player opens full screen, the tablet's full-window player)
-                if (upright) assertTrue(n + ": the full-window player, not the split", a.np.wide && !a.np.isSide());
+                // (then the decision "가사 전체화면": the phone's full-screen player, the cover across the width, lyrics on
+                // the whole width under the small header)
+                if (upright) {
+                    assertTrue(n + ": the phone's full-screen player (full-bleed, not wide, not the side panel)",
+                            (boolean) field(a.np, "fullBleed") && !a.np.wide && !a.np.isSide());
+                    assertEquals(n + ": the cover across the width", W, cov.width(), 1f);
+                }
                 java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
                 sp.setAccessible(true);
                 sp.invoke(a.np, 1); idle(1500);
