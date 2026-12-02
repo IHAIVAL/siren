@@ -1518,6 +1518,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        // (several pictures come back in the clip data, with no single data Uri)
+        if (code == Feedback.REQ_PICK) { if (result == RESULT_OK) Feedback.picked(this, data); return; }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (code == 78 && playlistCoverCb != null) {
             java.util.function.Consumer<Uri> cb = playlistCoverCb;
