@@ -33,7 +33,7 @@ jobs:
           RELAY_GITHUB_TOKEN: ${{ secrets.RELAY_GITHUB_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SELFTEST_APP_KEY: ${{ secrets.SELFTEST_APP_KEY }}
-          HEAD_MSG: ${{ github.event.head_commit.message }}
+          HEAD_MSG: ${{ join(github.event.commits.*.message, ' ') }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$RELAY_GITHUB_TOKEN" ]; then
             echo "::warning::relay not deployed: set CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and RELAY_GITHUB_TOKEN (relay/README.md)"
@@ -57,7 +57,7 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys; print(json.load(sys.stdin)["result"]["subdomain"])')
           URL="https://siren-selftest.$SUB.workers.dev"
           echo "::add-mask::$SUB"
-          # the live relay: answers, refuses a wrong key, takes a first step; a commit whose message has [relay-e2e]
+          # the live relay: answers, refuses a wrong key, takes a first step; a push with a commit whose message has [relay-e2e]
           # also sends a made-up report all the way (commit, Claude summary, issue)
           FULL=""; case "$HEAD_MSG" in *"[relay-e2e]"*) FULL=full;; esac
           node scripts/check.mjs "$URL" "$KEY" $FULL
