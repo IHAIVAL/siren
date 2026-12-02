@@ -462,3 +462,4 @@ run	version	sha	label	built_at	file	summary
 511	0.9.260	f0549fd		2026-12-02T12:21:37Z	siren-0.9.260-f0549fd.apk	U1-fb: the status bar's soft layer is a true blur; tests follow the 4:6 landscape and the 1:4 top
 513	0.9.262	4b324ec	l4tmo2	2026-12-02T12:23:13Z	siren-0.9.262-l4tmo2-4b324ec.apk	L1-H: provider names follow the new order (Bugs under the web search); Bugs' lines go on synced lyrics as a page's do
 514	0.9.263	a6fad35		2026-12-02T12:27:34Z	siren-0.9.263-a6fad35.apk	U1-fb: the lyric preview a step larger, 22sp (then 20, 18)
+515	0.9.264	e955598		2026-12-02T12:29:50Z	siren-0.9.264-e955598.apk	U1-fb: lyrics unfold/fold: no lines over the travelling line, the copy fades in the first half, no double sung line
