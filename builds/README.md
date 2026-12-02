@@ -2,15 +2,20 @@
 
 모든 디버그 APK의 버전 이름과 내려받기 링크입니다. 최신이 위에 있습니다. 시각은 한국 시간입니다.
 
-- 버전 이름: `0.<묶음>.<번호>`. 큰 작업 묶음마다 가운데 숫자가 오르고, 그 안에서 빌드마다 끝 숫자가 오릅니다.
-  끝 숫자는 빌드 번호에서 나오므로 실패한 빌드 자리는 건너뜁니다.
+- 버전 이름(2026-12-02 다시 정리): `주.부.수`, 0.1.0부터. 새 기능이 들어가면 가운데 숫자가 오르고 끝 숫자는 0으로, 고치기만 한 빌드는 끝 숫자가 오릅니다. 파일 이름은 `siren-<버전>-b<빌드>-<커밋>.apk`.
 - 빌드 번호: GitHub Actions debug-apk 실행 번호(앱의 versionCode). 겹치지 않고 계속 커집니다.
-- 앱 안에서는 설정 > 정보(About)와 업데이트 화면에 버전 이름이 보입니다. 0.9.32(빌드 283)부터입니다. 그 전 APK는 앱 안에 1.0.0(빌드 271까지) 또는 0.1.0-dev.<빌드>(빌드 272~282)로 보이고, 여기 이름은 나중에 붙인 것입니다.
+- 아래 "이전 이름" 묶음은 다시 정리하기 전 이름(`0.<묶음>.<번호>`)입니다. 새 0.1.x와 다른 빌드입니다.
 - 꼬리표: `design` = 디자인(D) 브랜치 빌드(중단됨), `i1` = 아이콘 브랜치 빌드, `local` = PC에서 만든 빌드, 그 밖의 꼬리표 = 그 작업 브랜치에서 따로 돌린 빌드. 꼬리표 없음 = 통합 브랜치 빌드.
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
-## 0.9 — 영상 자막·블로그 가사, 분할 화면 다듬기, 버전 관리
+## 0.1
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.1.0 | 535 | 12-02 22:22 | `906ef799` | U1-fb: version names MAJOR.MINOR.PATCH from 0.1.0 (a feature raises the minor, a fix the patch); the build number is only the versionCode; APK files siren-<ver>-b<build>-<sha>.apk | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-b535-906ef799.apk) |
+
+## 이전 이름 0.9 — 영상 자막·블로그 가사, 분할 화면 다듬기, 버전 관리
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -262,7 +267,7 @@
 | 0.9.2 | 253 | 12-02 09:18 | `c921001` | U1-fb: home gets the playing album's colour wash, same as Explore (one Settings switch) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.2-c921001.apk) |
 | 0.9.1 | 252 | 12-02 09:15 | `fdedf56` | L1-H: Korean lines burned into a fan lyric video, read on the phone (PaddleOCR via ONNX Runtime) and put on synced lyrics by time | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.1-fdedf56.apk) |
 
-## 0.8 — D 빌드 중단, 유리 카드·반사 상시, 거울 배경
+## 이전 이름 0.8 — D 빌드 중단, 유리 카드·반사 상시, 거울 배경
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -317,7 +322,7 @@
 | 0.8.2 | 201 | 12-02 00:49 | `084bf86` | U1-fb: reflectionIsSmooth looks at a 10dp top band (ratio rule); limits unchanged | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.2-084bf86.apk) |
 | 0.8.1 | 200 | 12-02 00:48 | `82e4b93` | D: Siren D is dropped (user 2026-12-01 15:43): Siren keeps only the frosted glass, the Explore album wash and the lyrics test isolation; the One UI switch and the D-only tokens go back out (switch and token tests removed with them) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.1-82e4b93.apk) |
 
-## 0.7 — Apple Music 비공식 연동
+## 이전 이름 0.7 — Apple Music 비공식 연동
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -340,7 +345,7 @@
 | 0.7.2 | 183 | 12-01 23:51 | `ff02c03` | U1-fb: tall-gutter covers keep the card and controls in the cover's column (plateau width = album width on 4:3 / square inner screens held upright); tests for the side-on melt and the extreme shapes | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.7.2-ff02c03.apk) |
 | 0.7.1 | 182 | 12-01 23:50 | `a514b31` | M2: record the unofficial Apple Music route and its device checklist in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.7.1-a514b31.apk) |
 
-## 0.6 — 16개 기능 추가: 수면 타이머, 크로스페이드, 스크로블, 팟캐스트 등
+## 이전 이름 0.6 — 16개 기능 추가: 수면 타이머, 크로스페이드, 스크로블, 팟캐스트 등
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -360,7 +365,7 @@
 | 0.6.2 | 164 | 12-01 22:44 | `00b787e` | U1-fb: test: on its side the cover's melt is checked where it ends past the cover, not at the half | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.6.2-00b787e.apk) |
 | 0.6.1 | 163 | 12-01 22:42 | `5818655` | F1: save settings to a file and restore them (sign-ins and keys left out) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.6.1-5818655.apk) |
 
-## 0.5 — 사운드 설정 정리, 웹 가사(나무위키) 출처
+## 이전 이름 0.5 — 사운드 설정 정리, 웹 가사(나무위키) 출처
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -378,7 +383,7 @@
 | 0.5.2 | 149 | 12-01 22:03 | `b7cfdc3` | U1-fb: mirrors blur much further (bottom 1.5, top 1.2 of the background blur); disk mirrors keyed by look | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.2-b7cfdc3.apk) |
 | 0.5.1 | 148 | 12-01 21:59 | `a55b0a0` | U1-audio: remove the NPU "Bit-Perfect Assist"; badge tap opens the sound settings (EQ, bit-perfect USB, glow, sound page) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.1-a55b0a0.apk) |
 
-## 0.4 — 디자인 정렬(D) 시작, 가사 피드백, 플레이어 다듬기
+## 이전 이름 0.4 — 디자인 정렬(D) 시작, 가사 피드백, 플레이어 다듬기
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -439,7 +444,7 @@
 | 0.4.2 | 91 | 12-01 16:57 | `629a297` | U1-perf: the high frame-rate ask is a vote on the views, not a window setting that relays the window out | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.4.2-629a297.apk) |
 | 0.4.1 `design` | 90 | 12-01 16:57 | `de1e6f3` | D: record the design alignment branch in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.4.1-design-de1e6f3.apk) |
 
-## 0.3 — 끊김(버벅임) 개선과 플레이어 피드백 반영
+## 이전 이름 0.3 — 끊김(버벅임) 개선과 플레이어 피드백 반영
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -485,7 +490,7 @@
 | 0.3.2 | 49 | 12-01 14:46 | `bb7c8e2` | U1-fb: wide lyric line unfolds into the lyrics pane and folds back; tablet stage-3 card tighter so the cover is bigger and the card wider | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.3.2-bb7c8e2.apk) |
 | 0.3.1 | 48 | 12-01 14:44 | `57ca426` | U1-perf: record the jank investigation and the screen-recording findings in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.3.1-57ca426.apk) |
 
-## 0.2 — 브랜치 통합: 아이콘(I1), 가사(L1), 탐색 화면, M3 기능을 한 빌드로
+## 이전 이름 0.2 — 브랜치 통합: 아이콘(I1), 가사(L1), 탐색 화면, M3 기능을 한 빌드로
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
@@ -500,7 +505,7 @@
 | 0.2.3 `i1` | 39 | 12-01 13:57 | `bb11790` | I1-A: record the notification icon change in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.2.3-i1-bb11790.apk) |
 | 0.2.1 | 37 | 12-01 13:51 | `c02218d` | Integrate: the L1 Kugou test fixture names its song and singer, as U1's unrelated-hit filter expects | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.2.1-c02218d.apk) |
 
-## 0.1 — 첫 빌드: 폴드·태블릿 플레이어 레이아웃(U1) 1차
+## 이전 이름 0.1 — 첫 빌드: 폴드·태블릿 플레이어 레이아웃(U1) 1차
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
