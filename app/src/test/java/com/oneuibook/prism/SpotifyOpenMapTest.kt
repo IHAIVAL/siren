@@ -241,6 +241,18 @@ class SpotifyOpenMapTest {
         assertEquals("Vaundy", ars.getJSONObject(0).getString("name"))
     }
 
+    /** (user 2026-12-02 "앨범커버 로딩이 안된다") a list whose rows have no names is not taken from the web player or the cache. */
+    @Test fun namelessRowsAreNotTaken() {
+        assertTrue(SpotifyOpenMap.sane(SpotifyOpenMap.playlist(res("fetchPlaylist"), "37i9dQZF1DXcBWIGoYBM5M", 50, 0)))
+        assertTrue(SpotifyOpenMap.sane(SpotifyOpenMap.releases(listOf(res("queryArtistDiscographyAll"), res("queryArtistOverview")), radiohead, 20, 0)))
+        assertTrue(SpotifyOpenMap.sane(SpotifyOpenMap.topTracks(res("queryArtistOverview"))))
+        assertTrue("an empty list is fine", SpotifyOpenMap.sane(JSONObject().put("items", org.json.JSONArray())))
+        val blank = JSONObject().put("items", org.json.JSONArray().put(JSONObject().put("added_at", "x")
+            .put("album", JSONObject().put("id", "abc").put("name", ""))))
+        assertFalse(SpotifyOpenMap.sane(blank))
+        assertFalse(SpotifyOpenMap.sane(JSONObject().put("artists", JSONObject().put("items", org.json.JSONArray().put(JSONObject().put("id", "a"))))))
+    }
+
     @Test fun answerKeysWithoutValues() {
         val sk = SpotifyOpenMap.skeleton(res("fetchPlaylist"), 4)
         assertTrue(sk, sk.contains("playlistV2:{__typename=Playlist"))

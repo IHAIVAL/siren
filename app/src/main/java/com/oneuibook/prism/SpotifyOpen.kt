@@ -88,22 +88,45 @@ object SpotifyOpen {
      * The answer for a developer-API catalog [path], in that API's shape, or null (not a path it knows, the page did not
      * come up, or the query failed). Blocks: call off the main thread only.
      */
-    @JvmStatic fun get(path: String): JSONObject? {
+    @JvmStatic fun get(path: String): JSONObject? = get(path, false)
+
+    /**
+     * [quick] (the web player asked first, before the developer API; user 2026-12-02 "앨범커버 로딩이 안된다": screens
+     * waited on a page still starting or learning its queries): only when the page is already up and knows every query
+     * the path needs, otherwise null at once (the page is started for next time) and the caller asks the developer API.
+     */
+    @JvmStatic fun get(path: String, quick: Boolean): JSONObject? {
         if (!handles(path) || Looper.myLooper() == Looper.getMainLooper()) return null
         val plan = SpotifyOpenMap.plan(path) ?: return null
         lastUse = System.currentTimeMillis()
-        if (!awaitReady(30_000)) return null
+        if (quick) {
+            if (!ready || web == null) { warm(); return null }
+            if (plan.queries.any { hashFor(it.op) == null }) return null
+        } else if (!awaitReady(30_000)) return null
         val parts = ArrayList<JSONObject>()
         for (q in plan.queries) {
-            val raw = query(q.op, merged(q), q.learnPath)
+            val raw = query(q.op, merged(q), if (quick) null else q.learnPath, quick)
             if (raw == null) { lastFailure = q.op + ": no answer"; return null }
             parts.add(raw)
         }
-        return try { plan.build(parts) } catch (e: Exception) {
+        val out = try { plan.build(parts) } catch (e: Exception) {
             lastFailure = plan.queries.joinToString(",") { it.op } + ": " + e.javaClass.simpleName + " " + e.message + "\n" +
                 parts.joinToString("\n") { SpotifyOpenMap.skeleton(it, 6).take(1500) }
-            null
+            return null
         }
+        // (a list whose rows came out without names would show as blank cards and be saved: not taken)
+        if (!SpotifyOpenMap.sane(out)) {
+            lastFailure = plan.queries.joinToString(",") { it.op } + ": rows without names\n" +
+                parts.joinToString("\n") { SpotifyOpenMap.skeleton(it, 7).take(1500) }
+            return null
+        }
+        return out
+    }
+
+    /** Starts the page in the background (for a later question), unless it is up, starting or failed lately. */
+    private fun warm() {
+        if (web != null || broken != null || System.currentTimeMillis() < failedUntil || !enabled()) return
+        Spotify.MAIN.post { if (web == null) start() }
     }
 
     /**
@@ -124,9 +147,9 @@ object SpotifyOpen {
 
     private fun hashFor(op: String): String? = hashes[op] ?: savedHash(op) ?: SpotifyOpenMap.DEFAULT_HASHES[op]
 
-    private fun query(op: String, vars: JSONObject, learnPath: String?): JSONObject? {
+    private fun query(op: String, vars: JSONObject, learnPath: String?, quick: Boolean = false): JSONObject? {
         var learned = false
-        var restarted = false
+        var restarted = quick
         while (true) {
             var hash = hashFor(op)
             if (hash == null) {

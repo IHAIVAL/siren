@@ -501,4 +501,25 @@ object SpotifyOpenMap {
         v is Boolean -> "b"
         else -> "-"
     }
+
+    /** Every list in the answer has at least one row with a name (a row, its song, album or artist). */
+    @JvmStatic fun sane(o: JSONObject): Boolean {
+        fun named(r: JSONObject?): Boolean {
+            if (r == null) return false
+            if (r.optString("name").isNotEmpty()) return true
+            for (k in listOf("track", "item", "album", "artist")) if (r.optJSONObject(k)?.optString("name")?.isNotEmpty() == true) return true
+            return false
+        }
+        fun ok(page: JSONObject?): Boolean {
+            val a = page?.optJSONArray("items") ?: return true
+            if (a.length() == 0) return true
+            for (i in 0 until a.length()) if (named(a.optJSONObject(i))) return true
+            return false
+        }
+        if (!ok(o)) return false
+        for (k in listOf("tracks", "artists", "albums", "playlists", "items")) if (!ok(o.optJSONObject(k))) return false
+        val arr = o.optJSONArray("tracks") ?: o.optJSONArray("artists")
+        if (arr != null && arr.length() > 0 && (0 until arr.length()).none { named(arr.optJSONObject(it)) }) return false
+        return true
+    }
 }
