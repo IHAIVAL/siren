@@ -313,3 +313,4 @@ run	version	sha	label	built_at	file	summary
 337	0.9.86	d7f2441		2026-12-02T04:44:36Z	siren-0.9.86-d7f2441.apk	U1-fb: split keeps the tabs in place and the music bar fills the row; tablet 4:6; a tall inner screen keeps the full-window player, only the split goes
 338	0.9.87	064e74c		2026-12-02T04:45:40Z	siren-0.9.87-064e74c.apk	U1-selftest: measure the cover against its own column in two columns; the lyrics header thumbnail is not a shrunken cover
 339	0.9.88	da31a21		2026-12-02T04:46:24Z	siren-0.9.88-da31a21.apk	U1-fb: the card's title starts from the big title's place and goes with the card; wide covers cross-fade in place
+340	0.9.89	f218c2d	l4tmo2	2026-12-02T04:51:36Z	siren-0.9.89-l4tmo2-f218c2d.apk	L1-H: Google's hidden search drawn in the app window, Bing reads more result shapes, YouTube caption failures explained, paste a link (YouTube too) in manual linking
