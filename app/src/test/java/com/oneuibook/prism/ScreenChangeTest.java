@@ -2969,7 +2969,7 @@ public class ScreenChangeTest {
         assertEquals(java.util.Arrays.asList(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU), sync);
         assertEquals(fill.indexOf(Lyrics.SRC_WEB) + 1, fill.indexOf(Lyrics.SRC_BUGS));
         // an order saved while Bugs was a synced-lyrics source: Bugs moved under the web search once, then left where dragged
-        MainActivity.prefs(app).edit().putString(Lyrics.PREF_ORDER, Lyrics.SRC_BUGS + "," + Lyrics.SRC_LRCLIB + "," + Lyrics.SRC_NAMU + "," + Lyrics.SRC_WEB + "," + Lyrics.SRC_GENIUS).commit();
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_BUGS_MOVED).putString(Lyrics.PREF_ORDER, Lyrics.SRC_BUGS + "," + Lyrics.SRC_LRCLIB + "," + Lyrics.SRC_NAMU + "," + Lyrics.SRC_WEB + "," + Lyrics.SRC_GENIUS).commit();
         List<String> moved = java.util.Arrays.asList(Lyrics.order(app));
         assertEquals(Lyrics.SRC_LRCLIB, moved.get(0));
         assertEquals(moved.indexOf(Lyrics.SRC_WEB) + 1, moved.indexOf(Lyrics.SRC_BUGS));

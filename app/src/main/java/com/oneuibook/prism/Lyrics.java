@@ -54,7 +54,7 @@ public final class Lyrics {
     // 9.5.31: Namuwiki is one of the providers (a toggle in the list, off by default). Musixmatch (9.5.31) removed
     // 2026-12-02 (user, "Musixmatch 빼기"): it needed the user's own API key and gave only part of the lyrics without one.
     static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_NAMU, SRC_WEB, SRC_BUGS, SRC_YOUTUBE, SRC_GENIUS};
-    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "나무위키", "웹 검색", "YouTube", "Genius"};
+    static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "Kugou Lyrics", "나무위키", "웹 검색", "벅스", "YouTube", "Genius"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -791,7 +791,7 @@ public final class Lyrics {
 
     /**
      * Bugs' Korean lines for {@code r} (synced lyrics from another provider without a translation): each line of Bugs'
-     * lyrics with its translation is a pair, put onto {@code r}'s lines by their text as a web page's pairs are.
+     * lyrics with its translation is a pair, put onto {@code r}'s lines as a web page's pairs are (retimed onto them).
      */
     private static void addBugsTranslation(Context c, Player.Track t, Result r) {
         Result b = lookupOne(c, t, SRC_BUGS, true);
@@ -802,7 +802,7 @@ public final class Lyrics {
             pairs.add(l.pron == null || l.pron.isEmpty() ? new String[]{l.text, l.trans} : new String[]{l.text, l.trans, l.pron});
         }
         if (pairs.size() < 3) return;
-        if (LyricsGenius.apply(r, pairs) > 0) r.source = r.source == null || r.source.isEmpty() ? "Bugs" : "Bugs · " + r.source;
+        if (LyricsWeb.applyPairs(r, pairs) > 0) r.source = r.source == null || r.source.isEmpty() ? "Bugs" : "Bugs · " + r.source;
     }
 
     /** One provider only (for "ask this one first"). */
