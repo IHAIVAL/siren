@@ -16,6 +16,7 @@
 |---|---|---|---|---|---|
 | 0.9.216 `l4tmo2` | 467 | 12-02 19:37 | `184319f` | F1: liked songs without synced lyrics or an exact translation are listed (Settings > Storage, end-of-run summary) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.216-l4tmo2-184319f.apk) |
 | 0.9.214 `l4tmo2` | 465 | 12-02 19:32 | `8498b30` | F1: liked-song preparation shows how far it is (percent, current song, a notification) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.214-l4tmo2-8498b30.apk) |
+| 0.9.213 | 464 | 12-02 19:44 | `4fd206b` | U1-fb: the music bar's progress fill runs under its text and buttons, which keep one colour | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.213-4fd206b.apk) |
 | 0.9.212 | 463 | 12-02 19:41 | `fd6c471` | U1-fb: on its side the cover's melt past its edge is half as wide and soft, no mirrored letter pieces | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.212-fd6c471.apk) |
 | 0.9.211 | 462 | 12-02 19:39 | `7b33c8d` | U1-fb: tests follow the short screen's cover running up under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.211-7b33c8d.apk) |
 | 0.9.210 `l4tmo2` | 461 | 12-02 19:28 | `ef9c7bf` | L1-H: lyrics picked by hand keep the synced lyrics and the filled lines apart | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.210-l4tmo2-ef9c7bf.apk) |
