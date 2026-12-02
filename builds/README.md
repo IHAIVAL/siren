@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.258 | 509 | 12-02 21:19 | `706adcc` | U1-fb: phone on its side: quality line comes back after the card unfolds, cutout clearance, folded card as tall as the strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.258-706adcc.apk) |
 | 0.9.256 | 507 | 12-02 21:17 | `638ed73` | U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.256-638ed73.apk) |
 | 0.9.255 | 506 | 12-02 21:17 | `e483251` | U1: Explore album wash as bold as Samsung Music's background, text kept readable | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.255-e483251.apk) |
 | 0.9.254 | 505 | 12-02 21:08 | `253953a` | F1: record the web API gaps work in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.254-253953a.apk) |

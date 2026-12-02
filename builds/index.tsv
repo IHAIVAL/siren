@@ -456,3 +456,4 @@ run	version	sha	label	built_at	file	summary
 505	0.9.254	253953a		2026-12-02T12:08:02Z	siren-0.9.254-253953a.apk	F1: record the web API gaps work in PROGRESS
 506	0.9.255	e483251		2026-12-02T12:17:46Z	siren-0.9.255-e483251.apk	U1: Explore album wash as bold as Samsung Music's background, text kept readable
 507	0.9.256	638ed73		2026-12-02T12:17:39Z	siren-0.9.256-638ed73.apk	U1-fb: a sweep opens lyrics, Sing, queue and song info on every screen, upright and on its side
+509	0.9.258	706adcc		2026-12-02T12:19:58Z	siren-0.9.258-706adcc.apk	U1-fb: phone on its side: quality line comes back after the card unfolds, cutout clearance, folded card as tall as the strip
