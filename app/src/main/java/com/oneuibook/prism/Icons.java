@@ -20,7 +20,35 @@ final class Icons {
             REPEAT_ONE = 38, PLAY_SMALL = 39, HEADPHONES = 40, KEY = 41, LINK = 42, CHEVRON_UP = 43, INFINITY = 44, DRAG = 45, SIDEBAR = 46, VOLUME = 47, VOLUME_LOW = 48, OUTPUT = 49,
             BUDS = 51, EARBUDS = 52, DAC = 53, BUDS4 = 54, BUDS_ON = 55, BUDS2 = 56, BUDS_LIVE = 57,
             VIDEO = 58, RECAP = 59, SLIDERS = 61, PLAYLIST_GO = 62, SPOTIFY = 63, PRISM = 64, EXPAND = 65, COLLAPSE = 66,
-            PLUS = 70;
+            PLUS = 70,
+            /** The Apple Music source in the source menu and header (a plain note: no Apple artwork). */
+            SOURCE_APPLE = 71;
+
+    /**
+     * The colour of a settings row's icon circle, One UI style (user 2026-12-01 picked "항목별 색 원 + 흰 아이콘"): each
+     * kind of item keeps its own colour, like One UI's settings (sound violet, display green, notifications orange…).
+     */
+    static int settingsColor(int icon) {
+        switch (icon) {
+            case PROFILE: case SPOTIFY: return 0xFF3E82F7;                        // account: blue
+            case SETTINGS: case CHEVRON_UP: return 0xFF6B7A90;                    // general: slate
+            case APPEARANCE: return 0xFF7CB342;                                   // display: green
+            case EXPLORE: return 0xFFE5508A;                                      // album colours: pink
+            case CONTENT: case LIST: case QUEUE: return 0xFF1FAF9F;               // content: teal
+            case WAVE: case PLAY: case REPEAT: case INFINITY: return 0xFF8B5CF6;  // playback: purple
+            case HEADPHONES: case VOLUME: case VOLUME_LOW: return 0xFF6E5CF2;     // sound: violet
+            case SLIDERS: return 0xFF4F6BED;                                      // tuning: indigo
+            case LYRICS: case NOTE: return 0xFFF48A1F;                            // lyrics: orange
+            case GLOBE: case LINK: return 0xFF2E9BEF;                             // web: sky blue
+            case KEY: return 0xFFE0A100;                                          // keys: amber
+            case STORAGE: case DOWNLOAD: case CHECK: return 0xFF34B565;           // storage: green
+            case CLOCK: case RECAP: return 0xFFF4671F;                            // history: orange red
+            case ALBUM: case ARTIST: case HEART: return 0xFFEF4F6B;               // library: rose
+            case CLOSE: case LOGOUT: return 0xFFE5484D;                           // clear, sign out: red
+            case INFO: return 0xFF8E8E93;                                         // about: grey
+            default: return Ui.ACCENT;
+        }
+    }
 
     private static final Paint P = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final CornerPathEffect ROUND2 = new CornerPathEffect(2.2f);
@@ -276,6 +304,7 @@ final class Icons {
                 c.drawCircle(12f, 6.8f, 1.3f, P);
                 break;
             }
+            case SOURCE_APPLE:
             case NOTE: {
                 stroke(2.6f);
                 c.drawLine(14.6f, 3.6f, 14.6f, 16.4f, P);
@@ -722,29 +751,27 @@ final class Icons {
                 break;
             }
             case PRISM: {
-                // Monochrome Prism logo (exact silhouette from ic_launcher_fg: rounded prism + inner facet + 3 light rays)
-                int baseAlpha = P.getAlpha();
-                stroke(1.75f);
-                P.setAlpha(Math.round(baseAlpha * 0.95f));
-                c.drawLine(14.0f, 10.2f, 21.0f, 7.8f, P);
-                P.setAlpha(Math.round(baseAlpha * 0.68f));
-                c.drawLine(14.5f, 12.1f, 21.6f, 11.8f, P);
-                P.setAlpha(Math.round(baseAlpha * 0.44f));
-                c.drawLine(14.6f, 14.1f, 21.1f, 16.2f, P);
-                P.setAlpha(baseAlpha);
+                // The local-files source: the Siren mark (same silhouette as the launcher's and the notification's
+                // ic_stat_siren), not Prism's (user 2026-12-01 "로컬 파일 재생 아이콘 아직 프리즘이더라")
                 fill();
-                P.setPathEffect(ROUND2);
-                p.setFillType(Path.FillType.EVEN_ODD);
-                p.moveTo(9.0f, 4.6f);
-                p.lineTo(15.6f, 17.4f);
-                p.lineTo(2.4f, 17.4f);
-                p.close();
-                p.moveTo(9.0f, 8.8f);
-                p.lineTo(12.5f, 15.5f);
-                p.lineTo(8.9f, 15.5f);
+                p.moveTo(9.12f, 20.40f);
+                p.cubicTo(9.60f, 17.16f, 10.20f, 14.76f, 10.56f, 12.60f);
+                p.cubicTo(7.20f, 11.64f, 3.84f, 8.28f, 3.12f, 2.52f);
+                p.cubicTo(7.20f, 3.00f, 10.56f, 5.88f, 12.00f, 9.00f);
+                p.cubicTo(13.44f, 5.88f, 16.80f, 3.00f, 20.88f, 2.52f);
+                p.cubicTo(20.16f, 8.28f, 16.80f, 11.64f, 13.44f, 12.60f);
+                p.cubicTo(13.80f, 15.00f, 14.28f, 17.64f, 14.83f, 20.52f);
+                p.cubicTo(12.96f, 19.68f, 11.04f, 19.68f, 9.12f, 20.40f);
                 p.close();
                 c.drawPath(p, P);
-                p.setFillType(Path.FillType.WINDING);
+                p.reset();
+                stroke(1.68f);
+                P.setStrokeCap(Paint.Cap.ROUND);
+                p.moveTo(2.88f, 21.72f);
+                p.cubicTo(5.28f, 20.52f, 6.24f, 22.44f, 9.12f, 21.24f);
+                p.cubicTo(12.00f, 20.04f, 12.48f, 20.04f, 15.36f, 21.24f);
+                p.cubicTo(18.24f, 22.44f, 19.20f, 22.44f, 21.12f, 21.48f);
+                c.drawPath(p, P);
                 break;
             }
             default:

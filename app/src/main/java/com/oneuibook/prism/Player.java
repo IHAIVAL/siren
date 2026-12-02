@@ -138,6 +138,7 @@ public final class Player {
 
     static void refresh() {
         if (local()) { LocalMusic.sync(); return; }
+        if (AppleMusic.owns()) return;   // the Apple page pushes its state
         if (!Spotify.loggedIn() || Spotify.isRateLimited()) return;
         final long requested = SystemClock.elapsedRealtime();
         // Throttle /me/player polls so rapid UI events never burn through 2026 Dev Mode rolling rate limits
@@ -213,18 +214,20 @@ public final class Player {
 
     static void toggle() {
         if (local()) { LocalMusic.toggle(); return; }
+        if (AppleMusic.owns()) { AppleMusic.toggle(); return; }
         if (track == null && !hasDevice) { toast(R.string.nothing_playing); return; }
         progress = position();
         stamp = SystemClock.elapsedRealtime();
         boolean wasPlaying = playing;
         playing = !playing;
         optimistic();
-        if (SpotifyWeb.active()) { SpotifyWeb.togglePlay(); return; }
+        if (SpotifyWeb.active()) { SpotifyWeb.togglePlay(wasPlaying); FadeTicker.ensure(); return; }
         command("PUT", wasPlaying ? "/me/player/pause" : "/me/player/play", null, null);
         followRemote(false);
     }
 
     static void next() {
+        if (AppleMusic.owns()) { AppleMusic.next(); return; }
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.next(); return; }
         if (local()) { LocalMusic.next(); return; }
         if (SpotifyWeb.active()) {
@@ -241,6 +244,7 @@ public final class Player {
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.prev(); return; }
         if (local()) { LocalMusic.prev(); return; }
         if (position() > 3000) { seek(0); return; }
+        if (AppleMusic.owns()) { AppleMusic.prev(); return; }
         skipBack();
     }
 
@@ -249,6 +253,7 @@ public final class Player {
      * song's cover comes in as the finger moves, so ⏮'s "past 3 s: from the start" would end on the wrong picture.
      */
     static void prevTrack() {
+        if (AppleMusic.owns()) { AppleMusic.prev(); return; }
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.prevTrack(); return; }
         if (local()) { LocalMusic.prevTrack(); return; }
         skipBack();
@@ -267,6 +272,7 @@ public final class Player {
 
     static void seek(long ms) {
         if (local()) { LocalMusic.seek(ms); return; }
+        if (AppleMusic.owns()) { AppleMusic.seek(ms); return; }
         progress = ms;
         stamp = SystemClock.elapsedRealtime();
         optimistic();
@@ -279,6 +285,7 @@ public final class Player {
         optimistic();
         if (UnifiedPlaylist.isActive()) { UnifiedPlaylist.setShuffle(shuffle); return; }
         if (local()) { LocalMusic.setShuffle(shuffle); return; }
+        if (AppleMusic.owns()) { AppleMusic.setShuffle(shuffle); return; }
         command("PUT", "/me/player/shuffle?state=" + shuffle, null, null);
     }
 
@@ -286,7 +293,8 @@ public final class Player {
         repeat = "off".equals(repeat) ? "context" : ("context".equals(repeat) ? "track" : "off");
         Spotify.prefs.edit().putString("repeat", repeat).apply();
         optimistic();
-        if (local()) return;
+        if (local()) { LocalMusic.queueChanged(); return; }
+        if (AppleMusic.owns()) { AppleMusic.setRepeat(repeat); return; }
         command("PUT", "/me/player/repeat?state=" + repeat, null, null);
     }
 
@@ -356,7 +364,7 @@ public final class Player {
 
     /** True when this phone itself produces the audio (an on-device song, or Spotify on Prism's in-app player). */
     static boolean onThisPhone() {
-        return local() || (SpotifyWeb.ready() && SpotifyWeb.deviceId.equals(deviceId));
+        return local() || AppleMusic.owns() || (SpotifyWeb.ready() && SpotifyWeb.deviceId.equals(deviceId));
     }
 
     /**
@@ -422,6 +430,7 @@ public final class Player {
     static Track neighbor(int dir) {
         if (UnifiedPlaylist.isActive()) return wrapAt(UnifiedPlaylist.fullQueue(), UnifiedPlaylist.currentIndex() + dir);
         if (local()) return wrapAt(LocalMusic.queue, LocalMusic.index + dir);
+        if (AppleMusic.owns()) return AppleMusic.neighbor(dir);
         if (track == null || track.id == null) return null;
         for (int i = 0; i < activeQueue.size(); i++) {
             if (!track.id.equals(activeQueue.get(i).id)) continue;
@@ -438,6 +447,7 @@ public final class Player {
         if (track == null) return true;
         if (UnifiedPlaylist.isActive()) return false;
         if (local()) return LocalMusic.queue.isEmpty();
+        if (AppleMusic.owns()) return AppleMusic.neighbor(dir) == null && "off".equals(repeat);
         JSONArray q = dir > 0 && "off".equals(repeat) ? fetchedQueue() : null;
         return q != null && q.length() == 0;
     }
@@ -468,6 +478,7 @@ public final class Player {
         if (list == null || i < 0 || i >= list.size()) return;
         Track preview = list.get(i);
         if (preview == null || preview.uri == null || preview.uri.isEmpty()) return;
+        if (AppleMusic.owns() && AppleMusic.playQueued(preview)) return;
         setActiveQueue(list);
         lastQueueKey = null;
         lastQueueTime = 0;
@@ -517,7 +528,8 @@ public final class Player {
     private static void startPlay(JSONObject body, Track preview, String openUri, String fallbackBody) {
         final int seq = ++playSeq;
         UnifiedPlaylist.clearActive();
-        final boolean wasPlaying = playing && !local();
+        AppleMusic.yieldToOther();
+        final boolean wasPlaying = playing && !local() && !AppleMusic.isApple(track);
         LocalMusic.stopForOther();
         if (body != null && body.has("context_uri")) {
             playingSourceUri = body.optString("context_uri", null);
@@ -800,6 +812,7 @@ public final class Player {
     private static JSONObject lastQueueObj;
 
     static void queue(Spotify.Cb cb) {
+        if (AppleMusic.owns()) { JSONObject aq = AppleMusic.queueJson(); if (cb != null) Spotify.MAIN.post(() -> cb.ok(aq)); return; }
         String key = (track == null ? "" : track.id) + "|" + shuffle + "|" + repeat;
         long now = SystemClock.elapsedRealtime();
         if (lastQueueObj != null && key.equals(lastQueueKey) && (now - lastQueueTime < 12000L || Spotify.isRateLimited())) {
@@ -824,6 +837,7 @@ public final class Player {
 
     static void checkLiked() {
         if (local()) return;
+        if (AppleMusic.isApple(track)) { if (AppleMusic.owns()) AppleMusic.checkLoved(); return; }
         if (track == null || track.id == null) return;
         final String id = track.id;
         Boolean cached = LIKED_CACHE.get(id);
@@ -862,6 +876,7 @@ public final class Player {
 
     static void toggleLike() {
         if (track == null || local()) return;
+        if (AppleMusic.isApple(track)) { if (AppleMusic.owns()) AppleMusic.toggleLove(); return; }
         final boolean now = !liked;
         liked = now;
         if (track.id != null) LIKED_CACHE.put(track.id, now);

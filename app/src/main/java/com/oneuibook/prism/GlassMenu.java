@@ -20,6 +20,10 @@ final class GlassMenu extends FrameLayout {
         final boolean checked;
         final Runnable run;
         boolean checkable;
+        /** A tap runs it and leaves the menu open (fine adjustments: user 2026-12-01, the lyrics' sync offset). */
+        boolean stays;
+        /** With {@link #stays}: the title again after a tap (null: unchanged). */
+        java.util.function.Supplier<String> retitle;
 
         Entry(String title, int icon, boolean checked, Runnable run) {
             this.title = title;
@@ -38,6 +42,15 @@ final class GlassMenu extends FrameLayout {
     private final boolean dark;
 
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries) { return show(m, anchor, entries, false); }
+
+    /** The sleep timer's choices (F1): Off while it runs, the minutes, End of this song (checked when chosen). */
+    static List<Entry> sleepEntries(android.content.Context c, Runnable after) {
+        List<Entry> e = new java.util.ArrayList<>();
+        if (SleepTimer.active()) e.add(new Entry(c.getString(R.string.sleep_off), Icons.CLOSE, false, () -> { SleepTimer.cancel(c); if (after != null) after.run(); }));
+        for (int m : SleepTimer.MINUTES) e.add(new Entry(c.getString(R.string.sleep_min, m), Icons.CLOCK, false, () -> { SleepTimer.start(c, m); if (after != null) after.run(); }));
+        e.add(new Entry(c.getString(R.string.sleep_end_track), Icons.NOTE, SleepTimer.getEndOfSong(), () -> { SleepTimer.stopAtEndOfSong(c); if (after != null) after.run(); }));
+        return e;
+    }
 
     /** The player's dark glass popover that grows out of the button that opened it. */
     static GlassMenu sheet(MainActivity m, RectF anchor, String title, List<Entry> entries) { return sheet(m, anchor, title, entries, null); }
@@ -128,7 +141,14 @@ final class GlassMenu extends FrameLayout {
                 r.addView(new Icons.IconView(m, e.icon, 19, fg), il);
             }
             r.setBackground(Widgets.ripple());
-            r.setOnClickListener(v -> { dismiss(); if (e.run != null) postDelayed(e.run, 140); });
+            if (e.stays) {
+                r.setOnClickListener(v -> {
+                    if (e.run != null) e.run.run();
+                    if (e.retitle != null) t.setText(e.retitle.get());
+                });
+            } else {
+                r.setOnClickListener(v -> { dismiss(); if (e.run != null) postDelayed(e.run, 140); });
+            }
             list.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(46)));
         }
         list.setAlpha(0f);

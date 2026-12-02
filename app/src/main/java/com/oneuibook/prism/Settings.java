@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.text.InputType;
+import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -27,12 +29,6 @@ final class Settings {
     private Settings() {}
 
     static boolean pref(Context c, String k, boolean def) { return MainActivity.prefs(c).getBoolean(k, def); }
-
-    static String glassLabel(Context c, float t) {
-        if (t <= 0.005f) return c.getString(R.string.glass_opaque);
-        if (Math.abs(t - 0.5f) < 0.005f) return c.getString(R.string.glass_default);
-        return Math.round(t * 100) + "%";
-    }
 
     static View toggleRow(Widgets.Group g, int icon, String title, String key, boolean def, Runnable after) {
         View r = g.row(icon, Ui.ACCENT, title, null, false, null);
@@ -206,24 +202,12 @@ final class Settings {
             ui.card.addView(sl, Widgets.MW);
             content.addView(ui, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.raise_note)));
-            Widgets.Group lv = new Widgets.Group(m, null);
-            View lr = lv.row(Icons.APPEARANCE, Ui.ACCENT, m.getString(R.string.glass_level), glassLabel(m, Ui.glassT), false, null);
-            // 0 = opaque, middle = default, 1 = the old "high" transparency; snaps to the middle near it
-            Widgets.GlassSlider gs = new Widgets.GlassSlider(m, Ui.glassT, 10);
-            gs.change = v -> {
-                float t = Math.abs(v - 0.5f) < 0.03f ? 0.5f : v;
-                Ui.glassT = t;
-                MainActivity.prefs(m).edit().putFloat("glass_t", t).apply();
-                Object tv = lr.getTag();
-                if (tv instanceof TextView) ((TextView) tv).setText(glassLabel(m, t));
-                m.invalidateChrome();
-            };
-            lv.card.addView(gs, Widgets.MW);
-            content.addView(lv, Widgets.MW);
-            Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_effects));
-            toggleRow(fx, Icons.APPEARANCE, m.getString(R.string.glass_effect), "glass", true, () -> { Ui.glass = pref(m, "glass", true); m.invalidateChrome(); });
-            content.addView(fx, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.glass_note)));
+            // (user 2026-12-01): the Explore page's album-colour wash can be switched off
+            Widgets.Group wg = new Widgets.Group(m, null);
+            toggleRow(wg, Icons.EXPLORE, m.getString(R.string.explore_wash), AlbumTint.PREF, true, null);
+            content.addView(wg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.explore_wash_note)));
+            // (user 2026-12-01: no glass transparency or glass effect choice; the glass is always the frosted blur)
         }
 
         private View buildAccentPicker(MainActivity m) {
@@ -231,7 +215,7 @@ final class Settings {
             LinearLayout grid = new LinearLayout(m);
             grid.setOrientation(LinearLayout.VERTICAL);
             grid.setPadding(Ui.dp(10), Ui.dp(14), Ui.dp(10), Ui.dp(10));
-            int cols = 4;
+            int cols = 5;
             LinearLayout row = null;
             for (int i = 0; i < Ui.ACCENT_KEYS.length; i++) {
                 if (i % cols == 0) {
@@ -257,9 +241,17 @@ final class Settings {
                     ring.setBackground(rg);
                 }
                 FrameLayout dot = new FrameLayout(m);
-                dot.setBackground(Ui.round(color, 100));
-                if (sel) {
-                    Icons.IconView ck = new Icons.IconView(m, Icons.CHECK, 18, 0xFFFFFFFF);
+                if ("album".equals(key) && AlbumAccent.getColor() == 0) {
+                    // (no cover read yet: a colour wheel says "from the album")
+                    android.graphics.drawable.GradientDrawable wheel = new android.graphics.drawable.GradientDrawable();
+                    wheel.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                    wheel.setGradientType(android.graphics.drawable.GradientDrawable.SWEEP_GRADIENT);
+                    wheel.setColors(new int[]{0xFFE92D44, 0xFFF2C21F, 0xFF28B457, 0xFF387AFF, 0xFF7B61FF, 0xFFE92D44});
+                    dot.setBackground(wheel);
+                } else dot.setBackground(Ui.round(color, 100));
+                int glyph = sel ? Icons.CHECK : "album".equals(key) ? Icons.ALBUM : "custom".equals(key) ? Icons.SLIDERS : 0;
+                if (glyph != 0) {
+                    Icons.IconView ck = new Icons.IconView(m, glyph, 18, 0xFFFFFFFF);
                     dot.addView(ck, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), android.view.Gravity.CENTER));
                 }
                 ring.addView(dot, new FrameLayout.LayoutParams(Ui.dp(36), Ui.dp(36), android.view.Gravity.CENTER));
@@ -267,6 +259,8 @@ final class Settings {
 
                 TextView lbl = Ui.text(m, m.getString(Ui.ACCENT_LABELS[i]), 11.5f, sel ? Ui.semibold : Ui.regular, sel ? Ui.text() : Ui.text2());
                 lbl.setGravity(android.view.Gravity.CENTER);
+                lbl.setSingleLine(true);
+                lbl.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 llp.topMargin = Ui.dp(4);
                 cell.addView(lbl, llp);
@@ -274,14 +268,66 @@ final class Settings {
                 cell.setOnClickListener(v -> {
                     if (key.equals(Ui.accentKey(MainActivity.prefs(m)))) return;
                     MainActivity.prefs(m).edit().putString("accent_color", key).apply();
+                    if ("album".equals(key)) AlbumAccent.attach(m);
                     Ui.ACCENT = Ui.resolveAccent(m, key);
                     m.refreshAppearance();
                 });
                 Ui.press(cell, 0.92f);
                 row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
+            // fill the last row so its cells keep the same width as the ones above
+            if (row != null) for (int k = Ui.ACCENT_KEYS.length % cols; k > 0 && k < cols; k++)
+                row.addView(new View(m), new LinearLayout.LayoutParams(0, 1, 1f));
+            if ("custom".equals(curKey)) grid.addView(rgbEditor(m), Widgets.MW);
             return grid;
         }
+
+        /**
+         * The colour of "Custom" (user 2026-12-01, "강조 색상도 rgb 셀렉터 추가"): a swatch with its hex code over red, green
+         * and blue sliders. The bars and the player follow while a slider moves; the other pages take the colour when they
+         * are shown again (this one is not rebuilt under the finger).
+         */
+        private View rgbEditor(MainActivity m) {
+            LinearLayout box = new LinearLayout(m);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setTag("accent:rgb");
+            box.setPadding(0, Ui.dp(14), 0, 0);
+            final int[] rgb = new int[1];
+            rgb[0] = MainActivity.prefs(m).getInt(Ui.PREF_ACCENT_RGB, Ui.ACCENT_RGB_DEFAULT) | 0xFF000000;
+            LinearLayout head = new LinearLayout(m);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            head.setPadding(Ui.dp(10), 0, Ui.dp(10), Ui.dp(4));
+            View sw = new View(m);
+            sw.setBackground(Ui.round(rgb[0], 100));
+            head.addView(sw, new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(28)));
+            TextView hex = Ui.text(m, hexOf(rgb[0]), 15f, Ui.medium, Ui.text());
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hl.leftMargin = Ui.dp(12);
+            head.addView(hex, hl);
+            box.addView(head, Widgets.MW);
+            int[] names = {R.string.accent_rgb_red, R.string.accent_rgb_green, R.string.accent_rgb_blue};
+            for (int ch = 0; ch < 3; ch++) {
+                final int shift = 16 - ch * 8;
+                TextView lab = Ui.text(m, m.getString(names[ch]), 13f, Ui.regular, Ui.text2());
+                lab.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), 0);
+                box.addView(lab, Widgets.MW);
+                Widgets.GlassSlider s = new Widgets.GlassSlider(m, ((rgb[0] >> shift) & 0xFF) / 255f, 255);
+                s.setTag("accent:rgb" + ch);
+                s.change = v -> {
+                    int val = Math.round(v * 255);
+                    rgb[0] = (rgb[0] & ~(0xFF << shift)) | (val << shift) | 0xFF000000;
+                    MainActivity.prefs(m).edit().putInt(Ui.PREF_ACCENT_RGB, rgb[0]).apply();
+                    Ui.ACCENT = rgb[0];
+                    sw.setBackground(Ui.round(rgb[0], 100));
+                    hex.setText(hexOf(rgb[0]));
+                    m.accentChanged();
+                };
+                box.addView(s, Widgets.MW);
+            }
+            return box;
+        }
+
+        private static String hexOf(int c) { return String.format(java.util.Locale.US, "#%06X", c & 0xFFFFFF); }
     }
 
     // ------------------------------------------------------------------ content
@@ -291,8 +337,9 @@ final class Settings {
         @Override void build() {
             MainActivity m = main;
             Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_home_sections));
-            toggleRow(g, Icons.RECAP, m.getString(R.string.home_recap), "home_recap", true, m::reloadContent);
-            toggleRow(g, Icons.ARTIST, m.getString(R.string.home_artists), "home_artists", true, m::reloadContent);
+            // (user 2026-12-01: every row the home shows, not only two)
+            for (int i = 0; i < Pages.HOME_ROWS.length; i++)
+                toggleRow(g, homeRowIcon(Pages.HOME_ROWS[i]), m.getString(Pages.HOME_ROW_TITLES[i]), "home_" + Pages.HOME_ROWS[i], true, m::reloadContent);
             content.addView(g, Widgets.MW);
 
             // device music: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album
@@ -319,6 +366,18 @@ final class Settings {
                 rebuild();
             });
             content.addView(rg, Widgets.MW);
+        }
+
+        private static int homeRowIcon(String id) {
+            switch (id) {
+                case "recap": return Icons.RECAP;
+                case "artists": case "artistrecords": return Icons.ARTIST;
+                case "playlists": return Icons.LIST;
+                case "liked": return Icons.HEART;
+                case "savedalbums": case "newalbums": case "today": case "newforyou": return Icons.ALBUM;
+                case "charts": return Icons.WAVE;
+                default: return Icons.CLOCK;
+            }
         }
 
         private void moveHome(String[] order, int i, int d) {
@@ -564,10 +623,6 @@ final class Settings {
     static final class PlaybackPage extends Sub {
         PlaybackPage(MainActivity m) { super(m, R.string.set_playback); }
 
-        /** Values of the "reflection" setting, in the order of its choices. */
-        static final String[] REFLECTION = {"auto", "always", "never"};
-        /** Values of the "np_ctrl_pos" setting (where the phone / side panel controls sit), in the order of its choices. */
-        static final String[] CTRL_POS = {"bottom", "raised", "raised_vol"};
         /** Values of the "seek_style" setting (the player's progress bar), in the order of its choices. */
         static final String[] SEEK_STYLE = {"wave", "line"};
 
@@ -592,37 +647,7 @@ final class Settings {
          * choice cards with a small picture of the player; a pick is stored and the open player follows it at once.
          */
         private static void playerChoiceBlocks(MainActivity m, Widgets.Group g) {
-            // (user 2026-12-01: the full window's mirror, three ways to try)
-            LinearLayout wm = titledBlock(m, R.string.wide_mirror, R.string.wide_mirror_sub);
-            int curW = Math.max(0, java.util.Arrays.asList(NowPlaying.WIDE_MIRRORS).indexOf(
-                    MainActivity.prefs(m).getString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRROR_FULL)));
-            Widgets.ChoiceCards.Preview[] wp = new Widgets.ChoiceCards.Preview[NowPlaying.WIDE_MIRRORS.length];
-            for (int i = 0; i < wp.length; i++) {
-                final int k = i;
-                wp[i] = (c, r, sel, acc) -> PlayerPictures.wideMirror(c, r, k, sel ? acc : 0);
-            }
-            wm.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.wide_mirror_short), m.getString(R.string.wide_mirror_none),
-                    m.getString(R.string.wide_mirror_full)}, wp, curW, 124, i -> {
-                MainActivity.prefs(m).edit().putString(NowPlaying.PREF_WIDE_MIRROR, NowPlaying.WIDE_MIRRORS[i]).apply();
-                if (m.np != null) m.np.playerOptionsChanged();
-            }), Widgets.MW);
-            g.addBlock(wm);
-            LinearLayout pos = titledBlock(m, R.string.np_controls_position, R.string.np_controls_position_sub);
-            int cur = Math.max(0, java.util.Arrays.asList(CTRL_POS).indexOf(MainActivity.prefs(m).getString("np_ctrl_pos", CTRL_POS[0])));
-            Widgets.ChoiceCards.Preview[] pp = new Widgets.ChoiceCards.Preview[CTRL_POS.length];
-            for (int i = 0; i < pp.length; i++) {
-                final int k = i;
-                pp[i] = (c, r, sel, acc) -> PlayerPictures.player(c, r, k, sel ? acc : 0);
-            }
-            pos.addView(new Widgets.ChoiceCards(m, new String[]{m.getString(R.string.np_controls_bottom), m.getString(R.string.np_controls_raised),
-                    m.getString(R.string.np_controls_raised_volume)}, pp, cur, 124, i -> {
-                MainActivity.prefs(m).edit().putString("np_ctrl_pos", CTRL_POS[i]).apply();
-                // ("Raised, volume" turns the volume bar setting on; it is one switch for every layout now)
-                // (and the other two turn it off, so a choice there shows what its picture shows)
-                MainActivity.prefs(m).edit().putBoolean(NowPlaying.PREF_VOLUME, "raised_vol".equals(CTRL_POS[i])).apply();
-                if (m.np != null) m.np.playerOptionsChanged();
-            }), Widgets.MW);
-            g.addBlock(pos);
+            // (user 2026-12-01, "전체화면 미러 선택창이랑 컨트롤 위치 선택창도 제거": only the seek bar choice is left)
             LinearLayout seek = titledBlock(m, R.string.np_seek_bar, R.string.np_seek_bar_sub);
             int curS = Math.max(0, java.util.Arrays.asList(SEEK_STYLE).indexOf(MainActivity.prefs(m).getString("seek_style", SEEK_STYLE[0])));
             Widgets.ChoiceCards.Preview[] sp = {
@@ -635,71 +660,61 @@ final class Settings {
             g.addBlock(seek);
         }
 
-        /** Player screen: "Reflection" with its subtitle over an Automatic / Always / Never choice. */
-        private static void reflectionBlock(MainActivity m, Widgets.Group g) {
-            LinearLayout block = titledBlock(m, R.string.reflection, R.string.reflection_sub);
-            String cur = MainActivity.prefs(m).getString("reflection", "auto");
-            int sel = Math.max(0, java.util.Arrays.asList(REFLECTION).indexOf(cur));
-            // the size rows under it, greyed out with Never
-            List<View> sizes = new ArrayList<>();
-            Widgets.Segmented seg = new Widgets.Segmented(m, new String[]{m.getString(R.string.reflection_auto),
-                    m.getString(R.string.reflection_always), m.getString(R.string.reflection_never)}, sel, i -> {
-                MainActivity.prefs(m).edit().putString("reflection", REFLECTION[i]).apply();
-                if (m.np != null) m.np.reflectionChanged();
-                enableRows(sizes, !"never".equals(REFLECTION[i]));
-            });
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sl.topMargin = Ui.dp(10);
-            block.addView(seg, sl);
-            g.addBlock(block);
-            String off = m.getString(R.string.reflection_size_off);
-            // (user 2026-12-01, "반사 비율 설정은 상하 여유공간을 보고 정해야": the reflection's sizes follow the room above
-            // and below the cover (NowPlaying.autoTopBand); "Top reflection", "Bottom reflection" and "Reflection height"
-            // are gone, and one strength slider stays)
-            sizeRow(m, g, R.string.imm_refl_alpha, "imm_refl_alpha", NowPlaying.IMM_REFL_A_DEFAULT, 1f, 50,
-                    v -> v < 0.001f ? off : Math.round(v * 100) + "%", sizes);
-            enableRows(sizes, !"never".equals(cur));
-            List<View> always = new ArrayList<>();
-            sizeRow(m, g, R.string.imm_bg_blur, "imm_bg_blur", NowPlaying.IMM_BG_BLUR_DEFAULT, 80f, 16,
-                    v -> Math.round(v) + "dp", always);
-            sizeRow(m, g, R.string.swap_ms, "swap_ms", NowPlaying.SWAP_MS_DEFAULT, 1000f, 40,
-                    v -> Math.round(v) + "ms", always);
-        }
-
-        /** "2×", "1.5×". */
-        private static String times(float v) {
-            float h = Math.round(v * 2f) / 2f;
-            return (h == (int) h ? String.valueOf((int) h) : String.valueOf(h)) + "×";
-        }
-
-        /**
-         * A reflection size: a row with its value over a slider from 0 to {@code max} in {@code steps}, stored as
-         * {@code key} as it moves; the open player builds its reflection again once the slider rests
-         * ({@link NowPlaying#reflectionSizeChanged}). The row and the slider are added to {@code rows}.
-         */
-        private static void sizeRow(MainActivity m, Widgets.Group g, int title, String key, float def, float max, int steps,
-                                    java.util.function.Function<Float, String> label, List<View> rows) {
-            float cur = Ui.clamp(MainActivity.prefs(m).getFloat(key, def), 0f, max);
-            View r = g.row(0, 0, m.getString(title), label.apply(cur), false, null);
-            Widgets.GlassSlider s = new Widgets.GlassSlider(m, cur / max, steps);
-            s.change = v -> {
-                float x = v * max;
-                MainActivity.prefs(m).edit().putFloat(key, x).apply();
-                Object tv = r.getTag();
-                if (tv instanceof TextView) ((TextView) tv).setText(label.apply(x));
-                if (m.np != null) m.np.reflectionSizeChanged();
-            };
-            g.card.addView(s, Widgets.MW);
-            rows.add(r);
-            rows.add(s);
-        }
-
         /** Greys {@code rows} out (40%, no touches) or brings them back. */
         private static void enableRows(List<View> rows, boolean on) {
             for (View v : rows) {
                 v.setEnabled(on);
                 v.setAlpha(on ? 1f : 0.4f);
             }
+        }
+
+        /** Settings > Playback > Listening: what happens around the songs (F1). */
+        private static void listeningRows(MainActivity m, Widgets.Group g) {
+            String st = SleepTimer.status(m);
+            View[] sleepRow = new View[1];
+            sleepRow[0] = g.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.sleep_timer), st == null ? m.getString(R.string.eq_state_off) : st, true, v -> {
+                float[] o = Glass.abs(v);
+                android.graphics.RectF a = new android.graphics.RectF(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight());
+                GlassMenu.sheet(m, a, m.getString(R.string.sleep_timer), GlassMenu.sleepEntries(m, () -> {
+                    Object tv = sleepRow[0].getTag();
+                    String now = SleepTimer.status(m);
+                    if (tv instanceof TextView) ((TextView) tv).setText(now == null ? m.getString(R.string.eq_state_off) : now);
+                }), v);
+            });
+            int xf = Math.max(0, Math.min(LocalMusic.XFADE_MAX_S, MainActivity.prefs(m).getInt(LocalMusic.PREF_XFADE, 0)));
+            java.util.function.IntFunction<String> xfLabel = s -> s <= 0 ? m.getString(R.string.eq_state_off) : m.getString(R.string.crossfade_s, s);
+            View xr = g.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.crossfade), xfLabel.apply(xf), false, null);
+            Widgets.GlassSlider xs = new Widgets.GlassSlider(m, xf / (float) LocalMusic.XFADE_MAX_S, LocalMusic.XFADE_MAX_S);
+            xs.change = v -> {
+                int sec = Math.round(v * LocalMusic.XFADE_MAX_S);
+                MainActivity.prefs(m).edit().putInt(LocalMusic.PREF_XFADE, sec).apply();
+                Object tv = xr.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(xfLabel.apply(sec));
+                LocalMusic.queueChanged();
+            };
+            g.card.addView(xs, Widgets.MW);
+            toggleRow(g, Icons.INFINITY, m.getString(R.string.gapless), LocalMusic.PREF_GAPLESS, true, LocalMusic::queueChanged);
+            toggleRow(g, Icons.VOLUME_LOW, m.getString(R.string.fade_pause), LocalMusic.PREF_FADE_PAUSE, false, null);
+            // ReplayGain: the same switch as in Bit-Perfect Assist's DSP page, with per song / per album under it
+            List<View> rgRows = new ArrayList<>();
+            toggleRow(g, Icons.SLIDERS, m.getString(R.string.bpa_replaygain), BitPerfect.PREF_REPLAYGAIN, false, () -> {
+                LocalMusic.applyChannelBalance();
+                if (BitPerfect.replayGain(m) && Player.track != null) ReplayGain.load(m, Player.track.uri, LocalMusic::applyChannelBalance);
+                enableRows(rgRows, BitPerfect.replayGain(m));
+            });
+            int rgSel = ReplayGain.MODE_ALBUM.equals(ReplayGain.mode(m)) ? 1 : 0;
+            Widgets.Segmented rgSeg = new Widgets.Segmented(m, new String[]{m.getString(R.string.rg_mode_track), m.getString(R.string.rg_mode_album)}, rgSel, i -> {
+                MainActivity.prefs(m).edit().putString(ReplayGain.PREF_MODE, i == 1 ? ReplayGain.MODE_ALBUM : ReplayGain.MODE_TRACK).apply();
+                LocalMusic.applyChannelBalance();
+            });
+            LinearLayout rgBox = new LinearLayout(m);
+            rgBox.setPadding(Ui.dp(20), Ui.dp(2), Ui.dp(20), Ui.dp(12));
+            rgBox.addView(rgSeg, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            g.card.addView(rgBox, Widgets.MW);
+            rgRows.add(rgBox);
+            enableRows(rgRows, BitPerfect.replayGain(m));
+            toggleRow(g, Icons.HEADPHONES, m.getString(R.string.pause_on_unplug), PlaybackGuard.PREF_UNPLUG, true, null);
+            toggleRow(g, Icons.PLAY, m.getString(R.string.resume_after_focus), PlaybackGuard.PREF_RESUME, true, null);
         }
 
         @Override void build() {
@@ -724,29 +739,29 @@ final class Settings {
             Widgets.Group a = new Widgets.Group(m, null);
             a.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.open_spotify_app), null, true, v -> Player.openInSpotify("spotify:"));
             content.addView(a, Widgets.MW);
+            // (F1, user 2026-12-01: the listening settings a music app has)
+            Widgets.Group li = new Widgets.Group(m, m.getString(R.string.grp_listening));
+            listeningRows(m, li);
+            content.addView(li, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.listening_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.crossfade_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.rg_note)));
+            Widgets.Group sc = new Widgets.Group(m, null);
+            String who = Scrobbler.lastfmOn(m) ? "Last.fm" : null;
+            if (Scrobbler.listenBrainzOn(m)) who = who == null ? "ListenBrainz" : who + ", ListenBrainz";
+            sc.row(Icons.RECAP, Ui.ACCENT, m.getString(R.string.scrobble), who == null ? m.getString(R.string.eq_state_off) : who, true, v -> m.push(new ScrobblePage(m)));
+            content.addView(sc, Widgets.MW);
             Widgets.Group fx = new Widgets.Group(m, m.getString(R.string.set_player_screen));
-            toggleRow(fx, Icons.ALBUM, m.getString(R.string.shrink_paused), "shrink_paused", true, null);
             toggleRow(fx, Icons.CLOCK, m.getString(R.string.show_total), "show_total", false, Player::notifyAll0);
             // (user 2026-12-01: the full window's glass card on the phone player too, as an option)
-            toggleRow(fx, Icons.APPEARANCE, m.getString(R.string.player_card), NowPlaying.PREF_CARD, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
             // (user 2026-12-01: one switch for the volume bar on every player layout, off by default)
             toggleRow(fx, Icons.VOLUME, m.getString(R.string.player_volume), NowPlaying.PREF_VOLUME, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
             playerChoiceBlocks(m, fx);
-            reflectionBlock(m, fx);
             fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
             content.addView(fx, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.devices_note)));
-            Widgets.Group bp = new Widgets.Group(m, m.getString(R.string.bp_group));
-            View bpRow = toggleRow(bp, Icons.DEVICE, m.getString(R.string.bp_title), BitPerfect.PREF, false, () -> {
-                if (!BitPerfect.enabled(m)) BitPerfect.clear(m);
-                // the open stream keeps its format: reopen the current song where it is
-                LocalMusic.reopen();
-                // refresh the status line once the switch has finished its own animation
-                Spotify.MAIN.postDelayed(() -> { if (isAttachedToWindow()) rebuild(); }, 450);
-            });
-            bp.row(0, 0, BitPerfect.status(m), null, false, null);
-            content.addView(bp, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.bp_note)));
+            // (user 2026-12-01: "일시정지 앨범 아트 축소", the reflection sliders and bit-perfect output are gone: the first
+            // two were tuning aids, the player uses their defaults)
         }
     }
 
@@ -770,10 +785,7 @@ final class Settings {
 
             Widgets.Group subG = new Widgets.Group(m, m.getString(R.string.bpa_categories));
             subG.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
-            String dacSub = BitPerfect.enabled(m) ? m.getString(R.string.eq_state_on) : m.getString(R.string.eq_state_off);
-            subG.row(Icons.DAC, Ui.ACCENT, m.getString(R.string.bpa_dac_section), dacSub, true, v -> m.push(new BitPerfectDacPage(m)));
             subG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_dsp_section), formatDspSummary(m), true, v -> m.push(new BitPerfectDspPage(m)));
-            toggleRow(subG, Icons.APPEARANCE, m.getString(R.string.bpa_hires_glow), AudioInfo.PREF_HIRES_GLOW, true, Player::notifyAll0);
             content.addView(subG, Widgets.MW);
         }
 
@@ -906,41 +918,6 @@ final class Settings {
     }
 
     // ---- Sub-page 1: USB DAC & Hardware Output ----
-    static final class BitPerfectDacPage extends Sub {
-        BitPerfectDacPage(MainActivity m) { super(m, R.string.bpa_dac_section); }
-
-        @Override void build() {
-            MainActivity m = main;
-            Widgets.Group dacG = new Widgets.Group(m, m.getString(R.string.bpa_dac_section));
-            dacG.row(Icons.DAC, Ui.ACCENT, m.getString(R.string.bpa_dac_specs), BitPerfect.dacProfileSummary(m), false, null);
-            toggleRow(dacG, Icons.DEVICE, m.getString(R.string.bp_title), BitPerfect.PREF, false, () -> {
-                if (!BitPerfect.enabled(m)) BitPerfect.clear(m);
-                LocalMusic.reopen();
-                Spotify.MAIN.postDelayed(() -> { if (isAttachedToWindow()) rebuild(); }, 400);
-            });
-            content.addView(dacG, Widgets.MW);
-
-            Widgets.Group cfgG = new Widgets.Group(m, m.getString(R.string.bpa_output_mode));
-            cfgG.card.addView(BitPerfectAssistPage.pillSectionLabel(m, m.getString(R.string.bpa_output_mode)), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.pillSelectorRow(m, BitPerfect.OUTPUT_MODES, BitPerfect.OUTPUT_MODE_LABELS, BitPerfect.outputMode(m), true, val -> {
-                MainActivity.prefs(m).edit().putString(BitPerfect.PREF_OUTPUT_MODE, val).apply();
-                LocalMusic.reopen();
-                rebuild();
-            }), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.pillSectionLabel(m, m.getString(R.string.bpa_sample_rate)), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.sampleRateRow(m, this::rebuild), Widgets.MW);
-            cfgG.card.addView(BitPerfectAssistPage.pillSectionLabel(m, m.getString(R.string.bpa_buffer)), Widgets.MW);
-            String[] bufKeys = {"20", "45", "90"};
-            cfgG.card.addView(BitPerfectAssistPage.pillSelectorRow(m, bufKeys, BitPerfect.BUFFER_LABELS, String.valueOf(BitPerfect.bufferMs(m)), true, val -> {
-                MainActivity.prefs(m).edit().putInt(BitPerfect.PREF_BUFFER_MS, Integer.parseInt(val)).apply();
-                rebuild();
-            }), Widgets.MW);
-            content.addView(cfgG, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.bp_note)));
-        }
-    }
-
-    // ---- Sub-page 2: Sound Fine-Tuning (DSP & Filters) ----
     static final class BitPerfectDspPage extends Sub {
         BitPerfectDspPage(MainActivity m) { super(m, R.string.bpa_dsp_section); }
 
@@ -1002,6 +979,140 @@ final class Settings {
     }
 
     // ------------------------------------------------------------------ lyrics
+    /**
+     * Settings > Lyrics: every lyrics provider in the order it is asked, each with its switch (user 2026-12-01, "가사 우선순위
+     * 설정을 끌어서 재배치 하는 식으로"). A row is dragged by its handle; the rows it passes slide out of the way, and the order is
+     * stored ({@link Lyrics#setOrder}) when it is let go.
+     */
+    static final class ProviderOrder extends LinearLayout {
+        /** The rows top to bottom as they are shown (while dragging: where they will land). */
+        final List<View> rows = new ArrayList<>();
+        final int rowH = Ui.dp(58);
+        private View dragging;
+        private int from, at;
+        private float downY, pos;
+
+        ProviderOrder(MainActivity m) {
+            super(m);
+            setOrientation(VERTICAL);
+            for (String id : Lyrics.order(m)) {
+                View r = row(m, id);
+                rows.add(r);
+                addView(r, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH));
+            }
+            separators();
+        }
+
+        /** The provider ids top to bottom. */
+        List<String> ids() {
+            List<String> out = new ArrayList<>();
+            for (View r : rows) out.add((String) r.getTag());
+            return out;
+        }
+
+        private View row(MainActivity m, String id) {
+            FrameLayout f = new FrameLayout(m);
+            f.setTag(id);
+            LinearLayout r = new LinearLayout(m);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(Ui.dp(8), 0, Ui.dp(18), 0);
+            FrameLayout handle = new FrameLayout(m);
+            handle.setContentDescription(m.getString(R.string.lyrics_order_drag, Lyrics.providerName(id)));
+            handle.addView(new Icons.IconView(m, Icons.DRAG, 20, Ui.text3()), new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+            handle.setOnTouchListener((v, e) -> {
+                switch (e.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: start(f, e.getRawY()); return true;
+                    case MotionEvent.ACTION_MOVE: drag(e.getRawY()); return true;
+                    case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: drop(); return true;
+                    default: return true;
+                }
+            });
+            r.addView(handle, new LinearLayout.LayoutParams(Ui.dp(48), ViewGroup.LayoutParams.MATCH_PARENT));
+            TextView t = Ui.text(m, Lyrics.providerName(id), 16.5f, Ui.medium, Ui.text());
+            t.setSingleLine(true);
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Widgets.Toggle tg = new Widgets.Toggle(m, Lyrics.isProviderEnabled(m, id));   // Namuwiki: on in a Korean app
+            tg.change = on -> {
+                MainActivity.prefs(m).edit().putBoolean(Lyrics.providerPrefKey(id), on).apply();
+                Lyrics.clearCache(m);
+            };
+            r.addView(tg);
+            f.addView(r, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            View sep = new View(m);
+            sep.setBackgroundColor(Ui.separator());
+            FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(0.5f)), Gravity.TOP);
+            sl.leftMargin = Ui.dp(56);
+            sl.rightMargin = Ui.dp(22);
+            f.addView(sep, sl);
+            return f;
+        }
+
+        /** A line above every row but the first. */
+        private void separators() {
+            for (int i = 0; i < rows.size(); i++) ((ViewGroup) rows.get(i)).getChildAt(1).setVisibility(i == 0 ? INVISIBLE : VISIBLE);
+        }
+
+        private void start(View r, float y) {
+            if (dragging != null) return;
+            dragging = r;
+            from = at = rows.indexOf(r);
+            downY = y;
+            pos = from * rowH;
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);   // not a scroll or a swipe back
+            r.animate().cancel();
+            r.setBackgroundColor(Ui.card());
+            r.setElevation(Ui.dp(6));
+            r.setScaleX(1.02f);
+            r.setScaleY(1.02f);
+        }
+
+        private void drag(float y) {
+            if (dragging == null) return;
+            pos = Ui.clamp(from * rowH + (y - downY), 0, (rows.size() - 1) * rowH);
+            int to = Math.round(pos / rowH);
+            if (to != at) {
+                rows.remove(at);
+                rows.add(to, dragging);
+                at = to;
+                for (View r : rows) {   // the others slide to their new places
+                    if (r == dragging) continue;
+                    float ty = (rows.indexOf(r) - indexOfChild(r)) * (float) rowH;
+                    if (r.getTranslationY() != ty) r.animate().translationY(ty).setDuration(160).start();
+                }
+            }
+            dragging.setTranslationY(pos - indexOfChild(dragging) * rowH);
+        }
+
+        private void drop() {
+            View r = dragging;
+            if (r == null) return;
+            dragging = null;
+            boolean moved = at != from;
+            float rest = pos - at * rowH;
+            post(() -> {   // (not inside the touch: the views are put in their new order)
+                if (moved) {
+                    removeAllViews();
+                    for (View v : rows) {
+                        v.animate().cancel();
+                        v.setTranslationY(0);
+                        addView(v, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowH));
+                    }
+                    separators();
+                }
+                r.setTranslationY(moved ? rest : r.getTranslationY());
+                r.animate().translationY(0).scaleX(1f).scaleY(1f).setDuration(180).withEndAction(() -> {
+                    r.setElevation(0);
+                    r.setBackground(null);
+                }).start();
+            });
+            if (moved) {
+                Lyrics.setOrder(getContext(), ids());
+                Lyrics.clearCache(getContext());
+            }
+        }
+    }
+
     static final class LyricsPage extends Sub {
         LyricsPage(MainActivity m) { super(m, R.string.set_lyrics); }
 
@@ -1012,29 +1123,32 @@ final class Settings {
             toggleRow(g, Icons.GLOBE, m.getString(R.string.lyrics_ko_trans), Lyrics.PREF_KO_TRANS, true, () -> Lyrics.clearCache(m));
             // L1 (user 2026-12-01): the Hangul pronunciation line under Japanese lyrics (Korean app only)
             if (LyricsPron.wanted(m)) toggleRow(g, Icons.LYRICS, m.getString(R.string.lyrics_pron), LyricsPron.PREF, true, Lyrics::settingsChanged);
+            // (F1, user 2026-12-01: the lyric lines' size, 80–150% in 5% steps)
+            float sc = NowPlaying.lyricsScale(m);
+            float span = NowPlaying.LYRICS_SCALE_MAX - NowPlaying.LYRICS_SCALE_MIN;
+            View sr = g.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_size), Math.round(sc * 100) + "%", false, null);
+            Widgets.GlassSlider ss = new Widgets.GlassSlider(m, (sc - NowPlaying.LYRICS_SCALE_MIN) / span, Math.round(span / 0.05f));
+            ss.change = v -> {
+                float x = Math.round((NowPlaying.LYRICS_SCALE_MIN + v * span) * 20f) / 20f;
+                MainActivity.prefs(m).edit().putFloat(NowPlaying.PREF_LYRICS_SCALE, x).apply();
+                Object tv = sr.getTag();
+                if (tv instanceof TextView) ((TextView) tv).setText(Math.round(x * 100) + "%");
+                if (m.np != null) m.np.lyricsSizeChanged();
+            };
+            g.card.addView(ss, Widgets.MW);
             content.addView(g, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_ko_trans_note)));
             if (LyricsPron.wanted(m)) content.addView(Widgets.caption(m, m.getString(R.string.lyrics_pron_note)));
 
-            // 9.5.31: "Namuwiki first" became a general "ask this provider first"
-            Widgets.Group prg = new Widgets.Group(m, m.getString(R.string.lyrics_priority));
-            String prio = Lyrics.priority(m);
-            prg.row(Icons.STAR, Ui.ACCENT, m.getString(R.string.lyrics_priority),
-                    Lyrics.PRIORITY_AUTO.equals(prio) ? m.getString(R.string.lyrics_priority_auto) : Lyrics.providerName(prio), true, v -> pickPriority());
-            content.addView(prg, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
-
+            // (user 2026-12-01, "가사 우선순위 설정을 끌어서 재배치"): the providers in the order they are asked, dragged by
+            // the handle, each with its switch (was a "provider asked first" choice above a list of switches)
             Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.lyrics_providers));
-            for (int i = 0; i < Lyrics.PROVIDER_IDS.length; i++) {
-                String id = Lyrics.PROVIDER_IDS[i];
-                String label = Lyrics.PROVIDER_NAMES[i];
-                boolean def = Lyrics.isProviderEnabled(m, id);   // Namuwiki: on in a Korean app
-                toggleRow(pg, Lyrics.SRC_NAMU.equals(id) || Lyrics.SRC_GENIUS.equals(id) || Lyrics.SRC_YOUTUBE.equals(id) || Lyrics.SRC_WEB.equals(id) || Lyrics.SRC_YURE.equals(id) ? Icons.LINK : Icons.NOTE, label, Lyrics.providerPrefKey(id), def, () -> { Lyrics.clearCache(m); rebuild(); });
-            }
+            pg.addBlock(new ProviderOrder(m));
             pg.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.mxm_key),
                     Lyrics.musixmatchKeySet(m) ? m.getString(R.string.key_set) : m.getString(R.string.not_set), true,
                     v -> editSecret(m.getString(R.string.mxm_key), m.getString(R.string.mxm_key_help), Lyrics.PREF_MXM_KEY));
             content.addView(pg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.mxm_key_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_namuwiki_note)));
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_genius_note)));
@@ -1073,27 +1187,6 @@ final class Settings {
 
         private String keyState(String key) {
             return SecureVault.has(MainActivity.prefs(main), key) ? main.getString(R.string.key_set) : main.getString(R.string.not_set);
-        }
-
-        private void pickPriority() {
-            MainActivity m = main;
-            List<String> ids = new ArrayList<>(), names = new ArrayList<>();
-            ids.add(Lyrics.PRIORITY_AUTO); names.add(m.getString(R.string.lyrics_priority_auto));
-            for (int i = 0; i < Lyrics.PROVIDER_IDS.length; i++) {
-                if (!Lyrics.isProviderEnabled(m, Lyrics.PROVIDER_IDS[i])) continue;   // only providers that are switched on
-                ids.add(Lyrics.PROVIDER_IDS[i]); names.add(Lyrics.PROVIDER_NAMES[i]);
-            }
-            int cur = Math.max(0, ids.indexOf(Lyrics.priority(m)));
-            new AlertDialog.Builder(m)
-                    .setTitle(R.string.lyrics_priority)
-                    .setSingleChoiceItems(names.toArray(new String[0]), cur, (d, w) -> {
-                        MainActivity.prefs(m).edit().putString(Lyrics.PREF_PRIORITY, ids.get(w)).apply();
-                        d.dismiss();
-                        Lyrics.clearCache(m);
-                        rebuild();
-                    })
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
         }
 
         private void pickEngine() {
@@ -1144,6 +1237,93 @@ final class Settings {
         }
     }
 
+    // ------------------------------------------------------------------ scrobbling (F1)
+    static final class ScrobblePage extends Sub {
+        ScrobblePage(MainActivity m) { super(m, R.string.scrobble); }
+
+        @Override void build() {
+            MainActivity m = main;
+            android.content.SharedPreferences p = MainActivity.prefs(m);
+            Widgets.Group lf = new Widgets.Group(m, "Last.fm");
+            if (Scrobbler.lastfmOn(m)) {
+                lf.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LF_USER, "")), null, false, null);
+                lf.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectLastfm(m); rebuild(); });
+            } else lf.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lastfm_connect), null, true, v -> lastfmDialog());
+            content.addView(lf, Widgets.MW);
+            Widgets.Group lb = new Widgets.Group(m, "ListenBrainz");
+            if (Scrobbler.listenBrainzOn(m)) {
+                lb.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LB_USER, "")), null, false, null);
+                lb.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectListenBrainz(m); rebuild(); });
+            } else lb.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lb_connect), null, true, v -> listenBrainzDialog());
+            content.addView(lb, Widgets.MW);
+            Widgets.Group o = new Widgets.Group(m, null);
+            toggleRow(o, Icons.SPOTIFY, m.getString(R.string.scrobble_spotify), Scrobbler.P_SPOTIFY, false, null);
+            int n = Scrobbler.pendingCount(m);
+            if (n > 0) o.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.scrobble_pending, n), null, false, v -> Scrobbler.flush(m));
+            content.addView(o, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.scrobble_note)));
+        }
+
+        private EditText field(LinearLayout form, int hint, boolean secret) {
+            EditText e = new EditText(main);
+            e.setSingleLine(true);
+            e.setHint(hint);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+            form.addView(e, Widgets.MW);
+            return e;
+        }
+
+        private LinearLayout form() {
+            LinearLayout f = new LinearLayout(main);
+            f.setOrientation(LinearLayout.VERTICAL);
+            f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
+            return f;
+        }
+
+        private void lastfmDialog() {
+            MainActivity m = main;
+            LinearLayout f = form();
+            EditText key = field(f, R.string.api_key, true), secret = field(f, R.string.api_secret, true);
+            EditText user = field(f, R.string.username, false), pass = field(f, R.string.password, true);
+            new AlertDialog.Builder(m)
+                    .setTitle(R.string.lastfm_connect)
+                    .setMessage(R.string.lastfm_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.connect, (d, w) -> {
+                        String k = key.getText().toString().trim(), s = secret.getText().toString().trim();
+                        String u = user.getText().toString().trim(), pw = pass.getText().toString();
+                        if (k.isEmpty() || s.isEmpty() || u.isEmpty() || pw.isEmpty()) return;
+                        Scrobbler.connectLastfm(m, k, s, u, pw, err -> {
+                            if (err != null) android.widget.Toast.makeText(m, m.getString(R.string.scrobble_failed, err), android.widget.Toast.LENGTH_LONG).show();
+                            if (isAttachedToWindow()) rebuild();
+                        });
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+
+        private void listenBrainzDialog() {
+            MainActivity m = main;
+            LinearLayout f = form();
+            EditText token = field(f, R.string.lb_token, true);
+            new AlertDialog.Builder(m)
+                    .setTitle(R.string.lb_connect)
+                    .setMessage(R.string.lb_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.connect, (d, w) -> {
+                        String t = token.getText().toString().trim();
+                        if (t.isEmpty()) return;
+                        Scrobbler.connectListenBrainz(m, t, err -> {
+                            if (err != null) android.widget.Toast.makeText(m, m.getString(R.string.scrobble_failed, err), android.widget.Toast.LENGTH_LONG).show();
+                            if (isAttachedToWindow()) rebuild();
+                        });
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+    }
+
     // ------------------------------------------------------------------ storage
     static final class StoragePage extends Sub {
         StoragePage(MainActivity m) { super(m, R.string.set_storage); }
@@ -1160,6 +1340,12 @@ final class Settings {
                 Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
             });
             content.addView(g, Widgets.MW);
+            // settings to a file and back (F1 #29); sign-ins and keys stay out of it
+            Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
+            b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
+            b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
+            content.addView(b, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
         }
 
         static String size(File dir) {

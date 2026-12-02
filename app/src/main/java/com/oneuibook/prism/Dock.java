@@ -110,6 +110,12 @@ final class Dock extends FrameLayout {
     private final Ui.Spring barPress = new Ui.Spring(520f, 0.85f, 0.002f);
     private VelocityTracker vt;
     private float lensVel;
+    /**
+     * One UI 9.5 tabs (user 2026-12-01, "하단 바 애니메이션 좀 맞춰봐" with a One UI 9 / 9.5 Phone app recording): a tap
+     * moves the selection to the tab within one frame, no slide, no fade, no press mark (as the recording shows, and as
+     * SESL's bottom navigation does: its transition runs for 0 ms). The search morph is quick too ({@link #SEARCH_MS}).
+     */
+    static final long SEARCH_MS = 280;
 
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint title = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -129,6 +135,8 @@ final class Dock extends FrameLayout {
     // touch
     private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7;
     private int touch = T_NONE;
+    /** The tab a finger went down on (it chooses that tab only if it comes up there). */
+    private int pressTab = -1;
     private float downX, downY;
     private boolean dragging;
 
@@ -200,8 +208,7 @@ final class Dock extends FrameLayout {
     void select(int i, boolean animate) {
         selected = i;
         layoutGeometry();
-        float cx = slotCenter(i);
-        if (animate) lensX.to(cx); else lensX.snap(cx);
+        lensX.snap(slotCenter(i));
         invalidate();
     }
 
@@ -258,7 +265,7 @@ final class Dock extends FrameLayout {
             hideIme();
             field.setText("");
         }
-        searchAnim = Ui.animate(search, on ? 1f : 0f, 480, Ui.EMPHASIZED, a -> {
+        searchAnim = Ui.animate(search, on ? 1f : 0f, SEARCH_MS, Ui.EMPHASIZED, a -> {
             search = (float) a.getAnimatedValue();
             // only hide the field once the closing morph has finished (not on the opening's first frame)
             if (!on && search <= 0.001f) field.setVisibility(GONE);
@@ -315,8 +322,12 @@ final class Dock extends FrameLayout {
     /** Tablet-sized window: one bottom row (tab pill, search circle, music bar) instead of the phone's pill and bar. */
     boolean tablet;
 
-    /** Tablet bottom row: its height, the gap between its parts and the margin to the content area's edges (dp). */
-    static final float ROW_H = 52f, ROW_GAP = 8f, ROW_M = 16f;
+    /**
+     * Tablet bottom row: its height, the gap between its parts and the margin to the content area's edges (dp).
+     * (user 2026-12-01, "태블릿 모드 하단바 크기변경하지 말고 큰채로 고정": as tall as the phone's tab bar, the big one the
+     * row used to turn into beside the player's side panel, and it stays this row and size when the panel opens)
+     */
+    static final float ROW_H = 66f, ROW_GAP = 8f, ROW_M = 16f;
     /** Tablet music bar: the most it takes, and below what width it shows only the cover and play / pause (dp). */
     static final float MINI_MAX = 560f, MINI_FULL = 220f;
     /** The tablet music bar is too narrow for the title: cover and play / pause only. */
@@ -328,16 +339,20 @@ final class Dock extends FrameLayout {
      */
     private static float rowTabW(float cw, float ld, float mv) {
         float m = Ui.dpf(ROW_M), gap = Ui.dpf(ROW_GAP), h = Ui.dpf(ROW_H), full = Ui.dpf(MINI_FULL);
-        float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(56), Ui.dpf(96));
+        float tw = Ui.clamp((cw - 2f * m) * 0.09f, Ui.dpf(76), Ui.dpf(112));
         float room = cw - 2f * m - ld - ROW_TABS * tw - h - 2f * gap;
-        if (room < full) tw = Math.max(Ui.dpf(52), tw - mv * (full - room) / ROW_TABS);
+        if (room < full) tw = Math.max(Ui.dpf(68), tw - mv * (full - room) / ROW_TABS);
         return tw;
     }
 
     static boolean tabletFor(int wPx, int hPx) { return ScreenClass.tabletBrowseWindow(wPx, hPx); }
 
-    /** U1 6.2: the tablet row only where the pages' area (beside an open side panel) is tablet-sized. */
-    private boolean areaTablet(int wPx, int hPx) { return ScreenClass.browseTablet(wPx, hPx, playerTarget > 0f ? (int) playerW : 0); }
+    /**
+     * The tablet row in a tablet-sized window, whether or not the player's side panel is open (user 2026-12-01,
+     * "태블릿 모드 하단바 크기변경하지 말고 큰채로 고정"; was U1 6.2: the phone's bar where the pages' area beside the panel
+     * is phone-sized, so the bar changed shape and size as the panel opened). The pages still follow their own area.
+     */
+    private boolean areaTablet(int wPx, int hPx) { return tabletFor(wPx, hPx); }
 
     /** The pages' width now (the window less the side panel as far as it has come in). */
     private float areaW(float W) { return W - playerW * playerP; }
@@ -406,14 +421,17 @@ final class Dock extends FrameLayout {
             float mv = miniShow * (1f - playerP);
             float pw = ld + ROW_TABS * rowTabW(cw, ld, mv);
             float mw = Ui.clamp(cw - 2f * m - pw - h - 2f * gap, 0f, Ui.dpf(MINI_MAX));
-            float group = pw + gap + h + (gap + mw) * mv;
-            float left = group < cw - 2f * m ? cl + (cw - group) / 2f : cl + m;
+            // (user 2026-12-01 "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": the music bar keeps
+            // to the content area's right end, growing and shrinking there; the tabs and search stay centred while they
+            // fit beside it, else they keep clear of it)
+            float mRight = cl + cw - m, mLeft = mRight - mw * mv;
+            float group = pw + gap + h;
+            float left = Math.max(cl + m, Math.min(cl + (cw - group) / 2f, mLeft - gap * mv - group));
             float cRight = left + pw + gap + h;
             // search: the tab pill grows over the search circle into one field; the music bar stays on the right
             pill.set(left, top, Ui.lerp(left + pw, cRight, search), bottom);
             circle.set(Ui.lerp(left + pw + gap, left, search), top, cRight, bottom);
-            float ml = cRight + gap * mv;
-            mini.set(ml, top, ml + mw * mv, bottom);
+            mini.set(mLeft, top, mRight, bottom);
             miniCompact = mw < Ui.dpf(MINI_FULL);
             return;
         }
@@ -483,12 +501,11 @@ final class Dock extends FrameLayout {
         float sw = slotW();
         float l = lift.value;
         float thick = pill.height();
-        float stretch = Math.min(Math.abs(lensVel) / 5000f, 0.22f) * l;
         // capsule matches one exact slot width so every tab sits dead-centre with symmetric margins
-        float restLen = sw;
-        float restThick = thick - Ui.dpf(10);
-        float len = Ui.lerp(restLen, sw + Ui.dpf(6), l) * (1f + stretch);
-        float th = Ui.lerp(restThick, thick + Ui.dpf(16), l) * (1f - stretch * 0.35f);
+        // (user 2026-12-01, frosted glass, not Apple's: the capsule no longer swells out of the bar or stretches like a
+        // liquid drop while dragged; it slides at its resting size)
+        float len = sw;
+        float th = thick - Ui.dpf(10);
         // the selection rides along with the morphing bar
         float a = morph < 1f && lift.value < 0.01f ? slotCenter(selected) : lensX.value;
         float cy = pill.centerY();
@@ -635,7 +652,7 @@ final class Dock extends FrameLayout {
 
     private void drawTabs(Canvas c, float k, int color, boolean accentPass) {
         int count = slotCount();
-        float iconSize = Ui.dpf(tablet ? 22 : 23);
+        float iconSize = Ui.dpf(23);
         float labelA = Ui.clamp(1f - k * 2.2f, 0f, 1f);
         fitTabLabels();
         for (int si = 0; si < count; si++) {
@@ -814,8 +831,7 @@ final class Dock extends FrameLayout {
                 vt = VelocityTracker.obtain();
                 vt.addMovement(e);
                 if (touch == T_TAB) {
-                    lift.to(1f);
-                    lensX.to(clampLens(x));
+                    pressTab = slotAt(x);
                 } else if (touch == T_MINI) {
                     miniPress.to(1f);
                 } else if (touch == T_SEARCH) {
@@ -827,9 +843,8 @@ final class Dock extends FrameLayout {
             case MotionEvent.ACTION_MOVE: {
                 if (vt != null) vt.addMovement(e);
                 if (touch == T_TAB) {
-                    dragging |= Math.abs(x - downX) > Ui.dpf(6);
-                    lensX.to(clampLens(x));
-                    if (vt != null) { vt.computeCurrentVelocity(1000); lensVel = vt.getXVelocity(); }
+                    // (One UI: the finger leaving the tab it went down on lets the press go; nothing slides)
+                    if (slotAt(x) != pressTab || Math.abs(y - downY) > Ui.dpf(40)) dragging = true;
                     invalidate();
                 } else if (touch == T_MINI && downY - y > Ui.dpf(24)) {
                     miniPress.to(0f);
@@ -848,17 +863,13 @@ final class Dock extends FrameLayout {
                 lensVel = 0;
                 barPress.to(0f);
                 if (t == T_TAB) {
-                    int target = up ? slotAt(dragging ? lensX.value : x) : selected;
+                    int target = up && !dragging ? slotAt(x) : selected;
                     if (!tablet && target == 4) {
-                        lensX.to(slotCenter(selected));
-                        postDelayed(() -> lift.to(0f), 120);
                         if (up && listener != null) listener.onSearch();
-                    } else {
+                    } else if (up && !dragging) {
                         boolean re = target == selected;
-                        selected = target;
-                        lensX.to(slotCenter(target));
-                        postDelayed(() -> lift.to(0f), dragging ? 60 : 200);
-                        if (up && listener != null) listener.onTab(target, re);
+                        if (!re) { selected = target; lensX.snap(slotCenter(target)); }
+                        if (listener != null) listener.onTab(target, re);
                     }
                 } else if (t == T_MINI) {
                     miniPress.to(0f);

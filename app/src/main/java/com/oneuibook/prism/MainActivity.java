@@ -70,7 +70,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (p.contains("aod_on_screen_off") || p.contains("aod_auto_bright") || p.contains("aod_dim"))
             p.edit().remove("aod_on_screen_off").remove("aod_auto_bright").remove("aod_dim").apply();
         Ui.init(this, p);
+        // (accent "Album": the accent follows the playing cover)
+        AlbumAccent.attach(this);
         Spotify.init(p);
+        Scrobbler.init(this);   // (F1: Last.fm / ListenBrainz, when connected)
         AudioInfo.init(this);
         if (android.os.Build.VERSION.SDK_INT >= 31
                 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -214,6 +217,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // on-device library is read once in the background even while Spotify is the source, so switching is instant
         if (!LocalMusic.loaded && LocalMusic.hasPermission(this)) LocalMusic.load(this, () -> { if (isLocalSource()) reloadAll(); });
         root.postDelayed(this::startSpotifyPlayer, 220);
+        // Apple Music's web player only once it has been chosen as a source (it loads a whole web app)
+        if (isAppleSource() || AppleMusic.used(this)) root.postDelayed(() -> AppleMusic.start(this, root), 600);
         // keep the media session / foreground service in step with every playback change
         LocalMusic.app = getApplicationContext();
         LocalMusic.artChanged = this::onAlbumArtChanged;
@@ -222,6 +227,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             serviceHooked = true;
             Context app = getApplicationContext();
             Player.listeners.add(() -> LocalMusic.PlaybackService.update(app));
+            // (F1 / M5: the home screen widget follows too, also for Spotify played elsewhere; it redraws only on a change)
+            Player.listeners.add(() -> NowPlayingWidget.update(app));
+            Player.trackListeners.add(() -> NowPlayingWidget.update(app));
         }
         // A re-created window (fold / unfold / rotation) or a launch from Recents gets the original intent again.
         // Only a fresh launch may handle the one-time Spotify callback: its PKCE state is already used up, so a
@@ -229,6 +237,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) handleIntent(getIntent());
         // new release on GitHub? (at most once a day, can be turned off in Settings → About)
         if (state == null) root.postDelayed(() -> Updater.autoCheck(this), 3000);
+        if (state == null) root.postDelayed(() -> AppShortcuts.publish(this), 2500);
         if (state != null) {
             final Bundle st0 = state;
             root.post(() -> {
@@ -391,6 +400,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     @Override protected void onPause() {
         super.onPause();
+        AppleMusic.persist();   // (the Apple sign-in's cookies on disk before the app can be closed)
+        LocalMusic.saveState(false);   // (F1: where the on-device song is, for the next start)
         if (Player.playing && Player.track != null && Player.onThisPhone()) {
             LocalMusic.PlaybackService.claimControl(getApplicationContext());
         }
@@ -404,6 +415,23 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     private void handleIntent(Intent i) {
+        // (F1) the app icon's long-press shortcuts
+        if (i != null && AppShortcuts.ACTION.equals(i.getAction())) {
+            String what = i.getStringExtra(AppShortcuts.EXTRA);
+            i.setAction(Intent.ACTION_MAIN);   // handled once (a re-created window gets the intent again)
+            if (AppShortcuts.SEARCH.equals(what)) root.post(this::onSearch);
+            else if (AppShortcuts.LIKED.equals(what)) root.post(() -> openLibrarySection("liked"));
+            else if (AppShortcuts.LOCAL_SHUFFLE.equals(what)) {
+                Runnable go = () -> {
+                    if (LocalMusic.songs.isEmpty()) return;
+                    List<Player.Track> l = new ArrayList<>(LocalMusic.songs);
+                    java.util.Collections.shuffle(l);
+                    LocalMusic.play(l, 0, null, getString(R.string.shortcut_local_shuffle));
+                };
+                if (LocalMusic.loaded) go.run(); else if (LocalMusic.hasPermission(this)) LocalMusic.load(this, go);
+            }
+            return;
+        }
         Uri d = i == null ? null : i.getData();
         if (d == null || !BuildConfig.REDIRECT_SCHEME.equals(d.getScheme())) return;
         Spotify.handleRedirect(d, () -> {
@@ -580,6 +608,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Monochrome header source icon matching the currently active music source (Local=Prism, Spotify). */
     int sourceIcon() {
         if (isLocalSource()) return Icons.PRISM;
+        if (isAppleSource()) return Icons.SOURCE_APPLE;
         return Icons.SPOTIFY;
     }
 
@@ -682,8 +711,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         for (NavStack s : tabs) for (Page p : s.stack) p.keepAnchor();
         if (searchPage != null && !searchPage.hasQuery()) searchPage.keepAnchor();
         Page front = tabs[tab].top();
-        for (NavStack s : tabs) for (Page p : s.stack) p.screenChanged(p == front);
-        if (searchPage != null && !searchPage.hasQuery()) searchPage.screenChanged(searching);
+        // (a new inset, not a new window: pages that follow a width by themselves only resize, user 2026-12-01
+        // "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건")
+        for (NavStack s : tabs) for (Page p : s.stack) p.insetChanged(p == front);
+        if (searchPage != null && !searchPage.hasQuery()) searchPage.insetChanged(searching);
     }
 
     /** Width the content area gives up: the player's side panel on the right. */
@@ -777,10 +808,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     lp.topMargin = top;
                     backdrop.addView(cover, backdrop.indexOfChild(pageHost) + 1, lp);
                     slideCover = cover;
-                    clipSlideCover(splitBand.bandLeft() < 0f ? W : splitBand.bandLeft(), left);
+                    clipSlideCover(slideTo, left);
                 } else b.recycle();
-                // (now the pages narrow, under the copy)
-                setPlayerInset(px);
+                // (now the pages narrow, under the copy, and are rebuilt for it there)
+                underStill = ok;
+                try { setPlayerInset(px); } finally { underStill = false; }
                 if (!ok) endSideSlide();
             }, new android.os.Handler(android.os.Looper.getMainLooper()));
         } catch (Throwable t) {
@@ -799,19 +831,31 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (the copy, whole) until it is there, and the band comes in at its place over the last stretch)
         float k = Math.max(0f, Math.min(1f, (p - 0.7f) / 0.3f));
         splitBand.slideTo(slideTo, k);
-        if (slideCover != null) clipSlideCover(W, pageHost.getLeft());
+        if (slideCover != null) clipSlideCover(slideTo, pageHost.getLeft());
         if (p >= 1f) endSideSlide();
     }
 
+    /**
+     * User 2026-12-01 ("아티스트 화면 전환 개 븅신같은거", recording: the artist page's left half of the wide layout stayed
+     * until the panel was there, then jumped to the narrow layout): the pages take their new layout at once where they
+     * will be; only the part the panel is coming over keeps the copy of the old pages, until the panel covers it.
+     */
     private void clipSlideCover(float bandX, int coverLeft) {
-        int r = Math.max(0, Math.round(bandX) - coverLeft);
-        slideCover.setClipBounds(new android.graphics.Rect(0, slideClipTop, r, slideClipBottom));
+        int l = Math.max(0, Math.round(bandX) - coverLeft);
+        slideCover.setClipBounds(new android.graphics.Rect(l, slideClipTop, Math.max(l + 1, root.getWidth()), slideClipBottom));
     }
 
     /** The slide is over (or given up): the band sits at its place, the copy goes, the handle comes back. */
     private void endSideSlide() {
         android.widget.ImageView c = slideCover;
         slideCover = null;
+        if (c != null && STILL_SPLIT && slideTo >= 0f && !isFinishing()) {
+            // (the panel is there and covers what is left of the copy: it goes)
+            dropReflowCover();
+            reflowCover = c;
+            fadeThrough(c);
+            c = null;
+        }
         if (c != null) {
             backdrop.removeView(c);
             android.graphics.drawable.Drawable d = c.getDrawable();
@@ -846,8 +890,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** Every page but {@code front} is rebuilt for the new width when it is shown again. */
     private void markOthersStale(Page front) {
-        for (NavStack st : tabs) for (Page p : st.stack) if (p != front) p.screenChanged(false);
-        if (searchPage != null && searchPage != front && !searchPage.hasQuery()) searchPage.screenChanged(false);
+        for (NavStack st : tabs) for (Page p : st.stack) if (p != front) p.insetChanged(false);
+        if (searchPage != null && searchPage != front && !searchPage.hasQuery()) searchPage.insetChanged(false);
     }
 
     private Page squeezeFront() { return searching && searchPage != null ? searchPage : tabs[tab].top(); }
@@ -864,6 +908,20 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (squeezeAnim != null) squeezeAnim.cancel();
         endSqueeze();
         if (px == playerInset) { syncSplit(px); return; }
+        // (user 2026-12-01, "스플릿뷰 애니메이션 2종 이상함", recordings: opening, the pages narrowed under a crossfade that
+        // showed both layouts at once; closing, the pages stayed narrow beside a black gap until the panel was gone, then
+        // jumped: now the pages as they are stay still while the panel opens over them and give way to the new layout
+        // once it is there; closing, the pages take the whole width at once under a still that gives way right away.
+        // Both hand over through black, never two layouts at once.)
+        if (STILL_SPLIT) {
+            endSideSlide();
+            dropReflowCover();
+            root.removeCallbacks(reflowRelease);
+            reflowHeld = false;
+            reflowOwed = false;
+            if (px > 0) slideInPlayer(px); else widenUnderStill(ms);
+            return;
+        }
         endSideSlide();
         dropReflowCover();
         root.removeCallbacks(reflowRelease);
@@ -1006,10 +1064,12 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 // (user 2026-12-01, "스플릿 전환 버벅임": a page that would load again (spinners, blank rows) is rebuilt
                 // under a still when the squeeze is over; one that redraws at once is rebuilt now so its tiles glide)
                 Page f = squeezeFront();
-                if (!f.rebuildsForWidth() && tabletUi() == wasTabletUi) markOthersStale(f);
-                else if (f.rebuildsInstantly()) reflowPagesForInsets();
-                else squeezeReflowOwed = true;
+                // (user 2026-12-01 "움직이는 애니메이션들 다 어디가고": every page is rebuilt at the start and moves with
+                // the panel; nothing waits for a still at the end)
+                if (!f.rebuildsForWidth() && tabletUi() == wasTabletUi) { markOthersStale(f); f.insetChanged(true); }
+                else reflowPagesForInsets();
             }
+            else if (underStill) reflowPagesForInsets();
             else if (reflowHeld) reflowOwed = true; else reflowUnderCover();
         }
         insetDirty = false;
@@ -1108,11 +1168,78 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         return super.dispatchTouchEvent(e);
     }
 
+    /** Split motion with a still of the pages (see {@link #squeezePlayer}); false: the tile glide of the demo. */
+    // (user 2026-12-01 "아니 움직이는 애니메이션들 다 어디가고 이런거만 남았니?": the moving split is back, the pages
+    // narrowing and widening along with the panel and their tiles gliding; the still-based handover is kept for reference)
+    static final boolean STILL_SPLIT = false;
+    /** setPlayerInset is called with a still of the pages over them: they are rebuilt at once, under it. */
+    private boolean underStill;
+
+    /** The still gives way: it fades out, then the pages (rebuilt under it) fade in; never both at once. */
+    private void fadeThrough(android.widget.ImageView still) {
+        // (user 2026-12-01 "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건": through black the pages looked reloaded each
+        // time; now the still gives way to the rebuilt pages in one frame, no black and no fade in)
+        pageHost.animate().cancel();
+        pageHost.setAlpha(1f);
+        still.postOnAnimation(() -> {
+            if (reflowCover == still) dropReflowCover();
+        });
+    }
+
+    /**
+     * The side panel closes: the pages take the whole width at once (rebuilt for it) under a still of them as they were,
+     * which gives way right away, while the panel shrinks into the music bar over them.
+     */
+    private void widenUnderStill(long ms) {
+        android.view.Window w = getWindow();
+        int pw = pageHost.getWidth(), ph = pageHost.getHeight();
+        if (w == null || pw <= 0 || ph <= 0) { setPlayerInset(0); return; }
+        int[] at = new int[2];
+        pageHost.getLocationInWindow(at);
+        final int left = pageHost.getLeft(), top = pageHost.getTop();
+        final int clipTop = Math.max(0, header.getBottom() - top), clipBottom = Math.min(ph, dock.contentTop() - top);
+        android.graphics.Bitmap b;
+        try {
+            b = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Throwable oom) {
+            setPlayerInset(0);
+            return;
+        }
+        try {
+            android.view.PixelCopy.request(w, new android.graphics.Rect(at[0], at[1], at[0] + pw, at[1] + ph), b, res -> {
+                boolean ok = res == android.view.PixelCopy.SUCCESS && !isFinishing() && clipBottom > clipTop;
+                if (!ok) {
+                    b.recycle();
+                    setPlayerInset(0);
+                    return;
+                }
+                dropReflowCover();
+                android.widget.ImageView still = new android.widget.ImageView(this);
+                still.setImageBitmap(b);
+                still.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+                still.setClipBounds(new android.graphics.Rect(0, clipTop, pw, clipBottom));
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(pw, ph);
+                lp.leftMargin = left;
+                lp.topMargin = top;
+                backdrop.addView(still, backdrop.indexOfChild(pageHost) + 1, lp);
+                reflowCover = still;
+                underStill = true;
+                try { setPlayerInset(0); } finally { underStill = false; }
+                fadeThrough(still);
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (Throwable t) {
+            b.recycle();
+            setPlayerInset(0);
+        }
+    }
+
     private void dropReflowCover() {
         android.widget.ImageView c = reflowCover;
         if (c == null) return;
         reflowCover = null;
         c.animate().cancel();
+        pageHost.animate().cancel();
+        pageHost.setAlpha(1f);
         backdrop.removeView(c);
         android.graphics.drawable.Drawable d = c.getDrawable();
         c.setImageDrawable(null);
@@ -1172,11 +1299,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     // ------------------------------------------------------------------ Header.Listener
     @Override public void onHeaderButton(int icon, RectF anchor) {
-        if (icon == Icons.QUEUE || icon == Icons.SPOTIFY || icon == Icons.PRISM) {
-            // music source picker: Local / Spotify
+        if (icon == Icons.QUEUE || icon == Icons.SPOTIFY || icon == Icons.PRISM || icon == Icons.SOURCE_APPLE) {
+            // music source picker: Local / Spotify / Apple Music
             List<GlassMenu.Entry> e = new ArrayList<>();
             e.add(new GlassMenu.Entry(getString(R.string.source_local), Icons.PRISM, isLocalSource(), () -> setSource("local")));
             e.add(new GlassMenu.Entry("Spotify", Icons.SPOTIFY, isSpotifySource(), () -> setSource("spotify")));
+            e.add(new GlassMenu.Entry("Apple Music", Icons.SOURCE_APPLE, isAppleSource(), () -> setSource("apple")));
+            if (isAppleSource() && AppleMusic.getAuthorized())
+                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
             if (isSpotifySource() && Spotify.loggedIn())
                 e.add(new GlassMenu.Entry(getString(R.string.choose_device), Icons.DEVICE, false, () -> np.deviceMenuAt(anchor)));
             GlassMenu.show(this, anchor, e);
@@ -1239,6 +1369,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         } else {
             SpotifyWeb.detach(this);
         }
+        // the Apple page lives on while it plays (the media service holds it), like the in-app Spotify player
+        if (isFinishing() && !(Player.playing && AppleMusic.owns())) AppleMusic.stop();
+        else AppleMusic.detach(this);
         super.onDestroy();
     }
 
@@ -1251,7 +1384,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     static boolean isLocalSource(Context c) { return "local".equals(source(c)); }
 
     boolean isLocalSource() { return isLocalSource(this); }
-    boolean isSpotifySource() { return !isLocalSource(); }
+    /** Apple Music through Apple's web player (AppleMusic). */
+    static boolean isAppleSource(Context c) { return "apple".equals(source(c)); }
+    boolean isAppleSource() { return isAppleSource(this); }
+    boolean isSpotifySource() { return !isLocalSource() && !isAppleSource(); }
 
     // ------------------------------------------------------------------ custom album & playlist covers
     private String coverAlbum;
@@ -1279,6 +1415,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             cb.accept(data.getData());
             return;
         }
+        if (code == SettingsBackup.REQ_EXPORT) { SettingsBackup.write(this, data.getData()); return; }
+        if (code == SettingsBackup.REQ_IMPORT) { SettingsBackup.read(this, data.getData()); return; }
         if (code != 77 || coverAlbum == null) return;
         String album = coverAlbum;
         Uri img = data.getData();
@@ -1304,6 +1442,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if ("local".equals(s) && !LocalMusic.hasPermission(this)) LocalMusic.requestPermission(this);
         // not read yet (e.g. permission granted after start): read it now and show it as soon as it is in
         else if ("local".equals(s) && !LocalMusic.loaded) LocalMusic.load(this, () -> { if (isLocalSource()) reloadAll(); });
+        if ("apple".equals(s)) AppleMusic.start(this, root);
         reloadAll();
     }
 
@@ -1371,6 +1510,23 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.invalidate();
     }
 
+    /**
+     * The accent changed on its own (accent "Album", a new cover): the player, the bars and the chrome take it now; the
+     * pages take it the next time they are shown (rebuilding the page in front on every song would jolt it).
+     */
+    void accentChanged() {
+        // (a cover answered before the window was built: it is built with the new accent anyway)
+        if (np == null || dock == null || header == null) return;
+        np.applyStyle();
+        invalidateChrome();
+        Page cur = currentPage();
+        for (NavStack s : tabs) {
+            if (s == null) continue;
+            for (Page p : s.stack) if (p != cur) p.screenChanged(false);
+        }
+        if (searchPage != null && searchPage != cur) searchPage.screenChanged(false);
+    }
+
     /** Re-applies style (A / G) or accent color across all chrome, player, and pages without losing position. */
     void refreshAppearance() {
         getWindow().getDecorView().setBackgroundColor(Ui.bg());
@@ -1425,7 +1581,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (it == null) return;
         if (it.action != null) { it.action.run(); return; }
         if ("lalbum".equals(it.type) || "lartist".equals(it.type)) { push(new Pages.LocalListPage(this, it)); return; }
-        if ("track".equals(it.type) || "ltrack".equals(it.type)) {
+        if ("track".equals(it.type) || "ltrack".equals(it.type) || "episode".equals(it.type) || "chapter".equals(it.type)) {
             List<Widgets.Item> one = new ArrayList<>();
             one.add(it);
             playList(one, 0, null);
@@ -1604,6 +1760,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (ar != null && ar.length() > 0)
             e.add(new GlassMenu.Entry(getString(R.string.go_artist), Icons.ARTIST, false, () -> openUri(ar.optJSONObject(0).optString("uri"), ar.optJSONObject(0).optString("name"))));
         e.add(new GlassMenu.Entry(getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(it.uri)));
+        if (LyricsCard.webUrl(it.uri) != null) e.add(new GlassMenu.Entry(getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(this, it.uri, it.title, it.subtitle)));
         GlassMenu.show(this, a, e);
     }
 
@@ -1758,6 +1915,115 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 }).show();
     }
 
+    // ------------------------------------------------------------------ save the queue as a playlist (F1)
+    /** The playing song and what follows it, as far as Siren knows the queue (Spotify tells the next 20 or so). */
+    void currentQueue(java.util.function.Consumer<List<Player.Track>> done) {
+        List<Player.Track> l = new ArrayList<>();
+        if (UnifiedPlaylist.isActive()) {
+            List<Player.Track> q = UnifiedPlaylist.fullQueue();
+            for (int i = Math.max(0, UnifiedPlaylist.currentIndex()); i < q.size() && l.size() < 500; i++) l.add(q.get(i));
+            done.accept(l);
+            return;
+        }
+        if (Player.local()) {
+            List<Player.Track> q = LocalMusic.fullQueue();
+            for (int i = Math.max(0, LocalMusic.currentIndex()); i < q.size() && l.size() < 500; i++) l.add(q.get(i));
+            done.accept(l);
+            return;
+        }
+        Player.queue(new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                JSONObject cur = o == null ? null : o.optJSONObject("currently_playing");
+                Player.Track ct = cur != null ? Player.Track.from(cur) : Player.track;
+                if (ct != null && ct.uri != null) { l.add(ct); seen.add(ct.uri); }
+                org.json.JSONArray q = o == null ? null : o.optJSONArray("queue");
+                if (q != null) for (int i = 0; i < q.length(); i++) {
+                    Player.Track t = Player.Track.from(q.optJSONObject(i));
+                    // (Spotify repeats the context to fill the list: stop at the first song seen again)
+                    if (t == null || t.uri == null || !seen.add(t.uri)) break;
+                    l.add(t);
+                }
+                if (l.size() <= 1 && !Player.activeQueue.isEmpty()) { l.clear(); l.addAll(Player.activeQueue); }
+                done.accept(l);
+            }
+            @Override public void err(int c, String m) {
+                if (!Player.activeQueue.isEmpty()) l.addAll(Player.activeQueue); else if (Player.track != null) l.add(Player.track);
+                done.accept(l);
+            }
+        });
+    }
+
+    /** Asks a name and saves the queue: as a Spotify playlist when it's all Spotify, else as a shared playlist. */
+    void saveQueueDialog() {
+        currentQueue(list -> {
+            if (list.isEmpty()) { Player.toast(R.string.queue_empty); return; }
+            boolean allSpotify = Spotify.loggedIn();
+            for (Player.Track t : list) if (t.uri == null || !(t.uri.startsWith("spotify:track:") || t.uri.startsWith("spotify:episode:"))) allSpotify = false;
+            android.widget.LinearLayout form = new android.widget.LinearLayout(this);
+            form.setOrientation(android.widget.LinearLayout.VERTICAL);
+            form.setPadding(Ui.dp(22), Ui.dp(12), Ui.dp(22), Ui.dp(4));
+            android.widget.EditText nameIn = new android.widget.EditText(this);
+            nameIn.setHint(R.string.pl_name_hint);
+            nameIn.setSingleLine(true);
+            String src = Player.playingSourceTitle;
+            nameIn.setText(src != null && !src.isEmpty() ? src : getString(R.string.queue_save_name,
+                    java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date())));
+            form.addView(nameIn, Widgets.MW);
+            android.widget.CheckBox toSpotify = new android.widget.CheckBox(this);
+            toSpotify.setText(R.string.queue_save_spotify);
+            toSpotify.setChecked(allSpotify);
+            if (allSpotify) form.addView(toSpotify, Widgets.MW);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.queue_save)
+                    .setView(form)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.save, (d, w) -> {
+                        String name = nameIn.getText().toString().trim();
+                        if (name.isEmpty()) return;
+                        if (toSpotify.isChecked() && toSpotify.getParent() != null) saveQueueToSpotify(name, list);
+                        else {
+                            UnifiedPlaylist.Playlist pl = UnifiedPlaylist.create(this, name, "");
+                            if (pl == null) { Player.toast(R.string.action_failed); return; }
+                            List<UnifiedPlaylist.Entry> es = new ArrayList<>();
+                            for (Player.Track t : list) es.add(UnifiedPlaylist.Entry.fromTrack(t));
+                            int n = UnifiedPlaylist.addEntries(this, pl.id, es);
+                            Toast.makeText(this, getString(R.string.queue_saved, n, name), Toast.LENGTH_SHORT).show();
+                        }
+                    }).show();
+        });
+    }
+
+    private void saveQueueToSpotify(String name, List<Player.Track> list) {
+        List<String> uris = new ArrayList<>();
+        for (Player.Track t : list) uris.add(t.uri);
+        Spotify.createPlaylist(name, "", false, new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                String id = o == null ? "" : o.optString("id", "");
+                if (id.isEmpty()) { Player.toast(R.string.action_failed); return; }
+                addInBatches(id, uris, 0, name);
+            }
+            @Override public void err(int c, String m) {
+                Player.toast(c == 401 || c == 403 ? R.string.pl_relogin_scope : R.string.action_failed);
+            }
+        });
+    }
+
+    /** Spotify takes 100 songs per request: one batch after another, in order. */
+    private void addInBatches(String playlistId, List<String> uris, int from, String name) {
+        if (from >= uris.size()) {
+            Toast.makeText(this, getString(R.string.queue_saved, uris.size(), name), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<String> part = new ArrayList<>(uris.subList(from, Math.min(uris.size(), from + 100)));
+        Spotify.addTracksToPlaylist(playlistId, part, new Spotify.Cb() {
+            @Override public void ok(JSONObject r) { addInBatches(playlistId, uris, from + 100, name); }
+            @Override public void err(int c, String m) {
+                Player.toast(c == 401 || c == 403 ? R.string.pl_relogin_scope : R.string.action_failed);
+            }
+        });
+    }
+
     /** Shows the user's Spotify playlists to add {@code trackUri} (with a shortcut to create a new playlist). */
     void addToPlaylistDialog(String trackUri) {
         if (!Spotify.loggedIn() || trackUri == null || trackUri.isEmpty()) { Player.toast(R.string.login_needed); return; }
@@ -1869,6 +2135,19 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Lets the user add any Spotify or Local track to a cross-platform Unified Playlist. */
     void addToUnifiedPlaylistDialog(UnifiedPlaylist.Entry entry) {
         if (entry == null || entry.uri == null || entry.uri.isEmpty()) { Player.toast(R.string.action_failed); return; }
+        List<UnifiedPlaylist.Entry> one = new ArrayList<>();
+        one.add(entry);
+        addToUnifiedPlaylistDialog(one);
+    }
+
+    /**
+     * Adds songs to a shared (all-source) playlist picked from a list, or a new one (user 2026-12-01, approved plan: the
+     * shared playlist becomes the main list, songs go in from anywhere: a song, a whole album or playlist page).
+     */
+    void addToUnifiedPlaylistDialog(List<UnifiedPlaylist.Entry> entries) {
+        List<UnifiedPlaylist.Entry> es = new ArrayList<>();
+        if (entries != null) for (UnifiedPlaylist.Entry x : entries) if (x != null && x.uri != null && !x.uri.isEmpty()) es.add(x);
+        if (es.isEmpty()) { Player.toast(R.string.action_failed); return; }
         List<UnifiedPlaylist.Playlist> pls = UnifiedPlaylist.list(this);
         List<String> names = new ArrayList<>();
         names.add("+ " + getString(R.string.upl_create));
@@ -1880,14 +2159,14 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 .setItems(names.toArray(new String[0]), (d, which) -> {
                     if (which == 0) {
                         createUnifiedPlaylistDialog(created -> {
-                            if (created != null && UnifiedPlaylist.addEntry(this, created.id, entry)) {
+                            if (created != null && UnifiedPlaylist.addEntries(this, created.id, es) > 0) {
                                 Player.toast(R.string.upl_added);
                             }
                         });
                         return;
                     }
                     UnifiedPlaylist.Playlist target = pls.get(which - 1);
-                    if (UnifiedPlaylist.addEntry(this, target.id, entry)) {
+                    if (UnifiedPlaylist.addEntries(this, target.id, es) > 0) {
                         Player.toast(R.string.upl_added);
                     }
                 })

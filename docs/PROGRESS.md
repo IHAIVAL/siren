@@ -2019,6 +2019,43 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   어느 정도 재생된 뒤에야 올라오고 앱은 2분 캐시를 씁니다. 그래서 앱이 본 재생 장소(`Player.playingSourceUri`/`contextUri`)를
   `HomePage.RecentSeen`(최대 8개, prefs `home_seen`)에 최신순으로 적어 격자 맨 앞에 두고, 새 장소가 재생되면 격자를 곧바로 다시 그립니다.
   API가 못 읽는 장소(개발자 앱의 스포티파이 자체 플레이리스트)는 재생 중에 본 이름과 표지로 보여 줍니다.
+
+## 디자인 정렬: M3 Expressive + One UI (2026-12-01, 브랜치 `claude/project-thread-1dj7zq`, `nxjbhz`에서 나눔)
+
+> 2026-12-01 15:43 사용자: "D빌드 다 ditch 하고 일반 빌드에 개선점 넣어". Siren D 빌드는 중단. 일반 Siren(`nxjbhz`)에는
+> frosted 글래스(블러 1/4 크기, 하이라이트 없음, 절전 모드 평면 채움), 탐색 탭 앨범색 번짐(AlbumTint), 가사 줄 테스트 격리 수정만 남김.
+> One UI 스위치, M3E 스프링, 캡슐/카드 토큰은 넣지 않음(Widgets.java는 Siren 것, 스위치·토큰 테스트는 기능과 함께 뺌).
+> 아래는 D 브랜치 기록.
+
+사용자 2026-12-01: "지금 재생 pill 곡률 one ui에 맞추기. 전체 디자인 m3e, 원ui 맞추는 서브 브랜치 열기. 유리라는건 리퀴드 글라스가 아닌
+Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화면은 One UI 모양, M3E는 색 역할·글자·스프링)을 따르고, 플레이어
+(`NowPlaying`, U1 담당)와 메뉴(`GlassMenu`, U1 담당)의 모양은 건드리지 않았습니다.
+
+값의 출처(2026-12-01 읽음):
+- One UI: SESL 오픈소스 이식 `tribalfs/sesl-androidx`(Apache 2.0)의 `appcompat/res/values/dimens.xml`, `colors.xml`, 스위치 drawable.
+  값만 옮겼고 코드·그림은 쓰지 않았습니다. 떠 있는 부품 반경 `sesl_figma_floating_component_background_radius` = 999dp(완전한 알약),
+  카드·대화상자·메뉴 26dp, 버튼 18dp, 흐림 없는 표면 불투명도 0.88/0.92/0.96/0.98, 스위치 트랙 32×20dp·손잡이 20dp(2dp 테두리 + 16dp 채움).
+- M3E: androidx compose material3 `tokens/ShapeTokens.kt`, `ExpressiveMotionTokens.kt`, `StandardMotionTokens.kt`(토큰 버전 41.1.19).
+
+| 커밋 | 내용 |
+|---|---|
+| D0 | `Design.kt`: One UI 모서리·스위치·선 굵기, M3E 모양 단계와 스프링, 유리 단계. `Ui.spring(token, precision)` |
+| D5 | `Glass`: 위쪽 반사광 그라데이션 테두리 삭제(리퀴드 글라스처럼 보임), 0.5dp 가는 선만. 흐림은 배경을 1/4 크기로 그려서 흐린 뒤 늘림(GPU 채움 1/16). 절전 모드·유리 끔·소프트웨어 캔버스는 0.96 불투명 표면. `Ui.gOutlineTop` 삭제 |
+| D3 | 음악 막대·탭 막대 모서리 20dp 카드 → One UI 떠 있는 부품 알약(높이의 절반). 선택 표시도 알약. 태블릿 음악 막대 표지 왼쪽 여백 8 → 12dp(알약 끝에서 표지 모서리 간격 유지) |
+| D3 | `Dock`, `Header` 스프링을 M3E 토큰으로: 움직임은 Expressive spatial(380, 0.8), 누름은 Standard spatial(700, 0.9) |
+| D3 | `Widgets.Toggle`: Kyant0 리퀴드 토글 → One UI 스위치(뷰 크기 64×36dp는 그대로, 스위치는 끝에 붙음). `GlassSlider` 확장 스프링도 토큰 |
+| CI | 이 브랜치는 `Siren D`(`io.github.ihaival.siren.design`)로 빌드: 통합 빌드 옆에 따로 설치(브랜치마다 CI 키가 달라서). APK 이름 `siren-design-debug-ci-<sha>.apk` |
+
+테스트: `DesignTokensTest`(알약 반경, 카드 26dp, M3E 스프링 값, 스위치 그림). 로컬은 Maven Central 429로 Robolectric을 받지 못해 CI 결과로 확인.
+
+- 2026-12-01 20:32 사용자 결정: 모든 디자인 요소는 스퀴클, 알약 없음(Siren D 포함). 음악 막대·탭 막대 알약 커밋을 되돌려 20dp 카드
+  모서리로 돌렸고, 스퀴클 모양은 U1의 스퀴클 변경을 통합 브랜치에서 합쳐 받습니다.
+
+- 2026-12-01 Siren D 탐색 화면(사용자 "그래", 코디네이터 제안): 맨 위에 재생 중인 앨범의 포인트 색(네 모서리 색 중 가장 선명한 색)과
+  서브 색(색상이 가장 먼 색)을 낮은 불투명도(어두움 0.34, 밝음 0.24)의 부드러운 원형 빛 두 개로 깔고 380dp 안에서 배경으로 녹임.
+  곡이 바뀌면 1.2초 동안 천천히 바뀜. 페이지 내용의 배경이라 스크롤과 함께 올라감(`AlbumTint.kt`, `Pages.ExplorePage`).
+
+남은 일(다음 묶음 후보): M3E 글자 단계(강조 스타일), 목록·설정 묶음 카드의 One UI 여백, 버튼 18dp, 대화상자 26dp 확인, 색 역할(C1 결정 뒤).
 - 홈 최근 재생 격자 전환(사용자 2026-12-01 "최근 재생 드로워 바뀌는 애니메이션 뭔데. 이거 두개씩 묶어 바뀌기로 했잖아"): 홈이 보여 준
   내용을 부분별로 기억해(`HomePage.shown`, 당겨서 새로고침하면 비움) 새 너비로 곧바로 다시 그릴 수 있게 했고(`rebuildsInstantly`),
   최근 재생 타일을 `Page.TILES`에 등록했습니다. 그래서 옆 패널이 열리고 닫힐 때 홈은 압축 시작에 다시 만들어지고 타일은 원래 칸에서
@@ -2028,6 +2065,37 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
   로그인을 막지 않습니다(프로필은 나중 호출에서). 홈 최근 재생은 API가 읽지 못한 장소(403/404)를 한 번만 묻고
   (`HomePage.UNREADABLE`), 대기 중 당겨서 새로고침은 보여 준 내용을 지우지 않고 그대로 둡니다. 같은 클라이언트 ID를 쓰는 앱 두 개(Siren,
   Siren D)는 요청 한도를 함께 씁니다.
+- 검색 "hero"가 "불러오지 못했어요"(2026-12-01, 음악은 재생 중): 재생 명령은 대기 중에도 나가지만 검색 같은 조회는 Spotify가 정한
+  대기(429) 동안 막히는데, 검색 화면은 이를 연결 문제처럼 보여 줬습니다. 이제 429면 "잠시 기다려 달라고 했어요, N초 뒤 다시 검색"을
+  보여 주고 대기가 끝나면 같은 검색을 다시 합니다. 다른 거절은 메시지 뒤에 코드를 붙여(예: "(400 ...)") 원인이 보이게 했습니다.
+- 로컬 파일 소스 아이콘(사용자 2026-12-01 "로컬 파일 재생 아이콘 아직 프리즘이더라"): 헤더의 소스 버튼과 소스 메뉴에 그리던
+  `Icons.PRISM`을 Siren 마크(런처·알림 `ic_stat_siren`과 같은 모양)로 다시 그렸습니다. 테스트가 이름을 쓰므로 상수 이름은 그대로.
+- 통합 플레이리스트·홈 개선(2026-12-01 제안 중 사용자 승인 "ㄱㄱ": 통합 1번, 홈 1·2번):
+  - 공용 플레이리스트: 앨범·플레이리스트 화면 메뉴에 "공용 플레이리스트에 모두 추가", 플레이리스트 곡 메뉴에도 추가(다른 곡 메뉴에는
+    이미 있었음). 곡에 ISRC를 저장. 재생할 때 기기 음악 파일이 없으면 Spotify의 같은 곡(ISRC, 없으면 곡명+첫 가수)으로, 로그아웃
+    상태의 Spotify 곡은 기기 음악의 같은 곡으로 재생(`UnifiedPlaylist.sameSong/findLocal/findOnSpotify`, 테스트 `UnifiedMatchTest`).
+    곡별 소스 표시는 이미 있었음.
+  - 홈 최근 재생 격자에 공용 플레이리스트(`upl:`)와 기기 음악 앨범·아티스트도 들어감(`RecentSeen`).
+  - 마지막 홈 바로 띄우기: 홈의 요청은 `Spotify.QUICK`/`getQuick`으로 저장된 마지막 답(메모리·디스크, 오래돼도)을 곧바로 쓰고 새 답을
+    뒤에서 받음. 새 답이 다르면 맨 위에 있을 때 홈을 다시 그림(`HomePage.freshArrived`). 오프라인·429 대기 중에도 마지막 홈이 보임.
+- 아티스트 화면 싱글·EP(사용자 2026-12-01 "아티스트 들어가면 앨범만 보여주고 싱글 ep 안나오는데"): 그룹별로 따로 묻고 받은 것을 묻은
+  그룹의 줄에 넣던 방식이라, Spotify가 `album_group`을 빼고 그룹 구분 없이 답하면 싱글이 앨범과 이름이 겹쳐 버려졌습니다. 이제 아티스트
+  본인 발매(`album,single`)를 끝까지(최대 100개) 페이지로 받고, 각 발매를 `album_group`, 없으면 `album_type`으로 앨범 / 싱글·EP 줄에
+  나눕니다. 참여 작품·컴필레이션은 따로(최대 20개). 테스트 `artistPageShowsSinglesAndEpsByTheirOwnType`.
+- 아티스트 디스코그래피(사용자 2026-12-01 "앨범이라도 돔투어 앨범이 있어야 하는데", "디스코 그래피로 합쳐"): 앨범(라이브 포함)·싱글·EP·
+  컴필레이션을 "디스코그래피" 한 줄로, 최신순, 위에 칩(전체 / 앨범 / 싱글 및 EP / 컴필레이션, 있는 종류만). 전체에서는 카드에 "2023 · 싱글"처럼
+  연도와 종류. 참여 작품은 따로 한 줄. 직접 목록이 24개보다 적으면 `artist:"이름"` 앨범 검색(최대 50개)으로 빠진 발매를 보충합니다
+  (주 아티스트로 맞는 것만). 시장(market)은 넣지 않음: 사용자 토큰의 국가가 이미 적용됩니다.
+  테스트 변경: `PrismUiTest.deviceMusicAndPlayerStyles`의 "싱글 줄(슬롯 1)이 그려짐" 확인을 "디스코그래피 줄에 싱글 및 EP 칩이 있음"으로
+  바꿈(사용자 지시로 싱글이 별도 줄에서 디스코그래피 줄로 옮겨짐, 확인하는 내용은 같음).
+- 스플릿을 펼칠 때 탐색 새로고침(사용자 2026-12-01 "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬 되는건"): 옆 패널이 열리고 닫힐 때(창 크기
+  변화가 아닌 인셋 변화) 페이지는 `Page.insetChanged`를 받습니다(기본은 전과 같이 `screenChanged`). Spotify 탐색은 다시 만들지 않고
+  이미 보여 준 표지 카드의 크기만 새 너비에 맞춥니다(`ExplorePage.resizeShelves`). 자리 표시 카드, 줄이 첫 카드로 돌아가는 것,
+  새로 불러오는 것이 없어집니다. 탐색이 앞에 있을 때도 같은 크기 맞춤을 부릅니다.
+- 태블릿 하단바(사용자 2026-12-01 "큰채로 고정", "지금 재생중 바 우측 고정"): U1 스레드의 5251b8c·b1b0559로 이미 들어가 있었음. 테스트
+  `tabletBottomRowHoldsTabsSearchAndMusicBar`의 패널 옆 확인이 아직 `tabletUi()`(페이지 영역)로 갈라 폰 막대를 기대하고 있어서, 같은 파일의
+  `assertBottomRowBesidePanel`처럼 `d.tablet`(창)으로 가르게 고침(사용자 지시로 바뀐 동작, 태블릿 줄 확인 내용은 그대로).
+  크기를 고정한 줄은 1000dp 창에서 넓은 패널 옆에 16dp보다 가깝게(약 6dp) 붙으므로, 그 확인도 `assertBottomRowBesidePanel`과 같이 "패널과 겹치지 않음"으로 맞춤.
 ### 2026-12-01 17:0x Cider 비교 정렬 검토 (7b5a8db, CI 165개 중 14개 실패 = 기존 실패 그대로, 6개 건너뜀)
 - 전체 창 커버: 너비 60% 상한과 위 64dp 여백을 없애고 좌우 24dp 안에서 남는 만큼 커짐. 위는 16dp(분할 복귀 버튼 구석에 닿으면 56dp). 가사 미리보기가 없으면 그 자리도 커버가 씀.
 - 전체 창 한 칸에서도 제목·가수는 카드 왼쪽 정렬(Cider). ♡ · … 는 제목 줄 높이에 맞춤.
@@ -2187,6 +2255,9 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 테스트 4개 추가(`LyricsGeniusTest`): 읽는 소리 비교, 후보 고르기(다른 가수·다른 길이 제외), Genius 괄호 제목, 나무위키를 일본어 제목으로 다시 묻기. 실제 Ado "Ibara" 문서 이름은 클라우드에서 확인할 수 없어 [실기기] 확인 필요.
 
   - 곡 가드는 가사 객체가 아니라 곡 id로 비교(가사를 열 때 같은 곡의 가사를 다시 불러와 공유 줄이 바로 끝나던 문제, b555879의 `lyricsUnfoldOutOfThePreviewLine` 실패 원인).
+  - b555879·47df207 스크린샷: 폰·넓은 화면 모두 커버 아래 줄무늬가 그대로 보였음. 원인은 미러 블러 최대치가 약했던 것(아래 0.55, 위 0.6, 160px 띠에서 반경 9px 정도). 아래 1.5, 위 1.2로 올림. 예전 "폴드 미러가 너무 흐림"(아래 0.55로 낮춘 이유)과 반대 방향이라 최신 요청을 따름. 기기 디스크에 남은 예전 미러는 `MIRROR_LOOK` 키로 버림.
+  - b7cfdc3 스크린샷: 폰은 색과 빛으로 바뀜. 펼친 화면 미리보기는 커버 아래·위에 미러가 두 겹(v4 미러 + 무대 미러, 무대 쪽은 옆이 딱 잘림)이었음 → v4 미러가 보이는 동안 무대 미러는 sideK만큼만(`skM`), v4 위·아래 미러용 작은 커버는 샘플링이 아니라 평균(`Blur.downscale`)으로.
+  - 테스트 변경: `mirrorsAreBuiltOffTheUiThread`의 "새 워시" 확인 → 전체 화면 플레이어는 Cider식 개편 뒤 워시를 만들지 않으므로 "새 배경(흐린 커버)"이 생겼는지와 워시를 만들지 않는지로 바꿈. 미러를 만든 커버를 `reflFor`에 기록(본 코드).
 
 ### 2026-12-01 22:0x 음질 배지는 실제 값만, NPU "비트퍼펙트 어시스트" 제거 (사용자 "그래", "비트퍼펙트 보정 기능 빼지? 그거 누르면 Eq랑 잡다한 설정 나오고")
 - 배지(`AudioInfo`): 블루투스는 실제 코덱 설정(코덱 상태·HAL 값)에서 읽은 코덱·비트·샘플레이트만. 기기가 "지원하는" 최대치와 기기 이름(버즈3 → SSC-UHQ 24bit/96kHz로 올리던 것)은 더 쓰지 않음. 모르는 값은 표시하지 않음(기본 "AAC"도 없앰). USB DAC는 비트퍼펙트가 켜져 있을 때만 실제 형식, 아니면 "USB"만.
@@ -2195,6 +2266,18 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 배지 누르면: 출력 상태, 이퀄라이저, 비트퍼펙트 재생(USB DAC가 있을 때), Hi-Res 빛 효과, "소리 설정 더 보기". 설정의 "비트퍼펙트 어시스트" 자리는 "소리" 페이지(신호 경로, EQ, USB DAC, 밸런스, 빛 효과)로 바꿈(클래스 이름 `BitPerfectAssistPage`는 테스트 때문에 유지).
 - 지운 테스트(기능 삭제에 따른 정리): PrismUiTest의 SoC 판정 19개, 칩셋 이름·27종, NPU 파라미터·A/B 바이패스, ChipArtView 그리기, 칩 그림 24종, 칩셋 묶음, 스크린샷 79·9531a/b(지원 칩셋 페이지).
 - 남은 것: 쓰이지 않게 된 bpa_/npu_ 문자열과 칩 그림 리소스는 아직 그대로(정리 제안).
+  - 가로 폰 분할(`phoneOnItsSide`)이 1280x800dp 가로 태블릿까지 잡아 옆 패널 대신 분할이 되던 문제(`sidePanelHasTheTopStackSmoothMirrorsAndLyricLine` side1280 실패 원인) → 높이 480dp 이하만(`SIDE_SPLIT_MAX_H_DP`). 테스트에 1280x800 사례 추가.
+- 사용자("가사배경 겁나 이상함", 밝은 커버): 폰 미리보기 줄 뒤 띠가 30dp 만에 55% 검정까지 올라가 위쪽 경계가 딱 보였음 → 줄 위 90dp부터 부드러운 곡선(smoothstep 7단계)으로 짙어지고 글자 아래 40dp에서 다시 0으로(카드 뒤), 경계 없음.
+- 테스트 변경(미러 개편 반영): `reflectionReachesTheTitleRow` — 예전 미러의 불투명도(점 줄 0.6, 제목 0.3, 재생 버튼 0) 대신 Cider식 미러 기준(재생 버튼 뒤까지 그려짐, 점 줄에서 밝기 유지, 재생 버튼 옆이 커버 바로 아래보다 어두움). `reflectionIsSharpAtTheEdgeAndBlursWithoutSteps` — 더 이상 만들지 않는 reflBmp+seamBmp 대신 `drawImmRefl`로 그림, 규칙 (3) 계단 없음은 가장자리 24dp 안에서만 4dp당 45%까지(빠르게 흐려지라는 요청), 그 아래는 그대로 20%.
+- 사용자("전체화면 이음매들 눈에 안띄게", 폴드 미리보기): 커버 아래 가로 1px 선, 커버 좌우 세로 선 → v4 미러가 커버 가장자리를 반 픽셀 덮도록(올림/내림한 경계 사이 틈). 옆 미러는 커버 옆 띠를 T~B로 맞춰 위·아래 뒤집은 띠와 틈 없이. 옆 미러 계단 → 작은 커버를 그냥 줄인 40px 대신 48px에서 살짝 블러(`Blur.soft`). 위아래 미러가 두 겹이던 것은 ffa09c8에서 정리.
+- `lyricsPageGoesFullScreen` 원인: 커버 길게 누르기 판정(`flipPressGate`)이 터치를 먹으면 손을 뗄 때 컨트롤 숨김 타이머를 다시 걸지 않았음(앞선 터치 기준으로 일찍 숨음) → 그 경우에도 다시 검.
+- 사용자("플래토 안 튀어나오게", 1안 선택): 가로 분할 미리보기에서 카드·필·가사 줄을 오른쪽 칸 안에(커버 번짐 끝 + 24dp ~ 창 끝 - 24dp, 최대 568dp, 가운데), 가사 줄 칸도 같은 가장자리(`LAND_COL_MARGIN_DP`). "카드 폭 = 커버 폭" 규칙은 커버 아래 카드에만 해당, 커버 옆 카드는 예외.
+- 사용자("미러 이 세팅은 자연스러움이 너무 없어"): 커버 아래 경계가 선처럼 보이던 것 → 블러 곡선을 1-(1-t)^2로 완화, 선명한 시작 6% → 10%. 미러를 흐린 배경으로 녹이는 큰 개편(`MIRROR_MELT`)은 코드만 넣고 꺼 둠: 사용자가 목업(가장자리 늘이기 / AI 확장 / 하나의 흐린 배경)에서 고른 뒤 결정.
+- 사용자("좌우 블러도 너무 계단"): 옆 미러용 작은 커버를 96px에서 반경 5px 블러(`Blur.soft`)로, 크게 늘여도 계단 없이.
+- `backgroundPictures` 폴드 밝은 커버 다음 줄 2.81:1 원인: 어둡게 하기 양을 검정 기준 감마 추정으로 계산했는데 넓은 화면은 커버 색(명도 0.13) 베일이라 덜 어두웠음 → sRGB 값으로 베일 색 위에서 계산(최대 0.97).
+- 사용자("플래토 이제 옵션이 아니라 기본", "전체화면 미러 선택창이랑 컨트롤 위치 선택창도 제거", "플레이어 버튼 뒤 동그란 배경 삭제"): 유리 카드(플래토) 항상 켬, 설정 3개(유리 카드, 전체화면 미러, 컨트롤 위치) 삭제(미러는 긴 미러, 컨트롤은 아래), 관련 문자열 3개 언어에서 삭제. 재생·이전·다음 버튼의 동그란 배경 삭제.
+- 테스트 정리(삭제 기능): `playerChoiceCards` — 컨트롤 위치(아래/올림/올림+볼륨) 선택과 그 동작 확인 삭제, 탐색 막대(물결/선) 부분은 그대로 + 컨트롤 위치 항목이 없는지 확인 추가. `choiceCardsShareOneHeight` — 컨트롤 위치 줄 대신 탐색 막대·반사 줄로, "영어에서 두 줄 라벨" 확인 삭제(그 라벨이 컨트롤 위치에만 있었음). `tabletOnItsSideKeepsTheBigCoverWhateverTheMirrorSetting` — 미러 설정 저장 줄 삭제(설정 없음).
+- 테스트 변경(가로 분할 결정 반영): `infoStageCoverAndColourBackground`의 w1280(landStage) "커버가 반쪽 오른쪽 끝(W/2)에서 녹아듦" → landStage는 커버를 끝까지 그대로 그리고 그 밖으로 커버 폭 10%만큼 거울로 녹아들게 바꿨으므로(사용자 "앨범이 실제로 5를 잡고 블러가 그 밖으로"), 녹아드는 끝을 `art.right + 커버 폭×0.10`에서 확인. w707은 그대로.
 
 ### 2026-12-01 22:2x Ibara 기기 확인 결과와 가사 직접 연결 (L1-H, 사용자 "이바라 나무위키 아닌데?", "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘", "로컬파일들도 이 방식 하자. 인앱 브라우저(삼성 브라우저 호출)로 대체 가능?")
 
@@ -2211,6 +2294,113 @@ PC가 없어 adb/Perfetto를 못 쓰므로, 디버그 빌드에만 프레임 기
 - 지시서와 다른 점: 5.3은 후보 5곳만 적었지만 사용자 요청대로 Genius, 브라우저, 주소, 붙여넣기를 더했습니다. 2단계(U1 병합 뒤) 조건은 사용자 요청으로 먼저 했고 `NowPlaying.java`는 메뉴 한 줄과 진단 한 줄만 고쳤습니다.
 - 테스트: `LyricsPickTest.kt` 7개, `LyricsGeniusTest.kt` 2개 추가.
 - 실기기 확인 필요: 삼성 인터넷의 Custom Tab 버튼이 보이는지와 누르면 연결되는지.
+- 테스트 정리(삭제 기능, "플레이어 버튼 뒤 동그란 배경 삭제"): `assertBleedLayout`(phonePlayerCoverFillsTheTop·bottomStripShowsWhereItPlaysFrom·gPhoneHasTheNewLayoutAndGLook·sidePanelHas… 공용)의 "prev/play/next에 둥근 배경이 있고 그려짐" → "둥근 배경 없음".
+- 테스트 변경(사용자 1안 "플래토 안 튀어나오게"): `threeStagePlayerOnTabletWindows` 1280의 "오른쪽 열이 오른쪽 반 가운데(W×0.75)" → landStage는 커버 번짐 끝과 창 끝 사이 가운데. 코드: `LAND_COL_MARGIN_DP` 24 → 32dp (가사 줄이 칸 안 16dp에 있어 칸 자체가 번짐에서 16dp 떨어지도록, `rightColumnClearsTheSeam` w1400 실패 해결).
+- 테스트 변경: `infoStageCoverAndColourBackground`의 "커버 아래 가장자리 안 흐려짐" 확인점이 카드 그림자(카드 아래 20dp) 안이면 카드 위로 옮김. `infoStageShowsTheWholeCover`의 "카드와 그림자가 창 아래까지" 확인은 카드가 미러를 덮는 경우에만(카드 위 그림자 때문에 볼 줄이 모자란 경우엔 해당 없음).
+- 사용자(목업 비교, "B괜찮네. 기본은 C로 하고 인물 인식되면 B로"): 기본 C — 창 전체의 흐린 커버 배경 하나에 미러가 녹아듦(아래 미러는 길이 70%에서 사라짐, 위 미러는 전체 길이). `MIRROR_MELT` 0.7 / `MIRROR_MELT_TOP` 1. 커버 바로 아래 4%는 블러 없이 선명(`BLUR_HOLD`). B(인물이면 LaMa로 커버 늘리기, fp32 모델 APK 포함 — 사용자 "앱 용량 너무 아끼지 마")는 다음 묶음.
+
+### 2026-12-01 F1 음악 앱 기본 기능 16개 (사용자 "1234568111516171819202529 나머지는 일단 보류", 브랜치 `claude/project-thread-k4jjv0`)
+없는 기능 30개 목록 중 사용자가 고른 것만 만듦. 7, 9, 10, 12–14, 21–24, 26–28, 30은 보류.
+- 1·5 페이드·크로스페이드(0–12초)·갭리스·일시정지 페이드: 기기 음악은 MediaPlayer 두 대(같은 오디오 세션, setNextMediaPlayer). 비트퍼펙트 켜짐이면 끔. 앱 안 Spotify는 겹칠 수 없어 끝 페이드아웃 + 다음 곡 페이드인.
+- 2 수면 타이머(15–90분, 곡 끝에서, 마지막 8초 페이드). 3 이어폰 뽑으면 정지. 4 통화·안내 뒤 재개, 덕킹은 시스템 자동.
+- 6 ReplayGain: 태그(ID3 TXXX, Vorbis, APE, MP4, Opus R128)를 읽어 곡/앨범 게인, 피크로 클리핑 방지. 0 dB 위는 못 올림. 고정 0.86 버그 수정.
+- 8 기기 음악 대기열·위치 복원. 11 대기열을 Spotify 또는 통합 플레이리스트로 저장. 15 가사 글자 크기(0.8–1.5배).
+- 16 가사 카드 이미지 공유, 17 링크 공유(open.spotify.com). 공유용 ContentProvider는 exported=false, 읽기 전용, cache/share만.
+- 18 Last.fm·ListenBrainz 스크로블: 사용자 자기 키, SecureVault 저장, 호스트 2개만 허용. Spotify 곡은 기본 꺼짐(Spotify 자체 연동과 중복).
+- 19 홈 화면 위젯, 20 앱 바로가기(검색, 좋아요, 기기 음악 셔플)·빠른 설정 타일.
+- 25 보관함에 팟캐스트·저장한 에피소드·오디오북. 저장한 에피소드는 `user-read-playback-position` 권한이 필요해 SCOPES에 추가: 기존 로그인은 다시 연결해야 보임(안내 문구).
+- 29 설정 백업·불러오기(저장공간 설정): 토큰·API 키·SecureVault 값·계정·client_id·대기열 상태는 내보내지도 받아들이지도 않음. 불러오기는 병합.
+- 아직: 모노 스위치가 실제로 적용되지 않는 버그(감사에서 발견) 미수정, 추적 중.
+- 테스트: `F1FeaturesTest`(Robolectric) 추가. 로컬은 Maven Central 429로 못 돌려 CI로 확인.
+- 커버 채우기 B(사용자 "인물 인식되면 B로", ONNX Runtime·LaMa 승인은 그 선택으로): `CoverFill.kt` — 안드로이드 기본 `FaceDetector`로 얼굴이 있으면 LaMa(Carve/LaMa-ONNX fp32, Apache-2.0)로 커버 위·아래 여백을 늘려 그림(512 정사각 두 번: 위쪽, 아래쪽). 모델은 APK에 넣지 않고(사용자 "별도로 빼") 처음 필요할 때 Wi-Fi(비종량 네트워크)에서 한 번 내려받고 고정 SHA-256으로 확인. 결과는 앨범·크기별 캐시. 모델이 없거나 얼굴이 없으면 C. 그리기: 위 띠는 미러 대신 채운 그림, 아래는 커버 폭 60%까지 채운 그림이 미러 위로 녹아듦(`FILL_BELOW`, `FILL_FADE`). 의존성 추가: `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`(Maven Central 최신, 2026-11-13). CI `lama-probe` 작업이 모델의 해시·입출력·연산자를 확인해 u1-shots `lama/probe.txt`에 기록 → 그 값으로 `MODEL_REV`/`MODEL_SHA256` 고정(고정 전에는 내려받지 않음).
+- 새 테스트: `coverFillReplacesTheMirrorsWhereThereIsOne`(채운 그림이 있으면 커버 위·아래에 그것, 없으면 미러).
+- 사용자("스플릿뷰 애니메이션 2종 이상함", 화면 녹화 2개): 열 때 페이지가 좁아지며 두 레이아웃이 겹쳐 보이는 크로스페이드, 닫을 때 패널이 사라질 때까지 페이지가 좁은 채 오른쪽이 검은 빈칸 → 끝나고 점프. 변경(`MainActivity.STILL_SPLIT`): 열 때는 지금 페이지 그대로의 정지 화면 위로 패널이 올라오고(그 아래서 페이지는 좁은 폭으로 미리 다시 만듦), 패널이 다 오면 정지 화면이 사라진 뒤 새 페이지가 나타남(검정 경유, 두 레이아웃 동시 노출 없음). 닫을 때는 시작하자마자 페이지가 전체 폭으로 다시 만들어지고 정지 화면이 곧바로 걷힘. 데모의 타일 이동 방식은 코드에 남김(`STILL_SPLIT=false`).
+- 테스트 변경: `assertBleedLayout`의 "가사 줄이 제목 바로 위(20dp 이내)" → 플래토 기본(사용자 결정) 이후 카드가 제목 16dp 위에서 시작하고 가사 줄은 그 8dp 위("노래가사 미리보기 겹침")이므로 "제목 16dp 위 이하, 44dp 위 이상". `lyricsPageGoesFullScreen` — Robolectric 시계가 재생 시작 중 앞서 뛰어 4.4초 시점 확인이 실제로는 5.4초에 이뤄짐(진단: 마지막 탭 11176, 숨기 시작 16195 = 5019ms 뒤, 앱은 정상). 앱이 숨기기 시작한 시각(`chromeHideAt`)이 마지막 탭 5초 뒤 이상인지 확인 추가, 4.4초 확인은 시계가 그 시점 안일 때만. `infoStageCoverAndColourBackground` 커버 아래 가장자리 확인점을 카드 그림자 밖(카드 위 24dp)으로.
+- 넓은 화면에서 커버가 두 자리 사이를 미끄러지는 동안(sideK 0~1) 미러를 매 프레임 다시 만들던 것 → 마지막 것을 늘려 그림(`infoStageShowsTheWholeCover` "not rebuilt while gliding" 8회 → 해결 기대).
+- 미러 보정: 선명한 시작 띠의 마스크가 블러가 시작되는 지점(`BLUR_HOLD`)까지는 불투명(`reflectionIsSharp…` (2) 위로 갈수록 덜 선명해야 함), 녹아듦 그라디언트 32단계(`reflectionIsSmooth` 2차 차분), 카드가 가까운 짧은 미러는 전체 길이에 걸쳐 녹음(커버 폭 3/4까지).
+- 테스트 변경(사용자 "3대7 플레이어 이상함 전체화면 스타일로"): `sidePanelHasTheTopStack…`의 side1280 — 태블릿 70% 패널은 전체 창 레이아웃(wide)이므로 그것만 확인하고 폰 레이아웃 확인은 side707에서만.
+- LaMa 모델 고정(CI lama-probe 확인): Carve/LaMa-ONNX 리비전 c3c0c9e4…, `lama_fp32.onnx` 208,044,816바이트, SHA-256 1faef530…68d6, Apache-2.0, 입력 image/mask 512², 출력 0..255, CI CPU에서 2.5초. 이제 사람 얼굴이 있는 커버는 Wi-Fi에서 모델을 한 번 받은 뒤 B로 그림.
+- APK는 64비트 ARM 네이티브만(ONNX Runtime이 네 가지 CPU용을 넣어 150MB가 되어 GitHub 100MB 제한에 걸림, 실기기 폴드6·탭 S10+는 arm64). 43MB.
+- 테스트 변경: `lyricsUnfoldOutOfThePreviewLine` — Robolectric 시계가 앞서 뛰어 첫 16ms 단계에 이미 미끄러짐이 끝나 있음(진단: sliding true, sideK 1.0) → 미끄러짐 애니메이터를 중간(30/45/60%)으로 직접 놓고 확인. `reflectionIsSharp…` — 체커 한 주기(16줄)로 평균하던 것을 미러 늘림(`MIRROR_STRETCH`, 사용자 "이건 미러하니까 보기 좀 그런데")만큼 긴 주기로. `infoStageCoverAndColourBackground`·`infoStageShowsTheWholeCover` — 카드 아래 붙은 스트립(사용자 결정)을 카드와 한 덩어리로 보고 그 아래·옆에서 미러 확인, 덩어리가 창 끝까지 덮으면 볼 미러 없음.
+- 새 테스트 `extremeAspectRatiosKeepThePlayerWhole`(사용자 "폴드8같은 극단적 화면비"): 21:9·22:9 커버 화면, 정사각·4:3 안쪽 화면, 가로·세로 8가지에서 컨트롤이 창 안, 버튼 안 겹침, 커버 아래 카드 = 커버 폭, 그림 `u1_aspect_*`.
+- 극단적 화면비 확인(사용자 "폴드8같은"): 21:9·22:9 커버 화면 세로/가로, 정사각·4:3 안쪽 화면 세로/가로 8가지 그림(`u1_aspect_*`). 발견: 세로로 든 안쪽 화면(749x832, 720x960)에서 커버가 양옆 여백 있는 작은 정사각이 되는데 카드(플래토)와 컨트롤은 창 전체 폭 → 규칙 "플래토 너비 = 앨범 너비" 위반. 수정: 그 경우 카드·제목·탐색 막대·버튼을 커버 열 안에(`bleedColW/X`). 21:9·22:9 커버 화면은 카드가 창 양옆 12dp 안(폰 규칙)이라 그대로.
+- 테스트 변경: `infoStageShowsTheWholeCover` 1280x600 — 가로 분할(landStage)에서는 커버 옆 틈이 커버를 거울로 이어 녹이는 부분(사용자 결정)이라 "틈이 부드러움" 대신 "커버 가장자리에서 이음매 없이 이어짐" 확인. `infoStageCoverAndColourBackground` — 카드 옆으로 옮긴 확인점이 커버 밖이면 확인 안 함. 미러의 블러 시작 지연 4% → 2%(`reflectionIsSharp…` (3) 24dp 이후 계단).
+
+
+## Apple Music 비공식 연동 (2026-12-01, 브랜치 `claude/project-thread-l4xlmq` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- 배경: 폴드8 실기 테스터가 Apple Music만 씀. Apple 개발자 계정(연 $99)이 없어 공식 MusicKit 토큰을 만들 수 없음. 사용자가 프로젝트 채팅에서 "웹 버전이라도" 되는 비공식 방식을 개인 테스트용으로 받아들임(코디네이터 전달, 2026-12-01 23:25 KST 스레드 시작).
+- **규칙과 다른 점(보고)**: `CLAUDE.md`·`PLAN.md`의 "남의 토큰 사용(Apple Music 웹 플레이어) 금지"와 "M2 보류"에 어긋나는 사용자 예외입니다. 그 대신 토큰을 페이지 밖으로 꺼내지 않습니다. Siren은 music.apple.com 페이지가 스스로 만든 MusicKit 인스턴스의 공개 함수(play, pause, setQueue, api.music …)만 부르고, 토큰·음원은 읽지도 저장하지도 않습니다. DRM 우회 없음(재생은 Apple 페이지가 WebView의 Widevine으로 함).
+- 구조: `AppleMusic.kt`(숨긴 WebView, 브리지, 상태), `ApplePages.kt`(로그인 카드, 보관함, 최근 재생, 재생목록·앨범, 검색). `SpotifyWeb`과 같은 보안 수준: 최상위 이동은 https `apple.com`과 하위 도메인만, 보호 미디어(Widevine) 권한도 apple.com에만, 브리지는 세션 nonce가 맞는 호출만 받음. 페이지의 `navigator.mediaSession`은 막고 Siren의 미디어 세션이 잠금화면·알림을 맡음.
+- UA: WebView 엔진 버전 그대로의 데스크톱 Chrome(Linux). MusicKit이 Android에서는 전곡 플레이어 대신 앱 연결로 빠지기 때문(같은 방식의 공개 Android TV 앱들 확인).
+- 로그인: 소스 메뉴(오른쪽 위 소스 아이콘) → Apple Music → 로그인 카드. Apple 페이지를 전체 화면으로 띄우고 MusicKit `authorize()`의 Apple ID 창을 자식 WebView로 그 위에 띄움. 로그인되면 저절로 닫힘. 로그인은 페이지 저장소에 남아 다음 실행에도 유지.
+- 재생: 목록의 곡 → `setQueue`(재생목록·앨범은 그 묶음 그대로, 검색·최근 재생은 곡 목록). 플래토의 재생·이전·다음·탐색·셔플·반복, 좋아요(= Apple의 "사랑해요" 평가), 대기열 목록과 넘김 미리보기, 알림·잠금화면이 Apple 재생을 따름. 다른 소스(Spotify, 기기 음악)를 틀면 Apple은 멈춤.
+- 가사: 곡 제목·가수·길이(카탈로그 곡은 ISRC까지)로 기존 가사 찾기를 그대로 씀.
+- 빠진 것: 크로스페이드·잠자기 타이머 페이드(Apple 페이지 볼륨 미연결), 다른 기기로 보내기, Apple 라디오 외 스테이션 목록, 음질 배지(웹은 AAC 256).
+- 테스트: `AppleMusicTest`(호스트 허용 목록, nonce, UA, 곡 변환, 대기열 형식). 클라우드 세션에서는 Maven Central 429로 로컬 실행이 막혀 CI에서 돌림.
+- [실기기] 체크리스트(폴드8 테스터 또는 폴드6): 아래가 모두 되어야 완료로 표시합니다.
+  1. 소스 메뉴에 Apple Music이 있고, 고르면 로그인 카드가 나옴
+  2. 로그인 카드 → Apple ID 로그인(2단계 인증 포함) → 창이 닫히고 보관함이 보임
+  3. 보관함 노래를 누르면 소리가 남(30초 미리듣기가 아니라 전곡)
+  4. 플래토의 재생/일시정지, 다음/이전, 진행 막대 끌기, 좋아요
+  5. 앱을 나가거나 화면을 꺼도 계속 재생, 알림·잠금화면 조작
+  6. 가사가 뜸
+  7. 검색 결과에서 곡·앨범·재생목록 재생
+
+- U1-fb (2026-12-01, aspect check fixes): stage-2 card alignment in `wideSlots` now runs on every stage-2 layout (was v4 only) so the
+  plateau equals the cover width on upright 4:3 / square inner screens (w749x832, w720x960 had the card 196dp wider than the cover).
+  Phone gutter column (`bleedColW`) only from 560dp wide, so 412dp phones keep the edge-to-edge layout (fixes the w412 title margin and
+  prev/star overlap regressions from ff02c03). No test changes.
+- U1-fb test changes (2026-12-01): `extremeAspectRatiosKeepThePlayerWhole` measures the cover at full size (undoes the paused
+  0.86 `artScale` shrink; the test song is paused under Robolectric, so the drawn cover was 0.86 of its slot and of the card).
+  `reflectionIsSmooth` failure message now names where the largest second difference is and saves a debug shot (diagnostics only,
+  limits unchanged).
+- 사용자 2026-12-01 ("반사를 왜꺼 반사 기본으로 만들어"): 반사 설정의 자동/항상/사용 안 함 선택을 없앰. 플레이어는 항상 반사(`NowPlaying.REFLECTION_PREF = "always"`, 저장된 값은 읽지 않음). 작은 커버(300px 미만)도 반사함. "반사" 제목·설명과 세기 슬라이더는 그대로. 문자열 `reflection_auto/always/never` 3개 언어에서 삭제.
+- 테스트 정리(삭제 기능): `reflectionSettingInPlayerScreenGroup` — 3단 선택 확인 삭제, 선택이 없는지와 플레이어가 항상 반사하는지 확인으로. `reflectionIsBuiltOnceAndDrawnBelowTheCover` — Never 부분 삭제, 자동의 "120px 커버는 반사 안 함"을 "120px 커버도 반사"로. `topStackOrder` — Never 띠 확인 삭제(이전 실패 "the band is the wash"). 스테이지3 반사 테스트의 Never 블록 삭제. `reflectionSizesSettings` — Never 회색 처리/Always 복귀 확인 삭제. `infoStageCoverStaysWholeWithoutReflection` — Never 경우 루프 삭제(Always 부분은 유지).
+- `reflectionIsSmooth` (second difference 5 across, at 274,1342: 112/114/111): since the mirrors melt into the blurred backdrop (C), the backdrop shows under the mirror's lower part; it was a 64px copy scaled ~34x, which bends at each source pixel on a busy cover. Backdrop now 128px across (`immBg`). Limits unchanged.
+- `reflectionIsSmooth` again: the 128px backdrop did not change it (same 5 at the same pixel). The debug shot shows a 2px ±1 checker on a few rows of the melt: the strips' draw paint dithered pixels that `Blur.dither` had already dithered. `reflPaint` no longer has DITHER_FLAG (backdrop stays 128px). Limits unchanged.
+- `reflectionIsSmooth`: with the double dither gone the mirror passes; the next check ("a top band to look at") had been hidden behind it and failed by one pixel (26px region, needed more than 26). Since the ratio rule the cover screen's band is 25dp, so 40% of it is exactly 10dp: the precondition is now ">= 10dp" (was "> 10dp"). The smoothness limits for the band (steps ≤ 6, second difference ≤ 4) are unchanged.
+
+### 2026-12-01 사용자 피드백 묶음 (Siren D 폐기 후 일반 빌드에 반영)
+- (a) "플레이어-미러 효과 이상한 블러(가사 강조때문에 생긴거) 원복": 폰 미리보기 가사 줄 뒤의 어두운 띠(5f61b50) 제거. 글자 그림자는 유지.
+- (m) "곡정보 패널이 모든 정보를 상실함. 내 순위만 나온다": 요청 제한(429) 중이면 카드를 영영 안 불러오던 것을 대기 시간이 끝나면 다시 불러오게. 다른 소스(Apple Music·YouTube 등)로 재생 중인 곡은 Spotify id가 없어 카드가 안 나왔으므로 제목·아티스트로 Spotify에서 찾아 채움. (실기기 원인 확인 필요)
+- (k) "sing을 누르면 현재 가사의 위치가 바뀜": Sing 전환 때 현재 줄의 화면 위치를 유지(위 줄들의 높이 변화만큼 오프셋 보정). 탭의 작은 움직임이 수동 스크롤로 잡혀 예전 오프셋이 남던 문제도 함께.
+- (b) 비트/Hz 배지: 알약 배경·테두리 없이 시간 글자와 같은 평문(12sp). Hi-Res는 글자에 무지개. 탭하면 사운드 시트(그대로).
+- (c) 이전·재생·다음 버튼 크게: 폰 재생 68→78dp, 이전/다음 56→64dp(커버화면 72/58), 와이드 카드 48/58→54/66dp.
+- (d) 더보기 메뉴에서 앨범으로 이동, 아티스트로 이동, 좋아요 삭제.
+- (f) 가사 싱크 미세조정(-/+0.25s)은 눌러도 메뉴가 닫히지 않고 현재 값이 갱신됨(`GlassMenu.Entry.stays`).
+- (h) 컨텍스트 버그(빠르게 넘길 때 한 곡의 제목 + 다른 곡의 아티스트): 제목·아티스트 페이드가 늦게 끝나며 시작할 때의 곡으로 덮어쓰던 경쟁. 페이드는 항상 최신 곡으로 끝나고, 페이드 중에는 즉시 설정도 그 목표만 바꿈(`crossfade`/`setLabel`). 전송 아이콘도 키움(이전·다음 26→30dp, 재생 32→38dp, 폰 전체 34→40dp).
+- (e) 전체 가사 Sing 왼쪽에 "Aa" 버튼: 가사 크기 −/+, 한국어 번역 켜기/끄기, 싱크 −/+0.25s(메뉴 유지), 가사 설정 페이지.
+- (l) 넓은 화면 가사 옆에서 재생목록으로 가는 버튼("Aa" 왼쪽). 재생목록→가사 버튼과 같은 패널 전환.
+- (n) "가운데 분할 블러 ... 앨범이 조금 넘어감. 약간 앨범이 작아지게": 가로 전체화면(landStage)의 커버를 왼쪽 위 기준 92%로(`LAND_COVER_SCALE`).
+  - 대체(사용자 "반대로 가사쪽으로 블러를 보내. 앨범쪽은 가려지는거 없이 5를 모두 사용"): `LAND_COVER_SCALE` 다시 1. 커버의 녹아드는 가장자리(`landBleedW`, 커버 폭의 10%)를 커버 안쪽이 아니라 오른쪽(가사 칸) 위로 그림. 가로 스테이지뿐 아니라 세로 와이드 스테이지(카드·2단이 아닐 때, `outBleed()`)도 같음. 오른쪽 칸 내용은 번짐 끝 + `SEAM_CLEAR_DP` 뒤에서 시작.
+- (o) 전체화면에서 앨범·아티스트로 이동(곡정보 카드, 아티스트 탭): 플레이어를 닫지 않고 스플릿으로 돌아가 왼쪽에 페이지를 엶(`leaveForPage`). 이미 스플릿이면 플레이어는 그대로.
+- (g) 접기/펴기: 커버화면 플레이어에서 펴면 전체화면 플레이어(전에는 접기 전 스플릿으로 돌아감). 태블릿을 세웠다 다시 눕힌 경우는 전처럼 스플릿 복귀. 테스트 변경(설계 결정): `foldUnfold…`의 "unfolded again: side panel again"과 큐 시트 테스트의 "unfolded: the side panel again" 앞에 전체화면 확인 + `collapse()`로 스플릿 복귀를 넣음(이후 확인은 그대로).
+- (p) "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" + "커버화면만": 커버화면에서 가사 페이지가 전체화면이 될 때 이전·재생·다음은 숨기지 않고 아래에 남김(`KEEP_TRANSPORT`), 가사는 그 바로 위까지. 숨김 상태에서도 버튼은 바로 눌림. 테스트 변경(설계 결정): `lyricsPageGoesFullScreen` — 숨김 목록에서 prev/play/next 제외하고 남아 있는지 확인, 가사 끝을 "화면 아래"에서 "전송 버튼 바로 위"로, 컨트롤을 되돌리는 탭 위치를 재생 버튼에서 숨겨진 탐색 막대 자리로.
+- 테스트 변경(설계 결정, 사용자 2026-12-01):
+  - (g) 커버 화면에서 펼치면 전체 창 플레이어: `foldUnfoldKeepsPlayerStage`(큐), `foldUnfoldWithTheSidePanelBuildsThePageForItsWidth`, `sidePanelUsesTheNewLayout`(가사)에서 펼친 직후 "전체 창 + 패널 유지"를 확인하고 `collapse()` 뒤 기존 사이드 패널 검사를 그대로 함.
+  - (p) 커버 화면 가사 전체화면에서 이전/재생/다음 유지: `lyricsPageGoesFullScreen` 접힘에서 늘어나는 높이 기준 100dp → 60dp(나머지 화면은 100dp 그대로, 접힘은 "재생 버튼 바로 위까지" 검사가 따로 있음), `fullScreenLyricsReachTheTop` 접힘의 아래 끝 기준을 화면 아래 → 재생 버튼 위.
+- (p) 추가(사용자 "sing 이랑 기타 버튼도 그 위에 놓지?"): 커버 화면 가사 페이지에서 Sing·Aa(가사 설정) 버튼을 위가 아니라 가사 맨 아래, 이전/재생/다음 바로 위 한 줄에 둠. 컨트롤이 숨은 상태에서도 바로 눌림(`onTransport`). 테스트 `lyricsPageGoesFullScreen`에 "버튼이 재생 버튼 바로 위" 검사 추가.
+- (q) "태블릿 모드에서 지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": 태블릿 하단 줄에서 음악 바를 콘텐츠 영역 오른쪽 끝(여백 16dp)에 고정. 나타나고 사라질 때도 오른쪽 끝에서 늘고 줄며, 탭·검색은 들어가는 한 가운데에 그대로. 테스트 `PrismUiTest`에 "오른쪽 끝 고정" 검사 추가.
+- (q) 테스트 변경: `tabletBottomRowHoldsTabsSearchAndMusicBar`의 "줄 전체가 창 가운데" → "음악 바 오른쪽 끝(16dp), 탭·검색은 왼쪽에서 바와 겹치지 않게"(설계 결정).
+- (r) "스플릿 뷰 펼칠때마다 탐색탭 리프레쉬": 화면 녹화에서 사이드 패널이 열리고 닫힐 때 페이지가 한 번 검게 비었다가 다시 나타남(정지 화면 → 검정 → 페이드 인, `fadeThrough`). 데이터를 다시 받는 게 아니라 이 검은 전환이 새로고침처럼 보인 것. 이제 다시 만든 페이지로 한 프레임에 바로 바뀜(검정·페이드 없음).
+- (i) "스플릿에서 전체화면 플레이어로 전환 … 미러 좌우 블러 이상함. 전체화면 느낌, 좌우가 이어지도록"(펼친 화면 전체화면 플레이어): (n)으로 커버가 절반을 다 쓰고 번짐이 가사 쪽으로 이어짐. 707dp처럼 절반이 정수 픽셀이 아닐 때 커버와 번짐 사이에 보이던 1px 세로선을 없앰(번짐을 커버의 마지막 온전한 픽셀 기준으로 뒤집음, `bleedPivot`). 테스트에 "커버와 번짐 사이 선 없음" 검사 추가.
+- (p) 추가(사용자 폰 스크린샷: Aa·Sing이 마지막 가사 줄을 가림): 버튼이 아래에 있을 때 가사 줄은 버튼 줄(46dp, `SING_ROW_DP`) 위에서 끝남. 테스트 `lyricsPageGoesFullScreen`(접힘: 가사 끝 = 재생 버튼 위 − 버튼 줄, 가사가 버튼 위에서 끝남), `fullScreenLyricsReachTheTop`(접힘 아래 끝 기준에서 버튼 줄만큼 뺌).
+- 같은 스크린샷: 번역 줄에 "&lsquo;…&rsquo;"가 그대로 보임. `Lyrics.decodeHtmlEntities`에 따옴표·말줄임표 등 이름 있는 엔티티 추가, 이미 저장된 번역도 표시할 때 풀어줌. 새 테스트 `LyricsEntitiesTest`.
+- (s) "미리보기 상태에서 플레이어 버튼 맨 아래로 내리기": 커버 화면 가사 페이지에서 컨트롤이 숨을 때 이전/재생/다음이 제스처 바 바로 위(12dp)까지 내려가고, 가사와 Aa·Sing 줄도 따라 내려감(`transportDrop`). 숨은 동안 누르는 위치도 따라감. 테스트 `lyricsPageGoesFullScreen`(접힘: 재생 버튼이 화면 아래, 기준은 그려지는 위치), `fullScreenLyricsReachTheTop` 기준 위치를 그려지는 위치로.
+- (t) "버튼 크기 좀 더 커도 되지 않아?": 폰 플레이어 이전/다음 아이콘 30→36dp, 재생 40→48dp(커버 34→42, 카드 38→44), 버튼 영역 78→88dp / 64→72dp(커버 72→80 / 58→64).
+- (u) "더보기에서 가사기능 빼야지": 더보기에서 가사, 가사 공유, 싱크 미세 조정, 시작점 맞추기, 가사 직접 연결, 가사 출처를 빼고 Aa 메뉴로 옮김. 가사 줄이 없을 때(Aa 버튼이 없음)만 더보기에 "가사 직접 연결"을 남김.
+- (v) "아티스트 화면 전환 개 븅신같은거"(녹화: 플레이어를 열 때 아티스트 페이지가 넓은 배치의 왼쪽 절반으로 남아 있다가 패널이 다 열린 뒤 좁은 배치로 바뀜): 열기 시작할 때 페이지가 바로 새 배치로 바뀌고, 패널이 덮어 올 오른쪽 부분만 이전 화면 사진이 남아 패널에 덮임. 끝에 다시 바뀌는 일 없음.
+- (w) "아니 움직이는 애니메이션들 다 어디가고 이런거만 남았니?"(녹화: 정지 화면 방식 전환): 509c1ae의 정지 화면 방식(`STILL_SPLIT`)을 끄고 데모 방식으로 되돌림. 패널과 함께 페이지가 좁아지고 넓어지며 타일이 미끄러짐. 예전 문제(끝에서 정지 화면 아래 다시 만들며 두 배치가 겹쳐 보임, 닫을 때 검은 칸)는 페이지를 항상 시작 때 바로 다시 만들어서 피함(`squeezeReflowOwed` 경로 안 씀).
+  - (n) 블러를 가사 쪽으로: `infoStageCoverAndColourBackground`, `infoStageShowsTheWholeCover`의 "오른쪽 가장자리에서 녹아듦" 검사 위치를 절반 경계 → 번짐 끝(`seamEndX`, 커버 오른쪽 + 폭 10%)으로. 색 차이 기준은 그대로.
+
+### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
+
+- 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
+- 이 APK에서 한 번 더 로그인해야 "전에 로그인함"이 기록됩니다(예전 APK는 기록하지 않음).
+- [실기기] 로그인 → 앱을 최근 앱에서 지우고 다시 열기 → 로그인 카드 없이 보관함이 보이는지. 휴대전화 재시작 뒤에도.
+- CI 정리: 가사 "Aa"·재생목록 버튼은 가사가 있을 때만(알림 문구 위에는 없음). 시트의 작은 전송 버튼은 버튼이 커져도 예전 크기(약 40dp)로. 가로 폰 카드의 이전/재생 간격은 버튼 반폭 합 + 2dp 이상. 펴기 복귀: 커버화면에서 접힌 경우만 전체화면 유지(`sideOnWide = !Ui.cover()`).
+- 테스트 변경: `topStackOrder` — 미러 줄무늬를 재는 구간을 이전·재생 버튼의 터치 영역 사이에서 그려진 아이콘 사이로(버튼이 커져 커버화면에서 터치 영역 사이가 몇 dp뿐; 기준값은 그대로). `choiceCardsShareOneHeight` — 설정에서 반사 블록이 없어졌으므로(다른 스레드 77246d4) 반사 행이 없으면 건너뜀.
 
 ### 2026-12-01 23:xx 나무위키 통째 재배치, 유튜브 공식 자막, 블로그·웹 가사 (L1-H, 사용자 "어차피 줄바꿈 문제니까 대충 맞는것만 싱크 찾아서 나무위키껄 통째로 때려박으면 되잖아", "일부 노래는 유튜브에 공식이 있고 거기에 자막이 있잖아", "지인배포용이니까 약관 무시", "구글에 서치를 해서 나무위키를 후크 하면 제목 차이는 살리겠는데", "나무위키 아닌 블로그, 웹에서도 가사 긁어오게")
 

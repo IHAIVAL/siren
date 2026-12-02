@@ -80,11 +80,54 @@ public final class Lyrics {
 
     static boolean namuwikiEnabled(Context c) { return isProviderEnabled(c, SRC_NAMU); }
 
-    /** The provider asked first, or {@link #PRIORITY_AUTO}. Migrates 9.5.30's "Namuwiki first" switch. */
+    /**
+     * The providers in the order dragged into in Settings > Lyrics (user 2026-12-01, "가사 우선순위 설정을 끌어서 재배치"),
+     * comma separated. Without it: {@link #PROVIDER_IDS}, with the old "asked first" choice ({@link #PREF_PRIORITY}) on top.
+     */
+    static final String PREF_ORDER = "lyrics_order";
+
+    /** Every provider, in the order they are asked; a provider added in a later version joins at the end. */
+    static String[] order(Context c) {
+        if (c == null) c = Img.appContext;
+        List<String> out = new ArrayList<>();
+        android.content.SharedPreferences p = c == null ? null : MainActivity.prefs(c);
+        String saved = p == null ? null : p.getString(PREF_ORDER, null);
+        if (saved != null) {
+            for (String id : saved.split(",")) if (isProvider(id) && !out.contains(id)) out.add(id);
+        } else if (p != null) {
+            String v = p.getString(PREF_PRIORITY, null);
+            if (v == null && p.getBoolean(PREF_NAMUWIKI, false)) v = SRC_NAMU;
+            if (isProvider(v)) out.add(v);
+        }
+        for (String id : PROVIDER_IDS) if (!out.contains(id)) out.add(id);
+        return out.toArray(new String[0]);
+    }
+
+    /** Stores the dragged order (and drops the old single "asked first" choice it replaces). */
+    static void setOrder(Context c, List<String> ids) {
+        MainActivity.prefs(c).edit().putString(PREF_ORDER, String.join(",", ids)).remove(PREF_PRIORITY).apply();
+    }
+
+    static boolean isProvider(String id) {
+        if (id == null) return false;
+        for (String p : PROVIDER_IDS) if (p.equals(id)) return true;
+        return false;
+    }
+
+    /**
+     * The provider asked first, or {@link #PRIORITY_AUTO}. With a dragged order: the first one switched on, unless it is
+     * the one the built-in order asks first anyway. Migrates 9.5.30's "Namuwiki first" switch.
+     */
     static String priority(Context c) {
         if (c == null) c = Img.appContext;
         if (c == null) return PRIORITY_AUTO;
         android.content.SharedPreferences p = MainActivity.prefs(c);
+        if (p.contains(PREF_ORDER)) {
+            String first = null, builtIn = null;
+            for (String id : order(c)) if (isProviderEnabled(c, id)) { first = id; break; }
+            for (String id : PROVIDER_IDS) if (isProviderEnabled(c, id)) { builtIn = id; break; }
+            return first == null || first.equals(builtIn) ? PRIORITY_AUTO : first;
+        }
         String v = p.getString(PREF_PRIORITY, null);
         if (v == null) v = p.getBoolean(PREF_NAMUWIKI, false) ? SRC_NAMU : PRIORITY_AUTO;
         if (!PRIORITY_AUTO.equals(v) && !isProviderEnabled(c, v)) return PRIORITY_AUTO;   // turned off → back to the list order
@@ -409,6 +452,11 @@ public final class Lyrics {
             } else {
                 r = lookup(ctx, t, wantKoSub, null);
             }
+            // the web sources fill in after the providers, in the user's order among themselves (Settings > Lyrics)
+            boolean looseDone = false;
+            for (String web : order(ctx)) {
+              switch (web) {
+              case SRC_NAMU: {
             // Namuwiki in the list (not first): fills in when nothing else had lyrics, or adds its Korean
             // translation to synced lyrics of the same song
             if (useNamu && !SRC_NAMU.equals(prio) && (r == null || (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)))) {
@@ -422,28 +470,43 @@ public final class Lyrics {
             }
             // L1-F3 (user 2026-12-01: a live recording showed "no lyrics"): the same song's lyrics from another version
             if (r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
-            // (user 2026-12-01, "https://www.yure.me/translation/vaundy-replica 여기꺼 쓰고싶어"): yure.me right after Namuwiki
+            looseDone = true;
+            break;
+              }
+              case SRC_YURE:
+            // (user 2026-12-01, "https://www.yure.me/translation/vaundy-replica 여기꺼 쓰고싶어"): yure.me
             if (useYure) {
                 if (r == null) { if (!SRC_YURE.equals(prio)) r = LyricsYure.lookupPlain(t, wantKoSub); }
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsYure.addTranslation(t, r);
             }
+            break;
             // (user 2026-12-01, "나무위키 말고도 웹 가사들 좀 긁어봐"): Genius after Namuwiki: its Korean translation for
             // lyrics that have none, or its plain lyrics when nothing else had any (asked first: already done above)
             // (user 2026-12-01, "유튜브에 공식이 있고 거기에 자막이 있잖아"): the official video's own captions after
             // Namuwiki and before Genius: its Korean captions as the translation, or its timed lines when nothing had any
+              case SRC_YOUTUBE:
             if (useYouTube) {
                 if (r == null) { if (!SRC_YOUTUBE.equals(prio)) r = LyricsYouTube.lookupTimed(t, wantKoSub); }
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsYouTube.addTranslation(t, r);
             }
+            break;
+              case SRC_GENIUS:
             if (useGenius) {
                 if (r == null) { if (!SRC_GENIUS.equals(prio)) r = LyricsGenius.lookupPlain(t, wantKoSub); }
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsGenius.addTranslation(t, r);
             }
-            // (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): blogs a web search finds, last before the engine
+            break;
+              case SRC_WEB:
+            // (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): blogs a web search finds
             if (useWeb) {
                 if (r == null) { if (!SRC_WEB.equals(prio)) r = LyricsWeb.lookupPlain(t, wantKoSub); }
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsWeb.addTranslation(t, r);
             }
+            break;
+              default: break;
+              }
+            }
+            if (!looseDone && r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             dirty = r != null;
         }
         // (user 2026-12-01, "가사번역 꼬라지. 나무위키 가져온거 맞나?"): a machine translation kept in the disk cache never
@@ -637,7 +700,18 @@ public final class Lyrics {
         return Musixmatch.lookup(c, t, artist, title, durMs);
     }
 
-    /** All enabled providers in list order; {@code skip} = a provider already asked (null for none). */
+    /** Providers that can carry their own Korean lines: while one of these may still have them, the search goes on. */
+    private static final java.util.Set<String> TRANSLATING = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ));
+    /** Providers asked in {@link #lookup}; Namuwiki, YouTube and Genius fill in afterwards ({@link #resolve}). */
+    private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ,
+            SRC_KUGOU, SRC_SIMPMUSIC, SRC_MUSIXMATCH, SRC_LYRICSOVH));
+
+    /**
+     * All enabled providers in the user's order ({@link #order}); {@code skip} = a provider already asked (null for none).
+     * Synced lyrics with the song's own Korean lines win at once; synced lyrics without them win unless a provider that
+     * can carry them ({@link #TRANSLATING}) has them further down; then the first plain lyrics; lyrics.ovh only when no
+     * one had any. (With the built-in order this asks exactly as before.)
+     */
     private static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
         String artist = primaryArtist(t.artist);
         String name = t.name == null ? "" : t.name.trim();
@@ -645,84 +719,31 @@ public final class Lyrics {
         long durSec = t.duration / 1000L;
         Result bestSynced = null;
         Result plainFallback = null;
-
-        // 1) LRCLIB
-        if (isProviderEnabled(c, SRC_LRCLIB) && !SRC_LRCLIB.equals(skip)) {
-            Result r = lookupLrclib(artist, name, clean, t.album, durSec);
-            if (r != null) {
-                if (wantKoSub) extractDualKoreanLines(r);
-                if (r.synced) {
-                    if (hasTranslations(r) || !wantKoSub || !needsKoreanTranslation(r)) return finish(r, t.duration, wantKoSub);
-                    bestSynced = r;
-                } else if (plainFallback == null) plainFallback = r;
+        for (String id : order(c)) {
+            if (!API.contains(id) || id.equals(skip) || !isProviderEnabled(c, id)) continue;
+            // (synced lyrics are in hand: only a provider that may have them with Korean lines is still worth asking)
+            if (bestSynced != null && !TRANSLATING.contains(id)) continue;
+            if (SRC_LYRICSOVH.equals(id) && plainFallback != null) continue;
+            Result r;
+            switch (id) {
+                case SRC_LRCLIB: r = lookupLrclib(artist, name, clean, t.album, durSec); break;
+                case SRC_NETEASE: r = lookupNetEase(artist, name, clean, t.duration, wantKoSub); break;   // YRC word sync + native Korean tlyric
+                case SRC_QQ: r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub); break;       // LRC + native Korean trans track
+                case SRC_KUGOU: r = lookupKugou(artist, clean, t.duration); break;
+                case SRC_SIMPMUSIC: r = lookupSimpMusic(artist, name, clean, t.duration); break;
+                case SRC_MUSIXMATCH: r = lookupMusixmatch(c, t, artist, clean, t.duration); break;      // the user's own API key
+                case SRC_LYRICSOVH: r = lookupLyricsOvh(artist, clean); break;                          // plain text
+                default: r = null;
             }
+            if (r == null) continue;
+            if (wantKoSub && !SRC_LYRICSOVH.equals(id)) extractDualKoreanLines(r);
+            if (r.synced) {
+                if (hasTranslations(r) || (bestSynced == null && (!wantKoSub || !needsKoreanTranslation(r)))) return finish(r, t.duration, wantKoSub);
+                if (bestSynced == null) bestSynced = r;
+            } else if (plainFallback == null) plainFallback = r;
         }
-
-        // 2) NetEase Cloud Music (YRC word-sync + LRC + native Korean tlyric)
-        if (isProviderEnabled(c, SRC_NETEASE) && !SRC_NETEASE.equals(skip)) {
-            Result r = lookupNetEase(artist, name, clean, t.duration, wantKoSub);
-            if (r != null) {
-                if (wantKoSub) extractDualKoreanLines(r);
-                if (r.synced) {
-                    if (hasTranslations(r) || bestSynced == null) {
-                        if (hasTranslations(r) || !wantKoSub || !needsKoreanTranslation(r)) return finish(r, t.duration, wantKoSub);
-                        bestSynced = r;
-                    }
-                } else if (plainFallback == null) plainFallback = r;
-            }
-        }
-
-        // 3) QQ Music (LRC + native Korean trans track)
-        if (isProviderEnabled(c, SRC_QQ) && !SRC_QQ.equals(skip)) {
-            Result r = lookupQqMusic(artist, name, clean, t.duration, wantKoSub);
-            if (r != null) {
-                if (wantKoSub) extractDualKoreanLines(r);
-                if (r.synced) {
-                    if (hasTranslations(r)) return finish(r, t.duration, wantKoSub);
-                    if (bestSynced == null) bestSynced = r;
-                } else if (plainFallback == null) plainFallback = r;
-            }
-        }
-
         if (bestSynced != null) return finish(bestSynced, t.duration, wantKoSub);
-
-        // 4) Kugou Lyrics
-        if (isProviderEnabled(c, SRC_KUGOU) && !SRC_KUGOU.equals(skip)) {
-            Result r = lookupKugou(artist, clean, t.duration);
-            if (r != null) {
-                if (wantKoSub) extractDualKoreanLines(r);
-                if (r.synced) return finish(r, t.duration, wantKoSub);
-                if (plainFallback == null) plainFallback = r;
-            }
-        }
-
-        // 5) SimpMusic Lyrics
-        if (isProviderEnabled(c, SRC_SIMPMUSIC) && !SRC_SIMPMUSIC.equals(skip)) {
-            Result r = lookupSimpMusic(artist, name, clean, t.duration);
-            if (r != null) {
-                if (wantKoSub) extractDualKoreanLines(r);
-                if (r.synced) return finish(r, t.duration, wantKoSub);
-                if (plainFallback == null) plainFallback = r;
-            }
-        }
-
-        // 6) Musixmatch (the user's own API key)
-        if (isProviderEnabled(c, SRC_MUSIXMATCH) && !SRC_MUSIXMATCH.equals(skip)) {
-            Result r = lookupMusixmatch(c, t, artist, clean, t.duration);
-            if (r != null) {
-                if (wantKoSub) extractDualKoreanLines(r);
-                if (r.synced) return finish(r, t.duration, wantKoSub);
-                if (plainFallback == null) plainFallback = r;
-            }
-        }
-
         if (plainFallback != null) return finish(plainFallback, t.duration, wantKoSub);
-
-        // 7) lyrics.ovh (plain text fallback)
-        if (isProviderEnabled(c, SRC_LYRICSOVH) && !SRC_LYRICSOVH.equals(skip)) {
-            Result r = lookupLyricsOvh(artist, clean);
-            if (r != null) return finish(r, t.duration, wantKoSub);
-        }
         return null;
     }
 

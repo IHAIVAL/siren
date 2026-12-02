@@ -4,6 +4,10 @@ side
 two_col
 tablet
 fold_full
+02_home_mini_player
+05_settings
+15_appearance
+69_g_dark_settings
 11_player
 9531n_fold_portrait_player
 song_info_history
@@ -14,3 +18,9 @@ u1_mirror_check
 u1_seam_clear
 u1_phone_side
 u1_unfold
+u1_cover_fill
+u1_aspect_
+u1_debug_reflection
+explore_album_wash
+settings_lyrics_order
+settings_content_home_rows

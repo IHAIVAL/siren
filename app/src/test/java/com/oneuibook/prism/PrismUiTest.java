@@ -353,6 +353,8 @@ public class PrismUiTest {
         assertTrue("tablet music bar: cover at its left end", ar.left > mr.left && ar.left - mr.left < Ui.dpf(24));
         assertTrue("tablet music bar right of the search circle, in the same row", mr.left > b.dock.circle.right
                 && Math.abs(mr.centerY() - b.dock.circle.centerY()) <= Ui.dpf(1));
+        // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": at the row's right end, its margin from it)
+        assertEquals("tablet music bar fixed at the right end", b.dock.getWidth() - Ui.dpf(Dock.ROW_M), mr.right, Ui.dpf(1));
         b.np.open(); idle(1400);
         shot(b, "52_tablet_player");
         b.np.close(); idle(220);
@@ -964,7 +966,9 @@ public class PrismUiTest {
             slotsF.setAccessible(true);
             android.widget.LinearLayout[] dSlots = (android.widget.LinearLayout[]) slotsF.get(dp);
             assertTrue("Albums rail rendered even when /albums & search?type=album blocked", dSlots[0].getChildCount() >= 2);
-            assertTrue("Singles rail rendered even when /albums & search?type=album blocked", dSlots[1].getChildCount() >= 2);
+            // (user 2026-12-01 "디스코 그래피로 합쳐": singles and EPs are in the one discography rail now, behind its own chip)
+            assertTrue("Singles in the discography even when /albums & search?type=album blocked",
+                    hasText(dSlots[0], ia.getString(R.string.singles_eps)));
             dp.scroll.scrollTo(0, Ui.dp(240));
             idle(200);
             shot(ia, "84_artist_wide_albums");
@@ -1656,5 +1660,15 @@ public class PrismUiTest {
         } finally {
             writer.dispose();
         }
+    }
+
+    /** A TextView with exactly this text somewhere under v. */
+    private static boolean hasText(android.view.View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) return true;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (hasText(g.getChildAt(i), text)) return true;
+        }
+        return false;
     }
 }
