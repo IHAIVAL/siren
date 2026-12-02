@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.3.1 | 547 | 12-02 23:48 | `b96eb6c6` | U1-fb: plateau not under the mirror blur, blurred cover behind phone lyrics, wide plateau ground, landscape plateau reversed | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.3.1-b547-b96eb6c6.apk) |
 | 0.3.0 | 546 | 12-02 23:34 | `b5d95b13` | U1-fb: the player's ⋮ menu has Extended cover (make again / mirrors) while the cover is drawn extended | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.3.0-b546-b5d95b13.apk) |
 
 ## 0.2
