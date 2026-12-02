@@ -555,8 +555,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
         void push(Page p) {
             Page prev = top();
-            // (everything opened from Explore has its album-colour wash too: Page.albumWash)
-            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
+            // (every page opened on any tab has the album-colour wash, as Home: user 12-03 "여기여기여기 배경 그라데이션 안먹넹")
+            if (AlbumTint.enabled(MainActivity.this)) p.albumWash();
             stack.add(p);
             addView(p, match());
             p.show();
@@ -578,7 +578,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             final int W = getWidth(), H = getHeight();
             if (W <= 0 || H <= 0 || from == null || from.width() < 2f || !Motion.enabled()) { push(p); return; }
             Page prev = top();
-            if (stack.get(0) instanceof Pages.ExplorePage && AlbumTint.enabled(MainActivity.this)) p.albumWash();
+            if (AlbumTint.enabled(MainActivity.this)) p.albumWash();
             stack.add(p);
             addView(p, match());
             p.show();

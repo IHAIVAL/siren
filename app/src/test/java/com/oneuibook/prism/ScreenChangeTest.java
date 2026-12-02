@@ -3227,8 +3227,9 @@ public class ScreenChangeTest {
 
     /**
      * Every page opened from Explore has the album-colour wash too, not only Explore itself (user 2026-12-02: "탐색메뉴
-     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용"); a page opened on another tab does not, and the
-     * Settings switch keeps it off. Picture for CI.
+     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용"), and since user 2026-12-03 ("여기여기여기 배경
+     * 그라데이션 안먹넹": Library, artist, playlist, album) pages opened on every other tab and Library itself too; the Settings
+     * switch keeps it off. Picture for CI.
      */
     @Test public void pagesOpenedFromExploreHaveTheAlbumWash() throws Exception {
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
@@ -3250,11 +3251,16 @@ public class ScreenChangeTest {
             Pages.ListPage l = new Pages.ListPage(a, "More", "albums");
             a.push(l); idle(800);
             assertNotNull("the next page opened from it has the wash", l.wash);
-            // another tab's pages do not
+            // every other tab's pages too, and Library itself (user 2026-12-03)
             a.onTab(2, false); idle(600);
+            assertNotNull("Library itself has the wash", a.currentPage().wash);
             Pages.DetailPage lib = new Pages.DetailPage(a, al);
             a.push(lib); idle(800);
-            assertNull("a page opened from Library has no wash", lib.wash);
+            assertNotNull("a page opened from Library has the wash", lib.wash);
+            a.onTab(0, false); idle(600);
+            Pages.DetailPage home = new Pages.DetailPage(a, al);
+            a.push(home); idle(800);
+            assertNotNull("a page opened from Home has the wash", home.wash);
             // switched off in Settings: none
             MainActivity.prefs(a).edit().putBoolean(AlbumTint.PREF, false).commit();
             a.onTab(1, false); idle(600);
