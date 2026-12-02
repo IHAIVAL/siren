@@ -469,3 +469,4 @@ run	version	sha	label	built_at	file	summary
 519	0.9.268	c579609		2026-12-02T12:40:48Z	siren-0.9.268-c579609.apk	U1-fb: the panel sweep in three tests, from the mini player, song info as the swipe opens it; 4 GB test heap
 520	0.9.269	546c62f		2026-12-02T12:40:57Z	siren-0.9.269-546c62f.apk	U1-fb: the wide window's lyrics side is the blurred cover with no veil, as on the phone
 521	0.9.270	fc0083c		2026-12-02T12:44:19Z	siren-0.9.270-fc0083c.apk	U1-fb: the wide window's lyrics side is the blurred cover with no veil, as on the phone
+522	0.9.271	2b19fbc		2026-12-02T12:46:56Z	siren-0.9.271-2b19fbc.apk	M4: the tour points testers to Send feedback as well as the self test
