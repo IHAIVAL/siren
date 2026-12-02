@@ -3042,30 +3042,33 @@ public class ScreenChangeTest {
         assertEquals(Lyrics.SRC_QQ, Lyrics.priority(app));
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_PRIORITY).commit();
         // an order saved before the groups, with a fill-in source on top: the synced-lyrics sources still come first
-        MainActivity.prefs(app).edit().putString(Lyrics.PREF_ORDER, Lyrics.SRC_GENIUS + "," + Lyrics.SRC_QQ).commit();
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_WEB_FIRST).putString(Lyrics.PREF_ORDER, Lyrics.SRC_GENIUS + "," + Lyrics.SRC_QQ).commit();
         List<String> saved = java.util.Arrays.asList(Lyrics.order(app));
         assertEquals(Lyrics.SRC_QQ, saved.get(0));
         assertTrue("fill-in sources after the synced ones", saved.indexOf(Lyrics.SRC_GENIUS) > saved.indexOf(Lyrics.SRC_KUGOU));
-        assertEquals("the fill-in group keeps its own order", Lyrics.SRC_NAMU, saved.get(saved.indexOf(Lyrics.SRC_GENIUS) + 1));
+        assertEquals("the fill-in group keeps its own order", Lyrics.SRC_WEB, saved.get(saved.indexOf(Lyrics.SRC_GENIUS) + 1));
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).commit();
         List<String> sync = new java.util.ArrayList<>(), fill = new java.util.ArrayList<>();
         for (String id : Lyrics.PROVIDER_IDS) (Lyrics.isSyncSource(id) ? sync : fill).add(id);
-        // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼"): Bugs fills in, just under the web search
+        // (user 2026-12-02, "나무위키보다 웹 검색 결과"): the web search, then Namuwiki
+        assertEquals(fill.indexOf(Lyrics.SRC_WEB) + 1, fill.indexOf(Lyrics.SRC_NAMU));
+        // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼"): Bugs fills in, under the web search and Namuwiki
         // (user 2026-12-02, decision card: NetEase first, its word timing)
         assertEquals(java.util.Arrays.asList(Lyrics.SRC_NETEASE, Lyrics.SRC_LRCLIB, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU), sync);
         String first = sync.get(0), second = sync.get(1);
-        assertEquals(fill.indexOf(Lyrics.SRC_WEB) + 1, fill.indexOf(Lyrics.SRC_BUGS));
+        assertEquals(fill.indexOf(Lyrics.SRC_NAMU) + 1, fill.indexOf(Lyrics.SRC_BUGS));
         // an order saved while Bugs was a synced-lyrics source: Bugs moved under the web search once, then left where dragged
-        MainActivity.prefs(app).edit().remove(Lyrics.PREF_BUGS_MOVED).putString(Lyrics.PREF_ORDER, Lyrics.SRC_BUGS + "," + Lyrics.SRC_LRCLIB + "," + Lyrics.SRC_NAMU + "," + Lyrics.SRC_WEB + "," + Lyrics.SRC_GENIUS).commit();
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_BUGS_MOVED).remove(Lyrics.PREF_WEB_FIRST).putString(Lyrics.PREF_ORDER, Lyrics.SRC_BUGS + "," + Lyrics.SRC_LRCLIB + "," + Lyrics.SRC_NAMU + "," + Lyrics.SRC_WEB + "," + Lyrics.SRC_GENIUS).commit();
         List<String> moved = java.util.Arrays.asList(Lyrics.order(app));
         assertEquals(Lyrics.SRC_LRCLIB, moved.get(0));
-        assertEquals(moved.indexOf(Lyrics.SRC_WEB) + 1, moved.indexOf(Lyrics.SRC_BUGS));
+        assertEquals("the web search moved above Namuwiki once", moved.indexOf(Lyrics.SRC_WEB) + 1, moved.indexOf(Lyrics.SRC_NAMU));
+        assertEquals(moved.indexOf(Lyrics.SRC_NAMU) + 1, moved.indexOf(Lyrics.SRC_BUGS));
         List<String> up = new java.util.ArrayList<>(moved);
         up.remove(Lyrics.SRC_BUGS);
         up.add(up.indexOf(Lyrics.SRC_NAMU), Lyrics.SRC_BUGS);
         Lyrics.setOrder(app, up);
         assertEquals("dragged back up, it stays", up, java.util.Arrays.asList(Lyrics.order(app)));
-        MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_BUGS_MOVED).commit();
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_BUGS_MOVED).remove(Lyrics.PREF_WEB_FIRST).commit();
 
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();

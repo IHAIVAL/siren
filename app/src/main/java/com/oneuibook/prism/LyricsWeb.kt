@@ -250,9 +250,8 @@ object LyricsWeb {
         }
         // blogs and lyric translation pages (yure.me's /translation/…, user 2026-12-02: "웹 전체를 대상으로") first: they
         // write a song out line by line
-        // (user 2026-12-02, "웹 가사 우선도 나무위키. 그다음 티스토리(어디든). 그다음 네이버 블로그(어디든)"): Tistory
-        // blogs, then Naver blogs, then other blogs and lyric pages, then the rest, each in the search's order
-        val sorted = out.sortedBy { rank(it) }.take(PAGES)
+        // (user 2026-12-02, "나무위키보다 웹 검색 결과(순위순 우선으로)"): in the search's own order
+        val sorted = out.take(PAGES)
         if (sorted.isEmpty()) log.append("search: no page\n")
         return sorted
     }
@@ -269,25 +268,6 @@ object LyricsWeb {
     private val SKIP_HOSTS = listOf("namu.wiki", "youtube.com", "youtu.be", "genius.com", "duckduckgo.com", "bing.com",
         "google.", "microsoft.com", "msn.com", "spotify.com", "apple.com", "melon.com", "music.bugs.co.kr", "genie.co.kr",
         "wikipedia.org", "x.com", "twitter.com", "instagram.com", "facebook.com", "tiktok.com")
-
-    private val LYRIC_PATH = Regex("(?i)^https://[^/]+/[^?#]*(translation|lyric|kashi|가사|%EA%B0%80%EC%82%AC)")
-
-    /** Where a page goes among the search's pages: 0 Tistory, 1 Naver blog, 2 other blogs and lyric pages, 3 the rest. */
-    @JvmStatic
-    fun rank(url: String): Int {
-        val h = hostOf(url).lowercase(Locale.ROOT)
-        return when {
-            h == "tistory.com" || h.endsWith(".tistory.com") -> 0
-            h.endsWith("blog.naver.com") -> 1
-            isBlog(url) || LYRIC_PATH.containsMatchIn(url) -> 2
-            else -> 3
-        }
-    }
-
-    private fun isBlog(url: String): Boolean {
-        val h = hostOf(url)
-        return h.endsWith("blog.naver.com") || h.endsWith("tistory.com") || h.contains("blog") || h.endsWith("egloos.com") || h.endsWith("velog.io")
-    }
 
     /** The address to fetch for a search result: https only, a Naver blog's mobile page; null for sites left out. */
     @JvmStatic

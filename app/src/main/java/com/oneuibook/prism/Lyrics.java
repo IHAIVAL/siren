@@ -53,8 +53,8 @@ public final class Lyrics {
 
     // 9.5.31: Namuwiki is one of the providers (a toggle in the list, off by default). Musixmatch (9.5.31) removed
     // 2026-12-02 (user, "Musixmatch 빼기"): it needed the user's own API key and gave only part of the lyrics without one.
-    static final String[] PROVIDER_IDS = {SRC_NETEASE, SRC_LRCLIB, SRC_QQ, SRC_KUGOU, SRC_NAMU, SRC_WEB, SRC_BUGS, SRC_YOUTUBE, SRC_GENIUS};
-    static final String[] PROVIDER_NAMES = {"NetEase Cloud Music", "LRCLIB", "QQ Music", "Kugou Lyrics", "나무위키", "웹 검색", "벅스", "YouTube", "Genius"};
+    static final String[] PROVIDER_IDS = {SRC_NETEASE, SRC_LRCLIB, SRC_QQ, SRC_KUGOU, SRC_WEB, SRC_NAMU, SRC_BUGS, SRC_YOUTUBE, SRC_GENIUS};
+    static final String[] PROVIDER_NAMES = {"NetEase Cloud Music", "LRCLIB", "QQ Music", "Kugou Lyrics", "웹 검색", "나무위키", "벅스", "YouTube", "Genius"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
     static final String PREF_PRIORITY = "lyrics_priority";
@@ -93,6 +93,9 @@ public final class Lyrics {
      */
     static final String PREF_ORDER = "lyrics_order";
 
+    /** Set once a saved order has had the web search moved above Namuwiki ({@link #order}). */
+    static final String PREF_WEB_FIRST = "lyrics_order_web_first";
+
     /** Set once a saved order has had Bugs moved under the web search ({@link #order}). */
     static final String PREF_BUGS_MOVED = "lyrics_order_bugs_moved";
 
@@ -106,9 +109,18 @@ public final class Lyrics {
             for (String id : saved.split(",")) if (isProvider(id) && !out.contains(id)) out.add(id);
             // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼"): an order saved while Bugs was among the synced-lyrics
             // sources has it moved once to just under the web search; dragged back up afterwards, it stays there
+            // (user 2026-12-02, "나무위키보다 웹 검색 결과"): an order saved with Namuwiki above the web search has the web
+            // search moved once to just above Namuwiki
+            if (!p.getBoolean(PREF_WEB_FIRST, false)) {
+                int namu = out.indexOf(SRC_NAMU), web = out.indexOf(SRC_WEB);
+                if (namu >= 0 && web > namu) { out.remove(SRC_WEB); out.add(namu, SRC_WEB); }
+                p.edit().putString(PREF_ORDER, String.join(",", out)).putBoolean(PREF_WEB_FIRST, true).apply();
+            }
             if (!p.getBoolean(PREF_BUGS_MOVED, false)) {
-                int web = out.indexOf(SRC_WEB);
-                if (out.remove(SRC_BUGS)) out.add(web < 0 ? out.size() : Math.min(out.indexOf(SRC_WEB) + 1, out.size()), SRC_BUGS);
+                if (out.remove(SRC_BUGS)) {
+                    int under = Math.max(out.indexOf(SRC_WEB), out.indexOf(SRC_NAMU));
+                    out.add(under < 0 ? out.size() : under + 1, SRC_BUGS);
+                }
                 p.edit().putString(PREF_ORDER, String.join(",", out)).putBoolean(PREF_BUGS_MOVED, true).apply();
             }
         } else if (p != null) {
@@ -132,7 +144,7 @@ public final class Lyrics {
 
     /** Stores the dragged order (and drops the old single "asked first" choice it replaces). */
     static void setOrder(Context c, List<String> ids) {
-        MainActivity.prefs(c).edit().putString(PREF_ORDER, String.join(",", ids)).putBoolean(PREF_BUGS_MOVED, true).remove(PREF_PRIORITY).apply();
+        MainActivity.prefs(c).edit().putString(PREF_ORDER, String.join(",", ids)).putBoolean(PREF_BUGS_MOVED, true).putBoolean(PREF_WEB_FIRST, true).remove(PREF_PRIORITY).apply();
     }
 
     /** Stores one group's dragged order: its sources take the places the group holds in the whole order. */
@@ -662,7 +674,26 @@ public final class Lyrics {
             if (!looseDone && r == null) r = LyricsSearch.loose(ctx, t, wantKoSub);
             dirty = r != null;
         }
-        // (user 2026-12-01, "가사번역 꼬라지. 나무위키 가져온거 맞나?"): a machine translation kept in the disk cache never
+        // (user 2026-12-02, "나무위키보다 웹 검색 결과(순위순 우선으로)"): saved lyrics whose translation came from an engine,
+        // or that have none, ask the web search again first (once per song in a run; yure.me and the like are found by it):
+        // its lines may replace the saved ones (retimed), so the saved lines are put back when nothing matched
+        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki")
+                && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && !r.source.startsWith("Web")
+                && (r.transEngine != null || !hasTranslations(r)) && needsKoreanTranslation(r) && LyricsWeb.firstRetry(t.id)) {
+            List<Line> saved = new ArrayList<>(r.lines);
+            String[] before = new String[r.lines.size()];
+            for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
+            String eng = r.transEngine;
+            r.transEngine = null;
+            if (LyricsWeb.addTranslation(t, r)) dirty = true;
+            else {
+                r.lines.clear();
+                r.lines.addAll(saved);
+                for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
+                r.transEngine = eng;
+            }
+        }
+        // then Namuwiki (user 2026-12-01, "가사번역 꼬라지. 나무위키 가져온거 맞나?"): a machine translation kept in the disk cache never
         // stood aside for the site's own translation, because the providers are only asked when nothing is cached. Lyrics
         // whose translation came from an engine ask Namuwiki again (once per song in a run of the app); when it has
         // this song's Korean translation, that replaces the engine's lines and the engine only fills what is left.
@@ -692,24 +723,6 @@ public final class Lyrics {
                     r.transEngine = eng;
                     r.source = src;
                 }
-            }
-        }
-        // the same for the web search (once per song in a run, right after Namuwiki, user 2026-12-02: yure.me and the like are
-        // found by it): its lines may replace the saved ones (retimed), so the saved lines are put back when nothing matched
-        if (r != null && !r.pinned && wantKoSub && useWeb && r.source != null && !r.source.contains("Namuwiki")
-                && !r.source.startsWith("Genius") && !r.source.startsWith("YouTube") && !r.source.startsWith("Web")
-                && (r.transEngine != null || !hasTranslations(r)) && needsKoreanTranslation(r) && LyricsWeb.firstRetry(t.id)) {
-            List<Line> saved = new ArrayList<>(r.lines);
-            String[] before = new String[r.lines.size()];
-            for (int i = 0; i < before.length; i++) { before[i] = r.lines.get(i).trans; r.lines.get(i).trans = null; }
-            String eng = r.transEngine;
-            r.transEngine = null;
-            if (LyricsWeb.addTranslation(t, r)) dirty = true;
-            else {
-                r.lines.clear();
-                r.lines.addAll(saved);
-                for (int i = 0; i < before.length; i++) r.lines.get(i).trans = before[i];
-                r.transEngine = eng;
             }
         }
         // the same for YouTube's official captions, then Genius (once per song in a run, after Namuwiki)
