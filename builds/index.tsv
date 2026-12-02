@@ -382,3 +382,4 @@ run	version	sha	label	built_at	file	summary
 410	0.9.159	418bed8		2026-12-02T07:52:34Z	siren-0.9.159-418bed8.apk	U1-fb: a like during Spotify's request limit is kept and sent later, not taken back
 411	0.9.160	e8ee7fb	daswm8	2026-12-02T07:53:04Z	siren-0.9.160-daswm8-e8ee7fb.apk	U1-fb: Web API kept for what only it does: web player first for browsing, longer library caches, a daily browsing budget, the Spotify app's media session for state and remote
 412	0.9.161	4a48c19		2026-12-02T07:54:32Z	siren-0.9.161-4a48c19.apk	U1-fb: + likes and adds in the app only (no Spotify call); tests follow the button move
+413	0.9.162	846cc67		2026-12-02T07:59:59Z	siren-0.9.162-846cc67.apk	U1-fb: full-screen Fold: no card fold, right-column card keeps the cover's width, row mirror below, lyrics over the album blur
