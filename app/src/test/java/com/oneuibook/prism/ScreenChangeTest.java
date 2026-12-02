@@ -1442,7 +1442,8 @@ public class ScreenChangeTest {
     }
 
     /**
-     * U1 6.1 / 6.4 (Galaxy Z Fold6 inner screen): the music bar's full-screen button at its right end opens the player
+     * U1 6.1 / 6.4 (Galaxy Z Fold6 inner screen): the music bar's cover held two seconds (user 12-03, in place of the
+     * full-screen button at its right end) opens the player
      * full screen without the split; the rest of the bar still opens the split. The full window shows the line sung now
      * between the cover and the title, centred; tapping it opens the lyrics, the lit lyrics button closes them again.
      */
@@ -1459,13 +1460,21 @@ public class ScreenChangeTest {
             drawFrame(a);
             android.graphics.RectF mini = new android.graphics.RectF(a.dock.mini);
             assertTrue("the music bar shows", mini.width() > Ui.dpf(100));
-            java.lang.reflect.Method bx = Dock.class.getDeclaredMethod("miniBtnCx", float.class);
-            bx.setAccessible(true);
-            float fullX = (float) bx.invoke(a.dock, 0f);
-            assertTrue("the full-screen button at the right end", fullX > mini.right - Ui.dpf(60) && fullX < mini.right);
+            // (user 12-03 "스플릿에서도 확장 없애", "앨범아트 2초 꾹": no full-screen button on the bar; its cover held for
+            // two seconds opens full screen, and a shorter hold is a tap)
+            java.lang.reflect.Method fa = Dock.class.getDeclaredMethod("miniFullA");
+            fa.setAccessible(true);
+            assertEquals("no full-screen button on the bar", 0f, (float) fa.invoke(a.dock), 0f);
             shot(a, "u1_f_mini_full_button");
-
-            tap(a.dock, fullX, mini.centerY());
+            java.lang.reflect.Method ax = Dock.class.getDeclaredMethod("miniArtX");
+            ax.setAccessible(true);
+            float artX = (float) ax.invoke(a.dock) + Ui.dpf(12);
+            long t0 = android.os.SystemClock.uptimeMillis();
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, artX, mini.centerY(), 0));
+            idle(1000);
+            assertTrue("held one second: nothing yet", !a.np.isOpen());
+            idle((int) Dock.ART_HOLD_MS);
+            a.dock.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 3100, android.view.MotionEvent.ACTION_UP, artX, mini.centerY(), 0));
             // (user 2026-12-01: by way of the split, as by hand, so it looks the same either way)
             idle(1200);
             assertTrue("full screen, by way of the split", a.np.isOpen() && !a.np.isSide() && a.np.wide);
