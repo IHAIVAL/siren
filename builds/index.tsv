@@ -511,3 +511,4 @@ run	version	sha	label	built_at	file	summary
 575	0.7.1	91e18236		2026-12-02T17:25:57Z	siren-0.7.1-b575-91e18236.apk	U1-fb: quality badge test follows the whole card under the cover on tall windows on their side
 576	0.7.2	6fc87db0	1dp5eu	2026-12-02T17:49:03Z	siren-0.7.2-1dp5eu-b576-6fc87db0.apk	A3: settings switch, icons and option rows in Compose; the General page (app language) moves to Compose
 577	0.8.0	eed0f379	l4tmo2	2026-12-02T18:01:40Z	siren-0.8.0-l4tmo2-b577-eed0f379.apk	L1-H: lyrics providers in one table; one place asks each provider
+581	0.7.2	a6fd7f4f		2026-12-02T18:17:03Z	siren-0.7.2-b581-a6fd7f4f.apk	U1-fb: fix duplicate variable in the dock layout listener
