@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.191 | 442 | 12-02 19:02 | `c217c61` | U1-fb: frames of every split move for review (shots only) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.191-c217c61.apk) |
 | 0.9.189 | 440 | 12-02 18:57 | `6ef6dcf` | U1-fb: the plateau's ground is the open lyrics' background | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.189-6ef6dcf.apk) |
 | 0.9.188 | 439 | 12-02 18:56 | `13b5adb` | U1-fb: on a short wide window the lyrics' Aa / Sing sit on the row of the top ⋮ | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.188-13b5adb.apk) |
 | 0.9.187 | 438 | 12-02 18:54 | `60eb27e` | U1-fb: in a split the song info opens only from a swipe on the cover, card or strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.187-60eb27e.apk) |

@@ -410,3 +410,4 @@ run	version	sha	label	built_at	file	summary
 438	0.9.187	60eb27e		2026-12-02T09:54:14Z	siren-0.9.187-60eb27e.apk	U1-fb: in a split the song info opens only from a swipe on the cover, card or strip
 439	0.9.188	13b5adb		2026-12-02T09:56:59Z	siren-0.9.188-13b5adb.apk	U1-fb: on a short wide window the lyrics' Aa / Sing sit on the row of the top ⋮
 440	0.9.189	6ef6dcf		2026-12-02T09:57:23Z	siren-0.9.189-6ef6dcf.apk	U1-fb: the plateau's ground is the open lyrics' background
+442	0.9.191	c217c61		2026-12-02T10:02:17Z	siren-0.9.191-c217c61.apk	U1-fb: frames of every split move for review (shots only)
