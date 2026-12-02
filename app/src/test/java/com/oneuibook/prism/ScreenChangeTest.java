@@ -2263,8 +2263,11 @@ public class ScreenChangeTest {
     private static void assertSideFoldedCardLeft(String n, MainActivity a) throws Exception {
         float halfS = (float) field(a.np, "stageHalf");
         assertTrue(n + ": the card folded", (float) field(a.np, "foldAmt") > 0.99f);
-        assertTrue(n + ": the folded card's song shown", shown(a, "title"));
-        assertTrue(n + ": the song in the cover's column " + boxOf((View) field(a.np, "title")), boxOf((View) field(a.np, "title")).centerX() < halfS);
+        // (the folded card under the cover shows the song as the card's own title, infoTitle; the big title is hidden
+        // while a pane is open)
+        assertTrue(n + ": the folded card's song shown", shown(a, "infoTitle"));
+        assertTrue(n + ": the song in the cover's column " + boxOf((View) field(a.np, "infoTitle")), boxOf((View) field(a.np, "infoTitle")).centerX() < halfS);
+        assertTrue(n + ": the song in the card", inside((View) field(a.np, "infoTitle"), (View) field(a.np, "infoCard")));
         assertTrue(n + ": the card in the cover's column " + boxOf((View) field(a.np, "infoCard")), boxOf((View) field(a.np, "infoCard")).centerX() < halfS);
         for (String f : new String[]{"play", "seek"})
             assertTrue(n + ": no " + f + " on the folded card", !shown(a, f));
