@@ -1553,27 +1553,9 @@ final class Settings {
     static final class ScrobblePage extends Sub {
         ScrobblePage(MainActivity m) { super(m, R.string.scrobble); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same groups; the sign-in dialogs below stay Views)
         @Override void build() {
-            MainActivity m = main;
-            android.content.SharedPreferences p = MainActivity.prefs(m);
-            Widgets.Group lf = new Widgets.Group(m, "Last.fm");
-            if (Scrobbler.lastfmOn(m)) {
-                lf.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LF_USER, "")), null, false, null);
-                lf.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectLastfm(m); rebuild(); });
-            } else lf.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lastfm_connect), null, true, v -> lastfmDialog());
-            content.addView(lf, Widgets.MW);
-            Widgets.Group lb = new Widgets.Group(m, "ListenBrainz");
-            if (Scrobbler.listenBrainzOn(m)) {
-                lb.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LB_USER, "")), null, false, null);
-                lb.row(Icons.LOGOUT, Ui.ACCENT, m.getString(R.string.scrobble_disconnect), null, false, v -> { Scrobbler.disconnectListenBrainz(m); rebuild(); });
-            } else lb.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lb_connect), null, true, v -> listenBrainzDialog());
-            content.addView(lb, Widgets.MW);
-            Widgets.Group o = new Widgets.Group(m, null);
-            toggleRow(o, Icons.SPOTIFY, m.getString(R.string.scrobble_spotify), Scrobbler.P_SPOTIFY, false, null);
-            int n = Scrobbler.pendingCount(m);
-            if (n > 0) o.row(Icons.CLOCK, Ui.ACCENT, m.getString(R.string.scrobble_pending, n), null, false, v -> Scrobbler.flush(m));
-            content.addView(o, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.scrobble_note)));
+            content.addView(SettingsCompose.scrobble(this), Widgets.MW);
         }
 
         private EditText field(LinearLayout form, int hint, boolean secret) {
@@ -1593,7 +1575,7 @@ final class Settings {
             return f;
         }
 
-        private void lastfmDialog() {
+        void lastfmDialog() {
             MainActivity m = main;
             LinearLayout f = form();
             EditText key = field(f, R.string.api_key, true), secret = field(f, R.string.api_secret, true);
@@ -1615,7 +1597,7 @@ final class Settings {
                     .show();
         }
 
-        private void listenBrainzDialog() {
+        void listenBrainzDialog() {
             MainActivity m = main;
             LinearLayout f = form();
             EditText token = field(f, R.string.lb_token, true);

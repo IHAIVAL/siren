@@ -76,6 +76,11 @@ internal object SettingsCompose {
     /** The About page's content (was Settings.AboutPage.build()). */
     @JvmStatic fun about(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { About(m) } }
 
+    /** The scrobbling page's content (was Settings.ScrobblePage.build()); the sign-in dialogs stay on the page. */
+    @JvmStatic @JvmName("scrobble")
+    internal fun scrobble(page: Settings.ScrobblePage): ComposeView =
+        ComposeView(page.main).apply { setContent { Scrobble(page) } }
+
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
 }
@@ -318,5 +323,31 @@ private fun General(m: MainActivity) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Scrobble(page: Settings.ScrobblePage) {
+    val m = page.main
+    val p = MainActivity.prefs(m)
+    Column(Modifier.fillMaxWidth()) {
+        SettingsGroup("Last.fm") {
+            if (Scrobbler.lastfmOn(m)) {
+                SettingsRow(Icons.CHECK, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LF_USER, "")))
+                SettingsRow(Icons.LOGOUT, m.getString(R.string.scrobble_disconnect), onClick = { Scrobbler.disconnectLastfm(m); page.rebuild() })
+            } else SettingsRow(Icons.LINK, m.getString(R.string.lastfm_connect), onClick = { page.lastfmDialog() })
+        }
+        SettingsGroup("ListenBrainz") {
+            if (Scrobbler.listenBrainzOn(m)) {
+                SettingsRow(Icons.CHECK, m.getString(R.string.scrobble_connected, p.getString(Scrobbler.P_LB_USER, "")))
+                SettingsRow(Icons.LOGOUT, m.getString(R.string.scrobble_disconnect), onClick = { Scrobbler.disconnectListenBrainz(m); page.rebuild() })
+            } else SettingsRow(Icons.LINK, m.getString(R.string.lb_connect), onClick = { page.listenBrainzDialog() })
+        }
+        SettingsGroup(null) {
+            SettingsToggleRow(Icons.SPOTIFY, m.getString(R.string.scrobble_spotify), Scrobbler.P_SPOTIFY, false)
+            val n = Scrobbler.pendingCount(m)
+            if (n > 0) SettingsRow(Icons.CLOCK, m.getString(R.string.scrobble_pending, n), onClick = { Scrobbler.flush(m) })
+        }
+        SettingsCaption(m.getString(R.string.scrobble_note))
     }
 }

@@ -28,7 +28,7 @@ import static org.junit.Assert.assertTrue;
 /**
  * Code modernization (user 2026-12-02): the About page moved to Compose (SettingsCompose). It must show the same
  * words, look the same as the View page it replaced (rebuilt here from the old code), and its switch must still save.
- * The same for the General page (app language). Saves *_views.png / *_compose.png (light and dark) side by side.
+ * The same for the General page (app language) and the scrobbling page. Saves *_views.png / *_compose.png (light and dark) side by side.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -40,7 +40,7 @@ public class SettingsComposeTest {
     }
 
     @After public void tearDown() {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").commit();
+        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).commit();
     }
 
     /** The About page as it was built with Views until 2026-12-02 (Settings.AboutPage.build before the move). */
@@ -112,6 +112,64 @@ public class SettingsComposeTest {
             } else {
                 c.pause().stop().destroy();
             }
+        }
+    }
+
+    /** The scrobbling page as it was built with Views until 2026-12-03 (nothing connected). */
+    static final class ViewScrobble extends Settings.Sub {
+        ViewScrobble(MainActivity m) { super(m, R.string.scrobble); }
+
+        @Override void build() {
+            MainActivity m = main;
+            Widgets.Group lf = new Widgets.Group(m, "Last.fm");
+            lf.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lastfm_connect), null, true, v -> { });
+            content.addView(lf, Widgets.MW);
+            Widgets.Group lb = new Widgets.Group(m, "ListenBrainz");
+            lb.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.lb_connect), null, true, v -> { });
+            content.addView(lb, Widgets.MW);
+            Widgets.Group o = new Widgets.Group(m, null);
+            Settings.toggleRow(o, Icons.SPOTIFY, m.getString(R.string.scrobble_spotify), Scrobbler.P_SPOTIFY, false, null);
+            content.addView(o, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.scrobble_note)));
+        }
+    }
+
+    @Test public void scrobbleInComposeLooksTheSameAndStillConnects() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false).remove(Scrobbler.P_SPOTIFY)
+                    .putString("theme", dark ? "dark" : "light").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            String tag = dark ? "_dark" : "";
+            assertTrue("nothing connected in the test", !Scrobbler.lastfmOn(a) && !Scrobbler.listenBrainzOn(a) && Scrobbler.pendingCount(a) == 0);
+
+            a.push(new ViewScrobble(a)); idle(900);
+            Bitmap views = shot(a, "scrobble_views" + tag);
+            a.pop(); idle(500);
+            a.push(new Settings.ScrobblePage(a)); idle(900);
+            Bitmap compose = shot(a, "scrobble_compose" + tag);
+            View cv = ComposeText.find(a.currentPage());
+            String t = ComposeText.of(cv);
+            for (String s : new String[]{"Last.fm", "ListenBrainz", a.getString(R.string.lastfm_connect), a.getString(R.string.lb_connect),
+                    a.getString(R.string.scrobble_spotify), a.getString(R.string.scrobble_note)})
+                assertTrue("Scrobbling shows \"" + s + "\":\n" + t, t.contains(s));
+            assertSamePicture("scrobble" + tag, views, compose);
+
+            // the Spotify switch saves, and "connect" opens the sign-in dialog
+            assertTrue(!ComposeText.switchOn(cv, 0));
+            ComposeText.tapSwitch(cv, 0);
+            idle(400);
+            assertTrue(MainActivity.prefs(a).getBoolean(Scrobbler.P_SPOTIFY, false));
+            ComposeText.tapText(cv, a.getString(R.string.lb_connect));
+            idle(400);
+            android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertTrue("the ListenBrainz sign-in dialog opened", d != null && d.isShowing());
+            d.dismiss();
+            idle(200);
+            c.pause().stop().destroy();
         }
     }
 
