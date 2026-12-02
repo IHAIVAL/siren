@@ -3352,6 +3352,11 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 2026-12-02 (사용자 "탐색메뉴 앨범대표색 블러 ... 탐색창에서 하는 모든 인스턴스 배경에 적용"): 탐색 탭에서 연 모든 화면(앨범, 플레이리스트,
   아티스트, 카테고리, 그 안에서 또 연 화면)에 같은 앨범 색 워시. `Page.albumWash()`를 탐색 탭 스택에 push할 때 붙임(설정 스위치
   `AlbumTint.PREF`를 따름). 다른 탭에서 연 화면은 그대로. 테스트 `pagesOpenedFromExploreHaveTheAlbumWash`.
+- 2026-12-02 (사용자 "탐색창 배경 블러 좀 더 과감하게.(삼성뮤직 원본만큼)"): `AlbumTint`를 화면 전체 색으로. 플레이어 배경과 같은
+  색 추출(`AlbumColorExtractor`) 3색, 메인 색을 화면 전체에 깔고(밝은 테마 50%, 어두운 테마 55%) 그 위에 넓은 글로우 3개(85-90%).
+  밝은 테마는 파스텔(상대 휘도 0.55 이상, 검은 글자 10:1+), 어두운 테마는 깊은 색(0.08 이하, 흰 글자 8:1+). 디더 외 노이즈 없음.
+  `AlbumTintTest`의 "위쪽은 은은하게(알파 ≤ 50%)" 확인은 사용자 지시로 "위쪽은 진하게(≥ 70%), 가운데도 색(≥ 50%)"으로 바꾸고,
+  글자 대비 테스트 `boldWashKeepsTextReadable`를 더함. 홈도 같은 워시라 같이 진해짐. 비교: /mnt/project-files/bg-effect/05_explore_wash_vs_samsung.jpg
 
 ## 앱 좋아요·플레이리스트를 Spotify로 묶어 보내기 (2026-12-02, 브랜치 `claude/project-thread-y9slm3` → CI 브랜치 `claude/project-thread-nxjbhz`)
 
