@@ -238,6 +238,7 @@ final class NowPlaying extends FrameLayout {
         setVisibility(GONE);
         glass.blurDp = 16;
         glass.padDp = 10;
+        glass.moving = true;
         glass.shadowAlpha = 0.18f;
         shadow.setColor(0x01000000);
 
@@ -5097,7 +5098,7 @@ final class NowPlaying extends FrameLayout {
     /** The cover's wash on the plateau, times the other glass's (user 2026-12-02: "좀 세게"). */
     static final float PLATEAU_WASH = 2.2f;
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
-    static final int LIGHT_PLATEAU = 0xB8F6F6F8;
+    static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
 
     /** A white control colour ({@code white}, any alpha) mixed towards {@link #INK} as far as {@link #ink}. */
     int ink(int white) { return inkBy(white, ink); }
@@ -8914,6 +8915,7 @@ final class NowPlaying extends FrameLayout {
             setWillNotDraw(false);
             pill.padDp = 12f;
             pill.shadowAlpha = 0.14f;
+            pill.moving = true;
             for (Ui.Spring s : actSprings) s.onUpdate = this::invalidate;
         }
 
