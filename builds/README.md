@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.161 | 412 | 12-02 16:54 | `4a48c19` | U1-fb: + likes and adds in the app only (no Spotify call); tests follow the button move | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.161-4a48c19.apk) |
 | 0.9.160 `daswm8` | 411 | 12-02 16:53 | `e8ee7fb` | U1-fb: Web API kept for what only it does: web player first for browsing, longer library caches, a daily browsing budget, the Spotify app's media session for state and remote | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.160-daswm8-e8ee7fb.apk) |
 | 0.9.159 | 410 | 12-02 16:52 | `418bed8` | U1-fb: a like during Spotify's request limit is kept and sent later, not taken back | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.159-418bed8.apk) |
 | 0.9.158 | 409 | 12-02 16:50 | `510c426` | U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.158-510c426.apk) |
