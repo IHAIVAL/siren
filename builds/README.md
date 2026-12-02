@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.166 | 417 | 12-02 17:07 | `cd61bf6` | U1-fb: the lyrics' rows stay past the melt when the right-column card reaches over it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.166-cd61bf6.apk) |
 | 0.9.165 | 416 | 12-02 17:05 | `6fa143f` | U1-fb: the lyrics' rows stay past the melt when the right-column card reaches over it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.165-6fa143f.apk) |
 | 0.9.164 | 415 | 12-02 17:04 | `ef36daf` | U1-bg: a little margin in the wide black lyrics veil (vivid cover's next lines were 2.93:1) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.164-ef36daf.apk) |
 | 0.9.163 | 414 | 12-02 17:02 | `8938f9f` | U1-fb: the card under the cover spans the cover as seen, its melt included | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.163-8938f9f.apk) |
