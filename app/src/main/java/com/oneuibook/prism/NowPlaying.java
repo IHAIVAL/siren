@@ -2120,10 +2120,19 @@ final class NowPlaying extends FrameLayout {
         float bh2 = Math.min(rect.bottom - B, h);
         if (bh2 >= 1f) {
             int sc = c.saveLayerAlpha(L - sw, B, R + sw, B + bh2, al);
-            int sv = c.save();
-            c.scale(1f, -1f, 0f, B);
-            drawV4Flip(c, bm, false, L, B, R, bh2, h);
-            c.restoreToCount(sv);
+            // (user 2026-12-02, unfolded Fold full screen: "아래쪽 미러가 이상한건 그대로네": the edge band's 12px wash
+            // stretched down read as streaks; the full screen's mirror below is the cover's own rows, blurred more and
+            // more along it, as the phone's and the split's are (mirrorStrips); the wash only until those are built)
+            Bitmap[] st = immStrips(bm, w, h, bh2, false);
+            if (st != null) {
+                drawStretched(c, st[0], L, B, R, B + bh2, 1f);
+                if (st[1] != null) drawStretched(c, st[1], L, B, R, B + bh2 * SHARP_SHARE, 1f);
+            } else {
+                int sv = c.save();
+                c.scale(1f, -1f, 0f, B);
+                drawV4Flip(c, bm, false, L, B, R, bh2, h);
+                c.restoreToCount(sv);
+            }
             v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
             v4Mask.setShader(v4SideL); c.drawRect(L - sw, B, L + sw, B + bh2, v4Mask);
             v4Mask.setShader(v4SideR); c.drawRect(R - sw, B, R + sw, B + bh2, v4Mask);
@@ -3403,8 +3412,12 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, a phone on its side with the queue open, the card over most of the cover: "이럴땐 플래토
             // 축소를 쓰는거야": on its side the card folds after all where it would cover more than half the cover's height,
             // with the lyrics or the queue open; a tall window (tablet, Fold) keeps it whole)
-            boolean shortSide = landStage && cardH > art3.height() * LAND_FOLD_SHARE && (panel == 1 || panel == 2);
-            boolean fw = !WIDE_INLINE && ((!landStage && panel == 1) || shortSide) && !foldOpened
+            // (user 2026-12-02, the unfolded Fold on its side: "플래토 축소의 의미가 없음. 전체화면에선 굳이?": only a short
+            // window (a phone on its side, under LAND_FOLD_MAX_H_DP) folds it)
+            boolean shortSide = landStage && H < Ui.dpf(LAND_FOLD_MAX_H_DP) && cardH > art3.height() * LAND_FOLD_SHARE && (panel == 1 || panel == 2);
+            // (user 2026-12-02, the unfolded Fold with the lyrics open: "플래토 축소의 의미가 없음. 전체화면에선 굳이?": an
+            // upright wide window keeps the card whole; only the short window on its side folds it)
+            boolean fw = !WIDE_INLINE && shortSide && !foldOpened
                     && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1);
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
             float f = foldAmt;
@@ -3453,8 +3466,11 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, "플래토가 앨범과 다름 화면으로 갔을땐 1차 앨범보다 여유가 작으면 앨범폭과 동일 2차 여유가
             // 앨범보다 크면 맞추기", option B "칸이 넓으면 칸에 맞춰 넓히기": a column wider than the cover-based card has the
             // card fill it; a narrower one keeps the cover-based width as far as the column allows)
-            float rw = Math.max(Ui.dpf(160), r - l > cardW ? r - l : Math.min(r - l, cardW));
-            col2X = (l + r) / 2f;
+            // (user 2026-12-02, the Fold on its side, "우측으로 보낼때 플래토 크기. 이거 왜 작아져": option B's first half
+            // ("여유가 앨범보다 작으면 앨범폭과 동일") holds there too: a column narrower than the cover-based card no longer
+            // narrows it; the card keeps that width on the column's right margin and reaches over the melt to the left)
+            float rw = Math.min(W - 2f * m, Math.max(Ui.dpf(160), Math.max(r - l, cardW)));
+            col2X = rw > r - l ? r - rw / 2f : (l + r) / 2f;
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
             colW = seekW2;
@@ -5116,6 +5132,8 @@ final class NowPlaying extends FrameLayout {
     static final float FOLD_CARD_DP = 62 + 8 + 44 + 34;
     /** On its side the card folds over a cover when it would cover more than this share of the cover's height. */
     static final float LAND_FOLD_SHARE = 0.5f;
+    /** Taller windows on their side (the Fold, a tablet) never fold the card. */
+    static final float LAND_FOLD_MAX_H_DP = 480f;
 
     private void animateFold(float to) {
         if (foldAnim != null) foldAnim.cancel();
@@ -5916,6 +5934,8 @@ final class NowPlaying extends FrameLayout {
      * 어두워"): a grey at this value is luminance 0.027, still under the 0.032 the next lines (white at 36%) need for 3:1.
      */
     static final float VEIL_V = 0.18f;
+    /** The lyrics' veil in the cover's colour (flat) instead of black over the album-art blur (user 2026-12-02: black). */
+    static final boolean LYRICS_VEIL_TINT = false;
     /** Share of the lyrics' veil kept over the wide player's right column while it shows the card only. */
     static final float PREVIEW_VEIL = 0.35f;
 
@@ -5944,7 +5964,11 @@ final class NowPlaying extends FrameLayout {
                 // not black, so the lyrics' side keeps the cover's tint at the same darkness for the lines)
                 // (user 2026-12-02, "앨범색/보조색 블러 어디?": from the cover's colour at the top to its most vivid one
                 // toward the bottom)
-                int col = Ui.alpha(veilTint(), sa), col2 = Ui.alpha(veilTint2(), sa);
+                // (user 2026-12-02, the Fold with the lyrics open, a flat dark teal behind them: "가사 배경 컬러. 이거 아까 따온
+                // 앨범아트 블러 사용할것": a tinted veil dark enough for the lines covered the blurred cover and its glows
+                // almost whole (97% on a light cover); a black one darkens them by the same factor everywhere, so the
+                // blur's own colours and light show through it at the same contrast for the lines)
+                int col = Ui.alpha(LYRICS_VEIL_TINT ? veilTint() : 0xFF000000, sa), col2 = Ui.alpha(LYRICS_VEIL_TINT ? veilTint2() : 0xFF000000, sa);
                 if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col || seamVeilC2 != col2
                         || seamVeilH != rect.height()) {
                     seamVeilX = x0; seamVeilW = ramp; seamVeilC = col; seamVeilC2 = col2; seamVeilH = rect.height();
@@ -6149,7 +6173,7 @@ final class NowPlaying extends FrameLayout {
             // left a vivid cover's blurred background at 2.8:1 for the next lines)
             // (in the sRGB values the veil is blended in, over the veil's own colour: wide, the cover's colour at value
             // VEIL_V, not black; the old formula took black and a gamma guess, and left 2.8:1 under the tinted veil)
-            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(0.022, 1 / 2.2), tS = wide ? VEIL_V : 0f;
+            float bgS = (float) Math.pow(maxL, 1 / 2.2), targetS = (float) Math.pow(0.022, 1 / 2.2), tS = wide && LYRICS_VEIL_TINT ? VEIL_V : 0f;
             float need = bgS <= targetS ? 0f : (bgS - targetS) / Math.max(0.05f, bgS - tS);
             scrimA = Math.max(0.38f, Math.min(0.97f, need));
         }
