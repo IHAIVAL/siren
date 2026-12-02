@@ -17,8 +17,9 @@ import android.widget.Toast
 
 /**
  * Settings > Debug > Self test (user 2026-12-02): one button runs every on-device check ([SelfTest]); the results
- * come in as they finish, each with its details on a tap; the report is shared as a zip, copied as text, or uploaded
- * to GitHub with the person's token (automatically after each run once a token is set).
+ * come in as they finish, each with its details on a tap; the report is shared as a zip, copied as text, or sent to
+ * GitHub: through Siren's relay when the build has one (one tap, or by itself after each run), else with the person's
+ * own token.
  */
 internal class SelfTestPage(m: MainActivity) : Page(m, m.getString(R.string.selftest_title), true) {
     private var results: LinearLayout? = null
@@ -121,25 +122,31 @@ internal class SelfTestPage(m: MainActivity) : Page(m, m.getString(R.string.self
                 cm?.setPrimaryClip(ClipData.newPlainText("Siren self test", SelfTest.markdown()))
                 Toast.makeText(m, R.string.copied, Toast.LENGTH_SHORT).show()
             }
+            val relay = SelfTest.hasRelay()
             val up = when (val u = SelfTest.upload) {
-                null -> if (SelfTest.hasToken(m)) m.getString(R.string.selftest_upload_ready) else m.getString(R.string.selftest_no_token)
-                "uploading" -> m.getString(R.string.selftest_uploading)
-                "ok" -> m.getString(R.string.selftest_uploaded)
+                null -> if (relay) m.getString(R.string.selftest_send_ready)
+                    else if (SelfTest.hasToken(m)) m.getString(R.string.selftest_upload_ready) else m.getString(R.string.selftest_no_token)
+                "uploading" -> m.getString(if (relay) R.string.selftest_sending else R.string.selftest_uploading)
+                "ok" -> m.getString(if (relay) R.string.selftest_sent else R.string.selftest_uploaded)
                 else -> u
             }
-            g.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.selftest_upload), up, true) {
+            g.row(Icons.LINK, Ui.ACCENT, m.getString(if (relay) R.string.selftest_send else R.string.selftest_upload), up, true) {
                 val url = SelfTest.uploadUrl
                 if (SelfTest.upload == "ok" && url != null) {
                     try { m.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
-                } else if (!SelfTest.hasToken(m)) editToken() else SelfTest.uploadNow(m)
+                } else if (!SelfTest.canSend(m)) editToken() else SelfTest.uploadNow(m)
             }
             rep.addView(g, Widgets.MW)
         }
+        // with the relay nobody needs a token: the token row only stays for one already set
+        val relay = SelfTest.hasRelay()
         val tg = Widgets.Group(m, m.getString(R.string.selftest_github))
-        tg.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.selftest_token), m.getString(if (SelfTest.hasToken(m)) R.string.selftest_token_set else R.string.not_set), true) { editToken() }
-        Settings.toggleRow(tg, Icons.CLOCK, m.getString(R.string.selftest_auto), SelfTest.PREF_AUTO, true, null)
+        if (!relay || SelfTest.hasToken(m)) {
+            tg.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.selftest_token), m.getString(if (SelfTest.hasToken(m)) R.string.selftest_token_set else R.string.not_set), true) { editToken() }
+        }
+        Settings.toggleRow(tg, Icons.CLOCK, m.getString(if (relay) R.string.selftest_send_auto else R.string.selftest_auto), SelfTest.PREF_AUTO, true, null)
         rep.addView(tg, Widgets.MW)
-        rep.addView(Widgets.caption(m, m.getString(R.string.selftest_github_note, SelfTest.REPO, SelfTest.BRANCH)))
+        rep.addView(Widgets.caption(m, m.getString(if (relay) R.string.selftest_relay_note else R.string.selftest_github_note, SelfTest.REPO, SelfTest.BRANCH)))
 
         val res = results ?: return
         res.removeAllViews()

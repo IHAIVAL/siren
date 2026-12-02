@@ -694,6 +694,13 @@
     <string name="selftest_sec_frames">フレーム</string>
     <string name="selftest_close">閉じる</string>
     <string name="selftest_no_report">まだレポートがありません</string>
+    <string name="selftest_send">開発者に送る</string>
+    <string name="selftest_send_ready">タップして送信</string>
+    <string name="selftest_sent">送信済み · タップで開く</string>
+    <string name="selftest_sending">送信中…</string>
+    <string name="selftest_send_limit">今日送れるレポートの上限に達しました。明日もう一度送ってください</string>
+    <string name="selftest_send_auto">検査のたびに自動で送る</string>
+    <string name="selftest_relay_note">レポートはSirenの中継サーバーを通して%1$s（公開リポジトリ）の%2$sブランチに上がり、開発者に通知されます。トークン、パスワード、Cookieの値、アカウント名、Bluetooth機器名は含みません。つながらない時はzipで共有してください。</string>
     <string name="snd_song_fmt">曲: %1$s</string>
     <string name="snd_song_file">ファイル基準</string>
     <string name="snd_song_web">ウェブプレーヤー基準</string>

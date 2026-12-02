@@ -38,6 +38,14 @@ android {
 
         // In-app updates come from this repository's GitHub Releases
         buildConfigField("String", "UPDATE_REPO", "\"IHAIVAL/siren\"")
+
+        // Self-test relay (relay/, a Cloudflare Worker) that puts testers' reports on GitHub: its address and app key
+        // come from CI (debug-apk.yml, from the repository's secrets); empty = no relay, the token / zip paths remain.
+        // The key only keeps casual callers out (anyone can read it from an APK): the relay's limits do the real work.
+        val relayUrl = ((findProperty("sirenRelayUrl") as String?) ?: "").filter { it.isLetterOrDigit() || it in ":/.-_" }
+        val relayKey = ((findProperty("sirenRelayKey") as String?) ?: "").filter { it.isLetterOrDigit() }
+        buildConfigField("String", "SELFTEST_RELAY_URL", "\"$relayUrl\"")
+        buildConfigField("String", "SELFTEST_RELAY_KEY", "\"$relayKey\"")
     }
 
     buildFeatures {
