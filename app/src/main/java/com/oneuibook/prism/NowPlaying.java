@@ -3084,13 +3084,27 @@ final class NowPlaying extends FrameLayout {
                 cardX += m;
                 cardW = Math.max(Ui.dpf(STAGE_CARD_MIN_W) - 2 * m, cardW - 2 * m);
             }
+            if (landStage) {
+                // (user 2026-12-02, "폭 좌든 우든 유지": on its side the card is one width in both columns; where the right
+                // column (past the cover's melt, see below) is narrower than the cover, the card under the cover takes that
+                // width too, centred under it)
+                float m = Ui.dpf(LAND_COL_MARGIN_DP);
+                float room = (W - m) - (art3.right + art3.width() * 0.10f + m);
+                if (room >= Ui.dpf(160) && room < cardW) {
+                    float c = cardX + cardW / 2f;
+                    cardW = room;
+                    cardX = c - room / 2f;
+                }
+            }
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : 14 + 16 + 44);
         vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
         {
             // (the card over the cover folds while the lyrics are open: see animateFold)
-            boolean fw = !WIDE_INLINE && panel == 1 && !foldOpened
+            // (user 2026-12-02, "가로모드 플래토 확장축소에 의미가 없음 / 정보량 변동 없음": on its side the card never folds;
+            // both forms carried the same rows and the open one hid nothing)
+            boolean fw = !WIDE_INLINE && !landStage && panel == 1 && !foldOpened
                     && cardY < art3.bottom - Ui.dpf(1) && cardX < art3.right - Ui.dpf(1);
             if (fw != foldWant) { foldWant = fw; post(() -> animateFold(foldWant ? 1f : 0f)); }
             float f = foldAmt;
@@ -3134,7 +3148,9 @@ final class NowPlaying extends FrameLayout {
             float seam = art3.right + art3.width() * 0.10f;
             float m = Ui.dpf(LAND_COL_MARGIN_DP);
             float l = seam + m, r = W - m;
-            float rw = Math.max(Ui.dpf(160), Math.min(r - l, Ui.dpf(520 + 48)));
+            // (user 2026-12-02, "가로모드시 플래토 오른쪽으로 보냈을때 폭이 달라짐 - 폭 좌든 우든 유지": the card here is as
+            // wide as the one under the cover in the left column, so it keeps its width wherever it goes)
+            float rw = Math.max(Ui.dpf(160), Math.min(r - l, cardW));
             col2X = (l + r) / 2f;
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;

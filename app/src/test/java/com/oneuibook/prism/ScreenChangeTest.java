@@ -734,6 +734,8 @@ public class ScreenChangeTest {
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));
             float card2H = ((View) field(a.np, "infoCard")).getHeight();
+            float card2W = ((View) field(a.np, "infoCard")).getWidth();
+            android.graphics.RectF strip2 = boxOf((View) field(a.np, "wideStrip"));
             shot(a, "u1_tab_side_preview_short_setting");
             showPane(a);
             idle(600);
@@ -742,9 +744,15 @@ public class ScreenChangeTest {
             assertEquals("lyrics: the cover keeps its size and place " + lyr + " vs " + prev, prev.width(), lyr.width(), 2f);
             assertEquals("lyrics: the same top " + lyr, prev.top, lyr.top, 2f);
             assertTrue("lyrics: mirrored", (float) field(a.np, "reflA") > 0.9f);
-            assertTrue("lyrics: the card folded on the cover", (float) field(a.np, "foldAmt") > 0.99f);
+            // (user 2026-12-02, "가로모드 플래토 확장축소에 의미가 없음 / 정보량 변동 없음": on its side the card never folds;
+            // "폭 좌든 우든 유지": the card and the strip keep the preview's width in the left column)
+            assertTrue("lyrics: the card not folded on its side", (float) field(a.np, "foldAmt") < 0.01f);
             View card = (View) field(a.np, "infoCard");
-            assertTrue("lyrics: the folded card shorter than the preview's (" + card.getHeight() + " vs " + card2H + ")", card.getHeight() < card2H);
+            assertEquals("lyrics: the card as wide as the preview's", card2W, card.getWidth(), Ui.dpf(2));
+            assertEquals("lyrics: the strip as wide as the preview's", strip2.width(), boxOf((View) field(a.np, "wideStrip")).width(), Ui.dpf(2));
+            tap(a.np, boxOf(card).centerX(), boxOf(card).top + Ui.dpf(12));
+            idle(800);
+            assertTrue("lyrics: a tap on the card does not fold it", (float) field(a.np, "foldAmt") < 0.01f);
             assertTrue("no volume in the split", !shown(a, "vol"));
             shot(a, "u1_tab_side_lyrics_short_setting");
             java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
@@ -837,7 +845,14 @@ public class ScreenChangeTest {
                 // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
                 // from both of its sides, centred under it)
                 float m = cov.left <= 0.5f ? Ui.dpf(NowPlaying.CARD_SIDE_DP) : 0f;
-                assertEquals(n + ": the card as wide as the cover, less its margins", cov.width() - 2 * m, cr.width(), Ui.dpf(2));
+                float wantW = cov.width() - 2 * m;
+                if ((boolean) field(a.np, "landStage")) {
+                    // (user 2026-12-02, "폭 좌든 우든 유지": on its side no wider than the preview's card in the right column)
+                    float lm = Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP);
+                    float room = (W - lm) - (cov.right + cov.width() * 0.10f + lm);
+                    if (room >= Ui.dpf(160)) wantW = Math.min(wantW, room);
+                }
+                assertEquals(n + ": the card as wide as the cover, less its margins", wantW, cr.width(), Ui.dpf(3));
                 assertEquals(n + ": centred under the cover", cov.centerX(), cr.centerX(), Ui.dpf(2));
                 assertTrue(n + ": a margin from the window's edge " + cr, cr.left >= Ui.dpf(NowPlaying.CARD_SIDE_DP) - 1f);
                 // a tap on the strip: never the song info
