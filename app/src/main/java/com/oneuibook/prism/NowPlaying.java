@@ -503,7 +503,7 @@ final class NowPlaying extends FrameLayout {
             @Override public void settle(float x) {
                 float W = Math.max(1f, content.getWidth());
                 float share = SplitRatio.nearest(SplitRatio.STOPS, x / W);
-                SplitRatio.put(landStage && SplitRatio.nearSquareScreen() ? STAGE_LAND_KIND : "stage", W / Ui.density, share);
+                SplitRatio.put(landStage ? STAGE_LAND_KIND : "stage", W / Ui.density, share);
                 content.requestLayout();
                 invalidate();
             }
@@ -3321,7 +3321,8 @@ final class NowPlaying extends FrameLayout {
         // band; its reflection fills the rest of the half (fading out at the half's right edge); a card holds song + controls
         // (user 2026-12-02, picked on a card: a near-square window on its side (the Fold) splits cover 4 : 6, so the right
         // column holds a card as wide as the one under the cover; its own key, so an older 50% pick does not hold it)
-        stageShare = landStage && SplitRatio.nearSquareScreen()
+        // (user 2026-12-02, "탭 도 4:6": every screen on its side, the Tab too, not only the near-square Fold)
+        stageShare = landStage
                 ? SplitRatio.get(STAGE_LAND_KIND, W / Ui.density, SplitRatio.STOPS, 0.4f)
                 : SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
         float half = W * stageShare, s = top;
