@@ -2201,10 +2201,21 @@ final class NowPlaying extends FrameLayout {
 
     private void featherEnd(Canvas c, int layer, float l, float t, float r, float b) {
         if (layer < 0 && layer != -2) return;
-        float f = (r - l) * 0.22f;
+        // (user 2026-12-02, picture 17 of the screen examples: the cover filling the left column with lyrics beside it
+        // had its mirror melting out at both sides, so the backdrop showed as light smudges left and right under the
+        // cover) a side melts out only where the cover has a gutter beside it: not at the window's edge, and not on the
+        // side where the cover's own melt runs on past it into the right column; it grows in with the gutter
+        float g = Ui.dpf(24f);
+        float kl = Ui.clamp((art.left - rect.left - Ui.dpf(8f)) / g, 0f, 1f);
+        float kr = Ui.clamp((rect.right - art.right - Ui.dpf(8f)) / g, 0f, 1f);
+        if (outBleed()) kr *= 1f - Ui.clamp(landStage ? 1f : sideK, 0f, 1f);
+        if (kl <= 0f && kr <= 0f) { if (layer >= 0) c.restoreToCount(layer); return; }
+        float fl = (r - l) * 0.22f * kl / (r - l), fr = (r - l) * 0.22f * kr / (r - l);
         featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
-        featherPaint.setShader(new LinearGradient(l, 0, r, 0, new int[]{0x00000000, 0xFF000000, 0xFF000000, 0x00000000},
-                new float[]{0f, f / (r - l), 1f - f / (r - l), 1f}, Shader.TileMode.CLAMP));
+        featherPaint.setShader(new LinearGradient(l, 0, r, 0,
+                new int[]{Ui.alpha(0xFF000000, 1f - kl), 0xFF000000, 0xFF000000, Ui.alpha(0xFF000000, 1f - kr)},
+                new float[]{0f, Math.max(fl, 0.0001f), Math.min(1f - fr, 0.9999f), 1f},
+                Shader.TileMode.CLAMP));
         c.drawRect(l, t, r, b, featherPaint);
         featherPaint.setShader(null);
         if (layer >= 0) c.restoreToCount(layer);
