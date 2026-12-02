@@ -2434,6 +2434,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 가사 화면 머리 줄과 출처 줄 (사용자 12-02 "스플릿뷰 가사모드 맨 위에 그거 없다"): 가사 화면에서 컨트롤이 물러나도 맨 위 머리 줄(작은 표지, 제목, 아티스트, …)은 남고 가사는 그 아래에서 시작. 첫 가사 위에 출처 줄(`Lyrics.sourceLine`, 13sp, 가사와 함께 스크롤), 누르면 가사 정보(`lyricsInfo`).
 - 플래토 = 표지 폭, 여백 없음 (사용자 12-02 폴드6 "플래토 작음"): 표지가 창 끝에 닿을 때 두던 양옆 16dp를 없앰. 테스트 `foldSplitPanesSwipeToTheSongInfo`의 여백 기대값도 정리, 자체 점검의 여백 예외도 되돌림.
 - 테스트 창 크기 정리 (설계 결정, 결정 카드 "폴드 안쪽 세로만 커버 방식"): 분할·3단 플레이어를 검사하던 테스트의 707x823(폴드6 안쪽 세로), 750x872 창은 이제 휴대전화 방식이 되므로 같은 레이아웃이 남아 있는 707x700, 750x700 창으로 옮김(ScreenChangeTest 36곳, SirenForkTest 3곳). `ScreenClassTest`의 폴드6 안쪽 세로 분할 기대값을 false로, 새 테스트 `foldInnerUprightGetsTheCoverScreensPlayer`. `PrismUiTest.portraitFoldableUsesTabletLayout`은 700x820에서 휴대전화 플레이어(표지 폭 전체)를 확인. 새 테스트 `fold6DeviceSizesKeepThePlayerRules`: 폴드6 실제 크기 750x873/873x750(396dpi)에서 규칙 확인과 사진(u1_fold6dev_*).
+- 휴대전화 플레이어(커버 화면, 폴드 안쪽 세로, 옆 패널)의 플래토도 양옆 12dp 여백 없이 표지(창) 폭 전체 (Fold8 검사 스레드 보고, 사용자 "플래토 작음").
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
