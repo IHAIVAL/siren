@@ -848,7 +848,7 @@
     <string name="cover_fills_redo_all">すべて再生成</string>
     <string name="cover_fills_delete_all">すべて削除</string>
     <string name="cover_fills_redone">次にジャケットが表示されたときに作り直します</string>
-    <string name="cover_fills_empty">まだ拡張したジャケットはありません。モデルを取得すると、人物が写ったジャケットをどのプレーヤー画面でも拡張します。</string>
+    <string name="cover_fills_empty">まだ拡張したジャケットはありません。モデルを取得すると、絵のジャケット（人物、風景、絵画）をどのプレーヤー画面でも拡張します。大きな文字がほとんどのジャケットは除きます。</string>
     <string name="cover_fills_note">作り直す: すぐに新しく作ります。新しいカバーができるまで今のカバーはそのままです。ミラーにする: このカバーは拡張せずミラーで表示します。</string>
     <string name="cover_fills_redoing">作り直しています…</string>
     <string name="cover_fills_redo_done">作り直しました</string>

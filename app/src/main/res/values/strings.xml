@@ -848,7 +848,7 @@
     <string name="cover_fills_redo_all">Make all again</string>
     <string name="cover_fills_delete_all">Delete all</string>
     <string name="cover_fills_redone">Made again the next time each cover is shown</string>
-    <string name="cover_fills_empty">No cover has been extended yet. Covers with a person in them are extended in the player, in any layout, once the model is downloaded.</string>
+    <string name="cover_fills_empty">No cover has been extended yet. Picture covers (people, landscapes, paintings) are extended in the player, in any layout, once the model is downloaded; covers taken up by big lettering are left out.</string>
     <string name="cover_fills_note">Make again: the cover is extended anew right away, the old one stays until the new one is ready. Use the mirror: this cover is mirrored instead of extended.</string>
     <string name="cover_fills_redoing">Making it again…</string>
     <string name="cover_fills_redo_done">Made again</string>
