@@ -8691,7 +8691,7 @@ final class NowPlaying extends FrameLayout {
      */
     // (user 2026-12-01, "유리 영역도 좀 꾸미고": the dark glass took a tint of the cover rising from the bottom, a light
     // along its top edge and a bright top rim; user 2026-12-02 found the rim Apple-like: the light and rim are gone, and
-    // the cover's colours are now washed through every glass surface by Glass itself, with a coarse grain)
+    // the cover's colours are now washed through every glass surface by Glass itself)
 
     private final class GlassChip extends LinearLayout {
         private final Glass.Surface pill = new Glass.Surface();
