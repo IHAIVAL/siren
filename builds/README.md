@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.106 | 357 | 12-02 14:23 | `a3cf9c2` | U1-selftest: check the "Playing from" strip with lyrics or the queue open against the preview's | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.106-a3cf9c2.apk) |
 | 0.9.105 | 356 | 12-02 14:23 | `fbcc55b` | U1-fb: the self test's layout report carries the strip, the preview's strip and the half | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.105-fbcc55b.apk) |
 | 0.9.104 | 355 | 12-02 14:23 | `2fbd471` | U1-selftest: the wide one-column full screen's plateau is checked as at most 560dp and centred under the cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.104-2fbd471.apk) |
 | 0.9.103 | 354 | 12-02 14:21 | `f8683dc` | U1-fb: the wide one-column full screen keeps the cover across the window and the card at most 560dp | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.103-f8683dc.apk) |

@@ -330,3 +330,4 @@ run	version	sha	label	built_at	file	summary
 354	0.9.103	f8683dc		2026-12-02T05:21:23Z	siren-0.9.103-f8683dc.apk	U1-fb: the wide one-column full screen keeps the cover across the window and the card at most 560dp
 355	0.9.104	2fbd471		2026-12-02T05:23:25Z	siren-0.9.104-2fbd471.apk	U1-selftest: the wide one-column full screen's plateau is checked as at most 560dp and centred under the cover
 356	0.9.105	fbcc55b		2026-12-02T05:23:27Z	siren-0.9.105-fbcc55b.apk	U1-fb: the self test's layout report carries the strip, the preview's strip and the half
+357	0.9.106	a3cf9c2		2026-12-02T05:23:52Z	siren-0.9.106-a3cf9c2.apk	U1-selftest: check the "Playing from" strip with lyrics or the queue open against the preview's
