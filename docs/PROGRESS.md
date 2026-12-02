@@ -3337,3 +3337,16 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 2026-12-02 (사용자 "탐색메뉴 앨범대표색 블러 ... 탐색창에서 하는 모든 인스턴스 배경에 적용"): 탐색 탭에서 연 모든 화면(앨범, 플레이리스트,
   아티스트, 카테고리, 그 안에서 또 연 화면)에 같은 앨범 색 워시. `Page.albumWash()`를 탐색 탭 스택에 push할 때 붙임(설정 스위치
   `AlbumTint.PREF`를 따름). 다른 탭에서 연 화면은 그대로. 테스트 `pagesOpenedFromExploreHaveTheAlbumWash`.
+
+## 앱 좋아요·플레이리스트를 Spotify로 묶어 보내기 (2026-12-02, 브랜치 `claude/project-thread-y9slm3` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 요청(20:49~20:50 KST): "로컬 좋아요 나중에 한번에 spotify에 연동", "플리에 추가도 로컬 음악파일 빼고 스포티파이에 올리게 하고 일정 쌓이면 그때마다 보내버려", "플레이리스트에 추가는 이미 있는 플리에 추가할수 있어야해. 그거는 요청 늘어나도 어쩔수 없고".
+
+- `SpotifySync.kt`: 앱 좋아요(`UnifiedPlaylist.toggleLiked`, 좋아요 목록에서 빼기)와 앱 플레이리스트에 넣은 곡(`addEntry`/`addEntries`)을 파일(`spotify_sync_v1.json`)에 적어 두고, 20개가 모이면 한 번에 보냄. 1시간 넘게 기다린 것은 앱을 열거나 닫을 때(`onResume`/`onPause`) 보냄.
+- 좋아요: `PUT/DELETE /me/library?uris=` 40개씩(2026 공식 한도), 거절되면 예전 `/me/tracks?ids=`. 보내기 전에 취소한 좋아요는 아예 안 보냄. 이미 보낸 좋아요를 취소하면 Spotify에서도 취소.
+- 앱 플레이리스트: 처음 보낼 때 같은 이름의 비공개 Spotify 플레이리스트를 만들고 그때까지 든 Spotify 곡을 모두 넣음(이후엔 추가분만). `POST /playlists/{id}/items` 100개씩, 거절되면 `/tracks`. 앱 플레이리스트를 지워도 Spotify 쪽은 남김. 곡 빼기·순서 바꾸기·이름 바꾸기는 보내지 않음.
+- 기존 Spotify 플레이리스트: 추가 목록(`addToUnifiedPlaylistDialog`) 아래에 내 Spotify 플레이리스트(`/me/playlists`, 저장된 답 우선)를 붙여, 고르면 같은 묶음으로 보냄. 앱 플레이리스트의 사본은 목록에서 뺌.
+- 휴대폰 음악 파일(`content://`)은 어디에도 보내지 않음(짝 찾기 없음).
+- 처음 한 번(설정을 다시 켤 때도): 기존 앱 좋아요 전부(오래된 순)와 Spotify 곡이 든 앱 플레이리스트 전부를 대기열에 넣음.
+- 429면 멈추고 남겨 둠, 401/403이면 "다시 로그인" 안내. 설정 → Spotify 계정 → "Spotify로 보내기"(켜기/끄기, 대기 수, 지금 보내기).
+- 테스트: `SpotifySyncTest`(Robolectric, 가짜 API).
