@@ -391,4 +391,5 @@ run	version	sha	label	built_at	file	summary
 419	0.9.168	9fcbfb8		2026-12-02T08:22:20Z	siren-0.9.168-9fcbfb8.apk	U1-fb: the melt counts for the card on its side only; the strip and live lines stay in the right column
 420	0.9.169	108919d		2026-12-02T08:29:27Z	siren-0.9.169-108919d.apk	U1-fb: the lyrics page hides + / shuffle / repeat (previous, play, next stay)
 421	0.9.170	9658e51		2026-12-02T08:31:32Z	siren-0.9.170-9658e51.apk	U1-fb: full-screen side mirrors are the cover's own columns, blurred outward
+422	0.9.171	148f472		2026-12-02T08:38:52Z	siren-0.9.171-148f472.apk	U1-fb: thinner wide card; folded, the card shows the song alone (Cider-like)
 423	0.9.172	acfd4f9		2026-12-02T08:39:35Z	siren-0.9.172-acfd4f9.apk	U1-fb: thinner phone card (rows closer above and below the bar)
