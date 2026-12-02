@@ -1248,7 +1248,7 @@ public final class Lyrics {
         return true;
     }
 
-    private static boolean hasTranslations(Result r) {
+    static boolean hasTranslations(Result r) {
         for (Line l : r.lines) if (l.trans != null && !l.trans.isEmpty()) return true;
         return false;
     }

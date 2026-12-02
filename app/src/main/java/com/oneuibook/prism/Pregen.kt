@@ -213,17 +213,56 @@ object Pregen {
      */
     class Song(@JvmField var lyricsAt: Long = 0L, @JvmField var found: Boolean = false, @JvmField var video: Boolean = false,
                @JvmField var fill: Boolean = false, @JvmField var mirrorSig: String = "", @JvmField var mirrors: List<String> = emptyList(),
-               @JvmField var person: Boolean = false) {
+               @JvmField var person: Boolean = false,
+               /** What its lyrics lack ([GAP_LYRICS], [GAP_SYNC], [GAP_TRANS], [GAP_ENGINE]; -1 not known yet). */
+               @JvmField var gap: Int = -1,
+               /** Its name, artist and length, to list it outside a run. */
+               @JvmField var name: String = "", @JvmField var artist: String = "", @JvmField var durationMs: Long = 0L) {
         fun toJson(): JSONObject = JSONObject().put("l", lyricsAt).put("lf", found).put("o", video).put("f", fill)
             .put("ms", mirrorSig).put("m", JSONArray(mirrors)).put("p", person)
+            .put("g", gap).put("tn", name).put("ta", artist).put("td", durationMs)
         companion object {
             fun of(o: JSONObject): Song {
                 val m = o.optJSONArray("m")
                 return Song(o.optLong("l"), o.optBoolean("lf"), o.optBoolean("o"), o.optBoolean("f"), o.optString("ms"),
-                    if (m == null) emptyList() else (0 until m.length()).map { m.getString(it) }, o.optBoolean("p"))
+                    if (m == null) emptyList() else (0 until m.length()).map { m.getString(it) }, o.optBoolean("p"),
+                    o.optInt("g", -1), o.optString("tn"), o.optString("ta"), o.optLong("td"))
             }
         }
     }
+
+    // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+    const val GAP_LYRICS = 1
+    const val GAP_SYNC = 2
+    /** No Korean translation at all. */
+    const val GAP_TRANS = 4
+    /** Only an engine's translation (no site's, video's or the provider's own). */
+    const val GAP_ENGINE = 8
+
+    /** What [r] (a song's lyrics as kept; null: none) lacks, for a Korean listener when [wantKo]. Pure. */
+    @JvmStatic
+    fun gapOf(r: Lyrics.Result?, wantKo: Boolean): Int {
+        if (r == null || r.lines.isEmpty()) return GAP_LYRICS or GAP_SYNC
+        var g = 0
+        if (!r.synced) g = g or GAP_SYNC
+        if (wantKo && Lyrics.needsKoreanTranslation(r)) {
+            if (!Lyrics.hasTranslations(r)) g = g or GAP_TRANS
+            else if (r.transEngine != null) g = g or GAP_ENGINE
+        }
+        return g
+    }
+
+    /** A liked song whose lyrics lack something. */
+    class Gap(@JvmField val id: String, @JvmField val name: String, @JvmField val artist: String,
+              @JvmField val durationMs: Long, @JvmField val gap: Int) {
+        fun track(): Player.Track { val t = Player.Track(); t.id = id; t.name = name; t.artist = artist; t.album = ""; t.duration = durationMs; return t }
+    }
+
+    /** The liked songs (as of the last run) whose lyrics lack something, in liked order. */
+    @JvmStatic
+    fun gaps(c: Context): List<Gap> = readState(c).entries
+        .filter { it.value.lyricsAt > 0 && it.value.gap > 0 && it.value.name.isNotEmpty() }
+        .map { Gap(it.key, it.value.name, it.value.artist, it.value.durationMs, it.value.gap) }
 
     @JvmStatic fun dir(c: Context) = File(c.filesDir, "pregen").apply { mkdirs() }
 
@@ -301,15 +340,27 @@ object Pregen {
         return out
     }
 
-    /** Looks up [t]'s lyrics as when it plays: true found, false none, null when no lyrics server answered. */
+    /**
+     * Looks up [t]'s lyrics as when it plays: true found, false none, null when no lyrics server answered; [lastLyrics]
+     * what was found.
+     */
     private fun lyrics(t: Player.Track): Boolean? {
         val latch = CountDownLatch(1)
         var res: Lyrics.Result? = null
+        lastLyrics = null
         Spotify.MAIN.post { Lyrics.fetch(t) { r -> res = r; latch.countDown() } }
         if (!latch.await(3, TimeUnit.MINUTES)) return null
         if (res == null && Lyrics.lastFailed(t.id)) return null
+        lastLyrics = res
         return res != null
     }
+    @Volatile private var lastLyrics: Lyrics.Result? = null
+
+    /** Liked songs without synced lyrics, and without a translation of their own (none, or an engine's only). */
+    @Volatile @JvmStatic var missingSync = 0
+        private set
+    @Volatile @JvmStatic var missingTrans = 0
+        private set
 
     private fun run(ctx: Context, byHand: Boolean): Boolean {
         stopped = null
@@ -341,7 +392,13 @@ object Pregen {
         var dirty = 0
         var complete = true
         val asked = HashSet<String>()
+        val wantKo = Lyrics.wantNativeKorean(ctx)
         fun count() {
+            var ms = 0; var mt = 0
+            for (t in songs) { val g = st[t.id]?.gap ?: continue; if (g <= 0) continue
+                if ((g and GAP_SYNC) != 0) ms++
+                if ((g and (GAP_TRANS or GAP_ENGINE)) != 0) mt++ }
+            missingSync = ms; missingTrans = mt
             var r = 0; var l = 0; var m = 0; var f = 0; var v = 0
             val wantM = mSizes.isNotEmpty()
             for (t in songs) {
@@ -365,6 +422,7 @@ object Pregen {
             if (!(if (byHand) online(ctx) else unmetered(ctx))) { stopped = STOP_NETWORK; complete = false; break }
             val id = t.id
             val s = st.getOrPut(id) { Song() }
+            if (s.name != (t.name ?: "") || s.artist != (t.artist ?: "")) { s.name = t.name ?: ""; s.artist = t.artist ?: ""; s.durationMs = t.duration; dirty++ }
             // lyrics: once, and again a week later when none were found
             val now = System.currentTimeMillis()
             if (s.lyricsAt == 0L || (!s.found && now - s.lyricsAt > NONE_RETRY_MS)) {
@@ -372,13 +430,22 @@ object Pregen {
                 if (r != null) {
                     s.lyricsAt = now; s.found = r
                     s.video = videoOn && LyricsVideoOcr.pending(id)
+                    s.gap = gapOf(lastLyrics, wantKo)
                     dirty++
                 }
                 Lyrics.evict(id)
-            } else if (s.video) {
-                // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
-                if (!videoOn || LyricsVideoOcr.settled(ctx, id)) { s.video = false; dirty++ }
-                else if (!LyricsVideoOcr.pending(id) && asked.add(id)) LyricsVideoOcr.request(ctx, t)
+            } else {
+                if (s.video) {
+                    // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
+                    if (!videoOn || LyricsVideoOcr.settled(ctx, id)) { s.video = false; dirty++ }
+                    else if (!LyricsVideoOcr.pending(id) && asked.add(id)) LyricsVideoOcr.request(ctx, t)
+                }
+                // what the kept lyrics lack now (a video, a page or a pick may have filled them in since)
+                if (s.lyricsAt > 0 && s.gap != 0) {
+                    // (lyrics found before but no longer kept, e.g. the cache was cleared: left as they were)
+                    val g = if (!s.found) GAP_LYRICS or GAP_SYNC else Lyrics.current(id)?.let { gapOf(it, wantKo) } ?: s.gap
+                    if (g != s.gap) { s.gap = g; dirty++ }
+                }
             }
             // the cover: its mirrors in this player's sizes, and its extended cover when it shows a person
             val wantMirrors = mSizes.isNotEmpty() && s.mirrorSig != mSig && mirrorBytes() < MIRROR_BUDGET
@@ -421,7 +488,7 @@ object Pregen {
             if (changed) { writeState(ctx, st); count() }
             bar.show(position, songs.size, ready, null)
         }
-        } finally { current = null; bar.done() }
+        } finally { current = null; bar.done(if (position > 0) intArrayOf(ready, total, missingSync, missingTrans) else null) }
         if (cancel) complete = false
         return complete
     }
@@ -465,7 +532,26 @@ object Pregen {
             } catch (_: Exception) {}   // (no permission on Android 13+: Settings shows it)
         }
 
-        fun done() { try { nm?.cancel(NOTIFY_ID) } catch (_: Exception) {} }
+        /** The run's end: the progress goes; [sum] (ready, total, without sync, without translation): a summary stays. */
+        fun done(sum: IntArray?) {
+            try {
+                nm?.cancel(NOTIFY_ID)
+                if (sum == null || nm == null || !nm.areNotificationsEnabled()) return
+                if (!made) nm.createNotificationChannel(android.app.NotificationChannel(CH, ctx.getString(R.string.pregen_group),
+                    android.app.NotificationManager.IMPORTANCE_LOW))
+                val text = ctx.getString(R.string.pregen_done_text, sum[0], sum[1], sum[2], sum[3])
+                val open = android.app.PendingIntent.getActivity(ctx, 0, android.content.Intent(ctx, MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE)
+                nm.notify(NOTIFY_ID, android.app.Notification.Builder(ctx, CH)
+                    .setSmallIcon(R.drawable.ic_stat_siren)
+                    .setContentTitle(ctx.getString(R.string.pregen_done_title))
+                    .setContentText(text)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                    .setAutoCancel(true)
+                    .setContentIntent(open)
+                    .build())
+            } catch (_: Exception) {}
+        }
     }
 
     private const val CH = "pregen"

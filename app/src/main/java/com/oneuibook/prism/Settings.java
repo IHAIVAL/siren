@@ -1534,6 +1534,14 @@ final class Settings {
                 else Pregen.start(m, true, null);
                 v.postDelayed(pRefresh[0], 200);
             });
+            // (user 2026-12-02, "싱크가사 못찾은놈, 정확한 번역 매치 못찾은 애들 모아서 알려줘")
+            View pgap = pg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.pregen_gaps), "…", true, v -> PregenGaps.show(m));
+            Runnable gapRefresh = () -> PregenGaps.summary(m, text -> {
+                Object gv = pgap.getTag();
+                if (gv instanceof TextView) ((TextView) gv).setText(text);
+                return kotlin.Unit.INSTANCE;
+            });
+            gapRefresh.run();
             View pc = pg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.pregen_clear), mb(Pregen.mirrorBytes()), false, v -> {
                 if (Pregen.getRunning()) return;
                 Pregen.clearMirrors(m);
@@ -1550,6 +1558,7 @@ final class Settings {
                     Object cv = pc.getTag();
                     if (cv instanceof TextView) ((TextView) cv).setText(mb(Pregen.mirrorBytes()));
                     if (Pregen.getRunning() && ps.isAttachedToWindow()) ps.postDelayed(this, 1000);
+                    if (!Pregen.getRunning() || System.currentTimeMillis() % 10_000 < 1000) gapRefresh.run();
                 }
             };
             if (Pregen.getRunning()) ps.postDelayed(pRefresh[0], 1000);
