@@ -442,10 +442,15 @@ object SelfTest {
         else if (o.optString("badgeFull").isEmpty()) fail("quality badge has no text")
         else fail("quality badge hidden (would say \"" + o.optString("badgeFull") + "\")")
         // cover fills its column
+        // (0.9.81 report: the column box spans both columns of the two-column layout, so the cover's own column is half
+        // of it; and the one-column lyrics view shows the cover as the small header thumbnail by design)
+        val twoCol = o.optBoolean("twoCol")
+        val ownCol = if (twoCol) colW / 2f else colW
         if (colW > 0 && panel <= 1) {
-            val share = artW / colW
-            if (share < 0.45f && !(wide && panel == 1)) warn(String.format(Locale.US, "cover only %.0f%% of its column (%.0f of %.0fdp)", share * 100, artW, colW))
-            else info(String.format(Locale.US, "cover %.0f of %.0fdp column", artW, colW))
+            val share = artW / ownCol
+            if (!twoCol && o.optInt("mode") == 1) info(String.format(Locale.US, "cover is the lyrics header thumbnail (%.0fdp)", artW))
+            else if (share < 0.45f && !(wide && panel == 1)) warn(String.format(Locale.US, "cover only %.0f%% of its column (%.0f of %.0fdp)", share * 100, artW, ownCol))
+            else info(String.format(Locale.US, "cover %.0f of %.0fdp column", artW, ownCol))
         }
         it.done(status, notes.filter { !it.startsWith("info") }.joinToString(" · ").ifEmpty { "nothing to check" },
             notes.joinToString("\n") + "\nshot: " + (shot?.name ?: "(failed)") + "\nlayout: " + o.toString())
