@@ -609,30 +609,48 @@ public class ScreenChangeTest {
             // (user 2026-12-01, "3:7 언밸런스": ♡ and … at the title row's right end, as on the phone)
             // (user 2026-12-01, "볼륨 없애랬잖아": the full window has no volume row even with the option on)
             assertTrue("no volume in the full window", !shown(a, "vol"));
-            String[] order = {"nowLine", "title", "seek", "play", "queueBtn"};
-            // (user 2026-12-02, Spotify's layout: the one + where ⋮ was, at the title row's right end)
-            assertTrue("+ level with the title, at its right", topOf(a, "plus") < topOf(a, "seek")
-                    && boxOf((View) field(a.np, "plus")).left >= boxOf((View) field(a.np, "title")).right - 1);
-            float prevTop = -1;
-            for (String f : order) {
-                View v = (View) field(a.np, f);
-                android.graphics.RectF b = boxOf(v);
-                // (user 2026-12-02, "우측으로 보낼때 플래토 ... 좌측에 있을때 사이즈로 유지하고 앨범 조금 침범해도": on its side the
-                // card's rows keep the left column's width on the right margin, reaching over the cover where the column
-                // is narrower)
-                boolean onCard = f.equals("title") || f.equals("seek") || f.equals("play");
-                float minL = onCard && (boolean) field(a.np, "landStage")
-                        ? Math.min(W / 2f, W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (float) field(a.np, "cardW")) : W / 2f;
-                assertTrue(f + " in the right half (" + b + ")", b.left >= minL - 1);
-                assertTrue(f + " below the one before (" + b.top + " after " + prevTop + ")", b.top > prevTop);
-                prevTop = b.top;
+            if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
+                // (user 2026-12-02, landscape plateau, picked A: on its side the whole card sits under the cover in the
+                // left column while no pane is open, its bottom on the strip's, the strip in the right column)
+                View card = (View) field(a.np, "infoCard");
+                android.graphics.RectF cb = boxOf(card), sb = boxOf((View) field(a.np, "wideStrip"));
+                float halfS = (float) field(a.np, "stageHalf");
+                assertTrue("the card under the cover " + cb + " / " + art, cb.centerX() < halfS && cb.top >= art.top);
+                for (String f : new String[]{"infoTitle", "plus", "seek", "play"}) {
+                    assertTrue(f + " shown", shown(a, f));
+                    assertTrue(f + " in the card", inside((View) field(a.np, f), card));
+                }
+                assertTrue("+ level with the song, at its right", Math.abs(boxOf((View) field(a.np, "plus")).centerY() - boxOf((View) field(a.np, "infoTitle")).centerY()) < Ui.dp(24)
+                        && boxOf((View) field(a.np, "plus")).left >= boxOf((View) field(a.np, "infoTitle")).left);
+                assertTrue("the title once", !shown(a, "title"));
+                assertTrue("the strip in the right column " + sb, sb.centerX() > halfS);
+                assertEquals("the card's bottom on the strip's", sb.bottom, cb.bottom, Ui.dpf(2));
+            } else {
+                String[] order = {"nowLine", "title", "seek", "play", "queueBtn"};
+                // (user 2026-12-02, Spotify's layout: the one + where ⋮ was, at the title row's right end)
+                assertTrue("+ level with the title, at its right", topOf(a, "plus") < topOf(a, "seek")
+                        && boxOf((View) field(a.np, "plus")).left >= boxOf((View) field(a.np, "title")).right - 1);
+                float prevTop = -1;
+                for (String f : order) {
+                    View v = (View) field(a.np, f);
+                    android.graphics.RectF b = boxOf(v);
+                    // (user 2026-12-02, "우측으로 보낼때 플래토 ... 좌측에 있을때 사이즈로 유지하고 앨범 조금 침범해도": on its side the
+                    // card's rows keep the left column's width on the right margin, reaching over the cover where the column
+                    // is narrower)
+                    boolean onCard = f.equals("title") || f.equals("seek") || f.equals("play");
+                    float minL = onCard && (boolean) field(a.np, "landStage")
+                            ? Math.min(W / 2f, W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (float) field(a.np, "cardW")) : W / 2f;
+                    assertTrue(f + " in the right half (" + b + ")", b.left >= minL - 1);
+                    assertTrue(f + " below the one before (" + b.top + " after " + prevTop + ")", b.top > prevTop);
+                    prevTop = b.top;
+                }
+                assertTrue("the badge between the times", topOf(a, "audioBadge") > topOf(a, "seek"));
+                assertTrue("the title once", !shown(a, "infoTitle") && !shown(a, "infoArtist"));
+                View chip = (View) field(a.np, "chip"), qb = (View) field(a.np, "queueBtn");
+                assertTrue("the output name beside lyrics · queue", Math.abs(boxOf(chip).centerY() - boxOf(qb).centerY()) < Ui.dp(12));
+                assertApart("two columns", a, "title", "artist", "seek", "elapsed", "remain", "audioBadge", "shuffleBtn", "prev", "play",
+                        "next", "repeatBtn", "plus", "more", "vol", "lyricsBtn", "queueBtn", "chip", "nowLine");
             }
-            assertTrue("the badge between the times", topOf(a, "audioBadge") > topOf(a, "seek"));
-            assertTrue("the title once", !shown(a, "infoTitle") && !shown(a, "infoArtist"));
-            View chip = (View) field(a.np, "chip"), qb = (View) field(a.np, "queueBtn");
-            assertTrue("the output name beside lyrics · queue", Math.abs(boxOf(chip).centerY() - boxOf(qb).centerY()) < Ui.dp(12));
-            assertApart("two columns", a, "title", "artist", "seek", "elapsed", "remain", "audioBadge", "shuffleBtn", "prev", "play",
-                    "next", "repeatBtn", "plus", "more", "vol", "lyricsBtn", "queueBtn", "chip", "nowLine");
             shot(a, "u1_g_tablet_two_columns");
             showPane(a);
             assertTrue("lyrics beside the cover", panel(a) == 1);
@@ -850,6 +868,21 @@ public class ScreenChangeTest {
                 View card = (View) field(a.np, "infoCard"), play = (View) field(a.np, "play");
                 android.graphics.RectF cr = boxOf(card), pr = boxOf(play);
                 assertTrue(n + ": no volume", !shown(a, "vol"));
+                // (user 2026-12-02, landscape plateau, picked A: with a pane open on its side the card is the folded one in the
+                // right column above the strip, the song alone, as wide as the column; the full-card checks are for the rest)
+                boolean swapped = (boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap");
+                if (swapped) {
+                    assertTrue(n + ": the folded card's song shown", shown(a, "title"));
+                    assertTrue(n + ": no transport on the folded card", !shown(a, "play"));
+                    android.graphics.RectF fsr = boxOf((View) field(a.np, "wideStrip"));
+                    assertTrue(n + ": the strip in the right column " + fsr, fsr.centerX() > (float) field(a.np, "stageHalf"));
+                    assertTrue(n + ": the song above the strip", boxOf((View) field(a.np, "title")).bottom <= fsr.top + 1);
+                    shot(a, "u1_fold_" + n + "_lyrics");
+                    tap(a.np, fsr.centerX(), fsr.centerY());
+                    idle(1000);
+                    assertTrue(n + ": a tap on the strip: not the song info", panel(a) != NowPlaying.PANEL_INFO && !a.np.wideInfoUp());
+                    continue;
+                }
                 if ((float) field(a.np, "foldAmt") < 0.01f)
                     assertTrue(n + ": the card ends under its transport (" + (cr.bottom - pr.bottom) + "px)", cr.bottom - pr.bottom <= Ui.dpf(32));
                 shot(a, "u1_fold_" + n + "_lyrics");
@@ -1663,8 +1696,17 @@ public class ScreenChangeTest {
             assertTrue("the output inside the strip " + boxOf(out) + " / " + sr, sr.contains(boxOf(out).centerX(), boxOf(out).centerY()));
             View card = (View) field(a.np, "infoCard");
             android.graphics.RectF cr = boxOf(card);
-            assertTrue("strip under the card", sr.top >= cr.bottom);
-            assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
+            if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
+                // (user 2026-12-02, landscape plateau, picked A: the whole card under the cover in the left column, the
+                // strip in the right one, the two ending on one line)
+                float halfS = (float) field(a.np, "stageHalf");
+                assertTrue("the card in the cover's column " + cr, cr.centerX() < halfS);
+                assertTrue("the strip in the right column " + sr, sr.centerX() > halfS);
+                assertEquals("the card's bottom on the strip's", sr.bottom, cr.bottom, Ui.dpf(2));
+            } else {
+                assertTrue("strip under the card", sr.top >= cr.bottom);
+                assertTrue("strip within the card's width, not the window's " + sr + " / " + cr, sr.left >= cr.left - 1 && sr.right <= cr.right + 1);
+            }
             // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
             for (String f : new String[]{"plus"}) {
                 android.graphics.RectF fr = boxOf((View) field(a.np, f));
@@ -1810,7 +1852,21 @@ public class ScreenChangeTest {
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
-                if ((boolean) field(a.np, "twoCol")) {
+                if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
+                    // (user 2026-12-02, landscape plateau, picked A: on its side the whole card sits under the cover in the
+                    // left column while no pane is open, the song and every control in it, its bottom on the strip's)
+                    View card = (View) field(a.np, "infoCard");
+                    android.graphics.RectF cb = boxOf(card);
+                    float halfL = (float) field(a.np, "stageHalf");
+                    assertTrue(n + ": the card in the cover's column " + cb + " / " + halfL, cb.centerX() < halfL);
+                    for (String f : new String[]{"infoTitle", "play", "seek"}) {
+                        assertTrue(n + ": " + f + " shown", shown(a, f));
+                        assertTrue(n + ": " + f + " in the card", inside((View) field(a.np, f), card));
+                    }
+                    assertTrue(n + ": the big title not shown too", !shown(a, "title"));
+                    android.graphics.RectF sb = boxOf((View) field(a.np, "wideStrip"));
+                    assertEquals(n + ": the card's bottom on the strip's", sb.bottom, cb.bottom, Ui.dpf(2));
+                } else if ((boolean) field(a.np, "twoCol")) {
                     // (U1 7.1: the title once, in the right half's column, beside the cover)
                     // (user 2026-12-01, "3:7 언밸런스": the title starts at the column's left edge, over the bar)
                     float colL = (float) field(a.np, "col2X") - (float) field(a.np, "seekW2") / 2f;
@@ -1861,20 +1917,29 @@ public class ScreenChangeTest {
                 if (stageCard(a)) assertStageCard(n, a);
                 // (the "fill the left column" mirror: a landscape half is wider than the window is tall, so the whole
                 // cover is centred in it with the blurred cover beside it)
-                else assertTrue(n + ": cover fills the left half, or is centred in it " + artBig(a),
-                        (artBig(a).left <= 1 && Math.abs(artBig(a).right - W / 2f) <= 2)
-                                || (Math.abs(artBig(a).centerX() - W / 4f) <= 2 && artBig(a).right <= W / 2f + 2));
+                // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageHalf wide)
+                float colS = (float) field(a.np, "stageHalf");
+                if (!stageCard(a)) assertTrue(n + ": cover fills the left column, or is centred in it " + artBig(a),
+                        (artBig(a).left <= 1 && Math.abs(artBig(a).right - colS) <= 2)
+                                || (Math.abs(artBig(a).centerX() - colS / 2f) <= 2 && artBig(a).right <= colS + 2));
                 View queuePane = (View) field(a.np, "panelHost");
-                assertTrue(n + ": queue in the right half", leftEdgeInWindow(queuePane) >= W / 2);
+                assertTrue(n + ": queue in the right column", leftEdgeInWindow(queuePane) >= colS);
                 assertTrue(n + ": the queue button lit", ((View) field(a.np, "queueBtn")).getBackground() != null);
                 View card = (View) field(a.np, "infoCard");
-                // (user 2026-12-02, "블러도 포함시키고": on its side the card spans the cover's melt past the half)
-                float melt3 = meltW(a.np, artBig(a));
-                assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= W / 2 + melt3);
-                assertPlaybackControls(n + " stage 3", a);
-                View play = (View) field(a.np, "play");
-                assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
-                        && play.getTop() >= card.getTop() && play.getBottom() <= card.getBottom());
+                if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
+                    // (user 2026-12-02, landscape plateau, picked A: with a pane open on its side the card is the folded one
+                    // in the right column above the strip, the song alone)
+                    assertTrue(n + ": the folded card's song shown in the right column", shown(a, "title") && boxOf((View) field(a.np, "title")).left >= colS - 1);
+                    assertTrue(n + ": no transport on the folded card", !shown(a, "play"));
+                } else {
+                    // (user 2026-12-02, "블러도 포함시키고": on its side the card spans the cover's melt past the half)
+                    float melt3 = meltW(a.np, artBig(a));
+                    assertTrue(n + ": info card shown in the left half", card.isShown() && card.getAlpha() > 0.99f && card.getRight() <= colS + melt3);
+                    assertPlaybackControls(n + " stage 3", a);
+                    View play = (View) field(a.np, "play");
+                    assertTrue(n + ": transport in the card", play.getLeft() >= card.getLeft() && play.getRight() <= card.getRight()
+                            && play.getTop() >= card.getTop() && play.getBottom() <= card.getBottom());
+                }
                 shot(a, "m3_stage_3_info_" + n);
                 // (U1 6.5: the card always holds the controls; in stage 3 the cover goes back to the full window)
                 tapCover(a);
@@ -2241,7 +2306,14 @@ public class ScreenChangeTest {
                     float half = (float) field(a.np, "stageHalf");
                     assertTrue(w + ": cover from the left edge at the window's height " + art, art.left <= 0.5f && art.height() >= H * 0.6f && art.right <= half + 0.5f);
                     for (String f : new String[]{"play", "seek", "infoCard"}) {
-                        android.graphics.RectF r = boxOf((View) field(a.np, f));
+                        View fv = (View) field(a.np, f);
+                        android.graphics.RectF r = boxOf(fv);
+                        // (user 2026-12-02, Cider's PC player: the folded card is the song alone; its progress bar and
+                        // transport fade out with the fold, so a faded one is only checked to be gone)
+                        if (fv != field(a.np, "infoCard") && (float) field(a.np, "foldAmt") > 0.99f) {
+                            assertTrue(w + ": " + f + " gone with the fold (alpha " + fv.getAlpha() + ")", fv.getAlpha() < 0.05f || !fv.isShown());
+                            continue;
+                        }
                         assertTrue(w + ": " + f + " in the left column and the window " + r, r.left >= -0.5f && r.right <= half + 0.5f && r.top >= -0.5f && r.bottom <= H + 0.5f);
                     }
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
@@ -2790,7 +2862,8 @@ public class ScreenChangeTest {
             assertEquals("stage 3: the slot has the picture's shape, never cropped (" + slot + ")", 1f, slot.width() / slot.height(), 0.01f);
             if (stageCard(a)) assertStageCard("stage 3", a);
             else assertTrue("stage 3: as wide as the left half or as tall as the window under the status bar (" + slot + ")",
-                    Math.abs(slot.width() - W / 2f) <= 1f || Math.abs(slot.height() - (H - Ui.statusInset)) <= 1f);
+                    // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageHalf wide, not half the window)
+                    Math.abs(slot.width() - (float) field(a.np, "stageHalf")) <= 1f || Math.abs(slot.height() - (H - Ui.statusInset)) <= 1f);
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
             int px = f.getPixel((int) art.centerX(), (int) art.centerY());
@@ -4509,7 +4582,8 @@ public class ScreenChangeTest {
                 boolean onCard = stageCard(a);
                 if (onCard) assertStageCard(n, a);
                 else assertTrue(n + ": the whole cover at the top of the left half " + slot, Math.abs(slot.left) <= 2 && Math.abs(slot.top - (s + band)) <= 2
-                        && Math.abs(slot.right - W / 2f) <= 2 && Math.abs(slot.bottom - (s + band + W / 2f)) <= 2);
+                        // (user 2026-12-02, "가로 앨범 4:6": the cover's column is stageHalf wide)
+                        && Math.abs(slot.right - (float) field(a.np, "stageHalf")) <= 2 && Math.abs(slot.bottom - (s + band + (float) field(a.np, "stageHalf"))) <= 2);
                 android.graphics.Bitmap f1 = npFrame(a);
                 int stage = (int) field(a.np, "stageColor");
                 int p1 = f1.getPixel((int) (W * 0.8f), (int) (H * 0.15f)), p2 = f1.getPixel((int) (W * 0.9f), (int) (H * 0.6f));
@@ -4707,7 +4781,15 @@ public class ScreenChangeTest {
                 // (user 2026-12-01, "볼륨 없애랬잖아": the full window's card has no volume row even with the option on)
                 assertTrue(n + ": no volume in the full window's card", !shown(a, "vol"));
                 // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
-                for (String f : new String[]{"infoTitle", "infoArtist", "plus", "play", "prev", "next", "seek"}) {
+                // (user 2026-12-02, landscape plateau, picked A: on its side, with a pane open, the card is the folded one in
+                // the right column above the strip: the song alone (Cider's PC player), no progress bar or transport)
+                boolean folded = (boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap");
+                if (folded) {
+                    assertTrue(n + ": the folded card's song shown", shown(a, "title"));
+                    assertTrue(n + ": the folded card's song in the right column", boxOf((View) field(a.np, "title")).left >= (float) field(a.np, "stageHalf") - 1);
+                    for (String f : new String[]{"play", "prev", "next", "seek"})
+                        assertTrue(n + ": " + f + " not on the folded card", !shown(a, f));
+                } else for (String f : new String[]{"infoTitle", "infoArtist", "plus", "play", "prev", "next", "seek"}) {
                     assertTrue(n + ": " + f + " shown", shown(a, f));
                     assertTrue(n + ": " + f + " in the card", inside((View) field(a.np, f), card));
                 }
@@ -4745,6 +4827,12 @@ public class ScreenChangeTest {
                 shot(a, "u1_f_stage3_card_" + n);
 
                 // the play button takes its tap at once, and the controls stay
+                // (on its side with LAND_SWAP the transport is on the preview's whole card under the cover)
+                if (folded) {
+                    java.lang.reflect.Method spF = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                    spF.setAccessible(true);
+                    spF.invoke(a.np, 0); idle(1500);
+                }
                 View play = (View) field(a.np, "play");
                 int[] taps = {0};
                 play.setOnClickListener(v -> taps[0]++);
@@ -4753,7 +4841,7 @@ public class ScreenChangeTest {
                 idle(9000);
                 assertTrue(n + ": still there after a while", shown(a, "play") && shown(a, "seek"));
 
-                tapCover(a);
+                if (!folded) tapCover(a);
                 assertEquals(n + ": the cover goes back to the full window", 0, panel(a));
                 assertPlaybackControls(n + " stage 2", a);
 
@@ -4871,6 +4959,15 @@ public class ScreenChangeTest {
                         playFirstSong(a);
                         enterStage3(a);
                         idle(2500);
+                        if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
+                            // (user 2026-12-02, landscape plateau, picked A: on its side the card with a pane open is the
+                            // folded one, the song alone; the whole card, with the badge, is the preview's under the cover)
+                            assertTrue(n + ": no badge on the folded card", !shown(a, "audioBadge") || ((View) field(a.np, "audioBadge")).getAlpha() < 0.05f);
+                            java.lang.reflect.Method spB = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                            spB.setAccessible(true);
+                            spB.invoke(a.np, 0); idle(1500);
+                            drawFrame(a); idle(300);
+                        }
                         assertTrue(n + ": a hi-res tier", (int) field(a.np, "hiResTier") > AudioInfo.TIER_NONE);
                         View card = (View) field(a.np, "infoCard"), badge = (View) field(a.np, "audioBadge");
                         assertTrue(n + ": the whole card (U1 6.5)", shown(a, "play"));
@@ -5817,13 +5914,19 @@ public class ScreenChangeTest {
                 shot(a, "u1_aspect_" + n);
                 int W = a.np.getWidth(), H = a.np.getHeight();
                 java.util.List<android.graphics.RectF> boxes = new java.util.ArrayList<>();
-                for (String f : new String[]{"prev", "play", "next", "title", "seek"}) {
+                // (user 2026-12-02, landscape plateau, picked A: on its side the preview's card is the whole one under the
+                // cover, its song as the card's own title (infoTitle); on a short window on its side (a phone) the preview
+                // keeps the folded card in the right column, the song alone, as in Cider's PC player)
+                boolean side = (boolean) field(a.np, "landStage"), swap = side && (boolean) field(a.np, "landSwap");
+                String[] need = swap ? new String[]{"prev", "play", "next", "infoTitle", "seek"}
+                        : side ? new String[]{"title"} : new String[]{"prev", "play", "next", "title", "seek"};
+                for (String f : need) {
                     View v = (View) field(a.np, f);
                     android.graphics.RectF r = boxOf(v);
                     if (!v.isShown()) { bad.append(n).append(": ").append(f).append(" not shown; "); continue; }
                     if (r.left < -0.5f || r.top < -0.5f || r.right > W + 0.5f || r.bottom > H + 0.5f)
                         bad.append(n).append(": ").append(f).append(" outside the window ").append(r).append("; ");
-                    if (!f.equals("title") && !f.equals("seek")) boxes.add(r);
+                    if (!f.equals("title") && !f.equals("infoTitle") && !f.equals("seek")) boxes.add(r);
                 }
                 for (int i = 0; i < boxes.size(); i++) for (int j = i + 1; j < boxes.size(); j++)
                     if (android.graphics.RectF.intersects(boxes.get(i), boxes.get(j))) bad.append(n).append(": transport buttons overlap; ");
@@ -5986,7 +6089,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": its left column: green, not cropped away (" + Integer.toHexString(left) + ")", greenDominant(left));
                 else assertTrue(n + ": its top-left still shows above the card (" + cb0 + ")", cb0.top > art.top + Ui.dp(48));
                 int stage = (int) field(a.np, "stageColor");
-                int edge = f.getPixel((int) half - 2, cy), beyond = f.getPixel((int) half + Ui.dp(12), cy);
+                // (user 2026-12-02, the landscape melt halved, LAND_BLEED_SHARE 0.10 -> 0.05 ("가운데 분할 블러가 좀 긴가?"): on its
+                // side the pixel looked at is inside the narrower melt, 40% of the way across it, not 12dp past the edge)
+                float meltDx = (boolean) field(a.np, "landStage") ? Math.min(Ui.dpf(12), meltW(a.np, art) * 0.4f) : Ui.dpf(12);
+                int edge = f.getPixel((int) half - 2, cy), beyond = f.getPixel((int) (half + meltDx), cy);
                 assertTrue(n + ": the right edge melts into the background (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
                         near(edge, beyond, 40));
                 int ry = (int) art.bottom + Ui.dp(24);
@@ -8490,7 +8596,9 @@ public class ScreenChangeTest {
      * cover meets it, also at the cover's red / grey / blue boundaries.
      */
     @Test public void infoStageGapMeetsTheCoverWithoutASeam() throws Exception {
-        ActivityController<MainActivity> c = launch("w1280dp-h600dp-xhdpi");
+        // (user 2026-12-02, "가로 앨범 4:6": the cover's column is 40% of the window now, so 1280x600dp's (512dp) is no
+        // longer wider than tall and has no gap; a wider window (1600x600dp, a 640dp column) still does)
+        ActivityController<MainActivity> c = launch("w1600dp-h600dp-xhdpi");
         MainActivity a = c.get();
         int st = Ui.statusInset, nav = Ui.navInset;
         try {
