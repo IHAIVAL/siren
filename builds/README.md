@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.144 | 395 | 12-02 16:08 | `78152ee` | U1-fb: mirror sharp start back to 0.2, strip 160px, no blur hold | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.144-78152ee.apk) |
 | 0.9.142 | 393 | 12-02 15:58 | `382889f` | U1-fb: menu placement test scrolls without animation | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.142-382889f.apk) |
 | 0.9.141 | 392 | 12-02 15:51 | `1035d38` | U1-fb: mirror blur whole by 80% of its length; strip 200px | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.141-1035d38.apk) |
 | 0.9.140 | 391 | 12-02 15:48 | `9c04efd` | U1-fb: popup menus follow Android placement, height cap and scrolling; popovers follow the theme | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.140-9c04efd.apk) |
