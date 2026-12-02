@@ -491,6 +491,26 @@ object SelfTest {
         else if (o.optBoolean("badgeShown") && badge.isNotEmpty()) ok("badge \"" + badge + "\"")
         else if (o.optString("badgeFull").isEmpty()) fail("quality badge has no text")
         else fail("quality badge hidden (would say \"" + o.optString("badgeFull") + "\")")
+        // "Playing from" strip (user 2026-12-02 "재생바 오른쪽으로 붙이기"): with lyrics or the queue open from a
+        // whole-window preview whose strip crossed the middle, it moves to the right column at the same height;
+        // otherwise it stays where the preview put it
+        val strip = o.optJSONArray("strip"); val pre = o.optJSONArray("previewStrip")
+        if (wide && panel != 0 && o.optBoolean("stripShown") && strip != null && pre != null && pre.optInt(2) > pre.optInt(0)) {
+            val half = o.optDouble("half", 0.0).toFloat()
+            fun e(a: JSONArray, i: Int) = a.optInt(i) / d
+            val tol = 2f
+            if (half > 0 && pre.optInt(0) < half && pre.optInt(2) > half) {
+                val right = strip.optInt(0) >= half - tol * d
+                val dy = Math.abs(e(strip, 1) - e(pre, 1))
+                if (right && dy <= tol) ok("strip moved to the right column at the preview's height")
+                else fail(String.format(Locale.US, "strip not in the right column at the preview's height (left %.0fdp vs middle %.0fdp, %.0fdp off in height)",
+                    e(strip, 0), half / d, dy))
+            } else {
+                val off = (0..3).maxOf { Math.abs(e(strip, it) - e(pre, it)) }
+                if (off <= tol) ok("strip stays where the preview put it")
+                else fail(String.format(Locale.US, "strip moved %.0fdp from where the preview put it (already on its side)", off))
+            }
+        }
         // cover fills its column
         // (0.9.81 report: the column box spans both columns of the two-column layout, so the cover's own column is half
         // of it; and the one-column lyrics view shows the cover as the small header thumbnail by design)
