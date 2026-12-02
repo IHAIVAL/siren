@@ -2472,17 +2472,17 @@ final class NowPlaying extends FrameLayout {
     private final Matrix topFlipM = new Matrix(), softM = new Matrix();
     private final Paint softMask = new Paint();
     { softMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
-    private Bitmap softFor, softBmp;
+    private Bitmap topSoftFor, topSoftBmp;
     /** A small, softened copy of [cover] (drawn enlarged it reads as a blur), kept for the cover shown. */
     private Bitmap softCover(Bitmap cover) {
         if (cover == null || cover.isRecycled()) return null;
-        if (softFor == cover && softBmp != null) return softBmp;
+        if (topSoftFor == cover && topSoftBmp != null) return topSoftBmp;
         int w0 = 12, h0 = Math.max(1, Math.round(12f * cover.getHeight() / Math.max(1, cover.getWidth())));
         Bitmap tiny = Bitmap.createScaledBitmap(cover, w0, h0, true);
-        softBmp = Bitmap.createScaledBitmap(tiny, w0 * 6, h0 * 6, true);
-        if (tiny != softBmp && tiny != cover) tiny.recycle();
-        softFor = cover;
-        return softBmp;
+        topSoftBmp = Bitmap.createScaledBitmap(tiny, w0 * 6, h0 * 6, true);
+        if (tiny != topSoftBmp && tiny != cover) tiny.recycle();
+        topSoftFor = cover;
+        return topSoftBmp;
     }
     private final Paint topFlipP = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
