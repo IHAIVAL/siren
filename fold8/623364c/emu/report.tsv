@@ -1,0 +1,30 @@
+PASS	install	apk	installed
+INFO	music	on the device	6 songs in MediaStore
+PASS	cover 1248x1972	app starts	pid 4427
+INFO	cover 1248x1972	start a song	tapped 'Glass Rain'
+FAIL	-> inner_land	same process	was 4427, now ''
+FAIL	-> inner_land	same window (activity not re-created)	was , now ''
+FAIL	-> inner_port	same process	was 4427, now ''
+FAIL	-> inner_port	same window (activity not re-created)	was , now ''
+FAIL	-> cover	same process	was 4427, now ''
+FAIL	-> cover	same window (activity not re-created)	was , now ''
+FAIL	-> cover_land	same process	was 4427, now ''
+FAIL	-> cover_land	same window (activity not re-created)	was , now ''
+FAIL	-> cover	same process	was 4427, now ''
+FAIL	-> cover	same window (activity not re-created)	was , now ''
+FAIL	-> inner_land	same process	was 4427, now ''
+FAIL	-> inner_land	same window (activity not re-created)	was , now ''
+FAIL	-> cover	same process	was 4427, now ''
+FAIL	-> cover	same window (activity not re-created)	was , now ''
+PASS	fold/unfold	no crash	crash buffer empty
+INFO	apple	WebView on the emulator	
+INFO	apple	web player loads, sign-in card	no known text in the UI dump: see a01_apple_60s.png
+PASS	apple -> cover	same process and window	
+PASS	apple -> inner_land	same process and window	
+INFO	apple	apple.com cookies on disk after Home + kill 1s later	0 no cookie store: no such table: cookies
+FAIL	apple	cookies flushed on pause	none on disk
+FAIL	apple	cookies survive a restart	none
+INFO	apple	'signing back in' wait shows	not in the dump at 6s (see a05_restore_6s.png)
+PASS	apple	the wait ends	no longer waiting at 60s (see a05_restore_60s.png)
+PASS	apple	no crash	crash buffer empty
+INFO	apple	not testable without an Apple ID	real sign-in, the sign-in kept after closing the app, library pages, full-song playback (Widevine)

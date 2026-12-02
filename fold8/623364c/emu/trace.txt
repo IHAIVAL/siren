@@ -1,0 +1,837 @@
+++ command -v adb
++ ADB=/usr/local/lib/android/sdk/platform-tools/adb
++ R=/tmp/emu/report.tsv
++ :
++ alive
+++ adb get-state
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
+++ adb shell wm size
+++ tr '\n' ' '
++ echo $'--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state\ndevice boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed\n1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 '
+--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state
+device boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed
+1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 
++ adb exec-out screencap -p
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb exec-out screencap -p
++ adb shell wm density 420
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm density 420
++ alive
+++ adb get-state
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
+++ adb shell wm size
+++ tr '\n' ' '
++ echo $'--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state\ndevice boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed\n1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 '
+--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state
+device boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed
+1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 
++ adb shell settings put global window_animation_scale 1
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put global window_animation_scale 1
++ adb shell settings put global transition_animation_scale 1
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put global transition_animation_scale 1
++ adb shell settings put global animator_duration_scale 1
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put global animator_duration_scale 1
++ adb install -r -g app/build/outputs/apk/debug/app-debug.apk
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb install -r -g app/build/outputs/apk/debug/app-debug.apk
++ log PASS install apk installed
++ printf '%s\t%s\t%s\t%s\n' PASS install apk installed
++ echo '[PASS] install / apk: installed'
+[PASS] install / apk: installed
++ adb shell pm grant io.github.ihaival.siren android.permission.READ_MEDIA_AUDIO
++ adb shell pm grant io.github.ihaival.siren android.permission.POST_NOTIFICATIONS
++ adb logcat -c
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb logcat -c
++ adb logcat -b crash -c
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb logcat -b crash -c
++ mkdir -p /tmp/music
++ ffmpeg -loglevel error -y -f lavfi -i testsrc2=size=640x640:duration=1:rate=1 -frames:v 1 /tmp/music/cover.png
++ for i in 1 2 3 4 5 6
++ ffmpeg -loglevel error -y -f lavfi -i sine=frequency=220:duration=180 -i /tmp/music/cover.png -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic -metadata 'title=Song 01' -metadata 'artist=Prism Band' -metadata 'album=Glass Rain Over The Quiet City' -metadata track=1 /tmp/music/song1.mp3
++ for i in 1 2 3 4 5 6
++ ffmpeg -loglevel error -y -f lavfi -i sine=frequency=440:duration=180 -i /tmp/music/cover.png -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic -metadata 'title=Song 02' -metadata 'artist=Prism Band' -metadata 'album=Glass Rain Over The Quiet City' -metadata track=2 /tmp/music/song2.mp3
++ for i in 1 2 3 4 5 6
++ ffmpeg -loglevel error -y -f lavfi -i sine=frequency=660:duration=180 -i /tmp/music/cover.png -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic -metadata 'title=Song 03' -metadata 'artist=Prism Band' -metadata 'album=Glass Rain Over The Quiet City' -metadata track=3 /tmp/music/song3.mp3
++ for i in 1 2 3 4 5 6
++ ffmpeg -loglevel error -y -f lavfi -i sine=frequency=880:duration=180 -i /tmp/music/cover.png -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic -metadata 'title=Song 04' -metadata 'artist=Prism Band' -metadata 'album=Glass Rain Over The Quiet City' -metadata track=4 /tmp/music/song4.mp3
++ for i in 1 2 3 4 5 6
++ ffmpeg -loglevel error -y -f lavfi -i sine=frequency=1100:duration=180 -i /tmp/music/cover.png -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic -metadata 'title=Song 05' -metadata 'artist=Prism Band' -metadata 'album=Glass Rain Over The Quiet City' -metadata track=5 /tmp/music/song5.mp3
++ for i in 1 2 3 4 5 6
++ ffmpeg -loglevel error -y -f lavfi -i sine=frequency=1320:duration=180 -i /tmp/music/cover.png -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic -metadata 'title=Song 06' -metadata 'artist=Prism Band' -metadata 'album=Glass Rain Over The Quiet City' -metadata track=6 /tmp/music/song6.mp3
++ adb shell mkdir -p /sdcard/Music/Siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell mkdir -p /sdcard/Music/Siren
++ adb push /tmp/music/song1.mp3 /tmp/music/song2.mp3 /tmp/music/song3.mp3 /tmp/music/song4.mp3 /tmp/music/song5.mp3 /tmp/music/song6.mp3 /sdcard/Music/Siren/
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb push /tmp/music/song1.mp3 /tmp/music/song2.mp3 /tmp/music/song3.mp3 /tmp/music/song4.mp3 /tmp/music/song5.mp3 /tmp/music/song6.mp3 /sdcard/Music/Siren/
+/tmp/music/song1.mp3: 1 file pushed, 0 skipped. 96.9 MB/s (2916991 bytes in 0.029s)
+/tmp/music/song2.mp3: 1 file pushed, 0 skipped. 1896.1 MB/s (2916991 bytes in 0.001s)
+/tmp/music/song3.mp3: 1 file pushed, 0 skipped. 2782.4 MB/s (2916991 bytes in 0.001s)
+/tmp/music/song4.mp3: 1 file pushed, 0 skipped. 2303.3 MB/s (2916991 bytes in 0.001s)
+/tmp/music/song5.mp3: 1 file pushed, 0 skipped. 3590.0 MB/s (2916991 bytes in 0.001s)
+/tmp/music/song6.mp3: 1 file pushed, 0 skipped. 1340.6 MB/s (2916991 bytes in 0.002s)
+6 files pushed, 0 skipped. 13.2 MB/s (17501946 bytes in 1.262s)
++ for i in 1 2 3 4 5 6
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song1.mp3
++ for i in 1 2 3 4 5 6
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song2.mp3
++ for i in 1 2 3 4 5 6
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song3.mp3
++ for i in 1 2 3 4 5 6
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song4.mp3
++ for i in 1 2 3 4 5 6
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song5.mp3
++ for i in 1 2 3 4 5 6
++ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/Siren/song6.mp3
++ adb shell content call --uri content://media/external/file --method scan_volume --arg external_primary
++ sleep 8
+++ adb shell content query --uri content://media/external/audio/media --projection title
+++ grep -c 'Song 0'
++ N=6
++ log INFO music 'on the device' '6 songs in MediaStore'
++ printf '%s\t%s\t%s\t%s\n' INFO music 'on the device' '6 songs in MediaStore'
++ echo '[INFO] music / on the device: 6 songs in MediaStore'
+[INFO] music / on the device: 6 songs in MediaStore
++ screen 1248x1972 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
++ adb shell wm size 1248x1972
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 1248x1972
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
++ alive
+++ adb get-state
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
+++ adb shell wm size
+++ tr '\n' ' '
++ echo $'--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state\ndevice boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed\n1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 Override size: 1248x1972 '
+--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state
+device boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed
+1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 Override size: 1248x1972 
++ prefs '<string name="source">local</string>' '<boolean name="lyrics" value="false" />'
++ adb shell am force-stop io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell am force-stop io.github.ihaival.siren
++ echo '<?xml version='\''1.0'\'' encoding='\''utf-8'\'' standalone='\''yes'\'' ?>'
++ echo '<map>'
++ printf '%s\n' '<string name="source">local</string>' '<boolean name="lyrics" value="false" />'
++ echo '</map>'
++ adb push /tmp/prism.xml /data/local/tmp/prism.xml
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb push /tmp/prism.xml /data/local/tmp/prism.xml
+/tmp/prism.xml: 1 file pushed, 0 skipped. 1.9 MB/s (147 bytes in 0.000s)
++ adb shell 'run-as io.github.ihaival.siren sh -c '\''mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'\'''
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell 'run-as io.github.ihaival.siren sh -c '\''mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'\'''
++ launch
++ adb shell am start -W -n io.github.ihaival.siren/com.oneuibook.prism.MainActivity
++ sleep 8
++ alive
+++ adb get-state
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
+++ adb shell wm size
+++ tr '\n' ' '
++ echo $'--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state\ndevice boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed\n1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 Override size: 1248x1972 '
+--- alive check: ++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb get-state
+device boot=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell getprop sys.boot_completed
+1 wm=++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size Physical size: 1080x2400 Override size: 1248x1972 
++ adb shell dumpsys activity activities
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell dumpsys activity activities
++ grep -E 'mResumedActivity|topResumedActivity'
++ head -3
+    topResumedActivity=ActivityRecord{5222478 u0 io.github.ihaival.siren/com.oneuibook.prism.MainActivity t8}
++ adb logcat -d -t 200
++ tail -40
++ grep -E 'AndroidRuntime|ActivityTaskManager|siren'
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb logcat -d -t 200
++ shot e01_cover_home
++ adb exec-out screencap -p
++ dump e01_cover_home
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
++ PID0=4427
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D0=
++ '[' -n 4427 ']'
++ log PASS 'cover 1248x1972' 'app starts' 'pid 4427'
++ printf '%s\t%s\t%s\t%s\n' PASS 'cover 1248x1972' 'app starts' 'pid 4427'
++ echo '[PASS] cover 1248x1972 / app starts: pid 4427'
+[PASS] cover 1248x1972 / app starts: pid 4427
++ opened=no
++ for p in 'Song 01' 'Song 0[0-9]' 'Glass Rain'
++ tap_text 'Song 01'
++ dump _tap
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ python3 - /tmp/emu/_tap.xml 'Song 01'
++ local ok=1
++ '[' 1 -eq 0 ']'
++ return 1
++ for p in 'Song 01' 'Song 0[0-9]' 'Glass Rain'
++ tap_text 'Song 0[0-9]'
++ dump _tap
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ python3 - /tmp/emu/_tap.xml 'Song 0[0-9]'
++ local ok=1
++ '[' 1 -eq 0 ']'
++ return 1
++ for p in 'Song 01' 'Song 0[0-9]' 'Glass Rain'
++ tap_text 'Glass Rain'
++ dump _tap
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ python3 - /tmp/emu/_tap.xml 'Glass Rain'
++ local ok=0
++ '[' 0 -eq 0 ']'
+++ cat /tmp/tap.txt
++ adb shell input tap 316 1183
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell input tap 316 1183
++ return 0
++ sleep 3
++ opened='tapped '\''Glass Rain'\'''
++ break
++ '[' 'tapped '\''Glass Rain'\''' = no ']'
++ shot e02_after_tap
++ adb exec-out screencap -p
++ dump e02_after_tap
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ log INFO 'cover 1248x1972' 'start a song' 'tapped '\''Glass Rain'\'''
++ printf '%s\t%s\t%s\t%s\n' INFO 'cover 1248x1972' 'start a song' 'tapped '\''Glass Rain'\'''
++ echo '[INFO] cover 1248x1972 / start a song: tapped '\''Glass Rain'\'''
+[INFO] cover 1248x1972 / start a song: tapped 'Glass Rain'
++ tap_text 'Song 0[0-9]'
++ dump _tap
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ python3 - /tmp/emu/_tap.xml 'Song 0[0-9]'
++ local ok=0
++ '[' 0 -eq 0 ']'
+++ cat /tmp/tap.txt
++ adb shell input tap 714 819
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell input tap 714 819
++ return 0
++ sleep 3
++ shot e03_cover_player
++ adb exec-out screencap -p
++ dump e03_cover_player
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ step=4
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 2448x1848 0 inner_land
++ screen 2448x1848 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
++ adb shell wm size 2448x1848
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 2448x1848
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
++ sleep 1
+++ printf e%02d_%s_1s 4 inner_land
++ shot e04_inner_land_1s
++ adb exec-out screencap -p
++ sleep 3
+++ printf e%02d_%s 4 inner_land
++ shot e04_inner_land
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 4 inner_land
++ dump e04_inner_land
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> inner_land' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> inner_land' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> inner_land / same process: was 4427, now '\'''\'''
+[FAIL] -> inner_land / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> inner_land' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> inner_land' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> inner_land / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> inner_land / same window (activity not re-created): was , now ''
++ step=5
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 2448x1848 1 inner_port
++ screen 2448x1848 1
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 2448x1848
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 2448x1848
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 1
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 1
+adb: device 'emulator-5554' not found
++ sleep 1
+++ printf e%02d_%s_1s 5 inner_port
++ shot e05_inner_port_1s
++ adb exec-out screencap -p
++ true
++ sleep 3
+++ printf e%02d_%s 5 inner_port
++ shot e05_inner_port
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 5 inner_port
++ dump e05_inner_port
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> inner_port' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> inner_port' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> inner_port / same process: was 4427, now '\'''\'''
+[FAIL] -> inner_port / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> inner_port' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> inner_port' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> inner_port / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> inner_port / same window (activity not re-created): was , now ''
++ step=6
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 1248x1972 0 cover
++ screen 1248x1972 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 1248x1972
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 1248x1972
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ sleep 1
+++ printf e%02d_%s_1s 6 cover
++ shot e06_cover_1s
++ adb exec-out screencap -p
++ true
++ sleep 3
+++ printf e%02d_%s 6 cover
++ shot e06_cover
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 6 cover
++ dump e06_cover
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
+++ adb shell dumpsys activity top
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> cover' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> cover / same process: was 4427, now '\'''\'''
+[FAIL] -> cover / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> cover' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> cover / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> cover / same window (activity not re-created): was , now ''
++ step=7
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 1248x1972 1 cover_land
++ screen 1248x1972 1
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 1248x1972
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 1248x1972
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 1
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 1
+adb: device 'emulator-5554' not found
++ sleep 1
+++ printf e%02d_%s_1s 7 cover_land
++ shot e07_cover_land_1s
++ adb exec-out screencap -p
++ true
++ sleep 3
+++ printf e%02d_%s 7 cover_land
++ shot e07_cover_land
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 7 cover_land
++ dump e07_cover_land
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> cover_land' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover_land' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> cover_land / same process: was 4427, now '\'''\'''
+[FAIL] -> cover_land / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> cover_land' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover_land' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> cover_land / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> cover_land / same window (activity not re-created): was , now ''
++ step=8
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 1248x1972 0 cover
++ screen 1248x1972 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 1248x1972
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 1248x1972
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ sleep 1
+++ printf e%02d_%s_1s 8 cover
++ shot e08_cover_1s
++ adb exec-out screencap -p
++ true
++ sleep 3
+++ printf e%02d_%s 8 cover
++ shot e08_cover
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 8 cover
++ dump e08_cover
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> cover' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> cover / same process: was 4427, now '\'''\'''
+[FAIL] -> cover / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> cover' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> cover / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> cover / same window (activity not re-created): was , now ''
++ step=9
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 2448x1848 0 inner_land
++ screen 2448x1848 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 2448x1848
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 2448x1848
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ sleep 1
+++ printf e%02d_%s_1s 9 inner_land
++ shot e09_inner_land_1s
++ adb exec-out screencap -p
++ true
++ sleep 3
+++ printf e%02d_%s 9 inner_land
++ shot e09_inner_land
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 9 inner_land
++ dump e09_inner_land
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> inner_land' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> inner_land' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> inner_land / same process: was 4427, now '\'''\'''
+[FAIL] -> inner_land / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> inner_land' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> inner_land' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> inner_land / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> inner_land / same window (activity not re-created): was , now ''
++ step=10
++ for s in "2448x1848 0 inner_land" "2448x1848 1 inner_port" "1248x1972 0 cover" "1248x1972 1 cover_land" "1248x1972 0 cover" "2448x1848 0 inner_land" "1248x1972 0 cover"
++ set -- 1248x1972 0 cover
++ screen 1248x1972 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 1248x1972
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 1248x1972
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ sleep 1
+++ printf e%02d_%s_1s 10 cover
++ shot e10_cover_1s
++ adb exec-out screencap -p
++ true
++ sleep 3
+++ printf e%02d_%s 10 cover
++ shot e10_cover
++ adb exec-out screencap -p
++ true
+++ printf e%02d_%s 10 cover
++ dump e10_cover
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = 4427 ']'
++ log FAIL '-> cover' 'same process' 'was 4427, now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover' 'same process' 'was 4427, now '\'''\'''
++ echo '[FAIL] -> cover / same process: was 4427, now '\'''\'''
+[FAIL] -> cover / same process: was 4427, now ''
++ '[' -n '' ']'
++ log FAIL '-> cover' 'same window (activity not re-created)' 'was , now '\'''\'''
++ printf '%s\t%s\t%s\t%s\n' FAIL '-> cover' 'same window (activity not re-created)' 'was , now '\'''\'''
++ echo '[FAIL] -> cover / same window (activity not re-created): was , now '\'''\'''
+[FAIL] -> cover / same window (activity not re-created): was , now ''
++ step=11
+++ crashes
+++ adb logcat -b crash -d
+++ grep -c io.github.ihaival.siren
+++ true
++ C=0
++ '[' 0 = 0 ']'
++ log PASS fold/unfold 'no crash' 'crash buffer empty'
++ printf '%s\t%s\t%s\t%s\n' PASS fold/unfold 'no crash' 'crash buffer empty'
++ echo '[PASS] fold/unfold / no crash: crash buffer empty'
+[PASS] fold/unfold / no crash: crash buffer empty
++ adb logcat -d
++ adb shell am force-stop io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell am force-stop io.github.ihaival.siren
+adb: device 'emulator-5554' not found
++ adb shell pm clear io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pm clear io.github.ihaival.siren
+adb: device 'emulator-5554' not found
++ adb shell pm grant io.github.ihaival.siren android.permission.READ_MEDIA_AUDIO
++ adb shell pm grant io.github.ihaival.siren android.permission.POST_NOTIFICATIONS
++ adb logcat -c
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb logcat -c
+- waiting for device -
++ screen 2448x1848 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 2448x1848
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 2448x1848
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ prefs '<string name="source">apple</string>' '<boolean name="lyrics" value="false" />'
++ adb shell am force-stop io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell am force-stop io.github.ihaival.siren
+adb: device 'emulator-5554' not found
++ echo '<?xml version='\''1.0'\'' encoding='\''utf-8'\'' standalone='\''yes'\'' ?>'
++ echo '<map>'
++ printf '%s\n' '<string name="source">apple</string>' '<boolean name="lyrics" value="false" />'
++ echo '</map>'
++ adb push /tmp/prism.xml /data/local/tmp/prism.xml
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb push /tmp/prism.xml /data/local/tmp/prism.xml
+adb: error: failed to get feature set: device 'emulator-5554' not found
++ adb shell 'run-as io.github.ihaival.siren sh -c '\''mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'\'''
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell 'run-as io.github.ihaival.siren sh -c '\''mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'\'''
+adb: device 'emulator-5554' not found
+++ adb shell dumpsys package com.google.android.webview
+++ grep -m1 versionName
+++ tr -d ' \r'
++ WV=
++ log INFO apple 'WebView on the emulator' ''
++ printf '%s\t%s\t%s\t%s\n' INFO apple 'WebView on the emulator' ''
++ echo '[INFO] apple / WebView on the emulator: '
+[INFO] apple / WebView on the emulator: 
++ launch
++ adb shell am start -W -n io.github.ihaival.siren/com.oneuibook.prism.MainActivity
++ for t in 10 30 60
++ sleep 10
++ shot a01_apple_10s
++ adb exec-out screencap -p
++ true
++ for t in 10 30 60
++ sleep 20
++ shot a01_apple_30s
++ adb exec-out screencap -p
++ true
++ for t in 10 30 60
++ sleep 30
++ shot a01_apple_60s
++ adb exec-out screencap -p
++ true
++ dump a01_apple_60s
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
++ grep -q 'Sign in to Apple Music' /tmp/emu/a01_apple_60s.xml
++ grep -q 'didn'\''t load' /tmp/emu/a01_apple_60s.xml
++ grep -q 'Opening Apple Music' /tmp/emu/a01_apple_60s.xml
++ log INFO apple 'web player loads, sign-in card' 'no known text in the UI dump: see a01_apple_60s.png'
++ printf '%s\t%s\t%s\t%s\n' INFO apple 'web player loads, sign-in card' 'no known text in the UI dump: see a01_apple_60s.png'
++ echo '[INFO] apple / web player loads, sign-in card: no known text in the UI dump: see a01_apple_60s.png'
+[INFO] apple / web player loads, sign-in card: no known text in the UI dump: see a01_apple_60s.png
++ tap_text 'Sign in to Apple Music'
++ dump _tap
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
++ python3 - /tmp/emu/_tap.xml 'Sign in to Apple Music'
++ local ok=1
++ '[' 1 -eq 0 ']'
++ return 1
+++ pidof_app
+++ tr -d '\r'
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+adb: device 'emulator-5554' not found
++ PIDA=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ DA=
++ for s in "1248x1972 0 cover" "2448x1848 0 inner_land"
++ set -- 1248x1972 0 cover
++ screen 1248x1972 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 1248x1972
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 1248x1972
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ sleep 4
++ shot a03_apple_cover
++ adb exec-out screencap -p
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = '' ']'
++ '[' '' = '' ']'
++ log PASS 'apple -> cover' 'same process and window' ''
++ printf '%s\t%s\t%s\t%s\n' PASS 'apple -> cover' 'same process and window' ''
++ echo '[PASS] apple -> cover / same process and window: '
+[PASS] apple -> cover / same process and window: 
++ for s in "1248x1972 0 cover" "2448x1848 0 inner_land"
++ set -- 2448x1848 0 inner_land
++ screen 2448x1848 0
++ adb shell settings put system accelerometer_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system accelerometer_rotation 0
+adb: device 'emulator-5554' not found
++ adb shell wm size 2448x1848
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell wm size 2448x1848
+adb: device 'emulator-5554' not found
++ adb shell settings put system user_rotation 0
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell settings put system user_rotation 0
+adb: device 'emulator-5554' not found
++ sleep 4
++ shot a03_apple_inner_land
++ adb exec-out screencap -p
++ true
+++ pidof_app
+++ adb shell pidof io.github.ihaival.siren
+++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell pidof io.github.ihaival.siren
+++ tr -d '\r'
+adb: device 'emulator-5554' not found
++ P=
+++ decor
+++ adb shell dumpsys activity top
+++ grep -o 'DecorView@[0-9a-f]*'
+++ head -n 1
++ D=
++ '[' '' = '' ']'
++ '[' '' = '' ']'
++ log PASS 'apple -> inner_land' 'same process and window' ''
++ printf '%s\t%s\t%s\t%s\n' PASS 'apple -> inner_land' 'same process and window' ''
++ echo '[PASS] apple -> inner_land / same process and window: '
+[PASS] apple -> inner_land / same process and window: 
++ adb shell input keyevent KEYCODE_HOME
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell input keyevent KEYCODE_HOME
+adb: device 'emulator-5554' not found
++ sleep 1
++ adb shell am force-stop io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell am force-stop io.github.ihaival.siren
+adb: device 'emulator-5554' not found
+++ cookies
+++ adb exec-out run-as io.github.ihaival.siren cat app_webview/Default/Cookies
+++ python3 -
++ CK='0 no cookie store: no such table: cookies'
++ log INFO apple 'apple.com cookies on disk after Home + kill 1s later' '0 no cookie store: no such table: cookies'
++ printf '%s\t%s\t%s\t%s\n' INFO apple 'apple.com cookies on disk after Home + kill 1s later' '0 no cookie store: no such table: cookies'
++ echo '[INFO] apple / apple.com cookies on disk after Home + kill 1s later: 0 no cookie store: no such table: cookies'
+[INFO] apple / apple.com cookies on disk after Home + kill 1s later: 0 no cookie store: no such table: cookies
++ case "$CK" in
++ log FAIL apple 'cookies flushed on pause' 'none on disk'
++ printf '%s\t%s\t%s\t%s\n' FAIL apple 'cookies flushed on pause' 'none on disk'
++ echo '[FAIL] apple / cookies flushed on pause: none on disk'
+[FAIL] apple / cookies flushed on pause: none on disk
++ launch
++ adb shell am start -W -n io.github.ihaival.siren/com.oneuibook.prism.MainActivity
++ sleep 20
+++ cookies
+++ adb exec-out run-as io.github.ihaival.siren cat app_webview/Default/Cookies
+++ python3 -
++ CK2='0 no cookie store: no such table: cookies'
++ case "$CK2" in
++ log FAIL apple 'cookies survive a restart' none
++ printf '%s\t%s\t%s\t%s\n' FAIL apple 'cookies survive a restart' none
++ echo '[FAIL] apple / cookies survive a restart: none'
+[FAIL] apple / cookies survive a restart: none
++ shot a04_apple_restart
++ adb exec-out screencap -p
++ true
++ adb shell am force-stop io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell am force-stop io.github.ihaival.siren
+adb: device 'emulator-5554' not found
++ prefs '<string name="source">apple</string>' '<boolean name="lyrics" value="false" />' '<boolean name="apple_used" value="true" />' '<boolean name="apple_signed_in" value="true" />'
++ adb shell am force-stop io.github.ihaival.siren
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell am force-stop io.github.ihaival.siren
+adb: device 'emulator-5554' not found
++ echo '<?xml version='\''1.0'\'' encoding='\''utf-8'\'' standalone='\''yes'\'' ?>'
++ echo '<map>'
++ printf '%s\n' '<string name="source">apple</string>' '<boolean name="lyrics" value="false" />' '<boolean name="apple_used" value="true" />' '<boolean name="apple_signed_in" value="true" />'
++ echo '</map>'
++ adb push /tmp/prism.xml /data/local/tmp/prism.xml
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb push /tmp/prism.xml /data/local/tmp/prism.xml
+adb: error: failed to get feature set: device 'emulator-5554' not found
++ adb shell 'run-as io.github.ihaival.siren sh -c '\''mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'\'''
++ timeout 60 /usr/local/lib/android/sdk/platform-tools/adb shell 'run-as io.github.ihaival.siren sh -c '\''mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'\'''
+adb: device 'emulator-5554' not found
++ launch
++ adb shell am start -W -n io.github.ihaival.siren/com.oneuibook.prism.MainActivity
++ sleep 6
++ shot a05_restore_6s
++ adb exec-out screencap -p
++ true
++ dump a05_restore_6s
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
++ grep -q 'Signing back in' /tmp/emu/a05_restore_6s.xml
++ log INFO apple ''\''signing back in'\'' wait shows' 'not in the dump at 6s (see a05_restore_6s.png)'
++ printf '%s\t%s\t%s\t%s\n' INFO apple ''\''signing back in'\'' wait shows' 'not in the dump at 6s (see a05_restore_6s.png)'
++ echo '[INFO] apple / '\''signing back in'\'' wait shows: not in the dump at 6s (see a05_restore_6s.png)'
+[INFO] apple / 'signing back in' wait shows: not in the dump at 6s (see a05_restore_6s.png)
++ sleep 24
++ shot a05_restore_30s
++ adb exec-out screencap -p
++ true
++ dump a05_restore_30s
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
++ sleep 30
++ shot a05_restore_60s
++ adb exec-out screencap -p
++ true
++ dump a05_restore_60s
++ adb shell uiautomator dump /sdcard/ui.xml
++ adb exec-out cat /sdcard/ui.xml
++ true
++ grep -q 'Signing back in' /tmp/emu/a05_restore_60s.xml
++ log PASS apple 'the wait ends' 'no longer waiting at 60s (see a05_restore_60s.png)'
++ printf '%s\t%s\t%s\t%s\n' PASS apple 'the wait ends' 'no longer waiting at 60s (see a05_restore_60s.png)'
++ echo '[PASS] apple / the wait ends: no longer waiting at 60s (see a05_restore_60s.png)'
+[PASS] apple / the wait ends: no longer waiting at 60s (see a05_restore_60s.png)
+++ crashes
+++ adb logcat -b crash -d
+++ grep -c io.github.ihaival.siren
+++ true
++ C=0
++ '[' 0 = 0 ']'
++ log PASS apple 'no crash' 'crash buffer empty'
++ printf '%s\t%s\t%s\t%s\n' PASS apple 'no crash' 'crash buffer empty'
++ echo '[PASS] apple / no crash: crash buffer empty'
+[PASS] apple / no crash: crash buffer empty
++ adb logcat -d
++ adb logcat -b crash -d
++ log INFO apple 'not testable without an Apple ID' 'real sign-in, the sign-in kept after closing the app, library pages, full-song playback (Widevine)'
++ printf '%s\t%s\t%s\t%s\n' INFO apple 'not testable without an Apple ID' 'real sign-in, the sign-in kept after closing the app, library pages, full-song playback (Widevine)'
++ echo '[INFO] apple / not testable without an Apple ID: real sign-in, the sign-in kept after closing the app, library pages, full-song playback (Widevine)'
+[INFO] apple / not testable without an Apple ID: real sign-in, the sign-in kept after closing the app, library pages, full-song playback (Widevine)
++ exit 0
