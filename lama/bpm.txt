@@ -1,0 +1,7 @@
+isrc USUM71703861: Cut To The Feeling bpm= 114.84 
+isrc GBAHS1600463: Shape of You bpm= 95.93 
+isrc USRC11700143: None bpm= None {'type': 'DataException', 'message': 'no data', 'code': 800}
+isrc JPU901900063: Lack bpm= 0 
+search artist:"Vaundy" track:"踊り子": id= None bpm= None
+search artist:"IU" track:"Blueming": id= None bpm= None
+search artist:"Ed Sheeran" track:"Shape of You": id=139470659 Shape of You bpm= 95.93
