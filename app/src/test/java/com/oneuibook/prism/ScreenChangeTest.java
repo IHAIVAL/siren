@@ -683,9 +683,11 @@ public class ScreenChangeTest {
             android.graphics.RectF prev = new android.graphics.RectF(artBig(a));
             assertEquals("preview: the cover from the left edge " + prev, 0f, prev.left, 1f);
             // (user 2026-12-01, "앨범 너무 위로 가있네 ... 여유 있으니 좀 줘도": a little room under the status bar)
-            // (the rule on its side, 1:1: half the free height above the cover)
-            float free = a.np.getHeight() - s - prev.height();
-            assertEquals("preview: half the free height under the status bar " + prev, s + (float) Math.floor(free / 2f), prev.top, 2f);
+            // (the rule on its side, 1:1: half the free height above the cover; the free height runs down to the card,
+            // user 2026-12-02 "상단 미러 줄이고 앨범을 위쪽으로": none where the card lies over the cover's foot)
+            float free = (float) field(a.np, "cardY") - Ui.dpf(NowPlaying.STAGE_CARD_GAP_DP) - s - prev.height();
+            float want = (float) Math.floor(NowPlaying.autoTopBand(Math.max(0f, free), NowPlaying.topShare(true), 0f, Ui.dpf(NowPlaying.TOP_SHARE_MIN_FREE_DP)));
+            assertEquals("preview: half the free height above the card under the status bar " + prev, s + want, prev.top, 2f);
             assertTrue("preview: the cover fills the half or the window's height " + prev,
                     Math.abs(prev.right - W / 2f) <= 2 || Math.abs(prev.bottom - a.np.getHeight()) <= 2);
             assertTrue("no volume in the full window", !shown(a, "vol"));

@@ -3009,7 +3009,11 @@ final class NowPlaying extends FrameLayout {
                 // right under the status bar, whose height alone is mirrored up; the room left goes to the reflection below)
                 // (and a share of the height to spare above it, as upright: user 2026-12-01, "앨범 너무 위로")
                 // (the rule: on its side 1:1; the cover keeps the half's width, never shrunk for the mirror)
-                band = (float) Math.floor(autoTopBand(Math.max(0f, H - s - hFull), topShare(true), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
+                // (user 2026-12-02, Fold on its side, "상단 미러 줄이고 앨범을 위쪽으로": the free height is counted down to
+                // the card, as the rule says, not to the window's bottom: where the card lies over the cover's foot there
+                // is none, so the cover starts right under the status bar)
+                band = (float) Math.floor(autoTopBand(Math.max(0f, cardY - Ui.dpf(STAGE_CARD_GAP_DP) - s - hFull), topShare(true), 0f,
+                        Ui.dpf(TOP_SHARE_MIN_FREE_DP)));
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
@@ -5305,9 +5309,10 @@ final class NowPlaying extends FrameLayout {
     }
 
     private final Paint stagePaintA = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private LinearGradient seamVeil;
+    private Shader seamVeil;
     private float seamVeilX = -1f, seamVeilW = -1f;
-    private int seamVeilC;
+    private int seamVeilC, seamVeilC2;
+    private float seamVeilH;
 
     /** Where the cover's melt into the right column ends (on its side the mirrored edge past the cover, else the half). */
     private float seamEndX() {
@@ -5326,17 +5331,43 @@ final class NowPlaying extends FrameLayout {
     private int veilTint() {
         int sc = stageColorNow();
         if (sc == veilFor) return veilCol;
-        float[] h = new float[3];
-        android.graphics.Color.colorToHSV(sc, h);
-        h[1] = h[1] < 0.08f ? h[1] : Math.max(h[1], 0.55f);
-        h[2] = VEIL_V;
         veilFor = sc;
-        veilCol = android.graphics.Color.HSVToColor(h);
+        veilCol = veilOf(sc);
         return veilCol;
     }
     private int veilFor = 1, veilCol = 0xFF000000;
-    /** The veil's value (HSV): the cover's colour made this dark. */
-    static final float VEIL_V = 0.13f;
+    /** A colour as the veil: its hue, saturated where it has any, at {@link #VEIL_V}. */
+    static int veilOf(int col) {
+        float[] h = new float[3];
+        android.graphics.Color.colorToHSV(col, h);
+        h[1] = h[1] < 0.08f ? h[1] : Math.max(h[1], 0.55f);
+        h[2] = VEIL_V;
+        return android.graphics.Color.HSVToColor(h);
+    }
+    /**
+     * The veil's second colour, toward the bottom (user 2026-12-02, "가사 배경 너무 어두워. 앨범색/보조색 블러 어디?"):
+     * the cover's most vivid palette colour, so a cover whose edge is grey still tints the lyrics' side with its own colour.
+     */
+    private int veilTint2() {
+        int best = stageColorNow();
+        float bestK = -1f;
+        float[] h = new float[3];
+        for (int c : currentPalette()) {
+            android.graphics.Color.colorToHSV(c, h);
+            float k = h[1] * (0.35f + h[2]);
+            if (k > bestK) { bestK = k; best = c; }
+        }
+        if (best == veil2For) return veil2Col;
+        veil2For = best;
+        veil2Col = veilOf(best);
+        return veil2Col;
+    }
+    private int veil2For = 1, veil2Col = 0xFF000000;
+    /**
+     * The veil's value (HSV): the cover's colour made this dark. 0.18 (was 0.13, user 2026-12-02 "가사 배경 너무
+     * 어두워"): a grey at this value is luminance 0.027, still under the 0.032 the next lines (white at 36%) need for 3:1.
+     */
+    static final float VEIL_V = 0.18f;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
@@ -5355,11 +5386,17 @@ final class NowPlaying extends FrameLayout {
                 float ramp = Math.max(1f, seamFadeW());
                 // (user 2026-12-01, "가사 펼침: 배경 색이 없으니까 이상함": the veil is the cover's own colour made very dark,
                 // not black, so the lyrics' side keeps the cover's tint at the same darkness for the lines)
-                int col = Ui.alpha(veilTint(), sa);
-                if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col) {
-                    seamVeilX = x0; seamVeilW = ramp; seamVeilC = col;
-                    seamVeil = new LinearGradient(x0, 0, x0 + ramp, 0, new int[]{col & 0x00FFFFFF, col},
+                // (user 2026-12-02, "앨범색/보조색 블러 어디?": from the cover's colour at the top to its most vivid one
+                // toward the bottom)
+                int col = Ui.alpha(veilTint(), sa), col2 = Ui.alpha(veilTint2(), sa);
+                if (seamVeil == null || seamVeilX != x0 || seamVeilW != ramp || seamVeilC != col || seamVeilC2 != col2
+                        || seamVeilH != rect.height()) {
+                    seamVeilX = x0; seamVeilW = ramp; seamVeilC = col; seamVeilC2 = col2; seamVeilH = rect.height();
+                    Shader down = new LinearGradient(0, rect.top, 0, rect.bottom, new int[]{col, col, col2},
+                            new float[]{0f, 0.25f, 1f}, Shader.TileMode.CLAMP);
+                    Shader across = new LinearGradient(x0, 0, x0 + ramp, 0, new int[]{0x00000000, 0xFF000000},
                             null, Shader.TileMode.CLAMP);
+                    seamVeil = new android.graphics.ComposeShader(down, across, PorterDuff.Mode.DST_IN);
                 }
                 stagePaint.setShader(seamVeil);
                 stagePaint.setColor(0xFF000000);
