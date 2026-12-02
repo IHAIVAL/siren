@@ -2449,9 +2449,41 @@ final class NowPlaying extends FrameLayout {
         topFlipP.setAlpha(Math.round(255 * Math.min(1f, a)));
         c.drawBitmap(cover, topFlipM, topFlipP);
         c.restoreToCount(sv);
+        // (user 2026-12-02, "상단바에는 블러 들어간거 아님?": in Cider's screen the turned-over cover is sharp near the cover
+        // and blurred under the status bar; a soft copy fades in over the status bar's height and a little under it)
+        float bt = b - h, be = Math.min(b, bt + Ui.statusInset + Ui.dpf(16));
+        Bitmap soft = softCover(cover);
+        if (soft != null && be > bt + 1f) {
+            int ly = c.saveLayer(art.left, bt, art.right, be, null);
+            int sv2 = c.save();
+            c.clipRect(art.left, bt, art.right, be);
+            c.scale(1f, -1f, 0f, b);
+            softM.set(topFlipM);
+            softM.preScale(cover.getWidth() / (float) soft.getWidth(), cover.getHeight() / (float) soft.getHeight());
+            c.drawBitmap(soft, softM, topFlipP);
+            c.restoreToCount(sv2);
+            softMask.setShader(new LinearGradient(0, bt, 0, be, new int[]{0xFF000000, 0xFF000000, 0x00000000},
+                    new float[]{0f, Math.min(0.99f, Ui.statusInset * 0.6f / Math.max(1f, be - bt)), 1f}, Shader.TileMode.CLAMP));
+            c.drawRect(art.left, bt, art.right, be, softMask);
+            c.restoreToCount(ly);
+        }
         if (fl >= 0) mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h, 0f);
     }
-    private final Matrix topFlipM = new Matrix();
+    private final Matrix topFlipM = new Matrix(), softM = new Matrix();
+    private final Paint softMask = new Paint();
+    { softMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
+    private Bitmap softFor, softBmp;
+    /** A small, softened copy of [cover] (drawn enlarged it reads as a blur), kept for the cover shown. */
+    private Bitmap softCover(Bitmap cover) {
+        if (cover == null || cover.isRecycled()) return null;
+        if (softFor == cover && softBmp != null) return softBmp;
+        int w0 = 12, h0 = Math.max(1, Math.round(12f * cover.getHeight() / Math.max(1, cover.getWidth())));
+        Bitmap tiny = Bitmap.createScaledBitmap(cover, w0, h0, true);
+        softBmp = Bitmap.createScaledBitmap(tiny, w0 * 6, h0 * 6, true);
+        if (tiny != softBmp && tiny != cover) tiny.recycle();
+        softFor = cover;
+        return softBmp;
+    }
     private final Paint topFlipP = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
     /**
