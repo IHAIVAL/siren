@@ -75,6 +75,17 @@ final class Dock extends FrameLayout {
         if (to == playerTarget && (px == 0 || playerP == to)) { kindFollows(wasTablet, g); requestLayout(); invalidate(); return; }
         playerTarget = to;
         if (playerAnim != null) playerAnim.cancel();
+        // (user 2026-12-02, "사이드 바 쪼그라듬" on 0.9.201: the pages take their new width at once (STILL_SPLIT), but the
+        // bar still narrowed over 460 ms and re-shaped itself in front of the panel; it takes its place at once too)
+        if (MainActivity.STILL_SPLIT) {
+            playerAnim = null;
+            playerP = to;
+            layoutGeometry();
+            if (!lensX.running && lift.value < 0.01f) lensX.snap(slotCenter(selected));
+            requestLayout();
+            invalidate();
+            return;
+        }
         playerAnim = Ui.animate(playerP, to, 460, Ui.EMPHASIZED, a -> {
             playerP = (float) a.getAnimatedValue();
             layoutGeometry();

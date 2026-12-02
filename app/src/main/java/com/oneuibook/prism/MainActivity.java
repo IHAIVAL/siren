@@ -750,7 +750,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         int W = root.getWidth();
         setSqueezeMargin(Math.max(0, m));
         splitter.setVisibility(View.GONE);
-        splitBand.setBandLeft(m > 0 && W > 0 ? W - m : -1f);
+        // (user 2026-12-02, recording, "애니메이션에 띠 따라다녀 자꾸": the band followed the pages' edge over the moving
+        // panel; it shows only where the split rests (syncSplit), none while the panel moves with the finger)
+        splitBand.setBandLeft(-1f);
     }
 
     // (user 2026-12-01, "사이드 탭 완전삭제": the tablet's left sidebar is gone; the bottom row holds the tabs)
@@ -825,7 +827,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (sliding in with the panel: the slide places the band, the handle shows when it is there)
         if (slideTo >= 0f) { slideTo = left; splitter.setVisibility(View.GONE); return; }
         splitBand.setBandLeft(left);
-        boolean drag = SplitRatio.panelStops(W / Ui.density).length > 1;
+        // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?": with one place only (the tablet) the handle was hidden,
+        // so the drag to the whole window could not start; it shows wherever there is a band)
+        boolean drag = true;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
         int ml = Math.round(left + band / 2f - lp.width / 2f);
         if (lp.leftMargin != ml) { lp.leftMargin = ml; splitter.requestLayout(); }
@@ -1045,7 +1049,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         setSqueezeMargin(m);
         if (m >= playerInset) { syncSplit(playerInset); return; }
         splitter.setVisibility(View.GONE);
-        splitBand.setBandLeft(m > 0 && W > 0 ? W - m : -1f);
+        // (user 2026-12-02, recording, "애니메이션에 띠 따라다녀 자꾸": the band followed the pages' edge over the moving
+        // panel; it shows only where the split rests (syncSplit), none while the panel moves with the finger)
+        splitBand.setBandLeft(-1f);
     }
 
     private void setSqueezeMargin(int m) {
@@ -1061,7 +1067,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         int W = root.getWidth();
         int m = Math.round(squeezeFrom + (squeezeTo - squeezeFrom) * e);
         setSqueezeMargin(m);
-        if (m > 0 && W > 0) splitBand.setBandLeft(W - m); else splitBand.setBandLeft(-1f);
+        // (no band while it moves: it appears where the split rests)
+        splitBand.setBandLeft(e >= 1f && m > 0 && W > 0 ? W - m : -1f);
         if (!squeezeTilesFound) {
             Page front = searching && searchPage != null ? searchPage : tabs[tab].top();
             java.util.Map<String, View> now = front.tiles();

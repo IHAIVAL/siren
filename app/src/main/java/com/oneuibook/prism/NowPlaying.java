@@ -1451,7 +1451,8 @@ final class NowPlaying extends FrameLayout {
         // strips are drawn stretched until it lands, instead of a build for every frame)
         Bitmap[] last = up ? m.lastUp : m.lastDown;
         // (nothing built yet: the caller's plain wash until it lands)
-        if (stageMoving() && !inlineBuilds) return last;
+        // (built inline (tests) too: the last strips are kept while it moves, as before; only a first build is made inline)
+        if (stageMoving() && (last != null || !inlineBuilds)) return last;
         final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
@@ -2268,7 +2269,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "스플릿뷰 애니메이션 개버벅": while the cover glides or the player opens its size changes every
         // frame, and every frame queued two whole-cover rotations and four blurred strips on the BLUR thread; the strips
         // built last are drawn stretched until it lands, and the one build then for the size it lands at)
-        if (stageMoving() && !inlineBuilds) return e != null ? (Bitmap[]) e[left ? 1 : 2] : null;
+        if (stageMoving() && (e != null || !inlineBuilds)) return e != null ? (Bitmap[]) e[left ? 1 : 2] : null;
         // (the old strips stay drawn, stretched, while the new size's are made)
         Object[] ne = {key, e != null ? e[1] : null, e != null ? e[2] : null};
         v4Sides.put(bm, ne);
@@ -2933,7 +2934,7 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
                 float infoBot = panelRect.bottom;
                 if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
-                ih = Math.max(1, Math.round(infoBot) - Ui.statusInset - Ui.dp(8));
+                ih = Math.max(1, Math.round(infoBot) - infoPaneTop());
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
         }
@@ -2949,7 +2950,7 @@ final class NowPlaying extends FrameLayout {
         int W = r - l, H = b - t;
         content.layout(W - content.getMeasuredWidth(), 0, W, H);
         if (wideInfo != null) {
-            int iw = wideInfo.getMeasuredWidth(), it = Ui.statusInset + Ui.dp(8);
+            int iw = wideInfo.getMeasuredWidth(), it = infoPane() ? infoPaneTop() : Ui.statusInset + Ui.dp(8);
             int il = infoPane() ? infoPaneLeft() : (W - iw) / 2;
             wideInfo.layout(il, it, il + iw, it + wideInfo.getMeasuredHeight());
             placeWideInfo();
@@ -3325,6 +3326,9 @@ final class NowPlaying extends FrameLayout {
         stageShare = landStage
                 ? SplitRatio.get(STAGE_LAND_KIND, W / Ui.density, SplitRatio.STOPS, 0.4f)
                 : SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
+        // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
+        // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
+        if (side && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
         float half = W * stageShare, s = top;
         Bitmap ab = artBmp;
         float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
@@ -3675,7 +3679,10 @@ final class NowPlaying extends FrameLayout {
         wide = ScreenClass.splitPlayerWindow(W, H)
                 // (user 2026-12-02, decision "가사 전체화면" for the Fold8 upright: a tall upright inner screen has the phone's
                 // full-screen player, so its lyrics take the whole width under a small header, as on the phone)
-                && !ScreenClass.foldUpright(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
+                && !ScreenClass.foldUpright(W, H) && (!side || (getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)));
+        // (user 2026-12-02, the 와이드 폴드 on its side, "탐색/전체화면 가사" — "이거 좋네": beside the pages a tablet split
+        // narrower than the thirds' (pages 4 : player 6, a 560dp panel) keeps the phone's player in the panel, so lyrics
+        // open there full height under a small cover / title row instead of a second 4 : 6 split; the Tab S10+ keeps thirds)
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
@@ -9226,6 +9233,22 @@ final class NowPlaying extends FrameLayout {
     /** How far up a swipe must go before it opens the song info pane. */
     static final float INFO_SWIPE_DP = 72f;
     /** The song info pane's left edge in the player: the content's left (the split's list beside it) plus its half. */
+    /**
+     * Top of the song info pane: under the status bar, and (user 2026-12-02, "곡정보랑 삼점 겹침") under the ⋮ when it
+     * sits over the pane, so the first card's header never runs under it.
+     */
+    private int infoPaneTop() {
+        int t = Ui.statusInset + Ui.dp(8);
+        if (more == null || more.getVisibility() != VISIBLE || more.getWidth() == 0) return t;
+        android.graphics.Rect r = new android.graphics.Rect();
+        more.getDrawingRect(r);
+        try { offsetDescendantRectToMyCoords(more, r); } catch (IllegalArgumentException e) { return t; }
+        int ty = Math.round(more.getTranslationY());
+        int bottom = r.bottom + ty;
+        if (r.right > infoPaneLeft() && bottom > t && r.top + ty < t + Ui.dp(64)) t = bottom + Ui.dp(4);
+        return t;
+    }
+
     private int infoPaneLeft() { return (getWidth() - content.getMeasuredWidth()) + Math.round(stageHalf) + paneInset; }
     /** The right column's side margin for the panes (lined up with the strip on a tablet on its side). */
     private int paneInset = Ui.dp(8);

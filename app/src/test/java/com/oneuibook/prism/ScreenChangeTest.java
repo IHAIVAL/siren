@@ -1322,8 +1322,10 @@ public class ScreenChangeTest {
                 }
             }
             MainActivity.prefs(app).edit().putString("theme", "system").commit();
-            // one place only: no handle (user 2026-12-01: the tablet is pages 3 : player 7; 2026-12-02 "4:6이 적당한듯")
-            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.6"}}) {
+            // one place only (user 2026-12-01: the tablet is pages 3 : player 7; 2026-12-02 "4:6이 적당한듯", then "3.3 6.6":
+            // pages 1/3 : player 2/3 on a window 1200dp wide); the handle still shows, for the drag to the whole window
+            // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?")
+            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", String.valueOf(2f / 3f)}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
                 MainActivity a = c.get();
                 try {
@@ -1332,7 +1334,7 @@ public class ScreenChangeTest {
                     a.onMini(); idle(1200);
                     int W = a.root.getWidth();
                     assertEquals(q[0] + ": panel at " + q[1], Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * Float.parseFloat(q[1])), W - playerLeft(a));
-                    assertTrue(q[0] + ": no handle", !a.splitter.isShown());
+                    assertTrue(q[0] + ": the handle shows, to drag to the whole window", a.splitter.isShown());
                     assertTrue(q[0] + ": the band", a.splitBand.bandLeft() > 0);
                     shot(a, "u1_f_band_" + q[0].substring(1, q[0].indexOf('d')));
                 } finally {
