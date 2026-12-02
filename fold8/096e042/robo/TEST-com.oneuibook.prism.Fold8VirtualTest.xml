@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.oneuibook.prism.Fold8VirtualTest" tests="2" skipped="0" failures="2" errors="0" timestamp="2026-12-02T01:27:49.239Z" hostname="runnervm3lb7s" time="131.547">
+  <properties/>
+  <testcase name="fold8FoldUnfoldRotateAndSplit" classname="com.oneuibook.prism.Fold8VirtualTest" time="80.301">
+    <failure message="java.lang.AssertionError: Fold8 transitions: 12 misses&#10;fold8_cover (start) / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp&#10;fold8_cover (start) / plateau = cover width: card 450dp vs cover 413dp&#10;fold8_inner_land -&gt; fold8_inner_port / cover fills its column: cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp&#10;fold8_split_tb -&gt; fold8_inner_port / cover fills its column: cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp&#10;fold8_inner_land -&gt; fold8_split_lr / cover fills its column: cover [131.125,0.0][1091.875,960.75] = 366dp wide, column 466dp&#10;fold8_inner_land -&gt; fold8_split_lr / plateau = cover width: card 442dp vs cover 366dp&#10;fold8_inner_land -&gt; fold8_cover / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp&#10;fold8_inner_land -&gt; fold8_cover / plateau = cover width: card 450dp vs cover 413dp&#10;fold8_cover_land -&gt; fold8_cover / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp&#10;fold8_cover_land -&gt; fold8_cover / plateau = cover width: card 450dp vs cover 413dp&#10;fold8u_cover -&gt; fold8u_inner / cover fills its column: cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp&#10;fold8u_split_lr -&gt; fold8u_inner / cover fills its column: cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp" type="java.lang.AssertionError">java.lang.AssertionError: Fold8 transitions: 12 misses
+fold8_cover (start) / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+fold8_cover (start) / plateau = cover width: card 450dp vs cover 413dp
+fold8_inner_land -&gt; fold8_inner_port / cover fills its column: cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp
+fold8_split_tb -&gt; fold8_inner_port / cover fills its column: cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp
+fold8_inner_land -&gt; fold8_split_lr / cover fills its column: cover [131.125,0.0][1091.875,960.75] = 366dp wide, column 466dp
+fold8_inner_land -&gt; fold8_split_lr / plateau = cover width: card 442dp vs cover 366dp
+fold8_inner_land -&gt; fold8_cover / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+fold8_inner_land -&gt; fold8_cover / plateau = cover width: card 450dp vs cover 413dp
+fold8_cover_land -&gt; fold8_cover / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+fold8_cover_land -&gt; fold8_cover / plateau = cover width: card 450dp vs cover 413dp
+fold8u_cover -&gt; fold8u_inner / cover fills its column: cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp
+fold8u_split_lr -&gt; fold8u_inner / cover fills its column: cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.Fold8VirtualTest.fold8FoldUnfoldRotateAndSplit(Fold8VirtualTest.java:391)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.robolectric.RobolectricTestRunner$HelperTestRunner$1.evaluate(RobolectricTestRunner.java:547)
+	at org.robolectric.internal.SandboxTestRunner.lambda$executeInSandbox$4(SandboxTestRunner.java:427)
+	at org.robolectric.internal.SandboxTestRunner.runInSandbox(SandboxTestRunner.java:453)
+	at org.robolectric.internal.SandboxTestRunner.executeInSandbox(SandboxTestRunner.java:418)
+	at org.robolectric.internal.SandboxTestRunner$5.evaluate(SandboxTestRunner.java:403)
+	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+	at org.robolectric.internal.SandboxTestRunner.access$000(SandboxTestRunner.java:64)
+	at org.robolectric.internal.SandboxTestRunner$4.evaluate(SandboxTestRunner.java:292)
+	at org.robolectric.internal.SandboxTestRunner$2.evaluate(SandboxTestRunner.java:259)
+	at org.robolectric.internal.SandboxTestRunner$3.lambda$evaluate$0(SandboxTestRunner.java:278)
+	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThreadWithClassLoader$1(Sandbox.java:110)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+	Suppressed: org.robolectric.android.internal.AndroidTestEnvironment$UnExecutedRunnablesException: Main looper has queued unexecuted runnables. This might be the cause of the test failure. You might need a shadowOf(Looper.getMainLooper()).idle() call.
+</failure>
+  </testcase>
+  <testcase name="fold8WindowsKeepThePlayerRules" classname="com.oneuibook.prism.Fold8VirtualTest" time="49.076">
+    <failure message="java.lang.AssertionError: Fold8 windows: 6 misses&#10;fold8_cover / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp&#10;fold8_cover / plateau = cover width: card 450dp vs cover 413dp&#10;fold8_inner_port / cover fills its column: cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp&#10;fold8_split_lr / cover fills its column: cover [131.125,0.0][1091.875,960.75] = 366dp wide, column 466dp&#10;fold8_split_lr / plateau = cover width: card 442dp vs cover 366dp&#10;fold8u_inner / cover fills its column: cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp" type="java.lang.AssertionError">java.lang.AssertionError: Fold8 windows: 6 misses
+fold8_cover / cover fills its column: cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+fold8_cover / plateau = cover width: card 450dp vs cover 413dp
+fold8_inner_port / cover fills its column: cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp
+fold8_split_lr / cover fills its column: cover [131.125,0.0][1091.875,960.75] = 366dp wide, column 466dp
+fold8_split_lr / plateau = cover width: card 442dp vs cover 366dp
+fold8u_inner / cover fills its column: cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.oneuibook.prism.Fold8VirtualTest.fold8WindowsKeepThePlayerRules(Fold8VirtualTest.java:325)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+	at org.junit.internal.runners.statements.RunAfters.evaluate(RunAfters.java:27)
+	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+	at org.robolectric.RobolectricTestRunner$HelperTestRunner$1.evaluate(RobolectricTestRunner.java:547)
+	at org.robolectric.internal.SandboxTestRunner.lambda$executeInSandbox$4(SandboxTestRunner.java:427)
+	at org.robolectric.internal.SandboxTestRunner.runInSandbox(SandboxTestRunner.java:453)
+	at org.robolectric.internal.SandboxTestRunner.executeInSandbox(SandboxTestRunner.java:418)
+	at org.robolectric.internal.SandboxTestRunner$5.evaluate(SandboxTestRunner.java:403)
+	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+	at org.robolectric.internal.SandboxTestRunner.access$000(SandboxTestRunner.java:64)
+	at org.robolectric.internal.SandboxTestRunner$4.evaluate(SandboxTestRunner.java:292)
+	at org.robolectric.internal.SandboxTestRunner$2.evaluate(SandboxTestRunner.java:259)
+	at org.robolectric.internal.SandboxTestRunner$3.lambda$evaluate$0(SandboxTestRunner.java:278)
+	at org.robolectric.internal.bytecode.Sandbox.lambda$runOnMainThreadWithClassLoader$1(Sandbox.java:110)
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+	Suppressed: org.robolectric.android.internal.AndroidTestEnvironment$UnExecutedRunnablesException: Main looper has queued unexecuted runnables. This might be the cause of the test failure. You might need a shadowOf(Looper.getMainLooper()).idle() call.
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,243 @@
+INFO	fold8_cover (start)	layout	phone np=1246x1971px content=1246px tabletUi=false
+FAIL	fold8_cover (start)	cover fills its column	cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+FAIL	fold8_cover (start)	plateau = cover width	card 450dp vs cover 413dp
+PASS	fold8_cover (start)	plateau inside the window	[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_cover (start)	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_cover (start)	quality badge	shown=true tier=2 box=[415.0,1516.0][831.0,1574.0] card=[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_cover (start)	transport and title fit	ok
+PASS	fold8_cover -> fold8_inner_land	same activity (not re-created)	true
+PASS	fold8_cover -> fold8_inner_land	laid out at the new size	2449x1848 vs 2449x1848
+PASS	fold8_cover -> fold8_inner_land	player still open	true
+PASS	fold8_cover -> fold8_inner_land	same song	Song 01
+PASS	fold8_cover -> fold8_inner_land	same cover bitmap (no reload)	true
+INFO	fold8_cover -> fold8_inner_land	morphs	1 morph(s), stageT=1.0
+PASS	fold8_cover -> fold8_inner_land	morph settled	stageT=1.0
+PASS	fold8_cover -> fold8_inner_land	controls shown again	alpha=1.0
+INFO	fold8_cover -> fold8_inner_land	layout	wide np=2449x1848px content=2449px tabletUi=true
+PASS	fold8_cover -> fold8_inner_land	cover fills its column	cover [0.0,0.0][1224.0,1224.0] = 466dp wide, column 933dp
+PASS	fold8_cover -> fold8_inner_land	plateau = cover width	card 356dp vs cover 466dp (card not under the cover: [1430.0,595.0][2364.0,1198.0])
+PASS	fold8_cover -> fold8_inner_land	plateau inside the window	[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_cover -> fold8_inner_land	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_cover -> fold8_inner_land	quality badge	shown=true tier=2 box=[1689.0,897.0][2105.0,955.0] card=[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_cover -> fold8_inner_land	transport and title fit	ok
+PASS	fold8_inner_land -> fold8_inner_port	same activity (not re-created)	true
+PASS	fold8_inner_land -> fold8_inner_port	laid out at the new size	1848x2449 vs 1848x2449
+PASS	fold8_inner_land -> fold8_inner_port	player still open	true
+PASS	fold8_inner_land -> fold8_inner_port	same song	Song 01
+PASS	fold8_inner_land -> fold8_inner_port	same cover bitmap (no reload)	true
+INFO	fold8_inner_land -> fold8_inner_port	morphs	1 morph(s), stageT=1.0
+PASS	fold8_inner_land -> fold8_inner_port	morph settled	stageT=1.0
+PASS	fold8_inner_land -> fold8_inner_port	controls shown again	alpha=1.0
+INFO	fold8_inner_land -> fold8_inner_port	layout	wide np=1848x2449px content=1848px tabletUi=false
+FAIL	fold8_inner_land -> fold8_inner_port	cover fills its column	cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp
+PASS	fold8_inner_land -> fold8_inner_port	plateau = cover width	card 578dp vs cover 578dp
+PASS	fold8_inner_land -> fold8_inner_port	plateau inside the window	[165.0,1706.0][1682.0,2212.0]
+PASS	fold8_inner_land -> fold8_inner_port	mirror	brightness under the cover 90..239 reflA=0.0
+PASS	fold8_inner_land -> fold8_inner_port	quality badge	shown=true tier=2 box=[715.0,1958.0][1131.0,2016.0] card=[165.0,1706.0][1682.0,2212.0]
+PASS	fold8_inner_land -> fold8_inner_port	transport and title fit	ok
+PASS	fold8_inner_port -> fold8_split_tb	same activity (not re-created)	true
+PASS	fold8_inner_port -> fold8_split_tb	laid out at the new size	1848x1223 vs 1848x1223
+PASS	fold8_inner_port -> fold8_split_tb	player still open	true
+PASS	fold8_inner_port -> fold8_split_tb	same song	Song 01
+PASS	fold8_inner_port -> fold8_split_tb	same cover bitmap (no reload)	true
+INFO	fold8_inner_port -> fold8_split_tb	morphs	1 morph(s), stageT=1.0
+PASS	fold8_inner_port -> fold8_split_tb	morph settled	stageT=1.0
+PASS	fold8_inner_port -> fold8_split_tb	controls shown again	alpha=1.0
+INFO	fold8_inner_port -> fold8_split_tb	layout	wide np=1848x1223px content=1848px tabletUi=false
+PASS	fold8_inner_port -> fold8_split_tb	cover fills its column	cover [0.0,0.0][924.0,924.0] = 352dp wide, column 704dp
+PASS	fold8_inner_port -> fold8_split_tb	plateau = cover width	card 253dp vs cover 352dp (card not under the cover: [1100.0,314.0][1763.0,917.0])
+PASS	fold8_inner_port -> fold8_split_tb	plateau inside the window	[1100.0,314.0][1763.0,917.0]
+PASS	fold8_inner_port -> fold8_split_tb	mirror	brightness under the cover 91..239 reflA=1.0
+PASS	fold8_inner_port -> fold8_split_tb	quality badge	shown=true tier=2 box=[1364.0,616.0][1499.0,674.0] card=[1100.0,314.0][1763.0,917.0]
+PASS	fold8_inner_port -> fold8_split_tb	transport and title fit	ok
+PASS	fold8_split_tb -> fold8_inner_port	same activity (not re-created)	true
+PASS	fold8_split_tb -> fold8_inner_port	laid out at the new size	1848x2449 vs 1848x2449
+PASS	fold8_split_tb -> fold8_inner_port	player still open	true
+PASS	fold8_split_tb -> fold8_inner_port	same song	Song 01
+PASS	fold8_split_tb -> fold8_inner_port	same cover bitmap (no reload)	true
+INFO	fold8_split_tb -> fold8_inner_port	morphs	1 morph(s), stageT=1.0
+PASS	fold8_split_tb -> fold8_inner_port	morph settled	stageT=1.0
+PASS	fold8_split_tb -> fold8_inner_port	controls shown again	alpha=1.0
+INFO	fold8_split_tb -> fold8_inner_port	layout	wide np=1848x2449px content=1848px tabletUi=false
+FAIL	fold8_split_tb -> fold8_inner_port	cover fills its column	cover [165.4375,147.0][1682.5625,1664.125] = 578dp wide, column 704dp
+PASS	fold8_split_tb -> fold8_inner_port	plateau = cover width	card 578dp vs cover 578dp
+PASS	fold8_split_tb -> fold8_inner_port	plateau inside the window	[165.0,1706.0][1682.0,2212.0]
+PASS	fold8_split_tb -> fold8_inner_port	mirror	brightness under the cover 90..239 reflA=0.0
+PASS	fold8_split_tb -> fold8_inner_port	quality badge	shown=true tier=2 box=[715.0,1958.0][1131.0,2016.0] card=[165.0,1706.0][1682.0,2212.0]
+PASS	fold8_split_tb -> fold8_inner_port	transport and title fit	ok
+PASS	fold8_inner_port -> fold8_inner_land	same activity (not re-created)	true
+PASS	fold8_inner_port -> fold8_inner_land	laid out at the new size	2449x1848 vs 2449x1848
+PASS	fold8_inner_port -> fold8_inner_land	player still open	true
+PASS	fold8_inner_port -> fold8_inner_land	same song	Song 01
+PASS	fold8_inner_port -> fold8_inner_land	same cover bitmap (no reload)	true
+INFO	fold8_inner_port -> fold8_inner_land	morphs	1 morph(s), stageT=1.0
+PASS	fold8_inner_port -> fold8_inner_land	morph settled	stageT=1.0
+PASS	fold8_inner_port -> fold8_inner_land	controls shown again	alpha=1.0
+INFO	fold8_inner_port -> fold8_inner_land	layout	wide np=2449x1848px content=2449px tabletUi=true
+PASS	fold8_inner_port -> fold8_inner_land	cover fills its column	cover [0.0,0.0][1224.0,1224.0] = 466dp wide, column 933dp
+PASS	fold8_inner_port -> fold8_inner_land	plateau = cover width	card 356dp vs cover 466dp (card not under the cover: [1430.0,595.0][2364.0,1198.0])
+PASS	fold8_inner_port -> fold8_inner_land	plateau inside the window	[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_inner_port -> fold8_inner_land	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_inner_port -> fold8_inner_land	quality badge	shown=true tier=2 box=[1689.0,897.0][2105.0,955.0] card=[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_inner_port -> fold8_inner_land	transport and title fit	ok
+PASS	fold8_inner_land -> fold8_split_lr	same activity (not re-created)	true
+PASS	fold8_inner_land -> fold8_split_lr	laid out at the new size	1223x1848 vs 1223x1848
+PASS	fold8_inner_land -> fold8_split_lr	player still open	true
+PASS	fold8_inner_land -> fold8_split_lr	same song	Song 01
+PASS	fold8_inner_land -> fold8_split_lr	same cover bitmap (no reload)	true
+INFO	fold8_inner_land -> fold8_split_lr	morphs	1 morph(s), stageT=1.0
+PASS	fold8_inner_land -> fold8_split_lr	morph settled	stageT=1.0
+PASS	fold8_inner_land -> fold8_split_lr	controls shown again	alpha=1.0
+INFO	fold8_inner_land -> fold8_split_lr	layout	phone np=1223x1848px content=1223px tabletUi=false
+FAIL	fold8_inner_land -> fold8_split_lr	cover fills its column	cover [131.125,0.0][1091.875,960.75] = 366dp wide, column 466dp
+FAIL	fold8_inner_land -> fold8_split_lr	plateau = cover width	card 442dp vs cover 366dp
+PASS	fold8_inner_land -> fold8_split_lr	plateau inside the window	[32.0,1081.0][1191.0,1648.0]
+PASS	fold8_inner_land -> fold8_split_lr	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_inner_land -> fold8_split_lr	quality badge	shown=true tier=2 box=[403.0,1393.0][819.0,1451.0] card=[32.0,1081.0][1191.0,1648.0]
+PASS	fold8_inner_land -> fold8_split_lr	transport and title fit	ok
+PASS	fold8_split_lr -> fold8_inner_land	same activity (not re-created)	true
+PASS	fold8_split_lr -> fold8_inner_land	laid out at the new size	2449x1848 vs 2449x1848
+PASS	fold8_split_lr -> fold8_inner_land	player still open	true
+PASS	fold8_split_lr -> fold8_inner_land	same song	Song 01
+PASS	fold8_split_lr -> fold8_inner_land	same cover bitmap (no reload)	true
+INFO	fold8_split_lr -> fold8_inner_land	morphs	1 morph(s), stageT=1.0
+PASS	fold8_split_lr -> fold8_inner_land	morph settled	stageT=1.0
+PASS	fold8_split_lr -> fold8_inner_land	controls shown again	alpha=1.0
+INFO	fold8_split_lr -> fold8_inner_land	layout	wide np=2449x1848px content=2449px tabletUi=true
+PASS	fold8_split_lr -> fold8_inner_land	cover fills its column	cover [0.0,0.0][1224.0,1224.0] = 466dp wide, column 933dp
+PASS	fold8_split_lr -> fold8_inner_land	plateau = cover width	card 356dp vs cover 466dp (card not under the cover: [1430.0,595.0][2364.0,1198.0])
+PASS	fold8_split_lr -> fold8_inner_land	plateau inside the window	[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_split_lr -> fold8_inner_land	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_split_lr -> fold8_inner_land	quality badge	shown=true tier=2 box=[1689.0,897.0][2105.0,955.0] card=[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_split_lr -> fold8_inner_land	transport and title fit	ok
+PASS	fold8_inner_land -> fold8_cover	same activity (not re-created)	true
+PASS	fold8_inner_land -> fold8_cover	laid out at the new size	1246x1971 vs 1246x1971
+PASS	fold8_inner_land -> fold8_cover	player still open	true
+PASS	fold8_inner_land -> fold8_cover	same song	Song 01
+PASS	fold8_inner_land -> fold8_cover	same cover bitmap (no reload)	true
+INFO	fold8_inner_land -> fold8_cover	morphs	1 morph(s), stageT=1.0
+PASS	fold8_inner_land -> fold8_cover	morph settled	stageT=1.0
+PASS	fold8_inner_land -> fold8_cover	controls shown again	alpha=1.0
+INFO	fold8_inner_land -> fold8_cover	layout	phone np=1246x1971px content=1246px tabletUi=false
+FAIL	fold8_inner_land -> fold8_cover	cover fills its column	cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+FAIL	fold8_inner_land -> fold8_cover	plateau = cover width	card 450dp vs cover 413dp
+PASS	fold8_inner_land -> fold8_cover	plateau inside the window	[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_inner_land -> fold8_cover	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_inner_land -> fold8_cover	quality badge	shown=true tier=2 box=[415.0,1516.0][831.0,1574.0] card=[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_inner_land -> fold8_cover	transport and title fit	ok
+PASS	fold8_cover -> fold8_cover_land	same activity (not re-created)	true
+PASS	fold8_cover -> fold8_cover_land	laid out at the new size	1971x1246 vs 1971x1246
+PASS	fold8_cover -> fold8_cover_land	player still open	true
+PASS	fold8_cover -> fold8_cover_land	same song	Song 01
+PASS	fold8_cover -> fold8_cover_land	same cover bitmap (no reload)	true
+INFO	fold8_cover -> fold8_cover_land	morphs	1 morph(s), stageT=1.0
+PASS	fold8_cover -> fold8_cover_land	morph settled	stageT=1.0
+PASS	fold8_cover -> fold8_cover_land	controls shown again	alpha=1.0
+INFO	fold8_cover -> fold8_cover_land	layout	wide np=1971x1246px content=1971px tabletUi=false
+PASS	fold8_cover -> fold8_cover_land	cover fills its column	cover [0.0,0.0][985.0,985.0] = 375dp wide, column 751dp
+PASS	fold8_cover -> fold8_cover_land	plateau = cover width	card 274dp vs cover 375dp (card not under the cover: [1168.0,314.0][1886.0,917.0])
+PASS	fold8_cover -> fold8_cover_land	plateau inside the window	[1168.0,314.0][1886.0,917.0]
+PASS	fold8_cover -> fold8_cover_land	mirror	brightness under the cover 91..237 reflA=1.0
+PASS	fold8_cover -> fold8_cover_land	quality badge	shown=true tier=2 box=[1459.0,616.0][1594.0,674.0] card=[1168.0,314.0][1886.0,917.0]
+PASS	fold8_cover -> fold8_cover_land	transport and title fit	ok
+PASS	fold8_cover_land -> fold8_cover	same activity (not re-created)	true
+PASS	fold8_cover_land -> fold8_cover	laid out at the new size	1246x1971 vs 1246x1971
+PASS	fold8_cover_land -> fold8_cover	player still open	true
+PASS	fold8_cover_land -> fold8_cover	same song	Song 01
+PASS	fold8_cover_land -> fold8_cover	same cover bitmap (no reload)	true
+INFO	fold8_cover_land -> fold8_cover	morphs	1 morph(s), stageT=1.0
+PASS	fold8_cover_land -> fold8_cover	morph settled	stageT=1.0
+PASS	fold8_cover_land -> fold8_cover	controls shown again	alpha=1.0
+INFO	fold8_cover_land -> fold8_cover	layout	phone np=1246x1971px content=1246px tabletUi=false
+FAIL	fold8_cover_land -> fold8_cover	cover fills its column	cover [81.125,0.0][1164.875,1083.75] = 413dp wide, column 475dp
+FAIL	fold8_cover_land -> fold8_cover	plateau = cover width	card 450dp vs cover 413dp
+PASS	fold8_cover_land -> fold8_cover	plateau inside the window	[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_cover_land -> fold8_cover	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_cover_land -> fold8_cover	quality badge	shown=true tier=2 box=[415.0,1516.0][831.0,1574.0] card=[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_cover_land -> fold8_cover	transport and title fit	ok
+PASS	fold8_inner_land home after change	bottom bar	shown=true box=[0.0,0.0][2449.0,1848.0] pill=[64.599976,1627.5][916.0,1800.75] pillH=66dp tabletRow=true
+PASS	fold8_cover home after change	bottom bar	shown=true box=[0.0,0.0][1246.0,1971.0] pill=[26.25,1750.5][1219.75,1923.75] pillH=66dp tabletRow=false
+INFO	fold8u_cover (start)	layout	phone np=1078x2520px content=1078px tabletUi=false
+PASS	fold8u_cover (start)	cover fills its column	cover [0.0,130.0][1078.0,1208.0] = 411dp wide, column 411dp
+PASS	fold8u_cover (start)	plateau = cover width	card 386dp vs cover 411dp
+PASS	fold8u_cover (start)	plateau inside the window	[32.0,1653.0][1046.0,2279.0]
+PASS	fold8u_cover (start)	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_cover (start)	quality badge	shown=true tier=2 box=[331.0,1976.0][747.0,2034.0] card=[32.0,1653.0][1046.0,2279.0]
+PASS	fold8u_cover (start)	transport and title fit	ok
+PASS	fold8u_cover -> fold8u_inner	same activity (not re-created)	true
+PASS	fold8u_cover -> fold8u_inner	laid out at the new size	1968x2184 vs 1968x2184
+PASS	fold8u_cover -> fold8u_inner	player still open	true
+PASS	fold8u_cover -> fold8u_inner	same song	Song 01
+PASS	fold8u_cover -> fold8u_inner	same cover bitmap (no reload)	true
+INFO	fold8u_cover -> fold8u_inner	morphs	1 morph(s), stageT=1.0
+PASS	fold8u_cover -> fold8u_inner	morph settled	stageT=1.0
+PASS	fold8u_cover -> fold8u_inner	controls shown again	alpha=1.0
+INFO	fold8u_cover -> fold8u_inner	layout	wide np=1968x2184px content=1968px tabletUi=false
+FAIL	fold8u_cover -> fold8u_inner	cover fills its column	cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp
+PASS	fold8u_cover -> fold8u_inner	plateau = cover width	card 533dp vs cover 533dp
+PASS	fold8u_cover -> fold8u_inner	plateau inside the window	[284.0,1441.0][1683.0,1947.0]
+PASS	fold8u_cover -> fold8u_inner	mirror	brightness under the cover 91..239 reflA=0.0
+PASS	fold8u_cover -> fold8u_inner	quality badge	shown=true tier=2 box=[775.0,1693.0][1191.0,1751.0] card=[284.0,1441.0][1683.0,1947.0]
+PASS	fold8u_cover -> fold8u_inner	transport and title fit	ok
+PASS	fold8u_inner -> fold8u_inner_land	same activity (not re-created)	true
+PASS	fold8u_inner -> fold8u_inner_land	laid out at the new size	2184x1968 vs 2184x1968
+PASS	fold8u_inner -> fold8u_inner_land	player still open	true
+PASS	fold8u_inner -> fold8u_inner_land	same song	Song 01
+PASS	fold8u_inner -> fold8u_inner_land	same cover bitmap (no reload)	true
+INFO	fold8u_inner -> fold8u_inner_land	morphs	1 morph(s), stageT=1.0
+PASS	fold8u_inner -> fold8u_inner_land	morph settled	stageT=1.0
+PASS	fold8u_inner -> fold8u_inner_land	controls shown again	alpha=1.0
+INFO	fold8u_inner -> fold8u_inner_land	layout	wide np=2184x1968px content=2184px tabletUi=false
+PASS	fold8u_inner -> fold8u_inner_land	cover fills its column	cover [0.0,0.0][1092.0,1092.0] = 416dp wide, column 832dp
+PASS	fold8u_inner -> fold8u_inner_land	plateau = cover width	card 310dp vs cover 416dp (card not under the cover: [1285.0,655.0][2099.0,1258.0])
+PASS	fold8u_inner -> fold8u_inner_land	plateau inside the window	[1285.0,655.0][2099.0,1258.0]
+PASS	fold8u_inner -> fold8u_inner_land	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_inner -> fold8u_inner_land	quality badge	shown=true tier=2 box=[1525.0,957.0][1858.0,1015.0] card=[1285.0,655.0][2099.0,1258.0]
+PASS	fold8u_inner -> fold8u_inner_land	transport and title fit	ok
+PASS	fold8u_inner_land -> fold8u_split_lr	same activity (not re-created)	true
+PASS	fold8u_inner_land -> fold8u_split_lr	laid out at the new size	984x2184 vs 984x2184
+PASS	fold8u_inner_land -> fold8u_split_lr	player still open	true
+PASS	fold8u_inner_land -> fold8u_split_lr	same song	Song 01
+PASS	fold8u_inner_land -> fold8u_split_lr	same cover bitmap (no reload)	true
+INFO	fold8u_inner_land -> fold8u_split_lr	morphs	1 morph(s), stageT=1.0
+PASS	fold8u_inner_land -> fold8u_split_lr	morph settled	stageT=1.0
+PASS	fold8u_inner_land -> fold8u_split_lr	controls shown again	alpha=1.0
+INFO	fold8u_inner_land -> fold8u_split_lr	layout	phone np=984x2184px content=984px tabletUi=false
+PASS	fold8u_inner_land -> fold8u_split_lr	cover fills its column	cover [0.0,50.0][984.0,1029.0] = 375dp wide, column 375dp
+PASS	fold8u_inner_land -> fold8u_split_lr	plateau = cover width	card 350dp vs cover 375dp
+PASS	fold8u_inner_land -> fold8u_split_lr	plateau inside the window	[32.0,1317.0][952.0,1943.0]
+PASS	fold8u_inner_land -> fold8u_split_lr	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_inner_land -> fold8u_split_lr	quality badge	shown=true tier=2 box=[284.0,1640.0][700.0,1698.0] card=[32.0,1317.0][952.0,1943.0]
+PASS	fold8u_inner_land -> fold8u_split_lr	transport and title fit	ok
+PASS	fold8u_split_lr -> fold8u_inner	same activity (not re-created)	true
+PASS	fold8u_split_lr -> fold8u_inner	laid out at the new size	1968x2184 vs 1968x2184
+PASS	fold8u_split_lr -> fold8u_inner	player still open	true
+PASS	fold8u_split_lr -> fold8u_inner	same song	Song 01
+PASS	fold8u_split_lr -> fold8u_inner	same cover bitmap (no reload)	true
+INFO	fold8u_split_lr -> fold8u_inner	morphs	1 morph(s), stageT=1.0
+PASS	fold8u_split_lr -> fold8u_inner	morph settled	stageT=1.0
+PASS	fold8u_split_lr -> fold8u_inner	controls shown again	alpha=1.0
+INFO	fold8u_split_lr -> fold8u_inner	layout	wide np=1968x2184px content=1968px tabletUi=false
+FAIL	fold8u_split_lr -> fold8u_inner	cover fills its column	cover [284.4375,0.0][1683.5625,1399.125] = 533dp wide, column 750dp
+PASS	fold8u_split_lr -> fold8u_inner	plateau = cover width	card 533dp vs cover 533dp
+PASS	fold8u_split_lr -> fold8u_inner	plateau inside the window	[284.0,1441.0][1683.0,1947.0]
+PASS	fold8u_split_lr -> fold8u_inner	mirror	brightness under the cover 91..239 reflA=0.0
+PASS	fold8u_split_lr -> fold8u_inner	quality badge	shown=true tier=2 box=[775.0,1693.0][1191.0,1751.0] card=[284.0,1441.0][1683.0,1947.0]
+PASS	fold8u_split_lr -> fold8u_inner	transport and title fit	ok
+PASS	fold8u_inner -> fold8u_cover	same activity (not re-created)	true
+PASS	fold8u_inner -> fold8u_cover	laid out at the new size	1078x2520 vs 1078x2520
+PASS	fold8u_inner -> fold8u_cover	player still open	true
+PASS	fold8u_inner -> fold8u_cover	same song	Song 01
+PASS	fold8u_inner -> fold8u_cover	same cover bitmap (no reload)	true
+INFO	fold8u_inner -> fold8u_cover	morphs	1 morph(s), stageT=1.0
+PASS	fold8u_inner -> fold8u_cover	morph settled	stageT=1.0
+PASS	fold8u_inner -> fold8u_cover	controls shown again	alpha=1.0
+INFO	fold8u_inner -> fold8u_cover	layout	phone np=1078x2520px content=1078px tabletUi=false
+PASS	fold8u_inner -> fold8u_cover	cover fills its column	cover [0.0,130.0][1078.0,1208.0] = 411dp wide, column 411dp
+PASS	fold8u_inner -> fold8u_cover	plateau = cover width	card 386dp vs cover 411dp
+PASS	fold8u_inner -> fold8u_cover	plateau inside the window	[32.0,1653.0][1046.0,2279.0]
+PASS	fold8u_inner -> fold8u_cover	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_inner -> fold8u_cover	quality badge	shown=true tier=2 box=[331.0,1976.0][747.0,2034.0] card=[32.0,1653.0][1046.0,2279.0]
+PASS	fold8u_inner -> fold8u_cover	transport and title fit	ok
+PASS	fold8u_inner home after change	bottom bar	shown=true box=[0.0,0.0][1968.0,2184.0] pill=[26.25,1963.5][952.5,2136.75] pillH=66dp tabletRow=false
+PASS	fold8u_cover home after change	bottom bar	shown=true box=[0.0,0.0][1078.0,2520.0] pill=[26.25,2299.5][1051.75,2472.75] pillH=66dp tabletRow=false
