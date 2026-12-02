@@ -602,6 +602,9 @@
     <string name="backup_note">로그인과 API 키(Spotify, Last.fm, ListenBrainz, 가사·번역 키)는 파일에 넣지 않습니다. 불러온 뒤 다시 연결하세요.</string>
     <string name="backup_saved">설정을 저장했습니다</string>
     <string name="backup_restored">설정 %d개를 불러왔습니다</string>
+    <string name="backup_with_lyrics">가사도 함께 저장</string>
+    <string name="backup_saved_lyrics">설정과 가사 %d곡을 저장했습니다</string>
+    <string name="backup_restored_lyrics">설정 %1$d개와 가사 %2$d곡을 불러왔습니다</string>
     <string name="backup_bad_file">Siren 설정 파일이 아닙니다</string>
     <string name="lyrics_hook">가사 직접 연결</string>
     <string name="lyrics_hook_hint">가수와 제목</string>

@@ -2724,3 +2724,14 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   후보 동점 순서 검사에서 Musixmatch 후보 하나, `PrismUiTest`의 출처 수 10 → 9.
 - 설명 한 줄로 (카드 "한 줄로"): 목록 아래 설명을 "손잡이를 끌어 묶음 안에서 순서를 바꿔요." 한 줄만 남기고
   나무위키·Genius 설명 문구(`lyrics_namuwiki_note`, `lyrics_genius_note`)는 삭제. 묶음 제목이 역할을 말해 줌.
+
+### 2026-12-02 설정 백업에 가사 데이터 (사용자 "설정 저장할때 가사데이터도 저장 가능하게")
+
+- 설정 > 백업에 "가사도 함께 저장" 스위치(기본 켬, `backup_lyrics`). 켜면 백업 파일의 `lyrics`에 파일 이름 → 내용으로 담음:
+  찾은 가사(`cache/lyrics_v10`), 직접 고른·연결한 가사(`files/lyrics_pin`), 가사 영상 OCR 번역(`cache/lyrics_ocr`),
+  기계 번역 기억(`files/lyrics_trans_mem.json`), 원제목(`files/lyrics_titles.json`). 실패 기록(miss 파일)은 안 담음.
+- 불러올 때: 위 자리와 이름 규칙에 맞는 것만 씀(경로 탈출 불가). 곡 파일은 안의 id로 만든 이름과 같을 때만.
+  번역 기억·원제목은 휴대폰 것과 합침(같은 키는 백업이 이김). 다 쓰면 메모리 캐시를 비워 바로 반영.
+- 큰 파일을 위해 스트림으로 읽고 씀(`android.util.JsonReader`, 새 라이브러리 없음). 상한 4 MB → 512 MB, 파일 하나 4 MB.
+  파일은 `format`으로 시작해야 하고, 예전 백업(설정만, 들여쓰기)도 그대로 읽힘.
+- 테스트: `F1FeaturesTest.settingsBackupCarriesLyricsWhenAsked`.

@@ -1379,6 +1379,8 @@ final class Settings {
             // settings to a file and back (F1 #29); sign-ins and keys stay out of it
             Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
             b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
+            // (user 2026-12-02, "설정 저장할때 가사데이터도 저장 가능하게")
+            toggleRow(b, Icons.LYRICS, m.getString(R.string.backup_with_lyrics), SettingsBackup.PREF_WITH_LYRICS, true, null);
             b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
             content.addView(b, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));

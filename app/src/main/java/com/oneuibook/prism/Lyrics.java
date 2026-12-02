@@ -261,6 +261,12 @@ public final class Lyrics {
         settingsChanged();
     }
 
+    /** After a backup put lyrics on the disk: what is in memory goes, and an open lyrics pane reloads from the disk. */
+    static void reloadFromDisk() {
+        synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); generation++; }
+        settingsChanged();
+    }
+
     /** Tests: forgets what is in memory (as a new run of the app would), keeping the disk cache. */
     static void clearCacheMemoryForTest() {
         synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); }
