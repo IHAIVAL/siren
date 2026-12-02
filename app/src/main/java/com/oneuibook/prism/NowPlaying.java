@@ -3326,6 +3326,9 @@ final class NowPlaying extends FrameLayout {
         stageShare = landStage
                 ? SplitRatio.get(STAGE_LAND_KIND, W / Ui.density, SplitRatio.STOPS, 0.4f)
                 : SplitRatio.get("stage", W / Ui.density, SplitRatio.STOPS);
+        // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
+        // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
+        if (side && getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
         float half = W * stageShare, s = top;
         Bitmap ab = artBmp;
         float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
