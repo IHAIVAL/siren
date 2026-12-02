@@ -5154,7 +5154,8 @@ public class ScreenChangeTest {
                         playFirstSong(a);
                         enterStage3(a);
                         idle(2500);
-                        if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap")) {
+                        // (user 2026-12-03 01:35 KST: only a phone on its side still folds the card with a pane open)
+                        if ((boolean) field(a.np, "landStage") && (boolean) field(a.np, "landSwap") && (boolean) field(a.np, "phoneSide")) {
                             // (user 2026-12-02 22:28 KST: on its side the card with a pane open is the folded one under the
                             // cover, the song alone; the whole card, with the badge, is the preview's in the right column)
                             assertTrue(n + ": no badge on the folded card", !shown(a, "audioBadge") || ((View) field(a.np, "audioBadge")).getAlpha() < 0.05f);
