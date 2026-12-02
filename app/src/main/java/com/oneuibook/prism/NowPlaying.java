@@ -7013,7 +7013,8 @@ final class NowPlaying extends FrameLayout {
         Player.Track t = Player.track;
         if (t == null) return;
         // (user 2026-12-02, "추가 버튼도 왜 혼자 색 다른지": the same popover as … and the Hi-Res badge, not the bars' frost)
-        GlassMenu.sheet(main, anchorOf(v), getContext().getString(R.string.pl_add_track), addEntries(t), v);
+        // (user 2026-12-02, "추천대로": the playlists rise from the bottom as a sheet, like Spotify's)
+        GlassMenu.bottomSheet(main, getContext().getString(R.string.pl_add_track), t.name, t.artSmall != null ? t.artSmall : t.art, addEntries(t));
     }
 
     /** "Add to playlist" (Spotify songs) and "Add to shared playlist". */
@@ -8181,7 +8182,8 @@ final class NowPlaying extends FrameLayout {
                     () -> LyricsCard.share(main, t.name, t.artist, Img.cached(t.art), LyricsCard.pick(texts, from))));
         }
         if (e.isEmpty()) return;
-        GlassMenu.sheet(main, anchorOf(v), c.getString(R.string.lyrics_share_pick), e, v);
+        // (user 2026-12-02, "추천대로": long lyric lines read better across a bottom sheet)
+        GlassMenu.bottomSheet(main, c.getString(R.string.lyrics_share_pick), t.name, t.artSmall != null ? t.artSmall : t.art, e);
     }
 
     private void lyricsInfo(RectF anchor, Player.Track t) { lyricsInfo(anchor, t, false); }
@@ -8280,7 +8282,8 @@ final class NowPlaying extends FrameLayout {
         }));
         // (user 2026-12-02, "가사 출처 띄울때 번쩍임"): grows from where it was opened, and nothing is hidden for it (the
         // whole lyrics view was passed as the button that "goes into" the sheet, so the lyrics vanished while it was open)
-        GlassMenu.sheet(main, anchor, c.getString(R.string.lyrics_info), e, null);
+        // (user 2026-12-02, "추천대로": the sources' long status lines read better across a bottom sheet)
+        GlassMenu.bottomSheet(main, c.getString(R.string.lyrics_info), t.name, t.artSmall != null ? t.artSmall : t.art, e);
     }
 
     private void goArtist() {

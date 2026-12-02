@@ -1425,8 +1425,9 @@ public class ScreenChangeTest {
                     int[] bl = new int[2];
                     b.getLocationInWindow(bl);
                     float bx = bl[0] - rl[0] + b.getWidth() / 2f, by = bl[1] - rl[1] + b.getHeight() / 2f;
-                    if (f.equals("more")) {
-                        // (user 2026-12-02, Spotify screenshot: the … menu is a bottom sheet with the song on top)
+                    if (f.equals("more") || f.equals("plus")) {
+                        // (user 2026-12-02, Spotify screenshot: the … menu is a bottom sheet with the song on top; then
+                        // "추천대로": the + playlists too)
                         float W = a.root.getWidth(), H = a.root.getHeight();
                         assertTrue(q + ": … is a bottom sheet", (boolean) own(m, "bottom"));
                         assertTrue(q + ": the sheet reaches the window's bottom " + card, card.bottom >= H);

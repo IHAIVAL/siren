@@ -225,7 +225,9 @@ final class GlassMenu extends FrameLayout {
     private View sheetRow(MainActivity m, Entry e, int fg) {
         LinearLayout r = new LinearLayout(m);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(Ui.dp(16), 0, Ui.dp(24), 0);
+        // one line is 56dp; a long label (a lyric line, a source's status) wraps to up to three lines
+        r.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(24), Ui.dp(12));
+        r.setMinimumHeight(Ui.dp(SHEET_ROW_DP));
         int col = e.checked ? Ui.ACCENT : fg;
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24));
         il.rightMargin = Ui.dp(20);
@@ -233,7 +235,7 @@ final class GlassMenu extends FrameLayout {
         if (e.icon == 0) iv.setVisibility(INVISIBLE);
         r.addView(iv, il);
         TextView t = Ui.text(m, e.title, 17, Ui.regular, col);
-        t.setSingleLine(true);
+        t.setMaxLines(3);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         r.setBackground(Widgets.ripple());
@@ -294,7 +296,7 @@ final class GlassMenu extends FrameLayout {
         list.setPadding(0, Ui.dp(6), 0, Ui.dp(6));
         if (bottomSheet) list.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
         for (Entry e : entries) {
-            if (bottomSheet) { list.addView(sheetRow(m, e, fg), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(SHEET_ROW_DP))); continue; }
+            if (bottomSheet) { list.addView(sheetRow(m, e, fg), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)); continue; }
             LinearLayout r = new LinearLayout(m);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(Ui.dp(anyCheck ? 12 : 18), 0, Ui.dp(18), 0);
