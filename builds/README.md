@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.10.0 | 612 | 12-03 08:35 | `e0da25af` | U1-fb: music bar and wide now-playing strip 18% taller (not on the tablet) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.10.0-b612-e0da25af.apk) |
 | 0.10.0 `1dp5eu` | 610 | 12-03 08:33 | `cadf7288` | A6: the equalizer page moves to Compose (the ten-band view stays a View inside it) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.10.0-1dp5eu-b610-cadf7288.apk) |
 
 ## 0.9
