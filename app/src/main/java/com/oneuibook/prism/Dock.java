@@ -968,9 +968,10 @@ final class Dock extends FrameLayout {
         if (Player.track != null && Player.track.duration > 0 && true) {
             // hairline of playback progress along the bar's bottom edge (its own view, see ProgressLine), and the time
             // left at the right end of the artist's line (drawn by the same view, so it ticks without the dock)
-            float px0 = mini.left + mini.height() * 0.45f, px1 = mini.right - mini.height() * 0.45f;
-            float py = mini.bottom - Ui.dpf(3.2f);
-            tmp.set(px0, py, px1, py + Ui.dpf(2.2f));
+            // (user 2026-12-02, "하단바 재생중 표기 얇은 줄이 아니라 재생바 전체를 채우는 스타일": the played part fills the
+            // whole bar from its left end, a light wash in the accent, instead of a hairline at its foot)
+            tmp.set(mini);
+            progressLine.radius = mr;
             progressLine.time(timed ? playCx - btnW / 2f - Ui.dpf(4) : -1f, mini.centerY() + Ui.dpf(13.5f), Ui.sp(tablet ? 12.5f : 12f),
                     Ui.alpha(fg2, show));
             progressLine.set(tmp, show);
@@ -1135,6 +1136,9 @@ final class Dock extends FrameLayout {
      */
     static final class ProgressLine extends View {
         private final RectF line = new RectF(), tmp = new RectF();
+        /** The bar's corner radius: the played part fills the whole bar, clipped to its shape. */
+        float radius;
+        private final android.graphics.Path clip = new android.graphics.Path();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float show;
@@ -1219,13 +1223,14 @@ final class Dock extends FrameLayout {
             long pos = Player.position();
             float frac = Ui.clamp(pos / (float) t.duration, 0f, 1f);
             if (timeX >= 0f) c.drawText("-" + Ui.time(Math.max(0L, t.duration - pos)), timeX, timeY, tp);
-            float r = line.height() / 2f;
-            p.setColor(Ui.alpha(Ui.dark ? 0xFFFFFFFF : 0xFF000000, show * 0.12f));
-            c.drawRoundRect(line, r, r, p);
             if (frac > 0.002f) {
-                p.setColor(Ui.alpha(Ui.ACCENT, show * 0.85f));
-                tmp.set(line.left, line.top, line.left + line.width() * frac, line.bottom);
-                c.drawRoundRect(tmp, r, r, p);
+                int sv = c.save();
+                clip.rewind();
+                clip.addRoundRect(line, radius, radius, android.graphics.Path.Direction.CW);
+                c.clipPath(clip);
+                p.setColor(Ui.alpha(Ui.ACCENT, show * (Ui.dark ? 0.22f : 0.18f)));
+                c.drawRect(line.left, line.top, line.left + line.width() * frac, line.bottom, p);
+                c.restoreToCount(sv);
             }
         }
     }
