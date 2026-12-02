@@ -16,6 +16,7 @@
 |---|---|---|---|---|---|
 | 0.9.278 | 529 | 12-02 21:58 | `91fe575` | U1-fb: an extended cover already on disk is read on its own thread, not queued behind fills being made | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.278-91fe575.apk) |
 | 0.9.277 | 528 | 12-02 21:57 | `c6ea517` | U1-fb: CI job comparing cover extension models on the same covers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.277-c6ea517.apk) |
+| 0.9.276 | 527 | 12-02 21:56 | `e65a12f` | U1-fb: cover extension for every picture cover except big lettering; liked-song covers extended ahead only while charging | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.276-e65a12f.apk) |
 | 0.9.275 `l4tmo2` | 526 | 12-02 21:54 | `7895691` | L1-H: NetEase first in the built-in synced-lyrics order | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.275-l4tmo2-7895691.apk) |
 | 0.9.274 | 525 | 12-02 21:51 | `91a1d78` | U1-fb: the plateau's blur takes in what is past the card's sides (no light bands at its edges) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.274-91a1d78.apk) |
 | 0.9.271 | 522 | 12-02 21:46 | `2b19fbc` | M4: the tour points testers to Send feedback as well as the self test | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.271-2b19fbc.apk) |

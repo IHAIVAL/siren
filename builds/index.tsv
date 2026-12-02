@@ -472,5 +472,6 @@ run	version	sha	label	built_at	file	summary
 522	0.9.271	2b19fbc		2026-12-02T12:46:56Z	siren-0.9.271-2b19fbc.apk	M4: the tour points testers to Send feedback as well as the self test
 525	0.9.274	91a1d78		2026-12-02T12:51:33Z	siren-0.9.274-91a1d78.apk	U1-fb: the plateau's blur takes in what is past the card's sides (no light bands at its edges)
 526	0.9.275	7895691	l4tmo2	2026-12-02T12:54:01Z	siren-0.9.275-l4tmo2-7895691.apk	L1-H: NetEase first in the built-in synced-lyrics order
+527	0.9.276	e65a12f		2026-12-02T12:56:32Z	siren-0.9.276-e65a12f.apk	U1-fb: cover extension for every picture cover except big lettering; liked-song covers extended ahead only while charging
 528	0.9.277	c6ea517		2026-12-02T12:57:24Z	siren-0.9.277-c6ea517.apk	U1-fb: CI job comparing cover extension models on the same covers
 529	0.9.278	91fe575		2026-12-02T12:58:19Z	siren-0.9.278-91fe575.apk	U1-fb: an extended cover already on disk is read on its own thread, not queued behind fills being made
