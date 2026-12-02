@@ -64,7 +64,10 @@ object SplitRatio {
     fun panelStops(windowWdp: Float): FloatArray {
         val span = windowWdp - BAND_DP
         // (the tablet: one place, the pages at least a phone's width)
-        if (tabletSplit(windowWdp)) return floatArrayOf(minOf(if (thirds(windowWdp)) TABLET_PANEL else TABLET_PANEL_NARROW, (span - SIDE_MIN_DP) / span))
+        // (user 2026-12-02, "태블릿은 탐색 6.6 플레이어 3.3으로 넘어갈수도 있게": on a thirds window the band also rests at
+        // pages 2/3 : player 1/3; pages 1/3 : player 2/3 stays the default, see [panelShare])
+        if (thirds(windowWdp)) return floatArrayOf(1f - TABLET_PANEL, minOf(TABLET_PANEL, (span - SIDE_MIN_DP) / span))
+        if (tabletSplit(windowWdp)) return floatArrayOf(minOf(TABLET_PANEL_NARROW, (span - SIDE_MIN_DP) / span))
         val ok = STOPS.filter { f ->
             val panel = span * f
             panel >= SIDE_MIN_DP && span - panel >= SIDE_MIN_DP && panel <= PANEL_MAX_DP
@@ -110,7 +113,8 @@ object SplitRatio {
     @JvmStatic
     fun panelShare(wPx: Int): Float {
         val wdp = wPx / Ui.density
-        return get("panel", wdp, panelStops(wdp))
+        val st = panelStops(wdp)
+        return if (thirds(wdp)) get("panel", wdp, st, TABLET_PANEL) else get("panel", wdp, st)
     }
 
     private fun key(kind: String, windowWdp: Float) = "split_" + kind + "_" + windowWdp.roundToInt()
