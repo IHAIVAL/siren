@@ -1485,7 +1485,8 @@ final class NowPlaying extends FrameLayout {
     private Bitmap[] immStrips(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         Imm m = immOf(cover);
-        int key = immKey(aw, ah, mh, up);
+        final int clearPct = up ? 0 : mirrorClearPct(mh);
+        int key = immKey(aw, ah, mh, up, clearPct);
         Bitmap[] s = m.strips.get(key);
         if (s != null) return s;
         // (while the cover glides between its two places on the wide screen its slots change every frame: the last
@@ -1497,14 +1498,14 @@ final class NowPlaying extends FrameLayout {
         final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
-            s = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
+            s = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur, clearPct / 100f);
             putStrips(cover, key, up, s);
             return s;
         }
         long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
         if (immPending.add(pk)) {
             // (the sizes this player builds mirrors in, so liked songs' mirrors can be made ahead in them, see Pregen)
-            Pregen.noteMirror(aw, ah, mh, up, blur, System.identityHashCode(cover));
+            Pregen.noteMirror(aw, ah, mh, up, blur, clearPct, System.identityHashCode(cover));
             BLUR.execute(() -> {
                 Bitmap[] r;
                 // (user 2026-12-01, "미러 반응속도": skipping through songs queued a build for every cover passed over, and
@@ -1514,8 +1515,9 @@ final class NowPlaying extends FrameLayout {
                     // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
                     String name = coverHash(cover) + "_" + Integer.toHexString(key);
                     r = MirrorDisk.load(name);
+                    if (r != null && clearPct > 0 && r.length > 1 && r[1] != null) SHARP_SHARE_OF.put(r[1], sharpShareFor(clearPct / 100f));
                     if (r == null) {
-                        r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur);
+                        r = mirrorStrips(cover, aw, ah, mh, up, share, dark, blur, clearPct / 100f);
                         // (written on its own thread: the PNGs took longer than building them, ahead of the next build)
                         Bitmap[] keep = r;
                         DISK.execute(() -> MirrorDisk.save(name, keep));
@@ -1541,12 +1543,12 @@ final class NowPlaying extends FrameLayout {
      * {@code cover}'s mirrors in one size the player used, made now and kept in {@link MirrorDisk#likedDir} unless they
      * are on disk already; {@code made[0]} counts the ones made by this call. Null when they could not be made.
      */
-    static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int[] made) {
+    static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int clearPct, int[] made) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
-        String name = coverHash(cover) + "_" + Integer.toHexString(mirrorKey(aw, ah, mh, blur, up));
+        String name = coverHash(cover) + "_" + Integer.toHexString(mirrorKey(aw, ah, mh, blur, up, clearPct));
         if (MirrorDisk.has(name)) return name;
         Bitmap[] s = mirrorStrips(cover, aw, ah, mh, up, up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE,
-                up ? IMM_TOP_DARK_END : IMM_DARK_END, blur);
+                up ? IMM_TOP_DARK_END : IMM_DARK_END, blur, clearPct / 100f);
         if (s == null || !MirrorDisk.saveLiked(name, s)) return null;
         for (Bitmap b : s) if (b != null) b.recycle();
         if (made != null) made[0]++;
@@ -1653,15 +1655,36 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    private int immKey(float aw, float ah, float mh, boolean up) {
-        return mirrorKey(aw, ah, mh, immBgBlur, up);
+    private int immKey(float aw, float ah, float mh, boolean up, int clearPct) {
+        return mirrorKey(aw, ah, mh, immBgBlur, up, clearPct);
+    }
+
+    /**
+     * How much of the mirror under the cover, from the cover down to where the plateau begins, stays clear (percent of
+     * its length {@code mh}): no blur and no darkening there (user 12-03, "플래토 위쪽 블러되는거 안고쳐짐": the mirror's
+     * blur is the plateau's, it never spreads above it). 0 where no plateau lies on the mirror.
+     */
+    private int mirrorClearPct(float mh) {
+        if (mh < 2f) return 0;
+        float top = -1f;
+        if (fullBleed && cardPref && !land) top = titleBigY - Ui.dpf(sideCardPadTop());
+        else if (wide && cardW > 0f && cardX < art.right && cardX + cardW > art.left && cardY > art.bottom) top = cardY;
+        if (top <= art.bottom) return 0;
+        // (in 4% steps: a layout a few px off reuses the mirrors it has)
+        return Math.min(88, Math.round((top - art.bottom) / mh * 25f) * 4);
     }
 
     /** {@link #immKey} for a given blur (Pregen makes liked songs' mirrors ahead, off any player). */
-    static int mirrorKey(float aw, float ah, float mh, float immBgBlur, boolean up) {
-        return java.util.Arrays.hashCode(new int[]{Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
+    static int mirrorKey(float aw, float ah, float mh, float immBgBlur, boolean up) { return mirrorKey(aw, ah, mh, immBgBlur, up, 0); }
+
+    static int mirrorKey(float aw, float ah, float mh, float immBgBlur, boolean up, int clearPct) {
+        int[] k = {Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
                 // (the bottom's blur share: mirrors kept on disk from before it changed are not used)
-                Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK});
+                Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK};
+        if (clearPct == 0) return java.util.Arrays.hashCode(k);
+        int[] k2 = java.util.Arrays.copyOf(k, k.length + 1);
+        k2[k.length] = clearPct;
+        return java.util.Arrays.hashCode(k2);
     }
 
     private void putStrips(Bitmap cover, int key, boolean up, Bitmap[] s) {
@@ -1723,6 +1746,30 @@ final class NowPlaying extends FrameLayout {
      */
     private static Bitmap[] mirrorStrips(Bitmap cover, float aw, float ah, float mh, boolean fromTop, float blurShare, float darkEnd,
             float immBgBlur) {
+        return mirrorStrips(cover, aw, ah, mh, fromTop, blurShare, darkEnd, immBgBlur, 0f);
+    }
+
+    /** Share of each mirror's length kept clear before its blur begins (see mirrorClearPct): the sharp strip's share by bitmap. */
+    private static final java.util.Map<Bitmap, Float> SHARP_SHARE_OF = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    /** How much of the mirror's length {@code sharp} (the second strip) covers. */
+    static float sharpShare(Bitmap sharp) {
+        Float f = sharp == null ? null : SHARP_SHARE_OF.get(sharp);
+        return f != null ? f : SHARP_SHARE;
+    }
+    static float sharpShareFor(float clear) {
+        clear = Ui.clamp(clear, 0f, 0.9f);
+        return clear <= 0f ? SHARP_SHARE : Math.min(1f, clear + SHARP_SHARE * (1f - clear));
+    }
+    /** Where the blur curve is at {@code t} of the length when the first {@code clear} of it stays clear. */
+    private static float clearCurve(float t, float clear) {
+        return blurCurve(clear <= 0f ? t : Math.max(0f, (t - clear) / Math.max(0.05f, 1f - clear)));
+    }
+
+    private static Bitmap[] mirrorStrips(Bitmap cover, float aw, float ah, float mh, boolean fromTop, float blurShare, float darkEnd,
+            float immBgBlur, float clear) {
+        clear = Ui.clamp(clear, 0f, 0.9f);
+        // (the sharp strip, at the screen's own resolution, runs over the clear part and on past it by SHARP_SHARE of the rest)
+        final float ss = sharpShareFor(clear);
         Matrix immM = new Matrix();   // (on the blur thread: not the one the draws use)
         int bw = cover.getWidth(), bh = cover.getHeight();
         float s = Math.max(aw / bw, ah / bh);
@@ -1745,11 +1792,11 @@ final class NowPlaying extends FrameLayout {
         float pxDp = aw / outW / Ui.density;                       // dp per pixel of it
         float rMax = Math.max(1f, immBgBlur * blurShare / Math.max(0.1f, pxDp));
         float[] r = new float[outH];
-        for (int y = 0; y < outH; y++) r[y] = rMax * blurCurve(y / (float) Math.max(1, outH - 1));
+        for (int y = 0; y < outH; y++) r[y] = rMax * clearCurve(y / (float) Math.max(1, outH - 1), clear);
         px = Blur.progressive(px, outW, outH, r);
         for (int y = 0; y < outH; y++) {
             float t = y / (float) Math.max(1, outH - 1);
-            float d = 1f - darkEnd * blurCurve(t);
+            float d = 1f - darkEnd * clearCurve(t, clear);
             int row = y * outW;
             for (int x = 0; x < outW; x++) {
                 int c = px[row + x];
@@ -1760,7 +1807,7 @@ final class NowPlaying extends FrameLayout {
         Blur.dither(px, outW);
         small.setPixels(px, 0, outW, 0, 0, outW, outH);
         // the sharp start: the first SHARP_SHARE of it, a pixel per dp, fading out as the blur comes in
-        float sharpH = mh * SHARP_SHARE;
+        float sharpH = mh * ss;
         // (user 2026-12-01, "전체화면 이음매들 눈에 안띄게": at a pixel per dp the sharp start was softer than the cover
         // it hangs off, so its first rows stood apart from the cover's last; at the screen's own resolution (up to
         // 1440px across) they continue it)
@@ -1769,7 +1816,7 @@ final class NowPlaying extends FrameLayout {
         Canvas sc = new Canvas(sharp);
         immM.reset();
         immM.postTranslate(-cl, fromTop ? -ct : -cb);
-        immM.postScale(sw / cw, (fromTop ? 1f : -1f) * sh / (rows * SHARP_SHARE));
+        immM.postScale(sw / cw, (fromTop ? 1f : -1f) * sh / (rows * ss));
         sc.drawBitmap(cover, immM, new Paint(Paint.FILTER_BITMAP_FLAG));
         // (user 2026-12-01, "미러 구현에 좀 더 공을 들여봐"): the sharp start follows the same blur and darkening curve at
         // its own resolution, so where it fades into the long one both are equally soft (no sharp copy ghosting over a
@@ -1780,10 +1827,10 @@ final class NowPlaying extends FrameLayout {
             float sDp = aw / sw / Ui.density;
             float sMax = Math.max(0f, immBgBlur * blurShare / Math.max(0.1f, sDp));
             float[] sr = new float[sh];
-            for (int y = 0; y < sh; y++) sr[y] = sMax * blurCurve(SHARP_SHARE * y / (float) Math.max(1, sh - 1));
+            for (int y = 0; y < sh; y++) sr[y] = sMax * clearCurve(ss * y / (float) Math.max(1, sh - 1), clear);
             sp = Blur.progressive(sp, sw, sh, sr);
             for (int y = 0; y < sh; y++) {
-                float d = 1f - darkEnd * blurCurve(SHARP_SHARE * y / (float) Math.max(1, sh - 1));
+                float d = 1f - darkEnd * clearCurve(ss * y / (float) Math.max(1, sh - 1), clear);
                 int row = y * sw;
                 for (int x = 0; x < sw; x++) {
                     int cc = sp[row + x];
@@ -1798,7 +1845,8 @@ final class NowPlaying extends FrameLayout {
         int[] fade = new int[n];
         float[] at = new float[n];
         // (whole over the part that is not blurred yet, BLUR_HOLD of the length, so it stays as sharp as the cover there)
-        float hold = SHARP_HOLD;
+        // (with a clear part: whole over it and over SHARP_HOLD of the rest of the sharp strip)
+        float hold = clear <= 0f ? SHARP_HOLD : (clear + SHARP_HOLD * SHARP_SHARE * (1f - clear)) / ss;
         for (int i = 0; i < n; i++) {
             float u = i / (float) (n - 1);
             at[i] = u;
@@ -1811,6 +1859,7 @@ final class NowPlaying extends FrameLayout {
         mask.setShader(new LinearGradient(0, 0, 0, sh, fade, at, Shader.TileMode.CLAMP));
         mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         sc.drawRect(0, 0, sw, sh, mask);
+        if (clear > 0f) SHARP_SHARE_OF.put(sharp, ss);
         return new Bitmap[]{small, sharp};
     }
 
@@ -2240,7 +2289,7 @@ final class NowPlaying extends FrameLayout {
             Bitmap[] st = immStrips(bm, w, h, bh2, false);
             if (st != null) {
                 drawStretched(c, st[0], L, B, R, B + bh2, 1f);
-                if (st[1] != null) drawStretched(c, st[1], L, B, R, B + bh2 * SHARP_SHARE, 1f);
+                if (st[1] != null) drawStretched(c, st[1], L, B, R, B + bh2 * sharpShare(st[1]), 1f);
             } else {
                 int sv = c.save();
                 c.scale(1f, -1f, 0f, B);
@@ -2711,7 +2760,7 @@ final class NowPlaying extends FrameLayout {
         float t = (float) Math.floor(art.bottom), h = art.height() * share;
         drawStretched(c, st[0], art.left, t, art.right, t + h, a);
         Bitmap sharp = st[1];
-        if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
+        if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * sharpShare(sharp), a);
     }
 
     private void drawImmRefl(Canvas c, Bitmap cover, float a) {
@@ -2729,7 +2778,7 @@ final class NowPlaying extends FrameLayout {
         int fl = mirrorLayer(c, art.left, t, art.right, t + h);
         drawStretched(c, st[0], art.left, t, art.right, t + h, a);
         Bitmap sharp = st[1];
-        if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * SHARP_SHARE, a);
+        if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * sharpShare(sharp), a);
         // (user 2026-12-03, "아니 가려져..": on the phone the mirror fades over its whole length, so it is still plainly
         // there where the plateau begins, as in Cider)
         mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, fullBleed ? MIRROR_MELT_PHONE : MIRROR_MELT);
