@@ -544,8 +544,13 @@ public class ScreenChangeTest {
                     }
                     f.recycle();
                     String w = n + " 8.2 " + coverNames[i];
-                    assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
-                    assertTrue(w + ": the next lines 3:1 (" + worstDim + " at " + worstAt + ", pane " + pr + ")", worstDim >= 3.0);
+                    // (user 2026-12-02, "가사 배경 걍 커버랑 동일하면 안됨?": the lyrics' side is the blurred cover as on the
+                    // phone's lyrics page, no veil worked out for 4.5:1 / 3:1 (U1 8.2); the contrast is only held to that
+                    // while a veil is kept)
+                    if (NowPlaying.SIDE_LYRICS_VEIL > 0f) {
+                        assertTrue(w + ": the current line 4.5:1 (" + worstCur + ")", worstCur >= 4.5);
+                        assertTrue(w + ": the next lines 3:1 (" + worstDim + " at " + worstAt + ", pane " + pr + ")", worstDim >= 3.0);
+                    }
                     shot(a, "u1_h_stage_" + n + "_" + coverNames[i]);
                     centred(a);
                 }
@@ -4606,7 +4611,8 @@ public class ScreenChangeTest {
                 int stage = (int) field(a.np, "stageColor");
                 int p1 = f1.getPixel((int) (W * 0.8f), (int) (H * 0.15f)), p2 = f1.getPixel((int) (W * 0.9f), (int) (H * 0.6f));
                 // (U1 8.2 A, the user's pick: the right half is the cover's colours on the diagonal, dark enough for white text)
-                assertTrue(n + ": white text reads on the right half (" + Integer.toHexString(p1) + ", " + Integer.toHexString(p2) + ")",
+                // (user 2026-12-02, "가사 배경 걍 커버랑 동일하면 안됨?": no veil on the lyrics' side, see backgroundPictures)
+                if (NowPlaying.SIDE_LYRICS_VEIL > 0f) assertTrue(n + ": white text reads on the right half (" + Integer.toHexString(p1) + ", " + Integer.toHexString(p2) + ")",
                         contrast(0xFFFFFFFF, p1 | 0xFF000000) >= 4.5 && contrast(0xFFFFFFFF, p2 | 0xFF000000) >= 4.5);
                 assertTrue(n + ": white text reads on it", contrast(0xFFFFFFFF, stage | 0xFF000000) >= 4.5);
                 assertTrue(n + ": yellow, from the cover's right edge", isYellowish(stage));
@@ -9354,7 +9360,8 @@ public class ScreenChangeTest {
             assertEquals("Short line", nowLineText(a));
             android.text.StaticLayout cur = (android.text.StaticLayout) own(line, "cur");
             // (user 2026-12-02, "그러면 가사 미리보기 크기도 조금 조절": left-aligned and a step smaller, 20sp)
-            assertEquals("20sp", Ui.sp(20), cur.getPaint().getTextSize(), 0.5f);
+            // (user 2026-12-02, "조금 키워주지?": 22sp again, left-aligned)
+            assertEquals("22sp", Ui.sp(22), cur.getPaint().getTextSize(), 0.5f);
             assertEquals("left-aligned", android.text.Layout.Alignment.ALIGN_NORMAL, cur.getAlignment());
             assertTrue("just above the title", line.getBottom() <= title.getTop() && title.getTop() - line.getBottom() <= Ui.dp(48));
             playTrack(t1, 7000); idle(400);
@@ -9910,13 +9917,23 @@ public class ScreenChangeTest {
      * wider than the lyrics. A shot of each.
      */
     @Test public void everyPanelOnEveryScreenUprightAndOnItsSide() throws Exception {
-        String[][] screens = {
-                {"ko-w411dp-h915dp-420dpi", "phone"}, {"ko-w915dp-h411dp-420dpi", "phone_side"},
-                {"ko-" + FOLDED, "ultra_cover"}, {"ko-w905dp-h369dp-420dpi", "ultra_cover_side"},
-                {"ko-w707dp-h700dp-420dpi", "ultra_main"}, {"ko-w700dp-h707dp-420dpi", "ultra_main_turned"},
-                {"ko-w352dp-h880dp-420dpi", "wide_cover"}, {"ko-w880dp-h352dp-420dpi", "wide_cover_side"},
-                {"ko-w749dp-h832dp-420dpi", "wide_main"}, {"ko-w832dp-h749dp-420dpi", "wide_main_side"},
-                {"ko-w800dp-h1280dp-xhdpi", "tablet"}, {"ko-w1280dp-h800dp-xhdpi", "tablet_side"}};
+        sweepScreens(new String[][]{{"ko-w411dp-h915dp-420dpi", "phone"}, {"ko-w915dp-h411dp-420dpi", "phone_side"},
+                {"ko-" + FOLDED, "ultra_cover"}, {"ko-w905dp-h369dp-420dpi", "ultra_cover_side"}});
+    }
+
+    /** {@link #everyPanelOnEveryScreenUprightAndOnItsSide}, the unfolded 폴드 울트라 and the 와이드 폴드's cover screen. */
+    @Test public void everyPanelOnTheFoldsUprightAndOnItsSide() throws Exception {
+        sweepScreens(new String[][]{{"ko-w707dp-h700dp-420dpi", "ultra_main"}, {"ko-w700dp-h707dp-420dpi", "ultra_main_turned"},
+                {"ko-w352dp-h880dp-420dpi", "wide_cover"}, {"ko-w880dp-h352dp-420dpi", "wide_cover_side"}});
+    }
+
+    /** {@link #everyPanelOnEveryScreenUprightAndOnItsSide}, the unfolded 와이드 폴드 and a tablet. */
+    @Test public void everyPanelOnWideFoldAndTabletUprightAndOnItsSide() throws Exception {
+        sweepScreens(new String[][]{{"ko-w749dp-h832dp-420dpi", "wide_main"}, {"ko-w832dp-h749dp-420dpi", "wide_main_side"},
+                {"ko-w800dp-h1280dp-xhdpi", "tablet"}, {"ko-w1280dp-h800dp-xhdpi", "tablet_side"}});
+    }
+
+    private void sweepScreens(String[][] screens) throws Exception {
         StringBuilder bad = new StringBuilder();
         // (a quality line to show: user 2026-12-02, "이 플래토에서 음질 표기 안나오네", every card with the transport has it)
         AudioInfo.OutputSpec spec = new AudioInfo.OutputSpec();
@@ -9943,7 +9960,9 @@ public class ScreenChangeTest {
                 for (int i = 0; i < pron.length; i++) r.lines.get(i).pron = pron[i];
                 cacheLyrics(t.id, r);
                 playTrack(t, 6000);
-                a.np.open(); idle(1200);
+                // (from the mini player, as a tap on it does: wide windows open as the split beside the pages)
+                a.onMini(); idle(1200);
+                if (!a.np.isOpen()) { a.np.open(); idle(1200); }
                 java.util.List<Boolean> passes = new java.util.ArrayList<>();
                 passes.add(a.np.isSide());
                 if (a.np.isSide()) passes.add(false);
@@ -9983,7 +10002,8 @@ public class ScreenChangeTest {
                 qb.invoke(a.np); idle(900);
                 qb.invoke(a.np); idle(900);
             } else if (a.np.wide) {
-                sp.invoke(a.np, panel); idle(1500);
+                // (as the swipe up does)
+                a.np.showWideInfo(true); idle(1500);
             } else return;   // (no song info pane in this layout)
         } else {
             sp.invoke(a.np, panel); idle(1500);
@@ -10009,9 +10029,10 @@ public class ScreenChangeTest {
             if (!seen(v)) continue;
             android.graphics.RectF b = winBox(v, base);
             if (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1) bad.append(w).append(": ").append(f).append(" outside the window ").append(b).append("; ");
-            // (the drawn button, not its grown touch area)
+            // (the drawn button, not its grown touch area; ⋮ is a narrow column of dots)
             float in = Math.min(Ui.dpf(6), Math.min(b.width(), b.height()) / 4f);
             b.inset(in, in);
+            if (f.equals("more")) b.inset(Math.max(0f, b.width() / 2f - Ui.dpf(3)), 0f);
             buttons.add(b); names.add(f);
         }
         if (a.np.wide && names.contains("play") && !seen((View) field(a.np, "audioBadge")))
@@ -10039,11 +10060,23 @@ public class ScreenChangeTest {
             if (sing && ((android.graphics.RectF) own(lv, "singRect")).isEmpty()) bad.append(w).append(": no Sing chip; ");
         } else {
             View pane = panel == 2 ? (View) field(a.np, "queueScroll") : fb ? (View) field(a.np, "songInfo") : (View) field(a.np, "wideInfo");
-            if (pane == null || !seen(pane)) { bad.append(w).append(": not shown; "); return; }
+            if (pane == null || !seen(pane)) { bad.append(w).append(": not shown (").append(why(pane)).append("); "); return; }
             android.graphics.RectF pb = winBox(pane, base);
             if (pb.left < -1 || pb.right > W + 1) bad.append(w).append(": past the window's sides ").append(pb).append("; ");
             if (pb.top > H - Ui.dpf(48)) bad.append(w).append(": below the window ").append(pb).append("; ");
         }
+    }
+
+    /** Why {@link #seen} said no: the view's and its parents' visibility and alpha. */
+    private static String why(View v) {
+        if (v == null) return "none";
+        StringBuilder b = new StringBuilder();
+        for (Object p = v; p instanceof View; p = ((View) p).getParent()) {
+            View q = (View) p;
+            b.append(q.getClass().getSimpleName()).append(q.getVisibility() == View.VISIBLE ? "" : q.getVisibility() == View.GONE ? ":G" : ":I")
+                    .append(q.getAlpha() < 0.999f ? "@" + q.getAlpha() : "").append(' ');
+        }
+        return b.toString().trim();
     }
 
     /** Shown and not faded out (its own and its parents' alpha). */
@@ -10071,5 +10104,76 @@ public class ScreenChangeTest {
         java.lang.reflect.Method m = o.getClass().getDeclaredMethod(name);
         m.setAccessible(true);
         return m.invoke(o);
+    }
+
+    /**
+     * User 2026-12-02 ("반복, 셔플 활성화 구현 방식이 별로야"): shuffle / repeat off are a faint grey, shuffle slashed; on,
+     * no circle behind them, white (or the accent, the alternative) and a little larger; repeat one's "1" in the accent.
+     * Shots of both looks to choose from.
+     */
+    @Test public void shuffleAndRepeatLookOnAndOff() throws Exception {
+        ActivityController<MainActivity> c = launch("w411dp-h915dp-420dpi");
+        MainActivity a = c.get();
+        boolean sh = Player.shuffle;
+        String rp = Player.repeat;
+        try {
+            seedArt(LocalMusic.songs.get(0));
+            playFirstSong(a);
+            a.np.open(); idle(1200);
+            java.lang.reflect.Method sync = NowPlaying.class.getDeclaredMethod("syncActionButtons", boolean.class);
+            sync.setAccessible(true);
+            Icons.IconView s = (Icons.IconView) field(a.np, "shuffleBtn"), r = (Icons.IconView) field(a.np, "repeatBtn");
+            Player.shuffle = true; Player.repeat = "track";
+            sync.invoke(a.np, false); idle(300); drawFrame(a);
+            assertTrue("on: no circle behind", s.getBackground() == null && r.getBackground() == null);
+            assertTrue("on: a little larger", s.grow > 1.05f && r.grow > 1.05f);
+            assertEquals("on: white", a.np.ink(0xFFFFFFFF), s.color);
+            assertEquals("on: no slash", -1, s.overlay);
+            assertEquals("repeat one: its 1 over the arrows", Icons.ONE_MARK, r.overlay);
+            assertEquals("repeat one: the 1 in the accent", Ui.ACCENT, r.overlayColor);
+            shot(a, "u1_toggles_on_white");
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_TOGGLE_ACCENT, true).commit();
+            sync.invoke(a.np, false); idle(300); drawFrame(a);
+            assertEquals("the alternative: the accent", Ui.ACCENT, s.color);
+            shot(a, "u1_toggles_on_accent");
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_TOGGLE_ACCENT, false).commit();
+            Player.shuffle = false; Player.repeat = "off";
+            sync.invoke(a.np, false); idle(300); drawFrame(a);
+            assertEquals("off: shuffle slashed", Icons.SLASH_MARK, s.overlay);
+            assertTrue("off: normal size", Math.abs(s.grow - 1f) < 0.01f && Math.abs(r.grow - 1f) < 0.01f);
+            assertTrue("off: faint (alpha " + (s.color >>> 24) + ")", (s.color >>> 24) < 0x80);
+            shot(a, "u1_toggles_off");
+        } finally {
+            Player.shuffle = sh; Player.repeat = rp;
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** User 2026-12-02 ("가사 미리보기 번역도 두줄까지(총 네줄)"): a long sung line keeps two rows and its translation two. */
+    @Test public void lyricPreviewTranslationTakesTwoRows() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-w411dp-h915dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t = LocalMusic.songs.get(0);
+            seedArt(t);
+            Lyrics.Result r = new Lyrics.Result();
+            r.synced = true;
+            r.lines.add(new Lyrics.Line(2000L, 0L, "あなたの言葉を胸に抱いて、yeah 僕はもう独りじゃないね 明日の風が吹くまで", 
+                    "당신이 했던 말을 가슴에 품고, yeah 나는 이제 혼자가 아니야 내일의 바람이 불 때까지 계속 걸어갈게", null));
+            r.lines.add(new Lyrics.Line(9000L, "Next line"));
+            cacheLyrics(t.id, r);
+            playTrack(t, 3000);
+            a.np.open(); idle(1200);
+            View line = (View) field(a.np, "nowLine");
+            android.text.StaticLayout cur = (android.text.StaticLayout) own(line, "cur");
+            android.text.StaticLayout tl = (android.text.StaticLayout) own(line, "transL");
+            shot(a, "u1_now_line_translation_two_rows");
+            assertTrue("the sung line shown", cur != null && cur.getLineCount() <= 2);
+            assertTrue("its translation shown", tl != null);
+            assertEquals("the translation in two rows", 2, tl.getLineCount());
+        } finally {
+            c.pause().stop().destroy();
+        }
     }
 }

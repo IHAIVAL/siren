@@ -424,6 +424,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         dock.morphFrom(g);
     }
 
+    // (the self test's CPU-in-the-background figure, user 2026-12-02: the battery complaint)
+    @Override protected void onStart() { super.onStart(); PlayWatch.foreground(); }
+
+    @Override protected void onStop() { super.onStop(); PlayWatch.background(); }
+
     @Override protected void onResume() {
         super.onResume();
         Player.activity = this;
@@ -1520,6 +1525,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        // (several pictures come back in the clip data, with no single data Uri)
+        if (code == Feedback.REQ_PICK) { if (result == RESULT_OK) Feedback.picked(this, data); return; }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         if (code == 78 && playlistCoverCb != null) {
             java.util.function.Consumer<Uri> cb = playlistCoverCb;

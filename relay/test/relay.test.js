@@ -224,3 +224,41 @@ test("scrub takes out secrets and accounts but keeps the report readable", () =>
   assert.ok(s.includes("media-user-token cookie: true"));
   assert.ok(s.includes("| PASS | lyrics | LRCLIB | 23 lines, 412 ms |"));
 });
+
+test("a tester's feedback goes to feedback/ with its pictures and an issue, no summary, no mentions", async () => {
+  const b = await (await call("/v1/begin", { kind: "feedback", app: "0.9.90", model: "SM-F956N", android: "16",
+    md: "재생 버튼이 바로 ▶로 돌아가요 @someone\n# big heading\ntoken=abcdefghijklmnopqrstu", shots: ["photo_1.jpg"] })).json();
+  assert.match(b.folder, /^feedback\/\d{8}-\d{6}_0\.9\.90_SM-F956N_[a-z2-9]{4}$/);
+  const f = await (await call(`/v1/file?ticket=${encodeURIComponent(b.ticket)}&name=photo_1.jpg`, JPG, { raw: true })).json();
+  const r = await call("/v1/finish", { ticket: b.ticket, files: [{ name: "photo_1.jpg", sha: f.sha }] });
+  assert.equal(r.status, 200);
+  const text = read(`${b.folder}/feedback.md`);
+  assert.ok(!text.includes("abcdefghijklmnopqrstu"), text);
+  assert.ok(headFiles().has(`${b.folder}/shots/photo_1.jpg`));
+  assert.equal(read("feedback/LATEST").trim(), b.folder);
+  assert.ok(!headFiles().has("reports/LATEST"), "a report's pointer is left alone");
+  assert.equal(gh.claude.length, 0, "no summary for feedback");
+  const usage = JSON.parse(read([...headFiles().keys()].find((k) => k.startsWith("usage/"))));
+  const day = Object.values(usage.days)[0];
+  assert.equal(day.feedback, 1);
+  assert.equal(day.reports, 0);
+  assert.equal(gh.issues.length, 1);
+  assert.match(gh.issues[0].title, /^\[feedback\] 0\.9\.90 · SM-F956N: 재생 버튼이 바로 ▶로 돌아가요 @/);
+  assert.ok(!/@someone/.test(gh.issues[0].body), "no @mention");
+  assert.ok(!/^# big/m.test(gh.issues[0].body));
+  assert.ok(gh.issues[0].body.includes(`https://github.com/o/r/raw/selftest-reports/${b.folder}/shots/photo_1.jpg`));
+  assert.match(read(`${b.folder}/README.md`), /<code>photo_1\.jpg<\/code>/);
+});
+
+test("feedback has its own daily limit, apart from the reports'", async () => {
+  const env = { ...ENV, MAX_FEEDBACK_PER_DAY: "1", MAX_REPORTS_PER_DAY: "1" };
+  const one = async () => {
+    const b = await (await call("/v1/begin", { kind: "feedback", app: "1", model: "X", md: "hi", shots: [] }, { env })).json();
+    if (!b.ticket) return 429;
+    return (await call("/v1/finish", { ticket: b.ticket, files: [] }, { env })).status;
+  };
+  assert.equal(await one(), 200);
+  assert.equal(await one(), 429);
+  const r = await call("/v1/begin", report(), { env });
+  assert.equal(r.status, 200, "a self-test report still goes up");
+});

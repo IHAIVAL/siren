@@ -3398,7 +3398,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: the line sat on the top of the stage card; it ends above the card, card2's top less 10dp)
         float lineBottom2 = title2Y - Ui.dpf(cardPadT2 + 10);
         boolean tr3 = nowLine != null && nowLine.hasTrans;
-        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - Ui.sp(22) * 1.3f * (twoCol || tr3 ? 3f : 2f), col2X + seekW2 / 2f, lineBottom2);
+        nowLineRect.set(col2X - seekW2 / 2f, lineBottom2 - (twoCol || tr3 ? NOW_LINE_ROOM_SP() : Ui.sp(22) * 1.3f * 2f), col2X + seekW2 / 2f, lineBottom2);
         // (user 2026-12-02, "가사 줄 수 제한": two columns, the lines never reach under the status bar; NowLine shows only
         // as many rows as its height holds, see rowRoom)
         if (twoCol) nowLineRect.top = Math.min(nowLineRect.bottom - Ui.sp(22) * 1.3f, Math.max(nowLineRect.top, top + Ui.dpf(4)));
@@ -3937,7 +3937,8 @@ final class NowPlaying extends FrameLayout {
         // (with the glass card option the card starts 16dp above the title: the line ends 8dp above the card, user
         // 2026-12-01 "노래가사 미리보기 겹침")
         float lineBottom = titleBigY - Ui.dpf(cardPref ? 16 + 8 : 10);
-        nowLineRect.set(Ui.dpf(24), lineBottom - Ui.sp(22) * 1.3f * 3f, W - Ui.dpf(24), lineBottom);
+        // (room for three sung rows, or two and a two-row translation: user 2026-12-02 "번역도 두줄까지(총 네줄)")
+        nowLineRect.set(Ui.dpf(24), lineBottom - NOW_LINE_ROOM_SP(), W - Ui.dpf(24), lineBottom);
         nowLineTapTop = lineBottom - Ui.dpf(48);
         coverFit(W, top, dotsY0 - Ui.dpf(c ? 40 : 64));
         // what turns over to the album: the whole top down to just above the live lyric line (and all of the cover)
@@ -4523,7 +4524,9 @@ final class NowPlaying extends FrameLayout {
             // right on the title's row where ⋮ was, ⋮ at the top of the player)
             place(shuffleBtn, X0 + side - Ui.dp(8), cy - shuffleBtn.getMeasuredHeight() / 2);
             place(repeatBtn, X0 + W - side - repeatBtn.getMeasuredWidth() + Ui.dp(8), cy - repeatBtn.getMeasuredHeight() / 2);
-            place(plus, X0 + W - side - plus.getMeasuredWidth() + Ui.dp(8), ty + Ui.dp(17) - plus.getMeasuredHeight() / 2);
+            // (user 2026-12-02, "플래토 내부 플러스 정렬 맞나? 제목이랑 같은줄": centred on the title's capitals (baseline less
+            // half the cap height), not a fixed 17dp under its top)
+            place(plus, X0 + W - side - plus.getMeasuredWidth() + Ui.dp(8), Math.round(capMid(title, ty)) - plus.getMeasuredHeight() / 2);
             placeMoreTop(WW);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, X0 + side, cy + Ui.dp(52));
@@ -4605,6 +4608,13 @@ final class NowPlaying extends FrameLayout {
         private void place(View v, int x, int y) { v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight()); }
 
         /** ⋮ at the top right of the player, under the status bar (user 2026-12-02, Spotify's layout). */
+        /** The middle of a title's capitals when its top is at {@code top}: where a button on its row centres. */
+        private float capMid(TextView t, float top) {
+            int b = t.getBaseline();
+            if (b <= 0) return top + t.getMeasuredHeight() / 2f;
+            return top + b - t.getTextSize() * 0.35f;
+        }
+
         private void placeMoreTop(int w) {
             place(more, w - Ui.dp(12) - Ui.cutR - more.getMeasuredWidth(), Ui.statusInset + Ui.dp(8));
         }
@@ -4706,7 +4716,7 @@ final class NowPlaying extends FrameLayout {
             r2 = col2X + seekW2 / 2f + Ui.dpf(4);
             // (user 2026-12-01, Cider review: level with the title's line, not between the title and the artist)
             float star2 = title2Y + title.getMeasuredHeight() / 2f;
-            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
+            float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(capMid(title, title2Y), capMid(infoTitle, it3y), k);
             // (user 2026-12-02, Spotify's layout: the one ＋ where ⋮ was, ⋮ at the top of the player)
             place(plus, (int) (rr - bs), (int) (ry - bs / 2f));
             placeMoreTop(getWidth());
@@ -4989,7 +4999,8 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator chromeAnim;
     private float chromeTo = 1f;
     /** How long the lyrics page waits without a touch before the controls fade out (or the accessibility timeout). */
-    static long LYRICS_HIDE_MS = 5000;
+    // (user 2026-12-02, "가사 전체화면 진입 ... 3.5초": 5 s, about 6 with the page change and the fade, down to 3.5 s)
+    static long LYRICS_HIDE_MS = 3500;
     private final Runnable hideChrome = this::hideChromeNow;
 
     private void hideChromeNow() {
@@ -6002,7 +6013,10 @@ final class NowPlaying extends FrameLayout {
                     rc.drawColor(((int) (0x66 * dim) << 24));
                     expandPath.reset();
                     expandPath.addRoundRect(expandCur, rad, rad, android.graphics.Path.Direction.CW);
-                    int s1 = rc.saveLayerAlpha(null, (int) (255 * Ui.clamp(k / 0.35f, 0f, 1f)));
+                    // (user 2026-12-02, a recording on 0.9.218: the copy stayed whole until the end, so the shrinking
+                    // window showed the lines cut off over the card and a tinted box around the preview line; it fades
+                    // out over the first half now, the sung line going back on its own)
+                    int s1 = rc.saveLayerAlpha(null, (int) (255 * Ui.clamp((k - 0.5f) / 0.5f, 0f, 1f)));
                     rc.clipPath(expandPath);
                     rc.drawBitmap(snap, 0f, 0f, null);
                     rc.restoreToCount(s1);
@@ -6360,6 +6374,8 @@ final class NowPlaying extends FrameLayout {
     static final double LYRICS_BG_MAX_L = 0.11;
     /** Share of the lyrics' veil kept over the wide player's right column while it shows the card only. */
     static final float PREVIEW_VEIL = 0.35f;
+    /** The darkening veil over the wide window's lyrics / queue side, as a share of the one worked out for the lines (0: none, as on the phone). */
+    static final float SIDE_LYRICS_VEIL = 0f;
 
     private void drawStage(Canvas c, float alpha) {
         if (IMMERSIVE && artBmp != null) {
@@ -6373,6 +6389,10 @@ final class NowPlaying extends FrameLayout {
             // (a panel open: full veil at once; closing: down with the panel's fade)
             if (wide) sa *= Ui.lerp(PREVIEW_VEIL, 1f, panel != 0 ? 1f
                     : panelHost.getVisibility() == VISIBLE ? Ui.clamp(panelHost.getAlpha(), 0f, 1f) : 0f);
+            // (user 2026-12-02, the Fold's split with the lyrics on a dark grey: "가사 배경 걍 커버랑 동일하면 안됨?": the
+            // lyrics' side is the same blurred cover as the cover's side and the phone's lyrics page, no darkening veil;
+            // the lines keep their shadows)
+            if (wide) sa *= SIDE_LYRICS_VEIL;
             if (wide) {
                 // (user 2026-12-01, "중간 블러 고칠거지?": the darkening for the lines comes in across the seam, from none
                 // where the cover's edge melts out to the full veil a little past it, so the cover blends into the
@@ -7474,10 +7494,20 @@ final class NowPlaying extends FrameLayout {
         boolean rep = !"off".equals(Player.repeat);
         boolean lyrInPill = fullBleed;   // (the phone strip holds the queue button, U1 4.6)
 
-        shuffleBtn.setColor(Player.shuffle ? bgActiveFg : bgInactiveFg);
-        shuffleBtn.setBackground(Player.shuffle ? Ui.round(bgActiveTint, 100) : null);
-        repeatBtn.setColor(rep ? bgActiveFg : bgInactiveFg);
-        repeatBtn.setBackground(rep ? Ui.round(bgActiveTint, 100) : null);
+        // (user 2026-12-02, "반복, 셔플 활성화 구현 방식이 별로야": off, a toned-down grey that hardly shows, shuffle with a
+        // slash through it; on, no circle: white (or the accent, PREF_TOGGLE_ACCENT) and a little larger; repeat one has
+        // its "1" in the accent)
+        boolean accentOn = MainActivity.prefs(getContext()).getBoolean(PREF_TOGGLE_ACCENT, false);
+        int onFg = accentOn ? Ui.ACCENT : ink(0xFFFFFFFF), offFg = ink(0x59FFFFFF);
+        boolean anim = animate && getVisibility() == VISIBLE;
+        shuffleBtn.setBackground(null);
+        shuffleBtn.setColor(Player.shuffle ? onFg : offFg);
+        shuffleBtn.setOverlay(Player.shuffle ? -1 : Icons.SLASH_MARK, offFg);
+        shuffleBtn.setGrow(Player.shuffle ? TOGGLE_ON_GROW : 1f, anim);
+        repeatBtn.setBackground(null);
+        repeatBtn.setColor(rep ? onFg : offFg);
+        repeatBtn.setOverlay("track".equals(Player.repeat) ? Icons.ONE_MARK : -1, Ui.ACCENT);
+        repeatBtn.setGrow(rep ? TOGGLE_ON_GROW : 1f, anim);
 
         if (lyrInPill) {
             lyricsBtn.setColor(panel == 1 ? pillActiveFg : pillInactiveFg);
@@ -7509,7 +7539,9 @@ final class NowPlaying extends FrameLayout {
         play.set(Player.playing ? Icons.PAUSE : Icons.PLAY, getVisibility() == VISIBLE);
         star.set(likeIcon(), getVisibility() == VISIBLE);
         syncStrip();
-        repeatBtn.set("track".equals(Player.repeat) ? Icons.REPEAT_ONE : Icons.REPEAT, getVisibility() == VISIBLE);
+        // (repeat one: the plain arrows, its "1" an overlay in the accent, see syncActionButtons)
+        repeatBtn.set(Icons.REPEAT, false);
+        syncActionButtons(false);
         // (the heart is gone: ＋ likes, user 2026-12-02)
         star.setVisibility(GONE);
         sheetHidden.remove(star);
@@ -7738,6 +7770,12 @@ final class NowPlaying extends FrameLayout {
 
     /** The quality text in moving rainbow letters whatever the quality (off by default). */
     static final String PREF_BADGE_RAINBOW = "badge_rainbow";
+    /** The live line's room: three 22sp rows, or two and a two-row 15sp translation, whichever is taller. */
+    static float NOW_LINE_ROOM_SP() { return Math.max(Ui.sp(22) * 1.3f * 3f, Ui.sp(22) * 1.3f * 2f + Ui.sp(15) * 1.3f * 2f); }
+    /** Shuffle / repeat when on: the accent colour instead of white (user 2026-12-02, the alternative). */
+    static final String PREF_TOGGLE_ACCENT = "toggle_accent";
+    /** Shuffle / repeat grow this much when on. */
+    static final float TOGGLE_ON_GROW = 1.12f;
 
     /** The rainbow setting changed: the badge redraws in its new look. */
     void badgeLookChanged() {
@@ -8188,6 +8226,8 @@ final class NowPlaying extends FrameLayout {
         if (!java.util.Objects.equals(shareTrack, Player.track == null ? null : Player.track.id)) { post(this::endShare); return; }
         if (!shareAFixed && !previewTextAt(shareA)) return;
         if (!shareBFixed && !lyricsSlotAt(shareB)) return;
+        // (not while the lyrics still draw it themselves: one frame showed the sung line twice, a little apart)
+        if (!lyrics.sharing) return;
         float k = Ui.clamp(shareK, 0f, 1f);
         float x = Ui.lerp(shareA[0], shareB[0], k), y = Ui.lerp(shareA[1], shareB[1], k), sc = Ui.lerp(shareA[2], shareB[2], k);
         lyrics.drawShared(c, x, y, sc, nowLine.getWidth());
@@ -10304,7 +10344,11 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutTrans() {
             if (transText == null || text == null) return null;
-            int left = rowRoom() - (cur != null ? cur.getLineCount() : 0);
+            // (user 2026-12-02, "가사 미리보기 번역도 두줄까지(총 네줄)": the translation's own 15sp rows in the height the
+            // sung line leaves, up to two)
+            float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
+            float used = cur != null ? cur.getHeight() + Ui.dpf(2) : 0f;
+            int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(15) * 1.05f * 1.2f));
             if (left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
@@ -10408,11 +10452,11 @@ final class NowPlaying extends FrameLayout {
             return Math.max(1, Math.min(rowRoom() - (tr ? 1 : 0), tr ? 2 : fullBleed || (wide && twoCol) ? 3 : 2));
         }
 
-        /** Rows of the 20sp line that the view's height holds, at most 3 (user 2026-12-02, "가사 줄 수 제한 넣어줘"). */
+        /** Rows of the 22sp line that the view's height holds, at most 3 (user 2026-12-02, "가사 줄 수 제한 넣어줘"). */
         private int rowRoom() {
             float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
             if (h <= 0f) return 3;
-            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(20) * 1.05f * 1.2f))));
+            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(22) * 1.05f * 1.2f))));
         }
 
         /**
@@ -10437,7 +10481,8 @@ final class NowPlaying extends FrameLayout {
             }
             // (user 2026-12-02, "그러면 가사 미리보기 크기도 조금 조절": left-aligned it reads as a caption over the card, a step
             // smaller: 20sp, then 18, 16)
-            float[] sizes = fullBleed ? new float[]{20, 18, 16} : new float[]{20};
+            // (user 2026-12-02, "조금 키워주지?": a step back up, 22sp, then 20, 18)
+            float[] sizes = fullBleed ? new float[]{22, 20, 18} : new float[]{22};
             for (float sz : sizes) {
                 TextPaint p = new TextPaint(tp);
                 p.setTextSize(Ui.sp(sz));
@@ -10996,6 +11041,8 @@ final class NowPlaying extends FrameLayout {
 
     /** Unfolding lyrics: each line this much of the way later per line away from the sung one, at most the max. */
     static final float UNFOLD_STAGGER = 0.07f, UNFOLD_STAGGER_MAX = 0.4f;
+    /** The share of the unfold the other lines wait for the shared line to come near its row. */
+    static final float UNFOLD_WAIT = 0.45f;
     /** How far the lines start towards the sung line as they unfold. */
     // (user 2026-12-02 screen recording, "가사 애니메이션 추가 조정": at 34dp the line under the sung one ran over its
     // translation while it unfolded; 12dp keeps them apart)
@@ -11647,7 +11694,10 @@ final class NowPlaying extends FrameLayout {
                     if (d == 0) {
                         if (sharing) ua = 0f;
                     } else {
-                        float delay = Math.min(Math.abs(d) * UNFOLD_STAGGER, UNFOLD_STAGGER_MAX);
+                        // (user 2026-12-02, a recording on 0.9.218, "또 찾은 애니메이션 버그": the shared line, still on
+                        // its way up, ran over the lines around its row; they come out only in the second half now, once
+                        // it is nearly there, and on the way back they are gone before it leaves)
+                        float delay = UNFOLD_WAIT + Math.min(Math.abs(d) * UNFOLD_STAGGER, UNFOLD_STAGGER_MAX) * (1f - UNFOLD_WAIT);
                         float e = Ui.clamp((unfold - delay) / (1f - delay), 0f, 1f);
                         e = 1f - (1f - e) * (1f - e) * (1f - e);
                         ua = e;

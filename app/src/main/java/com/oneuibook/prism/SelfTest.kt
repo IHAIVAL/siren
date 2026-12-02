@@ -122,6 +122,9 @@ object SelfTest {
 
     private fun dp(px: Int) = Math.round(px / Ui.density)
 
+    /** The window changes written down since the app started (for a tester's own report, [Feedback]). */
+    @JvmStatic fun recentEvents(): List<String> = synchronized(events) { ArrayList(events) }
+
     // ------------------------------------------------------------------ the run
 
     private fun notifyUi() = Spotify.MAIN.post { for (r in ArrayList(listeners)) r.run() }
@@ -190,6 +193,9 @@ object SelfTest {
         screenChanges()
         phase = "sound"; notifyUi()
         sound(ctx)
+        phase = "playback"; notifyUi()
+        playback(ctx)
+        battery(ctx)
         phase = "spotify"; notifyUi()
         spotify()
         phase = "apple"; notifyUi()
@@ -311,10 +317,13 @@ object SelfTest {
             if (open) it.done("FAIL", "$size: the player did not close", "shot: " + (shot?.name ?: "(failed)"))
             else it.done("INFO", "$size: pages with the music bar (see the picture)", "shot: " + (shot?.name ?: "(failed)"))
         }
-        // as the music bar opens it
-        onMain { act(m).onMini() }
-        sleep(1600)
+        // as the music bar opens it, with the bottom bar watched frame by frame
+        val dockBefore = onMain { act(m).dock?.selfTestLayout() }
+        val frames = watchDock(m, 1500) { act(m).onMini() }
+        sleep(200)
         val side = onMain { act(m).np?.isSide() } == true
+        val dockAfter = onMain { act(m).dock?.selfTestLayout() }
+        if (dockBefore != null && dockAfter != null) judgeDock(add(section, pre + "bottom bar"), dockBefore, dockAfter, frames, side)
         val wide = onMain { act(m).np?.wide } == true
         val first = if (all) (if (wide) intArrayOf(0, 1, 2, 3) else intArrayOf(0, 1, 2)) else intArrayOf(0, 1)
         panelChecks(m, section, pre + if (side) "split" else "player", file + if (side) "_split" else "", first)
@@ -343,7 +352,7 @@ object SelfTest {
             onMain { np.selfTestPanel(p) }
             sleep(1500)
             val lay = onMain { np.selfTestLayout() } ?: JSONObject()
-            val shot = capture(a, file + "_" + p + "_" + PANELS[p].replace(' ', '_'))
+            val shot = capture(a, file + "_" + p + "_" + PANELS[p].replace(' ', '_'), if (p == 0) lay else null)
             judge(it, p, lay, shot)
         }
     }
@@ -469,7 +478,12 @@ object SelfTest {
         // plateau width = album width (exception: the half-screen preview keeps it in the right column)
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
         else if (wide && panel == 0 && o.optBoolean("twoCol")) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
-        else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
+        else if (Math.abs(plateauW - artW) <= 2f) {
+            // (user 2026-12-02, "플래토/재생 바 폭·정렬": as wide, and with the same edges)
+            val shift = (o.optJSONArray("plateau")?.optInt(0) ?: 0) / d - (o.optJSONArray("art")?.optInt(0) ?: 0) / d
+            if (Math.abs(shift) <= 3f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
+            else fail(String.format(Locale.US, "plateau as wide as the cover but %.0fdp to the %s of it", Math.abs(shift), if (shift < 0) "left" else "right"))
+        }
         // (user 2026-12-02, "떠 있어야지": the plateau floats PLATEAU_FLOAT_DP inside the cover's edges)
         else if (Math.abs(plateauW - (artW - 2f * NowPlaying.PLATEAU_FLOAT_DP)) <= 2f)
             ok(String.format(Locale.US, "plateau %.0fdp, floating %.0fdp inside the %.0fdp cover", plateauW, NowPlaying.PLATEAU_FLOAT_DP, artW))
@@ -486,7 +500,22 @@ object SelfTest {
         // mirror
         val refl = o.optDouble("reflA", 0.0)
         if (panel >= 2 || (wide && panel == 0)) info(String.format(Locale.US, "mirror strength %.2f (not checked here)", refl))
-        else if (refl > 0.9) ok(String.format(Locale.US, "mirror on (%.2f)", refl))
+        else if (refl > 0.9) {
+            ok(String.format(Locale.US, "mirror on (%.2f)", refl))
+            // its seams with the cover, read from the screenshot (user 2026-12-02, "미러 위아래 이음새·끊김")
+            val seam = o.optJSONObject("seam")
+            for (edge in listOf("top", "bottom")) {
+                val e = seam?.optJSONObject(edge) ?: continue
+                if (e.has("skipped")) { info("$edge seam: " + e.optString("skipped")); continue }
+                val nums = String.format(Locale.US, "change %.1f across, %.1f around", e.optDouble("across"), e.optDouble("around"))
+                when {
+                    !e.optBoolean("mirror") -> info("$edge: no mirror picture next to the cover ($nums)")
+                    e.optInt("gapRows") >= 2 -> warn("$edge mirror: a " + e.optInt("gapRows") + "px band between the cover and its mirror ($nums)")
+                    e.optBoolean("line") -> warn("$edge mirror: a visible line where it meets the cover ($nums)")
+                    else -> ok("$edge mirror meets the cover without a line ($nums)")
+                }
+            }
+        }
         else fail(String.format(Locale.US, "mirror off or faint (%.2f)", refl))
         // quality badge
         val badge = o.optString("badgeText")
@@ -530,7 +559,7 @@ object SelfTest {
     }
 
     /** The window as it is on screen (PixelCopy), half size, JPEG, into the shots folder. */
-    private fun capture(m: MainActivity, name: String): File? {
+    private fun capture(m: MainActivity, name: String, seams: JSONObject? = null): File? {
         val win = m.window ?: return null
         val v = win.decorView
         val w = v.width; val h = v.height
@@ -544,12 +573,229 @@ object SelfTest {
             latch.await(3, TimeUnit.SECONDS)
         } finally { ht.quitSafely() }
         if (!ok) { bmp.recycle(); return null }
+        if (seams != null) try { seams.put("seam", mirrorSeams(bmp, seams)) } catch (_: Throwable) { }
         val half = Bitmap.createScaledBitmap(bmp, w / 2, h / 2, true)
         bmp.recycle()
         val f = File(shotsDir(m), "$name.jpg")
         FileOutputStream(f).use { half.compress(Bitmap.CompressFormat.JPEG, 82, it) }
         half.recycle()
         return f
+    }
+
+    // ------------------------------------------------------------------ the bottom bar (user 2026-12-02, "하단바 쏠림·순간이동")
+
+    /**
+     * Runs [action] on the main thread and writes down the bottom bar's layout on every frame for [ms] (the bar's
+     * frame-by-frame moves while the player opens). Returns the layouts, oldest first.
+     */
+    private fun watchDock(m: MainActivity, ms: Long, action: () -> Unit): List<JSONObject> {
+        val out = java.util.Collections.synchronizedList(ArrayList<JSONObject>())
+        val until = SystemClock.uptimeMillis() + ms
+        onMain {
+            val cb = object : android.view.Choreographer.FrameCallback {
+                override fun doFrame(t: Long) {
+                    act(m).dock?.selfTestLayout()?.let { out.add(it) }
+                    if (SystemClock.uptimeMillis() < until) android.view.Choreographer.getInstance().postFrameCallback(this)
+                }
+            }
+            action()
+            android.view.Choreographer.getInstance().postFrameCallback(cb)
+        }
+        sleep(ms + 100)
+        return synchronized(out) { ArrayList(out) }
+    }
+
+    /**
+     * The bottom bar's rules: in a split it stays where it was (memory, 12-02 13:06 "in splits the bottom bar stays
+     * fixed in place"); it sits in the middle of the area it lives in ("쏠림"); and it never jumps a long way in one
+     * frame ("순간이동").
+     */
+    internal fun judgeDock(it: Item, before: JSONObject, after: JSONObject, frames: List<JSONObject>, split: Boolean) {
+        val d = after.optDouble("density", Ui.density.toDouble()).toFloat()
+        fun box(o: JSONObject, k: String): FloatArray? = o.optJSONArray(k)?.takeIf { a -> a.length() == 4 }?.let { a -> FloatArray(4) { i -> a.optInt(i) / d } }
+        val notes = ArrayList<String>()
+        var status = "PASS"
+        fun warn(s: String) { notes.add("WARN " + s); if (status == "PASS") status = "WARN" }
+        fun ok(s: String) = notes.add("ok " + s)
+        fun info(s: String) = notes.add("info " + s)
+        val p0 = box(before, "pill"); val p1 = box(after, "pill")
+        // fixed in place when the split opens
+        if (split && p0 != null && p1 != null) {
+            val moved = (0..3).maxOf { i -> Math.abs(p1[i] - p0[i]) }
+            if (moved <= 4f) ok("tab bar stayed in place as the split opened")
+            else warn(String.format(Locale.US, "tab bar moved %.0fdp as the split opened (left %.0f→%.0f, right %.0f→%.0f)", moved, p0[0], p1[0], p0[2], p1[2]))
+        }
+        // centred in its area (the pill and the search circle together)
+        val area = after.optJSONArray("area")
+        val c1 = box(after, "circle")
+        if (p1 != null && area != null && area.length() == 2) {
+            val l = Math.min(p1[0], c1?.get(0) ?: p1[0]); val r = Math.max(p1[2], c1?.get(2) ?: p1[2])
+            val a0 = area.optInt(0) / d; val a1 = area.optInt(1) / d
+            val off = (l + r) / 2f - (a0 + a1) / 2f
+            val txt = String.format(Locale.US, "bar %.0f–%.0fdp in its area %.0f–%.0fdp (%.0fdp left, %.0fdp right)", l, r, a0, a1, l - a0, a1 - r)
+            if (Math.abs(off) <= 8f) ok("centred: $txt") else warn("off centre by " + String.format(Locale.US, "%.0f", Math.abs(off)) + "dp to the " + (if (off < 0) "left" else "right") + ": " + txt)
+        }
+        // no jump in one frame
+        var jump = 0f; var at = -1
+        for (i in 1 until frames.size) {
+            for (k in listOf("pill", "mini", "circle")) {
+                val a = box(frames[i - 1], k) ?: continue; val b = box(frames[i], k) ?: continue
+                val j = (0..3).maxOf { x -> Math.abs(b[x] - a[x]) }
+                if (j > jump) { jump = j; at = i }
+            }
+        }
+        if (frames.size < 3) info("only " + frames.size + " frames seen")
+        else if (jump >= 48f) warn(String.format(Locale.US, "a part of the bar jumped %.0fdp in one frame (frame %d of %d)", jump, at, frames.size))
+        else ok(String.format(Locale.US, "largest move in one frame %.0fdp over %d frames", jump, frames.size))
+        val m0 = box(before, "mini"); val m1 = box(after, "mini")
+        info("music bar " + (m0?.let { String.format(Locale.US, "%.0f–%.0fdp", it[0], it[2]) } ?: "hidden") + " → " + (m1?.let { String.format(Locale.US, "%.0f–%.0fdp", it[0], it[2]) } ?: "hidden"))
+        it.done(status, notes.filter { n -> !n.startsWith("info") }.joinToString(" · ").ifEmpty { "nothing to check" },
+            notes.joinToString("\n") + "\nbefore: " + before + "\nafter: " + after)
+    }
+
+    // ------------------------------------------------------------------ the mirror's seams (user 2026-12-02, "미러 위아래 이음새·끊김")
+
+    /** Luminance (0..255) of row [y] from [x0] to [x1], every other pixel, leaving out [skip0]..[skip1]. */
+    private fun row(b: Bitmap, y: Int, x0: Int, x1: Int, skip0: Int, skip1: Int): IntArray {
+        val px = IntArray(x1 - x0)
+        b.getPixels(px, 0, px.size, x0, y, px.size, 1)
+        val out = ArrayList<Int>()
+        for (i in px.indices step 2) {
+            val x = x0 + i
+            if (x in skip0 until skip1) continue
+            val c = px[i]
+            out.add(((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000)
+        }
+        return out.toIntArray()
+    }
+
+    /**
+     * Looks at the window's pixels across the cover's top and bottom edges, where the mirrors meet it: a hard line (one
+     * row-to-row change much bigger than the rows around it) or a flat band between the cover and its mirror is the
+     * seam the person sees.
+     */
+    private fun mirrorSeams(b: Bitmap, lay: JSONObject): JSONObject {
+        val out = JSONObject()
+        val art = lay.optJSONArray("art") ?: return out
+        val x0 = Math.max(0, art.optInt(0) + 6); val x1 = Math.min(b.width, art.optInt(2) - 6)
+        if (x1 - x0 < 40) return out
+        val pl = lay.optJSONArray("plateau")
+        for ((name, edge) in listOf("top" to art.optInt(1), "bottom" to art.optInt(3))) {
+            if (edge - SEAM_ROWS < 0 || edge + SEAM_ROWS > b.height) { out.put(name, JSONObject().put("skipped", "edge at the window's border")); continue }
+            // the plateau floating over the edge is left out
+            var s0 = 0; var s1 = 0
+            if (lay.optBoolean("plateauShown") && pl != null && pl.optInt(1) < edge + SEAM_ROWS && pl.optInt(3) > edge - SEAM_ROWS) { s0 = pl.optInt(0); s1 = pl.optInt(2) }
+            val rows = Array(2 * SEAM_ROWS) { i -> row(b, edge - SEAM_ROWS + i, x0, x1, s0, s1) }
+            if (rows[0].size < 20) { out.put(name, JSONObject().put("skipped", "covered by the plateau")); continue }
+            out.put(name, seamScore(rows, SEAM_ROWS, outsideFirst = name == "top"))
+        }
+        return out
+    }
+
+    private const val SEAM_ROWS = 8
+
+    /**
+     * [rows] cross an edge: rows[edge - 1] and rows[edge] are the two sides. Returns the change across the edge, the
+     * usual change between rows around it, whether that is a hard line, and how many flat rows the mirror's side starts
+     * with (a gap). [outsideFirst]: the mirror is the rows before the edge (the top mirror).
+     */
+    internal fun seamScore(rows: Array<IntArray>, edge: Int, outsideFirst: Boolean): JSONObject {
+        fun diff(a: IntArray, b: IntArray): Double { var s = 0.0; for (i in a.indices) s += Math.abs(a[i] - b[i]); return s / Math.max(1, a.size) }
+        fun std(a: IntArray): Double { val m = a.average(); return Math.sqrt(a.sumOf { (it - m) * (it - m) } / Math.max(1, a.size)) }
+        val steps = (0 until rows.size - 1).map { i -> diff(rows[i], rows[i + 1]) }
+        val across = steps[edge - 1]
+        val around = steps.filterIndexed { i, _ -> Math.abs(i - (edge - 1)) > 1 }.sorted().let { s -> if (s.isEmpty()) 0.0 else s[s.size / 2] }
+        val outside = if (outsideFirst) rows.take(edge).reversed() else rows.drop(edge)
+        val inside = if (outsideFirst) rows.drop(edge) else rows.take(edge).reversed()
+        val mirrorTexture = outside.drop(2).map { std(it) }.average()
+        var flat = 0
+        for (r in outside) { if (std(r) < 2.5 && std(inside[0]) > 8) flat++ else break }
+        val line = across >= 10 && across >= 3 * Math.max(around, 1.5) && mirrorTexture > 6
+        return JSONObject().put("across", Math.round(across * 10) / 10.0).put("around", Math.round(around * 10) / 10.0)
+            .put("mirror", mirrorTexture > 6).put("line", line).put("gapRows", if (mirrorTexture > 6) flat else 0)
+    }
+
+    // ------------------------------------------------------------------ playback (user 2026-12-02: "▶ 눌러도 바로 ▶로 돌아가고 소리 없음")
+
+    private fun playback(c: Context) {
+        val it = add("playback", "plays since the app started")
+        val list = PlayWatch.recent()
+        val done = list.filter { p -> p.result != "watching" }
+        val bad = done.filter { p -> p.bad }
+        val recentBad = done.takeLast(5).count { p -> p.bad }
+        val detail = list.joinToString("\n") { p -> PlayWatch.line(p) }
+        when {
+            done.isEmpty() -> it.done("SKIP", "no song started or ▶ pressed since the app started: play something, then run again", detail.ifEmpty { null })
+            recentBad > 0 -> it.done("FAIL", bad.size.toString() + " of " + done.size + " plays went wrong: " + bad.last().result + " (" + bad.last().route + ")", detail)
+            bad.isNotEmpty() -> it.done("WARN", bad.size.toString() + " of " + done.size + " plays went wrong earlier, the last 5 were fine", detail)
+            else -> it.done("PASS", done.size.toString() + " plays, all kept playing", detail)
+        }
+        val now = add("playback", "playing now")
+        if (Player.track == null || !Player.playing) { now.done("SKIP", "nothing playing now"); return }
+        val p0 = Player.position()
+        sleep(2500)
+        val moved = Player.position() - p0
+        val here = onMain { Player.onThisPhone() } == true
+        val am = c.getSystemService(android.media.AudioManager::class.java)
+        val sound = am?.isMusicActive == true
+        val route = if (here) "this phone" else "another device"
+        when {
+            !Player.playing -> now.done("FAIL", "stopped by itself during the check")
+            moved < 1000 -> now.done("FAIL", "shows playing, position moved " + moved + " ms in 2.5 s (" + route + ")")
+            here && !sound -> now.done("FAIL", "shows playing on this phone, but no sound is playing")
+            else -> now.done("PASS", "position moving" + if (here) ", sound on" else " (on $route)")
+        }
+    }
+
+    // ------------------------------------------------------------------ battery (user 2026-12-02: CPU 2h36m a day)
+
+    private fun battery(c: Context) {
+        val it = add("battery", "CPU while in the background")
+        val last = PlayWatch.last
+        val sb = StringBuilder()
+        if (PlayWatch.totalBgWallMs > 0) sb.append(String.format(Locale.US, "all background stretches since the app started: %d min, CPU %.1f s (%.2f%% of one core)\n",
+            PlayWatch.totalBgWallMs / 60_000, PlayWatch.totalBgCpuMs / 1000.0, PlayWatch.percent(PlayWatch.totalBgCpuMs, PlayWatch.totalBgWallMs)))
+        val bm = c.getSystemService(android.os.BatteryManager::class.java)
+        sb.append("battery ").append(bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1).append("%, charging ").append(bm?.isCharging)
+        sb.append(", playing ").append(Player.playing).append(", video lyrics need charging ").append(MainActivity.prefs(c).getBoolean("lyr_video_ocr_charging", true)).append('\n')
+        if (last == null) { it.done("SKIP", "the app was not in the background for a minute since it started: leave it for a while (playing or not), come back and run again", sb.toString()); return }
+        val pct = PlayWatch.percent(last.cpuMs, last.wallMs)
+        sb.append("last stretch: ").append(last.wallMs / 60_000).append(" min, CPU ").append(last.cpuMs).append(" ms\nthreads that used most:\n  ").append(last.top.joinToString("\n  "))
+        val sum = String.format(Locale.US, "last time away %d min: CPU %.1f s (%.2f%% of one core)", last.wallMs / 60_000, last.cpuMs / 1000.0, pct) +
+            (last.top.firstOrNull()?.let { t -> ", most: $t" } ?: "")
+        it.done(if (pct > 5) "FAIL" else if (pct > 1.5) "WARN" else "PASS", sum, sb.toString())
+    }
+
+    // ------------------------------------------------------------------ lyrics: translation mixed into the original (user 2026-12-02)
+
+    private fun script(s: String): Char? {
+        var h = 0; var k = 0; var l = 0
+        for (ch in s) when {
+            ch in '가'..'힣' || ch in 'ㄱ'..'ㆎ' -> h++
+            ch in '぀'..'ヿ' -> k++
+            ch in 'A'..'Z' || ch in 'a'..'z' -> l++
+        }
+        val n = h + k + l
+        if (n < 2) return null
+        return when { h * 2 > n -> 'h'; k > 0 && k * 4 >= n -> 'k'; l * 2 > n -> 'l'; else -> null }
+    }
+
+    /**
+     * Lines of a song's original lyrics in Korean while most of them are Japanese or English: the source put its
+     * translation into the original. Returns (such lines, lines with a script) — (0, n) when the song is Korean.
+     */
+    internal fun mixedLines(texts: List<String>): Pair<Int, Int> {
+        val sc = texts.mapNotNull { t -> script(t) }
+        if (sc.isEmpty()) return 0 to 0
+        val main = sc.groupingBy { c -> c }.eachCount().maxByOrNull { e -> e.value }!!.key
+        if (main == 'h') return 0 to sc.size
+        return sc.count { c -> c == 'h' } to sc.size
+    }
+
+    private fun mixedNote(r: Lyrics.Result?): String {
+        if (r == null) return ""
+        val (bad, n) = mixedLines(r.lines.map { l -> l.text ?: "" })
+        return if (bad >= 3 && bad * 10 >= n) ", $bad of $n original lines are Korean (translation mixed in?)" else ""
     }
 
     private fun screenChanges() {
@@ -755,9 +1001,10 @@ object SelfTest {
                 "genius" to LyricsGenius.diag(now.id), "video ocr" to LyricsVideoOcr.diag(now.id))) {
             if (v != null) sb.append("[").append(k).append("] ").append(v.trim()).append('\n')
         }
+        val mixed = mixedNote(r)
         if (r == null) it.done("WARN", "no lyrics for this song (yet)", sb.toString())
-        else it.done("INFO", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") +
-            ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated", sb.toString())
+        else it.done(if (mixed.isNotEmpty()) "WARN" else "INFO", r.source + ": " + r.lines.size + " lines" + (if (r.synced) " synced" else "") +
+            ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated" + mixed, sb.toString())
     }
 
     private fun providers(c: Context, now: Player.Track?) {
@@ -777,7 +1024,7 @@ object SelfTest {
                         val r = try { Lyrics.probeProvider(c, t, id) } catch (e: Throwable) { null } finally { LyricsYouTube.probing(false) }
                         val ms = SystemClock.elapsedRealtime() - s0
                         when {
-                            r != null -> "found: " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated (" + ms + " ms)"
+                            r != null -> "found: " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated" + mixedNote(r) + " (" + ms + " ms)"
                             LyricsNet.offline() -> "no answer: HTTP " + LyricsNet.lastStatus() + " (" + ms + " ms)"
                             // a refusal shows its code (0.9.53: SimpMusic, since removed, answered HTTP 403)
                             else -> "none (" + LyricsNet.lastStatus().let { s -> if (s > 0 && s != 200) "HTTP $s, " else "" } + ms + " ms)"
@@ -791,9 +1038,11 @@ object SelfTest {
                 }
                 val found = lines.count { l -> l.contains(": found") }
                 val dead = lines.count { l -> l.contains("no answer") }
+                val mixed = lines.count { l -> l.contains("translation mixed in") }
                 val enabled = Lyrics.isProviderEnabled(c, id)
-                val sum = found.toString() + " of " + tracks.size + " songs" + (if (dead > 0) ", $dead without an answer" else "") + (if (!enabled) " (switched off in settings)" else "")
-                it.done(if (found > 0) "PASS" else if (dead == tracks.size) "FAIL" else "WARN", sum, lines.joinToString("\n"), SystemClock.elapsedRealtime() - t0)
+                val sum = found.toString() + " of " + tracks.size + " songs" + (if (dead > 0) ", $dead without an answer" else "") +
+                    (if (mixed > 0) ", $mixed with the translation in the original" else "") + (if (!enabled) " (switched off in settings)" else "")
+                it.done(if (found > 0 && mixed == 0) "PASS" else if (dead == tracks.size) "FAIL" else "WARN", sum, lines.joinToString("\n"), SystemClock.elapsedRealtime() - t0)
             }
         } finally { pool.shutdownNow() }
     }
@@ -865,8 +1114,25 @@ object SelfTest {
             val it = add("web", "pages the lyrics search reads (now playing)")
             val t0 = SystemClock.elapsedRealtime()
             val rep = try { LyricsWeb.probeReport(copy(now), q) } catch (x: Throwable) { "stopped: " + x.message }
-            it.done("INFO", rep.lines().firstOrNull { l -> l.startsWith("■ pages") }?.removePrefix("■ ") ?: "see details", rep, SystemClock.elapsedRealtime() - t0)
+            val ms = SystemClock.elapsedRealtime() - t0
+            val head = rep.lines().firstOrNull { l -> l.startsWith("■ pages") }?.removePrefix("■ ") ?: "see details"
+            // (user 2026-12-02, "웹 가사 못 잡음": a page read with no lyrics in it is the failure to see)
+            val (pages, withLyrics) = webPages(rep)
+            when {
+                rep.startsWith("stopped") || head.contains("no search answered") -> it.done("FAIL", head, rep, ms)
+                pages == 0 -> it.done("WARN", head, rep, ms)
+                withLyrics == 0 -> it.done("WARN", "$pages pages read, none had lyrics with a translation", rep, ms)
+                else -> it.done("PASS", "$withLyrics of $pages pages had lyrics with a translation", rep, ms)
+            }
         }
+    }
+
+    /** From the web search's report: the pages it read and how many had lyrics with a translation ("url → 12 lines …"). */
+    internal fun webPages(rep: String): Pair<Int, Int> {
+        val rows = rep.lines().dropWhile { l -> !l.startsWith("■ pages") }.drop(1).takeWhile { l -> !l.startsWith("■") }
+            .filter { l -> l.startsWith("  ") && l.contains(" → ") }
+        val good = rows.count { l -> Regex("→ (\\d+) lines with a translation").find(l)?.groupValues?.get(1)?.toIntOrNull()?.let { n -> n > 0 } == true }
+        return rows.size to good
     }
 
     // ------------------------------------------------------------------ video reading
@@ -1035,7 +1301,7 @@ object SelfTest {
         }, "siren-selftest-upload").start()
     }
 
-    private class RelayLimit : Exception()
+    internal class RelayLimit : Exception()
     private val SHOT_NAME = Regex("[A-Za-z0-9_.-]{1,80}\\.(jpg|jpeg|png|webp)")
 
     /**
@@ -1071,7 +1337,7 @@ object SelfTest {
         (0 until a.length()).map { a.getJSONObject(it).optString("status") }.groupingBy { it }.eachCount()
     } catch (e: Exception) { counts() }
 
-    private fun relay(path: String, type: String, body: String): JSONObject {
+    internal fun relay(path: String, type: String, body: String): JSONObject {
         val c = URL(relayUrl().trimEnd('/') + path).openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects = false

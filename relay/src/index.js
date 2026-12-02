@@ -7,6 +7,7 @@
 //
 // Three small requests per report (each well under the free plan's CPU time per request):
 //   POST /v1/begin   JSON {app, model, android, counts, md, json, shots:[names]}  -> {ticket, folder}
+//                    (kind: "feedback": a tester's own complaint, md = what they wrote, shots = their pictures)
 //   POST /v1/file    ?ticket=…&name=x.jpg, body = the picture in base64          -> {sha}
 //   POST /v1/finish  JSON {ticket, files:[{name, sha}]}                           -> {url, issue, summary}
 // Every request carries the app key (X-Siren-Key). The ticket is signed here (HMAC), so /file and /finish only work for
@@ -67,7 +68,8 @@ async function route(request, env) {
 async function begin(request, env) {
   const body = await readJson(request, MAX_MD + MAX_JSON + 20_000);
   const md = str(body.md);
-  const js = str(body.json);
+  const fb = body.kind === "feedback";
+  const js = fb ? "" : str(body.json);
   if (!md) throw new HttpError(400, "report.md missing");
   if (md.length > MAX_MD || js.length > MAX_JSON) throw new HttpError(413, "report too large");
   const shots = Array.isArray(body.shots) ? body.shots.map(String) : [];
@@ -82,14 +84,14 @@ async function begin(request, env) {
   // early answer when today's limits are already reached (finish checks again)
   const head = await branchHead(env);
   const usage = head ? await readUsage(env, head.commit) : null;
-  limitCheck(env, usage, model);
+  limitCheck(env, usage, model, fb);
 
   const mdBlob = await gh(env, "POST", `/repos/${repo(env)}/git/blobs`, { content: scrub(md), encoding: "utf-8" }, 201);
   const jsBlob = js ? await gh(env, "POST", `/repos/${repo(env)}/git/blobs`, { content: scrub(js), encoding: "utf-8" }, 201) : null;
   const now = kst();
-  const folder = `reports/${now.stamp}_${app}_${model.replace(/ /g, "")}_${rand(4)}`;
+  const folder = `${fb ? "feedback" : "reports"}/${now.stamp}_${app}_${model.replace(/ /g, "")}_${rand(4)}`;
   const ticket = await sign(env, {
-    f: folder, md: mdBlob.sha, js: jsBlob && jsBlob.sha, s: shots, app, model, android, counts,
+    k: fb ? "fb" : "st", f: folder, md: mdBlob.sha, js: jsBlob && jsBlob.sha, s: shots, app, model, android, counts,
     exp: Date.now() + TICKET_TTL_MS,
   });
   return json({ ticket, folder });
@@ -136,14 +138,15 @@ async function finish(request, env) {
     catch (e) { captions = {}; }
   }
 
+  const fb = t.k === "fb";
   for (let attempt = 0; ; attempt++) {
     const head = await branchHead(env);
     const usage = (head ? await readUsage(env, head.commit) : null) || newUsage(month);
     if (head && await exists(env, t.f, head.commit)) throw new HttpError(409, "report already sent");
-    limitCheck(env, usage, t.model);
+    limitCheck(env, usage, t.model, fb);
 
-    // the Claude summary, once, when there is budget left this month
-    if (attempt === 0 && env.ANTHROPIC_API_KEY && usage.usd < budget(env)) {
+    // the Claude summary, once, when there is budget left this month (not for a tester's own words)
+    if (attempt === 0 && !fb && env.ANTHROPIC_API_KEY && usage.usd < budget(env)) {
       try {
         const r = await summarize(env, mdText);
         summary = r.text; cost = r.cost;
@@ -155,8 +158,11 @@ async function finish(request, env) {
 
     const day = kst().day;
     const d = usage.days[day] || (usage.days[day] = { reports: 0, models: {} });
-    d.reports++;
-    d.models[t.model] = (d.models[t.model] || 0) + 1;
+    if (fb) d.feedback = int(d.feedback) + 1;
+    else {
+      d.reports++;
+      d.models[t.model] = (d.models[t.model] || 0) + 1;
+    }
     if (cost > 0) { usage.usd = round(usage.usd + cost); usage.summaries++; }
     // spend alerts, each once (the budget ones a month, the credit one a day), written down in the same commit
     const b = budget(env);
@@ -169,18 +175,19 @@ async function finish(request, env) {
     spent = usage.usd;
 
     const tree = [
-      { path: `${t.f}/report.md`, mode: "100644", type: "blob", sha: t.md },
-      { path: "reports/LATEST", mode: "100644", type: "blob", content: t.f + "\n" },
+      { path: `${t.f}/${fb ? "feedback.md" : "report.md"}`, mode: "100644", type: "blob", sha: t.md },
+      { path: fb ? "feedback/LATEST" : "reports/LATEST", mode: "100644", type: "blob", content: t.f + "\n" },
       { path: `usage/${month}.json`, mode: "100644", type: "blob", content: JSON.stringify(usage, null, 1) + "\n" },
     ];
     if (t.js) tree.push({ path: `${t.f}/report.json`, mode: "100644", type: "blob", sha: t.js });
     if (summary) tree.push({ path: `${t.f}/summary.md`, mode: "100644", type: "blob", content: summary + "\n" });
     // GitHub shows a folder's README.md under its file list: the report as a page with every screenshot
-    tree.push({ path: `${t.f}/README.md`, mode: "100644", type: "blob", content: gallery(t, mdText, summary, shots.map((x) => x.name), captions) });
+    tree.push({ path: `${t.f}/README.md`, mode: "100644", type: "blob",
+      content: fb ? feedbackPage(t, mdText, shots.map((x) => x.name)) : gallery(t, mdText, summary, shots.map((x) => x.name), captions) });
     for (const s of shots) tree.push({ path: `${t.f}/shots/${s.name}`, mode: "100644", type: "blob", sha: s.sha });
     const tr = await gh(env, "POST", `/repos/${repo(env)}/git/trees`, head ? { tree, base_tree: head.tree } : { tree }, 201);
     const cm = await gh(env, "POST", `/repos/${repo(env)}/git/commits`, {
-      message: title(t), tree: tr.sha, parents: head ? [head.commit] : [],
+      message: title(t, mdText), tree: tr.sha, parents: head ? [head.commit] : [],
     }, 201);
     const r = head
       ? await ghRaw(env, "PATCH", `/repos/${repo(env)}/git/refs/heads/${branch(env)}`, { sha: cm.sha, force: false })
@@ -192,7 +199,20 @@ async function finish(request, env) {
   }
 
   const url = `https://github.com/${repo(env)}/tree/${branch(env)}/${t.f}`;
-  if (env.OPEN_ISSUES !== "0") {
+  if (env.OPEN_ISSUES !== "0" && fb) {
+    const body = [
+      `**${t.app}** · ${t.model} · Android ${t.android || "?"} · [folder](${url})`,
+      "",
+      quiet(mdText),
+      "",
+      thumbs(env, t, shots.map((x) => x.name), {}),
+      "---",
+      "_A tester's own report, sent from Settings > Send feedback._",
+    ];
+    const r = await ghRaw(env, "POST", `/repos/${repo(env)}/issues`, { title: title(t, mdText), body: body.join("\n") });
+    if (r.status === 201) issueUrl = r.body.html_url;
+    else console.error("issue not opened", r.status);
+  } else if (env.OPEN_ISSUES !== "0") {
     const lines = [
       `**${t.app}** · ${t.model} · Android ${t.android || "?"}`,
       `${t.counts.fail} fail · ${t.counts.warn} warn · ${t.counts.pass} pass · ${t.counts.skip} skipped`,
@@ -277,6 +297,23 @@ export function gallery(t, md, summary, names, captions) {
   ].join("\n");
 }
 
+/** A tester's report as the folder's page: what they wrote and their pictures. */
+export function feedbackPage(t, md, names) {
+  return [
+    `# Feedback ${t.app} · ${t.model} · Android ${t.android || "?"}`,
+    "",
+    quiet(md),
+    "",
+    `## 사진 (${names.length})\n`,
+    grid(names, "", 260, {}),
+  ].join("\n");
+}
+
+/** A tester's words with no @mention (GitHub would notify whoever is named) and no heading bigger than ###. */
+export function quiet(md) {
+  return String(md).replace(/@(?=[A-Za-z0-9_-])/g, "@\u200b").replace(/^#{1,2} /gm, "### ");
+}
+
 /** Small screenshots for the issue, linked to the full pictures on the reports branch. */
 export function thumbs(env, t, names, captions) {
   if (!names.length) return "";
@@ -311,7 +348,11 @@ async function alertIssue(env, kind, spent, creditError) {
   if (r.status !== 201) console.error("alert issue not opened", kind, r.status);
 }
 
-function title(t) {
+function title(t, md) {
+  if (t.k === "fb") {
+    const first = String(md || "").split("\n").map((l) => l.trim()).find((l) => l) || "(empty)";
+    return `[feedback] ${t.app} · ${t.model}: ${first.length > 70 ? first.slice(0, 69) + "…" : first}`;
+  }
   return `Self test ${t.app} · ${t.model}: ${t.counts.fail} fail, ${t.counts.warn} warn, ${t.counts.pass} pass`;
 }
 
@@ -319,10 +360,14 @@ function title(t) {
 
 function newUsage(month) { return { month, usd: 0, summaries: 0, days: {} }; }
 
-function limitCheck(env, usage, model) {
+function limitCheck(env, usage, model, fb) {
   if (!usage) return;
   const d = usage.days && usage.days[kst().day];
   if (!d) return;
+  if (fb) {
+    if (int(d.feedback) >= num(env.MAX_FEEDBACK_PER_DAY, 40)) throw new HttpError(429, "daily feedback limit reached, try tomorrow");
+    return;
+  }
   if (d.reports >= num(env.MAX_REPORTS_PER_DAY, 30)) throw new HttpError(429, "daily report limit reached, try tomorrow");
   if ((d.models && d.models[model] || 0) >= num(env.MAX_REPORTS_PER_MODEL_PER_DAY, 10)) throw new HttpError(429, "daily limit for this phone model reached, try tomorrow");
 }
