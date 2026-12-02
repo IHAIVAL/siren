@@ -78,7 +78,7 @@ object LyricsTransMemory {
         try { file(c)?.delete() } catch (_: Exception) {}
     }
 
-    /** For tests: forget what was read, so the next call reads the file again. */
+    /** Forget what was read, so the next call reads the file again (tests; a settings backup put in). */
     @JvmStatic
     internal fun dropLoaded() = synchronized(lock) { map = null }
 

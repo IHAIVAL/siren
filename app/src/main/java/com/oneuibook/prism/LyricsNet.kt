@@ -12,8 +12,7 @@ import java.net.URL
  * Per thread it counts the responses received and the connections that failed during one lookup
  * ([begin], [responses], [failures]), so a lookup that never reached any server is not remembered as "no lyrics".
  *
- * Request URLs can hold a user's API key (Musixmatch puts it in the query, as its API requires), so a URL is never
- * put into an exception message or a log line here.
+ * Request URLs can hold a user's API key, so a URL is never put into an exception message or a log line here.
  */
 object LyricsNet {
     /** One request: URL, optional header name and value (both null for none), read timeout in ms. */

@@ -342,7 +342,6 @@
     <string name="lyr_other_version_timed">（別バージョンの歌詞・タイミングは目安）</string>
     <string name="lyrics_start_here">ここから歌詞を開始</string>
     <string name="lyrics_start_guess">歌詞の開始を推定に戻す</string>
-    <string name="lyrics_providers">歌詞ソース</string>
     <string name="lyrics_clear_cache">歌詞キャッシュを消去</string>
     <string name="artist_releases_retry">リリース一覧を読み込めませんでした · タップして再試行</string>
     <string name="album_tracks_unavailable">アルバムの曲一覧を読み込めませんでした (%1$s)。上の再生ボタンまたは再試行をお試しください。</string>
@@ -353,8 +352,6 @@
     <string name="artist_releases_partial">一部のリリースのみ表示 · タップしてすべて読み込む</string>
     <string name="artist_releases_waiting">Spotifyから少し待つよう求められたため、一部のリリースのみ表示しています。待ち時間が終わると残りを読み込みます。</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
-    <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。最優先にするにはリストの一番上にドラッグしてください。</string>
-    <string name="lyrics_genius_note">Genius：韓国語アプリでは初期設定でオンで、移動しない限りナムウィキの次に問い合わせます。翻訳のない歌詞にGeniusのユーザーが書いた韓国語訳を付け、他のソースに歌詞がないときはGeniusの歌詞（同期なし）を表示します。見つかった結果は歌詞と一緒に保存し、Geniusになかった曲は14日間問い合わせません。Geniusの利用規約はページの自動取得を認めていません。気になる場合はオフにしてください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>
     <string name="bp_active_direct">USB ダイレクト · %1$s / %2$s</string>
     <string name="pl_cover_pick">カバー画像を選択</string>
@@ -435,10 +432,9 @@
     <string name="upl_delete">共有プレイリストを削除</string>
     <string name="upl_empty">Spotifyと端末の曲をまとめる共有プレイリストを作成しましょう。</string>
     <string name="lyrics_order_drag">%1$sをドラッグして移動</string>
-    <string name="lyrics_priority_note">ハンドルをドラッグして、歌詞を探す順番を決めます。同期歌詞がある最初のソースの歌詞を使い、通常の歌詞だけの場合は下のソースから同じ歌詞の同期版を探してタイミングを取ります。ナムウィキ、YouTube、Geniusは一番上に置いたときだけ最初に探し、それ以外の位置では他のソースの後にこの順番で補います。</string>
-    <string name="mxm_key">Musixmatch API キー</string>
-    <string name="mxm_key_help">developer.musixmatch.com で発行したご自身のキーを入力してください。この端末に暗号化して保存し、Musixmatch にだけ送信します。</string>
-    <string name="mxm_key_note">Musixmatch にはご自身の API キーが必要です。無料プランでは歌詞の一部だけが同期なしで返されます（「Musixmatch（一部）」と表示）。同期歌詞には字幕を含むプランが必要です。</string>
+    <string name="lyrics_group_sync">同期歌詞</string>
+    <string name="lyrics_group_fill">翻訳・読みの補完</string>
+    <string name="lyrics_priority_note">ハンドルをドラッグして、グループ内の順番を変えます。</string>
     <string name="key_set">設定済み</string>
     <string name="key_remove">削除</string>
     <string name="mt_group">歌詞の翻訳</string>
@@ -606,6 +602,9 @@
     <string name="backup_note">サインインと API キー(Spotify、Last.fm、ListenBrainz、歌詞・翻訳キー)はファイルに保存されません。復元後にもう一度接続してください。</string>
     <string name="backup_saved">設定を保存しました</string>
     <string name="backup_restored">%d 件の設定を復元しました</string>
+    <string name="backup_with_lyrics">歌詞も一緒に保存</string>
+    <string name="backup_saved_lyrics">設定と%d曲の歌詞を保存しました</string>
+    <string name="backup_restored_lyrics">設定%1$d件と%2$d曲の歌詞を読み込みました</string>
     <string name="backup_bad_file">Siren の設定ファイルではありません</string>
     <string name="lyrics_hook">歌詞を手動で設定</string>
     <string name="lyrics_hook_hint">アーティストと曲名</string>
@@ -753,4 +752,6 @@
     <string name="nav_move_up">上へ</string>
     <string name="nav_move_down">下へ</string>
     <string name="nav_remove_tab">外す</string>
+    <string name="badge_est">(推定)</string>
+    <string name="badge_rainbow">音質表示を虹色に</string>
 </resources>

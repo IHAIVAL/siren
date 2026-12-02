@@ -66,6 +66,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         super.onCreate(state);
         SelfTest.activityCreated(this, state != null);
         LyricsGoogle.host(this);
+        Lyrics.forgetRemoved(this);
         // (U1 9: debug builds log leaked activities, closables and registrations; release builds are unchanged)
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             android.os.StrictMode.setVmPolicy(new android.os.StrictMode.VmPolicy.Builder().detectActivityLeaks()
@@ -887,8 +888,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (W <= 0) { endSideSlide(); return; }
         // (user 2026-12-01: the panel rises out of the music bar in the right half; the pages stay as they were on screen
         // (the copy, whole) until it is there, and the band comes in at its place over the last stretch)
-        float k = Math.max(0f, Math.min(1f, (p - 0.7f) / 0.3f));
-        splitBand.slideTo(slideTo, k);
+        // (user 2026-12-02, "구분 바 우측에서 나오는거 거슬림 그냥 분할 후 나타나기만 하면 되잖아": no band while the panel
+        // comes in; it fades in at its place once the split is there, endSideSlide)
+        splitBand.slideTo(slideTo, 0f);
         if (slideCover != null) clipSlideCover(slideTo, pageHost.getLeft());
         if (p >= 1f) endSideSlide();
     }
@@ -926,7 +928,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (slideTo < 0f) return;
         slideTo = -1f;
         if (playerInset > 0) {
-            splitBand.slideTo(root.getWidth() - playerInset, 1f);
+            splitBand.slideTo(root.getWidth() - playerInset, 0f);
             syncSplit(playerInset);
         }
     }

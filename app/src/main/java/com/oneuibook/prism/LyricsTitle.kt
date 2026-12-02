@@ -115,6 +115,10 @@ object LyricsTitle {
         return Lyrics.norm(a) == Lyrics.norm(b)
     }
 
+    /** Read again from the file next time (a backup was put in). */
+    @JvmStatic
+    fun reload() { synchronized(lock) { map = null } }
+
     @JvmStatic
     fun clear(c: Context?) {
         synchronized(lock) {

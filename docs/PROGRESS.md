@@ -2463,6 +2463,28 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 화면 예시 17번(Fold6 안쪽, 전체화면 + 가사)과 51번(태블릿 가로, 스플릿 + 가사): 왼쪽 칸을 채운 표지 아래 미러가 양옆에서 배경으로 녹아들어, 배경의 밝은 색이 얼룩처럼 보임.
 - 수정: `NowPlaying.featherEnd`는 표지 옆에 여백이 있는 쪽만 녹임. 창 가장자리 쪽과 표지의 오른쪽 번짐이 가사 칸으로 이어지는 쪽은 녹이지 않음. 여백이 생기는 만큼 서서히 켜짐.
 
+### 2026-12-02 15:0x 음질 표시에 블루투스 코덱·해상도, 무지개 옵션 (U1-fb)
+
+- 사용자(14:56 KST, 스크린샷 "AAC 256kbps"): "aac 256부분, 블투 코덱(예상) 띄우기. 공간 여유 있으니 해상도도? 심심하니 무지개 옵션으로"
+- 곡 음질 뒤에 이어폰 코덱을 붙임: 예) `AAC 256kbps 44.1kHz → SSC (예상)`. 연결이 코덱을 알려주지 않으면 갤럭시 폰 + 버즈는 SSC, 그 밖은 AAC로 추정하고 "(예상)"을 붙임(`AudioInfo.guessBluetoothCodec`). 연결이 비트·샘플레이트를 알려주면 함께 표시. 자리가 모자라면 짧은 단계로 줄어듦.
+  (12-01의 "실제 값만" 결정을 사용자가 이번에 추정 표시로 바꿈. 추정은 항상 표시가 붙음)
+- 해상도: Spotify·Apple Music 웹 스트림은 AAC 44.1kHz로 표시(공개된 값).
+- 설정 > 사운드에 "음질 표시 무지개색" 스위치(기본 꺼짐): 켜면 음질 글자가 Hi-Res 때처럼 무지개로 흐름.
+- 테스트 추가: `ScreenChangeTest.qualityBadgeNamesTheBluetoothCodec`.
+
+### 2026-12-02 15:0x 플래토가 떠 있게 (U1-fb)
+
+- 사용자(14:59 KST, 폰 스크린샷): "플래토 여유가 아예 없어지면 안돼지 떠 있어야지". 12-02 "플래토 작음" 뒤로 여백 0이라 화면 끝에 붙어 있었음.
+- 플래토는 표지 폭에서 양쪽 8dp씩 안으로(`NowPlaying.PLATEAU_FLOAT_DP`): 폰, 왼쪽 칸 표지 아래(스테이지 3), 넓은 한 칸 전체화면(560dp 상한은 그대로). 아래 재생 막대는 화면 아래로 이어지는 시트라 그대로.
+- 테스트 기대값 변경(사용자 결정): "카드 = 표지 폭" → "표지 폭 − 16dp" (`ScreenChangeTest` 4곳, `SelfTest` 판정, `SelfTestTest.plateauFloatingInsideTheCoverPasses` 추가).
+
+### 2026-12-02 15:1x 전체화면 표지 크기, 가로 표지, 분할 띠, 가사 번역 튐 (U1-fb)
+
+- "전체화면 앨범커버 너어어무 큼. 상하좌우 미러는 어디?": 넓은 한 칸 전체화면에서 표지도 최대 560dp로 가운데, 주변은 미러. 플래토는 그 안쪽 8dp씩.
+- "우측 보낸 플래토 폭 작은거 여전함": 가로 화면에서 표지를 `landCoverMaxW`까지 줄여서, 오른쪽 칸 플래토가 표지 아래 플래토와 같은 폭이 들어가게 함.
+- "구분 바 우측에서 나오는거 거슬림 그냥 분할 후 나타나기만": 패널이 들어오는 동안 띠를 그리지 않고, 다 열린 뒤 제자리에서 페이드 인(`MainActivity.sideSlide`/`endSideSlide`).
+- "원어가 두줄이면 번역이 튐": 가사↔미리보기 사이를 오가는 줄이 가사 폭에서 줄바꿈된 채 미리보기 자리로 와서, 미리보기(한 줄)로 바뀔 때 번역이 위로 튐. 오가는 동안 줄바꿈 폭을 미리보기 폭↔가사 폭으로 보간(`LyricsView.drawShared`, `rewrap`).
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
@@ -2709,6 +2731,37 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - [실기기] 웹 플레이어 로그인이 되는지, 한도 중 좋아요 곡·재생목록·저장한 앨범·팔로우 아티스트가 열리는지, 자가 점검 항목 결과,
   로그인한 숨은 페이지가 Spotify Connect 기기 목록에 "웹 플레이어"로 뜨는지.
 
+### 2026-12-02 가사 출처 정리 (L1-H, 사용자 "가사 출처 정리좀 하자", 결정 카드로 하나씩)
+
+- lyrics.ovh 삭제 (카드 "빼기", 05:32): 0.9.81 자가 진단에서 4곡 중 1곡, 나머지는 7초씩 대기. 일반 가사만 주고 Genius가 같은 역할.
+  `PrismUiTest`의 출처 수 11 → 10 (삭제한 기능의 테스트 정리).
+- 두 묶음 (카드 "두 묶음으로"): 설정 > 가사의 출처 목록을 "싱크 가사"(LRCLIB, NetEase, QQ, 벅스, Kugou)와
+  "번역·발음 채우기"(나무위키, 웹 검색, YouTube, Genius) 두 그룹으로 나누고 각자 안에서만 끌어 순서를 바꿈.
+  저장은 기존 `lyrics_order` 하나(`Lyrics.setGroupOrder`가 그룹 자리만 바꿈). `Lyrics.order`는 항상 싱크 묶음을 앞에 둠
+  (예전에 나무위키를 맨 위로 끌어 둔 저장값도 싱크 묶음 뒤로). 옛 "먼저 물을 출처"(`lyrics_priority`, 끌어 본 적 없는 경우만)는 그대로.
+  순서 안내 문구를 묶음 기준으로 고치고, 나무위키 설명의 "맨 위로 끌어 올리세요" 문장을 뺌. 안 쓰게 된 `lyrics_providers` 문자열 삭제.
+  `ScreenChangeTest.lyricsProvidersAreDraggedIntoOrder`: 목록 두 개, 각 묶음 구성, 두 번째 묶음 끌기, 옛 저장값 정렬을 확인하도록 늘림.
+- Musixmatch 삭제 (카드 "Musixmatch 빼기"): 본인 API 키가 있어야 하고 무료 키로는 가사 일부만, 싱크 없이 옴.
+  `Musixmatch.kt`, 조회·후보 검색·자가 진단의 Musixmatch 분기, 설정의 API 키 줄과 설명, `mxm_key*` 문자열 삭제.
+  남아 있던 키(암호화)와 상태값(`mxm_api_key`, `mxm_state`)은 시작할 때 `Lyrics.forgetRemoved`가 지움. 백업 제외 목록에는 키 이름을 남김.
+  삭제한 기능의 테스트 정리: `LyricsL1Test`의 L1-C 묶음 8개(musixmatchSyncedByIsrcWithCopyrightAndTracking,
+  musixmatchWithoutSyncedLyricsSkipsSubtitleCallsAfterwards, musixmatchQuotaPausesCallsForSixHours,
+  musixmatchWrongKeyStopsUntilTheKeyChanges, musixmatchFallsBackToTitleWhenTheIsrcIsNotFound,
+  musixmatchIsrcComesFromTheTrackOrOneWebApiCall, musixmatchCandidatesAndCheck, musixmatchRunsInTheLookupThroughLyrics),
+  후보 동점 순서 검사에서 Musixmatch 후보 하나, `PrismUiTest`의 출처 수 10 → 9.
+- 설명 한 줄로 (카드 "한 줄로"): 목록 아래 설명을 "손잡이를 끌어 묶음 안에서 순서를 바꿔요." 한 줄만 남기고
+  나무위키·Genius 설명 문구(`lyrics_namuwiki_note`, `lyrics_genius_note`)는 삭제. 묶음 제목이 역할을 말해 줌.
+
+### 2026-12-02 설정 백업에 가사 데이터 (사용자 "설정 저장할때 가사데이터도 저장 가능하게")
+
+- 설정 > 백업에 "가사도 함께 저장" 스위치(기본 켬, `backup_lyrics`). 켜면 백업 파일의 `lyrics`에 파일 이름 → 내용으로 담음:
+  찾은 가사(`cache/lyrics_v10`), 직접 고른·연결한 가사(`files/lyrics_pin`), 가사 영상 OCR 번역(`cache/lyrics_ocr`),
+  기계 번역 기억(`files/lyrics_trans_mem.json`), 원제목(`files/lyrics_titles.json`). 실패 기록(miss 파일)은 안 담음.
+- 불러올 때: 위 자리와 이름 규칙에 맞는 것만 씀(경로 탈출 불가). 곡 파일은 안의 id로 만든 이름과 같을 때만.
+  번역 기억·원제목은 휴대폰 것과 합침(같은 키는 백업이 이김). 다 쓰면 메모리 캐시를 비워 바로 반영.
+- 큰 파일을 위해 스트림으로 읽고 씀(`android.util.JsonReader`, 새 라이브러리 없음). 상한 4 MB → 512 MB, 파일 하나 4 MB.
+  파일은 `format`으로 시작해야 하고, 예전 백업(설정만, 들여쓰기)도 그대로 읽힘.
+- 테스트: `F1FeaturesTest.settingsBackupCarriesLyricsWhenAsked`.
 ### 2026-12-02 바형폰 하단바 접힘 (U1-fb, 사용자 "커버 위아래가 짧아서 탐색시 불편 ... 원본 prism에서는 스크롤 내리면 하단바 접히고 재생바가 아래로 들어갔는데 ... one ui 9.5 ... 검색창만 남기고 하단바가 접히는", "이건 폴드8 만이 아니라 전체 바형폰 적용")
 
 - `Dock.setCollapsed`(M3 cc7dda8에서 빈 함수로 남겨 둔 것)를 다시 살렸습니다. 폰의 2단 바(일반 바형폰, 폴드 커버)에서만 접히고, 태블릿 줄과 넓은 폰 줄(재생바가 이미 탭 옆)은 접히지 않습니다.
