@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.283 | 534 | 12-02 22:17 | `53f3137` | U1-fb: experimental setting to extend every album cover, big lettering too (off by default) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.283-53f3137.apk) |
 | 0.9.282 `l4tmo2` | 533 | 12-02 22:08 | `2ecd988` | L1-H: credit lines are never the sung line | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.282-l4tmo2-2ecd988.apk) |
 | 0.9.281 | 532 | 12-02 22:07 | `5d62404` | U1-fb: tests: the album search fallback check waits for the IO thread in real time before judging | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.281-5d62404.apk) |
 | 0.9.280 | 531 | 12-02 22:04 | `c3e865e` | U1-fb: a held cover rises a little before it turns over | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.280-c3e865e.apk) |
