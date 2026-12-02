@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.8.1 | 583 | 12-03 03:41 | `88ebdeb3` | U1-fb: clearing pre-made mirrors works while a run is going | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.1-b583-88ebdeb3.apk) |
 | 0.8.0 | 582 | 12-03 03:29 | `db0d83e7` | U1-fb: fix duplicate variable in the dock layout listener | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.0-b582-db0d83e7.apk) |
 
 ## 0.7

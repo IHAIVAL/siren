@@ -513,3 +513,4 @@ run	version	sha	label	built_at	file	summary
 577	0.8.0	eed0f379	l4tmo2	2026-12-02T18:01:40Z	siren-0.8.0-l4tmo2-b577-eed0f379.apk	L1-H: lyrics providers in one table; one place asks each provider
 581	0.7.2	a6fd7f4f		2026-12-02T18:17:03Z	siren-0.7.2-b581-a6fd7f4f.apk	U1-fb: fix duplicate variable in the dock layout listener
 582	0.8.0	db0d83e7		2026-12-02T18:29:05Z	siren-0.8.0-b582-db0d83e7.apk	U1-fb: fix duplicate variable in the dock layout listener
+583	0.8.1	88ebdeb3		2026-12-02T18:41:19Z	siren-0.8.1-b583-88ebdeb3.apk	U1-fb: clearing pre-made mirrors works while a run is going
