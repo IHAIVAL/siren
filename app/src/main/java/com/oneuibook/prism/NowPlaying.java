@@ -91,7 +91,7 @@ final class NowPlaying extends FrameLayout {
     private float masterBgP;
     private ValueAnimator masterBgAnim;
     private final Icons.IconView chipIcon;
-    private final Icons.IconView star, more, prev, play, next, lyricsBtn, shuffleBtn, repeatBtn, queueBtn;
+    private final Icons.IconView star, more, plus, prev, play, next, lyricsBtn, shuffleBtn, repeatBtn, queueBtn;
     private final Seek seek;
     private final Icons.IconView outBtn;
     /** Tablet UI: side panel → whole window (top right of the panel). */
@@ -252,7 +252,11 @@ final class NowPlaying extends FrameLayout {
         artist.setOnClickListener(v -> goArtist());
 
         star = icon(Icons.HEART, 25, 0xFFFFFFFF, v -> Player.toggleLike());
-        more = icon(Icons.MORE, 24, 0xFFFFFFFF, v -> moreMenu(v));
+        more = icon(Icons.MORE_V, 24, 0xFFFFFFFF, v -> moreMenu(v));
+        // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서", the layout then agreed: add at the transport row's left
+        // end, like at its right end, more at the card's top right beside the title)
+        plus = icon(Icons.PLUS, 24, 0xFFFFFFFF, v -> addMenu(v));
+        plus.setContentDescription(m.getString(R.string.pl_add_track));
 
         seek = new Seek(m);
         seek.np = this;
@@ -3581,11 +3585,11 @@ final class NowPlaying extends FrameLayout {
             int side = Ui.dp(28);
             int colWi = wide || land ? (int) colW : W - side * 2;
             // (phone on its side: like / more at the right of the title's row)
-            int titleW = land ? colWi - Ui.dp(84) : colWi;
+            int titleW = land ? colWi - Ui.dp(124) : colWi;   // (+ add beside them, user 2026-12-02)
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
-            for (View v : new View[]{star, more}) exact(v, Ui.dp(38), Ui.dp(38));
+            for (View v : new View[]{star, more, plus}) exact(v, Ui.dp(38), Ui.dp(38));
             exact(seek, colWi + Ui.dp(16), Ui.dp(26));
             int timeW = Ui.dp(52);
             exact(elapsed, timeW, Ui.dp(16));
@@ -3637,11 +3641,12 @@ final class NowPlaying extends FrameLayout {
             int side = Ui.dp(24);
             // (U1 4.3: the title row is the whole width between the margins; like and more sit at the transport's ends,
             // 48dp to touch)
-            int titleW = Math.max(Ui.dp(80), W - side * 2);
+            // (user 2026-12-02: the more button (⋮) at the top right on the title's row: the title and artist stop short of it)
+            int titleW = Math.max(Ui.dp(80), W - side * 2 - Ui.dp(36));
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(34));
             exact(artist, titleW, Ui.dp(26));
-            for (View v : new View[]{star, more}) exact(v, Ui.dp(48), Ui.dp(48));
+            for (View v : new View[]{star, more, plus}) exact(v, Ui.dp(48), Ui.dp(48));
             // (the G wave needs height above its line)
             exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(40));
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(28), MeasureSpec.EXACTLY));
@@ -3697,13 +3702,13 @@ final class NowPlaying extends FrameLayout {
         /** Full window: sizes between the centred layout and the info card follow the pane slide (sideK). */
         private void measureWide(int W) {
             float k = sideK;
-            int titleW = (int) (seekW2 - Ui.dpf(38 * 2 + 8) - Ui.dpf(THUMB_SHIFT_DP) * inlineK);
+            int titleW = (int) (seekW2 - Ui.dpf(38 * 3 + 8) - Ui.dpf(THUMB_SHIFT_DP) * inlineK);   // (+ add, ♡, ⋮ at its right: user 2026-12-02)
             baseTitleW = titleW;
             exact(nowLine, (int) nowLineRect.width(), (int) nowLineRect.height());
             exact(title, titleW, Ui.dp(30));
             exact(artist, titleW, Ui.dp(24));
             int cin = (int) cardW - 2 * Ui.dp(CARD_IN_DP);
-            int infoW = (int) Ui.lerp(Ui.dp(200), cin - Ui.dp(124), k);
+            int infoW = (int) Ui.lerp(Ui.dp(200), cin - Ui.dp(162), k);
             exact(infoTitle, Math.max(Ui.dp(60), infoW), Ui.dp(24));
             exact(infoArtist, Math.max(Ui.dp(60), infoW), Ui.dp(20));
             int sw = (int) Ui.lerp(seekW2, cin, k);
@@ -3717,7 +3722,7 @@ final class NowPlaying extends FrameLayout {
             // (v4 mock-up: the card's contents at 0.92 in the one-column stage)
             btnS = Math.round(btnS * v4Scale);
             playS = Math.round(playS * v4Scale);
-            if (v4Scale < 1f) for (View v : new View[]{star, more}) exact(v, Math.round(Ui.dp(38) * v4Scale), Math.round(Ui.dp(38) * v4Scale));
+            if (v4Scale < 1f) for (View v : new View[]{star, more, plus}) exact(v, Math.round(Ui.dp(38) * v4Scale), Math.round(Ui.dp(38) * v4Scale));
             // (the row needs prev and play apart: four such steps and an end button, or it drops shuffle and repeat)
             cardMinStep = (btnS + playS) / 2f + Ui.dpf(4);
             cardTight = k > 0.5f && sw < cardMinStep * 4 + Ui.dpf(small ? 36 : 40);
@@ -3856,8 +3861,10 @@ final class NowPlaying extends FrameLayout {
             place(prev, X0 + W / 2 - gap - prev.getMeasuredWidth() / 2, cy - prev.getMeasuredHeight() / 2);
             place(play, X0 + W / 2 - play.getMeasuredWidth() / 2, cy - play.getMeasuredHeight() / 2);
             place(next, X0 + W / 2 + gap - next.getMeasuredWidth() / 2, cy - next.getMeasuredHeight() / 2);
-            place(star, X0 + side, cy - star.getMeasuredHeight() / 2);
-            place(more, X0 + W - side - mw, cy - more.getMeasuredHeight() / 2);
+            // (user 2026-12-02: add at the left end, like at the right end, more at the top right on the title's row)
+            place(plus, X0 + side, cy - plus.getMeasuredHeight() / 2);
+            place(star, X0 + W - side - star.getMeasuredWidth(), cy - star.getMeasuredHeight() / 2);
+            place(more, X0 + W - side - mw + Ui.dp(8), ty + Ui.dp(17) - more.getMeasuredHeight() / 2);
             // (Raised, volume) the volume bar between the transport and the strip
             place(vol, X0 + side, cy + Ui.dp(52));
             if (cardPref) {
@@ -3920,6 +3927,8 @@ final class NowPlaying extends FrameLayout {
             place(more, rightX - more.getMeasuredWidth(), devY - more.getMeasuredHeight() / 2);
             rightX -= more.getMeasuredWidth() + Ui.dp(2);
             place(star, rightX - star.getMeasuredWidth(), devY - star.getMeasuredHeight() / 2);
+            rightX -= star.getMeasuredWidth() + Ui.dp(2);
+            place(plus, rightX - plus.getMeasuredWidth(), devY - plus.getMeasuredHeight() / 2);
             place(title, cl, (int) titleBigY);
             place(artist, cl, (int) titleBigY + Ui.dp(32));
             place(seek, cl - Ui.dp(8), (int) seekY - seek.getMeasuredHeight() + Ui.dp(10));
@@ -3998,6 +4007,7 @@ final class NowPlaying extends FrameLayout {
             float rr = Ui.lerp(r2, r3, k), ry = Ui.lerp(star2, it3y + Ui.dpf(22), k);
             place(more, (int) (rr - bs), (int) (ry - bs / 2f));
             place(star, (int) (rr - bs * 2), (int) (ry - bs / 2f));
+            place(plus, (int) (rr - bs * 3), (int) (ry - bs / 2f));
             // progress bar with the times under its ends and the quality badge between them (U1 3.3)
             int sw = seek.getMeasuredWidth() - Ui.dp(16);
             float sx = Ui.lerp(col2X - seekW2 / 2f, cx0, k);
@@ -4241,7 +4251,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ---------------------------------------------------------------- stage 3 card
-    private View[] cardControls() { return new View[]{seek, elapsed, remain, shuffleBtn, prev, play, next, repeatBtn, vol, star}; }
+    private View[] cardControls() { return new View[]{seek, elapsed, remain, shuffleBtn, prev, play, next, repeatBtn, vol, star, plus}; }
 
     private boolean touchExploring() {
         android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
@@ -4319,9 +4329,9 @@ final class NowPlaying extends FrameLayout {
     private final android.graphics.Rect paneClip = new android.graphics.Rect();
 
     private View[] chromeViews() {
-        if (keepTransport()) return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, vol,
+        if (keepTransport()) return new View[]{title, artist, star, more, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
-        return new View[]{title, artist, star, more, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
+        return new View[]{title, artist, star, more, plus, audioBadge, seek, elapsed, remain, chip, prev, play, next, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
     }
     /**
@@ -4558,7 +4568,7 @@ final class NowPlaying extends FrameLayout {
             // (U1 6.5: the boundary takes a drag once stage 3 has settled)
             int sv = panel != 0 && sideK > 0.99f ? VISIBLE : INVISIBLE;
             if (stageSplitter.getVisibility() != sv && stageSplitter.getVisibility() != GONE) stageSplitter.setVisibility(sv);
-            for (View v : new View[]{title, artist, star, more}) {
+            for (View v : new View[]{title, artist, star, more, plus}) {
                 v.setTranslationX(0); v.setTranslationY(0);
                 if (!GlassMenu.isSourceHidden(v)) { v.setScaleX(1f); v.setScaleY(1f); }
             }
@@ -4672,9 +4682,12 @@ final class NowPlaying extends FrameLayout {
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(ck * sa);
+            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(ck * sa);
         } else {
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(rowA);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(rowA);
+            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(rowA);
+            plus.setTranslationY(0);
             star.setTranslationY(0);
             more.setTranslationY(0);
             audioBadge.setTranslationY(0);
@@ -4818,7 +4831,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : tr) { v.animate().cancel(); v.setScaleX(ts); v.setScaleY(ts); }
         }
         // like / more at the transport's ends rise with it while they fade (U1 4.3)
-        for (View v : new View[]{star, more}) {
+        for (View v : new View[]{star, more, plus}) {
             v.setTranslationX(0f);
             v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk);
         }
@@ -4831,7 +4844,7 @@ final class NowPlaying extends FrameLayout {
         // what has no place in the compact block (like and more; the quality badge and the output name fade in
         // applyMode): faded, then INVISIBLE
         float sa = 1f - Ui.clamp(sk * 2f, 0f, 1f);
-        for (View v : new View[]{star, more}) sheetFade(v, sa);
+        for (View v : new View[]{star, more, plus}) sheetFade(v, sa);
         // (in the side panel, "expand" gives way to the lyric pill)
         expandBtn.setAlpha(sa);
         sheetFade(expandBtn, sa);
@@ -4877,7 +4890,7 @@ final class NowPlaying extends FrameLayout {
             transportScale = 1f;
             for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
         }
-        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more}) v.setTranslationY(0f);
+        for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus}) v.setTranslationY(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
@@ -6741,7 +6754,10 @@ final class NowPlaying extends FrameLayout {
         }
         chipIcon.set(AudioInfo.deviceIcon(spec), false);
         outBtn.set(AudioInfo.deviceIcon(spec), false);
-        String[] steps = badgeSteps(spec, tier);
+        // (user 2026-12-02, "음질 말인데 파일 음질 보여줘. 코덱이랑": the song's own codec and quality where they are
+        // known (SourceQuality); the output's only where they are not)
+        SourceQuality.Q sq = SourceQuality.of(getContext(), Player.track);
+        String[] steps = sq != null ? SourceQuality.steps(sq) : badgeSteps(spec, tier);
         String label = steps[0];
         boolean show = !label.isEmpty();
         boolean changed = !label.equals(lastBadgeLabel) || tier != lastBadgeTier;
@@ -6810,16 +6826,65 @@ final class NowPlaying extends FrameLayout {
         int tier = AudioInfo.hiResTier(c, spec);
         String dev = spec.deviceName.isEmpty() ? c.getString(R.string.this_device) : spec.deviceName;
         String fmt = spec.formatLine();
-        String sheetTitle = fmt.isEmpty() ? dev : dev + "  ·  " + fmt;
+        String sheetTitle = dev;
 
         List<GlassMenu.Entry> e = new ArrayList<>();
+        // (user 2026-12-02, "소리 설정도 좀 자세하게 넣기": the song's own quality, the output, the phone's mixer and the
+        // media volume as read, then the output switcher and the sound settings)
+        {
+            Player.Track t = Player.track;
+            SourceQuality.Q q = SourceQuality.of(c, t);
+            String song;
+            if (q != null) {
+                String[] st = SourceQuality.steps(q);
+                song = c.getString(R.string.snd_song_fmt, st[0] + " · " + c.getString("file".equals(q.basis) ? R.string.snd_song_file : R.string.snd_song_web));
+            } else if (t != null && LocalMusic.isLocal(t)) song = c.getString(R.string.snd_song_reading);
+            else song = c.getString(R.string.snd_song_unknown);
+            e.add(new GlassMenu.Entry(song, Icons.WAVE, false, () -> {}));
+            String kind = spec.isBt ? c.getString(R.string.snd_kind_bt) : spec.isUsbDac ? c.getString(R.string.snd_kind_usb)
+                    : spec.isWired ? c.getString(R.string.snd_kind_wired) : c.getString(R.string.snd_kind_speaker);
+            String out = kind;
+            if (spec.codec != null && !spec.codec.isEmpty() && !spec.codec.equals(kind)) out += " · " + c.getString(R.string.snd_codec_fmt, spec.codec);
+            if (spec.bits > 0 && spec.khz > 0f && (spec.isBt || spec.isUsbDac)) out += " · " + spec.bits + "bit/" + spec.khzText();
+            e.add(new GlassMenu.Entry(c.getString(R.string.snd_output_fmt, out), AudioInfo.deviceIcon(spec), false, () -> {}));
+            android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) {
+                try {
+                    String sr = am.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE);
+                    String fb = am.getProperty(android.media.AudioManager.PROPERTY_OUTPUT_FRAMES_PER_BUFFER);
+                    if (sr != null && fb != null) {
+                        e.add(new GlassMenu.Entry(c.getString(R.string.snd_mixer_fmt, SourceQuality.khzText(Integer.parseInt(sr) / 1000f), Integer.parseInt(fb)),
+                                Icons.SLIDERS, false, () -> {}));
+                    }
+                } catch (Throwable ignored) {}
+                int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                if (max > 0) {
+                    int pct = Math.round(100f * am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) / max);
+                    e.add(new GlassMenu.Entry(c.getString(R.string.snd_volume_fmt, pct), Icons.WAVE, false, () -> {}));
+                }
+            }
+        }
         int tierRes = tier == AudioInfo.TIER_MASTER ? R.string.hires_master
                 : (tier == AudioInfo.TIER_BLUE ? R.string.hires_blue
                 : (tier == AudioInfo.TIER_GOLD ? R.string.hires_active : R.string.hires_none));
         e.add(new GlassMenu.Entry(c.getString(tierRes), Icons.WAVE, tier > AudioInfo.TIER_NONE, () -> {}));
 
-        e.add(new GlassMenu.Entry(c.getString(R.string.eq_title) + " · " + c.getString(Eq.on(c) ? R.string.eq_state_on : R.string.eq_state_off),
+        String eqState = c.getString(Eq.on(c) ? R.string.eq_state_on : R.string.eq_state_off);
+        if (Eq.on(c)) {
+            int pi = Eq.prefs(c).getInt(Eq.PREF_PRESET, 0);
+            eqState += " · " + c.getString(pi >= 0 && pi < Eq.PRESET_NAMES.length ? Eq.PRESET_NAMES[pi] : R.string.eq_custom);
+        }
+        e.add(new GlassMenu.Entry(c.getString(R.string.eq_title) + " · " + eqState,
                 Icons.SLIDERS, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
+        e.add(new GlassMenu.Entry(c.getString(R.string.snd_switch_output), AudioInfo.deviceIcon(spec), false, () -> {
+            try {
+                if (Build.VERSION.SDK_INT >= 34 && android.media.MediaRouter2.getInstance(c).showSystemOutputSwitcher()) return;
+            } catch (Throwable ignored) {}
+            try { main.startActivity(new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (Throwable ignored) {}
+        }));
+        e.add(new GlassMenu.Entry(c.getString(R.string.snd_system), Icons.SETTINGS, false, () -> {
+            try { main.startActivity(new android.content.Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)); } catch (Throwable ignored) {}
+        }));
         e.add(new GlassMenu.Entry(c.getString(R.string.sound_more), Icons.SETTINGS, false, () -> {
             close();
             main.push(new Settings.BitPerfectAssistPage(main));
@@ -7598,7 +7663,7 @@ final class NowPlaying extends FrameLayout {
         Player.Track t = Player.track;
         if (t == null) return;
         // (user 2026-12-01: no "Go to album", "Go to artist" or like here: the title / artist and the heart do those)
-        e.addAll(addEntries(t));
+        // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서": add has its own button on the card now)
         if (!Player.local()) e.add(new GlassMenu.Entry(c.getString(R.string.open_in_spotify), Icons.LINK, false, () -> Player.openInSpotify(t.uri)));
         // (F1, user 2026-12-01: share the song's link)
         if (LyricsCard.webUrl(t.uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, t.uri, t.name, t.artist)));

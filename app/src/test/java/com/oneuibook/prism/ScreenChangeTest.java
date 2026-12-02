@@ -3332,21 +3332,24 @@ public class ScreenChangeTest {
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
-        // U1 4.3: the title row spans the margins; like at the left end of the transport row, more at its right end, the
-        // touch targets 48dp, 8dp or more beside prev / next
-        assertEquals(where + ": title to the right margin", W - Ui.dp(24), title.getRight(), 1f);
-        assertEquals(where + ": artist to the right margin", W - Ui.dp(24), artist.getRight(), 1f);
+        // (user 2026-12-02, agreed layout: add at the left end of the transport row, like at its right end, more (⋮) at
+        // the card's top right on the title's row; the title and artist stop short of it; touch targets 48dp, 8dp or
+        // more beside prev / next)
+        View plus = (View) field(a.np, "plus");
+        assertTrue(where + ": title short of more", title.getRight() <= more.getLeft() + Ui.dp(12));
+        assertTrue(where + ": more on the title's row", more.getTop() < title.getBottom() && more.getBottom() > title.getTop());
+        assertTrue(where + ": more at the right margin", more.getRight() >= W - Ui.dp(24) - 1);
         int ctrlMid = (play.getTop() + play.getBottom()) / 2;
-        for (View v : Player.local() ? new View[]{more} : new View[]{star, more}) {
-            assertTrue(where + ": like / more 48dp", v.getWidth() >= Ui.dp(48) && v.getHeight() >= Ui.dp(48));
-            assertTrue(where + ": like / more on the transport row", Math.abs((v.getTop() + v.getBottom()) / 2 - ctrlMid) <= Ui.dp(2));
+        for (View v : Player.local() ? new View[]{plus} : new View[]{plus, star}) {
+            assertTrue(where + ": add / like 48dp", v.getWidth() >= Ui.dp(48) && v.getHeight() >= Ui.dp(48));
+            assertTrue(where + ": add / like on the transport row", Math.abs((v.getTop() + v.getBottom()) / 2 - ctrlMid) <= Ui.dp(2));
         }
+        assertEquals(where + ": add at the left margin", Ui.dp(24), plus.getLeft(), 1f);
+        assertTrue(where + ": add 8dp from prev", prev.getLeft() - plus.getRight() >= Ui.dp(8) - 1);
         if (!Player.local()) {
-            assertEquals(where + ": like at the left margin", Ui.dp(24), star.getLeft(), 1f);
-            assertTrue(where + ": like 8dp from prev", prev.getLeft() - star.getRight() >= Ui.dp(8) - 1);
+            assertEquals(where + ": like at the right margin", W - Ui.dp(24), star.getRight(), 1f);
+            assertTrue(where + ": like 8dp from next", star.getLeft() - next.getRight() >= Ui.dp(8) - 1);
         }
-        assertEquals(where + ": more at the right margin", W - Ui.dp(24), more.getRight(), 1f);
-        assertTrue(where + ": more 8dp from next", more.getLeft() - next.getRight() >= Ui.dp(8) - 1);
         // U1 3.3: the quality badge (when there is one) in the middle of the times row, no output chip there
         View badge = (View) field(a.np, "audioBadge");
         if (badge.isShown()) {
@@ -3475,8 +3478,14 @@ public class ScreenChangeTest {
             ((View) field(a.np, "more")).performClick(); idle(600);
             GlassMenu menu = glassMenu(a);
             assertNotNull("… opens a menu", menu);
-            assertNotNull("add to the shared playlist", findText(menu, a.getString(R.string.upl_add_track)));
+            // (user 2026-12-02, "추가 버튼은 더보기에서 독립해서": add is its own button on the card, not in the … menu)
+            assertNull("add is not in the … menu", findText(menu, a.getString(R.string.upl_add_track)));
             menu.dismiss(); idle(600);
+            ((View) field(a.np, "plus")).performClick(); idle(600);
+            GlassMenu addMenu = glassMenu(a);
+            assertNotNull("+ opens the add menu", addMenu);
+            assertNotNull("add to the shared playlist", findText(addMenu, a.getString(R.string.upl_add_track)));
+            addMenu.dismiss(); idle(600);
 
             ((View) field(a.np, "outBtn")).performClick(); idle(600);
             assertTrue("output button with device music: still open, no crash", a.np.isOpen());
