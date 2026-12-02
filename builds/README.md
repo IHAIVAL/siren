@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.150 | 401 | 12-02 16:20 | `9d86fe6` | U1-fb: the player's more menu is a bottom sheet with the song on top | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.150-9d86fe6.apk) |
 | 0.9.148 | 399 | 12-02 16:19 | `5f1fe82` | U1-fb: Spotify-style plateau buttons: one + (like and add) where ⋮ was, ⋮ at the top, shuffle and repeat at the transport's ends | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.148-5f1fe82.apk) |
 | 0.9.147 | 398 | 12-02 16:19 | `d659ede` | F1: make liked songs' lyrics, mirrors and extended covers ahead (Pregen, JobScheduler, Settings > Storage) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.147-d659ede.apk) |
 | 0.9.146 `l4tmo2` | 397 | 12-02 16:16 | `4970306` | L1-H: a lyric video's pronunciation row goes on the pronunciation line | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.146-l4tmo2-4970306.apk) |

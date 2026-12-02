@@ -369,3 +369,4 @@ run	version	sha	label	built_at	file	summary
 397	0.9.146	4970306	l4tmo2	2026-12-02T07:16:50Z	siren-0.9.146-l4tmo2-4970306.apk	L1-H: a lyric video's pronunciation row goes on the pronunciation line
 398	0.9.147	d659ede		2026-12-02T07:19:01Z	siren-0.9.147-d659ede.apk	F1: make liked songs' lyrics, mirrors and extended covers ahead (Pregen, JobScheduler, Settings > Storage)
 399	0.9.148	5f1fe82		2026-12-02T07:19:30Z	siren-0.9.148-5f1fe82.apk	U1-fb: Spotify-style plateau buttons: one + (like and add) where ⋮ was, ⋮ at the top, shuffle and repeat at the transport's ends
+401	0.9.150	9d86fe6		2026-12-02T07:20:49Z	siren-0.9.150-9d86fe6.apk	U1-fb: the player's more menu is a bottom sheet with the song on top
