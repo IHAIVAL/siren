@@ -343,7 +343,7 @@ final class Pages {
             t.setPadding(Ui.dp(14), 0, Ui.dp(14), 0);
             t.setBackground(Ui.round(on ? Ui.ACCENT : Ui.chip(), 100));
             t.setOnClickListener(click);
-            Ui.press(t, 0.95f);
+            Ui.press(t, Ui.PRESS_BUTTON);
             return t;
         }
     }
@@ -494,7 +494,7 @@ final class Pages {
 
         card.addView(new Icons.IconView(m, Icons.CHEVRON, 15, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(18), Ui.dp(18)));
         card.setOnClickListener(v -> m.push(new RecapPage(m, sourceMode)));
-        Ui.press(card, 0.97f);
+        Ui.press(card, Ui.PRESS_ROW);
 
         wrap.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return wrap;
@@ -746,7 +746,7 @@ final class Pages {
             tl.leftMargin = Ui.dp(5);
             pill.addView(t, tl);
             pill.setOnClickListener(v -> m.push(new RecapPage(m, 0)));
-            Ui.press(pill, 0.94f);
+            Ui.press(pill, Ui.PRESS_BUTTON);
             pill.setContentDescription(m.getString(R.string.recap_spotify));
             int h = Ui.dp(32);
             LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) bigTitle.getLayoutParams();
@@ -1130,7 +1130,7 @@ final class Pages {
             nl.rightMargin = Ui.dp(6);
             t.addView(name, nl);
             t.setOnClickListener(click);
-            Ui.press(t, 0.96f);
+            Ui.press(t, Ui.PRESS_BUTTON);
             t.setContentDescription(it.title);
             return t;
         }
@@ -1296,7 +1296,7 @@ final class Pages {
             tl.leftMargin = Ui.dp(5);
             b.addView(t, tl);
             b.setOnClickListener(v -> onClick.run());
-            Ui.press(b, 0.94f);
+            Ui.press(b, Ui.PRESS_BUTTON);
             return b;
         }
 
@@ -1681,13 +1681,13 @@ final class Pages {
             if (circle) t.setGravity(Gravity.CENTER);
             v.addView(t, tl);
             String sub = it == null ? " " : (circle ? " " : Widgets.nonEmpty(it.subtitle, " "));
-            TextView st = Ui.text(c, sub, 10.5f, Ui.regular, Ui.text2());
+            TextView st = Ui.text(c, sub, 12f, Ui.regular, Ui.text2());
             st.setSingleLine(true);
             st.setEllipsize(android.text.TextUtils.TruncateAt.END);
             v.addView(st, new LinearLayout.LayoutParams(s, ViewGroup.LayoutParams.WRAP_CONTENT));
             if (click != null) {
                 v.setOnClickListener(click);
-                Ui.press(v, 0.95f);
+                Ui.press(v, Ui.PRESS_BUTTON);
             }
             if (it != null) v.setContentDescription(it.title + (it.subtitle == null || it.subtitle.isEmpty() ? "" : ", " + it.subtitle));
             return v;
@@ -1795,7 +1795,7 @@ final class Pages {
             lp.leftMargin = Ui.dp(16);
             f.setLayoutParams(lp);
             f.setOnClickListener(v -> m.openItem(it));
-            Ui.press(f, 0.97f);
+            Ui.press(f, Ui.PRESS_ROW);
             return f;
         }
 
@@ -1809,7 +1809,7 @@ final class Pages {
             art.setUrl(it.image);
             f.addView(art, new FrameLayout.LayoutParams(w, h));
             if (it.count >= 0) {
-                TextView chip = Ui.text(m, m.getString(R.string.n_tracks, it.count), 11.5f, Ui.semibold, 0xFFFFFFFF);
+                TextView chip = Ui.text(m, m.getString(R.string.n_tracks, it.count), 12f, Ui.semibold, 0xFFFFFFFF);
                 chip.setPadding(Ui.dp(8), 0, Ui.dp(8), 0);
                 chip.setGravity(Gravity.CENTER);
                 chip.setBackground(Ui.round(0x66000000, 100));
@@ -1825,7 +1825,7 @@ final class Pages {
             tl.topMargin = Ui.dp(7);
             v.addView(t, tl);
             v.setOnClickListener(x -> m.openItem(it));
-            Ui.press(v, 0.96f);
+            Ui.press(v, Ui.PRESS_BUTTON);
             return v;
         }
     }
@@ -2278,7 +2278,7 @@ final class Pages {
             tl.leftMargin = Ui.dp(6);
             b.addView(t, tl);
             b.setOnClickListener(click);
-            Ui.press(b, 0.96f);
+            Ui.press(b, Ui.PRESS_BUTTON);
             return b;
         }
 
@@ -2590,7 +2590,7 @@ final class Pages {
             followBtn.addView(followLabel, tl);
             syncFollowUi();
             followBtn.setOnClickListener(v -> toggleFollow());
-            Ui.press(followBtn, 0.96f);
+            Ui.press(followBtn, Ui.PRESS_BUTTON);
             Spotify.isFollowingArtist(item.id, f -> {
                 following = f != null && f;
                 syncFollowUi();
@@ -2689,7 +2689,7 @@ final class Pages {
                     row.setBackground(Widgets.ripple());
 
                     if (!dateStr.isEmpty()) {
-                        TextView badge = Ui.text(m, dateStr, 11, Ui.semibold, Ui.ACCENT);
+                        TextView badge = Ui.text(m, dateStr, 12, Ui.semibold, Ui.ACCENT);
                         badge.setGravity(Gravity.CENTER);
                         badge.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), Ui.dp(6));
                         badge.setBackground(Ui.round(Ui.alpha(Ui.ACCENT, 0.14f), 100));
@@ -2805,7 +2805,7 @@ final class Pages {
             pl.setMargins(0, 0, Ui.dp(20), Ui.dp(20));
             hero.addView(play, pl);
             play.setOnClickListener(v -> playAt(0, false));
-            Ui.press(play, 0.9f);
+            Ui.press(play, Ui.PRESS_ICON);
             content.addView(hero, new LinearLayout.LayoutParams(W, H));
 
             LinearLayout row = new LinearLayout(m);
@@ -3294,7 +3294,7 @@ final class Pages {
                     discogFilter = pick;
                     renderDiscography(slot, all, kind, counts);
                 });
-                Ui.press(chip, 0.95f);
+                Ui.press(chip, Ui.PRESS_BUTTON);
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 clp.rightMargin = Ui.dp(8);
                 chips.addView(chip, clp);
@@ -3592,7 +3592,7 @@ final class Pages {
                     chip.setBackground(Widgets.chipBg(on ? Ui.ACCENT : Ui.chip()));
                     chip.setSelected(on);
                     chip.setOnClickListener(v -> { if (filter != pick) { filter = pick; render(); } });
-                    Ui.press(chip, 0.95f);
+                    Ui.press(chip, Ui.PRESS_BUTTON);
                     LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     clp.rightMargin = Ui.dp(8);
                     chips.addView(chip, clp);
@@ -3676,7 +3676,7 @@ final class Pages {
             tv.setGravity(Gravity.CENTER);
             tv.setBackground(Widgets.chipBg(sel ? Ui.ACCENT : Ui.chip()));
             tv.setOnClickListener(click);
-            Ui.press(tv, 0.95f);
+            Ui.press(tv, Ui.PRESS_BUTTON);
             return tv;
         }
 
@@ -3999,7 +3999,7 @@ final class Pages {
                     chip.setPadding(Ui.dp(14), Ui.dp(8), Ui.dp(14), Ui.dp(8));
                     chip.setBackground(Widgets.chipBg(Ui.chip()));
                     chip.setOnClickListener(v -> pickSuggestion(term));
-                    Ui.press(chip, 0.95f);
+                    Ui.press(chip, Ui.PRESS_BUTTON);
                     LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     clp.rightMargin = Ui.dp(8);
                     chipRail.addView(chip, clp);
@@ -4041,7 +4041,7 @@ final class Pages {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(colW, Ui.dp(96));
                 if ((i - 1) % gcols < gcols - 1) lp.rightMargin = Ui.dp(12);
                 tile.setOnClickListener(v -> pickSuggestion(q));
-                Ui.press(tile, 0.96f);
+                Ui.press(tile, Ui.PRESS_BUTTON);
                 grid.addView(tile, lp);
             }
         }
@@ -4183,7 +4183,7 @@ final class Pages {
                 chip.addView(tv);
                 chip.setContentDescription(m.getString(R.string.search_suggestions) + ": " + term);
                 chip.setOnClickListener(v -> pickSuggestion(term));
-                Ui.press(chip, 0.95f);
+                Ui.press(chip, Ui.PRESS_BUTTON);
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 clp.rightMargin = Ui.dp(8);
                 chipRail.addView(chip, clp);

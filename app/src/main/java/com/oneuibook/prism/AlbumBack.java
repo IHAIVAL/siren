@@ -105,7 +105,7 @@ final class AlbumBack extends FrameLayout {
         more.setContentDescription(m.getString(R.string.more_actions));
         more.setOnClickListener(this::menu);
         head.addView(more, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
-        for (View v : new View[]{heart, more}) Ui.press(v, 0.86f);
+        for (View v : new View[]{heart, more}) Ui.press(v, Ui.PRESS_ICON);
         body.addView(head, Widgets.MW);
         rows = new LinearLayout(m);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -290,7 +290,11 @@ final class AlbumBack extends FrameLayout {
             col.addView(w, Widgets.MW);
         }
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (ms > 0) r.addView(Ui.text(c, Ui.time(ms), 13, Ui.medium, 0x80FFFFFF));
+        if (ms > 0) {
+            TextView len = Ui.text(c, Ui.time(ms), 13, Ui.medium, 0x80FFFFFF);
+            len.setFontFeatureSettings("tnum");   // a column of lengths: one digit width
+            r.addView(len);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(Ui.dp(12), Ui.dp(1), Ui.dp(12), Ui.dp(1));
         r.setLayoutParams(lp);

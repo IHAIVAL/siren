@@ -224,6 +224,12 @@ final class Ui {
     }
 
     /** Press feedback: in G style uses One UI 9.x SESL Recoil (100ms linear press, 350ms cubic 0.22,0.25,0,1 release). */
+    /**
+     * Press scales, three steps by size (better-motion: the bigger the element, the less it shrinks): icon buttons,
+     * buttons / chips / tiles, and rows / large cards. Was nine values from 0.86 to 0.99.
+     */
+    static final float PRESS_ICON = 0.90f, PRESS_BUTTON = 0.96f, PRESS_ROW = 0.98f;
+
     static void press(View v, float scale) {
         v.setOnTouchListener((view, e) -> {
             switch (e.getActionMasked()) {

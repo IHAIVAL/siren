@@ -53,6 +53,8 @@ final class NowPlaying extends FrameLayout {
 
     // live geometry (root coordinates)
     private final RectF rect = new RectF(), art = new RectF(), miniR = new RectF(), miniArt = new RectF();
+    /** The music bar cover's corner radius, where the open/close morph starts and ends (Dock.miniArtRadius). */
+    private float miniArtR = Ui.dpf(10);
     /** Stage 3's left half where it is drawn (see {@link #art}). */
     private final RectF colRect = new RectF();
     private final RectF full = new RectF(), tmp = new RectF();
@@ -271,6 +273,9 @@ final class NowPlaying extends FrameLayout {
         elapsed = Ui.text(m, "0:00", 12, Ui.medium, 0x99FFFFFF);
         remain = Ui.text(m, "-0:00", 12, Ui.medium, 0x99FFFFFF);
         remain.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        // tabular digits, so the times keep one width as they count (as the music bar's time does)
+        elapsed.setFontFeatureSettings("tnum");
+        remain.setFontFeatureSettings("tnum");
         content.addView(elapsed);
         content.addView(remain);
         chip = new GlassChip(m);
@@ -321,7 +326,7 @@ final class NowPlaying extends FrameLayout {
         queueBtn.setContentDescription(m.getString(R.string.np_queue));
         // (pressed from the scale they have now: small in the compact player over the queue sheet)
         for (View v : new View[]{prev, play, next}) pressTransport(v);
-        for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) Ui.press(v, 0.86f);
+        for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) Ui.press(v, Ui.PRESS_ICON);
         // phone strip (full-bleed layout): the output device, beside lyrics
         outBtn = icon(Icons.OUTPUT, 24, 0xE6FFFFFF, v -> deviceMenu(fullBleed || wide ? v : chip));
         outBtn.setContentDescription(m.getString(R.string.devices));
@@ -339,7 +344,7 @@ final class NowPlaying extends FrameLayout {
         expandBtn.setVisibility(GONE);
         modeSide = icon(Icons.COLLAPSE, 20, 0xE6FFFFFF, v -> collapse());
         // (U1 6.4: of the three layout buttons only "back to the split" stays, at the top right where "expand" is)
-        for (View v : new View[]{expandBtn, modeSide}) Ui.press(v, 0.86f);
+        for (View v : new View[]{expandBtn, modeSide}) Ui.press(v, Ui.PRESS_ICON);
         modeSide.setVisibility(GONE);
         infoTitle = Ui.text(m, "", 16, Ui.bold, 0xFFFFFFFF);
         infoArtist = Ui.text(m, "", 14, Ui.regular, 0xB3FFFFFF);
@@ -431,8 +436,8 @@ final class NowPlaying extends FrameLayout {
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
         addBtn.setVisibility(GONE);
-        Ui.press(addBtn, 0.86f);
-        Ui.press(outBtn, 0.86f);
+        Ui.press(addBtn, Ui.PRESS_ICON);
+        Ui.press(outBtn, Ui.PRESS_ICON);
 
         panelHost = new FrameLayout(m) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
@@ -2891,6 +2896,7 @@ final class NowPlaying extends FrameLayout {
         // where it grows out of: the music bar at rest (before the side panel moves the chrome over)
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        miniArtR = dock.miniArtRadius();
         readPowerSave();
         if (getVisibility() != VISIBLE) {
             side = asSide && tabletWindow();
@@ -2927,6 +2933,7 @@ final class NowPlaying extends FrameLayout {
         if (Player.track == null || getVisibility() == VISIBLE || !tabletWindow() || !(getParent() instanceof View)) return false;
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        miniArtR = dock.miniArtRadius();
         readPowerSave();
         side = true;
         sideOnWide = false;
@@ -3239,6 +3246,7 @@ final class NowPlaying extends FrameLayout {
         if (side) main.squeezePlayer(0, SPLIT_CLOSE_MS);
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        miniArtR = dock.miniArtRadius();
         Player.setFast(false);
         if (side) animateOpen(0f, SPLIT_CLOSE_MS, MainActivity.FAST_OUT_SLOW_IN);
         else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
@@ -6345,12 +6353,12 @@ final class NowPlaying extends FrameLayout {
         lastArt.set(art);
         lastW = W;
         lastH = H;
-        float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
+        float artRadius = Ui.lerp(miniArtR, Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
         if (wide) artRadius *= landStage ? 0f : 1f - sideK;
         // (v4: a square cover with crisp edges between its mirrors)
         if (wideCover()) artRadius = 0f;
         // full-bleed phone cover: square corners at the edges (also when paused); rounded only as the panel thumbnail
-        if (fullBleed) artRadius = Ui.lerp(Ui.dpf(7), Ui.lerp(0f, Ui.dpf(8), mode), ap);
+        if (fullBleed) artRadius = Ui.lerp(miniArtR, Ui.lerp(0f, Ui.dpf(8), mode), ap);
 
         // soft shadow of the whole card while it is morphing
         clip.reset();
@@ -8928,7 +8936,7 @@ final class NowPlaying extends FrameLayout {
                 loadQueue();
                 onPlayer();
             });
-            Ui.press(b, 0.92f);
+            Ui.press(b, Ui.PRESS_ICON);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
             if (i > 0) bl.leftMargin = Ui.dp(10);
             toggles.addView(b, bl);
@@ -8940,7 +8948,7 @@ final class NowPlaying extends FrameLayout {
             lb.setBackground(Ui.round(0x29FFFFFF, 100));
             lb.setContentDescription(c.getString(R.string.np_view_lyrics));
             lb.setOnClickListener(v -> { if (panel == 2) setPanel(1); });
-            Ui.press(lb, 0.92f);
+            Ui.press(lb, Ui.PRESS_ICON);
             LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
             ll.leftMargin = Ui.dp(10);
             toggles.addView(lb, ll);
@@ -8979,7 +8987,7 @@ final class NowPlaying extends FrameLayout {
             gtl.leftMargin = Ui.dp(5);
             goBtn.addView(goTxt, gtl);
             goBtn.setOnClickListener(v -> main.openCurrentPlayingContext());
-            Ui.press(goBtn, 0.94f);
+            Ui.press(goBtn, Ui.PRESS_BUTTON);
             headRow.addView(goBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         queueList.addView(headRow, Widgets.MW);
@@ -9971,7 +9979,7 @@ final class NowPlaying extends FrameLayout {
             wideHandle.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(18), Ui.dp(8));
             wideHandle.setCompoundDrawablePadding(Ui.dp(6));
             wideHandle.setOnClickListener(v -> showWideInfo(true));
-            Ui.press(wideHandle, 0.92f);
+            Ui.press(wideHandle, Ui.PRESS_ICON);
             LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
             addView(wideHandle, lp);

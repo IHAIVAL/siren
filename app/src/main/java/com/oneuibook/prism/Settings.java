@@ -419,7 +419,7 @@ final class Settings {
             next.setPadding(Ui.dp(22), 0, Ui.dp(22), 0);
             next.setBackground(Ui.round(Ui.ACCENT, 100));
             next.setOnClickListener(v -> { if (!last) go(step + 1); else finish(); });
-            Ui.press(next, 0.95f);
+            Ui.press(next, Ui.PRESS_BUTTON);
             btns.addView(next, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(44)));
             LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             btl.topMargin = Ui.dp(22);
@@ -575,7 +575,7 @@ final class Settings {
                     Ui.ACCENT = Ui.resolveAccent(m, key);
                     m.refreshAppearance();
                 });
-                Ui.press(cell, 0.92f);
+                Ui.press(cell, Ui.PRESS_ICON);
                 row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             // fill the last row so its cells keep the same width as the ones above
@@ -1145,7 +1145,7 @@ final class Settings {
             LinearLayout txt = new LinearLayout(c);
             txt.setOrientation(LinearLayout.VERTICAL);
             txt.setPadding(Ui.dp(11), 0, 0, 0);
-            txt.addView(Ui.text(c, tag, 11f, Ui.semibold, Ui.text2()), Widgets.MW);
+            txt.addView(Ui.text(c, tag, 12f, Ui.semibold, Ui.text2()), Widgets.MW);
             txt.addView(Ui.text(c, value, 14f, Ui.semibold, Ui.text()), Widgets.MW);
             r.addView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             return r;
@@ -1185,7 +1185,7 @@ final class Settings {
                 if (i > 0) plp.leftMargin = Ui.dp(8);
                 if (enabled) {
                     pill.setOnClickListener(v -> onPick.accept(val));
-                    Ui.press(pill, 0.94f);
+                    Ui.press(pill, Ui.PRESS_BUTTON);
                 } else {
                     pill.setAlpha(0.5f);
                 }
@@ -1216,7 +1216,7 @@ final class Settings {
                     LocalMusic.reopen();
                     if (onChange != null) onChange.run();
                 });
-                Ui.press(pill, 0.94f);
+                Ui.press(pill, Ui.PRESS_BUTTON);
                 row.addView(pill, plp);
             }
             hs.addView(row);

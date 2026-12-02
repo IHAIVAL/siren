@@ -217,7 +217,7 @@ final class Widgets {
             capRow.setBackground(Ui.round(0x40000000, 100));
             Icons.IconView ic = new Icons.IconView(c, it.icon != 0 ? it.icon : Icons.CLOCK, 11, 0xE6FFFFFF);
             capRow.addView(ic, new LinearLayout.LayoutParams(Ui.dp(13), Ui.dp(13)));
-            TextView cap = Ui.text(c, it.caption, 11.5f, Ui.semibold, 0xEBFFFFFF);
+            TextView cap = Ui.text(c, it.caption, 12f, Ui.semibold, 0xEBFFFFFF);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             clp.leftMargin = Ui.dp(4);
             capRow.addView(cap, clp);
@@ -234,7 +234,7 @@ final class Widgets {
         f.addView(txt, new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         f.setLayoutParams(new LinearLayout.LayoutParams(w, h));
         f.setOnClickListener(click);
-        Ui.press(f, 0.98f);
+        Ui.press(f, Ui.PRESS_ROW);
         return f;
     }
 
@@ -285,7 +285,7 @@ final class Widgets {
         txt.addView(t, MW);
         String sub = it.subtitle == null ? "" : it.subtitle;
         if (!sub.isEmpty()) {
-            TextView st = Ui.text(c, sub, small ? 10.5f : 11.5f, Ui.medium, 0xCCFFFFFF);
+            TextView st = Ui.text(c, sub, 12f, Ui.medium, 0xCCFFFFFF);
             st.setShadowLayer(Ui.dpf(3), 0, Ui.dpf(0.5f), 0x66000000);
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.topMargin = Ui.dp(2);
@@ -294,7 +294,7 @@ final class Widgets {
         f.addView(txt, new FrameLayout.LayoutParams(sizePx, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         if (click != null) {
             f.setOnClickListener(click);
-            Ui.press(f, 0.95f);
+            Ui.press(f, Ui.PRESS_BUTTON);
         }
         f.setContentDescription(it.title + (sub.isEmpty() ? "" : ", " + sub));
         return f;
@@ -326,7 +326,7 @@ final class Widgets {
         if (art.circle) t.setGravity(Gravity.CENTER);
         v.addView(t, lp);
         if (it.subtitle != null && it.subtitle.length() > 0) {
-            TextView st = Ui.text(c, it.subtitle, 11.5f, Ui.regular, Ui.text2());
+            TextView st = Ui.text(c, it.subtitle, 12f, Ui.regular, Ui.text2());
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(s, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.topMargin = Ui.dp(2);
             v.addView(st, sl);
@@ -335,7 +335,7 @@ final class Widgets {
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(new Icons.IconView(c, Icons.HEADPHONES, 10, Ui.text2()), new LinearLayout.LayoutParams(Ui.dp(12), Ui.dp(12)));
-            TextView n = Ui.text(c, c.getString(R.string.n_tracks, it.count), 11, Ui.regular, Ui.text2());
+            TextView n = Ui.text(c, c.getString(R.string.n_tracks, it.count), 12, Ui.regular, Ui.text2());
             LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nl.leftMargin = Ui.dp(3);
             row.addView(n, nl);
@@ -344,7 +344,7 @@ final class Widgets {
             v.addView(row, rl);
         }
         v.setOnClickListener(click);
-        Ui.press(v, 0.98f);
+        Ui.press(v, Ui.PRESS_ROW);
         return v;
     }
 
@@ -425,7 +425,7 @@ final class Widgets {
             v.addView(cap, lp);
         }
         v.setOnClickListener(click);
-        Ui.press(v, 0.96f);
+        Ui.press(v, Ui.PRESS_BUTTON);
         return v;
     }
 
@@ -465,7 +465,7 @@ final class Widgets {
         }
         r.setBackground(ripple());
         r.setOnClickListener(click);
-        Ui.press(r, 0.99f);
+        Ui.press(r, Ui.PRESS_ROW);
         return r;
     }
 
@@ -503,7 +503,7 @@ final class Widgets {
         r.addView(new Icons.IconView(c, Icons.CHEVRON, 16, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
         r.setBackground(ripple());
         r.setOnClickListener(click);
-        Ui.press(r, 0.99f);
+        Ui.press(r, Ui.PRESS_ROW);
         return r;
     }
 
@@ -682,7 +682,7 @@ final class Widgets {
                 lp.rightMargin = Ui.dp(8);
                 final int idx = i;
                 t.setOnClickListener(v -> { set(idx, true); pick.pick(idx); });
-                Ui.press(t, 0.94f);
+                Ui.press(t, Ui.PRESS_BUTTON);
                 row.addView(t, lp);
                 views.add(t);
             }
@@ -740,7 +740,7 @@ final class Widgets {
                 t.setContentDescription(labels[i]);
                 final int idx = i;
                 t.setOnClickListener(v -> { if (idx == this.selected) return; set(idx, true); pick.accept(idx); });
-                Ui.press(t, 0.94f);
+                Ui.press(t, Ui.PRESS_BUTTON);
                 row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
                 cells.add(t);
             }
@@ -854,7 +854,7 @@ final class Widgets {
             addView(label, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             setContentDescription(text);
             setFocusable(true);
-            Ui.press(this, 0.96f);
+            Ui.press(this, Ui.PRESS_BUTTON);
         }
 
         void setOn(boolean on) {
@@ -984,7 +984,7 @@ final class Widgets {
             if (click != null) {
                 r.setBackground(ripple());
                 r.setOnClickListener(click);
-                Ui.press(r, 0.99f);
+                Ui.press(r, Ui.PRESS_ROW);
             }
             card.addView(r, MW);
             return r;
@@ -1228,7 +1228,7 @@ final class Widgets {
             bl.topMargin = Ui.dp(16);
             box.addView(b, bl);
             b.setOnClickListener(click);
-            Ui.press(b, 0.95f);
+            Ui.press(b, Ui.PRESS_BUTTON);
         }
         FrameLayout wrap = new FrameLayout(c);
         FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(Math.min(Ui.dp(300), Ui.screenW - Ui.dp(64)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);

@@ -148,7 +148,7 @@ final class Eq {
                 float kw = Ui.dpf(drag == i ? 30 : 26), kh = Ui.dpf(drag == i ? 20 : 17);
                 r.set(x - kw / 2, y - kh / 2, x + kw / 2, y + kh / 2);
                 c.drawRoundRect(r, kh / 2, kh / 2, knob);
-                text.setTextSize(Ui.sp(11));
+                text.setTextSize(Ui.sp(12));
                 text.setColor(Ui.text2());
                 c.drawText(label(FREQ[i]), x, getHeight() - Ui.dpf(12), text);
                 text.setColor(drag == i ? Ui.ACCENT : Ui.text3());

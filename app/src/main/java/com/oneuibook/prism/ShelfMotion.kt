@@ -332,7 +332,7 @@ object ShelfMotion {
                             fontFamily = FontFamily(Ui.bold), letterSpacing = (-0.01).sp, shadow = shadow))
                         if (sub.isNotEmpty()) BasicText(sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp), style = TextStyle(
-                                color = Color(0xCCFFFFFF), fontSize = if (small) 10.5.sp else 11.5.sp,
+                                color = Color(0xCCFFFFFF), fontSize = 12.sp,
                                 fontFamily = FontFamily(Ui.medium), shadow = shadow))
                     }
                 }
