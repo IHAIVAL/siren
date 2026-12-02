@@ -915,4 +915,20 @@
     <string name="tour_9_b">端末の音楽はすぐに聴けます。</string>
     <string name="tour_9_setup">Spotifyは最初に一度、自分の開発者アプリを作って接続します(5分ほど)。下のボタンで手順を案内します。</string>
     <string name="tour_9_ready">Spotifyは設定済みです。お楽しみください!</string>
+    <string name="selftest_sec_battery">バッテリー</string>
+    <string name="feedback_title">意見・問題を送る</string>
+    <string name="feedback_what">何が問題でしたか</string>
+    <string name="feedback_hint">どこで何をしたらどうなったか、本来どうなるべきかを書いてください。スクリーンショットがあると助かります。</string>
+    <string name="feedback_photos">スクリーンショット</string>
+    <string name="feedback_add_photos">写真を追加</string>
+    <string name="feedback_send">送信</string>
+    <string name="feedback_sending">送信中…</string>
+    <string name="feedback_preparing">写真を準備中…</string>
+    <string name="feedback_sent">送信しました。タップして表示</string>
+    <string name="feedback_ready">送信できます</string>
+    <string name="feedback_empty">先に内容を書いてください</string>
+    <string name="feedback_limit">今日送れる上限に達しました。明日もう一度送ってください</string>
+    <string name="feedback_remove">この写真を外しますか?</string>
+    <string name="feedback_remove_yes">外す</string>
+    <string name="feedback_note">書いた内容と写真は GitHub の %1$s リポジトリ(公開)に送られ、アプリのバージョン、端末モデルと画面サイズ、最近の再生記録も一緒に送られます。アカウント名、トークン、Bluetooth 機器名は含まれません。</string>
 </resources>

@@ -180,6 +180,8 @@ internal class SelfTestPage(m: MainActivity) : Page(m, m.getString(R.string.self
         "web" -> main.getString(R.string.selftest_sec_web)
         "video" -> main.getString(R.string.selftest_sec_video)
         "frames" -> main.getString(R.string.selftest_sec_frames)
+        "playback" -> main.getString(R.string.set_playback)
+        "battery" -> main.getString(R.string.selftest_sec_battery)
         else -> s
     }
 

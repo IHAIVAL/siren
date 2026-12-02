@@ -915,4 +915,20 @@
     <string name="tour_9_b">내 기기 음악은 바로 들을 수 있어요.</string>
     <string name="tour_9_setup">Spotify는 처음 한 번 내 개발자 앱을 만들어 연결해야 해요(5분). 아래 버튼을 누르면 단계별로 안내해 드려요.</string>
     <string name="tour_9_ready">Spotify는 이미 설정돼 있어요. 즐겁게 들으세요!</string>
+    <string name="selftest_sec_battery">배터리</string>
+    <string name="feedback_title">의견·문제 보내기</string>
+    <string name="feedback_what">무엇이 문제였나요</string>
+    <string name="feedback_hint">어디서 무엇을 했을 때 어떻게 됐는지, 원래 어때야 하는지 적어 주세요. 스크린샷이 있으면 더 좋아요.</string>
+    <string name="feedback_photos">스크린샷</string>
+    <string name="feedback_add_photos">사진 추가</string>
+    <string name="feedback_send">보내기</string>
+    <string name="feedback_sending">보내는 중…</string>
+    <string name="feedback_preparing">사진 준비 중…</string>
+    <string name="feedback_sent">보냈어요. 눌러서 보기</string>
+    <string name="feedback_ready">보낼 준비 됨</string>
+    <string name="feedback_empty">먼저 내용을 적어 주세요</string>
+    <string name="feedback_limit">오늘 보낼 수 있는 양을 다 썼어요. 내일 다시 보내 주세요</string>
+    <string name="feedback_remove">이 사진을 뺄까요?</string>
+    <string name="feedback_remove_yes">빼기</string>
+    <string name="feedback_note">적은 글과 사진은 GitHub의 %1$s 저장소(공개)에 올라가고, 앱 버전, 폰 모델과 화면 크기, 최근 재생 기록이 함께 갑니다. 계정 이름, 토큰, 블루투스 기기 이름은 빠집니다.</string>
 </resources>

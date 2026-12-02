@@ -915,4 +915,20 @@
     <string name="tour_9_b">Your on-device music plays right away.</string>
     <string name="tour_9_setup">For Spotify you make your own developer app once and connect it (about 5 minutes). The button below walks you through it.</string>
     <string name="tour_9_ready">Spotify is already set up. Enjoy!</string>
+    <string name="selftest_sec_battery">Battery</string>
+    <string name="feedback_title">Send feedback</string>
+    <string name="feedback_what">What went wrong</string>
+    <string name="feedback_hint">What happened, where, and what you expected. Screenshots help.</string>
+    <string name="feedback_photos">Screenshots</string>
+    <string name="feedback_add_photos">Add pictures</string>
+    <string name="feedback_send">Send</string>
+    <string name="feedback_sending">Sending…</string>
+    <string name="feedback_preparing">Getting the pictures ready…</string>
+    <string name="feedback_sent">Sent. Tap to see it</string>
+    <string name="feedback_ready">Ready to send</string>
+    <string name="feedback_empty">Write something first</string>
+    <string name="feedback_limit">Today\'s limit is reached. Try again tomorrow</string>
+    <string name="feedback_remove">Remove this picture?</string>
+    <string name="feedback_remove_yes">Remove</string>
+    <string name="feedback_note">What you write and the pictures go to the %1$s repository on GitHub (public), with the app version, the phone model and window size, and the last few plays. Account names, tokens and Bluetooth names are left out.</string>
 </resources>

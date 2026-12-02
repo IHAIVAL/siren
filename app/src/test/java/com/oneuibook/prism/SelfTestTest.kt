@@ -153,4 +153,70 @@ class SelfTestTest {
         assertEquals(null, ShareProvider.fileFor(c, Uri.parse("content://x/..%2Fprefs.xml")))
         assertFalse(SelfTest.hasToken(c))
     }
+
+    // ------------------------------------------------------------------ the checks for the person's usual complaints (2026-12-02)
+
+    @Test fun translationMixedIntoJapaneseOriginalIsCaught() {
+        val ja = listOf("夜に駆ける", "沈むように溶けてゆくように", "二人だけの空が広がる夜に", "さよならだけだった", "その一言で全てが分かった")
+        val ko = listOf("밤을 달리다", "가라앉듯이 녹아가듯이", "둘만의 하늘이 펼쳐진 밤에")
+        assertEquals(3 to 8, SelfTest.mixedLines(ja + ko))
+        // a Korean song is never "mixed"
+        assertEquals(0, SelfTest.mixedLines(ko + listOf("Love you", "밤편지")).first)
+        assertEquals(0, SelfTest.mixedLines(ja).first)
+    }
+
+    private fun rows(f: (Int, Int) -> Int) = Array(16) { y -> IntArray(60) { x -> f(x, y) } }
+
+    @Test fun mirrorSeamLineAndGapAreSeen() {
+        // a textured cover whose mirror (rows 8..) repeats it darker with a smooth blend: no line
+        val smooth = rows { x, y -> val base = (x * 37 % 200) + 20; if (y < 8) base else (base * (1.0 - (y - 7) * 0.04)).toInt() }
+        val a = SelfTest.seamScore(smooth, 8, false)
+        assertFalse(a.toString(), a.getBoolean("line"))
+        assertEquals(0, a.getInt("gapRows"))
+        // the mirror starts at half the brightness at once: a hard line
+        val hard = rows { x, y -> val base = (x * 37 % 200) + 20; if (y < 8) base else base / 2 }
+        assertTrue(SelfTest.seamScore(hard, 8, false).toString(), SelfTest.seamScore(hard, 8, false).getBoolean("line"))
+        // a flat band of 3 rows between the cover and its mirror
+        val gap = rows { x, y -> val base = (x * 37 % 200) + 20; if (y < 8) base else if (y < 11) 30 else base / 2 }
+        assertEquals(3, SelfTest.seamScore(gap, 8, false).getInt("gapRows"))
+        // no mirror at all (flat background beside the cover) is not a seam
+        val none = rows { x, y -> if (y < 8) (x * 37 % 200) + 20 else 12 }
+        val n = SelfTest.seamScore(none, 8, false)
+        assertFalse(n.getBoolean("mirror"))
+        assertFalse(n.getBoolean("line"))
+    }
+
+    @Test fun webPagesCountsPagesWithLyrics() {
+        val rep = "■ search: google\n  title: A → B (x)\n■ pages the lyrics search reads: 3\n  https://a → 0 lines with a translation\n" +
+            "  https://b → 24 lines with a translation (blog)\n  https://c → HTTP 403\nsearch log"
+        assertEquals(3 to 1, SelfTest.webPages(rep))
+        assertEquals(0 to 0, SelfTest.webPages("■ pages the lyrics search reads: no search answered"))
+    }
+
+    private fun dock(pillL: Int, pillR: Int, areaR: Int = 400, circle: List<Int>? = null) = JSONObject().put("density", 1.0)
+        .put("pill", JSONArray(listOf(pillL, 800, pillR, 860))).put("circle", JSONArray(circle ?: emptyList<Int>()))
+        .put("mini", JSONArray()).put("area", JSONArray(listOf(0, areaR)))
+
+    @Test fun bottomBarRules() {
+        val still = List(10) { dock(100, 300) }
+        assertEquals("PASS", SelfTest.Item("t", "b").also { SelfTest.judgeDock(it, dock(100, 300), dock(100, 300), still, true) }.status)
+        // moved when the split opened
+        val moved = SelfTest.Item("t", "b").also { SelfTest.judgeDock(it, dock(100, 300), dock(60, 260), still, true) }
+        assertEquals("WARN", moved.status)
+        assertTrue(moved.summary, moved.summary.contains("tab bar moved 40dp"))
+        // off centre in its area
+        val off = SelfTest.Item("t", "b").also { SelfTest.judgeDock(it, dock(20, 220), dock(20, 220), still, false) }
+        assertTrue(off.summary, off.summary.contains("off centre by 80dp to the left"))
+        // a jump in one frame
+        val jump = List(5) { dock(100, 300) } + List(5) { dock(10, 210) }
+        val j = SelfTest.Item("t", "b").also { SelfTest.judgeDock(it, dock(100, 300), dock(100, 300), jump, false) }
+        assertTrue(j.summary, j.summary.contains("jumped 90dp in one frame"))
+    }
+
+    @Test fun plateauShiftedFromTheCoverFails() {
+        val o = layout(360, 360).put("plateau", JSONArray(listOf(20, 360, 380, 480)))
+        val it = judged(o)
+        assertEquals("FAIL", it.status)
+        assertTrue(it.summary, it.summary.contains("20dp to the right"))
+    }
 }

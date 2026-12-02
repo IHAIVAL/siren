@@ -4,6 +4,8 @@
 `selftest-reports` 브랜치에 커밋하고, Claude API로 짧은 한국어 요약을 붙여 GitHub 이슈를 엽니다.
 GitHub 토큰과 Anthropic API 키는 이 서버(Cloudflare Worker의 secret)에만 있고, APK에는 들어가지 않습니다.
 
+테스터가 설정 > 의견·문제 보내기에서 쓴 글과 사진도 같은 서버로 와서 `feedback/` 폴더와 `[feedback]` 이슈가 됩니다(요약 없음, 하루 40개).
+
 ## 안전장치
 
 - 앱 키(`X-Siren-Key`)가 없으면 거절합니다. 앱 키는 APK를 풀면 보이므로 장난 방지용일 뿐이고, 실제 보호는 아래 한도입니다.
