@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.56 | 307 | 12-02 11:10 | `ea1e074` | U1-fb: cover fills the width with no mirror reserve, cover screen and inner upright | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.56-ea1e074.apk) |
 | 0.9.55 | 306 | 12-02 11:06 | `602556e` | U1-fb: title stops short of the ⋮ button; tests follow + at the transport row's end | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.55-602556e.apk) |
 | 0.9.54 | 305 | 12-02 11:01 | `09486ca` | U1-fb: the now-playing strip follows the light theme; the plateau's cover wash is stronger | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.54-09486ca.apk) |
 | 0.9.53 | 304 | 12-02 11:00 | `ac44fdd` | U1-fb: the preview lyric line is left-aligned and a step smaller (20sp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.53-ac44fdd.apk) |
