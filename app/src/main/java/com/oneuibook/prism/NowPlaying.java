@@ -3586,6 +3586,26 @@ final class NowPlaying extends FrameLayout {
             nowLineRect.set(sx0 - sw0 / 2f + Ui.dpf(24), nowLineRect.top, sx0 + sw0 / 2f - Ui.dpf(24), nowLineRect.bottom);
             // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
             // (a card wider than the column reaches over the melt; the lyrics' rows still start past it, at the column's edge)
+            if (LAND_PREVIEW_FOLD) {
+                // (user 2026-12-02, "축소 플래토로 넘기면 되잖아": the card in the right column is the folded one (the song
+                // alone, Cider's PC player), as wide as the column, past the melt, never over the cover; the strip under it
+                // on the same edges; the full card is the one under the cover once a pane opens)
+                rw = r - l;
+                col2X = (l + r) / 2f;
+                seekW2 = rw - Ui.dpf(48);
+                volW2 = seekW2;
+                colW = seekW2;
+                wideStripRect.set(l, wideStripRect.top, r, wideStripRect.bottom);
+                landStripW = rw;
+                prevFoldB = wideStripRect.top - Ui.dpf(STRIP_DOCK_GAP_DP);
+                prevFoldT = prevFoldB - Ui.dpf(FOLD_CARD_DP);
+                cardPadT2 = 14f;
+                title2Y = prevFoldT + Ui.dpf(cardPadT2);
+                star2Y = title2Y;
+                nowLineRect.set(l + Ui.dpf(24), nowLineRect.top, r - Ui.dpf(24), nowLineRect.bottom);
+                // (the live lines stay clear above it)
+                if (nowLineRect.bottom > prevFoldT - Ui.dpf(12)) nowLineRect.offset(0f, prevFoldT - Ui.dpf(12) - nowLineRect.bottom);
+            }
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
             paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
             panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
@@ -4199,6 +4219,7 @@ final class NowPlaying extends FrameLayout {
             // are inside the glass too, as on the lyrics card)
             // (and with the strip at the foot, the row under the card (♡ · …, output, lyrics · queue, volume) is in it)
             card2.set(col2X - seekW2 / 2f - Ui.dpf(24), title2Y - Ui.dpf(cardPadT2), col2X + seekW2 / 2f + Ui.dpf(24), vol2Y + Ui.dpf(36 + 16));
+            if (prevFold()) card2.set(col2X - seekW2 / 2f - Ui.dpf(24), prevFoldT, col2X + seekW2 / 2f + Ui.dpf(24), prevFoldB);
             // the strip: cover thumbnail, "Playing from" over where, the output at its right end (as on the phone strip)
             float stW = Ui.lerp(wideStripRect.width(), wideStrip3.width(), k);
             exact(wideStrip, (int) stW, (int) wideStripRect.height());
@@ -4577,9 +4598,10 @@ final class NowPlaying extends FrameLayout {
             actionPill.setVisibility(GONE);
             place(lyricsBtn, (int) pl, (int) (pcy - btnS / 2f));
             place(queueBtn, (int) (pl + btnS + Ui.dpf(12)), (int) (pcy - btnS / 2f));
-            vol.setVisibility(volOn() ? (foldAmt * k > 0.5f ? INVISIBLE : VISIBLE) : GONE);
+            boolean folded = foldAmt * k > 0.5f || prevFoldK() > 0.5f;
+            vol.setVisibility(volOn() ? (folded ? INVISIBLE : VISIBLE) : GONE);
             // (folded: the song alone; the controls under it take no taps, the card's tap opens it again)
-            foldHide(foldAmt * k > 0.5f);
+            foldHide(folded);
             applyFoldAlpha();
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
@@ -5294,7 +5316,14 @@ final class NowPlaying extends FrameLayout {
      * card never crosses to the right column; it stays under the cover, with the strip under it, whether a pane is
      * open or not. The right column holds the live lines, or the lyrics / the queue.
      */
-    static final boolean LAND_CARD_LEFT = false;   // (on hold: the user mixed up the option numbers, 2026-12-02 19:09)
+    static final boolean LAND_CARD_LEFT = false;
+    /** On its side the card in the right column (no pane open) is the folded one (user 2026-12-02). */
+    static final boolean LAND_PREVIEW_FOLD = true;
+    /** The folded right-column card's top and bottom (set with {@link #LAND_PREVIEW_FOLD}). */
+    private float prevFoldT, prevFoldB;
+    private boolean prevFold() { return landStage && LAND_PREVIEW_FOLD && !LAND_CARD_LEFT && prevFoldB > prevFoldT; }
+    /** How folded the controls are for the right-column card: whole at the preview, none once the card is under the cover. */
+    private float prevFoldK() { return prevFold() ? Ui.clamp((1f - sideK) * 1.6f - 0.6f, 0f, 1f) : 0f; }   // (on hold: the user mixed up the option numbers, 2026-12-02 19:09)
 
     /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
     private float layK() { return landStage && LAND_CARD_LEFT ? 1f : sideK; }
@@ -5338,7 +5367,7 @@ final class NowPlaying extends FrameLayout {
 
     private void applyFoldAlpha() {
         if (!wide) return;
-        float fk = Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f);
+        float fk = Math.max(Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f), prevFoldK());
         // (folded, the controls too: set, not multiplied, so they come back whole when it opens)
         for (View v : new View[]{seek, shuffleBtn, prev, play, next, repeatBtn})
             if (!GlassMenu.isSourceHidden(v)) v.setAlpha(1f - fk);
