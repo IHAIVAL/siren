@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.5
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.5.4 | 567 | 12-03 01:29 | `293af537` | U1-fb: tablet bottom bar one size with or without the player; nearly square screens split pages and player 5:5 only | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.4-b567-293af537.apk) |
+
 ## 0.6
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
