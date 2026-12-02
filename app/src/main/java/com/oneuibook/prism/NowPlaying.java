@@ -2431,20 +2431,27 @@ final class NowPlaying extends FrameLayout {
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float th = slots ? artBig.top : art.top - rect.top;
-        Bitmap[] m = immStrips(cover, aw, ah, th, true);
-        if (m == null) return;
         float slotK = ah > 0 ? art.height() / ah : 1f;
         float h = th * slotK;
-        // (to the cover's first, half-covered row: no line of background between them)
-        float b = (float) Math.ceil(art.top);
-        int fl = mirrorLayer(c, art.left, b - h, art.right, b);
+        if (h < 0.5f || cover == null || cover.isRecycled() || cover.getWidth() <= 0 || cover.getHeight() <= 0) return;
+        // (user 2026-12-02, Cider's screen of the same album: "미러 스타일이 CIDER처럼 자연스럽지 못하다": above the cover
+        // the mirror is the cover itself turned over, as sharp as the cover, from its top edge up to the screen's top,
+        // with no blur band and no dark gap between them; drawn from the very bitmap and crop the cover is drawn with)
+        float b = art.top;
+        float sc = Math.max(art.width() / cover.getWidth(), art.height() / cover.getHeight());
+        topFlipM.setScale(sc, sc);
+        topFlipM.postTranslate(art.left + (art.width() - cover.getWidth() * sc) / 2f, art.top + (art.height() - cover.getHeight() * sc) / 2f);
+        int fl = featherMirrors() ? mirrorLayer(c, art.left, b - h, art.right, b) : -1;
         int sv = c.save();
+        c.clipRect(art.left, b - h, art.right, b + 0.5f);
         c.scale(1f, -1f, 0f, b);
-        drawStretched(c, m[0], art.left, b, art.right, b + h, a);
-        drawStretched(c, m[1], art.left, b, art.right, b + h * SHARP_SHARE, a);
+        topFlipP.setAlpha(Math.round(255 * Math.min(1f, a)));
+        c.drawBitmap(cover, topFlipM, topFlipP);
         c.restoreToCount(sv);
-        mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h, MIRROR_MELT_TOP);
+        if (fl >= 0) mirrorEnd(c, fl, art.left, b - h, art.right, b, b, b - h, 0f);
     }
+    private final Matrix topFlipM = new Matrix();
+    private final Paint topFlipP = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
     /**
      * User 2026-12-01 ("폴드 돌린화면 앨범커버 어색함"): where the cover is narrower than the player (a whole square with
