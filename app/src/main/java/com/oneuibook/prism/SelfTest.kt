@@ -470,6 +470,9 @@ object SelfTest {
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
         else if (wide && panel == 0 && o.optBoolean("twoCol")) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
         else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
+        // (user 2026-12-02, "떠 있어야지": the plateau floats PLATEAU_FLOAT_DP inside the cover's edges)
+        else if (Math.abs(plateauW - (artW - 2f * NowPlaying.PLATEAU_FLOAT_DP)) <= 2f)
+            ok(String.format(Locale.US, "plateau %.0fdp, floating %.0fdp inside the %.0fdp cover", plateauW, NowPlaying.PLATEAU_FLOAT_DP, artW))
         else if (wide && panel == 0) {
             // (user 2026-12-02 "플래토만 최대 560dp": the wide one-column full screen keeps the cover across the window and
             // the plateau at most 560dp, centred under it)

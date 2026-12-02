@@ -1591,6 +1591,11 @@ final class NowPlaying extends FrameLayout {
      */
     /** The wide card's margin from its column's edges (upright split) and its content's inset inside it. */
     static final float CARD_SIDE_DP = 16f, CARD_IN_DP = 12f;
+    /**
+     * (user 2026-12-02, "플래토 여유가 아예 없어지면 안돼지 떠 있어야지") The plateau floats: where it is as wide as the
+     * cover it keeps this much from the cover's edges on each side (was 0 since "플래토 작음", 16 before that).
+     */
+    static final float PLATEAU_FLOAT_DP = 8f;
     // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": 0.55 left a person's shapes readable; the mirror is colour and light)
     static final float IMM_BOTTOM_BLUR_SHARE = 1.5f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
@@ -3063,7 +3068,7 @@ final class NowPlaying extends FrameLayout {
             // (v4: the card as wide as the full-width cover, "플래토 너비 = 앨범 너비")
             // (user 2026-12-02, decision "플래토만 최대 560dp": on a wide full screen the cover keeps the window's width
             // and the card stops at V4_CARD_MAX_DP, centred under it: the one exception to "플래토 = 앨범 폭")
-            if (v4) rw = Math.min(size, Ui.dpf(V4_CARD_MAX_DP));
+            if (v4) rw = Math.min(size - 2f * Ui.dpf(PLATEAU_FLOAT_DP), Ui.dpf(V4_CARD_MAX_DP));
             if (size > rw && !v4) art2.set((W - rw) / 2f, art2.top, (W + rw) / 2f, art2.top + rw);
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
@@ -3220,9 +3225,11 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01, a standing rule: "플래토 크기는 앨범 좌우폭에 맞추는거야 외워": the card is exactly as wide as
             // the cover above it, on its edges, on every layout; a cover narrower than the card's least width has the card
             // centred under it at that width)
-            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width());
-            cardW = Math.min(cw, half);
-            cardX = Ui.clamp(art3.centerX() - cardW / 2f, 0f, Math.max(0f, half - cardW));
+            // (user 2026-12-02, "떠 있어야지": PLATEAU_FLOAT_DP inside the cover's edges, never touching the window's)
+            float fl = Ui.dpf(PLATEAU_FLOAT_DP);
+            float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() - 2f * fl);
+            cardW = Math.min(cw, half - 2f * fl);
+            cardX = Ui.clamp(art3.centerX() - cardW / 2f, fl, Math.max(fl, half - cardW - fl));
             // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
@@ -4014,7 +4021,8 @@ final class NowPlaying extends FrameLayout {
             if (cardPref) {
                 // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
                 // (user 2026-12-02 on the Fold6, "플래토 작음": the card spans the cover's width, the window's, no 12dp margins)
-                int cl = 0, ct = ty - Ui.dp(16);
+                // (user 2026-12-02, "떠 있어야지": never quite to the edges, PLATEAU_FLOAT_DP inside them)
+                int cl = Ui.dp(PLATEAU_FLOAT_DP), ct = ty - Ui.dp(16);
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
                 if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));

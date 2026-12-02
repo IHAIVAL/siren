@@ -2472,6 +2472,12 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 설정 > 사운드에 "음질 표시 무지개색" 스위치(기본 꺼짐): 켜면 음질 글자가 Hi-Res 때처럼 무지개로 흐름.
 - 테스트 추가: `ScreenChangeTest.qualityBadgeNamesTheBluetoothCodec`.
 
+### 2026-12-02 15:0x 플래토가 떠 있게 (U1-fb)
+
+- 사용자(14:59 KST, 폰 스크린샷): "플래토 여유가 아예 없어지면 안돼지 떠 있어야지". 12-02 "플래토 작음" 뒤로 여백 0이라 화면 끝에 붙어 있었음.
+- 플래토는 표지 폭에서 양쪽 8dp씩 안으로(`NowPlaying.PLATEAU_FLOAT_DP`): 폰, 왼쪽 칸 표지 아래(스테이지 3), 넓은 한 칸 전체화면(560dp 상한은 그대로). 아래 재생 막대는 화면 아래로 이어지는 시트라 그대로.
+- 테스트 기대값 변경(사용자 결정): "카드 = 표지 폭" → "표지 폭 − 16dp" (`ScreenChangeTest` 4곳, `SelfTest` 판정, `SelfTestTest.plateauFloatingInsideTheCoverPasses` 추가).
+
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
 - 원인 후보 셋을 모두 막음: (1) WebView 쿠키가 디스크에 늦게 써져 앱을 빨리 닫으면 로그인 쿠키가 사라짐 → 로그인 직후, 화면을 떠날 때(`onPause`), 닫을 때 `CookieManager.flush()`. (2) 시작할 때 MusicKit 인스턴스가 로그인을 되살리기 전에 "로그인 안 됨"을 보고해 로그인 카드가 뜸 → 전에 로그인한 기기(`apple_signed_in`, 값은 참/거짓뿐)는 "로그인 복원 중"으로 기다리고, 11초 동안 몇 번 다시 확인. (3) MusicKit이 스스로 되살리지 못할 때 → 페이지 자체 저장소(localStorage `siren.am.mut`)에 둔 사용자 토큰으로 되살리고, 그래도 안 되면 조용한 `authorize()`(Apple 로그인이 살아 있으면 창 없이 끝남). 토큰은 페이지 안에만 있고 네이티브로 넘어오지 않음. 로그아웃하면 지움.
