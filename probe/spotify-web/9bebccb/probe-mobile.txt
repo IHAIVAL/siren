@@ -1,0 +1,12 @@
+hooked token present: false
+API /artists/4Z8W4fKeB5YxbusRsdQVPb => no token
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/albums?include_groups=album,single&limit=50 => no token
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/albums?include_groups=album,single,compilation,appears_on&limit=50&market=KR => no token
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/top-tracks?market=KR => no token
+API /artists/4Z8W4fKeB5YxbusRsdQVPb/related-artists => no token
+API /search?q=vaundy&type=artist,album,track&limit=10 => no token
+API /search?q=vaundy&type=artist,album,track&limit=10&market=KR => no token
+API /browse/new-releases?limit=20 => no token
+API /me => no token
+pathfinder ops seen: []
+pathfinder ops on discography: []
