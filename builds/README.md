@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.134 `l4tmo2` | 385 | 12-02 15:31 | `b8837a8` | L1-H: web lyrics misses kept 3 days from a fresh start, and "다시 찾기" in the lyrics info | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.134-l4tmo2-b8837a8.apk) |
 | 0.9.133 | 384 | 12-02 15:28 | `08972ab` | U1-fb: mirror continues the cover (no stretch, gentler blur ramp) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.133-08972ab.apk) |
 | 0.9.132 | 383 | 12-02 15:28 | `f325261` | U1-fb: plateau folds on a short window on its side (lyrics/queue) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.132-f325261.apk) |
 | 0.9.131 | 382 | 12-02 15:25 | `f792821` | U1-fb: plateau folds on a short window on its side (lyrics/queue) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.131-f792821.apk) |
