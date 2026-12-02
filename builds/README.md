@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.278 | 529 | 12-02 21:58 | `91fe575` | U1-fb: an extended cover already on disk is read on its own thread, not queued behind fills being made | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.278-91fe575.apk) |
 | 0.9.277 | 528 | 12-02 21:57 | `c6ea517` | U1-fb: CI job comparing cover extension models on the same covers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.277-c6ea517.apk) |
 | 0.9.275 `l4tmo2` | 526 | 12-02 21:54 | `7895691` | L1-H: NetEase first in the built-in synced-lyrics order | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.275-l4tmo2-7895691.apk) |
 | 0.9.274 | 525 | 12-02 21:51 | `91a1d78` | U1-fb: the plateau's blur takes in what is past the card's sides (no light bands at its edges) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.274-91a1d78.apk) |
