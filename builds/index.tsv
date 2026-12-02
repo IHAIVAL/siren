@@ -439,3 +439,4 @@ run	version	sha	label	built_at	file	summary
 467	0.9.216	184319f	l4tmo2	2026-12-02T10:37:51Z	siren-0.9.216-l4tmo2-184319f.apk	F1: liked songs without synced lyrics or an exact translation are listed (Settings > Storage, end-of-run summary)
 468	0.9.217	032d18a		2026-12-02T10:46:53Z	siren-0.9.217-032d18a.apk	U1-fb: the song info pane starts under the ⋮ instead of under it
 469	0.9.218	d491148		2026-12-02T10:48:41Z	siren-0.9.218-d491148.apk	U1-fb: with the still split the bottom bar takes its new place at once, no shrinking
+484	0.9.233	c5ea11d		2026-12-02T11:18:19Z	siren-0.9.233-c5ea11d.apk	U1-fb: fix the build: the side panel check in the stage layout uses isSide()
