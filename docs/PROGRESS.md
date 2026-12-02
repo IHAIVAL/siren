@@ -2429,6 +2429,8 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 정리 (설계 결정): `washMeetsTheGuttersWithoutASeam`, `gutterBackdropCrossFadesOnASongChange`는 거터가 없어진 뒤("앨범이 좌우 꽉 차야") 거터가 없고 표지가 폭 전체임을 확인하고, 교차 페이드는 상단바 워시에서 잼. `reflectionIsSharpAtTheEdgeAndBlursWithoutSteps` (3)의 빠른 구간을 24dp → 32dp (미러 블러를 더 빨리 들어오게 한 사용자 결정 "너무 떠서").
 - 펼친 안쪽 화면 세로 = 커버 화면 방식 (사용자 12-02 "메인화면 세로보기(길게)에서는 스플릿뷰, 태블릿전체화면 안쓰고 커버화면처럼 하면 어때?", 결정 카드에서 "폴드 안쪽 세로만" 선택): `ScreenClass.foldUpright` (가로보다 세로가 길고 1.45배 미만, 폴드6 707x823, 폴드8 704x933)이면 옆 패널 분할 없이 전체 화면, 휴대전화 플레이어(fullBleed). 탭 세로(약 1.6배)는 그대로.
 - 가사 애니메이션 조정 (사용자 12-02 화면 녹화 "가사 야니메이션 추가 조정"): 녹화에서 본 것 ① 닫을 때 부른 줄이 약 0.5초 사라진 채 멈췄다가 애니메이션 없이 커버 화면으로 튐 ② 열 때 아래 줄이 부른 줄의 번역 위로 겹쳐 지나감. 고침: 닫을 때 한 프레임만 기다리고, 페이지 복사가 실패하거나 200ms 넘게 걸리면 튀지 않고 보통 전환(520ms)으로 감(`plainModeChange`, `SLIDE_COPY_WAIT_MS`). 펼칠 때 다른 줄이 미끄러지는 거리 34dp → 12dp(`UNFOLD_SLIDE_DP`).
+- 끌어서 스플릿 열기 (사용자 12-02 "열고 닫을때 누르면 자동이 아니라 끌고가는거에 맞출수 있나?"의 여는 쪽, 코디네이터가 진행 요청): 스플릿 창에서 뮤직 바를 위로 12dp 넘게 끌면 패널이 손가락을 따라 열리고 옆 페이지도 같이 좁아짐(`Dock.onMiniDragStart/onMiniDrag/onMiniDragEnd`, `NowPlaying.beginOpenDrag/openDrag/endOpenDrag`, `MainActivity.splitOpenDrag`). 280dp가 끝까지. 놓으면 35% 넘거나 위로 빠르면 탭으로 열 때와 같은 움직임(같은 squeeze, 같은 곡선)으로 마저 열리고, 아니면 뮤직 바로 돌아감. 휴대전화 창은 그대로(24dp 끌면 열림).
+- 자체 점검 0.9.53(폴드6 펼침 750x873) 반영: ① 가사·재생목록·곡 정보에서 "플래토 343dp, 표지 375dp" 실패는 표지가 창 끝에 닿을 때 플래토 양옆 16dp를 두는 사용자 규칙("플래토 너무 붙었음. 여유공간은 줄것")이라 점검이 이를 통과로 봄. 이 창은 5f6850b부터 휴대전화 방식이 됨. ② 소리 점검은 플레이어와 같이 곡 음질(SourceQuality)을 먼저 봄: "Bluetooth"는 곡 음질을 모를 때만. ③ 끊김: np.bg를 np.bg.stage / np.bg.moving / np.bg.art로 나눠 재서 다음 보고에서 느린 부분을 찾음.
 
 ### 2026-12-02 00:5x Apple Music 로그인이 유지되지 않음 (사용자 "애플 뮤직 로그인을 기억하지 못함")
 
@@ -2558,6 +2560,20 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 기존 코드에 넣은 것(동작 변경 없음): `Lyrics.probeProvider/probeNamu`, `NowPlaying.selfTestLayout/selfTestPanel/selfTestPanelShown`, `AudioInfo.debugRaw`, `Spotify` 캐시 카운터와 `diskCacheSize`, `MainActivity` onCreate·onWindowResized에서 화면 변화 기록, 설정 루트의 디버그 그룹.
 - 테스트: `SelfTestTest` 6개(규칙 판정, 보고서, zip 서빙).
 - [실기기] 미확인: 실제 실행, PixelCopy 캡처, GitHub 업로드.
+
+### 2026-12-02 자가 진단 보고서를 중계 서버로 자동 전송 (사용자 "이거 테스터들이 자동으로 너한테 전송하게 API키 사용 가능한가? 매월 100달러 어차피 있는데", "아무튼 그런식으로 부탁해", 브랜치 `claude/project-thread-ix3nug`)
+
+- 키를 APK에 넣지 않고 작은 중계 서버 `relay/`(Cloudflare Worker, 무료 플랜)를 둠. GitHub 토큰과 Anthropic API 키는 Worker secret에만 있음.
+- 흐름: 앱 `SelfTest.viaRelay` → `POST /v1/begin`(보고서 글, 서명된 ticket) → 스크린샷마다 `/v1/file`(base64) → `/v1/finish`.
+  finish가 `selftest-reports`에 커밋 하나(보고서, 스크린샷, `summary.md`, `usage/<월>.json`, `reports/LATEST`)를 만들고 이슈를 엶.
+  요청을 셋으로 나눈 이유: 무료 플랜의 요청당 CPU 시간(10ms) 안에 들게.
+- 남용 방지: 앱 키(`X-Siren-Key`, CI가 계정 ID에서 만들거나 `SELFTEST_APP_KEY` secret), 하루 30개·모델당 10개(한국 시각), Claude 요약은 월 20달러 상한(사용액은 `usage/<월>.json`), 크기·장수·그림 형식 검사, ticket HMAC과 같은 폴더 재전송 거절.
+- 요약: `claude-opus-5-5`, effort low, max_tokens 4000, 보고서 앞 6만 자, 서버 측 fallback(`fallbacks: "default"`). 보고서당 약 5~15센트. 모델은 `wrangler.toml`의 `SUMMARY_MODEL`.
+- 개인정보: 앱 `SelfTest.scrub`가 보고서(md, json, 복사 텍스트)에서 토큰·Bearer·JWT·이메일·쿠키 값·32자리 ID·Spotify 사용자 ID·긴 문자열과 이번 실행에서 본 블루투스 기기 이름을 가림. 서버가 같은 패턴으로 한 번 더.
+- 앱: 빌드에 중계 주소가 있으면 "개발자에게 보내기"(토큰 불필요, 검사 후 자동 전송 기본 켬). 중계가 안 되고 토큰이 있으면 토큰으로, 둘 다 없으면 zip 공유 그대로. 주소·키는 `BuildConfig.SELFTEST_RELAY_URL/KEY`(debug-apk.yml이 secret으로 채움, 로컬·테스트 빌드는 빈 값).
+- 배포: `.github/workflows/selftest-relay.yml`(테스트, 번들 확인, secret이 있으면 `wrangler deploy` + `secret bulk`). 버전 고정: wrangler 4.165.0, @anthropic-ai/sdk 1.14.0 (npm 배포일 2026-11-18, 11-24).
+- 사용자가 할 일: Cloudflare 계정·API 토큰·Account ID, GitHub fine-grained 토큰(Contents, Issues 읽기·쓰기), Anthropic API 키를 저장소 secret 4개로 (`relay/README.md`).
+- 테스트: `relay/test/relay.test.js` 8개(전체 흐름, 키, ticket 위조·재전송, 그림 검사, 일일 한도, 월 예산, 동시 커밋, scrub), `SelfTestTest`에 3개 추가(보고서 scrub, 일반 줄 보존, 테스트 빌드는 중계 없음).
 
 ### 2026-12-02 장르 둘러보기 아트 (U1-fb, 사용자 "장르 둘러보기 아트가 없네")
 

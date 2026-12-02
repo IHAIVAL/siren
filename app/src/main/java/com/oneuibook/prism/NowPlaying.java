@@ -2481,6 +2481,81 @@ final class NowPlaying extends FrameLayout {
         post(ticker);
     }
 
+    // ---- opening the split by dragging the music bar up (user: "끌고가는거에 맞출수 있나?", the open as the close)
+    private boolean openDragging, marginFollowsOpen;
+    private int openDragInset;
+
+    /** A drag up on the music bar starts opening the side panel; false where it cannot (the usual open then). */
+    boolean beginOpenDrag() {
+        if (Player.track == null || getVisibility() == VISIBLE || !tabletWindow() || !(getParent() instanceof View)) return false;
+        miniR.set(dock.miniRect());
+        miniArt.set(dock.miniArtRect());
+        readPowerSave();
+        side = true;
+        sideOnWide = false;
+        if (stageAnim != null) stageAnim.cancel();
+        stageT = 1f;
+        fullK = 0f;
+        if (sideAnim != null) sideAnim.cancel();
+        setPaneK(panel != 0);
+        if (openAnim != null) openAnim.cancel();
+        openP = 0f;
+        setVisibility(VISIBLE);
+        dragY = 0;
+        onTrack();
+        onPlayer();
+        openDragInset = sideInset(((View) getParent()).getWidth());
+        requestLayout();
+        dock.setMiniHidden(true);
+        Player.setFast(true);
+        openTarget = 1f;
+        openDragging = true;
+        marginFollowsOpen = true;
+        setOpenP(0f);
+        return true;
+    }
+
+    /** {@code k} of the way open, with the finger: the panel as a tap's open shows it there, the pages narrowing. */
+    void openDrag(float k) {
+        if (!openDragging) return;
+        setOpenP(Ui.clamp(k, 0f, 1f));
+    }
+
+    /** Let go: on to open (the same motion as a tap's, from where it is) or back into the music bar. */
+    void endOpenDrag(boolean open) {
+        if (!openDragging) return;
+        openDragging = false;
+        if (open) {
+            long ms = Math.max(140L, Math.round(SPLIT_OPEN_MS * (1f - openP)));
+            marginFollowsOpen = false;
+            main.squeezePlayer(openDragInset, ms);
+            animateOpen(1f, ms, MainActivity.FAST_OUT_SLOW_IN);
+            tickerRunning = true;
+            removeCallbacks(ticker);
+            post(ticker);
+        } else {
+            long ms = Math.max(140L, Math.round(SPLIT_CLOSE_MS * openP));
+            Player.setFast(false);
+            openTarget = 1f;   // (the pages keep following the panel on its way back)
+            if (openAnim != null) openAnim.cancel();
+            openAnim = Ui.animate(openP, 0f, ms, MainActivity.FAST_OUT_SLOW_IN, a -> setOpenP((float) a.getAnimatedValue()));
+            openAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+                boolean canceled;
+                @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
+                @Override public void onAnimationEnd(android.animation.Animator a) {
+                    if (canceled) return;
+                    marginFollowsOpen = false;
+                    main.splitOpenDrag(0);
+                    setVisibility(GONE);
+                    dock.setMiniHidden(false);
+                    side = false;
+                    openTarget = 0f;
+                    finishStage();
+                }
+            });
+        }
+    }
+
     /**
      * The music bar's full-screen button (user 2026-12-01): the same way as by hand, the split first and from there the
      * whole window, so opening it looks the same whichever way it is done. Windows without the split open full at once.
@@ -2727,6 +2802,8 @@ final class NowPlaying extends FrameLayout {
         // the side panel leaves the header and tabs on screen beside it (and its band slides in with it)
         main.onPlayerProgress(v * fullK);
         if (side && openTarget >= 1f) main.sideSlide(v);
+        // (opening by a drag, or going back from one: the pages narrow with the panel as the squeeze would)
+        if (marginFollowsOpen) main.splitOpenDrag(Math.round(openDragInset * v));
         invalidate();
         content.invalidate();
     }
@@ -5367,7 +5444,9 @@ final class NowPlaying extends FrameLayout {
                 int bsave = brc.save();
                 brc.clipPath(clip);
                 drawBackground(brc, bgMix);
+                long ta = FrameStats.begin("np.bg.art");
                 if (!artOnTop()) drawArt(brc, artRadius);
+                FrameStats.end("np.bg.art", ta);
                 drawSheetWash(brc, bgMix);
                 brc.restoreToCount(bsave);
             } finally {
@@ -5523,10 +5602,19 @@ final class NowPlaying extends FrameLayout {
         return true;
     }
     private void drawBackground(Canvas c, float alpha) {
-        if (stageAtRest() || (wide && landStage)) { drawStage(c, alpha); return; }
-        drawMovingBackground(c, alpha);
+        // (self test 0.9.53 on the Fold6: np.bg up to 72 ms; the parts are timed apart so the next report names the slow one)
+        if (stageAtRest() || (wide && landStage)) {
+            long t = FrameStats.begin("np.bg.stage");
+            try { drawStage(c, alpha); } finally { FrameStats.end("np.bg.stage", t); }
+            return;
+        }
+        long t = FrameStats.begin("np.bg.moving");
+        try { drawMovingBackground(c, alpha); } finally { FrameStats.end("np.bg.moving", t); }
         // stage 2 → 3: the stage colour comes in over the moving background as the cover slides to the left
-        if (wide && sideK > 0.001f) drawStage(c, alpha * sideK);
+        if (wide && sideK > 0.001f) {
+            long t2 = FrameStats.begin("np.bg.stage");
+            try { drawStage(c, alpha * sideK); } finally { FrameStats.end("np.bg.stage", t2); }
+        }
     }
 
     private final Paint stagePaintA = new Paint(Paint.ANTI_ALIAS_FLAG);

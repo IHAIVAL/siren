@@ -2523,14 +2523,11 @@ public class ScreenChangeTest {
             pa.np.open(); idle(1000);
             android.graphics.RectF slot = (android.graphics.RectF) field(pa.np, "artBig");
             assertEquals("16:10 phone: the cover is a whole square " + slot, slot.width(), slot.height(), 1f);
-            assertTrue("16:10 phone: gutters", (boolean) field(pa.np, "gutters"));
-            android.graphics.Bitmap f = npFrame(pa);
-            android.graphics.RectF art = (android.graphics.RectF) field(pa.np, "art");
-            int cy = (int) art.centerY(), gx = (int) (art.left / 2);
-            int[] g = roughness(f, Math.max(0, gx - Ui.dp(12)), cy - Ui.dp(12), gx + Ui.dp(12), cy + Ui.dp(12));
-            int[] in = roughness(f, (int) art.centerX() - Ui.dp(12), cy - Ui.dp(12), (int) art.centerX() + Ui.dp(12), cy + Ui.dp(12));
-            f.recycle();
-            assertTrue("16:10 phone: the gutter is blurred, not the sharp cover (steps " + g[0] + " vs " + in[0] + " on the cover)", g[0] <= 8 && in[0] > 60);
+            // (user 2026-12-02, "앨범이 좌우 꽉 차야" / "미러를 쪽 남기지 않아도 될거같은데": no gutters any more; the whole
+            // square spans the width and runs on under the card)
+            assertTrue("16:10 phone: no gutters", !(boolean) field(pa.np, "gutters"));
+            int pw = ((View) field(pa.np, "content")).getWidth();
+            assertEquals("16:10 phone: the cover spans the width", pw, slot.width(), 1f);
             shot(pa, "round2_phone_gutters_w412dp");
         } finally {
             Ui.statusInset = st; Ui.navInset = nav;
@@ -3332,7 +3329,9 @@ public class ScreenChangeTest {
         if (!gutters) assertTrue(where + ": cover drawn edge to edge " + art, art.left <= X0 + 0.5f && art.right >= X0 + W - 0.5f);
         else assertTrue(where + ": cover drawn between the gutters " + art, Math.abs(art.left - X0 - slot.left) <= 0.5f && Math.abs(art.right - X0 - slot.right) <= 0.5f);
         android.graphics.Bitmap f = npFrame(a);
-        int corner = f.getPixel((int) Math.ceil(art.left) + 1, (int) art.bottom - 2), inside = f.getPixel(X0 + W / 2, (int) art.bottom - 2);
+        // (user 2026-12-02, "미러를 쪽 남기지 않아도 될거같은데... 플래토 아래로 비쳐보이잖어": the cover's foot may run under
+        // the lyric line and the card now; the corners are checked at its top)
+        int corner = f.getPixel((int) Math.ceil(art.left) + 1, (int) art.top + 2), inside = f.getPixel(X0 + W / 2, (int) art.top + 2);
         f.recycle();
         assertTrue(where + ": square corners (" + Integer.toHexString(corner) + " vs " + Integer.toHexString(inside) + ")", near(corner, inside, 24));
         View title = (View) field(a.np, "title"), artist = (View) field(a.np, "artist"), star = (View) field(a.np, "star"), more = (View) field(a.np, "more");

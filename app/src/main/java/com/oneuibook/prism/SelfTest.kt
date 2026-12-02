@@ -36,11 +36,13 @@ import java.util.zip.ZipOutputStream
  * One-tap on-device self test (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지. 검색 뿐
  * 아니라 앱에서 확인하는 모든걸 원터치로"): every check that could only be asked of the person on their phone, run in
  * one go from Settings > Debug, with a report (Markdown, JSON and the player's screenshots in a zip) that is shown,
- * shared, and uploaded to the repository's `selftest-reports` branch when a GitHub token is set.
+ * shared, and sent to the repository's `selftest-reports` branch: through Siren's relay (relay/, a Cloudflare Worker that
+ * holds the GitHub token and adds a short summary) when the build has one, else with the person's own GitHub token.
  *
  * Read-only: playback is not touched (the player is opened and its panels switched for the screenshots, then put back);
  * lyric lookups run under a separate song id, so nothing is cached or remembered as missing for a real song.
- * The report carries no tokens, cookies' values, account names or the full Spotify Client ID.
+ * The report carries no tokens, cookies' values, account names, Bluetooth device names or the full Spotify Client ID
+ * ([scrub] takes out anything that still looks like one; the relay scrubs again).
  */
 object SelfTest {
     const val PREF_TOKEN = "selftest_gh_token"
@@ -71,6 +73,8 @@ object SelfTest {
         private set
     @JvmStatic @Volatile var phase: String = ""
         private set
+    /** Names seen during the run that could identify a person (Bluetooth device names), hidden in the report. */
+    private val privates = java.util.concurrent.CopyOnWriteArraySet<String>()
     /** Pages showing the run; called on the main thread after each change. */
     @JvmField val listeners = ArrayList<Runnable>()
 
@@ -149,6 +153,7 @@ object SelfTest {
         if (running) return
         running = true
         items.clear()
+        privates.clear()
         upload = null
         uploadUrl = null
         startedAt = System.currentTimeMillis()
@@ -168,7 +173,7 @@ object SelfTest {
             running = false
             phase = ""
             notifyUi()
-            if (hasToken(app) && MainActivity.prefs(app).getBoolean(PREF_AUTO, true)) uploadNow(app)
+            if (canSend(app) && MainActivity.prefs(app).getBoolean(PREF_AUTO, true)) uploadNow(app)
         }, "siren-selftest").start()
     }
 
@@ -421,6 +426,10 @@ object SelfTest {
         if (!o.optBoolean("plateauShown")) info("plateau not shown")
         else if (wide && panel == 0) info(String.format(Locale.US, "half-screen preview: plateau %.0fdp in the right column, cover %.0fdp (rule's exception)", plateauW, artW))
         else if (Math.abs(plateauW - artW) <= 2f) ok(String.format(Locale.US, "plateau as wide as the cover (%.0fdp)", artW))
+        // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge the plateau keeps
+        // 16dp on both sides under it)
+        else if (o.optJSONArray("art")?.optInt(0) == 0 && Math.abs(plateauW - (artW - 2 * NowPlaying.CARD_SIDE_DP)) <= 2f)
+            ok(String.format(Locale.US, "plateau under the cover with its 16dp margins (%.0fdp of %.0fdp, the cover at the window's edge)", plateauW, artW))
         else fail(String.format(Locale.US, "plateau %.0fdp but cover %.0fdp wide", plateauW, artW))
         // mirror
         val refl = o.optDouble("reflA", 0.0)
@@ -487,8 +496,12 @@ object SelfTest {
         AudioInfo.init(c)
         sleep(300)
         val spec = AudioInfo.current(c)
+        if (spec.isBt && spec.deviceName.isNotBlank()) privates.add(spec.deviceName.trim())
         val tier = AudioInfo.hiResTier(c, spec)
-        val steps = NowPlaying.badgeSteps(spec, tier)
+        // (as the player does since user 2026-12-02 "음질 말인데 파일 음질 보여줘. 코덱이랑": the song's own quality first,
+        // the output's only where that is not known)
+        val sq = SourceQuality.of(c, Player.track)
+        val steps = if (sq != null) SourceQuality.steps(sq) else NowPlaying.badgeSteps(spec, tier)
         val sb = StringBuilder()
         sb.append("output: ").append(spec.deviceName.ifEmpty { "this phone" }).append(" bt=").append(spec.isBt).append(" usb=").append(spec.isUsbDac)
             .append(" wired=").append(spec.isWired).append('\n')
@@ -496,6 +509,7 @@ object SelfTest {
         sb.append("badge: ").append(steps.joinToString(" | ")).append('\n')
         val am = c.getSystemService(android.media.AudioManager::class.java)
         am?.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)?.forEach { d ->
+            if (d.type in BT_TYPES && d.productName.isNotBlank()) privates.add(d.productName.toString().trim())
             sb.append("device type ").append(d.type).append(" \"").append(d.productName).append("\" rates=")
                 .append(d.sampleRates.joinToString(",")).append(" encodings=").append(d.encodings.joinToString(",")).append('\n')
         }
@@ -504,6 +518,7 @@ object SelfTest {
         val label = steps[0]
         when {
             !spec.isBt && !spec.isUsbDac && !spec.isWired -> it.done("INFO", "this phone's speaker: badge \"" + label + "\"", sb.toString(), ms)
+            sq != null -> it.done("PASS", "the song's quality, badge \"" + label + "\" (" + sq.basis + "); output " + spec.deviceName + (if (spec.isBt && spec.codec.isEmpty()) ", its codec not given by Android" else ""), sb.toString(), ms)
             spec.isBt && spec.codec.isEmpty() -> it.done("WARN", spec.deviceName + ": codec not read, badge \"" + label + "\"", sb.toString(), ms)
             label.isEmpty() -> it.done("FAIL", spec.deviceName + ": badge empty", sb.toString(), ms)
             else -> it.done("PASS", spec.deviceName + ": badge \"" + label + "\"", sb.toString(), ms)
@@ -511,6 +526,9 @@ object SelfTest {
     }
 
     // ------------------------------------------------------------------ Spotify
+
+    /** Bluetooth outputs (SCO, A2DP, LE headset / speaker / broadcast): their names are often a person's ("Kim's Buds"). */
+    private val BT_TYPES = intArrayOf(7, 8, 26, 27, 30)
 
     private fun mask(s: String) = if (s.length <= 8) "(short)" else s.substring(0, 4) + "…" + s.substring(s.length - 4)
 
@@ -771,6 +789,34 @@ object SelfTest {
 
     private val STATUS_ORDER = listOf("FAIL", "WARN", "PASS", "INFO", "SKIP", "RUN")
 
+    private val SCRUBS = listOf(
+        Regex("github_pat_[A-Za-z0-9_]{20,}") to "‹token›",
+        Regex("\\bgh[pousr]_[A-Za-z0-9]{20,}") to "‹token›",
+        Regex("sk-ant-[A-Za-z0-9_-]{10,}") to "‹key›",
+        Regex("\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=-]{8,}", RegexOption.IGNORE_CASE) to "$1 ‹token›",
+        Regex("\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{4,}") to "‹jwt›",
+        Regex("\\b(BQ|AQ)[A-Za-z0-9_-]{60,}") to "‹token›",
+        Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+") to "‹email›",
+        Regex("\\b(media-user-token|myacinfo|itua|sp_dc|sp_key|sp_t|access_token|refresh_token|client_secret|password|token)([\"']?\\s*[=:]\\s*[\"']?)[^\\s\"';,&]{6,}",
+            RegexOption.IGNORE_CASE) to "$1$2‹hidden›",
+        Regex("spotify:user:[^\\s:\"]+") to "spotify:user:‹id›",
+        Regex("open\\.spotify\\.com/user/[^\\s/?\"]+") to "open.spotify.com/user/‹id›",
+        Regex("\\b[0-9a-fA-F]{32}\\b") to "‹id›",
+        Regex("[A-Za-z0-9+/_-]{100,}={0,2}") to "‹long value›",
+    )
+
+    /**
+     * Takes out of report text anything that looks like a secret or a person's account (tokens, bearer headers, JWTs,
+     * e-mail addresses, cookie values, 32-hex client IDs, Spotify user ids, very long opaque strings) and the Bluetooth
+     * device names seen in this run. The same patterns as the relay's (relay/src/index.js), which scrubs again.
+     */
+    @JvmStatic fun scrub(text: String): String {
+        var s = text
+        for (p in privates.sortedByDescending { it.length }) if (p.length >= 2) s = s.replace(p, "‹Bluetooth device›")
+        for ((re, to) in SCRUBS) s = re.replace(s, to)
+        return s
+    }
+
     @JvmStatic fun counts(): Map<String, Int> = items.groupingBy { it.status }.eachCount()
 
     /** The settings row's line: the last run's counts, or that none ran yet. */
@@ -797,7 +843,7 @@ object SelfTest {
             if (i.detail.isEmpty()) continue
             sb.append("\n### ").append(i.status).append(" · ").append(i.section).append(" · ").append(i.name).append("\n```\n").append(i.detail.toString().trim()).append("\n```\n")
         }
-        return sb.toString()
+        return scrub(sb.toString())
     }
 
     @JvmStatic fun json(): JSONObject {
@@ -805,8 +851,8 @@ object SelfTest {
         o.put("app", MainActivity.VERSION).put("device", Build.MANUFACTURER + " " + Build.MODEL).put("android", Build.VERSION.RELEASE)
             .put("started", stamp(startedAt, "yyyy-MM-dd'T'HH:mm:ssXXX")).put("seconds", (Math.max(finishedAt, startedAt) - startedAt) / 1000)
         val a = JSONArray()
-        for (i in items) a.put(JSONObject().put("section", i.section).put("name", i.name).put("status", i.status).put("summary", i.summary)
-            .put("ms", i.ms).put("detail", i.detail.toString()))
+        for (i in items) a.put(JSONObject().put("section", i.section).put("name", scrub(i.name)).put("status", i.status).put("summary", scrub(i.summary))
+            .put("ms", i.ms).put("detail", scrub(i.detail.toString())))
         o.put("items", a)
         return o
     }
@@ -835,7 +881,7 @@ object SelfTest {
         return out
     }
 
-    // ------------------------------------------------------------------ upload (GitHub)
+    // ------------------------------------------------------------------ GitHub token
 
     @JvmStatic fun hasToken(c: Context): Boolean = SecureVault.has(MainActivity.prefs(c), PREF_TOKEN)
 
@@ -844,58 +890,138 @@ object SelfTest {
         if (token.isNullOrBlank()) SecureVault.remove(p, PREF_TOKEN) else SecureVault.put(p, PREF_TOKEN, token.trim())
     }
 
+    // ------------------------------------------------------------------ sending (relay or the person's GitHub token)
+
+    /** The relay this build sends reports to (CI fills it from the repository's secrets), or "" for none. */
+    @JvmStatic fun relayUrl(): String = BuildConfig.SELFTEST_RELAY_URL
+
+    @JvmStatic fun hasRelay(): Boolean = relayUrl().startsWith("https://") && BuildConfig.SELFTEST_RELAY_KEY.isNotEmpty()
+
+    /** Whether a report can go up without the person doing anything: the relay, or their own token. */
+    @JvmStatic fun canSend(c: Context): Boolean = hasRelay() || hasToken(c)
+
     /**
-     * Puts the last report (report.md, report.json, the screenshots) in `reports/<time>_<version>_<model>/` on the
-     * repository's [BRANCH] in one commit, and the folder's name in `reports/LATEST`, through GitHub's Git data API with
-     * the person's own token (stored with [SecureVault]). Off the main thread.
+     * Sends the last report off the main thread: through the relay when this build has one (no token needed; when the
+     * relay can't be reached and the person set a token, with the token instead), else with the person's own token.
+     * [uploadUrl] then points at the GitHub issue the relay opened, or at the report's folder.
      */
     @JvmStatic fun uploadNow(c: Context) {
         val app = c.applicationContext
         val token = SecureVault.get(MainActivity.prefs(app), PREF_TOKEN)
-        if (token.isNullOrBlank()) { upload = app.getString(R.string.selftest_no_token); notifyUi(); return }
+        if (!hasRelay() && token.isNullOrBlank()) { upload = app.getString(R.string.selftest_no_token); notifyUi(); return }
         if (upload == "uploading") return
         upload = "uploading"
         notifyUi()
         Thread({
             try {
-                val folder = "reports/" + stamp(startedAt, "yyyyMMdd-HHmmss") + "_" + MainActivity.VERSION.replace(Regex("[^A-Za-z0-9.-]"), "") + "_" +
-                    Build.MODEL.replace(Regex("[^A-Za-z0-9-]"), "")
-                val d = dir(app)
-                val files = ArrayList<Pair<String, File>>()
-                File(d, "report.md").takeIf { it.isFile }?.let { files.add("$folder/report.md" to it) }
-                File(d, "report.json").takeIf { it.isFile }?.let { files.add("$folder/report.json" to it) }
-                shotsDir(app).listFiles()?.sortedBy { it.name }?.forEach { files.add("$folder/shots/" + it.name to it) }
-                if (files.isEmpty()) throw IllegalStateException("no report yet")
-                val ref = gh(token, "GET", "/repos/$REPO/git/ref/heads/$BRANCH", null)
-                val parent = if (ref.first == 200) JSONObject(ref.second).getJSONObject("object").getString("sha") else null
-                if (ref.first != 200 && ref.first != 404) throw IllegalStateException(ghError(ref))
-                val base = parent?.let { JSONObject(gh(token, "GET", "/repos/$REPO/git/commits/$it", null).second).getJSONObject("tree").getString("sha") }
-                val tree = JSONArray()
-                for ((path, f) in files) {
-                    val b64 = android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP)
-                    val r = gh(token, "POST", "/repos/$REPO/git/blobs", JSONObject().put("content", b64).put("encoding", "base64"))
-                    if (r.first != 201) throw IllegalStateException(ghError(r))
-                    tree.put(JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("sha", JSONObject(r.second).getString("sha")))
-                }
-                tree.put(JSONObject().put("path", "reports/LATEST").put("mode", "100644").put("type", "blob").put("content", folder + "\n"))
-                val tr = gh(token, "POST", "/repos/$REPO/git/trees", JSONObject().put("tree", tree).apply { if (base != null) put("base_tree", base) })
-                if (tr.first != 201) throw IllegalStateException(ghError(tr))
-                val n = counts()
-                val msg = "Self test " + MainActivity.VERSION + " " + Build.MODEL + ": " + (n["FAIL"] ?: 0) + " fail, " + (n["WARN"] ?: 0) + " warn, " + (n["PASS"] ?: 0) + " pass"
-                val cm = gh(token, "POST", "/repos/$REPO/git/commits", JSONObject().put("message", msg).put("tree", JSONObject(tr.second).getString("sha"))
-                    .put("parents", JSONArray().apply { if (parent != null) put(parent) }))
-                if (cm.first != 201) throw IllegalStateException(ghError(cm))
-                val sha = JSONObject(cm.second).getString("sha")
-                val up = if (parent != null) gh(token, "PATCH", "/repos/$REPO/git/refs/heads/$BRANCH", JSONObject().put("sha", sha))
-                    else gh(token, "POST", "/repos/$REPO/git/refs", JSONObject().put("ref", "refs/heads/$BRANCH").put("sha", sha))
-                if (up.first != 200 && up.first != 201) throw IllegalStateException(ghError(up))
-                uploadUrl = "https://github.com/$REPO/tree/$BRANCH/$folder"
+                uploadUrl = if (hasRelay()) {
+                    try { viaRelay(app) } catch (e: RelayLimit) { throw e } catch (e: Exception) {
+                        if (token.isNullOrBlank()) throw e else withToken(app, token)
+                    }
+                } else withToken(app, token!!)
                 upload = "ok"
+            } catch (e: RelayLimit) {
+                upload = app.getString(R.string.selftest_send_limit)
             } catch (e: Exception) {
                 upload = e.message ?: e.javaClass.simpleName
             }
             notifyUi()
         }, "siren-selftest-upload").start()
+    }
+
+    private class RelayLimit : Exception()
+    private val SHOT_NAME = Regex("[A-Za-z0-9_.-]{1,80}\\.(jpg|jpeg|png|webp)")
+
+    /**
+     * The relay's three steps (relay/src/index.js): begin with the report's text, one request per screenshot, then
+     * finish, which commits everything to the reports branch and opens an issue. Returns the issue's or folder's address.
+     */
+    private fun viaRelay(app: Context): String {
+        val d = dir(app)
+        val md = File(d, "report.md").takeIf { it.isFile }?.readText() ?: throw IllegalStateException("no report yet")
+        val js = File(d, "report.json").takeIf { it.isFile }?.readText() ?: ""
+        val shots = shotsDir(app).listFiles()?.filter { it.isFile && SHOT_NAME.matches(it.name) }?.sortedBy { it.name }?.take(24) ?: emptyList()
+        val n = reportCounts(js)
+        val begin = relay("/v1/begin", "application/json", JSONObject()
+            .put("app", MainActivity.VERSION).put("model", Build.MODEL).put("android", Build.VERSION.RELEASE)
+            .put("counts", JSONObject().put("fail", n["FAIL"] ?: 0).put("warn", n["WARN"] ?: 0).put("pass", n["PASS"] ?: 0).put("skip", n["SKIP"] ?: 0))
+            .put("md", scrub(md)).put("json", scrub(js)).put("shots", JSONArray(shots.map { it.name })).toString())
+        val ticket = begin.getString("ticket")
+        val q = "?ticket=" + java.net.URLEncoder.encode(ticket, "UTF-8") + "&name="
+        val files = JSONArray()
+        for (f in shots) {
+            val r = relay("/v1/file" + q + java.net.URLEncoder.encode(f.name, "UTF-8"), "text/plain",
+                android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP))
+            files.put(JSONObject().put("name", f.name).put("sha", r.getString("sha")))
+        }
+        val fin = relay("/v1/finish", "application/json", JSONObject().put("ticket", ticket).put("files", files).toString())
+        return fin.optString("issue").takeIf { it.startsWith("https://") } ?: fin.getString("url")
+    }
+
+    /** The counts in the saved report.json (the run's items are gone after a restart), else the run's. */
+    private fun reportCounts(js: String): Map<String, Int> = try {
+        val a = JSONObject(js).getJSONArray("items")
+        (0 until a.length()).map { a.getJSONObject(it).optString("status") }.groupingBy { it }.eachCount()
+    } catch (e: Exception) { counts() }
+
+    private fun relay(path: String, type: String, body: String): JSONObject {
+        val c = URL(relayUrl().trimEnd('/') + path).openConnection() as HttpURLConnection
+        try {
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 15_000; c.readTimeout = 150_000  // finish waits for the summary
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("X-Siren-Key", BuildConfig.SELFTEST_RELAY_KEY)
+            c.setRequestProperty("Content-Type", "$type; charset=utf-8")
+            c.setRequestProperty("User-Agent", "Siren-selftest")
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = c.responseCode
+            val text = (if (code >= 400) c.errorStream else c.inputStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code == 429) throw RelayLimit()
+            val o = try { JSONObject(text) } catch (e: Exception) { JSONObject() }
+            if (code != 200) throw IllegalStateException("relay HTTP " + code + (o.optString("error").takeIf { it.isNotEmpty() }?.let { ": $it" } ?: ""))
+            return o
+        } finally { c.disconnect() }
+    }
+
+    /**
+     * Puts the last report (report.md, report.json, the screenshots) in `reports/<time>_<version>_<model>/` on the
+     * repository's [BRANCH] in one commit, and the folder's name in `reports/LATEST`, through GitHub's Git data API with
+     * the person's own token (stored with [SecureVault]). Returns the folder's address.
+     */
+    private fun withToken(app: Context, token: String): String {
+        val folder = "reports/" + stamp(startedAt, "yyyyMMdd-HHmmss") + "_" + MainActivity.VERSION.replace(Regex("[^A-Za-z0-9.-]"), "") + "_" +
+            Build.MODEL.replace(Regex("[^A-Za-z0-9-]"), "")
+        val d = dir(app)
+        val files = ArrayList<Pair<String, File>>()
+        File(d, "report.md").takeIf { it.isFile }?.let { files.add("$folder/report.md" to it) }
+        File(d, "report.json").takeIf { it.isFile }?.let { files.add("$folder/report.json" to it) }
+        shotsDir(app).listFiles()?.sortedBy { it.name }?.forEach { files.add("$folder/shots/" + it.name to it) }
+        if (files.isEmpty()) throw IllegalStateException("no report yet")
+        val ref = gh(token, "GET", "/repos/$REPO/git/ref/heads/$BRANCH", null)
+        val parent = if (ref.first == 200) JSONObject(ref.second).getJSONObject("object").getString("sha") else null
+        if (ref.first != 200 && ref.first != 404) throw IllegalStateException(ghError(ref))
+        val base = parent?.let { JSONObject(gh(token, "GET", "/repos/$REPO/git/commits/$it", null).second).getJSONObject("tree").getString("sha") }
+        val tree = JSONArray()
+        for ((path, f) in files) {
+            val b64 = android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP)
+            val r = gh(token, "POST", "/repos/$REPO/git/blobs", JSONObject().put("content", b64).put("encoding", "base64"))
+            if (r.first != 201) throw IllegalStateException(ghError(r))
+            tree.put(JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("sha", JSONObject(r.second).getString("sha")))
+        }
+        tree.put(JSONObject().put("path", "reports/LATEST").put("mode", "100644").put("type", "blob").put("content", folder + "\n"))
+        val tr = gh(token, "POST", "/repos/$REPO/git/trees", JSONObject().put("tree", tree).apply { if (base != null) put("base_tree", base) })
+        if (tr.first != 201) throw IllegalStateException(ghError(tr))
+        val n = counts()
+        val msg = "Self test " + MainActivity.VERSION + " " + Build.MODEL + ": " + (n["FAIL"] ?: 0) + " fail, " + (n["WARN"] ?: 0) + " warn, " + (n["PASS"] ?: 0) + " pass"
+        val cm = gh(token, "POST", "/repos/$REPO/git/commits", JSONObject().put("message", msg).put("tree", JSONObject(tr.second).getString("sha"))
+            .put("parents", JSONArray().apply { if (parent != null) put(parent) }))
+        if (cm.first != 201) throw IllegalStateException(ghError(cm))
+        val sha = JSONObject(cm.second).getString("sha")
+        val up = if (parent != null) gh(token, "PATCH", "/repos/$REPO/git/refs/heads/$BRANCH", JSONObject().put("sha", sha))
+            else gh(token, "POST", "/repos/$REPO/git/refs", JSONObject().put("ref", "refs/heads/$BRANCH").put("sha", sha))
+        if (up.first != 200 && up.first != 201) throw IllegalStateException(ghError(up))
+        return "https://github.com/$REPO/tree/$BRANCH/$folder"
     }
 
     private fun ghError(r: Pair<Int, String>): String {

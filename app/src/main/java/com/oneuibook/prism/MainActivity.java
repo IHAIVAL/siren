@@ -682,6 +682,27 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     boolean splitWindow() { return ScreenClass.splitPlayer(root.getWidth() > 0 ? root.getWidth() : Ui.screenW, root.getHeight() > 0 ? root.getHeight() : Ui.screenH); }
     @Override public void onMiniFull() { np.openFullViaSide(); }
 
+    // (user: drag the music bar up to open the split, the panel and the pages following the finger; let go, it runs on
+    // the same way a tap opens it)
+    @Override public boolean onMiniDragStart() { return splitWindow() && np.beginOpenDrag(); }
+    @Override public void onMiniDrag(float dy) { np.openDrag(dy / Math.max(1f, Ui.dpf(OPEN_DRAG_DP))); }
+    @Override public void onMiniDragEnd(float dy, float vy) {
+        float k = dy / Math.max(1f, Ui.dpf(OPEN_DRAG_DP));
+        np.endOpenDrag(vy < -Ui.dpf(400) || (vy <= Ui.dpf(400) && k > 0.35f));
+    }
+
+    /** How far up the music bar is dragged for the split to be all the way open. */
+    static final float OPEN_DRAG_DP = 280f;
+
+    /** The split opening with the finger: the pages beside it narrow to {@code m} px from the right. */
+    void splitOpenDrag(int m) {
+        if (squeezing) return;
+        int W = root.getWidth();
+        setSqueezeMargin(Math.max(0, m));
+        splitter.setVisibility(View.GONE);
+        splitBand.setBandLeft(m > 0 && W > 0 ? W - m : -1f);
+    }
+
     // (user 2026-12-01, "사이드 탭 완전삭제": the tablet's left sidebar is gone; the bottom row holds the tabs)
     /** The Spotify profile was read in this process (name, picture). */
     private static boolean profileRead;
