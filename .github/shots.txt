@@ -41,3 +41,4 @@ about_
 ^shelf_
 general_
 scrobble_
+dsp_
