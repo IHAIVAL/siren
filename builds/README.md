@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.8.3 | 587 | 12-03 04:24 | `47432eee` | U1-fb: CI probe of Deezer's tempo answers (BPM line empty on the device) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.3-b587-47432eee.apk) |
 | 0.8.2 | 585 | 12-03 04:11 | `1d215b1b` | U1-fb: fix 0.8.0 test failures: tablet row stays beside the panel, handle parked on the fold too, strip output box, vivid rainbow, B-layout test expectations | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.2-b585-1d215b1b.apk) |
 | 0.8.2 `6bt3lz` | 584 | 12-03 04:10 | `9e4388ae` | U1-design: tabular digits on the player times and album track lengths | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.2-6bt3lz-b584-9e4388ae.apk) |
 | 0.8.1 | 583 | 12-03 03:41 | `88ebdeb3` | U1-fb: clearing pre-made mirrors works while a run is going | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.8.1-b583-88ebdeb3.apk) |
