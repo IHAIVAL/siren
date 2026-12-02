@@ -1817,8 +1817,10 @@ final class NowPlaying extends FrameLayout {
         // mirror was already a milky fog, so the stretch down to the plateau, where the lyric preview sits, showed no
         // mirror at all; the blur now waits through the first BLUR_WAIT of the length (the part above the plateau on a
         // phone) and grows over the rest, a small even share keeping it from standing still near the edge)
-        float u = Ui.clamp((t - BLUR_WAIT) / (BLUR_FULL_AT - BLUR_WAIT), 0f, 1f);
-        return (1f - BLUR_EVEN) * u * u * (3f - 2f * u) + BLUR_EVEN * t;
+        // (a hard wait left the sharpness flat there, rippling with the cover's rows (CI f756d63): a smootherstep from
+        // the edge instead, near flat over that first stretch (a tenth of the blur by BLUR_WAIT) but always growing)
+        float u = Ui.clamp(t / BLUR_FULL_AT, 0f, 1f);
+        return (1f - BLUR_EVEN) * u * u * u * (u * (6f * u - 15f) + 10f) + BLUR_EVEN * t;
     }
     // (user 2026-12-02, "미러 블러 관해서 지금 너무 떠서 이어진다는 느낌은 아님": a short sharp stretch then the blur at
     // once read as a separate thing under the cover; the sharp start is twice as long and the blur waits a little longer,

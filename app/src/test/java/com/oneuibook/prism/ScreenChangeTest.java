@@ -3696,6 +3696,7 @@ public class ScreenChangeTest {
             java.lang.reflect.Method set = NowPlaying.class.getDeclaredMethod("setOutputName", String.class);
             set.setAccessible(true);
             // another output too long for the playlist's line: after "Playing from" on the top line
+            Player.outputForTests = "Galaxy Buds4 Pro with a very long name";
             set.invoke(a.np, "Galaxy Buds4 Pro with a very long name");
             from.setText("A playlist with a rather long name of its own");
             relayout(a);
@@ -3713,6 +3714,7 @@ public class ScreenChangeTest {
             else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
             // a short name that fits beside the playlist's: on its line at the right, "Playing from" above
+            Player.outputForTests = "Buds";
             set.invoke(a.np, "Buds");
             from.setText("Mix");
             relayout(a);
@@ -3725,6 +3727,7 @@ public class ScreenChangeTest {
             shot(a, "u1_phone_output_name_one_line");
             a.np.close(); idle(800);
         } finally {
+            Player.outputForTests = null;
             c.pause().stop().destroy();
         }
     }

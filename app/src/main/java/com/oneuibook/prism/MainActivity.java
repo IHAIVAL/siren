@@ -135,7 +135,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 int W = root.getWidth();
                 float[] st0 = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st0[st0.length - 1]);
-                if (x < widest - Math.max(Ui.dpf(72), W * FULL_DRAG_SHARE)) {
+                if (x < widest - fullDragAt(W, st0.length)) {
                     splitBand.invalidate();
                     np.expand();
                     return;
@@ -155,7 +155,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 float[] st = SplitRatio.panelStops(W / Ui.density);
                 float widest = bandCentre(st[st.length - 1]);
                 // (far enough past the widest stop: the player takes the whole window, no glide)
-                if (x < widest - Math.max(Ui.dpf(72), W * FULL_DRAG_SHARE)) return Float.NaN;
+                if (x < widest - fullDragAt(W, st.length)) return Float.NaN;
                 float[] xs = new float[st.length];
                 for (int i = 0; i < st.length; i++) xs[i] = bandCentre(st[i]);
                 return SplitHandle.pick(xs, Math.max(x, widest), vx);
@@ -899,6 +899,16 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** Centre of the band where the player panel takes {@code share} of the window (less the band). */
     /** How far past the widest stop (share of the window) the band is let go for the player to go full window. */
     static final float FULL_DRAG_SHARE = 0.10f;
+    /**
+     * With one place only (a nearly square screen, 5:5 fixed, user 2026-12-03 01:08 KST) the old 40% / 60% places are
+     * gone; a drag as far as one of them still comes back to half, and only one well past it takes the whole window.
+     */
+    static final float FULL_DRAG_SHARE_ONE_STOP = 0.18f;
+
+    /** How far past the widest place a let-go takes the player to the whole window (px). */
+    static float fullDragAt(int W, int stops) {
+        return Math.max(Ui.dpf(72), W * (stops <= 1 ? FULL_DRAG_SHARE_ONE_STOP : FULL_DRAG_SHARE));
+    }
 
     private float bandCentre(float share) {
         int W = root.getWidth();
