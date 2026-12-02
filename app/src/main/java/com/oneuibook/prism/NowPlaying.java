@@ -3933,7 +3933,8 @@ final class NowPlaying extends FrameLayout {
         float sm = Ui.dpf(64), side = Ui.dpf(28);
         // (user 2026-12-02, phone lyrics page: "맨 위 곡 제목 올리면 한줄쯤 더 가능?": the header 10dp higher and the lyrics
         // 4dp closer under it)
-        artSmall.set(side, top + Ui.dpf(30), side + sm, top + Ui.dpf(30) + sm);
+        // (user 2026-12-02 on 0.9.218, "앨범커버랑 제목 좀 더 위로 올려도 되지 않을까": 12dp under the status bar, was 30)
+        artSmall.set(side, top + Ui.dpf(12), side + sm, top + Ui.dpf(12) + sm);
         titleSmallY = artSmall.centerY() - Ui.dpf(23);
         panelRect.set(0, artSmall.bottom + Ui.dpf(14), W, seekY - Ui.dpf(40));
         // the compact player over the queue sheet, from the top: the live lyric pill, title / artist with a small
