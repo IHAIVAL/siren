@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.5
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.5.2 | 559 | 12-03 01:01 | `673c0668` | U1-fb: phone mirror stays clear down to the plateau; plateau redrawn when the player's rect changes (opened from the collapsed bar) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.2-b559-673c0668.apk) |
+
 ## 0.6
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

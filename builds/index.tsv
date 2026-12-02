@@ -499,3 +499,4 @@ run	version	sha	label	built_at	file	summary
 554	0.5.1	351f377b		2026-12-02T15:34:29Z	siren-0.5.1-b554-351f377b.apk	A1: note the size chunk in PROGRESS
 555	0.5.1	027eb727		2026-12-02T15:47:55Z	siren-0.5.1-b555-027eb727.apk	U1-fb: ratio preview keyed by the controls' width; folded landscape card leaves the strip in the right column
 558	0.6.0	c0304e71	1dp5eu	2026-12-02T16:00:00Z	siren-0.6.0-1dp5eu-b558-c0304e71.apk	A2: move the About page to Compose (SettingsCompose: settings group, row, switch row and note drawn like the Views)
+559	0.5.2	673c0668		2026-12-02T16:01:55Z	siren-0.5.2-b559-673c0668.apk	U1-fb: phone mirror stays clear down to the plateau; plateau redrawn when the player's rect changes (opened from the collapsed bar)
