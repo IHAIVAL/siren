@@ -1056,7 +1056,7 @@ public class ScreenChangeTest {
                     drawFrame(a); idle(300);
                     android.graphics.RectF art3 = (android.graphics.RectF) field(a.np, "art3");
                     float half = (float) field(a.np, "stageHalf");
-                    float seam = (boolean) field(a.np, "landStage") ? art3.right + art3.width() * 0.10f : half;
+                    float seam = (boolean) field(a.np, "landStage") ? art3.right + art3.width() * NowPlaying.LAND_BLEED_SHARE : half;
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     String w = n + " panel " + p + ": the right column " + pr + " past the seam " + seam;
                     assertTrue(w, pr.left >= seam + Ui.dpf(16) - 1f);
@@ -1817,10 +1817,10 @@ public class ScreenChangeTest {
                     boolean overMelt = false;
                     if ((boolean) field(a.np, "landStage")) {
                         android.graphics.RectF a3 = (android.graphics.RectF) field(a.np, "art3");
-                        wantX = (a3.right + a3.width() * 0.10f + W) / 2f;
+                        wantX = (a3.right + a3.width() * NowPlaying.LAND_BLEED_SHARE + W) / 2f;
                         // (user 2026-12-02, option B "칸이 넓으면 칸에 맞춰 넓히기": a card in a column wider than the cover-based
                         // card fills the column between its margins)
-                        float colW = W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (a3.right + a3.width() * 0.10f + Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP));
+                        float colW = W - Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP) - (a3.right + a3.width() * NowPlaying.LAND_BLEED_SHARE + Ui.dpf(NowPlaying.LAND_COL_MARGIN_DP));
                         float cw = (float) field(a.np, "cardW");
                         if (colW > cw)
                             assertEquals(n + ": the card fills its wider column", Math.max(Ui.dpf(160), colW), (float) field(a.np, "seekW2") + Ui.dpf(48), Ui.dpf(2));
@@ -2263,7 +2263,7 @@ public class ScreenChangeTest {
 
     /** The cover's melt past its right edge (user 2026-12-02, "블러도 포함시키고": the card under the cover spans it too). */
     private static float meltW(NowPlaying np, android.graphics.RectF cov) throws Exception {
-        return (boolean) field(np, "landStage") ? cov.width() * 0.10f : 0f;
+        return (boolean) field(np, "landStage") ? cov.width() * NowPlaying.LAND_BLEED_SHARE : 0f;
     }
 
     /**
@@ -4528,7 +4528,7 @@ public class ScreenChangeTest {
                 java.lang.reflect.Method ob = NowPlaying.class.getDeclaredMethod("outBleed");
                 ob.setAccessible(true);
                 boolean land = (boolean) ob.invoke(a.np);
-                float meltEnd = land ? art.right + art.width() * 0.10f : W / 2f;
+                float meltEnd = land ? art.right + art.width() * NowPlaying.LAND_BLEED_SHARE : W / 2f;
                 int edge = f1.getPixel((int) meltEnd - 2, cy), beyond = f1.getPixel((int) meltEnd + Ui.dp(12), cy);
                 assertTrue(n + ": the cover melts into the background at its right edge (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
                         near(edge, beyond, 40) && !near(edge, yellow, 60));

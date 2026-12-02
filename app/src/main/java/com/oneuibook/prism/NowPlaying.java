@@ -3477,7 +3477,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, the Fold on its side with the lyrics open: "블러 기준 좌우 대칭 안맞지 않나? 블러 때문이면 블러도
             // 포함시키고" (the card in the left column): where the cover melts on past its right edge (outBleed), the cover
             // as seen runs to the melt's end; the card spans that, PLATEAU_FLOAT_DP in from both ends)
-            float vis = landStage ? art3.width() * 0.10f : 0f;   // (on its side the melt is always there; upright it grows in with the pane)
+            float vis = landStage ? art3.width() * LAND_BLEED_SHARE : 0f;   // (on its side the melt is always there; upright it grows in with the pane)
             float lim = half + vis;
             float cw = Math.max(Ui.dpf(STAGE_CARD_MIN_W), art3.width() + vis - 2f * fl);
             cardW = Math.min(cw, lim - 2f * fl);
@@ -3547,7 +3547,7 @@ final class NowPlaying extends FrameLayout {
         {
             // (user 2026-12-01, "뮤직 가사 등등 블러에 안가려지지? 우측 안전영역을 조금 희생해도 됨": nothing in the right
             // column starts under the cover's melt; past it by SEAM_CLEAR_DP, the right margin given up for it)
-            float seam = outBleed() ? art3.right + art3.width() * 0.10f : half;
+            float seam = outBleed() ? art3.right + art3.width() * LAND_BLEED_SHARE : half;
             int need = (int) Math.ceil(seam + Ui.dpf(SEAM_CLEAR_DP) - half);
             if (need > paneInset) { paneInset = need; paneInsetR = Ui.dp(8); }
         }
@@ -3557,7 +3557,7 @@ final class NowPlaying extends FrameLayout {
             // the right column, from past the cover's melt to the window's edge with the same margin on both sides,
             // the lyrics' rows on the same edges; the cover keeps its size. The rule "card as wide as the cover" is for
             // a card under the cover, not this one beside it)
-            float seam = art3.right + art3.width() * 0.10f;
+            float seam = art3.right + art3.width() * LAND_BLEED_SHARE;
             float m = Ui.dpf(LAND_COL_MARGIN_DP);
             float l = seam + m, r = W - m;
             // (user 2026-12-02, "가로모드시 플래토 오른쪽으로 보냈을때 폭이 달라짐 - 폭 좌든 우든 유지": the card here is as
@@ -6563,7 +6563,15 @@ final class NowPlaying extends FrameLayout {
      * where the cover fills the left half: the whole cover up to the middle, the melt over the lyrics' side. While the
      * cover glides from stage 2 it grows with the glide.
      */
-    private float landBleedW() { return art.width() * 0.10f * (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)); }
+    private float landBleedW() { return art.width() * LAND_BLEED_SHARE * (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)); }
+    /** The melt past the cover's right edge, a share of the cover's width (user 2026-12-02, "가운데 분할 블러가 좀 긴가?": halved from 0.10). */
+    static final float LAND_BLEED_SHARE = 0.05f;
+    /** Of the melt past the cover, the share next to the edge where the sharp mirrored edge gives way to the soft one. */
+    static final float LAND_BLEED_SHARP = 0.35f;
+    private final Paint landMask = new Paint();
+    private Shader landMaskSh;
+    private float landMaskX = -1f, landMaskW = -1f;
+    private final android.graphics.Rect landSoftSrc = new android.graphics.Rect();
 
     /** The cover's melt runs on past its right edge (over the right column) instead of over its own last part. */
     /** Where the melt past the cover is mirrored: the cover's last whole pixel column's right edge. */
@@ -6582,7 +6590,28 @@ final class NowPlaying extends FrameLayout {
         landDst.set(px - w, art.top, px, art.bottom);
         int sv = c.save();
         c.scale(-1f, 1f, px, 0f);
-        c.drawBitmap(bm, landSrc, landDst, landPaint);
+        // (user 2026-12-02, the Tab on its side: the sharp mirrored edge showed pieces of the cover's letters past its
+        // edge; the soft (blurred) cover is mirrored there instead, with the sharp one only right at the edge, fading
+        // into it, so the cover still runs on without a seam)
+        Bitmap soft = v4Soft(bm);
+        if (soft != bm && soft != null && !soft.isRecycled()) {
+            int sw = soft.getWidth(), sh = soft.getHeight();
+            landSoftSrc.set(Math.max(0, Math.min(sw - 1, Math.round(sw * (1f - w / art.width())))), 0, sw, sh);
+            c.drawBitmap(soft, landSoftSrc, landDst, landPaint);
+            int ly = c.saveLayer(landDst.left, landDst.top, landDst.right, landDst.bottom, null);
+            c.drawBitmap(bm, landSrc, landDst, landPaint);
+            float mw = w * LAND_BLEED_SHARP;
+            if (landMaskSh == null || landMaskX != px || landMaskW != mw) {
+                landMaskX = px; landMaskW = mw;
+                landMaskSh = new LinearGradient(px - mw, 0, px, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
+                landMask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+            }
+            landMask.setShader(landMaskSh);
+            c.drawRect(landDst, landMask);
+            c.restoreToCount(ly);
+        } else {
+            c.drawBitmap(bm, landSrc, landDst, landPaint);
+        }
         c.restoreToCount(sv);
     }
 
