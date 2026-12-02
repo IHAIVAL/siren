@@ -66,6 +66,8 @@ final class NowPlaying extends FrameLayout {
     // layout slots (full-screen coordinates)
     private final RectF artBig = new RectF(), artSmall = new RectF(), panelRect = new RectF();
     private float titleBigY, titleSmallY, ctrlY, seekY, timesY, bottomY;
+    /** Phone: the … button's rise with the title to the lyrics page's header (see applyMode). */
+    private float moreDy;
 
     private final Glass.Surface glass = new Glass.Surface();
     private final Paint artPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -2835,6 +2837,8 @@ final class NowPlaying extends FrameLayout {
     static final float TITLE_TO_SEEK_DP = 82f;
     /** Two columns on a short window: how much the card's rows close up (dp), title to bar and bar to transport. */
     static final float SHORT_CARD_CUT_DP = 30f;
+    /** Two columns on a short window: the strip's height (dp) instead of {@link #WIDE_STRIP_H_DP}. */
+    static final float SHORT_STRIP_H_DP = 46f;
 
     private void wideSlots(int W, int H, float top) {
         float side = Ui.dpf(24);
@@ -2868,6 +2872,7 @@ final class NowPlaying extends FrameLayout {
         landStage = !WIDE_INLINE && twoCol && W > H;
         if (wasLand != landStage) post(this::updateReflection);
         col2X = W / 2f;
+        float stripH2 = Ui.dpf(WIDE_STRIP_H_DP);
         if (twoCol) {
             // (U1 7.1: the right half's column, centred top to bottom above the lyrics · queue row)
             float colW = Math.min(Ui.dpf(520), W / 2f - 2 * Ui.dpf(40));
@@ -2887,6 +2892,9 @@ final class NowPlaying extends FrameLayout {
             if (row2Y - Ui.dpf(40) - cardH2 < top + Ui.dpf(24) + lineH + Ui.dpf(10)) {
                 cut2 = Ui.dpf(SHORT_CARD_CUT_DP);
                 cardH2 -= cut2;
+                // (and the strip at the foot a little thinner: it stood nearly as tall as the card)
+                stripH2 = Ui.dpf(SHORT_STRIP_H_DP);
+                row2Y = bottomY - stripH2 / 2f;
             }
             float m2 = Ui.dpf(32);
             float cover2 = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m2, bottomY - top - 2 * m2));
@@ -2899,8 +2907,9 @@ final class NowPlaying extends FrameLayout {
             cardTop = Math.min(cardTop, row2Y - Ui.dpf(40) - cardH2);
             cardPadT2 = 18f;
             title2Y = cardTop + Ui.dpf(18);
-            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP + 4) - cut2 * 0.4f;
-            ctrl2Y = seek2Y + Ui.dpf(82) - cut2 * 0.6f;
+            // (the cut comes out of the empty gap between the bar's times and the transport first)
+            seek2Y = title2Y + Ui.dpf(TITLE_TO_SEEK_DP + 4);
+            ctrl2Y = seek2Y + Ui.dpf(82) - cut2;
             star2Y = title2Y;
             vol2Y = ctrl2Y + Ui.dpf(volOn() ? 56 : -8);
             corner2Y = row2Y;
@@ -2910,7 +2919,7 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "전체화면 가사버튼 필요없음": the lyrics open from the preview line or the cover; the strip takes
         // the card's whole width)
         float rowW = seekW2 + Ui.dpf(48), stripW = rowW;
-        float rl = col2X - rowW / 2f, sh = Ui.dpf(WIDE_STRIP_H_DP);
+        float rl = col2X - rowW / 2f, sh = stripH2;
         wideStripRect.set(rl, corner2Y - sh / 2f, rl + stripW, corner2Y + sh / 2f);
         // (U1 6.4 / 3.4: the live lyric line between the cover and the title, centred, up to two lines growing upward;
         // the cover keeps its size, a second line climbs onto it over a dark band)
@@ -4721,6 +4730,10 @@ final class NowPlaying extends FrameLayout {
         artist.setScaleX(s); artist.setScaleY(s);
         title.setTranslationX(tx); title.setTranslationY(ty);
         artist.setTranslationX(tx); artist.setTranslationY(aty);
+        // (user 2026-12-02, "삼점메뉴 겹침. 가사 전체에선 맨 위로 보내자": on the phone the … sits on the title's row, so on the
+        // lyrics page it goes up with the title to the header, at its right end, clear of the Aa / Sing chips)
+        moreDy = fullBleed ? tyPage : 0f;
+        if (fullBleed) more.setTranslationY(Ui.lerp(moreDy, (cRowCy - (more.getTop() + more.getBottom()) / 2f), sk));
         // (the queue sheet coming up: how far the title row has risen towards the compact row; what sits on it or just
         // above it rises with it while it fades, so the transport rising under it never passes over it: round 2 review)
         float rise = ty - tyPage;
@@ -4881,7 +4894,8 @@ final class NowPlaying extends FrameLayout {
         // like / more at the transport's ends rise with it while they fade (U1 4.3)
         for (View v : new View[]{star, more, plus}) {
             v.setTranslationX(0f);
-            v.setTranslationY((cRowCy - (v.getTop() + v.getBottom()) / 2f) * sk);
+            float base = v == more ? moreDy : 0f;
+            v.setTranslationY(Ui.lerp(base, cRowCy - (v.getTop() + v.getBottom()) / 2f, sk));
         }
         // the progress bar under the row (its waves lower), the times under it
         seek.setTranslationY((cSeekY - (seek.getTop() + seek.lineY())) * sk);
@@ -9276,7 +9290,11 @@ final class NowPlaying extends FrameLayout {
         }
 
         /** Lines the line may wrap to: three in the phone layout, two on wide screens. */
-        private int maxLines() { return Math.min(rowRoom(), transText != null && text != null ? 2 : fullBleed || (wide && twoCol) ? 3 : 2); }
+        private int maxLines() {
+            boolean tr = transText != null && text != null;
+            // (the sung line and its translation first; the lines coming only where the height has room to spare)
+            return Math.max(1, Math.min(rowRoom() - (tr ? 1 : 0), tr ? 2 : fullBleed || (wide && twoCol) ? 3 : 2));
+        }
 
         /** Rows of the 20sp line that the view's height holds, at most 3 (user 2026-12-02, "가사 줄 수 제한 넣어줘"). */
         private int rowRoom() {
