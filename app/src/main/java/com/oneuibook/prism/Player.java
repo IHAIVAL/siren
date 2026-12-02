@@ -131,14 +131,34 @@ public final class Player {
         playingSourceCount = title != null && !title.isEmpty() ? count : -1;
     }
 
-    /** What the player says it is playing from: the source's title, else the song's album. */
+    /**
+     * Spotify went on past the list playback was started from (user 12-03, "위생인 싱글 틀고 자동재생으로 나온게 오모카게"):
+     * Spotify names another context, or the source was an album and the song is from another one. The source's name no
+     * longer says what plays.
+     */
+    static boolean leftSource() {
+        if (track == null || local() || AppleMusic.owns()) return false;
+        String src = playingSourceUri;
+        if (src == null || !src.startsWith("spotify:")) return false;
+        // (liked songs: Spotify names the collection in more than one way)
+        boolean coll = src.endsWith(":collection") || (contextUri != null && contextUri.contains("collection"));
+        if (!coll && contextUri != null && !contextUri.isEmpty() && !contextUri.equals(src)) return true;
+        return src.startsWith("spotify:album:") && track.albumUri != null && !track.albumUri.isEmpty() && !src.equals(track.albumUri);
+    }
+
+    /** Shown for {@link #leftSource}: "Autoplay", set by the UI in the app's language. */
+    static String autoplayLabel = "Autoplay";
+
+    /** What the player says it is playing from: the source's title, else the song's album; Autoplay past the source. */
     static String contextTitle() {
+        if (leftSource()) return autoplayLabel;
         if (playingSourceTitle != null && !playingSourceTitle.isEmpty()) return playingSourceTitle;
         return track == null || track.album == null ? "" : track.album;
     }
 
     /** Songs in {@link #contextTitle()}, or -1 when not known. */
     static int contextCount() {
+        if (leftSource()) return -1;
         if (playingSourceTitle != null && !playingSourceTitle.isEmpty()) return playingSourceCount > 0 ? playingSourceCount : -1;
         return track != null && track.albumTotal > 0 ? track.albumTotal : -1;
     }
