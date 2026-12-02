@@ -466,3 +466,4 @@ run	version	sha	label	built_at	file	summary
 516	0.9.265	df692c8		2026-12-02T12:30:45Z	siren-0.9.265-df692c8.apk	U1-fb: shuffle/repeat: faint grey and slashed when off, white and larger when on, repeat one's 1 in the accent; ＋ centred on the title's capitals
 517	0.9.266	efd30a7		2026-12-02T12:37:37Z	siren-0.9.266-efd30a7.apk	U1-fb: the lyric preview's translation takes up to two rows (four in all)
 518	0.9.267	6fc17dd		2026-12-02T12:38:14Z	siren-0.9.267-6fc17dd.apk	U1-fb: the lyrics page hides its controls after 3.5 s without a touch
+520	0.9.269	546c62f		2026-12-02T12:40:57Z	siren-0.9.269-546c62f.apk	U1-fb: the wide window's lyrics side is the blurred cover with no veil, as on the phone
