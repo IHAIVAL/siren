@@ -48,6 +48,10 @@ object LyricsGoogle {
      */
     @JvmStatic
     fun host(a: android.app.Activity) { hostRef = java.lang.ref.WeakReference(a) }
+
+    /** The app's window for a hidden page ([LyricsVideoWeb] too), or null when none is open. */
+    @JvmStatic
+    fun hostActivity(): android.app.Activity? = hostRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
     @JvmField @Volatile var viewer: android.view.ViewGroup? = null
     private val lock = Any()
 

@@ -196,6 +196,18 @@ class LyricsYouTubeTest {
         assertNull(LyricsPick.inAppTarget("intent://x#Intent;S.browser_fallback_url=javascript%3Aalert(1);end"))
     }
 
+    /** The video watched for its picture stays on YouTube's pages (user 2026-12-02, "그럼 해결법 찾아"). */
+    @Test fun theWatchedVideoStaysOnYouTube() {
+        assertTrue(LyricsVideoWeb.allowed(android.net.Uri.parse("https://m.youtube.com/watch?v=abc")))
+        assertTrue(LyricsVideoWeb.allowed(android.net.Uri.parse("https://www.youtube.com/watch?v=abc")))
+        assertFalse(LyricsVideoWeb.allowed(android.net.Uri.parse("http://m.youtube.com/watch?v=abc")))
+        assertFalse(LyricsVideoWeb.allowed(android.net.Uri.parse("https://m.youtube.com.evil.example/watch")))
+        assertFalse(LyricsVideoWeb.allowed(android.net.Uri.parse("https://accounts.google.com/")))
+        assertFalse(LyricsVideoWeb.allowed(null))
+        // no WebView in unit tests: nothing is played
+        assertEquals(-1, LyricsVideoWeb.play("abcdefghijk", 500, StringBuilder()) { _, _ -> })
+    }
+
     /** A lyric video read by hand answers once, on the main thread (off in tests: nothing is downloaded). */
     @Test fun aLyricVideoReadByHandAnswers() {
         var got = -1

@@ -273,6 +273,21 @@ object LyricsVideoOcr {
             if (s != null) { stream = s; ua = c.ua; break }
         }
         out("video stream", if (stream != null) "PASS" else "FAIL", v.title + "\n" + tried.toString().trim())
+        // (2026-12-02) the same video watched on YouTube's page, as the reading does when the file is refused
+        kotlin.run {
+            val wlog = StringBuilder()
+            val w0 = android.os.SystemClock.elapsedRealtime()
+            var lines = 0
+            var size = ""
+            val n = LyricsVideoWeb.play(v.id, STEP_MS, wlog, 24) { tMs, g ->
+                size = "${g.w}×${g.h}"
+                if (en != null) { val r = try { en.sample(tMs, g) } catch (e: Throwable) { null }; if (r != null && r.texts.isNotEmpty()) lines++ }
+            }
+            if (en != null) { en.last = emptyList(); en.lastThumbs = emptyList() }
+            val wms = android.os.SystemClock.elapsedRealtime() - w0
+            out("watch on YouTube's page", if (n > 0) "PASS" else "FAIL",
+                (if (n < 0) "could not run here" else "$n frames $size, $lines with Korean lines") + " (" + wms / 1000 + " s)\n" + wlog.toString().trim())
+        }
         val s = stream ?: return
         val file = File(ctx.cacheDir, "ocr_selftest.part")
         try {
@@ -403,11 +418,11 @@ object LyricsVideoOcr {
             if (s != null) { stream = s; ua = c.ua; break }
             log.append(v.title).append(": ").append(c.name).append(' ').append(c.version).append(" → ").append(st.ifEmpty { "no answer" }).append('\n')
         }
-        if (stream == null) return null
+        if (stream == null) return watch(engine, v, id, log)
         val file = File(ctx.cacheDir, "ocr_video.part")
         try {
             note(id, "downloading the picture of \"" + v.title + "\" (" + stream.height + "p, " + stream.bytes / 1_000_000 + " MB)", log)
-            if (!download(stream, ua, file)) { log.append(v.title).append(": download failed\n"); return null }
+            if (!download(stream, ua, file)) { log.append(v.title).append(": download failed\n"); file.delete(); return watch(engine, v, id, log) }
             val samples = ArrayList<Sample>()
             val lenMs = Math.max(1L, v.lengthMs)
             decode(file) { tMs, g ->
@@ -421,6 +436,24 @@ object LyricsVideoOcr {
         } finally {
             file.delete()
         }
+    }
+
+    /**
+     * (user 2026-12-02, "그럼 해결법 찾아"; YouTube answered the file with HTTP 403 on the phone) the video watched on
+     * YouTube's own page instead ([LyricsVideoWeb]): the cues read off the frames on screen, or null.
+     */
+    private fun watch(engine: Engine, v: LyricsYouTube.Video, id: String, log: StringBuilder): List<Cue>? {
+        note(id, "watching \"" + v.title + "\" on YouTube's page", log)
+        val samples = ArrayList<Sample>()
+        val lenMs = Math.max(1L, v.lengthMs)
+        val n = LyricsVideoWeb.play(v.id, STEP_MS, log) { tMs, g ->
+            samples.add(engine.sample(tMs, g))
+            if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" on YouTube's page " + Math.min(99, tMs * 100 / lenMs) + "%", log)
+        }
+        if (n <= 0) { log.append(v.title).append(": could not be watched here\n"); return null }
+        val cues = buildCues(samples, STEP_MS)
+        log.append(v.title).append(": watched, ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
+        return cues
     }
 
     private fun download(s: Stream, ua: String, dest: File): Boolean {
