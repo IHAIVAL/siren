@@ -404,4 +404,5 @@ run	version	sha	label	built_at	file	summary
 432	0.9.181	dca301c		2026-12-02T09:46:45Z	siren-0.9.181-dca301c.apk	U1-fb: badge says SSC with a middle dot; folded controls come back after rotating; lyrics-page ⋮ stays on screen
 433	0.9.182	8af2c09		2026-12-02T09:47:35Z	siren-0.9.182-8af2c09.apk	U1-fb: Fold on its side splits cover 4 : 6 by default; the card title keeps room for the one + only
 434	0.9.183	7d529fe		2026-12-02T09:48:42Z	siren-0.9.183-7d529fe.apk	U1-fb: the music bar's progress fills the whole bar instead of a hairline
+435	0.9.184	59ef62d	l4tmo2	2026-12-02T09:49:17Z	siren-0.9.184-l4tmo2-59ef62d.apk	L1-H: song tempo (BPM), borrowed lyrics start at half the extra length and spaced by tempo
 436	0.9.185	31360f0	daswm8	2026-12-02T09:49:07Z	siren-0.9.185-daswm8-31360f0.apk	U1-fb: web player first only when it is up and knows the query; nameless list answers are not taken or reused (blank Home cards)
