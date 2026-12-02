@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.5
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.5.3 | 564 | 12-03 01:12 | `699c51d1` | U1-fb: phone strip names this phone, keeps "Playing from", output name closer to its icon | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.3-b564-699c51d1.apk) |
+
 ## 0.6
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

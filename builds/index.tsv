@@ -502,3 +502,4 @@ run	version	sha	label	built_at	file	summary
 559	0.5.2	673c0668		2026-12-02T16:01:55Z	siren-0.5.2-b559-673c0668.apk	U1-fb: phone mirror stays clear down to the plateau; plateau redrawn when the player's rect changes (opened from the collapsed bar)
 560	0.5.2	617c1b56	l4tmo2	2026-12-02T16:03:46Z	siren-0.5.2-l4tmo2-b560-617c1b56.apk	L1-H: the web search before Namuwiki, its pages in the search's own order
 561	0.6.0	5a8cce03	xepb2r	2026-12-02T16:05:25Z	siren-0.6.0-xepb2r-b561-5a8cce03.apk	U1-motion: ShelfMotion.fill is internal (Widgets.Item is package-private)
+564	0.5.3	699c51d1		2026-12-02T16:12:34Z	siren-0.5.3-b564-699c51d1.apk	U1-fb: phone strip names this phone, keeps "Playing from", output name closer to its icon
