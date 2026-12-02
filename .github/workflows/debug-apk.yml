@@ -37,13 +37,15 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;36.0.0" "platform-tools" > /dev/null
-      # version name (docs/VERSIONING.md): "<minor>.<patch>" from the last line of .github/versions.tsv, patch = run number
-      # minus that minor's first run + 1; versionCode = the run number, which only grows, so each APK installs over the last
+      # version name (docs/VERSIONING.md, user 2026-12-02 "다시 정리" → "그랴"): MAJOR.MINOR.PATCH from the branch's history
+      # (.github/semver.py: a feature raises MINOR, a fix raises PATCH, from 0.1.0); versionCode = the run number, which
+      # only grows, so each APK installs over the last. The whole branch history is fetched for it (this branch only).
       - run: |
-          RUN=${{ github.run_number }}
-          read -r MINOR FIRST _ < <(grep -v '^#' .github/versions.tsv | tail -n 1)
-          echo "VER=$MINOR.$((RUN - FIRST + 1))" >> "$GITHUB_ENV"
-          echo "CODE=$RUN" >> "$GITHUB_ENV"
+          git fetch -q --unshallow --no-tags origin "$GITHUB_REF" || git fetch -q --deepen=100000 --no-tags origin "$GITHUB_REF"
+          VER=$(python3 .github/semver.py HEAD)
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "version $VER, build ${{ github.run_number }}"
       # the self-test relay's address and app key (relay/README.md); nothing when its secrets are not set
       - env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -71,7 +73,7 @@ jobs:
           SHA=$(git rev-parse --short HEAD)
           BRANCH="${GITHUB_REF_NAME}"
           LABEL=""; [ "$BRANCH" = "claude/project-thread-nxjbhz" ] || LABEL="${BRANCH##*-}"
-          FILE="siren-$VER${LABEL:+-$LABEL}-$SHA.apk"
+          FILE="siren-$VER${LABEL:+-$LABEL}-b$CODE-$SHA.apk"
           SUMMARY=$(git log -1 --no-merges --format=%s HEAD)
           BUILT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           cp app/build/outputs/apk/debug/app-debug.apk /tmp/siren.apk
