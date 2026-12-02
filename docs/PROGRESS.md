@@ -2576,6 +2576,7 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 기존 코드에 넣은 것(동작 변경 없음): `Lyrics.probeProvider/probeNamu`, `NowPlaying.selfTestLayout/selfTestPanel/selfTestPanelShown`, `AudioInfo.debugRaw`, `Spotify` 캐시 카운터와 `diskCacheSize`, `MainActivity` onCreate·onWindowResized에서 화면 변화 기록, 설정 루트의 디버그 그룹.
 - 테스트: `SelfTestTest` 6개(규칙 판정, 보고서, zip 서빙).
 - [실기기] 미확인: 실제 실행, PixelCopy 캡처, GitHub 업로드.
+- 12-02 05시 (사용자 "검사 항목도 이번에 비율별 스샷 만드는거 보고 확인"): CI의 화면 비율 모음(`screenMatrixPictures`)과 같은 상태를 기기에서도 차례로 찍고 검사. 처음과 각 안내 단계마다 페이지+재생바(`_pages`), 재생바로 연 플레이어(넓은 창이면 분할 `_split`), 분할이면 전체화면(`_full`)까지 커버·가사. 안내 단계 끝에 Android 화면 분할 들어가기·나오기(60/45초, 건너뛰기 가능) 추가. 0.9.81 보고서의 커버 비율 오탐(2단은 열 절반 기준, 1단 가사 머리 썸네일 제외)도 고침. [실기기] 다음 빌드에서 확인.
 
 ### 2026-12-02 자가 진단 보고서를 중계 서버로 자동 전송 (사용자 "이거 테스터들이 자동으로 너한테 전송하게 API키 사용 가능한가? 매월 100달러 어차피 있는데", "아무튼 그런식으로 부탁해", 브랜치 `claude/project-thread-ix3nug`)
 
