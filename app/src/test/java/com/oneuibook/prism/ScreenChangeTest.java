@@ -8540,10 +8540,16 @@ public class ScreenChangeTest {
             // built on the blur thread, then put in place on the UI thread
             for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
             assertSame("the new mirror", next, field(a.np, "reflFor"));
-            // (the full-bleed player has no washes since its Cider-style redesign: its background is the blurred cover,
-            // which the new cover's first frame makes, 64px across)
+            // (the full-bleed player has no washes since its Cider-style redesign. Its background is MusicBackgroundEffect's
+            // state for the cover (blur + glows + tint, 2026-12-02), made off the UI thread like the mirrors, at the
+            // player's size, and the cross-fade waits for it: no plain blurred cover is made for it any more)
             npFrame(a).recycle();
-            assertNotNull("the new background", immBgOf(a.np, next));
+            Object nm = ((java.util.Map<?, ?>) field(a.np, "imm")).get(next);
+            assertNotNull("the new cover is kept", nm);
+            BackgroundState fx = (BackgroundState) own(nm, "fx");
+            assertNotNull("the new background", fx);
+            assertNotNull("with its blurred cover", fx.getBlurredArtwork());
+            assertEquals("made for the player's size", Math.round(((android.graphics.RectF) field(a.np, "rect")).width()), (int) own(nm, "fxW"));
             assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
             assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
             assertEquals("no wash: the background is the blurred cover", washes, (int) field(a.np, "washBuilds"));

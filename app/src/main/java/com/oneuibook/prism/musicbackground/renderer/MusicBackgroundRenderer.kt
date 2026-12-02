@@ -50,6 +50,11 @@ class MusicBackgroundRenderer @JvmOverloads constructor(
         if (alpha <= 0.004f) return
         // (the base only where the blur does not cover: switched off, or not made)
         if (!blurEnabled || state.blurredArtwork == null) blur.drawBase(c, rect, state.colors.background, alpha)
+        if (blurEnabled && glowEnabled && state.blurredArtwork != null) {
+            // (the two put together into one picture once, drawn as one: BlurBackgroundLayer)
+            blur.draw(c, rect, state.blurredArtwork, state.glowConfig, alpha)
+            return
+        }
         if (blurEnabled) blur.draw(c, rect, state.blurredArtwork, alpha)
         if (glowEnabled) glow.draw(c, rect, state.glowConfig, alpha)
     }
