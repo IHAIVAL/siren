@@ -3775,6 +3775,15 @@ final class NowPlaying extends FrameLayout {
         float room = limit - s;
         washH = s;
         gutters = false;
+        // (user 2026-12-02, cover screen upright: "공간이 정말 없을땐 상단바까지 앨범아트 표시. 투명하게 해서 블러 무시":
+        // where the whole-width cover and the least reflection do not fit under the status bar, the cover starts at the
+        // screen's top, under the transparent status bar, no blurred wash or band above it)
+        if (Ui.cover() && s > 0f && room - W < Ui.dpf(MIN_REFLECTION_DP)) {
+            washH = 0f;
+            topBandH = 0f;
+            artBig.set(0, 0, W, W);
+            return;
+        }
         // (user 2026-12-01, "반사 비율 설정은 상하 여유공간을 보고 ... 상단 최소=상단바 두께고 증감에 따른 비율 변화는
         // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
         // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
