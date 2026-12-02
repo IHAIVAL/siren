@@ -1,13 +1,15 @@
 {
  "month": "2026-12",
- "usd": 0.0066,
- "summaries": 1,
+ "usd": 0.1251,
+ "summaries": 2,
  "days": {
   "2026-12-02": {
-   "reports": 1,
+   "reports": 2,
    "models": {
-    "relay-check": 1
+    "relay-check": 1,
+    "SM-F956N": 1
    }
   }
- }
+ },
+ "alerts": {}
 }
