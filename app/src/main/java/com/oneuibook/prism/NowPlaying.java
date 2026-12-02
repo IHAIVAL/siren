@@ -2144,6 +2144,7 @@ final class NowPlaying extends FrameLayout {
         if (sw >= 1f) {
             Bitmap soft = v4Soft(bm);
             float top = T - Math.max(0f, th), bot = B + Math.max(0f, bh2);
+            v4SideCover = bm;
             drawV4Side(c, soft, true, sw, top, bot, th, bh2, al);
             drawV4Side(c, soft, false, sw, top, bot, th, bh2, al);
         }
@@ -2206,9 +2207,21 @@ final class NowPlaying extends FrameLayout {
         // beside the cover
         // (from T to B, the same rows the flips above and below mirror about: no gap between the three)
         v4Dst.set(left ? L : R - sw, T, left ? L + sw : R, B);
+        // (user 2026-12-02, unfolded Fold full screen: "전체화면 미러 위아래는 나아졌는데 좌우 문제": beside the cover the
+        // mirror is the cover's own columns, blurred more and more outward, as the one below it is (mirrorStrips on the
+        // cover turned on its side); the soft border stretched out only until those are built, and beside the mirrors
+        // above and below)
+        Bitmap[] ss = v4SideStrips(v4SideCover, left, w, h, sw);
+        if (ss != null) {
+            int s1 = c.save();
+            if (left) { c.translate(L, T); c.rotate(90f); } else { c.translate(R, B); c.rotate(-90f); }
+            drawStretched(c, ss[0], 0f, 0f, B - T, sw, 1f);
+            if (ss[1] != null) drawStretched(c, ss[1], 0f, 0f, B - T, sw * SHARP_SHARE, 1f);
+            c.restoreToCount(s1);
+        }
         int sv = c.save();
         c.scale(-1f, 1f, edge, 0f);
-        c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
+        if (ss == null) c.drawBitmap(soft, v4Src, v4Dst, v4Paint);
         // beside the mirror above and the one below: the same strip flipped up / down too
         if (th >= 1f) {
             int s2 = c.save();
@@ -2229,6 +2242,43 @@ final class NowPlaying extends FrameLayout {
         if (bh2 >= 1f) { v4Mask.setShader(v4Bottom); c.drawRect(x0, B, x1, bot, v4Mask); }
         v4Mask.setShader(null);
         c.restoreToCount(sc);
+    }
+
+    /** The side mirrors beside the full screen's cover, by cover: [left, right] strips as {@link #mirrorStrips} makes them. */
+    private final java.util.LinkedHashMap<Bitmap, Object[]> v4Sides = new java.util.LinkedHashMap<Bitmap, Object[]>(4, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Bitmap, Object[]> e) { return size() > 3; }
+    };
+    /** How much the side mirrors darken at their outer end. */
+    static final float V4_SIDE_DARK_END = 0.3f;
+    /** The cover whose side mirrors drawV4Side draws now. */
+    private Bitmap v4SideCover;
+
+    /** The cover's left or right columns mirrored outward {@code sw} long, or null until they are built (off the UI thread). */
+    private Bitmap[] v4SideStrips(Bitmap bm, boolean left, float w, float h, float sw) {
+        if (bm == null || bm.isRecycled() || w < 2f || h < 2f || sw < 2f) return null;
+        String key = Math.round(w) + "x" + Math.round(h) + "/" + Math.round(sw);
+        Object[] e = v4Sides.get(bm);
+        if (e != null && key.equals(e[0])) return (Bitmap[]) e[left ? 1 : 2];
+        Object[] ne = {key, null, null};
+        v4Sides.put(bm, ne);
+        final float blur = immBgBlur;
+        Runnable job = () -> {
+            Bitmap[] l = null, r = null;
+            try {
+                Matrix m = new Matrix();
+                m.setRotate(-90f);   // (the left column at the bottom)
+                Bitmap rl = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+                m.setRotate(90f);    // (the right column at the bottom)
+                Bitmap rr = Bitmap.createBitmap(bm, 0, 0, bm.getWidth(), bm.getHeight(), m, true);
+                l = mirrorStrips(rl, h, w, sw, false, IMM_BOTTOM_BLUR_SHARE, V4_SIDE_DARK_END, blur);
+                r = mirrorStrips(rr, h, w, sw, false, IMM_BOTTOM_BLUR_SHARE, V4_SIDE_DARK_END, blur);
+                rl.recycle(); rr.recycle();
+            } catch (Throwable t) { l = null; r = null; }
+            ne[1] = l; ne[2] = r;
+        };
+        if (inlineBuilds) { job.run(); return (Bitmap[]) ne[left ? 1 : 2]; }
+        BLUR.execute(() -> { job.run(); post(this::invalidate); });
+        return null;
     }
 
     private void drawImmDark(Canvas c, float k) {
