@@ -290,6 +290,12 @@ final class Ui {
         }
 
         void to(float t) {
+            // (animations turned off in the system settings: at the target at once, like the framework's animators)
+            if (!Motion.enabled()) {
+                snap(t);
+                if (onEnd != null) onEnd.run();
+                return;
+            }
             target = t;
             if (!running) {
                 running = true;
