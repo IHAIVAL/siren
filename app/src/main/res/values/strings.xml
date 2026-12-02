@@ -378,6 +378,7 @@
     <string name="recap_mins">%1$d min listened</string>
     <string name="recap_top_tracks">Top tracks</string>
     <string name="recap_top_artists">Top artists</string>
+    <string name="recap_official_playlists">Spotify\'s recap playlists</string>
     <string name="recap_top_albums">Top albums</string>
     <string name="recap_month">This month</string>
     <string name="recap_year">This year</string>

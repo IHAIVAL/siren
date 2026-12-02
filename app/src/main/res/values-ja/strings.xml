@@ -378,6 +378,7 @@
     <string name="recap_mins">合計 %1$d分再生</string>
     <string name="recap_top_tracks">よく聴いた曲</string>
     <string name="recap_top_artists">よく聴いたアーティスト</string>
+    <string name="recap_official_playlists">Spotifyのまとめプレイリスト</string>
     <string name="recap_top_albums">よく聴いたアルバム</string>
     <string name="recap_month">今月</string>
     <string name="recap_year">今年</string>

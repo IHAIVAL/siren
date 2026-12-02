@@ -3691,26 +3691,42 @@ final class Pages {
             body.addView(Widgets.spinner(m, 180));
             String range = periodIdx == 0 ? "short_term" : (periodIdx == 1 ? "medium_term" : "long_term");
             Spotify.IO.execute(() -> {
-                JSONObject trObj = null, arObj = null;
+                JSONObject trObj = null, arObj = null, plObj = null;
                 try { trObj = Spotify.callCached("/me/top/tracks?limit=20&time_range=" + range); } catch (Exception ignored) {}
-                try { arObj = Spotify.callCached("/me/top/artists?limit=12&time_range=" + range); } catch (Exception ignored) {}
+                try { arObj = Spotify.callCached("/me/top/artists?limit=15&time_range=" + range); } catch (Exception ignored) {}
+                // (the library's playlist list, the same saved answer the library uses: no extra request when it is fresh)
+                try { plObj = Spotify.callCached("/me/playlists?limit=50"); } catch (Exception ignored) {}
                 final List<Widgets.Item> topT = items(trObj == null ? null : trObj.optJSONArray("items"));
                 final List<Widgets.Item> topA = items(arObj == null ? null : arObj.optJSONArray("items"));
+                final List<Widgets.Item> offPls = spotifyRecapPlaylists(plObj);
                 Spotify.MAIN.post(() -> {
                     if (my != req) return;
                     body.removeAllViews();
-                    if (topT.isEmpty() && topA.isEmpty()) {
+                    // (Wrapped's season: the same card as Home's, first, so Recap opens Wrapped too)
+                    if (Wrapped.inSeason()) body.addView(Wrapped.card(m), Widgets.MW);
+                    if (topT.isEmpty() && topA.isEmpty() && offPls.isEmpty()) {
                         body.addView(Widgets.messageCard(m, Icons.RECAP, m.getString(R.string.recap_empty), null, null));
                         return;
                     }
                     String topArtist = topA.isEmpty() ? "" : topA.get(0).title;
                     String periodLabel = periodIdx == 0 ? m.getString(R.string.chart_short) : (periodIdx == 1 ? m.getString(R.string.chart_medium) : m.getString(R.string.chart_long));
                     body.addView(heroCard(m, m.getString(R.string.recap_spotify), periodLabel, m.getString(R.string.n_tracks, topT.size()), topArtist));
-                    if (!topA.isEmpty()) {
-                        body.addView(Widgets.section(m, m.getString(R.string.recap_top_artists)));
+                    // (Prism 9.5 A1A4: Spotify's own Wrapped / Your Top Songs / On Repeat playlists, when in the library)
+                    if (!offPls.isEmpty()) {
+                        body.addView(Widgets.section(m, m.getString(R.string.recap_official_playlists)));
                         LinearLayout row = Widgets.rail(body, 10);
                         int sz = Widgets.squareDp();
-                        for (Widgets.Item x : topA) Widgets.addToRail(row, Widgets.squareCard(m, x, sz, v -> m.openItem(x)), Ui.dp(sz));
+                        for (Widgets.Item pl : offPls) Widgets.addToRail(row, Widgets.squareCard(m, pl, sz, v -> m.openItem(pl)), Ui.dp(sz));
+                    }
+                    // (Prism 9.5 A1A4: top artists as a ranked list, numbered like the top tracks)
+                    if (!topA.isEmpty()) {
+                        body.addView(Widgets.section(m, m.getString(R.string.recap_top_artists)));
+                        LinearLayout aCard = rankedCard(m);
+                        for (int i = 0; i < topA.size(); i++) {
+                            Widgets.Item x = topA.get(i);
+                            aCard.addView(Widgets.rankedArtistRow(m, x, i + 1, v -> m.openItem(x)), Widgets.MW);
+                        }
+                        body.addView(aCard, rankedCardParams());
                     }
                     if (!topT.isEmpty()) {
                         body.addView(Widgets.section(m, m.getString(R.string.recap_top_tracks)));
@@ -3730,6 +3746,54 @@ final class Pages {
             });
         }
 
+        /** The card the ranked lists sit in (the top tracks' card). */
+        private static LinearLayout rankedCard(Context c) {
+            LinearLayout card = new LinearLayout(c);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(Ui.round(Ui.card(), Ui.cardRadius()));
+            card.setClipToOutline(true);
+            return card;
+        }
+
+        private static LinearLayout.LayoutParams rankedCardParams() {
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.leftMargin = clp.rightMargin = Ui.dp(16);
+            return clp;
+        }
+
+        /**
+         * Spotify's own recap playlists in the user's library (owner "spotify"): Wrapped, Your Top Songs, On Repeat,
+         * Repeat Rewind, Best of (from Prism 9.5 A1A4, names in English and Korean).
+         */
+        static List<Widgets.Item> spotifyRecapPlaylists(JSONObject plsObj) {
+            List<Widgets.Item> out = new ArrayList<>();
+            JSONArray arr = plsObj == null ? null : plsObj.optJSONArray("items");
+            if (arr == null) return out;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                JSONObject own = o.optJSONObject("owner");
+                String oid = own != null ? own.optString("id", "") : "";
+                String name = o.optString("name", "");
+                String low = name.toLowerCase(Locale.US);
+                if (!"spotify".equalsIgnoreCase(oid)) continue;
+                if (low.contains("top songs") || low.contains("wrapped") || low.contains("on repeat") || low.contains("repeat rewind")
+                        || low.contains("best of") || name.contains("인기곡") || name.contains("리캡") || name.contains("랩드")
+                        || name.contains("반복 재생") || name.contains("リピート") || name.contains("トップソング")) {
+                    Widgets.Item it = new Widgets.Item();
+                    it.type = "playlist";
+                    it.id = o.optString("id");
+                    it.uri = o.optString("uri");
+                    it.title = name;
+                    it.subtitle = "Spotify";
+                    it.image = Spotify.image(o, 300);
+                    it.raw = o;
+                    out.add(it);
+                }
+            }
+            return out;
+        }
+
         private void renderOnDeviceRecap(MainActivity m, String p) {
             Recap.Summary s = Recap.localSummary(m, p);
             if (s.totalPlays == 0) {
@@ -3745,22 +3809,22 @@ final class Pages {
 
             if (!s.topArtists.isEmpty()) {
                 body.addView(Widgets.section(m, m.getString(R.string.recap_top_artists)));
-                LinearLayout row = Widgets.rail(body, 10);
-                int sz = Widgets.squareDp();
-                for (int i = 0; i < Math.min(10, s.topArtists.size()); i++) {
+                LinearLayout aCard = rankedCard(m);
+                for (int i = 0; i < Math.min(15, s.topArtists.size()); i++) {
                     Recap.Entry ar = s.topArtists.get(i);
                     Widgets.Item it = new Widgets.Item();
                     it.type = "lartist";
                     it.title = ar.name;
                     it.subtitle = m.getString(R.string.recap_plays, ar.plays);
                     it.image = ar.art;
-                    Widgets.addToRail(row, Widgets.squareCard(m, it, sz, v -> {
+                    aCard.addView(Widgets.rankedArtistRow(m, it, i + 1, v -> {
                         String uri = "lartist:" + ar.name;
                         if (!LocalMusic.tracksFor(uri).isEmpty()) { m.openUri(uri, ar.name); return; }
                         m.onSearch();
                         m.onQuery(ar.name, true);
-                    }), Ui.dp(sz));
+                    }), Widgets.MW);
                 }
+                body.addView(aCard, rankedCardParams());
             }
             if (!s.topTracks.isEmpty()) {
                 body.addView(Widgets.section(m, m.getString(R.string.recap_top_tracks)));
