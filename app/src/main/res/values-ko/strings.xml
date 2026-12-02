@@ -94,7 +94,7 @@
     <string name="not_set">설정 안 됨</string>
     <string name="copied">복사했어요</string>
     <string name="open_dashboard">Spotify 개발자 대시보드 열기</string>
-    <string name="setup_steps">1. Spotify 개발자 대시보드에서 앱을 만들고 Web API를 선택하세요.\n2. Redirect URIs에 %1$s 를 추가하세요.\n3. (개발 모드) User Management에 내 Spotify 계정을 추가하세요.\n4. 위에 앱의 Client ID를 붙여 넣고 \'Spotify 연결\'을 누르세요.\n패키지 이름: %2$s</string>
+    <string name="setup_steps">내 Client ID 만들기 (5분쯤, 요청 한도는 Client ID마다 따로예요)\n1. Spotify 개발자 대시보드를 열고 Spotify 계정으로 로그인한 뒤 Create app을 누르세요.\n2. 이름과 설명은 아무거나. Redirect URIs에 %1$s 를 넣고 Add, Web API와 Web Playback SDK를 체크하고 Save.\n3. User Management에 여기서 로그인할 Spotify 계정을 추가하세요(개발 모드).\n4. 앱의 Basic Information에 있는 Client ID를 복사해 위에 붙여 넣고 \'Spotify 연결\'을 누르세요.\n패키지 이름: %2$s</string>
     <string name="client_id_help">Spotify 개발자 앱에 표시된 Client ID를 붙여 넣으세요. PKCE 방식이라 Client Secret은 필요 없어요.</string>
     <string name="save">저장</string>
     <string name="cancel">취소</string>
@@ -651,4 +651,9 @@
     <string name="lyrics_info_used_saved">사용함 (예전에 저장한 가사)</string>
     <string name="lyrics_info_missed">못 찾음: %1$s</string>
     <string name="lyrics_info_details">자세히 보기</string>
+    <string name="quota_status">이 Client ID의 Spotify 하루 요청 한도를 다 썼어요. 약 %1$d시간 뒤에 풀려요. 같은 Client ID를 쓰는 사람은 한도를 함께 써요. 아래 순서대로 내 개발자 앱을 만들어 Client ID를 넣으면 한도를 따로 써요. 그동안 아티스트·앨범·검색은 저장된 정보와 Spotify 웹 플레이어에서 불러와요.</string>
+    <string name="open_fallback">한도에 걸리면 웹 플레이어에서 불러오기</string>
+    <string name="open_fallback_note">Spotify 개발자 API가 기다려 달라고 할 때, 아티스트·앨범·곡·검색 화면을 Spotify 웹 플레이어(open.spotify.com)에서 뒤에서 대신 읽어 와요. 비공식 방법이라 Spotify가 웹 플레이어를 바꾸면 안 될 수 있어요.</string>
+    <string name="client_id_relogin">새 Client ID로 Spotify에 다시 로그인해 주세요.</string>
+    <string name="open_dashboard_short">대시보드</string>
 </resources>
