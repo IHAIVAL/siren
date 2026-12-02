@@ -152,7 +152,10 @@ object LyricsVideoOcr {
         val id = t.id ?: return SKIPPED
         // lines read before: put on the lyrics again (no network)
         if (videoId == null) readCues(ctx, id)?.let { saved ->
-            Lyrics.addLateTranslation(id) { r -> applyCues(r, saved.cues, id, saved.title) > 0 }
+            Lyrics.addLateTranslation(id) { r ->
+                val before = r.lines.map { it.trans to it.pron }
+                applyCues(r, saved.cues, id, saved.title) > 0 && r.lines.map { it.trans to it.pron } != before
+            }
             return FOUND
         }
         if (!byHand && isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return SKIPPED }
@@ -581,8 +584,12 @@ object LyricsVideoOcr {
 
     // ---- reading ----------------------------------------------------------------------------------------------------
 
-    /** One frame: the text boxes read on it, top to bottom. */
-    class Sample(@JvmField val tMs: Long, @JvmField val texts: List<String>, @JvmField val conf: Float)
+    /**
+     * One frame: the text boxes read on it, top to bottom. [rows]: the row on screen of each box (boxes side by side
+     * share one), so that a pronunciation row and a translation row stay apart; null: each box its own row.
+     */
+    class Sample @JvmOverloads constructor(@JvmField val tMs: Long, @JvmField val texts: List<String>, @JvmField val conf: Float,
+                                           @JvmField val rows: IntArray? = null)
 
     private class Engine(det: File, rec: File, dict: File) {
         val env: ai.onnxruntime.OrtEnvironment = ai.onnxruntime.OrtEnvironment.getEnvironment()
@@ -597,6 +604,8 @@ object LyricsVideoOcr {
         fun sample(tMs: Long, g: Gray): Sample {
             val boxes = detect(g)
             val texts = ArrayList<String>()
+            val rowOf = ArrayList<Int>()
+            val rowSpan = ArrayList<IntArray>()   // each row's top and bottom
             var conf = 0f
             val now = ArrayList<Pair<IntArray, Pair<String, Float>>>()
             val thumbs = ArrayList<FloatArray>()
@@ -614,12 +623,16 @@ object LyricsVideoOcr {
                 thumbs.add(th)
                 if (r.second >= 0.75f && hangulShare(r.first) >= 0.5f && r.first.trim().length >= 2) {
                     texts.add(r.first.trim())
+                    val mid = (b[1] + b[3]) / 2
+                    var row = rowSpan.indexOfFirst { mid >= it[0] && mid <= it[1] }
+                    if (row < 0) { row = rowSpan.size; rowSpan.add(intArrayOf(b[1], b[3])) }
+                    rowOf.add(row)
                     conf = Math.max(conf, r.second)
                 }
             }
             last = now
             lastThumbs = thumbs
-            return Sample(tMs, texts, conf)
+            return Sample(tMs, texts, conf, rowOf.toIntArray())
         }
 
         fun detect(g: Gray): List<IntArray> {
@@ -763,7 +776,22 @@ object LyricsVideoOcr {
 
     class Cue(@JvmField val startMs: Long, @JvmField val endMs: Long, @JvmField val text: String)
 
-    private fun key(s: String) = s.replace(" ", "")
+    private fun key(s: String) = s.filterNot { it.isWhitespace() }
+
+    /** A frame's Korean as one text: boxes on one row joined by a space, rows by a line break. */
+    private fun frameText(s: Sample, still: Set<String>): String {
+        val sb = StringBuilder()
+        var row = -1
+        for (i in s.texts.indices.sortedBy { s.rows?.getOrNull(it) ?: it }) {
+            val t = s.texts[i]
+            if (key(t) in still) continue
+            val r = s.rows?.getOrNull(i) ?: i
+            if (sb.isNotEmpty()) sb.append(if (r == row) ' ' else '\n')
+            sb.append(t)
+            row = r
+        }
+        return sb.toString()
+    }
 
     @JvmStatic
     fun similarity(a: String, b: String): Float {
@@ -802,7 +830,7 @@ object LyricsVideoOcr {
             cur = ArrayList()
         }
         for (s in samples) {
-            val text = s.texts.filter { key(it) !in still }.joinToString(" ")
+            val text = frameText(s, still)
             if (text.isEmpty()) {
                 if (cur.isNotEmpty() && ++gap > 1) { close(); gap = 0 }
                 continue
@@ -858,7 +886,7 @@ object LyricsVideoOcr {
             val next = if (i + 1 < lines.size) lines[i + 1].time else l.time + 5000
             Math.min(l.time + 10_000, if (l.explicitEnd && l.endTime > l.time) l.endTime else next)
         }
-        val got = HashMap<Int, MutableList<String>>()
+        val got = LinkedHashMap<Int, MutableList<String>>()
         for (c in cues) {
             val cs = c.startMs - off; val ce = c.endMs - off
             var bestI = -1; var bestOv = 0L
@@ -876,11 +904,139 @@ object LyricsVideoOcr {
             id?.let { note(it, "asked: only " + got.size + " of " + sung.size + " lines matched \"" + title + "\"", log) }
             return 0
         }
-        for ((i, l) in got) lines[i].trans = l.joinToString(" ")
-        r.source = if (r.source.isNullOrEmpty()) "YouTube OCR" else "YouTube OCR · " + r.source
+        // (user 2026-12-02, "발음과 번역을 구분 못하네") a video that shows how the line sounds as well as what it means:
+        // the row (or words) that sound like the line go on its pronunciation line, the rest is the translation
+        val chinese = !LyricsPron.isJapanese(r)
+        val reads = HashMap<Int, Reading>()
+        var sure = 0; var first = 0
+        for ((i, l) in got) {
+            val rd = reading(lines[i], chinese).also { reads[i] = it }
+            for (text in l) bestSure(text, rd)?.let { sure++; if (it.pronFirst) first++ }
+        }
+        val split = sure >= 3
+        val pronFirst = first * 2 >= sure
+        for ((i, l) in got) {
+            val pr = ArrayList<String>(); val tr = ArrayList<String>()
+            for (text in l) {
+                val p = if (split) choose(text, reads[i]!!, pronFirst) else null
+                if (p == null) tr.add(text.replace('\n', ' ')) else { pr.add(p.pron); if (p.trans.isNotEmpty()) tr.add(p.trans) }
+            }
+            val ln = lines[i]
+            if (pr.isNotEmpty() && ln.pron.isNullOrBlank()) ln.pron = pr.joinToString(" ")
+            if (tr.isNotEmpty()) ln.trans = tr.joinToString(" ")
+            else if (ln.trans != null && pr.any { key(ln.trans).contains(key(it)) }) ln.trans = null   // (an earlier reading's joined lines)
+        }
+        if (r.source?.contains("YouTube OCR") != true) r.source = if (r.source.isNullOrEmpty()) "YouTube OCR" else "YouTube OCR · " + r.source
         id?.let { note(it, "used: " + got.size + " of " + sung.size + " lines from \"" + title + "\" (video " + (if (off >= 0) "+" else "") + off / 100 / 10.0 + " s)", log) }
         return got.size
     }
+
+    // ---- a cue's pronunciation and its translation --------------------------------------------------------------------
+
+    private val KANA_RUN = Regex("[\\u3041-\\u3096\\u30A1-\\u30FA\\u30FC]+")
+
+    /**
+     * Hangul as sounds, one a syllable: the first consonant (plain, tense and aspirated alike: 타 따 다) and the vowel
+     * (애 에 alike); the final is left out (갓 가, 돈 도), as Japanese written in Hangul varies most there.
+     */
+    @JvmStatic
+    fun sounds(s: String?): IntArray {
+        if (s == null) return IntArray(0)
+        val out = ArrayList<Int>()
+        for (ch in s) {
+            if (ch !in '가'..'힣') continue
+            val i = ch - '가'
+            val l = when (val c = i / 588) { 1, 15 -> 0; 4, 16 -> 3; 8, 17 -> 7; 10 -> 9; 13, 14 -> 12; else -> c }
+            val v = when (val c = (i % 588) / 28) { 1 -> 5; 3 -> 7; 10, 11 -> 15; else -> c }
+            out.add(l * 21 + v)
+        }
+        return out.toIntArray()
+    }
+
+    private fun lcs(a: IntArray, b: IntArray): Int {
+        if (a.isEmpty() || b.isEmpty()) return 0
+        var prev = IntArray(b.size + 1)
+        for (x in a) {
+            val cur = IntArray(b.size + 1)
+            for (j in b.indices) cur[j + 1] = if (x == b[j]) prev[j] + 1 else Math.max(prev[j + 1], cur[j])
+            prev = cur
+        }
+        return prev[b.size]
+    }
+
+    /**
+     * What a lyric line is known to sound like: its own pronunciation line when it has one, else its kana read as
+     * Hangul (kanji have no known reading, so only part of the line); [syllables]: about how many Hangul syllables
+     * the whole line takes to say (0: unknown).
+     */
+    private class Reading(val sounds: IntArray, val syllables: Double)
+
+    private fun reading(l: Lyrics.Line, chinese: Boolean): Reading {
+        l.pron?.takeIf { it.isNotBlank() }?.let { val x = sounds(it); return Reading(x, x.size.toDouble()) }
+        val text = l.text ?: ""
+        val sb = StringBuilder()
+        for (m in KANA_RUN.findAll(text)) LyricsPron.kanaToHangul(m.value)?.let { sb.append(it) }
+        var n = 0.0
+        for (ch in text) when {
+            ch in "ぁぃぅぇぉゃゅょゎっんァィゥェォャュョヮッンー" -> {}
+            ch in 'ぁ'..'ゖ' || ch in 'ァ'..'ヺ' -> n += 1.0
+            ch in '一'..'鿿' || ch == '々' -> n += if (chinese) 1.0 else 1.7
+        }
+        return Reading(sounds(sb.toString()), n)
+    }
+
+    /** One way to read a cue: [pron] what the line sounds like, [trans] the rest (may be empty). */
+    private class Pick(val pron: String, val trans: String, val pronFirst: Boolean, val byRows: Boolean,
+                       val sounded: Double, val elsewhere: Double, val lengthOff: Double)
+
+    /** The ways a cue splits: between its rows on screen when it has more than one, else between its words. */
+    private fun picks(text: String, rd: Reading): List<Pick> {
+        val rows = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val byRows = rows.size > 1
+        val units = if (byRows) rows else text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (units.isEmpty()) return emptyList()
+        fun pick(p: String, t: String, firstP: Boolean): Pick {
+            val n = rd.sounds.size.toDouble()
+            val sp = if (n == 0.0) 0.0 else lcs(sounds(p), rd.sounds) / n
+            val st = if (n == 0.0 || t.isEmpty()) 0.0 else lcs(sounds(t), rd.sounds) / n
+            val off = if (rd.syllables > 0) Math.abs(sounds(p).size - rd.syllables) / rd.syllables else 1.0
+            return Pick(p, t, firstP, byRows, sp, st, off)
+        }
+        val out = ArrayList<Pick>()
+        for (k in 1 until units.size) {
+            val a = units.subList(0, k).joinToString(" "); val b = units.subList(k, units.size).joinToString(" ")
+            out.add(pick(a, b, true)); out.add(pick(b, a, false))
+        }
+        out.add(pick(units.joinToString(" "), "", true))
+        return out
+    }
+
+    private fun Pick.score() = sounded - elsewhere - 0.5 * Math.min(lengthOff, 1.0)
+
+    /** The split that plainly sounds like the line (null: none does). */
+    private fun bestSure(text: String, rd: Reading): Pick? {
+        if (rd.sounds.size < 3) return null
+        return picks(text, rd).filter {
+            it.sounded >= 0.6 && it.sounded - it.elsewhere >= 0.3 && it.lengthOff <= (if (it.trans.isEmpty()) 0.3 else 0.5)
+        }.maxByOrNull { it.score() }
+    }
+
+    /**
+     * A cue's split once the video is known to show pronunciations, [pronFirst] (above the translation or before it):
+     * the sure one, else the likeliest in that order when it still sounds more like the line than the rest does, or
+     * (a line with no known sound, all kanji) when its rows are the length the line takes to say. Null: all translation.
+     */
+    private fun choose(text: String, rd: Reading, pronFirst: Boolean): Pick? {
+        bestSure(text, rd)?.takeIf { it.pronFirst == pronFirst || it.trans.isEmpty() }?.let { return it }
+        val inOrder = picks(text, rd).filter { it.pronFirst == pronFirst && it.trans.isNotEmpty() }
+        return if (rd.sounds.size >= 2) inOrder.filter { it.sounded >= 0.35 && it.sounded > it.elsewhere && it.lengthOff <= 0.5 }.maxByOrNull { it.score() }
+        else inOrder.filter { it.byRows && it.lengthOff <= 0.35 }.minByOrNull { it.lengthOff }
+    }
+
+    /** Lyrics whose translation came from a video read earlier, put on them again (a newer way of splitting lines). */
+    @JvmStatic
+    fun reapplies(c: Context?, r: Lyrics.Result?, id: String?): Boolean =
+        !off && r?.source?.contains("YouTube OCR") == true && id != null && readCues(c, id) != null
 
     // ---- models -----------------------------------------------------------------------------------------------------
 

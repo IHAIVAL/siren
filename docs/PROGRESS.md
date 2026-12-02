@@ -2866,6 +2866,17 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - `LyricsVideoOcr.progress(id)`(0–99, 없으면 -1)와 `onProgress`. 프레임을 읽을 때마다 영상 시간 / 영상 길이로 갱신, 끝나면 -1.
 - 플레이어 가사 위 출처 줄 끝에 "· 영상 읽는 중 NN%"(시트 밖에서도 보임). 가사 직접 연결 시트에서도 1초마다 퍼센트 표시.
 - 시트 안내 문구: 창은 닫아도 되고 앱만 열어 두면 끝나고 가사에 붙는다고 바꿈(WebView가 앱 창 뒤에서 재생하므로 앱이 열려 있어야 함).
+
+### 2026-12-02 영상 OCR 발음·번역 나누기 (사용자 "OCR은 됐는데 발음과 번역을 구분 못하네")
+
+- 원인: 프레임의 한글 상자들을 줄 구분 없이 공백으로 이어 붙여 발음 줄과 번역 줄이 번역 한 줄로 들어감.
+- `Sample.rows`: 상자마다 화면의 줄(세로로 겹치면 같은 줄). 큐 텍스트는 같은 줄은 공백, 다른 줄은 줄바꿈으로 잇습니다.
+- `applyCues`: 큐를 줄 단위(줄이 하나면 단어 단위)로 둘로 나누는 경우를 모두 보고, 원문 가사의 소리(발음 줄이 있으면 그것, 없으면 가나 부분을 한글로)와
+  닮은 쪽을 발음으로 고릅니다. 비교는 초성(예사·된·거센소리 같게)+중성, 받침 무시(`sounds`), 순서 유지 LCS. 원문 길이로 예상한 음절 수(가나 1, 한자 1.7)와의 차이도 점수에 넣음.
+- 노래 전체에서 확실한 나눔이 3개 이상일 때만 나눕니다(그 노래의 발음 위/아래 순서를 다수결로 정하고 애매한 줄은 그 순서를 따름). 아니면 전처럼 모두 번역.
+- 발음은 줄에 발음이 없을 때만 넣고(나무위키·NetEase 발음 유지), 번역은 나머지.
+- 전에 읽어 둔 큐(이어 붙은 것)도 단어 단위로 나뉘도록: OCR로 번역이 붙은 가사도 저장된 큐를 다시 붙일 수 있게 `addLateTranslation`과 요청 조건을 넓힘(`LyricsVideoOcr.reapplies`, 저장된 큐가 있을 때만, 네트워크 없음). 출처 "YouTube OCR"이 반복해 붙지 않게 함.
+- 새 테스트: `rowsOnScreenStayApartInACue`, `aVideosPronunciationRowGoesOnThePronunciationLine`, `pronunciationUnderTheTranslationToo`, `linesReadBeforeAsOneAreSplitByWords`, `soundsIgnoreHowHardAConsonantIsAndTheFinal`.
 ### 2026-12-02 바형폰 하단바 접힘 (U1-fb, 사용자 "커버 위아래가 짧아서 탐색시 불편 ... 원본 prism에서는 스크롤 내리면 하단바 접히고 재생바가 아래로 들어갔는데 ... one ui 9.5 ... 검색창만 남기고 하단바가 접히는", "이건 폴드8 만이 아니라 전체 바형폰 적용")
 
 - `Dock.setCollapsed`(M3 cc7dda8에서 빈 함수로 남겨 둔 것)를 다시 살렸습니다. 폰의 2단 바(일반 바형폰, 폴드 커버)에서만 접히고, 태블릿 줄과 넓은 폰 줄(재생바가 이미 탭 옆)은 접히지 않습니다.
