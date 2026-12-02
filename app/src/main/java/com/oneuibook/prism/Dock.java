@@ -142,7 +142,7 @@ final class Dock extends FrameLayout {
     private ValueAnimator miniShowAnim;
 
     // touch
-    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7, T_MINI_DRAG = 8;
+    private static final int T_NONE = 0, T_TAB = 1, T_SEARCH = 2, T_MINI = 3, T_MINI_PLAY = 4, T_MINI_NEXT = 5, T_HOME_CIRCLE = 6, T_MINI_FULL = 7, T_MINI_DRAG = 8, T_FOLD_TAB = 9;
     private int touch = T_NONE;
     /** The tab a finger went down on (it chooses that tab only if it comes up there). */
     private int pressTab = -1;
@@ -457,6 +457,7 @@ final class Dock extends FrameLayout {
     }
 
     private void layoutGeometry0() {
+        foldTab.setEmpty();
         float W = getWidth(), H = getHeight();
         if (W <= 0) return;
         tablet = areaTablet((int) W, (int) H);
@@ -538,14 +539,23 @@ final class Dock extends FrameLayout {
         float expBottom = top - Ui.dpf(8);
         mini.set(left, expBottom - gmh, left + barW, expBottom);
         float k = collapse;
+        foldTab.setEmpty();
         if (k > 0f) {
-            // folded: the tabs become a square search button at the right end, the music bar comes down beside it
-            float right = left + barW, sq = gmh;
-            pill.set(Ui.lerp(left, right - sq, k), Ui.lerp(top, bottom - sq, k), right, bottom);
-            float mr = Ui.lerp(right, right - sq - Ui.dpf(8), k);
-            mini.set(left, Ui.lerp(expBottom - gmh, bottom - gmh, k), mr, Ui.lerp(expBottom, bottom, k));
+            // folded: the tab pill parts into two squares, the first tab at the left end and search at the right end
+            // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯"), and the music bar comes down between them
+            float right = left + barW, sq = gmh, gap = Ui.dpf(8);
+            float st = Ui.lerp(top, bottom - sq, k);
+            pill.set(Ui.lerp(left, right - sq, k), st, right, bottom);
+            foldTab.set(left, st, Ui.lerp(right, left + sq, k), bottom);
+            mini.set(Ui.lerp(left, left + sq + gap, k), Ui.lerp(expBottom - gmh, bottom - gmh, k),
+                    Ui.lerp(right, right - sq - gap, k), Ui.lerp(expBottom, bottom, k));
         }
     }
+
+    /** The folded bar's first-tab button (empty while the bar is open). */
+    final RectF foldTab = new RectF();
+    /** The tab the folded bar keeps at its left end: the bar's first slot. */
+    private static int foldTabIndex() { return tabOfSlot(0); }
 
     /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
     static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
@@ -691,7 +701,8 @@ final class Dock extends FrameLayout {
     private void drawBar(Canvas c, float k, float l) {
         // frosted glass: the pill and the search bubble
         // (the tablet's search slot is inside the pill: one glass shape on phones and tablets alike)
-        barGlass.shapes(pill, cardR(pill), null, 0, null, 0);
+        if (!tablet && !foldTab.isEmpty()) barGlass.shapes(pill, cardR(pill), foldTab, cardR(foldTab), null, 0);
+        else barGlass.shapes(pill, cardR(pill), null, 0, null, 0);
         barGlass.tint = Ui.barTint();
         barGlass.blurDp = Ui.barBlur();
         barGlass.draw(c, this, backdrop);
@@ -719,7 +730,14 @@ final class Dock extends FrameLayout {
         if (!tablet && collapse > 0.01f) {
             // folded: the search button left of the tabs
             float fa = Ui.clamp((collapse - 0.35f) / 0.65f, 0f, 1f);
-            if (fa > 0.01f) Icons.draw(c, Icons.SEARCH, pill.centerX(), pill.centerY(), Ui.dpf(24) * (1f - 0.08f * searchPress.value), Ui.alpha(Ui.text(), fa));
+            if (fa > 0.01f) {
+                Icons.draw(c, Icons.SEARCH, pill.centerX(), pill.centerY(), Ui.dpf(24) * (1f - 0.08f * searchPress.value), Ui.alpha(Ui.text(), fa));
+                if (!foldTab.isEmpty()) {
+                    int ft = foldTabIndex();
+                    Icons.draw(c, TAB_ICONS[ft], foldTab.centerX(), foldTab.centerY(), Ui.dpf(24),
+                            Ui.alpha(selected == ft ? Ui.ACCENT : Ui.text(), fa));
+                }
+            }
         }
         if (!tablet) {
             // G style search mode: search icon on the left + close (X) on the right inside the unified pill
@@ -920,7 +938,7 @@ final class Dock extends FrameLayout {
                 if (touch == T_NONE) return false;
                 downX = x; downY = y;
                 dragging = false;
-                if (touch == T_TAB || touch == T_SEARCH || touch == T_HOME_CIRCLE) barPress.to(1f);
+                if (touch == T_TAB || touch == T_SEARCH || touch == T_HOME_CIRCLE || touch == T_FOLD_TAB) barPress.to(1f);
                 if (vt != null) vt.recycle();
                 vt = VelocityTracker.obtain();
                 vt.addMovement(e);
@@ -989,6 +1007,12 @@ final class Dock extends FrameLayout {
                 } else if (t == T_SEARCH) {
                     searchPress.to(0f);
                     if (up && !inSearch() && listener != null) listener.onSearch();
+                } else if (t == T_FOLD_TAB && up) {
+                    int ft = foldTabIndex();
+                    boolean re = ft == selected;
+                    if (!re) { selected = ft; lensX.snap(slotCenter(ft)); }
+                    setCollapsed(false);
+                    if (listener != null) listener.onTab(ft, re);
                 } else if (t == T_HOME_CIRCLE && up) {
                     if (inSearch()) { if (listener != null) listener.onExitSearch(); }
                     else { if (listener != null) listener.onTab(selected, false); }
@@ -1024,6 +1048,8 @@ final class Dock extends FrameLayout {
         }
         if (!circle.isEmpty() && circle.contains(x, y) && !inSearch()) return T_SEARCH;
         if (!circle.isEmpty() && inSearch() && circle.contains(x, y)) return T_NONE;
+        if (!tablet && collapse > 0.5f && search < 0.5f && !foldTab.isEmpty()
+                && x >= foldTab.left - slop && x <= foldTab.right + slop && y >= foldTab.top - slop && y <= foldTab.bottom + slop) return T_FOLD_TAB;
         if (pill.contains(x, y) || (y >= pill.top - slop && y <= pill.bottom + slop && x >= pill.left && x <= pill.right)) {
             if (!tablet && collapse > 0.5f && search < 0.5f) return T_SEARCH;
             return search > 0.5f ? T_HOME_CIRCLE : T_TAB;

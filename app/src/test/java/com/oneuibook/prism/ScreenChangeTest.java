@@ -9129,8 +9129,22 @@ public class ScreenChangeTest {
                 assertEquals(q + ": music bar down in the bar's row", barBottom, d.mini.bottom, 1f);
                 assertEquals(q + ": the tabs a square button", d.pill.height(), d.pill.width(), 1f);
                 assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
+                // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯") and the first tab, home, a square at the left end
+                assertEquals(q + ": home button square", d.foldTab.height(), d.foldTab.width(), 1f);
+                assertEquals(q + ": home button in the bar's row", barBottom, d.foldTab.bottom, 1f);
+                assertTrue(q + ": home button left of the music bar", d.foldTab.right <= d.mini.left);
                 assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
                 shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+                // the home button: home, and the bar opens
+                a.onTab(1, false); idle(700);
+                p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40)); idle(700); drawFrame(a);
+                assertTrue(q + ": folded on explore", d.isCollapsed());
+                tap(d, d.foldTab.centerX(), d.foldTab.centerY()); idle(900); drawFrame(a);
+                assertEquals(q + ": the home button goes home", 0, d.selected);
+                assertTrue(q + ": and opens the bar", !d.isCollapsed());
+                p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40)); idle(700); drawFrame(a);
                 a.onPageScroll(p, Ui.dp(380), -Ui.dp(20));
                 idle(700);
                 drawFrame(a);
