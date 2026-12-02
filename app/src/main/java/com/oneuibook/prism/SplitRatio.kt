@@ -84,6 +84,14 @@ object SplitRatio {
         return if (v < 0f) preferred(stops) else nearest(stops, v)
     }
 
+    /** As [get], with [def] where nothing was picked yet. */
+    @JvmStatic
+    fun get(kind: String, windowWdp: Float, stops: FloatArray, def: Float): Float {
+        val c = app ?: return nearest(stops, def)
+        val v = MainActivity.prefs(c).getFloat(key(kind, windowWdp), -1f)
+        return nearest(stops, if (v < 0f) def else v)
+    }
+
     @JvmStatic
     fun put(kind: String, windowWdp: Float, share: Float) {
         val c = app ?: return
