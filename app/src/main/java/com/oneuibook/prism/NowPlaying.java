@@ -10814,6 +10814,7 @@ final class NowPlaying extends FrameLayout {
             cur = old = curC = oldC = null;
             nextText = null; nextL = null;
             transText = null; transL = null;
+            pronText = null; pronL = null;
             if (swapAnim != null) swapAnim.cancel();
             swapK = 1f;
             if (res != null && !res.synced) {
@@ -10861,20 +10862,64 @@ final class NowPlaying extends FrameLayout {
             // sung line leaves, up to two)
             float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
             float used = cur != null ? cur.getHeight() + Ui.dpf(2) : 0f;
-            int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(15) * 1.05f * 1.2f));
+            int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(subSp()) * 1.05f * 1.2f));
             if (left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
-            p.setTextSize(Ui.sp(15));
+            p.setTextSize(Ui.sp(subSp()));
             p.setTypeface(Ui.medium);
             p.setColor(0xE6FFFFFF);
             return StaticLayout.Builder.obtain(transText, 0, transText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
                     .setMaxLines(Math.min(2, left)).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
 
-        /** Rows under the sung line: its translation, then (two columns) the lines coming. */
+        /** Rows under the sung line: its translation, its pronunciation (Sing on), then (two columns) the lines coming. */
         private float belowH() {
-            return (transL != null ? transL.getHeight() + Ui.dpf(2) : 0f) + (nextL != null && previewNext() ? nextL.getHeight() : 0f);
+            return (transL != null ? transL.getHeight() + Ui.dpf(2) : 0f) + (pronL != null ? pronL.getHeight() + Ui.dpf(2) : 0f)
+                    + (nextL != null && previewNext() ? nextL.getHeight() : 0f);
+        }
+
+        /**
+         * The sung line's size: on the wide player the full lyrics view's own (user 12-03, "가사 크기 걍 가사 전체화면이랑 같아도
+         * 될듯"), on the phone 22sp.
+         */
+        private float lineSp() { return wide && !fullBleed && lyrics != null ? lyrics.baseSp : 22f; }
+        /** The translation's and the pronunciation's size under it. */
+        private float subSp() { return wide && !fullBleed && lyrics != null ? lyrics.baseSp * TRANS_SIZE_K : 15f; }
+
+        /** The sung line's pronunciation, under its translation, only while Sing is on (user 12-03, "sing 켰을때 발음까지"). */
+        private String pronText;
+        private StaticLayout pronL;
+
+        private String pronOf(int i) {
+            if (res == null || i < 0 || lyrics == null || !LyricsPron.shown(getContext()) || !lyrics.singOn()) return null;
+            String t = res.lines.get(i).pron;
+            return t == null || t.trim().isEmpty() ? null : t.trim();
+        }
+
+        private StaticLayout layoutPron() {
+            if (pronText == null || text == null) return null;
+            int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
+            TextPaint p = new TextPaint(tp);
+            p.setTextSize(Ui.sp(subSp()));
+            p.setTypeface(Ui.medium);
+            p.setColor(0xB3FFFFFF);
+            return StaticLayout.Builder.obtain(pronText, 0, pronText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                    .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
+        }
+
+        /** Sing or the lyrics' size changed: the line laid out again. */
+        void relayoutLine() {
+            if (!hasContent()) return;
+            String shown = text != null ? text : hint;
+            cur = layout(shown, text == null && hint != null && !"♪".equals(hint));
+            curC = layoutCompact(shown);
+            transL = layoutTrans();
+            pronText = pronOf(idx);
+            pronL = layoutPron();
+            nextL = layoutNext();
+            old = oldC = null;
+            invalidate();
         }
 
         /** The lookup for {@code id} answered (with or without lyrics). */
@@ -10912,6 +10957,8 @@ final class NowPlaying extends FrameLayout {
             curC = layoutCompact(shown);
             transText = transOf(i);
             transL = layoutTrans();
+            pronText = pronOf(i);
+            pronL = layoutPron();
             nextText = upcoming(i);
             nextL = layoutNext();
             sync();
@@ -10931,7 +10978,9 @@ final class NowPlaying extends FrameLayout {
          */
         private String nextText;
         private StaticLayout nextL;
-        private boolean previewNext() { return wide && twoCol; }
+        // (user 12-03, "여유공간 최대 세줄이랬지만 다음 가사가 나오고 있음. 그건 아님": the room is for the sung line, its
+        // translation and its pronunciation; the lines coming are not shown)
+        private boolean previewNext() { return false; }
 
         private String upcoming(int i) {
             if (res == null || i < -1) return null;
@@ -10969,7 +11018,7 @@ final class NowPlaying extends FrameLayout {
         private int rowRoom() {
             float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
             if (h <= 0f) return 3;
-            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(22) * 1.05f * 1.2f))));
+            return Math.max(1, Math.min(3, (int) (h / (Ui.sp(lineSp()) * 1.05f * 1.2f))));
         }
 
         /**
@@ -10995,7 +11044,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, "그러면 가사 미리보기 크기도 조금 조절": left-aligned it reads as a caption over the card, a step
             // smaller: 20sp, then 18, 16)
             // (user 2026-12-02, "조금 키워주지?": a step back up, 22sp, then 20, 18)
-            float[] sizes = fullBleed ? new float[]{22, 20, 18} : new float[]{22};
+            float[] sizes = fullBleed ? new float[]{22, 20, 18} : new float[]{lineSp()};
             for (float sz : sizes) {
                 TextPaint p = new TextPaint(tp);
                 p.setTextSize(Ui.sp(sz));
@@ -11072,6 +11121,7 @@ final class NowPlaying extends FrameLayout {
                 cur = layout(shown, text == null && hint != null && !"♪".equals(hint));
                 curC = layoutCompact(shown);
                 transL = layoutTrans();
+                pronL = layoutPron();
                 nextL = layoutNext();
                 old = oldC = null;
             }
@@ -11172,9 +11222,9 @@ final class NowPlaying extends FrameLayout {
                 drawSwap(c, cur, old, tp, h, rise, fa);
                 c.restoreToCount(sc);
                 float y = h - bh + rise * (1f - swapK);
-                for (StaticLayout l : new StaticLayout[]{transL, previewNext() ? nextL : null}) {
+                for (StaticLayout l : new StaticLayout[]{transL, pronL, previewNext() ? nextL : null}) {
                     if (l == null) continue;
-                    if (l == transL) y += Ui.dpf(2);
+                    if (l == transL || l == pronL) y += Ui.dpf(2);
                     sc = c.save();
                     c.translate(0, y);
                     int base = l.getPaint().getColor() >>> 24;
@@ -11858,6 +11908,7 @@ final class NowPlaying extends FrameLayout {
             pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             laidW = -1;
             ensureLayouts();
+            nowLine.relayoutLine();
             if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
             invalidate();
         }
@@ -12418,6 +12469,7 @@ final class NowPlaying extends FrameLayout {
             int keep = Math.max(0, current);
             float before = lineTop(keep) - offset.value - manual;
             MainActivity.prefs(getContext()).edit().putBoolean(SING_PREF, !singOn()).apply();
+            nowLine.relayoutLine();
             laidW = -1;
             ensureLayouts();
             float after = lineTop(keep) - offset.value - manual;
