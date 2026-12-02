@@ -16,7 +16,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Glass panels (user 2026-12-02, "아래 패널들 테두리 유광이 애플느낌을 계속 줌 / 내부 입자를 굵게하고 앨범 강조색 그라데이션
- * 블러를 넣기"): no light rim in the dark theme, a coarse grain inside, and the playing cover's colours washed through.
+ * 블러를 넣기"): no light rim in the dark theme and the playing cover's colours washed through (the grain was taken out again).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -62,37 +62,15 @@ class FrostedPanelTest {
         assertTrue("top edge $edge vs inside $inside: no light rim", edge - inside < 6f)
     }
 
-    /**
-     * (User 2026-12-02: the first grain, 1.6dp square cells scaled up, read as a cheap marble; "FROSTED GLASS 구현법
-     * 검색좀 해봐": the usual recipe draws its noise at its own resolution at a few percent.) The grain shows, its tile
-     * repeats every 128 screen pixels (one texel per pixel, never scaled up), and it stays faint.
-     */
-    @Test fun grainIsFaintAndNeverScaledUp() {
+    /** (User 2026-12-02, "플래토 그레인 효과 뺘 그냥 이상해") No grain: without a cover's wash the panel is one even colour. */
+    @Test fun noGrain() {
         Ui.density = 3f
         Ui.dark = true
         Glass.wash = null
         val b = panel()
-        val values = HashSet<Int>()
-        var lo = 255f
-        var hi = 0f
-        var sum = 0f
-        var n = 0
-        var repeats = 0
-        for (y in 100 until 200) for (x in 100 until 230) {
-            val p = b.getPixel(x, y)
-            values.add(p)
-            val l = lum(p)
-            lo = minOf(lo, l); hi = maxOf(hi, l); sum += l; n++
-            if (p == b.getPixel(x + 128, y)) repeats++
-        }
-        val mean = sum / n
-        var dev = 0f
-        for (y in 100 until 200) for (x in 100 until 230) dev += Math.abs(lum(b.getPixel(x, y)) - mean)
-        dev /= n
-        assertTrue("grain shows (${values.size} shades)", values.size > 4)
-        assertTrue("one texel per pixel: the tile repeats every 128px (${repeats * 100 / n}%)", repeats > n * 0.98)
-        assertTrue("faint: mean deviation $dev / 255", dev <= 4f)
-        assertTrue("faint: range ${hi - lo} / 255", hi - lo <= 16f)
+        val ref = b.getPixel(200, 150)
+        for (y in 100 until 200) for (x in 100 until 300)
+            assertTrue("one even colour at $x,$y", b.getPixel(x, y) == ref)
     }
 
     @Test fun coverColourWashesThroughThePanel() {

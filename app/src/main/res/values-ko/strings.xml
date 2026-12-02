@@ -658,4 +658,19 @@
     <string name="open_fallback_note">Spotify 개발자 API가 기다려 달라고 할 때, 아티스트·앨범·곡·검색 화면을 Spotify 웹 플레이어(open.spotify.com)에서 뒤에서 대신 읽어 와요. 비공식 방법이라 Spotify가 웹 플레이어를 바꾸면 안 될 수 있어요.</string>
     <string name="client_id_relogin">새 Client ID로 Spotify에 다시 로그인해 주세요.</string>
     <string name="open_dashboard_short">대시보드</string>
+    <string name="snd_song_fmt">곡: %1$s</string>
+    <string name="snd_song_file">파일 기준</string>
+    <string name="snd_song_web">웹 플레이어 기준</string>
+    <string name="snd_song_unknown">곡: 재생 중인 기기의 Spotify 음질 설정을 따름</string>
+    <string name="snd_song_reading">곡: 파일 읽는 중…</string>
+    <string name="snd_output_fmt">출력: %1$s</string>
+    <string name="snd_kind_bt">블루투스</string>
+    <string name="snd_kind_usb">USB</string>
+    <string name="snd_kind_wired">유선</string>
+    <string name="snd_kind_speaker">이 기기 스피커</string>
+    <string name="snd_codec_fmt">코덱 %1$s</string>
+    <string name="snd_mixer_fmt">휴대전화 출력: %1$s · 버퍼 %2$d프레임</string>
+    <string name="snd_volume_fmt">미디어 볼륨 %1$d%%</string>
+    <string name="snd_switch_output">출력 기기 바꾸기</string>
+    <string name="snd_system">휴대전화 소리 설정</string>
 </resources>

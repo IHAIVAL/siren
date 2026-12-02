@@ -2283,7 +2283,7 @@ final class Pages {
         @Override void build() {
             MainActivity m = main;
             boolean artist = "artist".equals(item.type);
-            if (artist) { applyInsets(); buildArtist(); return; }
+            if (artist) { applyInsets(); builtWide = wideArtist(); buildArtist(); return; }
             LinearLayout head = new LinearLayout(m);
             head.setOrientation(LinearLayout.VERTICAL);
             head.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -2498,6 +2498,25 @@ final class Pages {
 
         /** Unfolded foldable / tablet: photo + name + buttons in a left column, songs and releases on the right. */
         private boolean wideArtist() { return (Ui.screenW - main.contentInsetPx()) / Ui.density >= 600; }
+
+        /**
+         * User 2026-12-02 ("스플릿뷰 아티스트 창 이상하게 움직임", recording): the split opening or closing rebuilt the
+         * artist page for its new width at once, its two-column and one-column layouts swapping and its lists showing
+         * spinners while the cached rows came back. Now it fades out of the old layout and back in once it is rebuilt
+         * (the rows come from the cache in that time); a width that keeps the same layout is not rebuilt at all.
+         */
+        private Boolean builtWide;
+        @Override void insetChanged(boolean now) {
+            if (!"artist".equals(item.type)) { super.insetChanged(now); return; }
+            boolean w = wideArtist();
+            if (builtWide != null && builtWide == w && w) return;   // (the two columns follow a width by themselves)
+            if (!now) { super.insetChanged(false); return; }
+            content.animate().cancel();
+            content.animate().alpha(0f).setDuration(90).withEndAction(() -> {
+                super.insetChanged(true);
+                content.animate().alpha(1f).setStartDelay(160).setDuration(200).start();
+            }).start();
+        }
 
         private View makeFollowButton(MainActivity m) {
             followBtn = new LinearLayout(m);
@@ -3662,19 +3681,77 @@ final class Pages {
                 }
                 final String label = g[i];
                 final String q = ExplorePage.QUERIES[i];
-                TextView tile = Ui.text(m, label, 17, Ui.bold, 0xFFFFFFFF);
-                tile.setGravity(Gravity.BOTTOM | Gravity.START);
-                tile.setPadding(Ui.dp(14), 0, Ui.dp(14), Ui.dp(12));
-                android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{cols[i % cols.length][0], cols[i % cols.length][1]});
-                gd.setCornerRadius(Ui.dpf(12));
-                tile.setBackground(gd);
+                FrameLayout tile = genreTile(m, label, cols[i % cols.length]);
+                if (i < ExplorePage.GENRE_QUERY.length && !m.isLocalSource() && Spotify.loggedIn()) {
+                    // the same search Explore's genre row makes, so after a visit there it costs no request
+                    final android.widget.ImageView art = (android.widget.ImageView) tile.getChildAt(0);
+                    Spotify.getQuick(genreSearchPath(ExplorePage.GENRE_QUERY[i]), new Spotify.Cb() {
+                        @Override public void ok(JSONObject o) {
+                            String u = genreArtUrl(o);
+                            if (u != null) Img.load(u, b -> {
+                                if (b == null || !art.isAttachedToWindow()) return;
+                                art.setImageBitmap(b);
+                                art.animate().alpha(1f).setDuration(220).start();
+                            });
+                        }
+                    });
+                }
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(colW, Ui.dp(96));
                 if ((i - 1) % gcols < gcols - 1) lp.rightMargin = Ui.dp(12);
                 tile.setOnClickListener(v -> pickSuggestion(q));
                 Ui.press(tile, 0.96f);
                 grid.addView(tile, lp);
             }
+        }
+
+        /**
+         * A genre tile of the browse grid: its colours, its name at the bottom left and, tilted into the bottom right
+         * corner, the cover of a song in that genre (user 2026-12-02 "장르 둘러보기 아트가 없네"). The cover (child 0)
+         * fades in when it has loaded; until then, or with no Spotify, the tile is its colours and name as before.
+         */
+        static FrameLayout genreTile(Context c, String label, int[] col) {
+            FrameLayout tile = new FrameLayout(c);
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{col[0], col[1]});
+            gd.setCornerRadius(Ui.dpf(12));
+            tile.setBackground(gd);
+            tile.setClipToOutline(true);
+            android.widget.ImageView art = new android.widget.ImageView(c);
+            art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            art.setBackground(Ui.round(0x33000000, 6));
+            art.setClipToOutline(true);
+            art.setRotation(GENRE_ART_TILT);
+            art.setAlpha(0f);
+            art.setElevation(Ui.dpf(4));
+            int s = Ui.dp(GENRE_ART_DP);
+            FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(s, s, Gravity.END | Gravity.BOTTOM);
+            ap.rightMargin = -Ui.dp(10);
+            ap.bottomMargin = -Ui.dp(8);
+            tile.addView(art, ap);
+            TextView name = Ui.text(c, label, 17, Ui.bold, 0xFFFFFFFF);
+            name.setGravity(Gravity.BOTTOM | Gravity.START);
+            name.setPadding(Ui.dp(14), 0, Ui.dp(GENRE_ART_DP - 4), Ui.dp(12));
+            name.setShadowLayer(Ui.dpf(4), 0, Ui.dpf(1), 0x40000000);
+            tile.addView(name, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            return tile;
+        }
+
+        static final float GENRE_ART_TILT = 25f;
+        static final int GENRE_ART_DP = 72;
+
+        static String genreSearchPath(String q) {
+            return "/search?type=track&limit=10&offset=0&q=" + Spotify.enc(q);
+        }
+
+        /** The first album cover among a track search's answer (null: none). */
+        static String genreArtUrl(JSONObject o) {
+            JSONObject tr = o == null ? null : o.optJSONObject("tracks");
+            JSONArray items = tr == null ? null : tr.optJSONArray("items");
+            for (int i = 0; items != null && i < items.length(); i++) {
+                String u = Spotify.image(items.optJSONObject(i), 300);
+                if (u != null && !u.isEmpty()) return u;
+            }
+            return null;
         }
 
         private void pickSuggestion(String q) {

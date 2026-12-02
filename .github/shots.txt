@@ -24,3 +24,4 @@ u1_debug_reflection
 explore_album_wash
 settings_lyrics_order
 settings_content_home_rows
+u1_mirror_frame
