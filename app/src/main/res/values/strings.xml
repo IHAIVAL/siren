@@ -862,4 +862,18 @@
     <string name="like_queued">Spotify\'s request limit is used up. The like is kept and sent once it lifts.</string>
     <string name="like_queued_hours">Spotify\'s request limit is used up. The like is kept and sent in about %1$d h, when it lifts.</string>
     <string name="local_liked">Liked songs</string>
+    <!-- web API gaps (user 2026-12-02): search podcasts, artist page, radio -->
+    <string name="search_episodes">Episodes</string>
+    <string name="artist_related">Fans also like</string>
+    <string name="artist_about">About</string>
+    <string name="artist_monthly">%1$s monthly listeners</string>
+    <string name="artist_followers">%1$s followers</string>
+    <string name="artist_world_rank">#%1$d in the world</string>
+    <string name="artist_cities">Where people listen</string>
+    <string name="artist_city_listeners">%1$s listeners</string>
+    <string name="radio_song">Go to song radio</string>
+    <string name="radio_artist">Artist radio</string>
+    <string name="radio_title">%1$s Radio</string>
+    <string name="radio_making">Making the radio…</string>
+    <string name="radio_failed">Couldn\'t make a radio for this</string>
 </resources>

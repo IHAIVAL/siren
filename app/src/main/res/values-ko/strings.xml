@@ -862,4 +862,18 @@
     <string name="like_queued">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 한도가 풀리면 보낼게요.</string>
     <string name="like_queued_hours">Spotify 요청 한도를 다 썼어요. 좋아요는 저장해 두고 약 %1$d시간 뒤 한도가 풀리면 보낼게요.</string>
     <string name="local_liked">좋아요한 곡</string>
+    <!-- web API gaps (user 2026-12-02): search podcasts, artist page, radio -->
+    <string name="search_episodes">에피소드</string>
+    <string name="artist_related">팬들이 좋아하는 다른 아티스트</string>
+    <string name="artist_about">정보</string>
+    <string name="artist_monthly">월간 청취자 %1$s명</string>
+    <string name="artist_followers">팔로워 %1$s명</string>
+    <string name="artist_world_rank">세계 %1$d위</string>
+    <string name="artist_cities">많이 듣는 도시</string>
+    <string name="artist_city_listeners">%1$s명</string>
+    <string name="radio_song">곡 라디오로 이동</string>
+    <string name="radio_artist">아티스트 라디오</string>
+    <string name="radio_title">%1$s 라디오</string>
+    <string name="radio_making">라디오를 만드는 중…</string>
+    <string name="radio_failed">라디오를 만들지 못했어요</string>
 </resources>
