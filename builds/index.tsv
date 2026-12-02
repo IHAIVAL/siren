@@ -366,3 +366,4 @@ run	version	sha	label	built_at	file	summary
 394	0.9.143	c42ce35	l4tmo2	2026-12-02T07:07:20Z	siren-0.9.143-l4tmo2-c42ce35.apk	L1-H: a lyric video's reading shows how far it is
 395	0.9.144	78152ee		2026-12-02T07:08:37Z	siren-0.9.144-78152ee.apk	U1-fb: mirror sharp start back to 0.2, strip 160px, no blur hold
 396	0.9.145	740f1a7		2026-12-02T07:16:40Z	siren-0.9.145-740f1a7.apk	U1-fb: mirror sharp start back to 0.2, strip 160px, no blur hold
+398	0.9.147	d659ede		2026-12-02T07:19:01Z	siren-0.9.147-d659ede.apk	F1: make liked songs' lyrics, mirrors and extended covers ahead (Pregen, JobScheduler, Settings > Storage)

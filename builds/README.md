@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.147 | 398 | 12-02 16:19 | `d659ede` | F1: make liked songs' lyrics, mirrors and extended covers ahead (Pregen, JobScheduler, Settings > Storage) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.147-d659ede.apk) |
 | 0.9.145 | 396 | 12-02 16:16 | `740f1a7` | U1-fb: mirror sharp start back to 0.2, strip 160px, no blur hold | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.145-740f1a7.apk) |
 | 0.9.144 | 395 | 12-02 16:08 | `78152ee` | U1-fb: mirror sharp start back to 0.2, strip 160px, no blur hold | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.144-78152ee.apk) |
 | 0.9.143 `l4tmo2` | 394 | 12-02 16:07 | `c42ce35` | L1-H: a lyric video's reading shows how far it is | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.143-l4tmo2-c42ce35.apk) |
