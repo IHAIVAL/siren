@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.6
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.6.0 `1dp5eu` | 558 | 12-03 01:00 | `c0304e71` | A2: move the About page to Compose (SettingsCompose: settings group, row, switch row and note drawn like the Views) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.6.0-1dp5eu-b558-c0304e71.apk) |
+
 ## 0.5
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
