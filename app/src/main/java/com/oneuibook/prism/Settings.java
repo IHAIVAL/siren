@@ -1186,9 +1186,8 @@ final class Settings {
             Widgets.Group fg = new Widgets.Group(m, m.getString(R.string.lyrics_group_fill));
             fg.addBlock(new ProviderOrder(m, false));
             content.addView(fg, Widgets.MW);
+            // (user 2026-12-02, "한 줄로"): one line under the lists; the group titles say what each group does
             content.addView(Widgets.caption(m, m.getString(R.string.lyrics_priority_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_namuwiki_note)));
-            content.addView(Widgets.caption(m, m.getString(R.string.lyrics_genius_note)));
 
             // machine translation (off by default)
             Widgets.Group mg = new Widgets.Group(m, m.getString(R.string.mt_group));

@@ -352,8 +352,6 @@
     <string name="artist_releases_partial">Showing some releases · Tap to load all</string>
     <string name="artist_releases_waiting">Spotify asked the app to wait, so only some releases show. The rest come once the wait is over.</string>
     <string name="lyrics_namuwiki">Prioritize Namuwiki lyrics first</string>
-    <string name="lyrics_namuwiki_note">Namuwiki: on by default in the Korean app. It is used only for the song\'s own article (title = the song, artist and credits on the page); it fills in when no other provider has lyrics, and adds its Korean translation to synced lyrics of the same song.</string>
-    <string name="lyrics_genius_note">Genius: on by default in the Korean app, asked after Namuwiki unless you move it. Adds the Korean translation written by Genius users to lyrics that have none, and shows Genius\'s lyrics (without timing) when no other provider has any. Results are kept with the lyrics; a song Genius has nothing for is not asked again for 14 days. Genius\'s terms do not allow automated reading of its pages; turn it off if that matters to you.</string>
     <string name="bp_ready_direct">%1$s · USB Direct ready</string>
     <string name="bp_active_direct">USB Direct · %1$s / %2$s</string>
     <string name="pl_cover_pick">Choose cover image</string>
@@ -436,7 +434,7 @@
     <string name="lyrics_order_drag">Drag to move %1$s</string>
     <string name="lyrics_group_sync">Synced lyrics</string>
     <string name="lyrics_group_fill">Translations and pronunciation</string>
-    <string name="lyrics_priority_note">Drag a source by its handle to set the order within its group. Synced lyrics are looked for from the top; when a source has only plain lyrics, a synced version of the same text further down supplies the timing. The second group comes after, in its own order: it adds missing translations, and shows its lyrics when the first group had none.</string>
+    <string name="lyrics_priority_note">Drag a source by its handle to change the order within its group.</string>
     <string name="key_set">Set</string>
     <string name="key_remove">Remove</string>
     <string name="mt_group">Lyrics translation</string>

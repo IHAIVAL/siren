@@ -2722,3 +2722,5 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   musixmatchWrongKeyStopsUntilTheKeyChanges, musixmatchFallsBackToTitleWhenTheIsrcIsNotFound,
   musixmatchIsrcComesFromTheTrackOrOneWebApiCall, musixmatchCandidatesAndCheck, musixmatchRunsInTheLookupThroughLyrics),
   후보 동점 순서 검사에서 Musixmatch 후보 하나, `PrismUiTest`의 출처 수 10 → 9.
+- 설명 한 줄로 (카드 "한 줄로"): 목록 아래 설명을 "손잡이를 끌어 묶음 안에서 순서를 바꿔요." 한 줄만 남기고
+  나무위키·Genius 설명 문구(`lyrics_namuwiki_note`, `lyrics_genius_note`)는 삭제. 묶음 제목이 역할을 말해 줌.

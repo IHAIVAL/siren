@@ -352,8 +352,6 @@
     <string name="artist_releases_partial">一部のリリースのみ表示 · タップしてすべて読み込む</string>
     <string name="artist_releases_waiting">Spotifyから少し待つよう求められたため、一部のリリースのみ表示しています。待ち時間が終わると残りを読み込みます。</string>
     <string name="lyrics_namuwiki">ナムウィキ歌詞を最優先で使用</string>
-    <string name="lyrics_namuwiki_note">ナムウィキ：韓国語アプリでは初期設定でオンです。その曲の記事（題名が曲名で、本文に歌手・作詞/作曲がある記事）だけを使います。他のソースに歌詞がないときに代わりに表示し、同じ曲の同期歌詞にはナムウィキの韓国語訳を付けます。</string>
-    <string name="lyrics_genius_note">Genius：韓国語アプリでは初期設定でオンで、移動しない限りナムウィキの次に問い合わせます。翻訳のない歌詞にGeniusのユーザーが書いた韓国語訳を付け、他のソースに歌詞がないときはGeniusの歌詞（同期なし）を表示します。見つかった結果は歌詞と一緒に保存し、Geniusになかった曲は14日間問い合わせません。Geniusの利用規約はページの自動取得を認めていません。気になる場合はオフにしてください。</string>
     <string name="bp_ready_direct">%1$s · USB ダイレクト出力対応</string>
     <string name="bp_active_direct">USB ダイレクト · %1$s / %2$s</string>
     <string name="pl_cover_pick">カバー画像を選択</string>
@@ -436,7 +434,7 @@
     <string name="lyrics_order_drag">%1$sをドラッグして移動</string>
     <string name="lyrics_group_sync">同期歌詞</string>
     <string name="lyrics_group_fill">翻訳・読みの補完</string>
-    <string name="lyrics_priority_note">ハンドルをドラッグして、グループ内で探す順番を決めます。同期歌詞は上から探し、通常の歌詞だけの場合は下のソースから同じ歌詞の同期版を探してタイミングを取ります。2つ目のグループはその後にこの順番で足りない翻訳を補い、1つ目のグループに歌詞がないときは代わりに表示します。</string>
+    <string name="lyrics_priority_note">ハンドルをドラッグして、グループ内の順番を変えます。</string>
     <string name="key_set">設定済み</string>
     <string name="key_remove">削除</string>
     <string name="mt_group">歌詞の翻訳</string>
