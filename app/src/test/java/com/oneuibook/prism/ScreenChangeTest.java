@@ -854,7 +854,10 @@ public class ScreenChangeTest {
                     assertTrue(n + ": the strip in the right column (" + sr + ", half " + halfS + ")", sr.left >= halfS && Math.abs(sr.top - ps.top) <= Ui.dpf(2));
                 } else {
                     assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
-                    assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
+                    // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": a strip in the right column has the card in the
+                    // left one ending where it does)
+                    if (sr.left >= halfS - 1 && cr.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sr.bottom, cr.bottom, Ui.dpf(2));
+                    else assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
                 }
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
@@ -2693,6 +2696,9 @@ public class ScreenChangeTest {
             for (String id : Lyrics.PROVIDER_IDS) assertNotNull("a row for " + id, findText(Lyrics.isSyncSource(id) ? list : fillList, Lyrics.providerName(id)));
             assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_sync)));
             assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_group_fill)));
+            // the lyric-video reading has its own switch there (user 2026-12-02, "설정 접근법이 없나?"), on by default
+            assertNotNull(findText(a.currentPage().content, a.getString(R.string.lyrics_video_ocr)));
+            assertTrue(LyricsVideoOcr.enabled(a));
             shot(a, "settings_lyrics_order");
 
             // drag LRCLIB (first) down past two rows
@@ -3257,6 +3263,18 @@ public class ScreenChangeTest {
             if (Ui.dark) assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
             else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
+            // (user 2026-12-02, "두개 다 합쳐서 한줄에 들어가면 한줄"): a short name that fits beside the playlist's goes on its
+            // line, at the right; the small top line goes
+            set.invoke(a.np, "Buds");
+            from.setText("Mix");
+            relayout(a);
+            assertTrue("short: on one line", (boolean) field(a.np, "stripOneLine"));
+            assertTrue("the name at the right", name.isShown() && "Buds".contentEquals(name.getText()));
+            assertTrue("no top line", !label.isShown());
+            assertTrue("on the playlist's line, right of it", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3)
+                    && name.getLeft() >= from.getLeft() + (int) from.getPaint().measureText("Mix"));
+            assertTrue("clear of the icon", name.getRight() <= out.getLeft() + 1);
+            shot(a, "u1_phone_output_name_one_line");
             set.invoke(a.np, a.getString(R.string.this_phone));
             relayout(a);
             assertTrue("back on the speaker: the icon only", !name.isShown());
@@ -4454,7 +4472,10 @@ public class ScreenChangeTest {
                     // (user 2026-12-02, pictures 17 and 51: a preview strip across the window goes to the right column)
                     assertTrue(n + ": the strip in the right column (" + boxOf(chip) + ")", boxOf(chip).left >= halfS);
                 } else {
-                    assertTrue(n + ": the strip below the card", boxOf(chip).top >= card.getBottom());
+                    // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": in the right column, bottoms lined up)
+                    android.graphics.RectF cb0 = boxOf(card), sb0 = boxOf(chip);
+                    if (sb0.left >= halfS - 1 && cb0.right <= halfS + 1) assertEquals(n + ": the card's bottom on the strip's", sb0.bottom, cb0.bottom, Ui.dpf(2));
+                    else assertTrue(n + ": the strip below the card", sb0.top >= cb0.bottom);
                     assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
                 }
                 for (String f : new String[]{"lyricsBtn"}) {
@@ -9114,8 +9135,22 @@ public class ScreenChangeTest {
                 assertEquals(q + ": music bar down in the bar's row", barBottom, d.mini.bottom, 1f);
                 assertEquals(q + ": the tabs a square button", d.pill.height(), d.pill.width(), 1f);
                 assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
+                // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯") and the first tab, home, a square at the left end
+                assertEquals(q + ": home button square", d.foldTab.height(), d.foldTab.width(), 1f);
+                assertEquals(q + ": home button in the bar's row", barBottom, d.foldTab.bottom, 1f);
+                assertTrue(q + ": home button left of the music bar", d.foldTab.right <= d.mini.left);
                 assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
                 shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+                // the home button: home, and the bar opens
+                a.onTab(1, false); idle(700);
+                p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40)); idle(700); drawFrame(a);
+                assertTrue(q + ": folded on explore", d.isCollapsed());
+                tap(d, d.foldTab.centerX(), d.foldTab.centerY()); idle(900); drawFrame(a);
+                assertEquals(q + ": the home button goes home", 0, d.selected);
+                assertTrue(q + ": and opens the bar", !d.isCollapsed());
+                p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40)); idle(700); drawFrame(a);
                 a.onPageScroll(p, Ui.dp(380), -Ui.dp(20));
                 idle(700);
                 drawFrame(a);

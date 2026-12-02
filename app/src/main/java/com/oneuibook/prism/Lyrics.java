@@ -691,7 +691,7 @@ public final class Lyrics {
         if (dirty && r != null && gen == generation) writeDisk(t.id, r);
         // (user 2026-12-02, "번역은 있는데 자막으로 되어있진 않고 영상만 있는건 어쩌지"): no translation of its own anywhere:
         // a fan lyric video's burned-in Korean lines are read in the background and put on these lyrics when they line up
-        if (r != null && !r.pinned && r.synced && wantKoSub && useYouTube && needsKoreanTranslation(r)
+        if (r != null && !r.pinned && r.synced && wantKoSub && useYouTube && LyricsVideoOcr.enabled(ctx) && needsKoreanTranslation(r)
                 && (r.transEngine != null || !hasTranslations(r))) LyricsVideoOcr.request(ctx, t);
         return r;
     }

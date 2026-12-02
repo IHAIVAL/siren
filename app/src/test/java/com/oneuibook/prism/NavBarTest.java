@@ -144,6 +144,7 @@ public class NavBarTest {
         d.setCollapsed(true);
         idle(800);
         assertTrue("folded to the left end (" + d.pill + ")", d.pill.left < d.getWidth() / 4f && d.pill.width() < d.getWidth() / 3f);
+        assertTrue("the first tab's button at the right end (" + d.foldTab + ")", d.foldTab.right > d.getWidth() * 0.75f && d.foldTab.left > d.pill.right);
         shot(c.get(), "nav_bar_phone_search_left_folded");
         c.pause().stop().destroy();
     }
