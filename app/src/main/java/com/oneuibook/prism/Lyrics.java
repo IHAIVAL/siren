@@ -53,7 +53,7 @@ public final class Lyrics {
 
     // 9.5.31: Namuwiki is one of the providers (a toggle in the list, off by default). Musixmatch (9.5.31) removed
     // 2026-12-02 (user, "Musixmatch 빼기"): it needed the user's own API key and gave only part of the lyrics without one.
-    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS, SRC_KUGOU, SRC_NAMU, SRC_WEB, SRC_YOUTUBE, SRC_GENIUS};
+    static final String[] PROVIDER_IDS = {SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_KUGOU, SRC_NAMU, SRC_WEB, SRC_BUGS, SRC_YOUTUBE, SRC_GENIUS};
     static final String[] PROVIDER_NAMES = {"LRCLIB", "NetEase Cloud Music", "QQ Music", "벅스", "Kugou Lyrics", "나무위키", "웹 검색", "YouTube", "Genius"};
 
     /** "auto" (the order above) or a provider id that is asked first. Replaces 9.5.30's "Namuwiki first" switch. */
@@ -93,6 +93,9 @@ public final class Lyrics {
      */
     static final String PREF_ORDER = "lyrics_order";
 
+    /** Set once a saved order has had Bugs moved under the web search ({@link #order}). */
+    static final String PREF_BUGS_MOVED = "lyrics_order_bugs_moved";
+
     /** Every provider, in the order they are asked; a provider added in a later version joins at the end. */
     static String[] order(Context c) {
         if (c == null) c = Img.appContext;
@@ -101,6 +104,13 @@ public final class Lyrics {
         String saved = p == null ? null : p.getString(PREF_ORDER, null);
         if (saved != null) {
             for (String id : saved.split(",")) if (isProvider(id) && !out.contains(id)) out.add(id);
+            // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼"): an order saved while Bugs was among the synced-lyrics
+            // sources has it moved once to just under the web search; dragged back up afterwards, it stays there
+            if (!p.getBoolean(PREF_BUGS_MOVED, false)) {
+                int web = out.indexOf(SRC_WEB);
+                if (out.remove(SRC_BUGS)) out.add(web < 0 ? out.size() : Math.min(out.indexOf(SRC_WEB) + 1, out.size()), SRC_BUGS);
+                p.edit().putString(PREF_ORDER, String.join(",", out)).putBoolean(PREF_BUGS_MOVED, true).apply();
+            }
         } else if (p != null) {
             String v = p.getString(PREF_PRIORITY, null);
             if (v == null && p.getBoolean(PREF_NAMUWIKI, false)) v = SRC_NAMU;
@@ -122,7 +132,7 @@ public final class Lyrics {
 
     /** Stores the dragged order (and drops the old single "asked first" choice it replaces). */
     static void setOrder(Context c, List<String> ids) {
-        MainActivity.prefs(c).edit().putString(PREF_ORDER, String.join(",", ids)).remove(PREF_PRIORITY).apply();
+        MainActivity.prefs(c).edit().putString(PREF_ORDER, String.join(",", ids)).putBoolean(PREF_BUGS_MOVED, true).remove(PREF_PRIORITY).apply();
     }
 
     /** Stores one group's dragged order: its sources take the places the group holds in the whole order. */
@@ -218,7 +228,8 @@ public final class Lyrics {
     static String translationSource(Result r) {
         if (r == null || !hasTranslations(r)) return null;
         String web = r.source == null ? null : r.source.contains("Namuwiki") ? "Namuwiki" : r.source.startsWith("yure.me") ? "yure.me" : r.source.startsWith("YouTube") ? "YouTube"
-                : r.source.startsWith("Genius") ? "Genius" : r.source.startsWith("Web") ? "Web" : null;
+                : r.source.startsWith("Genius") ? "Genius" : r.source.startsWith("Web") ? "Web"
+                : r.source.startsWith("Bugs · ") ? "Bugs" : null;
         if (r.transEngine != null) return web != null ? web + " + " + r.transEngine : r.transEngine;
         return web != null ? web : r.source;
     }
@@ -608,6 +619,14 @@ public final class Lyrics {
                 else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) LyricsGenius.addTranslation(t, r);
             }
             break;
+              case SRC_BUGS:
+            // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼ㅡ 여기 좀 퀄이"): Bugs fills in like the web sources, in their
+            // order: its lyrics when nothing had any, or its Korean lines for synced lyrics still without a translation
+            if (isProviderEnabled(ctx, SRC_BUGS)) {
+                if (r == null) { if (!SRC_BUGS.equals(prio)) r = lookupOne(ctx, t, SRC_BUGS, wantKoSub); }
+                else if (wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) addBugsTranslation(ctx, t, r);
+            }
+            break;
               case SRC_WEB:
             // (user 2026-12-01, "나무위키 아닌 블로그, 웹에서도 가사 긁어오게"): blogs a web search finds
             if (useWeb) {
@@ -770,6 +789,22 @@ public final class Lyrics {
         return first;
     }
 
+    /**
+     * Bugs' Korean lines for {@code r} (synced lyrics from another provider without a translation): each line of Bugs'
+     * lyrics with its translation is a pair, put onto {@code r}'s lines by their text as a web page's pairs are.
+     */
+    private static void addBugsTranslation(Context c, Player.Track t, Result r) {
+        Result b = lookupOne(c, t, SRC_BUGS, true);
+        if (b == null || !hasTranslations(b)) return;
+        List<String[]> pairs = new ArrayList<>();
+        for (Line l : b.lines) {
+            if (l.text == null || l.trans == null || l.trans.isEmpty()) continue;
+            pairs.add(l.pron == null || l.pron.isEmpty() ? new String[]{l.text, l.trans} : new String[]{l.text, l.trans, l.pron});
+        }
+        if (pairs.size() < 3) return;
+        if (LyricsGenius.apply(r, pairs) > 0) r.source = r.source == null || r.source.isEmpty() ? "Bugs" : "Bugs · " + r.source;
+    }
+
     /** One provider only (for "ask this one first"). */
     private static Result lookupOne(Context c, Player.Track t, String id, boolean wantKoSub) {
         String artist = primaryArtist(t.artist), name = t.name == null ? "" : t.name.trim(), clean = cleanTitle(name);
@@ -812,7 +847,7 @@ public final class Lyrics {
     /** Providers that can carry their own Korean lines: while one of these may still have them, the search goes on. */
     private static final java.util.Set<String> TRANSLATING = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS));
     /** Providers asked in {@link #lookup}; Namuwiki, YouTube and Genius fill in afterwards ({@link #resolve}). */
-    private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ, SRC_BUGS,
+    private static final java.util.Set<String> API = new java.util.HashSet<>(java.util.Arrays.asList(SRC_LRCLIB, SRC_NETEASE, SRC_QQ,
             SRC_KUGOU));
 
     /**
@@ -827,6 +862,7 @@ public final class Lyrics {
         long durSec = t.duration / 1000L;
         Result bestSynced = null;
         Result plainFallback = null;
+        Result mixedFallback = null;
         for (String id : order(c)) {
             if (!API.contains(id) || id.equals(skip) || !isProviderEnabled(c, id)) continue;
             // (synced lyrics are in hand: only a provider that may have them with Korean lines is still worth asking)
@@ -842,6 +878,8 @@ public final class Lyrics {
             }
             if (r == null) continue;
             if (wantKoSub) extractDualKoreanLines(r);
+            // (user 2026-12-02, "Cry Baby" with Korean lines in the originals' places: "싱크 원본을 바꾸니까 멀쩡해짐")
+            if (r.synced && mixedKorean(r)) { if (mixedFallback == null) mixedFallback = r; continue; }
             if (r.synced) {
                 if (hasTranslations(r) || (bestSynced == null && (!wantKoSub || !needsKoreanTranslation(r)))) return finish(r, t.duration, wantKoSub);
                 if (bestSynced == null) bestSynced = r;
@@ -849,7 +887,29 @@ public final class Lyrics {
         }
         if (bestSynced != null) return finish(bestSynced, t.duration, wantKoSub);
         if (plainFallback != null) return finish(plainFallback, t.duration, wantKoSub);
+        if (mixedFallback != null) return finish(mixedFallback, t.duration, wantKoSub);
         return null;
+    }
+
+    /**
+     * A foreign song's synced lyrics with Korean lines timed as lines of their own, in the originals' places (user
+     * 2026-12-02, Official HIGE DANdism "Cry Baby": "걍 얘가 이상해", fine with another synced source): at least half the
+     * lines are Japanese or Chinese (or nearly all in Latin letters) and at least 2 lines, a tenth of them, are Korean only with nothing under them.
+     * Such lyrics are taken only when no provider has others.
+     */
+    static boolean mixedKorean(Result r) {
+        if (r == null || r.lines.isEmpty()) return false;
+        int cjk = 0, latin = 0, korean = 0;
+        for (Line l : r.lines) {
+            int m = scripts(l.text);
+            if ((m & 2) != 0) cjk++;
+            else if ((m & 9) != 0) latin++;
+            else if ((m & 4) != 0 && (l.trans == null || l.trans.isEmpty())) korean++;
+        }
+        int n = r.lines.size();
+        // (a Korean song half in English is not this: lines in Latin letters count only when nearly all are)
+        boolean foreignSong = cjk * 2 >= n || (cjk + latin) * 10 >= n * 8;
+        return foreignSong && korean >= 2 && korean * 10 >= n;
     }
 
     static Result finish(Result r, long trackDurationMs, boolean wantKoSub) {

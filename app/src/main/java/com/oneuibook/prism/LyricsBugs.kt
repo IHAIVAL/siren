@@ -86,11 +86,50 @@ object LyricsBugs {
             val pronOnly = synced.lines.count { Lyrics.hasHangul(it.text) } * 10 >= synced.lines.size * 8 && foreign >= 3 && foreign * 4 >= lines.size
             if (!pronOnly) {
                 if (pairs.isNotEmpty() && !synced.lines.any { !it.trans.isNullOrEmpty() }) LyricsWeb.applyPairs(synced, pairs)
-                return synced
+                return tidy(synced, pairs)
             }
-            return onPronunciation(synced, pairs) ?: plainPairs(pairs)
+            return onPronunciation(synced, pairs)?.let { tidy(it, pairs) } ?: plainPairs(pairs)
         }
         return plainPairs(pairs) ?: parsePlain(plain)
+    }
+
+    /**
+     * A foreign song's synced lyrics on Bugs where some Korean lines are timed as lines of their own (user 2026-12-02,
+     * Official HIGE DANdism "Cry Baby": "걍 얘가 이상해", translations shown big in the original's place, an original line
+     * missing). A Korean line that is the translation or pronunciation of the line before it is dropped; one a pair of
+     * the plain lyrics explains becomes that pair's original line with its translation; one nothing explains, right
+     * after an original line without a translation, becomes that line's translation, else is left out when most original
+     * lines have their translation. A Korean song is left as it is.
+     */
+    @JvmStatic
+    fun tidy(r: Lyrics.Result, pairs: List<Array<String>>): Lyrics.Result {
+        val foreign = r.lines.count { l -> !Lyrics.hasHangul(l.text) && (l.text ?: "").any { Character.isLetter(it) } }
+        if (foreign * 2 < r.lines.size) return r
+        val translated = r.lines.count { l -> !Lyrics.hasHangul(l.text) && !l.trans.isNullOrEmpty() }
+        val out = ArrayList<Lyrics.Line>(r.lines.size)
+        for (l in r.lines) {
+            if (!Lyrics.hasHangul(l.text) || !l.trans.isNullOrEmpty()) { out.add(l); continue }
+            val k = key(l.text)
+            val prev = out.lastOrNull()
+            if (prev != null && (key(prev.trans) == k || key(prev.pron) == k)) continue
+            val p = pairs.firstOrNull { key(it[1]) == k || (it.size > 2 && key(it[2]) == k) }
+            if (p != null) {
+                if (prev != null && key(prev.text) == key(p[0])) {
+                    if (prev.trans.isNullOrEmpty()) { prev.trans = p[1]; if (p.size > 2 && prev.pron.isNullOrEmpty()) prev.pron = p[2] }
+                    continue
+                }
+                val line = Lyrics.Line(l.time, p[0])
+                line.trans = p[1]
+                if (p.size > 2) line.pron = p[2]
+                out.add(line)
+                continue
+            }
+            if (prev != null && prev.trans.isNullOrEmpty() && !Lyrics.hasHangul(prev.text)) { prev.trans = l.text; continue }
+            if (translated * 2 >= foreign) continue   // the song's lines have their translations: one more Korean line is not lyrics
+            out.add(l)
+        }
+        if (out.size != r.lines.size || out.zip(r.lines).any { (a, b) -> a !== b }) { r.lines.clear(); r.lines.addAll(out) }
+        return r
     }
 
     private fun plainPairs(pairs: List<Array<String>>): Lyrics.Result? {

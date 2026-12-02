@@ -196,6 +196,37 @@ class LyricsWebTest {
         assertTrue("the video site is not read: $asked", asked.none { it.contains("youtube.com/watch") })
     }
 
+    /** Bugs' answers for the same song: a search row, its synced original lines and plain lines with Korean ones under them. */
+    private val bugsRoutes = arrayOf(
+        "music.bugs.co.kr/search/track" to """<table><tr albumId="1" trackId="102" rowType="track"><th scope="row"><p class="title">
+            <a href="javascript:;" title="夕焼け">夕焼け</a></p></th><td class="left"><p class="artist">
+            <a href="https://music.bugs.co.kr/artist/2" title="Someone">Someone</a></p></td></tr></table>""",
+        "player/lyrics/T/102" to """{"lyrics":""" + org.json.JSONObject.quote(lines.withIndex().joinToString("＃") { (i, l) -> "${1 + i * 3}|" + l.first }) + "}",
+        "player/lyrics/N/102" to """{"lyrics":""" + org.json.JSONObject.quote(lines.joinToString("\r\n") { it.first + "\r\n" + it.second + "\r\n" + "벅스 " + it.third }) + "}")
+
+    /** User 2026-12-02, "벅스가사는 웹 아래 중요도로 빼ㅡ 여기 좀 퀄이": a blog's translation wins and Bugs is not asked. */
+    @Test fun bugsIsAskedOnlyAfterTheWebSearch() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB, Lyrics.SRC_BUGS)
+        serve("lrclib.net/api/search" to lrclib("夕焼け"),
+            "html.duckduckgo.com" to ddgPage(ddgResult("https://blog.naver.com/someone_fan/223344", "Someone - 夕焼け 가사 번역")),
+            "m.blog.naver.com/someone_fan/223344" to blogPost, *bugsRoutes)
+        val r = fetch(track("bugs-web1", "夕焼け", "Someone", 200_000L))!!
+        assertEquals("Web · LRCLIB", r.source)
+        assertEquals("창밖의 무수한 무언가", r.lines[2].trans)
+        assertTrue("Bugs not asked: $asked", asked.none { it.contains("bugs.co.kr") })
+    }
+
+    /** ... and when the web search has nothing, Bugs' Korean lines go on the synced lyrics (theirs, not Bugs' timing). */
+    @Test fun bugsTranslatesWhenTheWebHasNothing() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB, Lyrics.SRC_BUGS)
+        serve("lrclib.net/api/search" to lrclib("夕焼け"), "html.duckduckgo.com" to ddgPage(), *bugsRoutes)
+        val r = fetch(track("bugs-web2", "夕焼け", "Someone", 200_000L))!!
+        assertEquals("Bugs · LRCLIB", r.source)
+        assertEquals("Bugs", Lyrics.translationSource(r))
+        assertEquals("벅스 창밖의 무수한 무언가", r.lines[2].trans)
+        assertEquals("LRCLIB's timing", 10000L, r.lines[3].time)
+    }
+
     /** A Tistory post as written on 2026-12-02 (user: Google listed it first and it was not found): one `<p>` per line. */
     private val tistoryPost = """<html><body><div class="tt_article_useless_p_margin contents_style">
         <h3 style="text-align: center;"><span><b>Someone - 夕焼け<br /><span>(썸원 - 노을)</span></b></span></h3>

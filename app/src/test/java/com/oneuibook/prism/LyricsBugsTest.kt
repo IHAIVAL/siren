@@ -132,6 +132,38 @@ class LyricsBugsTest {
         assertTrue(r.lines.none { !it.trans.isNullOrEmpty() })
     }
 
+    /**
+     * User 2026-12-02 (Official HIGE DANdism "Cry Baby": "걍 얘가 이상해"): synced lyrics with some Korean lines timed as
+     * lines of their own, one original line not there at all. No Korean line takes an original line's place.
+     */
+    @Test fun koreanLinesTimedOnTheirOwnGoUnderTheOriginal() {
+        val s = listOf(
+            "1.0|" + lines[0].first, "3.0|" + lines[0].third,          // the translation half a line later
+            "5.0|" + lines[1].first,
+            "9.0|" + lines[2].third,                                     // only the translation: the original is missing
+            "13.0|" + lines[3].first, "15.0|어째서")                      // a Korean line nothing explains
+        val synced = LyricsBugs.parseSynced(s.joinToString("＃"))!!
+        val r = LyricsBugs.combine(synced, org.json.JSONObject(plainTriples).getString("lyrics"))!!
+        assertEquals(listOf(lines[0].first, lines[1].first, lines[2].first, lines[3].first), r.lines.map { it.text })
+        assertEquals(lines[0].third, r.lines[0].trans)
+        assertEquals(lines[2].third, r.lines[2].trans)
+        assertEquals(9000L, r.lines[2].time)
+        assertTrue("every line has its translation", r.lines.all { !it.trans.isNullOrEmpty() })
+        assertTrue("no Korean line in an original's place", r.lines.none { Lyrics.hasHangul(it.text) })
+    }
+
+    /** ... and synced lyrics like that from any provider are taken only when no provider has others ("싱크 원본을 바꾸니까 멀쩡해짐"). */
+    @Test fun syncedLyricsWithKoreanLinesInTheOriginalsPlacesAreTheLastChoice() {
+        fun synced(vararg s: String) = Lyrics.Result().also { r -> r.synced = true; s.forEachIndexed { i, x -> r.lines.add(Lyrics.Line(i * 3000L, x)) } }
+        assertTrue(Lyrics.mixedKorean(synced(lines[0].first, lines[0].third, lines[1].first, lines[2].third, lines[3].first, "어째서")))
+        assertTrue("the song's own lines only", !Lyrics.mixedKorean(synced(*lines.map { it.first }.toTypedArray())))
+        assertTrue("a Korean song half in English", !Lyrics.mixedKorean(synced("Oh baby", "하늘은 더 파랗고", "Hold me tight", "바람은 또 완벽해",
+            "You know", "모르는 척 웃어 봐", "Say my name", "오늘 했던 모든 말")))
+        val withTrans = synced(*lines.map { it.first }.toTypedArray())
+        withTrans.lines.forEachIndexed { i, l -> l.trans = lines[i].third }
+        assertTrue("translations under their lines", !Lyrics.mixedKorean(withTrans))
+    }
+
     @Test fun bugsAsAProvider() {
         only(Lyrics.SRC_BUGS)
         serve("music.bugs.co.kr/search/track" to searchPage, "player/lyrics/T/102" to syncedPron, "player/lyrics/N/102" to plainTriples)

@@ -2892,7 +2892,20 @@ public class ScreenChangeTest {
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).commit();
         List<String> sync = new java.util.ArrayList<>(), fill = new java.util.ArrayList<>();
         for (String id : Lyrics.PROVIDER_IDS) (Lyrics.isSyncSource(id) ? sync : fill).add(id);
-        assertEquals(java.util.Arrays.asList(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_BUGS, Lyrics.SRC_KUGOU), sync);
+        // (user 2026-12-02, "벅스가사는 웹 아래 중요도로 빼"): Bugs fills in, just under the web search
+        assertEquals(java.util.Arrays.asList(Lyrics.SRC_LRCLIB, Lyrics.SRC_NETEASE, Lyrics.SRC_QQ, Lyrics.SRC_KUGOU), sync);
+        assertEquals(fill.indexOf(Lyrics.SRC_WEB) + 1, fill.indexOf(Lyrics.SRC_BUGS));
+        // an order saved while Bugs was a synced-lyrics source: Bugs moved under the web search once, then left where dragged
+        MainActivity.prefs(app).edit().putString(Lyrics.PREF_ORDER, Lyrics.SRC_BUGS + "," + Lyrics.SRC_LRCLIB + "," + Lyrics.SRC_NAMU + "," + Lyrics.SRC_WEB + "," + Lyrics.SRC_GENIUS).commit();
+        List<String> moved = java.util.Arrays.asList(Lyrics.order(app));
+        assertEquals(Lyrics.SRC_LRCLIB, moved.get(0));
+        assertEquals(moved.indexOf(Lyrics.SRC_WEB) + 1, moved.indexOf(Lyrics.SRC_BUGS));
+        List<String> up = new java.util.ArrayList<>(moved);
+        up.remove(Lyrics.SRC_BUGS);
+        up.add(up.indexOf(Lyrics.SRC_NAMU), Lyrics.SRC_BUGS);
+        Lyrics.setOrder(app, up);
+        assertEquals("dragged back up, it stays", up, java.util.Arrays.asList(Lyrics.order(app)));
+        MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_BUGS_MOVED).commit();
 
         ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
         MainActivity a = c.get();
