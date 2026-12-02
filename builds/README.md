@@ -15,6 +15,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.9.187 | 438 | 12-02 18:54 | `60eb27e` | U1-fb: in a split the song info opens only from a swipe on the cover, card or strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.187-60eb27e.apk) |
+| 0.9.186 | 437 | 12-02 18:53 | `7211d25` | U1-fb: the song info pane stops above the now-playing strip | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.186-7211d25.apk) |
 | 0.9.185 `daswm8` | 436 | 12-02 18:49 | `31360f0` | U1-fb: web player first only when it is up and knows the query; nameless list answers are not taken or reused (blank Home cards) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.185-daswm8-31360f0.apk) |
 | 0.9.184 `l4tmo2` | 435 | 12-02 18:49 | `59ef62d` | L1-H: song tempo (BPM), borrowed lyrics start at half the extra length and spaced by tempo | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.184-l4tmo2-59ef62d.apk) |
 | 0.9.183 | 434 | 12-02 18:48 | `7d529fe` | U1-fb: the music bar's progress fills the whole bar instead of a hairline | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.183-7d529fe.apk) |
