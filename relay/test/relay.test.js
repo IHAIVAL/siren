@@ -81,7 +81,8 @@ const call = (path, body, { key = ENV.APP_KEY, env = ENV, raw = false } = {}) =>
 const report = (model = "SM-F966N") => ({
   app: "0.9.60", model, android: "16", counts: { fail: 1, warn: 2, pass: 30, skip: 1 },
   md: "# Siren self test\n| FAIL | sound | badge | Bearer abcdefghijklmnop |\nclient ID 0123456789abcdef0123456789abcdef mail me@example.com",
-  json: JSON.stringify({ items: [] }), shots: ["cover.jpg"],
+  json: JSON.stringify({ items: [{ section: "player", name: "4. landscape: lyrics", status: "FAIL", summary: "FAIL plateau 328dp but cover 436dp wide", detail: "panel lyrics\nshot: cover.jpg" }] }),
+  shots: ["cover.jpg"],
 });
 
 async function send(model) {
@@ -114,6 +115,14 @@ test("a whole report goes up in one commit, scrubbed, with summary, usage and an
   assert.equal(gh.issues.length, 1);
   assert.match(gh.issues[0].title, /^Self test 0\.9\.60 · SM-F966N: 1 fail, 2 warn, 30 pass$/);
   assert.equal(body.issue, "https://github.com/o/r/issues/1");
+  // the folder's page: problems and every screenshot under the check that took it
+  const page = read(`${b.folder}/README.md`);
+  assert.match(page, /\| FAIL \| sound \| badge \|/);
+  assert.match(page, /<img src="shots\/cover\.jpg" width="260">/);
+  assert.match(page, /❌ <b>4\. landscape: lyrics<\/b>/);
+  // the issue: the same problems and small pictures from the reports branch
+  assert.match(gh.issues[0].body, /\| FAIL \| sound \| badge \|/);
+  assert.ok(gh.issues[0].body.includes(`https://github.com/o/r/raw/selftest-reports/${b.folder}/shots/cover.jpg`));
   // the Claude request: default model, low effort, fallbacks, the report as the user turn
   const c = gh.claude[0];
   assert.equal(c.model, "claude-opus-5-5");
