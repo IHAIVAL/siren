@@ -908,6 +908,66 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 2026-12-02 ("이 두 화면 미러 수정 필요", Fold unfolded: the split with lyrics and the player alone): with a cover
+     * whose edge is a plain light frame (as Vaundy's "replica"), the mirror right above and right below the cover
+     * carries the frame's colour on, so the cover does not end in a darker grey band. Pictures u1_mirror_frame_*.
+     */
+    @Test public void mirrorCarriesAFramedCoverOn() throws Exception {
+        String q = "w750dp-h872dp-xhdpi";
+        ActivityController<MainActivity> c = launch(q);
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").putBoolean("lyrics", true).commit();
+            a.np.reflectionChanged();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            int frame = 0xFFC9D2DE;
+            android.graphics.Bitmap cov = solid(640, 640, frame);
+            android.graphics.Canvas cc = new android.graphics.Canvas(cov);
+            cc.drawRect(90, 90, 550, 550, paint(0xFFE8C020));
+            cc.drawCircle(320, 320, 150, paint(0xFFD0202A));
+            seedBitmap(t1, cov);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            if (a.np.isSide()) { a.np.expand(); idle(1200); }
+            StringBuilder bad = new StringBuilder();
+            for (int stage = 0; stage < 2; stage++) {
+                if (stage == 1) {
+                    java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                    sp.setAccessible(true);
+                    sp.invoke(a.np, 1); idle(1500);
+                }
+                idle(1200);
+                drawFrame(a); idle(600);
+                android.graphics.Bitmap f = npFrame(a);
+                android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+                float ox = a.np.getWidth() - ((View) field(a.np, "content")).getWidth();
+                String w = (stage == 0 ? "preview" : "lyrics") + " " + art;
+                shot(a, "u1_mirror_frame_" + (stage == 0 ? "preview" : "lyrics"));
+                int x0 = Math.round(ox + art.left + art.width() * 0.3f), x1 = Math.round(ox + art.left + art.width() * 0.7f);
+                // the cover's own frame, just inside its edges, and the mirror just outside them
+                for (int side = 0; side < 2; side++) {
+                    float edge = side == 0 ? art.top : art.bottom;
+                    int yIn = Math.round(side == 0 ? edge + Ui.dpf(6) : edge - Ui.dpf(6));
+                    int yOut = Math.round(side == 0 ? edge - Ui.dpf(6) : edge + Ui.dpf(6));
+                    if (side == 0 && yOut < Ui.statusInset + Ui.dpf(2)) continue;   // (no band above the cover)
+                    if (yOut < 0 || yOut >= f.getHeight()) continue;
+                    int worst = 0;
+                    for (int x = x0; x < x1; x += 4) worst = Math.max(worst, Math.abs(bright(f.getPixel(x, yIn)) - bright(f.getPixel(x, yOut))));
+                    if (worst > 24) bad.append(w).append(side == 0 ? ": above" : ": below").append(" differs by ").append(worst)
+                            .append(" (in ").append(Integer.toHexString(f.getPixel((x0 + x1) / 2, yIn))).append(", out ")
+                            .append(Integer.toHexString(f.getPixel((x0 + x1) / 2, yOut))).append("); ");
+                }
+                f.recycle();
+            }
+            assertTrue("the mirror carries the frame on: " + bad, bad.length() == 0);
+        } finally {
+            MainActivity.prefs(a).edit().remove("reflection").putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * User 2026-12-01 ("뮤직 가사 등등 블러에 안가려지지? 우측 안전영역을 조금 희생해도 됨"): on the wide split the right column
      * (lyrics, queue, song info) starts at least 16dp past where the cover's melt ends (the half, or on its side the
      * cover's mirrored edge past it), its right margin given up for that where needed.
