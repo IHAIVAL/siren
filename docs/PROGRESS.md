@@ -2517,3 +2517,10 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 곡 정보 패널은 대기 중에도 웹 예비가 켜져 있으면 카드를 물음(`Spotify.catalogWaiting`).
 - 테스트: `SpotifyOpenMapTest.kt` 8개(실제 응답 저장본 `src/test/resources/spotify-open/`, 색·공유 필드 잘라냄), `PrismUiTest` TTL 확인 변경.
 - [실기기] 하루 한도 상태에서 아티스트·앨범·검색이 채워지는지, 새 Client ID로 바꾸면 바로 로그인 화면이 뜨고 한도가 풀리는지.
+
+### 2026-12-02 구글 검색(숨은 브라우저), 나무위키 찾기도 네이버로, 폰 점검 함수 (L1-H, 사용자 "그럼 나무위키는?", "구글은 안됨?", "앱에 그런동작 확인 디버그 세팅을 넣어")
+
+- 나무위키 문서 찾기도 DuckDuckGo/Bing이라 같은 이유로 막혀 있었습니다. 네이버 웹 검색은 "site:namu.wiki"를 지켜서(클라우드 확인: いばら, 怪獣の花唄, replica 문서가 나옴) 순서를 구글 → 네이버 웹 → DuckDuckGo/Bing으로. 가수 문서의 하위 문서("Vaundy/디스코그래피")는 뺍니다.
+- 구글(`LyricsGoogle.kt`): 그냥 요청하면 "자바스크립트를 켜라" 페이지만 와서, 화면에 안 보이는 WebView로 검색하고 결과 제목(h3)의 링크를 스크립트로 읽습니다. 앱으로 통하는 브리지 없음, www.google.com 밖으로는 이동 금지, 이미지 안 받음, 검색마다 새로 만들고 버림, 9초 제한. 로봇 확인(/sorry/)이 뜨면 바로 다음 검색으로. 블로그 찾기 순서: 구글 → 네이버 블로그 → 다음 블로그 → DuckDuckGo → Bing. Custom Search API는 새 키 발급이 막혀 안 씀. 클라우드에서는 WebView를 돌릴 수 없어 실기기 확인 필요.
+- 폰 점검: `LyricsWeb.probe(track, 검색어)`가 엔진별(구글, 네이버 블로그, 다음 블로그, DuckDuckGo, Bing, 나무위키용 구글·네이버 웹) 걸린 시간·응답·상위 링크와, 지금 곡에 대해 찾은 나무위키 문서, 읽을 페이지와 페이지별 가사 줄 수를 보고서로 돌려줍니다. 화면은 "Add one-tap on-device self test" 스레드의 원터치 점검이 이 함수를 부릅니다. `LyricsGoogle.viewer`에 뷰를 넣으면 숨은 브라우저가 보이고, 로봇 확인을 직접 풀 수 있게 1분 기다립니다.
+- 테스트: `LyricsWebTest` + 3개(구글 먼저, 네이버 웹으로 나무위키 문서, 점검 보고서). 기존 `nothingFoundIsNotAskedAgainSoon`의 요청 수 2 → 3(네이버 웹 검색이 하나 늘어서).
