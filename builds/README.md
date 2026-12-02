@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.1.9 | 538 | 12-02 22:34 | `5588bbe3` | U1-fb: drop a Python cache file committed by mistake | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.9-b538-5588bbe3.apk) |
 | 0.1.0 | 537 | 12-02 22:27 | `d06eab01` | U1-fb: drop a Python cache file committed by mistake | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-b537-d06eab01.apk) |
 | 0.1.0 | 536 | 12-02 22:22 | `9c95cd7f` | U1-fb: drop a Python cache file committed by mistake | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-b536-9c95cd7f.apk) |
 | 0.1.0 | 535 | 12-02 22:22 | `906ef799` | U1-fb: version names MAJOR.MINOR.PATCH from 0.1.0 (a feature raises the minor, a fix the patch); the build number is only the versionCode; APK files siren-<ver>-b<build>-<sha>.apk | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.0-b535-906ef799.apk) |

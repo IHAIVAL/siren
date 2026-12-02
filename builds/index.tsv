@@ -483,3 +483,4 @@ run	version	sha	label	built_at	file	summary
 535	0.1.0	906ef799		2026-12-02T13:22:56Z	siren-0.1.0-b535-906ef799.apk	U1-fb: version names MAJOR.MINOR.PATCH from 0.1.0 (a feature raises the minor, a fix the patch); the build number is only the versionCode; APK files siren-<ver>-b<build>-<sha>.apk
 536	0.1.0	9c95cd7f		2026-12-02T13:22:50Z	siren-0.1.0-b536-9c95cd7f.apk	U1-fb: drop a Python cache file committed by mistake
 537	0.1.0	d06eab01		2026-12-02T13:27:11Z	siren-0.1.0-b537-d06eab01.apk	U1-fb: drop a Python cache file committed by mistake
+538	0.1.9	5588bbe3		2026-12-02T13:34:02Z	siren-0.1.9-b538-5588bbe3.apk	U1-fb: drop a Python cache file committed by mistake
