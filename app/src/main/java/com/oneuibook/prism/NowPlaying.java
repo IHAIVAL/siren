@@ -3517,6 +3517,13 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01: less margin beside the lyrics and the queue, more of them in view; the strip is not under
         // them any more, so they reach down to the foot)
         panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY);
+        // (user 2026-12-02, "카바 가로 가사창에서 aa, sing 등 토글 위치를 위 삼점메뉴랑 같은 줄에 맞춰 가사 공간 확보"): on a
+        // short window the lyrics reach up so their Aa / Sing row sits on ⋮'s row at the top right, not under it
+        if (lyricsChipsOnMoreRow()) {
+            float mh = more.getMeasuredHeight() > 0 ? more.getMeasuredHeight() : Ui.dpf(48);
+            float moreCy = Ui.statusInset + Ui.dpf(8) + mh / 2f;
+            panelRect.top = Math.min(panelRect.top, moreCy - Ui.dpf(LYRICS_CHIP_TOP_DP + LYRICS_CHIP_H_DP / 2f));
+        }
         // (the rows inside are 16dp in from the pane's edge: on its side they start where the preview's card in the right
         // column does)
         float paneRowW = Math.min(W - half - side * 2, seekW2 + Ui.dpf(48));
@@ -5246,6 +5253,13 @@ final class NowPlaying extends FrameLayout {
     static final float LAND_FOLD_SHARE = 0.5f;
     /** Taller windows on their side (the Fold, a tablet) never fold the card. */
     static final float LAND_FOLD_MAX_H_DP = 480f;
+    /** The lyrics' Aa / Sing chips: their height and their gap under the pane's top. */
+    static final float LYRICS_CHIP_H_DP = 30f, LYRICS_CHIP_TOP_DP = 8f;
+
+    /** A short wide window (the cover screen on its side) with the lyrics open: the chips go up on ⋮'s row. */
+    private boolean lyricsChipsOnMoreRow() {
+        return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);
+    }
 
     private void animateFold(float to) {
         if (foldAnim != null) foldAnim.cancel();
@@ -11233,6 +11247,7 @@ final class NowPlaying extends FrameLayout {
         /** Beside the cover: the way over to the queue, left of the settings button. */
         final RectF queueRect = new RectF();
         private final Paint singBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] locA = new int[2], locB = new int[2];
         private final TextPaint singTp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
         boolean singOn() { return MainActivity.prefs(getContext()).getBoolean(SING_PREF, false); }
@@ -11249,13 +11264,20 @@ final class NowPlaying extends FrameLayout {
             // shown on the lyrics page whether Sing is offered or not)
             // (not over a notice: no lyrics, nothing to set or sing)
             if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
-            float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
+            float h = Ui.dpf(LYRICS_CHIP_H_DP), t = Math.max(0f, vt) + Ui.dpf(LYRICS_CHIP_TOP_DP);
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
             // (user 2026-12-02, "aa, sing 조금 내리고": 2dp over the transport's row, not 8)
             if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
             // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
             float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
+            if (lyricsChipsOnMoreRow() && more.getVisibility() == VISIBLE && more.getWidth() > 0) {
+                // (on ⋮'s row, left of it)
+                getLocationInWindow(locA);
+                more.getLocationInWindow(locB);
+                t = locB[1] - locA[1] + more.getHeight() / 2f - h / 2f;
+                r = Math.min(r, locB[0] - locA[0] + Ui.dpf(4));
+            }
             if (!singOffered()) {
                 singRect.setEmpty();
             } else {
