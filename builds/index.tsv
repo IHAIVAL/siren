@@ -273,3 +273,4 @@ run	version	sha	label	built_at	file	summary
 296	0.9.45	5d6d7d0		2026-12-02T01:51:35Z	siren-0.9.45-5d6d7d0.apk	U1-fb: quality badge shows the song's own codec and quality; a fuller sound sheet; add gets its own button, more becomes a vertical ⋮ on the title row
 297	0.9.46	a3e6675		2026-12-02T01:51:47Z	siren-0.9.46-a3e6675.apk	U1-fb: quality badge shows the song's own codec and quality; a fuller sound sheet; add gets its own button, more becomes a vertical ⋮ on the title row
 298	0.9.47	d4c6451		2026-12-02T01:52:23Z	siren-0.9.47-d4c6451.apk	U1-fb: the artist page fades through its rebuild when the split opens or closes
+299	0.9.48	0f833fb		2026-12-02T01:54:38Z	siren-0.9.48-0f833fb.apk	U1-fb: the strip keeps the preview's place when a pane opens; only the card moves
