@@ -4179,21 +4179,23 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "두께 조금 늘려야겠네": the strip grew upward into the room under the transport; the transport
         // and everything above it stay where they were with the 64dp strip)
         // (user 2026-12-02, side panel "플래토 왜 저리 두꺼워": the split's side panel stacks its rows a little closer)
-        ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : side ? 60 : 68) - ctrlRaise();
+        // (user 12-03, split side panel, picked "B: 약 15% 얇게": the transport 8dp lower with the card's foot where it was,
+        // the times 13dp closer over it, the title 5dp closer over the bar, the card's top 6dp closer over the title)
+        ctrlY = stripTop + Ui.dpf(stripHDp() - 64f) - Ui.dpf(c ? 46 : side ? 52 : 68) - ctrlRaise();
         // (user 2026-12-02, "플래토 전체 디자인을 좀 얇게 고치자. 지금은 이유 없이 위로 높다": the transport closer under the
         // times and the title closer over the bar on the phone too; the cover screen's rows were already tight)
-        timesY = ctrlY - Ui.dpf(c ? 62 : side ? 60 : 66);
+        timesY = ctrlY - Ui.dpf(c ? 62 : side ? 47 : 66);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
         // (72: the bar's touch area starts right under the artist line, CI acfd4f9)
-        titleBigY = seekY - Ui.dpf(72);
+        titleBigY = seekY - Ui.dpf(side ? 67 : 72);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
         // with the page dots gone it sits right above the title)
         // (with the glass card option the card starts 16dp above the title: the line ends 8dp above the card, user
         // 2026-12-01 "노래가사 미리보기 겹침")
-        float lineBottom = titleBigY - Ui.dpf(cardPref ? 16 + 8 : 10);
+        float lineBottom = titleBigY - Ui.dpf(cardPref ? sideCardPadTop() + 8 : 10);
         // (room for three sung rows, or two and a two-row translation: user 2026-12-02 "번역도 두줄까지(총 네줄)")
         nowLineRect.set(Ui.dpf(24), lineBottom - NOW_LINE_ROOM_SP(), W - Ui.dpf(24), lineBottom);
         nowLineTapTop = lineBottom - Ui.dpf(48);
@@ -4396,6 +4398,8 @@ final class NowPlaying extends FrameLayout {
      * 선택기능 빼"): always on; the setting is gone.
      */
     private final boolean cardPref = true;
+    /** The phone-shaped card's room over the title: 16dp, 10 in the split's side panel (user 12-03, thinner there). */
+    private int sideCardPadTop() { return side ? 10 : 16; }
     /** The full window's strip: the output's name folded away, its icon alone (too narrow for both on one row). */
     private boolean wideOutFolded;
     /** The wide strip's output icon (44dp box, 24dp glyph): its box this far from the strip's right end (was 8dp). */
@@ -4803,9 +4807,9 @@ final class NowPlaying extends FrameLayout {
                 // (the option: a glass card behind the title down to the volume bar, 12dp inside the window's sides)
                 // (user 2026-12-02 on the Fold6, "플래토 작음": the card spans the cover's width, the window's, no 12dp margins)
                 // (user 2026-12-02, "떠 있어야지": never quite to the edges, PLATEAU_FLOAT_DP inside them)
-                int cl = Ui.dp(PLATEAU_FLOAT_DP), ct = ty - Ui.dp(16);
+                int cl = Ui.dp(PLATEAU_FLOAT_DP), ct = ty - Ui.dp(sideCardPadTop());
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
-                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(44), (int) stripTop - Ui.dp(8));
+                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(NowPlaying.this.side ? 36 : 44), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
                 place(infoCard, X0 + cl, ct);
                 if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
