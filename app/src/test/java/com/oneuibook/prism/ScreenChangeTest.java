@@ -1426,8 +1426,20 @@ public class ScreenChangeTest {
                     int[] bl = new int[2];
                     b.getLocationInWindow(bl);
                     float bx = bl[0] - rl[0] + b.getWidth() / 2f, by = bl[1] - rl[1] + b.getHeight() / 2f;
-                    assertTrue(q + " " + f + ": over its button " + card + " / " + bx + "," + by, card.contains(bx, by));
-                    assertTrue(q + " " + f + ": not across the window " + card, card.width() <= Ui.dpf(341));
+                    if (f.equals("more") || f.equals("plus")) {
+                        // (user 2026-12-02, Spotify screenshot: the … menu is a bottom sheet with the song on top; then
+                        // "추천대로": the + playlists too)
+                        float W = a.root.getWidth(), H = a.root.getHeight();
+                        assertTrue(q + ": … is a bottom sheet", (boolean) own(m, "bottom"));
+                        assertTrue(q + ": the sheet reaches the window's bottom " + card, card.bottom >= H);
+                        assertEquals(q + ": the sheet is full width up to 640dp " + card, Math.min(W, Ui.dpf(GlassMenu.SHEET_MAX_W_DP)), card.width(), 2f);
+                        assertEquals(q + ": centred " + card, W / 2f, card.centerX(), 2f);
+                        assertTrue(q + ": room left above the sheet " + card, card.top >= Ui.statusInset + Ui.dpf(GlassMenu.SHEET_TOP_GAP_DP) - Ui.dpf(GlassMenu.SHEET_RADIUS_DP) - 1);
+                        assertNotNull(q + ": the song on top of the sheet", findText(m, Player.track.name));
+                    } else {
+                        assertTrue(q + " " + f + ": over its button " + card + " / " + bx + "," + by, card.contains(bx, by));
+                        assertTrue(q + " " + f + ": not across the window " + card, card.width() <= Ui.dpf(341));
+                    }
                     double tintLum = android.graphics.Color.luminance(GlassMenu.popTint() | 0xFF000000);
                     assertTrue(q + " " + f + " dark=" + dark + ": glass in the theme (" + tintLum + ")", dark ? tintLum < 0.1f : tintLum > 0.85f);
                     assertTrue(q + " " + f + ": the dark tint as given, not the theme's frost", (boolean) own(own(m, "glass"), "rawTint"));

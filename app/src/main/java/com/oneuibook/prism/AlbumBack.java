@@ -386,6 +386,6 @@ final class AlbumBack extends FrameLayout {
         if (LyricsCard.webUrl(uri) != null) e.add(new GlassMenu.Entry(c.getString(R.string.share), Icons.LINK, false, () -> LyricsCard.shareLink(main, uri, title, who)));
         if (e.isEmpty()) return;
         float[] o = Glass.abs(v);
-        GlassMenu.show(main, new RectF(o[0], o[1], o[0] + v.getWidth(), o[1] + v.getHeight()), e);
+        GlassMenu.bottomSheet(main, title, who, a != null && a.image != null ? a.image : (t == null ? null : (t.artSmall != null ? t.artSmall : t.art)), e);
     }
 }
