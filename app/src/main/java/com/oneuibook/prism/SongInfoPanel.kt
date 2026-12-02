@@ -123,17 +123,28 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         // (a song played from another source (shared playlists play the same song from Apple Music, YouTube, ...) has
         // no Spotify ids: the song is looked up on Spotify by its title and artist first)
         if (idOf(t.artistUri, "artist") == null && idOf(t.albumUri, "album") == null && !t.name.isNullOrEmpty()) {
-            val q = "track:" + t.name + (if (!t.artist.isNullOrEmpty()) " artist:" + t.artist!!.split(", ").first() else "")
-            fetch("/search?type=track&limit=1&q=" + Spotify.enc(q), g) { o ->
-                val hit = o?.optJSONObject("tracks")?.optJSONArray("items")?.optJSONObject(0)
-                if (hit != null) {
-                    val st = Player.Track.from(hit)
-                    if (st != null && (idOf(st.artistUri, "artist") != null || idOf(st.albumUri, "album") != null)) bindSpotifyIds(st, g)
+            // (user 2026-12-02, "속정보 내용물이 왤케 줄었어?": "逆光 - replica -" found nothing with a strict
+            // track: query; the title is cleaned and, with no hit, asked again as plain words)
+            val artist = t.artist?.split(", ")?.firstOrNull()?.trim().orEmpty()
+            val title = searchTitle(t.name!!)
+            val strict = "track:" + title + (if (artist.isNotEmpty()) " artist:$artist" else "")
+            fetch("/search?type=track&limit=1&q=" + Spotify.enc(strict), g) { o ->
+                if (!bindHit(o, g)) {
+                    fetch("/search?type=track&limit=1&q=" + Spotify.enc("$title $artist".trim()), g) { o2 -> bindHit(o2, g) }
                 }
             }
             return
         }
         bindSpotifyIds(t, g)
+    }
+
+    /** Binds the first song of a search answer when it carries Spotify ids (false: none). */
+    private fun bindHit(o: JSONObject?, g: Int): Boolean {
+        val hit = o?.optJSONObject("tracks")?.optJSONArray("items")?.optJSONObject(0) ?: return false
+        val st = Player.Track.from(hit) ?: return false
+        if (idOf(st.artistUri, "artist") == null && idOf(st.albumUri, "album") == null) return false
+        bindSpotifyIds(st, g)
+        return true
     }
 
     private fun bindSpotifyIds(t: Player.Track, g: Int) {
@@ -158,13 +169,25 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         }
     }
 
-    /** One GET on the background pool; [fill] gets the answer on the main thread (null: failed). */
-    private fun fetch(path: String, g: Int, fill: (JSONObject?) -> Unit) {
+    /**
+     * One GET on the background pool; [fill] gets the answer on the main thread (null: failed). A GET lost to a
+     * rate limit is asked again once the wait is over (up to [tries] times), so a card is not lost for good after
+     * quick skips (user 2026-12-02, "속정보 내용물이 왤케 줄었어?").
+     */
+    private fun fetch(path: String, g: Int, tries: Int = 3, fill: (JSONObject?) -> Unit) {
         waiting++
         Spotify.IO.execute {
             val o = try { Spotify.callCached(path) } catch (e: Exception) { null }
             Spotify.MAIN.post {
                 if (g != gen) return@post
+                if (o == null && tries > 1 && Spotify.isRateLimited()) {
+                    postDelayed({
+                        if (g != gen) return@postDelayed
+                        waiting--
+                        fetch(path, g, tries - 1, fill)
+                    }, Spotify.rateLimitLeftMs() + 500L)
+                    return@post
+                }
                 waiting--
                 try { fill(o) } catch (e: Exception) { /* a card that cannot be built stays out */ }
                 if (waiting == 0) finish(g)
@@ -716,6 +739,20 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
 
         /** "spotify:artist:ID" → ID (null for other kinds or none). */
         @JvmStatic
+        /**
+         * A song title as a search asks for it: version notes such as " - replica -", "(Live)", "[Remastered]" and
+         * "feat. ..." are left out ("逆光 - replica -" → "逆光"). The title itself when nothing would be left.
+         */
+        @JvmStatic
+        fun searchTitle(name: String): String {
+            var s = name
+            s = s.replace(Regex("\\s*[(\\[（【][^)\\]）】]*[)\\]）】]"), " ")
+            s = s.replace(Regex("\\s+-\\s+.*$"), " ")
+            s = s.replace(Regex("(?i)\\s+(feat\\.?|ft\\.)\\s+.*$"), " ")
+            s = s.trim()
+            return if (s.isEmpty()) name.trim() else s
+        }
+
         fun idOf(uri: String?, kind: String): String? {
             val p = "spotify:$kind:"
             return if (uri != null && uri.startsWith(p) && uri.length > p.length) uri.substring(p.length) else null
