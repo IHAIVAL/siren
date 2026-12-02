@@ -463,3 +463,4 @@ run	version	sha	label	built_at	file	summary
 513	0.9.262	4b324ec	l4tmo2	2026-12-02T12:23:13Z	siren-0.9.262-l4tmo2-4b324ec.apk	L1-H: provider names follow the new order (Bugs under the web search); Bugs' lines go on synced lyrics as a page's do
 514	0.9.263	a6fad35		2026-12-02T12:27:34Z	siren-0.9.263-a6fad35.apk	U1-fb: the lyric preview a step larger, 22sp (then 20, 18)
 515	0.9.264	e955598		2026-12-02T12:29:50Z	siren-0.9.264-e955598.apk	U1-fb: lyrics unfold/fold: no lines over the travelling line, the copy fades in the first half, no double sung line
+516	0.9.265	df692c8		2026-12-02T12:30:45Z	siren-0.9.265-df692c8.apk	U1-fb: shuffle/repeat: faint grey and slashed when off, white and larger when on, repeat one's 1 in the accent; ＋ centred on the title's capitals
