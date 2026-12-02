@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.93 | 344 | 12-02 13:57 | `3f6ad22` | U1-fb: numbered pictures of every device window and player state for the user's review | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.93-3f6ad22.apk) |
 | 0.9.92 | 343 | 12-02 13:55 | `b08e19c` | U1-fb: a tall upright inner screen has the phone's full-screen player again, lyrics across the width | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.92-b08e19c.apk) |
 | 0.9.91 `l4tmo2` | 342 | 12-02 13:52 | `e5d9ee4` | L1-H: a song without lyrics shows "link lyrics by hand" under the notice | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.91-l4tmo2-e5d9ee4.apk) |
 | 0.9.90 `daswm8` | 341 | 12-02 13:52 | `21a6681` | U1-fb: clear the removed extra developer apps' saved settings once | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.90-daswm8-21a6681.apk) |
