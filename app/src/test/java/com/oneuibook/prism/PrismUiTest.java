@@ -1052,6 +1052,13 @@ public class PrismUiTest {
             idle(700);
             java.lang.reflect.Field trField = Pages.DetailPage.class.getDeclaredField("tracks");
             trField.setAccessible(true);
+            // The fallback runs on Spotify.IO (a real thread); idle() only moves the main looper's clock,
+            // so on a busy CI runner give that thread real time (up to 5 s) before judging.
+            for (long until = System.currentTimeMillis() + 5000;
+                 ((java.util.List<?>) trField.get(albPage)).size() < 1 && System.currentTimeMillis() < until; ) {
+                Thread.sleep(25);
+                idle(32);
+            }
             assertEquals("Album recovered tracks via search fallback", 1, ((java.util.List<?>) trField.get(albPage)).size());
             ia.pop(); idle(250);
 
