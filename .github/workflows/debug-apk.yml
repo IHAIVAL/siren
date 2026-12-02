@@ -1,7 +1,7 @@
 name: debug-apk
 on:
   push:
-    branches: [claude/project-thread-nxjbhz]
+    branches: [claude/project-thread-nxjbhz, claude/project-thread-rdht9u]
   workflow_dispatch:
 permissions:
   contents: read

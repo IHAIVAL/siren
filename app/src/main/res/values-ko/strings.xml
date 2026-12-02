@@ -643,6 +643,7 @@
     <string name="lyrics_info_namu_busy">지금 찾는 중…</string>
     <string name="lyrics_info_namu_saved">예전에 받아 저장한 가사, 이번 실행에서는 다시 안 물어봄</string>
     <string name="lyrics_info_youtube">유튜브: %1$s</string>
+    <string name="lyrics_info_video_ocr">가사 영상 속 한글(OCR): %1$s</string>
     <string name="apple_restoring">Apple Music 로그인 복원 중…</string>
     <string name="lyrics_info_web">블로그·웹: %1$s</string>
     <string name="lyrics_info_yure">yure.me: %1$s</string>

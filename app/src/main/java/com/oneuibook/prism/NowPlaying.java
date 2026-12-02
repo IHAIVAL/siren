@@ -7462,6 +7462,13 @@ final class NowPlaying extends FrameLayout {
             lines.add(c.getString(R.string.lyrics_info_youtube, yl[0]));
             for (int i = 1; i < yl.length && i < 5; i++) lines.add("  " + yl[i]);
         }
+        // (2026-12-02) Korean lines read off a lyric video's picture: what was found, how far the reading is
+        String od = LyricsVideoOcr.diag(t.id);
+        if (od != null) {
+            String[] ol = od.split("\n");
+            lines.add(c.getString(R.string.lyrics_info_video_ocr, ol[0]));
+            for (int i = 1; i < ol.length && i < 6; i++) lines.add("  " + ol[i]);
+        }
         // (2026-12-01) the web fallback after Namuwiki: what Genius answered, when it was asked
         String gd = LyricsGenius.diag(t.id);
         if (gd != null) {
