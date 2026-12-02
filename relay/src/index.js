@@ -127,6 +127,15 @@ async function finish(request, env) {
   const month = kst().month;
   let summary = null, cost = 0, issueUrl = null, creditError = null, alerts = [], notice = null, spent = 0;
 
+  // the report's text, for the summary and the list of problems on the gallery page
+  const mdText = b64decode((await gh(env, "GET", `/repos/${repo(env)}/git/blobs/${t.md}`, null, 200)).content);
+  // which check took each screenshot (report.json items carry a "shot: <name>" line), for the captions
+  let captions = {};
+  if (t.js) {
+    try { captions = shotCaptions(JSON.parse(b64decode((await gh(env, "GET", `/repos/${repo(env)}/git/blobs/${t.js}`, null, 200)).content))); }
+    catch (e) { captions = {}; }
+  }
+
   for (let attempt = 0; ; attempt++) {
     const head = await branchHead(env);
     const usage = (head ? await readUsage(env, head.commit) : null) || newUsage(month);
@@ -136,7 +145,7 @@ async function finish(request, env) {
     // the Claude summary, once, when there is budget left this month
     if (attempt === 0 && env.ANTHROPIC_API_KEY && usage.usd < budget(env)) {
       try {
-        const r = await summarize(env, t);
+        const r = await summarize(env, mdText);
         summary = r.text; cost = r.cost;
       } catch (e) {
         console.error("summary failed", e && e.message);
@@ -166,6 +175,8 @@ async function finish(request, env) {
     ];
     if (t.js) tree.push({ path: `${t.f}/report.json`, mode: "100644", type: "blob", sha: t.js });
     if (summary) tree.push({ path: `${t.f}/summary.md`, mode: "100644", type: "blob", content: summary + "\n" });
+    // GitHub shows a folder's README.md under its file list: the report as a page with every screenshot
+    tree.push({ path: `${t.f}/README.md`, mode: "100644", type: "blob", content: gallery(t, mdText, summary, shots.map((x) => x.name), captions) });
     for (const s of shots) tree.push({ path: `${t.f}/shots/${s.name}`, mode: "100644", type: "blob", sha: s.sha });
     const tr = await gh(env, "POST", `/repos/${repo(env)}/git/trees`, head ? { tree, base_tree: head.tree } : { tree }, 201);
     const cm = await gh(env, "POST", `/repos/${repo(env)}/git/commits`, {
@@ -186,8 +197,10 @@ async function finish(request, env) {
       `**${t.app}** · ${t.model} · Android ${t.android || "?"}`,
       `${t.counts.fail} fail · ${t.counts.warn} warn · ${t.counts.pass} pass · ${t.counts.skip} skipped`,
       "",
-      `Report: ${url}`,
+      `Report and screenshots: ${url}`,
       "",
+      problems(mdText),
+      thumbs(env, t, shots.map((x) => x.name), captions),
       summary ? "## 요약\n\n" + summary : "_(요약 없음: " + (notice === "budget" ? "이번 달 요약 예산을 다 씀" :
         creditError ? "Anthropic API 크레딧 부족" : "API 키가 없거나 요약 실패") + ")_",
       "",
@@ -200,6 +213,75 @@ async function finish(request, env) {
   }
   for (const a of alerts) await alertIssue(env, a, spent, creditError);
   return json({ url, issue: issueUrl, summary: summary ? true : false, notice });
+}
+
+// ---------------------------------------------------------------- report page
+
+/** The FAIL and WARN rows of report.md's table, as a Markdown table (empty when there are none). */
+export function problems(md) {
+  const rows = String(md).split("\n").filter((l) => /^\| (FAIL|WARN) \|/.test(l));
+  if (!rows.length) return "";
+  return "| | section | check | result | ms |\n|---|---|---|---|---|\n" + rows.slice(0, 60).join("\n") +
+    (rows.length > 60 ? `\n\n_(${rows.length - 60} more in report.md)_` : "") + "\n";
+}
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const ICON = { FAIL: "❌", WARN: "⚠️", PASS: "✅", INFO: "ℹ️", SKIP: "⏭️" };
+
+/** Shot name -> {status, name, summary} of the check whose detail names it ("shot: <name>"). */
+export function shotCaptions(report) {
+  const out = {};
+  for (const it of (report && report.items) || []) {
+    for (const m of String(it.detail || "").matchAll(/shot: ([A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp))/g)) {
+      out[m[1]] = { status: String(it.status || ""), name: String(it.name || ""), summary: String(it.summary || "") };
+    }
+  }
+  return out;
+}
+
+function caption(n, captions) {
+  const c = captions && captions[n];
+  const file = esc(n.replace(/\.[a-z]+$/, ""));
+  if (!c) return `<sub>${file}</sub>`;
+  const sum = c.summary.length > 90 ? c.summary.slice(0, 89) + "…" : c.summary;
+  return `${ICON[c.status] || ""} <b>${esc(c.name)}</b><br><sub>${esc(sum)}</sub><br><sub>${file}</sub>`;
+}
+
+/** Screenshots three to a row, each under the check that took it, from [base] (relative on the page, absolute in the issue). */
+function grid(names, base, width, captions) {
+  if (!names.length) return "_(no screenshots)_\n";
+  let h = "<table>\n";
+  for (let i = 0; i < names.length; i += 3) {
+    h += "<tr>\n";
+    for (const n of names.slice(i, i + 3)) {
+      const src = base + "shots/" + encodeURIComponent(n);
+      h += `<td align="center" valign="top"><a href="${esc(src)}"><img src="${esc(src)}" width="${width}"></a><br>${caption(n, captions)}</td>\n`;
+    }
+    h += "</tr>\n";
+  }
+  return h + "</table>\n";
+}
+
+/** The folder's README.md: who sent it, the summary, what failed, and every screenshot (tap for full size). */
+export function gallery(t, md, summary, names, captions) {
+  return [
+    `# Self test ${t.app} · ${t.model} · Android ${t.android || "?"}`,
+    "",
+    `**${t.counts.fail} fail · ${t.counts.warn} warn · ${t.counts.pass} pass · ${t.counts.skip} skipped** · [report.md](report.md) · [report.json](report.json)`,
+    "",
+    summary ? "## 요약\n\n" + summary + "\n" : "",
+    problems(md) ? "## FAIL · WARN\n\n" + problems(md) : "",
+    `## 스크린샷 (${names.length})\n`,
+    grid(names, "", 260, captions),
+  ].join("\n");
+}
+
+/** Small screenshots for the issue, linked to the full pictures on the reports branch. */
+function thumbs(env, t, names, captions) {
+  if (!names.length) return "";
+  const base = `https://github.com/${repo(env)}/raw/${branch(env)}/${t.f}/`;
+  return `<details open><summary>스크린샷 ${names.length}장</summary>\n\n` + grid(names, base, 180, captions) + "\n</details>\n";
 }
 
 // ---------------------------------------------------------------- spend alerts
@@ -276,9 +358,8 @@ const SYSTEM = [
   "Plain sentences, Markdown bullets, at most 20 lines. If the report was cut, say so in one line.",
 ].join(" ");
 
-async function summarize(env, t) {
-  const blob = await gh(env, "GET", `/repos/${repo(env)}/git/blobs/${t.md}`, null, 200);
-  let md = b64decode(blob.content);
+async function summarize(env, mdText) {
+  let md = mdText;
   const limit = num(env.SUMMARY_MAX_INPUT_CHARS, 60_000);
   let cut = false;
   if (md.length > limit) { md = md.slice(0, limit); cut = true; }
