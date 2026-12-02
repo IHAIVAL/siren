@@ -3718,9 +3718,11 @@ final class NowPlaying extends FrameLayout {
         // what turns over to the album: the whole top down to just above the live lyric line (and all of the cover)
         flipRect.set(0, 0, W, Math.max(nowLineTapTop - Ui.dpf(4), artBig.bottom));
         float sm = Ui.dpf(64), side = Ui.dpf(28);
-        artSmall.set(side, top + Ui.dpf(40), side + sm, top + Ui.dpf(40) + sm);
+        // (user 2026-12-02, phone lyrics page: "맨 위 곡 제목 올리면 한줄쯤 더 가능?": the header 10dp higher and the lyrics
+        // 4dp closer under it)
+        artSmall.set(side, top + Ui.dpf(30), side + sm, top + Ui.dpf(30) + sm);
         titleSmallY = artSmall.centerY() - Ui.dpf(23);
-        panelRect.set(0, artSmall.bottom + Ui.dpf(18), W, seekY - Ui.dpf(40));
+        panelRect.set(0, artSmall.bottom + Ui.dpf(14), W, seekY - Ui.dpf(40));
         // the compact player over the queue sheet, from the top: the live lyric pill, title / artist with a small
         // transport on one row, the progress bar with its times; then the sheet
         cLineTop = top + Ui.dpf(8);
@@ -4802,7 +4804,7 @@ final class NowPlaying extends FrameLayout {
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
-    static final float SING_ROW_DP = 46f;
+    static final float SING_ROW_DP = 40f;
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
@@ -11193,7 +11195,8 @@ final class NowPlaying extends FrameLayout {
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
-            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(8) - h;
+            // (user 2026-12-02, "aa, sing 조금 내리고": 2dp over the transport's row, not 8)
+            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
             // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
             float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (!singOffered()) {
