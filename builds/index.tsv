@@ -282,3 +282,4 @@ run	version	sha	label	built_at	file	summary
 305	0.9.54	09486ca		2026-12-02T02:01:36Z	siren-0.9.54-09486ca.apk	U1-fb: the now-playing strip follows the light theme; the plateau's cover wash is stronger
 306	0.9.55	602556e		2026-12-02T02:06:01Z	siren-0.9.55-602556e.apk	U1-fb: title stops short of the ⋮ button; tests follow + at the transport row's end
 307	0.9.56	ea1e074		2026-12-02T02:10:40Z	siren-0.9.56-ea1e074.apk	U1-fb: cover fills the width with no mirror reserve, cover screen and inner upright
+308	0.9.57	17f65eb		2026-12-02T02:11:07Z	siren-0.9.57-17f65eb.apk	U1-fb: clearer frost: about half the tint over a 1.5x saturated, lifted blur; wash colours held bright; no moving blur on Android 12/13
