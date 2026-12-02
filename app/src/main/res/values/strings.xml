@@ -661,6 +661,7 @@
     <string name="lyrics_top_trans">Translation %1$s</string>
     <string name="lyrics_info_used">used</string>
     <string name="lyrics_info_used_saved">used (saved earlier)</string>
+    <string name="lyrics_info_search_again">Search again</string>
     <string name="lyrics_info_missed">Nothing from: %1$s</string>
     <string name="lyrics_info_details">Details</string>
     <string name="quota_status">This Client ID has used up Spotify\'s daily request quota. It resets in about %1$d h. Everyone using the same Client ID shares one quota: create your own developer app (steps below) and enter its Client ID to get your own. Meanwhile artists, albums and search come from saved data and Spotify\'s web player.</string>

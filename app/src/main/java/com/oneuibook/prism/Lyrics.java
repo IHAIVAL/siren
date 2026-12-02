@@ -261,6 +261,19 @@ public final class Lyrics {
         settingsChanged();
     }
 
+    /**
+     * "다시 찾기" in the lyrics info sheet (user 2026-12-02, "가사 웹 땡겨오기 또 안된다"): [trackId]'s lyrics are looked
+     * up again from every source, its "nothing there" memories and once-a-run retries forgotten.
+     */
+    static void searchAgain(Context c, String trackId) {
+        if (trackId == null) return;
+        LyricsWeb.forgetSong(trackId);
+        LyricsGenius.forgetSong(trackId);
+        LyricsYouTube.forgetSong(trackId);
+        NAMU_RETRIED.remove(trackId);
+        forget(c, trackId);
+    }
+
     /** After a backup put lyrics on the disk: what is in memory goes, and an open lyrics pane reloads from the disk. */
     static void reloadFromDisk() {
         synchronized (CACHE) { CACHE.clear(); MISSING.clear(); FAILED.clear(); generation++; }

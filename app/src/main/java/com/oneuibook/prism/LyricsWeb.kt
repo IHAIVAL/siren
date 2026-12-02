@@ -28,8 +28,10 @@ import java.util.concurrent.ConcurrentHashMap
  * 14 days (`cache/lyrics_blog_miss.json`, emptied with the lyrics cache). Worker thread.
  */
 object LyricsWeb {
-    private const val MISS_TTL_MS = 14L * 24 * 3600 * 1000
-    private const val MISS_FILE = "lyrics_blog_miss.json"
+    // (user 2026-12-02, Vaundy "replica": yure.me and atama.co.kr top Google, Siren never asked) the search changed much
+    // since misses were first kept: those kept before go (a new file), and a miss is kept 3 days, not 14
+    private const val MISS_TTL_MS = 3L * 24 * 3600 * 1000
+    private const val MISS_FILE = "lyrics_blog_miss_v2.json"
     private const val DDG = "https://html.duckduckgo.com/html/?q="
     private const val BING = "https://www.bing.com/search?setlang=ko&q="
     /**
@@ -82,7 +84,7 @@ object LyricsWeb {
     fun namuDocs(trackId: String?, artist: String, title: String, log: StringBuilder?): List<String> {
         if (title.isBlank()) return emptyList()
         val key = missKey(trackId, "namu")
-        if (trackId != null && isMiss(key)) { log?.append("web search: no article when last searched (kept 14 days)\n"); return emptyList() }
+        if (trackId != null && isMiss(key)) { log?.append("web search: no article when last searched (kept 3 days)\n"); return emptyList() }
         val links = webSearch("site:namu.wiki $title $artist", log) ?: return emptyList()
         val nt = Lyrics.norm(title)
         val na = Lyrics.norm(artist)
@@ -116,7 +118,7 @@ object LyricsWeb {
     fun addTranslation(t: Player.Track, r: Lyrics.Result): Boolean {
         t.id?.let { retried.add(it) }   // asked in this run: the saved-lyrics retry is not needed again
         val key = missKey(t.id, "ko")
-        if (isMiss(key)) { note(t, "not asked: no page matched when last asked (kept 14 days)"); return false }
+        if (isMiss(key)) { note(t, "not asked: no page matched when last asked (kept 3 days)"); return false }
         val log = StringBuilder()
         try {
             val pages = pages(t, log) ?: run { note(t, "no answer from the search", log); return false }
@@ -164,7 +166,7 @@ object LyricsWeb {
     @JvmStatic
     fun lookupPlain(t: Player.Track, wantKo: Boolean): Lyrics.Result? {
         val key = missKey(t.id, "plain")
-        if (isMiss(key)) { note(t, "not asked: nothing there when last asked (kept 14 days)"); return null }
+        if (isMiss(key)) { note(t, "not asked: nothing there when last asked (kept 3 days)"); return null }
         val log = StringBuilder()
         val artist = Lyrics.primaryArtist(t.artist)
         val clean = Lyrics.cleanTitle(t.name ?: "")
@@ -807,6 +809,21 @@ object LyricsWeb {
     }
 
     // ---- "nothing there" memory -------------------------------------------------------------------------------------
+
+    /** Forgets [trackId]'s "nothing there" memory and its once-a-run retry, so the next lookup asks again. */
+    @JvmStatic
+    fun forgetSong(trackId: String?) {
+        if (trackId == null) return
+        retried.remove(trackId)
+        synchronized(missLock) {
+            val m = loaded()
+            if (m.keys.removeAll { it.startsWith(trackId + "\u0001") }) try {
+                val o = JSONObject()
+                for ((k, v) in m) o.put(k, v)
+                missFile(null)?.writeText(o.toString())
+            } catch (_: Exception) {}
+        }
+    }
 
     private fun missKey(id: String?, what: String) = (id ?: "") + "\u0001" + what
 
