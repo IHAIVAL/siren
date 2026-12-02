@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.173 | 424 | 12-02 17:39 | `817fd06` | U1-fb: tablet tests follow the card spanning the melt / reaching over the cover on its side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.173-817fd06.apk) |
 | 0.9.172 | 423 | 12-02 17:39 | `acfd4f9` | U1-fb: thinner phone card (rows closer above and below the bar) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.172-acfd4f9.apk) |
 | 0.9.171 | 422 | 12-02 17:38 | `148f472` | U1-fb: thinner wide card; folded, the card shows the song alone (Cider-like) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.171-148f472.apk) |
 | 0.9.170 | 421 | 12-02 17:31 | `9658e51` | U1-fb: full-screen side mirrors are the cover's own columns, blurred outward | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.170-9658e51.apk) |
