@@ -476,3 +476,4 @@ run	version	sha	label	built_at	file	summary
 528	0.9.277	c6ea517		2026-12-02T12:57:24Z	siren-0.9.277-c6ea517.apk	U1-fb: CI job comparing cover extension models on the same covers
 529	0.9.278	91fe575		2026-12-02T12:58:19Z	siren-0.9.278-91fe575.apk	U1-fb: an extended cover already on disk is read on its own thread, not queued behind fills being made
 530	0.9.279	d5e32ac		2026-12-02T13:02:31Z	siren-0.9.279-d5e32ac.apk	U1-fb: tests: the sweep raises the queue as its button does and says why the quality line is missing; 3.5 s lyrics wait; 4:6 and landSwap expectations
+531	0.9.280	c3e865e		2026-12-02T13:04:31Z	siren-0.9.280-c3e865e.apk	U1-fb: a held cover rises a little before it turns over
