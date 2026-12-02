@@ -378,3 +378,4 @@ run	version	sha	label	built_at	file	summary
 406	0.9.155	8ef08ac	h0752h	2026-12-02T07:34:08Z	siren-0.9.155-h0752h-8ef08ac.apk	U1-bg: full lyrics veil while a panel is open; cache counters reset with the cache
 407	0.9.156	53da4cc		2026-12-02T07:35:24Z	siren-0.9.156-53da4cc.apk	U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end
 408	0.9.157	425fedc		2026-12-02T07:39:35Z	siren-0.9.157-425fedc.apk	U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end
+409	0.9.158	510c426		2026-12-02T07:50:34Z	siren-0.9.158-510c426.apk	U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end

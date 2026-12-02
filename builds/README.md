@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.158 | 409 | 12-02 16:50 | `510c426` | U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.158-510c426.apk) |
 | 0.9.157 | 408 | 12-02 16:39 | `425fedc` | U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.157-425fedc.apk) |
 | 0.9.156 | 407 | 12-02 16:35 | `53da4cc` | U1-fb: tests follow the Spotify-style plateau buttons; a little more blur at the mirror's end | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.156-53da4cc.apk) |
 | 0.9.155 `h0752h` | 406 | 12-02 16:34 | `8ef08ac` | U1-bg: full lyrics veil while a panel is open; cache counters reset with the cache | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.155-h0752h-8ef08ac.apk) |
