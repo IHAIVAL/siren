@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.275 `l4tmo2` | 526 | 12-02 21:54 | `7895691` | L1-H: NetEase first in the built-in synced-lyrics order | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.275-l4tmo2-7895691.apk) |
 | 0.9.274 | 525 | 12-02 21:51 | `91a1d78` | U1-fb: the plateau's blur takes in what is past the card's sides (no light bands at its edges) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.274-91a1d78.apk) |
 | 0.9.271 | 522 | 12-02 21:46 | `2b19fbc` | M4: the tour points testers to Send feedback as well as the self test | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.271-2b19fbc.apk) |
 | 0.9.270 | 521 | 12-02 21:44 | `fc0083c` | U1-fb: the wide window's lyrics side is the blurred cover with no veil, as on the phone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.270-fc0083c.apk) |
