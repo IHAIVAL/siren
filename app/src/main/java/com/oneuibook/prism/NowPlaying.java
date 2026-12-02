@@ -2250,6 +2250,8 @@ final class NowPlaying extends FrameLayout {
     };
     /** How much the side mirrors darken at their outer end. */
     static final float V4_SIDE_DARK_END = 0.3f;
+    /** On its side: the strip's width as the preview has it (the card's), kept while a pane is open. */
+    private float landStripW = -1f;
     /** The cover whose side mirrors drawV4Side draws now. */
     private Bitmap v4SideCover;
 
@@ -3486,8 +3488,11 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, Cider's PC player: "접하는건 ... 여유를 줄이는게 아니라 ... 정보량을 줄이는 식": folded,
                 // the card is the song alone (title, artist, ＋); the progress bar, the times and the transport go with
                 // the card's top as it folds and fade out (applyFoldAlpha), not squeezed into the smaller card)
-                float dy = nY - cardY;
-                seek3Y += dy; ctrl3Y += dy; vol3Y += dy;
+                // (they gather into the folded card's foot as they fade, inside the window)
+                float c3c = nY + cH - Ui.dpf(22), s3c = c3c - Ui.dpf(20);
+                seek3Y = Ui.lerp(seek3Y, s3c, f);
+                ctrl3Y = Ui.lerp(ctrl3Y, c3c, f);
+                vol3Y = Ui.lerp(vol3Y, c3c, f);
                 cardH = Ui.lerp(cardH, cH, f);
                 cardY = nY;
             }
@@ -3534,9 +3539,13 @@ final class NowPlaying extends FrameLayout {
             seekW2 = rw - Ui.dpf(48);
             volW2 = seekW2;
             colW = seekW2;
-            // (the strip and the live lines stay in the column; only the card reaches over the melt)
+            // (the live lines stay in the column; user 2026-12-02, "아래 재생바 폭도 플래토랑 똑같게": the strip is the
+            // card's width, on its edges, and keeps the preview's width when a pane opens (it does not move then))
             float sw0 = Math.min(rw, Math.max(Ui.dpf(160), r - l)), sx0 = rw > r - l ? r - sw0 / 2f : col2X;
-            wideStripRect.set(sx0 - sw0 / 2f, wideStripRect.top, sx0 + sw0 / 2f, wideStripRect.bottom);
+            if (panel == 0 && sideK < 0.001f) landStripW = rw;
+            float stw = landStripW > 0f ? Math.min(landStripW, W - 2f * m) : rw;
+            wideStripRect.set(r - stw, wideStripRect.top, r, wideStripRect.bottom);
+            if (stw <= r - l) wideStripRect.offset(col2X - wideStripRect.centerX(), 0f);
             nowLineRect.set(sx0 - sw0 / 2f + Ui.dpf(24), nowLineRect.top, sx0 + sw0 / 2f - Ui.dpf(24), nowLineRect.bottom);
             // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
             // (a card wider than the column reaches over the melt; the lyrics' rows still start past it, at the column's edge)
@@ -3698,7 +3707,8 @@ final class NowPlaying extends FrameLayout {
         timesY = ctrlY - Ui.dpf(c ? 62 : side ? 60 : 66);
         // (G style: the wave rises above its line, so the bar and everything above it sit 16dp higher)
         seekY = timesY - Ui.dpf(12 + 16);
-        titleBigY = seekY - Ui.dpf(c ? 72 : side ? 70 : 70);
+        // (72: the bar's touch area starts right under the artist line, CI acfd4f9)
+        titleBigY = seekY - Ui.dpf(72);
         dotsY0 = titleBigY - Ui.dpf(22);
         // (U1 3.4: room for three 22sp lines, growing upward from its bottom over the reflection and, when long, the
         // cover; the cover is not made smaller for it: its limit is where a two-line 17sp line used to start. U1 4.1:
@@ -3712,9 +3722,11 @@ final class NowPlaying extends FrameLayout {
         // what turns over to the album: the whole top down to just above the live lyric line (and all of the cover)
         flipRect.set(0, 0, W, Math.max(nowLineTapTop - Ui.dpf(4), artBig.bottom));
         float sm = Ui.dpf(64), side = Ui.dpf(28);
-        artSmall.set(side, top + Ui.dpf(40), side + sm, top + Ui.dpf(40) + sm);
+        // (user 2026-12-02, phone lyrics page: "맨 위 곡 제목 올리면 한줄쯤 더 가능?": the header 10dp higher and the lyrics
+        // 4dp closer under it)
+        artSmall.set(side, top + Ui.dpf(30), side + sm, top + Ui.dpf(30) + sm);
         titleSmallY = artSmall.centerY() - Ui.dpf(23);
-        panelRect.set(0, artSmall.bottom + Ui.dpf(18), W, seekY - Ui.dpf(40));
+        panelRect.set(0, artSmall.bottom + Ui.dpf(14), W, seekY - Ui.dpf(40));
         // the compact player over the queue sheet, from the top: the live lyric pill, title / artist with a small
         // transport on one row, the progress bar with its times; then the sheet
         cLineTop = top + Ui.dpf(8);
@@ -4796,7 +4808,7 @@ final class NowPlaying extends FrameLayout {
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
-    static final float SING_ROW_DP = 46f;
+    static final float SING_ROW_DP = 40f;
 
     /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
     private boolean chromeEligible() {
@@ -11187,7 +11199,8 @@ final class NowPlaying extends FrameLayout {
             float h = Ui.dpf(30), t = Math.max(0f, vt) + Ui.dpf(8);
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
-            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(8) - h;
+            // (user 2026-12-02, "aa, sing 조금 내리고": 2dp over the transport's row, not 8)
+            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
             // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
             float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (!singOffered()) {
