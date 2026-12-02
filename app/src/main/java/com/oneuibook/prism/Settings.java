@@ -130,6 +130,11 @@ final class Settings {
             dev.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), null, true, v -> {
                 try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } catch (Exception ignored) {}
             });
+            // (user 2026-12-02: up to five developer apps on one account, each with its own quota, split by role)
+            int extra = SpotifyApps.extraCount();
+            dev.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.apps_title),
+                    extra == 0 ? m.getString(R.string.apps_none) : m.getString(R.string.apps_count, extra + 1), true,
+                    v -> m.push(new AppsPage(m)));
             content.addView(dev, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.setup_steps, Spotify.REDIRECT, m.getPackageName())));
 
@@ -139,7 +144,7 @@ final class Settings {
             content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
         }
 
-        private static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }
+        static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }
 
         private void editClientId() {
             MainActivity m = main;
@@ -167,6 +172,91 @@ final class Settings {
                     })
                     .setNeutralButton(R.string.open_dashboard_short, (d, w) -> {
                         try { m.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://developer.spotify.com/dashboard"))); } catch (Exception ignored) {}
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+        }
+    }
+
+    // ------------------------------------------------------------------ several developer apps
+    /**
+     * Apps 1–5 (app 1 is the account's own Client ID above), each signed in by itself, and which app each kind of
+     * request goes to first (SpotifyApps). While an app waits, its requests go to the next free one.
+     */
+    static final class AppsPage extends Sub {
+        AppsPage(MainActivity m) { super(m, R.string.apps_title); }
+
+        @Override void build() {
+            MainActivity m = main;
+            Widgets.Group apps = new Widgets.Group(m, m.getString(R.string.apps_list));
+            for (int i = 0; i < SpotifyApps.MAX; i++) {
+                final int slot = i;
+                String id = SpotifyApps.clientId(slot);
+                String name = m.getString(slot == 0 ? R.string.apps_app_main : R.string.apps_app_n, slot + 1);
+                String value = id.isEmpty() ? m.getString(R.string.apps_empty)
+                        : AccountPage.mask(id) + " · " + SpotifyApps.status(m, slot);
+                apps.row(Icons.KEY, Ui.ACCENT, name, value, true, v -> {
+                    if (slot == 0) { m.pop(); return; }
+                    editApp(slot);
+                });
+            }
+            content.addView(apps, Widgets.MW);
+
+            Widgets.Group roles = new Widgets.Group(m, m.getString(R.string.apps_roles));
+            int[] icons = {Icons.PLAY, Icons.SEARCH, Icons.ALBUM, Icons.LIBRARY};
+            for (int r = 0; r < SpotifyApps.ROLES.length; r++) {
+                final int role = SpotifyApps.ROLES[r];
+                roles.row(icons[r], Ui.ACCENT, SpotifyApps.roleName(m, role),
+                        m.getString(R.string.apps_app_n, SpotifyApps.assigned(role) + 1), true, v -> pickApp(role));
+            }
+            content.addView(roles, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.apps_note, Spotify.REDIRECT)));
+        }
+
+        private void editApp(int slot) {
+            MainActivity m = main;
+            EditText e = new EditText(m);
+            e.setSingleLine(true);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            e.setText(SpotifyApps.clientId(slot));
+            e.setHint("0123456789abcdef…");
+            FrameLayout f = new FrameLayout(m);
+            f.setPadding(Ui.dp(22), Ui.dp(8), Ui.dp(22), 0);
+            f.addView(e);
+            AlertDialog.Builder b = new AlertDialog.Builder(m)
+                    .setTitle(m.getString(R.string.apps_app_n, slot + 1))
+                    .setMessage(R.string.apps_edit_help)
+                    .setView(f)
+                    .setPositiveButton(R.string.apps_save_sign_in, (d, w) -> {
+                        SpotifyApps.setClientId(slot, e.getText().toString());
+                        rebuild();
+                        if (!Spotify.loggedIn()) { Toast.makeText(m, R.string.apps_main_first, Toast.LENGTH_LONG).show(); return; }
+                        if (SpotifyApps.configured(slot)) SpotifyApps.login(m, slot);
+                    })
+                    .setNegativeButton(R.string.cancel, null);
+            if (SpotifyApps.configured(slot)) b.setNeutralButton(R.string.apps_remove, (d, w) -> {
+                SpotifyApps.setClientId(slot, "");
+                rebuild();
+            });
+            b.show();
+        }
+
+        private void pickApp(int role) {
+            MainActivity m = main;
+            List<Integer> slots = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            for (int i = 0; i < SpotifyApps.MAX; i++) {
+                if (i != 0 && !SpotifyApps.signedIn(i)) continue;
+                slots.add(i);
+                names.add(m.getString(i == 0 ? R.string.apps_app_main : R.string.apps_app_n, i + 1) + " · " + SpotifyApps.status(m, i));
+            }
+            int cur = Math.max(0, slots.indexOf(SpotifyApps.assigned(role)));
+            new AlertDialog.Builder(m)
+                    .setTitle(SpotifyApps.roleName(m, role))
+                    .setSingleChoiceItems(names.toArray(new String[0]), cur, (d, w) -> {
+                        SpotifyApps.assign(role, slots.get(w));
+                        d.dismiss();
+                        rebuild();
                     })
                     .setNegativeButton(R.string.cancel, null)
                     .show();

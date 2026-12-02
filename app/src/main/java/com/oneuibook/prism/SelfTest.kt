@@ -547,6 +547,23 @@ object SelfTest {
             left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
             else -> st.done("PASS", "signed in, no wait", sb.toString())
         }
+        // (user 2026-12-02: several developer apps, one quota each, split by role (SpotifyApps)): each app's state
+        val ctx = Img.appContext
+        for (slot in 0 until SpotifyApps.MAX) {
+            if (!SpotifyApps.configured(slot)) continue
+            val roles = SpotifyApps.rolesOf(slot).joinToString(", ") { if (ctx != null) SpotifyApps.roleName(ctx, it) else it.toString() }
+            val item = add("spotify", "app " + (slot + 1) + " (" + mask(SpotifyApps.clientId(slot)) + ")")
+            val signed = if (slot == 0) Spotify.loggedIn() else SpotifyApps.signedIn(slot)
+            val wait = SpotifyApps.cool[slot] - System.currentTimeMillis()
+            val d = "roles first: " + roles.ifEmpty { "none (spare)" } + "\nwait: " +
+                (if (wait > 0) (wait / 60_000).toString() + " min (" + SpotifyApps.reason[slot] + ", daily quota " + SpotifyApps.quota[slot] + ")" else "no")
+            when {
+                !signed -> item.done("FAIL", "not signed in", d)
+                wait > 0 && SpotifyApps.quota[slot] -> item.done("WARN", "daily quota used up, " + (wait / 3_600_000 + 1) + " h left", d)
+                wait > 0 -> item.done("WARN", "waiting " + (wait / 1000) + " s", d)
+                else -> item.done("PASS", "ready" + (if (roles.isEmpty()) ", spare" else ", " + roles), d)
+            }
+        }
         val me = add("spotify", "Web API answer (/me)")
         if (Spotify.loggedIn() && left == 0L) {
             val t0 = SystemClock.elapsedRealtime()

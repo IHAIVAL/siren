@@ -82,6 +82,8 @@ final class Spotify {
         if (!p.getBoolean("unblock_playlists_9512", false)) {
             p.edit().remove("blocked_playlists").putBoolean("unblock_playlists_9512", true).apply();
         }
+        // (several developer apps: each app's own wait back, and the screens' wait from them)
+        SpotifyApps.load();
     }
 
     static String clientId() { return prefs.getString("client_id", "").trim(); }
@@ -121,8 +123,9 @@ final class Spotify {
         SecureVault.remove(prefs, "refresh_token");
         prefs.edit().putString("client_id", v).remove("expires_at").remove("granted_scope")
                 .remove("pkce_verifier").remove("pkce_state").remove("rate_cooldown_until").apply();
-        cooldownUntil = 0;
         playCooldownUntil = 0;
+        SpotifyApps.clearWait(0);
+        SpotifyApps.recompute();
         lastRateReason = "";
         lastRateQuota = false;
         return wasIn;
@@ -133,6 +136,8 @@ final class Spotify {
                 .remove("pkce_verifier").remove("pkce_state")
                 .remove("user_id").remove("user_name").remove("user_image").remove("user_product").remove("user_country").apply();
         userName = userImage = product = country = null;
+        // (the other developer apps were signed in with this account: they go too; their Client IDs and roles stay)
+        SpotifyApps.signOutAll();
         clearAllCache();
     }
 
@@ -150,8 +155,10 @@ final class Spotify {
         String err = uri.getQueryParameter("error");
         String expectedState = prefs.getString("pkce_state", null);
         String verifier = SecureVault.get(prefs, "pkce_verifier");
+        // which developer app this sign-in was for (SpotifyApps: 0 = the account's own)
+        final int slot = prefs.getInt("pkce_slot", 0);
         // Immediately consume one-time PKCE state/verifier to prevent replay attacks
-        prefs.edit().remove("pkce_verifier").remove("pkce_state").apply();
+        prefs.edit().remove("pkce_verifier").remove("pkce_state").remove("pkce_slot").apply();
         if (err != null) { fail.accept(err); return; }
         String code = uri.getQueryParameter("code");
         String state = uri.getQueryParameter("state");
@@ -160,6 +167,21 @@ final class Spotify {
             return;
         }
         final String fv = verifier;
+        if (slot > 0 && slot < SpotifyApps.MAX) {
+            IO.execute(() -> {
+                try {
+                    SpotifyApps.finishLogin(slot, code, fv);
+                    MAIN.post(done);
+                } catch (ApiError ae) {
+                    String m = "account".equals(ae.reason) && Img.appContext != null
+                            ? Img.appContext.getString(R.string.apps_other_account) : String.valueOf(ae.getMessage());
+                    MAIN.post(() -> fail.accept(m));
+                } catch (Exception e) {
+                    MAIN.post(() -> fail.accept(e.getMessage() == null ? e.toString() : e.getMessage()));
+                }
+            });
+            return;
+        }
         IO.execute(() -> {
             try {
                 String body = "grant_type=authorization_code&code=" + enc(code) + "&redirect_uri=" + enc(REDIRECT)
@@ -177,7 +199,7 @@ final class Spotify {
         });
     }
 
-    private static JSONObject tokenRequest(String form) throws Exception {
+    static JSONObject tokenRequest(String form) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL("https://accounts.spotify.com/api/token").openConnection();
         c.setInstanceFollowRedirects(false);
         c.setRequestMethod("POST");
@@ -253,6 +275,14 @@ final class Spotify {
     }
 
     static JSONObject call(String method, String path, String jsonBody) throws Exception {
+        return callWith(-1, method, path, jsonBody);
+    }
+
+    /**
+     * {@link #call} through developer app {@code fixedSlot} (SpotifyApps), or with -1 through the app for the request's
+     * role, moving on to the next signed-in app while one waits (user 2026-12-02: up to five apps, one quota each).
+     */
+    static JSONObject callWith(int fixedSlot, String method, String path, String jsonBody) throws Exception {
         if (fixtures != null) {
             JSONObject f = fixtures.apply(method + " " + path);
             if (f == null) throw new ApiError(404, "no fixture", "");
@@ -261,12 +291,18 @@ final class Spotify {
         // Only explicit playback mutations (PUT/POST/DELETE /me/player/*) bypass browsing cooldown;
         // background GET /me/player polls MUST respect cooldownUntil so polling NEVER extends a 429 penalty window!
         final boolean isPlayCmd = path.startsWith("/me/player") && !"GET".equals(method);
-        for (int attempt = 0; attempt < 2; attempt++) {
+        boolean expired = false;
+        for (int attempt = 0; attempt < 2 + SpotifyApps.MAX; attempt++) {
             long until = isPlayCmd ? playCooldownUntil : cooldownUntil;
             long cool = until - System.currentTimeMillis();
-            if (cool > 0) {
+            if (cool > 0 && fixedSlot < 0) {
                 if (cool > 2500) throw new ApiError(429, lastRateReason.isEmpty() ? "rate limited" : lastRateReason, "rate");
                 Thread.sleep(cool);
+            }
+            final int slot = fixedSlot >= 0 ? fixedSlot : isPlayCmd ? SpotifyApps.pickPlay() : SpotifyApps.pick(method, path);
+            if (slot < 0) {
+                SpotifyApps.recompute();
+                throw new ApiError(429, lastRateReason.isEmpty() ? "rate limited" : lastRateReason, "rate");
             }
             boolean acquired = false;
             try {
@@ -282,7 +318,7 @@ final class Spotify {
                 c.setRequestMethod(method);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
-                c.setRequestProperty("Authorization", "Bearer " + token());
+                c.setRequestProperty("Authorization", "Bearer " + SpotifyApps.token(slot));
                 c.setRequestProperty("Accept", "application/json");
                 if (jsonBody != null || "PUT".equals(method) || "POST".equals(method)) {
                     c.setDoOutput(true);
@@ -294,8 +330,9 @@ final class Spotify {
                 int code = c.getResponseCode();
                 statNet.incrementAndGet();
                 if (code == 429) stat429.incrementAndGet();
-                if (code == 401 && attempt == 0) {
-                    prefs.edit().putLong("expires_at", 0).apply();
+                if (code == 401 && !expired) {
+                    expired = true;
+                    SpotifyApps.expire(slot);
                     continue;
                 }
                 if (code == 429) {
@@ -321,11 +358,14 @@ final class Spotify {
                     boolean quota = "QUOTA_EXCEEDED".equalsIgnoreCase(reason);
                     if (!isPlayCmd) lastRateQuota = quota;
                     long storeWait = isPlayCmd ? Math.min(wait, 10) : Math.min(wait, quota ? 86_400 : 300);
+                    // (each developer app has its own wait; the screens wait only when every app does, see SpotifyApps)
                     if (isPlayCmd) {
+                        if (quota) SpotifyApps.rateLimited(slot, Math.min(wait, 86_400), true, lastRateReason);
+                        if (fixedSlot < 0 && quota && SpotifyApps.pickPlay() != slot) continue;
                         playCooldownUntil = Math.max(playCooldownUntil, now + storeWait * 1000L);
                     } else {
-                        cooldownUntil = Math.max(cooldownUntil, now + storeWait * 1000L);
-                        if (prefs != null) prefs.edit().putLong("rate_cooldown_until", cooldownUntil).putBoolean("rate_quota", quota).apply();
+                        SpotifyApps.rateLimited(slot, storeWait, quota, lastRateReason);
+                        if (fixedSlot < 0 && SpotifyApps.pick(method, path) >= 0) continue;
                     }
                     if (wait <= 2 && attempt == 0) continue;
                     throw new ApiError(429, lastRateReason, reason.isEmpty() ? "rate" : reason);
@@ -1282,7 +1322,7 @@ final class Spotify {
         }
     }
 
-    private static String random(int n) {
+    static String random(int n) {
         String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
         SecureRandom r = new SecureRandom();
         StringBuilder sb = new StringBuilder();
@@ -1290,7 +1330,7 @@ final class Spotify {
         return sb.toString();
     }
 
-    private static String challenge(String verifier) {
+    static String challenge(String verifier) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
             return Base64.encodeToString(d, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
