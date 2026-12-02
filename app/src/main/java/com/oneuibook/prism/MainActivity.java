@@ -712,18 +712,27 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     private void switchTab(int i) {
         if (i == tab) return;
-        NavStack from = tabs[tab], to = tabs[i];
+        final NavStack from = tabs[tab], to = tabs[i];
         tab = i;
         if (dock.selected != i) dock.select(i, true);
         from.animate().cancel();
         to.animate().cancel();
-        from.animate().alpha(0f).setDuration(140).withEndAction(() -> { from.setVisibility(View.GONE); from.setAlpha(1f); }).start();
+        // (Prism 9.5 A1A6, faster tab switches: a tab already built is left INVISIBLE, not GONE, so coming back to it
+        // needs no new measure and layout; both fades run on a GPU layer; a built page that must be rebuilt (stale after a
+        // window change) is rebuilt after the fade has started, not before its first frame)
+        final boolean wasStarted = to.top().isStarted();
+        final boolean deferRebuild = wasStarted && to.top().stale;
+        from.animate().alpha(0f).setDuration(140).withLayer()
+                .withEndAction(() -> { from.setVisibility(from.top().isStarted() ? View.INVISIBLE : View.GONE); from.setAlpha(1f); }).start();
         to.setVisibility(View.VISIBLE);
         to.setAlpha(0f);
         to.setScaleX(0.985f);
         to.setScaleY(0.985f);
-        to.top().show();
-        to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60).setDuration(300).setInterpolator(Ui.EMPHASIZED).start();
+        if (!deferRebuild) to.top().show();
+        to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(40).setDuration(280).setInterpolator(Ui.EMPHASIZED).withLayer().start();
+        if (deferRebuild) {
+            to.postDelayed(() -> { if (!isFinishing() && !isDestroyed() && tab == i && to.top().stale) to.top().show(); }, 240);
+        }
         dock.setCollapsed(false);
         syncHeader();
     }
@@ -1522,12 +1531,27 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         try { startActivityForResult(i, 78); } catch (Exception e) { Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show(); }
     }
 
+    private java.util.function.Consumer<Uri> lyricsFileCb;
+
+    /** A .lrc / .txt file for the lyrics editor (LyricsEdit). */
+    void pickLyricsFile(java.util.function.Consumer<Uri> cb) {
+        lyricsFileCb = cb;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try { startActivityForResult(i, 81); } catch (Exception e) { Toast.makeText(this, R.string.action_failed, Toast.LENGTH_SHORT).show(); }
+    }
+
     @SuppressWarnings("deprecation")
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         // (several pictures come back in the clip data, with no single data Uri)
         if (code == Feedback.REQ_PICK) { if (result == RESULT_OK) Feedback.picked(this, data); return; }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (code == 81 && lyricsFileCb != null) {
+            java.util.function.Consumer<Uri> cb = lyricsFileCb;
+            lyricsFileCb = null;
+            cb.accept(data.getData());
+            return;
+        }
         if (code == 78 && playlistCoverCb != null) {
             java.util.function.Consumer<Uri> cb = playlistCoverCb;
             playlistCoverCb = null;

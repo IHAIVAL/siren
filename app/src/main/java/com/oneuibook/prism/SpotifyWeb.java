@@ -298,6 +298,11 @@ final class SpotifyWeb {
                 }
             }
         }
+        // (model codes become product names: "Siren (갤럭시 Z 폴드6)", not "Siren (Samsung SM-F956N)"; Prism 9.5 A1A7)
+        if (label != null) {
+            String r = DeviceNames.resolve(c, label, android.os.Build.MANUFACTURER);
+            if (!r.isEmpty()) label = r;
+        }
         return formatConnectName(label);
     }
 
@@ -361,6 +366,11 @@ final class SpotifyWeb {
     private static boolean fadeInPending;
     private static int fadeSeq;
     private static String lastStateId = "", fadeFromId = "";
+    /** The in-app player's last state, for the repeat-one safety net (Prism 9.5 A1A1). */
+    private static String prevSdkId = "";
+    private static boolean prevSdkPaused = true;
+    private static long prevSdkPos, prevSdkDur;
+    private static Player.Track prevSdkTrack;
 
     static void switchTrack(Runnable send) { switchTrack(Player.playing, send); }
 
@@ -553,10 +563,41 @@ final class SpotifyWeb {
                         // changes nothing on screen)
                         long expected = Player.position();
                         boolean durationFilled = false;
-                        Player.playing = !o.optBoolean("paused");
-                        Player.progress = o.optLong("position");
-                        Player.stamp = android.os.SystemClock.elapsedRealtime();
+                        boolean pausedNow = o.optBoolean("paused");
+                        long posNow = o.optLong("position"), durNow = o.optLong("duration", 0);
+                        int rm = o.optInt("repeat_mode", 0);
+                        long nowMs = android.os.SystemClock.elapsedRealtime();
+                        // Repeat-one safety net: Spotify sometimes drops repeat on its side and the song ends or moves on.
+                        // Start the same song again (not after a skip the user made).
+                        if ("track".equals(Player.wantedRepeat()) && rm != 2 && !UnifiedPlaylist.isActive()
+                                && nowMs - Player.lastUserSkipMs > 3000L && !prevSdkId.isEmpty() && prevSdkDur > 5000L) {
+                            boolean endedHere = pausedNow && posNow == 0L && !prevSdkPaused && prevSdkPos >= prevSdkDur - 3500L && sid.equals(prevSdkId);
+                            boolean autoSkipped = !sid.isEmpty() && !sid.equals(prevSdkId) && prevSdkPos >= prevSdkDur - 4000L
+                                    && prevSdkTrack != null && prevSdkTrack.uri != null;
+                            if (endedHere) {
+                                prevSdkPos = 0L;
+                                seekTo(0);
+                                togglePlay();
+                                Player.applyWantedRepeat();
+                                return;
+                            }
+                            if (autoSkipped) {
+                                Player.Track loop = prevSdkTrack;
+                                prevSdkPos = 0L;
+                                prevSdkPaused = true;
+                                Player.playUris(java.util.Collections.singletonList(loop.uri), 0, loop);
+                                return;
+                            }
+                        }
+                        prevSdkId = sid;
+                        prevSdkPaused = pausedNow;
+                        prevSdkPos = posNow;
+                        prevSdkDur = durNow;
+                        Player.playing = !pausedNow;
+                        Player.progress = posNow;
+                        Player.stamp = nowMs;
                         Player.shuffle = o.optBoolean("shuffle", Player.shuffle);
+                        Player.onSpotifyRepeatObserved(rm == 2 ? "track" : (rm == 1 ? "context" : "off"));
                         String ctxUri = o.optString("context_uri", "");
                         if (!ctxUri.isEmpty()) Player.contextUri = ctxUri;
                         boolean trackChanged = false;
@@ -602,6 +643,7 @@ final class SpotifyWeb {
                         // playing, and each one redrew and re-laid out the whole player and re-posted the notification
                         // with its picture: 19 ms each on the main thread. Only a state that changes something does now;
                         // the position in between is worked out from the last one, as before.)
+                        if (Player.track != null && sid.equals(Player.track.id)) prevSdkTrack = Player.track;
                         boolean changed = trackChanged || durationFilled || wasPlaying != Player.playing || wasShuffle != Player.shuffle
                                 || !java.util.Objects.equals(wasContext, Player.contextUri) || !wasHasDevice
                                 || Math.abs(Player.position() - expected) > 1500L;

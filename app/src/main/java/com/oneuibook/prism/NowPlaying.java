@@ -9138,7 +9138,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(d.optString("name") + "  ·  " + d.optString("type"), Icons.DEVICE, d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
                     en.checkable = true;
                     e.add(en);
                 }
@@ -9158,7 +9158,7 @@ final class NowPlaying extends FrameLayout {
                 JSONArray ds = o.optJSONArray("devices");
                 if (ds != null) for (int i = 0; i < ds.length(); i++) {
                     JSONObject d = ds.optJSONObject(i);
-                    GlassMenu.Entry en = new GlassMenu.Entry(d.optString("name"), Icons.DEVICE, d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
+                    GlassMenu.Entry en = new GlassMenu.Entry(DeviceNames.label(getContext(), d.optString("name")), DeviceNames.icon(d.optString("type"), d.optString("name")), d.optBoolean("is_active"), () -> Player.transfer(d.optString("id")));
                     en.checkable = true;
                     e.add(en);
                 }
@@ -11347,6 +11347,10 @@ final class NowPlaying extends FrameLayout {
             // (L1-H; user 2026-12-01, "일부 못찾아오는 노래들 내가 직접 후크할수 있게 해줘"): pick or link this song's lyrics by hand
             if (t.id != null && Settings.pref(c, "lyrics", true))
                 e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
+            // (Prism 9.5 A1A6: write or edit this song's lyrics; saved lyrics win over every online source)
+            if (t.id != null && Settings.pref(c, "lyrics", true))
+                e.add(new GlassMenu.Entry(c.getString(LyricsEdit.has(c, t) ? R.string.lyrics_edit_saved_entry : R.string.lyrics_edit), Icons.LYRICS, false,
+                        () -> LyricsEdit.show(main, t, lyrics.res, null)));
             // (user 2026-12-01, "이거 나무위키라고? 그럴리 없는데"): where the lyrics, translation and pronunciation came from
             if (t.id != null && lyrics.res != null)
                 e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_info), Icons.INFO, false, () -> lyricsInfo(anchor, t)));

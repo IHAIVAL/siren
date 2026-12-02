@@ -378,6 +378,7 @@
     <string name="recap_mins">총 %1$d분 감상</string>
     <string name="recap_top_tracks">가장 많이 들은 곡</string>
     <string name="recap_top_artists">가장 많이 들은 아티스트</string>
+    <string name="recap_official_playlists">Spotify 결산 재생목록</string>
     <string name="recap_top_albums">자주 들은 앨범</string>
     <string name="recap_month">이번 달</string>
     <string name="recap_year">올해</string>
@@ -938,4 +939,23 @@
     <string name="wrapped_sub">%1$d년 내 음악 돌아보기</string>
     <string name="wrapped_open_app">Spotify 앱에서 열기</string>
     <string name="cover_fill_this">확장된 커버</string>
+    <string name="lyrics_edit">직접 입력·편집</string>
+    <string name="lyrics_edit_sub">직접 쓰거나 .lrc 파일, 다른 소스의 가사를 불러와 고칩니다</string>
+    <string name="lyrics_edit_saved_entry">내 가사 편집</string>
+    <string name="lyrics_local_label">내가 저장한 가사</string>
+    <string name="lyrics_edit_hint">[mm:ss.xx]를 붙이면 싱크 가사, 없으면 일반 가사예요. \"원문 || 번역\"으로 번역도 넣을 수 있어요.</string>
+    <string name="lyrics_edit_template">템플릿</string>
+    <string name="lyrics_edit_file">파일 (.lrc/.txt)</string>
+    <string name="lyrics_edit_current">지금 가사</string>
+    <string name="lyrics_edit_save">이 곡에 저장</string>
+    <string name="lyrics_edit_delete">삭제</string>
+    <string name="lyrics_edit_saved">이 곡의 가사를 저장했어요</string>
+    <string name="lyrics_edit_deleted">저장한 가사를 지웠어요. 다시 자동으로 찾아요.</string>
+    <string name="lyrics_edit_loading">%1$s에서 가져오는 중…</string>
+    <string name="lyrics_edit_loaded">%1$s에서 가져왔어요 · %2$d줄. 고친 뒤 저장하세요.</string>
+    <string name="lyrics_edit_none">%1$s에 이 곡의 가사가 없어요</string>
+    <string name="lyrics_edit_empty">저장할 가사가 없어요</string>
+    <string name="lyrics_edit_check_synced">싱크 가사 %1$d줄</string>
+    <string name="lyrics_edit_check_plain">일반 가사 %1$d줄</string>
+    <string name="lyrics_edit_check_trans">번역 %1$d줄</string>
 </resources>

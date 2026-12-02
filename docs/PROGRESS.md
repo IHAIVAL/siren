@@ -3566,3 +3566,19 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
   웹 페이지가 안내만 보이면 앱 버튼으로 봄.
 - 테스트 `WrappedTest`(시즌 날짜, 허용 주소, 12월엔 카드·6월엔 리캡).
 - [실기기] 카드 모양, 웹 페이지에서 Wrapped가 보이는지(웹 플레이어 로그인 상태), "Spotify 앱에서 열기".
+
+## 원본 Prism 9.5 A1A1–A1A9 가져오기 (2026-12-02, 브랜치 `claude/project-thread-o0ls2d` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 승인(“5번 빼고 모두 적용”). 원본 `upstream/main` 084f5e6까지 확인. 코드는 Siren 구조에 맞춰 옮겼고 원본 커밋을 주석에 적음(MIT).
+
+- 1. 곡별 가사 직접 입력·편집 (A1A6 0158c90): `LyricsEdit.kt`. 가사 Aa 메뉴 “직접 입력·편집”/“내 가사 편집”, “가사 직접 연결” 창의 “둘 다” 아래에도 있음.
+  `[mm:ss.xx]` 싱크 또는 일반 가사, `원문 || 번역`. 템플릿: NetEase·LRCLIB·QQ·Kugou·나무위키(NetEase 타이밍 위), 파일(.lrc/.txt, UTF-8 아니면 EUC-KR, 2MB까지), 지금 가사.
+  저장은 `LyricsPin`의 손으로 고른 가사(provider `local`)로 해서 모든 온라인 소스보다 우선. 삭제 = 자동으로 되돌리기. 원본의 별도 `local_lyrics` 폴더는 쓰지 않음(설정 백업의 “가사도 함께 저장”이 핀을 이미 담음).
+- 2. 탭 전환 속도 (A1A6): 한 번 만든 탭은 GONE 대신 INVISIBLE, 페이드는 `withLayer()`, 창 크기가 바뀌어 stale인 페이지는 페이드가 시작된 뒤 240ms에 다시 만듦.
+- 3. 커넥트 기기 이름·아이콘 (A1A7 98f23bb, A1A8 캐시): `DeviceNames.java`(원본 표 그대로, Siren 이름 필터). 기기 메뉴 두 곳, 설정의 기기 목록, 출력 칩, Siren 자신의 Connect 이름. 아이콘 `Icons.DEVICE_PHONE/FOLDABLE/TABLET/PC`(124–127). 폴드8 모델 번호는 원본 표에 없음.
+- 4. Recap (A1A4): 가장 많이 들은 아티스트를 순위 목록(1–3위 강조색)으로, Spotify 소유의 Wrapped·Your Top Songs·On Repeat 등 재생목록 줄(라이브러리의 `/me/playlists?limit=50` 캐시 재사용). 시즌에는 Recap 맨 위에도 홈과 같은 Wrapped 카드.
+- 5. 와이드 커버 화면 오른쪽 버튼 열 (A1A9): 설명 그림(`/mnt/project-files/upstream-a1a9/item5_cover_right_rail.png`) 보고 사용자가 “넣지 않기” 선택.
+- 6. 한 곡 반복·429 (A1A1 f40701a): Siren에도 같은 코드가 있어 같은 버그. 반복 PUT에 device_id, 재생 요청 성공 뒤 250ms에 반복 다시 적용(이전엔 900ms 뒤라 재생이 덮어씀), 곡마다 최대 2번 자가 복구, SDK가 반복을 놓쳐 곡이 끝나면 같은 곡을 다시 재생.
+  429: 페이싱이 6초 넘는 대기를 건너뛰던 버그, Retry-After 없을 때 5초, 변경 시 해당 경로만 캐시 삭제(디스크 전체 스캔은 백그라운드), 팔로우 확인 엔드포인트 기억.
+- 테스트: `UpstreamA1Test` (클라우드 Maven Central 429로 이 세션에선 못 돌림, CI에서 확인).
+- 링크된 디시 글 두 개(커넥트·PC판, 가사)는 클라우드에서 접속이 막혀 아직 못 읽음.
