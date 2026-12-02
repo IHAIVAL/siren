@@ -115,6 +115,8 @@ final class Glass {
         private final Matrix texM = new Matrix();
         private RadialGradient washA, washB;
         private int washAC, washBC;
+        /** How strong the cover's wash is here, times {@link #WASH_DARK} / {@link #WASH_LIGHT} (the plateau: stronger). */
+        float washScale = 1f;
         /** The cover's wash inside (false: a plain frost). */
         boolean textured = true;
         private final Path path = new Path();
@@ -237,7 +239,7 @@ final class Glass {
             canvas.clipPath(path);
             int[] wc = wash;
             if (wc != null && wc.length >= 2) {
-                float wa = (Ui.dark ? WASH_DARK : WASH_LIGHT) * alpha;
+                float wa = Math.min(0.85f, (Ui.dark ? WASH_DARK : WASH_LIGHT) * washScale) * alpha;
                 float rad = Math.max(tmp.width(), tmp.height());
                 if (washA == null || washAC != wc[0]) {
                     washA = new RadialGradient(0, 0, 1f, new int[]{wc[0] | 0xFF000000, wc[0] & 0xFFFFFF}, null, Shader.TileMode.CLAMP);

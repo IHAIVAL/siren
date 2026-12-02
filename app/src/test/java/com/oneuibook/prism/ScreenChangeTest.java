@@ -691,11 +691,16 @@ public class ScreenChangeTest {
                 if (dark) {
                     assertEquals("dark: white controls", 0f, ink, 0.001f);
                     assertTrue("dark: white title (" + lum + ")", lum > 0.9);
+                    assertEquals("dark: white on the strip", 0f, (float) field(a.np, "stripInk"), 0.001f);
                 } else {
                     assertEquals("light: dark ink on the plateau", 1f, ink, 0.001f);
                     assertTrue("light: dark title (" + lum + ")", lum < 0.05);
                     assertTrue("light: dark play button (" + playLum + ")", playLum < 0.05);
                     assertTrue("light: a light plateau", android.graphics.Color.luminance(NowPlaying.LIGHT_PLATEAU | 0xFF000000) > 0.85);
+                    // (user 2026-12-02, "지금 재생중 바도 라이트모드 적용되게": the strip under it too)
+                    assertEquals("light: dark ink on the strip", 1f, (float) field(a.np, "stripInk"), 0.001f);
+                    TextView from = (TextView) field(a.np, "fromName");
+                    assertTrue("light: the strip's title dark", android.graphics.Color.luminance(from.getCurrentTextColor() | 0xFF000000) < 0.05);
                 }
                 shot(a, "plateau_" + (dark ? "dark" : "light"));
             } finally {
@@ -3194,7 +3199,10 @@ public class ScreenChangeTest {
                 assertTrue("scrolling on", tv.isSelected() && tv.getLineCount() <= 1);
             }
             int col = label.getCurrentTextColor();
-            assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
+            // (it stands out from the strip: light text on the dark theme's dark strip, dark text on the light theme's light
+            // strip, user 2026-12-02 "지금 재생중 바도 라이트모드 적용되게")
+            if (Ui.dark) assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
+            else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
             set.invoke(a.np, a.getString(R.string.this_phone));
             relayout(a);
