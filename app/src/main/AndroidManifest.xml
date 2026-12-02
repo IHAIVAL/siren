@@ -53,6 +53,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The Spotify app's media session as the player's state and remote (SpotifySession, user 2026-12-02);
+             the system binds it only once the user grants notification access. Notifications are not read. -->
+        <service
+            android:name=".SpotifySession$Listener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".LocalMusic$PlaybackService"
             android:exported="false"

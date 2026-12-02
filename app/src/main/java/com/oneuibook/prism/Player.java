@@ -73,17 +73,22 @@ public final class Player {
             if (!polling) return;
             // In-app SpotifyWeb SDK pushes real-time track/position/pause/shuffle/repeat with 0 Web API calls!
             // Keep background polling ultra-light (90s in-app, 15-22s remote) and NEVER poll during 429 cooldown.
+            // (user 2026-12-02 "api 호출은 중요한거에만": while the Spotify app's own session names the song shown, it tells
+            // of each change (SpotifySession); the API is asked only every five minutes, as a check)
+            boolean session = sessionCtl();
             if (!Spotify.isRateLimited()) {
                 boolean sdkHasState = SpotifyWeb.active() && track != null;
-                if (!sdkHasState || SystemClock.elapsedRealtime() - lastRefresh >= 85000) refresh();
+                long since = SystemClock.elapsedRealtime() - lastRefresh;
+                if (session ? since >= 300_000 : (!sdkHasState || since >= 85000)) refresh();
             }
-            long nextDelay = (SpotifyWeb.active() && track != null) ? 90000 : (fast ? 15000 : 22000);
+            long nextDelay = session ? 60000 : (SpotifyWeb.active() && track != null) ? 90000 : (fast ? 15000 : 22000);
             Spotify.MAIN.postDelayed(this, nextDelay);
         }
     };
 
     static void start(Activity a) {
         activity = a;
+        SpotifySession.attach(a);
         if (!local()) repeat = wantedRepeat();
         if (polling) return;
         polling = true;
@@ -207,6 +212,35 @@ public final class Player {
         notifyAll0();
     }
 
+    /**
+     * The Spotify app's media session is about the song shown, on another device or this phone's Spotify app (not the
+     * in-app player, on-device songs or Apple Music): its controls and state stand in for the developer API's.
+     */
+    static boolean sessionCtl() {
+        return track != null && !local() && !AppleMusic.owns() && !SpotifyWeb.active() && SpotifySession.names(track.name);
+    }
+
+    /**
+     * The Spotify app's session changed: another song ([song]) is looked up once (its id, device and context), a play,
+     * pause or seek is taken from the session with no request.
+     */
+    static void sessionChanged(boolean song) {
+        if (local() || AppleMusic.owns() || SpotifyWeb.active()) return;
+        if (song) {
+            if (track != null && SpotifySession.names(track.name)) return;
+            lastRefresh = 0;
+            refresh();
+            // (the developer API can still name the song left for a moment: once more a little later)
+            Spotify.MAIN.postDelayed(() -> { if (track == null || !SpotifySession.names(track.name)) { lastRefresh = 0; refresh(); } }, 2500);
+            return;
+        }
+        if (!sessionCtl()) return;
+        long pos = SpotifySession.position();
+        if (pos >= 0) { progress = pos; stamp = SystemClock.elapsedRealtime(); }
+        playing = SpotifySession.playing();
+        notifyAll0();
+    }
+
     private static void optimistic() {
         lastCommand = SystemClock.elapsedRealtime();
         notifyAll0();
@@ -222,6 +256,7 @@ public final class Player {
         playing = !playing;
         optimistic();
         if (SpotifyWeb.active()) { SpotifyWeb.togglePlay(wasPlaying); FadeTicker.ensure(); return; }
+        if (sessionCtl() && (wasPlaying ? SpotifySession.pause() : SpotifySession.play())) return;
         command("PUT", wasPlaying ? "/me/player/pause" : "/me/player/play", null, null);
         followRemote(false);
     }
@@ -232,6 +267,11 @@ public final class Player {
         if (local()) { LocalMusic.next(); return; }
         if (SpotifyWeb.active()) {
             SpotifyWeb.switchTrack(SpotifyWeb::nextTrack);
+            progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic();
+            return;
+        }
+        if (sessionCtl() && SpotifySession.next()) {
+            remoteSkip(1);
             progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic();
             return;
         }
@@ -265,6 +305,11 @@ public final class Player {
             progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic();
             return;
         }
+        if (sessionCtl() && SpotifySession.previous()) {
+            remoteSkip(-1);
+            progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic();
+            return;
+        }
         SpotifyWeb.switchTrack(() -> command("POST", "/me/player/previous", null, null));
         remoteSkip(-1);
         progress = 0; stamp = SystemClock.elapsedRealtime(); optimistic(); followRemote(true);
@@ -277,6 +322,7 @@ public final class Player {
         stamp = SystemClock.elapsedRealtime();
         optimistic();
         if (SpotifyWeb.active()) { SpotifyWeb.seekTo(ms); return; }
+        if (sessionCtl() && SpotifySession.seek(ms)) return;
         command("PUT", "/me/player/seek?position_ms=" + ms, null, null);
     }
 

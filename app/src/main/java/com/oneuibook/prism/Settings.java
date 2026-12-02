@@ -152,8 +152,15 @@ final class Settings {
                     SpotifyOpen.signIn(m, this::rebuild);
                 }
             });
+            // (user 2026-12-02 "api 호출은 중요한거에만": the Spotify app's playback notification as the player's state and remote)
+            boolean sess = SpotifySession.allowed(m);
+            fb.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.session_access), m.getString(sess ? R.string.session_on : R.string.session_off), true, v -> {
+                try { m.startActivity(SpotifySession.settingsIntent(m)); }
+                catch (Exception e) { try { m.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); } catch (Exception ignored) {} }
+            });
             content.addView(fb, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.open_fallback_note)));
+            content.addView(Widgets.caption(m, m.getString(R.string.session_note)));
         }
 
         static String mask(String s) { return s.length() <= 8 ? s : s.substring(0, 4) + "…" + s.substring(s.length() - 4); }

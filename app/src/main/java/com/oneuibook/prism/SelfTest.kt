@@ -617,7 +617,11 @@ object SelfTest {
         sb.append("signed in: ").append(Spotify.loggedIn()).append(", plan: ").append(Spotify.product).append(", streaming scope: ").append(Spotify.hasScope("streaming")).append('\n')
         val left = Spotify.rateLimitLeftMs()
         sb.append("waiting: ").append(if (left > 0) (left / 60_000).toString() + " min (" + Spotify.lastRateReason + ", daily quota " + Spotify.lastRateQuota + ")" else "no").append('\n')
-        sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable())
+        sb.append("web player fallback: ").append(if (SpotifyOpen.enabled()) "on" else "off").append(", usable ").append(SpotifyOpen.usable()).append('\n')
+        // (user 2026-12-02 "api 호출은 중요한거에만": today's use, so the browsing budget can be set from a real day)
+        sb.append("API today: ").append(Spotify.apiToday()).append(" sent, browsing ").append(Spotify.browseToday()).append(" / budget ")
+            .append(Spotify.BROWSE_BUDGET).append(", held back by the budget this run ").append(Spotify.statBudget.get()).append('\n')
+        sb.append("Spotify app session: ").append(Img.appContext?.let { SpotifySession.describe(it) } ?: "-")
         when {
             id.isEmpty() -> st.done("FAIL", "no Client ID", sb.toString())
             !Spotify.loggedIn() -> st.done("FAIL", "not signed in", sb.toString())
