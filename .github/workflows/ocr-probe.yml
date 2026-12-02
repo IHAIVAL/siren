@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg fonts-noto-cjk > /dev/null
           pip install -q onnxruntime==1.32.0 numpy pillow scipy yt-dlp
           SHA=$(git rev-parse --short HEAD)
           python3 .github/ocr/probe.py "/tmp/ocr-out/$SHA" "$(cat .github/ocr/video.txt)" || true
