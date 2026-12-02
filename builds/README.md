@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.5
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.5.0 | 553 | 12-03 00:21 | `51724404` | U1-fb: the folded landscape card under the cover shows the song as infoTitle in the tests | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.5.0-b553-51724404.apk) |
+
 ## 0.3
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
