@@ -270,5 +270,6 @@ run	version	sha	label	built_at	file	summary
 293	0.9.42	b9b6ad4		2026-12-02T01:45:14Z	siren-0.9.42-b9b6ad4.apk	U1-fb: wide mirrors go on in the cover's edge colour, the side ones melt over a longer run
 294	0.9.43	37dac45	l4tmo2	2026-12-02T01:47:24Z	siren-0.9.43-l4tmo2-37dac45.apk	L1-H: per-engine LyricsWeb.probe for the self test, pages named by their site (og:site_name) instead of the address, Lyrics.sourceLine for the line above the lyrics
 295	0.9.44	ec2ffc8		2026-12-02T01:47:09Z	siren-0.9.44-ec2ffc8.apk	U1-fb: search's genre tiles get a tilted cover from the genre's songs (same search as Explore's genre row)
+296	0.9.45	5d6d7d0		2026-12-02T01:51:35Z	siren-0.9.45-5d6d7d0.apk	U1-fb: quality badge shows the song's own codec and quality; a fuller sound sheet; add gets its own button, more becomes a vertical ⋮ on the title row
 297	0.9.46	a3e6675		2026-12-02T01:51:47Z	siren-0.9.46-a3e6675.apk	U1-fb: quality badge shows the song's own codec and quality; a fuller sound sheet; add gets its own button, more becomes a vertical ⋮ on the title row
 298	0.9.47	d4c6451		2026-12-02T01:52:23Z	siren-0.9.47-d4c6451.apk	U1-fb: the artist page fades through its rebuild when the split opens or closes
