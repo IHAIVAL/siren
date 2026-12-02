@@ -82,6 +82,16 @@ final class Spotify {
         if (!p.getBoolean("unblock_playlists_9512", false)) {
             p.edit().remove("blocked_playlists").putBoolean("unblock_playlists_9512", true).apply();
         }
+        // 0.9.80-0.9.81 had up to five developer apps on one account; removed (user 2026-12-02: the daily quota is the
+        // account's, not each app's). Their Client IDs, sign-ins, waits and roles go once.
+        if (!p.getBoolean("extra_apps_removed", false)) {
+            SharedPreferences.Editor e = p.edit();
+            for (String k : p.getAll().keySet()) {
+                if (k.matches("(client_id|refresh_token|access_token|expires_at|granted_scope|rate_cool|rate_quota)_[1-4]")
+                        || k.matches("spotify_role_[0-9]")) e.remove(k);
+            }
+            e.putBoolean("extra_apps_removed", true).apply();
+        }
     }
 
     static String clientId() { return prefs.getString("client_id", "").trim(); }
