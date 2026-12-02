@@ -4979,6 +4979,43 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-03 ("구분성 동작은 좋은데 애니메이션은 별로 ... 클로드 안드앱 핸들 움직임이 더 나아"): the grip swells under
+     * the finger on a spring and settles back after it lets go, rather than switching between two looks.
+     */
+    @Test public void splitGripSwellsUnderTheFingerAndSettlesBack() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            SplitHandle h = new SplitHandle(a, new SplitHandle.Owner() {
+                @Override public float clampX(float x) { return x; }
+                @Override public void settle(float x) {}
+                @Override public void dragChanged(boolean on) {}
+                @Override public float snapTarget(float x, float vx) { return Float.NaN; }
+            });
+            h.setGrip(true);
+            android.widget.FrameLayout box = new android.widget.FrameLayout(a);
+            box.addView(h, new android.widget.FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(400)));
+            ((android.view.ViewGroup) a.getWindow().getDecorView()).addView(box);
+            idle(100);
+            assertEquals("resting", 0f, h.getPressAmount(), 0.01f);
+            long t = android.os.SystemClock.uptimeMillis();
+            android.view.MotionEvent d = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, Ui.dp(12), Ui.dp(200), 0);
+            h.dispatchTouchEvent(d); d.recycle();
+            idle(40);
+            float early = h.getPressAmount();
+            assertTrue("swelling, not jumped (" + early + ")", early > 0.02f && early < 0.95f);
+            idle(500);
+            assertEquals("held: grown", 1f, h.getPressAmount(), 0.05f);
+            android.view.MotionEvent u = android.view.MotionEvent.obtain(t, t + 600, android.view.MotionEvent.ACTION_UP, Ui.dp(12), Ui.dp(200), 0);
+            h.dispatchTouchEvent(u); u.recycle();
+            idle(700);
+            assertEquals("let go: back to rest", 0f, h.getPressAmount(), 0.05f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** Drags a {@link SplitHandle} by {@code dx} (its own events, raw coordinates as given) and lets go. */
     static void dragSplit(View h, float dx) {
         long t = android.os.SystemClock.uptimeMillis();

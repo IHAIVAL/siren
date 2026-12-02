@@ -23,6 +23,10 @@ object Motion {
     const val SNAP_STIFFNESS = 520f
     const val SNAP_DAMPING = 0.9f
 
+    /** A split handle's grip swelling under the finger and settling back: quick, with a slight bounce. */
+    const val PRESS_STIFFNESS = 700f
+    const val PRESS_DAMPING = 0.6f
+
     /** A divider let go this fast (dp/s) between two stops goes on to the next stop in that direction. */
     const val FLING_DP_PER_S = 1000f
 
