@@ -825,7 +825,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         // (sliding in with the panel: the slide places the band, the handle shows when it is there)
         if (slideTo >= 0f) { slideTo = left; splitter.setVisibility(View.GONE); return; }
         splitBand.setBandLeft(left);
-        boolean drag = SplitRatio.panelStops(W / Ui.density).length > 1;
+        // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?": with one place only (the tablet) the handle was hidden,
+        // so the drag to the whole window could not start; it shows wherever there is a band)
+        boolean drag = true;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
         int ml = Math.round(left + band / 2f - lp.width / 2f);
         if (lp.leftMargin != ml) { lp.leftMargin = ml; splitter.requestLayout(); }
