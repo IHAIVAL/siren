@@ -146,6 +146,19 @@ abstract class Page extends FrameLayout {
 
     boolean largeTop() { return true; }
 
+    /** Moves the header-row title so its letters' ink, not its line box, is centred on the row. */
+    void centreTitleInk() {
+        if (bigTitle == null || !titleInHeaderRow || bigTitle.getLineCount() != 1) return;
+        CharSequence t = bigTitle.getText();
+        android.graphics.Rect ink = new android.graphics.Rect();
+        bigTitle.getPaint().getTextBounds(t.toString(), 0, t.length(), ink);
+        if (ink.height() <= 0) return;
+        float line = bigTitle.getLayout() == null ? bigTitle.getLineHeight() / 2f
+                : bigTitle.getTotalPaddingTop() + (bigTitle.getLayout().getLineTop(0) + bigTitle.getLayout().getLineBottom(0)) / 2f;
+        float inkMid = bigTitle.getBaseline() + ink.exactCenterY();
+        bigTitle.setTranslationY(line - inkMid);
+    }
+
     void addBigTitle() {
         // G style sub-pages (except long-title detail lists like LocalListPage) show their title cleanly in the top bar
         boolean gRoot = !back;
@@ -177,6 +190,9 @@ abstract class Page extends FrameLayout {
             int top = Ui.dp(14 + 23) - bigTitle.getLineHeight() / 2 - Ui.dp(largeTop() ? 64 : 60);
             lp.setMargins(Ui.dp(24), top, Ui.dp(24), Ui.dp(10));
             content.addView(bigTitle, lp);
+            // (user 2026-12-03 "홈이랑 계정 버튼이랑 정렬좀 맞추고": the line box was centred on the pill's row, but the
+            // letters sit low in it; the letters' own ink is centred on the row instead)
+            bigTitle.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> centreTitleInk());
             // (the title reaches up into the content's top padding: drawn there, not cut away by it)
             content.setClipToPadding(false);
             return;
