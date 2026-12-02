@@ -3596,3 +3596,16 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
   그 방향 다음 위치로. 끝까지 끌어 전체 화면 전환은 그대로 즉시. `Owner.snapTarget` 추가(MainActivity 분할 구분선, NowPlaying 3단 구분선).
 - 4단계(넓은 화면 패널 이동·패널 끌어 닫기의 매 프레임 레이아웃 제거)는 사용자 확인 뒤.
 - [실기기] 폴드 울트라·와이드 폴드에서 접기·펼치기(플레이어 열림/닫힘), 분할 구분선 끌어 놓기·튕기기, 3단 구분선, 개발자 옵션 애니메이션 끄기.
+
+## 코드 현대화 A안, 조각 1: 앱 크기 (2026-12-02, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+사용자 요청(23:52 KST): "앱의 코드를 가장 최신이고 가벼운 방법으로 뜯어고치기". 선택지 A(View 유지 + 조금씩 다듬기)로 정하고,
+사용량이 초기화될 때마다 작고 동작이 바뀌지 않는 조각 하나씩 진행. 순서: 앱 크기 → 안 쓰는 코드 → 큰 Java 파일 쪼개기·Kotlin 옮기기(파일 하나씩).
+`NowPlaying.java`는 재생 화면(U1) 작업이 잠잠해질 때까지 손대지 않음.
+
+- 조사(nxjbhz b96eb6c6): 디버그 APK 44.3MB 중 `libonnxruntime.so` 36.3MB(압축 없이 저장), dex 5.3MB(R8 꺼짐), `chip_*.png` 23장 2.3MB.
+- `1e38eb36` 칩 이미지 23장 삭제: 쓰던 곳(NPU Bit-Perfect Assist)이 `94ba3b6e`에서 지워져 참조 0개.
+- `72c522b4` 네이티브 라이브러리를 APK 안에 압축해 넣음(`packaging.jniLibs.useLegacyPackaging = true`). 설치 때 한 번 풀어 두므로 폰 저장공간은 그만큼 더 씀.
+- `a48c2d7f` 배포 빌드 R8 켬, 가장 조심스러운 설정(`app/proguard-rules.pro`): 앱 코드 전부 유지·이름 안 바꿈·최적화 없음. 라이브러리의 안 쓰는 부분만 빠짐.
+- 결과: 디버그 APK 44.3MB → 20.5MB, 배포 APK(서명 전) 16.0MB(dex 5.3MB → 2.0MB). 테스트 434개 중 실패 6개는 nxjbhz 856653c와 같은 `ScreenChangeTest` 6개(내 변경과 무관).
+- [실기기] 배포 빌드(R8)로 웹 로그인(Spotify/Apple Music 웹), 표지 채우기(ONNX), 영상 가사 인식이 되는지 알파 전에 한 번 확인 필요.
