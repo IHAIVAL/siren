@@ -4250,6 +4250,26 @@ final class NowPlaying extends FrameLayout {
         // 너한테 맡긴다": no setting; the status bar's wash is the least mirrored above the cover, and of the height a
         // whole-width cover leaves free, a share goes to the band above it ({@link #autoTopBand}), the rest to the
         // mirror under it. No spare height: no band, the cover cropped by up to 12%, then a whole square with gutters)
+        if (side) {
+            // (user 12-03, the split's side panel: "균형을 맞출게 아니라 짧아서 앨범커버가 전부 보이는게 우선이야. 확장전 앨범영역만
+            // 보이는거 보장하고. 아닌건 가려도 됨": the square cover, before its 3:4 extension, is never cropped, never under
+            // the status bar and never under the card; where the panel's width does not fit between them it is a smaller
+            // whole square, centred; the mirrors and the extension may run on under the card)
+            float roomS = titleBigY - Ui.dpf(sideCardPadTop() + 8) - s;
+            if (roomS < W) {
+                float hs = Math.max(Ui.dpf(96), roomS);
+                washH = s;
+                topBandH = 0f;
+                gutters = hs < W - 0.5f;
+                artBig.set((W - hs) / 2f, s, (W + hs) / 2f, s + hs);
+                return;
+            }
+            float bandS = (float) Math.floor(Math.min(roomS - W,
+                    autoTopBand(Math.max(0f, room - W), phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP))));
+            artBig.set(0, s + bandS, W, s + bandS + W);
+            topBandH = bandS;
+            return;
+        }
         float band = autoTopBand(Math.max(0f, room - W), phoneTopShare(Math.max(0f, room - W), W), 0f, Ui.dpf(TOP_SHARE_MIN_FREE_DP));
         // (on whole pixels: where the band and the cover would share a half-covered row, the background shows through it
         // as a light line)
