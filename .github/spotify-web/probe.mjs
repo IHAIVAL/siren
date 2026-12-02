@@ -1,99 +1,90 @@
-// One CI run (thread "Get around Spotify request limits", 2026-12-02): what open.spotify.com's web player does for its
-// token, and whether that token answers the same api.spotify.com/v1 catalog paths the app asks. Never prints a token.
+// CI probe (thread "Get around Spotify request limits", 2026-12-02), run 2. Run 1: the web player's anonymous token gets
+// 429 at once on every api.spotify.com/v1 path, while the page itself reads through api-partner pathfinder (persisted
+// GraphQL queries) with Authorization + client-token. This run records which operations each page uses (name, hash,
+// variables), saves one answer of each (public catalog data) to write the app's readers, and replays a few from inside
+// the page with the page's own headers. Never prints or saves a token.
 import { chromium } from 'playwright';
 import fs from 'fs';
+const OUT = process.env.OUT_DIR;
+fs.mkdirSync(OUT, { recursive: true });
 const out = [];
 const log = (...a) => { const s = a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' '); out.push(s); console.log(s); };
-const UA = 'Mozilla/5.0 (Linux; Android 15; SM-F956N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ userAgent: process.argv[3] === 'mobile' ? UA : undefined, locale: 'ko-KR' });
+const ctx = await browser.newContext({ locale: 'ko-KR' });
 const page = await ctx.newPage();
-const ops = new Set();
+const seen = {};
+let headers = null;
 page.on('request', r => {
   const u = r.url();
-  if (/api\/token|get_access_token|clienttoken|pathfinder|api\.spotify\.com/.test(u)) {
-    const h = r.headers();
-    let op = '';
-    if (u.includes('pathfinder')) {
-      try { const b = r.postDataJSON(); op = b ? (b.operationName + ' ' + JSON.stringify(b.extensions || {})) : ''; } catch (e) {}
-      try { const q = new URL(u).searchParams; if (q.get('operationName')) op = q.get('operationName') + ' ' + q.get('extensions'); } catch (e) {}
-      ops.add(op);
-    }
-    log('REQ', r.method(), u.replace(/totp=[^&]*/, 'totp=…').slice(0, 220), 'auth:', !!h['authorization'], 'client-token:', !!h['client-token'], op.slice(0, 200));
-  }
+  if (!u.includes('pathfinder')) return;
+  const h = r.headers();
+  if (h['authorization']) headers = { authorization: h['authorization'], 'client-token': h['client-token'] || '', 'app-platform': h['app-platform'] || '', 'spotify-app-version': h['spotify-app-version'] || '', 'content-type': h['content-type'] || '' };
+  let b = null; try { b = r.postDataJSON(); } catch (e) {}
+  const name = b && b.operationName;
+  if (!name) { log('pathfinder non-json', r.method(), u.slice(0, 120)); return; }
+  log('OP', name, b.extensions && b.extensions.persistedQuery && b.extensions.persistedQuery.sha256Hash, JSON.stringify(b.variables).slice(0, 300));
+  log('HDR names', Object.keys(h).filter(k => !/cookie/i.test(k)).join(','));
 });
 page.on('response', async r => {
   const u = r.url();
-  if (/api\/token|get_access_token|clienttoken/.test(u)) {
-    let keys = '';
-    try { const j = await r.json(); keys = Object.keys(j).join(',') + ' anon=' + j.isAnonymous + ' clientId=' + (j.clientId || '').slice(0, 6) + '…'; } catch (e) { keys = 'not json'; }
-    log('RES', r.status(), u.split('?')[0], keys);
+  if (!u.includes('pathfinder')) return;
+  let b = null; try { b = r.request().postDataJSON(); } catch (e) {}
+  const name = (b && b.operationName) || 'unknown';
+  if (seen[name]) return;
+  seen[name] = true;
+  try {
+    const t = await r.text();
+    log('ANS', name, r.status(), t.length);
+    fs.writeFileSync(OUT + '/op-' + name + '.json', t.slice(0, 600000));
+  } catch (e) { log('ANS', name, 'unreadable', String(e)); }
+});
+const visit = async (path, wait = 12000) => {
+  log('--- visit', path);
+  try { await page.goto('https://open.spotify.com' + path, { waitUntil: 'domcontentloaded', timeout: 60000 }); } catch (e) { log('goto failed', String(e)); }
+  await page.waitForTimeout(wait);
+  try { await page.mouse.wheel(0, 3000); await page.waitForTimeout(3000); } catch (e) {}
+};
+const artist = '4Z8W4fKeB5YxbusRsdQVPb';
+await visit('/artist/' + artist);
+let album = null, track = null;
+try {
+  const t = fs.readFileSync(OUT + '/op-queryArtistOverview.json', 'utf8');
+  const ma = t.match(/spotify:album:([A-Za-z0-9]{22})/); if (ma) album = ma[1];
+  const mt = t.match(/spotify:track:([A-Za-z0-9]{22})/); if (mt) track = mt[1];
+} catch (e) { log('no overview saved'); }
+log('album', album, 'track', track);
+await visit('/artist/' + artist + '/discography/all');
+await visit('/artist/' + artist + '/discography/single');
+if (album) await visit('/album/' + album);
+if (track) await visit('/track/' + track);
+await visit('/search/vaundy');
+await visit('/search/vaundy/albums');
+await visit('/search/vaundy/tracks');
+await visit('/artist/' + artist + '/related');
+// replay from inside the page with the page's own headers: does a hand-made call answer?
+const ops = [];
+for (const f of fs.readdirSync(OUT)) if (f.startsWith('op-')) ops.push(f.slice(3, -5));
+log('ops saved', ops);
+if (headers) {
+  const tries = [];
+  const hashOf = name => { const l = out.find(x => x.startsWith('OP ' + name + ' ')); return l ? l.split(' ')[2] : null; };
+  const disc = hashOf('queryArtistDiscographyAll');
+  if (disc) tries.push({ operationName: 'queryArtistDiscographyAll', variables: { uri: 'spotify:artist:' + artist, offset: 0, limit: 50, order: 'DATE_DESC' }, extensions: { persistedQuery: { version: 1, sha256Hash: disc } } });
+  const ov = hashOf('queryArtistOverview');
+  if (ov) tries.push({ operationName: 'queryArtistOverview', variables: { uri: 'spotify:artist:0Ehl5ztvDqOfLB5bgaR5kG', locale: '' }, extensions: { persistedQuery: { version: 1, sha256Hash: ov } } });
+  for (const body of tries) {
+    for (const withCt of [true, false]) {
+      const h = Object.assign({}, headers); if (!withCt) delete h['client-token'];
+      const r = await page.evaluate(async ([h, body]) => {
+        try {
+          const res = await fetch('https://api-partner.spotify.com/pathfinder/v2/query', { method: 'POST', headers: h, body: JSON.stringify(body) });
+          const t = await res.text();
+          return res.status + ' ' + t.length + ' ' + t.slice(0, 160);
+        } catch (e) { return 'threw ' + e; }
+      }, [h, body]);
+      log('REPLAY', body.operationName, 'client-token:', withCt, '=>', r);
+    }
   }
-});
-// hook like the app would: capture the bearer the page sends
-await page.addInitScript(() => {
-  window.__tok = null;
-  const of = window.fetch;
-  window.fetch = function (i, init) {
-    try {
-      const h = (init && init.headers) || (i && i.headers);
-      let a = null;
-      if (h) a = (typeof h.get === 'function') ? h.get('authorization') : (h.authorization || h.Authorization);
-      if (a && /^Bearer /.test(a)) window.__tok = a.slice(7);
-    } catch (e) {}
-    return of.apply(this, arguments);
-  };
-  const sh = XMLHttpRequest.prototype.setRequestHeader;
-  XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
-    try { if (/^authorization$/i.test(k) && /^Bearer /.test(v)) window.__tok = v.slice(7); } catch (e) {}
-    return sh.apply(this, arguments);
-  };
-});
-const artist = process.argv[2] || '4Z8W4fKeB5YxbusRsdQVPb';
-try {
-  await page.goto('https://open.spotify.com/artist/' + artist, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForTimeout(15000);
-} catch (e) { log('goto failed', String(e)); }
-log('hooked token present:', await page.evaluate(() => !!window.__tok));
-const paths = [
-  '/artists/' + artist,
-  '/artists/' + artist + '/albums?include_groups=album,single&limit=50',
-  '/artists/' + artist + '/albums?include_groups=album,single,compilation,appears_on&limit=50&market=KR',
-  '/artists/' + artist + '/top-tracks?market=KR',
-  '/artists/' + artist + '/related-artists',
-  '/search?q=vaundy&type=artist,album,track&limit=10',
-  '/search?q=vaundy&type=artist,album,track&limit=10&market=KR',
-  '/browse/new-releases?limit=20',
-  '/me',
-];
-for (const p of paths) {
-  const r = await page.evaluate(async (p) => {
-    if (!window.__tok) return 'no token';
-    try {
-      const res = await fetch('https://api.spotify.com/v1' + p, { headers: { Authorization: 'Bearer ' + window.__tok } });
-      const t = await res.text();
-      let summary = '';
-      try {
-        const j = JSON.parse(t);
-        summary = Object.keys(j).join(',');
-        if (j.items) summary += ' items=' + j.items.length + ' total=' + j.total;
-        if (j.tracks && j.tracks.length !== undefined) summary += ' tracks=' + j.tracks.length;
-        if (j.artists && j.artists.items) summary += ' artists=' + j.artists.items.length;
-        if (j.error) summary += ' error=' + JSON.stringify(j.error);
-      } catch (e) { summary = t.slice(0, 120); }
-      return res.status + ' ' + summary + ' retry-after=' + res.headers.get('retry-after');
-    } catch (e) { return 'fetch threw ' + e; }
-  }, p);
-  log('API', p, '=>', r);
 }
-log('pathfinder ops seen:', [...ops]);
-// discography page: which operation lists every release
-ops.clear();
-try {
-  await page.goto('https://open.spotify.com/artist/' + artist + '/discography/all', { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForTimeout(10000);
-} catch (e) { log('disco goto failed', String(e)); }
-log('pathfinder ops on discography:', [...ops]);
-fs.mkdirSync(process.env.OUT_DIR, { recursive: true });
-fs.writeFileSync(process.env.OUT_DIR + '/probe-' + (process.argv[3] || 'desktop') + '.txt', out.join('\n') + '\n');
+fs.writeFileSync(OUT + '/probe.txt', out.join('\n') + '\n');
 await browser.close();

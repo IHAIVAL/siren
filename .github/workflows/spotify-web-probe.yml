@@ -20,8 +20,7 @@ jobs:
           npx playwright install --with-deps chromium > /dev/null
           SHA=$(git rev-parse --short HEAD)
           export OUT_DIR=/tmp/sw-out/$SHA
-          node probe.mjs 4Z8W4fKeB5YxbusRsdQVPb desktop || true
-          node probe.mjs 4Z8W4fKeB5YxbusRsdQVPb mobile || true
+          node probe.mjs || true
       - if: always()
         run: |
           SHA=$(git rev-parse --short HEAD)
