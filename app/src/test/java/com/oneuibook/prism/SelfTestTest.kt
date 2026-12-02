@@ -68,6 +68,20 @@ class SelfTestTest {
         assertEquals("PASS", judged(layout(360, 300, wide = true).put("twoCol", true)).status)
     }
 
+    /** User 2026-12-02 "재생바 오른쪽으로 붙이기": the "Playing from" strip with lyrics or the queue open. */
+    @Test fun stripFollowsThePreview() {
+        fun lyr(strip: List<Int>, pre: List<Int>) = layout(400, 400, wide = true, panel = 1).put("twoCol", true)
+            .put("column", JSONArray(listOf(0, 0, 900, 700))).put("half", 450.0).put("stripShown", true)
+            .put("strip", JSONArray(strip)).put("previewStrip", JSONArray(pre))
+        // the preview's strip crossed the middle: now in the right column, same height
+        assertEquals("PASS", judged(lyr(listOf(470, 600, 880, 650), listOf(200, 600, 700, 650)), 1).status)
+        assertEquals("FAIL", judged(lyr(listOf(200, 600, 700, 650), listOf(200, 600, 700, 650)), 1).status)
+        assertEquals("FAIL", judged(lyr(listOf(470, 640, 880, 690), listOf(200, 600, 700, 650)), 1).status)
+        // already on its side: stays
+        assertEquals("PASS", judged(lyr(listOf(470, 600, 880, 650), listOf(470, 600, 880, 650)), 1).status)
+        assertEquals("FAIL", judged(lyr(listOf(480, 620, 880, 670), listOf(470, 600, 880, 650)), 1).status)
+    }
+
     @Test fun mirrorAndBadgeAreChecked() {
         assertEquals("FAIL", judged(layout(360, 360, refl = 0.2)).status)
         val b = judged(layout(360, 360, badge = ""))
