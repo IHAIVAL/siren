@@ -3579,6 +3579,9 @@ final class NowPlaying extends FrameLayout {
             float stw = landStripW > 0f ? Math.min(landStripW, W - 2f * m) : rw;
             wideStripRect.set(r - stw, wideStripRect.top, r, wideStripRect.bottom);
             if (stw <= r - l) wideStripRect.offset(col2X - wideStripRect.centerX(), 0f);
+            // (LAND_CARD_LEFT: the strip under the card, on its edges, in the cover's column)
+            if (LAND_CARD_LEFT) wideStripRect.set(cardX, cardY + cardH + Ui.dpf(STRIP_DOCK_GAP_DP), cardX + cardW,
+                    cardY + cardH + Ui.dpf(STRIP_DOCK_GAP_DP) + wideStripRect.height());
             nowLineRect.set(sx0 - sw0 / 2f + Ui.dpf(24), nowLineRect.top, sx0 + sw0 / 2f - Ui.dpf(24), nowLineRect.bottom);
             // (the lyrics' rows, 16dp in from the pane, on the card's edges where the card spans the column)
             // (a card wider than the column reaches over the melt; the lyrics' rows still start past it, at the column's edge)
@@ -4158,7 +4161,7 @@ final class NowPlaying extends FrameLayout {
 
         /** Full window: sizes between the centred layout and the info card follow the pane slide (sideK). */
         private void measureWide(int W) {
-            float k = sideK;
+            float k = layK();
             // (user 2026-12-02, "공간 충분한데 곡 제목 줄이려고 하는거 시정": only the one ＋ at its right now (Spotify's layout),
             // not room for three buttons)
             int titleW = (int) (seekW2 - Ui.dpf(38 + 8) - Ui.dpf(THUMB_SHIFT_DP) * inlineK);
@@ -4474,7 +4477,7 @@ final class NowPlaying extends FrameLayout {
          * glides between the two with the pane (sideK).
          */
         private void layoutWide(int W) {
-            float k = sideK;
+            float k = layK();
             int side = Ui.dp(24);
             // "back to the split", top left (user 2026-12-01, round 2; U1 6.4 had it top right)
             int my = Ui.statusInset + Ui.dp(8);
@@ -5066,10 +5069,11 @@ final class NowPlaying extends FrameLayout {
             int g = Gravity.START | Gravity.CENTER_VERTICAL;
             title.setGravity(g);
             artist.setGravity(g);
-            title.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
-            artist.setVisibility(sideK < 0.35f ? VISIBLE : INVISIBLE);
+            float lk = layK();
+            title.setVisibility(lk < 0.35f ? VISIBLE : INVISIBLE);
+            artist.setVisibility(lk < 0.35f ? VISIBLE : INVISIBLE);
             // (U1 7.1: two columns show the song once, in the right column: the card's copy only in stage 3)
-            float infoA = cornersBelow || twoCol ? (sideK < 0.35f ? 0f : 1f)
+            float infoA = cornersBelow || twoCol ? (lk < 0.35f ? 0f : 1f)
                     : 1f;
             infoTitle.setAlpha(infoA);
             infoArtist.setAlpha(infoA);
@@ -5284,6 +5288,16 @@ final class NowPlaying extends FrameLayout {
     static final float LYRICS_CHIP_H_DP = 30f, LYRICS_CHIP_TOP_DP = 8f;
 
     /** A short wide window (the cover screen on its side) with the lyrics open: the chips go up on ⋮'s row. */
+    /**
+     * User 2026-12-02 (option 1 of three mockups, "1번이 역시 좋은데 플래토가 넘어가면 존나 못생김"): on its side the
+     * card never crosses to the right column; it stays under the cover, with the strip under it, whether a pane is
+     * open or not. The right column holds the live lines, or the lyrics / the queue.
+     */
+    static final boolean LAND_CARD_LEFT = true;
+
+    /** How far the card and its controls are towards their place in the split (stage 3): sideK, or 1 on its side. */
+    private float layK() { return landStage && LAND_CARD_LEFT ? 1f : sideK; }
+
     private boolean lyricsChipsOnMoreRow() {
         return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);
     }
