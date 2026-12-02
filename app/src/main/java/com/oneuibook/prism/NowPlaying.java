@@ -3488,8 +3488,11 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, Cider's PC player: "접하는건 ... 여유를 줄이는게 아니라 ... 정보량을 줄이는 식": folded,
                 // the card is the song alone (title, artist, ＋); the progress bar, the times and the transport go with
                 // the card's top as it folds and fade out (applyFoldAlpha), not squeezed into the smaller card)
-                float dy = nY - cardY;
-                seek3Y += dy; ctrl3Y += dy; vol3Y += dy;
+                // (they gather into the folded card's foot as they fade, inside the window)
+                float c3c = nY + cH - Ui.dpf(22), s3c = c3c - Ui.dpf(20);
+                seek3Y = Ui.lerp(seek3Y, s3c, f);
+                ctrl3Y = Ui.lerp(ctrl3Y, c3c, f);
+                vol3Y = Ui.lerp(vol3Y, c3c, f);
                 cardH = Ui.lerp(cardH, cH, f);
                 cardY = nY;
             }
