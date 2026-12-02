@@ -107,6 +107,27 @@ final class Spotify {
         a.startActivity(i);
     }
 
+    /**
+     * A different Client ID (user 2026-12-02: each friend uses their own developer app, so each has their own request quota).
+     * The sign-in belongs to the old app (its refresh token is refused for another Client ID) and so does Spotify's wait,
+     * so both are dropped; the saved catalog answers stay. Returns true when it was signed in (sign in again).
+     */
+    static boolean switchClient(String newId) {
+        String old = clientId();
+        String v = newId == null ? "" : newId.trim();
+        if (v.equals(old)) return false;
+        boolean wasIn = loggedIn();
+        SecureVault.remove(prefs, "access_token");
+        SecureVault.remove(prefs, "refresh_token");
+        prefs.edit().putString("client_id", v).remove("expires_at").remove("granted_scope")
+                .remove("pkce_verifier").remove("pkce_state").remove("rate_cooldown_until").apply();
+        cooldownUntil = 0;
+        playCooldownUntil = 0;
+        lastRateReason = "";
+        lastRateQuota = false;
+        return wasIn;
+    }
+
     static void logout() {
         prefs.edit().remove("access_token").remove("refresh_token").remove("expires_at")
                 .remove("pkce_verifier").remove("pkce_state")
@@ -209,6 +230,8 @@ final class Spotify {
     private static final Semaphore NET_SLOTS = new Semaphore(2, true);
 
     static boolean isRateLimited() { return System.currentTimeMillis() < cooldownUntil; }
+    /** Spotify asks the app to wait and the web player cannot stand in for catalog answers (switched off, or failed). */
+    static boolean catalogWaiting() { return isRateLimited() && !SpotifyOpen.usable(); }
     /** How long the rate-limit wait still runs (0: none). */
     static long rateLimitLeftMs() { return Math.max(0L, cooldownUntil - System.currentTimeMillis()); }
 

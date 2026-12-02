@@ -2443,3 +2443,29 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 멜론·지니·바이브: 가사가 앱 안이나 로그인 뒤에만 있어 넣지 않았습니다.
 - 테스트: `LyricsYureTest.kt` → `LyricsWebPageTest.kt`(yure 주소 만들기 테스트 `pageAddressFromTheNames`는 기능 삭제로 지움, yure 제공처 테스트는 웹 검색이 yure 페이지를 찾는 테스트로 바꿈), `LyricsBugsTest.kt` 5개. `PrismUiTest`의 제공처 수 13 → 12(벅스 추가, yure 삭제).
 - 실기기 확인 필요: 출처 창 모양, 벅스 응답(폰 IP에서 429가 나는지), 웹 검색이 yure 페이지를 찾는지.
+
+### 2026-12-02 Spotify 요청 한도 (U1-fb, 사용자 "1. 그럴 예정이었어. 2. 굳 3. 고": 친구별 Client ID, 비공식 웹 API 예비, 캐시 강화)
+
+- 배경: 모든 친구가 같은 개발자 앱(Client ID)을 써서 하루 한도를 나눠 먹음 → QUOTA_EXCEEDED(약 8.5시간 대기).
+- 친구별 Client ID: 입력 칸·Redirect URI 복사·대시보드 열기는 원래 있었음. Client ID를 다른 값으로 바꾸면 이전 앱의 로그인(새 ID에선
+  refresh token이 거부됨)과 Spotify 대기를 지우고 바로 다시 로그인을 엶(`Spotify.switchClient`, 저장된 카탈로그는 유지). 입력 창에
+  "대시보드" 버튼, 설정 아래 만드는 법을 5분 순서로 다시 씀(앱 만들기, Redirect URI, Web API·Web Playback SDK 체크, User Management,
+  Client ID 복사). 하루 한도에 걸린 상태면 계정 설정에 "이 Client ID의 하루 한도를 다 썼어요, 약 N시간 뒤" 안내.
+- 하루 한도 대기: QUOTA_EXCEEDED는 Spotify가 준 대기를 그대로(최대 하루) 지킴. 예전엔 5분마다 다시 물어 같은 답을 받았음. 짧은 429는 전처럼 최대 5분.
+- 캐시 강화: 앨범·앨범 곡·곡은 7일 신선/60일 보관, 아티스트·발매 목록·인기곡·관련 아티스트는 1일/30일, 검색 6시간/30일, 나머지 카탈로그
+  30분/24시간, 보관함·재생목록은 그대로 5분/24시간. 메모리 캐시 360 → 600개. 디스크 캐시는 시작 20초 뒤 60일 지난 것을 지우고 120MB를
+  넘으면 오래된 것부터 100MB까지 지움(`Spotify.pruneDiskCache`).
+- 웹 플레이어 예비(`SpotifyOpen.kt`, `SpotifyOpenMap.kt`, 설정 "한도에 걸리면 웹 플레이어에서 불러오기", 기본 켜짐): 사용자가 명시적으로
+  승인한 예외(CLAUDE.md "남의 토큰 사용" 금지에 대한 예외, Apple Music 웹 플레이어와 같은 선). 공식 API가 429(짧은 대기든 하루 한도든)를
+  주고 저장된 답도 없을 때만, 숨은 WebView의 open.spotify.com(로그인 없이 방문자 세션)이 자기 내부 질의(api-partner pathfinder,
+  persisted query)를 보내고 그 답을 개발자 API 모양으로 바꿔 평소 캐시에 저장. 토큰은 페이지 밖으로 나오지 않음(브리지는 nonce, 페이지
+  주소는 open.spotify.com만). 10분 안 쓰면 WebView를 닫음. 지원: `/artists/{id}`, `/top-tracks`, `/related-artists`, `/artists/{id}/albums`
+  (본인 발매는 페이지별, 참여 앨범은 프로필에서 첫 페이지), `/albums/{id}`, `/albums/{id}/tracks`, `/search`. 미지원: `/tracks/{id}`,
+  보관함·재생목록·재생(전과 같이 대기).
+- CI 확인(`.github/workflows/spotify-web-probe.yml`, 결과 `u1-shots/probe/spotify-web/`): 웹 플레이어의 익명 토큰은 api.spotify.com/v1의
+  모든 경로에서 바로 429라서 쓸 수 없음. pathfinder는 페이지 안에서 직접 보낸 질의가 200으로 답함(client-token 없이도). 질의 해시는
+  2026-12-02 값을 기본으로 두고, 페이지가 스스로 보내는 질의에서 새 해시를 배워 저장. 해시가 바뀌어 PersistedQueryNotFound가 나면 그 질의를
+  쓰는 화면으로 페이지를 보내 새 해시를 배운 뒤 한 번 더 물음. 폰 브라우저 UA로는 세션을 받지 못해(CI) 데스크톱 UA를 씀.
+- 곡 정보 패널은 대기 중에도 웹 예비가 켜져 있으면 카드를 물음(`Spotify.catalogWaiting`).
+- 테스트: `SpotifyOpenMapTest.kt` 8개(실제 응답 저장본 `src/test/resources/spotify-open/`, 색·공유 필드 잘라냄), `PrismUiTest` TTL 확인 변경.
+- [실기기] 하루 한도 상태에서 아티스트·앨범·검색이 채워지는지, 새 Client ID로 바꾸면 바로 로그인 화면이 뜨고 한도가 풀리는지.

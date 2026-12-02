@@ -110,7 +110,8 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
     private fun bindSpotify(t: Player.Track, g: Int) {
         // (rate limited: nothing is asked now; the cards are asked for again once the wait is over (user 2026-12-01,
         // "곡정보 패널이 모든 정보를 상실함. 내 순위만 나온다": after quick skips the panel stayed with "my rank" only))
-        if (Spotify.isRateLimited()) {
+        // (2026-12-02: unless the web player stands in for the catalog answers meanwhile, see SpotifyOpen)
+        if (Spotify.catalogWaiting()) {
             waiting++
             postDelayed({
                 if (g != gen) return@postDelayed
