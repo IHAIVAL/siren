@@ -1,4 +1,4 @@
-// CI probe (thread "Get around Spotify request limits", 2026-12-02), run 2. Run 1: the web player's anonymous token gets
+// CI probe, run 3 (playlists). (thread "Get around Spotify request limits", 2026-12-02), run 2. Run 1: the web player's anonymous token gets
 // 429 at once on every api.spotify.com/v1 path, while the page itself reads through api-partner pathfinder (persisted
 // GraphQL queries) with Authorization + client-token. This run records which operations each page uses (name, hash,
 // variables), saves one answer of each (public catalog data) to write the app's readers, and replays a few from inside
@@ -45,22 +45,13 @@ const visit = async (path, wait = 12000) => {
   try { await page.mouse.wheel(0, 3000); await page.waitForTimeout(3000); } catch (e) {}
 };
 const artist = '4Z8W4fKeB5YxbusRsdQVPb';
-await visit('/artist/' + artist);
-let album = null, track = null;
-try {
-  const t = fs.readFileSync(OUT + '/op-queryArtistOverview.json', 'utf8');
-  const ma = t.match(/spotify:album:([A-Za-z0-9]{22})/); if (ma) album = ma[1];
-  const mt = t.match(/spotify:track:([A-Za-z0-9]{22})/); if (mt) track = mt[1];
-} catch (e) { log('no overview saved'); }
-log('album', album, 'track', track);
-await visit('/artist/' + artist + '/discography/all');
-await visit('/artist/' + artist + '/discography/single');
-if (album) await visit('/album/' + album);
-if (track) await visit('/track/' + track);
-await visit('/search/vaundy');
-await visit('/search/vaundy/albums');
-await visit('/search/vaundy/tracks');
-await visit('/artist/' + artist + '/related');
+// run 3 (user 2026-12-02 chose: library and playlists from the web player too): what a playlist page and the library
+// pages ask, signed out (public playlists answer; the library needs a sign-in, which CI does not have)
+await visit('/playlist/37i9dQZF1DXcBWIGoYBM5M', 15000);
+await visit('/playlist/37i9dQZF1DX4JAvHpjipBk', 12000);
+await visit('/collection/tracks', 8000);
+await visit('/collection/playlists', 8000);
+await visit('/', 10000);
 // replay from inside the page with the page's own headers: does a hand-made call answer?
 const ops = [];
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('op-')) ops.push(f.slice(3, -5));
@@ -68,6 +59,10 @@ log('ops saved', ops);
 if (headers) {
   const tries = [];
   const hashOf = name => { const l = out.find(x => x.startsWith('OP ' + name + ' ')); return l ? l.split(' ')[2] : null; };
+  const fp = hashOf('fetchPlaylist');
+  if (fp) tries.push({ operationName: 'fetchPlaylist', variables: { uri: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', offset: 25, limit: 50, enableWatchFeedEntrypoint: false }, extensions: { persistedQuery: { version: 1, sha256Hash: fp } } });
+  const fc = hashOf('fetchPlaylistContents');
+  if (fc) tries.push({ operationName: 'fetchPlaylistContents', variables: { uri: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M', offset: 25, limit: 50 }, extensions: { persistedQuery: { version: 1, sha256Hash: fc } } });
   const disc = hashOf('queryArtistDiscographyAll');
   if (disc) tries.push({ operationName: 'queryArtistDiscographyAll', variables: { uri: 'spotify:artist:' + artist, offset: 0, limit: 50, order: 'DATE_DESC' }, extensions: { persistedQuery: { version: 1, sha256Hash: disc } } });
   const ov = hashOf('queryArtistOverview');

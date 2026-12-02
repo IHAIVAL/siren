@@ -12,6 +12,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Covered: `/artists/{id}` (profile), `/artists/{id}/top-tracks`, `/artists/{id}/related-artists`,
  * `/artists/{id}/albums` (own releases page by page; appears-on from the profile), `/albums/{id}`, `/albums/{id}/tracks`,
  * `/search` (tracks, artists, albums, playlists). Not covered (no query seen for it): `/tracks/{id}`.
+ * Playlists by id (`/playlists/{id}`, `/playlists/{id}/items|tracks`): public ones signed out, the user's own signed in.
+ * Signed in to the web player only ([Plan.signIn]): `/me/tracks`, `/me/playlists`, `/me/albums`,
+ * `/me/following?type=artist` (user 2026-12-02, "웹 플레이어로 넓히기").
  */
 object SpotifyOpenMap {
     /** Hashes seen on 2026-12-02; the page's own newer ones replace them (SpotifyOpen learns them as it runs). */
@@ -25,9 +28,15 @@ object SpotifyOpenMap {
         "searchTracks" to "b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751",
     )
 
-    class Q(@JvmField val op: String, @JvmField val vars: JSONObject, @JvmField val learnPath: String?)
+    /**
+     * A query: [vars] are always sent; [defaults] only fill in when the page has not run this query yet (otherwise the
+     * page's own last variables do, see SpotifyOpen.merged).
+     */
+    class Q(@JvmField val op: String, @JvmField val vars: JSONObject, @JvmField val learnPath: String?,
+            @JvmField val defaults: JSONObject? = null)
 
-    class Plan(@JvmField val queries: List<Q>, private val make: (List<JSONObject>) -> JSONObject) {
+    /** [signIn]: needs the user's own web player session (their library). */
+    class Plan(@JvmField val queries: List<Q>, @JvmField val signIn: Boolean = false, private val make: (List<JSONObject>) -> JSONObject) {
         fun build(parts: List<JSONObject>): JSONObject = make(parts)
     }
 
@@ -38,7 +47,11 @@ object SpotifyOpenMap {
 
     private val ID = Regex("[A-Za-z0-9]{22}")
 
-    @JvmStatic fun plan(path: String): Plan? {
+    private const val API = "https://api.spotify.com/v1"
+
+    @JvmStatic fun plan(path0: String): Plan? {
+        // (a page's "next" link is a whole developer-API address)
+        val path = if (path0.startsWith(API)) path0.substring(API.length) else path0
         val q = path.indexOf('?')
         val p = if (q < 0) path else path.substring(0, q)
         val u = Uri.parse("https://x$path")
@@ -83,6 +96,36 @@ object SpotifyOpenMap {
                         .put("offset", offset).put("limit", limit), "/album/$id"))) { albumTracks(it[0], limit, offset) }
                 }
                 return null
+            }
+            seg.size >= 2 && seg[0] == "playlists" && ID.matches(seg[1]) -> {
+                val id = seg[1]
+                val limit = num("limit", if (seg.size == 2) 50 else 100).coerceIn(1, 100)
+                val offset = num("offset", 0).coerceAtLeast(0)
+                val fp = Q("fetchPlaylist", JSONObject().put("uri", "spotify:playlist:$id").put("offset", offset).put("limit", limit),
+                    "/playlist/$id", JSONObject().put("enableWatchFeedEntrypoint", false))
+                return when {
+                    seg.size == 2 -> Plan(listOf(fp)) { playlist(it[0], id, limit, offset) }
+                    seg.size == 3 && (seg[2] == "items" || seg[2] == "tracks") ->
+                        Plan(listOf(fp)) { playlistItems(it[0], limit, offset, "/playlists/$id/" + seg[2]) }
+                    else -> null
+                }
+            }
+            seg.size == 2 && seg[0] == "me" -> {
+                val limit = num("limit", 20).coerceIn(1, 50)
+                val offset = num("offset", 0).coerceAtLeast(0)
+                // (a question about some songs or artists by id, or a cursor page, stays with the developer API)
+                if (u.getQueryParameter("ids") != null || u.getQueryParameter("after") != null) return null
+                return when (seg[1]) {
+                    "tracks" -> Plan(listOf(Q("fetchLibraryTracks", JSONObject().put("offset", offset).put("limit", limit),
+                        "/collection/tracks")), true) { libraryTracks(it[0], limit, offset) }
+                    "playlists" -> Plan(listOf(library("Playlists", limit, offset)), true) { libraryPage(it[0], "playlist", limit, offset, "/me/playlists") }
+                    "albums" -> Plan(listOf(library("Albums", limit, offset)), true) { libraryPage(it[0], "album", limit, offset, "/me/albums") }
+                    "following" -> if (u.getQueryParameter("type") != "artist") null
+                        else Plan(listOf(library("Artists", limit, offset)), true) {
+                            JSONObject().put("artists", libraryPage(it[0], "artist", limit, offset, "/me/following?type=artist"))
+                        }
+                    else -> null
+                }
             }
             p == "/search" -> {
                 val term = searchTerm(u.getQueryParameter("q") ?: return null)
@@ -327,5 +370,135 @@ object SpotifyOpenMap {
                     .put("display_name", owner?.optString("name").orEmpty()))
         })
         return out
+    }
+
+    // ------------------------------------------------------------------ the user's library (signed in)
+
+    /** The sidebar's library list, one kind at a time, flat (no folders). */
+    private fun library(filter: String, limit: Int, offset: Int): Q = Q("libraryV3",
+        JSONObject().put("filters", JSONArray().put(filter)).put("textFilter", "").put("limit", limit).put("offset", offset)
+            .put("folderUri", JSONObject.NULL).put("flatten", true).put("expandedFolders", JSONArray()),
+        "/collection/playlists",
+        JSONObject().put("order", JSONObject.NULL).put("features", JSONArray().put("LIKED_SONGS").put("YOUR_EPISODES"))
+            .put("includeFoldersWhenFlattening", false))
+
+    /** A page with the developer API's own "next" address, so screens that follow it ask the next page (here or there). */
+    private fun pageWithNext(items: JSONArray, total: Int, limit: Int, offset: Int, base: String): JSONObject {
+        val o = JSONObject().put("items", items).put("total", total).put("limit", limit).put("offset", offset)
+        val more = offset + items.length() < total && items.length() > 0
+        val sep = if (base.contains('?')) "&" else "?"
+        o.put("next", if (more) "$API$base${sep}offset=${offset + items.length()}&limit=$limit" else JSONObject.NULL)
+        return o
+    }
+
+    /** `{data: …}` or a wrapper `{_uri, data: …}`: the object, with its uri from the wrapper when it has none. */
+    private fun unwrap(w: JSONObject?): JSONObject? {
+        if (w == null) return null
+        val d = w.optJSONObject("data") ?: return null
+        if (d.optString("uri").isEmpty()) w.optString("_uri").takeIf { it.isNotEmpty() }?.let { d.put("uri", it) }
+        return d
+    }
+
+    private fun added(w: JSONObject): String = w.optJSONObject("addedAt")?.optString("isoString").orEmpty()
+
+    private fun playlistOf(d: JSONObject): JSONObject {
+        val uri = d.optString("uri")
+        val owner = d.optJSONObject("ownerV2")?.optJSONObject("data")
+        val img = d.optJSONObject("images")?.optJSONArray("items")?.optJSONObject(0)
+        val ownerId = owner?.optString("username").orEmpty().ifEmpty { idOf(owner?.optString("uri")) }
+        return JSONObject().put("id", idOf(uri)).put("name", d.optString("name")).put("uri", uri).put("type", "playlist")
+            .put("description", d.optString("description")).put("images", images(img))
+            .put("owner", JSONObject().put("id", ownerId).put("display_name", owner?.optString("name").orEmpty())
+                .put("type", "user").put("uri", owner?.optString("uri").orEmpty()))
+            .put("collaborative", false).put("public", JSONObject.NULL)
+    }
+
+    /** A song as it comes in a library or playlist (`duration` or `trackDuration`). */
+    private fun songOf(d: JSONObject): JSONObject? {
+        if (d.optString("__typename", "Track") != "Track") return null
+        if (!d.has("duration")) d.optJSONObject("trackDuration")?.let { d.put("duration", it) }
+        val t = trackOf(d, null)
+        return if (t.optString("id").isEmpty()) null else t
+    }
+
+    /** Liked songs (`fetchLibraryTracks`) as `/me/tracks`: `{items: [{added_at, track}]}`. */
+    @JvmStatic fun libraryTracks(o: JSONObject, limit: Int, offset: Int): JSONObject {
+        val lib = o.optJSONObject("data")?.optJSONObject("me")?.optJSONObject("library")?.optJSONObject("tracks")
+            ?: throw IllegalStateException("no library tracks")
+        val items = lib.optJSONArray("items") ?: JSONArray()
+        val out = JSONArray()
+        for (i in 0 until items.length()) {
+            val w = items.optJSONObject(i) ?: continue
+            val t = unwrap(w.optJSONObject("track"))?.let { songOf(it) } ?: continue
+            out.put(JSONObject().put("added_at", added(w)).put("track", t))
+        }
+        return pageWithNext(out, lib.optInt("totalCount", out.length()), limit, offset, "/me/tracks")
+    }
+
+    /** One kind of the library list (`libraryV3`): playlists, albums (`{added_at, album}`) or artists. */
+    @JvmStatic fun libraryPage(o: JSONObject, kind: String, limit: Int, offset: Int, base: String): JSONObject {
+        val lib = o.optJSONObject("data")?.optJSONObject("me")?.optJSONObject("libraryV3")
+            ?: throw IllegalStateException("no libraryV3")
+        val items = lib.optJSONArray("items") ?: JSONArray()
+        val out = JSONArray()
+        for (i in 0 until items.length()) {
+            val w = items.optJSONObject(i) ?: continue
+            val d = unwrap(w.optJSONObject("item")) ?: continue
+            when (d.optString("__typename")) {
+                "Playlist" -> if (kind == "playlist") out.put(playlistOf(d))
+                "Album" -> if (kind == "album") out.put(JSONObject().put("added_at", added(w)).put("album", albumOf(d, null)))
+                "Artist" -> if (kind == "artist") out.put(artistRef(d).put("images", images(d.optJSONObject("visuals")?.optJSONObject("avatarImage"))))
+            }
+        }
+        // (the list can hold rows of other kinds, such as Liked Songs: the total is the server's count)
+        return pageWithNext(out, maxOf(lib.optInt("totalCount", out.length()), offset + out.length()), limit, offset, base)
+    }
+
+    private fun playlistContent(o: JSONObject): Pair<JSONObject, JSONObject> {
+        val pl = o.optJSONObject("data")?.optJSONObject("playlistV2") ?: throw IllegalStateException("no playlistV2")
+        if (pl.optString("__typename", "Playlist") != "Playlist") throw IllegalStateException("playlist " + pl.optString("__typename"))
+        return Pair(pl, pl.optJSONObject("content") ?: throw IllegalStateException("no content"))
+    }
+
+    private fun playlistTracks(content: JSONObject): JSONArray {
+        val items = content.optJSONArray("items") ?: JSONArray()
+        val out = JSONArray()
+        for (i in 0 until items.length()) {
+            val w = items.optJSONObject(i) ?: continue
+            val t = unwrap(w.optJSONObject("itemV2"))?.let { songOf(it) } ?: continue
+            out.put(JSONObject().put("added_at", added(w)).put("track", t).put("item", t).put("is_local", false))
+        }
+        return out
+    }
+
+    /** `/playlists/{id}`: the playlist with its first page of songs (under `items` and `tracks`, as the API has had both). */
+    @JvmStatic fun playlist(o: JSONObject, id: String, limit: Int, offset: Int): JSONObject {
+        val (pl, content) = playlistContent(o)
+        if (pl.optString("uri").isEmpty()) pl.put("uri", "spotify:playlist:$id")
+        val out = playlistOf(pl)
+        val page = pageWithNext(playlistTracks(content), content.optInt("totalCount"), limit, offset, "/playlists/$id/items")
+        return out.put("items", page).put("tracks", page)
+    }
+
+    @JvmStatic fun playlistItems(o: JSONObject, limit: Int, offset: Int, base: String): JSONObject {
+        val (_, content) = playlistContent(o)
+        val items = playlistTracks(content)
+        return pageWithNext(items, content.optInt("totalCount", items.length()), limit, offset, base)
+    }
+
+    /** The answer's keys without its values (for the self test when an answer cannot be read). */
+    @JvmStatic fun skeleton(v: Any?, depth: Int): String = when {
+        v is JSONObject -> if (depth <= 0) "{…}" else {
+            val k = v.keys().asSequence().toList()
+            "{" + k.joinToString(",") { n ->
+                val c = v.opt(n)
+                if (n == "__typename") "$n=" + v.optString(n) else n + ":" + skeleton(c, depth - 1)
+            } + "}"
+        }
+        v is JSONArray -> if (v.length() == 0) "[]" else "[" + v.length() + "×" + skeleton(v.opt(0), depth - 1) + "]"
+        v is String -> "s"
+        v is Number -> "n"
+        v is Boolean -> "b"
+        else -> "-"
     }
 }

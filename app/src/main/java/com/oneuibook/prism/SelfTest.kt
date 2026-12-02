@@ -593,23 +593,6 @@ object SelfTest {
             left > 0 -> st.done("WARN", "Spotify asks to wait " + (left / 1000) + " s", sb.toString())
             else -> st.done("PASS", "signed in, no wait", sb.toString())
         }
-        // (user 2026-12-02: several developer apps, one quota each, split by role (SpotifyApps)): each app's state
-        val ctx = Img.appContext
-        for (slot in 0 until SpotifyApps.MAX) {
-            if (!SpotifyApps.configured(slot)) continue
-            val roles = SpotifyApps.rolesOf(slot).joinToString(", ") { if (ctx != null) SpotifyApps.roleName(ctx, it) else it.toString() }
-            val item = add("spotify", "app " + (slot + 1) + " (" + mask(SpotifyApps.clientId(slot)) + ")")
-            val signed = if (slot == 0) Spotify.loggedIn() else SpotifyApps.signedIn(slot)
-            val wait = SpotifyApps.cool[slot] - System.currentTimeMillis()
-            val d = "roles first: " + roles.ifEmpty { "none (spare)" } + "\nwait: " +
-                (if (wait > 0) (wait / 60_000).toString() + " min (" + SpotifyApps.reason[slot] + ", daily quota " + SpotifyApps.quota[slot] + ")" else "no")
-            when {
-                !signed -> item.done("FAIL", "not signed in", d)
-                wait > 0 && SpotifyApps.quota[slot] -> item.done("WARN", "daily quota used up, " + (wait / 3_600_000 + 1) + " h left", d)
-                wait > 0 -> item.done("WARN", "waiting " + (wait / 1000) + " s", d)
-                else -> item.done("PASS", "ready" + (if (roles.isEmpty()) ", spare" else ", " + roles), d)
-            }
-        }
         val me = add("spotify", "Web API answer (/me)")
         if (Spotify.loggedIn() && left == 0L) {
             val t0 = SystemClock.elapsedRealtime()
@@ -629,7 +612,30 @@ object SelfTest {
             val o = try { SpotifyOpen.get("/albums/4aawyAB9vmqN3uQ7FjRGTy") } catch (e: Exception) { null }
             val ms = SystemClock.elapsedRealtime() - t0
             if (o != null && o.optString("name").isNotEmpty()) web.done("PASS", "\"" + o.optString("name") + "\", " + (o.optJSONObject("tracks")?.optJSONArray("items")?.length() ?: 0) + " songs", null, ms)
-            else web.done("FAIL", "no answer from the web player (usable=" + SpotifyOpen.usable() + ")", null, ms)
+            else web.done("FAIL", "no answer from the web player (usable=" + SpotifyOpen.usable() + ")", SpotifyOpen.lastFailure, ms)
+        }
+        // (user 2026-12-02: signed in to the web player, the library comes from there too while the API waits; the answer's
+        // keys go in the report when it cannot be read, so its reader can be fixed from a tester's report)
+        val lib = add("spotify", "web player library (signed in)")
+        if (!SpotifyOpen.enabled()) lib.done("SKIP", "switched off in settings")
+        else if (!SpotifyOpen.signedIn()) lib.done("SKIP", "web player not signed in")
+        else {
+            val parts = ArrayList<String>()
+            var bad = 0
+            val detail = StringBuilder()
+            val t0 = SystemClock.elapsedRealtime()
+            for ((name, path) in listOf("liked" to "/me/tracks?limit=5", "playlists" to "/me/playlists?limit=5",
+                    "albums" to "/me/albums?limit=5", "artists" to "/me/following?type=artist&limit=5")) {
+                SpotifyOpen.lastFailure = null
+                val o = try { SpotifyOpen.get(path) } catch (e: Exception) { null }
+                val src = o?.optJSONObject("artists") ?: o
+                if (src?.optJSONArray("items") != null) parts.add(name + " " + src.optInt("total"))
+                else { bad++; parts.add("$name failed"); detail.append(name).append(": ").append(SpotifyOpen.lastFailure).append('\n') }
+            }
+            val pl = try { SpotifyOpen.get("/playlists/37i9dQZF1DXcBWIGoYBM5M") } catch (e: Exception) { null }
+            if (pl?.optJSONObject("items")?.optJSONArray("items") != null) parts.add("public playlist " + pl.optJSONObject("items")!!.optJSONArray("items")!!.length())
+            else { bad++; parts.add("public playlist failed"); detail.append("playlist: ").append(SpotifyOpen.lastFailure).append('\n') }
+            lib.done(if (bad == 0) "PASS" else "FAIL", parts.joinToString(", "), detail.toString().ifEmpty { null }, SystemClock.elapsedRealtime() - t0)
         }
         val disk = Spotify.diskCacheSize()
         val fresh = Spotify.statFresh.get(); val stale = Spotify.statStale.get(); val net = Spotify.statNet.get()

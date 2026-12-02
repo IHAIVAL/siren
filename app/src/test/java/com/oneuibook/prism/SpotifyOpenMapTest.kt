@@ -40,12 +40,37 @@ class SpotifyOpenMapTest {
         assertEquals("searchDesktop", SpotifyOpenMap.plan("/search?type=track,artist,album,playlist&limit=8&q=vaundy")!!.queries.single().op)
         assertEquals("searchAlbums", SpotifyOpenMap.plan("/search?type=album&limit=10&offset=0&q=vaundy")!!.queries.single().op)
         assertEquals("searchTracks", SpotifyOpenMap.plan("/search?type=track&limit=1&q=" + Spotify.enc("track:replica artist:Vaundy"))!!.queries.single().op)
-        // library, playlists, playback and songs by id stay with the developer API
-        assertFalse(SpotifyOpenMap.handles("/me/albums?limit=50"))
-        assertFalse(SpotifyOpenMap.handles("/playlists/37i9dQZF1EYkqdzj48dyYq/items?limit=50"))
+        // playback, songs by id, questions by id lists and cursor pages stay with the developer API
         assertFalse(SpotifyOpenMap.handles("/me/player"))
+        assertFalse(SpotifyOpenMap.handles("/me/player/recently-played?limit=50"))
+        assertFalse(SpotifyOpenMap.handles("/me/tracks/contains?ids=abc"))
+        assertFalse(SpotifyOpenMap.handles("/me/tracks?ids=abc"))
+        assertFalse(SpotifyOpenMap.handles("/me/following?type=artist&after=abc"))
+        assertFalse(SpotifyOpenMap.handles("/me/top/tracks?limit=50&time_range=long_term"))
         assertFalse(SpotifyOpenMap.handles("/tracks/70LcF31zb1H0PyJoS1Sx1r"))
         assertFalse(SpotifyOpenMap.handles("/artists/short/albums"))
+        // (user 2026-12-02 "웹 플레이어로 넓히기") playlists by id, public ones without signing in
+        val pl = SpotifyOpenMap.plan("/playlists/37i9dQZF1EYkqdzj48dyYq/items?limit=50&offset=100")!!
+        assertFalse(pl.signIn)
+        assertEquals("fetchPlaylist", pl.queries.single().op)
+        assertEquals(100, pl.queries.single().vars.getInt("offset"))
+        assertEquals("/playlist/37i9dQZF1EYkqdzj48dyYq", pl.queries.single().learnPath)
+        assertFalse(SpotifyOpenMap.plan("/playlists/37i9dQZF1EYkqdzj48dyYq?fields=id,name")!!.signIn)
+        // the library only signed in to the web player
+        val liked = SpotifyOpenMap.plan("/me/tracks?limit=50&offset=50")!!
+        assertTrue(liked.signIn)
+        assertEquals("fetchLibraryTracks", liked.queries.single().op)
+        assertEquals(50, liked.queries.single().vars.getInt("offset"))
+        for ((path, filter) in listOf("/me/playlists?limit=50" to "Playlists", "/me/albums?limit=50" to "Albums",
+                "/me/following?type=artist&limit=50" to "Artists")) {
+            val lp = SpotifyOpenMap.plan(path)!!
+            assertTrue(path, lp.signIn)
+            assertEquals("libraryV3", lp.queries.single().op)
+            assertEquals(filter, lp.queries.single().vars.getJSONArray("filters").getString(0))
+            assertTrue("no folder", lp.queries.single().vars.isNull("folderUri"))
+        }
+        // a "next" link is a whole address
+        assertEquals("fetchLibraryTracks", SpotifyOpenMap.plan("https://api.spotify.com/v1/me/tracks?offset=50&limit=50")!!.queries.single().op)
     }
 
     @Test fun searchWordsWithoutFieldFilters() {
@@ -135,6 +160,91 @@ class SpotifyOpenMapTest {
         val albums = SpotifyOpenMap.search(res("searchAlbums"), setOf("album"), 10, 0).getJSONObject("albums").getJSONArray("items")
         assertEquals("strobo", albums.getJSONObject(0).getString("name"))
         assertTrue(SpotifyOpenMap.search(res("searchTracks"), setOf("track"), 20, 0).getJSONObject("tracks").getJSONArray("items").length() > 0)
+    }
+
+    @Test fun playlistWithSongs() {
+        // (open.spotify.com's own answer for Today's Top Hits, signed out, saved on CI 2026-12-02 run 32c08a0, cut to 3 songs)
+        val id = "37i9dQZF1DXcBWIGoYBM5M"
+        val pl = SpotifyOpenMap.playlist(res("fetchPlaylist"), id, 50, 0)
+        assertEquals("Today’s Top Hits", pl.getString("name"))
+        assertEquals(id, pl.getString("id"))
+        assertEquals("playlist", pl.getString("type"))
+        assertEquals("spotify", pl.getJSONObject("owner").getString("id"))
+        assertEquals("Spotify", pl.getJSONObject("owner").getString("display_name"))
+        assertTrue(pl.getJSONArray("images").length() > 0)
+        val items = pl.getJSONObject("items")
+        assertEquals(50, items.getInt("total"))
+        assertEquals(3, items.getJSONArray("items").length())
+        assertEquals("https://api.spotify.com/v1/playlists/$id/items?offset=3&limit=50", items.getString("next"))
+        val row = items.getJSONArray("items").getJSONObject(0)
+        assertEquals("2026-11-06T05:02:41.791Z", row.getString("added_at"))
+        val t = row.getJSONObject("track")
+        assertEquals("Babydoll", t.getString("name"))
+        assertEquals("1o9mAOmNm3wT2NdyGV1Ard", t.getString("id"))
+        assertEquals(178822L, t.getLong("duration_ms"))
+        assertEquals("Jamie Miller", t.getJSONArray("artists").getJSONObject(0).getString("name"))
+        assertEquals("2FRSDXehsQLDy2rYnZ9Drq", t.getJSONObject("album").getString("id"))
+        assertEquals("the screens read either key", t.toString(), row.getJSONObject("item").toString())
+        // the playlist page reads it as the developer API's
+        assertEquals(3, Pages.items(items.getJSONArray("items")).size)
+        val page = SpotifyOpenMap.playlistItems(res("fetchPlaylist"), 50, 0, "/playlists/$id/items")
+        assertEquals(3, page.getJSONArray("items").length())
+    }
+
+    /**
+     * The library answers. Signed-in answers could not be saved on CI (no account there): these are written after the
+     * web player's answer shapes as known (the same wrappers as the saved playlist and search answers); the self test
+     * reports an answer's keys when one cannot be read, so the reader can be fixed from a tester's report.
+     */
+    @Test fun libraryPages() {
+        val song = JSONObject(res("fetchPlaylist").getJSONObject("data").getJSONObject("playlistV2").getJSONObject("content")
+            .getJSONArray("items").getJSONObject(0).getJSONObject("itemV2").getJSONObject("data").toString())
+        song.put("duration", song.remove("trackDuration"))
+        val uri = song.remove("uri") as String
+        val liked = JSONObject().put("data", JSONObject().put("me", JSONObject().put("library", JSONObject().put("tracks",
+            JSONObject().put("totalCount", 120).put("items", org.json.JSONArray().put(JSONObject()
+                .put("addedAt", JSONObject().put("isoString", "2026-12-01T10:00:00Z"))
+                .put("track", JSONObject().put("_uri", uri).put("data", song))))))))
+        val lt = SpotifyOpenMap.libraryTracks(liked, 50, 0)
+        assertEquals(120, lt.getInt("total"))
+        val t = lt.getJSONArray("items").getJSONObject(0)
+        assertEquals("2026-12-01T10:00:00Z", t.getString("added_at"))
+        assertEquals("1o9mAOmNm3wT2NdyGV1Ard", t.getJSONObject("track").getString("id"))
+        assertEquals(178822L, t.getJSONObject("track").getLong("duration_ms"))
+        assertEquals("https://api.spotify.com/v1/me/tracks?offset=1&limit=50", lt.getString("next"))
+
+        fun row(type: String, d: JSONObject, u: String) = JSONObject().put("addedAt", JSONObject().put("isoString", "2026-11-30T00:00:00Z"))
+            .put("item", JSONObject().put("__typename", type + "ResponseWrapper").put("_uri", u).put("data", d.put("__typename", type)))
+        val plData = JSONObject(res("fetchPlaylist").getJSONObject("data").getJSONObject("playlistV2").toString())
+        plData.remove("content")
+        val album = JSONObject().put("name", "strobo").put("type", "ALBUM")
+            .put("artists", JSONObject().put("items", org.json.JSONArray().put(JSONObject().put("profile", JSONObject().put("name", "Vaundy")).put("uri", "spotify:artist:1EowJ1WwkMzkCkRomFhui7"))))
+            .put("coverArt", JSONObject().put("sources", org.json.JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/x").put("width", 640).put("height", 640))))
+            .put("date", JSONObject().put("isoString", "2020-05-27T00:00:00Z").put("precision", "DAY"))
+        val artist = JSONObject().put("profile", JSONObject().put("name", "Vaundy"))
+        val lib = JSONObject().put("data", JSONObject().put("me", JSONObject().put("libraryV3", JSONObject().put("totalCount", 4)
+            .put("items", org.json.JSONArray()
+                .put(row("PseudoPlaylist", JSONObject().put("name", "Liked Songs"), "spotify:collection:tracks"))
+                .put(row("Playlist", plData, "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"))
+                .put(row("Album", album, "spotify:album:4LWbfv8uvEF3oz7YBFxmzn"))
+                .put(row("Artist", artist, "spotify:artist:1EowJ1WwkMzkCkRomFhui7"))))))
+        val pls = SpotifyOpenMap.libraryPage(lib, "playlist", 50, 0, "/me/playlists").getJSONArray("items")
+        assertEquals(1, pls.length())
+        assertEquals("37i9dQZF1DXcBWIGoYBM5M", pls.getJSONObject(0).getString("id"))
+        assertEquals("spotify", pls.getJSONObject(0).getJSONObject("owner").getString("id"))
+        val als = SpotifyOpenMap.libraryPage(lib, "album", 50, 0, "/me/albums").getJSONArray("items")
+        assertEquals("4LWbfv8uvEF3oz7YBFxmzn", als.getJSONObject(0).getJSONObject("album").getString("id"))
+        assertEquals("Vaundy", als.getJSONObject(0).getJSONObject("album").getJSONArray("artists").getJSONObject(0).getString("name"))
+        assertEquals(1, Pages.items(als).size)
+        val ars = SpotifyOpenMap.libraryPage(lib, "artist", 50, 0, "/me/following?type=artist").getJSONArray("items")
+        assertEquals("1EowJ1WwkMzkCkRomFhui7", ars.getJSONObject(0).getString("id"))
+        assertEquals("Vaundy", ars.getJSONObject(0).getString("name"))
+    }
+
+    @Test fun answerKeysWithoutValues() {
+        val sk = SpotifyOpenMap.skeleton(res("fetchPlaylist"), 4)
+        assertTrue(sk, sk.contains("playlistV2:{__typename=Playlist"))
+        assertFalse("no values", sk.contains("Today"))
     }
 
     /** Another Client ID: the old sign-in and Spotify's wait belong to the old developer app and go; the setting stays. */
