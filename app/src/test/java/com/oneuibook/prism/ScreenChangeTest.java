@@ -6611,7 +6611,9 @@ public class ScreenChangeTest {
                 assertEquals(n + ": with the controls shown a tap presses play", 1, clicks[0]);
                 // (where it went, if it went too soon: the first step the controls began to fade)
                 long fadeAt = -1;
-                for (long u = 400; u <= 4400; u += 200) {
+                // (user 2026-12-02, "가사 전체화면 진입 지금 6초인가? 3.5초": the wait is LYRICS_HIDE_MS, was 5 s here)
+                long hideMs = NowPlaying.LYRICS_HIDE_MS;
+                for (long u = 400; u <= hideMs - 600; u += 200) {
                     idleUntil(t1u + u);
                     if (fadeAt < 0 && chromeK(a) < 0.999f) fadeAt = u;
                 }
@@ -6619,14 +6621,14 @@ public class ScreenChangeTest {
                 // what is asked is that the controls did not begin to hide before 5 s after the last tap, read from when
                 // the player itself began to hide them)
                 long hidAt = (long) field(a.np, "chromeHideAt");
-                assertTrue(n + ": not hidden before 5 s after the last tap (hid at " + hidAt + ", tap at " + t1u + ")", hidAt == 0 || hidAt < t1u || hidAt >= t1u + 5000);
-                if (now() < t1u + 4900) assertEquals(n + ": shown 4.4 s after the last tap (began to fade at " + fadeAt + " ms, wait "
+                assertTrue(n + ": not hidden before " + hideMs + " ms after the last tap (hid at " + hidAt + ", tap at " + t1u + ")", hidAt == 0 || hidAt < t1u || hidAt >= t1u + hideMs - 50);
+                if (now() < t1u + hideMs - 100) assertEquals(n + ": shown " + (hideMs - 600) + " ms after the last tap (began to fade at " + fadeAt + " ms, wait "
                         + lyricsHideMs(-1) + " ms, hand scroll until " + (long) (Long) own(field(a.np, "lyrics"), "manualUntil")
                         + " now " + now() + ", tap at " + t1u + ", armed before " + armBefore + ", after " + armAfter + " for " + armWait
                         + ", last armed " + field(a.np, "chromeArmAt") + " for " + field(a.np, "chromeArmWait") + ", hid at " + field(a.np, "chromeHideAt")
                         + ")", 1f, chromeK(a), 0.001f);
-                idleUntil(t1u + 5900);
-                assertEquals(n + ": and hidden again after 5 s", 0f, chromeK(a), 0.001f);
+                idleUntil(t1u + hideMs + 1400);
+                assertEquals(n + ": and hidden again after " + hideMs + " ms", 0f, chromeK(a), 0.001f);
 
                 // scrolling the lyrics by hand puts it off (here with a short wait, so the 3 s hand scroll is longer)
                 lyricsHideMs(1500);

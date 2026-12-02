@@ -5572,6 +5572,24 @@ final class NowPlaying extends FrameLayout {
 
     private void applyFoldAlpha() {
         if (!wide) return;
+        try { applyFoldAlpha0(); } finally { badgeWithTransport(); }
+    }
+
+    /**
+     * The quality line shows wherever the transport does (user rule: the plateau holds the same controls on every
+     * screen, the Hi-Res line among them). CI's panel sweep found the full window on the Fold with lyrics, queue or
+     * song info open drawing play with the quality line still hidden by an earlier fold (INVISIBLE, alpha 0): the line
+     * now follows play's own visibility and alpha whenever play is drawn.
+     */
+    private void badgeWithTransport() {
+        if (GlassMenu.isSourceHidden(audioBadge) || !audioBadge.hasText() || audioBadge.getVisibility() == GONE) return;
+        if (play.getVisibility() != VISIBLE || play.getAlpha() <= 0.05f) return;
+        foldHidden.remove(audioBadge);
+        if (audioBadge.getVisibility() != VISIBLE) audioBadge.setVisibility(VISIBLE);
+        if (audioBadge.getAlpha() < play.getAlpha()) audioBadge.setAlpha(play.getAlpha());
+    }
+
+    private void applyFoldAlpha0() {
         float fk = Math.max(Ui.clamp(foldAmt * sideK * 1.6f, 0f, 1f), prevFoldK());
         // (folded, the controls too: set, not multiplied, so they come back whole when it opens)
         for (View v : new View[]{seek, shuffleBtn, prev, play, next, repeatBtn})
