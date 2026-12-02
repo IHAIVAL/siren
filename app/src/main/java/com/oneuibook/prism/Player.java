@@ -192,7 +192,6 @@ public final class Player {
         stamp = SystemClock.elapsedRealtime();
         shuffle = o.optBoolean("shuffle_state");
         String serverRepeat = o.optString("repeat_state", "off");
-        onSpotifyRepeatObserved(serverRepeat);
         JSONObject ctx = o.optJSONObject("context");
         contextUri = ctx == null ? null : ctx.optString("uri", null);
         JSONObject d = o.optJSONObject("device");
@@ -202,6 +201,8 @@ public final class Player {
             deviceId = d.optString("id");
             volume = d.isNull("volume_percent") ? -1 : d.optInt("volume_percent", -1);
         }
+        // (after the device: whether the session is here decides whether this app may put its repeat back, below)
+        onSpotifyRepeatObserved(serverRepeat);
         // (the song info panel's own history: Spotify songs are counted in Recap too, user 2026-12-01)
         Recap.spotifyState(track, playing);
         if (changed) {
@@ -351,6 +352,11 @@ public final class Player {
 
     /** The device Spotify plays on now: the in-app player when it is ready, else the device last reported. */
     static String activeDeviceId() {
+        // (user 12-03, "커넥트 이거 자꾸 폰에서 듣다 탭으로 뱉었다 폰으로": the real cause. Listening on the phone, Siren on the
+        // tablet saw Spotify's repeat differ from its own pick and put it back naming ITS OWN in-app player as the device;
+        // a command naming a device moves the session there, so the music went to the tablet, and the phone's Siren did
+        // the same back. The device is the one Spotify reports playing; the in-app player only where none is known.)
+        if (deviceId != null && !deviceId.isEmpty()) return deviceId;
         return SpotifyWeb.ready() ? SpotifyWeb.deviceId : deviceId;
     }
 
@@ -672,6 +678,13 @@ public final class Player {
     /** Spotify (the API or the in-app player) reported its repeat state: put the user's choice back, twice per song at most. */
     static void onSpotifyRepeatObserved(String observedRepeat) {
         if (!repeatOnSpotify()) return;
+        // (playing on another device: that device's choice stands; this app shows it and never fights it, see
+        // activeDeviceId; only a session playing here gets this app's pick put back)
+        if (!onThisPhone()) {
+            if (observedRepeat != null && !observedRepeat.isEmpty()) repeat = observedRepeat;
+            repeatFixAttempts = 0;
+            return;
+        }
         String want = wantedRepeat();
         repeat = want;
         String tid = track == null || track.id == null ? "" : track.id;
