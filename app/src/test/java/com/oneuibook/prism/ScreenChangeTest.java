@@ -8670,7 +8670,17 @@ public class ScreenChangeTest {
             assertEquals("built on the blur thread", "siren-blur", field(a.np, "lastBuildThread"));
             assertEquals("once each", builds + 1, (int) field(a.np, "reflBuilds"));
             assertEquals("no wash: the background is the blurred cover", washes, (int) field(a.np, "washBuilds"));
-            assertTrue("then the cross-fade starts", !(boolean) field(a.np, "swapHeld"));
+            if ((boolean) field(a.np, "swapHeld")) {
+                // (diagnosis: which of the waits holds it)
+                java.lang.reflect.Method mr = NowPlaying.class.getDeclaredMethod("immMirrorsReady", android.graphics.Bitmap.class);
+                mr.setAccessible(true);
+                java.lang.reflect.Method fr = NowPlaying.class.getDeclaredMethod("fxReady", android.graphics.Bitmap.class);
+                fr.setAccessible(true);
+                android.graphics.RectF ab = (android.graphics.RectF) field(a.np, "artBig");
+                java.util.Map<?, ?> strips = (java.util.Map<?, ?>) own(nm, "strips");
+                fail("then the cross-fade starts (imm " + mr.invoke(a.np, next) + ", fx " + fr.invoke(a.np, next)
+                        + ", artBig " + ab + ", strips " + strips.keySet() + ", pending " + field(a.np, "immPending") + ")");
+            }
             idle(800);
             assertEquals("and ends", 1f, (float) field(a.np, "swap"), 0.001f);
             android.graphics.Bitmap f = npFrame(a);
