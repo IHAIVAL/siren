@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.1.3 | 542 | 12-02 23:11 | `bd7041c0` | U1-fb: the quality line shows whenever play does on the wide card; lyrics page test waits LYRICS_HIDE_MS (3.5 s) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.3-b542-bd7041c0.apk) |
 | 0.1.2 | 541 | 12-02 23:01 | `5faa1c4e` | U1-fb: tablet: opening the split leaves the bottom bar in place (tab width from the whole window, only the right end comes in where it must) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.2-b541-5faa1c4e.apk) |
 | 0.1.1 | 540 | 12-02 22:48 | `5e60ff96` | U1-fb: version moves one step per build (feature: minor, fixes: patch, no app change: same) from the last listed build; builds 535-538 ignored | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.1-b540-5e60ff96.apk) |
 | 0.1.10 | 539 | 12-02 22:38 | `886f4ed0` | U1-fb: wide strip: the output icon nearer the end and its name into the icon's padding, so the device name shows whole; the playlist's title is never cut for it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.1.10-b539-886f4ed0.apk) |
