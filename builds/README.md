@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.152 | 403 | 12-02 16:25 | `cfbea68` | U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.152-cfbea68.apk) |
 | 0.9.151 | 402 | 12-02 16:22 | `5809a4f` | U1-fb: songs', albums' and playlists' action menus are bottom sheets too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.151-5809a4f.apk) |
 | 0.9.150 | 401 | 12-02 16:20 | `9d86fe6` | U1-fb: the player's more menu is a bottom sheet with the song on top | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.150-9d86fe6.apk) |
 | 0.9.149 `h0752h` | 400 | 12-02 16:20 | `c62aff8` | U1-bg: record the background effect in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.149-h0752h-c62aff8.apk) |

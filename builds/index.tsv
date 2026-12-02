@@ -372,3 +372,4 @@ run	version	sha	label	built_at	file	summary
 400	0.9.149	c62aff8	h0752h	2026-12-02T07:20:42Z	siren-0.9.149-h0752h-c62aff8.apk	U1-bg: record the background effect in PROGRESS
 401	0.9.150	9d86fe6		2026-12-02T07:20:49Z	siren-0.9.150-9d86fe6.apk	U1-fb: the player's more menu is a bottom sheet with the song on top
 402	0.9.151	5809a4f		2026-12-02T07:22:50Z	siren-0.9.151-5809a4f.apk	U1-fb: songs', albums' and playlists' action menus are bottom sheets too
+403	0.9.152	cfbea68		2026-12-02T07:25:09Z	siren-0.9.152-cfbea68.apk	U1-fb: add, lyric-card lines and lyrics sources open as bottom sheets
