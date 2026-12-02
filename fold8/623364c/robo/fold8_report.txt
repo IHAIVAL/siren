@@ -1,0 +1,121 @@
+INFO	fold8_cover	window	w475dp-h751dp-420dpi = Fold8 cover, upright (1248x1972px)
+PASS	fold8_cover home	bottom bar	shown=true box=[0.0,0.0][1246.0,1971.0] pill=[26.25,1750.5][1219.75,1923.75] pillH=66dp tabletRow=false
+PASS	fold8_cover home+mini	bottom bar	shown=true box=[0.0,0.0][1246.0,1971.0] pill=[26.25,1750.5][1219.75,1923.75] pillH=66dp tabletRow=false
+PASS	fold8_cover	player opens	open=true
+INFO	fold8_cover	layout	phone np=1246x1971px content=1246px tabletUi=false
+PASS	fold8_cover	cover fills its column	cover [0.0,0.0][1246.0,1246.0] = 475dp wide, column 475dp
+PASS	fold8_cover	plateau = cover width	card 450dp vs cover 475dp (card not under the cover: [32.0,1204.0][1214.0,1771.0])
+PASS	fold8_cover	plateau inside the window	[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_cover	mirror	card lies over the foot; reflA=1.0
+PASS	fold8_cover	quality badge	shown=true tier=2 box=[415.0,1516.0][831.0,1574.0] card=[32.0,1204.0][1214.0,1771.0]
+PASS	fold8_cover	transport and title fit	ok
+INFO	fold8_cover_land	window	w751dp-h475dp-420dpi = Fold8 cover, on its side
+PASS	fold8_cover_land home	bottom bar	shown=true box=[0.0,0.0][1971.0,1246.0] pill=[26.25,1025.5][954.0,1198.75] pillH=66dp tabletRow=false
+PASS	fold8_cover_land home+mini	bottom bar	shown=true box=[0.0,0.0][1971.0,1246.0] pill=[26.25,1025.5][954.0,1198.75] pillH=66dp tabletRow=false
+PASS	fold8_cover_land	player opens	open=true
+INFO	fold8_cover_land	layout	wide np=1971x1246px content=1971px tabletUi=false
+PASS	fold8_cover_land	cover fills its column	cover [0.0,0.0][985.0,985.0] = 375dp wide, column 751dp
+PASS	fold8_cover_land	plateau = cover width	card 274dp vs cover 375dp (card not under the cover: [1168.0,314.0][1886.0,917.0])
+PASS	fold8_cover_land	plateau inside the window	[1168.0,314.0][1886.0,917.0]
+PASS	fold8_cover_land	mirror	brightness under the cover 93..240 reflA=1.0
+PASS	fold8_cover_land	quality badge	shown=true tier=2 box=[1459.0,616.0][1594.0,674.0] card=[1168.0,314.0][1886.0,917.0]
+PASS	fold8_cover_land	transport and title fit	ok
+INFO	fold8_inner_land	window	w933dp-h704dp-420dpi = Fold8 inner, landscape (2448x1848px)
+PASS	fold8_inner_land home	bottom bar	shown=true box=[0.0,0.0][2449.0,1848.0] pill=[64.599976,1627.5][916.0,1800.75] pillH=66dp tabletRow=true
+PASS	fold8_inner_land home+mini	bottom bar	shown=true box=[0.0,0.0][2449.0,1848.0] pill=[64.599976,1627.5][916.0,1800.75] pillH=66dp tabletRow=true
+PASS	fold8_inner_land	player opens	open=true
+INFO	fold8_inner_land	layout	wide np=2449x1848px content=2449px tabletUi=true
+PASS	fold8_inner_land	cover fills its column	cover [0.0,0.0][1224.0,1224.0] = 466dp wide, column 933dp
+PASS	fold8_inner_land	plateau = cover width	card 356dp vs cover 466dp (card not under the cover: [1430.0,595.0][2364.0,1198.0])
+PASS	fold8_inner_land	plateau inside the window	[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_inner_land	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_inner_land	quality badge	shown=true tier=2 box=[1689.0,897.0][2105.0,955.0] card=[1430.0,595.0][2364.0,1198.0]
+PASS	fold8_inner_land	transport and title fit	ok
+INFO	fold8_inner_port	window	w704dp-h933dp-420dpi = Fold8 inner, upright
+PASS	fold8_inner_port home	bottom bar	shown=true box=[0.0,0.0][1848.0,2449.0] pill=[26.25,2228.5][892.5,2401.75] pillH=66dp tabletRow=false
+PASS	fold8_inner_port home+mini	bottom bar	shown=true box=[0.0,0.0][1848.0,2449.0] pill=[26.25,2228.5][892.5,2401.75] pillH=66dp tabletRow=false
+PASS	fold8_inner_port	player opens	open=true
+INFO	fold8_inner_port	layout	phone np=1848x2449px content=1848px tabletUi=false
+PASS	fold8_inner_port	cover fills its column	cover [0.0,0.0][1848.0,1848.0] = 704dp wide, column 704dp
+PASS	fold8_inner_port	plateau = cover width	card 680dp vs cover 704dp (card not under the cover: [32.0,1582.0][1816.0,2208.0])
+PASS	fold8_inner_port	plateau inside the window	[32.0,1582.0][1816.0,2208.0]
+PASS	fold8_inner_port	mirror	card lies over the foot; reflA=1.0
+PASS	fold8_inner_port	quality badge	shown=true tier=2 box=[716.0,1905.0][1132.0,1963.0] card=[32.0,1582.0][1816.0,2208.0]
+PASS	fold8_inner_port	transport and title fit	ok
+INFO	fold8_split_lr	window	w466dp-h704dp-420dpi = Fold8 inner landscape, split screen half (side by side)
+PASS	fold8_split_lr home	bottom bar	shown=true box=[0.0,0.0][1223.0,1848.0] pill=[26.25,1627.5][1196.75,1800.75] pillH=66dp tabletRow=false
+PASS	fold8_split_lr home+mini	bottom bar	shown=true box=[0.0,0.0][1223.0,1848.0] pill=[26.25,1627.5][1196.75,1800.75] pillH=66dp tabletRow=false
+PASS	fold8_split_lr	player opens	open=true
+INFO	fold8_split_lr	layout	phone np=1223x1848px content=1223px tabletUi=false
+PASS	fold8_split_lr	cover fills its column	cover [0.0,0.0][1223.0,1223.0] = 466dp wide, column 466dp
+PASS	fold8_split_lr	plateau = cover width	card 442dp vs cover 466dp (card not under the cover: [32.0,1081.0][1191.0,1648.0])
+PASS	fold8_split_lr	plateau inside the window	[32.0,1081.0][1191.0,1648.0]
+PASS	fold8_split_lr	mirror	card lies over the foot; reflA=1.0
+PASS	fold8_split_lr	quality badge	shown=true tier=2 box=[403.0,1393.0][819.0,1451.0] card=[32.0,1081.0][1191.0,1648.0]
+PASS	fold8_split_lr	transport and title fit	ok
+INFO	fold8_split_tb	window	w704dp-h466dp-420dpi = Fold8 inner upright, split screen half (top / bottom)
+PASS	fold8_split_tb home	bottom bar	shown=true box=[0.0,0.0][1848.0,1223.0] pill=[26.25,1002.5][892.5,1175.75] pillH=66dp tabletRow=false
+PASS	fold8_split_tb home+mini	bottom bar	shown=true box=[0.0,0.0][1848.0,1223.0] pill=[26.25,1002.5][892.5,1175.75] pillH=66dp tabletRow=false
+PASS	fold8_split_tb	player opens	open=true
+INFO	fold8_split_tb	layout	wide np=1848x1223px content=1848px tabletUi=false
+PASS	fold8_split_tb	cover fills its column	cover [0.0,0.0][924.0,924.0] = 352dp wide, column 704dp
+PASS	fold8_split_tb	plateau = cover width	card 253dp vs cover 352dp (card not under the cover: [1100.0,314.0][1763.0,917.0])
+PASS	fold8_split_tb	plateau inside the window	[1100.0,314.0][1763.0,917.0]
+PASS	fold8_split_tb	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8_split_tb	quality badge	shown=true tier=2 box=[1364.0,616.0][1499.0,674.0] card=[1100.0,314.0][1763.0,917.0]
+PASS	fold8_split_tb	transport and title fit	ok
+INFO	fold8u_cover	window	w411dp-h960dp-420dpi = Fold8 Ultra cover, upright (1080x2520px)
+PASS	fold8u_cover home	bottom bar	shown=true box=[0.0,0.0][1078.0,2520.0] pill=[26.25,2299.5][1051.75,2472.75] pillH=66dp tabletRow=false
+PASS	fold8u_cover home+mini	bottom bar	shown=true box=[0.0,0.0][1078.0,2520.0] pill=[26.25,2299.5][1051.75,2472.75] pillH=66dp tabletRow=false
+PASS	fold8u_cover	player opens	open=true
+INFO	fold8u_cover	layout	phone np=1078x2520px content=1078px tabletUi=false
+PASS	fold8u_cover	cover fills its column	cover [0.0,166.0][1078.0,1244.0] = 411dp wide, column 411dp
+PASS	fold8u_cover	plateau = cover width	card 386dp vs cover 411dp
+PASS	fold8u_cover	plateau inside the window	[32.0,1653.0][1046.0,2279.0]
+PASS	fold8u_cover	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_cover	quality badge	shown=true tier=2 box=[331.0,1976.0][747.0,2034.0] card=[32.0,1653.0][1046.0,2279.0]
+PASS	fold8u_cover	transport and title fit	ok
+INFO	fold8u_cover_land	window	w960dp-h411dp-420dpi = Fold8 Ultra cover, on its side
+PASS	fold8u_cover_land home	bottom bar	shown=true box=[0.0,0.0][2520.0,1078.0] pill=[26.25,857.5][1228.5,1030.75] pillH=66dp tabletRow=false
+PASS	fold8u_cover_land home+mini	bottom bar	shown=true box=[0.0,0.0][2520.0,1078.0] pill=[26.25,857.5][1228.5,1030.75] pillH=66dp tabletRow=false
+PASS	fold8u_cover_land	player opens	open=true
+INFO	fold8u_cover_land	layout	wide np=2520x1078px content=2520px tabletUi=false
+PASS	fold8u_cover_land	cover fills its column	cover [0.0,0.0][1078.0,1078.0] = 411dp wide, column 960dp
+PASS	fold8u_cover_land	plateau = cover width	card 378dp vs cover 411dp (card not under the cover: [1355.0,314.0][2348.0,839.0])
+PASS	fold8u_cover_land	plateau inside the window	[1355.0,314.0][2348.0,839.0]
+INFO	fold8u_cover_land	mirror	cover reaches the bottom: no room for a mirror below
+PASS	fold8u_cover_land	quality badge	shown=true tier=2 box=[1644.0,616.0][2060.0,674.0] card=[1355.0,314.0][2348.0,839.0]
+PASS	fold8u_cover_land	transport and title fit	ok
+INFO	fold8u_inner	window	w750dp-h832dp-420dpi = Fold8 Ultra inner, upright (1968x2184px)
+PASS	fold8u_inner home	bottom bar	shown=true box=[0.0,0.0][1968.0,2184.0] pill=[26.25,1963.5][952.5,2136.75] pillH=66dp tabletRow=false
+PASS	fold8u_inner home+mini	bottom bar	shown=true box=[0.0,0.0][1968.0,2184.0] pill=[26.25,1963.5][952.5,2136.75] pillH=66dp tabletRow=false
+PASS	fold8u_inner	player opens	open=true
+INFO	fold8u_inner	layout	phone np=1968x2184px content=1968px tabletUi=false
+PASS	fold8u_inner	cover fills its column	cover [0.0,0.0][1968.0,1968.0] = 750dp wide, column 750dp
+PASS	fold8u_inner	plateau = cover width	card 725dp vs cover 750dp (card not under the cover: [32.0,1317.0][1936.0,1943.0])
+PASS	fold8u_inner	plateau inside the window	[32.0,1317.0][1936.0,1943.0]
+PASS	fold8u_inner	mirror	brightness under the cover 81..240 reflA=1.0
+PASS	fold8u_inner	quality badge	shown=true tier=2 box=[776.0,1640.0][1192.0,1698.0] card=[32.0,1317.0][1936.0,1943.0]
+PASS	fold8u_inner	transport and title fit	ok
+INFO	fold8u_inner_land	window	w832dp-h750dp-420dpi = Fold8 Ultra inner, on its side
+PASS	fold8u_inner_land home	bottom bar	shown=true box=[0.0,0.0][2184.0,1968.0] pill=[26.25,1747.5][1060.5,1920.75] pillH=66dp tabletRow=false
+PASS	fold8u_inner_land home+mini	bottom bar	shown=true box=[0.0,0.0][2184.0,1968.0] pill=[26.25,1747.5][1060.5,1920.75] pillH=66dp tabletRow=false
+PASS	fold8u_inner_land	player opens	open=true
+INFO	fold8u_inner_land	layout	wide np=2184x1968px content=2184px tabletUi=false
+PASS	fold8u_inner_land	cover fills its column	cover [0.0,0.0][1092.0,1092.0] = 416dp wide, column 832dp
+PASS	fold8u_inner_land	plateau = cover width	card 310dp vs cover 416dp (card not under the cover: [1285.0,655.0][2099.0,1258.0])
+PASS	fold8u_inner_land	plateau inside the window	[1285.0,655.0][2099.0,1258.0]
+PASS	fold8u_inner_land	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_inner_land	quality badge	shown=true tier=2 box=[1525.0,957.0][1858.0,1015.0] card=[1285.0,655.0][2099.0,1258.0]
+PASS	fold8u_inner_land	transport and title fit	ok
+INFO	fold8u_split_lr	window	w375dp-h832dp-420dpi = Fold8 Ultra inner, split screen half
+PASS	fold8u_split_lr home	bottom bar	shown=true box=[0.0,0.0][984.0,2184.0] pill=[26.25,1963.5][957.75,2136.75] pillH=66dp tabletRow=false
+PASS	fold8u_split_lr home+mini	bottom bar	shown=true box=[0.0,0.0][984.0,2184.0] pill=[26.25,1963.5][957.75,2136.75] pillH=66dp tabletRow=false
+PASS	fold8u_split_lr	player opens	open=true
+INFO	fold8u_split_lr	layout	phone np=984x2184px content=984px tabletUi=false
+PASS	fold8u_split_lr	cover fills its column	cover [0.0,50.0][984.0,1034.0] = 375dp wide, column 375dp
+PASS	fold8u_split_lr	plateau = cover width	card 350dp vs cover 375dp
+PASS	fold8u_split_lr	plateau inside the window	[32.0,1317.0][952.0,1943.0]
+PASS	fold8u_split_lr	mirror	brightness under the cover 93..241 reflA=1.0
+PASS	fold8u_split_lr	quality badge	shown=true tier=2 box=[284.0,1640.0][700.0,1698.0] card=[32.0,1317.0][952.0,1943.0]
+PASS	fold8u_split_lr	transport and title fit	ok
