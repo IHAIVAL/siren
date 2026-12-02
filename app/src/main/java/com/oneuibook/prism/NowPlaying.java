@@ -2099,8 +2099,69 @@ final class NowPlaying extends FrameLayout {
         v4SideR = new LinearGradient(R - sw, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
     }
 
+    /** drawV4Fill: the rows the side mirrors run beside (NaN: the cover's own). */
+    private float v4SideT = Float.NaN, v4SideB = Float.NaN;
+
+    /**
+     * User 2026-12-02 (the Tab, a person's cover beside the pages: "미러 상하좌우 전부 이상한걸, 일단 상하는 커버 그대로 써서
+     * 이상없어야 한텐데. 좌우도 상단바랑 안맞아"): where the cover has its B fill (a person, see CoverFill), above and below
+     * it is the filled cover itself, not a mirror, and the side mirrors run beside the whole filled picture, its top to its
+     * foot, so their corners meet it; the foot melts out across all three. False when there is no fill (then the mirrors).
+     */
+    private boolean drawV4Fill(Canvas c, Bitmap bm, float a) {
+        Bitmap f = coverFill(bm, true);
+        if (f == null) return false;
+        placeFill(f);
+        float sw = v4SideW();
+        float top = Math.max(rect.top, fillDst.top), bot = Math.min(rect.bottom, fillDst.bottom);
+        if (bot - top < 2f) return false;
+        int al = Math.round(255 * Ui.clamp(a, 0f, 1f));
+        int sl = c.saveLayerAlpha(art.left - sw, top, art.right + sw, bot, al);
+        fillPaint.setAlpha(255);
+        int sv = c.save();
+        c.clipRect(art.left, top, art.right, (float) Math.ceil(art.top));
+        c.drawBitmap(f, null, fillDst, fillPaint);
+        c.restoreToCount(sv);
+        sv = c.save();
+        c.clipRect(art.left, (float) Math.floor(art.bottom), art.right, bot);
+        c.drawBitmap(f, null, fillDst, fillPaint);
+        c.restoreToCount(sv);
+        if (sw >= 1f) {
+            v4Masks();
+            v4SideT = fillDst.top + 0.5f;
+            v4SideB = fillDst.bottom - 0.5f;
+            v4SideCover = f;
+            Bitmap soft = v4Soft(f);
+            try {
+                drawV4Side(c, soft, true, sw, top, bot, 0f, 0f, 255);
+                drawV4Side(c, soft, false, sw, top, bot, 0f, 0f, 255);
+            } finally { v4SideT = Float.NaN; v4SideB = Float.NaN; }
+        }
+        // (the foot melts out across the fill and its sides together)
+        float t0 = (float) Math.floor(art.bottom);
+        if (bot > t0 + 1f) {
+            float f0 = bot - (bot - t0) * FILL_FADE;
+            int n = 32;
+            int[] cols = new int[n + 1];
+            float[] at = new float[n + 1];
+            for (int i = 0; i <= n; i++) {
+                float u = i / (float) n;
+                at[i] = u;
+                cols[i] = Ui.alpha(0xFF000000, 1f - u * u * (3f - 2f * u));
+            }
+            featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
+            featherPaint.setShader(new LinearGradient(0, f0, 0, bot, cols, at, Shader.TileMode.CLAMP));
+            c.drawRect(art.left - sw, f0, art.right + sw, bot, featherPaint);
+            featherPaint.setShader(null);
+        }
+        c.restoreToCount(sl);
+        v4Mask.setShader(null);
+        return true;
+    }
+
     private void drawV4Mirror(Canvas c, Bitmap bm, float a) {
         if (bm == null || bm.isRecycled() || a <= 0.004f || art.width() < 2f || art.height() < 2f) return;
+        if (drawV4Fill(c, bm, a)) return;
         v4Masks();
         // (user 2026-12-01, "전체화면 이음매들 눈에 안띄게": the mirrors start half a pixel inside the cover (they are drawn
         // after it, the cover's own edge row mirrored), so no line of background shows at its fractional edges)
@@ -2202,6 +2263,8 @@ final class NowPlaying extends FrameLayout {
     /** One side of the v4 mirror: the soft cover's border flipped outward, beside the cover and its top / bottom mirrors. */
     private void drawV4Side(Canvas c, Bitmap soft, boolean left, float sw, float top, float bot, float th, float bh2, int al) {
         float L = art.left + 0.5f, R = art.right - 0.5f, T = art.top + 0.5f, B = art.bottom - 0.5f, w = art.width(), h = art.height();
+        // (drawV4Fill: beside the whole filled cover, its top to its foot, not the cover's own rows)
+        if (!Float.isNaN(v4SideT)) { T = v4SideT; B = v4SideB; h = B - T; }
         int bw = soft.getWidth(), bh = soft.getHeight();
         // (the strip mirrored is the cover's border only, at most 12% of it, stretched over the longer melt)
         int sws = Math.max(1, Math.round(bw * Math.min(sw, w * 0.12f) / w));
@@ -2485,8 +2548,11 @@ final class NowPlaying extends FrameLayout {
     private float fillScale;
 
     /** The B fill for {@code cover} where the cover spans the player, or null (then C: the mirrors). */
-    private Bitmap coverFill(Bitmap cover) {
-        if (cover == null || art.width() < 2f || art.width() < rect.width() - Ui.dpf(8)) return null;
+    private Bitmap coverFill(Bitmap cover) { return coverFill(cover, false); }
+
+    /** {@code narrow}: also where the cover is narrower than the player (the wide full screen's centred cover, drawV4Fill). */
+    private Bitmap coverFill(Bitmap cover, boolean narrow) {
+        if (cover == null || art.width() < 2f || (!narrow && art.width() < rect.width() - Ui.dpf(8))) return null;
         float u = CoverFill.SIZE / art.width();
         fillTopU = (int) Math.ceil(Math.max(0f, art.top - rect.top) * u / 32f) * 32;
         fillBottomU = (int) Math.ceil(Math.max(0f, Math.min(art.width() * FILL_BELOW, rect.bottom - art.bottom)) * u / 32f) * 32;
