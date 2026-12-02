@@ -3185,6 +3185,14 @@ final class NowPlaying extends FrameLayout {
             paneInsetR = Math.max(Ui.dp(8), Math.round(W - (col2X + rw / 2f) - Ui.dpf(16)));
             panelRect.set(half + paneInset, panelRect.top, W - paneInsetR, panelRect.bottom);
         }
+        if (!WIDE_INLINE) {
+            // (user 2026-12-02, "스플릿뷰 가사 띄우면 하단 재생바 옮기지 말랬잖아" → "재생목록 띠. 왜냐면 재생목록도 거기서
+            // 열리고 곡 정보도 거기서 열리잖아": the strip stays where the preview has it when a pane opens; only the card
+            // moves; the pane ends above the strip where the two would meet)
+            wideStrip3.set(wideStripRect);
+            if (wideStripRect.right > panelRect.left && wideStripRect.left < panelRect.right)
+                panelRect.bottom = Math.min(panelRect.bottom, wideStripRect.top - Ui.dpf(8));
+        }
         // (user 2026-12-01: on its side the preview keeps the split's big cover on the left; the card and the live lines
         // stay in the right column ("미리보기일때는 플래토 오른쪽"), and only the card moves over when a pane opens)
         // (the cover ends on a whole pixel where its melt runs on past it: on a half that is not a whole pixel (707dp:

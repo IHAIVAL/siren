@@ -837,9 +837,10 @@ public class ScreenChangeTest {
                 // (user 2026-12-01: the strip docked right under the card, as wide as it)
                 View strip = (View) field(a.np, "wideStrip");
                 android.graphics.RectF sr = boxOf(strip);
-                assertEquals(n + ": the strip as wide as the card", cr.width(), sr.width(), Ui.dpf(2));
-                assertEquals(n + ": on the card's left edge", cr.left, sr.left, Ui.dpf(2));
-                assertEquals(n + ": right under the card", cr.bottom + Ui.dpf(NowPlaying.STRIP_DOCK_GAP_DP), sr.top, Ui.dpf(3));
+                // (user 2026-12-02: the strip stays where the preview has it when a pane opens, below the card)
+                android.graphics.RectF ps = (android.graphics.RectF) field(a.np, "wideStripRect");
+                assertEquals(n + ": the strip as wide as the preview's", ps.width(), sr.width(), Ui.dpf(2));
+                assertTrue(n + ": below the card", sr.top >= cr.bottom - 1);
                 // (the fixed rule: the card as wide as the cover)
                 android.graphics.RectF cov = artBig(a);
                 // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": a cover from the window's edge has the card 16dp in
@@ -4366,8 +4367,11 @@ public class ScreenChangeTest {
                 View outB = (View) field(a.np, "outBtn");
                 assertTrue(n + ": the strip's output shown", chip.isShown() && outB.isShown() && outB.getAlpha() > 0.99f);
                 assertTrue(n + ": the output in the strip", boxOf(chip).contains(boxOf(outB).centerX(), boxOf(outB).centerY()));
-                // (user 2026-12-01: the strip docks under the card in the left column, as wide as it)
-                assertTrue(n + ": the strip under the card", boxOf(chip).top >= card.getBottom() && Math.abs(boxOf(chip).width() - card.getWidth()) <= Ui.dpf(2));
+                // (user 2026-12-02, "재생목록 띠 ... 재생목록도 거기서 열리고 곡 정보도 거기서 열리잖아": the strip keeps the
+                // preview's place and width when the pane opens, below the card)
+                android.graphics.RectF prevStrip = (android.graphics.RectF) field(a.np, "wideStripRect");
+                assertTrue(n + ": the strip below the card", boxOf(chip).top >= card.getBottom());
+                assertEquals(n + ": the strip as wide as the preview's", prevStrip.width(), boxOf(chip).width(), Ui.dpf(2));
                 for (String f : new String[]{"lyricsBtn"}) {
                     View b = (View) field(a.np, f);
                     assertTrue(n + ": strip beside " + f, !android.graphics.RectF.intersects(boxOf(chip), boxOf(b))
