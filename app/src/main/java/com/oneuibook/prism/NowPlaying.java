@@ -5613,6 +5613,8 @@ final class NowPlaying extends FrameLayout {
     /** The cover's wash on the plateau, times the other glass's (user 2026-12-02: "좀 세게"; then 15:04 KST "플래토 뒤 컬러
      * 그라데이션 더 세게": 2.2 → 3.4, about 0.68 of the colour on the light plateau). */
     static final float PLATEAU_WASH = 3.4f;
+    /** The plateau's ground is the open lyrics' background (user 2026-12-02), not frosted glass over what is behind it. */
+    static final boolean PLATEAU_LYRICS_BG = true;
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
 
@@ -9606,6 +9608,39 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
+        private final Path plateauClip = new Path();
+        private final RectF plateauRim = new RectF();
+        private final Paint plateauFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] plateauLocA = new int[2], plateauLocB = new int[2];
+
+        /**
+         * User 2026-12-02 ("가사를 펼쳤을때의 배경을 플래토에 적용"): the plateau's ground is the background the open
+         * lyrics have, the album-art blur with its glows, at the place the card sits; dark theme with the lyrics' veil
+         * over it, light theme with the light frost (dark ink stays).
+         */
+        private void drawPlateauLyricsBg(Canvas c, float r) {
+            plateauClip.reset();
+            plateauClip.addRoundRect(bounds, r, r, Path.Direction.CW);
+            c.save();
+            c.clipPath(plateauClip);
+            NowPlaying.this.getLocationInWindow(plateauLocA);
+            getLocationInWindow(plateauLocB);
+            c.save();
+            c.translate(plateauLocA[0] - plateauLocB[0], plateauLocA[1] - plateauLocB[1]);
+            drawImmersiveBack(c, 1f);
+            c.restore();
+            plateauFill.setStyle(Paint.Style.FILL);
+            plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, stageScrim()) : LIGHT_PLATEAU);
+            c.drawRect(bounds, plateauFill);
+            c.restore();
+            plateauFill.setStyle(Paint.Style.STROKE);
+            plateauFill.setStrokeWidth(Ui.dpf(1));
+            plateauFill.setColor(0x5CFFFFFF);
+            plateauRim.set(bounds);
+            plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+            c.drawRoundRect(plateauRim, r, r, plateauFill);
+        }
+
         void updateTargets(boolean b0, boolean b1, boolean b2, boolean b3, boolean animate) {
             boolean[] targets = {b0, b1, b2, b3};
             for (int i = 0; i < 4; i++) {
@@ -9635,6 +9670,10 @@ final class NowPlaying extends FrameLayout {
                 // (it is laid out 1px past each side of the window)
                 bounds.left = in + Math.min(1f, in); bounds.right = w - in - Math.min(1f, in);
                 bounds.bottom = Ui.lerp(Math.min(sheetB, Ui.dpf(stripHDp())), sheetB, sk);
+            }
+            if (this == infoCard && PLATEAU_LYRICS_BG && IMMERSIVE && artBmp != null && !artBmp.isRecycled()) {
+                drawPlateauLyricsBg(c, r);
+                return;
             }
             pill.shapes(bounds, r, null, 0, null, 0);
             pill.rawTint = card || sh;
