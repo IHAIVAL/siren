@@ -3082,7 +3082,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Full screen where the split is the way back: the split handle waits at the window's left edge (user 12-03). */
-    boolean fullParked() { return isOpen() && !side && wide && tabletWindow(); }
+    boolean fullParked() { return isOpen() && !side && tabletWindow(); }
 
     /** Whole window → back to the side panel, the page beside it usable again. */
     boolean collapse() {
@@ -4722,7 +4722,8 @@ final class NowPlaying extends FrameLayout {
             int si = (int) STRIP_IN;
             place(fromArt, si + Ui.dp(12), by - fromArt.getMeasuredHeight() / 2);
             if (outName.getAlpha() != 1f) outName.setAlpha(1f);   // (folded only in the full window's strip)
-            int bh = outBtn.getMeasuredHeight();
+            int bh = queueBtn.getMeasuredHeight();   // (the output's own box is shortened on the one-line strip)
+            if (outBtn.getMeasuredHeight() != bh) exact(outBtn, outBtn.getMeasuredWidth(), bh);
             // (U1 3.3: the output icon, then its name, at the strip's right end)
             int nameW = 0;   // (the output's name is on the top line: user 2026-12-02)
             int ox = WW - si - Ui.dp(8) - nameW - outBtn.getMeasuredWidth();
@@ -4765,7 +4766,12 @@ final class NowPlaying extends FrameLayout {
                 // line with its name, not in the strip's middle a little above them)
                 place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + fromName.getBaseline() - fromCount.getBaseline());
                 int lineMid = t0 + lh + nh / 2;
-                place(outBtn, ox, lineMid - bh / 2);
+                // (the touch box keeps its bottom where it was, so it does not reach under the navigation bar: centred on
+                // the lower line it is that much shorter)
+                int dLine = Math.max(0, lineMid - by);
+                int obh = Math.max(Ui.dp(24), Ui.dp(44) - 2 * dLine);
+                if (outBtn.getMeasuredHeight() != obh) exact(outBtn, outBtn.getMeasuredWidth(), obh);
+                place(outBtn, ox, lineMid - obh / 2);
                 // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's own padding, on the
                 // playlist's line)
                 place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), lineMid - outName.getMeasuredHeight() / 2);
@@ -10317,7 +10323,7 @@ final class NowPlaying extends FrameLayout {
                 // as plain white on a grey cover. Bright enough for the dark plateau; deeper under a light one)
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 float k = np != null ? Ui.clamp(np.ink, 0f, 1f) : 0f;
-                float v = Ui.lerp(1f, 0.72f, k), sat = Ui.lerp(0.78f, 0.95f, k);
+                float v = Ui.lerp(1f, 0.86f, k), sat = 0.9f;
                 int[] cols = new int[RAINBOW_HUES.length];
                 for (int i = 0; i < cols.length; i++) cols[i] = android.graphics.Color.HSVToColor(new float[]{RAINBOW_HUES[i], sat, v});
                 LinearGradient lg = new LinearGradient(0, 0, Math.max(1f, w * 1.2f), 0, cols, null, Shader.TileMode.REPEAT);

@@ -353,8 +353,9 @@ public class PrismUiTest {
         assertTrue("tablet music bar: cover at its left end", ar.left > mr.left && ar.left - mr.left < Ui.dpf(24));
         assertTrue("tablet music bar right of the search circle, in the same row", mr.left > b.dock.circle.right
                 && Math.abs(mr.centerY() - b.dock.circle.centerY()) <= Ui.dpf(1));
-        // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정": at the row's right end, its margin from it)
-        assertEquals("tablet music bar fixed at the right end", b.dock.getWidth() - Ui.dpf(Dock.ROW_M), mr.right, Ui.dpf(1));
+        // (user 2026-12-01 "지금 재생중 바 좌측으로 이동시키지 말고 우측 고정" was the right end; user 12-03 "이제 5:5라서
+        // 하단바도 5:5": the row is split in halves, the music bar centred in the right half)
+        assertEquals("tablet music bar centred in the right half", b.dock.getWidth() * 0.75f, mr.centerX(), Ui.dpf(2));
         b.np.open(); idle(1400);
         shot(b, "52_tablet_player");
         b.np.close(); idle(220);

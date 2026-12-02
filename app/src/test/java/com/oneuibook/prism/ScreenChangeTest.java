@@ -757,7 +757,8 @@ public class ScreenChangeTest {
                     content.requestLayout(); a.np.requestLayout(); idle(800);
                     if (panel(a) == 0) { showPane(a); idle(1200); }
                     drawFrame(a); idle(300);
-                    assertEquals(n + ": the cover's column at " + share, share, (float) field(a.np, "stageShare"), 0.01f);
+                    // (user 12-03 picked B, 5:5 everywhere: the stored ratio no longer moves the landscape stage)
+                    assertEquals(n + ": the cover's column 5:5 whatever was stored (" + share + ")", 0.5f, (float) field(a.np, "stageShare"), 0.01f);
                     shot(a, "ratio_preview_" + n + "_" + Math.round(share * 10) + "_" + Math.round(10 - share * 10));
                 }
             } finally {
@@ -1756,7 +1757,9 @@ public class ScreenChangeTest {
             View strip = (View) field(a.np, "wideStrip");
             assertEquals("strip shown", View.VISIBLE, strip.getVisibility());
             android.graphics.RectF sr = boxOf(strip);
-            assertTrue("strip at the foot: " + sr, sr.width() > W / 3f && sr.bottom <= H && sr.top > H * 0.8f);
+            // (user 12-03 picked B: the preview, card and strip are one block centred in the right half, so the strip sits
+            // under the card in the lower half rather than at the window's foot)
+            assertTrue("strip under the card, in the lower half: " + sr, sr.width() > W / 3f && sr.bottom <= H && sr.top > H * 0.5f);
             // (user 2026-12-01: the strip as wide as the card, where the output chip was; the output (Connect) and the
             // queue are in it, so no chip and no queue button; ♡ · … and the volume in the card)
             assertTrue("no output chip", ((View) field(a.np, "chip")).getVisibility() != View.VISIBLE);

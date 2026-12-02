@@ -576,7 +576,11 @@ final class Dock extends FrameLayout {
             if (mv <= 0.001f) { mLeft = mRight = mc; }
             float group = pw + tw;
             float lc = Ui.lerp(cl + cw / 2f, cl + half / 2f, Math.max(miniShow, playerP));
-            float left = Math.max(cl + m, lc - group / 2f);
+            // (never past where the pages end once the player opens beside them (the tablet's panel is wider than half):
+            // measured with the open panel's width even while it is closed, so opening it moves nothing)
+            float panelW = playerW > 0f ? playerW : NowPlaying.sideInset(Math.round(W));
+            float pagesEnd = W - panelW - m;
+            float left = Math.max(cl + m, Math.min(lc - group / 2f, pagesEnd - group));
             float cRight = left + group;
             // the pill holds the tabs and, at its right end, the search slot; in search the slot spreads over the
             // whole pill as the field; the music bar stays on the right
