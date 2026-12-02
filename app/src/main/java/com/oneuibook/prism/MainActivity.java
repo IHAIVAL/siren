@@ -1381,7 +1381,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 }));
             } else {
                 e.add(new GlassMenu.Entry(getString(R.string.connect_spotify), Icons.LINK, false, () -> {
-                    if (Spotify.configured()) Spotify.login(this); else push(new Settings.AccountPage(this));
+                    if (Spotify.configured()) Spotify.login(this); else push(new Settings.SetupGuidePage(this));
                 }));
             }
             GlassMenu.show(this, anchor, e);

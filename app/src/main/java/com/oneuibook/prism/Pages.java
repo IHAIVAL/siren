@@ -382,7 +382,7 @@ final class Pages {
         into.addView(Widgets.messageCard(m, Icons.PROFILE,
                 m.getString(conf ? R.string.connect_message : R.string.setup_message),
                 m.getString(conf ? R.string.connect_spotify : R.string.setup_spotify),
-                v -> { if (Spotify.configured()) Spotify.login(m); else m.push(new Settings.AccountPage(m)); }));
+                v -> { if (Spotify.configured()) Spotify.login(m); else m.push(new Settings.SetupGuidePage(m)); }));
     }
 
     // ------------------------------------------------------------------ Home
@@ -1875,7 +1875,7 @@ final class Pages {
             content.addView(g, Widgets.MW);
             if (!Spotify.loggedIn()) {
                 View card = Widgets.messageCard(m, Icons.PROFILE, m.getString(R.string.lib_signin), m.getString(R.string.connect_spotify),
-                        v -> { if (Spotify.configured()) Spotify.login(m); else m.push(new Settings.AccountPage(m)); });
+                        v -> { if (Spotify.configured()) Spotify.login(m); else m.push(new Settings.SetupGuidePage(m)); });
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) card.getLayoutParams();
                 lp.topMargin = Math.max(Ui.dp(40), Ui.screenH / 2 - Ui.dp(330));
                 content.addView(card);

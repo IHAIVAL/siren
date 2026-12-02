@@ -2746,3 +2746,13 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
   앱 ID `io.github.ihaival.siren`, 이름 "Siren" 그대로. `release.yml`이 패키지와 앱 이름("Siren")을 확인하고 다르면 올리지 않음.
 - 2026-12-01 15:4x 사용자 "그럼 D빌드 다 ditch 하고 일반 빌드에 개선점 넣어": 따로 된 "Siren D" 빌드는 없앰. 알파는 통합 브랜치의 일반 Siren 빌드.
   `release.yml`의 이름("Siren")·패키지 확인은 그대로 둠.
+
+### 2026-12-02 지인용 첫 실행 안내 (알파 전, 사용자 "ㅇㅇ")
+
+- `Settings.SetupGuidePage`: Spotify 처음 설정 단계별 화면. 1 대시보드 열기 → 2 앱 만들기(Redirect URI 눌러 복사, Web API·Web Playback SDK 체크) →
+  3 Client ID 붙여 넣기(클립보드에서 32자리 16진수를 찾아 저장, 아니면 거절) / 직접 입력 → 4 Spotify 연결(다른 계정은 User Management 추가, 전곡은 Premium) →
+  한도에 걸렸을 때(웹 플레이어 로그인) → 안 될 때(INVALID_CLIENT 두 가지, 403, 30초 재생).
+- Client ID가 없을 때 홈·보관함 카드, 계정 메뉴, 계정 화면의 "Spotify 연결"은 이 안내로 감. 계정 화면 개발자 앱 묶음에 "처음 설정 안내" 줄 추가.
+- 직접 입력 창도 같은 검사(`Settings.saveClientId`): 형식이 틀리면 저장 안 하고 알림. 빈 값은 지금처럼 지움.
+- 테스트 `SetupGuideTest`(ID 찾기, 복사·거절·저장, 연결 카드가 안내를 엶), 스크린샷 `guide_setup_*`.
+- 릴리스 노트 `v0.1.0-alpha.1.md`에 같은 설정 안내, 한도, 알려진 제한(영상 자막 가사, 웹 검색) 추가. 태그는 아직.
