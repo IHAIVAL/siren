@@ -7747,7 +7747,7 @@ final class NowPlaying extends FrameLayout {
         if (r == null) return;
         List<String> head = new ArrayList<>();
         // (user 2026-12-02, "가사 출처 블로그인데 안보여줌"): "Web" named by the page's site ("blog.naver.com/someone")
-        String site = LyricsWeb.siteName(r.webPage);
+        String site = LyricsWeb.displayName(r);
         String src = r.source == null ? "?" : site == null ? r.source : r.source.replaceFirst("^Web(?= ·|$)", java.util.regex.Matcher.quoteReplacement(site));
         head.add(c.getString(R.string.lyrics_info_lyrics, src));
         String ts = Lyrics.translationSource(r);

@@ -647,6 +647,8 @@
     <string name="lyrics_info_video_ocr">Lyric video (on-screen Korean): %1$s</string>
     <string name="apple_restoring">Signing back in to Apple Music…</string>
     <string name="lyrics_info_web">Web search: %1$s</string>
+    <string name="lyrics_top_lyrics">Lyrics %1$s</string>
+    <string name="lyrics_top_trans">Translation %1$s</string>
     <string name="lyrics_info_used">used</string>
     <string name="lyrics_info_used_saved">used (saved earlier)</string>
     <string name="lyrics_info_missed">Nothing from: %1$s</string>
