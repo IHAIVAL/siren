@@ -3775,6 +3775,16 @@ final class NowPlaying extends FrameLayout {
             float flL = fl + Ui.cutL;
             cardW = Math.min(cw, lim - fl - flL);
             cardX = Ui.clamp((art3.left + art3.right + vis) / 2f - cardW / 2f, flL, Math.max(flL, lim - cardW - fl));
+            if (landB()) {
+                // (user 12-03, the 와이드 폴드 on its side, "좌우 플래토 길이 왜 다름? 좌측갈때 침범하는거 이제 고치기": one card
+                // width in both columns, the narrower right one's (past the melt, PLATEAU_FLOAT_DP from both its ends); in
+                // the left column it is centred under the cover and its melt, clear of the parked handle at the left edge)
+                float seamB = art3.right + vis;
+                float rAvail = W - Ui.cutR - seamB - 2f * fl;
+                float lL = fullParked() ? Math.max(flL, Ui.dpf(MainActivity.PARKED_X_DP + 12)) : flL;
+                cardW = Math.min(Math.max(Ui.dpf(STAGE_CARD_MIN_W), Math.min(cardW, rAvail)), lim - fl - lL);
+                cardX = Ui.clamp((art3.left + art3.right + vis) / 2f - cardW / 2f, lL, Math.max(lL, lim - cardW - fl));
+            }
             // (user 2026-12-01, "플래토 너무 붙었음. 여유공간은 줄것": where the cover runs to the window's edge, the card
             // keeps a margin on both sides of it, centred under the cover)
             // (user 2026-12-02 on the Fold6, "플래토 작음": the card is exactly the cover's width there too; the 16dp margins
@@ -3927,7 +3937,9 @@ final class NowPlaying extends FrameLayout {
                 // (user 12-03, picked B "세로 가운데": the lyric preview, the whole card and the strip as one block, the
                 // card as wide as the one under the cover in the left column ("플래토 사이즈 동일"), centred in the right
                 // half and top to bottom; with a pane open the strip goes down to the foot, its bottom on the left card's)
-                float rw2 = Math.min(W - half - 2f * m, cardW), cx2 = (half + W - Ui.cutR) / 2f;
+                // (user 12-03, "우측 있을때 좌우 여백 다른거": centred between the melt's end and the window's edge, the
+                // same width as the left column's card)
+                float rw2 = Math.min(W - Ui.cutR - seam - 2f * Ui.dpf(PLATEAU_FLOAT_DP), cardW), cx2 = (seam + W - Ui.cutR) / 2f;
                 rw = rw2;
                 col2X = cx2;
                 seekW2 = rw2 - Ui.dpf(48);
