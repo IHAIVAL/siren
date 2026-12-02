@@ -676,7 +676,8 @@ object SelfTest {
                         when {
                             r != null -> "found: " + r.lines.size + " lines" + (if (r.synced) " synced" else "") + ", " + r.lines.count { l -> !l.trans.isNullOrEmpty() } + " translated (" + ms + " ms)"
                             LyricsNet.offline() -> "no answer: HTTP " + LyricsNet.lastStatus() + " (" + ms + " ms)"
-                            else -> "none (" + ms + " ms)"
+                            // a refusal shows its code (0.9.53: SimpMusic answers only its own app, HTTP 403)
+                            else -> "none (" + LyricsNet.lastStatus().let { s -> if (s > 0 && s != 200) "HTTP $s, " else "" } + ms + " ms)"
                         }
                     }
                 }
@@ -700,7 +701,15 @@ object SelfTest {
             val m = try { Lyrics.probeNamu(t, log) } catch (e: Throwable) { log.append(e.javaClass.simpleName).append(": ").append(e.message); null }
             val ms = SystemClock.elapsedRealtime() - t0
             val bot = log.contains("bot check")
-            if (m != null) it.done("PASS", m.pairs.size.toString() + " translated lines, " + m.plain.size + " plain", log.toString(), ms)
+            // the article a web search found must be the song's (0.9.53 passed "Vaundy - Gift" on the article of another
+            // song, "1リッター分の愛をこめて"): named after it, else only a romanized title's guess, shown as a warning
+            val doc = Regex("(?m)^web search: (.+)$").find(log)?.groupValues?.get(1)?.takeIf { !it.startsWith("no ") && !it.startsWith("not ") }
+            val title = LyricsTitle.cached(t.id)?.takeIf { it.isNotEmpty() } ?: Lyrics.cleanTitle(t.name ?: "")
+            val named = doc == null || Lyrics.namuDocNames(doc, title) || Lyrics.namuDocNames(doc, t.name ?: "")
+            val sum = m?.let { it.pairs.size.toString() + " translated lines, " + it.plain.size + " plain" + (doc?.let { d -> " (article $d)" } ?: "") }
+            if (m != null && !named && !Lyrics.namuDocFits(doc, title)) it.done("FAIL", "another song's article: $doc", log.toString(), ms)
+            else if (m != null && !named) it.done("WARN", "$sum, named in another script: check it is this song", log.toString(), ms)
+            else if (m != null) it.done("PASS", sum!!, log.toString(), ms)
             else it.done(if (bot) "FAIL" else "WARN", if (bot) "Namuwiki bot check" else "no article with lyrics", log.toString(), ms)
         }
     }

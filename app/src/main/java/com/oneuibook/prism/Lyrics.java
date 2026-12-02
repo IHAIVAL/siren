@@ -1882,6 +1882,53 @@ public final class Lyrics {
         return html.contains("작사") || html.contains("작곡") || html.contains("수록") || html.contains("발매");
     }
 
+    /**
+     * True when the Namuwiki article name {@code doc} names the song {@code title}: the same name, or one holding the
+     * other with at most 30% more, once a "(노래)"-style part and an "Artist/" page prefix are left out.
+     */
+    static boolean namuDocNames(String doc, String title) {
+        if (doc == null || title == null) return false;
+        String nb = norm(namuDocBase(doc)), nt = norm(cleanTitle(title));
+        if (nb.isEmpty() || nt.isEmpty()) return false;
+        if (nb.equals(nt)) return true;
+        return Math.min(nb.length(), nt.length()) >= 3 && (nb.contains(nt) || nt.contains(nb))
+                && Math.min(nb.length(), nt.length()) * 10 >= Math.max(nb.length(), nt.length()) * 7;
+    }
+
+    /**
+     * True when an article a web search found may be the song's: it is named after the song ({@link #namuDocNames}), or
+     * the title is a Japanese title in Latin letters ("Yuyake", "Kaiju no Hanauta") and the article is named in another
+     * script ("夕焼け"), which the names cannot be compared in. A title in English words ("Gift") must match the name:
+     * 0.9.53 on the phone read "1リッター分の愛をこめて", another song of the same artist, for Vaundy's "Gift".
+     */
+    static boolean namuDocFits(String doc, String title) {
+        if (namuDocNames(doc, title)) return true;
+        if (doc == null || title == null) return false;
+        String base = namuDocBase(doc), t = cleanTitle(title).toLowerCase(Locale.ROOT);
+        if (base.isEmpty() || LATIN_LETTER.matcher(base).find()) return false;
+        if (!LyricsTitle.isLatinOnly(t)) return false;
+        boolean any = false;
+        for (String w : t.split("[^a-z]+")) {
+            if (w.isEmpty()) continue;
+            if (!ROMAJI_WORD.matcher(w).matches()) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    private static final Pattern LATIN_LETTER = Pattern.compile("[A-Za-z]");
+    /** A word made of Japanese syllables in Hepburn letters: "yuyake", "kesshite", "matcha", "shinunoga", "hanauta". */
+    private static final Pattern ROMAJI_WORD = Pattern.compile(
+            "(?:(?:([kgsztdbphfjmr])(?=\\1)|t(?=ch))?(?:ky|gy|sh|ch|ts|ny|hy|by|py|my|ry|j|f|[kgsztdnhbpmyrwv])?[aeiou]|n(?![aeiouy]))+");
+
+    /** An article name without its "Artist/" page prefix and "(노래)"-style part. */
+    private static String namuDocBase(String doc) {
+        String base = doc.trim();
+        int slash = base.lastIndexOf('/');
+        if (slash >= 0) base = base.substring(slash + 1).trim();
+        return base.replaceAll("\\s*\\([^)]*\\)\\s*$", "").trim();
+    }
+
     /** "IVE (아이브)" → ["IVE (아이브)", "IVE", "아이브"] */
     private static List<String> artistAliases(String artist) {
         List<String> out = new ArrayList<>();

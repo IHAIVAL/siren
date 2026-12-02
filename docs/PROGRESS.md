@@ -2590,3 +2590,21 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트: `AppleMusicTest.signInCookiesLeftOnTheSignInHostAreCopiedToAppleCom`, `cookieHeaderParsing`.
 - [실기기] 이 APK에서 한 번 로그인 → 보관함이 계속 보이는지(1~2초 뒤 로그인 카드로 돌아가지 않는지) → 앱을 최근 앱에서 지우고 다시 열어도 로그인 상태인지.
 - 2026-12-02 추가(사용자 "자가진단 이거 가로세로 전환이랑 폴더블 전환은 어케 해?"): 플레이어 점검 뒤 화면 아래 카드로 한 단계씩 안내(가로로 → 세로로, 접히는 폰은 펼치기/접기 후 다시 회전, 마지막에 처음 모양으로). 창 크기가 바뀌어 목표 모양이 되면 넘어가고, 30초 또는 "건너뛰기"면 건너뜀. 단계마다 액티비티 재생성 여부(재생성이면 실패), 새 크기 첫 프레임 ms, 커버·가사 패널 캡처와 규칙 검사. 접히는 폰은 `android.hardware.sensor.hinge_angle`로 판단. 밀도 변경으로 액티비티가 다시 만들어져도 지금 화면의 액티비티를 따라감.
+
+### 2026-12-02 자가 진단 0.9.53의 가사·웹 검색 결과 고침 (L1-H, 사용자 자가 진단 보고서)
+
+- 다음·Bing: 폰 브라우저 User-Agent로 물으면 결과 링크가 없는 모바일 페이지가 옴(HTTP 200, 0개). 앱 자신의 User-Agent로 물으면
+  데스크톱 결과(다음 블로그 `TH_WEB_URL_0` 9개, Bing `b_algo` 10개, 클라우드에서 확인). 네이버·DDG는 그대로 브라우저 UA.
+- 구글(숨은 WebView): 링크를 `h3` 안의 것만 읽었는데 폰 결과 화면은 `role="heading"`을 씀. 제목 링크 → `#rso/#search/#main` 안의
+  외부 링크 → 페이지의 외부 링크 순으로 읽고, 0개면 진단에 페이지 제목·주소·링크 수를 남김. 화면 밖이어도 폰 크기로 배치.
+  (google.com은 클라우드에서 못 열어 실기기 확인 필요)
+- 나무위키 웹 검색: 검색이 같은 가수의 다른 곡 문서도 내놓아 "Vaundy - Gift"가 "1リッター分の愛をこめて"를 읽음. 문서 이름이 곡
+  제목(또는 대체 제목)과 맞아야 쓰고(`Lyrics.namuDocNames`), 다른 문자로 된 이름은 제목이 일본어 로마자일 때만(`namuDocFits`,
+  "Yuyake" → "夕焼け"). 자가 진단의 나무위키 항목은 쓴 문서 이름을 보여 주고, 다른 곡 문서면 FAIL, 로마자 추정이면 WARN.
+  (실제 가사 화면에서는 줄 대조로 이미 걸러지고 있었음: "Namuwiki's lines did not match these lyrics")
+- YouTube 가사·가사 영상 검색: 앱 UA의 "(Android)" 때문에 m.youtube.com으로 넘어가고, 그 페이지는 데이터를 `'\x7b…'` 문자열로
+  담아 0개. www.youtube.com에는 "(Android)" 없이 묻고, 문자열 형태도 읽음. 클라우드에서 검색 결과(공식 MV 포함) 확인. 자막은
+  클라우드 IP가 로그인 요구를 받아 확인 못 함(실기기 확인 필요).
+- SimpMusic: API가 `403 "This API is only available to SimpMusic clients"`. 다른 앱에는 닫힘. 자가 진단 줄에 HTTP 코드를 보이게 함.
+  출처를 뺄지는 사용자에게 제안.
+- 테스트 추가: `aNamuwikiArticleOfAnotherSongIsNotTaken`, `daumAndBingAreAskedAsSirenNotAPhoneBrowser`, `thePhonePagesQuotedDataIsReadToo`.

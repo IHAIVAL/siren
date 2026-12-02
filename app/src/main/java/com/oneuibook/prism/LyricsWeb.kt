@@ -32,7 +32,11 @@ object LyricsWeb {
     private const val MISS_FILE = "lyrics_blog_miss.json"
     private const val DDG = "https://html.duckduckgo.com/html/?q="
     private const val BING = "https://www.bing.com/search?setlang=ko&q="
-    /** Search pages answer a browser; Siren's own User-Agent gets a bot page from some. */
+    /**
+     * Naver's and DuckDuckGo's search pages answer a browser; Siren's own User-Agent gets a bot page from some. Daum and
+     * Bing are asked as Siren: to a phone browser they send a phone page without the result links (0.9.53 on the phone:
+     * HTTP 200, 0 links), as Siren the full page.
+     */
     private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14; SM-F956N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
     private const val PAGES = 5
     /** Korean blog searches (2026-12-02: they list Naver and Tistory posts that DuckDuckGo and Bing miss). */
@@ -83,15 +87,20 @@ object LyricsWeb {
         val nt = Lyrics.norm(title)
         val na = Lyrics.norm(artist)
         val docs = ArrayList<String>()
+        val skipped = ArrayList<String>()
         for (l in links) {
             val doc = LyricsPick.namuDocOf(l.url) ?: continue
             val nd = Lyrics.norm(doc)
             if (nd.isEmpty() || nd == na || doc.contains(':') || docs.contains(doc)) continue   // the artist's own page, a talk page…
-            if (doc.contains('/') && Lyrics.norm(doc.substringBefore('/')) == na) continue   // "Vaundy/디스코그래피"
+            if (doc.contains('/') && Lyrics.norm(doc.substringBefore('/')) == na && !Lyrics.namuDocNames(doc, title)) continue   // "Vaundy/디스코그래피"
+            // only an article named after the song: the search also lists the artist's other songs (0.9.53, "Vaundy -
+            // Gift" read the article of "1リッター分の愛をこめて")
+            if (!Lyrics.namuDocFits(doc, title)) { skipped.add(doc); continue }
             docs.add(doc)
         }
-        // an article named after the title first (the search ranks the artist's page and lists above it at times)
-        val out = docs.sortedBy { if (nt.isNotEmpty() && Lyrics.norm(it).contains(nt)) 0 else 1 }.take(3)
+        if (skipped.isNotEmpty()) log?.append("web search: not named after the song, left out: " + skipped.take(4).joinToString(", ") + "\n")
+        // an article named after the song first, then those in another script (search order)
+        val out = docs.sortedBy { if (Lyrics.namuDocNames(it, title)) 0 else 1 }.take(3)
         // (the article used is named first in the diagnostic by the caller; each article's outcome follows it)
         if (out.isEmpty()) {
             log?.append("web search: no Namuwiki article\n")
@@ -343,7 +352,7 @@ object LyricsWeb {
         val nl = parseNaverBlog(n)
         if (nl.isNotEmpty()) return nl
         val nStatus = LyricsNet.lastStatus()
-        val d = LyricsNet.get(DAUM_BLOG + enc, "User-Agent", BROWSER_UA, 7000)
+        val d = LyricsNet.get(DAUM_BLOG + enc, 7000)
         val dl = parseDaumBlog(d)
         if (dl.isNotEmpty()) return dl
         log?.append("search: Naver " + (if (n == null) "HTTP $nStatus" else "no post") + ", Daum " +
@@ -435,9 +444,9 @@ object LyricsWeb {
             when (engine) {
                 "google" -> LyricsGoogle.search(query)?.map { Link(it, "") }
                 "naver" -> { page = LyricsNet.get(NAVER_BLOG + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseNaverBlog(it) } }
-                "daum" -> { page = LyricsNet.get(DAUM_BLOG + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseDaumBlog(it) } }
+                "daum" -> { page = LyricsNet.get(DAUM_BLOG + enc, 7000); page?.let { parseDaumBlog(it) } }
                 "ddg" -> { page = LyricsNet.get(DDG + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseDuckDuckGo(it) } }
-                "bing" -> { page = LyricsNet.get(BING + enc, "User-Agent", BROWSER_UA, 7000); page?.let { parseBing(it) } }
+                "bing" -> { page = LyricsNet.get(BING + enc, 7000); page?.let { parseBing(it) } }
                 "namu" -> {
                     val q = if (query.startsWith("site:")) query else "site:namu.wiki $query"
                     webSearch(q, log)?.filter { LyricsPick.namuDocOf(it.url) != null }
@@ -458,9 +467,16 @@ object LyricsWeb {
         }
         if (blocked != null) log.append("blocked: ").append(engine).append(' ').append(blocked).append(" (").append(ms).append(" ms)\n")
         else log.append(engine).append(": ").append(links?.size ?: 0).append(" links (").append(ms).append(" ms")
-            .append(if (engine == "google") ", " + LyricsGoogle.lastOutcome else if (engine != "namu") ", HTTP $status" else "").append(")\n")
+            .append(if (engine == "google") ", " + LyricsGoogle.lastOutcome else if (engine != "namu") ", HTTP $status" else "")
+            .append(if (links.isNullOrEmpty() && page != null) ", page \"" + pageTitle(page) + "\" " + page.length / 1024 + " KB" else "").append(")\n")
         return links
     }
+
+    private val TITLE = Regex("(?is)<title[^>]*>(.*?)</title>")
+
+    /** A page's `<title>`, for the diagnostics. */
+    private fun pageTitle(html: String): String =
+        TITLE.find(html)?.groupValues?.get(1)?.let { Lyrics.decodeHtmlEntities(it).trim().take(60) } ?: ""
 
     /**
      * A readable report of every engine for [q] and the Namuwiki search, then the pages the lyrics search would read for
@@ -503,7 +519,7 @@ object LyricsWeb {
         val dl = parseDuckDuckGo(d)
         if (dl.isNotEmpty()) return dl
         val dStatus = LyricsNet.lastStatus()
-        val b = LyricsNet.get(BING + enc, "User-Agent", BROWSER_UA, 7000)
+        val b = LyricsNet.get(BING + enc, 7000)
         val bl = parseBing(b)
         if (bl.isNotEmpty()) return bl
         if (d == null && b == null) {
