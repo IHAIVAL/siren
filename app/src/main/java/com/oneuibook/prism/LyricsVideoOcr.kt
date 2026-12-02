@@ -99,10 +99,32 @@ object LyricsVideoOcr {
         if (!queued.add(id)) return
         note(id, "waiting (reads the video after the songs before it)")
         val app = ctx.applicationContext
+        waiting.add(id)
         work.execute {
             try { run(app, t) } catch (e: Throwable) { note(id, "stopped (" + e.javaClass.simpleName + ": " + e.message + ")") }
+            finally { waiting.remove(id) }
         }
     }
+
+    // (user 2026-12-02, "좋아요 표기한 노래들은 미리 생성": Pregen asks for liked songs' videos and waits for them)
+    private val waiting: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** True while [id]'s video is queued or being read. */
+    @JvmStatic fun pending(id: String?): Boolean = id != null && id in waiting
+
+    /** How many songs' videos are queued or being read. */
+    @JvmStatic fun pendingCount(): Int = waiting.size
+
+    /** True when [id]'s video was read (lines kept) or found to have none (kept 14 days): nothing left to read. */
+    @JvmStatic
+    fun settled(c: Context?, id: String?): Boolean {
+        if (id == null) return true
+        val d = cacheDir(c) ?: return false
+        return File(d, safe(id) + ".json").isFile || isMiss(c ?: return false, id)
+    }
+
+    /** A video could not be watched in this reading because the app had no window in front (not a miss: read later). */
+    @Volatile private var noWindow = false
 
     /** What a reading asked by hand ([readNow]) came to. */
     const val FOUND = 0
@@ -139,6 +161,7 @@ object LyricsVideoOcr {
             Lyrics.addLateTranslation(id) { r -> applyCues(r, saved.cues, id, saved.title) > 0 }
             return FOUND
         }
+        noWindow = false
         if (!byHand && isMiss(ctx, id)) { note(id, "not asked: no lyric video with Korean lines when last asked (kept 14 days)"); return SKIPPED }
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         if (!byHand && (cm == null || cm.activeNetwork == null || cm.isActiveNetworkMetered)) {
@@ -184,6 +207,9 @@ object LyricsVideoOcr {
             break
         }
         note(id, "asked: nothing usable found", log)
+        // (2026-12-02: a song whose videos could only be watched, asked while the app was in the background (Pregen's run
+        // over liked songs), is read again when the app is open, not remembered as having none)
+        if (noWindow && unread == videos) { queued.remove(id); note(id, "not read yet: the app was not open to watch the video", log); return BLOCKED }
         if (answered && !byHand) miss(ctx, id)
         return when {
             videos == 0 -> NO_VIDEO
@@ -450,7 +476,11 @@ object LyricsVideoOcr {
             samples.add(engine.sample(tMs, g))
             if (samples.size % 20 == 0) note(id, "reading \"" + v.title + "\" on YouTube's page " + Math.min(99, tMs * 100 / lenMs) + "%", log)
         }
-        if (n <= 0) { log.append(v.title).append(": could not be watched here\n"); return null }
+        if (n <= 0) {
+            val a = LyricsGoogle.hostActivity()
+            if (a == null || !a.hasWindowFocus()) noWindow = true
+            log.append(v.title).append(": could not be watched here\n"); return null
+        }
         val cues = buildCues(samples, STEP_MS)
         log.append(v.title).append(": watched, ").append(samples.size).append(" frames read, ").append(cues.size).append(" Korean lines\n")
         return cues
