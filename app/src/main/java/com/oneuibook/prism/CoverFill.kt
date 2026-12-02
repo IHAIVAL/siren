@@ -51,6 +51,9 @@ object CoverFill {
     private val work = Executors.newSingleThreadExecutor { r ->
         Thread(r, "siren-coverfill").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
     }
+    /** Reading fills already on disk: its own thread, never queued behind a fill being made (user 2026-12-02, "바로
+     * 로딩이 안됨": a song of an album already extended waited for other covers' fills on the model's thread). */
+    private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-coverfill-io").apply { isDaemon = true } }
     private val mem = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
     }
@@ -88,6 +91,17 @@ object CoverFill {
         if ((retryAt[key] ?: 0L) > now) return null
         if (!pending.add(key)) return null
         val app = ctx.applicationContext
+        val onDisk = File(dir(app), "$key.png")
+        if (onDisk.isFile) {
+            io.execute {
+                val out = try { android.graphics.BitmapFactory.decodeFile(onDisk.absolutePath) } catch (e: Throwable) { null }
+                main.post {
+                    pending.remove(key)
+                    if (out != null) { mem[key] = out; onReady.run() }
+                }
+            }
+            return null
+        }
         work.execute {
             val out = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
             main.post {
