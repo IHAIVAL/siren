@@ -2666,3 +2666,31 @@ Frosted glass blur". `docs/DESIGN_PLAN.md`의 방향(플레이어가 아닌 화�
 - 테스트 추가: `bingsOtherResultShapesAreRead`, `aVideoLinkPastedByHandGivesItsCaptions`.
 - 가사 없는 곡 (사용자 "가사 없으면 버튼도 안보임", 스크린샷): "이 곡의 가사가 없어요" 아래에 "가사 직접 연결 ›"을 그리고 누르면
   직접 연결 창을 엶(전에는 더보기 메뉴 안에만 있었음). 플레이어 레이아웃은 그대로.
+- 상태(02:54, 사용량 아끼려 일시 중지, 사용자 동의): 코드와 테스트는 통합 브랜치 9143a2f에 들어감. CI 테스트 334개 중 44개 실패는
+  기준 커밋(eb1d05e, 45개 실패)과 같은 다른 스레드의 레이아웃 작업 것이고, 새 테스트 7개는 통과.
+  남은 일: 위 [실기기] 확인, 확인 결과에 따른 수정. 웹 플레이어 SDK(앱 안 재생)와 재생목록 커버 올리기는 앱 1 토큰 그대로.
+- 04:41 재개: 0.9.80(9143a2f) 전달함. 그 커밋 CI 테스트 337개 중 15개 실패, 전부 레이아웃 테스트(ScreenChangeTest 13, PrismUiTest 1,
+  SirenForkTest 1)로 다른 스레드 작업이고 Spotify 관련 실패 없음. 클라우드에서 더 확인할 것은 없고 실기기 확인만 남음.
+- 실기기 결과(0.9.81, 폴드6 자가 점검 12:54 KST, selftest-reports/reports/20261202-125425_0.9.81_SM-F956N_kskw): 앱 5개 모두
+  하루 한도(QUOTA_EXCEEDED), 남은 시간 17063~17071초로 같은 시각에 풀림. 앱마다 자기 토큰으로 물었고 429 답이 정확히 5번(앱마다 1번)이라
+  코드가 대기를 복사한 게 아니라 Spotify가 앱마다 같은 답을 준 것. 결론: 하루 한도는 앱이 아니라 계정(사용자) 단위로 같이 씀.
+  한 계정에 앱을 늘려도 하루 한도는 늘지 않음. 그동안 앨범은 웹 플레이어 예비로 채워짐(PASS), 캐시 63%.
+- 04:49 사용자 "그럼 제거해...": 앱 여러 개 기능 전부 되돌림(24e3663, 132b683 revert). 친구마다 Client ID 하나만 씀.
+  지운 테스트(지시로 삭제한 기능의 테스트): `SpotifyAppsTest.kt` 7개. 예전에 저장된 `client_id_<n>`·`refresh_token_<n>` 등은
+  `Spotify.init`에서 한 번 지움.
+
+### 2026-12-02 한도 중 보관함·재생목록도 웹 플레이어로 (U1-fb, 사용자 선택 "웹 플레이어로 넓히기")
+
+- 설정 > 계정 > 개발자 앱 아래 "웹 플레이어 로그인": Spotify 자체 로그인 페이지(accounts.spotify.com)를 전체 화면 WebView로 띄움.
+  허용 주소는 https `*.spotify.com`만, 브리지 없음. open.spotify.com에 로그인 쿠키(`sp_dc`)가 생기면 닫히고 숨은 페이지를 다시 시작.
+  로그아웃은 spotify.com 쿠키만 지움(Apple Music 쿠키는 그대로). 세션은 WebView 쿠키에만 있고 앱으로 넘어오지 않음.
+- 웹 플레이어 예비가 새로 맡는 경로(개발자 API가 429이고 저장된 답이 없을 때만, 전과 같은 자리 `Spotify.callCached`):
+  `/playlists/{id}`, `/playlists/{id}/items|tracks` → `fetchPlaylist`(로그인 없이도 공개 재생목록, CI에서 확인: 32c08a0, offset·limit 그대로 받음).
+  로그인했을 때만: `/me/tracks` → `fetchLibraryTracks`, `/me/playlists`·`/me/albums`·`/me/following?type=artist` → `libraryV3`(필터 하나씩).
+  다음 페이지는 개발자 API 모양의 `next` 주소로 주고, 그 주소도 같은 길로 감. `/me/playlists`의 답은 전처럼 `filterPlaylists`를 거침.
+- 페이지가 직접 보낸 질의의 변수를 함께 배워(`open_vars_<op>`) 앱의 질의는 그 위에 필요한 값만 덮어씀(Spotify가 변수를 늘려도 따라감).
+- 로그인한 답(보관함)은 CI에 계정이 없어 저장해 볼 수 없었음. 알려진 모양대로 읽고, 테스트는 그 모양으로 만든 답(재생목록 답의 곡을 씀).
+  읽지 못하면 자가 점검의 "web player library" 항목에 답의 키 구조(값 없음)가 남아 리포트로 고칠 수 있음.
+- 하지 않는 것: 저장·팔로우·재생 제어·최근 재생·많이 들은 곡은 개발자 API 그대로.
+- [실기기] 웹 플레이어 로그인이 되는지, 한도 중 좋아요 곡·재생목록·저장한 앨범·팔로우 아티스트가 열리는지, 자가 점검 항목 결과,
+  로그인한 숨은 페이지가 Spotify Connect 기기 목록에 "웹 플레이어"로 뜨는지.
