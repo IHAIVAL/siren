@@ -2970,6 +2970,48 @@ public class ScreenChangeTest {
     }
 
     /**
+     * Every page opened from Explore has the album-colour wash too, not only Explore itself (user 2026-12-02: "탐색메뉴
+     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용"); a page opened on another tab does not, and the
+     * Settings switch keeps it off. Picture for CI.
+     */
+    @Test public void pagesOpenedFromExploreHaveTheAlbumWash() throws Exception {
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            Widgets.Item al = Widgets.Item.of(new org.json.JSONObject().put("type", "album").put("id", "al1").put("uri", "spotify:album:al1")
+                    .put("name", "Some Album"));
+            a.onTab(1, false); idle(600);
+            Pages.DetailPage d = new Pages.DetailPage(a, al);
+            a.push(d); idle(800);
+            assertSame("the album page is on top of Explore", d, a.currentPage());
+            assertNotNull("it has the wash", d.wash);
+            assertSame("behind the whole page, fixed to the screen", d.wash, d.scroll.getBackground());
+            d.wash.setColors(0xFFC83C78, 0xFF3C78C8);
+            d.wash.finish();
+            d.content.invalidate(); idle(100);
+            shot(a, "explore_album_page_wash");
+            // a page opened from it (artist from the album, ...) too: still Explore's stack
+            Pages.ListPage l = new Pages.ListPage(a, "More", "albums");
+            a.push(l); idle(800);
+            assertNotNull("the next page opened from it has the wash", l.wash);
+            // another tab's pages do not
+            a.onTab(2, false); idle(600);
+            Pages.DetailPage lib = new Pages.DetailPage(a, al);
+            a.push(lib); idle(800);
+            assertNull("a page opened from Library has no wash", lib.wash);
+            // switched off in Settings: none
+            MainActivity.prefs(a).edit().putBoolean(AlbumTint.PREF, false).commit();
+            a.onTab(1, false); idle(600);
+            Pages.DetailPage off = new Pages.DetailPage(a, al);
+            a.push(off); idle(800);
+            assertNull("switched off: no wash", off.wash);
+        } finally {
+            MainActivity.prefs(a).edit().remove(AlbumTint.PREF).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * One UI rows (user 2026-12-01 picked B): a row that opens something shows its current value under the title in the
      * accent colour, with no chevron; a slider's number stays at the right.
      */

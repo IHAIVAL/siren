@@ -3098,3 +3098,6 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 같은 날: `mirrorsAreBuiltOffTheUiThread`의 "the new background"는 예전 블러(`immBg`)를 찾고 있었음. 이제 새 곡 배경은 모듈 상태라
   그 상태(블러 포함, 플레이어 크기)를 확인하도록 테스트를 고침. 그다음 단계 "then the cross-fade starts"는 여러 테스트를 같이 돌릴 때만
   실패하고(단독 통과), 그때 기다리는 건 배경이 아니라 전체 화면 미러(`immMirrorsReady` false)라 U1에 넘김.
+- 2026-12-02 (사용자 "탐색메뉴 앨범대표색 블러 ... 탐색창에서 하는 모든 인스턴스 배경에 적용"): 탐색 탭에서 연 모든 화면(앨범, 플레이리스트,
+  아티스트, 카테고리, 그 안에서 또 연 화면)에 같은 앨범 색 워시. `Page.albumWash()`를 탐색 탭 스택에 push할 때 붙임(설정 스위치
+  `AlbumTint.PREF`를 따름). 다른 탭에서 연 화면은 그대로. 테스트 `pagesOpenedFromExploreHaveTheAlbumWash`.

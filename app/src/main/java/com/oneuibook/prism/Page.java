@@ -225,6 +225,39 @@ abstract class Page extends FrameLayout {
         setBackgroundColor(g ? Ui.groupedBg() : Ui.bg());
     }
 
+    /**
+     * The playing album's colour wash ({@link AlbumTint}) behind a page opened from Explore (user 2026-12-02: "탐색메뉴
+     * 앨범대표색 블러 이거 메뉴가 아니라 탐색창에서 하는 모든 인스턴스 배경에 적용": not only the Explore page itself but every
+     * album, playlist, artist and category page opened from it). Null on other pages; Explore and Home keep their own.
+     */
+    AlbumTint wash;
+    private final Runnable washListener = this::followWash;
+
+    private void followWash() { if (wash != null) wash.onPlayer(main); }
+
+    /** Puts the wash behind this page (fixed to the screen, as on Explore); it follows the song while the page shows. */
+    void albumWash() {
+        if (wash != null || scroll.getBackground() != null) return;
+        wash = new AlbumTint();
+        scroll.setBackground(wash);
+        wash.onPlayer(main);
+    }
+
+    @Override public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (wash == null) return;
+        Player.listeners.remove(washListener);
+        if (isVisible && isAttachedToWindow()) {
+            Player.listeners.add(washListener);
+            wash.onPlayer(main);
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        Player.listeners.remove(washListener);
+        super.onDetachedFromWindow();
+    }
+
     /** Called when the page becomes visible; builds content once (again after a window size change, see {@link #stale}). */
     void show() {
         if (stale && started) { rebuildInPlace(); return; }
