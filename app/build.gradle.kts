@@ -122,6 +122,8 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
+    // the settings rows' ripple (SettingsCompose), the same pressed colour as the View rows; only the ripple, not Material
+    implementation("androidx.compose.material:material-ripple")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

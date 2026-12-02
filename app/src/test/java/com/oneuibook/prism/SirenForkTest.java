@@ -98,6 +98,7 @@ public class SirenForkTest {
 
     private static void collectText(android.view.View v, StringBuilder sb) {
         if (v instanceof android.widget.TextView) sb.append(((android.widget.TextView) v).getText()).append('\n');
+        sb.append(ComposeText.of(v));   // (pages drawn in Compose: their Text)
         if (v.getContentDescription() != null) sb.append(v.getContentDescription()).append('\n');
         if (v instanceof android.view.ViewGroup) {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
