@@ -509,3 +509,4 @@ run	version	sha	label	built_at	file	summary
 572	0.7.0	f09d1350		2026-12-02T16:57:26Z	siren-0.7.0-b572-f09d1350.apk	U1-fb: both sides follow the split handle live while it is dragged and glides (the Claude app's split); back from the whole window returns to the split first
 574	0.7.1	43dba4ec		2026-12-02T17:14:39Z	siren-0.7.1-b574-43dba4ec.apk	U1-fb: compact Wrapped card (96dp); a tap opens Wrapped in the Spotify app, its home or the web page as fallbacks
 575	0.7.1	91e18236		2026-12-02T17:25:57Z	siren-0.7.1-b575-91e18236.apk	U1-fb: quality badge test follows the whole card under the cover on tall windows on their side
+576	0.7.2	6fc87db0	1dp5eu	2026-12-02T17:49:03Z	siren-0.7.2-1dp5eu-b576-6fc87db0.apk	A3: settings switch, icons and option rows in Compose; the General page (app language) moves to Compose
