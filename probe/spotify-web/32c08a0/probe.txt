@@ -1,0 +1,71 @@
+--- visit /playlist/37i9dQZF1DXcBWIGoYBM5M
+OP fetchPlaylist 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M","offset":0,"limit":25,"enableWatchFeedEntrypoint":false,"includeEpisodeContentRatingsV2":true}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP playlistPermissions e43d1d35f231cf289c23c9d9c489f4a4f502e4eda09839c530608f107b6556b8 {"uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+ANS fetchPlaylistMetadata 200 129
+ANS playlistPermissions 200 615
+ANS fetchPlaylist 200 120587
+OP fetchExtractedColors 36e90fcaea00d47c695fce31874efeb2519b97d4cd0ee1abfb4f8dc9348596ea {"imageUris":["https://i.scdn.co/image/ab6768640000fe89e2b11dfc3ed63e350a40024a"]}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+ANS fetchExtractedColors 200 210
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+--- visit /playlist/37i9dQZF1DX4JAvHpjipBk
+OP fetchPlaylist 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1DX4JAvHpjipBk","offset":0,"limit":25,"enableWatchFeedEntrypoint":false,"includeEpisodeContentRatingsV2":true}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP playlistPermissions e43d1d35f231cf289c23c9d9c489f4a4f502e4eda09839c530608f107b6556b8 {"uri":"spotify:playlist:37i9dQZF1DX4JAvHpjipBk"}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchExtractedColors 36e90fcaea00d47c695fce31874efeb2519b97d4cd0ee1abfb4f8dc9348596ea {"imageUris":["https://i.scdn.co/image/ab6768640000fe89aa4468da0fa2cf072d7402a7"]}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+--- visit /collection/tracks
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP home e8cedfc1aa7cc8bad7a83a3f39456164fbca7eb92dd626640a5910991ec898c0 {"includeHomeChapterVideoCards":false,"homeEndUserIntegration":"INTEGRATION_WEB_PLAYER","timeZone":"UTC","sp_t":"2cb19e30-f0ea-44eb-a65e-e571a0d04977","facet":"","sectionItemsLimit":10,"includeEpisodeContentRatingsV2":true}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+ANS home 200 51029
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+--- visit /collection/playlists
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+--- visit /
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+OP fetchPlaylistMetadata 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1EYkqdzj48dyYq","offset":0,"limit":100,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,client-token,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,accept,content-type
+ops saved ["fetchExtractedColors","fetchPlaylist","fetchPlaylistMetadata","home","playlistPermissions"]
+OP fetchPlaylist 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M","offset":25,"limit":50,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,client-token,sec-ch-ua,spotify-app-version,sec-ch-ua-mobile,accept-language,app-platform,user-agent,content-type
+REPLAY fetchPlaylist client-token: true => 200 116686 {"data":{"playlistV2":{"__typename":"Playlist","content":{"__typename":"PlaylistItemsPage","items":[{"addedAt":{"isoString":"2026-11-06T05:02:41.791Z"},"addedBy
+OP fetchPlaylist 21ea11a6ac75a5f3e01fd365d29c18e0a4a8b7dc09f89bbb5d73910190c6acaf {"uri":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M","offset":25,"limit":50,"enableWatchFeedEntrypoint":false}
+HDR names sec-ch-ua-platform,authorization,referer,accept-language,sec-ch-ua,spotify-app-version,sec-ch-ua-mobile,app-platform,user-agent,content-type
+REPLAY fetchPlaylist client-token: false => 200 116686 {"data":{"playlistV2":{"__typename":"Playlist","content":{"__typename":"PlaylistItemsPage","items":[{"addedAt":{"isoString":"2026-11-06T05:02:41.791Z"},"addedBy
