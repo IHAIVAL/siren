@@ -288,7 +288,7 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
             name.isSingleLine = false
             cell.addView(name, LinearLayout.LayoutParams(Ui.dp(96f), ViewGroup.LayoutParams.WRAP_CONTENT))
             cell.setOnClickListener { go(uri, al.optString("name")) }
-            Ui.press(cell, 0.95f)
+            Ui.press(cell, Ui.PRESS_BUTTON)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             if (n > 0) lp.leftMargin = Ui.dp(12f)
             strip.addView(cell, lp)
@@ -495,7 +495,7 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
             row.addView(line(e.name ?: "", 15f, e.id == t.id), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(line(main.getString(R.string.np_mine_plays, e.plays), 13f, false))
             row.setOnClickListener { playEntry(e) }
-            Ui.press(row, 0.97f)
+            Ui.press(row, Ui.PRESS_ROW)
             c.addView(row, Widgets.MW)
         }
         show(SLOT_ARTIST_TOP, c)
@@ -688,7 +688,7 @@ internal class SongInfoPanel(private val main: MainActivity, private val leave: 
         b.background = Ui.round(0x29FFFFFF, 100f)
         b.setPadding(Ui.dp(14f), Ui.dp(7f), Ui.dp(14f), Ui.dp(7f))
         b.gravity = Gravity.CENTER
-        Ui.press(b, 0.92f)
+        Ui.press(b, Ui.PRESS_ICON)
         return b
     }
 

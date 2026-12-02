@@ -234,7 +234,7 @@ final class Widgets {
         f.addView(txt, new FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         f.setLayoutParams(new LinearLayout.LayoutParams(w, h));
         f.setOnClickListener(click);
-        Ui.press(f, 0.98f);
+        Ui.press(f, Ui.PRESS_ROW);
         return f;
     }
 
@@ -294,7 +294,7 @@ final class Widgets {
         f.addView(txt, new FrameLayout.LayoutParams(sizePx, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         if (click != null) {
             f.setOnClickListener(click);
-            Ui.press(f, 0.95f);
+            Ui.press(f, Ui.PRESS_BUTTON);
         }
         f.setContentDescription(it.title + (sub.isEmpty() ? "" : ", " + sub));
         return f;
@@ -344,7 +344,7 @@ final class Widgets {
             v.addView(row, rl);
         }
         v.setOnClickListener(click);
-        Ui.press(v, 0.98f);
+        Ui.press(v, Ui.PRESS_ROW);
         return v;
     }
 
@@ -425,7 +425,7 @@ final class Widgets {
             v.addView(cap, lp);
         }
         v.setOnClickListener(click);
-        Ui.press(v, 0.96f);
+        Ui.press(v, Ui.PRESS_BUTTON);
         return v;
     }
 
@@ -465,7 +465,7 @@ final class Widgets {
         }
         r.setBackground(ripple());
         r.setOnClickListener(click);
-        Ui.press(r, 0.99f);
+        Ui.press(r, Ui.PRESS_ROW);
         return r;
     }
 
@@ -503,7 +503,7 @@ final class Widgets {
         r.addView(new Icons.IconView(c, Icons.CHEVRON, 16, Ui.text3()), new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
         r.setBackground(ripple());
         r.setOnClickListener(click);
-        Ui.press(r, 0.99f);
+        Ui.press(r, Ui.PRESS_ROW);
         return r;
     }
 
@@ -682,7 +682,7 @@ final class Widgets {
                 lp.rightMargin = Ui.dp(8);
                 final int idx = i;
                 t.setOnClickListener(v -> { set(idx, true); pick.pick(idx); });
-                Ui.press(t, 0.94f);
+                Ui.press(t, Ui.PRESS_BUTTON);
                 row.addView(t, lp);
                 views.add(t);
             }
@@ -740,7 +740,7 @@ final class Widgets {
                 t.setContentDescription(labels[i]);
                 final int idx = i;
                 t.setOnClickListener(v -> { if (idx == this.selected) return; set(idx, true); pick.accept(idx); });
-                Ui.press(t, 0.94f);
+                Ui.press(t, Ui.PRESS_BUTTON);
                 row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
                 cells.add(t);
             }
@@ -854,7 +854,7 @@ final class Widgets {
             addView(label, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             setContentDescription(text);
             setFocusable(true);
-            Ui.press(this, 0.96f);
+            Ui.press(this, Ui.PRESS_BUTTON);
         }
 
         void setOn(boolean on) {
@@ -984,7 +984,7 @@ final class Widgets {
             if (click != null) {
                 r.setBackground(ripple());
                 r.setOnClickListener(click);
-                Ui.press(r, 0.99f);
+                Ui.press(r, Ui.PRESS_ROW);
             }
             card.addView(r, MW);
             return r;
@@ -1228,7 +1228,7 @@ final class Widgets {
             bl.topMargin = Ui.dp(16);
             box.addView(b, bl);
             b.setOnClickListener(click);
-            Ui.press(b, 0.95f);
+            Ui.press(b, Ui.PRESS_BUTTON);
         }
         FrameLayout wrap = new FrameLayout(c);
         FrameLayout.LayoutParams wl = new FrameLayout.LayoutParams(Math.min(Ui.dp(300), Ui.screenW - Ui.dp(64)), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);

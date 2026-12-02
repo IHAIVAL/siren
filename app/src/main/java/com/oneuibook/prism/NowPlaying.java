@@ -323,7 +323,7 @@ final class NowPlaying extends FrameLayout {
         queueBtn.setContentDescription(m.getString(R.string.np_queue));
         // (pressed from the scale they have now: small in the compact player over the queue sheet)
         for (View v : new View[]{prev, play, next}) pressTransport(v);
-        for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) Ui.press(v, 0.86f);
+        for (View v : new View[]{lyricsBtn, shuffleBtn, repeatBtn, queueBtn}) Ui.press(v, Ui.PRESS_ICON);
         // phone strip (full-bleed layout): the output device, beside lyrics
         outBtn = icon(Icons.OUTPUT, 24, 0xE6FFFFFF, v -> deviceMenu(fullBleed || wide ? v : chip));
         outBtn.setContentDescription(m.getString(R.string.devices));
@@ -341,7 +341,7 @@ final class NowPlaying extends FrameLayout {
         expandBtn.setVisibility(GONE);
         modeSide = icon(Icons.COLLAPSE, 20, 0xE6FFFFFF, v -> collapse());
         // (U1 6.4: of the three layout buttons only "back to the split" stays, at the top right where "expand" is)
-        for (View v : new View[]{expandBtn, modeSide}) Ui.press(v, 0.86f);
+        for (View v : new View[]{expandBtn, modeSide}) Ui.press(v, Ui.PRESS_ICON);
         modeSide.setVisibility(GONE);
         infoTitle = Ui.text(m, "", 16, Ui.bold, 0xFFFFFFFF);
         infoArtist = Ui.text(m, "", 14, Ui.regular, 0xB3FFFFFF);
@@ -433,8 +433,8 @@ final class NowPlaying extends FrameLayout {
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
         addBtn.setVisibility(GONE);
-        Ui.press(addBtn, 0.86f);
-        Ui.press(outBtn, 0.86f);
+        Ui.press(addBtn, Ui.PRESS_ICON);
+        Ui.press(outBtn, Ui.PRESS_ICON);
 
         panelHost = new FrameLayout(m) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
@@ -8929,7 +8929,7 @@ final class NowPlaying extends FrameLayout {
                 loadQueue();
                 onPlayer();
             });
-            Ui.press(b, 0.92f);
+            Ui.press(b, Ui.PRESS_ICON);
             LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
             if (i > 0) bl.leftMargin = Ui.dp(10);
             toggles.addView(b, bl);
@@ -8941,7 +8941,7 @@ final class NowPlaying extends FrameLayout {
             lb.setBackground(Ui.round(0x29FFFFFF, 100));
             lb.setContentDescription(c.getString(R.string.np_view_lyrics));
             lb.setOnClickListener(v -> { if (panel == 2) setPanel(1); });
-            Ui.press(lb, 0.92f);
+            Ui.press(lb, Ui.PRESS_ICON);
             LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(0, Ui.dp(36), 1f);
             ll.leftMargin = Ui.dp(10);
             toggles.addView(lb, ll);
@@ -8980,7 +8980,7 @@ final class NowPlaying extends FrameLayout {
             gtl.leftMargin = Ui.dp(5);
             goBtn.addView(goTxt, gtl);
             goBtn.setOnClickListener(v -> main.openCurrentPlayingContext());
-            Ui.press(goBtn, 0.94f);
+            Ui.press(goBtn, Ui.PRESS_BUTTON);
             headRow.addView(goBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         queueList.addView(headRow, Widgets.MW);
@@ -9972,7 +9972,7 @@ final class NowPlaying extends FrameLayout {
             wideHandle.setPadding(Ui.dp(18), Ui.dp(8), Ui.dp(18), Ui.dp(8));
             wideHandle.setCompoundDrawablePadding(Ui.dp(6));
             wideHandle.setOnClickListener(v -> showWideInfo(true));
-            Ui.press(wideHandle, 0.92f);
+            Ui.press(wideHandle, Ui.PRESS_ICON);
             LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             lp.gravity = android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL;
             addView(wideHandle, lp);

@@ -105,7 +105,7 @@ final class AlbumBack extends FrameLayout {
         more.setContentDescription(m.getString(R.string.more_actions));
         more.setOnClickListener(this::menu);
         head.addView(more, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
-        for (View v : new View[]{heart, more}) Ui.press(v, 0.86f);
+        for (View v : new View[]{heart, more}) Ui.press(v, Ui.PRESS_ICON);
         body.addView(head, Widgets.MW);
         rows = new LinearLayout(m);
         rows.setOrientation(LinearLayout.VERTICAL);

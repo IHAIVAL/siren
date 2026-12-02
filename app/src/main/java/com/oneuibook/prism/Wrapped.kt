@@ -149,7 +149,7 @@ object Wrapped {
         card.contentDescription = m.getString(R.string.wrapped_label) + " " + year()
         // (user 2026-12-03, "어차피 실행도 안됨": Spotify's web page only says to use the app; the tap goes to the app)
         card.setOnClickListener { openApp(m) }
-        Ui.press(card, 0.97f)
+        Ui.press(card, Ui.PRESS_ROW)
         card.elevation = Ui.dpf(4f)
         wrap.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, h))
         wrap.tag = "wrapped_card"
