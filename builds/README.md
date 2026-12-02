@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.195 | 446 | 12-02 19:07 | `8c6ac3e` | U1-fb: the top-seam check names the views over the seam | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.195-8c6ac3e.apk) |
 | 0.9.194 | 445 | 12-02 19:06 | `d6f7c49` | U1-fb: the right-column strip check follows the card-wide strip on its side | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.194-d6f7c49.apk) |
 | 0.9.193 | 444 | 12-02 19:05 | `6a46cf7` | U1: pages opened from Explore get the album-colour wash too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.193-6a46cf7.apk) |
 | 0.9.192 | 443 | 12-02 19:04 | `3a2bfc4` | U1-fb: cover screen upright with no room: the cover runs up under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.192-3a2bfc4.apk) |
