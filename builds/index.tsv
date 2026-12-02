@@ -299,3 +299,4 @@ run	version	sha	label	built_at	file	summary
 323	0.9.72	fdc1c83		2026-12-02T02:43:21Z	siren-0.9.72-fdc1c83.apk	ST: the plateau test allows the 16dp margins at the window's edge, as the self test now does
 324	0.9.73	1ee9c90		2026-12-02T02:44:10Z	siren-0.9.73-1ee9c90.apk	U1-fb: self test's plateau check is strict again (no 16dp margin exception)
 325	0.9.74	734833f	l4tmo2	2026-12-02T02:45:45Z	siren-0.9.74-l4tmo2-734833f.apk	L1-H: fix the self test's web lyrics findings: Daum/Bing asked as Siren, Google reads phone results, Namuwiki article must name the song, YouTube without m.youtube.com
+326	0.9.75	41fb6dd	l4tmo2	2026-12-02T02:46:55Z	siren-0.9.75-l4tmo2-41fb6dd.apk	L1-H: remove the SimpMusic lyrics provider (its API now answers only its own app)
