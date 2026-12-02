@@ -53,6 +53,8 @@ final class NowPlaying extends FrameLayout {
 
     // live geometry (root coordinates)
     private final RectF rect = new RectF(), art = new RectF(), miniR = new RectF(), miniArt = new RectF();
+    /** The music bar cover's corner radius, where the open/close morph starts and ends (Dock.miniArtRadius). */
+    private float miniArtR = Ui.dpf(10);
     /** Stage 3's left half where it is drawn (see {@link #art}). */
     private final RectF colRect = new RectF();
     private final RectF full = new RectF(), tmp = new RectF();
@@ -2890,6 +2892,7 @@ final class NowPlaying extends FrameLayout {
         // where it grows out of: the music bar at rest (before the side panel moves the chrome over)
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        miniArtR = dock.miniArtRadius();
         readPowerSave();
         if (getVisibility() != VISIBLE) {
             side = asSide && tabletWindow();
@@ -2926,6 +2929,7 @@ final class NowPlaying extends FrameLayout {
         if (Player.track == null || getVisibility() == VISIBLE || !tabletWindow() || !(getParent() instanceof View)) return false;
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        miniArtR = dock.miniArtRadius();
         readPowerSave();
         side = true;
         sideOnWide = false;
@@ -3238,6 +3242,7 @@ final class NowPlaying extends FrameLayout {
         if (side) main.squeezePlayer(0, SPLIT_CLOSE_MS);
         miniR.set(dock.miniRect());
         miniArt.set(dock.miniArtRect());
+        miniArtR = dock.miniArtRadius();
         Player.setFast(false);
         if (side) animateOpen(0f, SPLIT_CLOSE_MS, MainActivity.FAST_OUT_SLOW_IN);
         else animateOpen(0f, 460, new PathInterpolator(0.3f, 0f, 0.1f, 1f));
@@ -6344,12 +6349,12 @@ final class NowPlaying extends FrameLayout {
         lastArt.set(art);
         lastW = W;
         lastH = H;
-        float artRadius = Ui.lerp(Ui.dpf(7), Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
+        float artRadius = Ui.lerp(miniArtR, Ui.dpf(mode > 0.5f ? 8 : (!wide ? 30 : 12)), ap);
         if (wide) artRadius *= landStage ? 0f : 1f - sideK;
         // (v4: a square cover with crisp edges between its mirrors)
         if (wideCover()) artRadius = 0f;
         // full-bleed phone cover: square corners at the edges (also when paused); rounded only as the panel thumbnail
-        if (fullBleed) artRadius = Ui.lerp(Ui.dpf(7), Ui.lerp(0f, Ui.dpf(8), mode), ap);
+        if (fullBleed) artRadius = Ui.lerp(miniArtR, Ui.lerp(0f, Ui.dpf(8), mode), ap);
 
         // soft shadow of the whole card while it is morphing
         clip.reset();

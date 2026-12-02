@@ -1063,7 +1063,9 @@ final class Dock extends FrameLayout {
             drawingProgress = true;
             try { drawChild(c, progressLine, getDrawingTime()); } finally { drawingProgress = false; }
         }
-        float artR = Ui.dpf(tablet ? 8 : 7);
+        // concentric with the bar (better-ui: outer radius = inner radius + inset): the bar's corner less the cover's
+        // inset from its top and bottom, 10dp on a phone (bar 20dp, inset 10dp); was a fixed 7dp / 8dp
+        float artR = miniArtR(mini, artS);
         if (artBmp != null) {
             float pop = 0.82f + 0.18f * artPop;
             float ps = artS * pop, pax = ax + (artS - ps) / 2f, pay = ay + (artS - ps) / 2f;
@@ -1366,6 +1368,9 @@ final class Dock extends FrameLayout {
     /** The music bar where it comes to rest (after a side-panel slide that is still running). */
     RectF miniRect() { return miniRects()[0]; }
     RectF miniArtRect() { return miniRects()[1]; }
+    /** The music bar cover's corner radius where the bar comes to rest (the player's open/close morph starts and ends there). */
+    float miniArtRadius() { RectF[] r = miniRects(); return miniArtR(r[0], r[1].height()); }
+    private float miniArtR(RectF bar, float artS) { return Math.max(Ui.dpf(6), cardR(bar) - (bar.height() - artS) / 2f); }
 
     private RectF[] miniRects() {
         float keep = playerP;
