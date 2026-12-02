@@ -478,3 +478,4 @@ run	version	sha	label	built_at	file	summary
 530	0.9.279	d5e32ac		2026-12-02T13:02:31Z	siren-0.9.279-d5e32ac.apk	U1-fb: tests: the sweep raises the queue as its button does and says why the quality line is missing; 3.5 s lyrics wait; 4:6 and landSwap expectations
 531	0.9.280	c3e865e		2026-12-02T13:04:31Z	siren-0.9.280-c3e865e.apk	U1-fb: a held cover rises a little before it turns over
 532	0.9.281	5d62404		2026-12-02T13:07:01Z	siren-0.9.281-5d62404.apk	U1-fb: tests: the album search fallback check waits for the IO thread in real time before judging
+533	0.9.282	2ecd988	l4tmo2	2026-12-02T13:08:13Z	siren-0.9.282-l4tmo2-2ecd988.apk	L1-H: credit lines are never the sung line
