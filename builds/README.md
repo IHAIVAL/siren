@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.114 | 365 | 12-02 15:00 | `06b80e4` | U1-fb: the quality badge names the Bluetooth codec (a guess marked), the web streams' rate, and a rainbow option | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.114-06b80e4.apk) |
 | 0.9.112 | 363 | 12-02 14:54 | `19dc5b2` | U1-fb: the phone's bottom bar folds while scrolling down: tabs into a search button, the music bar down beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.112-19dc5b2.apk) |
 | 0.9.111 `l4tmo2` | 362 | 12-02 14:47 | `c9b7c15` | L1-H: settings backup can carry the lyrics data | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.111-l4tmo2-c9b7c15.apk) |
 | 0.9.110 | 361 | 12-02 14:45 | `d97c7ac` | U1-fb: the bottom bar test resizes the window keeping its other qualifiers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.110-d97c7ac.apk) |

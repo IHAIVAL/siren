@@ -337,3 +337,4 @@ run	version	sha	label	built_at	file	summary
 361	0.9.110	d97c7ac		2026-12-02T05:45:16Z	siren-0.9.110-d97c7ac.apk	U1-fb: the bottom bar test resizes the window keeping its other qualifiers
 362	0.9.111	c9b7c15	l4tmo2	2026-12-02T05:47:22Z	siren-0.9.111-l4tmo2-c9b7c15.apk	L1-H: settings backup can carry the lyrics data
 363	0.9.112	19dc5b2		2026-12-02T05:54:12Z	siren-0.9.112-19dc5b2.apk	U1-fb: the phone's bottom bar folds while scrolling down: tabs into a search button, the music bar down beside it
+365	0.9.114	06b80e4		2026-12-02T06:00:26Z	siren-0.9.114-06b80e4.apk	U1-fb: the quality badge names the Bluetooth codec (a guess marked), the web streams' rate, and a rainbow option
