@@ -1511,6 +1511,43 @@ final class Settings {
             if (CoverFill.isDownloading()) st.postDelayed(refresh, 500);
             content.addView(mg, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.cover_model_note)));
+            // (user 2026-12-02, "가사랑 미러를 좋아요 표기한 노래들은 미리 생성하게 하는 기능 놓자")
+            Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.pregen_group));
+            toggleRow(pg, Icons.HEART_FILL, m.getString(R.string.pregen_on), Pregen.PREF_ON, false, () -> Pregen.schedule(m));
+            toggleRow(pg, Icons.CLOCK, m.getString(R.string.pregen_charging), Pregen.PREF_CHARGING, true, () -> {
+                // (taken away and set up again with the new condition)
+                android.app.job.JobScheduler js = m.getSystemService(android.app.job.JobScheduler.class);
+                if (js != null) js.cancel(Pregen.JOB_PERIODIC);
+                Pregen.schedule(m);
+            });
+            Runnable[] pRefresh = new Runnable[1];
+            View ps = pg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.pregen_status), pregenState(m), false, v -> pRefresh[0].run());
+            View pr = pg.row(Icons.REPEAT, Ui.ACCENT, m.getString(Pregen.getRunning() ? R.string.pregen_stop : R.string.pregen_run_now), null, false, v -> {
+                if (Pregen.getRunning()) Pregen.stop();
+                else Pregen.start(m, true, null);
+                v.postDelayed(pRefresh[0], 200);
+            });
+            View pc = pg.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.pregen_clear), mb(Pregen.mirrorBytes()), false, v -> {
+                if (Pregen.getRunning()) return;
+                Pregen.clearMirrors(m);
+                pRefresh[0].run();
+                Toast.makeText(m, R.string.cleared, Toast.LENGTH_SHORT).show();
+            });
+            pRefresh[0] = new Runnable() {
+                @Override public void run() {
+                    ps.removeCallbacks(this);
+                    Object tv = ps.getTag();
+                    if (tv instanceof TextView) ((TextView) tv).setText(pregenState(m));
+                    TextView title = firstText(pr);
+                    if (title != null) title.setText(Pregen.getRunning() ? R.string.pregen_stop : R.string.pregen_run_now);
+                    Object cv = pc.getTag();
+                    if (cv instanceof TextView) ((TextView) cv).setText(mb(Pregen.mirrorBytes()));
+                    if (Pregen.getRunning() && ps.isAttachedToWindow()) ps.postDelayed(this, 1000);
+                }
+            };
+            if (Pregen.getRunning()) ps.postDelayed(pRefresh[0], 1000);
+            content.addView(pg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.pregen_note)));
             // settings to a file and back (F1 #29); sign-ins and keys stay out of it
             Widgets.Group b = new Widgets.Group(m, m.getString(R.string.backup_group));
             b.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.backup_export), null, true, v -> SettingsBackup.pickExport(m));
@@ -1519,6 +1556,33 @@ final class Settings {
             b.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.backup_import), null, true, v -> SettingsBackup.pickImport(m));
             content.addView(b, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.backup_note)));
+        }
+
+        /** The liked songs made ready ahead: how far, or why the last run stopped, or not run yet. */
+        static String pregenState(MainActivity m) {
+            if (Pregen.getRunning() || Pregen.getTotal() > 0) {
+                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal()) + "\n"
+                        + m.getString(R.string.pregen_detail, Pregen.getWithLyrics(), Pregen.getWithMirrors(), Pregen.getWithFills());
+                if (Pregen.getVideoLeft() > 0) s += "\n" + m.getString(R.string.pregen_video_left, Pregen.getVideoLeft());
+                if (!Pregen.getRunning() && Pregen.STOP_NETWORK.equals(Pregen.getStopped())) s += "\n" + m.getString(R.string.pregen_wait_wifi);
+                return s;
+            }
+            if (Pregen.STOP_LOGIN.equals(Pregen.getStopped())) return m.getString(R.string.pregen_need_login);
+            if (Pregen.STOP_NETWORK.equals(Pregen.getStopped())) return m.getString(R.string.pregen_wait_wifi);
+            if (Pregen.STOP_LIST.equals(Pregen.getStopped())) return m.getString(R.string.pregen_no_list);
+            long last = Pregen.lastRun(m);
+            if (last > 0) return m.getString(R.string.pregen_last, android.text.format.DateUtils.getRelativeTimeSpanString(last));
+            return m.getString(R.string.pregen_never);
+        }
+
+        /** The first text in a settings row (its title). */
+        static TextView firstText(View v) {
+            if (v instanceof TextView) return (TextView) v;
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) { TextView t = firstText(g.getChildAt(i)); if (t != null) return t; }
+            }
+            return null;
         }
 
         /** "3 covers · 1.2 MB", or "none". */
