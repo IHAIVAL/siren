@@ -4141,6 +4141,10 @@ final class NowPlaying extends FrameLayout {
     private final boolean cardPref = true;
     /** The full window's strip: the output's name folded away, its icon alone (too narrow for both on one row). */
     private boolean wideOutFolded;
+    /** The wide strip's output icon (44dp box, 24dp glyph): its box this far from the strip's right end (was 8dp). */
+    static final float WIDE_OUT_EDGE_DP = 2f;
+    /** How far the output's name runs into the icon box's empty left padding (10dp), leaving a 2dp gap to the glyph. */
+    static final float WIDE_OUT_INTO_ICON_DP = 8f;
     /** Setting (user 2026-12-01, "볼륨은 일괄 선택사항으로 바꿔. 난 필요없네"): the volume bar on every player layout; off by default. */
     static final String PREF_VOLUME = "player_volume";
     /** Read as it is now (as the controls position is): the setting, or 9.5's "Raised, volume" choice. */
@@ -4392,19 +4396,24 @@ final class NowPlaying extends FrameLayout {
             float stW = Ui.lerp(wideStripRect.width(), wideStrip3.width(), k);
             exact(wideStrip, (int) stW, (int) wideStripRect.height());
             exact(outBtn, Ui.dp(44), Ui.dp(44));
-            int stw = Math.max(Ui.dp(40), (int) stW - Ui.dp(12 + 40 + 12 + 8 + 44 + 8));
+            // (user 2026-12-02, "버즈 아이콘을 조금 오른쪽으로 가도 공간확보는 되니까"): the icon sits WIDE_OUT_EDGE_DP from the
+            // strip's end (its glyph about as far from the edge as the cover is on the left) and the name runs into the
+            // icon's empty padding, so the room from the playlist's start to the name's end is the strip less the cover,
+            // the icon and that edge
+            int stw = Math.max(Ui.dp(40), (int) stW - Ui.dp(12 + 40 + 12) - Ui.dp(WIDE_OUT_EDGE_DP) - Ui.dp(44) + Ui.dp(WIDE_OUT_INTO_ICON_DP));
             // (user 2026-12-01, "재생 PILL 넓으니까 두줄 쓰지 말고 각각 쓰되 모자라면 뭐 하나 접는 식으로"): one row, the
             // playlist's title at the left and the output's name at the right, by its icon; when both do not fit, the
             // name folds away and the icon alone stays
-            int gapW = Ui.dp(16), minOut = Ui.dp(72);
+            int gapW = Ui.dp(12), minOut = Ui.dp(72);
             outName.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
             fromName.measure(MeasureSpec.makeMeasureSpec(stw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
             int ow = outName.length() == 0 ? 0 : outName.getMeasuredWidth(), fw = fromName.getMeasuredWidth();
             wideOutFolded = ow == 0;
             if (ow > 0 && fw + gapW + ow > stw) {
                 int room = stw - fw - gapW;
+                // (user 2026-12-02, "무조건 플리 우선이야"): the playlist's title is never cut for the output's name; the
+                // name takes what is left, or folds away (icon alone) when that is too little
                 if (room >= minOut) ow = room;
-                else if (stw - gapW - minOut >= Ui.dp(96)) { ow = Math.min(ow, Math.max(minOut, stw / 3)); fw = stw - gapW - ow; }
                 else { ow = 0; wideOutFolded = true; }
             }
             outName.measure(MeasureSpec.makeMeasureSpec(Math.max(0, ow), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(outName.getMeasuredHeight(), MeasureSpec.EXACTLY));
@@ -4790,9 +4799,9 @@ final class NowPlaying extends FrameLayout {
             place(fromArt, sx0, scy - fromArt.getMeasuredHeight() / 2);
             // one row: the playlist's title at the left; the output's name by its icon (Spotify Connect) at the right end
             place(fromName, sx0 + Ui.dp(40 + 12), scy - fromName.getMeasuredHeight() / 2);
-            int ox = (int) stR - Ui.dp(8) - outBtn.getMeasuredWidth();
+            int ox = (int) stR - Ui.dp(WIDE_OUT_EDGE_DP) - outBtn.getMeasuredWidth();
             place(outBtn, ox, scy - outBtn.getMeasuredHeight() / 2);
-            place(outName, ox - outName.getMeasuredWidth(), scy - outName.getMeasuredHeight() / 2);
+            place(outName, ox + Ui.dp(WIDE_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), scy - outName.getMeasuredHeight() / 2);
             outName.setAlpha(wideOutFolded ? 0f : 1f);
         }
 

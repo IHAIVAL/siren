@@ -1733,7 +1733,12 @@ public class ScreenChangeTest {
             if (on.getVisibility() == View.VISIBLE && ((TextView) on).length() > 0 && on.getAlpha() > 0.5f && on.getWidth() > 0) {
                 android.graphics.RectF ob = boxOf(on);
                 assertEquals("the output's name on the title's row", fn.centerY(), ob.centerY(), Ui.dpf(3));
-                assertTrue("by its icon, right of the title " + ob + " / " + fn, ob.left >= fn.right && ob.right <= boxOf(out).left + 1);
+                // (user 2026-12-02, "버즈 아이콘을 조금 오른쪽으로": the name may run into the icon box's empty padding, never
+                // onto its 24dp glyph)
+                float glyphL = boxOf(out).centerX() - Ui.dpf(12);
+                assertTrue("by its icon, right of the title, clear of the glyph " + ob + " / " + fn + " / glyph from " + glyphL,
+                        ob.left >= fn.right && ob.right <= glyphL - Ui.dpf(1));
+                assertTrue("the icon near the strip's end " + boxOf(out) + " / " + sr, sr.right - boxOf(out).right <= Ui.dpf(NowPlaying.WIDE_OUT_EDGE_DP) + 1);
                 rightEnd = ob.left;
             }
             // (a free part of the strip: between the title and the output's name)
