@@ -818,7 +818,9 @@
     <string name="pregen_run_now">今すぐ実行</string>
     <string name="pregen_stop">停止</string>
     <string name="pregen_clear">先に作ったミラーを削除</string>
-    <string name="pregen_progress">お気に入り %2$d曲中 %1$d曲 準備済み</string>
+    <string name="pregen_progress">お気に入り %2$d曲中 %1$d曲 準備済み (%3$d%%)</string>
+    <string name="pregen_notify_title">お気に入りを準備中: %1$d / %2$d</string>
+    <string name="pregen_now">現在: %s</string>
     <string name="pregen_detail">歌詞 %1$d · ミラー %2$d · 拡張ジャケット %3$d</string>
     <string name="pregen_video_left">読み取り待ちの歌詞動画: %d曲</string>
     <string name="pregen_wait_wifi">Wi-Fi を待っています</string>

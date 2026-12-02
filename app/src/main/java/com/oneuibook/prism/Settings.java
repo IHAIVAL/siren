@@ -1568,9 +1568,13 @@ final class Settings {
         /** The liked songs made ready ahead: how far, or why the last run stopped, or not run yet. */
         static String pregenState(MainActivity m) {
             if (Pregen.getRunning() || Pregen.getTotal() > 0) {
-                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal()) + "\n"
+                String s = m.getString(R.string.pregen_progress, Pregen.getReady(), Pregen.getTotal(), Pregen.percent()) + "\n"
                         + m.getString(R.string.pregen_detail, Pregen.getWithLyrics(), Pregen.getWithMirrors(), Pregen.getWithFills());
                 if (Pregen.getVideoLeft() > 0) s += "\n" + m.getString(R.string.pregen_video_left, Pregen.getVideoLeft());
+                // (user 2026-12-02, "가사 일괄생성 진도는?") where the run is now
+                String cur = Pregen.getCurrent();
+                if (Pregen.getRunning() && cur != null) s += "\n" + m.getString(R.string.pregen_notify_title, Math.min(Pregen.getPosition() + 1, Pregen.getTotal()), Pregen.getTotal())
+                        + "\n" + m.getString(R.string.pregen_now, cur);
                 if (!Pregen.getRunning() && Pregen.STOP_NETWORK.equals(Pregen.getStopped())) s += "\n" + m.getString(R.string.pregen_wait_wifi);
                 return s;
             }

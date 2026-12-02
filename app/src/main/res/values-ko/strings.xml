@@ -818,7 +818,9 @@
     <string name="pregen_run_now">지금 실행</string>
     <string name="pregen_stop">멈추기</string>
     <string name="pregen_clear">미리 만든 미러 지우기</string>
-    <string name="pregen_progress">좋아요한 곡 %2$d곡 중 %1$d곡 준비됨</string>
+    <string name="pregen_progress">좋아요한 곡 %2$d곡 중 %1$d곡 준비됨 (%3$d%%)</string>
+    <string name="pregen_notify_title">좋아요한 곡 미리 준비 중: %1$d / %2$d</string>
+    <string name="pregen_now">지금: %s</string>
     <string name="pregen_detail">가사 %1$d · 미러 %2$d · 확장 커버 %3$d</string>
     <string name="pregen_video_left">읽을 가사 영상 %d곡 남음</string>
     <string name="pregen_wait_wifi">Wi-Fi 기다리는 중</string>

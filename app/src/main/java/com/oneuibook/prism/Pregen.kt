@@ -63,6 +63,14 @@ object Pregen {
     /** Songs whose lyric video is still to be read. */
     @Volatile @JvmStatic var videoLeft = 0
         private set
+    /** (user 2026-12-02, "미러 일괄 생성. 가사 일괄생성 진도는?") songs gone through in this run, and the one now. */
+    @Volatile @JvmStatic var position = 0
+        private set
+    @Volatile @JvmStatic var current: String? = null
+        private set
+
+    /** How many of the liked songs are ready, in whole percent (0 when there are none). */
+    @JvmStatic fun percent(): Int = if (total <= 0) 0 else Math.min(100, ready * 100 / total)
     /** Why the last run stopped short (null: it did not): [STOP_LOGIN], [STOP_NETWORK], [STOP_LIST]. */
     @Volatile @JvmStatic var stopped: String? = null
         private set
@@ -347,8 +355,13 @@ object Pregen {
             ready = r; withLyrics = l; withMirrors = m; withFills = f; videoLeft = v
         }
         count()
+        position = 0
+        val bar = Bar(ctx)
+        try {
         for (t in songs) {
             if (cancel) { complete = false; break }
+            current = Widgets.nonEmpty(t.name, "") + if (t.artist.isNullOrEmpty()) "" else " · " + t.artist
+            bar.show(position, songs.size, ready, current)
             if (!(if (byHand) online(ctx) else unmetered(ctx))) { stopped = STOP_NETWORK; complete = false; break }
             val id = t.id
             val s = st.getOrPut(id) { Song() }
@@ -390,10 +403,13 @@ object Pregen {
                     }
                 }
             }
-            if (dirty >= 5) { writeState(ctx, st); dirty = 0; count() }
+            if (dirty >= 5) { writeState(ctx, st); dirty = 0 }
+            position++
+            count()
         }
         if (dirty > 0) writeState(ctx, st)
         count()
+        current = null
         // the lyric videos asked for meanwhile: waited for (one at a time, as long as the run may go on)
         while (!cancel && LyricsVideoOcr.pendingCount() > 0) {
             try { Thread.sleep(5000) } catch (e: InterruptedException) { break }
@@ -403,10 +419,57 @@ object Pregen {
                 if (s.video && (!LyricsVideoOcr.pending(t.id) && LyricsVideoOcr.settled(ctx, t.id))) { s.video = false; changed = true }
             }
             if (changed) { writeState(ctx, st); count() }
+            bar.show(position, songs.size, ready, null)
         }
+        } finally { current = null; bar.done() }
         if (cancel) complete = false
         return complete
     }
+
+    /**
+     * A quiet notification with the run's progress while it goes (user 2026-12-02): songs gone through of the liked
+     * songs, and how many are ready. Only when the app may post notifications; gone when the run ends.
+     */
+    private class Bar(c: Context) {
+        private val ctx = c.applicationContext
+        private val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        private var last = -1L
+        private var made = false
+
+        fun show(pos: Int, total: Int, ready: Int, song: String?) {
+            if (nm == null || !nm.areNotificationsEnabled()) return
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - last < 1500) return
+            last = now
+            try {
+                if (!made) {
+                    nm.createNotificationChannel(android.app.NotificationChannel(CH, ctx.getString(R.string.pregen_group),
+                        android.app.NotificationManager.IMPORTANCE_LOW))
+                    made = true
+                }
+                val pct = if (total <= 0) 0 else Math.min(100, ready * 100 / total)
+                val text = ctx.getString(R.string.pregen_progress, ready, total, pct) + if (song.isNullOrEmpty()) "" else "\n" + song
+                val open = android.app.PendingIntent.getActivity(ctx, 0, android.content.Intent(ctx, MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE)
+                val n = android.app.Notification.Builder(ctx, CH)
+                    .setSmallIcon(R.drawable.ic_stat_siren)
+                    .setContentTitle(ctx.getString(R.string.pregen_notify_title, Math.min(pos + 1, total), total))
+                    .setContentText(text)
+                    .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+                    .setProgress(Math.max(1, total), Math.min(pos, total), total <= 0)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setContentIntent(open)
+                    .build()
+                nm.notify(NOTIFY_ID, n)
+            } catch (_: Exception) {}   // (no permission on Android 13+: Settings shows it)
+        }
+
+        fun done() { try { nm?.cancel(NOTIFY_ID) } catch (_: Exception) {} }
+    }
+
+    private const val CH = "pregen"
+    private const val NOTIFY_ID = 4107
 }
 
 /** The background job that runs [Pregen] (on Wi-Fi, battery not low, while charging unless turned off). */

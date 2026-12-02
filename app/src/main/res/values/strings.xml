@@ -818,7 +818,9 @@
     <string name="pregen_run_now">Run now</string>
     <string name="pregen_stop">Stop</string>
     <string name="pregen_clear">Delete mirrors made ahead</string>
-    <string name="pregen_progress">%1$d of %2$d liked songs ready</string>
+    <string name="pregen_progress">%1$d of %2$d liked songs ready (%3$d%%)</string>
+    <string name="pregen_notify_title">Getting liked songs ready: %1$d / %2$d</string>
+    <string name="pregen_now">Now: %s</string>
     <string name="pregen_detail">Lyrics %1$d · mirrors %2$d · extended covers %3$d</string>
     <string name="pregen_video_left">Lyric videos left to read: %d</string>
     <string name="pregen_wait_wifi">Waiting for Wi-Fi</string>
