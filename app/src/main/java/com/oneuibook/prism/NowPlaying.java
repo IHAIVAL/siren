@@ -1450,7 +1450,8 @@ final class NowPlaying extends FrameLayout {
         // (while the cover glides between its two places on the wide screen its slots change every frame: the last
         // strips are drawn stretched until it lands, instead of a build for every frame)
         Bitmap[] last = up ? m.lastUp : m.lastDown;
-        if (last != null && wide && sideK > 0.001f && sideK < 0.999f) return last;
+        // (nothing built yet: the caller's plain wash until it lands)
+        if (stageMoving() && !inlineBuilds) return last;
         final float blur = immBgBlur, share = up ? IMM_TOP_BLUR_SHARE : IMM_BOTTOM_BLUR_SHARE, dark = up ? IMM_TOP_DARK_END : IMM_DARK_END;
         if (inlineBuilds) {
             lastBuildThread = Thread.currentThread().getName();
@@ -2264,7 +2265,12 @@ final class NowPlaying extends FrameLayout {
         String key = Math.round(w) + "x" + Math.round(h) + "/" + Math.round(sw);
         Object[] e = v4Sides.get(bm);
         if (e != null && key.equals(e[0])) return (Bitmap[]) e[left ? 1 : 2];
-        Object[] ne = {key, null, null};
+        // (user 2026-12-02, "스플릿뷰 애니메이션 개버벅": while the cover glides or the player opens its size changes every
+        // frame, and every frame queued two whole-cover rotations and four blurred strips on the BLUR thread; the strips
+        // built last are drawn stretched until it lands, and the one build then for the size it lands at)
+        if (stageMoving() && !inlineBuilds) return e != null ? (Bitmap[]) e[left ? 1 : 2] : null;
+        // (the old strips stay drawn, stretched, while the new size's are made)
+        Object[] ne = {key, e != null ? e[1] : null, e != null ? e[2] : null};
         v4Sides.put(bm, ne);
         final float blur = immBgBlur;
         Runnable job = () -> {
@@ -2824,6 +2830,14 @@ final class NowPlaying extends FrameLayout {
 
     /** Still moving (opening, closing, dragged, side panel ↔ whole window): the glass behind it must keep re-sampling. */
     boolean morphing() { return openP < 1f || dragY > 0f || stageT < 1f; }
+
+    /**
+     * The cover is between two places (the split's slide, side panel ↔ whole window, opening, a drag): its mirror
+     * sizes change every frame, so nothing new is built for them until it lands.
+     */
+    private boolean stageMoving() {
+        return morphing() || (wide && sideK > 0.001f && sideK < 0.999f) || (sideAnim != null && sideAnim.isRunning());
+    }
 
     /** A window with the split beside the pages (U1 7.2: not a tall one, e.g. Tab S10+ upright: full screen only). */
     private boolean tabletWindow() {
