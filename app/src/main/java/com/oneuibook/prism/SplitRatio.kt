@@ -68,6 +68,9 @@ object SplitRatio {
         // pages 2/3 : player 1/3; pages 1/3 : player 2/3 stays the default, see [panelShare])
         if (thirds(windowWdp)) return floatArrayOf(1f - TABLET_PANEL, minOf(TABLET_PANEL, (span - SIDE_MIN_DP) / span))
         if (tabletSplit(windowWdp)) return floatArrayOf(minOf(TABLET_PANEL_NARROW, (span - SIDE_MIN_DP) / span))
+        // (user 2026-12-03 01:08 KST, the 폴드 울트라: "4:6 분할일때만 잘 되고 5:5, 6:4일땐 고장남. 근데 이기능 없애고 폴울 가로
+        // 5대5 고정": a nearly square screen rests at half and half only; the band still drags to the whole window)
+        if (nearSquareScreen() && span * 0.5f >= SIDE_MIN_DP) return floatArrayOf(0.5f)
         val ok = STOPS.filter { f ->
             val panel = span * f
             panel >= SIDE_MIN_DP && span - panel >= SIDE_MIN_DP && panel <= PANEL_MAX_DP

@@ -476,9 +476,12 @@ final class Dock extends FrameLayout {
     private float keptTabW(float W, float cl, float cw, float ld, float mv) {
         float cw0 = W - cl;
         float tw0 = rowTabW(cw0, ld, miniShow, rowTabs());
-        if (cw >= cw0 - 0.5f) return rowTabW(cw, ld, mv, rowTabs());
-        // (narrower pages' area: as wide as still fits there, so only the pill's right end comes in)
-        float fit = (cw - 2f * Ui.dpf(ROW_M) - ld) / (rowTabs() + 1f);
+        // (user 2026-12-03 01:08 KST, the Tab, "태블릿은 하단바 사이즈가 달라짐": the tabs were the whole window's width
+        // without the player and narrower beside it; they take the width that fits beside the panel in both, so the bar
+        // keeps one size and place whether or not the player is open)
+        float panel = playerW > 0f ? playerW : SplitRatio.panelShare(Math.round(W)) * W;
+        float split = Math.min(cw, W - cl - panel);
+        float fit = (split - 2f * Ui.dpf(ROW_M) - ld) / (rowTabs() + 1f);
         return Math.min(tw0, Math.max(Ui.dpf(52), fit));
     }
 

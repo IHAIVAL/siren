@@ -2230,13 +2230,12 @@ final class NowPlaying extends FrameLayout {
             int sv = c.save();
             c.scale(1f, -1f, 0f, T);
             drawV4Flip(c, bm, true, L, T, R, th, h);
-            // (user 2026-12-02, the Tab, "미러 상하좌우 전부 이상한걸": the mirror above stopped at the cover's edges, a
-            // box with hard sides; its first and last columns run on over the sides, melting out with the side masks)
-            sideExtend(c, v4EdgeWash(bm, true), L, T, R, T + th, sw);
             c.restoreToCount(sv);
-            v4Mask.setShader(v4Top); c.drawRect(L - sw, T - th, R + sw, T, v4Mask);
-            v4Mask.setShader(v4SideL); c.drawRect(L - sw, T - th, L + sw, T, v4Mask);
-            v4Mask.setShader(v4SideR); c.drawRect(R - sw, T - th, R + sw, T, v4Mask);
+            // (user 2026-12-03, "동그라미 미러 어색함": the mirror above was faded across the cover's edges over the side
+            // mirror's own flip, and the corners faded out towards the top while the cover turned over above it (the
+            // sharp one, drawImmTop) runs to the top whole, so the corners looked cut off with a light glow in them; the
+            // mirror above is whole up to the cover's edges and the corners beside it run up whole, see drawV4Side)
+            v4Mask.setShader(v4Top); c.drawRect(L, T - th, R, T, v4Mask);
             c.restoreToCount(sc);
         }
         // below: the cover's bottom rows, flipped, down to the player's foot (behind the card)
@@ -2249,18 +2248,19 @@ final class NowPlaying extends FrameLayout {
             Bitmap[] st = immStrips(bm, w, h, bh2, false);
             if (st != null) {
                 drawStretched(c, st[0], L, B, R, B + bh2, 1f);
-                sideExtend(c, st[0], L, B, R, B + bh2, sw);
                 if (st[1] != null) drawStretched(c, st[1], L, B, R, B + bh2 * SHARP_SHARE, 1f);
             } else {
                 int sv = c.save();
                 c.scale(1f, -1f, 0f, B);
                 drawV4Flip(c, bm, false, L, B, R, bh2, h);
-                sideExtend(c, v4EdgeWash(bm, false), L, B - bh2, R, B, sw);
                 c.restoreToCount(sv);
             }
+            // (user 2026-12-03 00:57 KST, the 폴드 울트라's full window, "동그라미 미러 어색함": the mirror below was faded out
+            // across the cover's edge and its edge column stretched out sideways under the side mirror's own flip, two
+            // layers half there each, so a step ran along the cover's foot beside the plateau and a column edge down from
+            // the cover's corner; below the cover it is whole up to the cover's edges, and the corners are blended in
+            // drawV4Corners)
             v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
-            v4Mask.setShader(v4SideL); c.drawRect(L - sw, B, L + sw, B + bh2, v4Mask);
-            v4Mask.setShader(v4SideR); c.drawRect(R - sw, B, R + sw, B + bh2, v4Mask);
             c.restoreToCount(sc);
         }
         // the sides (user 2026-12-01, "앨범커버에만 먹힌 좌우 블러를 모두 먹이기"): the cover's border softened and mirrored
@@ -2272,8 +2272,56 @@ final class NowPlaying extends FrameLayout {
             v4SideCover = bm;
             drawV4Side(c, soft, true, sw, top, bot, th, bh2, al);
             drawV4Side(c, soft, false, sw, top, bot, th, bh2, al);
+            if (bh2 >= 1f) {
+                Bitmap[] st = immStrips(bm, w, h, bh2, false);
+                Bitmap low = st != null ? st[0] : null;
+                drawV4Corner(c, low, true, L, B, sw, bh2, al);
+                drawV4Corner(c, low, false, R, B, sw, bh2, al);
+            }
         }
         v4Mask.setShader(null);
+    }
+
+    /**
+     * A bottom corner beside the cover's foot (user 2026-12-03, "동그라미 미러 어색함"): the side mirror turned down
+     * (drawn by drawV4Side) along the cover's foot, the mirror below's edge column stretched out sideways along the
+     * cover's edge, and between the two a blend by angle about the corner, so each meets the one beside it unchanged
+     * and no step or column edge shows; it melts outward and downward as the sides do.
+     */
+    private void drawV4Corner(Canvas c, Bitmap low, boolean left, float edge, float B, float sw, float bh2, int al) {
+        if (low == null || low.isRecycled() || sw < 1f || bh2 < 1f) return;
+        float x0 = left ? edge - sw : edge, x1 = left ? edge : edge + sw;
+        int sc = c.saveLayerAlpha(x0, B, x1, B + bh2, al);
+        int bw = low.getWidth(), bh = low.getHeight();
+        reflPaint.setAlpha(255);
+        if (left) reflSrc.set(0, 0, 1, bh); else reflSrc.set(bw - 1, 0, bw, bh);
+        stretchDst.set(x0, B, x1, B + bh2);
+        c.drawBitmap(low, reflSrc, stretchDst, reflPaint);
+        // straight down from the corner (along the cover's edge): all of it; straight out (along the foot): none
+        // (SweepGradient: 0° points right, angles grow clockwise, so straight down is 90°)
+        float a0 = left ? 90f : 0f;
+        int[] cols = new int[9];
+        float[] pos = new float[9];
+        for (int i = 0; i <= 8; i++) {
+            // (u runs over the quarter clockwise: left 90° down → 180° out, right 0° out → 90° down)
+            float u = i / 8f, sm = u * u * (3f - 2f * u);
+            cols[i] = Ui.alpha(0xFF000000, left ? 1f - sm : sm);
+            pos[i] = (a0 + 90f * u) / 360f;
+        }
+        // full circle stops: before / after the quarter take the end values
+        int[] fc = new int[11];
+        float[] fp = new float[11];
+        fc[0] = cols[0]; fp[0] = 0f;
+        System.arraycopy(cols, 0, fc, 1, 9); System.arraycopy(pos, 0, fp, 1, 9);
+        fc[10] = cols[8]; fp[10] = 1f;
+        if (fp[1] <= 0f) fp[1] = 0.0001f;
+        if (fp[9] >= 1f) fp[9] = 0.9999f;
+        v4Mask.setShader(new android.graphics.SweepGradient(edge, B, fc, fp));
+        c.drawRect(x0, B, x1, B + bh2, v4Mask);
+        v4Mask.setShader(left ? v4Left : v4Right); c.drawRect(x0, B, x1, B + bh2, v4Mask);
+        v4Mask.setShader(v4Bottom); c.drawRect(x0, B, x1, B + bh2, v4Mask);
+        v4Mask.setShader(null);
+        c.restoreToCount(sc);
     }
 
     /**
@@ -2384,7 +2432,8 @@ final class NowPlaying extends FrameLayout {
         c.restoreToCount(sv);
         // melting outward, and along the mirrors' length as they do
         v4Mask.setShader(left ? v4Left : v4Right); c.drawRect(x0, top, x1, bot, v4Mask);
-        if (th >= 1f) { v4Mask.setShader(v4Top); c.drawRect(x0, top, x1, T, v4Mask); }
+        // (above the cover the corners run up whole where the cover turned over above it does (IMMERSIVE, drawImmTop))
+        if (th >= 1f && !IMMERSIVE) { v4Mask.setShader(v4Top); c.drawRect(x0, top, x1, T, v4Mask); }
         if (bh2 >= 1f) { v4Mask.setShader(v4Bottom); c.drawRect(x0, B, x1, bot, v4Mask); }
         v4Mask.setShader(null);
         c.restoreToCount(sc);
@@ -3400,10 +3449,11 @@ final class NowPlaying extends FrameLayout {
         twoCol = ScreenClass.twoColumnPlayer(W, H);
         boolean wasLand = landStage;
         landStage = !WIDE_INLINE && twoCol && W > H;
-        // (a phone on its side has no room under the cover: the whole card there would hide most of it, CI 0.9.233
-        // phone_land shot; it keeps the folded card on the right at the preview and the card under the cover once a pane
-        // opens, as before the swap)
-        landSwap = LAND_SWAP && H >= Ui.dpf(LAND_FOLD_MAX_H_DP);
+        // (user 2026-12-03 01:00 KST, a phone on its side, "플래토 동작 망가짐 / 가사 이상하게 나옴": the phone follows the
+        // same rule as the tall windows, the whole card on the right with the lyric preview above it, the folded one under
+        // the cover with a pane open; its cover is sized so the folded card fits under it, see phoneSide)
+        landSwap = LAND_SWAP;
+        phoneSide = landStage && H < Ui.dpf(LAND_FOLD_MAX_H_DP);
         if (wasLand != landStage) post(this::updateReflection);
         col2X = W / 2f;
         float stripH2 = Ui.dpf(WIDE_STRIP_H_DP);
@@ -3631,6 +3681,19 @@ final class NowPlaying extends FrameLayout {
                 h = Math.max(Ui.dpf(96), Math.min(hFull, H - s - band));
                 w = h * aspect;
                 art3.set(0f, s + band, w, s + band + h);
+                if (phoneSide) {
+                    // (user 2026-12-03 01:00 KST, a phone on its side: "펀치홀 대응 없음 상단바에 이상한 블러(앨범 풀사이즈
+                    // 아님)", "플래토 동작 망가짐": the whole cover from the window's top (under the status bar, no blurred band
+                    // over it), clear of the camera's cutout at the left edge, and only as tall as leaves the folded card
+                    // (lyrics / queue / song info open) room under it, so the card never lies over the cover)
+                    float cH = Ui.dpf(WIDE_STRIP_H_DP);
+                    float foot = cardY + cardH - cH - Ui.dpf(STAGE_CARD_GAP_DP);
+                    h = Math.max(Ui.dpf(96), Math.min(foot, (half - Ui.cutL) / aspect));
+                    w = h * aspect;
+                    band = 0f;
+                    art3.set(Ui.cutL, 0f, Ui.cutL + w, h);
+                    stageWashH = 0f;
+                }
             }
             // (user 2026-12-01, tablet: "플레이어 정렬 이상": a cover narrower than the column sat centred over a card on the
             // left margin; the card is centred under it, as wide as the cover where that leaves its controls room)
@@ -3833,7 +3896,9 @@ final class NowPlaying extends FrameLayout {
                     float dy2 = foot - cardBot2;
                     title2Y += dy2; seek2Y += dy2; ctrl2Y += dy2; vol2Y += dy2; star2Y = title2Y; corner2Y += dy2;
                     float top2 = title2Y - Ui.dpf(cardPadT2);
-                    if (nowLineRect.bottom > top2 - Ui.dpf(12)) nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
+                    // (user 2026-12-03, a phone on its side, "가사 이상하게 나옴": the preview sat at the column's top, far from
+                    // the card; it sits right above the card, with it)
+                    nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
                 }
             }
             paneInset = Math.max(Ui.dp(8), Math.round(Math.max(l, col2X - rw / 2f) - Ui.dpf(16) - half));
@@ -4656,20 +4721,29 @@ final class NowPlaying extends FrameLayout {
                 float nw = fromName.getPaint().measureText(nm == null ? "" : nm.toString());
                 if (fromCount.getVisibility() == VISIBLE) nw += fromCount.getMeasuredWidth() + Ui.dp(8);
                 if (outName.getTextSize() != Ui.sp(13f)) outName.setTextSize(13f);
-                float dw = outName.getPaint().measureText(outRaw);
+                float dw = outName.getPaint().measureText(outDisp());
                 one = nw + Ui.dp(12) + dw <= avail;
             }
             stripOneLine = one;
+            // (user 2026-12-03 01:02 KST, "재생 디바이스 텍스트 나오면 지금재생중 글자가 사라짐": "Playing from" stays on the
+            // top line in both cases; where the output's name does not fit beside the playlist's it follows it there)
+            String lab = stripLabelFor(one);
+            if (!lab.contentEquals(fromLabel.getText())) fromLabel.setText(lab);
             if (one) {
-                if (!outRaw.contentEquals(outName.getText())) outName.setText(outRaw);
+                String od = outDisp();
+                if (!od.contentEquals(outName.getText())) outName.setText(od);
                 if (outName.getVisibility() != VISIBLE && !sheetHidden.contains(outName)) outName.setVisibility(VISIBLE);
                 outName.setAlpha(1f);
                 outName.measure(MeasureSpec.makeMeasureSpec(Math.max(1, avail), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(24), MeasureSpec.AT_MOST));
-                place(outName, ox - Ui.dp(4) - outName.getMeasuredWidth(), by - outName.getMeasuredHeight() / 2);
-                if (fromLabel.getVisibility() == VISIBLE) fromLabel.setVisibility(INVISIBLE);
-                int nh = fromName.getMeasuredHeight();
-                place(fromName, tx, by - nh / 2);
-                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), by + nh / 2 - fromCount.getMeasuredHeight() - Ui.dp(1));
+                if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
+                int lh = fromLabel.getMeasuredHeight(), nh = fromName.getMeasuredHeight();
+                int t0 = by - (lh + nh) / 2;
+                place(fromLabel, tx, t0);
+                place(fromName, tx, t0 + lh);
+                place(fromCount, tx + fromName.getMeasuredWidth() + Ui.dp(8), t0 + lh + nh - fromCount.getMeasuredHeight() - Ui.dp(1));
+                // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's own padding, on the
+                // playlist's line)
+                place(outName, ox + Ui.dp(STRIP_OUT_INTO_ICON_DP) - outName.getMeasuredWidth(), t0 + lh + nh / 2 - outName.getMeasuredHeight() / 2);
             } else {
                 if (outName.getVisibility() != GONE) outName.setVisibility(GONE);
                 if (fromLabel.getVisibility() == INVISIBLE) fromLabel.setVisibility(VISIBLE);
@@ -5614,6 +5688,8 @@ final class NowPlaying extends FrameLayout {
     }
     /** LAND_SWAP where there is room for the whole card under the cover (not a phone on its side). */
     private boolean landSwap;
+    /** A phone on its side (a short window, under LAND_FOLD_MAX_H_DP): the cover leaves room for the folded card. */
+    private boolean phoneSide;
 
     private boolean lyricsChipsOnMoreRow() {
         return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);
@@ -7855,15 +7931,27 @@ final class NowPlaying extends FrameLayout {
     private String outRaw = "";
 
     /** Beside the output icon: the full window's strip only, always the name (the phone strip has it on its top line). */
-    private String outShown() { return (wide && !fullBleed) || (fullBleed && stripOneLine) ? outRaw : ""; }
+    private String outShown() { return wide && !fullBleed ? outRaw : fullBleed && stripOneLine ? outDisp() : ""; }
+    /**
+     * The output's name on the phone's strip: this phone's own speaker is named too (user 2026-12-03 01:02 KST, "연결
+     * 없을때는 이 휴대폰이라고 띄워줘").
+     */
+    private String outDisp() { return fullBleed && outSpeaker ? getContext().getString(R.string.this_phone) : outRaw; }
+    /** The phone strip's output name sits this far into the output icon's own padding. */
+    static final float STRIP_OUT_INTO_ICON_DP = 6f;
     /** The phone strip has the playlist and the output on one line (both fit): see layoutBleed. */
     private boolean stripOneLine;
 
     /** The phone strip's top line names the output (not this phone's own speaker): user 2026-12-02. */
-    private boolean stripNamesOutput() { return fullBleed && !outSpeaker && !outRaw.isEmpty(); }
+    private boolean stripNamesOutput() { return fullBleed && (outSpeaker || !outRaw.isEmpty()); }
 
     /** The phone strip's top line: the output's name, or "Playing from" on this phone's own speaker. */
-    private String stripLabel() { return stripNamesOutput() ? outRaw : getContext().getString(R.string.np_playing_from); }
+    private String stripLabel() { return stripLabelFor(stripOneLine); }
+    /** "Playing from", and the output's name after it where it does not fit on the playlist's line. */
+    private String stripLabelFor(boolean one) {
+        String pf = getContext().getString(R.string.np_playing_from);
+        return stripNamesOutput() && !one ? pf + " · " + outDisp() : pf;
+    }
 
     /** The phone strip's two lines scroll slowly when too long (user 2026-12-02); the full window's strip folds instead. */
     private void setStripMarquee(boolean on) {

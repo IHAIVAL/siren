@@ -1375,7 +1375,7 @@ public class ScreenChangeTest {
                         assertEquals(n + ": 50% of the window less the band by default", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - pl);
                         assertTrue(n + ": the pages end at the band", rightEdgeInWindow(a.currentPage()) <= pl - band + 1);
                         View h = a.splitter;
-                        assertTrue(n + ": the handle shows (three places here)", h.isShown());
+                        assertTrue(n + ": the handle shows (to drag to the whole window)", h.isShown());
                         assertEquals(n + ": on the band", pl - band / 2f, h.getLeft() + h.getWidth() / 2f, 1.5f);
                         android.graphics.Bitmap f = windowFrame(a);
                         int[] loc = new int[2];
@@ -1386,27 +1386,22 @@ public class ScreenChangeTest {
                         shot(a, "u1_f_band_" + n);
                         if (!"dark".equals(theme)) continue;
 
-                        // drag to 40% and 60%: only the band follows, both sides are laid out once on release
+                        // (user 2026-12-03 01:08 KST, the 폴드 울트라, "이기능 없애고 폴울 가로 5대5 고정": a nearly square
+                        // screen has one place, half and half; a drag towards 40% or 60% comes back to it)
+                        assertTrue(n + ": nearly square", SplitRatio.nearSquareScreen());
+                        assertEquals(n + ": one place", 1, SplitRatio.panelStops(W / Ui.density).length);
                         for (float want : new float[]{0.4f, 0.6f}) {
                             float now = (W - playerLeft(a)) / (float) (W - band);
-                            Page page = a.currentPage();
-                            int pageW = page.getWidth();
                             dragSplit(h, (now - want) * (W - band) + Ui.dpf(7) * Math.signum(now - want));
+                            idle(800);
                             int pl2 = playerLeft(a);
-                            assertEquals(n + ": panel at " + want + " (stops " + java.util.Arrays.toString(SplitRatio.panelStops(W / Ui.density))
-                                    + " for " + (W / Ui.density) + "dp, kept " + MainActivity.prefs(a).getFloat("split_panel_823", -1f)
-                                    + ", handle moved " + (h.getLeft() + h.getWidth() / 2f) + ")", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * want), W - pl2);
-                            assertTrue(n + ": " + want + ": pages beside it", rightEdgeInWindow(a.currentPage()) <= pl2 - band + 1);
-                            assertTrue(n + ": " + want + ": the page was laid out for its width", a.currentPage().getWidth() != pageW);
+                            assertEquals(n + ": back at half after a drag towards " + want, Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - pl2, 2);
                             assertEquals(n + ": " + want + ": the handle on the band", pl2 - band / 2f, h.getLeft() + h.getWidth() / 2f, 1.5f);
-                            assertTrue(n + ": " + want + ": both sides at least 320dp", W - pl2 >= Ui.dp(320) - 1 && pl2 - band >= Ui.dp(320) - 1);
-                            shot(a, "u1_f_band_" + Math.round(want * 100) + "_823");
                         }
-                        assertEquals(n + ": remembered", 0.6f, MainActivity.prefs(a).getFloat("split_panel_823", -1f), 0.001f);
                         a.np.close(); idle(900);
                         assertTrue(n + ": closed: no band, no handle", !h.isShown() && a.splitBand.bandLeft() < 0);
                         a.onMini(); idle(1200);
-                        assertEquals(n + ": opened again at 60%", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.6f), W - playerLeft(a));
+                        assertEquals(n + ": opened again at half", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - playerLeft(a));
                         // the full window: no band
                         a.np.expand(); idle(1200);
                         assertTrue(n + ": full window: no band", !h.isShown() && a.splitBand.bandLeft() < 0);
@@ -2365,6 +2360,8 @@ public class ScreenChangeTest {
             String n = q.substring(0, q.indexOf('-', q.indexOf('-') + 1));
             try {
                 assertTrue(n + ": phone UI", !a.tabletUi());
+                // (user 2026-12-03 01:00 KST, "펀치홀 대응 없음": a camera cutout at the left edge, as a phone on its side has)
+                Ui.cutL = Ui.dp(32);
                 Player.Track t1 = LocalMusic.songs.get(0);
                 seedArt(t1);
                 MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
@@ -2382,10 +2379,26 @@ public class ScreenChangeTest {
                     if (p > 0) { sp.invoke(a.np, p); idle(1500); }
                     drawFrame(a); idle(300);
                     assertEquals(w, p, panel(a));
-                    if (p == 0) { shot(a, "u1_phone_side_" + n); continue; }
                     android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
                     float half = (float) field(a.np, "stageHalf");
-                    assertTrue(w + ": cover from the left edge at the window's height " + art, art.left <= 0.5f && art.height() >= H * 0.6f && art.right <= half + 0.5f);
+                    // (user 2026-12-03 01:00 KST, "펀치홀 대응 없음 상단바에 이상한 블러(앨범 풀사이즈 아님)": the whole cover
+                    // from the window's top, clear of the cutout, inside the window)
+                    assertEquals(w + ": the cover clear of the cutout " + art, Ui.cutL, art.left, 1f);
+                    assertTrue(w + ": the whole cover from the window's top " + art, art.top <= 0.5f && art.top >= -0.5f && art.bottom <= H + 0.5f && art.height() >= H * 0.55f && art.right <= half + 0.5f);
+                    assertEquals(w + ": no status-bar band over the cover", 0f, (float) field(a.np, "stageWashH"), 0.5f);
+                    if (p == 0) {
+                        // (user 2026-12-03 01:00 KST, "플래토 동작 망가짐 / 가사 이상하게 나옴": lyrics folded, the whole card
+                        // with every control in the right column, the lyric preview right above it)
+                        assertSideWholeCardRight(w, a);
+                        android.graphics.RectF cb0 = boxOf((View) field(a.np, "infoCard"));
+                        assertTrue(w + ": the card inside the window " + cb0, cb0.top >= Ui.statusInset - 0.5f);
+                        for (String f : new String[]{"prev", "next"}) assertTrue(w + ": " + f + " on the card", shown(a, f));
+                        android.graphics.RectF nl = (android.graphics.RectF) field(a.np, "nowLineRect");
+                        assertTrue(w + ": the preview right above the card " + nl + " / " + cb0, nl.bottom <= cb0.top + 0.5f && nl.bottom >= cb0.top - Ui.dpf(40));
+                        assertTrue(w + ": the preview below the status bar " + nl, nl.top >= Ui.statusInset - 0.5f);
+                        shot(a, "u1_phone_side_" + n);
+                        continue;
+                    }
                     for (String f : new String[]{"play", "seek", "infoCard"}) {
                         View fv = (View) field(a.np, f);
                         android.graphics.RectF r = boxOf(fv);
@@ -2403,15 +2416,15 @@ public class ScreenChangeTest {
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     assertTrue(w + ": the pane on the right, clear of the cover " + pr, pr.left >= art.right && pr.right <= W + 0.5f && pr.width() >= Ui.dp(240));
                     if (p == 1) assertLyricsNoticeFits(w, a);
-                    // (user 2026-12-02, "이럴땐 플래토 축소를 쓰는거야": on a short window on its side the card over the cover
-                    // folds with the lyrics or the queue open, so it covers no more than half the cover)
-                    assertTrue(w + ": the card folded (" + field(a.np, "foldAmt") + ")", (float) field(a.np, "foldAmt") > 0.99f);
+                    // (user 2026-12-03 01:00 KST: with a pane open the folded card under the cover, not over it)
+                    assertSideFoldedCardLeft(w, a);
                     android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
-                    assertTrue(w + ": the folded card over no more than half the cover " + cb + " " + art, cb.height() <= art.height() * NowPlaying.LAND_FOLD_SHARE + Ui.dpf(2));
+                    assertTrue(w + ": the folded card under the cover, not over it " + cb + " " + art, cb.top >= art.bottom - 1f && cb.bottom <= H + 0.5f);
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
                 a.np.close(); idle(800);
             } finally {
+                Ui.cutL = 0;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
                 c.pause().stop().destroy();
             }
@@ -3668,47 +3681,48 @@ public class ScreenChangeTest {
             TextView from = (TextView) field(a.np, "fromName");
             assertTrue("no output chip under the progress bar", !chip.isShown());
             assertTrue("the output icon in the strip", out.isShown());
-            assertTrue("no name beside the icon", !name.isShown());
-            assertEquals("this phone's speaker: \"Playing from\"", a.getString(R.string.np_playing_from), label.getText().toString());
-            assertTrue("the name is still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
-            // another output: its name on the top line
+            // (user 2026-12-03 01:02 KST, "연결 없을때는 이 휴대폰이라고 띄워줘 ... 재생 디바이스 텍스트 나오면 지금재생중
+            // 글자가 사라짐": this phone's speaker is named beside the icon too, and "Playing from" stays on the top line)
+            from.setText("Mix");
+            relayout(a);
+            String pf = a.getString(R.string.np_playing_from);
+            assertTrue("this phone named beside the icon", name.isShown() && a.getString(R.string.this_phone).contentEquals(name.getText()));
+            assertEquals("\"Playing from\" stays", pf, label.getText().toString());
+            assertTrue("the top line shown", label.isShown());
+            assertTrue("the name on the playlist's line", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3));
+            // (user 2026-12-03, "디바이스 이름과 아이콘 사이 간격 조금 좁히기": into the icon's padding)
+            assertEquals("the name close to the icon", out.getLeft() + Ui.dp(NowPlaying.STRIP_OUT_INTO_ICON_DP), name.getRight(), 1);
+            assertTrue("the name chip still known", a.getString(R.string.this_phone).contentEquals(((TextView) field(a.np, "chipText")).getText()));
             java.lang.reflect.Method set = NowPlaying.class.getDeclaredMethod("setOutputName", String.class);
             set.setAccessible(true);
+            // another output too long for the playlist's line: after "Playing from" on the top line
             set.invoke(a.np, "Galaxy Buds4 Pro with a very long name");
+            from.setText("A playlist with a rather long name of its own");
             relayout(a);
-            assertEquals("the name on the top line", "Galaxy Buds4 Pro with a very long name", label.getText().toString());
+            assertEquals("the name after \"Playing from\" on the top line", pf + " · Galaxy Buds4 Pro with a very long name", label.getText().toString());
             assertTrue("the top line shown", label.isShown());
             assertTrue("no name beside the icon", !name.isShown());
             assertTrue("above the playlist's line", label.getBottom() <= from.getTop() + 1 && label.getLeft() == from.getLeft());
             assertTrue("clear of the icon", label.getRight() <= out.getLeft() + 1 && from.getRight() <= out.getLeft() + 1);
-            assertTrue("the playlist's line takes the room up to the icon",
-                    out.getLeft() - from.getLeft() - Ui.dp(8) >= ((View) field(a.np, "content")).getWidth() - Ui.dp(12 + 12 + 40 + 12 + 8 + 44 + 12 + 12) - Ui.dp(2));
             for (TextView tv : new TextView[]{label, from}) {
                 assertEquals("too long: it scrolls", android.text.TextUtils.TruncateAt.MARQUEE, tv.getEllipsize());
                 assertTrue("scrolling on", tv.isSelected() && tv.getLineCount() <= 1);
             }
             int col = label.getCurrentTextColor();
-            // (it stands out from the strip: light text on the dark theme's dark strip, dark text on the light theme's light
-            // strip, user 2026-12-02 "지금 재생중 바도 라이트모드 적용되게")
             if (Ui.dark) assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
             else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
-            // (user 2026-12-02, "두개 다 합쳐서 한줄에 들어가면 한줄"): a short name that fits beside the playlist's goes on its
-            // line, at the right; the small top line goes
+            // a short name that fits beside the playlist's: on its line at the right, "Playing from" above
             set.invoke(a.np, "Buds");
             from.setText("Mix");
             relayout(a);
             assertTrue("short: on one line", (boolean) field(a.np, "stripOneLine"));
             assertTrue("the name at the right", name.isShown() && "Buds".contentEquals(name.getText()));
-            assertTrue("no top line", !label.isShown());
+            assertTrue("\"Playing from\" still on top", label.isShown() && pf.contentEquals(label.getText()));
             assertTrue("on the playlist's line, right of it", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3)
                     && name.getLeft() >= from.getLeft() + (int) from.getPaint().measureText("Mix"));
-            assertTrue("clear of the icon", name.getRight() <= out.getLeft() + 1);
+            assertTrue("clear of the icon's glyph", name.getRight() <= out.getLeft() + Ui.dp(NowPlaying.STRIP_OUT_INTO_ICON_DP) + 1);
             shot(a, "u1_phone_output_name_one_line");
-            set.invoke(a.np, a.getString(R.string.this_phone));
-            relayout(a);
-            assertTrue("back on the speaker: the icon only", !name.isShown());
-            assertEquals("back on the speaker: \"Playing from\"", a.getString(R.string.np_playing_from), label.getText().toString());
             a.np.close(); idle(800);
         } finally {
             c.pause().stop().destroy();
@@ -10331,11 +10345,10 @@ public class ScreenChangeTest {
                 assertEquals(q + ": the bar's left end stays " + before + " -> " + after, before.left, after.left, Ui.dpf(1));
                 assertEquals(q + ": the bar's height stays", before.height(), after.height(), Ui.dpf(1));
                 float pagesEnd = a.dock.getWidth() - (float) own(a.dock, "playerW") * (float) own(a.dock, "playerP") - Ui.dpf(Dock.ROW_M);
-                if (before.right <= pagesEnd + 1)
-                    assertEquals(q + ": the bar's width stays " + before + " -> " + after + " (pages end " + pagesEnd + ")",
-                            before.width(), after.width(), Ui.dpf(1));
-                else
-                    assertEquals(q + ": only the right end comes in, to the pages' margin " + after, pagesEnd, after.right, Ui.dpf(2));
+                // (user 2026-12-03 01:08 KST, "태블릿은 하단바 사이즈가 달라짐": one size with or without the player)
+                assertEquals(q + ": the bar's width stays " + before + " -> " + after + " (pages end " + pagesEnd + ")",
+                        before.width(), after.width(), Ui.dpf(1));
+                assertTrue(q + ": the bar inside the pages' area " + after, after.right <= pagesEnd + Ui.dpf(1));
             } finally { c.pause().stop().destroy(); }
         }
     }
