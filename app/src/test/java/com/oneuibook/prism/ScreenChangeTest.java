@@ -1882,7 +1882,8 @@ public class ScreenChangeTest {
 
                 // the page scrolls down: the dock folds (phone), then the tab changes from code
                 d.setCollapsed(true); idle(700);
-                assertTrue(q + ": the G dock does not fold", !d.isCollapsed());
+                // (user 2026-12-02: the phone's bar folds while scrolling, as the original Prism's; tablets never do)
+                assertEquals(q + ": only the phone's bar folds", phone, d.isCollapsed());
                 a.onTab(2, false); idle(900);
                 drawFrame(a);
                 assertTrue(q + ": unfolded again by the tab change", !d.isCollapsed());
@@ -9014,6 +9015,43 @@ public class ScreenChangeTest {
             }
         } finally {
             c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * (user 2026-12-02 "커버 위아래가 짧아서 탐색시 불편 ... 스크롤 내리면 하단바 접히고 재생바가 아래로", "전체 바형폰 적용")
+     * on a bar phone and the Fold's cover, scrolling down folds the tabs into a search button at the bar's right end and
+     * brings the music bar down beside it: one row; scrolling back up opens the bar again.
+     */
+    @Test public void phoneBarFoldsWhileScrolling() throws Exception {
+        for (String q : new String[]{"w393dp-h852dp-xxhdpi", FOLDED, "w475dp-h751dp-xhdpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            Dock d = a.dock;
+            try {
+                playFirstSong(a);
+                idle(600);
+                drawFrame(a);
+                float openTop = Math.min(d.pill.top, d.mini.top), barBottom = d.pill.bottom;
+                assertTrue(q + ": music bar above the tabs when open", d.mini.bottom <= d.pill.top + 1f);
+                Page p = a.currentPage();
+                a.onPageScroll(p, Ui.dp(400), Ui.dp(40));
+                idle(700);
+                drawFrame(a);
+                assertTrue(q + ": folded", d.isCollapsed());
+                assertEquals(q + ": music bar down in the bar's row", barBottom, d.mini.bottom, 1f);
+                assertEquals(q + ": the tabs a square button", d.pill.height(), d.pill.width(), 1f);
+                assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
+                assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
+                shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+                a.onPageScroll(p, Ui.dp(380), -Ui.dp(20));
+                idle(700);
+                drawFrame(a);
+                assertTrue(q + ": scrolling back up opens it", !d.isCollapsed());
+                assertTrue(q + ": music bar above the tabs again", d.mini.bottom <= d.pill.top + 1f);
+            } finally {
+                c.pause().stop().destroy();
+            }
         }
     }
 

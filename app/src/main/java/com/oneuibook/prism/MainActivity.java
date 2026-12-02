@@ -602,9 +602,10 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     void push(Page p) {
         if (searching) { onExitSearch(); }
         tabs[tab].push(p);
+        dock.setCollapsed(false);
     }
 
-    void pop() { tabs[tab].pop(); }
+    void pop() { tabs[tab].pop(); dock.setCollapsed(false); }
 
     /** Pages pad again for the bottom bar (its size changed with the window). */
     void padPagesForDock() {
@@ -651,9 +652,17 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     void onPageScroll(Page p, int y, int dy) {
         if (p != currentPage()) return;
         updateScrollChrome(p);
-        // (the G dock does not fold while scrolling; the A style's phone bar did)
-        if (dock.inSearch()) dock.hideIme();
+        if (dock.inSearch()) { dock.hideIme(); return; }
+        // (user 2026-12-02, as the original Prism: the phone's bar folds while the page scrolls down and unfolds when it
+        // scrolls back up or reaches the top; a short drag either way does not flip it)
+        if ((dy > 0) != (collapseAcc > 0)) collapseAcc = 0;
+        collapseAcc += dy;
+        if (y < Ui.dp(60)) dock.setCollapsed(false);
+        else if (collapseAcc > Ui.dp(28)) dock.setCollapsed(true);
+        else if (collapseAcc < -Ui.dp(14)) dock.setCollapsed(false);
     }
+
+    private float collapseAcc;
 
     private void switchTab(int i) {
         if (i == tab) return;
@@ -669,6 +678,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         to.setScaleY(0.985f);
         to.top().show();
         to.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60).setDuration(300).setInterpolator(Ui.EMPHASIZED).start();
+        dock.setCollapsed(false);
         syncHeader();
     }
 
