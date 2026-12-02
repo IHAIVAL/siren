@@ -14,6 +14,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.9.193 | 444 | 12-02 19:05 | `6a46cf7` | U1: pages opened from Explore get the album-colour wash too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.193-6a46cf7.apk) |
 | 0.9.192 | 443 | 12-02 19:04 | `3a2bfc4` | U1-fb: cover screen upright with no room: the cover runs up under the status bar | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.192-3a2bfc4.apk) |
 | 0.9.191 | 442 | 12-02 19:02 | `c217c61` | U1-fb: frames of every split move for review (shots only) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.191-c217c61.apk) |
 | 0.9.190 | 441 | 12-02 18:59 | `f2d1c19` | U1-fb: dragging the split band far toward the pages opens the player full window | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.9.190-f2d1c19.apk) |

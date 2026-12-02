@@ -413,3 +413,4 @@ run	version	sha	label	built_at	file	summary
 441	0.9.190	f2d1c19		2026-12-02T09:59:40Z	siren-0.9.190-f2d1c19.apk	U1-fb: dragging the split band far toward the pages opens the player full window
 442	0.9.191	c217c61		2026-12-02T10:02:17Z	siren-0.9.191-c217c61.apk	U1-fb: frames of every split move for review (shots only)
 443	0.9.192	3a2bfc4		2026-12-02T10:04:24Z	siren-0.9.192-3a2bfc4.apk	U1-fb: cover screen upright with no room: the cover runs up under the status bar
+444	0.9.193	6a46cf7		2026-12-02T10:05:14Z	siren-0.9.193-6a46cf7.apk	U1: pages opened from Explore get the album-colour wash too
