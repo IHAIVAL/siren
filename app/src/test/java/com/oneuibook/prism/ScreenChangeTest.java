@@ -7402,8 +7402,8 @@ public class ScreenChangeTest {
                 assertTrue(n + ": not under the status bar (" + top1 + ")", top1 >= Ui.statusInset + Ui.dp(8));
                 // (cover screen: down to just above the transport that stays there, user 2026-12-01)
                 View pv = (View) field(a.np, "play");
-                float foot = n.equals("folded") ? topIn(pv, a.np) + pv.getTranslationY() : a.np.getHeight() - Ui.navInset;
-                if (n.equals("folded")) foot -= Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
+                // (and the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가")
+                float foot = topIn(pv, a.np) + pv.getTranslationY() - Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
                 assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
                 // lines are drawn in the band the title row left (the sharp edges of text there, on the soft background)
                 android.graphics.Bitmap f = npFrame(a);
@@ -8576,6 +8576,26 @@ public class ScreenChangeTest {
                 assertTrue(pageDp + "dp: four covers fit between the margins", row <= between);
                 assertTrue(pageDp + "dp: and fill the row", row > between - 4);
             }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** (user 2026-12-02 "탐색은 앨범 크기가 작아지네") the player's side panel opening leaves Explore's covers their size, as home's. */
+    @Test public void exploreCoversKeepTheirSizeWhenTheSidePanelOpens() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h823dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            int before = Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW());
+            int home = Ui.dp(Widgets.squareDp());
+            int pageW = Widgets.contentW(a);
+            a.setPlayerInset(Ui.screenW / 2);
+            idle(300);
+            assertTrue("the panel narrows the page", Widgets.contentW(a) < pageW);
+            assertEquals("explore covers keep their size", before, Pages.ExplorePage.shelfPx(Pages.ExplorePage.shelfPageW()));
+            assertEquals("home covers keep theirs", home, Ui.dp(Widgets.squareDp()));
+            a.setPlayerInset(0);
+            idle(300);
         } finally {
             c.pause().stop().destroy();
         }
