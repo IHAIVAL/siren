@@ -4629,7 +4629,8 @@ public class ScreenChangeTest {
             int rowMid = (gt.getTop() + ga.getBottom()) / 2;
             View gp = (View) field(a.np, "play");
             int ctrlMid = (gp.getTop() + gp.getBottom()) / 2;
-            for (String f : new String[]{"star", "more"}) {
+            // (user 2026-12-02: + and ♡ at the ends of the transport row, ⋮ on the title's row)
+            for (String f : new String[]{"star", "plus"}) {
                 if (f.equals("star") && Player.local()) continue;   // (no like for device music)
                 View v = (View) field(a.np, f);
                 // (U1 4.3: at the ends of the transport row)
@@ -4703,9 +4704,10 @@ public class ScreenChangeTest {
                 Field thin = seek.getClass().getDeclaredField("thin");
                 thin.setAccessible(true);
                 assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
-                View more = (View) field(a.np, "more"), play = (View) field(a.np, "play");
+                View more = (View) field(a.np, "plus"), play = (View) field(a.np, "play");
                 int rowMid = (play.getTop() + play.getBottom()) / 2;
-                assertTrue(lang + ": … at the end of the transport row (U1 4.3)", more.isShown() && more.getLeft() >= play.getRight()
+                // (user 2026-12-02: + at the start of the transport row, ⋮ moved up to the title's row)
+                assertTrue(lang + ": + at the start of the transport row (U1 4.3)", more.isShown() && more.getRight() <= play.getLeft()
                         && Math.abs((more.getTop() + more.getBottom()) / 2 - rowMid) <= Ui.dp(2));
                 if (lang.equals("en")) shot(a, "round2_g_phone_stored_prism");
                 a.np.close(); idle(800);
@@ -7568,12 +7570,13 @@ public class ScreenChangeTest {
                 tapGrabber(a);
                 assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
                 assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
-                View more = (View) field(a.np, "more");
+                // (user 2026-12-02: + is the transport row's end button now, ⋮ is on the title's row)
+                View more = (View) field(a.np, "plus");
                 int[] taps = {0};
                 more.setOnClickListener(v -> taps[0]++);
                 android.graphics.RectF mb = drawnBox(more);
                 tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the transport row's … takes its tap", 1, taps[0]);
+                assertEquals(n + ": the transport row's + takes its tap", 1, taps[0]);
             } finally {
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
@@ -7883,7 +7886,8 @@ public class ScreenChangeTest {
                 idle(1000);
                 bars(a);
                 relayout(a);
-                View title = (View) field(a.np, "title"), more = (View) field(a.np, "more");
+                // (user 2026-12-02: the transport row's end button is + now; ⋮ is on the title's row)
+                View title = (View) field(a.np, "title"), more = (View) field(a.np, "plus");
                 View chip = (View) field(a.np, "chip");
                 View[] tr = {(View) field(a.np, "prev"), (View) field(a.np, "play"), (View) field(a.np, "next")};
                 float stripTop = (float) field(a.np, "stripTop"), travel = (float) field(a.np, "travel"), sheetTop = (float) field(a.np, "sheetTop");
