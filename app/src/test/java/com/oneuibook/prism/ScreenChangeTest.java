@@ -3257,6 +3257,18 @@ public class ScreenChangeTest {
             if (Ui.dark) assertTrue("light text (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) > 0xC0);
             else assertTrue("dark text on the light strip (" + Integer.toHexString(col) + ")", ((col >> 8) & 0xFF) < 0x40);
             shot(a, "u1_phone_output_name");
+            // (user 2026-12-02, "두개 다 합쳐서 한줄에 들어가면 한줄"): a short name that fits beside the playlist's goes on its
+            // line, at the right; the small top line goes
+            set.invoke(a.np, "Buds");
+            from.setText("Mix");
+            relayout(a);
+            assertTrue("short: on one line", (boolean) field(a.np, "stripOneLine"));
+            assertTrue("the name at the right", name.isShown() && "Buds".contentEquals(name.getText()));
+            assertTrue("no top line", !label.isShown());
+            assertTrue("on the playlist's line, right of it", Math.abs((name.getTop() + name.getBottom()) / 2 - (from.getTop() + from.getBottom()) / 2) <= Ui.dp(3)
+                    && name.getLeft() >= from.getLeft() + (int) from.getPaint().measureText("Mix"));
+            assertTrue("clear of the icon", name.getRight() <= out.getLeft() + 1);
+            shot(a, "u1_phone_output_name_one_line");
             set.invoke(a.np, a.getString(R.string.this_phone));
             relayout(a);
             assertTrue("back on the speaker: the icon only", !name.isShown());
