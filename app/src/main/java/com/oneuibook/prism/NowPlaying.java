@@ -3679,7 +3679,10 @@ final class NowPlaying extends FrameLayout {
         wide = ScreenClass.splitPlayerWindow(W, H)
                 // (user 2026-12-02, decision "가사 전체화면" for the Fold8 upright: a tall upright inner screen has the phone's
                 // full-screen player, so its lyrics take the whole width under a small header, as on the phone)
-                && !ScreenClass.foldUpright(W, H) && (!side || (getParent() instanceof View && SplitRatio.tabletSplit(((View) getParent()).getWidth() / Ui.density)));
+                && !ScreenClass.foldUpright(W, H) && (!side || (getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)));
+        // (user 2026-12-02, the 와이드 폴드 on its side, "탐색/전체화면 가사" — "이거 좋네": beside the pages a tablet split
+        // narrower than the thirds' (pages 4 : player 6, a 560dp panel) keeps the phone's player in the panel, so lyrics
+        // open there full height under a small cover / title row instead of a second 4 : 6 split; the Tab S10+ keeps thirds)
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
