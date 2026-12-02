@@ -9057,6 +9057,18 @@ final class NowPlaying extends FrameLayout {
     private android.animation.ValueAnimator wideInfoAnim;
 
     /** Stage 2 of the full-window player (no lyrics or queue beside the cover): a swipe up raises the song info. */
+    /**
+     * User 2026-12-02 ("곡 정보 스크롤 아무데서나 막됨"): in a split the swipe up that opens the song info starts on the
+     * cover, the card or the now-playing strip only, never on the lyrics or the queue beside them. The full-window
+     * player (nothing beside it) keeps the swipe from anywhere.
+     */
+    private boolean infoSwipeFrom(float x, float y) {
+        if (panel == 0) return true;
+        x -= getWidth() - content.getMeasuredWidth();
+        if (art3.contains(x, y) || wideStripRect.contains(x, y)) return true;
+        return cardW > 0f && x >= cardX && x <= cardX + cardW && y >= cardY && y <= cardY + cardH;
+    }
+
     private boolean wideInfoAllowed() { return wide && (panel == 0 ? sideK < 0.01f : WIDE_INFO_PANE && (panel == 1 || panel == 2) && sideK > 0.99f) && inlineK < 0.01f && openP > 0.95f && !seek.scrubbing; }
 
     /**
@@ -9209,6 +9221,7 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, "곡 정보 스크롤 반응 너무 민감함": a clear swipe up, not a nudge: 72dp, mostly upward;
                 // the finger is held until then, nothing else starts)
                 if (WIDE_INFO_PANE && wideInfoAllowed() && dy < -slop * 1.5f && -dy > Math.abs(dx) * 2f
+                        && infoSwipeFrom(downX, downY)
                         && !(panel == 2 && inPaneAt(downX, downY) && queueScroll.canScrollVertically(1))) {
                     if (-dy < Ui.dpf(INFO_SWIPE_DP)) return false;
                     showWideInfo(true);
