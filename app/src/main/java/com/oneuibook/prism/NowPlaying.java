@@ -3667,7 +3667,7 @@ final class NowPlaying extends FrameLayout {
             // (U1 4.3: the title row is the whole width between the margins; like and more sit at the transport's ends,
             // 48dp to touch)
             // (user 2026-12-02: the more button (⋮) at the top right on the title's row: the title and artist stop short of it)
-            int titleW = Math.max(Ui.dp(80), W - side * 2 - Ui.dp(36));
+            int titleW = Math.max(Ui.dp(80), W - side * 2 - Ui.dp(44));
             baseTitleW = titleW;
             exact(title, titleW, Ui.dp(34));
             exact(artist, titleW, Ui.dp(26));
