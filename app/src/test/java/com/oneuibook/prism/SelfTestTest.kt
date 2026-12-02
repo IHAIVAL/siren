@@ -1,0 +1,74 @@
+package com.oneuibook.prism
+
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/**
+ * The one-tap self test (user 2026-12-02): the player rules it checks on the device, the report it writes, and the
+ * share provider serving its zip.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SelfTestTest {
+    @After fun clear() { SelfTest.items.clear() }
+
+    private fun layout(art: Int, plateau: Int, wide: Boolean = false, panel: Int = 0, refl: Double = 1.0, badge: String = "SSC · 24bit/96kHz") =
+        JSONObject().put("density", 1.0).put("art", JSONArray(listOf(0, 0, art, art))).put("plateau", JSONArray(listOf(0, art, plateau, art + 120)))
+            .put("column", JSONArray(listOf(0, 0, 400, 900))).put("plateauShown", true).put("badgeShown", badge.isNotEmpty())
+            .put("badgeText", badge).put("badgeFull", badge).put("reflA", refl).put("wide", wide).put("panel", panel)
+
+    private fun judged(o: JSONObject, panel: Int = 0): SelfTest.Item = SelfTest.Item("player", "t").also { SelfTest.judge(it, panel, o, null) }
+
+    @Test fun plateauAsWideAsTheCoverPasses() {
+        val it = judged(layout(360, 361))
+        assertEquals(it.summary, "PASS", it.status)
+    }
+
+    @Test fun plateauNarrowerThanTheCoverFails() {
+        val it = judged(layout(360, 330))
+        assertEquals("FAIL", it.status)
+        assertTrue(it.summary, it.summary.contains("plateau 330dp but cover 360dp"))
+    }
+
+    @Test fun halfScreenPreviewIsTheRulesException() {
+        assertEquals("PASS", judged(layout(360, 300, wide = true)).status)
+    }
+
+    @Test fun mirrorAndBadgeAreChecked() {
+        assertEquals("FAIL", judged(layout(360, 360, refl = 0.2)).status)
+        val b = judged(layout(360, 360, badge = ""))
+        assertEquals("FAIL", b.status)
+        assertTrue(b.summary, b.summary.contains("badge"))
+    }
+
+    @Test fun reportListsEveryItem() {
+        SelfTest.items.add(SelfTest.Item("web", "search: google").apply { status = "FAIL"; summary = "robot check"; detail.append("blocked: google robot check") })
+        SelfTest.items.add(SelfTest.Item("spotify", "cache").apply { status = "INFO"; summary = "80% | from the cache" })
+        val md = SelfTest.markdown()
+        assertTrue(md, md.contains("| FAIL | web | search: google | robot check |"))
+        assertTrue(md, md.contains("80% / from the cache"))
+        assertTrue(md, md.contains("blocked: google robot check"))
+        val j = SelfTest.json().getJSONArray("items")
+        assertEquals(2, j.length())
+        assertEquals("FAIL", j.getJSONObject(0).getString("status"))
+    }
+
+    @Test fun shareProviderServesTheReportZipOnly() {
+        val c = RuntimeEnvironment.getApplication()
+        val f = java.io.File(ShareProvider.dir(c), "siren_selftest.zip").apply { writeText("x") }
+        assertEquals(f.canonicalFile, ShareProvider.fileFor(c, ShareProvider.uriFor(c, "siren_selftest.zip"))?.canonicalFile)
+        assertEquals("application/zip", ShareProvider().getType(ShareProvider.uriFor(c, "siren_selftest.zip")))
+        assertEquals(null, ShareProvider.fileFor(c, Uri.parse("content://x/..%2Fprefs.xml")))
+        assertFalse(SelfTest.hasToken(c))
+    }
+}
