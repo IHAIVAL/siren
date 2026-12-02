@@ -58,6 +58,14 @@ object ScreenClass {
      * inner screen that is tall upright (Fold8 704x933dp, 1.33) goes single column; a near-square one (Fold6 707x823dp,
      * 1.16) keeps the split.
      */
+    /**
+     * The full-screen player with no split of its own (cover across the width, lyrics full width under a small header):
+     * a tall unfolded inner screen ([foldUpright]) and (user 2026-12-02, "그래 탭 세로 그렇게 해") a tablet upright too,
+     * anything wide that is at least [FOLD_UPRIGHT_MIN_RATIO] times as tall as wide.
+     */
+    @JvmStatic
+    fun uprightSingle(wPx: Float, hPx: Float): Boolean = wide(wPx, hPx) && hPx >= FOLD_UPRIGHT_MIN_RATIO * wPx
+
     const val FOLD_UPRIGHT_MIN_RATIO = 1.25f
     const val FOLD_UPRIGHT_MAX_RATIO = 1.45f
 

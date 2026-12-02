@@ -238,7 +238,8 @@ public class SirenForkTest {
                 // (user 2026-12-02 "폴드8 메인같은 긴 비율에서 좌우 스플릿을 사용 안하는걸로. 전체화면은 사용": a tall inner
                 // screen loses only the split beside the pages; the full player is the two-pane one everywhere here)
                 // (then the decision "가사 전체화면": a tall one has the phone's full-screen player)
-                boolean upright = ScreenClass.foldUpright(a.np.getWidth(), a.np.getHeight());
+                // (and "탭 세로 그렇게 해": a tablet upright too)
+                boolean upright = ScreenClass.uprightSingle(a.np.getWidth(), a.np.getHeight());
                 assertEquals(q + ": upright " + upright + ": two-pane player", !upright, a.np.wide);
                 assertEquals(q + ": the full player opens with no pane, centred", 0, panelF.getInt(a.np));
                 a.np.close(); idle(600);
