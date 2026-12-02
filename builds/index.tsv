@@ -493,4 +493,5 @@ run	version	sha	label	built_at	file	summary
 547	0.3.1	b96eb6c6		2026-12-02T14:48:40Z	siren-0.3.1-b547-b96eb6c6.apk	U1-fb: plateau not under the mirror blur, blurred cover behind phone lyrics, wide plateau ground, landscape plateau reversed
 548	0.4.0	100eab54	xepb2r	2026-12-02T14:59:25Z	siren-0.4.0-xepb2r-b548-100eab54.apk	U1-motion: a let-go split divider glides to its stop on a spring; a flick between stops goes to the next one
 549	0.4.0	856653cd		2026-12-02T15:02:22Z	siren-0.4.0-b549-856653cd.apk	P1: record the Prism 9.5 A1 port in PROGRESS
+550	0.4.0	addfdb08		2026-12-02T15:11:52Z	siren-0.4.0-b550-addfdb08.apk	U1-fb: test shots of the landscape lyrics at 4:6 and 5:5 for the user's pick
 551	0.3.2	a48c2d7f	1dp5eu	2026-12-02T15:10:21Z	siren-0.3.2-1dp5eu-b551-a48c2d7f.apk	A1: turn on R8 for release builds, keeping all app code as written (only unused library code is dropped)
