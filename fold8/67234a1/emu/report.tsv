@@ -1,0 +1,32 @@
+PASS	install	apk	installed
+INFO	music	on the device	6 songs in MediaStore
+INFO	apple	WebView on the emulator	  Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219)     Valid package com.google.android.webview (versionName: 124.0.6367.219, versionCode: 636771938, targetSdkVersion: 34) is  installed/enabled for all users 
+PASS	apple	web player loads, sign-in card	sign-in card shown
+PASS	apple	sign-in window shows Apple's page	Apple sign-in text found
+PASS	apple -> cover_land	same process and window	Local_Activity_62d2b44
+PASS	apple -> cover	same process and window	Local_Activity_62d2b44
+INFO	apple	apple.com cookies on disk after Home + kill 1s later	7 .apple.com:cmrc_shld_mk_ck .apple.com:dslang .apple.com:geo .apple.com:site .idmsa.apple.com:aa .idmsa.apple.com:aasp .idmsa.apple.com:dawsp
+PASS	apple	cookies flushed on pause	7 on disk
+PASS	apple	cookies survive a restart	7 on disk
+INFO	apple	'signing back in' wait shows	not in the dump at 6s (see a05_restore_6s.png)
+PASS	apple	the wait ends	no longer waiting at 60s (see a05_restore_60s.png)
+PASS	apple	no crash	crash buffer empty
+PASS	cover 475x751dp	app starts	pid 5895
+INFO	cover 475x751dp	start a song	tapped 'Glass Rain'
+PASS	emulator	survives the inner size with Siren in the background	alive
+PASS	-> inner_land	same process	pid 5895
+PASS	-> inner_land	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	-> inner_port	same process	pid 5895
+PASS	-> inner_port	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	-> cover	same process	pid 5895
+PASS	-> cover	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	-> cover_land	same process	pid 5895
+PASS	-> cover_land	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	-> cover	same process	pid 5895
+PASS	-> cover	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	-> inner_land	same process	pid 5895
+PASS	-> inner_land	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	-> cover	same process	pid 5895
+PASS	-> cover	same window (activity not re-created)	Local_Activity_3e38c23
+PASS	fold/unfold	no crash	crash buffer empty
+INFO	apple	not testable without an Apple ID	real sign-in, the sign-in kept after closing the app, library pages, full-song playback (Widevine)
