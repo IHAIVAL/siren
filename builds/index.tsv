@@ -288,3 +288,4 @@ run	version	sha	label	built_at	file	summary
 311	0.9.60	c5d8d90		2026-12-02T02:14:32Z	siren-0.9.60-c5d8d90.apk	U1-fb: tests follow the no-gutter cover and the faster mirror blur
 312	0.9.61	5f6850b		2026-12-02T02:16:12Z	siren-0.9.61-5f6850b.apk	U1-fb: unfolded inner screen upright gets the cover screen's player, no split
 313	0.9.62	b05a06a		2026-12-02T02:19:54Z	siren-0.9.62-b05a06a.apk	U1-fb: lyrics close never stalls or jumps (one-frame wait, glide when the copy fails or is late); unfold slide 12dp so lines do not cross
+314	0.9.63	42896c8		2026-12-02T02:24:28Z	siren-0.9.63-42896c8.apk	ST: note the guided rotation and fold steps in PROGRESS
