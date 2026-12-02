@@ -33,6 +33,9 @@ object Motion {
     /** Let go within this distance (dp) of a stop, it stays at that stop whatever the speed (a deliberate placement). */
     const val ON_STOP_DP = 24f
 
+    /** A shelf card opens its page growing out of the card (ShelfMotion, MainActivity.openItemFrom). */
+    const val OPEN_MS = 450L
+
     /** Animations are on (developer options' animator scale is not 0, battery saver has not turned them off). */
     @JvmStatic fun enabled(): Boolean = ValueAnimator.areAnimatorsEnabled()
 }

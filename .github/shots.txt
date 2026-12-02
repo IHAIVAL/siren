@@ -37,3 +37,4 @@ u1_debug_reflection_smooth
 tour_
 ^ratio_preview_
 ^u1_phone_plateau_
+^shelf_

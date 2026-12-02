@@ -807,9 +807,11 @@ final class Pages {
         private void fillShelf(HomeShelf s, List<Widgets.Item> l, boolean animate) {
             MainActivity m = main;
             s.rail.removeAllViews();
-            if (l.isEmpty()) { s.slot.setVisibility(GONE); return; }
+            if (l.isEmpty()) { ShelfMotion.clear(s.rail); s.slot.setVisibility(GONE); return; }
             if (s.loadedTitle != null) s.head.setText(numberedTitle(s.number, s.loadedTitle));
             int sz = Ui.dp(Widgets.squareDp());
+            // (user 2026-12-02: titles under the artwork off -> the album / playlist shelves move with the scroll)
+            if (!s.tracks && ShelfMotion.fill(m, s.rail, l, sz)) return;
             Widgets.addCardsGradually(s.rail, l.size(), idx -> {
                 Widgets.Item it = l.get(idx);
                 View card = Widgets.coverCard(m, it, sz, s.tracks ? v -> m.playList(l, idx, null) : v -> m.openItem(it));
@@ -1608,14 +1610,17 @@ final class Pages {
             s.done = true;
             s.rail.removeAllViews();
             if (l.isEmpty()) {
+                ShelfMotion.clear(s.rail);
                 s.head.setVisibility(View.GONE);
                 s.scroller.setVisibility(View.GONE);
                 boolean any = false, all = true;
-                for (Shelf o : shelves) { all &= o.done; any |= o.done && o.scroller.getVisibility() == View.VISIBLE; }
+                for (Shelf o : shelves) { all &= o.done; any |= o.done && (o.scroller.getVisibility() == View.VISIBLE || ShelfMotion.showing(o.rail)); }
                 if (all && !any) body.addView(Widgets.caption(m, m.getString(R.string.load_failed)), 0);
                 return;   // (the rows below move up: the layout listener loads them)
             }
             if (s.loadedTitle != null) s.head.setText(shelfTitle(shelves.indexOf(s) + 1, s.loadedTitle));
+            // (user 2026-12-02: titles under the artwork off -> the album / playlist shelves move with the scroll)
+            if (!s.tracks && ShelfMotion.fill(m, s.rail, l, shelfPx)) return;
             // (jank thread 2026-12-01: the first cards at once, the rest a few per frame)
             Widgets.addCardsGradually(s.rail, l.size(), idx -> {
                 Widgets.Item it = l.get(idx);

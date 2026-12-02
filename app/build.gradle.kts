@@ -2,6 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Release signing: values come from keystore.properties next to settings.gradle.kts (git-ignored, never committed):
@@ -15,7 +16,12 @@ val keystoreProps = Properties().apply {
 android {
     // Source package (namespace) stays com.oneuibook.prism so upstream changes merge easily; the app id is our own.
     namespace = "com.oneuibook.prism"
-    compileSdk = 35
+    // Compose 1.13 (BOM 2026.11.01, as in demos/foldable) needs compileSdk 37.1; the app still targets 35.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "io.github.ihaival.siren"
@@ -50,6 +56,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     // Native libraries go into the APK compressed (2026-12-02, "가볍게"): libonnxruntime.so alone is 36 MB stored
@@ -107,6 +114,14 @@ dependencies {
     // Cover fill B (user 2026-12-01, "인물 인식되면 B로", approved with that pick): runs the LaMa model the app downloads
     // on first use (CoverFill). Version from Maven Central's release metadata (1.32.0, 2026-11-13).
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
+    // Jetpack Compose (user 2026-12-02, approved: "compose로 만들지"), first for the album / playlist shelf motion
+    // (ShelfMotion.kt), hosted in ComposeViews inside the View pages. Only ui, foundation and animation; the BOM is the
+    // one demos/foldable builds with (checked against Google Maven 2026-12-01).
+    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

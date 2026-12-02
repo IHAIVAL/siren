@@ -160,6 +160,8 @@
     <string name="raise_controls">Raise bottom floating controls</string>
     <string name="explore_wash">Album colours on Home and Explore</string>
     <string name="explore_wash_note">A soft gradient of the playing album\'s colours at the top of the Home and Explore pages.</string>
+    <string name="shelf_titles_below">Titles under the artwork</string>
+    <string name="shelf_titles_below_note">Off: the album and playlist shelves on Home and Explore show their titles on the covers, and the covers grow and lean as you scroll. Tapping one opens its page out of the card.</string>
     <string name="raise_note">Moves the tab bar, search and music bar further from the bottom edge.</string>
     <string name="continue_playing">Continue playing</string>
     <string name="autoplay">Autoplay</string>
