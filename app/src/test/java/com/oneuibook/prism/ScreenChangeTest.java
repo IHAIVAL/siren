@@ -9110,7 +9110,7 @@ public class ScreenChangeTest {
                     "w704dp-h933dp", "w933dp-h704dp", "w1280dp-h800dp", "w800dp-h1280dp", "w393dp-h852dp", "w852dp-h393dp"};
             StringBuilder bad = new StringBuilder();
             for (String w : windows) {
-                if (w != null) resize(c, w);
+                if (w != null) resize(c, "+" + w);
                 a = c.get();
                 idle(600);
                 String name = w == null ? "w393dp-h852dp" : w;
