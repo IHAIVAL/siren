@@ -6120,11 +6120,12 @@ public class ScreenChangeTest {
             a.np.badgeLookChanged();
             idle(300);
             shot(a, "u1_badge_vivid");
-            // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask)
+            // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask;
+            // user 12-03 14:17, "아예 회색": a rainbow that shows, not grey (at 0.3 of the hue it measured 0.043))
             assertTrue("the setting changes the letters (" + changed + " pixels)", changed > 20);
             // (measured as saturation added to see-through 12sp letters over the glow, the 30% tint shows as a few hundredths;
             // the full rainbow of before added well over 0.3)
-            assertTrue("rainbow letters, tinted (saturation added " + maxSat + ")", maxSat > 0.02f);
+            assertTrue("rainbow letters, tinted (saturation added " + maxSat + ")", maxSat > 0.07f);
             assertTrue("rainbow letters, muted (saturation added " + maxSat + ")", maxSat < 0.3f);
         } finally {
             AudioInfo.testSpec = null;
