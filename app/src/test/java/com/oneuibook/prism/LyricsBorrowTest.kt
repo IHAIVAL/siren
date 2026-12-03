@@ -118,6 +118,16 @@ class LyricsBorrowTest {
         assertEquals("guess again", 30_000L, LyricsBorrow.forTrack(ctx, id, "Made Up Song (Live)", 260_000, studio(), null)!!.lines[1].time)
     }
 
+    // (user 2026-12-03, "aa 확장메뉴에서는 가사 여기서 시작 무조건 보여줘"): this recording's own lyrics start here by the nudge
+    @Test fun ownLyricsStartHereByTheNudge() {
+        val own = studio(); own.loose = false
+        assertEquals("first sung line 20 s, now 26 s: lyrics 6 s later", -6_000L, LyricsBorrow.nudgeToStartAt(own, 26_000))
+        assertEquals("now 15 s: 5 s earlier", 5_000L, LyricsBorrow.nudgeToStartAt(own, 15_000))
+        assertEquals("within the nudge's range", -LyricsSync.MAX_NUDGE_MS, LyricsBorrow.nudgeToStartAt(own, 200_000))
+        val plain = studio(); plain.synced = false
+        assertNull("plain lyrics have no timing to move", LyricsBorrow.nudgeToStartAt(plain, 26_000))
+    }
+
     @Test fun lyricsScreensShowBorrowedLyricsTimedWithANote() {
         Player.track = track("b-show", "Made Up Song - Live at the Hall", 230_000)
         val r = studio()

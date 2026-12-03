@@ -152,6 +152,18 @@ object LyricsBorrow {
         LyricsSync.invalidate(trackId)
     }
 
+    /**
+     * For this recording's own synced lyrics: the nudge (`lyr_off_<id>`, lyrics time = playback + nudge) that shows the
+     * first sung line of [r] at [positionMs]; null when [r] has none. Within the nudge's range (±[LyricsSync.MAX_NUDGE_MS]).
+     */
+    @JvmStatic
+    fun nudgeToStartAt(r: Lyrics.Result?, positionMs: Long): Long? {
+        if (r == null || !r.synced) return null
+        val f = firstSung(r)
+        if (f < 0) return null
+        return (r.lines[f].time - positionMs).coerceIn(-LyricsSync.MAX_NUDGE_MS, LyricsSync.MAX_NUDGE_MS)
+    }
+
     /** True when [r] is shown with borrowed timing (synced lyrics of another version). */
     @JvmStatic
     fun applies(r: Lyrics.Result?): Boolean = r != null && r.synced && r.loose && firstSung(r) >= 0
