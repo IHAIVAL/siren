@@ -80,7 +80,8 @@ object CiHooks {
         val d = Ui.density
         return "window=" + Math.round(b.width() / d) + "x" + Math.round(b.height() / d) + "dp" +
             " open=" + (np?.isOpen() == true) + " side=" + (np?.isSide() == true) + " wide=" + (np?.wide == true) +
-            " panel=" + (np?.ciPanes() ?: "-1") + " " + (np?.ciArtAndCard() ?: "") + " track=" + (Player.track?.name ?: "-")
+            " panel=" + (np?.ciPanes() ?: "-1") + " tabletFull=" + (np?.tabletFullWindow() == true) + " " +
+            (np?.ciArtAndCard() ?: "") + " track=" + (Player.track?.name ?: "-")
     }
 
     /** Sample lyrics (written for this, kana with a Korean translation and pronunciation) for each song, then plays them. */
