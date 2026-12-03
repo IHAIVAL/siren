@@ -15,6 +15,17 @@
 |---|---|---|---|---|---|
 | 0.16.0 | 709 | 12-03 16:19 | `a8532d7c` | U1-fb: tests: the split's lyrics have the full screen's size; the drag test lays out each move's frame before drawing it, as a device does | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.0-b709-a8532d7c.apk) |
 | 0.16.0 `l4tmo2` | 708 | 12-03 16:13 | `914f2a39` | F1: Send now says how long Spotify's request limit still holds | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.0-l4tmo2-b708-914f2a39.apk) |
+
+## 0.15
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.15.2 `oc1jfi` | 707 | 12-03 16:19 | `40c12434` | CI: import Duration for the unit-test timeout (java resolves to the java extension in the script) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.2-oc1jfi-b707-40c12434.apk) |
+
+## 0.16
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
 | 0.16.0 | 706 | 12-03 16:06 | `914f2a39` | F1: Send now says how long Spotify's request limit still holds | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.0-b706-914f2a39.apk) |
 
 ## 0.15

@@ -565,5 +565,6 @@ run	version	sha	label	built_at	file	summary
 703	0.15.2	20ef19a4		2026-12-03T06:37:39Z	siren-0.15.2-b703-20ef19a4.apk	A8: note the settings list chunk in PROGRESS
 705	0.15.3	8d19b56e		2026-12-03T07:01:31Z	siren-0.15.3-b705-8d19b56e.apk	U1-fb: a menu from a button on the pages beside the split's player stays on the pages (the account menu)
 706	0.16.0	914f2a39		2026-12-03T07:06:06Z	siren-0.16.0-b706-914f2a39.apk	F1: Send now says how long Spotify's request limit still holds
+707	0.15.2	40c12434	oc1jfi	2026-12-03T07:19:57Z	siren-0.15.2-oc1jfi-b707-40c12434.apk	CI: import Duration for the unit-test timeout (java resolves to the java extension in the script)
 708	0.16.0	914f2a39	l4tmo2	2026-12-03T07:13:59Z	siren-0.16.0-l4tmo2-b708-914f2a39.apk	F1: Send now says how long Spotify's request limit still holds
 709	0.16.0	a8532d7c		2026-12-03T07:19:25Z	siren-0.16.0-b709-a8532d7c.apk	U1-fb: tests: the split's lyrics have the full screen's size; the drag test lays out each move's frame before drawing it, as a device does
