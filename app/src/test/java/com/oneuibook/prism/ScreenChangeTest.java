@@ -1433,7 +1433,8 @@ public class ScreenChangeTest {
             // one place only (user 2026-12-01: the tablet is pages 3 : player 7; 2026-12-02 "4:6이 적당한듯", then "3.3 6.6":
             // pages 1/3 : player 2/3 on a window 1200dp wide); the handle still shows, for the drag to the whole window
             // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?")
-            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", String.valueOf(2f / 3f)}}) {
+            // (user 12-03 16:23, "탭 가로 분할 양쪽 화면을 폴드 울트라 가로 화면처럼": the tablet on its side is half and half too)
+            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.5"}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
                 MainActivity a = c.get();
                 try {
