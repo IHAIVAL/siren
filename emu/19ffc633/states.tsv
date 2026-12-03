@@ -1,0 +1,24 @@
+phone_up	01_pages	close window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+phone_up	02_player	open window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+phone_up	03_lyrics	panel window=411x891dp open=true side=false wide=false panel=1 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+phone_up	04_sing	sing window=411x891dp open=true side=false wide=false panel=1 tabletFull=false art=0,79,1080,1159 track=Song 01
+phone_up	05_queue	panel window=411x891dp open=true side=false wide=false panel=2 tabletFull=false art=0,79,1080,1159 track=Song 01
+phone_up	06_info	panel window=411x891dp open=true side=false wide=false panel=3 tabletFull=false art=0,79,1080,1159 track=Song 01
+phone_side	01_pages	close window=891x411dp open=false side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+phone_side	02_player	open window=891x411dp open=true side=false wide=true panel=0 tabletFull=false art=79,0,1159,1080 card=1297,276,2256,801 track=Song 01
+phone_side	03_lyrics	panel window=891x411dp open=true side=false wide=true panel=1 tabletFull=false art=79,0,1159,1080 card=142,465,873,963 track=Song 01
+phone_side	04_sing	sing window=891x411dp open=true side=false wide=true panel=1 tabletFull=false art=79,0,1159,1080 card=142,822,873,963 track=Song 01
+phone_side	05_queue	panel window=891x411dp open=true side=false wide=true panel=2 tabletFull=false art=79,0,1159,1080 card=142,822,873,963 track=Song 01
+phone_side	06_info	panel window=891x411dp open=true side=false wide=true panel=3 tabletFull=false art=79,0,1159,1080 card=142,822,873,963 track=Song 01
+fold_ultra_cover_up	01_pages	close window=369x905dp open=false side=false wide=true panel=0 tabletFull=false art=79,0,1159,1080 card=1297,276,2256,801 track=Song 01
+fold_ultra_cover_up	02_player	open window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,128,968,1096 card=21,1467,947,2061 track=Song 01
+fold_ultra_cover_up	03_lyrics	panel window=369x905dp open=true side=false wide=false panel=1 tabletFull=false art=0,128,968,1096 track=Song 01
+fold_ultra_cover_up	04_sing	sing window=369x905dp open=true side=false wide=false panel=1 tabletFull=false art=0,128,968,1096 track=Song 02
+fold_ultra_cover_up	05_queue	panel window=369x905dp open=true side=false wide=false panel=2 tabletFull=false art=0,128,968,1096 track=Song 02
+fold_ultra_cover_up	06_info	panel window=369x905dp open=true side=false wide=false panel=3 tabletFull=false art=0,128,968,1096 track=Song 02
+fold_ultra_cover_side	01_pages	close window=905x369dp open=false side=false wide=false panel=0 tabletFull=false art=0,128,968,1096 card=21,1467,947,2061 track=Song 02
+fold_ultra_cover_side	02_player	open window=905x369dp open=true side=false wide=true panel=0 tabletFull=false art=71,0,1039,968 card=1180,164,2282,689 track=Song 02
+fold_ultra_cover_side	03_lyrics	panel window=905x369dp open=true side=false wide=true panel=1 tabletFull=false art=71,0,1039,968 card=134,353,887,851 track=Song 02
+fold_ultra_cover_side	04_sing	sing window=905x369dp open=true side=false wide=true panel=1 tabletFull=false art=71,0,1039,968 card=134,710,887,851 track=Song 02
+fold_ultra_cover_side	05_queue	panel window=905x369dp open=true side=false wide=true panel=2 tabletFull=false art=71,0,1039,968 card=134,710,887,851 track=Song 02
+fold_ultra_cover_side	06_info	panel window=905x369dp open=true side=false wide=true panel=3 tabletFull=false art=71,0,1039,968 card=134,710,887,851 track=Song 02
