@@ -95,3 +95,18 @@ PixelPlayer는 비공개 라이선스(Proprietary License: 개인 비상업적 �
 8. 테스트: 기준 478개 중 2개 실패(기존 실패), 1개 건너뜀.
 9. 애니메이션 성능: 측정 전(Phase 6).
 10. 남은 문제: 0.7의 위험 네 가지.
+
+## Phase 1 — 작은 부품 (2026-12-03)
+
+커밋: `092589f`(배지), `6a1cbff`(진행바), `8e0aa3a`(볼륨). APK 0.18.0 b731.
+
+1. 수정한 파일: `NowPlaying.java`(AudioBadge, Seek, VolumeBar), 새 파일 `PlayerBadge.kt`, `PlayerSeek.kt`, `PlayerVolume.kt`, 테스트 `PlayerComposeTest.java`(새), `ScreenChangeTest.java`(접근 방식 1곳).
+2. 바꾼 클래스: `AudioBadge`, `Seek`, `VolumeBar`는 View에서 FrameLayout으로 바뀌고, 안에 ComposeView 하나를 담습니다. 그림은 Compose(`PlayerBadge`, `PlayerSeek`, `PlayerVolume`)가 그립니다.
+3. 기존 View에서 가져온 기능: 크기와 배지의 단계 선택(`onMeasure`), 탭(음질 시트), 진행바 스크럽, 엄지의 스프링, 물결 세기, 볼륨 드래그는 바깥 View에 그대로 둡니다. 필드와 메서드 이름(`text`, `steps`, `update`, `hasText`, `frac`, `scrubbing`, `thin`, `waveK`, `waveLast`, `waveAmp`, `value`, `dragging`)도 그대로입니다.
+4. Compose로 바꾼 부분: 글자, 진행바(G 물결과 선), 볼륨 막대와 아이콘. 같은 플랫폼 Paint로 `drawIntoCanvas`에서 그려서 결과가 픽셀 단위로 같습니다. 움직임은 Compose 프레임 시계로 돌고, 화면에 보일 때만 돕니다. 배지의 빛 그라디언트는 프레임마다 새로 만들지 않고, 모양이 바뀔 때만 만들고 위치만 옮깁니다(전에는 프레임마다 생성).
+5. 테스트 호환성: 리플렉션 이름 변경 없음. `waveHasNoSpikeAtTheStart`는 창에 붙지 않은 진행바를 그렸는데, Compose는 창 안에서만 그려서 진행바를 창에 붙이고 시계를 고정하도록 접근만 바꿨습니다(검사 내용은 같음).
+6. 새 테스트: `PlayerComposeTest` 3개. 옛 View 코드를 테스트 안에 다시 만들어 같은 상태로 그리고, 어두운 플래토와 밝은 플래토에서 픽셀을 비교합니다(배지: 일반·무손실·무지개, 진행바: 재생·정지·시트 위 낮은 물결·선·선 스크럽, 볼륨: 모름·평소·드래그). 탭, 스크럽, 드래그 동작도 확인합니다.
+7. 빌드: 성공(b730, b731).
+8. 테스트: 483개 중 2개 실패(기존 infoStage 2개), 1개 건너뜀. 새 실패 없음.
+9. 애니메이션 성능: 측정은 Phase 6. 배지 그라디언트 생성이 프레임마다에서 모양이 바뀔 때로 줄었습니다.
+10. 남은 문제: 없음. 테스트용 시계 고정값(`PlayerBadge.testMs`, `PlayerSeek.testMs`)을 앱 코드에 하나씩 뒀습니다.

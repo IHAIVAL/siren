@@ -3838,3 +3838,4 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 ## 재생 화면 Compose 이전 (2026-12-03 시작)
 
 - 지시서 "PixelPlayer 스타일 Jetpack Compose 플레이어 마이그레이션"(사용자 12-03 18:31 KST). Phase 0 분석과 Phase별 범위·위험은 `docs/PLAYER_COMPOSE.md`. 기준: de3eb33, 478개 중 기존 실패 2개(`infoStage*`).
+- Phase 1 완료(12-03, 0.18.0 b731): 코덱 배지·진행바·볼륨을 Compose로 그림. View와 픽셀 비교 테스트 통과, 483개 중 기존 실패 2개뿐. 보고는 `docs/PLAYER_COMPOSE.md` Phase 1.
