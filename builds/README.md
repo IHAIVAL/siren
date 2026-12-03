@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.8 | 724 | 12-03 18:11 | `06a007b7` | A9: PROGRESS: the cover fills comparison numbers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b724-06a007b7.apk) |
 | 0.16.7 | 723 | 12-03 18:06 | `de3eb33c` | U1-fb: springs run on the time that really passed (a slow frame no longer slows them; the emulator caught the queue sheet halfway) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.7-b723-de3eb33c.apk) |
 | 0.16.6 `1dp5eu` | 722 | 12-03 17:55 | `a7368576` | A9: the cover picture's 220dp cap includes its padding, as the ImageView's maxHeight did | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.6-1dp5eu-b722-a7368576.apk) |
 | 0.16.6 | 721 | 12-03 17:54 | `c87623c0` | U1-fb: the tablet's second pane keeps even margins | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.6-b721-c87623c0.apk) |
