@@ -64,7 +64,9 @@ public class SystemEqTest {
         ShadowPackageManager pm = Shadows.shadowOf(RuntimeEnvironment.getApplication().getPackageManager());
         ComponentName cn = new ComponentName("com.sec.android.app.soundalive", "com.sec.android.app.soundalive.ControlPanel");
         pm.addActivityIfNotPresent(cn);
-        pm.addIntentFilterForActivity(cn, new IntentFilter(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL));
+        IntentFilter f = new IntentFilter(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL);
+        f.addCategory(Intent.CATEGORY_DEFAULT);   // as every activity that implicit intents can start declares
+        pm.addIntentFilterForActivity(cn, f);
     }
 
     @Test public void settingsRowOpensThePhonesEqualizerOnlyWhenThereIsOne() {
