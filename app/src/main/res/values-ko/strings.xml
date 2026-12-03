@@ -682,11 +682,6 @@
     <string name="open_dashboard_short">대시보드</string>
     <string name="debug_group">디버그</string>
     <string name="selftest_title">자가 진단</string>
-    <string name="lyrics_lab_title">가사 애니메이션 비교</string>
-    <string name="lyrics_lab_none">싱크 가사가 있는 곡을 재생하면 두 가지를 비교해 볼 수 있어요.</string>
-    <string name="lyrics_lab_loading">가사 불러오는 중…</string>
-    <string name="lyrics_lab_accompanist">Accompanist (Apache-2.0): 단어별 채우기, 번역·발음 줄, 흐림, 스프링 스크롤. 줄을 누르면 그 위치로 이동.</string>
-    <string name="lyrics_lab_amlv">amlv (Apache-2.0, 2023년 이후 업데이트 없음): 줄이 차례로 커지고 흐려지는 스프링. 줄 단위만, 단어 채우기·번역 없음.</string>
     <string name="selftest_running">실행 중…</string>
     <string name="selftest_never">아직 실행 안 함</string>
     <string name="selftest_counts">실패 %1$d · 주의 %2$d · 통과 %3$d</string>
