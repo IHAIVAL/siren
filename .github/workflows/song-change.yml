@@ -3,6 +3,7 @@ name: song-change
 # a swipe across the cover. For the U1 thread's 12-03 check after the user's recording at 18:55 (the area under a new
 # cover shows its mirrored colours from the first frame, never a flat block; the swiped-in page has its mirror too).
 # Frames and contact sheets go to u1-shots emu-song/<sha>/. Runs when this file changes (or by hand), not on every push.
+# (run 2, 12-03: each song its own colours, 8 s recordings, the swipe retried as touch events if the song stays)
 on:
   push:
     branches: [claude/project-thread-nxjbhz, claude/project-thread-oc1jfi]

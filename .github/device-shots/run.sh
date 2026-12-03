@@ -105,7 +105,10 @@ adb shell cmd locale set-app-locales "$PKG" --locales ko-KR 2>/dev/null || true
 mkdir -p /tmp/music
 ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=640x640:duration=1:rate=1" -frames:v 1 /tmp/music/cover.png
 for i in 1 2 3 4 5 6; do
-  ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((220 * i)):duration=200" -i /tmp/music/cover.png \
+  cp /tmp/music/cover.png "/tmp/music/cover$i.png"
+  # (songchange: each song its own colours, so a song change shows whose mirror is under the cover)
+  [ "${3:-}" = songchange ] && ffmpeg -loglevel error -y -i /tmp/music/cover.png -vf "hue=h=$((60 * i)):s=1.2" "/tmp/music/cover$i.png"
+  ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((220 * i)):duration=200" -i "/tmp/music/cover$i.png" \
     -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic \
     -metadata title="Song 0$i" -metadata artist="Prism Band" -metadata album="Glass Rain Over The Quiet City" -metadata track="$i" \
     "/tmp/music/song$i.mp3"
@@ -199,10 +202,10 @@ if [ "${3:-}" = songchange ]; then
     echo "  seed: $(ci seed)"; sleep 3
     echo "  open: $(ci open)"; sleep 4
   }
-  srec() {   # $1 name, the rest the command that changes the song; ~4 s from 1 s before it
+  srec() {   # $1 name, the rest the command that changes the song; 8 s from 1 s before it
     local name=$1; shift
     adb shell rm -f /sdcard/rec.mp4
-    ( timeout 20 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 5 /sdcard/rec.mp4 ) &
+    ( timeout 20 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 8 /sdcard/rec.mp4 ) &
     local rp=$!
     sleep 1.2
     "$@"
@@ -211,6 +214,22 @@ if [ "${3:-}" = songchange ]; then
     adb pull /sdcard/rec.mp4 "$DIR/$name.mp4" > /dev/null 2>&1
     adb exec-out screencap -p > "$DIR/$name.after.png"
     echo "  $name: $(stat -c %s "$DIR/$name.mp4" 2>/dev/null) bytes, now $(ci state)"
+  }
+  # a quick finger across the cover (run 1: input swipe over 260 ms left the song as it was); if the song stays,
+  # the same move again as single touch events
+  swipe_cover() {
+    local before after
+    before=$(ci state | sed -n 's/.*track=//p')
+    adb shell input touchscreen swipe "$1" "$3" "$2" "$3" 140
+    sleep 1.5
+    after=$(ci state | sed -n 's/.*track=//p')
+    echo "  swipe: $before -> $after"
+    if [ "$before" = "$after" ]; then
+      local x d=$((($1 - $2) / 6))
+      adb shell "input motionevent DOWN $1 $3; for k in 1 2 3 4 5 6; do input motionevent MOVE \$(($1 - $d * k)) $3; done; input motionevent UP $2 $3"
+      sleep 1
+      echo "  motionevent swipe: $(ci state | sed -n 's/.*track=//p')"
+    fi
   }
   for prof in "phone|1080x2340|420|폰|540x1170" "fold_ultra_cover|968x2376|420|폴드 울트라 커버|484x1188"; do
     IFS='|' read -r NAME SIZE DPI LABEL RSIZE <<< "$prof"
@@ -227,7 +246,7 @@ if [ "${3:-}" = songchange ]; then
     [ -n "${L:-}" ] || { L=0; T=300; R=$W; B=$((300 + W)); }
     Y=$(((T + B) / 2)); X1=$((L + (R - L) * 4 / 5)); X2=$((L + (R - L) / 5))
     echo "  swipe $X1,$Y -> $X2,$Y"
-    srec s2_swipe adb shell input swipe "$X1" "$Y" "$X2" "$Y" 260
+    srec s2_swipe swipe_cover "$X1" "$X2" "$Y"
   done
   adb logcat -b crash -d > "$OUT/crash.txt" 2>/dev/null
   echo "crash lines: $(grep -c "$PKG" "$OUT/crash.txt" || true)"
