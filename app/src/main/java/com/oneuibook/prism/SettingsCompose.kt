@@ -95,6 +95,10 @@ internal object SettingsCompose {
     internal fun setupGuide(page: Settings.SetupGuidePage): ComposeView =
         ComposeView(page.main).apply { setContent { SetupGuide(page) } }
 
+    /** The Settings tab's list (was Settings.SettingsPage.build()): every settings page, About, the tour and the checks. */
+    @JvmStatic @JvmName("main")
+    internal fun main(page: Settings.SettingsPage): ComposeView = ComposeView(page.main).apply { setContent { SettingsMain(page.main) } }
+
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
 }
@@ -504,5 +508,38 @@ private fun SetupGuide(page: Settings.SetupGuidePage) {
             SettingsRow(Icons.GLOBE, m.getString(R.string.open_dashboard), onClick = { Settings.SetupGuidePage.openDashboard(m) })
         }
         SettingsCaption(m.getString(R.string.guide_trouble_note, Spotify.REDIRECT))
+    }
+}
+
+@Composable
+private fun SettingsMain(m: MainActivity) {
+    Column(Modifier.fillMaxWidth()) {
+        SettingsGroup(m.getString(R.string.set_account)) {
+            val who = if (Spotify.loggedIn()) Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)) else m.getString(R.string.not_connected)
+            SettingsRow(Icons.PROFILE, "Spotify", who, onClick = { m.push(Settings.AccountPage(m)) })
+        }
+        SettingsGroup(m.getString(R.string.set_application)) {
+            SettingsRow(Icons.SETTINGS, m.getString(R.string.set_general), onClick = { m.push(Settings.GeneralPage(m)) })
+            SettingsRow(Icons.APPEARANCE, m.getString(R.string.set_appearance), onClick = { m.push(Settings.AppearancePage(m)) })
+            // (user 2026-12-02: the bottom bar's tabs, their order, the source switch, folding and the search side)
+            SettingsRow(Icons.SIDEBAR, m.getString(R.string.nav_bar), onClick = { m.push(NavBarPage(m)) })
+            SettingsRow(Icons.CONTENT, m.getString(R.string.set_content), onClick = { m.push(Settings.ContentPage(m)) })
+            SettingsRow(Icons.WAVE, m.getString(R.string.set_playback), onClick = { m.push(Settings.PlaybackPage(m)) })
+            SettingsRow(Icons.HEADPHONES, m.getString(R.string.sound_title), onClick = { m.push(Settings.BitPerfectAssistPage(m)) })
+            SettingsRow(Icons.LYRICS, m.getString(R.string.set_lyrics), onClick = { m.push(Settings.LyricsPage(m)) })
+            SettingsRow(Icons.STORAGE, m.getString(R.string.set_storage), onClick = { m.push(Settings.StoragePage(m)) })
+        }
+        SettingsGroup(null) {
+            SettingsRow(Icons.INFO, m.getString(R.string.set_about), MainActivity.VERSION, onClick = { m.push(Settings.AboutPage(m)) })
+            SettingsRow(Icons.HOME, m.getString(R.string.tour_title), onClick = { m.push(Settings.TourPage(m)) })
+            // (user 2026-12-02, "테스터가 직접 불만 업로드 할수 있게"): what they write and their screenshots, to GitHub
+            SettingsRow(Icons.NOTE, m.getString(R.string.feedback_title), onClick = { m.push(FeedbackPage(m)) })
+        }
+        // (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): every on-device check in one tap
+        SettingsGroup(m.getString(R.string.debug_group)) {
+            SettingsRow(Icons.CHECK, m.getString(R.string.selftest_title), SelfTest.summaryLine(m), onClick = { m.push(SelfTestPage(m)) })
+            // (user 2026-12-03, "다 써봐"): two open-source lyrics views on the playing song, to pick from (LyricsLab)
+            SettingsRow(Icons.LYRICS, m.getString(R.string.lyrics_lab_title), onClick = { m.push(Settings.LyricsLabPage(m)) })
+        }
     }
 }

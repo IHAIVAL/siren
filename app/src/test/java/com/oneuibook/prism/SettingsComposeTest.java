@@ -223,6 +223,68 @@ public class SettingsComposeTest {
         }
     }
 
+    /** The Settings tab's list as it was built with Views (Settings.SettingsPage before 2026-12-03), clicks left out. */
+    static final class ViewMain extends Page {
+        ViewMain(MainActivity m) {
+            super(m, m.getString(R.string.tab_settings), true);
+            headerIcons = new int[]{Icons.PROFILE};
+            setGrouped(true);
+        }
+
+        @Override void build() {
+            MainActivity m = main;
+            Widgets.Group acc = new Widgets.Group(m, m.getString(R.string.set_account));
+            String who = Spotify.loggedIn() ? Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)) : m.getString(R.string.not_connected);
+            acc.row(Icons.PROFILE, Ui.ACCENT, "Spotify", who, true, v -> { });
+            content.addView(acc, Widgets.MW);
+            Widgets.Group app = new Widgets.Group(m, m.getString(R.string.set_application));
+            int[][] rows = {{Icons.SETTINGS, R.string.set_general}, {Icons.APPEARANCE, R.string.set_appearance}, {Icons.SIDEBAR, R.string.nav_bar},
+                    {Icons.CONTENT, R.string.set_content}, {Icons.WAVE, R.string.set_playback}, {Icons.HEADPHONES, R.string.sound_title},
+                    {Icons.LYRICS, R.string.set_lyrics}, {Icons.STORAGE, R.string.set_storage}};
+            for (int[] r : rows) app.row(r[0], Ui.ACCENT, m.getString(r[1]), null, true, v -> { });
+            content.addView(app, Widgets.MW);
+            Widgets.Group about = new Widgets.Group(m, null);
+            about.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.set_about), MainActivity.VERSION, true, v -> { });
+            about.row(Icons.HOME, Ui.ACCENT, m.getString(R.string.tour_title), null, true, v -> { });
+            about.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.feedback_title), null, true, v -> { });
+            content.addView(about, Widgets.MW);
+            Widgets.Group dbg = new Widgets.Group(m, m.getString(R.string.debug_group));
+            dbg.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.selftest_title), SelfTest.summaryLine(m), true, v -> { });
+            dbg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_lab_title), null, true, v -> { });
+            content.addView(dbg, Widgets.MW);
+        }
+    }
+
+    @Test public void settingsListInComposeLooksTheSameAndOpensPages() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false)
+                    .putString("theme", dark ? "dark" : "light").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            String tag = dark ? "_dark" : "";
+            a.push(new ViewMain(a)); idle(900);
+            Bitmap views = shot(a, "settings_views" + tag);
+            a.pop(); idle(500);
+            a.push(new Settings.SettingsPage(a)); idle(900);
+            Bitmap compose = shot(a, "settings_compose" + tag);
+            View cv = ComposeText.find(a.currentPage());
+            String t = ComposeText.of(cv);
+            for (int id : new int[]{R.string.set_account, R.string.set_general, R.string.set_storage, R.string.set_about, R.string.debug_group,
+                    R.string.lyrics_lab_title})
+                assertTrue("Settings shows \"" + a.getString(id) + "\":\n" + t, t.contains(a.getString(id)));
+            assertTrue("the version is shown", t.contains(MainActivity.VERSION));
+            assertSamePicture("settings" + tag, views, compose);
+            // a row opens its page
+            ComposeText.tapText(cv, a.getString(R.string.set_general));
+            idle(600);
+            assertTrue("General opened, not " + a.currentPage().getClass().getSimpleName(), a.currentPage() instanceof Settings.GeneralPage);
+            c.pause().stop().destroy();
+        }
+    }
+
     /** The Spotify setup guide as it was built with Views (Settings.SetupGuidePage before 2026-12-03), clicks left out. */
     static final class ViewGuide extends Settings.Sub {
         ViewGuide(MainActivity m) { super(m, R.string.guide_title); }

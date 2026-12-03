@@ -43,6 +43,7 @@ general_
 scrobble_
 dsp_
 guide_
+settings_
 lyrics_lab_
 ^lyrhold_
 ^u1_acct_
