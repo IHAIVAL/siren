@@ -52,7 +52,6 @@ internal object LyricsLab {
     @JvmStatic fun view(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { Lab(m) } }
 
     /** Our synced lyrics as Accompanist's: word timing as syllables where there is any; translation and pronunciation kept. */
-    @JvmStatic
     /**
      * The lyrics page's caption under each line (user 12-03 21:58 / 22:01, "셋 다 밝아도 되잖아"): the translation right
      * under the line, then the pronunciation with Sing on, both in the row Accompanist draws at full strength (its
@@ -69,6 +68,7 @@ internal object LyricsLab {
         }
     })
 
+    @JvmStatic
     fun toAccompanist(r: Lyrics.Result, title: String): SyncedLyrics {
         val out = ArrayList<ISyncedLine>(r.lines.size)
         val lines = r.lines.withIndex().filter { !it.value.text.isNullOrBlank() }
