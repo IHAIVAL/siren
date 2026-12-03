@@ -10056,7 +10056,11 @@ public class ScreenChangeTest {
                 assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
                 // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯") and the first tab, home, a square at the left end
                 assertEquals(q + ": home button square", d.foldTab.height(), d.foldTab.width(), 1f);
-                assertEquals(q + ": home button in the bar's row", barBottom, d.foldTab.bottom, 1f);
+                // (user 12-03 "좌우 버튼 작아지고 하단바는 길어져야할듯": the buttons are smaller than the music bar, centred
+                // on its row)
+                assertEquals(q + ": home button in the bar's row", d.mini.centerY(), d.foldTab.centerY(), 1f);
+                assertEquals(q + ": search button in the bar's row", d.mini.centerY(), d.pill.centerY(), 1f);
+                assertTrue(q + ": the buttons smaller than the music bar", d.foldTab.height() < d.mini.height() - Ui.dp(8));
                 assertTrue(q + ": home button left of the music bar", d.foldTab.right <= d.mini.left);
                 assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
                 shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
