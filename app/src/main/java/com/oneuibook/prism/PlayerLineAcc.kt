@@ -26,13 +26,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.text.style.TextMotion
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
+import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 
 /**
  * The preview line over the plateau in Compose (user 12-03 21:20, "미리보기 가사는 구버전이잖아"): the line
@@ -53,66 +54,45 @@ internal class PlayerLineAcc(private val position: () -> Long) {
         val r = res ?: return
         if (!r.synced || r.lines.isNullOrEmpty()) return
         val t = title
-        val lines = r.lines
-        // (a Compose clock, read every frame)
+        val sing = phonetic
+        // (user 12-03 22:12, "가사 전체에선 단어별 잘 추종하는데 미리보기만 그러잖아?": the preview is the lyrics page's own
+        // line: the same converted lines (word timing, or the same estimate), the same Accompanist line drawing, the same
+        // caption (translation, then the pronunciation with Sing), see PlayerLyricsAcc)
+        val lyrics = remember(r, t, sing) { LyricsLab.captionsBright(LyricsLab.toAccompanist(r, t), sing) }
         val now = remember { mutableIntStateOf(position().toInt()) }
         LaunchedEffect(Unit) { while (true) withFrameMillis { now.intValue = position().toInt() } }
-        val idx by remember(lines) {
+        val idx by remember(lyrics) {
             derivedStateOf {
-                val p = now.intValue.toLong()
+                val p = now.intValue
+                val lines = lyrics.lines
                 var i = -1
-                for (k in lines.indices) if (lines[k].time <= p) i = k else break
-                val end = if (i >= 0) (if (lines[i].endTime > lines[i].time) lines[i].endTime else lines.getOrNull(i + 1)?.time ?: (lines[i].time + 4000)) else 0L
-                if (i >= 0 && p > end + 400) -1 else i
+                for (k in lines.indices) if (lines[k].start <= p) i = k else break
+                if (i >= 0 && p > lines[i].end + 400) -1 else i
             }
         }
         val shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
-        val main = TextStyle(color = Color.White, fontSize = lineSp.sp, fontWeight = FontWeight.Bold, shadow = shadow)
-        // (user 12-03 21:39, "번역을 강조해야하는데 발음을 강조하고 강조가 미리보기에 나옴": the preview is plain text, no
-        // sung-word highlight; the translation under the line, bright; the pronunciation only with Sing on, dim, last)
-        val trans = TextStyle(color = Color(0xF2FFFFFF), fontSize = subSp.sp, fontWeight = FontWeight.Bold, shadow = shadow)
-        // (user 12-03 22:01, "셋 다 밝아도 되잖아": the pronunciation as bright as the translation, after it)
-        val pron = trans
-        val sing = phonetic
+        val main = TextStyle(fontSize = lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
+        val sub = TextStyle(fontSize = subSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
         Crossfade(targetState = idx, animationSpec = tween(320), label = "previewLine", modifier = Modifier.fillMaxSize()) { i ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-                val line = if (i >= 0) lines.getOrNull(i) else null
-                if (line != null) Column(Modifier.fillMaxWidth()) {
-                    // (user 12-03 21:57, "미리보기에서 단어 추적 가사 안됨": the words light up as they are sung, by the
-                    // word timing (or across the line's time where there is none); no glow)
-                    val p = now.intValue.toLong()
-                    BasicText(PreviewWords.sungText(line, p, PreviewWords.lineEnd(lines, i)), Modifier.fillMaxWidth(), style = main)
-                    val tr = line.trans?.takeIf { it.isNotBlank() }
-                    if (tr != null) BasicText(tr, Modifier.fillMaxWidth().padding(top = 2.dp), style = trans)
-                    val pr = line.pron?.takeIf { it.isNotBlank() }
-                    if (sing && pr != null) BasicText(pr, Modifier.fillMaxWidth().padding(top = 2.dp), style = pron)
+                when (val line = if (i >= 0) lyrics.lines.getOrNull(i) else null) {
+                    is KaraokeLine -> KaraokeLineText(
+                        line, { now.intValue },
+                        modifier = Modifier.fillMaxWidth(),
+                        normalLineTextStyle = main,
+                        translationTextStyle = sub,
+                        accompanimentLineTextStyle = sub,
+                        phoneticTextStyle = sub,
+                        blendMode = BlendMode.Plus,
+                        showTranslation = false,
+                        showPhonetic = true,
+                    )
+                    is SyncedLine -> Column(Modifier.fillMaxWidth()) {
+                        BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = Color.White))
+                        line.phonetic?.let { BasicText(it, Modifier.fillMaxWidth().padding(top = 2.dp), style = sub.copy(color = Color.White)) }
+                    }
+                    else -> {}
                 }
-            }
-        }
-    }
-
-}
-
-/** The preview line's words, lit as they are sung (see [PlayerLineAcc]). */
-internal object PreviewWords {
-    @JvmStatic fun lineEnd(lines: List<Lyrics.Line>, i: Int): Long {
-        val l = lines[i]
-        return if (l.endTime > l.time) l.endTime else lines.getOrNull(i + 1)?.time ?: (l.time + 4000)
-    }
-
-    /** The line with what is sung by [p] bright and the rest dim. */
-    @JvmStatic fun sungText(line: Lyrics.Line, p: Long, end: Long): AnnotatedString {
-        val text = line.text ?: ""
-        val lit = SpanStyle(color = Color.White)
-        val dim = SpanStyle(color = Color(0x73FFFFFF))
-        val words = line.words
-        return buildAnnotatedString {
-            if (!words.isNullOrEmpty()) {
-                for (w in words) withStyle(if (w.start <= p) lit else dim) { append(w.text) }
-            } else {
-                // (user 12-03 22:11, "미리보기의 이 끔찍한 애니메이션은 도대체?": with no word timing the letters were lit
-                // one by one, a guess that stuttered across the line; the line is simply shown whole)
-                withStyle(lit) { append(text) }
             }
         }
     }
