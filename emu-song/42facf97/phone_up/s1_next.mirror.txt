@@ -1,0 +1,3 @@
+12-03 11:17:31.194 I/SirenCI ( 4800): done state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+12-03 11:17:32.053 I/SirenCI ( 5068): mark s1_next
+12-03 11:17:32.100 I/SirenCI ( 5072): tap next 783,1895
