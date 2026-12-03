@@ -365,20 +365,23 @@ object Pregen {
     }
 
     /**
-     * Looks up [t]'s lyrics as when it plays: true found, false none, null when no lyrics server answered; [lastLyrics]
+     * Looks up [t]'s lyrics as when it plays: true found, false none, null when no lyrics server answered; [got] gets
      * what was found.
      */
-    private fun lyrics(t: Player.Track): Boolean? {
+    private fun lyrics(t: Player.Track, got: Array<Lyrics.Result?>): Boolean? {
         val latch = CountDownLatch(1)
         var res: Lyrics.Result? = null
-        lastLyrics = null
         Spotify.MAIN.post { Lyrics.fetch(t) { r -> res = r; latch.countDown() } }
         if (!latch.await(3, TimeUnit.MINUTES)) return null
         if (res == null && Lyrics.lastFailed(t.id)) return null
-        lastLyrics = res
+        got[0] = res
         return res != null
     }
-    @Volatile private var lastLyrics: Lyrics.Result? = null
+    /** Songs worked on at once (user 2026-12-03, "개느리던데"). */
+    const val WORKERS = 4
+    /** Songs building mirrors at once (each holds a few large bitmaps). */
+    private const val MIRROR_SLOTS = 2
+    private val mirrorSlots = java.util.concurrent.Semaphore(MIRROR_SLOTS)
 
     /** Liked songs without synced lyrics, and without a translation of their own (none, or an engine's only). */
     @Volatile @JvmStatic var missingSync = 0
@@ -439,36 +442,52 @@ object Pregen {
         position = 0
         val bar = Bar(ctx)
         try {
-        for (t in songs) {
-            if (cancel) { complete = false; break }
-            current = Widgets.nonEmpty(t.name, "") + if (t.artist.isNullOrEmpty()) "" else " · " + t.artist
-            bar.show(position, songs.size, ready, current)
-            if (!(if (byHand) online(ctx) else unmetered(ctx))) { stopped = STOP_NETWORK; complete = false; break }
+        // (user 2026-12-03, "미러, 가사 미리 작업하는 속도 좀 빠르게 해줘 / 어제 밤에 해봤는데 개느리던데": one song at a time
+        // at the lowest priority, each waiting on its lyrics servers and its cover's download; now WORKERS songs go at
+        // once, at background priority. The model's fills still go one at a time on CoverFill's own thread, and
+        // MIRROR_SLOTS songs at most build mirrors at the same time, for memory)
+        val lock = Any()
+        val done = java.util.concurrent.atomic.AtomicInteger(0)
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        var lastCount = 0L
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(WORKERS) { r ->
+            Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "siren-pregen-w")
+                .apply { isDaemon = true }
+        }
+        try {
+        val jobs = ArrayList<java.util.concurrent.Future<*>>()
+        for (t in songs) jobs.add(pool.submit(Runnable {
+            if (cancel || stop.get()) return@Runnable
+            if (!(if (byHand) online(ctx) else unmetered(ctx))) { stopped = STOP_NETWORK; stop.set(true); return@Runnable }
+            val name = Widgets.nonEmpty(t.name, "") + if (t.artist.isNullOrEmpty()) "" else " · " + t.artist
+            current = name
             val id = t.id
-            val s = st.getOrPut(id) { Song() }
-            if (s.name != (t.name ?: "") || s.artist != (t.artist ?: "")) { s.name = t.name ?: ""; s.artist = t.artist ?: ""; s.durationMs = t.duration; dirty++ }
+            var d = 0
+            val s = synchronized(lock) { st.getOrPut(id) { Song() } }
+            if (s.name != (t.name ?: "") || s.artist != (t.artist ?: "")) { s.name = t.name ?: ""; s.artist = t.artist ?: ""; s.durationMs = t.duration; d++ }
             // lyrics: once, and again a week later when none were found
             val now = System.currentTimeMillis()
             if (s.lyricsAt == 0L || (!s.found && now - s.lyricsAt > NONE_RETRY_MS)) {
-                val r = lyrics(t)
+                val got = arrayOfNulls<Lyrics.Result>(1)
+                val r = lyrics(t, got)
                 if (r != null) {
                     s.lyricsAt = now; s.found = r
                     s.video = videoOn && LyricsVideoOcr.pending(id)
-                    s.gap = gapOf(lastLyrics, wantKo)
-                    dirty++
+                    s.gap = gapOf(got[0], wantKo)
+                    d++
                 }
                 Lyrics.evict(id)
             } else {
                 if (s.video) {
                     // the lyric video still to read (asked again once a run, e.g. when the app was not open to watch it)
-                    if (!videoOn || LyricsVideoOcr.settled(ctx, id)) { s.video = false; dirty++ }
-                    else if (!LyricsVideoOcr.pending(id) && asked.add(id)) LyricsVideoOcr.request(ctx, t)
+                    if (!videoOn || LyricsVideoOcr.settled(ctx, id)) { s.video = false; d++ }
+                    else if (!LyricsVideoOcr.pending(id) && synchronized(asked) { asked.add(id) }) LyricsVideoOcr.request(ctx, t)
                 }
                 // what the kept lyrics lack now (a video, a page or a pick may have filled them in since)
                 if (s.lyricsAt > 0 && s.gap != 0) {
                     // (lyrics found before but no longer kept, e.g. the cache was cleared: left as they were)
                     val g = if (!s.found) GAP_LYRICS or GAP_SYNC else Lyrics.current(id)?.let { gapOf(it, wantKo) } ?: s.gap
-                    if (g != s.gap) { s.gap = g; dirty++ }
+                    if (g != s.gap) { s.gap = g; d++ }
                 }
             }
             // the cover: its mirrors in this player's sizes, and its extended cover when it shows a person
@@ -481,26 +500,38 @@ object Pregen {
                 if (cover != null) {
                     if (wantMirrors) {
                         val names = ArrayList<String>()
-                        for (v in mSizes) {
-                            val n = try {
-                                NowPlaying.pregenMirror(cover, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), v[3] == 1, v[4].toFloat(),
-                                    if (v.size > 5) v[5] else 0, null)
-                            } catch (e: Throwable) { null } ?: break
-                            names.add(n)
-                        }
-                        if (names.size == mSizes.size) { s.mirrorSig = mSig; s.mirrors = names; dirty++ }
+                        mirrorSlots.acquireUninterruptibly()
+                        try {
+                            for (v in mSizes) {
+                                val n = try {
+                                    NowPlaying.pregenMirror(cover, v[0].toFloat(), v[1].toFloat(), v[2].toFloat(), v[3] == 1, v[4].toFloat(),
+                                        if (v.size > 5) v[5] else 0, null)
+                                } catch (e: Throwable) { null } ?: break
+                                names.add(n)
+                            }
+                        } finally { mirrorSlots.release() }
+                        if (names.size == mSizes.size) { s.mirrorSig = mSig; s.mirrors = names; d++ }
                     }
                     if (wantFill) {
                         val label = Widgets.nonEmpty(t.album, t.name) + if (t.artist.isNullOrEmpty()) "" else " · " + t.artist
                         val r = CoverFill.prepare(ctx, cover, fSizes, label, null)
-                        if (r != CoverFill.NO_MODEL) { s.fill = true; s.person = r == CoverFill.MADE; dirty++ }
+                        if (r != CoverFill.NO_MODEL) { s.fill = true; s.person = r == CoverFill.MADE; d++ }
                     }
                 }
             }
-            if (dirty >= 5) { writeState(ctx, st); dirty = 0 }
-            position++
-            count()
-        }
+            synchronized(lock) {
+                dirty += d
+                if (dirty >= 5) { writeState(ctx, st); dirty = 0 }
+                position = done.incrementAndGet()
+                // (the tally walks every song: at most a few times a second, not after each one)
+                val tn = android.os.SystemClock.uptimeMillis()
+                if (tn - lastCount > 400L || position == songs.size) { lastCount = tn; count() }
+                bar.show(position, songs.size, ready, name)
+            }
+        }))
+        for (j in jobs) { try { j.get() } catch (e: Throwable) { } }
+        } finally { pool.shutdownNow() }
+        if (cancel || stop.get()) complete = false
         if (dirty > 0) writeState(ctx, st)
         count()
         current = null
