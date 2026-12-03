@@ -533,3 +533,4 @@ run	version	sha	label	built_at	file	summary
 612	0.10.0	e0da25af		2026-12-02T23:35:28Z	siren-0.10.0-b612-e0da25af.apk	U1-fb: music bar and wide now-playing strip 18% taller (not on the tablet)
 613	0.10.0	81664c0a	l4tmo2	2026-12-02T23:37:04Z	siren-0.10.0-l4tmo2-b613-81664c0a.apk	L1-H: lyrics scroll glides on after a swipe
 624	0.10.1	634642e7		2026-12-03T00:23:59Z	siren-0.10.1-b624-634642e7.apk	U1-fb: fix refold initializer
+627	0.11.0	3c30161d		2026-12-03T00:37:07Z	siren-0.11.0-b627-3c30161d.apk	U1-fb: strip like Cider's bar: Next from Autoplay with the next song, playlist cover or list icon

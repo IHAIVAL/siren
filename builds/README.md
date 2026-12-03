@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.11
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.11.0 | 627 | 12-03 09:37 | `3c30161d` | U1-fb: strip like Cider's bar: Next from Autoplay with the next song, playlist cover or list icon | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.11.0-b627-3c30161d.apk) |
+
 ## 0.10
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
