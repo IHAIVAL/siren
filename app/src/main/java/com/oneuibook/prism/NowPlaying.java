@@ -70,6 +70,8 @@ final class NowPlaying extends FrameLayout {
     private float titleBigY, titleSmallY, ctrlY, seekY, timesY, bottomY;
     /** Phone: the … button's rise with the title to the lyrics page's header (see applyMode). */
     private float moreDy;
+    /** ＋'s way up to the header beside ⋮ on the lyrics page (user 12-03 21:02). */
+    private float plusDx, plusDy;
 
     private final Glass.Surface glass = new Glass.Surface();
     private final Paint artPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -3714,7 +3716,7 @@ final class NowPlaying extends FrameLayout {
         }
         // (a song change waiting for its mirrors: now for the slots just laid out)
         if (swapHeld) swapWhenReady();
-        if (glideWant) glideMeasure();
+        if (glideWant || (revealing && !glide.isEmpty())) glideMeasure();
     }
 
     /** The controls glide from the side panel's places to the full screen's as the boundary is dragged ({@link #LIVE_REVEAL}). */
@@ -3734,7 +3736,9 @@ final class NowPlaying extends FrameLayout {
         for (int i = 0; i < content.getChildCount(); i++) {
             View v = content.getChildAt(i);
             if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) continue;
-            glide.put(v, new float[]{cl + v.getLeft() + v.getTranslationX(), ct + v.getTop() + v.getTranslationY(), 0f, 0f, 0f, 0f, 1f});
+            // (the lyrics hold still where they are, see lyricsHoldStillBetweenSplitAndFullScreen: not the glide's)
+            if (v == panelHost) continue;
+            glide.put(v, new float[]{cl + v.getLeft() + v.getTranslationX(), ct + v.getTop() + v.getTranslationY(), 0f, 0f, 0f, 0f, 1f, GLIDE_PLAIN, 0f});
         }
         chipFromY = Float.NaN; chipFromR = Float.NaN;
         if (lyrics != null && lyrics.isShown() && !lyrics.setRect.isEmpty()) {
@@ -3747,6 +3751,8 @@ final class NowPlaying extends FrameLayout {
         glideArtOn = panel == 0 && art.width() > 1f;
         glideFadeMode = panel != 0;
         glideArtFrom.set(art);
+        // (the lyrics page's header cover fades where it is, user 12-03 21:02)
+        glideHeadArt = glideFadeMode && fullBleed && art.width() > 1f;
         glideK = 0f;
         glideWant = !glide.isEmpty();
     }
@@ -3755,6 +3761,37 @@ final class NowPlaying extends FrameLayout {
         float u = Ui.clamp(Math.abs(k - 0.5f) * 2f, 0f, 1f);
         return u * u * (3f - 2f * u);
     }
+    private final Paint glideArtPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Path glideArtClip = new Path();
+    private final RectF glideArtSrc = new RectF();
+    private final android.graphics.Matrix glideArtM = new android.graphics.Matrix();
+
+    /** The lyrics page's small header cover, fading where it was over the drag's first half (user 12-03 21:02). */
+    private void drawGlideHeadArt(Canvas c) {
+        if (!revealing || !glideHeadArt || glideK >= 0.5f) return;
+        Bitmap b = artBmp;
+        if (b == null || b.isRecycled() || glideArtFrom.width() < 2f) return;
+        float a = glideFade(glideK);
+        if (a <= 0.004f) return;
+        float side = Math.min(b.getWidth(), b.getHeight());
+        glideArtSrc.set((b.getWidth() - side) / 2f, (b.getHeight() - side) / 2f, (b.getWidth() + side) / 2f, (b.getHeight() + side) / 2f);
+        glideArtM.setRectToRect(glideArtSrc, glideArtFrom, android.graphics.Matrix.ScaleToFit.FILL);
+        glideArtClip.rewind();
+        float r = Ui.dpf(6);
+        glideArtClip.addRoundRect(glideArtFrom, r, r, Path.Direction.CW);
+        int sv = c.save();
+        c.clipPath(glideArtClip);
+        glideArtPaint.setAlpha(Math.round(255 * a));
+        c.drawBitmap(b, glideArtM, glideArtPaint);
+        c.restoreToCount(sv);
+    }
+
+    /** What a child does in the glide: [7] of its entry. */
+    private static final int GLIDE_PLAIN = 0, GLIDE_NEW = 1, GLIDE_RISE = 2, GLIDE_SLIDE = 3, GLIDE_PLATE = 4;
+    /** How far the plateau's controls lift half way (dp). */
+    static final float GLIDE_LIFT_DP = 14f;
+    /** The lyrics page's header cover is drawn fading where it was (user 12-03 21:02). */
+    private boolean glideHeadArt;
     /** The cover's place in the side panel when the glide began. */
     private final RectF glideArtFrom = new RectF();
     private boolean glideArtOn;
@@ -3766,20 +3803,53 @@ final class NowPlaying extends FrameLayout {
     private void glideMeasure() {
         glideWant = false;
         int cl = content.getLeft(), ct = content.getTop();
+        // (the lyrics open, user 12-03 21:02: what the full screen shows that the lyrics page did not comes in over the
+        // drag's second half; the now-playing strip rises from the bottom as the page beside slides away; the controls
+        // on the small plateau go with it to the full screen's plateau)
+        if (glideFadeMode) {
+            for (int i = 0; i < content.getChildCount(); i++) {
+                View v = content.getChildAt(i);
+                if (glide.containsKey(v) || v == panelHost || v.getVisibility() != VISIBLE || v.getWidth() <= 0) continue;
+                boolean strip = v == actionPill || v == fromArt || v == fromLabel || v == fromName || v == fromCount;
+                glide.put(v, new float[]{cl + v.getLeft(), ct + v.getTop(), 0f, 0f, 0f, 0f, 1f, strip ? GLIDE_RISE : GLIDE_NEW, 0f});
+            }
+        }
+        // (worked out again after every layout while the glide lasts: the full screen's places can settle a pass later
+        // than the first layout after the glide began, which left the controls at their new places at once)
         java.util.Iterator<java.util.Map.Entry<View, float[]>> it = glide.entrySet().iterator();
         while (it.hasNext()) {
             java.util.Map.Entry<View, float[]> e = it.next();
             View v = e.getKey();
             float[] g = e.getValue();
-            if (v.getParent() != content || v.getVisibility() != VISIBLE) { it.remove(); continue; }
-            g[2] = g[0] - (cl + v.getLeft());
-            g[3] = g[1] - (ct + v.getTop());
-            // (offsets over none of the layout's own: those of the side panel's look are cleared as the full screen's
-            // is applied, see clearSheetLook)
-            g[4] = 0f;
-            g[5] = 0f;
-            g[6] = v.getAlpha();
-            if (Math.abs(g[2]) < 0.5f && Math.abs(g[3]) < 0.5f) it.remove();
+            boolean first = g[8] == 0f;
+            if (v.getParent() != content || (first && v.getVisibility() != VISIBLE && v != miniPlate)) { it.remove(); continue; }
+            if (first) {
+                if (glideFadeMode && (v == prev || v == play || v == next) && g[7] == GLIDE_PLAIN) g[7] = GLIDE_SLIDE;
+                if (v == miniPlate) {
+                    g[7] = GLIDE_PLATE;
+                    // (its own offset (the foot's drop) stays under the glide)
+                    g[4] = g[0] - (cl + v.getLeft());
+                    g[5] = g[1] - (ct + v.getTop());
+                    g[6] = 1f;
+                } else {
+                    // (offsets over none of the layout's own: those of the side panel's look are cleared as the full
+                    // screen's is applied, see clearSheetLook)
+                    g[4] = 0f;
+                    g[5] = 0f;
+                    g[6] = v.getAlpha();
+                }
+                g[8] = 1f;
+            }
+            if (g[7] == GLIDE_PLATE) continue;
+            g[2] = g[7] == GLIDE_NEW || g[7] == GLIDE_RISE ? 0f : g[0] - (cl + v.getLeft());
+            g[3] = g[7] == GLIDE_NEW ? 0f : g[7] == GLIDE_RISE ? Math.max(Ui.dpf(48), content.getHeight() - v.getTop()) : g[1] - (ct + v.getTop());
+        }
+        // (the small plateau has no place in the full screen: it goes where play goes, see glideViews)
+        float[] pg = glide.get(play), mg = glide.get(miniPlate);
+        if (mg != null) {
+            mg[2] = pg != null ? -pg[2] : 0f;
+            mg[3] = pg != null ? -pg[3] : 0f;
+            if (miniPlate.getVisibility() != VISIBLE) miniPlate.setVisibility(VISIBLE);
         }
         glideApply();
     }
@@ -3798,14 +3868,40 @@ final class NowPlaying extends FrameLayout {
         // (no lyrics: nothing to cross; they glide with the cover)
         boolean before = glideK < 0.5f;
         float a = glideFadeMode ? glideFade(glideK) : 1f;
-        float u = 1f - Ui.clamp(glideK, 0f, 1f);
+        float kk = Ui.clamp(glideK, 0f, 1f);
+        float u = 1f - kk;
+        // (eased; the plateau's controls lift a little on their way, user 12-03 21:02 "플래토 약간위로 이동하면서 제자리로
+        // 따라가기")
+        float e0 = kk * kk * (3f - 2f * kk), lift = -Ui.dpf(GLIDE_LIFT_DP) * (float) Math.sin(Math.PI * kk);
         for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
             float[] g = e.getValue();
             View v = e.getKey();
-            float m = glideFadeMode ? (before ? 1f : 0f) : u;
-            v.setTranslationX(g[4] + g[2] * m);
-            v.setTranslationY(g[5] + g[3] * m);
-            v.setAlpha(g[6] * a);
+            int kind = (int) g[7];
+            if (kind == GLIDE_SLIDE) {
+                v.setTranslationX(g[4] + g[2] * (1f - e0));
+                v.setTranslationY(g[5] + g[3] * (1f - e0) + lift);
+                v.setAlpha(g[6]);
+            } else if (kind == GLIDE_PLATE) {
+                // (from its place to play's new one, fading as the full screen's plateau takes over; its labels first)
+                v.setTranslationX(g[4] + g[2] * e0);
+                v.setTranslationY(g[5] + g[3] * e0 + lift);
+                v.setAlpha(1f - kk);
+                miniPlate.labelA = 1f - Ui.clamp(kk * 2.5f, 0f, 1f);
+                miniPlate.invalidate();
+            } else if (kind == GLIDE_RISE) {
+                v.setTranslationX(g[4]);
+                v.setTranslationY(g[5] + g[3] * (1f - e0));
+                v.setAlpha(g[6] * kk);
+            } else if (kind == GLIDE_NEW) {
+                v.setTranslationX(g[4]);
+                v.setTranslationY(g[5]);
+                v.setAlpha(g[6] * (before ? 0f : a));
+            } else {
+                float m = glideFadeMode ? (before ? 1f : 0f) : u;
+                v.setTranslationX(g[4] + g[2] * m);
+                v.setTranslationY(g[5] + g[3] * m);
+                v.setAlpha(g[6] * a);
+            }
         }
     }
 
@@ -3820,10 +3916,14 @@ final class NowPlaying extends FrameLayout {
 
     /** The glide over: every child at its own place. */
     private void glideEnd() {
+        boolean plate = glide.containsKey(miniPlate);
         glideRestore();
         glide.clear();
         glideK = 0f;
         glideArtOn = false;
+        glideHeadArt = false;
+        miniPlate.labelA = 1f;
+        if (plate && !fullBleed) miniPlate.setVisibility(GONE);
         chipFromY = Float.NaN; chipFromR = Float.NaN;
         if (lyrics != null) lyrics.invalidate();
     }
@@ -6253,6 +6353,8 @@ final class NowPlaying extends FrameLayout {
     private View[] chromeViews() {
         // (user 2026-12-02, "스플릿뷰 가사모드 맨 위에 그거 없다": the header (the small cover, title, artist and …) stays at
         // the top of the lyrics page while the rest of the controls step aside)
+        if (keepTransport() && LYRICS_ONE_MODE) return new View[]{star, audioBadge, seek, elapsed, remain, chip, vol,
+                actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
         if (keepTransport()) return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
         return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, shuffleBtn, prev, play, next, repeatBtn, vol,
@@ -6272,7 +6374,7 @@ final class NowPlaying extends FrameLayout {
      * queue beside them, the lyrics under it, and at the foot only the controls on a small plateau ({@link #miniPlate});
      * the progress, the strip and the rest are not shown. No waiting, and a touch does not bring anything back.
      */
-    static final boolean LYRICS_ONE_MODE = true;
+    static boolean LYRICS_ONE_MODE = true;
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
@@ -6339,6 +6441,8 @@ final class NowPlaying extends FrameLayout {
         if (!fullBleed) {
             // (the pane is its own height in the other layouts)
             lyrics.setViewport(0f, -1f);
+            // (the small plateau is the lyrics page's only; on its way out it goes with the glide)
+            if (!glide.containsKey(miniPlate) && miniPlate.getVisibility() != GONE) miniPlate.setVisibility(GONE);
             paneTouchBottom = -1f;
             paneTouchTop = 0f;
             if (panelHost.getClipBounds() != null) { panelHost.setClipBounds(null); paneClip.setEmpty(); }
@@ -6379,7 +6483,7 @@ final class NowPlaying extends FrameLayout {
         if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
         if (LYRICS_ONE_MODE && (!sheetLook || sheetK <= 0.001f)) for (View v : new View[]{shuffleBtn, repeatBtn}) v.setTranslationY(transportDrop);
         placeMiniPlate(1f - k);
-        if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(8) - host));
+        if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(LYRICS_ONE_MODE ? 16 : 8) - host));
         // (the header stays: the lyrics keep their top under it and run down only)
         float vt = normT, vb = Ui.lerp(fullB, normB, k);
         lyrics.setViewport(vt, vb);
@@ -6606,6 +6710,8 @@ final class NowPlaying extends FrameLayout {
             } else if (fullBleed) {
                 // (U1 4.3: the whole row, up to the right margin)
                 float rightLimit = W - Ui.dpf(24);
+                // (the lyrics page's header: up to ＋ beside ⋮, user 12-03 21:02)
+                if (LYRICS_ONE_MODE && k >= 0.5f && more.getWidth() > 0) rightLimit = Math.min(rightLimit, more.getLeft() - Ui.dpf(2) - plus.getWidth() - Ui.dpf(6));
                 float visLeft = title.getLeft() + tx;
                 float availVisW = Math.max(Ui.dpf(60), rightLimit - visLeft);
                 targetW = Math.min(baseTitleW, Math.max(Ui.dp(60), (int) Math.floor(availVisW / Math.max(0.5f, s))));
@@ -6640,6 +6746,18 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, "이거 삼점메뉴 정렬 앨범아트랑 맞추자": on the lyrics page ⋮ comes down to the small cover's middle)
         if (fullBleed && more.getHeight() > 0) moreDy = Ui.clamp(k, 0f, 1f) * (artSmall.centerY() - (more.getTop() + more.getBottom()) / 2f);
         if (fullBleed) more.setTranslationY(Ui.lerp(moreDy, (cRowCy - (more.getTop() + more.getBottom()) / 2f), sk));
+        // (user 12-03 21:02, "플러스 버튼 플래토에서 제목위로 올라갈때 같이 삼점메뉴 옆으로(정렬 맞추기)": on the lyrics page
+        // ＋ goes up with the title to the header, just left of ⋮, on its line)
+        plusDx = 0f; plusDy = 0f;
+        if (fullBleed && LYRICS_ONE_MODE && plus.getWidth() > 0 && more.getWidth() > 0) {
+            float kk = Ui.clamp(k, 0f, 1f);
+            plusDx = kk * (more.getLeft() - Ui.dpf(2) - plus.getRight());
+            plusDy = kk * (artSmall.centerY() - (plus.getTop() + plus.getBottom()) / 2f);
+        }
+        if (fullBleed) {
+            plus.setTranslationX(plusDx * (1f - Ui.clamp(sk, 0f, 1f)));
+            plus.setTranslationY(Ui.lerp(plusDy, (cRowCy - (plus.getTop() + plus.getBottom()) / 2f), sk));
+        }
         // (the queue sheet coming up: how far the title row has risen towards the compact row; what sits on it or just
         // above it rises with it while it fades, so the transport rising under it never passes over it: round 2 review)
         float rise = ty - tyPage;
@@ -6652,10 +6770,10 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, the lyrics page: "가사 전체화면시 셔플 반복 플러스 남아있음": ＋ (over the Sing chip there),
             // shuffle and repeat fade out with the page; previous / play / next stay)
             float pageA = 1f - Ui.clamp(k * 1.6f, 0f, 1f);
-            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(ck * sa * pageA);
+            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(LYRICS_ONE_MODE ? sa : ck * sa * pageA);
             for (View v : new View[]{plus, shuffleBtn, repeatBtn}) {
                 if (v != plus && !GlassMenu.isSourceHidden(v)) v.setAlpha(pageA * (1f - Ui.clamp(sk, 0f, 1f)));
-                if (chromeHidden.contains(v)) continue;
+                if (chromeHidden.contains(v) || (v == plus && LYRICS_ONE_MODE)) continue;
                 if (pageA < 0.02f) { if (v.getVisibility() == VISIBLE) v.setVisibility(INVISIBLE); }
                 else if (v.getVisibility() == INVISIBLE) v.setVisibility(VISIBLE);
             }
@@ -6664,6 +6782,7 @@ final class NowPlaying extends FrameLayout {
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(rowA);
             if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(rowA);
             plus.setTranslationY(0);
+            plus.setTranslationX(0);
             star.setTranslationY(0);
             more.setTranslationY(0);
             audioBadge.setTranslationY(0);
@@ -6786,7 +6905,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     private boolean lyricsChipsOnMoreRow() {
-        return wide && panel == 1 && getHeight() > 0 && !(fullBleed && keepTransport() && !LYRICS_ONE_MODE);
+        return wide && panel == 1 && getHeight() > 0 && !(fullBleed && keepTransport());
     }
 
     private void animateFold(float to) {
@@ -6927,8 +7046,8 @@ final class NowPlaying extends FrameLayout {
         }
         // like / more at the transport's ends rise with it while they fade (U1 4.3)
         for (View v : new View[]{star, more, plus, shuffleBtn, repeatBtn}) {
-            v.setTranslationX(0f);
-            float base = v == more ? moreDy : 0f;
+            v.setTranslationX(v == plus ? plusDx * (1f - Ui.clamp(sk, 0f, 1f)) : 0f);
+            float base = v == more ? moreDy : v == plus ? plusDy : 0f;
             v.setTranslationY(Ui.lerp(base, cRowCy - (v.getTop() + v.getBottom()) / 2f, sk));
         }
         // the progress bar under the row (its waves lower), the times under it
@@ -6987,6 +7106,7 @@ final class NowPlaying extends FrameLayout {
             for (View v : new View[]{prev, play, next}) { v.animate().cancel(); v.setScaleX(1f); v.setScaleY(1f); }
         }
         for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus, shuffleBtn, repeatBtn}) v.setTranslationY(0f);
+        plus.setTranslationX(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
@@ -7498,6 +7618,7 @@ final class NowPlaying extends FrameLayout {
         FrameStats.end("np.bg", tb);
         c.restoreToCount(save);
         super.dispatchDraw(c);
+        drawGlideHeadArt(c);
         if (artOnTop()) {
             // (user 2026-12-01, "꼬였다": the cover on its way into the card's thumbnail is drawn over the card, not under
             // its frosted glass, where it was a blurred blob)
@@ -13950,7 +14071,7 @@ final class NowPlaying extends FrameLayout {
             if (res == null || res.lines == null || res.lines.isEmpty()) return 0f;
             // (on ⋮'s row the band is still the lyrics' own top, except on a short window, where the lines reach up
             // beside the buttons for room: user 2026-12-02 "가사 공간 확보")
-            if ((fullBleed && keepTransport() && !LYRICS_ONE_MODE) || (lyricsChipsOnMoreRow() && shortWindow())) return 0f;
+            if ((fullBleed && keepTransport()) || (lyricsChipsOnMoreRow() && shortWindow())) return 0f;
             return Ui.dpf(LYRICS_CHIP_TOP_DP + LYRICS_CHIP_H_DP + 2f);
         }
 
@@ -13973,7 +14094,8 @@ final class NowPlaying extends FrameLayout {
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
             // (user 2026-12-02, "aa, sing 조금 내리고": 2dp over the transport's row, not 8)
-            if (fullBleed && keepTransport() && !LYRICS_ONE_MODE) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
+            // (user 12-03 21:02, "aa, 싱 등 버튼은 계속 원래 하단 위치에": in the one look too, just above the small plateau)
+            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
             // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
             float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (lyricsChipsOnMoreRow() && more.getVisibility() == VISIBLE && more.getWidth() > 0) {
@@ -14243,6 +14365,8 @@ final class NowPlaying extends FrameLayout {
      * controls, no title (it is at the top), and the output's name small at its bottom right, a tap on it the device list.
      */
     private final class MiniPlate extends View {
+        /** Its two small labels' share (they fade first as the full screen comes out, user 12-03 21:02). */
+        float labelA = 1f;
         private final RectF r = new RectF(), outR = new RectF();
         private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -14274,15 +14398,28 @@ final class NowPlaying extends FrameLayout {
             c.drawRoundRect(r, rad, rad, fill);
             r.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
             c.drawRoundRect(r, rad, rad, edge);
+            int la = Math.round(0xB3 * Ui.clamp(labelA, 0f, 1f));
             CharSequence name = outName.getText();
-            if (name != null && name.length() > 0) {
+            if (name != null && name.length() > 0 && la > 0) {
                 float x = getWidth() - Ui.dpf(16), y = getHeight() - Ui.dpf(8);
-                String t = TextUtils.ellipsize(name, tp, getWidth() * 0.6f, TextUtils.TruncateAt.END).toString();
-                tp.setColor(0xB3FFFFFF);
+                String t = TextUtils.ellipsize(name, tp, getWidth() * 0.45f, TextUtils.TruncateAt.END).toString();
+                tp.setTextAlign(Paint.Align.RIGHT);
+                tp.setColor((la << 24) | 0xFFFFFF);
                 c.drawText(t, x, y, tp);
                 float w = tp.measureText(t);
                 outR.set(x - w - Ui.dpf(10), y - Ui.dpf(18), x + Ui.dpf(10), getHeight());
             } else outR.setEmpty();
+            // (user 12-03 21:02, "좌하단에 음질표기도 넣기": the song's quality small at the bottom left)
+            if (audioBadge.hasText() && la > 0) {
+                // (the longest of the badge's steps that fits its half)
+                float room = getWidth() * 0.45f;
+                String q = null;
+                for (String st : audioBadge.steps) if (st != null && !st.isEmpty()) { q = st; if (tp.measureText(st) <= room) break; }
+                String t = q == null ? "" : TextUtils.ellipsize(q, tp, room, TextUtils.TruncateAt.END).toString();
+                tp.setTextAlign(Paint.Align.LEFT);
+                tp.setColor((la << 24) | 0xFFFFFF);
+                c.drawText(t, Ui.dpf(16), getHeight() - Ui.dpf(8), tp);
+            }
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
