@@ -905,9 +905,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     // (user: drag the music bar up to open the split, the panel and the pages following the finger; let go, it runs on
     // the same way a tap opens it)
     @Override public boolean onMiniDragStart() { return splitWindow() && np.beginOpenDrag(); }
-    @Override public void onMiniDrag(float dy) { np.openDrag(dy / Math.max(1f, Ui.dpf(OPEN_DRAG_DP))); }
+    @Override public void onMiniDrag(float dy) { np.openDrag(dy / Math.max(1f, np.openDragSpan())); }
     @Override public void onMiniDragEnd(float dy, float vy) {
-        float k = dy / Math.max(1f, Ui.dpf(OPEN_DRAG_DP));
+        float k = dy / Math.max(1f, np.openDragSpan());
         np.endOpenDrag(vy < -Ui.dpf(400) || (vy <= Ui.dpf(400) && k > 0.35f));
     }
 

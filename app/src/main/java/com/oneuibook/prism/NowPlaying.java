@@ -722,6 +722,8 @@ final class NowPlaying extends FrameLayout {
     String lastBuildThread;
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
     static final long SWAP_WAIT_MS = 450;
+    /** ... and while they are still being built, at most this long (they are made ahead for the songs either side). */
+    static final long SWAP_WAIT_MAX_MS = 1400;
     /**
      * The longest a song change waits while the new cover's extension is being made (user 12-03, "곡 넘길때 미러 전체가
      * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
@@ -776,6 +778,14 @@ final class NowPlaying extends FrameLayout {
         Bitmap b = artBmp;
         if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.making(b)) {
             postDelayed(this.swapTimeout, Math.min(left, 100));
+            return;
+        }
+        // (user 12-03 19:16, "미러 미리 만들어두는데 왜 자꾸 따로따로 로딩하냐고": the mirrors and the background still on
+        // their way: the change waits for them a while longer, so all of it changes at once; the stand-in under the
+        // cover (drawImmRefl) is for a change that waited this long and still has none)
+        long more = swapHeldAt + SWAP_WAIT_MAX_MS - android.os.SystemClock.uptimeMillis();
+        if (swapHeld && more > 16 && !mirrorsReady()) {
+            postDelayed(this.swapTimeout, Math.min(more, 50));
             return;
         }
         swapNow();
@@ -1523,6 +1533,8 @@ final class NowPlaying extends FrameLayout {
      */
     /** When each pending mirror build was last asked for by a draw (see immStrips). */
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> immWanted = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The covers of the songs either side ({@link #prefetchNeighbors}): their builds are never dropped as stale. */
+    private volatile java.util.Set<Bitmap> immAhead = java.util.Collections.emptySet();
     /** A queued mirror build not asked for by any draw this long is dropped. */
     static final long IMM_STALE_MS = 1500L;
 
@@ -1559,7 +1571,9 @@ final class NowPlaying extends FrameLayout {
                 // (self test 12-03: siren-blur busy for a minute after the app went away, "하단미러 실종": builds for
                 // sizes the player passed through and no longer draws are dropped; it asks again if it still wants one)
                 Long at = immWanted.get(pk);
-                if (at == null || android.os.SystemClock.uptimeMillis() - at > IMM_STALE_MS) { post(() -> { immPending.remove(pk); invalidate(); }); return; }
+                // (the songs either side's are made ahead whatever the wait: they were dropped here when the thread was
+                // busy at a song's start, and were then made only after the change, piece by piece, user 12-03 19:16)
+                if (at == null || (android.os.SystemClock.uptimeMillis() - at > IMM_STALE_MS && !immAhead.contains(cover))) { post(() -> { immPending.remove(pk); invalidate(); }); return; }
                 try {
                     // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
                     String name = coverHash(cover) + "_" + Integer.toHexString(key);
@@ -3322,6 +3336,25 @@ final class NowPlaying extends FrameLayout {
     /** The demo's timing for the side panel (user 2026-12-01: "완벽해"). */
     static final long SPLIT_OPEN_MS = 400, SPLIT_CLOSE_MS = 350;
 
+    /**
+     * The split's panel opens and closes as a sheet rising out of the bottom (user 12-03 19:15, Cider's split as the
+     * example, after "올릴때 ... 전환 애니메이션 그지"): whole and laid out from the first frame, only moving; before, it
+     * grew out of the music bar with its contents fading in.
+     */
+    static final boolean SPLIT_RISE = true;
+
+    /** The side panel opening or closing on its own (not widening to the whole window): it rises ({@link #SPLIT_RISE}). */
+    boolean sheetRise() { return SPLIT_RISE && side && fullK <= 0.001f && stageT >= 1f && openTarget >= 1f; }
+
+    /** How far the rising panel travels: from just under the window's bottom to its place. */
+    float riseSpan() { return Math.max(1f, getHeight() - base.top + Ui.dpf(8)); }
+
+    /** How open the player looks (its fades and growth): all the way while it rises, else {@link #openP}. */
+    float lookP() { return sheetRise() ? 1f : openP; }
+
+    /** The music bar's drag that opens the panel all the way: the panel's travel, so it moves with the finger. */
+    float openDragSpan() { return sheetRise() ? riseSpan() : Ui.dpf(MainActivity.OPEN_DRAG_DP); }
+
     static int sideInset(int W) { return panelWidth(W) + Math.round(Ui.dpf(SplitRatio.BAND_DP)); }
 
     /** U1 6.3: the band was dragged to another place: the panel and the pages beside it are laid out once, again. */
@@ -3598,8 +3631,11 @@ final class NowPlaying extends FrameLayout {
         // the side panel leaves the header and tabs on screen beside it (and its band slides in with it)
         main.onPlayerProgress(v * fullK);
         if (side && openTarget >= 1f) main.sideSlide(v);
-        // (opening by a drag, or going back from one: the pages narrow with the panel as the squeeze would)
-        if (marginFollowsOpen) main.splitOpenDrag(Math.round(openDragInset * v));
+        // (opening by a drag, or going back from one: the pages stay as they are under the panel, which grows over them
+        // with the finger; they narrow once, when it is let go (squeezePlayer). User 12-03 19:11, two recordings, "올릴때
+        // 탐색창 전환 애니메이션 그지 ... 존나 버벅이네": narrowing them with the finger laid the whole page out again on
+        // every move (the stutter) and left a black strip at the top right beside the shrinking header)
+        if (marginFollowsOpen) main.splitOpenDrag(0);
         invalidate();
         content.invalidate();
     }
@@ -5530,7 +5566,8 @@ final class NowPlaying extends FrameLayout {
             float offX = liveLyricsRight() ? base.width() - getWidth() : base.centerX() - getWidth() / 2f - base.left;
             // (demo, approved 2026-12-01: text and controls fade in at their places in the growing panel from 45% of
             // the way, drifting up 24dp and growing from 92%)
-            float fa = smoothstep(0.45f, 1f, openP);
+            float lp = lookP();
+            float fa = smoothstep(0.45f, 1f, lp);
             float a = fa * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             boolean pinned = lyricsHeldOnStage();
             if (a <= 0.01f) { if (pinned) drawHeldLyrics(c); return; }
@@ -5540,10 +5577,10 @@ final class NowPlaying extends FrameLayout {
             int sc = a >= 0.999f ? c.save()
                     : c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
             if (stageT < 1f) c.clipRect(rect.left - getLeft(), rect.top - getTop(), rect.right - getLeft(), rect.bottom - getTop());
-            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - openP) * Ui.dpf(24));
+            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - lp) * Ui.dpf(24));
             c.scale(s, s);
-            if (openP < 1f) {
-                float k = Ui.lerp(0.92f, 1f, openP);
+            if (lp < 1f) {
+                float k = Ui.lerp(0.92f, 1f, lp);
                 c.scale(k, k, getWidth() / 2f, getHeight() / 2f);
             }
             super.dispatchDraw(c);
@@ -6976,7 +7013,13 @@ final class NowPlaying extends FrameLayout {
         float dragK = Ui.clamp(dragY / H, 0f, 1f);
         float s = 1f - 0.12f * dragK;
         full.set(base.centerX() - base.width() * s / 2f, base.top + dragY, base.centerX() + base.width() * s / 2f, base.top + dragY + base.height() * s);
-        rect.set(Ui.lerp(miniR.left, full.left, p), Ui.lerp(miniR.top, full.top, p),
+        boolean rise = sheetRise();
+        if (rise) {
+            // (user 12-03 19:15, Cider's split as the example: the panel rises whole out of the bottom, laid out as it
+            // will be, and nothing in it grows or fades on the way)
+            float dy = (1f - p) * riseSpan();
+            rect.set(full.left, full.top + dy, full.right, full.bottom + dy);
+        } else rect.set(Ui.lerp(miniR.left, full.left, p), Ui.lerp(miniR.top, full.top, p),
                 Ui.lerp(miniR.right, full.right, p), Ui.lerp(miniR.bottom, full.bottom, p));
         // (user 2026-12-03 00:54 KST, "하단 재생바 축소(가운데로 쏙 들어감) 상태에서 열면 플래토 좌우 블러 이상해": the plateau
         // draws what lies behind it, laid over the player's rect; it was last drawn while the player rose out of the
@@ -6991,6 +7034,7 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
+        if (rise) radius = Ui.lerp(Ui.dpf(28), endRadius, p * p);
         // (user 2026-12-01: not from the side either. The music bar now sits where the panel opens, the right half, so the
         // panel rises straight up out of it, as wide as it, into the panel's place)
 
@@ -7011,7 +7055,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) flipRoot.set(rect.left + (flipRect.left + offX) * sc, rect.top + flipRect.top * sc, rect.left + (flipRect.right + offX) * sc, rect.top + flipRect.bottom * sc);
         // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
         if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
-        float ap = Ui.clamp(p * 1.08f, 0f, 1f);
+        float ap = rise ? 1f : Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
         // (the full window scrolled up for the song info: the cover goes up with the controls)
@@ -7052,7 +7096,7 @@ final class NowPlaying extends FrameLayout {
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
         int save = c.save();
         c.clipPath(clip);
-        float bgMix = Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((lookP() - 0.12f) / 0.5f, 0f, 1f);
         if (bgMix < 1f) {
             glass.shapes(rect, radius, null, 0, null, 0);
             // starts as exactly the music bar's glass and thickens as it grows, instead of switching material
@@ -7102,7 +7146,7 @@ final class NowPlaying extends FrameLayout {
             drawArt(c, artRadius);
             c.restoreToCount(s2);
         }
-        drawBarTextFading(c, p);
+        if (!rise) drawBarTextFading(c, p);
         // morphing: every frame; fully open: gentle ~15 fps drift
         if (p > 0 && p < 1 || dragY > 0) postInvalidateOnAnimation();
         else if (bgMix > 0 && animatesBackground()) postInvalidateDelayed(66);
@@ -7624,7 +7668,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
-        float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((lookP() - 0.3f) / 0.5f, 0f, 1f);
         // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
         float bleed = wide ? (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)
@@ -8253,7 +8297,17 @@ final class NowPlaying extends FrameLayout {
                 // (user 12-03 14:13, a recording: the extension under the new cover came ~2s after it; the next song's is
                 // made now, while this one plays, where this player shows extensions)
                 if (nextOne && fillOnCover) CoverFill.get(getContext(), b, 0, FILL_34_U, null, () -> {});
-                if (IMMERSIVE) { immMirrorsReady(b); return; }
+                if (IMMERSIVE) {
+                    java.util.Set<Bitmap> ahead = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    ahead.addAll(immAhead);
+                    ahead.retainAll(imm.keySet());
+                    ahead.add(b);
+                    immAhead = ahead;
+                    immMirrorsReady(b);
+                    // (its background too: the change waits for it as for the mirrors, and it was made only then)
+                    fxState(b);
+                    return;
+                }
                 // (the next song's page, as a swipe or ⏭ brings it in, is built now rather than when it starts to move)
                 if (nextOne && fullBleed && swipeX == 0f && !swipeHold) incomingMirrors(b);
             });

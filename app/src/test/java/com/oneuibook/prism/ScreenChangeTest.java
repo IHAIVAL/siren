@@ -10403,6 +10403,58 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 12-03 19:11 (two recordings, "올릴때 탐색창 전환 애니메이션 그지 ... 버벅이네"): dragging the music bar up opens
+     * the split with the finger, and the pages are not laid out again while it moves (no narrowing per move, no black
+     * strip beside the header); let go past the middle, it opens and the pages narrow once.
+     */
+    @Test public void dragOpenLeavesThePagesStillUntilLetGo() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            resize(c, "+w1400dp-h876dp");
+            idle(600);
+            assertTrue("a split window", a.splitWindow());
+            View pages = (View) field(a, "pageHost"), header = (View) field(a, "header");
+            int w0 = pages.getWidth(), hw0 = header.getWidth();
+            assertTrue("the drag starts", a.onMiniDragStart());
+            int layouts0 = layoutsOf(pages);
+            float span = a.np.openDragSpan();
+            for (int i = 1; i <= 10; i++) { a.onMiniDrag(span * i / 20f); idle(16); }
+            assertEquals("half way open with the finger", 0.5f, (float) field(a.np, "openP"), 0.01f);
+            assertEquals("the pages keep their width while it moves", w0, pages.getWidth());
+            assertEquals("the header keeps its width (no black strip)", hw0, header.getWidth());
+            assertEquals("the pages not laid out again while it moves", layouts0, layoutsOf(pages));
+            // (it rises whole with the finger, as in Cider's split: half its travel up, nothing grown or faded)
+            shot(a, "split_rise_half");
+            android.graphics.RectF r = (android.graphics.RectF) field(a.np, "rect");
+            assertEquals("the panel half way up its travel", span / 2f, r.top, Ui.dpf(2));
+            assertEquals("whole: as wide as it will be", a.np.sidePanelW(a.np.getWidth()), r.width(), Ui.dpf(2));
+            assertEquals("looks open all the way", 1f, a.np.lookP(), 0f);
+            a.onMiniDragEnd(span * 0.5f, 0f);
+            idle(1500);
+            assertTrue("open as the split", a.np.isOpen() && a.np.isSide());
+            assertTrue("the pages narrowed once it was let go", a.playerInsetPx() > 0 && pages.getWidth() < w0);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    private static final java.util.WeakHashMap<View, int[]> LAYOUTS = new java.util.WeakHashMap<>();
+
+    /** How many times {@code v} has been laid out since it was first asked about (a listener counts them). */
+    private static int layoutsOf(View v) {
+        int[] n = LAYOUTS.get(v);
+        if (n == null) {
+            int[] m = {0};
+            v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> m[0]++);
+            LAYOUTS.put(v, m);
+            return 0;
+        }
+        return n[0];
+    }
+
+    /**
      * User 12-03 18:55 (a recording, items 1 and 2): after a song change the room under the new cover stayed the plain
      * background for 1 to 3 s until its mirror was built. With the blur thread held busy (a slow phone), the song changes
      * anyway after its wait, and the new cover's colour is already under it (a stand-in made at once); when the mirror is
@@ -10431,7 +10483,7 @@ public class ScreenChangeTest {
             setArt.setAccessible(true);
             int quick = a.np.quickBuilds;
             setArt.invoke(a.np, next);
-            idle((long) NowPlaying.SWAP_WAIT_MS + 1500);
+            idle((long) NowPlaying.SWAP_WAIT_MAX_MS + 1500);
             assertEquals("the change went on without its mirror", 1f, (float) field(a.np, "swap"), 0.001f);
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
@@ -10496,6 +10548,14 @@ public class ScreenChangeTest {
             assertTrue("the next song's mirrors are there already", (boolean) ready.invoke(a.np, next));
             assertTrue("the song before's too", (boolean) ready.invoke(a.np, before));
             assertEquals("nothing left to build for them", builds, a.np.immBuilds);
+            // (user 12-03 19:16, "미러 미리 만들어두는데 왜 자꾸 따로따로": the background is made ahead too, so a change
+            // waits for nothing)
+            java.lang.reflect.Method fx = NowPlaying.class.getDeclaredMethod("fxReady", android.graphics.Bitmap.class);
+            fx.setAccessible(true);
+            int asks = a.np.fxAsks;
+            assertTrue("the next song's background is there already", (boolean) fx.invoke(a.np, next));
+            assertTrue("the song before's too", (boolean) fx.invoke(a.np, before));
+            assertEquals("nothing asked for them again", asks, a.np.fxAsks);
         } finally {
             MainActivity.prefs(a).edit().remove("reflection").commit();
             LocalMusic.queue.clear();
