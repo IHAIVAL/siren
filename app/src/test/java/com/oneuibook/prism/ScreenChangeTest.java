@@ -3390,7 +3390,7 @@ public class ScreenChangeTest {
 
     private static void checkLyrFrame(MainActivity a, String where, float[] ref, StringBuilder log) {
         float[] t = a.np.lyricsText();
-        log.append(where).append(": ").append(fmt(t)).append('\n');
+        log.append(where).append(": ").append(fmt(t)).append("   [").append(a.np.ciLyricsDrawn()).append("]\n");
         String w = where + ": " + fmt(t) + " (split at rest: " + fmt(ref) + ")";
         assertTrue(w + ": fully shown", t[3] > 0.99f);
         assertEquals(w + ": left edge", ref[0], t[0], 2f);
