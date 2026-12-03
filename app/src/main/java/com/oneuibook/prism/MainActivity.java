@@ -271,8 +271,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             boolean btn = insets.getInsets(WindowInsets.Type.tappableElement()).bottom > 0;
             if (btn != Ui.buttonNav) { Ui.buttonNav = btn; dock.invalidate(); }
             // (user 2026-12-02, a phone on its side, "펀치홀이랑 조금 겹침": the camera's cutout at the left or right edge)
-            android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
-            if (cut.left != Ui.cutL || cut.right != Ui.cutR) { Ui.cutL = cut.left; Ui.cutR = cut.right; changed = true; }
+            // (user 12-03 22:41, "가로화면 걍 펀치홀 무시하자": no room is kept for it anywhere; the cover, the cards and
+            // the buttons are placed as if there were none)
+            if (Ui.cutL != 0 || Ui.cutR != 0) { Ui.cutL = 0; Ui.cutR = 0; changed = true; }
             dock.setImeOffset(ime);
             fitHeader();
             if (changed) {
