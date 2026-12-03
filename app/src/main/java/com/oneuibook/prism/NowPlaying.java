@@ -3734,7 +3734,7 @@ final class NowPlaying extends FrameLayout {
         for (int i = 0; i < content.getChildCount(); i++) {
             View v = content.getChildAt(i);
             if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) continue;
-            glide.put(v, new float[]{cl + v.getLeft(), ct + v.getTop(), 0f, 0f, 0f, 0f, 1f});
+            glide.put(v, new float[]{cl + v.getLeft() + v.getTranslationX(), ct + v.getTop() + v.getTranslationY(), 0f, 0f, 0f, 0f, 1f});
         }
         chipFromY = Float.NaN; chipFromR = Float.NaN;
         if (lyrics != null && lyrics.isShown() && !lyrics.setRect.isEmpty()) {
@@ -3774,8 +3774,10 @@ final class NowPlaying extends FrameLayout {
             if (v.getParent() != content || v.getVisibility() != VISIBLE) { it.remove(); continue; }
             g[2] = g[0] - (cl + v.getLeft());
             g[3] = g[1] - (ct + v.getTop());
-            g[4] = v.getTranslationX();
-            g[5] = v.getTranslationY();
+            // (offsets over none of the layout's own: those of the side panel's look are cleared as the full screen's
+            // is applied, see clearSheetLook)
+            g[4] = 0f;
+            g[5] = 0f;
             g[6] = v.getAlpha();
             if (Math.abs(g[2]) < 0.5f && Math.abs(g[3]) < 0.5f) it.remove();
         }
@@ -3784,6 +3786,12 @@ final class NowPlaying extends FrameLayout {
 
     private void glideApply() {
         if (glideWant) return;
+        glideViews();
+        if (lyrics != null) lyrics.invalidate();
+        invalidate();
+    }
+
+    private void glideViews() {
         // (user 12-03 20:46, a recording of 0.18.11, "컨셉은 좋은데 이게...": the controls slid over the lyrics on their
         // way across; they fade out where they were over the first half of the drag and in at the full screen's place
         // over the second, nothing crossing the lines)
@@ -3799,8 +3807,6 @@ final class NowPlaying extends FrameLayout {
             v.setTranslationY(g[5] + g[3] * m);
             v.setAlpha(g[6] * a);
         }
-        if (lyrics != null) lyrics.invalidate();
-        invalidate();
     }
 
     private void glideRestore() {
@@ -6475,7 +6481,13 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    private void applyMode() {
+    void applyMode() {
+        applyMode0();
+        // (the layout's own transforms put the controls at their places; the glide's offsets go on over them)
+        if (revealing && !glideWant && !glide.isEmpty()) glideViews();
+    }
+
+    private void applyMode0() {
         setStripMarquee(fullBleed);
         applyModeInner();
         // (the shared lyric line is drawn by the player while it travels: the preview line itself stays hidden)
