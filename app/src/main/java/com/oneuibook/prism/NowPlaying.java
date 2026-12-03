@@ -4184,6 +4184,8 @@ final class NowPlaying extends FrameLayout {
     private float landCardH2, landCardCut2;
     /** Two columns on a short window: how much the card's rows close up (dp), title to bar and bar to transport. */
     static final float SHORT_CARD_CUT_DP = 30f;
+    /** A phone on its side: the right column's card this much shorter again (user 12-03 22:41). */
+    static final float PHONE_SIDE_CARD_CUT_DP = 16f;
     /** Two columns on a short window: the strip's height (dp) instead of {@link #WIDE_STRIP_H_DP}. */
     static final float SHORT_STRIP_H_DP = 54f;   // (46, +18%: user 12-03)
 
@@ -4267,6 +4269,14 @@ final class NowPlaying extends FrameLayout {
             ctrl2Y = seek2Y + Ui.dpf(82) - cut2;
             star2Y = title2Y;
             vol2Y = ctrl2Y + Ui.dpf(volOn() ? 56 : -8);
+            if (phoneSide) {
+                // (user 12-03 22:41, a phone on its side: "플래토와 간격이 크고 플래토 높이도 높아서 상단바랑 붙고, 세줄표시는
+                // 안됨": the card's rows a little closer (artist to the bar 10dp, the times to the transport 6dp), so the
+                // preview over it has room for its rows under the status bar)
+                seek2Y -= Ui.dpf(PHONE_SIDE_CARD_CUT_DP - 6);
+                ctrl2Y -= Ui.dpf(PHONE_SIDE_CARD_CUT_DP);
+                vol2Y -= Ui.dpf(PHONE_SIDE_CARD_CUT_DP);
+            }
             corner2Y = row2Y;
         }
         // the strip and the lyrics button beside it, centred under the card ("좌우 조금 줄여서": the card's width, not
@@ -4748,7 +4758,9 @@ final class NowPlaying extends FrameLayout {
                     float top2 = title2Y - Ui.dpf(cardPadT2);
                     // (user 2026-12-03, a phone on its side, "가사 이상하게 나옴": the preview sat at the column's top, far from
                     // the card; it sits right above the card, with it)
-                    nowLineRect.offset(0f, top2 - Ui.dpf(12) - nowLineRect.bottom);
+                    // (user 12-03 22:41, "플래토와 간격이 크고": a phone keeps 4dp, Accompanist's line leaves its own room)
+                    nowLineRect.offset(0f, top2 - Ui.dpf(phoneSide ? 4 : 12) - nowLineRect.bottom);
+                    if (phoneSide) nowLineRect.top = Math.max(nowLineRect.top, Math.min(nowLineRect.bottom - Ui.dpf(24), top + Ui.dpf(4)));
                 }
             }
             landBlockBot = -1f;
@@ -12683,7 +12695,8 @@ final class NowPlaying extends FrameLayout {
         private void syncAccLine(float a) {
             View v = accLineView;
             // (user 12-03 22:24, "세줄이면 아래 조금 잘림": room above for a line that wraps; the text sits at the bottom)
-            int l = getLeft(), t = getTop() - Ui.dp(96), r = getRight(), b = getBottom();
+            // (user 12-03 22:41, a phone on its side, the preview "상단바랑 붙고": that room stops at the status bar)
+            int l = getLeft(), t = Math.max(getTop() - Ui.dp(96), Math.min(getTop(), Ui.statusInset)), r = getRight(), b = getBottom();
             if (v.getLeft() != l || v.getTop() != t || v.getRight() != r || v.getBottom() != b || v.isLayoutRequested()) {
                 v.measure(MeasureSpec.makeMeasureSpec(r - l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY));
                 v.layout(l, t, r, b);
@@ -12715,6 +12728,29 @@ final class NowPlaying extends FrameLayout {
         float drawnHeight() {
             StaticLayout l = cur != null ? cur : old;
             return l == null ? 0f : l.getHeight() + belowH();
+        }
+
+        /**
+         * User 12-03 22:41 ("가로 회전했을때 ... 미리보기가 안나옴. 누르다 보면 나오긴", "세로로 돌아오면 미리보기가 실종됨"):
+         * Accompanist's line followed this view only when this view drew; moved, shown again or turned with nothing to
+         * redraw, it stayed hidden or where it was. It follows every frame now.
+         */
+        private final android.view.ViewTreeObserver.OnPreDrawListener accFollow = () -> {
+            if (accLineView == null) return true;
+            float ck = fullBleed ? Ui.clamp(sheetK, 0f, 1f) : 0f;
+            if (isShown() && getWidth() > 0 && accPreview() && 1f - ck > 0.001f) syncAccLine(1f - ck);
+            else hideAccLine();
+            return true;
+        };
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            getViewTreeObserver().addOnPreDrawListener(accFollow);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            getViewTreeObserver().removeOnPreDrawListener(accFollow);
+            super.onDetachedFromWindow();
         }
 
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
@@ -12775,7 +12811,9 @@ final class NowPlaying extends FrameLayout {
             if (accPreview() && fa > 0.001f) {
                 // (user 12-03 21:20: the sung line is Accompanist's, as on the lyrics page; only a hint is drawn here)
                 syncAccLine(fa);
-                if (text != null || hint == null) return;
+                // (user 12-03 22:47, "음표랑 저 맨위 작사작곡 이런게 겹침": the break's ♪ is Accompanist's dots too; nothing
+                // of the old line is drawn over it)
+                return;
             } else hideAccLine();
             if (fa <= 0.001f) return;
             // where the line climbs onto the cover: a dark band behind it, fading out above and below

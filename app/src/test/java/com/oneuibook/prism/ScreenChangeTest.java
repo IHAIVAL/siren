@@ -10185,6 +10185,54 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 12-03 22:41 (a recording and screenshots of a phone on its side): the preview over the card did not show until
+     * the screen was touched a few times, sat far over the card up against the status bar, the lyrics page was sometimes
+     * empty, and back upright with the lyrics hidden the preview was gone. On its side the preview shows at once, just
+     * over the card and under the status bar; the lyrics page shows its lines; upright again the preview is there.
+     */
+    @Test public void lyricsOnThePhoneOnItsSide() throws Exception {
+        ActivityController<MainActivity> c = launch("w905dp-h369dp-land-420dpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            a.onMini(); idle(1000);
+            bars(a);
+            View line = (View) field(a.np, "nowLine"), acc = (View) field(a.np, "accLineView");
+            waitFor(() -> line.isShown() && acc.isShown() && acc.getHeight() > 0);
+            assertTrue("a phone on its side", (boolean) field(a.np, "phoneSide"));
+            assertTrue("the preview shows without a touch (line " + line.isShown() + ", Accompanist's " + acc.isShown() + " " + acc.getWidth() + "x" + acc.getHeight() + ")",
+                    line.isShown() && acc.isShown() && acc.getHeight() > 0);
+            assertTrue("the preview's room ends under the status bar (" + acc.getTop() + " < " + Ui.statusInset + ")", acc.getTop() >= Ui.statusInset);
+            float cardTop = (float) field(a.np, "title2Y") - Ui.dpf((float) field(a.np, "cardPadT2"));
+            float gap = cardTop - (line.getBottom() + line.getTranslationY());
+            assertTrue("the preview just over the card (" + gap + "px)", gap >= 0f && gap <= Ui.dpf(6));
+            assertEquals("Accompanist's line ends where the preview does", line.getBottom(), acc.getBottom());
+
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1200);
+            View lines = (View) own(field(a.np, "lyrics"), "accView");
+            waitFor(() -> lines.isShown() && lines.getWidth() > Ui.dp(100) && lines.getHeight() > Ui.dp(100));
+            assertTrue("the lyrics page shows its lines (" + lines.isShown() + " " + lines.getWidth() + "x" + lines.getHeight() + ", alpha " + lines.getAlpha() + ")",
+                    lines.isShown() && lines.getWidth() > Ui.dp(100) && lines.getHeight() > Ui.dp(100) && lines.getAlpha() > 0.9f);
+
+            sp.invoke(a.np, 0); idle(1200);
+            resize(c, "+w369dp-h905dp-port");
+            idle(1200);
+            View line2 = (View) field(a.np, "nowLine"), acc2 = (View) field(a.np, "accLineView");
+            waitFor(() -> acc2.isShown() && acc2.getHeight() > 0);
+            assertTrue("upright again, the preview (line " + line2.isShown() + ", Accompanist's " + acc2.isShown() + " " + acc2.getWidth() + "x" + acc2.getHeight() + ")",
+                    line2.isShown() && acc2.isShown() && acc2.getHeight() > 0);
+            assertEquals("upright, Accompanist's line ends where the preview does", line2.getBottom(), acc2.getBottom());
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * User 12-03 19:53 (a recording, "끌어가는 화면에 아무것도 안뜨고 앨범커버, 플래토가 아무것도 없는것에사 나타남"): the split
      * dragged wider with the lyrics open shows the full screen right of the boundary, the cover's column coming out from
      * under the lyrics, which stay as they are; let go at the edge, the full screen is what was there.

@@ -31,6 +31,8 @@ import androidx.compose.ui.text.style.TextMotion
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
+import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeBreathingDots
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeAlignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.requiredWidth
@@ -64,13 +66,21 @@ internal class PlayerLineAcc(private val position: () -> Long) {
         val lyrics = remember(r, t, sing) { LyricsLab.captionsBright(LyricsLab.toAccompanist(r, t), sing) }
         val now = remember { mutableIntStateOf(position().toInt()) }
         LaunchedEffect(Unit) { while (true) withFrameMillis { now.intValue = position().toInt() } }
+        // (user 12-03 22:41, "간주중 표시 미리보기에서 안나옴": the slot is a line (>= 0), or the page's breathing dots
+        // before the first line / in a break of over 5 s (-2 - k: the break before line k), or nothing (-1); the same
+        // rule as Accompanist's own timeline, see LyricsPlaybackTimeline)
         val idx by remember(lyrics) {
             derivedStateOf {
                 val p = now.intValue
                 val lines = lyrics.lines
                 var i = -1
                 for (k in lines.indices) if (lines[k].start <= p) i = k else break
-                if (i >= 0 && p > lines[i].end + 400) -1 else i
+                when {
+                    i < 0 -> if (lines.isNotEmpty() && lines[0].start > 5000 && p >= 0) -2 else -1
+                    p <= lines[i].end + 400 -> i
+                    i + 1 < lines.size && lines[i + 1].start - lines[i].end > 5000 -> -2 - (i + 1)
+                    else -> -1
+                }
             }
         }
         val shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
@@ -79,6 +89,19 @@ internal class PlayerLineAcc(private val position: () -> Long) {
         Crossfade(targetState = idx, animationSpec = tween(320), label = "previewLine", modifier = Modifier.fillMaxSize()) { i ->
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                 val maxW = maxWidth
+                if (i <= -2) {
+                    val k = -2 - i
+                    val lines = lyrics.lines
+                    KaraokeBreathingDots(
+                        alignment = KaraokeAlignment.Start,
+                        startTimeMs = if (k == 0) 0 else lines[k - 1].end,
+                        endTimeMs = lines[k].start,
+                        currentTimeProvider = { now.intValue },
+                        modifier = Modifier.requiredWidth(maxW + 32.dp),
+                        lineHeight = (lineSp * 1.3f).dp,
+                    )
+                    return@BoxWithConstraints
+                }
                 when (val line = if (i >= 0) lyrics.lines.getOrNull(i) else null) {
                     // (user 12-03 22:24: Accompanist keeps 16dp each side of a line; the line is 32dp wider than the
                     // box and centred, so its text starts at the box's edge, under the plateau's title)
