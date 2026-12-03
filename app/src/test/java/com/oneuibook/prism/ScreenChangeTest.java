@@ -6936,8 +6936,11 @@ public class ScreenChangeTest {
                 // side the pixel looked at is inside the narrower melt, 40% of the way across it, not 12dp past the edge)
                 float meltDx = (boolean) field(a.np, "landStage") ? Math.min(Ui.dpf(12), meltW(a.np, art) * 0.4f) : Ui.dpf(12);
                 int edge = f.getPixel((int) half - 2, cy), beyond = f.getPixel((int) (half + meltDx), cy);
-                assertTrue(n + ": the right edge melts into the background (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + ")",
-                        near(edge, beyond, 40));
+                StringBuilder across = new StringBuilder();
+                for (int x = (int) half - 6; x <= (int) (half + meltW(a.np, art) + 4) && x < W; x += 2) across.append(' ').append(Integer.toHexString(f.getPixel(x, cy)));
+                assertTrue(n + ": the right edge melts into the background (" + Integer.toHexString(edge) + " vs " + Integer.toHexString(beyond) + "); land "
+                        + field(a.np, "landStage") + ", half " + half + ", cover " + art + ", melt " + meltW(a.np, art) + ", stage " + Integer.toHexString(stage)
+                        + ", across from " + ((int) half - 6) + " by 2:" + across, near(edge, beyond, 40));
                 int ry = (int) art.bottom + Ui.dp(24);
                 boolean mirror = ry + Ui.dp(8) < H;
                 assertEquals(n + ": room for the reflection under the cover", !n.equals("1280x600"), mirror);
@@ -9490,8 +9493,13 @@ public class ScreenChangeTest {
                 int d = Math.abs(((p0 >> 16) & 255) - ((p1 >> 16) & 255)) + Math.abs(((p0 >> 8) & 255) - ((p1 >> 8) & 255)) + Math.abs((p0 & 255) - (p1 & 255));
                 if (d > worst) { worst = d; at = y; }
             }
+            StringBuilder around = new StringBuilder();
+            for (int y = Math.max(0, at - 3); y <= at + 3 && y < f.getHeight(); y++) {
+                around.append("\n row ").append(y).append(':');
+                for (int x = xr - 4; x <= xr + 4; x++) around.append(' ').append(Integer.toHexString(f.getPixel(x, y)));
+            }
             String w = "largest step across the cover's right edge " + worst + " at row " + at + " (" + Integer.toHexString(f.getPixel(xr - 2, Math.max(0, at)))
-                    + " | " + Integer.toHexString(f.getPixel(xr + 1, Math.max(0, at))) + ")";
+                    + " | " + Integer.toHexString(f.getPixel(xr + 1, Math.max(0, at))) + "); cover " + art + ", columns " + (xr - 4) + ".." + (xr + 4) + around;
             f.recycle();
             assertTrue(w, worst <= 24);
             shot(a, "round2_fix_stage3_gap_1280x600");
@@ -10440,6 +10448,25 @@ public class ScreenChangeTest {
         } finally {
             c.pause().stop().destroy();
         }
+    }
+
+    /**
+     * Phase 4 (the directive's spring, 0.82 / 450): let go mid-flick, the rising panel goes on at the finger's pace (the
+     * spring starts at the flick's speed), arrives within its time, and passes its place by at most a hair.
+     */
+    @Test public void letGoSpringCarriesTheFlick() {
+        float from = 0.5f, to = 1f, v = 5f;   // (openP per second)
+        android.animation.TimeInterpolator in = NowPlaying.springTo(from, to, v);
+        float f1 = 0.004f, t1 = f1 * NowPlaying.SPRING_MS / 1000f;
+        float speed = in.getInterpolation(f1) * (to - from) / t1;
+        assertEquals("it starts at the finger's speed", v, speed, v * 0.15f);
+        float max = 0f;
+        for (int i = 0; i <= 100; i++) max = Math.max(max, in.getInterpolation(i / 100f));
+        assertTrue("it passes its place by at most a hair (" + max + ")", max < 1.03f);
+        assertEquals("at rest at the end", 1f, in.getInterpolation(1f), 0f);
+        assertEquals("nearly there well before the end", 1f, in.getInterpolation(0.75f), 0.02f);
+        // (still: from rest it starts slowly, no jump)
+        assertTrue("from rest, no jump", NowPlaying.springTo(0f, 1f, 0f).getInterpolation(0.01f) < 0.01f);
     }
 
     private static final java.util.WeakHashMap<View, int[]> LAYOUTS = new java.util.WeakHashMap<>();
