@@ -682,11 +682,6 @@
     <string name="open_dashboard_short">Dashboard</string>
     <string name="debug_group">Debug</string>
     <string name="selftest_title">Self test</string>
-    <string name="lyrics_lab_title">Lyrics animation trial</string>
-    <string name="lyrics_lab_none">Play a song with synced lyrics to try the two views.</string>
-    <string name="lyrics_lab_loading">Loading lyrics…</string>
-    <string name="lyrics_lab_accompanist">Accompanist (Apache-2.0): word fill, translation and pronunciation lines, blur, spring scrolling. Tap a line to seek.</string>
-    <string name="lyrics_lab_amlv">amlv (Apache-2.0, last updated 2023): lines grow and fade in a staggered spring. Lines only, no word fill or translation.</string>
     <string name="selftest_running">Running…</string>
     <string name="selftest_never">Not run yet</string>
     <string name="selftest_counts">%1$d failed · %2$d warnings · %3$d passed</string>
