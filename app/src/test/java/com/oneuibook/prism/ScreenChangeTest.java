@@ -3279,6 +3279,9 @@ public class ScreenChangeTest {
         MainActivity a = c.get();
         Player.Track t = LocalMusic.songs.get(0);
         try {
+            // (the swipe below is for our own lines, kept for lyrics without timing; synced ones are Accompanist's, user
+            // 12-03 20:37: off here)
+            PlayerLyricsAcc.ON = false;
             MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
             LyricsBorrow.clearStart(a, t.id);
             seedArt(t);
@@ -3342,6 +3345,7 @@ public class ScreenChangeTest {
             assertTrue("this recording's lyrics: no start button", ((android.graphics.RectF) own(lv, "startRect")).isEmpty());
             assertFalse("Aa stays", ((android.graphics.RectF) own(lv, "setRect")).isEmpty());
         } finally {
+            PlayerLyricsAcc.ON = true;
             LyricsBorrow.clearStart(a, t.id);
             MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
             c.pause().stop().destroy();
@@ -7328,6 +7332,11 @@ public class ScreenChangeTest {
             long hideMs = lyricsHideMs(-1);
             int st = Ui.statusInset, nav = Ui.navInset;
             try {
+                // (user 12-03 20:50 "그 구분을 없애지고": the lyrics page has one look now (lyricsPageHasOneLookWithTheSmallPlateau);
+                // the two looks it had (the controls hidden after a while, a tap bringing them back) stay checked here,
+                // with our own lines (Accompanist off), as they are kept behind the switch)
+                NowPlaying.LYRICS_ONE_MODE = false;
+                PlayerLyricsAcc.ON = false;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
                 seedArt(t1);
                 cacheLyrics(t1.id, manyLines(40));
@@ -7482,6 +7491,8 @@ public class ScreenChangeTest {
                 idle(6000);
                 assertTrue(n + ": the cover page never hides them", shown(a, "play") && shown(a, "seek"));
             } finally {
+                NowPlaying.LYRICS_ONE_MODE = true;
+                PlayerLyricsAcc.ON = true;
                 lyricsHideMs(hideMs);
                 Shadows.shadowOf(am).setTouchExplorationEnabled(false);
                 Shadows.shadowOf(am).setInteractiveUiTimeout(0);
@@ -9167,6 +9178,11 @@ public class ScreenChangeTest {
             Player.Track t1 = LocalMusic.songs.get(0);
             int st = Ui.statusInset, nav = Ui.navInset;
             try {
+                // (user 12-03 20:50 "그 구분을 없애지고": the lyrics page has one look now (lyricsPageHasOneLookWithTheSmallPlateau);
+                // the two looks it had (the controls hidden after a while, a tap bringing them back) stay checked here,
+                // with our own lines (Accompanist off), as they are kept behind the switch)
+                NowPlaying.LYRICS_ONE_MODE = false;
+                PlayerLyricsAcc.ON = false;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
                 seedArt(t1);
                 cacheLyrics(t1.id, manyLines(40));
@@ -9211,6 +9227,8 @@ public class ScreenChangeTest {
                 tap(a.np, pl + mb.centerX(), mb.centerY());
                 assertEquals(n + ": the transport's next takes its tap", 1, taps[0]);
             } finally {
+                NowPlaying.LYRICS_ONE_MODE = true;
+                PlayerLyricsAcc.ON = true;
                 Ui.statusInset = st; Ui.navInset = nav;
                 MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
                 c.pause().stop().destroy();
@@ -10626,8 +10644,19 @@ public class ScreenChangeTest {
             assertEquals("the small plateau shows", View.VISIBLE, plate.getVisibility());
             assertTrue("no progress bar", seek.getVisibility() != View.VISIBLE || seek.getAlpha() < 0.05f);
             Object lv = field(a.np, "lyrics");
-            android.graphics.RectF q = (android.graphics.RectF) field(lv, "queueRect");
+            android.graphics.RectF q = (android.graphics.RectF) own(lv, "queueRect");
             assertFalse("the way to the queue beside Aa", q.isEmpty());
+            // (user 12-03 21:02: Aa / Sing at the foot, just above the small plateau; ＋ beside ⋮ in the header)
+            npFrame(a);
+            android.graphics.RectF aa = (android.graphics.RectF) own((View) lv, "setRect");
+            float aaBot = topIn((View) lv, a.np) + aa.bottom, plateTop = topIn(plate, a.np) + plate.getTranslationY();
+            assertTrue("Aa just above the small plateau (" + aaBot + ", plateau from " + plateTop + ")", aaBot <= plateTop && aaBot >= plateTop - Ui.dp(24));
+            View plus = (View) field(a.np, "plus"), more = (View) field(a.np, "more");
+            float pcy = topIn(plus, a.np) + plus.getTranslationY() + plus.getHeight() / 2f, mcy = topIn(more, a.np) + more.getTranslationY() + more.getHeight() / 2f;
+            float pr = plus.getLeft() + plus.getTranslationX() + plus.getWidth(), ml = more.getLeft() + more.getTranslationX();
+            assertTrue("＋ shown", plus.getVisibility() == View.VISIBLE && plus.getAlpha() > 0.9f);
+            assertEquals("＋ on ⋮'s line", mcy, pcy, Ui.dp(2));
+            assertTrue("＋ just left of ⋮ (" + pr + " / " + ml + ")", pr <= ml + 1 && pr >= ml - Ui.dp(12));
             resize(c, UNFOLDED_SIZE);
             idle(1500);
             shot(a, "lyrics_one_split");
