@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.13.1 | 670 | 12-03 12:36 | `01999e23` | U1-fb: the song info in the right column ends above the strip standing there (B), never under it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.1-b670-01999e23.apk) |
 | 0.13.0 | 667 | 12-03 12:31 | `1e457a74` | U1-fb: phone on its side: the cover takes the window's full height past the 0.4 column; the plateau's blurred backdrop is made anew at a new size | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.0-b667-1e457a74.apk) |
 
 ## 0.12
