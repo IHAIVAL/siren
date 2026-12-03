@@ -538,4 +538,5 @@ run	version	sha	label	built_at	file	summary
 659	0.12.0	398f3838		2026-12-03T02:44:03Z	siren-0.12.0-b659-398f3838.apk	U1-fb: CI checks out only the build lists of u1-shots (the branch outgrew the runner's disk, no APK since b629)
 660	0.12.1	adbd4f03		2026-12-03T02:57:00Z	siren-0.12.1-b660-adbd4f03.apk	U1-fb: split side panel's play touch box clears the times; tablet-on-its-side test follows the B-2 pick
 661	0.12.2	bc25d905		2026-12-03T03:01:48Z	siren-0.12.2-b661-bc25d905.apk	U1-fb: phone on its side: the cover's soft left edge runs the window's height; landB card rows as the right column's; folded phone bar thinner, play only, swipe to skip; split grip parked at full screen's edge again
+662	0.12.3	9e34688d		2026-12-03T03:15:10Z	siren-0.12.3-b662-9e34688d.apk	U1-fb: phone on its side, no pane open: the whole cover runs the window's height, flush with the column's right edge
 665	0.13.0	6f929c0a	l4tmo2	2026-12-03T03:13:34Z	siren-0.13.0-l4tmo2-b665-6f929c0a.apk	L1-H: lyrics animation trial page with Accompanist and amlv
