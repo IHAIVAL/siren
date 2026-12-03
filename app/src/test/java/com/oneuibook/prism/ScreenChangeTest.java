@@ -3375,6 +3375,12 @@ public class ScreenChangeTest {
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
             float x = x0 + (x1 - x0) * i / steps;
             h.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, x, y, 0));
+            // (as on a device: the move, then that frame's layout, then its drawing)
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            a.getWindow().getDecorView().measure(View.MeasureSpec.makeMeasureSpec(a.getWindow().getDecorView().getWidth(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(a.getWindow().getDecorView().getHeight(), View.MeasureSpec.EXACTLY));
+            View dv = a.getWindow().getDecorView();
+            dv.layout(dv.getLeft(), dv.getTop(), dv.getRight(), dv.getBottom());
             drawFrame(a);
             checkLyrFrame(a, what + " move " + i, ref, log);
             if (i % 6 == 3 && lyrShots++ < 60) shotHalf(a, "lyrhold_" + what.replace(' ', '_') + "_" + i);
@@ -5678,11 +5684,15 @@ public class ScreenChangeTest {
                 ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(n + ": lyrics in the side panel", 1, panel(a));
                 // (user 2026-12-01: the tablet's 70% panel has the full-screen layout, so its lyrics are the pane's size)
-                if (a.np.wide) { float s = lyricsTextSize(a); assertTrue(n + ": side panel: the pane's size", s >= Ui.sp(22) - 0.5f && s <= Ui.sp(26) + 0.5f); }
-                else assertEquals(n + ": side panel: the usual size", Ui.sp(26), lyricsTextSize(a), 0.5f);
+                boolean splitWide = a.np.wide;
+                float inSplit = lyricsTextSize(a);
+                if (splitWide) assertTrue(n + ": side panel: the pane's size", inSplit >= Ui.sp(22) - 0.5f && inSplit <= Ui.sp(26) + 0.5f);
                 a.np.expand(); idle(1000);
                 assertTrue(n + ": stage 3 with lyrics", a.np.wide && panel(a) == 1);
                 float big = lyricsTextSize(a);
+                // (user 12-03 14:31, "가사 고정은 개뿔": beside the pages on an unfolded screen the split's lyrics are the full
+                // screen's lyrics, the same size, so nothing changes as the player widens; was the phone's 26sp)
+                if (!splitWide) assertEquals(n + ": side panel: the full screen's size", big, inSplit, 0.5f);
                 // (user 2026-12-01, round 2: more lines in view, each across the pane's width: 22 to 26sp, never above the phone's)
                 assertTrue(n + ": lyric lines sized for the pane (" + big / Ui.sp(1) + "sp)", big >= Ui.sp(22) - 0.5f && big <= Ui.sp(26) + 0.5f);
                 shot(a, "redesign_stage3_lyrics_big_" + n);
