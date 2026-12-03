@@ -1,8 +1,11 @@
 package com.oneuibook.prism
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
+import android.widget.Toast
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -86,6 +89,11 @@ internal object SettingsCompose {
 
     /** The ReplayGain / channel balance page's content (was Settings.BitPerfectDspPage.build()). */
     @JvmStatic fun bitPerfectDsp(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { BitPerfectDsp(m) } }
+
+    /** The Spotify setup guide's content (was Settings.SetupGuidePage.build()); the Client ID dialog stays a View. */
+    @JvmStatic @JvmName("setupGuide")
+    internal fun setupGuide(page: Settings.SetupGuidePage): ComposeView =
+        ComposeView(page.main).apply { setContent { SetupGuide(page) } }
 
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
@@ -436,5 +444,65 @@ private fun BitPerfectDsp(m: MainActivity) {
                 LocalMusic.applyChannelBalance()
             }
         }
+    }
+}
+
+@Composable
+private fun SetupGuide(page: Settings.SetupGuidePage) {
+    val m = page.main
+    val clipboard = m.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    Column(Modifier.fillMaxWidth()) {
+        SettingsCaption(m.getString(R.string.guide_intro))
+        SettingsGroup(m.getString(R.string.guide_step1)) {
+            SettingsRow(Icons.GLOBE, m.getString(R.string.open_dashboard), "developer.spotify.com",
+                onClick = { Settings.SetupGuidePage.openDashboard(m) })
+        }
+        SettingsCaption(m.getString(R.string.guide_step1_note))
+        SettingsGroup(m.getString(R.string.guide_step2)) {
+            SettingsRow(Icons.LINK, "Redirect URI", Spotify.REDIRECT, onClick = {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Redirect URI", Spotify.REDIRECT))
+                Toast.makeText(m, R.string.copied, Toast.LENGTH_SHORT).show()
+            })
+        }
+        SettingsCaption(m.getString(R.string.guide_step2_note, Spotify.REDIRECT))
+        SettingsGroup(m.getString(R.string.guide_step3)) {
+            val id = Spotify.clientId()
+            SettingsRow(Icons.KEY, "Client ID", if (id.isEmpty()) m.getString(R.string.not_set) else Settings.AccountPage.mask(id))
+            SettingsRow(Icons.DOWNLOAD, m.getString(R.string.guide_paste), onClick = {
+                val clip = if (clipboard.hasPrimaryClip() && (clipboard.primaryClip?.itemCount ?: 0) > 0)
+                    clipboard.primaryClip!!.getItemAt(0).coerceToText(m) else null
+                if (clip == null || clip.toString().trim().isEmpty()) {
+                    Toast.makeText(m, R.string.guide_clip_empty, Toast.LENGTH_LONG).show()
+                } else if (Settings.saveClientId(m, clip.toString(), false)) {
+                    Toast.makeText(m, R.string.guide_id_saved, Toast.LENGTH_LONG).show()
+                    page.rebuild()
+                }
+            })
+            SettingsRow(Icons.KEY, m.getString(R.string.guide_type), onClick = { Settings.clientIdDialog(m) { page.rebuild() } })
+        }
+        SettingsCaption(m.getString(R.string.guide_step3_note))
+        SettingsGroup(m.getString(R.string.guide_step4)) {
+            if (Spotify.loggedIn()) {
+                SettingsRow(Icons.CHECK, Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)))
+            } else {
+                SettingsRow(Icons.LINK, m.getString(R.string.connect_spotify),
+                    if (Spotify.configured()) null else m.getString(R.string.guide_need_id), onClick = {
+                        if (!Spotify.configured()) Toast.makeText(m, R.string.guide_need_id, Toast.LENGTH_LONG).show()
+                        else Spotify.login(m)
+                    })
+            }
+        }
+        SettingsCaption(m.getString(R.string.guide_step4_note))
+        SettingsGroup(m.getString(R.string.guide_quota)) {
+            SettingsRow(Icons.PROFILE, m.getString(R.string.open_signin),
+                m.getString(if (SpotifyOpen.signedIn()) R.string.open_signed_in else R.string.open_signed_out), onClick = {
+                    if (!SpotifyOpen.signedIn()) SpotifyOpen.signIn(m) { page.rebuild() }
+                })
+        }
+        SettingsCaption(m.getString(R.string.guide_quota_note))
+        SettingsGroup(m.getString(R.string.guide_trouble)) {
+            SettingsRow(Icons.GLOBE, m.getString(R.string.open_dashboard), onClick = { Settings.SetupGuidePage.openDashboard(m) })
+        }
+        SettingsCaption(m.getString(R.string.guide_trouble_note, Spotify.REDIRECT))
     }
 }

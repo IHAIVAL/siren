@@ -118,8 +118,13 @@ public class SetupGuideTest {
 
     private static void click(MainActivity a, String text) {
         View v = findText(a.currentPage(), text);
-        assertTrue("row " + text + " is on the page", v != null);
-        clickable(v).performClick();
+        if (v != null) clickable(v).performClick();
+        else {
+            // (the guide is drawn in Compose since 2026-12-03: tap its row)
+            View compose = ComposeText.find(a.currentPage());
+            assertTrue("row " + text + " is on the page", compose != null && ComposeText.of(compose).contains(text));
+            ComposeText.tapText(compose, text);
+        }
         idle(200);
     }
 
@@ -157,6 +162,7 @@ public class SetupGuideTest {
 
     private static void collect(View v, StringBuilder sb) {
         if (v instanceof TextView) sb.append(((TextView) v).getText()).append('\n');
+        sb.append(ComposeText.of(v));   // (pages drawn in Compose: their Text)
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), sb);

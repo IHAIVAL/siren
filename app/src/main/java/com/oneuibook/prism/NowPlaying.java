@@ -8653,13 +8653,8 @@ final class NowPlaying extends FrameLayout {
                 : (tier == AudioInfo.TIER_GOLD ? R.string.hires_active : R.string.hires_none));
         e.add(new GlassMenu.Entry(c.getString(tierRes), Icons.WAVE, tier > AudioInfo.TIER_NONE, () -> {}));
 
-        String eqState = c.getString(Eq.on(c) ? R.string.eq_state_on : R.string.eq_state_off);
-        if (Eq.on(c)) {
-            int pi = Eq.prefs(c).getInt(Eq.PREF_PRESET, 0);
-            eqState += " · " + c.getString(pi >= 0 && pi < Eq.PRESET_NAMES.length ? Eq.PRESET_NAMES[pi] : R.string.eq_custom);
-        }
-        e.add(new GlassMenu.Entry(c.getString(R.string.eq_title) + " · " + eqState,
-                Icons.SLIDERS, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
+        // (user 2026-12-03: the phone's own equalizer; no entry when the phone has none)
+        if (Eq.available(c)) e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.SLIDERS, false, () -> { close(); Eq.open(main); }));
         e.add(new GlassMenu.Entry(c.getString(R.string.snd_switch_output), AudioInfo.deviceIcon(spec), false, () -> {
             try {
                 if (Build.VERSION.SDK_INT >= 34 && android.media.MediaRouter2.getInstance(c).showSystemOutputSwitcher()) return;
@@ -9543,7 +9538,7 @@ final class NowPlaying extends FrameLayout {
         if (!hasLines && t.id != null && Settings.pref(c, "lyrics", true)) {
             e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_hook), Icons.LINK, false, () -> LyricsPick.show(main, t, lyrics.res)));
         }
-        e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); main.push(new Settings.EqPage(main)); }));
+        if (Eq.available(c)) e.add(new GlassMenu.Entry(c.getString(R.string.eq_title), Icons.WAVE, false, () -> { close(); Eq.open(main); }));
         // (user 2026-12-02, "확장된 앨범인지 아닌지 구분법이 뭐지?" → "ㄱㄱ"/"ㅇㅇ": shown only while the playing cover is drawn
         // extended; it offers making it again or the mirrors for this cover, as in Settings' list)
         Bitmap cov = artBmp;

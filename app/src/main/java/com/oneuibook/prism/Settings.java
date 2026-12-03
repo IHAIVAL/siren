@@ -254,66 +254,9 @@ final class Settings {
 
         SetupGuidePage(MainActivity m) { super(m, R.string.guide_title); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same groups, rows and notes)
         @Override void build() {
-            MainActivity m = main;
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_intro)));
-
-            Widgets.Group g1 = new Widgets.Group(m, m.getString(R.string.guide_step1));
-            g1.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), "developer.spotify.com", true, v -> openDashboard(m));
-            content.addView(g1, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step1_note)));
-
-            Widgets.Group g2 = new Widgets.Group(m, m.getString(R.string.guide_step2));
-            g2.row(Icons.LINK, Ui.ACCENT, "Redirect URI", Spotify.REDIRECT, false, v -> {
-                ClipboardManager cm = (ClipboardManager) m.getSystemService(Context.CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("Redirect URI", Spotify.REDIRECT));
-                Toast.makeText(m, R.string.copied, Toast.LENGTH_SHORT).show();
-            });
-            content.addView(g2, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step2_note, Spotify.REDIRECT)));
-
-            Widgets.Group g3 = new Widgets.Group(m, m.getString(R.string.guide_step3));
-            String id = Spotify.clientId();
-            g3.row(Icons.KEY, Ui.ACCENT, "Client ID", id.isEmpty() ? m.getString(R.string.not_set) : AccountPage.mask(id), false, null);
-            g3.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.guide_paste), null, true, v -> {
-                ClipboardManager cm = (ClipboardManager) m.getSystemService(Context.CLIPBOARD_SERVICE);
-                CharSequence clip = null;
-                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0)
-                    clip = cm.getPrimaryClip().getItemAt(0).coerceToText(m);
-                if (clip == null || clip.toString().trim().isEmpty()) { Toast.makeText(m, R.string.guide_clip_empty, Toast.LENGTH_LONG).show(); return; }
-                if (saveClientId(m, clip.toString(), false)) {
-                    Toast.makeText(m, R.string.guide_id_saved, Toast.LENGTH_LONG).show();
-                    rebuild();
-                }
-            });
-            g3.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.guide_type), null, true, v -> clientIdDialog(m, this::rebuild));
-            content.addView(g3, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step3_note)));
-
-            Widgets.Group g4 = new Widgets.Group(m, m.getString(R.string.guide_step4));
-            if (Spotify.loggedIn()) {
-                g4.row(Icons.CHECK, Ui.ACCENT, Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)), null, false, null);
-            } else {
-                g4.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.connect_spotify), Spotify.configured() ? null : m.getString(R.string.guide_need_id), true, v -> {
-                    if (!Spotify.configured()) { Toast.makeText(m, R.string.guide_need_id, Toast.LENGTH_LONG).show(); return; }
-                    Spotify.login(m);
-                });
-            }
-            content.addView(g4, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step4_note)));
-
-            Widgets.Group g5 = new Widgets.Group(m, m.getString(R.string.guide_quota));
-            boolean webIn = SpotifyOpen.signedIn();
-            g5.row(Icons.PROFILE, Ui.ACCENT, m.getString(R.string.open_signin), m.getString(webIn ? R.string.open_signed_in : R.string.open_signed_out), true, v -> {
-                if (!SpotifyOpen.signedIn()) SpotifyOpen.signIn(m, this::rebuild);
-            });
-            content.addView(g5, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_quota_note)));
-
-            Widgets.Group g6 = new Widgets.Group(m, m.getString(R.string.guide_trouble));
-            g6.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), null, true, v -> openDashboard(m));
-            content.addView(g6, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_trouble_note, Spotify.REDIRECT)));
+            content.addView(SettingsCompose.setupGuide(this), Widgets.MW);
         }
 
         static void openDashboard(MainActivity m) {
@@ -1060,7 +1003,8 @@ final class Settings {
             // (user 2026-12-01: one switch for the volume bar on every player layout, off by default)
             toggleRow(fx, Icons.VOLUME, m.getString(R.string.player_volume), NowPlaying.PREF_VOLUME, false, () -> { if (m.np != null) m.np.playerOptionsChanged(); });
             playerChoiceBlocks(m, fx);
-            fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
+            // (user 2026-12-03: the phone's own equalizer instead of the app's; no row when the phone has none)
+            if (Eq.available(m)) fx.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(R.string.eq_system), true, v -> Eq.open(m));
             content.addView(fx, Widgets.MW);
             content.addView(Widgets.caption(m, m.getString(R.string.devices_note)));
             // (user 2026-12-01: "일시정지 앨범 아트 축소", the reflection sliders and bit-perfect output are gone: the first
@@ -1087,7 +1031,7 @@ final class Settings {
             content.addView(spg, Widgets.MW);
 
             Widgets.Group subG = new Widgets.Group(m, m.getString(R.string.bpa_categories));
-            subG.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(Eq.on(m) ? R.string.eq_state_on : R.string.eq_state_off), true, v -> m.push(new EqPage(m)));
+            if (Eq.available(m)) subG.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.eq_title), m.getString(R.string.eq_system), true, v -> Eq.open(m));
             subG.row(Icons.SLIDERS, Ui.ACCENT, m.getString(R.string.bpa_dsp_section), formatDspSummary(m), true, v -> m.push(new BitPerfectDspPage(m)));
             content.addView(subG, Widgets.MW);
             // (user 2026-12-02, "심심하니 무지개 옵션으로": the player's quality text in moving rainbow letters, whatever the quality)
@@ -1235,40 +1179,6 @@ final class Settings {
     }
 
     // ------------------------------------------------------------------ equalizer
-    static final class EqPage extends Sub {
-        EqPage(MainActivity m) { super(m, R.string.eq_title); }
-
-        @Override void build() {
-            MainActivity m = main;
-            Widgets.Group g = new Widgets.Group(m, null);
-            toggleRow(g, Icons.WAVE, m.getString(R.string.eq_use), Eq.PREF_ON, false, () -> { Eq.apply(m); rebuildSoon(); });
-            content.addView(g, Widgets.MW);
-            // the ten bands in a card
-            Widgets.Group bg = new Widgets.Group(m, m.getString(R.string.eq_bands));
-            Eq.Bands bands = new Eq.Bands(m);
-            bands.setPadding(0, Ui.dp(8), 0, Ui.dp(8));
-            bands.changed = this::rebuildSoon;
-            bg.card.addView(bands, Widgets.MW);
-            content.addView(bg, Widgets.MW);
-            Widgets.Group pg = new Widgets.Group(m, m.getString(R.string.eq_presets));
-            int cur = MainActivity.prefs(m).getInt(Eq.PREF_PRESET, 0);
-            for (int i = 0; i < Eq.PRESET_NAMES.length; i++) {
-                final int idx = i;
-                pg.option(m.getString(Eq.PRESET_NAMES[i]), i == cur, v -> {
-                    Eq.setPreset(m, idx);
-                    if (!Eq.on(m)) Eq.setOn(m, true);
-                    rebuild();
-                });
-            }
-            if (cur < 0) pg.option(m.getString(R.string.eq_custom), true, null);
-            content.addView(pg, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.eq_note)));
-        }
-
-        /** Refresh the preset ticks once a slider or switch has settled (not mid-gesture). */
-        private void rebuildSoon() { Spotify.MAIN.postDelayed(() -> { if (isAttachedToWindow()) rebuild(); }, 350); }
-    }
-
     // ------------------------------------------------------------------ lyrics
     /**
      * Settings > Lyrics: every lyrics provider in the order it is asked, each with its switch (user 2026-12-01, "가사 우선순위

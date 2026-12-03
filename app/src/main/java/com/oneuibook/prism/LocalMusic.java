@@ -383,10 +383,10 @@ final class LocalMusic {
         }
         if (bpBypass) {
             // Attaching an AudioEffect (EQ) forces AudioFlinger out of BIT_PERFECT / direct USB into 48kHz mixer!
-            try { Eq.release(); } catch (Throwable ignored) {}
+            try { Eq.release(app); } catch (Throwable ignored) {}
             try { mp.setPreferredDevice(BitPerfect.activeDevice); } catch (Throwable ignored) {}
         } else {
-            // the 10-band equalizer rides on this player's audio session
+            // the phone's equalizer may attach to this player's audio session (user 2026-12-03: no in-app equalizer)
             try { Eq.attach(app, mp.getAudioSessionId()); } catch (Throwable ignored) {}
             applyChannelBalance();
         }
@@ -455,6 +455,9 @@ final class LocalMusic {
     static boolean fadePause(Context c) { return MainActivity.prefs(c).getBoolean(PREF_FADE_PAUSE, false); }
 
     private static int sessionId;
+
+    /** The on-device players' shared audio session, 0 before the first song (the system equalizer's panel takes it). */
+    static int audioSession() { return sessionId; }
 
     private static int session() {
         if (sessionId == 0) {
