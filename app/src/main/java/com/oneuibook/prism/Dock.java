@@ -962,7 +962,8 @@ final class Dock extends FrameLayout {
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
     // (user 12-03 11:51, "다음 버튼 삭제. 좌우 슬라이드로 다음 이전": the folded phone bar keeps only play / pause; a
     // swipe along the bar skips)
-    private float miniNextA() { return tablet && miniCompact ? 0f : tablet ? 1f : 1f - collapse; }
+    // (user 12-03 12:36, "여기도 다음곡 버튼 삭제ㅡ 스와이프는 되네": the unfolded bar too; play / pause alone, everywhere)
+    private float miniNextA() { return 0f; }
     /** The full-screen button at the bar's right end: only where the bar's tap opens the split player (U1 6.1). */
     /**
      * The music bar's full-screen button: none any more (user 12-03 "스플릿에서도 확장 없애"). Full screen is the split
@@ -1018,7 +1019,9 @@ final class Dock extends FrameLayout {
         miniGlass.shapes(mini, mr, null, 0, null, 0);
         miniGlass.alpha = show;
         miniGlass.tint = Ui.barTint();
-        miniGlass.blurDp = Ui.barBlur();
+        // (user 12-03, "하단 재생바 디자인도 플래토처럼 테두리. 블러 적용": the bar is glass like the plateau, what is behind
+        // it blurred and showing through the cover's colours, with the plateau's thin light rim)
+        miniGlass.blurDp = Math.max(Ui.barBlur(), MINI_BLUR_DP);
         miniGlass.draw(c, this, backdrop);
         int save = c.save();
         miniClip.reset();
@@ -1032,9 +1035,9 @@ final class Dock extends FrameLayout {
             int bandH = Math.max(1, Math.round(ww * mini.height() / Math.max(1f, mini.width())));
             int y0 = Math.max(0, (wh - bandH) / 2);
             washSrc.set(0, y0, ww, Math.min(wh, y0 + bandH));
-            washPaint.setAlpha((int) (255 * show * 0.9f));
+            washPaint.setAlpha((int) (255 * show * MINI_WASH_A));
             c.drawBitmap(wash, washSrc, mini, washPaint);
-            fill.setColor(Ui.alpha(0xFF101012, 0.42f * show));
+            fill.setColor(Ui.alpha(0xFF101012, 0.3f * show));
             c.drawRect(mini, fill);
         }
         int fg = onArt ? 0xFFFFFFFF : Ui.text(), fg2 = onArt ? 0xB3FFFFFF : Ui.text2();
@@ -1111,7 +1114,20 @@ final class Dock extends FrameLayout {
             c.drawRoundRect(mini, mr, mr, fill);
         }
         c.restoreToCount(save);
+        // the plateau's rim: 1dp, light, just inside the edge
+        rimPaint.setStyle(Paint.Style.STROKE);
+        rimPaint.setStrokeWidth(Ui.dpf(1));
+        rimPaint.setColor(Ui.alpha(MINI_RIM, show));
+        miniRim.set(mini);
+        miniRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+        c.drawRoundRect(miniRim, mr, mr, rimPaint);
     }
+
+    /** The music bar's look as the plateau's (user 12-03): its blur, how much of the cover's band shows, its rim. */
+    static final float MINI_BLUR_DP = 24f, MINI_WASH_A = 0.62f;
+    static final int MINI_RIM = 0x5CFFFFFF;
+    private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF miniRim = new RectF();
 
     // ---- touch ----
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -1187,8 +1203,9 @@ final class Dock extends FrameLayout {
                 } else if (t == T_MINI) {
                     miniPress.to(0f);
                     float sdx = x - downX, sdy = y - downY;
-                    if (up && !tablet && Math.abs(sdx) > Ui.dpf(48) && Math.abs(sdx) > Math.abs(sdy) * 1.5f) {
-                        // (a swipe along the music bar: left for the next song, right for the previous one)
+                    if (up && Math.abs(sdx) > Ui.dpf(48) && Math.abs(sdx) > Math.abs(sdy) * 1.5f) {
+                        // (a swipe along the music bar: left for the next song, right for the previous one; on a tablet too,
+                        // its next button being gone as well)
                         if (sdx < 0) Player.next(); else Player.prev();
                     } else if (up && Math.hypot(sdx, sdy) < Ui.dpf(12) && listener != null) listener.onMini();
                 } else if (t == T_MINI_DRAG) {

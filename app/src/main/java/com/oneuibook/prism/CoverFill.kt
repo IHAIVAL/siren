@@ -68,6 +68,17 @@ object CoverFill {
      * first and its extension came a beat later; the player's cross-fade waits for this, as for its mirrors).
      */
     @JvmStatic fun reading(cover: Bitmap?): Boolean = cover != null && !cover.isRecycled && coverId(cover) in reading
+
+    /**
+     * [cover]'s fill is being made by the model now (user 12-03, "곡 넘길때 미러 전체가 아니라 순차로 바뀜": the new song
+     * changed with the plain mirror under its cover and the extension came seconds later; the player's song change waits
+     * a little longer for it, see NowPlaying.FILL_WAIT_MS).
+     */
+    @JvmStatic fun making(cover: Bitmap?): Boolean {
+        if (cover == null || cover.isRecycled) return false
+        val pre = "${coverId(cover)}-"
+        return pending.any { it.startsWith(pre) }
+    }
     /** Keys that gave nothing (no model yet, a metered network): not tried again before this time. */
     private val retryAt = HashMap<String, Long>()
     /** Covers looked at and found without a person (by key): not looked at again. */

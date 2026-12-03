@@ -716,6 +716,18 @@ final class NowPlaying extends FrameLayout {
     String lastBuildThread;
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
     static final long SWAP_WAIT_MS = 450;
+    /**
+     * The longest a song change waits while the new cover's extension is being made (user 12-03, "곡 넘길때 미러 전체가
+     * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
+     * comes later still fades in ({@link #FILL_IN_MS}) instead of popping in.
+     */
+    static final long FILL_WAIT_MS = 1600;
+    static final long FILL_IN_MS = 320;
+    /** When the held song change began (uptime), for {@link #FILL_WAIT_MS}. */
+    private long swapHeldAt;
+    /** The fill that came after its song change, fading in from this time (uptime; 0: none). */
+    private Bitmap fillInFor;
+    private long fillInAt;
 
     /**
      * Builds kind {@code kind} for {@code src} and slots {@code key} with {@code job}, then {@code apply} puts it in place
@@ -750,7 +762,16 @@ final class NowPlaying extends FrameLayout {
 
     /** A new song's cover waits for its mirrors and washes ({@link #setArt}); {@link #swapNow} after at most this long. */
     private boolean swapHeld;
-    private final Runnable swapTimeout = this::swapNow;
+    private final Runnable swapTimeout = () -> {
+        // (the extension is still being made: wait for it a while longer, so it changes with the cover)
+        long left = swapHeldAt + FILL_WAIT_MS - android.os.SystemClock.uptimeMillis();
+        Bitmap b = artBmp;
+        if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.making(b)) {
+            postDelayed(this.swapTimeout, Math.min(left, 100));
+            return;
+        }
+        swapNow();
+    };
 
     /** The cover's cross-fade to the new song starts (from where it is). */
     private void swapNow() {
@@ -801,8 +822,9 @@ final class NowPlaying extends FrameLayout {
         // (MusicBackgroundEffect: the new song's background too, so cover, mirrors and background change together)
         ready &= fxReady(b);
         // (user 12-03, "확장 커버 로딩이 한박자씩 느리고": the extended cover kept on disk comes with the cover, not after it)
-        if (coverFill(b, true) == null && CoverFill.reading(b)) ready = false;
-        if (wide && (sideK > 0.01f || landStage) && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
+        if (coverFill(b, true) == null && (CoverFill.reading(b) || CoverFill.making(b))) ready = false;
+        // (every mirror the two-column player draws, whatever stage it is at, so none changes after the others)
+        if (wide && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
 
@@ -2235,7 +2257,11 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-01, "블러된 좌우 반사 좀 짧음. 그라데이션 더 자연스럽게": a fifth of the cover, up to 120dp, instead of
     // 6% up to 28dp)
     // (user 2026-12-02, "좌우 미러도 너무 티나고": a third of the cover, up to 200dp, so it melts over a longer run)
-    private float v4SideW() { return Math.min(art.width() * 0.33f, Ui.dpf(200)); }
+    // (user 12-03, 폴드 울트라 full screen, "상단바 좌우 아래미러 플래토 뒤 이상한 공간", picked "좌우는 흐린 커버 배경": the
+    // cover's border stretched out sideways read as smears beside the cover, the status bar and behind the plateau; beside
+    // the cover there is no side mirror any more, the album background (the cover deeply blurred) shows there)
+    private float v4SideW() { return V4_SIDE_MIRRORS ? Math.min(art.width() * 0.33f, Ui.dpf(200)) : 0f; }
+    static final boolean V4_SIDE_MIRRORS = false;
 
     /** A small copy of the cover: drawn large it is the soft (blurred) side mirror. */
     private Bitmap v4SoftFor, v4Soft, v4SoftFor2, v4Soft2;
@@ -2284,7 +2310,7 @@ final class NowPlaying extends FrameLayout {
     private void v4Masks() {
         if (v4Top != null && v4Key.equals(art) && v4RectKey.equals(rect)) return;
         v4Key.set(art); v4RectKey.set(rect);
-        float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = v4SideW();
+        float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = Math.max(1f, v4SideW());
         v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, T - (T - rect.top) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, B + (rect.bottom - B) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Left = new LinearGradient(L, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
@@ -2870,7 +2896,20 @@ final class NowPlaying extends FrameLayout {
     static final int FILL_34_U = Math.round(CoverFill.SIZE * 4f / 3f) - CoverFill.SIZE;
     private final RectF fillDst = new RectF();
     /** A fill came (from disk or the model): drawn, and a song change held for it goes on. */
-    private final Runnable fillLanded = () -> { invalidate(); swapWhenReady(); };
+    private final Runnable fillLanded = () -> {
+        // (after its song change: faded in, not popped in)
+        if (!swapHeld && artBmp != null) { fillInFor = artBmp; fillInAt = android.os.SystemClock.uptimeMillis(); }
+        invalidate();
+        swapWhenReady();
+    };
+    /** How far a fill that came after its song change has faded in (1: fully). */
+    private float fillInK(Bitmap cover) {
+        if (fillInFor != cover || fillInAt == 0) return 1f;
+        float k = (android.os.SystemClock.uptimeMillis() - fillInAt) / (float) FILL_IN_MS;
+        if (k >= 1f) { fillInAt = 0; fillInFor = null; return 1f; }
+        postInvalidateOnAnimation();
+        return Math.max(0f, k);
+    }
     private final Paint fillPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private void placeFill(Bitmap f) {
@@ -2888,7 +2927,7 @@ final class NowPlaying extends FrameLayout {
         if (b - t < 1f) return;
         int sl = c.saveLayer(art.left, t, art.right, b, null);
         c.clipRect(art.left, t, art.right, b);
-        fillPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+        fillPaint.setAlpha((int) (255 * Ui.clamp(a * fillInK(cover), 0f, 1f)));
         c.drawBitmap(f, null, fillDst, fillPaint);
         float f0 = b - (b - t) * FILL_FADE;
         int n = 32;
@@ -3345,6 +3384,9 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
                 float infoBot = panelRect.bottom;
                 if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
+                // (user 12-03 12:30, the 폴드 울트라 on its side, "곡 정보 UI겹침. 커버화면처럼 올라가게": where the strip
+                // stands in the right column (B), the song info ends above it too, as on the cover screen)
+                if (wideStripRect.height() > 0f && wideStripRect.right > stageHalf) infoBot = Math.min(infoBot, wideStripRect.top - Ui.dpf(8));
                 ih = Math.max(1, Math.round(infoBot) - infoPaneTop());
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
@@ -3912,19 +3954,27 @@ final class NowPlaying extends FrameLayout {
                     // the status bar's icons; the whole cover is in view, clear of the status bar (as far below the window's
                     // foot), centred top to bottom, and centred in the column clear of the camera's cutout)
                     float sb = Math.max(s, Ui.dpf(8));
-                    h = Math.max(Ui.dpf(96), Math.min(Math.min(foot - sb, H - 2f * sb), (half - Ui.cutL) / aspect));
+                    h = Math.max(Ui.dpf(96), Math.min(Math.min(foot - sb, H - 2f * sb), half / aspect));
                     w = h * aspect;
                     band = 0f;
                     float y0 = Math.max(sb, Math.min((H - h) / 2f, foot - h));
-                    float x0 = Ui.cutL + Math.max(0f, (half - Ui.cutL - w) / 2f);
-                    if (panel == 0) {
+                    // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the camera's cutout, see below)
+                    float x0 = Math.max(0f, (half - w) / 2f);
+                    // (user 12-03 12:39, "이거 축소 플래토땜에 앨범 줄은거? 커버에선 그거 무시하고 걍 앨범크기 유지": with a
+                    // pane open too the cover keeps this size; the folded card's bar lies over its foot)
+                    {
                         // (user 12-03 11:55, a phone on its side, an edited screenshot, "이게 어렵냐": with no pane open the
                         // whole cover runs the window's full height, under the status bar, no mirror above or below it, flush
                         // with the column's right edge; only the leftover strip at the left edge shows the soft cover)
-                        h = Math.min(H, (half - Ui.cutL) / aspect);
+                        // (user 12-03 12:23, "위아래 블러 뭐야": the cover column (0.4 of the window) held the cover to its
+                        // width, so it was shorter than the window and blurred bands showed above and below it; the cover
+                        // takes the window's full height and reaches past the column where it must, never into the card)
+                        // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the camera's cutout; the cover is
+                        // placed the same whichever way the phone is turned, the punch hole over it where it is on the left)
+                        h = Math.min(H, W * 0.5f / aspect);
                         w = h * aspect;
                         y0 = (H - h) / 2f;
-                        x0 = half - w;
+                        x0 = Math.max(0f, half - w);
                     }
                     art3.set(x0, y0, x0 + w, y0 + h);
                     stageWashH = 0f;
@@ -4324,6 +4374,8 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator morphAnim;
     /** Morphs started (tests). */
     int morphs;
+    /** Layouts that held the lyrics in place while the split's player widened (tests). */
+    int lyricsPinned;
 
     /**
      * The layout changed under an open player (window size): the cover glides from where it was (scaled into
@@ -4977,10 +5029,33 @@ final class NowPlaying extends FrameLayout {
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
-            if (wide) { layoutWide(W); applyMode(); return; }
-            if (land) { layoutLand(); applyMode(); return; }
+            // (user 12-03, "회전 버그": the folded card's bar of a phone on its side stayed on screen, over the lyrics, once the
+            // phone was turned upright; only the two-column layout placed or hid it)
+            if (!wide) syncFoldBar();
+            if (wide) { layoutWide(W); applyMode(); pinLyricsWhileExpanding(); return; }
+            if (land) { layoutLand(); applyMode(); pinLyricsWhileExpanding(); return; }
             layoutBleed(W, H);
             applyMode();
+            pinLyricsWhileExpanding();
+        }
+
+        /**
+         * User 12-03 ("가사 켜놓고 확장할때 가사 오른쪽에 고정하고 다른게 따라오게", again 12:27 with a recording, "가사 위치는
+         * 어차피 같으니까 거기 유지하라고"): while the split's player widens to the whole window with the lyrics open, the
+         * lyrics stay where they are, the window's right half (where full screen has them too): same place, same width,
+         * lines wrapped the same; only the left column comes in beside them. Not on the tablet's thirds.
+         */
+        private void pinLyricsWhileExpanding() {
+            if (panel != 1 || main == null || main.root == null) return;
+            View root = main.root;
+            int rw = root.getWidth();
+            if (rw <= 0 || SplitRatio.thirds(rw / Ui.density)) return;
+            float npL = Glass.abs(NowPlaying.this)[0] - Glass.abs(root)[0];
+            if (npL <= 1f || npL >= rw / 2f - 1f) return;
+            int pw = rw - rw / 2, x = Math.round(rw / 2f - npL) - getLeft();
+            lyricsPinned++;
+            exact(panelHost, pw, panelHost.getMeasuredHeight());
+            place(panelHost, x, panelHost.getTop());
         }
 
         /** Portrait phone: places what {@link #bleedSlots} and {@link #measureBleed} sized. */
@@ -6732,6 +6807,12 @@ final class NowPlaying extends FrameLayout {
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
         // (foldable directive: the window's size changed since the last frame: glide from there)
+        // (user 12-03 12:25, a recording turning the phone, "회전 애니메이션": a turn of the device is animated by the
+        // system already; the cover gliding from its old place scaled into the turned window, with the card faded out,
+        // showed as a stretched strip and an empty half for several frames; a turn lays out at once, the folds keep
+        // the glide)
+        boolean turned = lastW > 0 && (W > H) != (lastW > lastH) && Math.abs(W - lastH) <= Ui.dp(64) && Math.abs(H - lastW) <= Ui.dp(64);
+        if (turned) { lastW = W; lastH = H; morphPending = false; }
         if (lastW > 0 && (W != lastW || H != lastH) && lastArt.width() > 1f) {
             float sx = (float) W / lastW, sy = (float) H / lastH;
             morphFrom.set(lastArt.left * sx, lastArt.top * sy, lastArt.right * sx, lastArt.bottom * sy);
@@ -7104,8 +7185,7 @@ final class NowPlaying extends FrameLayout {
         if (IMMERSIVE && artBmp != null) { drawImmersiveBack(c, alpha); return; }
         if (drawArtBackground(c, alpha)) return;
         long t = bgClockMs();
-        int[] p = new int[4];
-        for (int i = 0; i < 4; i++) p[i] = Ui.mix(palFrom[i], pal[i], palMix);
+        int[] p = currentPalette();
         float W = rect.width(), H = rect.height();
         int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * alpha));
         bgPaint.setColor(0xFF000000); // paint alpha multiplies into shaders: reset after last frame's overlay
@@ -7128,7 +7208,6 @@ final class NowPlaying extends FrameLayout {
         bgPaint.setColor(lightArt ? 0x4D000000 : 0x29000000);
         c.drawRect(rect, bgPaint);
         c.restoreToCount(sc);
-        if (palMix < 1f) palMix = Math.min(1f, palMix + 0.03f);
     }
 
     /** How strongly the blurred cover page shows behind the phone's lyrics (over the album background). */
@@ -8029,18 +8108,16 @@ final class NowPlaying extends FrameLayout {
             }
             artIsFull = true;
             setArt(b);
-            palFrom = currentPalette();
-            pal = Img.palette(b);
-            // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
-            Glass.setWash(pal);
-            if (main.dock != null) main.dock.invalidate();
             lightArt = !Img.isDark(b);
-            palMix = 0f;
             invalidate();
         });
     }
 
     private int[] currentPalette() {
+        if (palMix < 1f) {
+            palMix = Ui.clamp((SystemClock.uptimeMillis() - palStart) / (float) PAL_BLEND_MS, 0f, 1f);
+            if (palMix < 1f) { postInvalidateDelayed(16); if (infoCard != null) infoCard.postInvalidateDelayed(16); }
+        }
         int[] p = new int[4];
         for (int i = 0; i < 4; i++) p[i] = Ui.mix(palFrom[i], pal[i], palMix);
         return p;
@@ -8079,6 +8156,7 @@ final class NowPlaying extends FrameLayout {
             if (swapAnim != null) swapAnim.cancel();
             swap = 0f;
             swapHeld = true;
+            swapHeldAt = android.os.SystemClock.uptimeMillis();
         }
         artTrackId = id;
         Bitmap old = artBmp;
@@ -8087,6 +8165,7 @@ final class NowPlaying extends FrameLayout {
         // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
         if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        if (b != old) takePalette(b);
         invalidate();
         updateReflection();
         if (fade) {
@@ -8097,6 +8176,32 @@ final class NowPlaying extends FrameLayout {
             if (!content.isLayoutRequested()) swapWhenReady();
         }
     }
+
+
+    /**
+     * The cover's colours for the plateau's glow, the glass wash and the backgrounds. User 12-03 ("플래토 컬러 곡별 생성
+     * 맞아? 다 똑같은데"): the blend to a new palette only moved on in the plain gradient background, which the immersive
+     * player never draws, so every cover kept the default palette; and a cover shown from memory never took its colours.
+     * Every cover set takes its palette, blended in by an animator of its own.
+     */
+    private void takePalette(Bitmap b) {
+        palFrom = currentPalette();
+        pal = Img.palette(b);
+        // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
+        Glass.setWash(pal);
+        if (main != null && main.dock != null) main.dock.invalidate();
+        // (by the clock, read as it is drawn: no animator of its own on the UI thread's frames)
+        palStart = SystemClock.uptimeMillis();
+        palMix = 0f;
+        invalidate();
+        // (user 12-03 12:43, "플래토 컬러 이거 지금 재생곡에 적용 안되고 다음 곡으로 넘어가는데": the plateau is a view of its
+        // own whose drawing is kept; the player's redraw left it with the colours it last drew, so it showed the song
+        // before's until something else redrew it; it is redrawn with the new colours, and on through the blend)
+        if (infoCard != null) infoCard.invalidate();
+    }
+
+    private long palStart;
+    static final long PAL_BLEND_MS = 600;
 
     /** A tap at {@code x, y} is on the cover: in stage 3 anywhere in the left half (cover, wash, band, reflection, gap). */
     private boolean coverHit(float x, float y) {
@@ -9458,8 +9563,9 @@ final class NowPlaying extends FrameLayout {
                 queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                 return;
             }
-            int from = Math.max(0, curIdx - 15);
+            int from = Math.max(0, curIdx + QUEUE_FROM);
             int to = Math.min(all.size(), from + 60);
+            if (from >= to) { queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW); return; }
             for (int i = from; i < to; i++) {
                 Player.Track tr = all.get(i);
                 final int absIdx = i;
@@ -9482,8 +9588,9 @@ final class NowPlaying extends FrameLayout {
                 queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                 return;
             }
-            int from = Math.max(0, curIdx - 15);
+            int from = Math.max(0, curIdx + QUEUE_FROM);
             int to = Math.min(all.size(), from + 60);
+            if (from >= to) { queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW); return; }
             for (int i = from; i < to; i++) {
                 Player.Track tr = all.get(i);
                 final int absIdx = i;
@@ -9558,9 +9665,21 @@ final class NowPlaying extends FrameLayout {
         });
     }
 
+    /**
+     * Songs shown above the one playing in the queue (user 12-03 12:44, "재생목록 펼쳤을때 맨 위부터 나오는거 지금 나오는
+     * 노래가 나와야지 그 위에 지난곡 하나는 띄워도 되겠다": the list opened at its top, songs long played first; it starts with
+     * the song just before, then the one playing), then 12:46 "시더처럼 하자": like Cider, only the songs to come, from
+     * the next one; the one playing is in the player above it). Where the queue starts, from the song playing.
+     */
+    static final int QUEUE_FROM = 1;
+
     private void renderSpotifyQueueList(Context c, List<Player.Track> list) {
         Player.Track cur = Player.track;
-        for (int i = 0; i < list.size(); i++) {
+        int curAt = -1;
+        for (int i = 0; i < list.size() && curAt < 0; i++) if (sameTrack(list.get(i), cur)) curAt = i;
+        int start = curAt < 0 ? 0 : curAt + QUEUE_FROM;
+        if (start >= list.size()) { queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW); return; }
+        for (int i = start; i < list.size(); i++) {
             Player.Track tr = list.get(i);
             final int at = i;
             boolean isCur = sameTrack(tr, cur);
@@ -10338,8 +10457,11 @@ final class NowPlaying extends FrameLayout {
     private int paneInset = Ui.dp(8);
     /** The right column's right margin: less than {@link #paneInset} where the left one clears the seam. */
     private int paneInsetR = Ui.dp(8);
-    /** The right column's content starts this far past the cover's melt. */
-    static final float SEAM_CLEAR_DP = 16f;
+    /**
+     * The right column's content starts this far past the cover's melt (user 12-03, "좌측 화면 사용할때 좌우 여백 너무 큼":
+     * 16dp more on top of the melt left the queue, lyrics and song info far in from the left, wider than on the right).
+     */
+    static final float SEAM_CLEAR_DP = 4f;
     /** On its side (landStage): the right column's card keeps this margin from the cover's melt and from the window's edge. */
     // (32dp: the lyrics rows sit 16dp inside their pane, so the pane itself still clears the cover's melt by 16dp)
     static final float LAND_COL_MARGIN_DP = 32f;
@@ -10754,6 +10876,8 @@ final class NowPlaying extends FrameLayout {
 
         /** The setting's rainbow: red, orange, yellow, green, cyan, blue, violet, magenta and back to red. */
         static final float[] RAINBOW_HUES = {0f, 30f, 55f, 130f, 190f, 225f, 275f, 320f, 360f};
+        /** How much of each hue the muted rainbow carries over the letters' own colour. */
+        static final float RAINBOW_MIX = 0.3f;
 
         /** (the moving letters stop drawing while hidden; shown again, they start moving again: else they froze) */
         @Override public void onVisibilityAggregated(boolean isVisible) {
@@ -10804,9 +10928,13 @@ final class NowPlaying extends FrameLayout {
                 // as plain white on a grey cover. Bright enough for the dark plateau; deeper under a light one)
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 float k = np != null ? Ui.clamp(np.ink, 0f, 1f) : 0f;
-                float v = Ui.lerp(1f, 0.86f, k), sat = 0.9f;
+                // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": the rainbow muted, half the letters' own colour,
+                // a soft tint of each hue rather than the full colours)
+                float v = Ui.lerp(1f, 0.7f, k), sat = 0.55f;
+                int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
                 int[] cols = new int[RAINBOW_HUES.length];
-                for (int i = 0; i < cols.length; i++) cols[i] = android.graphics.Color.HSVToColor(new float[]{RAINBOW_HUES[i], sat, v});
+                for (int i = 0; i < cols.length; i++)
+                    cols[i] = Ui.mix(base, android.graphics.Color.HSVToColor(0xE6, new float[]{RAINBOW_HUES[i], sat, v}), RAINBOW_MIX);
                 LinearGradient lg = new LinearGradient(0, 0, Math.max(1f, w * 1.2f), 0, cols, null, Shader.TileMode.REPEAT);
                 m.setTranslate((float) ((t * w * 0.35) % (w * 1.2f)), 0);
                 lg.setLocalMatrix(m);
@@ -10995,6 +11123,11 @@ final class NowPlaying extends FrameLayout {
             } else c.drawRoundRect(plateauRim, r, r, plateauFill);
         }
 
+        /** The glow's lights: how far they drift (share of the card), their speeds (radians a second), and the frame step. */
+        static final float GLOW_DRIFT = 0.22f;
+        private final double[] GLOW_SPEED = {0.31, 0.23, 0.27, 0.19};
+        static final long GLOW_FRAME_MS = 50;
+
         /**
          * The plateau's glow (Samsung Music's player background): the theme's card colour, and over it a soft light of
          * each of the cover's four colours from its corner (top left, top right, bottom left, bottom right).
@@ -11007,6 +11140,11 @@ final class NowPlaying extends FrameLayout {
             int[] p = currentPalette();
             float w = bounds.width(), h = bounds.height(), rad = Math.max(w, h) * 0.62f;
             float[][] at = {{0.05f, 0.1f}, {0.95f, 0f}, {0.1f, 1f}, {0.9f, 0.95f}};
+            // (user 12-03 12:42, "플래토 배경 고정이야? 움직이게 해줘": while the song plays the four lights drift slowly,
+            // each on its own loop (Samsung Music's flowing colours), calm, ~20 frames a second; still while paused)
+            boolean flow = Player.playing && isShown();
+            double t = (flow ? android.os.SystemClock.uptimeMillis() : glowPausedAt) / 1000.0;
+            if (flow) glowPausedAt = android.os.SystemClock.uptimeMillis();
             for (int i = 0; i < 4; i++) {
                 float[] hsv = new float[3];
                 android.graphics.Color.colorToHSV(p[i], hsv);
@@ -11014,13 +11152,20 @@ final class NowPlaying extends FrameLayout {
                 hsv[2] = Ui.dark ? Ui.clamp(hsv[2], 0.35f, 0.6f) : Math.max(hsv[2], 0.85f);
                 int col = android.graphics.Color.HSVToColor(hsv);
                 if (!Ui.dark) col = Ui.mix(col, 0xFFF8F6FA, 0.2f);
-                float cx = bounds.left + w * at[i][0], cy = bounds.top + h * at[i][1];
-                plateauFill.setShader(new android.graphics.RadialGradient(cx, cy, rad,
+                double ph = i * 1.7, sp = GLOW_SPEED[i];
+                float fx = at[i][0] + GLOW_DRIFT * (float) Math.sin(t * sp + ph) * (at[i][0] < 0.5f ? 1f : -1f);
+                float fy = at[i][1] + GLOW_DRIFT * 1.4f * (float) Math.cos(t * sp * 0.8 + ph * 1.3) * (at[i][1] < 0.5f ? 1f : -1f);
+                float cx = bounds.left + w * fx, cy = bounds.top + h * fy;
+                float rr = rad * (1f + 0.12f * (float) Math.sin(t * sp * 0.6 + ph * 0.7));
+                plateauFill.setShader(new android.graphics.RadialGradient(cx, cy, rr,
                         new int[]{col, Ui.alpha(col, 0.55f), col & 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
                 c.drawRect(bounds, plateauFill);
             }
             plateauFill.setShader(null);
+            if (flow) postInvalidateDelayed(GLOW_FRAME_MS);
         }
+        /** Where the glow's lights stood when the song was paused (uptime), so they rest there. */
+        private long glowPausedAt;
 
         /** Keeps what was drawn in the current layer from nothing at the card's top to all of it at {@code endY}. */
         private void fadeIn(Canvas c, float endY) {
@@ -11039,6 +11184,13 @@ final class NowPlaying extends FrameLayout {
                 c.restore();
                 return;
             }
+            // (user 12-03 12:24, turned upright from the phone on its side: "그상태에서 회전하니까 플래토 안": the node kept the
+            // blurred layer of the card's old size, a lighter block with a hard edge inside the card; a new size takes a
+            // new node)
+            int pad0 = Math.round(Ui.dpf(PLATEAU_BLUR_DP) * 3f);
+            if (behindNode != null && (behindW != w + 2 * pad0 || behindH != h + 2 * pad0)) { behindNode.discardDisplayList(); behindNode = null; }
+            behindW = w + 2 * pad0;
+            behindH = h + 2 * pad0;
             if (behindNode == null) {
                 behindNode = new android.graphics.RenderNode("plateau-behind");
                 float rad = Ui.dpf(PLATEAU_BLUR_DP);
@@ -11064,6 +11216,7 @@ final class NowPlaying extends FrameLayout {
             c.restoreToCount(sv);
         }
         private android.graphics.RenderNode behindNode;
+        private int behindW, behindH;
         private final Paint plateauMask = new Paint();
         { plateauMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
 
@@ -13113,8 +13266,8 @@ final class NowPlaying extends FrameLayout {
      * The folded plateau on a phone on its side (user 12-03, "축소 플래토 너무 볼품없잖아" → "아예 하단바 디자인을 가져와" →
      * "C안인데 하단바처럼 스퀘어클. 내부에 시간 진행바 들어가고. 걍 렌더 규칙을 거기서 가져와 위아래 폭만 지금 재생중이랑
      * 맞추고"): the music bar's look (Dock.drawMini): its squircle, the cover's middle band blurred under a dark film, the
-     * small cover, title and artist with the time left on the artist's line, play / pause and next, and the played part
-     * filling the bar from its left end; as tall as the now-playing strip beside it. A tap elsewhere opens the card.
+     * small cover, title and artist with the time left on the artist's line, play / pause (a swipe skips), and the played part
+     * filling the bar from its left end; as tall as the now-playing strip beside it.
      */
     /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
     static final boolean FOLD_BAR_ART = false;
@@ -13190,9 +13343,9 @@ final class NowPlaying extends FrameLayout {
                 artPaint.setShader(null);
             }
             float btnW = Ui.dpf(40);
-            float playCx = btnCx(1f), nextCx = btnCx(0f);
+            // (user 12-03, "다음 버튼 삭제. 좌우 슬라이드로 다음 이전", for every music bar: play / pause alone; a swipe skips)
+            float playCx = btnCx(0f);
             Icons.draw(c, Player.playing ? Icons.PAUSE : Icons.PLAY, playCx, r.centerY(), Ui.dpf(Player.playing ? 22 : 21), fg);
-            Icons.draw(c, Icons.NEXT, nextCx, r.centerY(), Ui.dpf(25), fg);
             float tx = FOLD_BAR_ART ? ax + artS + Ui.dpf(10) : r.left + Ui.dpf(20);
             float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
             boolean timed = t != null && t.duration > 0 && avail > Ui.dpf(120);
@@ -13216,19 +13369,26 @@ final class NowPlaying extends FrameLayout {
             if (Player.playing && isShown()) postInvalidateDelayed(250);
         }
 
+        private float downX, downY;
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             float x = e.getX();
             float btnW = Ui.dpf(40);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     r.set(0, 0, getWidth(), getHeight());
-                    downOn = x >= btnCx(1f) - btnW / 2f && x < btnCx(1f) + btnW / 2f ? 1
-                            : x >= btnCx(0f) - btnW / 2f && x <= btnCx(0f) + btnW / 2f ? 2 : 0;
+                    downX = x;
+                    downY = e.getY();
+                    downOn = x >= btnCx(0f) - btnW / 2f && x <= btnCx(0f) + btnW / 2f ? 1 : 0;
                     return true;
                 case MotionEvent.ACTION_UP:
-                    if (downOn == 1) play.performClick();
-                    else if (downOn == 2) next.performClick();
-                    else infoCard.performClick();
+                    float dx = x - downX, dy = e.getY() - downY;
+                    // (a swipe along the bar, as on the music bar: left for the next song, right for the previous one)
+                    if (Math.abs(dx) > Ui.dpf(48) && Math.abs(dx) > Math.abs(dy) * 1.5f) { if (dx < 0) Player.next(); else Player.prev(); }
+                    else if (Math.hypot(dx, dy) > Ui.dpf(12)) { }
+                    else if (downOn == 1) play.performClick();
+                    // (user 12-03 12:38, "축소 커버 확대 기능 빼고 다음버츤 빼고 스와이프 넣기": a tap on the folded bar no longer
+                    // unfolds the card; the bar stays as it is)
                     invalidate();
                     return true;
                 default:

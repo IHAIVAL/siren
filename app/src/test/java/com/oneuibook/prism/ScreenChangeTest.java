@@ -2434,9 +2434,16 @@ public class ScreenChangeTest {
                     // (user 12-03, "커버 앨범아트는 왜저래" then "가로 앨범크기...": the cover clear of the status bar, as large as
                     // fits over the folded card, centred in the column clear of the cutout)
                     float sbar = Math.max(Ui.statusInset, Ui.dpf(8));
-                    assertTrue(w + ": the cover clear of the cutout " + art, art.left >= Ui.cutL - 0.5f);
-                    assertEquals(w + ": centred in the column clear of the cutout " + art, (Ui.cutL + half) / 2f, art.centerX(), 1f);
-                    assertTrue(w + ": the whole cover under the status bar " + art, art.top >= sbar - 0.5f && art.bottom <= H + 0.5f && art.height() >= H * 0.55f && art.right <= half + 0.5f);
+                    // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the cutout any more; the cover is placed the
+                    // same whichever way the phone is turned)
+                    // (user 12-03 12:39, "커버에선 그거 무시하고 걍 앨범크기 유지": with a pane open too)
+                    // (user 12-03 11:55, an edited screenshot, and 12:23 "위아래 블러 뭐야": no pane open, the cover runs
+                    // the window's full height, flush with the column's right edge)
+                    assertEquals(w + ": the cover as tall as the window " + art, (float) H, art.height(), 1f);
+                    // (flush with the column's right edge, or reaching past it from the window's left edge where the
+                    // column is narrower than the window is tall)
+                    assertTrue(w + ": the cover flush with the column " + art, Math.abs(art.right - half) <= 1f || (Math.abs(art.left) <= 1f && art.right >= half));
+                    assertTrue(w + ": the cover inside the window " + art, art.left >= -0.5f);
                     assertEquals(w + ": no status-bar band over the cover", 0f, (float) field(a.np, "stageWashH"), 0.5f);
                     if (p == 0) {
                         // (user 2026-12-03 01:00 KST, "플래토 동작 망가짐 / 가사 이상하게 나옴": lyrics folded, the whole card
@@ -2471,7 +2478,8 @@ public class ScreenChangeTest {
                     // (user 2026-12-03 01:00 KST: with a pane open the folded card under the cover, not over it)
                     assertSidePaneCardLeft(w, a);
                     android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
-                    assertTrue(w + ": the folded card under the cover, not over it " + cb + " " + art, cb.top >= art.bottom - 1f && cb.bottom <= H + 0.5f);
+                    // (user 12-03 12:39: the cover keeps its size; the folded card's bar lies over its foot, inside the window)
+                    assertTrue(w + ": the folded card inside the window " + cb, cb.bottom <= H + 0.5f);
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
                 a.np.close(); idle(800);
@@ -6132,21 +6140,41 @@ public class ScreenChangeTest {
             idle(1500);
             View badge = (View) field(a.np, "audioBadge");
             assertTrue("the quality text shown", badge.isShown() && badge.getWidth() > 0);
+            // (the plateau's glow flows while a song plays (user 12-03 12:42) and takes the cover's colours, bright and
+            // saturated behind the letters; held still, and only the letters' pixels are looked at: those the rainbow
+            // changes, against the same frame with the setting off)
+            Player.playing = false;
+            Player.notifyAll0();
+            idle(300);
             android.graphics.Bitmap f = npFrame(a);
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, false).commit();
+            a.np.badgeLookChanged();
+            idle(300);
+            android.graphics.Bitmap g = npFrame(a);
             android.graphics.RectF br = boxOf(badge);
             float maxSat = 0f;
-            float[] hsv = new float[3];
+            float[] hsv = new float[3], hsv0 = new float[3];
+            int changed = 0;
             for (int y = (int) br.top; y < (int) br.bottom; y++) {
                 for (int x = (int) br.left; x < (int) br.right; x++) {
                     if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
-                    int px = f.getPixel(x, y);
+                    int px = f.getPixel(x, y), px0 = g.getPixel(x, y);
                     android.graphics.Color.colorToHSV(px, hsv);
-                    // (the letters: the bright pixels; the plateau behind them is dark)
-                    if (hsv[2] > 0.8f) maxSat = Math.max(maxSat, hsv[1]);
+                    android.graphics.Color.colorToHSV(px0, hsv0);
+                    // (the letters: the pixels the rainbow changes (nothing else differs between the two frames); the
+                    // letters are a little see-through over the plateau's coloured glow, so what is measured is the colour
+                    // the rainbow adds to them: their saturation with it less without it)
+                    if (px != px0) { changed++; maxSat = Math.max(maxSat, hsv[1] - hsv0[1]); }
                 }
             }
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, true).commit();
+            a.np.badgeLookChanged();
+            idle(300);
             shot(a, "u1_badge_vivid");
-            assertTrue("vivid rainbow letters (saturation " + maxSat + ")", maxSat > 0.5f);
+            // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask)
+            assertTrue("the setting changes the letters (" + changed + " pixels)", changed > 20);
+            assertTrue("rainbow letters, tinted (saturation " + maxSat + ")", maxSat > 0.1f);
+            assertTrue("rainbow letters, muted (saturation " + maxSat + ")", maxSat < 0.45f);
         } finally {
             AudioInfo.testSpec = null;
             MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();
@@ -8443,14 +8471,25 @@ public class ScreenChangeTest {
                 assertTrue(n + ": search closed", !d.inSearch());
                 assertEquals(n + ": the row down again", rowCy, d.pill.centerY(), 1f);
 
-                // the music bar's buttons: next (the queue moves on), play / pause (a streamed song: it flips at once)
+                // the music bar: a swipe (the queue moves on), play / pause (a streamed song: it flips at once)
                 // (U1 6.1: where the bar opens the split player, its full-screen button is at the right end, before next)
                 java.lang.reflect.Method fullA = Dock.class.getDeclaredMethod("miniFullA");
                 fullA.setAccessible(true);
                 float shift = (float) fullA.invoke(d) > 0.5f ? Ui.dpf(40) : 0f;
-                float nextX = d.mini.right - Ui.dpf(14 + 20) - shift, playX = d.mini.right - Ui.dpf(14 + 60) - shift;
-                tap(d, nextX, d.mini.centerY());
-                assertEquals(n + ": next takes the tap", 1, LocalMusic.index);
+                // (user 12-03, "여기도 다음곡 버튼 삭제ㅡ 스와이프는 되네": no next button on any music bar, a tablet's too; play /
+                // pause at the right end, and a swipe to the left along the bar goes on to the next song)
+                float playX = d.mini.right - Ui.dpf(14 + 20) - shift;
+                {
+                    float sx0 = d.mini.centerX() + Ui.dpf(60), sx1 = d.mini.centerX() - Ui.dpf(60), sy = d.mini.centerY();
+                    long t0 = android.os.SystemClock.uptimeMillis();
+                    d.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, sx0, sy, 0));
+                    for (int i = 1; i <= 8; i++)
+                        d.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 25 * i, android.view.MotionEvent.ACTION_MOVE, sx0 + (sx1 - sx0) * i / 8f, sy, 0));
+                    d.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 208, android.view.MotionEvent.ACTION_UP, sx1, sy, 0));
+                    idle(600);
+                }
+                assertEquals(n + ": a swipe to the left plays the next song", 1, LocalMusic.index);
+                assertTrue(n + ": the swipe did not open the player", !a.np.isOpen());
                 Player.Track stream = new Player.Track();
                 stream.id = "stream1"; stream.uri = "spotify:track:stream1"; stream.name = "Stream Song"; stream.artist = "Prism Band"; stream.duration = 200_000L;
                 Player.track = stream; Player.playing = true; Player.notifyAll0();
@@ -9350,6 +9389,11 @@ public class ScreenChangeTest {
             // built on the blur thread, then put in place on the UI thread
             for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
             assertSame("the new mirror", next, field(a.np, "reflFor"));
+            // (user 12-03, "플래토 컬러 곡별 생성 맞아? 다 똑같은데": the plateau's glow takes each cover's own colours)
+            idle(1000);
+            java.lang.reflect.Method cp = NowPlaying.class.getDeclaredMethod("currentPalette");
+            cp.setAccessible(true);
+            assertArrayEquals("the glow's colours are the new cover's", Img.palette(next), (int[]) cp.invoke(a.np));
             // (the full-bleed player has no washes since its Cider-style redesign. Its background is MusicBackgroundEffect's
             // state for the cover (blur + glows + tint, 2026-12-02), made off the UI thread like the mirrors, at the
             // player's size, and the cross-fade waits for it: no plain blurred cover is made for it any more)
@@ -10104,6 +10148,33 @@ public class ScreenChangeTest {
      * Foldable directive 9, 10, 14 and 16: folding and unfolding with the player open morphs (the cover glides from its
      * old place, scaled into the new window, to its new one), keeps the same cover bitmap and song, and ends settled.
      */
+    /**
+     * User 12-03 12:25 (a recording turning the phone, "회전 애니메이션"): a turn of the device is laid out at once; no glide
+     * from the old place scaled into the turned window, the controls not faded out.
+     */
+    @Test public void turningThePhoneLaysOutAtOnce() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.np.open(); idle(1200);
+            npFrame(a).recycle();
+            int morphs = a.np.morphs;
+            resize(c, "+w905dp-h369dp");
+            npFrame(a).recycle();
+            idle(100);
+            assertEquals("turned: no glide", morphs, a.np.morphs);
+            npFrame(a).recycle();
+            resize(c, FOLDED_SIZE);
+            npFrame(a).recycle();
+            idle(100);
+            assertEquals("turned back: no glide", morphs, a.np.morphs);
+            assertEquals("turned back: the controls are there", 1f, ((View) field(a.np, "content")).getAlpha(), 0.001f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void foldAndUnfoldMorphThePlayer() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();

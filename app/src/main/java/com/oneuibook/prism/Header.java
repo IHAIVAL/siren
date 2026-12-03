@@ -244,6 +244,15 @@ final class Header extends View {
             pillGlass.alpha = contentAlpha * pillA * surfaceA;
             pillGlass.tint = Ui.barTint();
             pillGlass.blurDp = Ui.barBlur();
+            // (user 12-03, "프로필 테두리 없애줘": the account button with the profile picture is the picture alone, as
+            // large as the button, no glass ring round it)
+            boolean bare = icons.length == 1 && icons[0] == Icons.PROFILE && (k >= 1f || prevIcons.length == 0) && avatarReady();
+            if (bare) {
+                if (drawAvatar(c, drawn.centerX(), drawn.centerY(), Math.min(drawn.width(), drawn.height()) / 2f, contentAlpha * pillA)) {
+                    FrameStats.end("header.pill", tp);
+                    return;
+                }
+            }
             if (pillGlass.alpha > 0.02f) pillGlass.draw(c, this, backdrop);
             // outgoing icons shrink away during the first half, incoming ones pop in during the second
             if (k < 0.5f && prevIcons.length > 0) drawIcons(c, prevIcons, drawn, 1f - k * 2f, fg);
@@ -292,6 +301,14 @@ final class Header extends View {
     private final android.graphics.Path avatarClip = new android.graphics.Path();
     private final android.graphics.Rect avatarSrc = new android.graphics.Rect();
     private final RectF avatarDst = new RectF();
+
+    /** The profile picture is in memory (loading it if not). */
+    private boolean avatarReady() {
+        String url = Spotify.loggedIn() ? Spotify.userImage : null;
+        if (url == null || url.isEmpty()) return false;
+        if (!url.equals(avatarUrl)) return false;   // (drawAvatar starts the load on the first frame)
+        return avatar != null && !avatar.isRecycled();
+    }
 
     private boolean drawAvatar(Canvas c, float cx, float cy, float r, float a) {
         String url = Spotify.loggedIn() ? Spotify.userImage : null;

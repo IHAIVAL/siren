@@ -39,6 +39,9 @@ final class Updater {
 
     interface Cb { void done(Release newer, String error); }
 
+    /** A newer release the last check found (null: none known); the account menu's update tile shows a dot for it. */
+    static volatile Release known;
+
     /** Background check, at most once a day, only if the user leaves automatic checks on. */
     static void autoCheck(Activity a) {
         android.content.SharedPreferences p = MainActivity.prefs(a);
@@ -47,7 +50,7 @@ final class Updater {
         long now = System.currentTimeMillis();
         if (now - p.getLong("update_last", 0) < DAY) return;
         p.edit().putLong("update_last", now).apply();
-        check((r, err) -> { if (r != null && !a.isFinishing() && !a.isDestroyed()) offer(a, r); });
+        check((r, err) -> { known = r; if (r != null && !a.isFinishing() && !a.isDestroyed()) offer(a, r); });
     }
 
     /** Fetches the latest release; calls back on the main thread with it if it is newer than this build. */

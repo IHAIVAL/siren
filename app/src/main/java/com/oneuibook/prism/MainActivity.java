@@ -1711,27 +1711,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
         if (icon == Icons.QUEUE || icon == Icons.SPOTIFY || icon == Icons.PRISM || icon == Icons.SOURCE_APPLE) {
             sourceMenu(anchor);
         } else if (icon == Icons.PROFILE) {
-            List<GlassMenu.Entry> e = new ArrayList<>();
-            // (user 2026-12-01, "하단바 설정버튼 우상단 이미지에 통합": Settings lives here now, not in the tabs)
-            e.add(new GlassMenu.Entry(getString(R.string.tab_settings), Icons.SETTINGS, false, this::openSettingsTab));
+            // (user 12-03, approved mock-up v4: under the service toggle the two accounts as cards and a row of tiles,
+            // sleep timer · updates · settings; sign-out is on each account's own page, not in this menu)
             // (user 12-03, "재생 소스 선택을 이런식으로 2중으로 만들지 말고 ... 토글바로": the service is chosen on a toggle
-            // at the menu's top (SourceToggle), not in a second menu; what that menu held for the service is here)
+            // at the menu's top (SourceToggle), not in a second menu)
             // (user 12-03, "재생기기 전환은 하단 재생바로": the output is picked from the strip's device button, not here)
-            if (isAppleSource() && AppleMusic.getAuthorized())
-                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
-            if (Spotify.loggedIn()) {
-                e.add(new GlassMenu.Entry(Widgets.nonEmpty(Spotify.userName, getString(R.string.connected)), Icons.PROFILE, false, () -> push(new Settings.AccountPage(this))));
-                e.add(new GlassMenu.Entry(getString(R.string.logout), Icons.LOGOUT, false, () -> {
-                    Spotify.logout();
-                    Player.track = null;
-                    Player.notifyAll0();
-                    reloadAll();
-                }));
-            } else {
-                e.add(new GlassMenu.Entry(getString(R.string.connect_spotify), Icons.LINK, false, () -> {
-                    if (Spotify.configured()) Spotify.login(this); else push(new Settings.SetupGuidePage(this));
-                }));
-            }
             final String[] keys = {"local", "spotify", "apple"};
             int cur = isLocalSource() ? 0 : isAppleSource() ? 2 : 1;
             final GlassMenu[] menu = new GlassMenu[1];
@@ -1740,12 +1724,46 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                         if (menu[0] != null) menu[0].dismiss();
                         root.postDelayed(() -> setSource(keys[i]), 140);
                     });
-            menu[0] = GlassMenu.showWithHeader(this, anchor, tg, e, SOURCE_MENU_W_DP);
+            Runnable close = () -> { if (menu[0] != null) menu[0].dismiss(); };
+            AccountPanel panel = new AccountPanel(this, new AccountPanel.Actions() {
+                @Override public void spotify() {
+                    close.run();
+                    if (Spotify.loggedIn()) push(new Settings.AccountPage(MainActivity.this));
+                    else if (Spotify.configured()) Spotify.login(MainActivity.this);
+                    else push(new Settings.SetupGuidePage(MainActivity.this));
+                }
+                @Override public void apple() {
+                    close.run();
+                    if (AppleMusic.getAuthorized()) appleAccountMenu(anchor);
+                    else AppleMusic.signIn(MainActivity.this);
+                }
+                @Override public void sleep(RectF at) {
+                    close.run();
+                    root.postDelayed(() -> GlassMenu.sheet(MainActivity.this, at, getString(R.string.sleep_timer),
+                            GlassMenu.sleepEntries(MainActivity.this, null)), 160);
+                }
+                @Override public void update() {
+                    Updater.check((r, err) -> {
+                        Updater.known = r;
+                        if (r != null) { close.run(); Updater.offer(MainActivity.this, r); }
+                        else Player.toast(err != null ? R.string.upd_failed : R.string.upd_latest);
+                    });
+                }
+                @Override public void settings() { close.run(); openSettingsTab(); }
+            });
+            menu[0] = GlassMenu.showWithHeader(this, anchor, tg, new ArrayList<>(), SOURCE_MENU_W_DP, panel);
         } else if (icon == Icons.MORE) {
             Page p = currentPage();
             if (p instanceof Pages.DetailPage) ((Pages.DetailPage) p).openMenu(anchor);
             else if (p instanceof Pages.UnifiedPlaylistDetailPage) ((Pages.UnifiedPlaylistDetailPage) p).openMenu(anchor);
         }
+    }
+
+    /** Apple Music signed in: its account's menu (sign out). */
+    private void appleAccountMenu(RectF anchor) {
+        List<GlassMenu.Entry> e = new ArrayList<>();
+        e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
+        root.postDelayed(() -> GlassMenu.show(this, anchor, e), 160);
     }
 
     /** The account menu's width with the service toggle in it (dp). */
