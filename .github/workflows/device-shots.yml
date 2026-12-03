@@ -6,9 +6,7 @@ name: device-shots
 # CI-only hooks the emulator steps use: CiHooks). Pictures go to the u1-shots branch under emu/<sha>/ with a README
 # that shows them; the full-size PNGs are this run's artifact.
 on:
-  push:
-    branches: [claude/project-thread-nxjbhz, claude/project-thread-oc1jfi]
-    paths: ['app/src/main/**', 'app/build.gradle.kts', '.github/device-shots/**', '.github/workflows/device-shots.yml']
+  # (user 12-03 20:22 KST, "시뮬레이터 과정 빼자. 어차피 실기 돌릴건데": no longer on every push; run by hand when wanted)
   workflow_dispatch:
 permissions:
   contents: read
