@@ -724,13 +724,38 @@ final class NowPlaying extends FrameLayout {
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
     static final long SWAP_WAIT_MS = 450;
     /** ... and while they are still being built, at most this long (they are made ahead for the songs either side). */
-    static final long SWAP_WAIT_MAX_MS = 1400;
+    static final long SWAP_WAIT_MAX_MS = 900;
     /**
      * The longest a song change waits while the new cover's extension is being made (user 12-03, "곡 넘길때 미러 전체가
      * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
      * comes later still fades in ({@link #FILL_IN_MS}) instead of popping in.
      */
-    static final long FILL_WAIT_MS = 2500;
+    static final long FILL_WAIT_MS = 600;
+    /**
+     * A cover whose extension came only after its song change (the model was making it): not shown for this showing of
+     * the song, so nothing changes under the cover mid-song; the mirror stays (user 12-03 20:25, recordings: the song
+     * change waited 2.5 s for the model while the title had changed already).
+     */
+    private Bitmap fillLateFor;
+    /** The song whose title and artist wait for its cover ({@link #showTrackText}); null: none waiting. */
+    private String textHeldFor;
+    /** The longest the title waits for its cover (a cover still coming over the network). */
+    static final long TEXT_WAIT_MS = 1500;
+    private final Runnable textLate = this::showTrackText;
+
+    /**
+     * The song's title and artist on the plateau (user 12-03 20:25, "미러! 로딩! 꼬라지": the title changed at once and the
+     * cover up to 2.5 s later, the new title over the old cover): they change with the cover, in {@link #swapNow}, or
+     * after {@link #TEXT_WAIT_MS} at the latest.
+     */
+    private void showTrackText() {
+        removeCallbacks(textLate);
+        textHeldFor = null;
+        Player.Track t = Player.track;
+        if (t == null) return;
+        crossfade(title, t.name);
+        crossfade(artist, t.artist);
+    }
     /** The cover whose colours wait for its held song change ({@link #swapNow}). */
     private Bitmap palFor;
     static final long FILL_IN_MS = 320;
@@ -777,7 +802,7 @@ final class NowPlaying extends FrameLayout {
         // (the extension is still being made: wait for it a while longer, so it changes with the cover)
         long left = swapHeldAt + FILL_WAIT_MS - android.os.SystemClock.uptimeMillis();
         Bitmap b = artBmp;
-        if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.making(b)) {
+        if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.reading(b)) {
             postDelayed(this.swapTimeout, Math.min(left, 100));
             return;
         }
@@ -797,6 +822,7 @@ final class NowPlaying extends FrameLayout {
         removeCallbacks(swapTimeout);
         if (!swapHeld) return;
         swapHeld = false;
+        if (textHeldFor != null) showTrackText();
         if (palFor != null) { Bitmap pb = palFor; palFor = null; if (pb == artBmp) takePalette(pb); }
         if (swapAnim != null) swapAnim.cancel();
         if (swipeHold && Player.track != null && !java.util.Objects.equals(Player.track.id, swipeOutId)) {
@@ -842,7 +868,8 @@ final class NowPlaying extends FrameLayout {
         // (MusicBackgroundEffect: the new song's background too, so cover, mirrors and background change together)
         ready &= fxReady(b);
         // (user 12-03, "확장 커버 로딩이 한박자씩 느리고": the extended cover kept on disk comes with the cover, not after it)
-        if (coverFill(b, true) == null && (CoverFill.reading(b) || CoverFill.making(b))) ready = false;
+        // (one the model is still making is not waited for: user 12-03 20:25, the change waited 2.5 s for it)
+        if (coverFill(b, true) == null && CoverFill.reading(b)) ready = false;
         // (every mirror the two-column player draws, whatever stage it is at, so none changes after the others)
         if (wide && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
@@ -2268,8 +2295,16 @@ final class NowPlaying extends FrameLayout {
      * at its sides only a thin border mirrored outward and melting out; beyond that the two-colour gradient. Fades with
      * stage 3.
      */
-    private void drawWideMirrors(Canvas c, float k) {
-        if (k <= 0.004f || artBmp == null) return;
+    private void drawWideMirrors(Canvas c, float k, float kV) {
+        if (artBmp == null) return;
+        // (user 12-03 20:33 KST, a recording of the split opening to the full screen and back: "왜 앨범커버 밑이 사이즈가
+        // 달라지냐고. 걍 미러 붙인거 하나 통으로 움직이는거 아니야?": the full screen drew its own mirrors (the cover's
+        // rows down to the window's foot, built for its size) and the split the stage's (built for the layout's slot, as
+        // long as the cover is big), cross-fading over the change, so the picture under the cover changed length and blur
+        // as it moved. One mirror now, above and below, the same as the split's and the phone's, drawn with the cover and
+        // scaled with it: the stage draws it while it is up, this before)
+        if (V4_UNIFIED && kV > 0.004f) { drawImmersiveTop(c, kV); drawImmersiveMirror(c, kV); }
+        if (k <= 0.004f) return;
         boolean fading = prevBmp != null && swap < 1f;
         if (fading) drawV4Mirror(c, prevBmp, k * (1f - swap));
         drawV4Mirror(c, artBmp, fading ? k * swap : k);
@@ -2290,8 +2325,34 @@ final class NowPlaying extends FrameLayout {
     // (user 12-03, 폴드 울트라 full screen, "상단바 좌우 아래미러 플래토 뒤 이상한 공간", picked "좌우는 흐린 커버 배경": the
     // cover's border stretched out sideways read as smears beside the cover, the status bar and behind the plateau; beside
     // the cover there is no side mirror any more, the album background (the cover deeply blurred) shows there)
-    private float v4SideW() { return V4_SIDE_MIRRORS ? Math.min(art.width() * 0.33f, Ui.dpf(200)) : 0f; }
-    static final boolean V4_SIDE_MIRRORS = false;
+    // (user 12-03 20:31 KST, the full screen's empty strips beside the cover, "좌측을 길게 반 잘라서 앨범에 붙은쪽에는
+    // 미러를 해 / 가사 배경 만들듯이 그라데이션을 하고 연결부 블러를 넣어": the strip beside the cover is cut lengthwise
+    // in half; the half against the cover is the cover's own columns mirrored (blurred more and more outward), the outer
+    // half the blurred cover the lyrics stand on, and where they meet the mirror melts into it; the same on the right)
+    private float v4SideW() {
+        if (!V4_SIDE_MIRRORS) return 0f;
+        float gap = Math.min(art.left - rect.left, rect.right - art.right);
+        return gap < Ui.dpf(V4_SIDE_MIN_GAP_DP) ? 0f : gap * V4_SIDE_REACH;
+    }
+    static final boolean V4_SIDE_MIRRORS = true;
+    /** The full screen's mirrors above and below are the stage's (drawImmTop / drawImmRefl), one picture in every layout. */
+    static final boolean V4_UNIFIED = true;
+    /** The side mirror's length, a share of the empty strip beside the cover: half of it and the melt past it. */
+    static final float V4_SIDE_REACH = 0.62f;
+    /** The side mirror's share (of its length) kept whole before it melts into the background: to ~a third of the strip. */
+    static final float V4_SIDE_HOLD = 0.55f;
+    /** No side mirror beside a cover with less room than this beside it. */
+    static final float V4_SIDE_MIN_GAP_DP = 24f;
+    private static final int[] SIDE_FADE_COLS = new int[10];
+    private static final float[] SIDE_FADE_POS = new float[10];
+    static {
+        SIDE_FADE_COLS[0] = 0xFF000000; SIDE_FADE_POS[0] = 0f;
+        for (int i = 0; i < 9; i++) {
+            float t = i / 8f;
+            SIDE_FADE_POS[i + 1] = V4_SIDE_HOLD + (1f - V4_SIDE_HOLD) * t;
+            SIDE_FADE_COLS[i + 1] = Ui.alpha(0xFF000000, 1f - t * t * (3f - 2f * t));
+        }
+    }
 
     /** A small copy of the cover: drawn large it is the soft (blurred) side mirror. */
     private Bitmap v4SoftFor, v4Soft, v4SoftFor2, v4Soft2;
@@ -2343,8 +2404,8 @@ final class NowPlaying extends FrameLayout {
         float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = Math.max(1f, v4SideW());
         v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, T - (T - rect.top) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, B + (rect.bottom - B) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
-        v4Left = new LinearGradient(L, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
-        v4Right = new LinearGradient(R, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Left = new LinearGradient(L, 0, L - sw, 0, SIDE_FADE_COLS, SIDE_FADE_POS, Shader.TileMode.CLAMP);
+        v4Right = new LinearGradient(R, 0, R + sw, 0, SIDE_FADE_COLS, SIDE_FADE_POS, Shader.TileMode.CLAMP);
         // (the mirrors above and below melt into the sides the same way, so their corners have no edge either)
         v4SideL = new LinearGradient(L + sw, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4SideR = new LinearGradient(R - sw, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
@@ -2363,6 +2424,16 @@ final class NowPlaying extends FrameLayout {
         int bw = bm.getWidth(), bh = bm.getHeight(), al = Math.round(255 * Ui.clamp(a, 0f, 1f));
         // above: the cover's top rows, flipped
         float th = Math.min(T - rect.top, h);
+        if (V4_UNIFIED) {
+            // (the stage's mirrors are drawn instead (drawWideMirrors); the sides run beside them)
+            th = T - rect.top;
+            // (user 12-03 20:43, a screenshot: the sides stopped where the mirror below was cut short, a box under the
+            // plateau with hard edges; beside the mirror below they run on to the window's foot, melting out as it does)
+            float bh2 = Math.min(rect.bottom - B, h);
+            drawV4Sides(c, bm, w, h, sw, al, T, B, th, bh2);
+            v4Mask.setShader(null);
+            return;
+        }
         if (th >= 1f) {
             int sc = c.saveLayerAlpha(L - sw, T - th, R + sw, T, al);
             int sv = c.save();
@@ -2401,6 +2472,16 @@ final class NowPlaying extends FrameLayout {
             v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
             c.restoreToCount(sc);
         }
+        drawV4Sides(c, bm, w, h, sw, al, T, B, th, bh2);
+        v4Mask.setShader(null);
+        // (user 2026-12-03: the mirrors stay; only under the cover, where the turned-over picture looks wrong, the
+        // extended cover lies over them and melts into them)
+        drawFillBelow(c, bm, a);
+    }
+
+    /** The side mirrors and the corners at the cover's foot (drawV4Mirror), beside the mirrors above ({@code th}) and below ({@code bh2}). */
+    private void drawV4Sides(Canvas c, Bitmap bm, float w, float h, float sw, int al, float T, float B, float th, float bh2) {
+        float L = art.left, R = art.right;
         // the sides (user 2026-12-01, "앨범커버에만 먹힌 좌우 블러를 모두 먹이기"): the cover's border softened and mirrored
         // outward over the whole height, beside the cover and beside its mirrors above and below, melting into the
         // blurred background
@@ -2428,17 +2509,15 @@ final class NowPlaying extends FrameLayout {
                 drawV4Side(c, soft, false, sw, top, bot, th, bh2, al);
             } finally { v4SideT = Float.NaN; v4SideB = Float.NaN; }
             float bh3 = bot - footB;
-            if (bh3 >= 1f) {
+            // (V4_UNIFIED: the sides turned down below the cover's foot reach the window's foot; no corner pieces, which
+            // ended in a hard top edge beside the plateau)
+            if (bh3 >= 1f && !V4_UNIFIED) {
                 Bitmap[] st = immStrips(bm, w, h, bh2, false);
                 Bitmap low = st != null ? st[0] : null;
                 drawV4Corner(c, low, true, L, footB, sw, bh3, al);
                 drawV4Corner(c, low, false, R, footB, sw, bh3, al);
             }
         }
-        v4Mask.setShader(null);
-        // (user 2026-12-03: the mirrors stay; only under the cover, where the turned-over picture looks wrong, the
-        // extended cover lies over them and melts into them)
-        drawFillBelow(c, bm, a);
     }
 
     /**
@@ -2517,6 +2596,10 @@ final class NowPlaying extends FrameLayout {
         v4Edge.setShader(null);
         c.restoreToCount(sc);
     }
+    private final Paint v4Dark = new Paint();
+    private LinearGradient v4DarkG;
+    private float v4DarkB, v4DarkL;
+    { v4Dark.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)); }
     private final Paint v4Edge = new Paint();
     { v4Edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN)); }
 
@@ -2600,6 +2683,16 @@ final class NowPlaying extends FrameLayout {
         if (th >= 1f && !IMMERSIVE) { v4Mask.setShader(v4Top); c.drawRect(x0, top, x1, T, v4Mask); }
         if (bh2 >= 1f) { v4Mask.setShader(v4Bottom); c.drawRect(x0, B, x1, bot, v4Mask); }
         v4Mask.setShader(null);
+        // (darker along the way down, as the mirror below the cover is: no lighter columns beside it)
+        if (V4_UNIFIED && bh2 >= 1f) {
+            if (v4DarkG == null || v4DarkB != B || v4DarkL != bh2) {
+                v4DarkB = B; v4DarkL = bh2;
+                v4DarkG = new LinearGradient(0, B, 0, B + bh2, 0x00000000, Ui.alpha(0xFF000000, IMM_DARK_END), Shader.TileMode.CLAMP);
+            }
+            v4Dark.setShader(v4DarkG);
+            c.drawRect(x0, B, x1, bot, v4Dark);
+            v4Dark.setShader(null);
+        }
         c.restoreToCount(sc);
     }
 
@@ -2719,7 +2812,9 @@ final class NowPlaying extends FrameLayout {
         // and blurred under the status bar; a soft copy fades in over the status bar's height and a little under it)
         float bt = b - h, be = Math.min(b, bt + Ui.statusInset + Ui.dpf(16));
         // (user 12-03: not on the B / B-2 screen, where the status bar shows the mirror as it is)
-        Bitmap soft = landB() ? null : softCover(cover);
+        // (nor on the full screen with its side mirrors: a soft band over the cover's column only, beside the sides'
+        // own mirrored edge, read as a box at the top, user 12-03 20:43)
+        Bitmap soft = landB() || (V4_UNIFIED && wideCover() && !fullBleed && v4SideW() >= 1f) ? null : softCover(cover);
         if (soft != null && be > bt + 1f) {
             int ly = c.saveLayer(art.left, bt, art.right, be, null);
             int sv2 = c.save();
@@ -2835,6 +2930,12 @@ final class NowPlaying extends FrameLayout {
         float kl = Ui.clamp((art.left - rect.left - Ui.dpf(8f)) / g, 0f, 1f);
         float kr = Ui.clamp((rect.right - art.right - Ui.dpf(8f)) / g, 0f, 1f);
         if (outBleed()) kr *= 1f - Ui.clamp(landStage ? 1f : sideK, 0f, 1f);
+        // (V4_UNIFIED: beside the full screen's cover its side mirrors carry on from the mirrors' edges; they do not melt
+        // there as well, or a lighter column ran between the two; in step with the side mirrors' own fade)
+        if (V4_UNIFIED && wideCover() && !fullBleed && v4SideW() >= 1f) {
+            float sk = Ui.clamp(sideK, 0f, 1f);
+            kl *= sk; kr *= sk;
+        }
         if (kl <= 0f && kr <= 0f) { if (layer >= 0) c.restoreToCount(layer); return; }
         float fl = (r - l) * 0.22f * kl / (r - l), fr = (r - l) * 0.22f * kr / (r - l);
         featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
@@ -2867,11 +2968,13 @@ final class NowPlaying extends FrameLayout {
         if (ch > H) { ch = H; cw = Math.round(H * slot); }
         int cx = (W - cw) / 2, cy = (H - ch) / 2;
         int rows = Math.max(2, Math.min(ch, Math.round(ch * mh / Math.max(1f, ah))));
-        Bitmap small = Blur.downscale(cover, new android.graphics.Rect(cx, cy + ch - rows, cx + cw, cy + ch), 32);
-        Bitmap out = Bitmap.createBitmap(small.getWidth(), Math.max(2, small.getHeight()), Bitmap.Config.ARGB_8888);
+        // (user 12-03 20:26, a recording: 32 px across, drawn a phone wide, its cells showed as blocks under the cover
+        // until the mirror came; a few colours, smoothed up four times here, read as the blurred mirror it stands for)
+        Bitmap small = Blur.downscale(cover, new android.graphics.Rect(cx, cy + ch - rows, cx + cw, cy + ch), QUICK_CELLS);
+        Bitmap out = Bitmap.createBitmap(small.getWidth() * 4, Math.max(2, small.getHeight() * 4), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
         Matrix flip = new Matrix();
-        flip.setScale(1f, -1f * out.getHeight() / (float) small.getHeight());
+        flip.setScale(out.getWidth() / (float) small.getWidth(), -1f * out.getHeight() / (float) small.getHeight());
         flip.postTranslate(0f, out.getHeight());
         cv.drawBitmap(small, flip, new Paint(Paint.FILTER_BITMAP_FLAG));
         Paint dark = new Paint();
@@ -2882,6 +2985,8 @@ final class NowPlaying extends FrameLayout {
         quickBuilds++;
         return out;
     }
+    /** Colours across the stand-in mirror before it is smoothed up. */
+    static final int QUICK_CELLS = 10;
     /** Stand-ins made so far (tests). */
     int quickBuilds;
 
@@ -2949,6 +3054,7 @@ final class NowPlaying extends FrameLayout {
 
     /** {@code narrow}: also where the cover is narrower than the player (the wide full screen's centred cover, drawV4Fill). */
     private Bitmap coverFill(Bitmap cover, boolean narrow) {
+        if (cover != null && cover == fillLateFor) { if (cover == artBmp) fillOnCover = false; return null; }
         if (cover == null || art.width() < 2f || (!narrow && art.width() < rect.width() - Ui.dpf(8))) {
             if (cover == artBmp) fillOnCover = false;
             return null;
@@ -2982,7 +3088,7 @@ final class NowPlaying extends FrameLayout {
     /** A fill came (from disk or the model): drawn, and a song change held for it goes on. */
     private final Runnable fillLanded = () -> {
         // (after its song change: faded in, not popped in)
-        if (!swapHeld && artBmp != null) { fillInFor = artBmp; fillInAt = android.os.SystemClock.uptimeMillis(); }
+        if (!swapHeld && artBmp != null && !fillOnCover) fillLateFor = artBmp;
         invalidate();
         swapWhenReady();
     };
@@ -3329,7 +3435,8 @@ final class NowPlaying extends FrameLayout {
      * sizes change every frame, so nothing new is built for them until it lands.
      */
     private boolean stageMoving() {
-        return morphing() || (wide && sideK > 0.001f && sideK < 0.999f) || (sideAnim != null && sideAnim.isRunning())
+        // (the split's boundary under the finger: the slots change with every move; the last mirrors are stretched)
+        return morphing() || livePanelPx > 0 || (wide && sideK > 0.001f && sideK < 0.999f) || (sideAnim != null && sideAnim.isRunning())
                 || (pane2Anim != null && pane2Anim.isRunning());
     }
 
@@ -3391,6 +3498,7 @@ final class NowPlaying extends FrameLayout {
     void expand() {
         if (revealing && getVisibility() == VISIBLE) {
             // (dragged out with the lyrics open: it is the full screen already, shown right of the boundary; now all of it)
+            glideEnd();
             revealing = false;
             sideOnWide = false;
             main.holdReflow(640);
@@ -3481,6 +3589,11 @@ final class NowPlaying extends FrameLayout {
         boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
         revealFor(px);
+        if (revealing && (glideArtOn || !glide.isEmpty())) {
+            int pw = getParent() instanceof View ? ((View) getParent()).getWidth() : getWidth();
+            glideK = Ui.clamp((px - liveAnchorW) / (float) Math.max(1, pw - liveAnchorW), 0f, 1f);
+            glideApply();
+        }
         // (let go: the background and the plateau for the size it rests at)
         if (ended) post(() -> { invalidate(); if (infoCard != null) infoCard.invalidate(); });
         requestLayout();
@@ -3502,9 +3615,17 @@ final class NowPlaying extends FrameLayout {
 
     private void revealFor(int px) {
         int pw = getParent() instanceof View ? ((View) getParent()).getWidth() : getWidth();
-        boolean want = LIVE_REVEAL && px > 0 && panel == 1 && liveAnchorW > 0 && px > liveAnchorW + Ui.dp(1)
+        // (user 12-03 20:42, a recording, third time: "확장끝내고 또잉 튀는 리프레쉬": without the lyrics too, the split
+        // dragged to the edge was the side panel's layout at the window's width, and the full screen's took over at the
+        // end, the cover growing and the plateau gone for a frame. Now past the width it was taken at it is the full
+        // screen too, the cover and the controls gliding there with the boundary: at the edge nothing is left to change)
+        boolean want = LIVE_REVEAL && px > 0 && liveAnchorW > 0 && px > liveAnchorW + Ui.dp(1)
                 && pw > 0 && !SplitRatio.thirds(pw / Ui.density) && (revealing || side);
         if (want == revealing) return;
+        // (user 12-03 20:29, a recording: "sing, aa 버튼 순간이동. 플레이어 버튼이랑 재생중바도 순간이동": going over to the
+        // full screen's layout moved them at once; they now glide from where the side panel had them to the full screen's
+        // places with the boundary, see glideCapture)
+        if (want && REVEAL_GLIDE) glideCapture(); else glideEnd();
         revealing = want;
         if (stageAnim != null) stageAnim.cancel();
         stageT = 1f;
@@ -3586,6 +3707,112 @@ final class NowPlaying extends FrameLayout {
         }
         // (a song change waiting for its mirrors: now for the slots just laid out)
         if (swapHeld) swapWhenReady();
+        if (glideWant) glideMeasure();
+    }
+
+    /** The controls glide from the side panel's places to the full screen's as the boundary is dragged ({@link #LIVE_REVEAL}). */
+    static final boolean REVEAL_GLIDE = true;
+    /** Per child of {@link #content}: its place before (x, y in the player), then its offset and its own translation. */
+    private final java.util.IdentityHashMap<View, float[]> glide = new java.util.IdentityHashMap<>();
+    private boolean glideWant;
+    /** How far the glide has come (0: the side panel's places, 1: the full screen's). */
+    float glideK;
+    /** The lyrics' buttons (Aa, Sing) before, in the window: their top and right edge (NaN: none). */
+    float chipFromY = Float.NaN, chipFromR = Float.NaN;
+
+    private void glideCapture() {
+        glideRestore();
+        glide.clear();
+        int cl = content.getLeft(), ct = content.getTop();
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View v = content.getChildAt(i);
+            if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) continue;
+            glide.put(v, new float[]{cl + v.getLeft(), ct + v.getTop(), 0f, 0f, 0f, 0f, 1f});
+        }
+        chipFromY = Float.NaN; chipFromR = Float.NaN;
+        if (lyrics != null && lyrics.isShown() && !lyrics.setRect.isEmpty()) {
+            lyrics.getLocationInWindow(glideLoc);
+            float r = lyrics.singRect.isEmpty() ? lyrics.setRect.right : lyrics.singRect.right;
+            chipFromY = glideLoc[1] + lyrics.setRect.top;
+            chipFromR = glideLoc[0] + r;
+        }
+        // (with the lyrics open the cover comes out from under them where the full screen has it, user 12-03 19:53)
+        glideArtOn = panel == 0 && art.width() > 1f;
+        glideFadeMode = panel != 0;
+        glideArtFrom.set(art);
+        glideK = 0f;
+        glideWant = !glide.isEmpty();
+    }
+    /** Out over the drag's first half, in over its second (smoothstep each way). */
+    static float glideFade(float k) {
+        float u = Ui.clamp(Math.abs(k - 0.5f) * 2f, 0f, 1f);
+        return u * u * (3f - 2f * u);
+    }
+    /** The cover's place in the side panel when the glide began. */
+    private final RectF glideArtFrom = new RectF();
+    private boolean glideArtOn;
+    /** The lyrics open: the controls fade across instead of sliding over the lines. */
+    private boolean glideFadeMode;
+    private final int[] glideLoc = new int[2];
+
+    /** After the full screen's layout: each child's way from its place before to its place now. */
+    private void glideMeasure() {
+        glideWant = false;
+        int cl = content.getLeft(), ct = content.getTop();
+        java.util.Iterator<java.util.Map.Entry<View, float[]>> it = glide.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<View, float[]> e = it.next();
+            View v = e.getKey();
+            float[] g = e.getValue();
+            if (v.getParent() != content || v.getVisibility() != VISIBLE) { it.remove(); continue; }
+            g[2] = g[0] - (cl + v.getLeft());
+            g[3] = g[1] - (ct + v.getTop());
+            g[4] = v.getTranslationX();
+            g[5] = v.getTranslationY();
+            g[6] = v.getAlpha();
+            if (Math.abs(g[2]) < 0.5f && Math.abs(g[3]) < 0.5f) it.remove();
+        }
+        glideApply();
+    }
+
+    private void glideApply() {
+        if (glideWant) return;
+        // (user 12-03 20:46, a recording of 0.18.11, "컨셉은 좋은데 이게...": the controls slid over the lyrics on their
+        // way across; they fade out where they were over the first half of the drag and in at the full screen's place
+        // over the second, nothing crossing the lines)
+        // (no lyrics: nothing to cross; they glide with the cover)
+        boolean before = glideK < 0.5f;
+        float a = glideFadeMode ? glideFade(glideK) : 1f;
+        float u = 1f - Ui.clamp(glideK, 0f, 1f);
+        for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
+            float[] g = e.getValue();
+            View v = e.getKey();
+            float m = glideFadeMode ? (before ? 1f : 0f) : u;
+            v.setTranslationX(g[4] + g[2] * m);
+            v.setTranslationY(g[5] + g[3] * m);
+            v.setAlpha(g[6] * a);
+        }
+        if (lyrics != null) lyrics.invalidate();
+        invalidate();
+    }
+
+    private void glideRestore() {
+        if (glideWant) { glideWant = false; return; }
+        for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
+            e.getKey().setTranslationX(e.getValue()[4]);
+            e.getKey().setTranslationY(e.getValue()[5]);
+            e.getKey().setAlpha(e.getValue()[6]);
+        }
+    }
+
+    /** The glide over: every child at its own place. */
+    private void glideEnd() {
+        glideRestore();
+        glide.clear();
+        glideK = 0f;
+        glideArtOn = false;
+        chipFromY = Float.NaN; chipFromR = Float.NaN;
+        if (lyrics != null) lyrics.invalidate();
     }
 
     /** This gesture began beside the side panel: it is the page's, none of it is the player's. */
@@ -7160,6 +7387,9 @@ final class NowPlaying extends FrameLayout {
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
         // (the full window scrolled up for the song info: the cover goes up with the controls)
         if (wideInfoK > 0f) art.offset(0f, -wideInfoK * H);
+        // (dragged out: from the side panel's place to the full screen's with the boundary, see glideCapture)
+        if (revealing && glideArtOn) art.set(Ui.lerp(glideArtFrom.left, art.left, glideK), Ui.lerp(glideArtFrom.top, art.top, glideK),
+                Ui.lerp(glideArtFrom.right, art.right, glideK), Ui.lerp(glideArtFrom.bottom, art.bottom, glideK));
         // side panel ↔ whole window: the cover flies from where it was to its slot in the new layout
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
@@ -7796,7 +8026,11 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": where the wide cover's own mirrors (v4, drawWideMirrors) are
         // drawn, the stage's mirrors are not drawn over them as well (two mirrors, one with hard sides): they take over
         // as the v4 ones fade, with sideK)
-        float skM = wideCover() && !fullBleed && !"never".equals(reflPref) ? sk * Ui.clamp(sideK, 0f, 1f) : sk;
+        boolean v4m = wideCover() && !fullBleed && !"never".equals(reflPref);
+        // (V4_UNIFIED: one mirror above and below in both places, at the cover's own strength, drawn by the stage while it
+        // is up and by drawWideMirrors before; not two cross-fading)
+        float kV = bgMix * (1f - Ui.clamp(mode, 0f, 1f));
+        float skM = v4m ? (V4_UNIFIED ? kV : sk * Ui.clamp(sideK, 0f, 1f)) : sk;
         // (cover above the card: a rounded picture of its own on the stage colour)
         if (wide && stageCard) radius = Ui.lerp(radius, Ui.dpf(STAGE_CARD_RADIUS_DP), Ui.clamp(sideK, 0f, 1f));
         if (stage) drawStageTop(c, skM);
@@ -7827,7 +8061,6 @@ final class NowPlaying extends FrameLayout {
             drawFront(c, radius, bgMix);
         }
         // (Settings > Reflection > Never: no mirrors on any layout, user 2026-12-01)
-        if (wideCover() && !fullBleed && !"never".equals(reflPref)) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)));
         if (fadeLayer >= 0) {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
@@ -7882,6 +8115,9 @@ final class NowPlaying extends FrameLayout {
             }
             c.restoreToCount(fadeLayer);
         }
+        // (after the stage's layer: its bounds and its fade at the column's edge would cut the side mirrors as the
+        // stage comes up)
+        if (v4m) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)), V4_UNIFIED && !stage ? kV : 0f);
     }
     /** The cover (and, full-bleed, the wash and band over it and the mirror under it). */
     private void drawFront(Canvas c, float radius, float bgMix) {
@@ -8400,9 +8636,13 @@ final class NowPlaying extends FrameLayout {
      * 120px thumbnail, which has no mirror, until the artwork arrives.
      */
     private void prefetchNeighbors() {
-        for (int dir : new int[]{1, -1}) {
-            Player.Track n = Player.neighbor(dir);
+        // (user 12-03 20:41, recordings of quick skips: "블러 늦게 생성 일부": the song after next had nothing made when
+        // ⏭ came before the next one's builds were done; it is made ahead too)
+        Player.Track n1 = Player.neighbor(1);
+        for (int dir : new int[]{1, -1, 2}) {
+            Player.Track n = dir == 1 ? n1 : Player.neighbor(dir);
             if (n == null || n.art == null) continue;
+            if (dir == 2 && (n1 == null || java.util.Objects.equals(n.id, n1.id) || (Player.track != null && java.util.Objects.equals(n.id, Player.track.id)))) continue;
             boolean nextOne = dir > 0;
             Img.load(n.art, b -> {
                 if (b == null || getVisibility() != VISIBLE) return;
@@ -8437,8 +8677,16 @@ final class NowPlaying extends FrameLayout {
         if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
         if ((wideInfoK > 0.001f || panel == PANEL_INFO || panel2 == PANEL_INFO) && wideInfo != null) wideInfo.bind(t, false);
-        crossfade(title, t.name);
-        crossfade(artist, t.artist);
+        // (another song: its title waits for its cover, see showTrackText)
+        boolean another = artTrackId != null && !java.util.Objects.equals(t.id, artTrackId);
+        if (another && getVisibility() == VISIBLE && openP > 0.5f) {
+            if (!java.util.Objects.equals(textHeldFor, t.id)) { textHeldFor = t.id; removeCallbacks(textLate); postDelayed(textLate, TEXT_WAIT_MS); }
+        } else if (!swapHeld || !another) {
+            // (user 12-03 20:41, recordings of quick skips, "곡정보 가져오는게 느린": this song's cover came first (made
+            // ahead), and its title waited behind a hold kept for the song before, up to 1.5 s; its cover is shown, so is
+            // its title)
+            showTrackText();
+        }
         infoTitle.setText(t.name);
         infoArtist.setText(t.artist);
         syncStrip();
@@ -8548,6 +8796,7 @@ final class NowPlaying extends FrameLayout {
         Bitmap old = artBmp;
         artBmp = b;
         fillOnCover = false;
+        if (b != fillLateFor) fillLateFor = null;
         // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
         if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
@@ -8563,6 +8812,9 @@ final class NowPlaying extends FrameLayout {
             postDelayed(swapTimeout, SWAP_WAIT_MS);
             if (!content.isLayoutRequested()) swapWhenReady();
         }
+        // (no change held (not shown, or the first cover): the title that waited for this cover comes with it)
+        // (the playing song's cover is shown: its title too, whichever song the hold was kept for)
+        if (!swapHeld && textHeldFor != null) showTrackText();
     }
 
 
@@ -12862,7 +13114,7 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchor, c.getString(R.string.set_lyrics), e, null);
     }
 
-    private final class LyricsView extends View {
+    private final class LyricsView extends android.widget.FrameLayout {
         private Lyrics.Result res;
         private String message = "";
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -13058,6 +13310,7 @@ final class NowPlaying extends FrameLayout {
             if (top == vpTop && bottom == vpBottom) return;
             vpTop = top;
             vpBottom = bottom;
+            placeAcc();
             // the current line moves to its place in the taller (or shorter) viewport, unless the lyrics are scrolled by hand;
             // the lyrics just coming on screen (not drawn a moment ago) start there, instead of sliding into place after
             // they appear (user 2026-12-01: the lines jumped up over each other as the lyrics page came in)
@@ -13090,6 +13343,7 @@ final class NowPlaying extends FrameLayout {
             tp.setTextSize(Ui.sp(baseSp));
             transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
+            if (acc != null) accSizes();
             laidW = -1;
             ensureLayouts();
             nowLine.relayoutLine();
@@ -13120,6 +13374,71 @@ final class NowPlaying extends FrameLayout {
             pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;
+            setWillNotDraw(false);
+            setClipChildren(true);
+            acc = new PlayerLyricsAcc(() -> effectivePos(Player.position()), t -> {
+                Player.Track tr = Player.track;
+                long off = tr == null ? 0L : Lyrics.syncOffsetMs(getContext(), tr.id);
+                Player.seek(Math.max(0L, t - off));
+                return kotlin.Unit.INSTANCE;
+            });
+            accView = acc.view(c);
+            accView.setVisibility(GONE);
+            addView(accView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            accSizes();
+        }
+
+        // ---- Accompanist (user 12-03 20:37 KST, "accompanist 자막 좋네 ... 적용해줘", see PlayerLyricsAcc) ----
+        final PlayerLyricsAcc acc;
+        final android.view.View accView;
+        /** Synced lyrics: the lines are Accompanist's; this view draws what is around them. */
+        boolean accOn() { return PlayerLyricsAcc.ON && res != null && res.synced && res.lines != null && !res.lines.isEmpty(); }
+
+        private void accSizes() {
+            acc.setLineSp(baseSp);
+            acc.setSubSp(baseSp * TRANS_SIZE_K);
+        }
+
+        /** The lines' view over the viewport, under the buttons' band. */
+        private void placeAcc() {
+            boolean on = accOn();
+            int vis = on ? VISIBLE : GONE;
+            if (accView.getVisibility() != vis) accView.setVisibility(vis);
+            if (!on || getWidth() <= 0) return;
+            int top = Math.round(vpTop + chipBand()), bot = Math.round(vpBottom());
+            if (bot <= top) bot = top + 1;
+            if (accView.getLeft() != 0 || accView.getTop() != top || accView.getRight() != getWidth() || accView.getBottom() != bot
+                    || accView.isLayoutRequested()) {
+                accView.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));
+                accView.layout(0, top, getWidth(), bot);
+            }
+            acc.setAnchorPx(Math.max(0f, anchorY() - top));
+            acc.setPhonetic(singOn() && singOffered());
+            // (coming out of the preview line: the other lines fade in as ours did)
+            float a = unfolding() ? Ui.clamp(unfold, 0f, 1f) : 1f;
+            if (accView.getAlpha() != a) accView.setAlpha(a);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            placeAcc();
+        }
+
+        @Override protected void dispatchDraw(Canvas c) {
+            super.dispatchDraw(c);
+            // (the buttons over the lines)
+            if (accOn()) drawSing(c, vpTop, rawBottom());
+        }
+
+        /** On a button of this view (the lines under it are Accompanist's). */
+        private boolean onOwnButton(float x, float y) {
+            return singRect.contains(x, y) || setRect.contains(x, y) || startRect.contains(x, y) || queueRect.contains(x, y)
+                    || hookRect.contains(x, y);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            if (!accOn()) return true;
+            return e.getActionMasked() == MotionEvent.ACTION_DOWN && onOwnButton(e.getX(), e.getY());
         }
 
         /** The current line straight to its place (not scrolled by hand): nothing slides in after a page change. */
@@ -13210,6 +13529,8 @@ final class NowPlaying extends FrameLayout {
             if (r != null && r.synced) Lyrics.fitEnds(r, Player.track == null ? 0L : Player.track.duration);
             res = r;
             message = msg;
+            acc.setRes(r);
+            acc.setTitle(Player.track == null || Player.track.name == null ? "" : Player.track.name);
             laidW = -1;
             current = -1;
             manual = 0;
@@ -13440,6 +13761,13 @@ final class NowPlaying extends FrameLayout {
                 if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
             }
             stepFocus();
+            placeAcc();
+            if (accOn()) {
+                // (the lines are Accompanist's, a child drawn over this; the buttons over it, see dispatchDraw)
+                slotY = anchorY();
+                if (Player.playing && isShown()) postInvalidateOnAnimation();
+                return;
+            }
             int sc = c.saveLayer(0, vt, getWidth(), vb, null);
             float y = -offset.value - manual + Ui.dpf(16);
             drawSourceLine(c, y + (layouts.isEmpty() ? 0f : lagY(0)));
@@ -13597,6 +13925,16 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void drawSing(Canvas c, float vt, float vb) {
+            // (user 12-03 20:46, a recording of 0.18.11: "컨셉은 좋은데": the buttons slid across the lines on their way;
+            // they fade out where they were over the first half of the drag and in at their new place over the second)
+            float a = 1f;
+            if (revealing && !Float.isNaN(chipFromY)) a = glideFade(glideK);
+            if (a <= 0.004f) return;
+            int la = a < 0.999f ? c.saveLayerAlpha(0f, 0f, getWidth(), getHeight(), Math.round(255 * a)) : -1;
+            try { drawSing0(c, vt, vb); } finally { if (la >= 0) c.restoreToCount(la); }
+        }
+
+        private void drawSing0(Canvas c, float vt, float vb) {
             // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
             // shown on the lyrics page whether Sing is offered or not)
             // (not over a notice: no lyrics, nothing to set or sing)
@@ -13614,6 +13952,11 @@ final class NowPlaying extends FrameLayout {
                 more.getLocationInWindow(locB);
                 t = locB[1] - locA[1] + more.getHeight() / 2f - h / 2f;
                 r = Math.min(r, locB[0] - locA[0] + Ui.dpf(4));
+            }
+            // (dragged out to the full screen: from where the side panel had them, with the boundary, see glideCapture)
+            if (revealing && !Float.isNaN(chipFromY)) {
+                getLocationInWindow(locA);
+                if (glideK < 0.5f) { t = chipFromY - locA[1]; r = chipFromR - locA[0]; }
             }
             if (!singOffered()) {
                 singRect.setEmpty();
@@ -13735,6 +14078,8 @@ final class NowPlaying extends FrameLayout {
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
+            // (Accompanist's lines take their own touches; here only the buttons, intercepted for this)
+            if (accOn() && e.getActionMasked() == MotionEvent.ACTION_DOWN && !onOwnButton(e.getX(), e.getY())) return false;
             if (scrollVt == null) scrollVt = VelocityTracker.obtain();
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) scrollVt.clear();
             scrollVt.addMovement(e);

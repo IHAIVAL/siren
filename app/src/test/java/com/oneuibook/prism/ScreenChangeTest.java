@@ -10564,6 +10564,45 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 12-03 20:29 (a recording, "sing, aa 버튼 순간이동. 플레이어 버튼이랑 재생중바도 순간이동"): the split with the lyrics
+     * dragged a little wider: the play button is still about where the side panel had it, not at once in the full
+     * screen's place; dragged all the way, it is in the full screen's place.
+     */
+    @Test public void draggingTheSplitWiderMovesTheControlsWithTheBoundary() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            resize(c, UNFOLDED_SIZE);
+            idle(600);
+            a.onMini(); idle(1000);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1200);
+            View play = (View) field(a.np, "play");
+            int W = ((View) a.np.getParent()).getWidth();
+            int p0 = a.np.sidePanelW(W);
+            int[] l0 = new int[2];
+            play.getLocationInWindow(l0);
+            a.np.setLivePanel(p0 + Ui.dp(8));
+            idle(300);
+            assertTrue("the full screen shown right of the boundary", (boolean) field(a.np, "revealing"));
+            int[] l1 = new int[2];
+            play.getLocationInWindow(l1);
+            float k = (Ui.dp(8)) / (float) (W - p0);
+            assertTrue("a little wider: play about where it was " + l0[0] + "," + l0[1] + " -> " + l1[0] + "," + l1[1],
+                    Math.abs(l1[0] - l0[0]) < Ui.dp(12) + k * W && Math.abs(l1[1] - l0[1]) < Ui.dp(12) + k * a.np.getHeight());
+            a.np.setLivePanel(W);
+            idle(300);
+            assertEquals("all the way: no offset left", 0f, play.getTranslationX(), 1f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     private static final java.util.WeakHashMap<View, int[]> LAYOUTS = new java.util.WeakHashMap<>();
 
     /** How many times {@code v} has been laid out since it was first asked about (a listener counts them). */
@@ -10584,6 +10623,53 @@ public class ScreenChangeTest {
      * anyway after its wait, and the new cover's colour is already under it (a stand-in made at once); when the mirror is
      * built it takes over, the colour staying.
      */
+    /**
+     * User 12-03 20:25 (recordings on the phone, "미러! 로딩! 꼬라지"): the new song's title came at once and its cover, mirror
+     * and background up to 2.5 s later, the new title over the old cover. The title waits for its cover and changes with
+     * it; and the change does not wait for an extension the model is still making.
+     */
+    @Test public void titleChangesWithItsCover() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        boolean inline = NowPlaying.inlineBuilds;
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, 0xFFE0208F));
+            seedBitmap(LocalMusic.songs.get(1), solid(640, 640, 0xFF1D4ED8));
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            npFrame(a).recycle();
+            TextView title = (TextView) field(a.np, "title");
+            String first = LocalMusic.songs.get(0).name, second = LocalMusic.songs.get(1).name;
+            assertEquals(first, title.getText().toString());
+            NowPlaying.inlineBuilds = false;
+            Field blurF = NowPlaying.class.getDeclaredField("BLUR");
+            blurF.setAccessible(true);
+            ((java.util.concurrent.ExecutorService) blurF.get(null)).execute(() -> { try { hold.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { } });
+            Player.track = LocalMusic.songs.get(1);
+            java.lang.reflect.Method onTrack = NowPlaying.class.getDeclaredMethod("onTrack");
+            onTrack.setAccessible(true);
+            onTrack.invoke(a.np);
+            idle(300);
+            assertTrue("the change waits for the new cover's mirror", (boolean) field(a.np, "swapHeld"));
+            assertEquals("the title waits with its cover", first, title.getText().toString());
+            idle((long) NowPlaying.SWAP_WAIT_MAX_MS + 800);
+            assertEquals("the cover changed", 1f, (float) field(a.np, "swap"), 0.001f);
+            assertEquals("the title changed with it", second, title.getText().toString());
+            assertTrue("and it never waited past its longest wait", NowPlaying.SWAP_WAIT_MAX_MS <= 1000);
+        } finally {
+            hold.countDown();
+            NowPlaying.inlineBuilds = inline;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            seedArt(LocalMusic.songs.get(1));
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void newCoverHasItsMirrorColourBeforeTheMirrorIsBuilt() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
