@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.15.2 | 703 | 12-03 15:37 | `20ef19a4` | A8: note the settings list chunk in PROGRESS | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.2-b703-20ef19a4.apk) |
 | 0.15.1 | 702 | 12-03 15:27 | `b7d53ec8` | U1-fb: the split's lyrics beside the pages are the full screen's lyrics (same edges, size and sung line's height), held on every frame of the change; a frame-by-frame test | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.1-b702-b7d53ec8.apk) |
 | 0.15.0 `1dp5eu` | 701 | 12-03 15:15 | `07ecbe88` | A8: the Settings tab's list moves to Compose | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.0-1dp5eu-b701-07ecbe88.apk) |
 | 0.15.0 | 700 | 12-03 15:19 | `fb1ad165` | L1-H: ⋮-row test: the split's panel can be the one-column player | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.0-b700-fb1ad165.apk) |
