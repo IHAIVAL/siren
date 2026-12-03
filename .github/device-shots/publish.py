@@ -17,7 +17,7 @@ LABELS = {
 STATES = {
     "01_pages": "페이지 + 재생바", "02_player": "플레이어", "03_lyrics": "가사", "04_sing": "가사 Sing",
     "05_queue": "재생 대기열", "06_info": "곡 정보", "07_full": "전체 화면", "08_full_lyrics": "전체 화면 가사",
-    "09_full_queue": "전체 화면 대기열", "10_full_info": "전체 화면 곡 정보", "11_full_lyrics_queue": "전체 화면 가사 + 대기열 (1:1:1)", "12_full_lyrics_info": "전체 화면 가사 + 곡 정보 (1:1:1)", "13_full_info_one": "가사 닫음: 곡 정보만 (4:6)", "14_full_info_queue": "전체 화면 곡 정보 + 대기열 (1:1:1)",
+    "09_full_queue": "전체 화면 대기열", "10_full_info": "전체 화면 곡 정보",
 }
 dest = os.path.join(out, "emu", sha)
 os.makedirs(dest, exist_ok=True)

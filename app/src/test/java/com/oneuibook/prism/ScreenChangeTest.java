@@ -621,7 +621,8 @@ public class ScreenChangeTest {
             assertEquals("cover 4", 0.4f, (float) field(a.np, "stageShare"), 0.01f);
             android.graphics.RectF p1 = a.np.firstPaneRect();
             assertEquals("the pane 6, to the window's edge", W - m, p1.right, 2f);
-            assertEquals("the pane from the cover's column", W * 0.4f + m, p1.left, 2f);
+            // (past the cover's melt: user 2026-12-01, "뮤직 가사 등등 블러에 안가려지지?")
+            assertTrue("the pane from the cover's column, clear of its melt (" + p1 + ")", p1.left >= W * 0.4f + m - 2f && p1.left <= W * 0.4f + Ui.dpf(48));
             assertEquals("no second pane", 0, a.np.secondPane());
             shot(a, "u1_tablet_panes_1_lyrics");
 

@@ -4281,6 +4281,13 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-03 01:35 KST, the 폴드 울트라 upright, "가사등 띄워서 분할할때. 플래토 확장. 재생중바. 같이 앨범아트
             // 아래로": upright, the strip stays docked under the whole card in the cover's column (set above); on its side
             // it keeps the preview's place in the right column, the card's foot on its line)
+            // (the tablet's full window: the strip keeps the preview's place and width while the cover's column goes to 4 : 6
+            // or a third, the rule above)
+            if (tabletFull && previewStripW == W && sideK > 0.001f && !previewStrip.isEmpty()) {
+                float dy = wideStripRect.top - previewStrip.top;
+                wideStripRect.set(previewStrip);
+                wideStripRect.offset(0f, dy);
+            } else if (tabletFull && sideK <= 0.001f) { previewStrip.set(wideStripRect); previewStripW = W; }
             if (landStage) wideStrip3.set(wideStripRect);
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
@@ -10714,6 +10721,9 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator pane2Anim;
     private final RectF pane2Rect = new RectF();
     private FrameLayout pane2Host;
+    /** The tablet's preview strip (for the window {@link #previewStripW} wide): panes open beside it, it stays. */
+    private final RectF previewStrip = new RectF();
+    private int previewStripW;
 
     boolean tabletFullWindow() { return tabletFull; }
     int secondPane() { return panel2; }
