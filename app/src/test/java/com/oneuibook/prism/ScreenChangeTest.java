@@ -6009,8 +6009,10 @@ public class ScreenChangeTest {
             shot(a, "u1_badge_vivid");
             // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask)
             assertTrue("the setting changes the letters (" + changed + " pixels)", changed > 20);
-            assertTrue("rainbow letters, tinted (saturation " + maxSat + ")", maxSat > 0.1f);
-            assertTrue("rainbow letters, muted (saturation " + maxSat + ")", maxSat < 0.45f);
+            // (measured as saturation added to see-through 12sp letters over the glow, the 30% tint shows as a few hundredths;
+            // the full rainbow of before added well over 0.3)
+            assertTrue("rainbow letters, tinted (saturation added " + maxSat + ")", maxSat > 0.02f);
+            assertTrue("rainbow letters, muted (saturation added " + maxSat + ")", maxSat < 0.3f);
         } finally {
             AudioInfo.testSpec = null;
             MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();
