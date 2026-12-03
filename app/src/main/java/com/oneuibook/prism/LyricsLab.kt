@@ -71,7 +71,13 @@ internal object LyricsLab {
     @JvmStatic
     fun toAccompanist(r: Lyrics.Result, title: String): SyncedLyrics {
         val out = ArrayList<ISyncedLine>(r.lines.size)
-        val lines = r.lines.withIndex().filter { !it.value.text.isNullOrBlank() }
+        // (user 12-03 22:47, "음표랑 저 맨위 작사작곡 이런게 겹침": credit lines (作词 : …, and the tags before the first
+        // lyric such as "Anime ver. MV") are not lyrics; they are left out, so they are never the sung line and the time
+        // before the first lyric is the intro, with its dots)
+        val firstLyric = r.lines.indexOfFirst { l -> !l.text.isNullOrBlank() && !Lyrics.isCreditLine(l) && !isTagLine(l.text) }
+        val lines = r.lines.withIndex().filter { (i, l) ->
+            !l.text.isNullOrBlank() && !Lyrics.isCreditLine(l) && !(i < firstLyric && isTagLine(l.text))
+        }
         for ((k, iv) in lines.withIndex()) {
             val (i, l) = iv
             val start = l.time.toInt()
@@ -93,6 +99,12 @@ internal object LyricsLab {
         }
         return SyncedLyrics(out, title)
     }
+
+    private val TAG_LINE = Regex("(?i)(\\bver\\.|\\bversion\\b|\\bM/?V\\b|music video|\\bTV size\\b|\\bfull size\\b|^\\s*[(\\[【].*[)\\]】]\\s*$)")
+
+    /** A tag before the first lyric ("Anime ver. MV", "(TV size)"), not a lyric. */
+    @JvmStatic
+    fun isTagLine(t: String?): Boolean = t != null && TAG_LINE.containsMatchIn(t)
 
     /**
      * A line timed by the line only, as syllables of one letter each over the time our lyrics page fills it in

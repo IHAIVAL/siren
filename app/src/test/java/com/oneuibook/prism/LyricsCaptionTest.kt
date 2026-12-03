@@ -50,4 +50,19 @@ class LyricsCaptionTest {
         org.junit.Assert.assertTrue("line-timed with Korean lines before without ($lineKo < $line)", lineKo < line)
         org.junit.Assert.assertEquals("no Korean lines asked for: word-timed is complete", 0, Lyrics.syncRank(res(true, null), false))
     }
+
+    /**
+     * User 12-03 22:47 ("음표랑 저 맨위 작사작곡 이런게 겹침"): credit lines and the tags before the first lyric are not
+     * lines of the lyrics page or the preview, so they are never the sung line; the time before the first lyric is the
+     * intro.
+     */
+    @Test fun creditLinesAreLeftOut() {
+        val r = Lyrics.Result()
+        r.synced = true
+        for ((t, s) in listOf(0L to "作词 : Vaundy", 1500L to "作曲 : Vaundy", 3000L to "编曲 : Vaundy", 4500L to "Anime ver. MV",
+                8000L to "坂道を見ていたせいで", 12000L to "眼の奥が痛む")) r.lines.add(Lyrics.Line(t, s))
+        val out = LyricsLab.toAccompanist(r, "Song").lines
+        assertEquals("only the lyrics", 2, out.size)
+        assertEquals("the first one starts the song's lyrics", 8000, out[0].start)
+    }
 }
