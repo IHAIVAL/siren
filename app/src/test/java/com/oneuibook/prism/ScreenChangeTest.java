@@ -3093,6 +3093,86 @@ public class ScreenChangeTest {
      * kept, replaces that choice, and decides which provider is asked first. Two groups (user 2026-12-02, "두 묶음으로"):
      * the synced-lyrics sources, then the ones that fill in, each dragged within itself; the second never leads.
      */
+    /**
+     * User 2026-12-03 (live 호문클루스 with the studio lyrics, "지금 첫 가사 시작했는데 아직 간주중임" / "그거는 aa옆에 버튼으로
+     * 빼라. 찾아들어가기보단" / "가사시작 출현 조건은 싱크 길이 많이 다를때만"): for lyrics of another version (lengths
+     * far apart) a "start now" button sits beside Aa, and one tap moves the first sung line to this moment; lyrics of
+     * this recording's length have no such button.
+     */
+    @Test public void lyricsStartButtonBesideAaOnlyForAnotherVersion() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        Player.Track t = LocalMusic.songs.get(0);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            LyricsBorrow.clearStart(a, t.id);
+            seedArt(t);
+            long len = t.duration > 0 ? t.duration : 240_000L;
+            String[] lines = new String[30];
+            for (int i = 0; i < lines.length; i++) lines[i] = "Made-up line number " + (i + 1);
+            Lyrics.Result r = lyricsOf(true, lines);
+            r.loose = true;
+            r.srcDurationMs = len - 30_000L;
+            cacheLyrics(t.id, r);
+            playTrack(t, 42_000);
+            a.onMini(); idle(1200);
+            if (!a.np.isOpen()) { a.np.open(); idle(1200); }
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1500);
+            View lv = (View) field(a.np, "lyrics");
+            npFrame(a);
+            android.graphics.RectF st = new android.graphics.RectF((android.graphics.RectF) own(lv, "startRect"));
+            android.graphics.RectF aa = (android.graphics.RectF) own(lv, "setRect");
+            assertFalse("another version's lyrics: the start button is there", st.isEmpty());
+            assertTrue("left of Aa, on its row (" + st + " / " + aa + ")", st.right <= aa.left && Math.abs(st.centerY() - aa.centerY()) < 1f);
+            assertTrue("inside the lyrics (" + st + ")", st.left >= 0);
+            tap(lv, st.centerX(), st.centerY());
+            assertEquals("one tap: the singing starts now (less the reaction time)", 42_000L - LyricsBorrow.REACTION_MS, LyricsBorrow.savedStart(a, t.id));
+            assertNull("Aa's menu did not open", glassMenu(a));
+
+            // (user 2026-12-03, "가사 화면 스크롤 반응성 조금 개선 바람"): a quick swipe glides on after the finger lifts,
+            // and a touch catches it without seeking
+            LyricsBorrow.clearStart(a, t.id);
+            float x = lv.getWidth() / 2f, y0 = lv.getHeight() * 0.7f;
+            long t0 = android.os.SystemClock.uptimeMillis();
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, x, y0, 0));
+            for (int k = 1; k <= 5; k++)
+                lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + k * 10, android.view.MotionEvent.ACTION_MOVE, x, y0 - k * Ui.dpf(24), 0));
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 55, android.view.MotionEvent.ACTION_UP, x, y0 - 5 * Ui.dpf(24), 0));
+            float m0 = (float) own(lv, "manual");
+            assertTrue("the swipe moved the lines (" + m0 + ")", m0 >= 5 * Ui.dpf(24) - 1);
+            assertTrue("let go while moving: it glides (" + own(lv, "flingV") + ")", (float) own(lv, "flingV") > 0f);
+            idle(16);
+            npFrame(a);
+            idle(40);
+            npFrame(a);
+            float m1 = (float) own(lv, "manual");
+            assertTrue("the lines move on after the finger lifted (" + m0 + " -> " + m1 + ")", m1 > m0 + Ui.dpf(4));
+            long prog = Player.progress;
+            long t1 = android.os.SystemClock.uptimeMillis();
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1, android.view.MotionEvent.ACTION_DOWN, x, y0, 0));
+            lv.dispatchTouchEvent(android.view.MotionEvent.obtain(t1, t1 + 40, android.view.MotionEvent.ACTION_UP, x, y0, 0));
+            assertEquals("a touch stops the glide", 0f, (float) own(lv, "flingV"), 0f);
+            assertEquals("and does not seek to a line", prog, Player.progress);
+
+            // the same recording's lyrics (lengths within a few seconds): no button
+            LyricsBorrow.clearStart(a, t.id);
+            Lyrics.Result same = lyricsOf(true, "First made-up line", "Second made-up line", "Third made-up line");
+            cacheLyrics(t.id, same);
+            java.lang.reflect.Method ll = NowPlaying.class.getDeclaredMethod("loadLyrics");
+            ll.setAccessible(true);
+            ll.invoke(a.np); idle(1500);
+            npFrame(a);
+            assertTrue("this recording's lyrics: no start button", ((android.graphics.RectF) own(lv, "startRect")).isEmpty());
+            assertFalse("Aa stays", ((android.graphics.RectF) own(lv, "setRect")).isEmpty());
+        } finally {
+            LyricsBorrow.clearStart(a, t.id);
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_PRIORITY).commit();
@@ -10281,7 +10361,7 @@ public class ScreenChangeTest {
             for (android.text.StaticLayout l : ls)
                 for (int k = 0; k < l.getLineCount(); k++)
                     if (l.getLineWidth(k) > lv.getWidth() + 1) { bad.append(w).append(": a lyric line wider than the lyrics; "); break; }
-            for (String chip : new String[]{"setRect", "singRect"}) {
+            for (String chip : new String[]{"setRect", "singRect", "startRect"}) {
                 android.graphics.RectF cr = new android.graphics.RectF((android.graphics.RectF) own(lv, chip));
                 if (cr.isEmpty()) continue;
                 cr.offset(lb.left, lb.top);

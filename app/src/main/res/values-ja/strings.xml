@@ -345,7 +345,7 @@
     <string name="lyrics_pron_note">日本語の歌詞の下にハングルの発音を表示します。提供元にローマ字歌詞があればそれを使い、なければかなだけの行にのみ表示します。</string>
     <string name="lyr_other_version">（別バージョンの歌詞です）</string>
     <string name="lyr_other_version_timed">（別バージョンの歌詞・タイミングは目安）</string>
-    <string name="lyrics_start_here">ここから歌詞を開始</string>
+    <string name="lyrics_start_chip">ここから</string>
     <string name="lyrics_start_guess">歌詞の開始を推定に戻す</string>
     <string name="lyrics_clear_cache">歌詞キャッシュを消去</string>
     <string name="artist_releases_retry">リリース一覧を読み込めませんでした · タップして再試行</string>
