@@ -10365,8 +10365,11 @@ final class NowPlaying extends FrameLayout {
     private int paneInset = Ui.dp(8);
     /** The right column's right margin: less than {@link #paneInset} where the left one clears the seam. */
     private int paneInsetR = Ui.dp(8);
-    /** The right column's content starts this far past the cover's melt. */
-    static final float SEAM_CLEAR_DP = 16f;
+    /**
+     * The right column's content starts this far past the cover's melt (user 12-03, "좌측 화면 사용할때 좌우 여백 너무 큼":
+     * 16dp more on top of the melt left the queue, lyrics and song info far in from the left, wider than on the right).
+     */
+    static final float SEAM_CLEAR_DP = 4f;
     /** On its side (landStage): the right column's card keeps this margin from the cover's melt and from the window's edge. */
     // (32dp: the lyrics rows sit 16dp inside their pane, so the pane itself still clears the cover's melt by 16dp)
     static final float LAND_COL_MARGIN_DP = 32f;
