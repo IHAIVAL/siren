@@ -10742,6 +10742,8 @@ final class NowPlaying extends FrameLayout {
 
         /** The setting's rainbow: red, orange, yellow, green, cyan, blue, violet, magenta and back to red. */
         static final float[] RAINBOW_HUES = {0f, 30f, 55f, 130f, 190f, 225f, 275f, 320f, 360f};
+        /** How much of each hue the muted rainbow carries over the letters' own colour. */
+        static final float RAINBOW_MIX = 0.5f;
 
         /** (the moving letters stop drawing while hidden; shown again, they start moving again: else they froze) */
         @Override public void onVisibilityAggregated(boolean isVisible) {
@@ -10792,9 +10794,13 @@ final class NowPlaying extends FrameLayout {
                 // as plain white on a grey cover. Bright enough for the dark plateau; deeper under a light one)
                 double t = SystemClock.uptimeMillis() / 1000.0;
                 float k = np != null ? Ui.clamp(np.ink, 0f, 1f) : 0f;
-                float v = Ui.lerp(1f, 0.86f, k), sat = 0.9f;
+                // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": the rainbow muted, half the letters' own colour,
+                // a soft tint of each hue rather than the full colours)
+                float v = Ui.lerp(1f, 0.7f, k), sat = 0.55f;
+                int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
                 int[] cols = new int[RAINBOW_HUES.length];
-                for (int i = 0; i < cols.length; i++) cols[i] = android.graphics.Color.HSVToColor(new float[]{RAINBOW_HUES[i], sat, v});
+                for (int i = 0; i < cols.length; i++)
+                    cols[i] = Ui.mix(base, android.graphics.Color.HSVToColor(0xE6, new float[]{RAINBOW_HUES[i], sat, v}), RAINBOW_MIX);
                 LinearGradient lg = new LinearGradient(0, 0, Math.max(1f, w * 1.2f), 0, cols, null, Shader.TileMode.REPEAT);
                 m.setTranslate((float) ((t * w * 0.35) % (w * 1.2f)), 0);
                 lg.setLocalMatrix(m);

@@ -5982,7 +5982,9 @@ public class ScreenChangeTest {
                 }
             }
             shot(a, "u1_badge_vivid");
-            assertTrue("vivid rainbow letters (saturation " + maxSat + ")", maxSat > 0.5f);
+            // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask)
+            assertTrue("rainbow letters, tinted (saturation " + maxSat + ")", maxSat > 0.1f);
+            assertTrue("rainbow letters, muted (saturation " + maxSat + ")", maxSat < 0.45f);
         } finally {
             AudioInfo.testSpec = null;
             MainActivity.prefs(a).edit().remove(NowPlaying.PREF_BADGE_RAINBOW).commit();
