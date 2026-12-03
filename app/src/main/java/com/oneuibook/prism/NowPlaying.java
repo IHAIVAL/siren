@@ -7078,8 +7078,7 @@ final class NowPlaying extends FrameLayout {
         if (IMMERSIVE && artBmp != null) { drawImmersiveBack(c, alpha); return; }
         if (drawArtBackground(c, alpha)) return;
         long t = bgClockMs();
-        int[] p = new int[4];
-        for (int i = 0; i < 4; i++) p[i] = Ui.mix(palFrom[i], pal[i], palMix);
+        int[] p = currentPalette();
         float W = rect.width(), H = rect.height();
         int sc = c.saveLayerAlpha(rect.left, rect.top, rect.right, rect.bottom, (int) (255 * alpha));
         bgPaint.setColor(0xFF000000); // paint alpha multiplies into shaders: reset after last frame's overlay
@@ -8008,6 +8007,10 @@ final class NowPlaying extends FrameLayout {
     }
 
     private int[] currentPalette() {
+        if (palMix < 1f) {
+            palMix = Ui.clamp((SystemClock.uptimeMillis() - palStart) / (float) PAL_BLEND_MS, 0f, 1f);
+            if (palMix < 1f) { postInvalidateDelayed(16); if (infoCard != null) infoCard.postInvalidateDelayed(16); }
+        }
         int[] p = new int[4];
         for (int i = 0; i < 4; i++) p[i] = Ui.mix(palFrom[i], pal[i], palMix);
         return p;
@@ -8066,7 +8069,6 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    private ValueAnimator palAnim;
 
     /**
      * The cover's colours for the plateau's glow, the glass wash and the backgrounds. User 12-03 ("플래토 컬러 곡별 생성
@@ -8080,11 +8082,14 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
         Glass.setWash(pal);
         if (main != null && main.dock != null) main.dock.invalidate();
-        if (palAnim != null) palAnim.cancel();
+        // (by the clock, read as it is drawn: no animator of its own on the UI thread's frames)
+        palStart = SystemClock.uptimeMillis();
         palMix = 0f;
-        if (!isAttachedToWindow() || !ValueAnimator.areAnimatorsEnabled()) { palMix = 1f; invalidate(); return; }
-        palAnim = Ui.animate(0f, 1f, 600, Ui.EMPHASIZED, a -> { palMix = (float) a.getAnimatedValue(); invalidate(); });
+        invalidate();
     }
+
+    private long palStart;
+    static final long PAL_BLEND_MS = 600;
 
     /** A tap at {@code x, y} is on the cover: in stage 3 anywhere in the left half (cover, wash, band, reflection, gap). */
     private boolean coverHit(float x, float y) {
@@ -10743,7 +10748,7 @@ final class NowPlaying extends FrameLayout {
         /** The setting's rainbow: red, orange, yellow, green, cyan, blue, violet, magenta and back to red. */
         static final float[] RAINBOW_HUES = {0f, 30f, 55f, 130f, 190f, 225f, 275f, 320f, 360f};
         /** How much of each hue the muted rainbow carries over the letters' own colour. */
-        static final float RAINBOW_MIX = 0.5f;
+        static final float RAINBOW_MIX = 0.3f;
 
         /** (the moving letters stop drawing while hidden; shown again, they start moving again: else they froze) */
         @Override public void onVisibilityAggregated(boolean isVisible) {
