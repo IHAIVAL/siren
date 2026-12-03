@@ -429,6 +429,20 @@ final class Widgets {
         return v;
     }
 
+    /** Whether the song of {@code it} is among the app's liked songs (the plateau's ✓). */
+    static boolean likedItem(Context c, Item it) {
+        if (c == null || it == null) return false;
+        Player.Track t = it.track;
+        if (t == null) {
+            boolean song = "track".equals(it.type) || (it.uri != null && it.uri.startsWith("spotify:track:"));
+            if (!song) return false;
+            t = new Player.Track();
+            t.uri = it.uri;
+            t.id = it.id;
+        }
+        try { return UnifiedPlaylist.isLiked(c, t); } catch (Throwable e) { return false; }
+    }
+
     /** Track row: artwork, title, artist and a trailing "more" glyph. */
     static View trackRow(Context c, Item it, int index, View.OnClickListener click, View.OnClickListener more) {
         LinearLayout r = new LinearLayout(c);
@@ -456,6 +470,12 @@ final class Widgets {
         sl.topMargin = Ui.dp(3.5f);
         col.addView(s, sl);
         r.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // (user 12-03, "좋아요 한 노래는 탐색창에서도 보이게": a liked song shows the plateau's ✓ in lists too)
+        if (likedItem(c, it)) {
+            Icons.IconView lk = new Icons.IconView(c, Icons.CHECK, 16, Ui.ACCENT);
+            lk.setContentDescription(c.getString(R.string.local_liked));
+            r.addView(lk, new LinearLayout.LayoutParams(Ui.dp(24), Ui.dp(24)));
+        }
         if (more != null) {
             Icons.IconView m = new Icons.IconView(c, Icons.MORE, 18, Ui.text2());
             r.addView(m, new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
