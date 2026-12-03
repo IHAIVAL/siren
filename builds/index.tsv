@@ -600,3 +600,4 @@ run	version	sha	label	built_at	file	summary
 740	0.18.7	c22ffafa	1dp5eu	2026-12-03T11:11:25Z	siren-0.18.7-1dp5eu-b740-c22ffafa.apk	A10: Settings > Content in Compose (same look; home sections, disc merge, home order arrows, reset)
 741	0.18.7	0527e1d4		2026-12-03T11:19:11Z	siren-0.18.7-b741-0527e1d4.apk	U1-fb: tests: read the cover's place after a frame is drawn; upright, the stage-3 edge test looks just past the whole cover (the cover is never faded, user 12-03)
 742	0.18.7	b98bb91a		2026-12-03T11:24:38Z	siren-0.18.7-b742-b98bb91a.apk	U1-fb: emulator shots no longer run on every push, only by hand (user 12-03)
+744	0.18.8	29a3acba		2026-12-03T11:26:28Z	siren-0.18.8-b744-29a3acba.apk	A10: PROGRESS note for chunk 10

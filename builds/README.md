@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.18.8 | 744 | 12-03 20:26 | `29a3acba` | A10: PROGRESS note for chunk 10 | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.8-b744-29a3acba.apk) |
 | 0.18.7 | 742 | 12-03 20:24 | `b98bb91a` | U1-fb: emulator shots no longer run on every push, only by hand (user 12-03) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.7-b742-b98bb91a.apk) |
 | 0.18.7 | 741 | 12-03 20:19 | `0527e1d4` | U1-fb: tests: read the cover's place after a frame is drawn; upright, the stage-3 edge test looks just past the whole cover (the cover is never faded, user 12-03) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.7-b741-0527e1d4.apk) |
 | 0.18.7 `1dp5eu` | 740 | 12-03 20:11 | `c22ffafa` | A10: Settings > Content in Compose (same look; home sections, disc merge, home order arrows, reset) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.7-1dp5eu-b740-c22ffafa.apk) |
