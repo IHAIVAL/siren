@@ -14339,7 +14339,9 @@ final class NowPlaying extends FrameLayout {
         float m = oneLyricsPage ? Ui.clamp(mode, 0f, 1f) : 0f, u = 1f - sk;
         if (sk <= 0.001f) seek.setTranslationY(transportDrop);
         seek.setFlat(Math.max(sk, m));
-        if (!GlassMenu.isSourceHidden(seek) && !chromeHidden.contains(seek)) seek.setAlpha(1f - Ui.clamp(sk * 2f, 0f, 1f));
+        // (the compact player over the queue sheet and the song info keeps its progress line under the title row: user
+        // 12-03 21:38, the song info's gap was this line gone)
+        if (!GlassMenu.isSourceHidden(seek) && !chromeHidden.contains(seek)) seek.setAlpha(1f);
         if (sk <= 0.001f && audioBadge.getWidth() > 0) {
             audioBadge.setTranslationX((elapsed.getLeft() - audioBadge.getLeft()) * m);
             audioBadge.setTranslationY(transportDrop);
