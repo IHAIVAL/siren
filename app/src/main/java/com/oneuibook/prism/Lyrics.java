@@ -442,7 +442,10 @@ public final class Lyrics {
     /** track id whose last lookup reached no server at all (L1-A4): not remembered as "no lyrics", looked up again */
     private static final java.util.Set<String> FAILED = new java.util.HashSet<>();
     private static final Map<String, List<Consumer<Result>>> PENDING = new HashMap<>();
-    private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(3);
+    // (user 2026-12-03, "미러, 가사 미리 작업하는 속도 좀 빠르게 해줘 … 개느리던데"): the liked songs' run (Pregen) looks up 4
+    // songs at once; 6 leaves room for the playing song's own lookup. The lookups wait on the network, not the CPU.
+    static final int POOL_THREADS = 6;
+    private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(POOL_THREADS);
     private static final Pattern TAG = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]");
     private static final Pattern OFFSET_TAG = Pattern.compile("\\[offset:([+-]?\\d+)]", Pattern.CASE_INSENSITIVE);
     private static final Pattern ELRC_WORD = Pattern.compile("<(\\d+):(\\d+)(?:[.:](\\d+))?>([^<]*)");
