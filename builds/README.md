@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.9 | 728 | 12-03 18:37 | `b8eca714` | P0: player Compose migration, phase 0 analysis (structure, current transition, test reflection, phase scope) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.9-b728-b8eca714.apk) |
 | 0.16.8 | 727 | 12-03 18:35 | `bf9fa520` | P0: player Compose migration, phase 0 analysis (structure, current transition, test reflection, phase scope) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b727-bf9fa520.apk) |
 | 0.16.8 | 726 | 12-03 18:33 | `32892eea` | A9: handoff guide: the player moves to Compose in parallel; settings, menu and library work leaves it alone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b726-32892eea.apk) |
 | 0.16.8 | 725 | 12-03 18:29 | `51467bbd` | A9: a self-contained guide to the View to Compose migration for an outside agent | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b725-51467bbd.apk) |
