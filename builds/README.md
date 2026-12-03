@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.2 | 759 | 12-03 21:45 | `9b75dcfd` | U1-fb: 0.20.0 device bugs: shuffle/repeat stay on the plateau's row; the seek bar option removed (wave always, flat on the small plateau); the button beside Aa opens the queue; a swipe up on the plateau raises the song info; the preview line plain text with the translation bright and pronunciation only with Sing; the lyrics page without the per-line blur (user 12-03 21:37-21:40) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.2-b759-9b75dcfd.apk) |
 | 0.20.1 | 758 | 12-03 21:34 | `2de745b9` | U1-fb: the lyrics page's two looks removed, not kept behind a switch: no wait to hide the controls, no touch bringing them back, no timers; tests of the removed looks (lyricsPageGoesFullScreen, fullScreenLyricsReachTheTop) removed with it (user 12-03 20:50, 21:29) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.1-b758-2de745b9.apk) |
 | 0.20.0 | 757 | 12-03 21:29 | `9b840608` | U1-fb: the preview line's title from the track's name (compile fix) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.0-b757-9b840608.apk) |
 
