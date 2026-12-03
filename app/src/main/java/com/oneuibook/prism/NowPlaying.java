@@ -3318,7 +3318,8 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator stageAnim;
     private final RectF stageFromArt = new RectF(), base = new RectF();
 
-    boolean isSide() { return side; }
+    /** The side panel (also while dragged wider showing the full screen right of the boundary, {@link #revealing}). */
+    boolean isSide() { return side || revealing; }
 
     /** Still moving (opening, closing, dragged, side panel ↔ whole window): the glass behind it must keep re-sampling. */
     boolean morphing() { return openP < 1f || dragY > 0f || stageT < 1f; }
@@ -3388,6 +3389,18 @@ final class NowPlaying extends FrameLayout {
 
     /** Side panel → the whole window, with cover and controls centred (or beside the open lyrics / queue). */
     void expand() {
+        if (revealing && getVisibility() == VISIBLE) {
+            // (dragged out with the lyrics open: it is the full screen already, shown right of the boundary; now all of it)
+            revealing = false;
+            sideOnWide = false;
+            main.holdReflow(640);
+            main.setPlayerInset(0);
+            main.onPlayerProgress(openP);
+            postDelayed(() -> { if (!side) setLivePanel(0); }, 560);
+            requestLayout();
+            invalidate();
+            return;
+        }
         if (!side || getVisibility() != VISIBLE) return;
         side = false;
         sideOnWide = false;
@@ -3418,7 +3431,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Full screen where the split is the way back: the split handle waits at the window's left edge (user 12-03). */
-    boolean fullParked() { return isOpen() && !side && tabletWindow(); }
+    boolean fullParked() { return isOpen() && !side && !revealing && tabletWindow(); }
 
     /** Whole window → back to the side panel, the page beside it usable again. */
     boolean collapse() {
@@ -3467,9 +3480,36 @@ final class NowPlaying extends FrameLayout {
         if (livePanelPx == 0 && px > 0) liveAnchorW = Math.min(getWidth(), panelWidth(getWidth()));
         boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
+        revealFor(px);
         // (let go: the background and the plateau for the size it rests at)
         if (ended) post(() -> { invalidate(); if (infoCard != null) infoCard.invalidate(); });
         requestLayout();
+        content.requestLayout();
+        invalidate();
+    }
+
+    /**
+     * The split dragged wider with the lyrics open (user 12-03 19:53, a recording, "끌어가는 화면에 아무것도 안뜨고 앨범커버,
+     * 플래토가 아무것도 없는것에사 나타남 ... 왼쪽 화면이 가사 밑에서 나타나도 좋음"): the room opening at the left was empty
+     * and the cover and the plateau came out of nothing at the end. Past the width it was taken at, the player is the
+     * full screen already (the lyrics where it has them, the right half, as they were), shown from the boundary to the
+     * right edge: the cover's column comes out from under the lyrics as the boundary moves, and going full screen at
+     * the end changes nothing. Back to that width or less, the side panel again.
+     */
+    static final boolean LIVE_REVEAL = true;
+    /** The full screen is shown right of the dragged boundary only ({@link #LIVE_REVEAL}). */
+    private boolean revealing;
+
+    private void revealFor(int px) {
+        int pw = getParent() instanceof View ? ((View) getParent()).getWidth() : getWidth();
+        boolean want = LIVE_REVEAL && px > 0 && panel == 1 && liveAnchorW > 0 && px > liveAnchorW + Ui.dp(1)
+                && pw > 0 && !SplitRatio.thirds(pw / Ui.density) && (revealing || side);
+        if (want == revealing) return;
+        revealing = want;
+        if (stageAnim != null) stageAnim.cancel();
+        stageT = 1f;
+        side = !want;
+        fullK = want ? 1f : 0f;
         content.requestLayout();
         invalidate();
     }
@@ -6856,7 +6896,13 @@ final class NowPlaying extends FrameLayout {
     @Override public void draw(Canvas canvas) {
         syncPlateauInk();
         long t0 = FrameStats.begin("np");
-        try { drawRecorded(canvas); } finally { FrameStats.end("np", t0); }
+        int clip = -1;
+        if (revealing && livePanelPx > 0) {
+            // (the full screen right of the dragged boundary only: the pages stay on screen left of it)
+            clip = canvas.save();
+            canvas.clipRect(getWidth() - Math.min(getWidth(), livePanelPx), 0, getWidth(), getHeight());
+        }
+        try { drawRecorded(canvas); } finally { if (clip >= 0) canvas.restoreToCount(clip); FrameStats.end("np", t0); }
     }
 
     // ================================================================ plateau ink (light theme)
