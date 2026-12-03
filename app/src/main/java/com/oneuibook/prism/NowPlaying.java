@@ -4071,7 +4071,8 @@ final class NowPlaying extends FrameLayout {
         // them any more, so they reach down to the foot)
         panelRect.set(half + Ui.dpf(8), top + Ui.dpf(30), W - Ui.dpf(8), bottomY);
         // (user 2026-12-02, "카바 가로 가사창에서 aa, sing 등 토글 위치를 위 삼점메뉴랑 같은 줄에 맞춰 가사 공간 확보"): on a
-        // short window the lyrics reach up so their Aa / Sing row sits on ⋮'s row at the top right, not under it
+        // short window the lyrics reach up so their Aa / Sing row sits on ⋮'s row at the top right, not under it; on every
+        // split since 2026-12-03 ("싱, aa 버튼 등 삼점메뉴랑 줄 맞추기", "삼점메뉴 실종": under the row, Sing lay over ⋮)
         if (lyricsChipsOnMoreRow()) {
             float mh = more.getMeasuredHeight() > 0 ? more.getMeasuredHeight() : Ui.dpf(48);
             float moreCy = Ui.statusInset + Ui.dpf(8) + mh / 2f;
@@ -6084,8 +6085,19 @@ final class NowPlaying extends FrameLayout {
     /** A phone on its side (a short window, under LAND_FOLD_MAX_H_DP): the cover leaves room for the folded card. */
     private boolean phoneSide;
 
+    /**
+     * The lyrics' buttons (list, 지금 시작, Aa, Sing) sit on ⋮'s row, centred on it and ending at it, wherever the lyrics
+     * open as the split's pane (user 2026-12-02 for a short window; 2026-12-03 "싱, aa 버튼 등 삼점메뉴랑 줄 맞추기" for
+     * every split, the 폴드 울트라 / tablet included). Not with the lyrics full screen over a transport kept at the foot:
+     * there they stay in a row just above it.
+     */
+    /** A short window (a phone on its side): under LAND_FOLD_MAX_H_DP. */
+    private boolean shortWindow() {
+        return getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);
+    }
+
     private boolean lyricsChipsOnMoreRow() {
-        return wide && panel == 1 && getHeight() > 0 && getHeight() < Ui.dpf(LAND_FOLD_MAX_H_DP);
+        return wide && panel == 1 && getHeight() > 0 && !(fullBleed && keepTransport());
     }
 
     private void animateFold(float to) {
@@ -12837,7 +12849,9 @@ final class NowPlaying extends FrameLayout {
         /** How much of the viewport's top the buttons take where they sit there (not at the foot, not on ⋮'s row). */
         private float chipBand() {
             if (res == null || res.lines == null || res.lines.isEmpty()) return 0f;
-            if ((fullBleed && keepTransport()) || lyricsChipsOnMoreRow()) return 0f;
+            // (on ⋮'s row the band is still the lyrics' own top, except on a short window, where the lines reach up
+            // beside the buttons for room: user 2026-12-02 "가사 공간 확보")
+            if ((fullBleed && keepTransport()) || (lyricsChipsOnMoreRow() && shortWindow())) return 0f;
             return Ui.dpf(LYRICS_CHIP_TOP_DP + LYRICS_CHIP_H_DP + 2f);
         }
 

@@ -3178,6 +3178,62 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 2026-12-03 on the 폴드 울트라 on its side, "싱, aa 버튼 등 삼점메뉴랑 줄 맞추기" and "삼점메뉴 실종": with the
+     * lyrics open beside the cover (the split's panel and the whole window), the list / Aa / Sing buttons sit on ⋮'s row,
+     * centred on it, and end left of it; ⋮ shows and nothing lies over it (Sing lay over it a row lower).
+     */
+    @Test public void lyricsButtonsOnTheMoreRowAndMoreShows() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-w823dp-h707dp-420dpi");
+        MainActivity a = c.get();
+        Player.Track t = LocalMusic.songs.get(0);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).putBoolean(NowPlaying.SING_PREF, true).commit();
+            seedArt(t);
+            String[] lines = new String[24];
+            for (int i = 0; i < lines.length; i++) lines[i] = "夜空に光る星を数えて " + (i + 1);
+            Lyrics.Result r = lyricsOf(true, lines);
+            for (Lyrics.Line l : r.lines) { l.pron = "요조라니 히카루 호시오 카조에테"; l.trans = "밤하늘에 빛나는 별을 세며"; }
+            cacheLyrics(t.id, r);
+            playTrack(t, 42_000);
+            a.onMini(); idle(1200);
+            if (!a.np.isOpen()) { a.np.open(); idle(1200); }
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            for (String where : new String[]{"split", "whole"}) {
+                if (where.equals("whole") && a.np.isSide()) { a.np.expand(); idle(1500); }
+                sp.invoke(a.np, 0); idle(900);
+                sp.invoke(a.np, 1); idle(1500);
+                npFrame(a); idle(300); npFrame(a);
+                assertTrue(where + ": the two-column player", a.np.wide);
+                View more = (View) field(a.np, "more");
+                assertTrue(where + ": ⋮ shows (" + why(more) + ")", seen(more));
+                View lv = (View) field(a.np, "lyrics");
+                int[] base = new int[2];
+                a.np.getLocationInWindow(base);
+                android.graphics.RectF mb = winBox(more, base), lb = winBox(lv, base);
+                // (the drawn dots: a narrow column in the middle of ⋮'s box)
+                android.graphics.RectF dots = new android.graphics.RectF(mb.centerX() - Ui.dpf(3), mb.centerY() - Ui.dpf(9), mb.centerX() + Ui.dpf(3), mb.centerY() + Ui.dpf(9));
+                int found = 0;
+                for (String chip : new String[]{"queueRect", "startRect", "setRect", "singRect"}) {
+                    android.graphics.RectF cr = new android.graphics.RectF((android.graphics.RectF) own(lv, chip));
+                    if (cr.isEmpty()) continue;
+                    found++;
+                    cr.offset(lb.left, lb.top);
+                    assertEquals(where + ": " + chip + " centred on ⋮'s row (" + cr + ", ⋮ " + mb + ")", mb.centerY(), cr.centerY(), Ui.dpf(1.5f));
+                    assertTrue(where + ": " + chip + " ends left of ⋮ (" + cr + ", dots " + dots + ")", cr.right <= dots.left);
+                    assertTrue(where + ": " + chip + " inside the window", cr.left >= 0 && cr.top >= 0);
+                }
+                assertTrue(where + ": Aa and Sing at least (" + found + ")", found >= 2);
+                assertFalse(where + ": Sing is offered", ((android.graphics.RectF) own(lv, "singRect")).isEmpty());
+                shot(a, "lyrics_chips_more_row_" + where);
+            }
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).putBoolean(NowPlaying.SING_PREF, false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * User 2026-12-03 ("다 써봐"): Settings > Debug > 가사 애니메이션 비교 shows the playing song's lyrics in Accompanist's
      * and amlv's views (pictures for the user to compare: lyrics_lab_*), and our lyrics convert with their word timing,
      * translation and pronunciation.
