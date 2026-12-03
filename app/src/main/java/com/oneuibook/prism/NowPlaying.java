@@ -1695,7 +1695,14 @@ final class NowPlaying extends FrameLayout {
     }
     private int lastClearPct, lastClearMh = -1;
 
+    /**
+     * (user 12-03 01:45, "정확히는 cider에 맞추면": the bottom mirror starts blurring at the cover's edge as Cider's does,
+     * a short sharp start fading into the blur, not clear all the way down to the plateau)
+     */
+    static final boolean MIRROR_CLEAR_TO_PLATEAU = false;
+
     private int mirrorClearPctNow(float mh) {
+        if (!MIRROR_CLEAR_TO_PLATEAU) return 0;
         float top = -1f;
         if (fullBleed && cardPref && !land) top = titleBigY - Ui.dpf(sideCardPadTop());
         else if (wide && cardW > 0f && cardX < art.right && cardX + cardW > art.left && cardY > art.bottom) top = cardY;
