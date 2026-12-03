@@ -8164,6 +8164,10 @@ final class NowPlaying extends FrameLayout {
         palStart = SystemClock.uptimeMillis();
         palMix = 0f;
         invalidate();
+        // (user 12-03 12:43, "플래토 컬러 이거 지금 재생곡에 적용 안되고 다음 곡으로 넘어가는데": the plateau is a view of its
+        // own whose drawing is kept; the player's redraw left it with the colours it last drew, so it showed the song
+        // before's until something else redrew it; it is redrawn with the new colours, and on through the blend)
+        if (infoCard != null) infoCard.invalidate();
     }
 
     private long palStart;
