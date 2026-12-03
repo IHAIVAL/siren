@@ -3608,6 +3608,8 @@ final class NowPlaying extends FrameLayout {
 
     /** Stage 2's card: the title row to the progress bar (user 2026-12-01: a little closer than the 100dp it was). */
     static final float TITLE_TO_SEEK_DP = 82f;
+    /** The right column's card height and its short-window cut (stage 2), for landB's card under the cover. */
+    private float landCardH2, landCardCut2;
     /** Two columns on a short window: how much the card's rows close up (dp), title to bar and bar to transport. */
     static final float SHORT_CARD_CUT_DP = 30f;
     /** Two columns on a short window: the strip's height (dp) instead of {@link #WIDE_STRIP_H_DP}. */
@@ -3675,6 +3677,8 @@ final class NowPlaying extends FrameLayout {
                 stripH2 = Ui.dpf(SHORT_STRIP_H_DP);
                 row2Y = bottomY - stripH2 / 2f;
             }
+            landCardH2 = cardH2;
+            landCardCut2 = cut2;
             float m2 = Ui.dpf(32);
             float cover2 = Math.max(Ui.dpf(120), Math.min(W / 2f - 2 * m2, bottomY - top - 2 * m2));
             float coverCy = (top + bottomY) / 2f;
@@ -3830,6 +3834,9 @@ final class NowPlaying extends FrameLayout {
         // its room under the artist line))
         float trD = phoneSide ? PHONE_SIDE_TRANSPORT_DP : CARD_TRANSPORT_DP, footD = phoneSide ? PHONE_SIDE_FOOT_DP : 40f;
         float cardHf = Ui.dpf(62) + b + g + Ui.dpf(10 + trD + footD + (volOn() ? 58 : 6));
+        // (user 12-03 11:53, 폴드 울트라 on its side, "플래토 폭은 같은데 높이가 다르다?": where the card is the same width in
+        // both columns (landB) it is the right column's card under the cover too, its rows where they are there)
+        if (landB() && landCardH2 > 0f) cardHf = landCardH2;
         cardH = cardHf;
         // (user 2026-12-01, "플래토 위치 조금만 올려서 밸런스": a little above the window's foot)
         // (user 2026-12-01: the strip docks under the card, so the card sits a strip and a gap above the foot)
@@ -4002,6 +4009,11 @@ final class NowPlaying extends FrameLayout {
         }
         seek3Y = cardY + Ui.dpf(62) + (tightCard ? Ui.dpf(18) : b) + Ui.dpf(10);
         ctrl3Y = seek3Y + g + Ui.dpf(tightCard ? TIGHT_TRANSPORT_DP : phoneSide ? PHONE_SIDE_TRANSPORT_DP : CARD_TRANSPORT_DP);
+        if (landB() && landCardH2 > 0f) {
+            // (the right column's rows: see title2Y / seek2Y / ctrl2Y)
+            seek3Y = cardY + Ui.dpf(18 + TITLE_TO_SEEK_DP + 4);
+            ctrl3Y = seek3Y + Ui.dpf(82) - landCardCut2;
+        }
         vol3Y = ctrl3Y + Ui.dpf(tightCard ? TIGHT_VOLUME_DP : 58);
         {
             // (the card over the cover folds while the lyrics are open: see animateFold)
@@ -5217,6 +5229,8 @@ final class NowPlaying extends FrameLayout {
                 it2y = title2Y + (title.getMeasuredHeight() - infoTitle.getMeasuredHeight()) / 2f;
             }
             float it3x = cx0, it3y = cardY + Ui.dpf(14);
+            // (landB: the title where the right column's card has it, user 12-03 "플래토 폭은 같은데 높이가 다르다?")
+            if (landB() && landCardH2 > 0f) it3y = cardY + Ui.dpf(18) + (title.getMeasuredHeight() - infoTitle.getMeasuredHeight()) / 2f;
             // (folded to the strip's height: the title and artist centred in it)
             if (foldAmt > 0.001f && !prevFold()) it3y = Ui.lerp(it3y, cardY + (cardH - Ui.dpf(24) - infoArtist.getMeasuredHeight()) / 2f, foldAmt);
             // (both ends kept relative to the card, so the small title never drifts across it on the way)
@@ -7429,11 +7443,22 @@ final class NowPlaying extends FrameLayout {
         Bitmap soft = softCover(cover);
         if (soft == null) return;
         int sv = c.save();
-        c.clipRect(0f, art.top, art.left + 0.5f, art.bottom);
+        // (user 12-03 11:55, "가로 앨범 커버 언제": the strip ended with the cover's top and bottom edges, a hard step
+        // against the room above and under it; it runs the window's whole height, the softened cover mirrored up and
+        // down past its edges too, so it is one continuous soft edge)
+        c.clipRect(0f, 0f, art.left + 0.5f, getHeight());
         c.scale(-1f, 1f, art.left, 0f);
-        landDst.set(art);
         landPaint.setAlpha(255);
-        c.drawBitmap(soft, null, landDst, landPaint);
+        float h = art.height();
+        for (int i = -2; i <= 2; i++) {
+            float t = art.top + i * h;
+            if (t > getHeight() || t + h < 0f) continue;
+            int sv2 = c.save();
+            if ((i & 1) != 0) c.scale(1f, -1f, 0f, t + h / 2f);
+            landDst.set(art.left, t, art.right, t + h);
+            c.drawBitmap(soft, null, landDst, landPaint);
+            c.restoreToCount(sv2);
+        }
         c.restoreToCount(sv);
     }
 

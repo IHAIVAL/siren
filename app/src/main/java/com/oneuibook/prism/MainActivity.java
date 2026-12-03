@@ -1004,7 +1004,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     /** The handle let go far enough left: the rest of the way to the edge before the full screen. */
     private android.animation.ValueAnimator expandGlide;
     /** The split's grip waits at the full screen's left edge (off since user 12-03: Back returns to the split). */
-    static final boolean PARK_HANDLE = false;
+    static final boolean PARK_HANDLE = true;
     /** The side panel's width when the handle was taken (-1: none): the pages keep at least the room they had then. */
     private int dragPagesInset = -1;
 

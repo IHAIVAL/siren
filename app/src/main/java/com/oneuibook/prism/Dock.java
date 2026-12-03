@@ -640,13 +640,15 @@ final class Dock extends FrameLayout {
             // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯"), and the music bar comes down between them
             // (user 12-03, "정보량 너무 적다 좌우 버튼 작아지고 하단바는 길어져야할듯": the two buttons are smaller and
             // sit centred on the music bar's height, the music bar takes the room they give up)
+            // (user 12-03 11:51, "축소할때 하단바 높이도 같이 줄여주기": the folded music bar is thinner too)
+            float fmh = Ui.lerp(gmh, Ui.dpf(PHONE_FOLD_MINI_H_DP), k);
             float right = left + barW, sq = Ui.dpf(PHONE_FOLD_BTN_DP), fg = Ui.dpf(6);
-            float sb = bottom - (gmh - sq) / 2f;
+            float sb = bottom - (fmh - sq) / 2f;
             float st = Ui.lerp(top, sb - sq, k), sbk = Ui.lerp(bottom, sb, k);
             pill.set(Ui.lerp(left, right - sq, k), st, right, sbk);
             foldTab.set(left, st, Ui.lerp(right, left + sq, k), sbk);
-            mini.set(Ui.lerp(left, left + sq + fg, k), Ui.lerp(expBottom - gmh, bottom - gmh, k),
-                    Ui.lerp(right, right - sq - fg, k), Ui.lerp(expBottom, bottom, k));
+            float mb = Ui.lerp(expBottom, bottom, k);
+            mini.set(Ui.lerp(left, left + sq + fg, k), mb - fmh, Ui.lerp(right, right - sq - fg, k), mb);
             // (search at the left end, user 2026-12-02: it folds into the button there and the first tab's button sits
             // at the right end)
             if (searchLeft) { mirror(pill, aw); mirror(foldTab, aw); mirror(mini, aw); }
@@ -670,7 +672,7 @@ final class Dock extends FrameLayout {
     static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
     /** Phone bars: side margin, widest, the tabs' and the music bar's heights (dp). */
     /** The folded phone bar's home and search buttons (dp; were as tall as the music bar, 71). */
-    static final float PHONE_FOLD_BTN_DP = 52f;
+    static final float PHONE_FOLD_BTN_DP = 48f, PHONE_FOLD_MINI_H_DP = 58f;
     static final float PHONE_BAR_SIDE_DP = 10f, PHONE_BAR_MAX_DP = 460f, PHONE_TABS_H_DP = 71f, PHONE_MINI_H_DP = 71f;   // (music bar 60 → 71, +18%: user 12-03, not the tablet's; the tabs as thick as it, user 12-03 "똑같이 맞추고")
     private boolean phoneRow(int W) { return !tablet && W / Ui.density >= PHONE_ROW_MIN_W; }
 
@@ -958,7 +960,9 @@ final class Dock extends FrameLayout {
     /** Side of the music bar's cover for a bar {@code h} tall. */
     private float miniArtSize(float h) { return h - Ui.dpf(tablet ? 16 : 20); }
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
-    private float miniNextA() { return tablet && miniCompact ? 0f : 1f; }
+    // (user 12-03 11:51, "다음 버튼 삭제. 좌우 슬라이드로 다음 이전": the folded phone bar keeps only play / pause; a
+    // swipe along the bar skips)
+    private float miniNextA() { return tablet && miniCompact ? 0f : tablet ? 1f : 1f - collapse; }
     /** The full-screen button at the bar's right end: only where the bar's tap opens the split player (U1 6.1). */
     /**
      * The music bar's full-screen button: none any more (user 12-03 "스플릿에서도 확장 없애"). Full screen is the split
@@ -1182,7 +1186,11 @@ final class Dock extends FrameLayout {
                     }
                 } else if (t == T_MINI) {
                     miniPress.to(0f);
-                    if (up && Math.hypot(x - downX, y - downY) < Ui.dpf(12) && listener != null) listener.onMini();
+                    float sdx = x - downX, sdy = y - downY;
+                    if (up && !tablet && Math.abs(sdx) > Ui.dpf(48) && Math.abs(sdx) > Math.abs(sdy) * 1.5f) {
+                        // (a swipe along the music bar: left for the next song, right for the previous one)
+                        if (sdx < 0) Player.next(); else Player.prev();
+                    } else if (up && Math.hypot(sdx, sdy) < Ui.dpf(12) && listener != null) listener.onMini();
                 } else if (t == T_MINI_DRAG) {
                     float vy = 0f;
                     if (vt != null) { vt.addMovement(e); vt.computeCurrentVelocity(1000); vy = vt.getYVelocity(); }
