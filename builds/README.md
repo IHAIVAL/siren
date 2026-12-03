@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.17
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.17.0 | 730 | 12-03 18:42 | `092589f5` | P1: quality badge letters drawn in Compose (PlayerBadge), View kept for size, steps and tap; pixel test against the old View | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.17.0-b730-092589f5.apk) |
+
 ## 0.16
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
