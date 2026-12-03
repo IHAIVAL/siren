@@ -89,6 +89,60 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 echo "seed: $(ci seed)"
 sleep 4
 
+# (user 12-03 14:31, a recording, "가사 고정은 개뿔": the split's player widening to the whole window and back with the lyrics
+# open, recorded and traced frame by frame; usage: run.sh <apk> <out> drag)
+if [ "${3:-}" = drag ]; then
+  # a recording of one change: $1 name, the rest the command that makes it
+  rec() {
+    local name=$1; shift
+    adb logcat -c
+    adb shell rm -f /sdcard/rec.mp4
+    ( timeout 20 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 12000000 --time-limit 7 /sdcard/rec.mp4 ) &
+    local rp=$!
+    sleep 1.5
+    adb shell am start -n "$ACT" -a io.github.ihaival.siren.CI --es do trace --ei p 4500 > /dev/null 2>&1
+    sleep 0.6
+    "$@"
+    wait $rp
+    sleep 1
+    adb pull /sdcard/rec.mp4 "$DIR/$name.mp4" > /dev/null 2>&1
+    adb logcat -d -s SirenCI:I > "$DIR/$name.trace.txt" 2>/dev/null
+    echo "  $name: $(grep -c 'frame t=' "$DIR/$name.trace.txt") frames traced, $(stat -c %s "$DIR/$name.mp4" 2>/dev/null) bytes"
+  }
+  cistep() { adb shell am start -n "$ACT" -a io.github.ihaival.siren.CI --es do "$1" > /dev/null 2>&1; sleep 4; }
+  handle() { ci where | sed -n 's/.*handle=\([0-9-]*\),\([0-9-]*\).*/\1 \2/p'; }
+  for prof in "fold_ultra_main|1856x2160|420|폴드 울트라 메인|928x1080" "wide_fold_main|1848x2448|420|와이드 폴드 메인|924x1224"; do
+    IFS='|' read -r NAME SIZE DPI LABEL RSIZE <<< "$prof"
+    CONF="${NAME}_up"; DIR="$OUT/$CONF"; mkdir -p "$DIR"
+    echo "=== drag $CONF ($LABEL)"
+    screen "$SIZE" "$DPI" 0
+    sleep 6
+    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+    ci close > /dev/null; sleep 2
+    echo "  open: $(ci open)"; sleep 3
+    echo "  lyrics: $(ci panel --ei p 1)"; sleep 3
+    read -r HX HY <<< "$(handle)"; echo "  handle at $HX,$HY"
+    adb exec-out screencap -p > "$DIR/a0_split.png"
+    # 1. the handle dragged to the window's left edge and let go there
+    rec a1_expand_drag adb shell input swipe "$HX" "$HY" 30 "$HY" 1400
+    sleep 2; adb exec-out screencap -p > "$DIR/a1_full.png"
+    # 2. the parked handle dragged back out to the middle and let go
+    read -r PX PY <<< "$(handle)"; echo "  parked handle at $PX,$PY"
+    W=${SIZE%x*}
+    rec a2_collapse_drag adb shell input swipe "$PX" "$PY" "$((W / 2))" "$PY" 1200
+    sleep 2; adb exec-out screencap -p > "$DIR/a2_split.png"
+    # 3. and 4. the same changes from the buttons (no finger)
+    rec a3_expand_button cistep expand
+    sleep 2
+    rec a4_collapse_button cistep collapse
+    sleep 2
+    ci close > /dev/null
+  done
+  adb logcat -b crash -d > "$OUT/crash.txt" 2>/dev/null
+  echo "crash lines: $(grep -c "$PKG" "$OUT/crash.txt" || true)"
+  exit 0
+fi
+
 for prof in "${PROFILES[@]}"; do
   IFS='|' read -r NAME SIZE DPI LABEL <<< "$prof"
   for ROT in 0 1; do

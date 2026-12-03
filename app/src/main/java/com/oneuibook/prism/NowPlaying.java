@@ -5477,6 +5477,25 @@ final class NowPlaying extends FrameLayout {
         }
         private boolean drawingHeld;
 
+        /** Where the lyrics are drawn this frame, in the window's pixels, and how opaque (CI's frame trace). */
+        String ciLyricsDrawn() {
+            int[] o = new int[2];
+            getLocationOnScreen(o);
+            float l = panelHost.getLeft(), r = panelHost.getRight(), a = panelHost.getVisibility() == VISIBLE ? 1f : 0f;
+            if (!lyricsHeldOnStage() && (stageT < 1f || openP < 1f)) {
+                float s = base.width() > 0 ? rect.width() / base.width() : 1f;
+                float offX = base.centerX() - getWidth() / 2f - base.left;
+                float tx = rect.left + offX * s - getLeft();
+                l = tx + l * s;
+                r = tx + r * s;
+                a *= smoothstep(0.45f, 1f, openP) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
+            }
+            a *= getAlpha();
+            return "lyr=" + Math.round(o[0] + l) + ".." + Math.round(o[0] + r) + " a=" + Math.round(a * 100) + " top=" + panelHost.getTop()
+                + " content=" + o[0] + "+" + getWidth() + " stageT=" + Math.round(stageT * 100) + " wide=" + wide + " side=" + side
+                + " live=" + livePanelPx + " held=" + lyricsHeldOnStage();
+        }
+
         private void drawHeldLyrics(Canvas c) {
             drawingHeld = true;
             try { super.drawChild(c, panelHost, getDrawingTime()); } finally { drawingHeld = false; }
@@ -8884,6 +8903,8 @@ final class NowPlaying extends FrameLayout {
     // ---------------------------------------------------------------- self test (Settings > Debug)
     /** Self test: the panel shown (0 cover, 1 lyrics, 2 queue, 3 song info). */
     int selfTestPanelShown() { return panel; }
+    /** CI's frame trace: where the lyrics are drawn. */
+    String ciLyricsDrawn() { return content.ciLyricsDrawn(); }
 
     /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
     void selfTestPanel(int p) { setPanel(p); }

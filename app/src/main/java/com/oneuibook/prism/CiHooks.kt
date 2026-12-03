@@ -42,11 +42,35 @@ object CiHooks {
                 "sing" -> np?.ciSing(on)
                 "expand" -> np?.expand()
                 "collapse" -> np?.collapse()
+                "where" -> {
+                    val h = m.splitter
+                    val o = IntArray(2)
+                    h.getLocationOnScreen(o)
+                    Log.i(TAG, "done where handle=" + Math.round(o[0] + h.width / 2f + h.translationX) + "," + Math.round(o[1] + h.height / 2f) +
+                        " shown=" + (h.visibility == android.view.View.VISIBLE) + " " + state(m))
+                    return
+                }
+                "trace" -> { trace(m, if (p > 0) p.toLong() else 4000L); return }
             }
         } catch (e: Throwable) {
             Log.w(TAG, "step $step failed: $e")
         }
         m.window.decorView.postDelayed({ Log.i(TAG, "done $step " + state(m)) }, 50)
+    }
+
+    /** Every frame for [ms]: where the lyrics are drawn (user 12-03 14:31, "가사 고정은 개뿔": checked frame by frame). */
+    private fun trace(m: MainActivity, ms: Long) {
+        val np = m.np ?: return
+        val t0 = android.os.SystemClock.uptimeMillis()
+        val ch = android.view.Choreographer.getInstance()
+        val cb = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(n: Long) {
+                val t = android.os.SystemClock.uptimeMillis() - t0
+                Log.i(TAG, "frame t=$t " + np.ciLyricsDrawn())
+                if (t < ms) ch.postFrameCallback(this) else Log.i(TAG, "done trace")
+            }
+        }
+        ch.postFrameCallback(cb)
     }
 
     private fun state(m: MainActivity): String {
