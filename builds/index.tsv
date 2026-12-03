@@ -576,4 +576,5 @@ run	version	sha	label	built_at	file	summary
 716	0.16.3	50535e4c		2026-12-03T07:57:50Z	siren-0.16.3-b716-50535e4c.apk	U1-fb: the tablet's full window opens a second pane beside the first (cover 4 : pane 6, two panes a third each)
 717	0.16.4	211fa534		2026-12-03T08:15:07Z	siren-0.16.4-b717-211fa534.apk	U1-fb: the tablet's first pane clears the cover's melt; tests expect cover 4 : pane 6 on the tablet's full window
 718	0.16.5	6d040324		2026-12-03T08:30:30Z	siren-0.16.5-b718-6d040324.apk	U1-fb: the tablet's strip keeps the preview's place with panes open; CI shot tooling left to the tracker's branch
+719	0.16.6	0782a627	1dp5eu	2026-12-03T08:42:46Z	siren-0.16.6-1dp5eu-b719-0782a627.apk	A9: the extended covers' list (Settings > Storage > cover fills) moves to Compose
 720	0.16.5	eaea4d90		2026-12-03T08:41:44Z	siren-0.16.5-b720-eaea4d90.apk	U1-fb: the two-pane test checks the halfway layout by hand (Robolectric ends animators at once)
