@@ -716,6 +716,18 @@ final class NowPlaying extends FrameLayout {
     String lastBuildThread;
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
     static final long SWAP_WAIT_MS = 450;
+    /**
+     * The longest a song change waits while the new cover's extension is being made (user 12-03, "곡 넘길때 미러 전체가
+     * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
+     * comes later still fades in ({@link #FILL_IN_MS}) instead of popping in.
+     */
+    static final long FILL_WAIT_MS = 1600;
+    static final long FILL_IN_MS = 320;
+    /** When the held song change began (uptime), for {@link #FILL_WAIT_MS}. */
+    private long swapHeldAt;
+    /** The fill that came after its song change, fading in from this time (uptime; 0: none). */
+    private Bitmap fillInFor;
+    private long fillInAt;
 
     /**
      * Builds kind {@code kind} for {@code src} and slots {@code key} with {@code job}, then {@code apply} puts it in place
@@ -750,7 +762,16 @@ final class NowPlaying extends FrameLayout {
 
     /** A new song's cover waits for its mirrors and washes ({@link #setArt}); {@link #swapNow} after at most this long. */
     private boolean swapHeld;
-    private final Runnable swapTimeout = this::swapNow;
+    private final Runnable swapTimeout = () -> {
+        // (the extension is still being made: wait for it a while longer, so it changes with the cover)
+        long left = swapHeldAt + FILL_WAIT_MS - android.os.SystemClock.uptimeMillis();
+        Bitmap b = artBmp;
+        if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.making(b)) {
+            postDelayed(this.swapTimeout, Math.min(left, 100));
+            return;
+        }
+        swapNow();
+    };
 
     /** The cover's cross-fade to the new song starts (from where it is). */
     private void swapNow() {
@@ -801,8 +822,9 @@ final class NowPlaying extends FrameLayout {
         // (MusicBackgroundEffect: the new song's background too, so cover, mirrors and background change together)
         ready &= fxReady(b);
         // (user 12-03, "확장 커버 로딩이 한박자씩 느리고": the extended cover kept on disk comes with the cover, not after it)
-        if (coverFill(b, true) == null && CoverFill.reading(b)) ready = false;
-        if (wide && (sideK > 0.01f || landStage) && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
+        if (coverFill(b, true) == null && (CoverFill.reading(b) || CoverFill.making(b))) ready = false;
+        // (every mirror the two-column player draws, whatever stage it is at, so none changes after the others)
+        if (wide && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
     }
 
@@ -2870,7 +2892,20 @@ final class NowPlaying extends FrameLayout {
     static final int FILL_34_U = Math.round(CoverFill.SIZE * 4f / 3f) - CoverFill.SIZE;
     private final RectF fillDst = new RectF();
     /** A fill came (from disk or the model): drawn, and a song change held for it goes on. */
-    private final Runnable fillLanded = () -> { invalidate(); swapWhenReady(); };
+    private final Runnable fillLanded = () -> {
+        // (after its song change: faded in, not popped in)
+        if (!swapHeld && artBmp != null) { fillInFor = artBmp; fillInAt = android.os.SystemClock.uptimeMillis(); }
+        invalidate();
+        swapWhenReady();
+    };
+    /** How far a fill that came after its song change has faded in (1: fully). */
+    private float fillInK(Bitmap cover) {
+        if (fillInFor != cover || fillInAt == 0) return 1f;
+        float k = (android.os.SystemClock.uptimeMillis() - fillInAt) / (float) FILL_IN_MS;
+        if (k >= 1f) { fillInAt = 0; fillInFor = null; return 1f; }
+        postInvalidateOnAnimation();
+        return Math.max(0f, k);
+    }
     private final Paint fillPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     private void placeFill(Bitmap f) {
@@ -2888,7 +2923,7 @@ final class NowPlaying extends FrameLayout {
         if (b - t < 1f) return;
         int sl = c.saveLayer(art.left, t, art.right, b, null);
         c.clipRect(art.left, t, art.right, b);
-        fillPaint.setAlpha((int) (255 * Ui.clamp(a, 0f, 1f)));
+        fillPaint.setAlpha((int) (255 * Ui.clamp(a * fillInK(cover), 0f, 1f)));
         c.drawBitmap(f, null, fillDst, fillPaint);
         float f0 = b - (b - t) * FILL_FADE;
         int n = 32;
@@ -8083,6 +8118,7 @@ final class NowPlaying extends FrameLayout {
             if (swapAnim != null) swapAnim.cancel();
             swap = 0f;
             swapHeld = true;
+            swapHeldAt = android.os.SystemClock.uptimeMillis();
         }
         artTrackId = id;
         Bitmap old = artBmp;
