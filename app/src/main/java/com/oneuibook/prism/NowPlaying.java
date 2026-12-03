@@ -9533,8 +9533,9 @@ final class NowPlaying extends FrameLayout {
                 queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                 return;
             }
-            int from = Math.max(0, curIdx - QUEUE_BEFORE);
+            int from = Math.max(0, curIdx + QUEUE_FROM);
             int to = Math.min(all.size(), from + 60);
+            if (from >= to) { queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW); return; }
             for (int i = from; i < to; i++) {
                 Player.Track tr = all.get(i);
                 final int absIdx = i;
@@ -9557,8 +9558,9 @@ final class NowPlaying extends FrameLayout {
                 queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW);
                 return;
             }
-            int from = Math.max(0, curIdx - QUEUE_BEFORE);
+            int from = Math.max(0, curIdx + QUEUE_FROM);
             int to = Math.min(all.size(), from + 60);
+            if (from >= to) { queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW); return; }
             for (int i = from; i < to; i++) {
                 Player.Track tr = all.get(i);
                 final int absIdx = i;
@@ -9636,15 +9638,18 @@ final class NowPlaying extends FrameLayout {
     /**
      * Songs shown above the one playing in the queue (user 12-03 12:44, "재생목록 펼쳤을때 맨 위부터 나오는거 지금 나오는
      * 노래가 나와야지 그 위에 지난곡 하나는 띄워도 되겠다": the list opened at its top, songs long played first; it starts with
-     * the song just before, then the one playing).
+     * the song just before, then the one playing), then 12:46 "시더처럼 하자": like Cider, only the songs to come, from
+     * the next one; the one playing is in the player above it). Where the queue starts, from the song playing.
      */
-    static final int QUEUE_BEFORE = 1;
+    static final int QUEUE_FROM = 1;
 
     private void renderSpotifyQueueList(Context c, List<Player.Track> list) {
         Player.Track cur = Player.track;
         int curAt = -1;
         for (int i = 0; i < list.size() && curAt < 0; i++) if (sameTrack(list.get(i), cur)) curAt = i;
-        for (int i = Math.max(0, curAt - QUEUE_BEFORE); i < list.size(); i++) {
+        int start = curAt < 0 ? 0 : curAt + QUEUE_FROM;
+        if (start >= list.size()) { queueList.addView(queueNote(c, R.string.queue_empty), Widgets.MW); return; }
+        for (int i = start; i < list.size(); i++) {
             Player.Track tr = list.get(i);
             final int at = i;
             boolean isCur = sameTrack(tr, cur);
