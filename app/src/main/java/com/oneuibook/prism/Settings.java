@@ -152,7 +152,13 @@ final class Settings {
                         SpotifySync.flushAsync(m, r -> {
                             String msg;
                             if ("login".equals(r.error)) msg = m.getString(R.string.login_needed);
-                            else if ("429".equals(r.error)) msg = m.getString(R.string.sync_wait);
+                            else if ("429".equals(r.error)) {
+                                // (how long Spotify's own Retry-After still holds: minutes, or hours past an hour)
+                                long min = Math.max(1, (Spotify.rateLimitLeftMs() + 59_999) / 60_000);
+                                String left = min < 60 ? m.getString(R.string.sync_wait_min, (int) min)
+                                        : m.getString(R.string.sync_wait_hours, (int) Math.round(min / 60.0));
+                                msg = m.getString(R.string.sync_wait, left);
+                            }
                             else if ("scope".equals(r.error)) msg = m.getString(R.string.pl_relogin_scope);
                             else if ("busy".equals(r.error)) msg = m.getString(R.string.sync_busy);
                             else msg = m.getString(R.string.sync_sent, r.sent, r.left);
