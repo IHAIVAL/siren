@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.19.2 | 751 | 12-03 20:53 | `3eda484d` | A10-fix: PROGRESS note for the header glide | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.2-b751-3eda484d.apk) |
 | 0.19.1 | 750 | 12-03 20:50 | `969be6bd` | U1-fb: the split dragged wider with the lyrics open: the controls and the lyrics' buttons fade out where they were and in at the full screen's place instead of sliding over the lines (user 12-03 20:46) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.1-b750-969be6bd.apk) |
 | 0.19.0 | 749 | 12-03 20:48 | `adbaf6ef` | U1-fb: device fixes of 12-03 20:41-20:43: the split dragged to the edge is the full screen all the way (cover and controls glide with the boundary, nothing changes at the end); the full screen's side mirrors reach the window's foot and darken like the mirror below (no box beside the plateau, no soft band over the cover's column at the top); a song's title shows as soon as its cover does; the song after next gets its mirrors ahead too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.0-b749-adbaf6ef.apk) |
 
