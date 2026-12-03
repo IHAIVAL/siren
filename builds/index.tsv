@@ -559,4 +559,5 @@ run	version	sha	label	built_at	file	summary
 695	0.14.2	e45565ae		2026-12-03T05:32:42Z	siren-0.14.2-b695-e45565ae.apk	L1-H: drop the lyrics animation trial (user: both worse than ours)
 696	0.15.0	7fc8c824	l4tmo2	2026-12-03T05:36:28Z	siren-0.15.0-l4tmo2-b696-7fc8c824.apk	L1-H: Accompanist back on the trial page, lines timed by the line filling by letters as on our lyrics page
 697	0.14.3	cf1d30f0		2026-12-03T06:10:12Z	siren-0.14.3-b697-cf1d30f0.apk	U1-fb: CI records and traces the lyrics frame by frame while the split's player widens and narrows
+700	0.15.0	fb1ad165		2026-12-03T06:19:30Z	siren-0.15.0-b700-fb1ad165.apk	L1-H: ⋮-row test: the split's panel can be the one-column player
 701	0.15.0	07ecbe88	1dp5eu	2026-12-03T06:15:47Z	siren-0.15.0-1dp5eu-b701-07ecbe88.apk	A8: the Settings tab's list moves to Compose

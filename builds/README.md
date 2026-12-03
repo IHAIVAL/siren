@@ -14,6 +14,7 @@
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
 | 0.15.0 `1dp5eu` | 701 | 12-03 15:15 | `07ecbe88` | A8: the Settings tab's list moves to Compose | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.0-1dp5eu-b701-07ecbe88.apk) |
+| 0.15.0 | 700 | 12-03 15:19 | `fb1ad165` | L1-H: ⋮-row test: the split's panel can be the one-column player | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.0-b700-fb1ad165.apk) |
 
 ## 0.14
 
