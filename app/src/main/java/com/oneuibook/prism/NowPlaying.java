@@ -3335,12 +3335,14 @@ final class NowPlaying extends FrameLayout {
     static final long REFOLD_MS = 4000;
 
     /** The folded card opened by a tap goes back to the bar on its own. */
-    private final Runnable refold = () -> {
-        if (!this.foldOpened) return;
-        this.foldOpened = false;
+    private final Runnable refold = this::refoldNow;
+
+    private void refoldNow() {
+        if (!foldOpened) return;
+        foldOpened = false;
         requestLayout();
-        if (this.content != null) this.content.requestLayout();
-    };
+        if (content != null) content.requestLayout();
+    }
 
     private void armRefold() { removeCallbacks(refold); postDelayed(refold, REFOLD_MS); }
 
