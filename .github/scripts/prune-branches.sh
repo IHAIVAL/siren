@@ -14,8 +14,8 @@ QUIET_HOURS="${QUIET_HOURS:-2}"
 DRY_RUN="${DRY_RUN:-0}"
 KEEP_RE='^(main|u1-shots|selftest-reports)$'
 # Unmerged branches the user chose to drop (12-03 19:36: the CI experiments; last commits 6lgwnv bb117903,
-# awx5b1 67234a11, nhkmvr 475abe94, recoverable with git push origin <sha>:refs/heads/<name>)
-DROP_RE='^claude/project-thread-(6lgwnv|awx5b1|nhkmvr)$'
+# awx5b1 67234a11, nhkmvr 475abe94; 19:38 also fv2l95 2a4679a7 with the Explore rows commit 7922185c), recoverable with git push origin <sha>:refs/heads/<name>)
+DROP_RE='^claude/project-thread-(6lgwnv|awx5b1|nhkmvr|fv2l95)$'
 now=$(date -u +%s)
 cutoff=$((now - QUIET_HOURS * 3600))
 deleted=() kept_unmerged=()
