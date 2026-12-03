@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.20
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.20.0 | 757 | 12-03 21:29 | `9b840608` | U1-fb: the preview line's title from the track's name (compile fix) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.0-b757-9b840608.apk) |
+
 ## 0.19
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
