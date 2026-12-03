@@ -1680,7 +1680,7 @@ final class NowPlaying extends FrameLayout {
     static int mirrorKey(float aw, float ah, float mh, float immBgBlur, boolean up, int clearPct) {
         int[] k = {Math.round(aw), Math.round(ah), Math.round(mh), Math.round(immBgBlur), up ? 1 : 0,
                 // (the bottom's blur share: mirrors kept on disk from before it changed are not used)
-                Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK};
+                Math.round(IMM_BOTTOM_BLUR_SHARE * 100), Math.round(IMM_TOP_BLUR_SHARE * 100), MIRROR_LOOK, Math.round(IMM_DARK_END * 100)};
         if (clearPct == 0) return java.util.Arrays.hashCode(k);
         int[] k2 = java.util.Arrays.copyOf(k, k.length + 1);
         k2[k.length] = clearPct;
@@ -1700,7 +1700,7 @@ final class NowPlaying extends FrameLayout {
     private boolean immHas(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return true;
         immStrips(cover, aw, ah, mh, up);
-        return immOf(cover).strips.containsKey(immKey(aw, ah, mh, up));
+        return immOf(cover).strips.containsKey(immKey(aw, ah, mh, up, up ? 0 : mirrorClearPct(mh)));
     }
 
     /** The full-bleed player's mirrors for {@code cover} in the layout's slots are ready (asked for when not). */
@@ -1732,9 +1732,11 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": 0.55 left a person's shapes readable; the mirror is colour and light)
     // (user 2026-12-02, "이렇게 자연스럽게 만들어": with the rows one for one (no stretch) the far end has the cover's finer
     // rows; a little more blur there keeps it the even wash it was)
-    static final float IMM_BOTTOM_BLUR_SHARE = 1.8f;
+    // (user 12-03, next to Cider's screen, "아래 블러 강도": past the clear stretch the mirror blurs more and goes darker,
+    // an even dark wash under the controls as Cider's)
+    static final float IMM_BOTTOM_BLUR_SHARE = 2.6f;
     /** The bottom mirror darkens by this much at its far end (the title and controls sit on it). */
-    static final float IMM_DARK_END = 0.5f;
+    static final float IMM_DARK_END = 0.7f;
 
     /**
      * A mirror of the cover ({@code aw} x {@code ah} on screen, centre-cropped) {@code mh} long, counted from the edge it
@@ -3334,10 +3336,10 @@ final class NowPlaying extends FrameLayout {
 
     /** The folded card opened by a tap goes back to the bar on its own. */
     private final Runnable refold = () -> {
-        if (!foldOpened) return;
-        foldOpened = false;
+        if (!this.foldOpened) return;
+        this.foldOpened = false;
         requestLayout();
-        if (content != null) content.requestLayout();
+        if (this.content != null) this.content.requestLayout();
     };
 
     private void armRefold() { removeCallbacks(refold); postDelayed(refold, REFOLD_MS); }
