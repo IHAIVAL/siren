@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.13.0 `l4tmo2` | 684 | 12-03 13:42 | `d12b3414` | L1-H: lyrics trial page: the note above the box, the box clear of the mini player, toggle readable on the light theme | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.0-l4tmo2-b684-d12b3414.apk) |
 | 0.13.5 | 683 | 12-03 13:39 | `4f5bacad` | U1-fb: the full-screen cover has no side mirrors; the blurred album background shows beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.5-b683-4f5bacad.apk) |
 | 0.13.4 | 682 | 12-03 13:32 | `118a7780` | U1-fb: the rainbow test finds the letters by what the setting changes, dark letters over a light plateau included | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.4-b682-118a7780.apk) |
 | 0.13.4 | 681 | 12-03 12:57 | `ee61b67c` | U1-fb: the queue shows only the songs to come, from the next one (like Cider) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.4-b681-ee61b67c.apk) |
