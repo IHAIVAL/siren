@@ -1700,7 +1700,7 @@ final class NowPlaying extends FrameLayout {
     private boolean immHas(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return true;
         immStrips(cover, aw, ah, mh, up);
-        return immOf(cover).strips.containsKey(immKey(aw, ah, mh, up));
+        return immOf(cover).strips.containsKey(immKey(aw, ah, mh, up, up ? 0 : mirrorClearPct(mh)));
     }
 
     /** The full-bleed player's mirrors for {@code cover} in the layout's slots are ready (asked for when not). */
@@ -3334,10 +3334,10 @@ final class NowPlaying extends FrameLayout {
 
     /** The folded card opened by a tap goes back to the bar on its own. */
     private final Runnable refold = () -> {
-        if (!foldOpened) return;
-        foldOpened = false;
+        if (!this.foldOpened) return;
+        this.foldOpened = false;
         requestLayout();
-        if (content != null) content.requestLayout();
+        if (this.content != null) this.content.requestLayout();
     };
 
     private void armRefold() { removeCallbacks(refold); postDelayed(refold, REFOLD_MS); }
