@@ -3345,6 +3345,9 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
                 float infoBot = panelRect.bottom;
                 if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
+                // (user 12-03 12:30, the 폴드 울트라 on its side, "곡 정보 UI겹침. 커버화면처럼 올라가게": where the strip
+                // stands in the right column (B), the song info ends above it too, as on the cover screen)
+                if (wideStripRect.height() > 0f && wideStripRect.right > stageHalf) infoBot = Math.min(infoBot, wideStripRect.top - Ui.dpf(8));
                 ih = Math.max(1, Math.round(infoBot) - infoPaneTop());
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
