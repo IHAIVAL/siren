@@ -4326,6 +4326,8 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator morphAnim;
     /** Morphs started (tests). */
     int morphs;
+    /** Layouts that held the lyrics in place while the split's player widened (tests). */
+    int lyricsPinned;
 
     /**
      * The layout changed under an open player (window size): the cover glides from where it was (scaled into
@@ -4979,10 +4981,30 @@ final class NowPlaying extends FrameLayout {
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
-            if (wide) { layoutWide(W); applyMode(); return; }
-            if (land) { layoutLand(); applyMode(); return; }
+            if (wide) { layoutWide(W); applyMode(); pinLyricsWhileExpanding(); return; }
+            if (land) { layoutLand(); applyMode(); pinLyricsWhileExpanding(); return; }
             layoutBleed(W, H);
             applyMode();
+            pinLyricsWhileExpanding();
+        }
+
+        /**
+         * User 12-03 ("가사 켜놓고 확장할때 가사 오른쪽에 고정하고 다른게 따라오게", again 12:27 with a recording, "가사 위치는
+         * 어차피 같으니까 거기 유지하라고"): while the split's player widens to the whole window with the lyrics open, the
+         * lyrics stay where they are, the window's right half (where full screen has them too): same place, same width,
+         * lines wrapped the same; only the left column comes in beside them. Not on the tablet's thirds.
+         */
+        private void pinLyricsWhileExpanding() {
+            if (panel != 1 || main == null || main.root == null) return;
+            View root = main.root;
+            int rw = root.getWidth();
+            if (rw <= 0 || SplitRatio.thirds(rw / Ui.density)) return;
+            float npL = Glass.abs(NowPlaying.this)[0] - Glass.abs(root)[0];
+            if (npL <= 1f || npL >= rw / 2f - 1f) return;
+            int pw = rw - rw / 2, x = Math.round(rw / 2f - npL) - getLeft();
+            lyricsPinned++;
+            exact(panelHost, pw, panelHost.getMeasuredHeight());
+            place(panelHost, x, panelHost.getTop());
         }
 
         /** Portrait phone: places what {@link #bleedSlots} and {@link #measureBleed} sized. */
