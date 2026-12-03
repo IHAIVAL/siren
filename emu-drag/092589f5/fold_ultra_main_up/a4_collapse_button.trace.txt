@@ -1,0 +1,13 @@
+--------- beginning of main
+12-03 09:49:38.813  4453  4453 I SirenCI : frame t=3 text=1017..1767 sungY=797 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 09:49:38.892  4453  4453 I SirenCI : frame t=82 text=1017..1767 sungY=757 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=0 wide=true side=true live=0 held=true
+12-03 09:49:40.408  4453  4453 I SirenCI : frame t=1598 text=1017..1767 sungY=650 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=0 wide=false side=true live=0 held=true
+12-03 09:49:40.442  4453  4453 I SirenCI : done collapse window=707x823dp open=true side=true wide=false panel=1 tabletFull=false art=933,133,1856,1056 track=Song 01
+12-03 09:49:40.455  4453  4453 I SirenCI : frame t=1646 text=1017..1767 sungY=745 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:41.109  4453  4453 I SirenCI : frame t=2299 text=1017..1767 sungY=745 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:41.629  4453  4453 I SirenCI : frame t=2820 text=1017..1767 sungY=949 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:42.030  4453  4453 I SirenCI : frame t=3220 text=1017..1767 sungY=949 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:42.539  4453  4453 I SirenCI : frame t=3729 text=1017..1767 sungY=832 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:42.975  4453  4453 I SirenCI : frame t=4165 text=1017..1767 sungY=767 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:43.343  4453  4453 I SirenCI : frame t=4533 text=1017..1767 sungY=750 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 09:49:43.348  4453  4453 I SirenCI : done trace
