@@ -131,6 +131,26 @@ final class GlassMenu extends FrameLayout {
         return Ui.dark ? Ui.glassBlend(0xF5161618, 0xE6161618, 0xD9161618) : Ui.glassBlend(0xF8FAFAFC, 0xEBFAFAFC, 0xE0FAFAFC);
     }
 
+    /**
+     * A menu with {@code header} (a view of its own, e.g. the account menu's service toggle) above its rows and a divider,
+     * the card at least {@code minWidthDp} wide where the window allows.
+     */
+    static GlassMenu showWithHeader(MainActivity m, RectF anchor, View header, List<Entry> entries, int minWidthDp) {
+        GlassMenu g = new GlassMenu(m, anchor, entries, false);
+        g.minWDp = minWidthDp;
+        g.card.addView(header, 0, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View div = new View(m);
+        div.setBackgroundColor(popStroke());
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(1) / 2));
+        dl.leftMargin = Ui.dp(18); dl.rightMargin = Ui.dp(18);
+        g.card.addView(div, 1, dl);
+        m.root.addView(g, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return g;
+    }
+
+    /** The card's least width (dp; 0: the usual one). */
+    private int minWDp;
+
     static GlassMenu show(MainActivity m, RectF anchor, List<Entry> entries, boolean darkStyle) {
         GlassMenu g = new GlassMenu(m, anchor, entries, darkStyle);
         m.root.addView(g, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -368,9 +388,9 @@ final class GlassMenu extends FrameLayout {
         float minX = in[0] + edgeH, maxX = W - in[2] - edgeH;
         float minY = in[1] + edgeV, maxY = H - in[3] - edgeV;
         if (bottom) { measureSheet(W, H, in); return; }
-        int maxW = (int) Math.max(Ui.dp(112), Math.min(Ui.dp(sheet ? 340 : 280), maxX - minX));
+        int maxW = (int) Math.max(Ui.dp(112), Math.min(Ui.dp(Math.max(minWDp, sheet ? 340 : 280)), maxX - minX));
         card.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-        int cw = Math.min(maxW, Math.max(Ui.dp(sheet ? 248 : 200), card.getMeasuredWidth()));
+        int cw = Math.min(maxW, Math.max(Ui.dp(Math.max(minWDp, sheet ? 248 : 200)), card.getMeasuredWidth()));
         card.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         int natural = card.getMeasuredHeight();
 

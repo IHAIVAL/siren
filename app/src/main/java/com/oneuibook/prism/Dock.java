@@ -309,7 +309,9 @@ final class Dock extends FrameLayout {
      */
     void setCollapsed(boolean c) {
         // (user 2026-12-02: the folding can be switched off in Settings → Bottom bar)
-        float target = c && folds() && search < 0.01f && NavTabs.collapses(getContext()) ? 1f : 0f;
+        // (user 12-03, "곡 없는데 하단바 축소": the fold makes room for the music bar beside the search button; with no
+        // song there is no music bar, so the tabs stay whole)
+        float target = c && folds() && search < 0.01f && Player.track != null && NavTabs.collapses(getContext()) ? 1f : 0f;
         // slow scrolls call this on every scroll event: never restart an animation already heading there
         if (target == collapseTarget && ((collapseAnim != null && collapseAnim.isRunning()) || Math.abs(collapse - target) < 0.001f)) return;
         collapseTarget = target;

@@ -1692,8 +1692,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             List<GlassMenu.Entry> e = new ArrayList<>();
             // (user 2026-12-01, "하단바 설정버튼 우상단 이미지에 통합": Settings lives here now, not in the tabs)
             e.add(new GlassMenu.Entry(getString(R.string.tab_settings), Icons.SETTINGS, false, this::openSettingsTab));
-            // (user 2026-12-03: the music service, under Settings; it opens the choice of services)
-            e.add(new GlassMenu.Entry(sourceName(), sourceIcon(), false, () -> sourceMenu(anchor)));
+            // (user 12-03, "재생 소스 선택을 이런식으로 2중으로 만들지 말고 ... 토글바로": the service is chosen on a toggle
+            // at the menu's top (SourceToggle), not in a second menu; what that menu held for the service is here)
+            // (user 12-03, "재생기기 전환은 하단 재생바로": the output is picked from the strip's device button, not here)
+            if (isAppleSource() && AppleMusic.getAuthorized())
+                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
             if (Spotify.loggedIn()) {
                 e.add(new GlassMenu.Entry(Widgets.nonEmpty(Spotify.userName, getString(R.string.connected)), Icons.PROFILE, false, () -> push(new Settings.AccountPage(this))));
                 e.add(new GlassMenu.Entry(getString(R.string.logout), Icons.LOGOUT, false, () -> {
@@ -1707,13 +1710,24 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     if (Spotify.configured()) Spotify.login(this); else push(new Settings.SetupGuidePage(this));
                 }));
             }
-            GlassMenu.show(this, anchor, e);
+            final String[] keys = {"local", "spotify", "apple"};
+            int cur = isLocalSource() ? 0 : isAppleSource() ? 2 : 1;
+            final GlassMenu[] menu = new GlassMenu[1];
+            SourceToggle tg = new SourceToggle(this, new int[]{Icons.PRISM, Icons.SPOTIFY, Icons.SOURCE_APPLE},
+                    new String[]{getString(R.string.source_local), "Spotify", "Apple Music"}, cur, i -> {
+                        if (menu[0] != null) menu[0].dismiss();
+                        root.postDelayed(() -> setSource(keys[i]), 140);
+                    });
+            menu[0] = GlassMenu.showWithHeader(this, anchor, tg, e, SOURCE_MENU_W_DP);
         } else if (icon == Icons.MORE) {
             Page p = currentPage();
             if (p instanceof Pages.DetailPage) ((Pages.DetailPage) p).openMenu(anchor);
             else if (p instanceof Pages.UnifiedPlaylistDetailPage) ((Pages.UnifiedPlaylistDetailPage) p).openMenu(anchor);
         }
     }
+
+    /** The account menu's width with the service toggle in it (dp). */
+    static final int SOURCE_MENU_W_DP = 296;
 
     /** The music service in use, by name (the account menu's entry for switching). */
     String sourceName() {
