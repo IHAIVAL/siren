@@ -107,10 +107,13 @@ ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=640x640:duration=1:rate=1" 
 for i in 1 2 3 4 5 6; do
   cp /tmp/music/cover.png "/tmp/music/cover$i.png"
   # (songchange: each song its own colours, so a song change shows whose mirror is under the cover)
-  [ "${3:-}" = songchange ] && ffmpeg -loglevel error -y -i /tmp/music/cover.png -vf "hue=h=$((60 * i)):s=1.2" "/tmp/music/cover$i.png"
+  ALB="Glass Rain Over The Quiet City"
+  # (songchange: each song its own colours and its own album, as the cover comes from the album; run 6 showed
+  # Song 02 under Song 01's picture)
+  [ "${3:-}" = songchange ] && ffmpeg -loglevel error -y -i /tmp/music/cover.png -vf "hue=h=$((60 * i)):s=1.2" "/tmp/music/cover$i.png" && ALB="Glass Rain $i"
   ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$((220 * i)):duration=200" -i "/tmp/music/cover$i.png" \
     -map 0 -map 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -id3v2_version 3 -disposition:v attached_pic \
-    -metadata title="Song 0$i" -metadata artist="Prism Band" -metadata album="Glass Rain Over The Quiet City" -metadata track="$i" \
+    -metadata title="Song 0$i" -metadata artist="Prism Band" -metadata album="$ALB" -metadata track="$i" \
     "/tmp/music/song$i.mp3"
 done
 adb shell mkdir -p /sdcard/Music/Siren
