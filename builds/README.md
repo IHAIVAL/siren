@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.15
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.15.0 `1dp5eu` | 701 | 12-03 15:15 | `07ecbe88` | A8: the Settings tab's list moves to Compose | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.0-1dp5eu-b701-07ecbe88.apk) |
+
 ## 0.14
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
