@@ -7865,7 +7865,12 @@ final class NowPlaying extends FrameLayout {
                 edgeR = art.right + landFw;
             }
             // (user 2026-12-01, "앨범쪽이 약해서 5:5로 안보임": a shorter melt, so the cover's column holds to near the middle)
-            float fw = landFw >= 0f ? landFw : Math.max(art.width(), colRect.width()) * 0.12f * bleed;
+            // (no melt past the cover (upright with no pane beside it, landBleedW 0): its own last part melts out, as
+            // before there was a melt past it; with a 0-wide fade the half ended in a hard edge, round 2 item D)
+            // (as the melt past it grows in with a pane, the fade moves out to it smoothly)
+            float inner = Math.max(art.width(), colRect.width()) * 0.12f * bleed;
+            float meltK = landFw < 0f ? 0f : Ui.clamp(landFw / Math.max(1f, art.width() * LAND_BLEED_SHARE), 0f, 1f);
+            float fw = landFw < 0f ? inner : Ui.lerp(inner, landFw, meltK);
             // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
             // last column (the half of an odd width) is cleared too instead of showing as a thin seam
             float fEnd = edgeR - 1f;
@@ -7949,6 +7954,8 @@ final class NowPlaying extends FrameLayout {
     static final float LAND_BLEED_SHARE = 0.05f;
     /** Of the melt past the cover, the share next to the edge where the sharp mirrored edge gives way to the soft one. */
     static final float LAND_BLEED_SHARP = 0.35f;
+    /** Of that sharp stretch, the share right at the edge where it is whole (no soft cover blended in yet). */
+    static final float LAND_BLEED_WHOLE = 0.4f;
     private final Paint landMask = new Paint();
     private Shader landMaskSh;
     private float landMaskX = -1f, landMaskW = -1f;
@@ -7984,7 +7991,10 @@ final class NowPlaying extends FrameLayout {
             float mw = w * LAND_BLEED_SHARP;
             if (landMaskSh == null || landMaskX != px || landMaskW != mw) {
                 landMaskX = px; landMaskW = mw;
-                landMaskSh = new LinearGradient(px - mw, 0, px, 0, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP);
+                // (the sharp edge whole for its first stretch past the cover, then giving way: the soft cover blended in
+                // from the first pixel showed a step at the cover's colour boundaries right at its edge, round 2 item L)
+                landMaskSh = new LinearGradient(px - mw, 0, px, 0, new int[]{0x00000000, 0xFF000000, 0xFF000000},
+                        new float[]{0f, 1f - LAND_BLEED_WHOLE, 1f}, Shader.TileMode.CLAMP);
                 landMask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
             }
             landMask.setShader(landMaskSh);
