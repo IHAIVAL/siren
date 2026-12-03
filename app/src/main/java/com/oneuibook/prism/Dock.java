@@ -638,10 +638,13 @@ final class Dock extends FrameLayout {
         if (k > 0f) {
             // folded: the tab pill parts into two squares, the first tab at the left end and search at the right end
             // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯"), and the music bar comes down between them
-            float right = left + barW, sq = gmh, fg = Ui.dpf(8);
-            float st = Ui.lerp(top, bottom - sq, k);
-            pill.set(Ui.lerp(left, right - sq, k), st, right, bottom);
-            foldTab.set(left, st, Ui.lerp(right, left + sq, k), bottom);
+            // (user 12-03, "정보량 너무 적다 좌우 버튼 작아지고 하단바는 길어져야할듯": the two buttons are smaller and
+            // sit centred on the music bar's height, the music bar takes the room they give up)
+            float right = left + barW, sq = Ui.dpf(PHONE_FOLD_BTN_DP), fg = Ui.dpf(6);
+            float sb = bottom - (gmh - sq) / 2f;
+            float st = Ui.lerp(top, sb - sq, k), sbk = Ui.lerp(bottom, sb, k);
+            pill.set(Ui.lerp(left, right - sq, k), st, right, sbk);
+            foldTab.set(left, st, Ui.lerp(right, left + sq, k), sbk);
             mini.set(Ui.lerp(left, left + sq + fg, k), Ui.lerp(expBottom - gmh, bottom - gmh, k),
                     Ui.lerp(right, right - sq - fg, k), Ui.lerp(expBottom, bottom, k));
             // (search at the left end, user 2026-12-02: it folds into the button there and the first tab's button sits
@@ -666,6 +669,8 @@ final class Dock extends FrameLayout {
     /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
     static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
     /** Phone bars: side margin, widest, the tabs' and the music bar's heights (dp). */
+    /** The folded phone bar's home and search buttons (dp; were as tall as the music bar, 71). */
+    static final float PHONE_FOLD_BTN_DP = 52f;
     static final float PHONE_BAR_SIDE_DP = 10f, PHONE_BAR_MAX_DP = 460f, PHONE_TABS_H_DP = 71f, PHONE_MINI_H_DP = 71f;   // (music bar 60 → 71, +18%: user 12-03, not the tablet's; the tabs as thick as it, user 12-03 "똑같이 맞추고")
     private boolean phoneRow(int W) { return !tablet && W / Ui.density >= PHONE_ROW_MIN_W; }
 

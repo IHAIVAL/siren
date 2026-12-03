@@ -261,6 +261,8 @@ final class NowPlaying extends FrameLayout {
         artist = Ui.text(m, "", 19, Ui.regular, 0xB3FFFFFF);
         content.addView(title);
         content.addView(artist);
+        // (user 12-03, plateau spacing mockup v2: a long title scrolling by fades out at the edges, no hard cut)
+        for (TextView tv : new TextView[]{title, artist}) { tv.setHorizontalFadingEdgeEnabled(true); tv.setFadingEdgeLength(Ui.dp(16)); }
         artist.setOnClickListener(v -> goArtist());
 
         star = icon(Icons.HEART, 25, 0xFFFFFFFF, v -> Player.toggleLike());
@@ -1482,6 +1484,11 @@ final class NowPlaying extends FrameLayout {
      * ones of this cover are drawn stretched to the new slots; a new song's cross-fade waits for its own
      * ({@link #mirrorsReady}), so cover, reflection and background still change together.
      */
+    /** When each pending mirror build was last asked for by a draw (see immStrips). */
+    private final java.util.concurrent.ConcurrentHashMap<Long, Long> immWanted = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A queued mirror build not asked for by any draw this long is dropped. */
+    static final long IMM_STALE_MS = 1500L;
+
     private Bitmap[] immStrips(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         Imm m = immOf(cover);
@@ -1503,6 +1510,7 @@ final class NowPlaying extends FrameLayout {
             return s;
         }
         long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
+        immWanted.put(pk, android.os.SystemClock.uptimeMillis());
         if (immPending.add(pk)) {
             // (the sizes this player builds mirrors in, so liked songs' mirrors can be made ahead in them, see Pregen)
             Pregen.noteMirror(aw, ah, mh, up, blur, clearPct, System.identityHashCode(cover));
@@ -1511,6 +1519,10 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, "미러 반응속도": skipping through songs queued a build for every cover passed over, and
                 // the one on screen waited behind them: a cover no longer kept is not built)
                 if (!immLive.contains(cover)) { post(() -> immPending.remove(pk)); return; }
+                // (self test 12-03: siren-blur busy for a minute after the app went away, "하단미러 실종": builds for
+                // sizes the player passed through and no longer draws are dropped; it asks again if it still wants one)
+                Long at = immWanted.get(pk);
+                if (at == null || android.os.SystemClock.uptimeMillis() - at > IMM_STALE_MS) { post(() -> { immPending.remove(pk); invalidate(); }); return; }
                 try {
                     // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
                     String name = coverHash(cover) + "_" + Integer.toHexString(key);
@@ -1527,6 +1539,7 @@ final class NowPlaying extends FrameLayout {
                 Bitmap[] res = r;
                 post(() -> {
                     immPending.remove(pk);
+                    immWanted.remove(pk);
                     if (res == null || !imm.containsKey(cover)) return;
                     lastBuildThread = th;
                     putStrips(cover, key, up, res);
@@ -1671,6 +1684,27 @@ final class NowPlaying extends FrameLayout {
      */
     private int mirrorClearPct(float mh) {
         if (mh < 2f) return 0;
+        // (user 12-03, "하단미러 실종": the clear stretch followed the card while it moved (it opens and folds back by
+        // itself every few seconds), a new mirror key every frame of it; the single blur thread queued a full-size build
+        // for each and the mirror for the place it came to rest waited behind them all, so none showed. While the card
+        // or the stage moves, the last clear stretch stays)
+        boolean moving = (foldAnim != null && foldAnim.isRunning()) || stageMoving() || livePanelPx > 0;
+        if (moving && lastClearMh == Math.round(mh)) return lastClearPct;
+        int pct = mirrorClearPctNow(mh);
+        lastClearPct = pct;
+        lastClearMh = Math.round(mh);
+        return pct;
+    }
+    private int lastClearPct, lastClearMh = -1;
+
+    /**
+     * (user 12-03 01:45, "정확히는 cider에 맞추면": the bottom mirror starts blurring at the cover's edge as Cider's does,
+     * a short sharp start fading into the blur, not clear all the way down to the plateau)
+     */
+    static final boolean MIRROR_CLEAR_TO_PLATEAU = false;
+
+    private int mirrorClearPctNow(float mh) {
+        if (!MIRROR_CLEAR_TO_PLATEAU) return 0;
         float top = -1f;
         if (fullBleed && cardPref && !land) top = titleBigY - Ui.dpf(sideCardPadTop());
         else if (wide && cardW > 0f && cardX < art.right && cardX + cardW > art.left && cardY > art.bottom) top = cardY;
@@ -3744,6 +3778,9 @@ final class NowPlaying extends FrameLayout {
         // (user 12-03, "이제 5:5라서 플래토 사이즈 동일해야": a tall window on its side (the 폴드 울트라, the tablet) is half
         // and half, the cover's column and the right one alike)
         if (landB()) stageShare = 0.5f;
+        // (user 12-03 01:42 KST, the 폴드 울트라 upright with the lyrics open, cover column narrower than half: "세로에서도
+        // 5:5 고정할거니까": upright the full window's two columns are half and half too, whatever ratio was kept)
+        if (!landStage) stageShare = 0.5f;
         // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
         // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
         if (isSide() && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
@@ -4117,6 +4154,13 @@ final class NowPlaying extends FrameLayout {
                 // (user 12-03, "우측 있을때 좌우 여백 다른거": centred between the melt's end and the window's edge, the
                 // same width as the left column's card)
                 float rw2 = Math.min(W - Ui.cutR - seam - 2f * Ui.dpf(PLATEAU_FLOAT_DP), cardW), cx2 = (seam + W - Ui.cutR) / 2f;
+                // (user 12-03 01:39 KST, 폴드 울트라 on its side, "플래토 좌측, 우측일때 사이즈는 동일한거 같은데 여백 사용이
+                // 다른듯?": the card in the right column is the left column's card mirrored about the window's middle, so
+                // both keep the same margin at the window's edge and the same gap to the middle)
+                if (rw2 >= cardW - 0.5f) {
+                    float mx = W - (cardX + cardW / 2f);
+                    cx2 = Ui.clamp(mx, seam + rw2 / 2f, Math.max(seam + rw2 / 2f, W - Ui.cutR - rw2 / 2f));
+                }
                 rw = rw2;
                 col2X = cx2;
                 seekW2 = rw2 - Ui.dpf(48);
@@ -4548,7 +4592,11 @@ final class NowPlaying extends FrameLayout {
      */
     private final boolean cardPref = true;
     /** The phone-shaped card's room over the title: 16dp, 10 in the split's side panel (user 12-03, thinner there). */
-    private int sideCardPadTop() { return side ? 7 : 16; }
+    /** How much higher the bar's line sits in the plateau (user 12-03, spacing mockup v2). */
+    static final int PLATEAU_SEEK_UP_DP = 7;
+    /** Room above the title and under the transport in the plateau: the same at both ends (user 12-03, mockup v2). */
+    private int sideCardPadTop() { return side ? 11 : 20; }
+    private int sideCardPadBottom() { return side ? 32 : 40; }
     /** The full window's strip: the output's name folded away, its icon alone (too narrow for both on one row). */
     private boolean wideOutFolded;
     /** The wide strip's output icon (44dp box, 24dp glyph): its box this far from the strip's right end (was 8dp). */
@@ -4711,7 +4759,9 @@ final class NowPlaying extends FrameLayout {
             exact(artist, titleW, Ui.dp(26));
             for (View v : new View[]{star, more, plus}) exact(v, Ui.dp(48), Ui.dp(48));
             // (the G wave needs height above its line)
-            exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(40));
+            // (user 12-03, plateau spacing mockup v2 "ㅇㅇ": in the plateau the bar's line comes 7dp up under the artist (its
+            // touch area keeps its top, clear of the artist line), the room going to the gap over the transport)
+            exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(cardPref ? 40 - PLATEAU_SEEK_UP_DP : 40));
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(28), MeasureSpec.EXACTLY));
             // (short 16:10 cover screens: a little smaller, so the transport keeps clear of the output chip; G style:
             // round backgrounds behind them)
@@ -4958,7 +5008,7 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, "떠 있어야지": never quite to the edges, PLATEAU_FLOAT_DP inside them)
                 int cl = Ui.dp(PLATEAU_FLOAT_DP), ct = ty - Ui.dp(sideCardPadTop());
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
-                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(NowPlaying.this.side ? 36 : 44), (int) stripTop - Ui.dp(8));
+                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(sideCardPadBottom()), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
                 place(infoCard, X0 + cl, ct);
                 if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
@@ -5168,8 +5218,14 @@ final class NowPlaying extends FrameLayout {
             // (both ends kept relative to the card, so the small title never drifts across it on the way)
             float ckx = Ui.lerp(card2.left, cardX, k), cky = Ui.lerp(card2.top, cardY, k);
             int itx = (int) (ckx + Ui.lerp(it2x - card2.left, it3x - cardX, k)), ity = (int) (cky + Ui.lerp(it2y - card2.top, it3y - cardY, k));
+            // (user 12-03 01:39 KST, 폴드 울트라 on its side, "제목은 왜 작아지는거애 플래토가 같은데?": where the card is the
+            // same size in both columns (landB), its title and artist under the cover are the right column's sizes too)
+            boolean sameType = landB() && !phoneSide;
+            float its = sameType ? title.getTextSize() : Ui.sp(16), ias = sameType ? artist.getTextSize() : Ui.sp(14);
+            if (Math.abs(infoTitle.getTextSize() - its) > 0.5f) infoTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, its);
+            if (Math.abs(infoArtist.getTextSize() - ias) > 0.5f) infoArtist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, ias);
             place(infoTitle, itx, ity);
-            place(infoArtist, itx, ity + Ui.dp(24));
+            place(infoArtist, itx, ity + Ui.dp(sameType ? 32 : 24));
             // like / more: beside the song info → top right of the card
             float bs = Ui.dpf(38);
             float r2 = cornersBelow ? side + bs * 2 + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs * 2;
@@ -10834,6 +10890,22 @@ final class NowPlaying extends FrameLayout {
                 // player, as the screen shows it around the card)
                 drawImmersiveBackWhole(c);
                 c.restore();
+                if (PLATEAU_SOLID) {
+                    // (user 12-03 on the 폴드 울트라's full window, "플래토 뒤 이상한 블러": the plateau there is the same
+                    // see-through glow of the cover as on the phone, over what is behind it)
+                    int ly = c.saveLayerAlpha(bounds, Math.round(255 * PLATEAU_GLOW_ALPHA));
+                    drawPlateauGlowFace(c);
+                    c.restoreToCount(ly);
+                    c.restore();
+                    plateauFill.setShader(null);
+                    plateauFill.setStyle(Paint.Style.STROKE);
+                    plateauFill.setStrokeWidth(Ui.dpf(1));
+                    plateauFill.setColor(0x5CFFFFFF);
+                    plateauRim.set(bounds);
+                    plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+                    c.drawRoundRect(plateauRim, r, r, plateauFill);
+                    return;
+                }
             }
             plateauFill.setStyle(Paint.Style.FILL);
             plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, depth ? stageScrim() * 0.8f : stageScrim()) : LIGHT_PLATEAU);

@@ -1413,10 +1413,11 @@ public class ScreenChangeTest {
                         assertTrue(n + ": closed: no band, no handle", !h.isShown() && a.splitBand.bandLeft() < 0);
                         a.onMini(); idle(1200);
                         assertEquals(n + ": opened again at half", Math.round((W - Ui.dpf(SplitRatio.BAND_DP)) * 0.5f), W - playerLeft(a));
-                        // the full window: no band; the handle waits at the window's left edge (user 12-03 "핸들을 쭉 왼쪽에 냅두자")
+                        // the full window: no band and no handle; Back returns to the split (user 12-03 "가로에서는 움직이진 않는데
+                        // 핸들은 남아있음" — the parked handle is removed)
                         a.np.expand(); idle(1200);
                         assertTrue(n + ": full window: no band", a.splitBand.bandLeft() < 0);
-                        assertTrue(n + ": full window: the handle parked at the left edge", h.isShown() && h.getLeft() + h.getWidth() / 2 <= Ui.dp(20));
+                        assertTrue(n + ": full window: no handle left behind", !h.isShown());
                         a.np.close(); idle(900);
                     } finally {
                         c.pause().stop().destroy();
@@ -1925,12 +1926,11 @@ public class ScreenChangeTest {
                 assertEquals(n + ": cover centred in the window (U1 7.1: in the left half in two columns)", stage2CoverX(a, W), artBig(a).centerX(), Ui.dpf(4));
                 assertNoPlayerInset(n + " full", a);
                 assertTrue(n + ": header and tabs hidden under the full player", a.dock.getVisibility() != View.VISIBLE);
-                // (user 12-03 "전체화면에서 버튼으로 나가지 말고 핸들을 쭉 왼쪽에 냅두자": no "back to the split" button; the
-                // split handle waits at the window's left edge)
+                // (user 12-03: no "back to the split" button; later "핸들은 남아있음" — no parked handle either, Back returns
+                // to the split)
                 View modeSide = (View) field(a.np, "modeSide");
                 assertTrue(n + ": no 'back to the split' button", !modeSide.isShown());
-                assertTrue(n + ": the handle parked at the left edge", a.splitter.isShown()
-                        && a.splitter.getLeft() + a.splitter.getWidth() / 2 <= Ui.dp(20));
+                assertTrue(n + ": no handle left in the full window", !a.splitter.isShown());
                 assertTrue(n + ": the other layout buttons are gone", !hasField(a.np, "modeFull") && !hasField(a.np, "modeInfo"));
                 assertTrue(n + ": expand button gone", expand.getVisibility() != View.VISIBLE);
                 View title = (View) field(a.np, "title");
@@ -4009,7 +4009,9 @@ public class ScreenChangeTest {
         // (the glass card (plateau) is always on since user 2026-12-01 "플래토 이제 옵션이 아니라 기본으로": it starts 16dp
         // above the title and the line ends 8dp above it, "노래가사 미리보기 겹침": right above the card, 24dp above the title)
         assertTrue(where + ": the lyric line's row ends right above the card over the title (" + line.getBottom() + " vs " + title.getTop() + ")",
-                line.getBottom() <= title.getTop() - Ui.dp(16) && line.getBottom() >= title.getTop() - Ui.dp(24 + 20));
+                line.getBottom() <= title.getTop() - Ui.dp(where.startsWith("side") ? 13 : 16) && line.getBottom() >= title.getTop() - Ui.dp(24 + 20));
+        // (user 2026-12-03, "컨트롤을 위해 플래토 키우는거 ... 너무 두껍고": in the split's side panel the card's padding over
+        // the title is 7dp instead of 10, so the line ends 3dp closer to the title there)
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
@@ -10054,7 +10056,11 @@ public class ScreenChangeTest {
                 assertTrue(q + ": the button right of the music bar", d.mini.right <= d.pill.left);
                 // (user 2026-12-02 "왼쪽에 홈 탭 버튼도 남겨야 할듯") and the first tab, home, a square at the left end
                 assertEquals(q + ": home button square", d.foldTab.height(), d.foldTab.width(), 1f);
-                assertEquals(q + ": home button in the bar's row", barBottom, d.foldTab.bottom, 1f);
+                // (user 12-03 "좌우 버튼 작아지고 하단바는 길어져야할듯": the buttons are smaller than the music bar, centred
+                // on its row)
+                assertEquals(q + ": home button in the bar's row", d.mini.centerY(), d.foldTab.centerY(), 1f);
+                assertEquals(q + ": search button in the bar's row", d.mini.centerY(), d.pill.centerY(), 1f);
+                assertTrue(q + ": the buttons smaller than the music bar", d.foldTab.height() < d.mini.height() - Ui.dp(8));
                 assertTrue(q + ": home button left of the music bar", d.foldTab.right <= d.mini.left);
                 assertTrue(q + ": the bar takes one row: more of the page shows", Math.min(d.pill.top, d.mini.top) > openTop + Ui.dp(40));
                 shot(a, "dock_folded_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
