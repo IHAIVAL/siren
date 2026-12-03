@@ -32,6 +32,9 @@ import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 
@@ -74,11 +77,14 @@ internal class PlayerLineAcc(private val position: () -> Long) {
         val main = TextStyle(fontSize = lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
         val sub = TextStyle(fontSize = subSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
         Crossfade(targetState = idx, animationSpec = tween(320), label = "previewLine", modifier = Modifier.fillMaxSize()) { i ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                val maxW = maxWidth
                 when (val line = if (i >= 0) lyrics.lines.getOrNull(i) else null) {
+                    // (user 12-03 22:24: Accompanist keeps 16dp each side of a line; the line is 32dp wider than the
+                    // box and centred, so its text starts at the box's edge, under the plateau's title)
                     is KaraokeLine -> KaraokeLineText(
                         line, { now.intValue },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.requiredWidth(maxW + 32.dp).wrapContentHeight(Alignment.Bottom, unbounded = true),
                         normalLineTextStyle = main,
                         translationTextStyle = sub,
                         accompanimentLineTextStyle = sub,

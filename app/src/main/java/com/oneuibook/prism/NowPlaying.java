@@ -12682,7 +12682,8 @@ final class NowPlaying extends FrameLayout {
         /** Puts Accompanist's line over this view, as this view is placed and shown, at {@code a}. */
         private void syncAccLine(float a) {
             View v = accLineView;
-            int l = getLeft(), t = getTop(), r = getRight(), b = getBottom();
+            // (user 12-03 22:24, "세줄이면 아래 조금 잘림": room above for a line that wraps; the text sits at the bottom)
+            int l = getLeft(), t = getTop() - Ui.dp(96), r = getRight(), b = getBottom();
             if (v.getLeft() != l || v.getTop() != t || v.getRight() != r || v.getBottom() != b || v.isLayoutRequested()) {
                 v.measure(MeasureSpec.makeMeasureSpec(r - l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY));
                 v.layout(l, t, r, b);
