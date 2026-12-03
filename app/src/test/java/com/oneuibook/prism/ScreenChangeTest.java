@@ -8304,14 +8304,25 @@ public class ScreenChangeTest {
                 assertTrue(n + ": search closed", !d.inSearch());
                 assertEquals(n + ": the row down again", rowCy, d.pill.centerY(), 1f);
 
-                // the music bar's buttons: next (the queue moves on), play / pause (a streamed song: it flips at once)
+                // the music bar: a swipe (the queue moves on), play / pause (a streamed song: it flips at once)
                 // (U1 6.1: where the bar opens the split player, its full-screen button is at the right end, before next)
                 java.lang.reflect.Method fullA = Dock.class.getDeclaredMethod("miniFullA");
                 fullA.setAccessible(true);
                 float shift = (float) fullA.invoke(d) > 0.5f ? Ui.dpf(40) : 0f;
-                float nextX = d.mini.right - Ui.dpf(14 + 20) - shift, playX = d.mini.right - Ui.dpf(14 + 60) - shift;
-                tap(d, nextX, d.mini.centerY());
-                assertEquals(n + ": next takes the tap", 1, LocalMusic.index);
+                // (user 12-03, "여기도 다음곡 버튼 삭제ㅡ 스와이프는 되네": no next button on any music bar, a tablet's too; play /
+                // pause at the right end, and a swipe to the left along the bar goes on to the next song)
+                float playX = d.mini.right - Ui.dpf(14 + 20) - shift;
+                {
+                    float sx0 = d.mini.centerX() + Ui.dpf(60), sx1 = d.mini.centerX() - Ui.dpf(60), sy = d.mini.centerY();
+                    long t0 = android.os.SystemClock.uptimeMillis();
+                    d.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, sx0, sy, 0));
+                    for (int i = 1; i <= 8; i++)
+                        d.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 25 * i, android.view.MotionEvent.ACTION_MOVE, sx0 + (sx1 - sx0) * i / 8f, sy, 0));
+                    d.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 208, android.view.MotionEvent.ACTION_UP, sx1, sy, 0));
+                    idle(600);
+                }
+                assertEquals(n + ": a swipe to the left plays the next song", 1, LocalMusic.index);
+                assertTrue(n + ": the swipe did not open the player", !a.np.isOpen());
                 Player.Track stream = new Player.Track();
                 stream.id = "stream1"; stream.uri = "spotify:track:stream1"; stream.name = "Stream Song"; stream.artist = "Prism Band"; stream.duration = 200_000L;
                 Player.track = stream; Player.playing = true; Player.notifyAll0();
