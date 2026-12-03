@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.13.3 | 676 | 12-03 12:48 | `6ce659d0` | U1-fb: a phone on its side keeps the full-height cover with a pane open too; the folded card's bar lies over its foot | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.3-b676-6ce659d0.apk) |
 | 0.13.2 | 672 | 12-03 12:42 | `42dbca70` | U1-fb: the folded card's bar of a phone on its side goes away when the phone is turned upright | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.2-b672-42dbca70.apk) |
 | 0.13.0 `l4tmo2` | 671 | 12-03 12:40 | `663fb708` | L1-H: lyrics buttons on ⋮'s row in every split, ending left of it (Sing lay over ⋮) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.0-l4tmo2-b671-663fb708.apk) |
 | 0.13.1 | 670 | 12-03 12:36 | `01999e23` | U1-fb: the song info in the right column ends above the strip standing there (B), never under it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.1-b670-01999e23.apk) |

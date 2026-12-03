@@ -545,3 +545,4 @@ run	version	sha	label	built_at	file	summary
 670	0.13.1	01999e23		2026-12-03T03:36:56Z	siren-0.13.1-b670-01999e23.apk	U1-fb: the song info in the right column ends above the strip standing there (B), never under it
 671	0.13.0	663fb708	l4tmo2	2026-12-03T03:40:40Z	siren-0.13.0-l4tmo2-b671-663fb708.apk	L1-H: lyrics buttons on ⋮'s row in every split, ending left of it (Sing lay over ⋮)
 672	0.13.2	42dbca70		2026-12-03T03:42:11Z	siren-0.13.2-b672-42dbca70.apk	U1-fb: the folded card's bar of a phone on its side goes away when the phone is turned upright
+676	0.13.3	6ce659d0		2026-12-03T03:48:42Z	siren-0.13.3-b676-6ce659d0.apk	U1-fb: a phone on its side keeps the full-height cover with a pane open too; the folded card's bar lies over its foot
