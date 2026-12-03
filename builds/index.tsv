@@ -575,3 +575,4 @@ run	version	sha	label	built_at	file	summary
 715	0.16.2	1db477e4		2026-12-03T07:50:41Z	siren-0.16.2-b715-1db477e4.apk	U1-fb: tablet tests expect the 2/3 panel in the fold's one-column layout
 716	0.16.3	50535e4c		2026-12-03T07:57:50Z	siren-0.16.3-b716-50535e4c.apk	U1-fb: the tablet's full window opens a second pane beside the first (cover 4 : pane 6, two panes a third each)
 717	0.16.4	211fa534		2026-12-03T08:15:07Z	siren-0.16.4-b717-211fa534.apk	U1-fb: the tablet's first pane clears the cover's melt; tests expect cover 4 : pane 6 on the tablet's full window
+718	0.16.5	6d040324		2026-12-03T08:30:30Z	siren-0.16.5-b718-6d040324.apk	U1-fb: the tablet's strip keeps the preview's place with panes open; CI shot tooling left to the tracker's branch
