@@ -622,3 +622,4 @@ run	version	sha	label	built_at	file	summary
 768	0.20.8	21178772		2026-12-03T13:14:29Z	siren-0.20.8-b768-21178772.apk	U1-fb: tests: wait for the lyrics to be bound before reading the lyrics page's buttons and lines
 769	0.20.9	74b40ab4		2026-12-03T13:16:30Z	siren-0.20.9-b769-74b40ab4.apk	U1-fb: the preview line is drawn as the lyrics page draws its lines: the same converted lines and word timing, Accompanist's line, the same caption; the preview's own letter guess removed with its tests (user 12-03 22:12)
 770	0.20.10	9afc5b6f		2026-12-03T13:31:07Z	siren-0.20.10-b770-9afc5b6f.apk	U1-fb: tests: the lyrics page tests turn the lyrics on (launch() has them off), so they test the lines
+771	0.20.11	b30987d0		2026-12-03T13:45:50Z	siren-0.20.11-b771-b30987d0.apk	U1-fb: the lyrics' width held from before the handle was taken (it was read back after their own layout had changed it); test: a foreign line long enough to want its Korean lines
