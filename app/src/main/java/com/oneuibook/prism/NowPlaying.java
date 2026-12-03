@@ -3917,6 +3917,15 @@ final class NowPlaying extends FrameLayout {
                     band = 0f;
                     float y0 = Math.max(sb, Math.min((H - h) / 2f, foot - h));
                     float x0 = Ui.cutL + Math.max(0f, (half - Ui.cutL - w) / 2f);
+                    if (panel == 0) {
+                        // (user 12-03 11:55, a phone on its side, an edited screenshot, "이게 어렵냐": with no pane open the
+                        // whole cover runs the window's full height, under the status bar, no mirror above or below it, flush
+                        // with the column's right edge; only the leftover strip at the left edge shows the soft cover)
+                        h = Math.min(H, (half - Ui.cutL) / aspect);
+                        w = h * aspect;
+                        y0 = (H - h) / 2f;
+                        x0 = half - w;
+                    }
                     art3.set(x0, y0, x0 + w, y0 + h);
                     stageWashH = 0f;
                 }
