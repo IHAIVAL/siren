@@ -23,6 +23,13 @@ object ComposeText {
         return sb.toString()
     }
 
+    /** Whether any composition under [v] shows [text] as one of its Texts. */
+    @JvmStatic fun shows(v: View, text: String): Boolean {
+        if (v is ViewRootForTest) return nodes(v).any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true }
+        if (v is ViewGroup) for (i in 0 until v.childCount) if (shows(v.getChildAt(i), text)) return true
+        return false
+    }
+
     /** The first composition under [v] (a ComposeView's inner view), or null. */
     @JvmStatic fun find(v: View): View? {
         if (v is ViewRootForTest) return v

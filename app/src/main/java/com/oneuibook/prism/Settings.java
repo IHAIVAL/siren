@@ -1668,49 +1668,12 @@ final class Settings {
     static final class CoverFillPage extends Sub {
         CoverFillPage(MainActivity m) { super(m, R.string.cover_fills); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same groups, pictures and rows)
         @Override void build() {
-            MainActivity m = main;
-            java.util.List<CoverFill.Entry> es = CoverFill.entries(m);
-            Widgets.Group all = new Widgets.Group(m, null);
-            // (user 2026-12-02, "재생성 로직이 왜 다음에 보일때야, 그러면 걍 삭제잖아": made again now, the old one kept till then)
-            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> redo(m, null));
-            all.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_delete_all), null, false, v -> {
-                CoverFill.forget(m, null, false);
-                changed(m, R.string.cleared);
-            });
-            content.addView(all, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(es.isEmpty() ? R.string.cover_fills_empty : R.string.cover_fills_note)));
-            for (CoverFill.Entry e : es) {
-                String name = e.label != null ? e.label : m.getString(R.string.cover_fills_unnamed);
-                Widgets.Group g = new Widgets.Group(m, name);
-                if (!e.files.isEmpty()) {
-                    android.widget.ImageView iv = new android.widget.ImageView(m);
-                    iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-                    iv.setAdjustViewBounds(true);
-                    iv.setMaxHeight(Ui.dp(220));
-                    iv.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
-                    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
-                    o.inSampleSize = 2;
-                    iv.setImageBitmap(android.graphics.BitmapFactory.decodeFile(e.files.get(0).getAbsolutePath(), o));
-                    g.addBlock(iv);
-                }
-                g.row(Icons.REPEAT, Ui.ACCENT, m.getString(e.off ? R.string.cover_fills_on : R.string.cover_fills_redo),
-                        e.off ? m.getString(R.string.cover_fills_off_now)
-                                : CoverFill.isRedoing(e.id) ? m.getString(R.string.cover_fills_redoing) : StoragePage.mb(e.bytes), false, v -> {
-                    if (e.off) {
-                        CoverFill.forget(m, e.id, false);
-                        changed(m, R.string.cover_fills_redone);
-                    } else redo(m, e.id);
-                });
-                if (!e.off) g.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_off), null, false, v -> {
-                    CoverFill.forget(m, e.id, true);
-                    changed(m, R.string.cover_fills_off_done);
-                });
-                content.addView(g, Widgets.MW);
-            }
+            content.addView(SettingsCompose.coverFills(this), Widgets.MW);
         }
 
-        private void redo(MainActivity m, Integer id) {
+        void redo(MainActivity m, Integer id) {
             Toast.makeText(m, R.string.cover_fills_redoing, Toast.LENGTH_SHORT).show();
             CoverFill.redo(m, id, new CoverFill.Made() {
                 @Override public void run() {
@@ -1720,7 +1683,7 @@ final class Settings {
             rebuild();
         }
 
-        private void changed(MainActivity m, int toast) {
+        void changed(MainActivity m, int toast) {
             Toast.makeText(m, toast, Toast.LENGTH_SHORT).show();
             if (m.np != null) m.np.invalidate();
             rebuild();

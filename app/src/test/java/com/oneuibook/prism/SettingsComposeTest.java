@@ -223,6 +223,85 @@ public class SettingsComposeTest {
         }
     }
 
+    /** The extended covers' list as it was built with Views (Settings.CoverFillPage before 2026-12-03), clicks left out. */
+    static final class ViewCoverFills extends Settings.Sub {
+        ViewCoverFills(MainActivity m) { super(m, R.string.cover_fills); }
+
+        @Override void build() {
+            MainActivity m = main;
+            java.util.List<CoverFill.Entry> es = CoverFill.entries(m);
+            Widgets.Group all = new Widgets.Group(m, null);
+            all.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.cover_fills_redo_all), null, false, v -> { });
+            all.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_delete_all), null, false, v -> { });
+            content.addView(all, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(es.isEmpty() ? R.string.cover_fills_empty : R.string.cover_fills_note)));
+            for (CoverFill.Entry e : es) {
+                Widgets.Group g = new Widgets.Group(m, e.label != null ? e.label : m.getString(R.string.cover_fills_unnamed));
+                if (!e.files.isEmpty()) {
+                    android.widget.ImageView iv = new android.widget.ImageView(m);
+                    iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+                    iv.setAdjustViewBounds(true);
+                    iv.setMaxHeight(Ui.dp(220));
+                    iv.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+                    android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                    o.inSampleSize = 2;
+                    iv.setImageBitmap(android.graphics.BitmapFactory.decodeFile(e.files.get(0).getAbsolutePath(), o));
+                    g.addBlock(iv);
+                }
+                g.row(Icons.REPEAT, Ui.ACCENT, m.getString(e.off ? R.string.cover_fills_on : R.string.cover_fills_redo),
+                        e.off ? m.getString(R.string.cover_fills_off_now) : Settings.StoragePage.mb(e.bytes), false, v -> { });
+                if (!e.off) g.row(Icons.CLOSE, Ui.ACCENT, m.getString(R.string.cover_fills_off), null, false, v -> { });
+                content.addView(g, Widgets.MW);
+            }
+        }
+    }
+
+    @Test public void coverFillsInComposeLookTheSameAndTurnOneOff() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false)
+                    .putString("theme", dark ? "dark" : "light").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            try {
+                // one extended cover named after its song (a tall picture, so the 220dp cap shows), one turned back to mirrors
+                java.io.File dir = CoverFill.dir(a);
+                dir.mkdirs();
+                Bitmap pic = Bitmap.createBitmap(256, 384, Bitmap.Config.ARGB_8888);
+                new Canvas(pic).drawColor(0xFF336699);
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "42-0-128.png"))) {
+                    pic.compress(Bitmap.CompressFormat.PNG, 100, o);
+                }
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "42.label"))) { o.write("Album · Artist".getBytes("UTF-8")); }
+                CoverFill.forget(a, 7, true);
+                String tag = dark ? "_dark" : "";
+                a.push(new ViewCoverFills(a)); idle(900);
+                Bitmap views = shot(a, "fills_views" + tag);
+                a.pop(); idle(500);
+                a.push(new Settings.CoverFillPage(a)); idle(900);
+                Bitmap compose = shot(a, "fills_compose" + tag);
+                View cv = ComposeText.find(a.currentPage());
+                String t = ComposeText.of(cv);
+                for (String s : new String[]{"Album · Artist", a.getString(R.string.cover_fills_redo_all), a.getString(R.string.cover_fills_note),
+                        a.getString(R.string.cover_fills_off_now), a.getString(R.string.cover_fills_off)})
+                    assertTrue("the list shows \"" + s + "\":\n" + t, t.contains(s));
+                assertSamePicture("fills" + tag, views, compose);
+                // "back to mirrors" turns that cover's fill off and lists it as off
+                ComposeText.tapText(cv, a.getString(R.string.cover_fills_off));
+                idle(500);
+                boolean off = false;
+                for (CoverFill.Entry e : CoverFill.entries(a)) if (e.id == 42) off = e.off;
+                assertTrue("turned back to the mirrors", off);
+                assertTrue("the list was made again: no cover left to turn off", !ComposeText.shows(a.currentPage(), a.getString(R.string.cover_fills_off)));
+            } finally {
+                CoverFill.forget(a, null, false);
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
     /** The Settings tab's list as it was built with Views (Settings.SettingsPage before 2026-12-03), clicks left out. */
     static final class ViewMain extends Page {
         ViewMain(MainActivity m) {

@@ -16,7 +16,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -40,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.ComposeView
@@ -98,6 +102,10 @@ internal object SettingsCompose {
     /** The Settings tab's list (was Settings.SettingsPage.build()): every settings page, About, the tour and the checks. */
     @JvmStatic @JvmName("main")
     internal fun main(page: Settings.SettingsPage): ComposeView = ComposeView(page.main).apply { setContent { SettingsMain(page.main) } }
+
+    /** The list of extended covers (was Settings.CoverFillPage.build()): make again, back to mirrors, delete. */
+    @JvmStatic @JvmName("coverFills")
+    internal fun coverFills(page: Settings.CoverFillPage): ComposeView = ComposeView(page.main).apply { setContent { CoverFills(page) } }
 
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
@@ -541,5 +549,54 @@ private fun SettingsMain(m: MainActivity) {
             // (user 2026-12-03, "다 써봐"): two open-source lyrics views on the playing song, to pick from (LyricsLab)
             SettingsRow(Icons.LYRICS, m.getString(R.string.lyrics_lab_title), onClick = { m.push(Settings.LyricsLabPage(m)) })
         }
+    }
+}
+
+@Composable
+private fun CoverFills(page: Settings.CoverFillPage) {
+    val m = page.main
+    val es = CoverFill.entries(m)
+    Column(Modifier.fillMaxWidth()) {
+        SettingsGroup(null) {
+            // (user 2026-12-02, "재생성 로직이 왜 다음에 보일때야, 그러면 걍 삭제잖아": made again now, the old one kept till then)
+            SettingsRow(Icons.REPEAT, m.getString(R.string.cover_fills_redo_all), onClick = { page.redo(m, null) })
+            SettingsRow(Icons.CLOSE, m.getString(R.string.cover_fills_delete_all), onClick = {
+                CoverFill.forget(m, null, false)
+                page.changed(m, R.string.cleared)
+            })
+        }
+        SettingsCaption(m.getString(if (es.isEmpty()) R.string.cover_fills_empty else R.string.cover_fills_note))
+        for (e in es) {
+            SettingsGroup(e.label ?: m.getString(R.string.cover_fills_unnamed)) {
+                if (e.files.isNotEmpty()) CoverFillPicture(e.files[0])
+                val value = when {
+                    e.off -> m.getString(R.string.cover_fills_off_now)
+                    CoverFill.isRedoing(e.id) -> m.getString(R.string.cover_fills_redoing)
+                    else -> Settings.StoragePage.mb(e.bytes)
+                }
+                SettingsRow(Icons.REPEAT, m.getString(if (e.off) R.string.cover_fills_on else R.string.cover_fills_redo), value, onClick = {
+                    if (e.off) {
+                        CoverFill.forget(m, e.id, false)
+                        page.changed(m, R.string.cover_fills_redone)
+                    } else page.redo(m, e.id)
+                })
+                if (!e.off) SettingsRow(Icons.CLOSE, m.getString(R.string.cover_fills_off), onClick = {
+                    CoverFill.forget(m, e.id, true)
+                    page.changed(m, R.string.cover_fills_off_done)
+                })
+            }
+        }
+    }
+}
+
+/** The extended cover, as the View page's ImageView showed it: fitted, at most 220dp tall, padded 16 / 12dp. */
+@Composable
+private fun CoverFillPicture(file: java.io.File) {
+    val bmp = remember(file.path, file.lastModified()) {
+        android.graphics.BitmapFactory.decodeFile(file.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
+    } ?: return
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        val h = minOf(maxWidth * (bmp.height.toFloat() / bmp.width), 220.dp)
+        Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth().height(h), contentScale = ContentScale.Fit)
     }
 }

@@ -10027,9 +10027,10 @@ public class ScreenChangeTest {
             Settings.CoverFillPage fp = new Settings.CoverFillPage(a);
             a.push(fp); idle(800);
             root = a.getWindow().getDecorView();
-            assertNotNull("named after its song", findText(root, "Album · Artist"));
-            assertNotNull("an unnamed one", findText(root, a.getString(R.string.cover_fills_unnamed)));
-            assertNotNull("make all again", findText(root, a.getString(R.string.cover_fills_redo_all)));
+            // (the list is drawn in Compose since 2026-12-03: its Texts)
+            assertTrue("named after its song", ComposeText.shows(root, "Album · Artist"));
+            assertTrue("an unnamed one", ComposeText.shows(root, a.getString(R.string.cover_fills_unnamed)));
+            assertTrue("make all again", ComposeText.shows(root, a.getString(R.string.cover_fills_redo_all)));
             shot(a, "u1_storage_cover_fills");
             // (user 2026-12-02, "재생성 로직이 왜 다음에 보일때야, 그러면 걍 삭제잖아"): made again now, from the cover in
             // the old fill, which stays listed until the new one replaces it
