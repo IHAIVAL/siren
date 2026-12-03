@@ -128,7 +128,16 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-test-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
-      - run: chmod +x gradlew && ./gradlew --no-daemon --continue testDebugUnitTest
+      # (12-03: runs 687-702 sat for an hour or more inside one test; the step now stops at 60 minutes, and from minute
+      # 20 the test JVM's threads are dumped every 10 minutes so the log shows where it waits)
+      - timeout-minutes: 60
+        run: |
+          chmod +x gradlew
+          ( sleep 1200; while true; do
+              for p in $(pgrep -f GradleWorkerMain); do echo "::group::thread dump $(date -u +%H:%M) pid $p"; "$JAVA_HOME/bin/jstack" "$p" | head -400; echo "::endgroup::"; done
+              sleep 600
+            done ) &
+          ./gradlew --no-daemon --continue testDebugUnitTest
       # a short summary (counts and each failure's first lines) onto u1-shots, where the session can read it with git
       - if: always()
         run: |
@@ -154,21 +163,25 @@ jobs:
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch --depth=1 origin u1-shots
           # (only what this step writes is checked out: the whole branch no longer fits on the runner's disk)
           git sparse-checkout set --no-cone /tests/README.md
-          git checkout -q -B u1-shots FETCH_HEAD
-          mkdir -p tests
-          cp /tmp/summary.txt "tests/summary-$SHA.txt"
-          git add -f --sparse "tests/summary-$SHA.txt"
-          # a few screenshots the session asks for (patterns in .github/shots.txt), small enough for git
-          if [ -f /tmp/shots.txt ] && [ -d /tmp/shots ]; then
-            mkdir -p "shots/$SHA"
-            for f in /tmp/shots/*.png /tmp/shots/*.txt; do n=$(basename "$f"); if echo "$n" | grep -qEf /tmp/shots.txt; then cp "$f" "shots/$SHA/$n"; fi; done
-            git add -f --sparse "shots/$SHA" || true
-          fi
-          git commit -q -m "U1: CI test summary for $SHA"
-          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
+          # (12-03: `git pull --rebase` on this one-commit-deep checkout sat for 30+ minutes after a rejected push; each
+          # try now takes the branch tip again and writes the same files on it)
+          for i in 1 2 3 4 5; do
+            timeout 180 git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD || { sleep $((i * 5)); continue; }
+            mkdir -p tests
+            cp /tmp/summary.txt "tests/summary-$SHA.txt"
+            git add -f --sparse "tests/summary-$SHA.txt"
+            # a few screenshots the session asks for (patterns in .github/shots.txt), small enough for git
+            if [ -f /tmp/shots.txt ] && [ -d /tmp/shots ]; then
+              mkdir -p "shots/$SHA"
+              for f in /tmp/shots/*.png /tmp/shots/*.txt; do n=$(basename "$f"); if echo "$n" | grep -qEf /tmp/shots.txt; then cp "$f" "shots/$SHA/$n"; fi; done
+              git add -f --sparse "shots/$SHA" || true
+            fi
+            git commit -q -m "U1: CI test summary for $SHA"
+            timeout 180 git push -q origin u1-shots && break
+            sleep $((i * 5))
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -185,6 +198,7 @@ jobs:
   # revision (its SHA-256, inputs and outputs, and one run on a made-up picture) so the app can pin what it fetches
   lama-probe:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -249,12 +263,18 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch --depth=1 origin u1-shots
-          git checkout -q -B u1-shots FETCH_HEAD
-          mkdir -p lama
-          cp /tmp/probe.txt lama/probe.txt 2>/dev/null || echo "no probe output" > lama/probe.txt
-          cp /tmp/probe.png lama/probe.png 2>/dev/null || true
-          cp /tmp/bpm.txt lama/bpm.txt 2>/dev/null || true
-          git add -f lama
-          git commit -q -m "LaMa probe" || exit 0
-          for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done
+          # (12-03: the whole u1-shots branch no longer fits on the runner's disk and `git pull --rebase` sat for 30+
+          # minutes, holding the run open so its test job could not be re-run: only lama/ is checked out, and each try
+          # takes the branch tip again)
+          git sparse-checkout set --no-cone /lama/
+          for i in 1 2 3 4 5; do
+            timeout 180 git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD || { sleep $((i * 5)); continue; }
+            mkdir -p lama
+            cp /tmp/probe.txt lama/probe.txt 2>/dev/null || echo "no probe output" > lama/probe.txt
+            cp /tmp/probe.png lama/probe.png 2>/dev/null || true
+            cp /tmp/bpm.txt lama/bpm.txt 2>/dev/null || true
+            git add -f --sparse lama
+            git commit -q -m "LaMa probe" || exit 0
+            timeout 180 git push -q origin u1-shots && break
+            sleep $((i * 5))
+          done

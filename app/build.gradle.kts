@@ -109,6 +109,10 @@ android {
                 it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
                 // (the every-panel sweep launches many window sizes with full-size frames: more room than the default)
                 it.maxHeapSize = "4g"
+                // (CI 12-03: some test runs stalled for about an hour inside one test, and the log could not say which;
+                // each test's start and end is printed, and a test run that goes past 45 minutes is stopped)
+                it.testLogging { events("started", "passed", "skipped", "failed") }
+                it.timeout.set(java.time.Duration.ofMinutes(45))
             }
         }
     }
