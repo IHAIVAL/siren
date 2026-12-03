@@ -137,6 +137,9 @@ final class Img {
             o.inSampleSize = 1;
             while (Math.max(probe.outWidth, probe.outHeight) / (o.inSampleSize * 2) >= 640) o.inSampleSize *= 2;
             bm = BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            // (user 2026-12-03, a cover that never came: a file that does not decode is dropped, so the next try
+            // downloads it again instead of failing on it for good)
+            if (bm == null) f.delete();
         } catch (Exception ignored) {}
         return bm;
     }

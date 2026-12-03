@@ -7846,8 +7846,35 @@ final class NowPlaying extends FrameLayout {
         }
         final String u = t.art;
         artUrl = u;
+        artTries = 0;
+        loadArt(u);
+        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
+        if (panel == 2) {
+            // (U1 5.3: the song info follows the song while it is up)
+            if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
+        }
+        armChrome();
+    }
+
+    /** Tries made at the current cover (see {@link #loadArt}). */
+    private int artTries;
+    static final int ART_RETRIES = 4;
+
+    /**
+     * The cover at {@code u}. User 2026-12-03 (screenshot: the note placeholder stayed, the cover never came): a download
+     * that failed once was never tried again; it is tried again a few times, further apart each time, while that cover
+     * is still the one wanted.
+     */
+    private void loadArt(String u) {
         Img.load(u, b -> {
-            if (u == null || !u.equals(artUrl) || b == null) return;
+            if (u == null || !u.equals(artUrl)) return;
+            if (b == null) {
+                if (artTries < ART_RETRIES) {
+                    long wait = 1500L << artTries++;
+                    postDelayed(() -> { if (u.equals(artUrl)) loadArt(u); }, wait);
+                }
+                return;
+            }
             artIsFull = true;
             setArt(b);
             palFrom = currentPalette();
@@ -7859,12 +7886,6 @@ final class NowPlaying extends FrameLayout {
             palMix = 0f;
             invalidate();
         });
-        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
-        if (panel == 2) {
-            // (U1 5.3: the song info follows the song while it is up)
-            if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
-        }
-        armChrome();
     }
 
     private int[] currentPalette() {
