@@ -10238,6 +10238,13 @@ public class ScreenChangeTest {
             assertEquals("as wide as the plateau", a.np.getWidth() - 2 * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dp(2));
             Object lv = field(a.np, "lyrics");
             npFrame(a);   // (the lyrics' buttons are placed as they are drawn)
+            {
+                View lyv = (View) lv;
+                android.graphics.Bitmap lb = android.graphics.Bitmap.createBitmap(Math.max(1, lyv.getWidth()), Math.max(1, lyv.getHeight()), android.graphics.Bitmap.Config.ARGB_8888);
+                lyv.draw(new android.graphics.Canvas(lb));
+                lb.recycle();
+                assertTrue("the lyrics page shown (" + lyv.getWidth() + "x" + lyv.getHeight() + ", " + lyv.isShown() + ")", lyv.getWidth() > 0 && lyv.isShown());
+            }
             android.graphics.RectF q = (android.graphics.RectF) own(lv, "queueRect");
             assertFalse("the way to the queue beside Aa", q.isEmpty());
             // (user 12-03 21:02: Aa / Sing at the foot, just above the small plateau; ＋ beside ⋮ in the header)
