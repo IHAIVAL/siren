@@ -3347,6 +3347,10 @@ public class ScreenChangeTest {
                 OUT.mkdirs();
                 try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(OUT, "lyrhold_trace_" + n + ".txt"))) { w.write(log.toString()); }
                 c.pause().stop().destroy();
+                // (the split handle's velocity tracker went back to the framework's shared pool holding this test's event
+                // times; the next test's clock starts again from zero, and a flick there measured no speed at all
+                // (swipeCoverChangesTheSong, lyricsStartButtonBesideAaOnlyForAnotherVersion): the pool is emptied here)
+                for (int i = 0; i < 4; i++) android.view.VelocityTracker.obtain();
             }
         }
     }
