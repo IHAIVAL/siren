@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.18.9 `1dp5eu` | 747 | 12-03 20:39 | `b8cbdcef` | A10-fix: a playlist's cover and titles and an artist's photo glide to their new places when the split opens or closes (no jump; a rebuild mid-glide goes on from where they are) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.9-1dp5eu-b747-b8cbdcef.apk) |
 | 0.18.10 | 746 | 12-03 20:38 | `ff6249e8` | U1-fb: one mirror for the cover in every layout: the full screen's mirrors above and below are the split's, scaled with the cover through the change; the empty strips beside the full screen's cover hold its mirrored edge in their inner half, melting into the blurred background (user 12-03 20:31-20:33) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.10-b746-ff6249e8.apk) |
 | 0.18.9 | 745 | 12-03 20:30 | `dfbfe1a8` | U1-fb: test: the title changes with its cover | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.9-b745-dfbfe1a8.apk) |
 | 0.18.8 | 744 | 12-03 20:26 | `29a3acba` | A10: PROGRESS note for chunk 10 | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.8-b744-29a3acba.apk) |
