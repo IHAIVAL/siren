@@ -2436,18 +2436,14 @@ public class ScreenChangeTest {
                     float sbar = Math.max(Ui.statusInset, Ui.dpf(8));
                     // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the cutout any more; the cover is placed the
                     // same whichever way the phone is turned)
-                    if (p == 0) {
-                        // (user 12-03 11:55, an edited screenshot, and 12:23 "위아래 블러 뭐야": no pane open, the cover runs
-                        // the window's full height, flush with the column's right edge)
-                        assertEquals(w + ": the cover as tall as the window " + art, (float) H, art.height(), 1f);
-                        // (flush with the column's right edge, or reaching past it from the window's left edge where the
-                        // column is narrower than the window is tall)
-                        assertTrue(w + ": the cover flush with the column " + art, Math.abs(art.right - half) <= 1f || (Math.abs(art.left) <= 1f && art.right >= half));
-                        assertTrue(w + ": the cover inside the window " + art, art.left >= -0.5f);
-                    } else {
-                        assertEquals(w + ": centred in the column " + art, half / 2f, art.centerX(), 1f);
-                        assertTrue(w + ": the whole cover under the status bar " + art, art.top >= sbar - 0.5f && art.bottom <= H + 0.5f && art.height() >= H * 0.55f && art.right <= half + 0.5f);
-                    }
+                    // (user 12-03 12:39, "커버에선 그거 무시하고 걍 앨범크기 유지": with a pane open too)
+                    // (user 12-03 11:55, an edited screenshot, and 12:23 "위아래 블러 뭐야": no pane open, the cover runs
+                    // the window's full height, flush with the column's right edge)
+                    assertEquals(w + ": the cover as tall as the window " + art, (float) H, art.height(), 1f);
+                    // (flush with the column's right edge, or reaching past it from the window's left edge where the
+                    // column is narrower than the window is tall)
+                    assertTrue(w + ": the cover flush with the column " + art, Math.abs(art.right - half) <= 1f || (Math.abs(art.left) <= 1f && art.right >= half));
+                    assertTrue(w + ": the cover inside the window " + art, art.left >= -0.5f);
                     assertEquals(w + ": no status-bar band over the cover", 0f, (float) field(a.np, "stageWashH"), 0.5f);
                     if (p == 0) {
                         // (user 2026-12-03 01:00 KST, "플래토 동작 망가짐 / 가사 이상하게 나옴": lyrics folded, the whole card
@@ -2482,7 +2478,8 @@ public class ScreenChangeTest {
                     // (user 2026-12-03 01:00 KST: with a pane open the folded card under the cover, not over it)
                     assertSidePaneCardLeft(w, a);
                     android.graphics.RectF cb = boxOf((View) field(a.np, "infoCard"));
-                    assertTrue(w + ": the folded card under the cover, not over it " + cb + " " + art, cb.top >= art.bottom - 1f && cb.bottom <= H + 0.5f);
+                    // (user 12-03 12:39: the cover keeps its size; the folded card's bar lies over its foot, inside the window)
+                    assertTrue(w + ": the folded card inside the window " + cb, cb.bottom <= H + 0.5f);
                     shot(a, "u1_phone_side_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
                 a.np.close(); idle(800);

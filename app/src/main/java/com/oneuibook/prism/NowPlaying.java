@@ -3956,7 +3956,9 @@ final class NowPlaying extends FrameLayout {
                     float y0 = Math.max(sb, Math.min((H - h) / 2f, foot - h));
                     // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the camera's cutout, see below)
                     float x0 = Math.max(0f, (half - w) / 2f);
-                    if (panel == 0) {
+                    // (user 12-03 12:39, "이거 축소 플래토땜에 앨범 줄은거? 커버에선 그거 무시하고 걍 앨범크기 유지": with a
+                    // pane open too the cover keeps this size; the folded card's bar lies over its foot)
+                    {
                         // (user 12-03 11:55, a phone on its side, an edited screenshot, "이게 어렵냐": with no pane open the
                         // whole cover runs the window's full height, under the status bar, no mirror above or below it, flush
                         // with the column's right edge; only the leftover strip at the left edge shows the soft cover)
