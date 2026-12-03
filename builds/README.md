@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.12.2 | 661 | 12-03 12:01 | `bc25d905` | U1-fb: phone on its side: the cover's soft left edge runs the window's height; landB card rows as the right column's; folded phone bar thinner, play only, swipe to skip; split grip parked at full screen's edge again | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.12.2-b661-bc25d905.apk) |
 | 0.12.1 | 660 | 12-03 11:57 | `adbd4f03` | U1-fb: split side panel's play touch box clears the times; tablet-on-its-side test follows the B-2 pick | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.12.1-b660-adbd4f03.apk) |
 | 0.12.0 | 659 | 12-03 11:44 | `398f3838` | U1-fb: CI checks out only the build lists of u1-shots (the branch outgrew the runner's disk, no APK since b629) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.12.0-b659-398f3838.apk) |
 
