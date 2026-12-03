@@ -10961,6 +10961,71 @@ public class ScreenChangeTest {
         }
     }
 
+    /** One frame's layout and pre-draw, without running the animations it starts. */
+    private static void layoutAndPreDraw(MainActivity a) {
+        View d = a.getWindow().getDecorView();
+        d.measure(View.MeasureSpec.makeMeasureSpec(d.getWidth(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(d.getHeight(), View.MeasureSpec.EXACTLY));
+        d.layout(0, 0, d.getWidth(), d.getHeight());
+        d.getViewTreeObserver().dispatchOnPreDraw();
+    }
+
+    /**
+     * User 12-03 (recordings, "플레이리스트 이미지 팅팅 튀는거 언제고쳐", "아티스트 페이지도 튀고"): the split opening and
+     * closing rebuilds a playlist's or an artist's page for its new width; the cover (the artist's photo) and the titles
+     * start where they were on screen and glide to their new places instead of jumping there.
+     */
+    @Test public void playlistAndArtistHeadersGlideWhenTheSplitOpensAndCloses() throws Exception {
+        ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
+        MainActivity a = c.get();
+        try {
+            java.util.Map<String, org.json.JSONObject> answers = new java.util.HashMap<>();
+            answers.put("GET /artists/pb", new org.json.JSONObject().put("id", "pb").put("uri", "spotify:artist:pb").put("name", "Prism Band")
+                    .put("type", "artist").put("images", new org.json.JSONArray()));
+            org.json.JSONObject pl = new org.json.JSONObject().put("id", "pl1").put("uri", "spotify:playlist:pl1").put("name", "Most Liked")
+                    .put("type", "playlist").put("owner", new org.json.JSONObject().put("display_name", "Me")).put("images", new org.json.JSONArray());
+            Spotify.fixtures = answers::get;
+            String[][] cases = {{"playlist", "detail_art", "detail_title"}, {"artist", "artist_photo", "artist_name"}};
+            for (String[] k : cases) {
+                a.openItem(Widgets.Item.of("artist".equals(k[0]) ? answers.get("GET /artists/pb") : pl));
+                idle(800);
+                Page page = a.currentPage();
+                assertTrue(k[0] + " page", page instanceof Pages.DetailPage);
+                for (int inset : new int[]{Ui.screenW / 2, 0}) {
+                    String when = k[0] + (inset > 0 ? ", split opening" : ", split closing");
+                    android.graphics.RectF art = Page.windowRect(page.content.findViewWithTag(k[1]));
+                    android.graphics.RectF title = Page.windowRect(page.content.findViewWithTag(k[2]));
+                    assertNotNull(when + ": the picture is shown", art);
+                    int glides = page.glides;
+                    a.setPlayerInset(inset);
+                    layoutAndPreDraw(a);
+                    View art2 = page.content.findViewWithTag(k[1]);
+                    assertEquals(when + ": one glide", glides + 1, page.glides);
+                    // the first frame of the new layout draws the picture where it was
+                    android.graphics.RectF first = Page.windowRect(art2);
+                    assertEquals(when + ": starts at its old left", art.left, first.left, 3f);
+                    assertEquals(when + ": starts at its old top", art.top, first.top, 3f);
+                    assertEquals(when + ": starts at its old width", art.width(), first.width(), 3f);
+                    if ("playlist".equals(k[0])) {
+                        android.graphics.RectF t1 = Page.windowRect(page.content.findViewWithTag(k[2]));
+                        assertEquals(when + ": the title starts at its old middle", title.centerX(), t1.centerX(), 3f);
+                    }
+                    idle(1200);
+                    android.graphics.RectF end = Page.windowRect(page.content.findViewWithTag(k[1]));
+                    assertEquals(when + ": then rests in its place", 0f, art2.getTranslationX(), 0.5f);
+                    assertEquals(when + ": at its size", 1f, art2.getScaleX(), 0.01f);
+                    assertTrue(when + ": its place is another one (" + art + " -> " + end + ")",
+                            Math.abs(end.left - art.left) > 8f || Math.abs(end.width() - art.width()) > 8f);
+                }
+                a.onBackPressed();
+                idle(600);
+            }
+        } finally {
+            Spotify.fixtures = null;
+            c.pause().stop().destroy();
+        }
+    }
+
     /** (user 2026-12-02 "탐색은 앨범 크기가 작아지네") the player's side panel opening leaves Explore's covers their size, as home's. */
     @Test public void exploreCoversKeepTheirSizeWhenTheSidePanelOpens() throws Exception {
         ActivityController<MainActivity> c = launch("w707dp-h700dp-420dpi");
