@@ -582,3 +582,4 @@ run	version	sha	label	built_at	file	summary
 722	0.16.6	a7368576	1dp5eu	2026-12-03T08:55:15Z	siren-0.16.6-1dp5eu-b722-a7368576.apk	A9: the cover picture's 220dp cap includes its padding, as the ImageView's maxHeight did
 723	0.16.7	de3eb33c		2026-12-03T09:06:14Z	siren-0.16.7-b723-de3eb33c.apk	U1-fb: springs run on the time that really passed (a slow frame no longer slows them; the emulator caught the queue sheet halfway)
 724	0.16.8	06a007b7		2026-12-03T09:11:47Z	siren-0.16.8-b724-06a007b7.apk	A9: PROGRESS: the cover fills comparison numbers
+725	0.16.8	51467bbd		2026-12-03T09:29:38Z	siren-0.16.8-b725-51467bbd.apk	A9: a self-contained guide to the View to Compose migration for an outside agent
