@@ -618,3 +618,4 @@ run	version	sha	label	built_at	file	summary
 761	0.20.4	70683820		2026-12-03T12:55:55Z	siren-0.20.4-b761-70683820.apk	U1-fb: the lyrics keep the split's width in the full screen, at the right: no new layout of the lines going between them (user 12-03 21:53)
 762	0.20.5	7d2631fe		2026-12-03T12:59:52Z	siren-0.20.5-b762-7d2631fe.apk	U1-fb: the preview line lights its words as they are sung again, without the glow; the translation stays the bright line under it (user 12-03 21:57)
 766	0.20.6	8d8667f9		2026-12-03T13:05:40Z	siren-0.20.6-b766-8d8667f9.apk	U1-fb: fix the build (an annotation moved with the new function)
+767	0.20.7	bc135526		2026-12-03T13:07:40Z	siren-0.20.7-b767-bc135526.apk	U1-fb: the lyrics stay on screen while the split's handle is dragged with them open: the page's state set at once for the layout it goes to, no switching back and forth near that width, the lines' size kept as their width is (user 12-03 22:01, 22:04)
