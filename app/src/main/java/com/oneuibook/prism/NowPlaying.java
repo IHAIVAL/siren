@@ -722,6 +722,8 @@ final class NowPlaying extends FrameLayout {
     String lastBuildThread;
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
     static final long SWAP_WAIT_MS = 450;
+    /** ... and while they are still being built, at most this long (they are made ahead for the songs either side). */
+    static final long SWAP_WAIT_MAX_MS = 1400;
     /**
      * The longest a song change waits while the new cover's extension is being made (user 12-03, "곡 넘길때 미러 전체가
      * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
@@ -776,6 +778,14 @@ final class NowPlaying extends FrameLayout {
         Bitmap b = artBmp;
         if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.making(b)) {
             postDelayed(this.swapTimeout, Math.min(left, 100));
+            return;
+        }
+        // (user 12-03 19:16, "미러 미리 만들어두는데 왜 자꾸 따로따로 로딩하냐고": the mirrors and the background still on
+        // their way: the change waits for them a while longer, so all of it changes at once; the stand-in under the
+        // cover (drawImmRefl) is for a change that waited this long and still has none)
+        long more = swapHeldAt + SWAP_WAIT_MAX_MS - android.os.SystemClock.uptimeMillis();
+        if (swapHeld && more > 16 && !mirrorsReady()) {
+            postDelayed(this.swapTimeout, Math.min(more, 50));
             return;
         }
         swapNow();
@@ -1523,6 +1533,8 @@ final class NowPlaying extends FrameLayout {
      */
     /** When each pending mirror build was last asked for by a draw (see immStrips). */
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> immWanted = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The covers of the songs either side ({@link #prefetchNeighbors}): their builds are never dropped as stale. */
+    private volatile java.util.Set<Bitmap> immAhead = java.util.Collections.emptySet();
     /** A queued mirror build not asked for by any draw this long is dropped. */
     static final long IMM_STALE_MS = 1500L;
 
@@ -1559,7 +1571,9 @@ final class NowPlaying extends FrameLayout {
                 // (self test 12-03: siren-blur busy for a minute after the app went away, "하단미러 실종": builds for
                 // sizes the player passed through and no longer draws are dropped; it asks again if it still wants one)
                 Long at = immWanted.get(pk);
-                if (at == null || android.os.SystemClock.uptimeMillis() - at > IMM_STALE_MS) { post(() -> { immPending.remove(pk); invalidate(); }); return; }
+                // (the songs either side's are made ahead whatever the wait: they were dropped here when the thread was
+                // busy at a song's start, and were then made only after the change, piece by piece, user 12-03 19:16)
+                if (at == null || (android.os.SystemClock.uptimeMillis() - at > IMM_STALE_MS && !immAhead.contains(cover))) { post(() -> { immPending.remove(pk); invalidate(); }); return; }
                 try {
                     // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
                     String name = coverHash(cover) + "_" + Integer.toHexString(key);
@@ -8256,7 +8270,17 @@ final class NowPlaying extends FrameLayout {
                 // (user 12-03 14:13, a recording: the extension under the new cover came ~2s after it; the next song's is
                 // made now, while this one plays, where this player shows extensions)
                 if (nextOne && fillOnCover) CoverFill.get(getContext(), b, 0, FILL_34_U, null, () -> {});
-                if (IMMERSIVE) { immMirrorsReady(b); return; }
+                if (IMMERSIVE) {
+                    java.util.Set<Bitmap> ahead = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+                    ahead.addAll(immAhead);
+                    ahead.retainAll(imm.keySet());
+                    ahead.add(b);
+                    immAhead = ahead;
+                    immMirrorsReady(b);
+                    // (its background too: the change waits for it as for the mirrors, and it was made only then)
+                    fxState(b);
+                    return;
+                }
                 // (the next song's page, as a swipe or ⏭ brings it in, is built now rather than when it starts to move)
                 if (nextOne && fullBleed && swipeX == 0f && !swipeHold) incomingMirrors(b);
             });

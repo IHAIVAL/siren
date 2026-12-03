@@ -10476,7 +10476,7 @@ public class ScreenChangeTest {
             setArt.setAccessible(true);
             int quick = a.np.quickBuilds;
             setArt.invoke(a.np, next);
-            idle((long) NowPlaying.SWAP_WAIT_MS + 1500);
+            idle((long) NowPlaying.SWAP_WAIT_MAX_MS + 1500);
             assertEquals("the change went on without its mirror", 1f, (float) field(a.np, "swap"), 0.001f);
             android.graphics.Bitmap f = npFrame(a);
             android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
@@ -10541,6 +10541,14 @@ public class ScreenChangeTest {
             assertTrue("the next song's mirrors are there already", (boolean) ready.invoke(a.np, next));
             assertTrue("the song before's too", (boolean) ready.invoke(a.np, before));
             assertEquals("nothing left to build for them", builds, a.np.immBuilds);
+            // (user 12-03 19:16, "미러 미리 만들어두는데 왜 자꾸 따로따로": the background is made ahead too, so a change
+            // waits for nothing)
+            java.lang.reflect.Method fx = NowPlaying.class.getDeclaredMethod("fxReady", android.graphics.Bitmap.class);
+            fx.setAccessible(true);
+            int asks = a.np.fxAsks;
+            assertTrue("the next song's background is there already", (boolean) fx.invoke(a.np, next));
+            assertTrue("the song before's too", (boolean) fx.invoke(a.np, before));
+            assertEquals("nothing asked for them again", asks, a.np.fxAsks);
         } finally {
             MainActivity.prefs(a).edit().remove("reflection").commit();
             LocalMusic.queue.clear();
