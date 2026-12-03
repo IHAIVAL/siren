@@ -1671,6 +1671,20 @@ final class NowPlaying extends FrameLayout {
      */
     private int mirrorClearPct(float mh) {
         if (mh < 2f) return 0;
+        // (user 12-03, "하단미러 실종": the clear stretch followed the card while it moved (it opens and folds back by
+        // itself every few seconds), a new mirror key every frame of it; the single blur thread queued a full-size build
+        // for each and the mirror for the place it came to rest waited behind them all, so none showed. While the card
+        // or the stage moves, the last clear stretch stays)
+        boolean moving = (foldAnim != null && foldAnim.isRunning()) || stageMoving() || livePanelPx > 0;
+        if (moving && lastClearMh == Math.round(mh)) return lastClearPct;
+        int pct = mirrorClearPctNow(mh);
+        lastClearPct = pct;
+        lastClearMh = Math.round(mh);
+        return pct;
+    }
+    private int lastClearPct, lastClearMh = -1;
+
+    private int mirrorClearPctNow(float mh) {
         float top = -1f;
         if (fullBleed && cardPref && !land) top = titleBigY - Ui.dpf(sideCardPadTop());
         else if (wide && cardW > 0f && cardX < art.right && cardX + cardW > art.left && cardY > art.bottom) top = cardY;
@@ -10839,6 +10853,22 @@ final class NowPlaying extends FrameLayout {
                 // player, as the screen shows it around the card)
                 drawImmersiveBackWhole(c);
                 c.restore();
+                if (PLATEAU_SOLID) {
+                    // (user 12-03 on the 폴드 울트라's full window, "플래토 뒤 이상한 블러": the plateau there is the same
+                    // see-through glow of the cover as on the phone, over what is behind it)
+                    int ly = c.saveLayerAlpha(bounds, Math.round(255 * PLATEAU_GLOW_ALPHA));
+                    drawPlateauGlowFace(c);
+                    c.restoreToCount(ly);
+                    c.restore();
+                    plateauFill.setShader(null);
+                    plateauFill.setStyle(Paint.Style.STROKE);
+                    plateauFill.setStrokeWidth(Ui.dpf(1));
+                    plateauFill.setColor(0x5CFFFFFF);
+                    plateauRim.set(bounds);
+                    plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+                    c.drawRoundRect(plateauRim, r, r, plateauFill);
+                    return;
+                }
             }
             plateauFill.setStyle(Paint.Style.FILL);
             plateauFill.setColor(Ui.dark ? Ui.alpha(0xFF000000, depth ? stageScrim() * 0.8f : stageScrim()) : LIGHT_PLATEAU);
