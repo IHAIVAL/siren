@@ -40,7 +40,7 @@ public class SettingsComposeTest {
     }
 
     @After public void tearDown() {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).remove(BitPerfect.PREF_BALANCE).remove(BitPerfect.PREF_REPLAYGAIN).commit();
+        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).remove(BitPerfect.PREF_BALANCE).remove(BitPerfect.PREF_REPLAYGAIN).remove("client_id").commit();
     }
 
     /** The About page as it was built with Views until 2026-12-02 (Settings.AboutPage.build before the move). */
@@ -219,6 +219,66 @@ public class SettingsComposeTest {
             ComposeText.tapSwitch(cv, 0);
             idle(300);
             assertTrue(MainActivity.prefs(a).getBoolean(BitPerfect.PREF_REPLAYGAIN, false));
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** The Spotify setup guide as it was built with Views (Settings.SetupGuidePage before 2026-12-03), clicks left out. */
+    static final class ViewGuide extends Settings.Sub {
+        ViewGuide(MainActivity m) { super(m, R.string.guide_title); }
+
+        @Override void build() {
+            MainActivity m = main;
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_intro)));
+            Widgets.Group g1 = new Widgets.Group(m, m.getString(R.string.guide_step1));
+            g1.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), "developer.spotify.com", true, v -> { });
+            content.addView(g1, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step1_note)));
+            Widgets.Group g2 = new Widgets.Group(m, m.getString(R.string.guide_step2));
+            g2.row(Icons.LINK, Ui.ACCENT, "Redirect URI", Spotify.REDIRECT, false, v -> { });
+            content.addView(g2, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step2_note, Spotify.REDIRECT)));
+            Widgets.Group g3 = new Widgets.Group(m, m.getString(R.string.guide_step3));
+            String id = Spotify.clientId();
+            g3.row(Icons.KEY, Ui.ACCENT, "Client ID", id.isEmpty() ? m.getString(R.string.not_set) : Settings.AccountPage.mask(id), false, null);
+            g3.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.guide_paste), null, true, v -> { });
+            g3.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.guide_type), null, true, v -> { });
+            content.addView(g3, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step3_note)));
+            Widgets.Group g4 = new Widgets.Group(m, m.getString(R.string.guide_step4));
+            g4.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.connect_spotify), Spotify.configured() ? null : m.getString(R.string.guide_need_id), true, v -> { });
+            content.addView(g4, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_step4_note)));
+            Widgets.Group g5 = new Widgets.Group(m, m.getString(R.string.guide_quota));
+            g5.row(Icons.PROFILE, Ui.ACCENT, m.getString(R.string.open_signin), m.getString(SpotifyOpen.signedIn() ? R.string.open_signed_in : R.string.open_signed_out), true, v -> { });
+            content.addView(g5, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_quota_note)));
+            Widgets.Group g6 = new Widgets.Group(m, m.getString(R.string.guide_trouble));
+            g6.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), null, true, v -> { });
+            content.addView(g6, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.guide_trouble_note, Spotify.REDIRECT)));
+        }
+    }
+
+    @Test public void setupGuideInComposeLooksTheSame() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false).remove("client_id")
+                    .putString("theme", dark ? "dark" : "light").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            String tag = dark ? "_dark" : "";
+            a.push(new ViewGuide(a)); idle(900);
+            Bitmap views = shot(a, "guide_views" + tag);
+            a.pop(); idle(500);
+            a.push(new Settings.SetupGuidePage(a)); idle(900);
+            Bitmap compose = shot(a, "guide_compose" + tag);
+            String t = ComposeText.of(ComposeText.find(a.currentPage()));
+            for (int id : new int[]{R.string.guide_intro, R.string.guide_step1, R.string.guide_step4_note, R.string.guide_quota_note, R.string.not_set})
+                assertTrue("the guide shows \"" + a.getString(id) + "\":\n" + t, t.contains(a.getString(id)));
+            assertSamePicture("guide" + tag, views, compose);
             c.pause().stop().destroy();
         }
     }

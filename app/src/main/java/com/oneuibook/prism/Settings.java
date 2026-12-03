@@ -254,66 +254,9 @@ final class Settings {
 
         SetupGuidePage(MainActivity m) { super(m, R.string.guide_title); }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same groups, rows and notes)
         @Override void build() {
-            MainActivity m = main;
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_intro)));
-
-            Widgets.Group g1 = new Widgets.Group(m, m.getString(R.string.guide_step1));
-            g1.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), "developer.spotify.com", true, v -> openDashboard(m));
-            content.addView(g1, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step1_note)));
-
-            Widgets.Group g2 = new Widgets.Group(m, m.getString(R.string.guide_step2));
-            g2.row(Icons.LINK, Ui.ACCENT, "Redirect URI", Spotify.REDIRECT, false, v -> {
-                ClipboardManager cm = (ClipboardManager) m.getSystemService(Context.CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(ClipData.newPlainText("Redirect URI", Spotify.REDIRECT));
-                Toast.makeText(m, R.string.copied, Toast.LENGTH_SHORT).show();
-            });
-            content.addView(g2, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step2_note, Spotify.REDIRECT)));
-
-            Widgets.Group g3 = new Widgets.Group(m, m.getString(R.string.guide_step3));
-            String id = Spotify.clientId();
-            g3.row(Icons.KEY, Ui.ACCENT, "Client ID", id.isEmpty() ? m.getString(R.string.not_set) : AccountPage.mask(id), false, null);
-            g3.row(Icons.DOWNLOAD, Ui.ACCENT, m.getString(R.string.guide_paste), null, true, v -> {
-                ClipboardManager cm = (ClipboardManager) m.getSystemService(Context.CLIPBOARD_SERVICE);
-                CharSequence clip = null;
-                if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0)
-                    clip = cm.getPrimaryClip().getItemAt(0).coerceToText(m);
-                if (clip == null || clip.toString().trim().isEmpty()) { Toast.makeText(m, R.string.guide_clip_empty, Toast.LENGTH_LONG).show(); return; }
-                if (saveClientId(m, clip.toString(), false)) {
-                    Toast.makeText(m, R.string.guide_id_saved, Toast.LENGTH_LONG).show();
-                    rebuild();
-                }
-            });
-            g3.row(Icons.KEY, Ui.ACCENT, m.getString(R.string.guide_type), null, true, v -> clientIdDialog(m, this::rebuild));
-            content.addView(g3, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step3_note)));
-
-            Widgets.Group g4 = new Widgets.Group(m, m.getString(R.string.guide_step4));
-            if (Spotify.loggedIn()) {
-                g4.row(Icons.CHECK, Ui.ACCENT, Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)), null, false, null);
-            } else {
-                g4.row(Icons.LINK, Ui.ACCENT, m.getString(R.string.connect_spotify), Spotify.configured() ? null : m.getString(R.string.guide_need_id), true, v -> {
-                    if (!Spotify.configured()) { Toast.makeText(m, R.string.guide_need_id, Toast.LENGTH_LONG).show(); return; }
-                    Spotify.login(m);
-                });
-            }
-            content.addView(g4, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_step4_note)));
-
-            Widgets.Group g5 = new Widgets.Group(m, m.getString(R.string.guide_quota));
-            boolean webIn = SpotifyOpen.signedIn();
-            g5.row(Icons.PROFILE, Ui.ACCENT, m.getString(R.string.open_signin), m.getString(webIn ? R.string.open_signed_in : R.string.open_signed_out), true, v -> {
-                if (!SpotifyOpen.signedIn()) SpotifyOpen.signIn(m, this::rebuild);
-            });
-            content.addView(g5, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_quota_note)));
-
-            Widgets.Group g6 = new Widgets.Group(m, m.getString(R.string.guide_trouble));
-            g6.row(Icons.GLOBE, Ui.ACCENT, m.getString(R.string.open_dashboard), null, true, v -> openDashboard(m));
-            content.addView(g6, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.guide_trouble_note, Spotify.REDIRECT)));
+            content.addView(SettingsCompose.setupGuide(this), Widgets.MW);
         }
 
         static void openDashboard(MainActivity m) {
