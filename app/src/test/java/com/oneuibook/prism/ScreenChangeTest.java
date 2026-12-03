@@ -1168,7 +1168,8 @@ public class ScreenChangeTest {
                     float seam = (boolean) field(a.np, "landStage") ? art3.right + art3.width() * NowPlaying.LAND_BLEED_SHARE : half;
                     android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
                     String w = n + " panel " + p + ": the right column " + pr + " past the seam " + seam;
-                    assertTrue(w, pr.left >= seam + Ui.dpf(16) - 1f);
+                    // (user 12-03 13:5x, "좌측 화면 사용할때 좌우 여백 너무 큼": the column's margins are 8dp on both sides)
+                    assertTrue(w, pr.left >= seam + Ui.dpf(8) - 1f);
                     assertTrue(w + ": inside the window", pr.right <= a.np.getWidth() + 0.5f && pr.width() > Ui.dpf(200));
                     shot(a, "u1_seam_clear_" + n + (p == 1 ? "_lyrics" : "_queue"));
                 }
