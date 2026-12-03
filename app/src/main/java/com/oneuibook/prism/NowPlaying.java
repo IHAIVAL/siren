@@ -3637,7 +3637,10 @@ final class NowPlaying extends FrameLayout {
         // dragged to the edge was the side panel's layout at the window's width, and the full screen's took over at the
         // end, the cover growing and the plateau gone for a frame. Now past the width it was taken at it is the full
         // screen too, the cover and the controls gliding there with the boundary: at the edge nothing is left to change)
-        boolean want = LIVE_REVEAL && px > 0 && liveAnchorW > 0 && px > liveAnchorW + Ui.dp(1)
+        // (user 12-03 22:01, "뭘 고쳐 이씨": moved to and fro across that width, the two layouts took turns at every
+        // crossing; once over it, it stays the full screen until the handle is let go or moved well back)
+        int edge = liveAnchorW + (revealing ? -Ui.dp(24) : Ui.dp(1));
+        boolean want = LIVE_REVEAL && px > 0 && liveAnchorW > 0 && px > edge
                 && pw > 0 && !SplitRatio.thirds(pw / Ui.density) && (revealing || side);
         if (want == revealing) return;
         // (user 12-03 20:29, a recording: "sing, aa 버튼 순간이동. 플레이어 버튼이랑 재생중바도 순간이동": going over to the
@@ -3649,6 +3652,15 @@ final class NowPlaying extends FrameLayout {
         stageT = 1f;
         side = !want;
         fullK = want ? 1f : 0f;
+        // (the lyrics open: the page's state for the layout it goes to set now, not a frame later (keepPanelAcrossLayouts
+        // is posted from the measure), when the lyrics were drawn at the other layout's state: gone, user 12-03 22:01)
+        if (panel == 1) {
+            if (modeAnim != null) modeAnim.cancel();
+            if (sideAnim != null) sideAnim.cancel();
+            mode = want ? 0f : 1f;
+            setPaneK(true);
+            panelHost.setAlpha(1f);
+        }
         content.requestLayout();
         invalidate();
     }
@@ -13520,8 +13532,17 @@ final class NowPlaying extends FrameLayout {
         boolean accOn() { return PlayerLyricsAcc.ON && res != null && res.synced && res.lines != null && !res.lines.isEmpty(); }
 
         private void accSizes() {
-            acc.setLineSp(baseSp);
-            acc.setSubSp(baseSp * TRANS_SIZE_K);
+            // (the split's size kept while the handle is held and in the full screen it leads to, as the width is: a new
+            // size laid the lines out again, user 12-03 22:01)
+            float sp = keptSize() ? accKeepSp : baseSp;
+            acc.setLineSp(sp);
+            acc.setSubSp(sp * TRANS_SIZE_K);
+        }
+
+        private float accKeepSp;
+
+        private boolean keptSize() {
+            return accKeepSp > 0f && accKeepWin == NowPlaying.this.getWidth() && (livePanelPx > 0 || (!side && accKeepW > 0));
         }
 
         /** The split's width for the lines, and the window it was taken in (see placeAcc). */
@@ -13542,7 +13563,7 @@ final class NowPlaying extends FrameLayout {
             // too, at the right, so going between the two never lays them out again; another window size starts afresh)
             int w = getWidth(), win = NowPlaying.this.getWidth();
             if (livePanelPx > 0 && accView.getWidth() > 0) w = accView.getWidth();
-            else if (side && !revealing) { accKeepW = w; accKeepWin = win; }
+            else if (side && !revealing) { accKeepW = w; accKeepWin = win; accKeepSp = baseSp; }
             else if (accKeepW > 0 && accKeepWin == win && accKeepW < w) w = accKeepW;
             int l0 = Math.max(0, getWidth() - w);
             if (accView.getLeft() != l0 || accView.getTop() != top || accView.getRight() != l0 + w || accView.getBottom() != bot
@@ -13550,6 +13571,7 @@ final class NowPlaying extends FrameLayout {
                 accView.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));
                 accView.layout(l0, top, l0 + w, bot);
             }
+            accSizes();
             acc.setAnchorPx(Math.max(0f, anchorY() - top));
             acc.setPhonetic(singOn() && singOffered());
             // (coming out of the preview line: the other lines fade in as ours did)
