@@ -10324,6 +10324,25 @@ public class ScreenChangeTest {
         }
     }
 
+    /** User 12-03 22:00, "커버 전체화면에서 메인 전체화면으로 넘어가면 좌측 핸들 안뜸": the full screen player unfolded keeps its handle. */
+    @Test public void unfoldedFromTheCoverScreenTheHandleIsThere() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            assertTrue("the phone player", (boolean) field(a.np, "fullBleed"));
+            resize(c, UNFOLDED_SIZE);
+            idle(1500);
+            assertTrue("the player still open", a.np.isOpen());
+            assertTrue("the handle shows (" + (a.np.fullParked() ? "full screen" : "split") + ")", a.splitter.isShown());
+            if (a.np.fullParked())
+                assertTrue("parked at the left edge", a.splitter.getLeft() + a.splitter.getWidth() / 2 <= Ui.dp(20));
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     /** User 12-03 21:38, "곡 정보는 플래토를 스와이프 해야 나오게": a swipe up on the plateau raises the song info. */
     @Test public void plateauSwipeUpOpensSongInfo() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);

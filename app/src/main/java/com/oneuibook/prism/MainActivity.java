@@ -253,6 +253,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             if (rw <= 0 || rh <= 0) return;
             if (builtW == 0) { builtW = rw; builtH = rh; return; }
             if ((rw != builtW || rh != builtH) && !resizePosted) { resizePosted = true; root.post(this::onWindowResized); }
+            // (user 12-03 22:00, "커버 전체화면에서 메인 전체화면으로 넘어가면 좌측 핸들 안뜸": unfolded with the full screen
+            // player, the inset stays 0 and nothing placed the parked handle; any new window size places it)
+            if (rw != or - ol || rh != ob - ot) root.post(this::syncSplitHandle);
         });
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
