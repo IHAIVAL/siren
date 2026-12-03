@@ -7865,12 +7865,7 @@ final class NowPlaying extends FrameLayout {
                 edgeR = art.right + landFw;
             }
             // (user 2026-12-01, "앨범쪽이 약해서 5:5로 안보임": a shorter melt, so the cover's column holds to near the middle)
-            // (no melt past the cover (upright with no pane beside it, landBleedW 0): its own last part melts out, as
-            // before there was a melt past it; with a 0-wide fade the half ended in a hard edge, round 2 item D)
-            // (as the melt past it grows in with a pane, the fade moves out to it smoothly)
-            float inner = Math.max(art.width(), colRect.width()) * 0.12f * bleed;
-            float meltK = landFw < 0f ? 0f : Ui.clamp(landFw / Math.max(1f, art.width() * LAND_BLEED_SHARE), 0f, 1f);
-            float fw = landFw < 0f ? inner : Ui.lerp(inner, landFw, meltK);
+            float fw = landFw >= 0f ? landFw : Math.max(art.width(), colRect.width()) * 0.12f * bleed;
             // the fade reaches nothing one pixel before the edge and is drawn over whole pixels past it, so a half-covered
             // last column (the half of an odd width) is cleared too instead of showing as a thin seam
             float fEnd = edgeR - 1f;
@@ -7987,7 +7982,7 @@ final class NowPlaying extends FrameLayout {
             landSoftSrc.set(Math.max(0, Math.min(sw - 1, Math.round(sw * (1f - w / art.width())))), 0, sw, sh);
             c.drawBitmap(soft, landSoftSrc, landDst, landPaint);
             int ly = c.saveLayer(landDst.left, landDst.top, landDst.right, landDst.bottom, null);
-            c.drawBitmap(bm, landSrc, landDst, landPaint);
+            drawSharpBleed(c, bm);
             float mw = w * LAND_BLEED_SHARP;
             if (landMaskSh == null || landMaskX != px || landMaskW != mw) {
                 landMaskX = px; landMaskW = mw;
@@ -8001,9 +7996,19 @@ final class NowPlaying extends FrameLayout {
             c.drawRect(landDst, landMask);
             c.restoreToCount(ly);
         } else {
-            c.drawBitmap(bm, landSrc, landDst, landPaint);
+            drawSharpBleed(c, bm);
         }
         c.restoreToCount(sv);
+    }
+
+    /**
+     * The sharp mirrored edge: the cover's own last stretch exactly as it was just drawn (its paint, its mapping), so each
+     * row past the edge is that row of the cover; a picture scaled again here (another source rectangle) sampled its rows
+     * a fraction of a pixel apart and showed a step at the cover's colour boundaries (round 2 item L).
+     */
+    private void drawSharpBleed(Canvas c, Bitmap bm) {
+        if (artPaint.getShader() != null && bm == artBmp && artPaint.getAlpha() == 255) c.drawRect(landDst, artPaint);
+        else c.drawBitmap(bm, landSrc, landDst, landPaint);
     }
 
     // ---- stage 3: the whole cover's mirrors in the left half, built once per cover and stage slots ----
