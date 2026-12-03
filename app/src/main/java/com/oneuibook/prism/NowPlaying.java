@@ -11985,8 +11985,11 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_share), Icons.LYRICS, false, () -> shareLyricsMenu(v, t)));
             // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
             // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
+            // ("the singing starts now": also its own button beside Aa for another version's lyrics; here always, user
+            // 2026-12-03 "aa 확장메뉴에서는 가사 여기서 시작 무조건 보여줘")
+            if (t.id != null && lyrics.res != null && lyrics.res.synced && LyricsBorrow.firstSung(lyrics.res) >= 0)
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, lyrics::startHere));
             if (t.id != null && LyricsBorrow.applies(lyrics.res)) {
-                // ("the singing starts now" moved out of this menu to its own button beside Aa, user 2026-12-03)
                 if (LyricsBorrow.savedStart(c, t.id) >= 0) {
                     e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_guess), Icons.CLOCK, false, () -> {
                         LyricsBorrow.clearStart(c, t.id);
@@ -12796,14 +12799,29 @@ final class NowPlaying extends FrameLayout {
             return t != null && t.id != null && LyricsBorrow.applies(res);
         }
 
-        /** "The singing starts now": the first sung line moves to this moment (a little before, for the reaction). */
+        /**
+         * "The singing starts now": the first sung line moves to this moment (a little before, for the reaction). Another
+         * version's lyrics keep that start ({@link LyricsBorrow#setStartHere}); this recording's own lyrics get the nudge
+         * that puts their first sung line here (user 2026-12-03, "aa 확장메뉴에서는 가사 여기서 시작 무조건 보여줘").
+         */
         void startHere() {
             Player.Track t = Player.track;
-            if (t == null || t.id == null) return;
-            if (LyricsBorrow.setStartHere(getContext(), t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
-                loadLyrics();
-                reloadNowLine();
+            if (t == null || t.id == null || res == null) return;
+            long at = Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS);
+            if (LyricsBorrow.applies(res)) {
+                if (LyricsBorrow.setStartHere(getContext(), t.id, at)) {
+                    loadLyrics();
+                    reloadNowLine();
+                }
+                return;
             }
+            Long nudge = LyricsBorrow.nudgeToStartAt(res, at);
+            if (nudge == null) return;
+            Lyrics.setSyncOffsetMs(getContext(), t.id, nudge);
+            manual = 0;
+            manualUntil = 0;
+            invalidate();
+            reloadNowLine();
         }
 
         /** Turns Sing on or off: the lines are laid out again with or without their pronunciation. */

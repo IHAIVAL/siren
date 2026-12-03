@@ -196,6 +196,31 @@ class LyricsWebTest {
         assertTrue("the video site is not read: $asked", asked.none { it.contains("youtube.com/watch") })
     }
 
+    /**
+     * User 2026-12-03, "싱크 가사 고르기랑 번역가사 고르기 별도로 돌게. 지금은 싱크만 잡아도 번역이 날아감": synced lyrics
+     * picked by hand with the translation left on automatic still get the blog's translation.
+     */
+    @Test fun syncedLyricsPickedByHandKeepTheAutomaticTranslation() {
+        only(Lyrics.SRC_LRCLIB, Lyrics.SRC_WEB)
+        serve("html.duckduckgo.com" to ddgPage(ddgResult("https://blog.naver.com/someone_fan/223344", "Someone - 夕焼け 가사 번역")),
+            "m.blog.naver.com/someone_fan/223344" to blogPost)
+        val t = track("web-pick-sync", "夕焼け", "Someone", 200_000L)
+        try {
+            val c = LyricsCandidate(Lyrics.SRC_LRCLIB, "1", "夕焼け", "Someone", "", 200_000L, LyricsCandidate.SYNC_YES)
+            c.syncedText = lrc; c.plainText = ""
+            assertEquals(LyricsPick.OK, LyricsPick.linkCandidate(ctx, t, c, null))
+            assertEquals("LRCLIB · 夕焼け" to null, LyricsPick.picked(ctx, t))
+            val r = fetch(t)!!
+            assertTrue(r.synced)
+            assertTrue(r.pinned)
+            assertEquals("the picked timing", 10000L, r.lines.first { it.text == "差し出した手のひらの上で" }.time)
+            assertEquals("the translation still filled in", "Web", Lyrics.translationSource(r))
+            assertEquals("창밖의 무수한 무언가", r.lines.first { it.text == "窓の外の無数の何か" }.trans)
+        } finally {
+            LyricsPin.clearAll(ctx)
+        }
+    }
+
     /** Bugs' answers for the same song: a search row, its synced original lines and plain lines with Korean ones under them. */
     private val bugsRoutes = arrayOf(
         "music.bugs.co.kr/search/track" to """<table><tr albumId="1" trackId="102" rowType="track"><th scope="row"><p class="title">

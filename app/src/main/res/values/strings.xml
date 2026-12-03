@@ -346,6 +346,7 @@
     <string name="lyr_other_version">(Lyrics from another version)</string>
     <string name="lyr_other_version_timed">(Lyrics from another version · timing approximate)</string>
     <string name="lyrics_start_chip">Start now</string>
+    <string name="lyrics_start_here">Lyrics start here</string>
     <string name="lyrics_start_guess">Lyrics start: back to the guess</string>
     <string name="lyrics_clear_cache">Clear lyrics cache</string>
     <string name="artist_releases_retry">Couldn’t load releases · Tap to retry</string>
