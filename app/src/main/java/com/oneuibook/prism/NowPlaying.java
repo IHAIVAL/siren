@@ -11075,6 +11075,11 @@ final class NowPlaying extends FrameLayout {
             } else c.drawRoundRect(plateauRim, r, r, plateauFill);
         }
 
+        /** The glow's lights: how far they drift (share of the card), their speeds (radians a second), and the frame step. */
+        static final float GLOW_DRIFT = 0.22f;
+        private final double[] GLOW_SPEED = {0.31, 0.23, 0.27, 0.19};
+        static final long GLOW_FRAME_MS = 50;
+
         /**
          * The plateau's glow (Samsung Music's player background): the theme's card colour, and over it a soft light of
          * each of the cover's four colours from its corner (top left, top right, bottom left, bottom right).
@@ -11087,6 +11092,11 @@ final class NowPlaying extends FrameLayout {
             int[] p = currentPalette();
             float w = bounds.width(), h = bounds.height(), rad = Math.max(w, h) * 0.62f;
             float[][] at = {{0.05f, 0.1f}, {0.95f, 0f}, {0.1f, 1f}, {0.9f, 0.95f}};
+            // (user 12-03 12:42, "플래토 배경 고정이야? 움직이게 해줘": while the song plays the four lights drift slowly,
+            // each on its own loop (Samsung Music's flowing colours), calm, ~20 frames a second; still while paused)
+            boolean flow = Player.playing && isShown();
+            double t = (flow ? android.os.SystemClock.uptimeMillis() : glowPausedAt) / 1000.0;
+            if (flow) glowPausedAt = android.os.SystemClock.uptimeMillis();
             for (int i = 0; i < 4; i++) {
                 float[] hsv = new float[3];
                 android.graphics.Color.colorToHSV(p[i], hsv);
@@ -11094,13 +11104,20 @@ final class NowPlaying extends FrameLayout {
                 hsv[2] = Ui.dark ? Ui.clamp(hsv[2], 0.35f, 0.6f) : Math.max(hsv[2], 0.85f);
                 int col = android.graphics.Color.HSVToColor(hsv);
                 if (!Ui.dark) col = Ui.mix(col, 0xFFF8F6FA, 0.2f);
-                float cx = bounds.left + w * at[i][0], cy = bounds.top + h * at[i][1];
-                plateauFill.setShader(new android.graphics.RadialGradient(cx, cy, rad,
+                double ph = i * 1.7, sp = GLOW_SPEED[i];
+                float fx = at[i][0] + GLOW_DRIFT * (float) Math.sin(t * sp + ph) * (at[i][0] < 0.5f ? 1f : -1f);
+                float fy = at[i][1] + GLOW_DRIFT * 1.4f * (float) Math.cos(t * sp * 0.8 + ph * 1.3) * (at[i][1] < 0.5f ? 1f : -1f);
+                float cx = bounds.left + w * fx, cy = bounds.top + h * fy;
+                float rr = rad * (1f + 0.12f * (float) Math.sin(t * sp * 0.6 + ph * 0.7));
+                plateauFill.setShader(new android.graphics.RadialGradient(cx, cy, rr,
                         new int[]{col, Ui.alpha(col, 0.55f), col & 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
                 c.drawRect(bounds, plateauFill);
             }
             plateauFill.setShader(null);
+            if (flow) postInvalidateDelayed(GLOW_FRAME_MS);
         }
+        /** Where the glow's lights stood when the song was paused (uptime), so they rest there. */
+        private long glowPausedAt;
 
         /** Keeps what was drawn in the current layer from nothing at the card's top to all of it at {@code endY}. */
         private void fadeIn(Canvas c, float endY) {
