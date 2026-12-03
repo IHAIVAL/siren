@@ -3240,23 +3240,34 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Let go: on to open (the same motion as a tap's, from where it is) or back into the music bar. */
-    void endOpenDrag(boolean open) {
+    void endOpenDrag(boolean open) { endOpenDrag(open, 0f); }
+
+    /**
+     * Let go with the finger moving at {@code vy} px/s (down positive). Rising as a sheet, the panel carries the finger's
+     * speed on into a spring (Phase 4 directive: damping 0.82, stiffness 450), so a flick goes on at the flick's pace and
+     * settles without a jolt; otherwise the timed motion as before.
+     */
+    void endOpenDrag(boolean open, float vy) {
         if (!openDragging) return;
         openDragging = false;
+        boolean spring = sheetRise();
+        // (in openP per second: up opens, and the panel's travel is the span)
+        float v0 = -vy / Math.max(1f, openDragSpan());
         if (open) {
-            long ms = Math.max(140L, Math.round(SPLIT_OPEN_MS * (1f - openP)));
+            long ms = spring ? SPRING_MS : Math.max(140L, Math.round(SPLIT_OPEN_MS * (1f - openP)));
             marginFollowsOpen = false;
             main.squeezePlayer(openDragInset, ms);
-            animateOpen(1f, ms, MainActivity.FAST_OUT_SLOW_IN);
+            animateOpen(1f, ms, spring ? springTo(openP, 1f, v0) : MainActivity.FAST_OUT_SLOW_IN);
             tickerRunning = true;
             removeCallbacks(ticker);
             post(ticker);
         } else {
-            long ms = Math.max(140L, Math.round(SPLIT_CLOSE_MS * openP));
+            long ms = spring ? SPRING_MS : Math.max(140L, Math.round(SPLIT_CLOSE_MS * openP));
             Player.setFast(false);
             openTarget = 1f;   // (the pages keep following the panel on its way back)
             if (openAnim != null) openAnim.cancel();
-            openAnim = Ui.animate(openP, 0f, ms, MainActivity.FAST_OUT_SLOW_IN, a -> setOpenP((float) a.getAnimatedValue()));
+            openAnim = Ui.animate(openP, 0f, ms, spring ? springTo(openP, 0f, v0) : MainActivity.FAST_OUT_SLOW_IN,
+                    a -> setOpenP(Ui.clamp((float) a.getAnimatedValue(), 0f, 1f)));
             openAnim.addListener(new android.animation.AnimatorListenerAdapter() {
                 boolean canceled;
                 @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
@@ -3605,10 +3616,32 @@ final class NowPlaying extends FrameLayout {
         main.syncSplitHandle();
     }
 
+    /** The let-go spring (Phase 4 directive): damping ratio and stiffness, and how long it runs until it is at rest. */
+    static final float SPRING_DAMPING = 0.82f, SPRING_STIFFNESS = 450f;
+    static final long SPRING_MS = 420L;
+
+    /**
+     * A spring from {@code from} to {@code to} starting at {@code v} per second, as an interpolator over {@link #SPRING_MS}:
+     * the fraction of the way there at each moment (it may pass 1 a little and come back), exactly 1 at the end.
+     */
+    static android.animation.TimeInterpolator springTo(float from, float to, float v) {
+        float d = to - from;
+        if (Math.abs(d) < 0.02f) return MainActivity.FAST_OUT_SLOW_IN;
+        double w0 = Math.sqrt(SPRING_STIFFNESS), z = SPRING_DAMPING, wd = w0 * Math.sqrt(1 - z * z);
+        // (in fractions of the way: starts 1 short of the end, moving at v / d)
+        double u = Math.max(-40.0, Math.min(40.0, v / d));
+        double b = (u - z * w0) / wd;
+        return f -> {
+            if (f >= 1f) return 1f;
+            double t = f * SPRING_MS / 1000.0;
+            return (float) (1.0 + Math.exp(-z * w0 * t) * (-Math.cos(wd * t) + b * Math.sin(wd * t)));
+        };
+    }
+
     private void animateOpen(float to, long ms, android.animation.TimeInterpolator in) {
         if (openAnim != null) openAnim.cancel();
         openTarget = to;
-        openAnim = Ui.animate(openP, to, ms, in, a -> setOpenP((float) a.getAnimatedValue()));
+        openAnim = Ui.animate(openP, to, ms, in, a -> setOpenP(Ui.clamp((float) a.getAnimatedValue(), 0f, 1f)));
         openAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             boolean canceled;
             @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }

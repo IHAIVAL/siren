@@ -908,7 +908,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     @Override public void onMiniDrag(float dy) { np.openDrag(dy / Math.max(1f, np.openDragSpan())); }
     @Override public void onMiniDragEnd(float dy, float vy) {
         float k = dy / Math.max(1f, np.openDragSpan());
-        np.endOpenDrag(vy < -Ui.dpf(400) || (vy <= Ui.dpf(400) && k > 0.35f));
+        np.endOpenDrag(vy < -Ui.dpf(400) || (vy <= Ui.dpf(400) && k > 0.35f), vy);
     }
 
     /** How far up the music bar is dragged for the split to be all the way open. */
