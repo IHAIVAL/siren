@@ -153,7 +153,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 // them, so they stood still; while the finger drags they are only laid out at the new width, and rebuilt
                 // for it once, where the boundary rests)
                 liveSplit = true;
-                try { setPlayerInset(inset); } finally { liveSplit = false; }
+                try { setPagesBeside(inset); } finally { liveSplit = false; }
             }
 
             @Override public float clampX(float x) {
@@ -183,20 +183,24 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                         int inset = Math.min(W, Math.round(W - cx + band0 / 2f));
                         np.setLivePanel(Math.max(1, inset - Math.round(band0)));
                         liveSplit = true;
-                        try { setPlayerInset(inset); } finally { liveSplit = false; }
+                        try { setPagesBeside(inset); } finally { liveSplit = false; }
                     });
                     expandGlide.addListener(new android.animation.AnimatorListenerAdapter() {
                         boolean canceled;
                         @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
                         @Override public void onAnimationEnd(android.animation.Animator a) {
                             if (canceled) return;
-                            np.setLivePanel(0);
+                            dragPagesInset = -1;
                             splitBand.invalidate();
+                            // (user 12-03, "끝까지 끌어 놨을때 리프레시 되는거": the panel went back to its resting width
+                            // for a frame before the full screen came, the pages flashing beside it; the player takes the
+                            // window while it is still as wide as the glide left it, and lets the live width go after)
                             np.expand();
                         }
                     });
                     return;
                 }
+                dragPagesInset = -1;
                 x = Math.max(x, widest);
                 float band = Ui.dpf(SplitRatio.BAND_DP);
                 float[] st = SplitRatio.panelStops(W / Ui.density);
@@ -208,6 +212,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public void dragChanged(boolean on) {
                 splitBand.invalidate();
+                if (on) dragPagesInset = playerInset > 0 ? playerInset : -1;
                 if (on && expandGlide != null) expandGlide.cancel();
                 if (on && playerInset <= 0 && np != null && np.fullParked() && np.collapseLive()) {
                     dragFromParked = true;
@@ -998,6 +1003,19 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** The handle let go far enough left: the rest of the way to the edge before the full screen. */
     private android.animation.ValueAnimator expandGlide;
+    /** The side panel's width when the handle was taken (-1: none): the pages keep at least the room they had then. */
+    private int dragPagesInset = -1;
+
+    /**
+     * The split's boundary at a side panel {@code inset} wide while the handle moves. User 2026-12-03 ("탐색메뉴 쪼그라들지
+     * 않아도 됨. 탐색메뉴 그대로 두고 위로 덮게"): as the player grows past where it was taken, the pages and their tab
+     * bar keep their width and the player slides over them; given room back, they widen as before.
+     */
+    private void setPagesBeside(int inset) {
+        int pages = dragPagesInset > 0 ? Math.min(inset, dragPagesInset) : inset;
+        setPlayerInset(pages);
+        if (pages != inset) syncSplit(inset);
+    }
 
     /** The handle as the player is now (full screen parks it, a closed player hides it). */
     void syncSplitHandle() { syncSplit(playerInset); }
@@ -1692,8 +1710,11 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             List<GlassMenu.Entry> e = new ArrayList<>();
             // (user 2026-12-01, "하단바 설정버튼 우상단 이미지에 통합": Settings lives here now, not in the tabs)
             e.add(new GlassMenu.Entry(getString(R.string.tab_settings), Icons.SETTINGS, false, this::openSettingsTab));
-            // (user 2026-12-03: the music service, under Settings; it opens the choice of services)
-            e.add(new GlassMenu.Entry(sourceName(), sourceIcon(), false, () -> sourceMenu(anchor)));
+            // (user 12-03, "재생 소스 선택을 이런식으로 2중으로 만들지 말고 ... 토글바로": the service is chosen on a toggle
+            // at the menu's top (SourceToggle), not in a second menu; what that menu held for the service is here)
+            // (user 12-03, "재생기기 전환은 하단 재생바로": the output is picked from the strip's device button, not here)
+            if (isAppleSource() && AppleMusic.getAuthorized())
+                e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
             if (Spotify.loggedIn()) {
                 e.add(new GlassMenu.Entry(Widgets.nonEmpty(Spotify.userName, getString(R.string.connected)), Icons.PROFILE, false, () -> push(new Settings.AccountPage(this))));
                 e.add(new GlassMenu.Entry(getString(R.string.logout), Icons.LOGOUT, false, () -> {
@@ -1707,13 +1728,24 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                     if (Spotify.configured()) Spotify.login(this); else push(new Settings.SetupGuidePage(this));
                 }));
             }
-            GlassMenu.show(this, anchor, e);
+            final String[] keys = {"local", "spotify", "apple"};
+            int cur = isLocalSource() ? 0 : isAppleSource() ? 2 : 1;
+            final GlassMenu[] menu = new GlassMenu[1];
+            SourceToggle tg = new SourceToggle(this, new int[]{Icons.PRISM, Icons.SPOTIFY, Icons.SOURCE_APPLE},
+                    new String[]{getString(R.string.source_local), "Spotify", "Apple Music"}, cur, i -> {
+                        if (menu[0] != null) menu[0].dismiss();
+                        root.postDelayed(() -> setSource(keys[i]), 140);
+                    });
+            menu[0] = GlassMenu.showWithHeader(this, anchor, tg, e, SOURCE_MENU_W_DP);
         } else if (icon == Icons.MORE) {
             Page p = currentPage();
             if (p instanceof Pages.DetailPage) ((Pages.DetailPage) p).openMenu(anchor);
             else if (p instanceof Pages.UnifiedPlaylistDetailPage) ((Pages.UnifiedPlaylistDetailPage) p).openMenu(anchor);
         }
     }
+
+    /** The account menu's width with the service toggle in it (dp). */
+    static final int SOURCE_MENU_W_DP = 296;
 
     /** The music service in use, by name (the account menu's entry for switching). */
     String sourceName() {

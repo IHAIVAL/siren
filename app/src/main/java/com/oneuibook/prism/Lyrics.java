@@ -442,7 +442,10 @@ public final class Lyrics {
     /** track id whose last lookup reached no server at all (L1-A4): not remembered as "no lyrics", looked up again */
     private static final java.util.Set<String> FAILED = new java.util.HashSet<>();
     private static final Map<String, List<Consumer<Result>>> PENDING = new HashMap<>();
-    private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(3);
+    // (user 2026-12-03, "미러, 가사 미리 작업하는 속도 좀 빠르게 해줘 … 개느리던데"): the liked songs' run (Pregen) looks up 4
+    // songs at once; 6 leaves room for the playing song's own lookup. The lookups wait on the network, not the CPU.
+    static final int POOL_THREADS = 6;
+    private static final java.util.concurrent.ExecutorService POOL = java.util.concurrent.Executors.newFixedThreadPool(POOL_THREADS);
     private static final Pattern TAG = Pattern.compile("\\[(\\d+):(\\d+)(?:[.:](\\d+))?]");
     private static final Pattern OFFSET_TAG = Pattern.compile("\\[offset:([+-]?\\d+)]", Pattern.CASE_INSENSITIVE);
     private static final Pattern ELRC_WORD = Pattern.compile("<(\\d+):(\\d+)(?:[.:](\\d+))?>([^<]*)");
@@ -558,6 +561,35 @@ public final class Lyrics {
         return false;
     }
 
+    /**
+     * The fill-in sources' translation for synced lyrics that have none, in the user's order (Settings > Lyrics), as
+     * {@link #resolve} asks them after the providers: the first that has this song's Korean lines puts them on. Worker thread.
+     */
+    static Result fillTranslation(Context ctx, Player.Track t, Result r, boolean wantKoSub,
+                                  boolean useNamu, boolean useGenius, boolean useYouTube, boolean useWeb) {
+        String artist = primaryArtist(t.artist), title = t.name == null ? "" : t.name.trim();
+        for (String id : order(ctx)) {
+            if (hasTranslations(r) || !needsKoreanTranslation(r)) break;
+            switch (id) {
+                case SRC_NAMU:
+                    if (useNamu) {
+                        NamuMatch nm = fetchNamuFor(t, artist, title, cleanTitle(title));
+                        if (nm != null && nm.hasLyrics()) {
+                            Result n = resolveWithNamuPriority(nm, r, wantKoSub);
+                            if (n != null) r = n;
+                        }
+                    }
+                    break;
+                case SRC_YOUTUBE: if (useYouTube) LyricsYouTube.addTranslation(t, r); break;
+                case SRC_GENIUS: if (useGenius) LyricsGenius.addTranslation(t, r); break;
+                case SRC_BUGS: if (isProviderEnabled(ctx, SRC_BUGS)) addBugsTranslation(ctx, t, r); break;
+                case SRC_WEB: if (useWeb) LyricsWeb.addTranslation(t, r); break;
+                default: break;
+            }
+        }
+        return r;
+    }
+
     /** Worker thread: disk cache → providers (Namuwiki first when enabled), honouring the current settings. */
     private static Result resolve(Context ctx, Player.Track t, int gen) {
         Result r = readDisk(t.id);
@@ -592,6 +624,13 @@ public final class Lyrics {
             r = pin.getResult();
             r.pinned = true;
             dirty = true;
+            // (user 2026-12-03, "싱크 가사 고르기랑 번역가사 고르기 별도로 돌게. 지금은 싱크만 잡아도 번역이 날아감"): synced
+            // lyrics picked by hand with the translation left on automatic get it as automatic lyrics do
+            boolean syncOnly = pin.getFill() == null && (pin.getSync() != null || isSyncSource(pin.getProvider()));
+            if (syncOnly && r.synced && wantKoSub && !hasTranslations(r) && needsKoreanTranslation(r)) {
+                r = fillTranslation(ctx, t, r, wantKoSub, useNamu, useGenius, useYouTube, useWeb);
+                r.pinned = true;
+            }
         } else if (r == null) {
             if (SRC_NAMU.equals(prio)) {
                 // Namuwiki asked first: its lyrics / translations win when they belong to this song

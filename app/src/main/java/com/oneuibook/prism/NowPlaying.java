@@ -3203,6 +3203,9 @@ final class NowPlaying extends FrameLayout {
         if (sideAnim != null) sideAnim.cancel();
         setPaneK(panel != 0);
         animateStage(1f);
+        // (dragged out to the edge: the live width, the whole window by now, stays while the stage changes, so the panel
+        // never falls back to its resting width for a frame; user 12-03 "끝까지 끌어 놨을때 리프레시 되는거")
+        if (livePanelPx > 0) postDelayed(() -> { if (!side) setLivePanel(0); }, 560);
         requestLayout();
     }
 
@@ -3247,10 +3250,13 @@ final class NowPlaying extends FrameLayout {
     private int livePanelPx;
 
     int sidePanelW(int W) { return livePanelPx > 0 ? Math.min(W, livePanelPx) : panelWidth(W); }
+    /** The panel's width when the handle was taken (see onMeasure). */
+    private int liveAnchorW;
 
     /** The boundary dragged to leave the panel {@code px} wide (0: back to SplitRatio's place). */
     void setLivePanel(int px) {
         if (px == livePanelPx) return;
+        if (livePanelPx == 0 && px > 0) liveAnchorW = Math.min(getWidth(), panelWidth(getWidth()));
         boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
         // (let go: the background and the plateau for the size it rests at)
@@ -3287,6 +3293,10 @@ final class NowPlaying extends FrameLayout {
         setMeasuredDimension(W, H);
         // the controls are laid out for the place the player is in: the side panel, or the whole window
         int fw = side ? Math.min(W, sidePanelW(W)) : W;
+        // (user 2026-12-03, "가사 열어놓고 땡길때 가사 거기 냅두고 왼쪽창만 나타나면 되잖아": the lyrics open, the panel
+        // dragged wider keeps the lyrics as they were, at the right, and the new room at its left shows the background,
+        // where the full screen's left column comes; no reflow of the lines under the finger)
+        if (side && livePanelPx > 0 && panel == 1 && liveAnchorW > 0 && fw > liveAnchorW) fw = liveAnchorW;
         long t0 = FrameStats.begin("np.measure");
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
         FrameStats.end("np.measure", t0);
@@ -5479,7 +5489,7 @@ final class NowPlaying extends FrameLayout {
             int[] me = new int[2], lv = new int[2];
             getLocationInWindow(me); lyrics.getLocationInWindow(lv);
             float lx = e.getX() + me[0] - lv[0], ly = e.getY() + me[1] - lv[1];
-            for (RectF r : new RectF[]{lyrics.singRect, lyrics.setRect, lyrics.queueRect})
+            for (RectF r : new RectF[]{lyrics.singRect, lyrics.setRect, lyrics.startRect, lyrics.queueRect})
                 if (!r.isEmpty() && r.contains(lx, ly)) return true;
         }
         return false;
@@ -6377,6 +6387,26 @@ final class NowPlaying extends FrameLayout {
     static final boolean PLATEAU_MIRROR_BG = true;
     static final float PLATEAU_BLUR_DP = 22f, PLATEAU_FADE_DP = 36f;
     static final boolean PLATEAU_LYRICS_BG = true;
+    /**
+     * User 2026-12-03 ("플래토가 맨 위에 올라가고 미러위에 블러처리하지 말고 투과는 없애고 삼성뮤직 글로우를 넣어", then
+     * "플래토 전체에 삼성뮤직 배경처럼 글로우를 주라고 투명도 있게"): on the phone the plateau no longer shows the mirror
+     * blurred; its whole face is a soft glow of the cover's colours (as Samsung Music's player background), a little
+     * see-through over the mirror as it is.
+     */
+    static final boolean PLATEAU_SOLID = true;
+    /** How much of the cover's colour tints the plateau's ground under its glow. */
+    static final float PLATEAU_SOLID_TINT = 0.12f;
+    /** How opaque the plateau's glow is over the mirror (approved mockup: 0.8). */
+    static final float PLATEAU_GLOW_ALPHA = 0.8f;
+
+    /** The solid plateau's colour: One UI's card colour for the theme, a little of the cover's colour in it. */
+    int plateauSolid() {
+        int[] p = currentPalette();
+        int r = 0, g = 0, b = 0;
+        for (int c : p) { r += (c >> 16) & 0xFF; g += (c >> 8) & 0xFF; b += c & 0xFF; }
+        int mean = 0xFF000000 | ((r / p.length) << 16) | ((g / p.length) << 8) | (b / p.length);
+        return Ui.mix(Ui.dark ? 0xFF1C1C1E : 0xFFF4F2F6, mean, PLATEAU_SOLID_TINT);
+    }
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
 
@@ -7846,8 +7876,35 @@ final class NowPlaying extends FrameLayout {
         }
         final String u = t.art;
         artUrl = u;
+        artTries = 0;
+        loadArt(u);
+        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
+        if (panel == 2) {
+            // (U1 5.3: the song info follows the song while it is up)
+            if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
+        }
+        armChrome();
+    }
+
+    /** Tries made at the current cover (see {@link #loadArt}). */
+    private int artTries;
+    static final int ART_RETRIES = 4;
+
+    /**
+     * The cover at {@code u}. User 2026-12-03 (screenshot: the note placeholder stayed, the cover never came): a download
+     * that failed once was never tried again; it is tried again a few times, further apart each time, while that cover
+     * is still the one wanted.
+     */
+    private void loadArt(String u) {
         Img.load(u, b -> {
-            if (u == null || !u.equals(artUrl) || b == null) return;
+            if (u == null || !u.equals(artUrl)) return;
+            if (b == null) {
+                if (artTries < ART_RETRIES) {
+                    long wait = 1500L << artTries++;
+                    postDelayed(() -> { if (u.equals(artUrl)) loadArt(u); }, wait);
+                }
+                return;
+            }
             artIsFull = true;
             setArt(b);
             palFrom = currentPalette();
@@ -7859,12 +7916,6 @@ final class NowPlaying extends FrameLayout {
             palMix = 0f;
             invalidate();
         });
-        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
-        if (panel == 2) {
-            // (U1 5.3: the song info follows the song while it is up)
-            if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
-        }
-        armChrome();
     }
 
     private int[] currentPalette() {
@@ -10640,13 +10691,19 @@ final class NowPlaying extends FrameLayout {
                 tp.setShader(lg);
                 tp.setColor(0xFFFFFFFF);
             } else if (tier > AudioInfo.TIER_NONE) {
+                // (user 2026-12-03, "FLAC 무지개 넣으면 겁나 짜친다" then "빛나는건 좋은데 좀 얌전하게": a lossless or
+                // Hi-Res tier still shines, but quietly: its own colour with a soft band of light passing slowly over it
+                // and a faint glow round the letters; no rainbow (that comes only from the setting))
                 double t = SystemClock.uptimeMillis() / 1000.0;
-                LinearGradient lg = new LinearGradient(0, 0, w, 0,
-                        new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);
-                m.setTranslate((float) ((t * w * 0.45) % w), 0);
+                int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
+                int lit = np != null && np.ink > 0.5f ? 0xFF6B5A2E : 0xFFFFF4DC;
+                LinearGradient lg = new LinearGradient(0, 0, w * 2f, 0,
+                        new int[]{base, base, lit, base, base}, new float[]{0f, 0.38f, 0.5f, 0.62f, 1f}, Shader.TileMode.REPEAT);
+                m.setTranslate((float) ((t * w * 0.25) % (w * 2f)), 0);
                 lg.setLocalMatrix(m);
                 tp.setShader(lg);
                 tp.setColor(0xFFFFFFFF);
+                tp.setShadowLayer(Ui.dpf(5), 0, 0, np != null && np.ink > 0.5f ? 0x00000000 : 0x55FFF4DC);
             } else {
                 tp.setShader(null);
                 tp.setColor(np != null ? np.ink(0x99FFFFFF) : 0x99FFFFFF);
@@ -10656,6 +10713,7 @@ final class NowPlaying extends FrameLayout {
             float ty = h / 2f - (fm.ascent + fm.descent) / 2f;
             c.drawText(drawText, w / 2f, ty, tp);
             tp.setShader(null);
+            tp.clearShadowLayer();
             if ((tier > AudioInfo.TIER_NONE || rainbow) && isShown()) postInvalidateDelayed(50);
         }
     }
@@ -10735,6 +10793,27 @@ final class NowPlaying extends FrameLayout {
             // melts into the mirror above it: the blur, the shade and the rim come in over its first PLATEAU_FADE_DP)
             boolean depth = PLATEAU_MIRROR_BG && fullBleed;
             float fadeB = bounds.top + Math.min(bounds.height() * 0.5f, Ui.dpf(PLATEAU_FADE_DP));
+            if (depth && PLATEAU_SOLID) {
+                // (user 2026-12-03, "플래토 전체에 삼성뮤직 배경처럼 글로우를 주라고 투명도 있게": the mirror behind it as it
+                // is, no blur, and over it the cover's glow, PLATEAU_GLOW_ALPHA opaque)
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                drawImmersiveMirror(c, 1f);
+                c.restore();
+                int ly = c.saveLayerAlpha(bounds, Math.round(255 * PLATEAU_GLOW_ALPHA));
+                drawPlateauGlowFace(c);
+                c.restoreToCount(ly);
+                c.restore();
+                plateauFill.setShader(null);
+                plateauFill.setStyle(Paint.Style.STROKE);
+                plateauFill.setStrokeWidth(Ui.dpf(1));
+                plateauFill.setColor(0x5CFFFFFF);
+                plateauRim.set(bounds);
+                plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+                c.drawRoundRect(plateauRim, r, r, plateauFill);
+                return;
+            }
             if (depth) {
                 // the sharp mirror at the very top, where the card begins
                 c.save();
@@ -10776,6 +10855,33 @@ final class NowPlaying extends FrameLayout {
                 fadeIn(c, fadeB);
                 c.restoreToCount(ly);
             } else c.drawRoundRect(plateauRim, r, r, plateauFill);
+        }
+
+        /**
+         * The plateau's glow (Samsung Music's player background): the theme's card colour, and over it a soft light of
+         * each of the cover's four colours from its corner (top left, top right, bottom left, bottom right).
+         */
+        private void drawPlateauGlowFace(Canvas c) {
+            plateauFill.setStyle(Paint.Style.FILL);
+            plateauFill.setShader(null);
+            plateauFill.setColor(plateauSolid());
+            c.drawRect(bounds, plateauFill);
+            int[] p = currentPalette();
+            float w = bounds.width(), h = bounds.height(), rad = Math.max(w, h) * 0.62f;
+            float[][] at = {{0.05f, 0.1f}, {0.95f, 0f}, {0.1f, 1f}, {0.9f, 0.95f}};
+            for (int i = 0; i < 4; i++) {
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(p[i], hsv);
+                hsv[1] = Math.min(1f, hsv[1] * 1.5f + 0.1f);
+                hsv[2] = Ui.dark ? Ui.clamp(hsv[2], 0.35f, 0.6f) : Math.max(hsv[2], 0.85f);
+                int col = android.graphics.Color.HSVToColor(hsv);
+                if (!Ui.dark) col = Ui.mix(col, 0xFFF8F6FA, 0.2f);
+                float cx = bounds.left + w * at[i][0], cy = bounds.top + h * at[i][1];
+                plateauFill.setShader(new android.graphics.RadialGradient(cx, cy, rad,
+                        new int[]{col, Ui.alpha(col, 0.55f), col & 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRect(bounds, plateauFill);
+            }
+            plateauFill.setShader(null);
         }
 
         /** Keeps what was drawn in the current layer from nothing at the card's top to all of it at {@code endY}. */
@@ -11884,13 +11990,11 @@ final class NowPlaying extends FrameLayout {
                 e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_share), Icons.LYRICS, false, () -> shareLyricsMenu(v, t)));
             // (user 2026-12-01, "시작부만 맞추면"): lyrics borrowed from another version start where the user says the
             // singing starts; the lines after it follow at the other version's spacing (LyricsBorrow)
+            // ("the singing starts now": also its own button beside Aa for another version's lyrics; here always, user
+            // 2026-12-03 "aa 확장메뉴에서는 가사 여기서 시작 무조건 보여줘")
+            if (t.id != null && lyrics.res != null && lyrics.res.synced && LyricsBorrow.firstSung(lyrics.res) >= 0)
+                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, lyrics::startHere));
             if (t.id != null && LyricsBorrow.applies(lyrics.res)) {
-                e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_here), Icons.CLOCK, false, () -> {
-                    if (LyricsBorrow.setStartHere(c, t.id, Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS))) {
-                        loadLyrics();
-                        reloadNowLine();
-                    }
-                }));
                 if (LyricsBorrow.savedStart(c, t.id) >= 0) {
                     e.add(new GlassMenu.Entry(c.getString(R.string.lyrics_start_guess), Icons.CLOCK, false, () -> {
                         LyricsBorrow.clearStart(c, t.id);
@@ -12042,6 +12146,15 @@ final class NowPlaying extends FrameLayout {
         private float manual;
         private long manualUntil;
         private float lastY, startY;
+        // (user 2026-12-03, "가사 화면 스크롤 반응성 조금 개선 바람"): a swipe let go while moving glides on and slows down,
+        // as lists do, instead of stopping where the finger left; a touch catches it (and is not a tap)
+        private VelocityTracker scrollVt;
+        /** The glide's speed in px/s (positive: the lines move up), 0 when not gliding. */
+        float flingV;
+        private long flingLast;
+        private boolean caught;
+        /** The glide loses this share of its speed per second (e^-k): about a third of a second to slow down. */
+        static final float FLING_DECAY = 4.2f;
         /** How far a swipe pulled on past the last line. */
         private float over;
 
@@ -12454,6 +12567,7 @@ final class NowPlaying extends FrameLayout {
                     if (SystemClock.uptimeMillis() > manualUntil) { manual = 0; offset.to(targetOffset()); }
                 }
             }
+            stepFling();
             float vt = vpTop, vb = vpBottom();
             if (vb - vt < 1f) return;
             if (placePending && !layouts.isEmpty()) {
@@ -12588,7 +12702,12 @@ final class NowPlaying extends FrameLayout {
         final RectF singRect = new RectF();
         /** The lyrics' settings button, left of Sing. */
         final RectF setRect = new RectF();
-        /** Beside the cover: the way over to the queue, left of the settings button. */
+        /**
+         * Lyrics of another version (borrowed timing): "the singing starts now" in one tap, left of the settings button
+         * (user 2026-12-03, "그거는 aa옆에 버튼으로 빼라. 찾아들어가기보단"; it was in Aa's menu).
+         */
+        final RectF startRect = new RectF();
+        /** Beside the cover: the way over to the queue, left of the settings button (and of the start button). */
         final RectF queueRect = new RectF();
         private final Paint singBg = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final int[] locA = new int[2], locB = new int[2];
@@ -12614,7 +12733,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
             // shown on the lyrics page whether Sing is offered or not)
             // (not over a notice: no lyrics, nothing to set or sing)
-            if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); queueRect.setEmpty(); return; }
+            if (res == null || res.lines == null || res.lines.isEmpty()) { singRect.setEmpty(); setRect.setEmpty(); startRect.setEmpty(); queueRect.setEmpty(); return; }
             float h = Ui.dpf(LYRICS_CHIP_H_DP), t = Math.max(0f, vt) + Ui.dpf(LYRICS_CHIP_TOP_DP);
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
@@ -12647,10 +12766,22 @@ final class NowPlaying extends FrameLayout {
             Paint.FontMetrics fm0 = singTp.getFontMetrics();
             float aw = singTp.measureText("Aa");
             c.drawText("Aa", setRect.centerX() - aw / 2f, setRect.centerY() - (fm0.ascent + fm0.descent) / 2f, singTp);
+            float left = setRect.left;
+            if (startOffered()) {
+                String sl = getContext().getString(R.string.lyrics_start_chip);
+                float sw = singTp.measureText(sl);
+                float sr = left - Ui.dpf(8);
+                startRect.set(sr - sw - Ui.dpf(28), t, sr, t + h);
+                singBg.setColor(0x33FFFFFF);
+                c.drawRoundRect(startRect, h * 0.32f, h * 0.32f, singBg);
+                singTp.setColor(0xFFFFFFFF);
+                c.drawText(sl, startRect.centerX() - sw / 2f, startRect.centerY() - (fm0.ascent + fm0.descent) / 2f, singTp);
+                left = startRect.left;
+            } else startRect.setEmpty();
             // (user 2026-12-01: beside the cover, the lyrics' way over to what plays next, as the queue has its way to
             // the lyrics)
             if (wide && !fullBleed) {
-                float qr = setRect.left - Ui.dpf(8);
+                float qr = left - Ui.dpf(8);
                 queueRect.set(qr - h, t, qr, t + h);
                 singBg.setColor(0x33FFFFFF);
                 c.drawRoundRect(queueRect, h * 0.32f, h * 0.32f, singBg);
@@ -12665,6 +12796,37 @@ final class NowPlaying extends FrameLayout {
             singTp.setColor(on ? 0xFF1C1C1E : 0xFFFFFFFF);
             Paint.FontMetrics fm = singTp.getFontMetrics();
             c.drawText(label, singRect.centerX() - tw / 2f, singRect.centerY() - (fm.ascent + fm.descent) / 2f, singTp);
+        }
+
+        /** The lyrics shown are another version's, timed for this recording: the start button is offered. */
+        boolean startOffered() {
+            Player.Track t = Player.track;
+            return t != null && t.id != null && LyricsBorrow.applies(res);
+        }
+
+        /**
+         * "The singing starts now": the first sung line moves to this moment (a little before, for the reaction). Another
+         * version's lyrics keep that start ({@link LyricsBorrow#setStartHere}); this recording's own lyrics get the nudge
+         * that puts their first sung line here (user 2026-12-03, "aa 확장메뉴에서는 가사 여기서 시작 무조건 보여줘").
+         */
+        void startHere() {
+            Player.Track t = Player.track;
+            if (t == null || t.id == null || res == null) return;
+            long at = Math.max(0L, Player.position() - LyricsBorrow.REACTION_MS);
+            if (LyricsBorrow.applies(res)) {
+                if (LyricsBorrow.setStartHere(getContext(), t.id, at)) {
+                    loadLyrics();
+                    reloadNowLine();
+                }
+                return;
+            }
+            Long nudge = LyricsBorrow.nudgeToStartAt(res, at);
+            if (nudge == null) return;
+            Lyrics.setSyncOffsetMs(getContext(), t.id, nudge);
+            manual = 0;
+            manualUntil = 0;
+            invalidate();
+            reloadNowLine();
         }
 
         /** Turns Sing on or off: the lines are laid out again with or without their pronunciation. */
@@ -12690,12 +12852,35 @@ final class NowPlaying extends FrameLayout {
             return y;
         }
 
+        /** One frame of the glide: moves the lines on, slows down, stops at either end of the lyrics. */
+        private void stepFling() {
+            if (flingV == 0f) return;
+            long now = SystemClock.uptimeMillis();
+            float dt = Math.min(0.05f, Math.max(0f, (now - flingLast) / 1000f));
+            flingLast = now;
+            manual += flingV * dt;
+            flingV *= (float) Math.exp(-FLING_DECAY * dt);
+            manualUntil = now + 3000;
+            float firstTop = -offset.value - manual + Ui.dpf(16);
+            float anchorY = vpTop + (vpBottom() - vpTop) * anchor;
+            if (Math.abs(flingV) < Ui.dpf(40) || (flingV > 0f && pastEnd()) || (flingV < 0f && firstTop >= anchorY)) flingV = 0f;
+            if (flingV != 0f) postInvalidateOnAnimation();
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
+            if (scrollVt == null) scrollVt = VelocityTracker.obtain();
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) scrollVt.clear();
+            scrollVt.addMovement(e);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     lastY = startY = e.getY();
                     over = 0;
+                    caught = flingV != 0f;
+                    flingV = 0f;
                     getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    caught = false;
                     return true;
                 case MotionEvent.ACTION_MOVE: {
                     // (user 2026-12-01, "가사/다음 재생 나와있을때 똑같이 스크롤로 곡 정보로": in the wide split, pulled up
@@ -12714,9 +12899,26 @@ final class NowPlaying extends FrameLayout {
                     return true;
                 }
                 case MotionEvent.ACTION_UP:
+                    if (Math.abs(e.getY() - startY) >= Ui.dpf(8) && res != null) {
+                        scrollVt.computeCurrentVelocity(1000, android.view.ViewConfiguration.get(getContext()).getScaledMaximumFlingVelocity());
+                        float v = -scrollVt.getYVelocity();
+                        if (Math.abs(v) >= android.view.ViewConfiguration.get(getContext()).getScaledMinimumFlingVelocity() * 2f) {
+                            flingV = v;
+                            flingLast = SystemClock.uptimeMillis();
+                            manualUntil = flingLast + 3000;
+                            postInvalidateOnAnimation();
+                        }
+                        return true;
+                    }
+                    if (caught) { caught = false; return true; }   // (the touch only caught the glide)
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !singRect.isEmpty()
                             && singRect.contains(e.getX(), e.getY()) && singRect.contains(e.getX(), startY)) {
                         toggleSing();
+                        return true;
+                    }
+                    if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !startRect.isEmpty()
+                            && startRect.contains(e.getX(), e.getY()) && startRect.contains(e.getX(), startY)) {
+                        startHere();
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !queueRect.isEmpty()
