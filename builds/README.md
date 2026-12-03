@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.8 | 768 | 12-03 22:14 | `21178772` | U1-fb: tests: wait for the lyrics to be bound before reading the lyrics page's buttons and lines | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.8-b768-21178772.apk) |
 | 0.20.7 | 767 | 12-03 22:07 | `bc135526` | U1-fb: the lyrics stay on screen while the split's handle is dragged with them open: the page's state set at once for the layout it goes to, no switching back and forth near that width, the lines' size kept as their width is (user 12-03 22:01, 22:04) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.7-b767-bc135526.apk) |
 | 0.20.6 | 766 | 12-03 22:05 | `8d8667f9` | U1-fb: fix the build (an annotation moved with the new function) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.6-b766-8d8667f9.apk) |
 | 0.20.5 | 762 | 12-03 21:59 | `7d2631fe` | U1-fb: the preview line lights its words as they are sung again, without the glow; the translation stays the bright line under it (user 12-03 21:57) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.5-b762-7d2631fe.apk) |
