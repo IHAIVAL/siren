@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.18.1 | 733 | 12-03 19:14 | `bfae7482` | U1-fb: a stand-in mirror under a new cover (and the swiped-in page) until its mirror is built, then the mirror fades in (user recording 12-03 18:55) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.1-b733-bfae7482.apk) |
 | 0.18.0 | 732 | 12-03 19:12 | `b2115697` | P1: phase 1 report (badge, progress bar, volume in Compose) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.0-b732-b2115697.apk) |
 | 0.18.0 | 731 | 12-03 18:54 | `8e0aa3a4` | P1: volume bar drawn in Compose (PlayerVolume), View kept for place, volume and drag; pixel tests for the bar and the volume against the old Views | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.0-b731-8e0aa3a4.apk) |
 

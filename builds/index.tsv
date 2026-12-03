@@ -590,3 +590,4 @@ run	version	sha	label	built_at	file	summary
 730	0.17.0	092589f5		2026-12-03T09:42:43Z	siren-0.17.0-b730-092589f5.apk	P1: quality badge letters drawn in Compose (PlayerBadge), View kept for size, steps and tap; pixel test against the old View
 731	0.18.0	8e0aa3a4		2026-12-03T09:54:45Z	siren-0.18.0-b731-8e0aa3a4.apk	P1: volume bar drawn in Compose (PlayerVolume), View kept for place, volume and drag; pixel tests for the bar and the volume against the old Views
 732	0.18.0	b2115697		2026-12-03T10:12:04Z	siren-0.18.0-b732-b2115697.apk	P1: phase 1 report (badge, progress bar, volume in Compose)
+733	0.18.1	bfae7482		2026-12-03T10:14:56Z	siren-0.18.1-b733-bfae7482.apk	U1-fb: a stand-in mirror under a new cover (and the swiped-in page) until its mirror is built, then the mirror fades in (user recording 12-03 18:55)
