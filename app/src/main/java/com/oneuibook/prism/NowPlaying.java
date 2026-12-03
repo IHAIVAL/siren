@@ -4141,7 +4141,9 @@ final class NowPlaying extends FrameLayout {
             // column starts under the cover's melt; past it by SEAM_CLEAR_DP, the right margin given up for it)
             float seam = outBleed() ? art3.right + art3.width() * LAND_BLEED_SHARE : half;
             int need = (int) Math.ceil(seam + Ui.dpf(SEAM_CLEAR_DP) - half);
-            if (need > paneInset) { paneInset = need; paneInsetR = Ui.dp(8); }
+            // (user 12-03 14:15, measured on the split with the lyrics open, "니가 재봐": the left margin past the melt was
+            // 1.6 times the right one; the right margin now matches the left, lyrics, queue and song info alike)
+            if (need > paneInset) { paneInset = need; paneInsetR = need; }
         }
         panelRect.set(half + paneInset, panelRect.top, W - paneInsetR - (landStage ? Ui.cutR : 0), panelRect.bottom);
         if (landStage) {
