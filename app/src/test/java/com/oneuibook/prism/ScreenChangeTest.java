@@ -10146,9 +10146,21 @@ public class ScreenChangeTest {
             assertTrue("Accompanist's lines laid out", w0 > 0 && acc.getVisibility() == View.VISIBLE);
             int W = ((View) a.np.getParent()).getWidth();
             int p0 = a.np.sidePanelW(W);
-            for (int d : new int[]{-Ui.dp(40), -Ui.dp(20), Ui.dp(20), Ui.dp(60), Ui.dp(140)}) {
+            View lyv = (View) field(a.np, "lyrics"), host = (View) field(a.np, "panelHost");
+            // (user 12-03 22:01, "뭘 고쳐 이씨": moved back and forth across the width it was taken at, the lines vanished
+            // and came back; every step of the drag, frame by frame, they stay on screen)
+            int[] steps = {-Ui.dp(40), -Ui.dp(20), Ui.dp(20), Ui.dp(60), Ui.dp(140), Ui.dp(10), -Ui.dp(10), Ui.dp(30), -Ui.dp(30), Ui.dp(200)};
+            for (int d : steps) {
                 a.np.setLivePanel(p0 + d);
-                idle(120);
+                for (int f = 0; f < 6; f++) {
+                    idle(16);
+                    npFrame(a).recycle();
+                    float chain = host.getAlpha() * lyv.getAlpha() * acc.getAlpha();
+                    String st = "handle at " + d + "px, frame " + f + ": revealing " + field(a.np, "revealing") + ", wide " + field(a.np, "wide")
+                            + ", panelHost " + host.isShown() + "/" + host.getAlpha() + ", lyrics " + lyv.isShown() + "/" + lyv.getAlpha()
+                            + ", lines " + acc.isShown() + "/" + acc.getAlpha() + " " + acc.getWidth() + "x" + acc.getHeight();
+                    assertTrue("the lines on screen (" + st + ")", acc.isShown() && chain > 0.9f && acc.getHeight() > Ui.dp(100));
+                }
                 assertEquals("the lines' width with the handle at " + d + "px", w0, acc.getWidth());
             }
             // (user 12-03 21:53, "가사 칸 폭은 똑같은데 왜 재배치를해?": let go at the edge, the full screen: the same width still)
