@@ -563,3 +563,4 @@ run	version	sha	label	built_at	file	summary
 701	0.15.0	07ecbe88	1dp5eu	2026-12-03T06:15:47Z	siren-0.15.0-1dp5eu-b701-07ecbe88.apk	A8: the Settings tab's list moves to Compose
 702	0.15.1	b7d53ec8		2026-12-03T06:27:35Z	siren-0.15.1-b702-b7d53ec8.apk	U1-fb: the split's lyrics beside the pages are the full screen's lyrics (same edges, size and sung line's height), held on every frame of the change; a frame-by-frame test
 703	0.15.2	20ef19a4		2026-12-03T06:37:39Z	siren-0.15.2-b703-20ef19a4.apk	A8: note the settings list chunk in PROGRESS
+705	0.15.3	8d19b56e		2026-12-03T07:01:31Z	siren-0.15.3-b705-8d19b56e.apk	U1-fb: a menu from a button on the pages beside the split's player stays on the pages (the account menu)
