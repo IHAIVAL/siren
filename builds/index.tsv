@@ -561,3 +561,4 @@ run	version	sha	label	built_at	file	summary
 697	0.14.3	cf1d30f0		2026-12-03T06:10:12Z	siren-0.14.3-b697-cf1d30f0.apk	U1-fb: CI records and traces the lyrics frame by frame while the split's player widens and narrows
 700	0.15.0	fb1ad165		2026-12-03T06:19:30Z	siren-0.15.0-b700-fb1ad165.apk	L1-H: ⋮-row test: the split's panel can be the one-column player
 701	0.15.0	07ecbe88	1dp5eu	2026-12-03T06:15:47Z	siren-0.15.0-1dp5eu-b701-07ecbe88.apk	A8: the Settings tab's list moves to Compose
+702	0.15.1	b7d53ec8		2026-12-03T06:27:35Z	siren-0.15.1-b702-b7d53ec8.apk	U1-fb: the split's lyrics beside the pages are the full screen's lyrics (same edges, size and sung line's height), held on every frame of the change; a frame-by-frame test
