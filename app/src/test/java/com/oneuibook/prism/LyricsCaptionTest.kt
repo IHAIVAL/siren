@@ -28,4 +28,25 @@ class LyricsCaptionTest {
         assertEquals("Sing off: the translation, bright", "너의 이름을" to null, caps(false))
         assertEquals("Sing on: the translation, then the pronunciation, bright", "너의 이름을\n키미노 나마에오" to null, caps(true))
     }
+
+    /** User 12-03 22:25, "싱크가사 검색시에 단어 싱크 최우선 ... 인기도 대부분 안주면 출처순 우선": word-timed lyrics win. */
+    @Test fun wordTimedLyricsWin() {
+        fun res(words: Boolean, trans: String?): Lyrics.Result {
+            val r = Lyrics.Result()
+            r.synced = true
+            val w = if (words) listOf(Lyrics.Word(1000, 500, "君の"), Lyrics.Word(1500, 500, "名前")) else null
+            val l = Lyrics.Line(1000, 2000, "君の名前", w)
+            l.trans = trans
+            r.lines.add(l)
+            return r
+        }
+        val wordsKo = Lyrics.syncRank(res(true, "너의 이름"), true)
+        val words = Lyrics.syncRank(res(true, null), true)
+        val lineKo = Lyrics.syncRank(res(false, "너의 이름"), true)
+        val line = Lyrics.syncRank(res(false, null), true)
+        org.junit.Assert.assertTrue("word-timed with Korean lines first ($wordsKo)", wordsKo == 0)
+        org.junit.Assert.assertTrue("word-timed before line-timed, even with Korean lines ($words < $lineKo)", words < lineKo)
+        org.junit.Assert.assertTrue("line-timed with Korean lines before without ($lineKo < $line)", lineKo < line)
+        org.junit.Assert.assertEquals("no Korean lines asked for: word-timed is complete", 0, Lyrics.syncRank(res(true, null), false))
+    }
 }

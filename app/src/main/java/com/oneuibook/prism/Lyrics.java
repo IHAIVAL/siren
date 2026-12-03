@@ -930,26 +930,45 @@ public final class Lyrics {
      */
     static Result lookup(Context c, Player.Track t, boolean wantKoSub, String skip) {
         Result bestSynced = null;
+        int bestRank = Integer.MAX_VALUE;
         Result plainFallback = null;
         Result mixedFallback = null;
         for (String id : order(c)) {
             if (!isSyncSource(id) || id.equals(skip) || !isProviderEnabled(c, id)) continue;
-            // (synced lyrics are in hand: only a provider that may have them with Korean lines is still worth asking)
-            if (bestSynced != null && !LyricsProviders.isTranslating(id)) continue;
+            // (word-timed lyrics are in hand: only a provider that may have them with Korean lines is still worth asking)
+            if (bestRank <= 1 && !LyricsProviders.isTranslating(id)) continue;
             Result r = askProvider(t, id, wantKoSub);
             if (r == null) continue;
             if (wantKoSub) extractDualKoreanLines(r);
             // (user 2026-12-02, "Cry Baby" with Korean lines in the originals' places: "싱크 원본을 바꾸니까 멀쩡해짐")
             if (r.synced && mixedKorean(r)) { if (mixedFallback == null) mixedFallback = r; continue; }
             if (r.synced) {
-                if (hasTranslations(r) || (bestSynced == null && (!wantKoSub || !needsKoreanTranslation(r)))) return finish(r, t.duration, wantKoSub);
-                if (bestSynced == null) bestSynced = r;
+                int rank = syncRank(r, wantKoSub);
+                if (rank == 0) return finish(r, t.duration, wantKoSub);
+                // (ties: the provider asked first, the user's order)
+                if (rank < bestRank) { bestSynced = r; bestRank = rank; }
             } else if (plainFallback == null) plainFallback = r;
         }
         if (bestSynced != null) return finish(bestSynced, t.duration, wantKoSub);
         if (plainFallback != null) return finish(plainFallback, t.duration, wantKoSub);
         if (mixedFallback != null) return finish(mixedFallback, t.duration, wantKoSub);
         return null;
+    }
+
+    /**
+     * Which synced lyrics win (user 12-03 22:25, "단어 싱크 최우선 ... 인기도 대부분 안주면 출처순 우선"), smaller first:
+     * 0 word-timed and complete (the song's own Korean lines, or none needed), 1 word-timed, 2 line-timed and complete,
+     * 3 line-timed. Ties go to the provider first in the user's order (no provider gives a popularity to rank by).
+     */
+    static int syncRank(Result r, boolean wantKoSub) {
+        boolean complete = hasTranslations(r) || !wantKoSub || !needsKoreanTranslation(r);
+        return (hasWordTiming(r) ? 0 : 2) + (complete ? 0 : 1);
+    }
+
+    /** Some line carries its words' own timing. */
+    static boolean hasWordTiming(Result r) {
+        for (Line l : r.lines) if (l.words != null && !l.words.isEmpty()) return true;
+        return false;
     }
 
     /**
