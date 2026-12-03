@@ -125,6 +125,10 @@ final class NowPlaying extends FrameLayout {
     private final GlassChip infoCard;
     /** The folded card on a phone on its side, drawn as the music bar (see FoldBar). */
     private final FoldBar foldBar;
+    /** The lyrics page's small plateau under its controls ({@link #LYRICS_ONE_MODE}). */
+    private final MiniPlate miniPlate;
+    /** Room under the controls' row for the output's name on the small plateau. */
+    static final float MINI_PLATE_FOOT_DP = 34f;
     /** Full window: the collapsed song info at the foot (see {@link #wideStripRect}). */
     private final GlassChip wideStrip;
     private final RectF wideStripRect = new RectF(), wideStrip3 = new RectF();
@@ -378,6 +382,9 @@ final class NowPlaying extends FrameLayout {
         infoCard.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         infoCard.setVisibility(GONE);
         content.addView(infoCard, 0);  // behind the controls it holds
+        miniPlate = new MiniPlate(m);
+        miniPlate.setVisibility(GONE);
+        content.addView(miniPlate, 0);
         foldBar = new FoldBar(m);
         foldBar.setVisibility(GONE);
         // (user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기", picked "맨 아래, 스플릿과 같게": the full window
@@ -3850,7 +3857,7 @@ final class NowPlaying extends FrameLayout {
             chromeSwallow = false;
             removeCallbacks(hideChrome);
             boolean onKept = fullBleed && keepTransport() && onTransport(e);
-            if (fullBleed && chromeK < 0.5f && !onKept) {
+            if (!LYRICS_ONE_MODE && fullBleed && chromeK < 0.5f && !onKept) {
                 // lyrics page with the controls hidden: this touch only brings them back (it presses nothing under it)
                 animateChrome(1f);
                 chromeSwallow = true;
@@ -3859,7 +3866,7 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-02, "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게": a
             // press on the transport or the lyrics' buttons that stay at the foot leaves the full screen as it is, so Aa's
             // menu opens where the button is, not where it would be once the controls are back)
-            if (!(onKept && chromeTo < 1f) && (chromeTo < 1f || chromeK < 1f)) animateChrome(1f);
+            if (!LYRICS_ONE_MODE && !(onKept && chromeTo < 1f) && (chromeTo < 1f || chromeK < 1f)) animateChrome(1f);
         }
         if (chromeSwallow) {
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { chromeSwallow = false; armChrome(); }
@@ -6199,7 +6206,7 @@ final class NowPlaying extends FrameLayout {
     private void hideChromeNow() {
         if (!chromeEligible()) return;
         // scrubbing, a menu from the controls, or the lyrics scrolled by hand a moment ago: not yet
-        if (seek.scrubbing || menuOpen() || SystemClock.uptimeMillis() < lyrics.manualUntil) { armChrome(); return; }
+        if (!LYRICS_ONE_MODE && (seek.scrubbing || menuOpen() || SystemClock.uptimeMillis() < lyrics.manualUntil)) { armChrome(); return; }
         chromeHideAt = SystemClock.uptimeMillis();
         animateChrome(0f);
     }
@@ -6211,7 +6218,7 @@ final class NowPlaying extends FrameLayout {
     /** The touch lands on previous / play / next (kept on the lyrics page's full screen: they take it as usual). */
     private boolean onTransport(MotionEvent e) {
         float x = e.getX() - content.getLeft() - content.getTranslationX(), y = e.getY() - content.getTop() - content.getTranslationY();
-        for (View v : new View[]{prev, play, next}) {
+        for (View v : LYRICS_ONE_MODE ? new View[]{shuffleBtn, prev, play, next, repeatBtn} : new View[]{prev, play, next}) {
             float ty = v.getTranslationY();
             if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x <= v.getRight() && y >= v.getTop() + ty && y <= v.getBottom() + ty) return true;
         }
@@ -6250,7 +6257,16 @@ final class NowPlaying extends FrameLayout {
      * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐"), and in the split's side panel too (user 2026-12-02,
      * "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가").
      */
-    private boolean keepTransport() { return !wide; }
+    private boolean keepTransport() { return !wide || (LYRICS_ONE_MODE && fullBleed); }
+    /**
+     * User 12-03 20:50 KST: "가사 나올땐 모드가 두가지잖아 ... 그 구분을 없애지고. 가사 전체화면에서는 지금 재생바 대신 aa, sing
+     * 버튼 옆에 지금 재생중 버튼(전체화면처럼) 넣고. 아래 바는 숨겨버려 ... 플레이어도 플래토 유지해. 근데 축소버전으로",
+     * then "축소 플래토에 제목 보여주지마 위로 가있잖아" and "재생중 누르면 이어서 재생이 나와야지". The lyrics page (phone, side
+     * panel) has one look: the header (small cover, title, artist) at the top with the lyrics' buttons and the way to the
+     * queue beside them, the lyrics under it, and at the foot only the controls on a small plateau ({@link #miniPlate});
+     * the progress, the strip and the rest are not shown. No waiting, and a touch does not bring anything back.
+     */
+    static final boolean LYRICS_ONE_MODE = true;
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
@@ -6275,7 +6291,7 @@ final class NowPlaying extends FrameLayout {
         chromeArmAt = SystemClock.uptimeMillis();
         chromeArmWait = -1L;
         if (!chromeEligible()) return;
-        long wait = Math.max(hideDelayMs(LYRICS_HIDE_MS), lyrics.manualUntil - SystemClock.uptimeMillis() + 1000L);
+        long wait = LYRICS_ONE_MODE ? 0L : Math.max(hideDelayMs(LYRICS_HIDE_MS), lyrics.manualUntil - SystemClock.uptimeMillis() + 1000L);
         chromeArmWait = wait;
         postDelayed(hideChrome, wait);
     }
@@ -6352,9 +6368,11 @@ final class NowPlaying extends FrameLayout {
         // the rest hides, so the lyrics run down only to just above them)
         // (user 2026-12-01 "미리보기 상태에서 플레이어 버튼 맨 아래로 내리기": as the rest hides they glide down to the foot,
         // just above the gesture bar, and the lyrics follow them down)
-        float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(12) - play.getBottom()) : 0f;
+        float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(LYRICS_ONE_MODE ? MINI_PLATE_FOOT_DP : 12) - play.getBottom()) : 0f;
         transportDrop = drop * (1f - k);
         if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
+        if (LYRICS_ONE_MODE && (!sheetLook || sheetK <= 0.001f)) for (View v : new View[]{shuffleBtn, repeatBtn}) v.setTranslationY(transportDrop);
+        placeMiniPlate(1f - k);
         if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(8) - host));
         // (the header stays: the lyrics keep their top under it and run down only)
         float vt = normT, vb = Ui.lerp(fullB, normB, k);
@@ -6756,7 +6774,7 @@ final class NowPlaying extends FrameLayout {
     }
 
     private boolean lyricsChipsOnMoreRow() {
-        return wide && panel == 1 && getHeight() > 0 && !(fullBleed && keepTransport());
+        return wide && panel == 1 && getHeight() > 0 && !(fullBleed && keepTransport() && !LYRICS_ONE_MODE);
     }
 
     private void animateFold(float to) {
@@ -13920,7 +13938,7 @@ final class NowPlaying extends FrameLayout {
             if (res == null || res.lines == null || res.lines.isEmpty()) return 0f;
             // (on ⋮'s row the band is still the lyrics' own top, except on a short window, where the lines reach up
             // beside the buttons for room: user 2026-12-02 "가사 공간 확보")
-            if ((fullBleed && keepTransport()) || (lyricsChipsOnMoreRow() && shortWindow())) return 0f;
+            if ((fullBleed && keepTransport() && !LYRICS_ONE_MODE) || (lyricsChipsOnMoreRow() && shortWindow())) return 0f;
             return Ui.dpf(LYRICS_CHIP_TOP_DP + LYRICS_CHIP_H_DP + 2f);
         }
 
@@ -13943,7 +13961,7 @@ final class NowPlaying extends FrameLayout {
             // (cover screen, user 2026-12-01 "최 하단에 플레이어 생기는거면 sing 이랑 기타 버튼도 그 위에": where previous /
             // play / next stay at the foot, the buttons sit in a row at the lyrics' foot, just above them)
             // (user 2026-12-02, "aa, sing 조금 내리고": 2dp over the transport's row, not 8)
-            if (fullBleed && keepTransport()) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
+            if (fullBleed && keepTransport() && !LYRICS_ONE_MODE) t = Math.min(getHeight(), vb) - Ui.dpf(2) - h;
             // (on the lyrics' own right margin, so the buttons line up with the lines' ends)
             float r = getWidth() - Math.max(Ui.dpf(12), pad + Ui.dpf(1));
             if (lyricsChipsOnMoreRow() && more.getVisibility() == VISIBLE && more.getWidth() > 0) {
@@ -13990,7 +14008,7 @@ final class NowPlaying extends FrameLayout {
             } else startRect.setEmpty();
             // (user 2026-12-01: beside the cover, the lyrics' way over to what plays next, as the queue has its way to
             // the lyrics)
-            if (wide && !fullBleed) {
+            if ((wide && !fullBleed) || (LYRICS_ONE_MODE && fullBleed)) {
                 float qr = left - Ui.dpf(8);
                 queueRect.set(qr - h, t, qr, t + h);
                 singBg.setColor(0x33FFFFFF);
@@ -14190,6 +14208,77 @@ final class NowPlaying extends FrameLayout {
      */
     /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
     static final boolean FOLD_BAR_ART = false;
+
+    /** Places the small plateau around the controls at the lyrics page's foot, shown by {@code a}. */
+    private void placeMiniPlate(float a) {
+        boolean on = LYRICS_ONE_MODE && fullBleed && panel == 1 && a > 0.01f && play.getWidth() > 0;
+        if (!on) { if (miniPlate.getVisibility() != GONE) miniPlate.setVisibility(GONE); return; }
+        View l = shuffleBtn.getVisibility() == VISIBLE ? shuffleBtn : prev, r = repeatBtn.getVisibility() == VISIBLE ? repeatBtn : next;
+        int x0 = l.getLeft() - Ui.dp(14), x1 = r.getRight() + Ui.dp(14);
+        int y0 = play.getTop() - Ui.dp(10), y1 = play.getBottom() + Ui.dp(22);
+        if (miniPlate.getLeft() != x0 || miniPlate.getTop() != y0 || miniPlate.getWidth() != x1 - x0 || miniPlate.getHeight() != y1 - y0) {
+            miniPlate.measure(MeasureSpec.makeMeasureSpec(x1 - x0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(y1 - y0, MeasureSpec.EXACTLY));
+            miniPlate.layout(x0, y0, x1, y1);
+        }
+        miniPlate.setTranslationY(transportDrop);
+        miniPlate.setAlpha(a);
+        if (miniPlate.getVisibility() != VISIBLE) miniPlate.setVisibility(VISIBLE);
+        miniPlate.invalidate();
+    }
+
+    /**
+     * The small plateau (user 12-03 20:50-20:51): the plateau's surface in the cover's colours under the lyrics page's
+     * controls, no title (it is at the top), and the output's name small at its bottom right, a tap on it the device list.
+     */
+    private final class MiniPlate extends View {
+        private final RectF r = new RectF(), outR = new RectF();
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG), edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private LinearGradient g;
+        private int gA, gB;
+        private float gW;
+
+        MiniPlate(Context c) {
+            super(c);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(Ui.dpf(1));
+            edge.setColor(0x29FFFFFF);
+            tp.setTypeface(Ui.medium);
+            tp.setTextSize(Ui.sp(11));
+            tp.setTextAlign(Paint.Align.RIGHT);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            r.set(0, 0, getWidth(), getHeight());
+            if (r.width() < 2f) return;
+            int[] p = currentPalette();
+            int a = Ui.alpha(p.length > 0 ? p[0] : 0xFF303036, 0.8f), b = Ui.alpha(p.length > 1 ? p[1] : 0xFF202024, 0.8f);
+            if (g == null || a != gA || b != gB || gW != r.width()) {
+                gA = a; gB = b; gW = r.width();
+                g = new LinearGradient(0, 0, r.width(), r.height(), a, b, Shader.TileMode.CLAMP);
+            }
+            fill.setShader(g);
+            float rad = Ui.dpf(22);
+            c.drawRoundRect(r, rad, rad, fill);
+            r.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+            c.drawRoundRect(r, rad, rad, edge);
+            CharSequence name = outName.getText();
+            if (name != null && name.length() > 0) {
+                float x = getWidth() - Ui.dpf(16), y = getHeight() - Ui.dpf(8);
+                String t = TextUtils.ellipsize(name, tp, getWidth() * 0.6f, TextUtils.TruncateAt.END).toString();
+                tp.setColor(0xB3FFFFFF);
+                c.drawText(t, x, y, tp);
+                float w = tp.measureText(t);
+                outR.set(x - w - Ui.dpf(10), y - Ui.dpf(18), x + Ui.dpf(10), getHeight());
+            } else outR.setEmpty();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (outR.isEmpty() || !outR.contains(e.getX(), e.getY() )) return false;
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) deviceMenu(outBtn);
+            return true;
+        }
+    }
 
     private final class FoldBar extends View {
         private final RectF r = new RectF(), tmp = new RectF();

@@ -10603,6 +10603,39 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 12-03 20:50-20:51 (one look for the lyrics page): no progress or strip, the small plateau with the controls only
+     * at the foot, the way to the queue beside Aa at the top; and the same in the split's side panel. Pictures for the
+     * user's preview ("예상 시안 표시").
+     */
+    @Test public void lyricsPageHasOneLookWithTheSmallPlateau() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
+                    "Fourth line of the song", "Fifth line of the song"));
+            playFirstSong(a);
+            a.onMini(); idle(1000);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1500);
+            View plate = (View) field(a.np, "miniPlate");
+            View seek = (View) field(a.np, "seek");
+            shot(a, "lyrics_one_phone");
+            assertEquals("the small plateau shows", View.VISIBLE, plate.getVisibility());
+            assertTrue("no progress bar", seek.getVisibility() != View.VISIBLE || seek.getAlpha() < 0.05f);
+            Object lv = field(a.np, "lyrics");
+            android.graphics.RectF q = (android.graphics.RectF) field(lv, "queueRect");
+            assertFalse("the way to the queue beside Aa", q.isEmpty());
+            resize(c, UNFOLDED_SIZE);
+            idle(1500);
+            shot(a, "lyrics_one_split");
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     private static final java.util.WeakHashMap<View, int[]> LAYOUTS = new java.util.WeakHashMap<>();
 
     /** How many times {@code v} has been laid out since it was first asked about (a listener counts them). */
