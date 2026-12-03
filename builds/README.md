@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.12 | 772 | 12-03 22:47 | `8b1867f8` | U1-fb: the lyrics' lines placed through their layout params, so the page's own layout never gives them its full size for a moment | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.12-b772-8b1867f8.apk) |
 | 0.20.11 | 771 | 12-03 22:45 | `b30987d0` | U1-fb: the lyrics' width held from before the handle was taken (it was read back after their own layout had changed it); test: a foreign line long enough to want its Korean lines | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.11-b771-b30987d0.apk) |
 | 0.20.10 | 770 | 12-03 22:31 | `9afc5b6f` | U1-fb: tests: the lyrics page tests turn the lyrics on (launch() has them off), so they test the lines | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.10-b770-9afc5b6f.apk) |
 | 0.20.9 | 769 | 12-03 22:16 | `74b40ab4` | U1-fb: the preview line is drawn as the lyrics page draws its lines: the same converted lines and word timing, Accompanist's line, the same caption; the preview's own letter guess removed with its tests (user 12-03 22:12) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.9-b769-74b40ab4.apk) |
