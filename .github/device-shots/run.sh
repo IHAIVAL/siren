@@ -205,7 +205,7 @@ if [ "${3:-}" = songchange ]; then
   srec() {   # $1 name, the rest the command that changes the song; 12 s from about 1 s before it
     local name=$1; shift
     adb shell rm -f /sdcard/rec.mp4
-    ( timeout 25 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 12 /sdcard/rec.mp4 ) &
+    ( timeout 25 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 15 /sdcard/rec.mp4 ) &
     local rp=$!
     local st0; st0=$(ci state)
     # the log streamed to a file the whole time (ci's own "logcat -c" would empty the buffer under a later dump)
@@ -270,6 +270,15 @@ PY
       echo "  motionevent swipe: $(ci state | sed -n 's/.*track=//p')"
     fi
   }
+  # a finger on the plateau's ⏭ (runs 3-4: the CI intent reached the app 4-7 s late, after the recording)
+  tap_next() {
+    local st x y
+    st=$(ci state)
+    read -r CL CT CR CB <<< "$(echo "$st" | sed -n 's/.*card=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')"
+    x=$((CL + (CR - CL) * 735 / 1000)); y=$((CT + (CB - CT) * 818 / 1000))
+    adb shell log -t SirenCI "tap next $x,$y"
+    adb shell "input motionevent DOWN $x $y; input motionevent UP $x $y"
+  }
   for prof in "phone|1080x2340|420|폰|540x1170" "fold_ultra_cover|968x2376|420|폴드 울트라 커버|484x1188"; do
     IFS='|' read -r NAME SIZE DPI LABEL RSIZE <<< "$prof"
     CONF="${NAME}_up"; DIR="$OUT/$CONF"; mkdir -p "$DIR"
@@ -277,7 +286,7 @@ PY
     screen "$SIZE" "$DPI" 0
     sleep 4
     cold
-    srec s1_next ci next
+    srec s1_next tap_next
     cold
     st=$(ci state); echo "  before swipe: $st"
     read -r L T R B <<< "$(echo "$st" | sed -n 's/.*art=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')"
