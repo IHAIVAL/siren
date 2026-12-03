@@ -24,7 +24,8 @@ final class SourceToggle extends View {
     private ValueAnimator glide;
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint label = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    static final float BTN_DP = 52f, HEIGHT_DP = 104f;
+    // (user 12-03, "조금 작아도 됨": a little smaller than the mock-up)
+    static final float BTN_DP = 42f, HEIGHT_DP = 86f;
 
     SourceToggle(Context c, int[] icons, String[] names, int chosen, Pick pick) {
         super(c);
@@ -33,7 +34,7 @@ final class SourceToggle extends View {
         this.chosen = chosen;
         this.at = chosen;
         this.pick = pick;
-        label.setTextSize(Ui.sp(12.5f));
+        label.setTextSize(Ui.sp(11.5f));
         label.setTypeface(Ui.medium);
         label.setTextAlign(Paint.Align.CENTER);
         setContentDescription(names[chosen]);
@@ -44,18 +45,18 @@ final class SourceToggle extends View {
     }
 
     private float cx(int i) {
-        float pad = Ui.dpf(22) + Ui.dpf(BTN_DP) / 2f;
+        float pad = Ui.dpf(26) + Ui.dpf(BTN_DP) / 2f;
         int n = icons.length;
         return n == 1 ? getWidth() / 2f : pad + i * (getWidth() - 2f * pad) / (n - 1);
     }
 
-    private float cy() { return Ui.dpf(12) + Ui.dpf(BTN_DP) / 2f; }
+    private float cy() { return Ui.dpf(10) + Ui.dpf(BTN_DP) / 2f; }
 
     @Override protected void onDraw(Canvas c) {
         float r = Ui.dpf(BTN_DP) / 2f, y = cy();
         int track = GlassMenu.popText() == 0xFFFFFFFF ? 0x1FFFFFFF : 0x14000000;
         fill.setColor(track);
-        float th = Ui.dpf(16);
+        float th = Ui.dpf(13);
         c.drawRoundRect(cx(0), y - th / 2f, cx(icons.length - 1), y + th / 2f, th / 2f, th / 2f, fill);
         int base = GlassMenu.popText() == 0xFFFFFFFF ? 0xFF2C2C30 : 0xFFE9E7EB;
         for (int i = 0; i < icons.length; i++) {
@@ -70,9 +71,9 @@ final class SourceToggle extends View {
         for (int i = 0; i < icons.length; i++) {
             float on = Math.max(0f, 1f - Math.abs(at - i));
             int ink = Ui.mix(0xFF8E8C94, 0xFFFFFFFF, on);
-            Icons.draw(c, icons[i], cx(i), y, Ui.dpf(24), ink);
+            Icons.draw(c, icons[i], cx(i), y, Ui.dpf(20), ink);
             label.setColor(Ui.mix(GlassMenu.popText(), Ui.ACCENT, on));
-            c.drawText(names[i], cx(i), y + r + Ui.dpf(22), label);
+            c.drawText(names[i], cx(i), y + r + Ui.dpf(19), label);
         }
     }
 

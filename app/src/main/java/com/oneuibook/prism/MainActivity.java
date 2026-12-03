@@ -1694,8 +1694,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             e.add(new GlassMenu.Entry(getString(R.string.tab_settings), Icons.SETTINGS, false, this::openSettingsTab));
             // (user 12-03, "재생 소스 선택을 이런식으로 2중으로 만들지 말고 ... 토글바로": the service is chosen on a toggle
             // at the menu's top (SourceToggle), not in a second menu; what that menu held for the service is here)
-            if (isSpotifySource() && Spotify.loggedIn())
-                e.add(new GlassMenu.Entry(getString(R.string.choose_device), Icons.DEVICE, false, () -> np.deviceMenuAt(anchor)));
+            // (user 12-03, "재생기기 전환은 하단 재생바로": the output is picked from the strip's device button, not here)
             if (isAppleSource() && AppleMusic.getAuthorized())
                 e.add(new GlassMenu.Entry(getString(R.string.apple_signout), Icons.LOGOUT, false, AppleMusic::signOut));
             if (Spotify.loggedIn()) {
@@ -1728,7 +1727,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
     }
 
     /** The account menu's width with the service toggle in it (dp). */
-    static final int SOURCE_MENU_W_DP = 330;
+    static final int SOURCE_MENU_W_DP = 296;
 
     /** The music service in use, by name (the account menu's entry for switching). */
     String sourceName() {
