@@ -380,6 +380,9 @@ final class GlassMenu extends FrameLayout {
         // (the header pill stays visible while the One UI popup card scales cleanly from its corner)
     }
 
+    /** The middle of the part of the window the menu stays in (the pages beside the split's player, or the window). */
+    private float regionMid;
+
     /** The window's safe area insets (system bars and display cutout), px: left, top, right, bottom. */
     private int[] safeInsets() {
         int l = 0, t = Ui.statusInset, r = 0, b = Math.max(Ui.navInset, Ui.gestureInset);
@@ -398,6 +401,14 @@ final class GlassMenu extends FrameLayout {
         float edgeH = Ui.dpf(W >= Ui.dpf(600) ? EDGE_H_WIDE_DP : EDGE_H_DP), edgeV = Ui.dpf(EDGE_V_DP);
         float minX = in[0] + edgeH, maxX = W - in[2] - edgeH;
         float minY = in[1] + edgeV, maxY = H - in[3] - edgeV;
+        // (user 12-03 15:55, 와이드 폴드 split, the account menu over the player: "스플릿 뷰에서 위젯 팝업 탐색메뉴 안에만"):
+        // a menu from a button on the pages beside the split's player stays on the pages
+        int pi = main != null ? main.playerInsetPx() : 0;
+        regionMid = W / 2f;
+        if (pi > 0 && !bottom && anchor != null && anchor.centerX() < W - pi) {
+            maxX = Math.min(maxX, W - pi - edgeH);
+            regionMid = (W - pi) / 2f;
+        }
         if (bottom) { measureSheet(W, H, in); return; }
         int maxW = (int) Math.max(Ui.dp(112), Math.min(Ui.dp(Math.max(minWDp, sheet ? 340 : 280)), maxX - minX));
         card.measure(MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
@@ -422,7 +433,7 @@ final class GlassMenu extends FrameLayout {
         top = Ui.clamp(top, minY, Math.max(minY, maxY - ch));
 
         // horizontal: start edge on the button's start edge, or end on its end for a button on the end half
-        boolean alignEnd = anchor.centerX() > W / 2f;
+        boolean alignEnd = anchor.centerX() > regionMid;
         float left = alignEnd ? anchor.right - cw : anchor.left;
         // a player popover from a button in the middle (the Hi-Res badge) opens centred on it
         if (sheet && Math.abs(anchor.centerX() - W / 2f) < W / 6f) left = anchor.centerX() - cw / 2f;
@@ -503,7 +514,7 @@ final class GlassMenu extends FrameLayout {
     /** The card grows from the side of its button: a corner, or the button's middle for a centred popover. */
     private float pivotX() {
         if (sheet) return Ui.clamp(anchor.centerX(), target.left, target.right);
-        return anchor.centerX() > getWidth() / 2f ? target.right : target.left;
+        return anchor.centerX() > regionMid ? target.right : target.left;
     }
 
     private float blobRadius;

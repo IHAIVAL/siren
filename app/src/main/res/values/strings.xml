@@ -864,7 +864,9 @@
     <string name="sync_waiting">%1$d waiting</string>
     <string name="sync_nothing">Nothing waiting</string>
     <string name="sync_sent">Sent %1$d, %2$d still waiting</string>
-    <string name="sync_wait">Spotify asked the app to wait. They will go later.</string>
+    <string name="sync_wait">Spotify asked the app to wait about %1$s (its request limit). What is gathered stays and goes after that, when the app opens or closes.</string>
+    <string name="sync_wait_min">%1$d min</string>
+    <string name="sync_wait_hours">%1$d h</string>
     <string name="sync_busy">Already sending</string>
     <string name="sync_note">Songs you like in the app go to your Liked Songs on Spotify, and songs you put in an app playlist go to a Spotify playlist of the same name (made the first time, with the songs already in it). Nothing is sent one by one: once %1$d changes have gathered they go together, and anything that waited an hour goes when the app opens or closes. Music files on this phone stay in the app. Taking a like back here takes it back on Spotify too.</string>
     <string name="sync_spotify_playlist">%1$s  · Spotify</string>

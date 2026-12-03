@@ -2,6 +2,7 @@ package com.oneuibook.prism;
 
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.RectF;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -1432,7 +1433,8 @@ public class ScreenChangeTest {
             // one place only (user 2026-12-01: the tablet is pages 3 : player 7; 2026-12-02 "4:6이 적당한듯", then "3.3 6.6":
             // pages 1/3 : player 2/3 on a window 1200dp wide); the handle still shows, for the drag to the whole window
             // (user 2026-12-02, "태블릿에서 해보는데 그거 안되는데?")
-            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", String.valueOf(2f / 3f)}}) {
+            // (user 12-03 16:23, "탭 가로 분할 양쪽 화면을 폴드 울트라 가로 화면처럼": the tablet on its side is half and half too)
+            for (String[] q : new String[][]{{"w707dp-h700dp-420dpi", "0.5"}, {"w1400dp-h876dp-xhdpi", "0.5"}}) {
                 ActivityController<MainActivity> c = launch(q[0]);
                 MainActivity a = c.get();
                 try {
@@ -2635,6 +2637,41 @@ public class ScreenChangeTest {
         idle(300);
     }
 
+    /**
+     * User 12-03 15:55 (와이드 폴드 split, a screenshot, "스플릿 뷰에서 위젯 팝업 탐색메뉴 안에만"): the account menu from
+     * the avatar at the pages' top right stays on the pages beside the split's player, on every split there is.
+     */
+    @Test public void accountMenuStaysOnThePagesBesideTheSplit() throws Exception {
+        int splits = 0;
+        for (String q : new String[]{"ko-w707dp-h823dp-420dpi", "ko-w823dp-h707dp-420dpi", "ko-w704dp-h933dp-420dpi",
+                "ko-w933dp-h704dp-420dpi", "ko-w876dp-h1400dp-320dpi", "ko-w1400dp-h876dp-320dpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(3, q.lastIndexOf('-'));
+            try {
+                playFirstSong(a);
+                a.onMini(); idle(1200);
+                if (!a.np.isSide() || a.playerInsetPx() <= 0) continue;
+                splits++;
+                int W = a.root.getWidth(), paneR = W - a.playerInsetPx();
+                float top = Ui.statusInset + Ui.dpf(8);
+                RectF at = new RectF(paneR - Ui.dpf(60), top, paneR - Ui.dpf(12), top + Ui.dpf(48));
+                a.onHeaderButton(Icons.PROFILE, at);
+                idle(800);
+                GlassMenu gm = glassMenu(a);
+                assertNotNull(n + ": the account menu", gm);
+                Field tf = GlassMenu.class.getDeclaredField("target");
+                tf.setAccessible(true);
+                RectF t = (RectF) tf.get(gm);
+                shot(a, "u1_acct_split_" + n);
+                assertTrue(n + ": the menu " + t + " on the pages (their right edge " + paneR + ")", t.right <= paneR + 0.5f && t.left >= -0.5f && t.width() > Ui.dpf(200));
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+        assertTrue("some split was tried", splits > 0);
+    }
+
     private static GlassMenu glassMenu(MainActivity a) {
         for (int i = 0; i < a.root.getChildCount(); i++) if (a.root.getChildAt(i) instanceof GlassMenu) return (GlassMenu) a.root.getChildAt(i);
         return null;
@@ -3339,6 +3376,12 @@ public class ScreenChangeTest {
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
             float x = x0 + (x1 - x0) * i / steps;
             h.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, x, y, 0));
+            // (as on a device: the move, then that frame's layout, then its drawing)
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            a.getWindow().getDecorView().measure(View.MeasureSpec.makeMeasureSpec(a.getWindow().getDecorView().getWidth(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(a.getWindow().getDecorView().getHeight(), View.MeasureSpec.EXACTLY));
+            View dv = a.getWindow().getDecorView();
+            dv.layout(dv.getLeft(), dv.getTop(), dv.getRight(), dv.getBottom());
             drawFrame(a);
             checkLyrFrame(a, what + " move " + i, ref, log);
             if (i % 6 == 3 && lyrShots++ < 60) shotHalf(a, "lyrhold_" + what.replace(' ', '_') + "_" + i);
@@ -3348,7 +3391,7 @@ public class ScreenChangeTest {
 
     private static void checkLyrFrame(MainActivity a, String where, float[] ref, StringBuilder log) {
         float[] t = a.np.lyricsText();
-        log.append(where).append(": ").append(fmt(t)).append('\n');
+        log.append(where).append(": ").append(fmt(t)).append("   [").append(a.np.ciLyricsDrawn()).append("]\n");
         String w = where + ": " + fmt(t) + " (split at rest: " + fmt(ref) + ")";
         assertTrue(w + ": fully shown", t[3] > 0.99f);
         assertEquals(w + ": left edge", ref[0], t[0], 2f);
@@ -5642,11 +5685,15 @@ public class ScreenChangeTest {
                 ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
                 assertEquals(n + ": lyrics in the side panel", 1, panel(a));
                 // (user 2026-12-01: the tablet's 70% panel has the full-screen layout, so its lyrics are the pane's size)
-                if (a.np.wide) { float s = lyricsTextSize(a); assertTrue(n + ": side panel: the pane's size", s >= Ui.sp(22) - 0.5f && s <= Ui.sp(26) + 0.5f); }
-                else assertEquals(n + ": side panel: the usual size", Ui.sp(26), lyricsTextSize(a), 0.5f);
+                boolean splitWide = a.np.wide;
+                float inSplit = lyricsTextSize(a);
+                if (splitWide) assertTrue(n + ": side panel: the pane's size", inSplit >= Ui.sp(22) - 0.5f && inSplit <= Ui.sp(26) + 0.5f);
                 a.np.expand(); idle(1000);
                 assertTrue(n + ": stage 3 with lyrics", a.np.wide && panel(a) == 1);
                 float big = lyricsTextSize(a);
+                // (user 12-03 14:31, "가사 고정은 개뿔": beside the pages on an unfolded screen the split's lyrics are the full
+                // screen's lyrics, the same size, so nothing changes as the player widens; was the phone's 26sp)
+                if (!splitWide) assertEquals(n + ": side panel: the full screen's size", big, inSplit, 0.5f);
                 // (user 2026-12-01, round 2: more lines in view, each across the pane's width: 22 to 26sp, never above the phone's)
                 assertTrue(n + ": lyric lines sized for the pane (" + big / Ui.sp(1) + "sp)", big >= Ui.sp(22) - 0.5f && big <= Ui.sp(26) + 0.5f);
                 shot(a, "redesign_stage3_lyrics_big_" + n);
