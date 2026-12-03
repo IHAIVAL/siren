@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.12
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.12.0 | 659 | 12-03 11:44 | `398f3838` | U1-fb: CI checks out only the build lists of u1-shots (the branch outgrew the runner's disk, no APK since b629) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.12.0-b659-398f3838.apk) |
+
 ## 0.11
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

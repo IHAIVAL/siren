@@ -535,3 +535,4 @@ run	version	sha	label	built_at	file	summary
 624	0.10.1	634642e7		2026-12-03T00:23:59Z	siren-0.10.1-b624-634642e7.apk	U1-fb: fix refold initializer
 627	0.11.0	3c30161d		2026-12-03T00:37:07Z	siren-0.11.0-b627-3c30161d.apk	U1-fb: strip like Cider's bar: Next from Autoplay with the next song, playlist cover or list icon
 629	0.11.0	0f743693	l4tmo2	2026-12-03T00:49:51Z	siren-0.11.0-l4tmo2-b629-0f743693.apk	U1-fb: pregenMirror overload without the clear stretch (PregenTest)
+659	0.12.0	398f3838		2026-12-03T02:44:03Z	siren-0.12.0-b659-398f3838.apk	U1-fb: CI checks out only the build lists of u1-shots (the branch outgrew the runner's disk, no APK since b629)
