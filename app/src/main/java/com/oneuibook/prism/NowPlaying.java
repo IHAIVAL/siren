@@ -3727,7 +3727,7 @@ final class NowPlaying extends FrameLayout {
         for (int i = 0; i < content.getChildCount(); i++) {
             View v = content.getChildAt(i);
             if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) continue;
-            glide.put(v, new float[]{cl + v.getLeft(), ct + v.getTop(), 0f, 0f, 0f, 0f});
+            glide.put(v, new float[]{cl + v.getLeft(), ct + v.getTop(), 0f, 0f, 0f, 0f, 1f});
         }
         chipFromY = Float.NaN; chipFromR = Float.NaN;
         if (lyrics != null && lyrics.isShown() && !lyrics.setRect.isEmpty()) {
@@ -3738,13 +3738,21 @@ final class NowPlaying extends FrameLayout {
         }
         // (with the lyrics open the cover comes out from under them where the full screen has it, user 12-03 19:53)
         glideArtOn = panel == 0 && art.width() > 1f;
+        glideFadeMode = panel != 0;
         glideArtFrom.set(art);
         glideK = 0f;
         glideWant = !glide.isEmpty();
     }
+    /** Out over the drag's first half, in over its second (smoothstep each way). */
+    static float glideFade(float k) {
+        float u = Ui.clamp(Math.abs(k - 0.5f) * 2f, 0f, 1f);
+        return u * u * (3f - 2f * u);
+    }
     /** The cover's place in the side panel when the glide began. */
     private final RectF glideArtFrom = new RectF();
     private boolean glideArtOn;
+    /** The lyrics open: the controls fade across instead of sliding over the lines. */
+    private boolean glideFadeMode;
     private final int[] glideLoc = new int[2];
 
     /** After the full screen's layout: each child's way from its place before to its place now. */
@@ -3761,6 +3769,7 @@ final class NowPlaying extends FrameLayout {
             g[3] = g[1] - (ct + v.getTop());
             g[4] = v.getTranslationX();
             g[5] = v.getTranslationY();
+            g[6] = v.getAlpha();
             if (Math.abs(g[2]) < 0.5f && Math.abs(g[3]) < 0.5f) it.remove();
         }
         glideApply();
@@ -3768,11 +3777,20 @@ final class NowPlaying extends FrameLayout {
 
     private void glideApply() {
         if (glideWant) return;
+        // (user 12-03 20:46, a recording of 0.18.11, "컨셉은 좋은데 이게...": the controls slid over the lyrics on their
+        // way across; they fade out where they were over the first half of the drag and in at the full screen's place
+        // over the second, nothing crossing the lines)
+        // (no lyrics: nothing to cross; they glide with the cover)
+        boolean before = glideK < 0.5f;
+        float a = glideFadeMode ? glideFade(glideK) : 1f;
         float u = 1f - Ui.clamp(glideK, 0f, 1f);
         for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
             float[] g = e.getValue();
-            e.getKey().setTranslationX(g[4] + g[2] * u);
-            e.getKey().setTranslationY(g[5] + g[3] * u);
+            View v = e.getKey();
+            float m = glideFadeMode ? (before ? 1f : 0f) : u;
+            v.setTranslationX(g[4] + g[2] * m);
+            v.setTranslationY(g[5] + g[3] * m);
+            v.setAlpha(g[6] * a);
         }
         if (lyrics != null) lyrics.invalidate();
         invalidate();
@@ -3783,6 +3801,7 @@ final class NowPlaying extends FrameLayout {
         for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
             e.getKey().setTranslationX(e.getValue()[4]);
             e.getKey().setTranslationY(e.getValue()[5]);
+            e.getKey().setAlpha(e.getValue()[6]);
         }
     }
 
@@ -13906,6 +13925,16 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void drawSing(Canvas c, float vt, float vb) {
+            // (user 12-03 20:46, a recording of 0.18.11: "컨셉은 좋은데": the buttons slid across the lines on their way;
+            // they fade out where they were over the first half of the drag and in at their new place over the second)
+            float a = 1f;
+            if (revealing && !Float.isNaN(chipFromY)) a = glideFade(glideK);
+            if (a <= 0.004f) return;
+            int la = a < 0.999f ? c.saveLayerAlpha(0f, 0f, getWidth(), getHeight(), Math.round(255 * a)) : -1;
+            try { drawSing0(c, vt, vb); } finally { if (la >= 0) c.restoreToCount(la); }
+        }
+
+        private void drawSing0(Canvas c, float vt, float vb) {
             // (user 2026-12-01: a button beside Sing that opens the lyrics' settings (size, translation, sync) in place;
             // shown on the lyrics page whether Sing is offered or not)
             // (not over a notice: no lyrics, nothing to set or sing)
@@ -13927,9 +13956,7 @@ final class NowPlaying extends FrameLayout {
             // (dragged out to the full screen: from where the side panel had them, with the boundary, see glideCapture)
             if (revealing && !Float.isNaN(chipFromY)) {
                 getLocationInWindow(locA);
-                float k = Ui.clamp(glideK, 0f, 1f);
-                t = Ui.lerp(chipFromY - locA[1], t, k);
-                r = Ui.lerp(chipFromR - locA[0], r, k);
+                if (glideK < 0.5f) { t = chipFromY - locA[1]; r = chipFromR - locA[0]; }
             }
             if (!singOffered()) {
                 singRect.setEmpty();
