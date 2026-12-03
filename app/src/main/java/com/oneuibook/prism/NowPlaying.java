@@ -1482,6 +1482,11 @@ final class NowPlaying extends FrameLayout {
      * ones of this cover are drawn stretched to the new slots; a new song's cross-fade waits for its own
      * ({@link #mirrorsReady}), so cover, reflection and background still change together.
      */
+    /** When each pending mirror build was last asked for by a draw (see immStrips). */
+    private final java.util.concurrent.ConcurrentHashMap<Long, Long> immWanted = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A queued mirror build not asked for by any draw this long is dropped. */
+    static final long IMM_STALE_MS = 1500L;
+
     private Bitmap[] immStrips(Bitmap cover, float aw, float ah, float mh, boolean up) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         Imm m = immOf(cover);
@@ -1503,6 +1508,7 @@ final class NowPlaying extends FrameLayout {
             return s;
         }
         long pk = ((long) System.identityHashCode(cover) << 32) ^ (key & 0xFFFFFFFFL);
+        immWanted.put(pk, android.os.SystemClock.uptimeMillis());
         if (immPending.add(pk)) {
             // (the sizes this player builds mirrors in, so liked songs' mirrors can be made ahead in them, see Pregen)
             Pregen.noteMirror(aw, ah, mh, up, blur, clearPct, System.identityHashCode(cover));
@@ -1511,6 +1517,10 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, "미러 반응속도": skipping through songs queued a build for every cover passed over, and
                 // the one on screen waited behind them: a cover no longer kept is not built)
                 if (!immLive.contains(cover)) { post(() -> immPending.remove(pk)); return; }
+                // (self test 12-03: siren-blur busy for a minute after the app went away, "하단미러 실종": builds for
+                // sizes the player passed through and no longer draws are dropped; it asks again if it still wants one)
+                Long at = immWanted.get(pk);
+                if (at == null || android.os.SystemClock.uptimeMillis() - at > IMM_STALE_MS) { post(() -> { immPending.remove(pk); invalidate(); }); return; }
                 try {
                     // (user 2026-12-01: kept on disk too, so a song played before gets its mirrors at once next time)
                     String name = coverHash(cover) + "_" + Integer.toHexString(key);
@@ -1527,6 +1537,7 @@ final class NowPlaying extends FrameLayout {
                 Bitmap[] res = r;
                 post(() -> {
                     immPending.remove(pk);
+                    immWanted.remove(pk);
                     if (res == null || !imm.containsKey(cover)) return;
                     lastBuildThread = th;
                     putStrips(cover, key, up, res);

@@ -4009,7 +4009,9 @@ public class ScreenChangeTest {
         // (the glass card (plateau) is always on since user 2026-12-01 "플래토 이제 옵션이 아니라 기본으로": it starts 16dp
         // above the title and the line ends 8dp above it, "노래가사 미리보기 겹침": right above the card, 24dp above the title)
         assertTrue(where + ": the lyric line's row ends right above the card over the title (" + line.getBottom() + " vs " + title.getTop() + ")",
-                line.getBottom() <= title.getTop() - Ui.dp(16) && line.getBottom() >= title.getTop() - Ui.dp(24 + 20));
+                line.getBottom() <= title.getTop() - Ui.dp(where.startsWith("side") ? 13 : 16) && line.getBottom() >= title.getTop() - Ui.dp(24 + 20));
+        // (user 2026-12-03, "컨트롤을 위해 플래토 키우는거 ... 너무 두껍고": in the split's side panel the card's padding over
+        // the title is 7dp instead of 10, so the line ends 3dp closer to the title there)
         assertTrue(where + ": title and artist on the left", title.getLeft() < W / 4 && artist.getLeft() < W / 4);
         assertTrue(where + ": artist under the title", artist.getTop() >= title.getTop() + title.getHeight() / 2);
         int rowTop = title.getTop(), rowBottom = artist.getBottom(), rowMid = (rowTop + rowBottom) / 2;
