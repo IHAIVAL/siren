@@ -3329,6 +3329,8 @@ public class ScreenChangeTest {
             for (int which : new int[]{LyricsLab.ACCOMPANIST, LyricsLab.AMLV}) {
                 LyricsLab.startWith = which;
                 a.push(new Settings.LyricsLabPage(a)); idle(2500);
+                // (the lyrics come back on the lookup pool: wait for them, not only the main thread)
+                for (int k = 0; k < 20; k++) { Thread.sleep(100); idle(200); }
                 shot(a, which == LyricsLab.ACCOMPANIST ? "lyrics_lab_accompanist" : "lyrics_lab_amlv");
                 a.onBackPressed(); idle(800);
             }

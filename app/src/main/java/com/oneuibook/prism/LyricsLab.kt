@@ -122,9 +122,10 @@ private fun Lab(m: MainActivity) {
             pos = Math.max(0L, Player.position() + Lyrics.syncOffsetMs(m, t?.id))
         }
     }
-    val h = (LocalConfiguration.current.screenHeightDp * 0.72f).dp
+    // (the bottom bar and the mini player sit over the page's foot: the box ends above them)
+    val h = (LocalConfiguration.current.screenHeightDp * 0.58f).dp
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x22FFFFFF)).padding(4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0xFF2A2A35)).padding(4.dp)) {
             for ((k, name) in listOf(LyricsLab.ACCOMPANIST to "Accompanist", LyricsLab.AMLV to "amlv")) {
                 val on = which == k
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (on) Color(0xEBFFFFFF) else Color.Transparent)
@@ -133,6 +134,8 @@ private fun Lab(m: MainActivity) {
                 }
             }
         }
+        BasicText(m.getString(if (which == LyricsLab.ACCOMPANIST) R.string.lyrics_lab_accompanist else R.string.lyrics_lab_amlv),
+            style = TextStyle(color = Color(0xFF8E8E93), fontSize = 13.sp))   // (gray: readable on the light and the dark theme)
         val bg = Brush.verticalGradient(listOf(Color(0xFF2A2A35), Color(0xFF101014)))
         Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(28.dp)).background(bg)) {
             val r = res
@@ -143,8 +146,6 @@ private fun Lab(m: MainActivity) {
                 else -> AmlvPane(r, t, { pos })
             }
         }
-        BasicText(m.getString(if (which == LyricsLab.ACCOMPANIST) R.string.lyrics_lab_accompanist else R.string.lyrics_lab_amlv),
-            style = TextStyle(color = Color(0x99FFFFFF), fontSize = 13.sp))
     }
 }
 
