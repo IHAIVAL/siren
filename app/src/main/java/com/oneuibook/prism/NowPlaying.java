@@ -13563,10 +13563,13 @@ final class NowPlaying extends FrameLayout {
             // (user 12-03 21:53, "가사 칸 폭은 똑같은데 왜 재배치를해?": the lines keep the split's width in the full screen
             // too, at the right, so going between the two never lays them out again; another window size starts afresh)
             int w = getWidth(), win = NowPlaying.this.getWidth();
-            if (livePanelPx > 0 && accView.getWidth() > 0) w = accView.getWidth();
-            else if (side && !revealing) { accKeepW = w; accKeepWin = win; accKeepSp = baseSp; }
-            else if (accKeepW > 0 && accKeepWin == win && accKeepW < w) w = accKeepW;
-            int l0 = Math.max(0, getWidth() - w);
+            // (the width kept is the one taken before the drag: this view's own layout has already given the lines its
+            // new width by now, so theirs cannot be read back; narrower, they keep their place at the right edge)
+            boolean kept = accKeepW > 0 && accKeepWin == win;
+            if (livePanelPx > 0 && kept) w = accKeepW;
+            else if (side && !revealing && livePanelPx == 0) { accKeepW = w; accKeepWin = win; accKeepSp = baseSp; }
+            else if (kept && accKeepW < w) w = accKeepW;
+            int l0 = getWidth() - w;
             if (accView.getLeft() != l0 || accView.getTop() != top || accView.getRight() != l0 + w || accView.getBottom() != bot
                     || accView.isLayoutRequested()) {
                 accView.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));

@@ -35,7 +35,8 @@ class LyricsCaptionTest {
             val r = Lyrics.Result()
             r.synced = true
             val w = if (words) listOf(Lyrics.Word(1000, 500, "君の"), Lyrics.Word(1500, 500, "名前")) else null
-            val l = Lyrics.Line(1000, 2000, "君の名前", w)
+            // (12 letters at least: a foreign song that wants its Korean lines, see Lyrics.needsKoreanTranslation)
+            val l = Lyrics.Line(1000, 2000, "君の名前を呼んでいたあの夏の日", w)
             l.trans = trans
             r.lines.add(l)
             return r
