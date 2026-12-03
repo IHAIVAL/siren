@@ -934,7 +934,11 @@ final class LocalMusic {
     }
 
     // ================================================================ foreground service + media notification
-    public static final class PlaybackService extends Service {
+    /**
+     * (user 12-03, "여기 사이렌 없음": music widgets list the players that offer a media browser; the playback service
+     * is one, with an empty library, so Siren is listed and its session reached from them)
+     */
+    public static final class PlaybackService extends android.service.media.MediaBrowserService {
         static final String CH = "playback";
         static PlaybackService running;
 
@@ -947,7 +951,8 @@ final class LocalMusic {
             if (c == null || Player.track == null || !(isLocal(Player.track) || inApp())) return;
             Intent i = new Intent(c, PlaybackService.class);
             try {
-                if (running == null) c.startForegroundService(i); else running.post();
+                // (a widget may have bound it as a media browser without starting it: started here then)
+                if (running == null || !running.started) c.startForegroundService(i); else running.post();
             } catch (Exception ignored) {}
         }
 
@@ -1009,11 +1014,22 @@ final class LocalMusic {
                     post();
                 }            });
             session.setActive(true);
+            setSessionToken(session.getSessionToken());
             PlaybackGuard.register(this);
             Scrobbler.init(this);
         }
 
+        /** Started (not only bound by a media browser client). */
+        boolean started;
+
+        @Override public BrowserRoot onGetRoot(String pkg, int uid, android.os.Bundle hints) { return new BrowserRoot("siren_root", null); }
+
+        @Override public void onLoadChildren(String parentId, Result<java.util.List<android.media.browse.MediaBrowser.MediaItem>> result) {
+            result.sendResult(new java.util.ArrayList<>());
+        }
+
         @Override public int onStartCommand(Intent intent, int flags, int startId) {
+            started = true;
             String a = intent == null ? null : intent.getAction();
             // (F1 / M5) a widget button with nothing loaded (the app's process was gone): a started foreground
             // service must show a notification, so a short one, then stop; the widget shows the empty state
@@ -1141,6 +1157,7 @@ final class LocalMusic {
             s.holdWake(false);
             try { if (session != null) session.setActive(false); } catch (Exception ignored) {}
             s.stopForeground(STOP_FOREGROUND_REMOVE);
+            s.started = false;
             s.stopSelf();
         }
 
@@ -1172,6 +1189,5 @@ final class LocalMusic {
             super.onDestroy();
         }
 
-        @Override public IBinder onBind(Intent intent) { return null; }
     }
 }

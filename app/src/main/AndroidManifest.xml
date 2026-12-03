@@ -65,10 +65,15 @@
             </intent-filter>
         </service>
 
+        <!-- also a media browser (empty library), so music widgets list Siren among their players (user 12-03) -->
         <service
             android:name=".LocalMusic$PlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
 
         <!-- liked songs' lyrics, mirrors and extended covers made ahead (Pregen) -->
         <service
