@@ -2,6 +2,7 @@ package com.oneuibook.prism;
 
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.RectF;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -2633,6 +2634,41 @@ public class ScreenChangeTest {
         // (any shift of the rows above it would hide it)
         list.scroll.scrollTo(0, r.getBottom() - Ui.dp(4) - list.content.getPaddingTop());
         idle(300);
+    }
+
+    /**
+     * User 12-03 15:55 (와이드 폴드 split, a screenshot, "스플릿 뷰에서 위젯 팝업 탐색메뉴 안에만"): the account menu from
+     * the avatar at the pages' top right stays on the pages beside the split's player, on every split there is.
+     */
+    @Test public void accountMenuStaysOnThePagesBesideTheSplit() throws Exception {
+        int splits = 0;
+        for (String q : new String[]{"ko-w707dp-h823dp-420dpi", "ko-w823dp-h707dp-420dpi", "ko-w704dp-h933dp-420dpi",
+                "ko-w933dp-h704dp-420dpi", "ko-w876dp-h1400dp-320dpi", "ko-w1400dp-h876dp-320dpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(3, q.lastIndexOf('-'));
+            try {
+                playFirstSong(a);
+                a.onMini(); idle(1200);
+                if (!a.np.isSide() || a.playerInsetPx() <= 0) continue;
+                splits++;
+                int W = a.root.getWidth(), paneR = W - a.playerInsetPx();
+                float top = Ui.statusInset + Ui.dpf(8);
+                RectF at = new RectF(paneR - Ui.dpf(60), top, paneR - Ui.dpf(12), top + Ui.dpf(48));
+                a.onHeaderButton(Icons.PROFILE, at);
+                idle(800);
+                GlassMenu gm = glassMenu(a);
+                assertNotNull(n + ": the account menu", gm);
+                Field tf = GlassMenu.class.getDeclaredField("target");
+                tf.setAccessible(true);
+                RectF t = (RectF) tf.get(gm);
+                shot(a, "u1_acct_split_" + n);
+                assertTrue(n + ": the menu " + t + " on the pages (their right edge " + paneR + ")", t.right <= paneR + 0.5f && t.left >= -0.5f && t.width() > Ui.dpf(200));
+            } finally {
+                c.pause().stop().destroy();
+            }
+        }
+        assertTrue("some split was tried", splits > 0);
     }
 
     private static GlassMenu glassMenu(MainActivity a) {
