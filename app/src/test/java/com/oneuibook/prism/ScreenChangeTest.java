@@ -9947,6 +9947,33 @@ public class ScreenChangeTest {
      * Foldable directive 9, 10, 14 and 16: folding and unfolding with the player open morphs (the cover glides from its
      * old place, scaled into the new window, to its new one), keeps the same cover bitmap and song, and ends settled.
      */
+    /**
+     * User 12-03 12:25 (a recording turning the phone, "회전 애니메이션"): a turn of the device is laid out at once; no glide
+     * from the old place scaled into the turned window, the controls not faded out.
+     */
+    @Test public void turningThePhoneLaysOutAtOnce() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.np.open(); idle(1200);
+            npFrame(a).recycle();
+            int morphs = a.np.morphs;
+            resize(c, "+w905dp-h369dp");
+            npFrame(a).recycle();
+            idle(100);
+            assertEquals("turned: no glide", morphs, a.np.morphs);
+            npFrame(a).recycle();
+            resize(c, FOLDED_SIZE);
+            npFrame(a).recycle();
+            idle(100);
+            assertEquals("turned back: no glide", morphs, a.np.morphs);
+            assertEquals("turned back: the controls are there", 1f, ((View) field(a.np, "content")).getAlpha(), 0.001f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void foldAndUnfoldMorphThePlayer() throws Exception {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();

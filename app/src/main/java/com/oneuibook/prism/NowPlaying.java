@@ -6709,6 +6709,12 @@ final class NowPlaying extends FrameLayout {
         if (stageT < 1f) art.set(Ui.lerp(stageFromArt.left, art.left, stageT), Ui.lerp(stageFromArt.top, art.top, stageT),
                 Ui.lerp(stageFromArt.right, art.right, stageT), Ui.lerp(stageFromArt.bottom, art.bottom, stageT));
         // (foldable directive: the window's size changed since the last frame: glide from there)
+        // (user 12-03 12:25, a recording turning the phone, "회전 애니메이션": a turn of the device is animated by the
+        // system already; the cover gliding from its old place scaled into the turned window, with the card faded out,
+        // showed as a stretched strip and an empty half for several frames; a turn lays out at once, the folds keep
+        // the glide)
+        boolean turned = lastW > 0 && (W > H) != (lastW > lastH) && Math.abs(W - lastH) <= Ui.dp(64) && Math.abs(H - lastW) <= Ui.dp(64);
+        if (turned) { lastW = W; lastH = H; morphPending = false; }
         if (lastW > 0 && (W != lastW || H != lastH) && lastArt.width() > 1f) {
             float sx = (float) W / lastW, sy = (float) H / lastH;
             morphFrom.set(lastArt.left * sx, lastArt.top * sy, lastArt.right * sx, lastArt.bottom * sy);
