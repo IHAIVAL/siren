@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * User 12-03 21:57, "미리보기에서 단어 추적 가사 안됨": the preview line over the plateau lights its words as they are sung,
- * by the word timing; without word timing, across the line's time.
+ * by the word timing; without word timing, the line whole.
  */
 @RunWith(RobolectricTestRunner::class)
 class PreviewWordsTest {
@@ -25,10 +25,10 @@ class PreviewWordsTest {
         assertEquals("the whole line shown", "君の笑顔が", PreviewWords.sungText(line, 1500, 2200).text)
     }
 
-    @Test fun withoutWordTimingAcrossTheLine() {
+    /** User 12-03 22:11, "미리보기의 이 끔찍한 애니메이션은 도대체?": no letter-by-letter guess without word timing. */
+    @Test fun withoutWordTimingTheLineIsWhole() {
         val line = Lyrics.Line(0, 1000, "abcdefghij", null)
-        assertEquals("half way", "abcde", litText(PreviewWords.sungText(line, 500, 1000)))
-        assertEquals("the end", "abcdefghij", litText(PreviewWords.sungText(line, 1000, 1000)))
+        for (p in longArrayOf(0, 100, 500, 999)) assertEquals("at $p", "abcdefghij", litText(PreviewWords.sungText(line, p, 1000)))
     }
 
     /**

@@ -110,10 +110,9 @@ internal object PreviewWords {
             if (!words.isNullOrEmpty()) {
                 for (w in words) withStyle(if (w.start <= p) lit else dim) { append(w.text) }
             } else {
-                val k = if (end > line.time) ((p - line.time).toFloat() / (end - line.time)).coerceIn(0f, 1f) else 1f
-                val n = Math.round(text.length * k)
-                withStyle(lit) { append(text.substring(0, n)) }
-                withStyle(dim) { append(text.substring(n)) }
+                // (user 12-03 22:11, "미리보기의 이 끔찍한 애니메이션은 도대체?": with no word timing the letters were lit
+                // one by one, a guess that stuttered across the line; the line is simply shown whole)
+                withStyle(lit) { append(text) }
             }
         }
     }
