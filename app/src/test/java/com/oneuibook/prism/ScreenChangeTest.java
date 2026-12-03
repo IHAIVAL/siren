@@ -9948,6 +9948,10 @@ public class ScreenChangeTest {
                 for (int on = 0; on <= 1; on++) {
                     NowPlaying.Seek seek = new NowPlaying.Seek(a);
                     seek.frac = frac;
+                    // (player Compose phase 1: the bar is drawn in Compose, which draws only in a window: the bar is put
+                    // in one, and the waves' clock held so the strength set here stays as set)
+                    a.root.addView(seek, new android.widget.FrameLayout.LayoutParams(W, H));
+                    PlayerSeek.testMs = 50_000L;
                     seek.measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(H, View.MeasureSpec.EXACTLY));
                     seek.layout(0, 0, W, H);
                     Field wk = NowPlaying.Seek.class.getDeclaredField("waveK");
@@ -9955,9 +9959,13 @@ public class ScreenChangeTest {
                     wk.setFloat(seek, on);
                     Field wl = NowPlaying.Seek.class.getDeclaredField("waveLast");
                     wl.setAccessible(true);
-                    wl.setLong(seek, android.os.SystemClock.uptimeMillis());
+                    wl.setLong(seek, PlayerSeek.testMs);
+                    seek.invalidate();
+                    idle(50);
+                    wk.setFloat(seek, on);
                     android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
                     seek.draw(new android.graphics.Canvas(b));
+                    a.root.removeView(seek);
                     frames[on] = b;
                 }
                 float pad = Ui.dpf(10), len = (W - pad * 2) * frac, line = H - Ui.dpf(7);
@@ -9969,6 +9977,7 @@ public class ScreenChangeTest {
                 for (android.graphics.Bitmap b : frames) b.recycle();
             }
         } finally {
+            PlayerSeek.testMs = -1L;
             Player.playing = false;
             c.pause().stop().destroy();
         }

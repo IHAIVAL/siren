@@ -12316,16 +12316,22 @@ final class NowPlaying extends FrameLayout {
     }
 
     // ================================================================ seek bar
-    static final class Seek extends View {
+    /**
+     * The progress bar. Player Compose migration, phase 1: the bar is drawn by Compose ({@link PlayerSeek}); this View
+     * keeps its place, the played share, the scrub under the finger, the thumb's spring and the waves' strength.
+     */
+    static final class Seek extends FrameLayout {
         float frac;
         boolean scrubbing;
-        private final Ui.Spring thick = new Ui.Spring(600f, 0.8f, 0.002f);
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
+        final Ui.Spring thick = new Ui.Spring(600f, 0.8f, 0.002f);
         NowPlaying np;
+        /** The bar, in Compose. */
+        final PlayerSeek look;
 
         Seek(Context c) {
             super(c);
+            look = new PlayerSeek(this);
+            addView(look.view(c), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             thick.onUpdate = this::invalidate;
         }
 
@@ -12335,7 +12341,7 @@ final class NowPlaying extends FrameLayout {
          */
         boolean thin;
         /** 1 = in the compact player over the queue sheet: the waves keep low, under the title row. */
-        private float flat;
+        float flat;
 
         void setFlat(float f) {
             if (f == flat) return;
@@ -12346,33 +12352,31 @@ final class NowPlaying extends FrameLayout {
         /** Where the bar's line runs, from the view's top: near its bottom (the wave rises above it), for both bars. */
         float lineY() { return Math.max(Ui.dpf(6), getHeight() - Ui.dpf(7)); }
 
-        @Override protected void onDraw(Canvas c) {
-            if (thin) { drawThin(c); return; }
-            drawOneUi(c);
+        /** Every change the player makes (the share, the look, the ink) is drawn again in Compose. */
+        @Override public void invalidate() {
+            super.invalidate();
+            if (look != null) look.redraw();
+        }
+
+        @Override public void onVisibilityAggregated(boolean isVisible) {
+            super.onVisibilityAggregated(isVisible);
+            if (look != null) look.setShown(isVisible);
+        }
+
+        /** The touch is the bar's (the scrub), not the picture's. */
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) { return true; }
+
+        @Override protected void onMeasure(int ws, int hs) {
+            super.onMeasure(ws, hs);
+            // (the size the player gives it, as the View had: the picture fills it)
+            int w = getDefaultSize(getSuggestedMinimumWidth(), ws), h = getDefaultSize(getSuggestedMinimumHeight(), hs);
+            setMeasuredDimension(w, h);
+            for (int i = 0; i < getChildCount(); i++)
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
         }
 
         /** {@code white} as the player inks it ({@link NowPlaying#ink}). */
-        private int ink(int white) { return np != null ? np.ink(white) : white; }
-
-        private void drawThin(Canvas c) {
-            float k = thick.value;
-            float pad = Ui.dpf(8);
-            float h = Ui.lerp(Ui.dpf(3), Ui.dpf(6), k);
-            float cy = lineY();
-            r.set(pad, cy - h / 2, getWidth() - pad, cy + h / 2);
-            p.setColor(ink(0x3DFFFFFF));
-            c.drawRoundRect(r, h / 2, h / 2, p);
-            float x = r.left + r.width() * Ui.clamp(frac, 0f, 1f);
-            c.save();
-            c.clipRect(r.left, r.top, x, r.bottom);
-            p.setColor(ink(scrubbing ? 0xFFFFFFFF : 0xE6FFFFFF));
-            c.drawRoundRect(r, h / 2, h / 2, p);
-            c.restore();
-            if (k > 0.01f) {
-                p.setColor(Ui.alpha(ink(0xFFFFFFFF), k));
-                c.drawCircle(x, cy, Ui.dpf(7) * k, p);
-            }
-        }
+        int ink(int white) { return np != null ? np.ink(white) : white; }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             float pad = Ui.dpf(10);
@@ -12400,14 +12404,14 @@ final class NowPlaying extends FrameLayout {
             return true;
         }
 
-        // ---- G style: wave seek bar (port of OneTaskBar 9.0 MediaWave) ----
-        private float waveK;                 // wave strength 0..1, eases with play / pause (0.26 s)
-        private long waveLast;
-        private final long waveT0 = SystemClock.uptimeMillis();
-        private final Path wavePath = new Path();
+        // ---- G style: wave seek bar (port of OneTaskBar 9.0 MediaWave); drawn by PlayerSeek ----
+        /** Wave strength 0..1, eases with play / pause (0.26 s). */
+        float waveK;
+        long waveLast;
+        final long waveT0 = SystemClock.uptimeMillis();
 
         /** Height of one wave layer at t (0..1 along the played part) and its slope, as in MediaWave.Height. */
-        private static float waveHeight(double t, double phase, int layer, float[] slope) {
+        static float waveHeight(double t, double phase, int layer, float[] slope) {
             double angle = Math.PI * t, frequency = Math.PI * (4.2 + layer * .6);
             double osc = frequency * t - phase * (1 + layer * .12) + layer * 1.8;
             double env = Math.sin(angle), level = .71 + .29 * Math.sin(osc);
@@ -12422,79 +12426,9 @@ final class NowPlaying extends FrameLayout {
          */
         static float waveAmp(float amp, float len) { return Math.max(0f, Math.min(amp, len * 0.5f)); }
 
-        /** Closed wave shape over [x0, x0+length], rising from the baseline, cubic segments keeping tangents. */
-        private void waveShape(Path out, float x0, float length, float base, float amp, double phase, int layer) {
-            out.reset();
-            int samples = Math.max(16, Math.min(64, (int) Math.ceil(length / Ui.dpf(20))));
-            float step = 1f / samples;
-            float[] s = new float[1];
-            waveHeight(0, phase, layer, s);
-            float prevSlope = s[0], px = x0, py = base;
-            out.moveTo(px, py);
-            for (int i = 1; i <= samples; i++) {
-                float t = i * step;
-                float lv = waveHeight(t, phase, layer, s);
-                float nx = x0 + length * t, ny = base - amp * lv;
-                float c1x = px + length * step / 3f, c1y = Ui.clamp(py - amp * prevSlope * step / 3f, base - amp, base);
-                float c2x = nx - length * step / 3f, c2y = Ui.clamp(ny + amp * s[0] * step / 3f, base - amp, base);
-                out.cubicTo(c1x, c1y, c2x, c2y, nx, ny);
-                px = nx; py = ny; prevSlope = s[0];
-            }
-            out.close();
-        }
-
-        /** G style bar: grey track, accent played part with three rolling translucent waves, glowing round thumb. */
-        private void drawOneUi(Canvas c) {
-            long now = SystemClock.uptimeMillis();
-            float dt = waveLast == 0 ? 0 : (now - waveLast) / 1000f;
-            waveLast = now;
-            float target = Player.playing && !scrubbing ? 1f : 0f;
-            waveK += (target - waveK) * Math.min(1f, dt / 0.26f * 1.6f);
-            if (Math.abs(target - waveK) < 0.002f) waveK = target;
-            float pad = Ui.dpf(10);
-            float span = Math.max(0, getWidth() - pad * 2);
-            float y = Math.max(Ui.dpf(6), getHeight() - Ui.dpf(7));
-            float len = span * Ui.clamp(frac, 0f, 1f), x = pad + len;
-            int acc = Ui.ACCENT;
-            int light = Ui.mix(acc, 0xFFFFFFFF, 0.5f);
-            // track
-            p.setColor(0x608E9695);
-            r.set(pad, y - Ui.dpf(1.6f), pad + span, y + Ui.dpf(1.6f));
-            c.drawRoundRect(r, Ui.dpf(1.6f), Ui.dpf(1.6f), p);
-            // waves over the played part
-            if (waveK > 0.001f && len > 0) {
-                double phase = (now - waveT0) / 1000.0 * 2.7;
-                int[] cols = {Ui.alpha(light, 112 / 255f), Ui.alpha(0xFFFFFFFF, 144 / 255f), Ui.alpha(acc, 144 / 255f)};
-                for (int layer = 0; layer < 3; layer++) {
-                    float amp = waveAmp(Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK * (1f - 0.7f * flat), len);
-                    waveShape(wavePath, pad, len, y, amp, phase, layer);
-                    p.setColor(cols[layer]);
-                    c.drawPath(wavePath, p);
-                }
-            }
-            if (len > 0) {
-                p.setColor(acc);
-                r.set(pad, y - Ui.dpf(1.8f), x, y + Ui.dpf(1.8f));
-                c.drawRoundRect(r, Ui.dpf(1.8f), Ui.dpf(1.8f), p);
-            }
-            // thumb: soft glow rings, white disc, accent core
-            float grow = 1f + 0.25f * thick.value;
-            for (int i = 0; i < 3; i++) {
-                p.setColor(Ui.alpha(acc, (i == 0 ? 15 : i == 1 ? 36 : 64) / 255f));
-                c.drawCircle(x, y, Ui.dpf(10 - i * 2) * grow, p);
-            }
-            p.setColor(0xFFFFFFFF);
-            c.drawCircle(x, y, Ui.dpf(6) * grow, p);
-            p.setColor(acc);
-            c.drawCircle(x, y, Ui.dpf(4.4f) * grow, p);
-            // keep rolling while playing (or while the waves settle), only when on screen
-            if ((waveK > 0.001f || target > 0) && isShown()) postInvalidateOnAnimation();
-            else waveLast = 0;
-        }
-
         private void updateTimes() {
             ViewGroup parent = (ViewGroup) getParent();
-            if (parent == null) return;
+            if (parent == null || !(parent.getParent() instanceof NowPlaying)) return;
             NowPlaying owner = (NowPlaying) parent.getParent();
             long pos = (long) (frac * Player.track.duration);
             owner.elapsed.setText(Ui.time(pos));
