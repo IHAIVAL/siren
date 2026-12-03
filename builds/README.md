@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.13
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.13.0 `l4tmo2` | 665 | 12-03 12:13 | `6f929c0a` | L1-H: lyrics animation trial page with Accompanist and amlv | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.0-l4tmo2-b665-6f929c0a.apk) |
+
 ## 0.12
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
