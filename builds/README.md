@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.3 | 716 | 12-03 16:57 | `50535e4c` | U1-fb: the tablet's full window opens a second pane beside the first (cover 4 : pane 6, two panes a third each) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.3-b716-50535e4c.apk) |
 | 0.16.2 | 715 | 12-03 16:50 | `1db477e4` | U1-fb: tablet tests expect the 2/3 panel in the fold's one-column layout | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.2-b715-1db477e4.apk) |
 | 0.16.2 | 714 | 12-03 16:37 | `b873b580` | U1-fb: the tablet keeps pages 1/3 : player 2/3, the player beside the pages in the 폴드 울트라 split's one-column layout | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.2-b714-b873b580.apk) |
 | 0.16.1 | 712 | 12-03 16:35 | `9975fae8` | CI: fetch u1-shots without file contents (the one-commit fetch took 16 minutes; now under a second) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.1-b712-9975fae8.apk) |
