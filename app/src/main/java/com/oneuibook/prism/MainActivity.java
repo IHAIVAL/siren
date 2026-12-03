@@ -1003,6 +1003,8 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** The handle let go far enough left: the rest of the way to the edge before the full screen. */
     private android.animation.ValueAnimator expandGlide;
+    /** The split's grip waits at the full screen's left edge (off since user 12-03: Back returns to the split). */
+    static final boolean PARK_HANDLE = false;
     /** The side panel's width when the handle was taken (-1: none): the pages keep at least the room they had then. */
     private int dragPagesInset = -1;
 
@@ -1028,7 +1030,9 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
             splitBand.setBandLeft(-1f);
             // (user 12-03 "핸들을 쭉 왼쪽에 냅두자": in full screen the handle waits at the window's left edge; dragged
             // right and let go it brings the split back)
-            if (W > 0 && np != null && np.fullParked()) {
+            // (user 12-03 01:42 KST, "가로에서는 움직이진 않는데 핸들은 남아있음" / "세로에서도 5:5 고정": the split is fixed
+            // half and half, so the grip parked at the full screen's left edge is gone; Back brings the split back)
+            if (PARK_HANDLE && W > 0 && np != null && np.fullParked()) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) splitter.getLayoutParams();
                 int ml = PARKED_X_DP == 0 ? 0 : Ui.dp(PARKED_X_DP) - lp.width / 2;
                 if (lp.leftMargin != ml && !splitter.getDragging()) { lp.leftMargin = ml; splitter.requestLayout(); }

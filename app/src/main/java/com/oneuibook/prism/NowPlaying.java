@@ -3769,6 +3769,9 @@ final class NowPlaying extends FrameLayout {
         // (user 12-03, "이제 5:5라서 플래토 사이즈 동일해야": a tall window on its side (the 폴드 울트라, the tablet) is half
         // and half, the cover's column and the right one alike)
         if (landB()) stageShare = 0.5f;
+        // (user 12-03 01:42 KST, the 폴드 울트라 upright with the lyrics open, cover column narrower than half: "세로에서도
+        // 5:5 고정할거니까": upright the full window's two columns are half and half too, whatever ratio was kept)
+        if (!landStage) stageShare = 0.5f;
         // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
         // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
         if (isSide() && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
