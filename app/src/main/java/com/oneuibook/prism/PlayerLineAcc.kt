@@ -29,6 +29,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 
 /**
  * The preview line over the plateau in Compose (user 12-03 21:20, "미리보기 가사는 구버전이잖아"): the line
@@ -73,12 +77,42 @@ internal class PlayerLineAcc(private val position: () -> Long) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                 val line = if (i >= 0) lines.getOrNull(i) else null
                 if (line != null) Column(Modifier.fillMaxWidth()) {
-                    BasicText(line.text ?: "", Modifier.fillMaxWidth(), style = main)
+                    // (user 12-03 21:57, "미리보기에서 단어 추적 가사 안됨": the words light up as they are sung, by the
+                    // word timing (or across the line's time where there is none); no glow)
+                    val p = now.intValue.toLong()
+                    BasicText(PreviewWords.sungText(line, p, PreviewWords.lineEnd(lines, i)), Modifier.fillMaxWidth(), style = main)
                     val tr = line.trans?.takeIf { it.isNotBlank() }
                     if (tr != null) BasicText(tr, Modifier.fillMaxWidth().padding(top = 2.dp), style = trans)
                     val pr = line.pron?.takeIf { it.isNotBlank() }
                     if (sing && pr != null) BasicText(pr, Modifier.fillMaxWidth().padding(top = 2.dp), style = pron)
                 }
+            }
+        }
+    }
+
+}
+
+/** The preview line's words, lit as they are sung (see [PlayerLineAcc]). */
+internal object PreviewWords {
+    @JvmStatic fun lineEnd(lines: List<Lyrics.Line>, i: Int): Long {
+        val l = lines[i]
+        return if (l.endTime > l.time) l.endTime else lines.getOrNull(i + 1)?.time ?: (l.time + 4000)
+    }
+
+    /** The line with what is sung by [p] bright and the rest dim. */
+    @JvmStatic fun sungText(line: Lyrics.Line, p: Long, end: Long): AnnotatedString {
+        val text = line.text ?: ""
+        val lit = SpanStyle(color = Color.White)
+        val dim = SpanStyle(color = Color(0x73FFFFFF))
+        val words = line.words
+        return buildAnnotatedString {
+            if (!words.isNullOrEmpty()) {
+                for (w in words) withStyle(if (w.start <= p) lit else dim) { append(w.text) }
+            } else {
+                val k = if (end > line.time) ((p - line.time).toFloat() / (end - line.time)).coerceIn(0f, 1f) else 1f
+                val n = Math.round(text.length * k)
+                withStyle(lit) { append(text.substring(0, n)) }
+                withStyle(dim) { append(text.substring(n)) }
             }
         }
     }
