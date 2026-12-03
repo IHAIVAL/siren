@@ -459,6 +459,7 @@
     <string name="reflection">Reflection</string>
     <string name="np_playing_from">Playing from</string>
     <string name="np_autoplay">Autoplay</string>
+    <string name="np_next_autoplay">Next from Autoplay</string>
     <string name="np_album_none">No album info for this song</string>
     <string name="np_show_album">Show album</string>
     <string name="np_show_cover">Back to cover</string>

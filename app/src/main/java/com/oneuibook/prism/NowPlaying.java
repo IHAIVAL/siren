@@ -8153,13 +8153,42 @@ final class NowPlaying extends FrameLayout {
         artScale.to(1f);
     }
 
+    /** The queue was asked for once to name the song Autoplay brings next. */
+    private String nextAskedFor;
+
     /** Bottom strip: where the song plays from and how many songs that has. */
     private void syncStrip() {
         Player.Track t = Player.track;
-        fromArt.setUrl(t == null ? null : (t.artSmall != null ? t.artSmall : t.art));
         Player.autoplayLabel = getContext().getString(R.string.np_autoplay);
         String name = Player.contextTitle();
         int n = Player.contextCount();
+        // (user 12-03, Cider's bar: past the source, "Next from Autoplay" and the song coming next, its cover and
+        // "title · artist"; a playlist shows its own cover, or the list icon where it has none; an album as before)
+        String art = t == null ? null : (t.artSmall != null ? t.artSmall : t.art);
+        fromArt.placeholderIcon = Icons.NOTE;
+        if (Player.leftSource()) {
+            org.json.JSONObject nx = Player.nextQueued();
+            if (nx != null && !nx.optString("name").isEmpty()) {
+                org.json.JSONArray ar = nx.optJSONArray("artists");
+                String by = ar != null && ar.length() > 0 && ar.optJSONObject(0) != null ? ar.optJSONObject(0).optString("name") : nx.optJSONObject("show") != null ? nx.optJSONObject("show").optString("name") : "";
+                name = by.isEmpty() ? nx.optString("name") : nx.optString("name") + " · " + by;
+                org.json.JSONObject al = nx.optJSONObject("album");
+                org.json.JSONArray im = al != null ? al.optJSONArray("images") : nx.optJSONArray("images");
+                if (im != null && im.length() > 0) art = im.optJSONObject(im.length() > 1 ? im.length() - 2 : 0).optString("url", art);
+            } else if (t != null && t.id != null && !t.id.equals(nextAskedFor)) {
+                nextAskedFor = t.id;
+                Player.queue(new Spotify.Cb() {
+                    @Override public void ok(org.json.JSONObject o) { syncStrip(); }
+                    @Override public void err(int code, String message) {}
+                });
+            }
+        } else if (Player.sourceIsPlaylist()) {
+            String pa = Player.playingSourceArt;
+            art = pa == null || pa.isEmpty() ? null : pa;
+            if (art == null) fromArt.placeholderIcon = Icons.QUEUE;
+        }
+        fromArt.setUrl(art);
+        fromArt.invalidate();
         boolean relayout = !name.contentEquals(fromName.getText()) || (n > 0) != (fromCount.getVisibility() != GONE);
         fromName.setText(name);
         fromCount.setText(n > 0 ? String.valueOf(n) : "");
@@ -8273,7 +8302,7 @@ final class NowPlaying extends FrameLayout {
     private String stripLabel() { return stripLabelFor(stripOneLine); }
     /** "Playing from", and the output's name after it where it does not fit on the playlist's line. */
     private String stripLabelFor(boolean one) {
-        String pf = getContext().getString(R.string.np_playing_from);
+        String pf = getContext().getString(Player.leftSource() ? R.string.np_next_autoplay : R.string.np_playing_from);
         return stripNamesOutput() && !one ? pf + " · " + outDisp() : pf;
     }
 
