@@ -557,3 +557,4 @@ run	version	sha	label	built_at	file	summary
 688	0.14.0	dfad0200		2026-12-03T05:14:04Z	siren-0.14.0-b688-dfad0200.apk	U1-fb: the rainbow test's bounds are for the saturation the tint adds
 689	0.14.1	4b79c552		2026-12-03T05:26:25Z	siren-0.14.1-b689-4b79c552.apk	U1-fb: the lyrics stay put in the right half while the player widens to the whole window or narrows back; the parked split handle is longer, brighter and rimmed
 695	0.14.2	e45565ae		2026-12-03T05:32:42Z	siren-0.14.2-b695-e45565ae.apk	L1-H: drop the lyrics animation trial (user: both worse than ours)
+696	0.15.0	7fc8c824	l4tmo2	2026-12-03T05:36:28Z	siren-0.15.0-l4tmo2-b696-7fc8c824.apk	L1-H: Accompanist back on the trial page, lines timed by the line filling by letters as on our lyrics page

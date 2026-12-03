@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.15
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.15.0 `l4tmo2` | 696 | 12-03 14:36 | `7fc8c824` | L1-H: Accompanist back on the trial page, lines timed by the line filling by letters as on our lyrics page | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.15.0-l4tmo2-b696-7fc8c824.apk) |
+
 ## 0.14
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
