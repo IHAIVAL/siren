@@ -40,21 +40,7 @@ object SplitRatio {
 
     /** Pages 1/3 : player 2/3, and a third each with lyrics / info open: only where a third is about 400dp. */
     @JvmStatic
-    fun thirds(windowWdp: Float): Boolean = THIRDS && tabletSplit(windowWdp) && windowWdp >= THIRDS_MIN_W_DP
-
-    /**
-     * User 12-03 16:23 (탭 S10+ on its side, "탭 가로 분할 양쪽 화면을 폴드 울트라 가로 화면처럼 고쳐"): no thirds any more;
-     * the tablet on its side splits half and half like the 폴드 울트라 on its side, the player beside the pages in the
-     * same one-column layout (lyrics under a small cover and title, the queue as a sheet).
-     */
-    const val THIRDS = false
-
-    /** The screen is wider than tall (the tablet on its side). */
-    @JvmStatic
-    fun landscapeScreen(): Boolean {
-        val dm = app?.resources?.displayMetrics ?: return false
-        return dm.widthPixels > dm.heightPixels
-    }
+    fun thirds(windowWdp: Float): Boolean = tabletSplit(windowWdp) && windowWdp >= THIRDS_MIN_W_DP
 
     @JvmStatic
     fun tabletSplit(windowWdp: Float): Boolean = windowWdp >= ScreenClass.EXPANDED_MIN_W_DP && !nearSquareScreen()
@@ -81,8 +67,6 @@ object SplitRatio {
         // (user 2026-12-02, "태블릿은 탐색 6.6 플레이어 3.3으로 넘어갈수도 있게": on a thirds window the band also rests at
         // pages 2/3 : player 1/3; pages 1/3 : player 2/3 stays the default, see [panelShare])
         if (thirds(windowWdp)) return floatArrayOf(1f - TABLET_PANEL, minOf(TABLET_PANEL, (span - SIDE_MIN_DP) / span))
-        // (user 12-03 16:23, the tablet on its side like the 폴드 울트라 on its side: half and half)
-        if (tabletSplit(windowWdp) && landscapeScreen() && span * 0.5f >= SIDE_MIN_DP) return floatArrayOf(0.5f)
         if (tabletSplit(windowWdp)) return floatArrayOf(minOf(TABLET_PANEL_NARROW, (span - SIDE_MIN_DP) / span))
         // (user 2026-12-03 01:08 KST, the 폴드 울트라: "4:6 분할일때만 잘 되고 5:5, 6:4일땐 고장남. 근데 이기능 없애고 폴울 가로
         // 5대5 고정": a nearly square screen rests at half and half only; the band still drags to the whole window)
