@@ -1543,6 +1543,11 @@ final class NowPlaying extends FrameLayout {
      * {@code cover}'s mirrors in one size the player used, made now and kept in {@link MirrorDisk#likedDir} unless they
      * are on disk already; {@code made[0]} counts the ones made by this call. Null when they could not be made.
      */
+    /** {@link #pregenMirror} for a mirror with no clear stretch. */
+    static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int[] made) {
+        return pregenMirror(cover, aw, ah, mh, up, blur, 0, made);
+    }
+
     static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int clearPct, int[] made) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         String name = coverHash(cover) + "_" + Integer.toHexString(mirrorKey(aw, ah, mh, blur, up, clearPct));
