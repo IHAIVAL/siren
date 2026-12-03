@@ -4142,6 +4142,13 @@ final class NowPlaying extends FrameLayout {
                 // (user 12-03, "우측 있을때 좌우 여백 다른거": centred between the melt's end and the window's edge, the
                 // same width as the left column's card)
                 float rw2 = Math.min(W - Ui.cutR - seam - 2f * Ui.dpf(PLATEAU_FLOAT_DP), cardW), cx2 = (seam + W - Ui.cutR) / 2f;
+                // (user 12-03 01:39 KST, 폴드 울트라 on its side, "플래토 좌측, 우측일때 사이즈는 동일한거 같은데 여백 사용이
+                // 다른듯?": the card in the right column is the left column's card mirrored about the window's middle, so
+                // both keep the same margin at the window's edge and the same gap to the middle)
+                if (rw2 >= cardW - 0.5f) {
+                    float mx = W - (cardX + cardW / 2f);
+                    cx2 = Ui.clamp(mx, seam + rw2 / 2f, Math.max(seam + rw2 / 2f, W - Ui.cutR - rw2 / 2f));
+                }
                 rw = rw2;
                 col2X = cx2;
                 seekW2 = rw2 - Ui.dpf(48);
@@ -5193,8 +5200,14 @@ final class NowPlaying extends FrameLayout {
             // (both ends kept relative to the card, so the small title never drifts across it on the way)
             float ckx = Ui.lerp(card2.left, cardX, k), cky = Ui.lerp(card2.top, cardY, k);
             int itx = (int) (ckx + Ui.lerp(it2x - card2.left, it3x - cardX, k)), ity = (int) (cky + Ui.lerp(it2y - card2.top, it3y - cardY, k));
+            // (user 12-03 01:39 KST, 폴드 울트라 on its side, "제목은 왜 작아지는거애 플래토가 같은데?": where the card is the
+            // same size in both columns (landB), its title and artist under the cover are the right column's sizes too)
+            boolean sameType = landB() && !phoneSide;
+            float its = sameType ? title.getTextSize() : Ui.sp(16), ias = sameType ? artist.getTextSize() : Ui.sp(14);
+            if (Math.abs(infoTitle.getTextSize() - its) > 0.5f) infoTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, its);
+            if (Math.abs(infoArtist.getTextSize() - ias) > 0.5f) infoArtist.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, ias);
             place(infoTitle, itx, ity);
-            place(infoArtist, itx, ity + Ui.dp(24));
+            place(infoArtist, itx, ity + Ui.dp(sameType ? 32 : 24));
             // like / more: beside the song info → top right of the card
             float bs = Ui.dpf(38);
             float r2 = cornersBelow ? side + bs * 2 + Ui.dpf(4) : side + Ui.dpf(200) + Ui.dpf(8) + bs * 2;
