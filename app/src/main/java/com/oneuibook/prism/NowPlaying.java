@@ -3391,13 +3391,7 @@ final class NowPlaying extends FrameLayout {
                 // (the right pane of the split: beside the left column, down to the strip)
                 // (in the content's own width: beside the split's list the player is only part of the window)
                 iw = infoPaneW();
-                // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
-                float infoBot = panel2 == PANEL_INFO ? pane2Rect.bottom : panelRect.bottom;
-                if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
-                // (user 12-03 12:30, the 폴드 울트라 on its side, "곡 정보 UI겹침. 커버화면처럼 올라가게": where the strip
-                // stands in the right column (B), the song info ends above it too, as on the cover screen)
-                if (wideStripRect.height() > 0f && wideStripRect.right > stageHalf) infoBot = Math.min(infoBot, wideStripRect.top - Ui.dpf(8));
-                ih = Math.max(1, Math.round(infoBot) - infoPaneTop());
+                ih = infoPaneH();
             }
             wideInfo.measure(MeasureSpec.makeMeasureSpec(iw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ih, MeasureSpec.EXACTLY));
         }
@@ -10671,6 +10665,17 @@ final class NowPlaying extends FrameLayout {
         return off + Math.round(stageHalf) + paneInset;
     }
 
+    /** The song info pane's height: from {@link #infoPaneTop()} down to its pane's foot, above the strip. */
+    private int infoPaneH() {
+        // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
+        float infoBot = panel2 == PANEL_INFO ? pane2Rect.bottom : panelRect.bottom;
+        if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
+        // (user 12-03 12:30, the 폴드 울트라 on its side, "곡 정보 UI겹침. 커버화면처럼 올라가게": where the strip
+        // stands in the right column (B), the song info ends above it too, as on the cover screen)
+        if (wideStripRect.height() > 0f && wideStripRect.right > stageHalf) infoBot = Math.min(infoBot, wideStripRect.top - Ui.dpf(8));
+        return Math.max(1, Math.round(infoBot) - infoPaneTop());
+    }
+
     /** The song info pane's width: the right column's, or on the tablet the pane it is in. */
     private int infoPaneW() {
         if (panel2 == PANEL_INFO) return Math.max(1, Math.round(pane2Rect.width()));
@@ -10882,7 +10887,9 @@ final class NowPlaying extends FrameLayout {
             // the right pane: beside the left column, from under the status bar down to the strip
             content.setTranslationY(0f);
             int want = infoPaneW();
-            if (wideInfo.getWidth() != want || wideInfo.getLeft() != infoPaneLeft()) requestLayout();
+            // (the device shots of 12-03, Tab S10+ on its side, song info and queue: the pane kept a height measured before
+            // the strip took its place and ran on under it; its height is checked too)
+            if (wideInfo.getWidth() != want || wideInfo.getLeft() != infoPaneLeft() || wideInfo.getHeight() != infoPaneH()) requestLayout();
             wideInfo.setTranslationY(0f);
             if (panel2 == PANEL_INFO) {
                 // (the tablet's second pane: it rides in with the pane's edge, see pane2Alpha; a fade of its own runs on)
