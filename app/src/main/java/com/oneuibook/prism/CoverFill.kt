@@ -94,7 +94,7 @@ object CoverFill {
         val id = coverId(cover)
         // (the sizes this player asks for, so liked songs' fills can be made ahead in them, see Pregen)
         if (id != lastNoted || t != lastT || b != lastB) { lastNoted = id; lastT = t; lastB = b; Pregen.noteFill(t, b, id) }
-        if (id in noPerson) return null
+        if (id in noPerson || id in flat) return null
         // (user 2026-12-02: a cover turned back to the mirrors in Settings stays so)
         if (id in off || File(dir(ctx), "$id$OFF").isFile) { off.add(id); return null }
         val key = "$id-$t-$b"
@@ -135,7 +135,8 @@ object CoverFill {
                 main.post {
                     pending.remove(dk)
                     reading.remove(id)
-                    if (out != null) { put(dk, out); onReady.run() }
+                    if (out != null && isFlat(out, t)) { flat.add(id); onReady.run() }
+                    else if (out != null) { put(dk, out); onReady.run() }
                 }
             }
             return interim
@@ -144,7 +145,8 @@ object CoverFill {
             val out = try { make(app, cover, id, t, b, label) } catch (e: Throwable) { null }
             main.post {
                 pending.remove(key)
-                if (out != null) { put(key, out); retryAt.remove(key); onReady.run() }
+                if (out != null && isFlat(out, t)) { flat.add(id); retryAt.remove(key); onReady.run() }
+                else if (out != null) { put(key, out); retryAt.remove(key); onReady.run() }
                 else retryAt[key] = android.os.SystemClock.uptimeMillis() + 60_000L
             }
         }
@@ -175,6 +177,51 @@ object CoverFill {
     private var lastNoted = 0
     private var lastT = -1
     private var lastB = -1
+
+    /**
+     * Covers whose fill came out flat (by id): shown with the mirrors instead. User 2026-12-03 ("앨범 확장 못생기게
+     * 먹는데", a concert photo whose dark crowd the model turned into a smooth muddy band): a fill with far less detail
+     * than the cover just above it is not used.
+     */
+    private val flat = HashSet<Int>()
+    /** A fill whose detail is under this share of the cover's last rows' detail is flat. */
+    const val FLAT_SHARE = 0.35f
+    /** Rows of the cover just above the fill that its detail is measured against (model units). */
+    private const val FLAT_BAND = 96
+
+    /** Whether the rows under the cover in [fill] (its cover's top at [top]) have far less detail than the cover's last rows. */
+    @JvmStatic
+    fun isFlat(fill: Bitmap, top: Int): Boolean {
+        val w = fill.width
+        val coverEnd = top + SIZE
+        val rows = fill.height - coverEnd
+        if (w < 8 || rows < 8 || coverEnd > fill.height) return false
+        val band = Math.min(FLAT_BAND, rows)
+        val cover = detail(fill, coverEnd - band, coverEnd)
+        if (cover < 1f) return false
+        return detail(fill, coverEnd, fill.height) < cover * FLAT_SHARE
+    }
+
+    /** Mean step in grey level between neighbours across rows [y0, y1) of [b]. */
+    private fun detail(b: Bitmap, y0: Int, y1: Int): Float {
+        val w = b.width
+        val px = IntArray(w)
+        var sum = 0L
+        var n = 0L
+        for (y in y0 until y1) {
+            b.getPixels(px, 0, w, 0, y, w, 1)
+            var prev = grey(px[0])
+            for (x in 1 until w) {
+                val g = grey(px[x])
+                sum += Math.abs(g - prev)
+                prev = g
+                n++
+            }
+        }
+        return if (n == 0L) 0f else sum.toFloat() / n
+    }
+
+    private fun grey(c: Int) = (((c shr 16) and 255) * 299 + ((c shr 8) and 255) * 587 + (c and 255) * 114) / 1000
 
     /** What [prepare] came to. */
     const val MADE = 0
@@ -278,7 +325,7 @@ object CoverFill {
             if (id != null && f.name.endsWith(LABEL)) continue
             f.delete()
         }
-        if (id == null) { off.clear(); noPerson.clear() } else { off.remove(id); noPerson.remove(id) }
+        if (id == null) { off.clear(); noPerson.clear(); flat.clear() } else { off.remove(id); noPerson.remove(id); flat.remove(id) }
         if (turnOff && id != null) { try { File(dir(ctx), "$id$OFF").createNewFile() } catch (_: Throwable) { }; off.add(id) }
         val pre = if (id == null) null else "$id-"
         mem.keys.removeAll { pre == null || it.startsWith(pre) }
@@ -305,7 +352,7 @@ object CoverFill {
         }
         val ids = jobs.map { it.first }.toSet()
         synchronized(redoing) { redoing.addAll(ids) }
-        for (i in ids) { off.remove(i); noPerson.remove(i); File(dir(app), "$i$OFF").delete() }
+        for (i in ids) { off.remove(i); noPerson.remove(i); flat.remove(i); File(dir(app), "$i$OFF").delete() }
         work.execute {
             var n = 0
             for ((fid, f) in jobs) {
