@@ -5976,19 +5976,34 @@ public class ScreenChangeTest {
             idle(1500);
             View badge = (View) field(a.np, "audioBadge");
             assertTrue("the quality text shown", badge.isShown() && badge.getWidth() > 0);
+            // (the plateau's glow flows while a song plays (user 12-03 12:42) and takes the cover's colours, bright and
+            // saturated behind the letters; held still, and only the letters' pixels are looked at: those the rainbow
+            // changes, against the same frame with the setting off)
+            Player.playing = false;
+            Player.notifyAll0();
+            idle(300);
             android.graphics.Bitmap f = npFrame(a);
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, false).commit();
+            a.np.badgeLookChanged();
+            idle(300);
+            android.graphics.Bitmap g = npFrame(a);
             android.graphics.RectF br = boxOf(badge);
             float maxSat = 0f;
-            float[] hsv = new float[3];
+            float[] hsv = new float[3], hsv0 = new float[3];
             for (int y = (int) br.top; y < (int) br.bottom; y++) {
                 for (int x = (int) br.left; x < (int) br.right; x++) {
                     if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
-                    int px = f.getPixel(x, y);
+                    int px = f.getPixel(x, y), px0 = g.getPixel(x, y);
                     android.graphics.Color.colorToHSV(px, hsv);
-                    // (the letters: the bright pixels; the plateau behind them is dark)
-                    if (hsv[2] > 0.8f) maxSat = Math.max(maxSat, hsv[1]);
+                    android.graphics.Color.colorToHSV(px0, hsv0);
+                    // (the letters: bright in both frames (plain letters with the setting off), and changed by the rainbow)
+                    boolean letter = hsv[2] > 0.8f && hsv0[2] > 0.8f && hsv0[1] < 0.2f && px != px0;
+                    if (letter) maxSat = Math.max(maxSat, hsv[1]);
                 }
             }
+            MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, true).commit();
+            a.np.badgeLookChanged();
+            idle(300);
             shot(a, "u1_badge_vivid");
             // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask)
             assertTrue("rainbow letters, tinted (saturation " + maxSat + ")", maxSat > 0.1f);
