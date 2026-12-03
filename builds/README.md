@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.8 | 726 | 12-03 18:33 | `32892eea` | A9: handoff guide: the player moves to Compose in parallel; settings, menu and library work leaves it alone | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b726-32892eea.apk) |
 | 0.16.8 | 725 | 12-03 18:29 | `51467bbd` | A9: a self-contained guide to the View to Compose migration for an outside agent | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b725-51467bbd.apk) |
 | 0.16.8 | 724 | 12-03 18:11 | `06a007b7` | A9: PROGRESS: the cover fills comparison numbers | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.8-b724-06a007b7.apk) |
 | 0.16.7 | 723 | 12-03 18:06 | `de3eb33c` | U1-fb: springs run on the time that really passed (a slow frame no longer slows them; the emulator caught the queue sheet halfway) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.7-b723-de3eb33c.apk) |

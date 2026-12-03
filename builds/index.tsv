@@ -583,3 +583,4 @@ run	version	sha	label	built_at	file	summary
 723	0.16.7	de3eb33c		2026-12-03T09:06:14Z	siren-0.16.7-b723-de3eb33c.apk	U1-fb: springs run on the time that really passed (a slow frame no longer slows them; the emulator caught the queue sheet halfway)
 724	0.16.8	06a007b7		2026-12-03T09:11:47Z	siren-0.16.8-b724-06a007b7.apk	A9: PROGRESS: the cover fills comparison numbers
 725	0.16.8	51467bbd		2026-12-03T09:29:38Z	siren-0.16.8-b725-51467bbd.apk	A9: a self-contained guide to the View to Compose migration for an outside agent
+726	0.16.8	32892eea		2026-12-03T09:33:42Z	siren-0.16.8-b726-32892eea.apk	A9: handoff guide: the player moves to Compose in parallel; settings, menu and library work leaves it alone
