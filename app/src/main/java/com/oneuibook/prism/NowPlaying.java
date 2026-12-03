@@ -5436,7 +5436,8 @@ final class NowPlaying extends FrameLayout {
             // the way, drifting up 24dp and growing from 92%)
             float fa = smoothstep(0.45f, 1f, openP);
             float a = fa * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
-            if (a <= 0.01f) return;
+            boolean pinned = lyricsHeldOnStage();
+            if (a <= 0.01f) { if (pinned) drawHeldLyrics(c); return; }
             View np = NowPlaying.this;
             // (jank thread, frame report 7: GPU-bound frames while the open player plays: this was an offscreen copy of the
             // whole window on every controls draw, also when fully shown; only a fade needs the layer)
@@ -5451,6 +5452,29 @@ final class NowPlaying extends FrameLayout {
             }
             super.dispatchDraw(c);
             c.restoreToCount(sc);
+            if (pinned) drawHeldLyrics(c);
+        }
+
+        /**
+         * User 12-03 14:12 (a recording, "아니 시발 가사 오른쪽 고정"): while the player widens from the split to the whole
+         * window or narrows back, the lyrics are not carried by the growing card (scaled, moved, faded with the controls);
+         * they are drawn where they are laid out (the window's right half), whole, and stay there.
+         */
+        private boolean lyricsHeldOnStage() {
+            if (panel != 1 || stageT >= 1f || !wide || panelHost.getVisibility() != VISIBLE || main == null || main.root == null) return false;
+            int rw = main.root.getWidth();
+            return rw > 0 && !SplitRatio.thirds(rw / Ui.density);
+        }
+        private boolean drawingHeld;
+
+        private void drawHeldLyrics(Canvas c) {
+            drawingHeld = true;
+            try { super.drawChild(c, panelHost, getDrawingTime()); } finally { drawingHeld = false; }
+        }
+
+        @Override protected boolean drawChild(Canvas c, View child, long t) {
+            if (child == panelHost && !drawingHeld && lyricsHeldOnStage()) return false;
+            return super.drawChild(c, child, t);
         }
     }
 

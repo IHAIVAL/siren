@@ -220,10 +220,19 @@ internal class SplitHandle(context: Context, private val owner: Owner) : View(co
         }
         if (grip || dragging || k > 0.01f) {
             // resting: a 4 x 24dp pill at half white; held: 6 x 48dp, nearly white (a little past while it springs)
-            val len = Ui.dpf(24f + 24f * k)
-            val w = Ui.dpf(4f + 2f * k)
+            // (user 12-03 14:13, unfolded full screen, "있는데 눈에 안보이는듯": parked over the player (no black band under it)
+            // the half-white pill was lost on a light cover; there it is longer, brighter and has a dark rim)
+            val parked = bandPx <= 0f
+            val len = Ui.dpf((if (parked) 36f else 24f) + 24f * k)
+            val w = Ui.dpf((if (parked) 5f else 4f) + 2f * k)
             r.set(cx - w / 2f, height / 2f - len / 2f, cx + w / 2f, height / 2f + len / 2f)
-            val a = (if (grip) 0.5f else 0f) + (0.9f - (if (grip) 0.5f else 0f)) * Ui.clamp(k, 0f, 1f)
+            val rest = if (!grip) 0f else if (parked) 0.85f else 0.5f
+            val a = rest + (0.9f - rest).coerceAtLeast(0f) * Ui.clamp(k, 0f, 1f)
+            if (parked) {
+                val o = Ui.dpf(1.5f)
+                paint.color = Ui.alpha(0xFF000000.toInt(), 0.35f)
+                c.drawRoundRect(r.left - o, r.top - o, r.right + o, r.bottom + o, w / 2f + o, w / 2f + o, paint)
+            }
             paint.color = Ui.alpha(0xFFFFFFFF.toInt(), a)
             c.drawRoundRect(r, w / 2f, w / 2f, paint)
         }
