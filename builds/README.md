@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.0 `l4tmo2` | 708 | 12-03 16:13 | `914f2a39` | F1: Send now says how long Spotify's request limit still holds | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.0-l4tmo2-b708-914f2a39.apk) |
 | 0.16.0 | 706 | 12-03 16:06 | `914f2a39` | F1: Send now says how long Spotify's request limit still holds | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.0-b706-914f2a39.apk) |
 
 ## 0.15
