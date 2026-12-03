@@ -10564,6 +10564,45 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 12-03 20:29 (a recording, "sing, aa 버튼 순간이동. 플레이어 버튼이랑 재생중바도 순간이동"): the split with the lyrics
+     * dragged a little wider: the play button is still about where the side panel had it, not at once in the full
+     * screen's place; dragged all the way, it is in the full screen's place.
+     */
+    @Test public void draggingTheSplitWiderMovesTheControlsWithTheBoundary() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            resize(c, UNFOLDED_SIZE);
+            idle(600);
+            a.onMini(); idle(1000);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1200);
+            View play = (View) field(a.np, "play");
+            int W = ((View) a.np.getParent()).getWidth();
+            int p0 = a.np.sidePanelW(W);
+            int[] l0 = new int[2];
+            play.getLocationInWindow(l0);
+            a.np.setLivePanel(p0 + Ui.dp(8));
+            idle(300);
+            assertTrue("the full screen shown right of the boundary", (boolean) field(a.np, "revealing"));
+            int[] l1 = new int[2];
+            play.getLocationInWindow(l1);
+            float k = (Ui.dp(8)) / (float) (W - p0);
+            assertTrue("a little wider: play about where it was " + l0[0] + "," + l0[1] + " -> " + l1[0] + "," + l1[1],
+                    Math.abs(l1[0] - l0[0]) < Ui.dp(12) + k * W && Math.abs(l1[1] - l0[1]) < Ui.dp(12) + k * a.np.getHeight());
+            a.np.setLivePanel(W);
+            idle(300);
+            assertEquals("all the way: no offset left", 0f, play.getTranslationX(), 1f);
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     private static final java.util.WeakHashMap<View, int[]> LAYOUTS = new java.util.WeakHashMap<>();
 
     /** How many times {@code v} has been laid out since it was first asked about (a listener counts them). */

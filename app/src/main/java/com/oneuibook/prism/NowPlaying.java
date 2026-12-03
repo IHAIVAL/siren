@@ -3479,6 +3479,7 @@ final class NowPlaying extends FrameLayout {
     void expand() {
         if (revealing && getVisibility() == VISIBLE) {
             // (dragged out with the lyrics open: it is the full screen already, shown right of the boundary; now all of it)
+            glideEnd();
             revealing = false;
             sideOnWide = false;
             main.holdReflow(640);
@@ -3569,6 +3570,11 @@ final class NowPlaying extends FrameLayout {
         boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
         revealFor(px);
+        if (revealing && !glide.isEmpty()) {
+            int pw = getParent() instanceof View ? ((View) getParent()).getWidth() : getWidth();
+            glideK = Ui.clamp((px - liveAnchorW) / (float) Math.max(1, pw - liveAnchorW), 0f, 1f);
+            glideApply();
+        }
         // (let go: the background and the plateau for the size it rests at)
         if (ended) post(() -> { invalidate(); if (infoCard != null) infoCard.invalidate(); });
         requestLayout();
@@ -3593,6 +3599,10 @@ final class NowPlaying extends FrameLayout {
         boolean want = LIVE_REVEAL && px > 0 && panel == 1 && liveAnchorW > 0 && px > liveAnchorW + Ui.dp(1)
                 && pw > 0 && !SplitRatio.thirds(pw / Ui.density) && (revealing || side);
         if (want == revealing) return;
+        // (user 12-03 20:29, a recording: "sing, aa 버튼 순간이동. 플레이어 버튼이랑 재생중바도 순간이동": going over to the
+        // full screen's layout moved them at once; they now glide from where the side panel had them to the full screen's
+        // places with the boundary, see glideCapture)
+        if (want && REVEAL_GLIDE) glideCapture(); else glideEnd();
         revealing = want;
         if (stageAnim != null) stageAnim.cancel();
         stageT = 1f;
@@ -3674,6 +3684,85 @@ final class NowPlaying extends FrameLayout {
         }
         // (a song change waiting for its mirrors: now for the slots just laid out)
         if (swapHeld) swapWhenReady();
+        if (glideWant) glideMeasure();
+    }
+
+    /** The controls glide from the side panel's places to the full screen's as the boundary is dragged ({@link #LIVE_REVEAL}). */
+    static final boolean REVEAL_GLIDE = true;
+    /** Per child of {@link #content}: its place before (x, y in the player), then its offset and its own translation. */
+    private final java.util.IdentityHashMap<View, float[]> glide = new java.util.IdentityHashMap<>();
+    private boolean glideWant;
+    /** How far the glide has come (0: the side panel's places, 1: the full screen's). */
+    float glideK;
+    /** The lyrics' buttons (Aa, Sing) before, in the window: their top and right edge (NaN: none). */
+    float chipFromY = Float.NaN, chipFromR = Float.NaN;
+
+    private void glideCapture() {
+        glideRestore();
+        glide.clear();
+        int cl = content.getLeft(), ct = content.getTop();
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View v = content.getChildAt(i);
+            if (v.getVisibility() != VISIBLE || v.getWidth() <= 0 || v.getHeight() <= 0) continue;
+            glide.put(v, new float[]{cl + v.getLeft(), ct + v.getTop(), 0f, 0f, 0f, 0f});
+        }
+        chipFromY = Float.NaN; chipFromR = Float.NaN;
+        if (lyrics != null && lyrics.isShown() && !lyrics.setRect.isEmpty()) {
+            lyrics.getLocationInWindow(glideLoc);
+            float r = lyrics.singRect.isEmpty() ? lyrics.setRect.right : lyrics.singRect.right;
+            chipFromY = glideLoc[1] + lyrics.setRect.top;
+            chipFromR = glideLoc[0] + r;
+        }
+        glideK = 0f;
+        glideWant = !glide.isEmpty();
+    }
+    private final int[] glideLoc = new int[2];
+
+    /** After the full screen's layout: each child's way from its place before to its place now. */
+    private void glideMeasure() {
+        glideWant = false;
+        int cl = content.getLeft(), ct = content.getTop();
+        java.util.Iterator<java.util.Map.Entry<View, float[]>> it = glide.entrySet().iterator();
+        while (it.hasNext()) {
+            java.util.Map.Entry<View, float[]> e = it.next();
+            View v = e.getKey();
+            float[] g = e.getValue();
+            if (v.getParent() != content || v.getVisibility() != VISIBLE) { it.remove(); continue; }
+            g[2] = g[0] - (cl + v.getLeft());
+            g[3] = g[1] - (ct + v.getTop());
+            g[4] = v.getTranslationX();
+            g[5] = v.getTranslationY();
+            if (Math.abs(g[2]) < 0.5f && Math.abs(g[3]) < 0.5f) it.remove();
+        }
+        glideApply();
+    }
+
+    private void glideApply() {
+        if (glideWant) return;
+        float u = 1f - Ui.clamp(glideK, 0f, 1f);
+        for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
+            float[] g = e.getValue();
+            e.getKey().setTranslationX(g[4] + g[2] * u);
+            e.getKey().setTranslationY(g[5] + g[3] * u);
+        }
+        if (lyrics != null) lyrics.invalidate();
+    }
+
+    private void glideRestore() {
+        if (glideWant) { glideWant = false; return; }
+        for (java.util.Map.Entry<View, float[]> e : glide.entrySet()) {
+            e.getKey().setTranslationX(e.getValue()[4]);
+            e.getKey().setTranslationY(e.getValue()[5]);
+        }
+    }
+
+    /** The glide over: every child at its own place. */
+    private void glideEnd() {
+        glideRestore();
+        glide.clear();
+        glideK = 0f;
+        chipFromY = Float.NaN; chipFromR = Float.NaN;
+        if (lyrics != null) lyrics.invalidate();
     }
 
     /** This gesture began beside the side panel: it is the page's, none of it is the player's. */
@@ -13714,6 +13803,13 @@ final class NowPlaying extends FrameLayout {
                 more.getLocationInWindow(locB);
                 t = locB[1] - locA[1] + more.getHeight() / 2f - h / 2f;
                 r = Math.min(r, locB[0] - locA[0] + Ui.dpf(4));
+            }
+            // (dragged out to the full screen: from where the side panel had them, with the boundary, see glideCapture)
+            if (revealing && !Float.isNaN(chipFromY)) {
+                getLocationInWindow(locA);
+                float k = Ui.clamp(glideK, 0f, 1f);
+                t = Ui.lerp(chipFromY - locA[1], t, k);
+                r = Ui.lerp(chipFromR - locA[0], r, k);
             }
             if (!singOffered()) {
                 singRect.setEmpty();
