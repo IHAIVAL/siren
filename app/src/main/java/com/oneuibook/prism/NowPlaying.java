@@ -4088,6 +4088,13 @@ final class NowPlaying extends FrameLayout {
                 }
             }
             landBlockBot = -1f;
+            if (phoneSide && wideStripRect.width() > 0f) {
+                // (user 12-03, a phone on its side, "하단바랑 옆 지금 재생중이랑 정렬/사이즈 맞나?": the folded card on the
+                // left and the strip on the right are one width, each centred in its own column)
+                float lw = Math.min(wideStripRect.width(), half - Ui.cutL - 2f * side);
+                cardW = lw;
+                cardX = (Ui.cutL + half) / 2f - lw / 2f;
+            }
             if (landB()) {
                 // (user 12-03, picked B "세로 가운데": the lyric preview, the whole card and the strip as one block, the
                 // card as wide as the one under the cover in the left column ("플래토 사이즈 동일"), centred in the right
@@ -12738,6 +12745,9 @@ final class NowPlaying extends FrameLayout {
      * small cover, title and artist with the time left on the artist's line, play / pause and next, and the played part
      * filling the bar from its left end; as tall as the now-playing strip beside it. A tap elsewhere opens the card.
      */
+    /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
+    static final boolean FOLD_BAR_ART = false;
+
     private final class FoldBar extends View {
         private final RectF r = new RectF(), tmp = new RectF();
         private final android.graphics.Path clip = new android.graphics.Path();
@@ -12796,7 +12806,8 @@ final class NowPlaying extends FrameLayout {
             }
             float artS = r.height() - Ui.dpf(20), ax = r.left + Ui.dpf(15), ay = r.centerY() - artS / 2f;
             float artR = Math.max(Ui.dpf(6), mr - (r.height() - artS) / 2f);
-            if (a != null && !a.isRecycled()) {
+            // (user 12-03, "하단바 앨범아트 빼도 될듯": the cover is right above it; the bar holds the song alone)
+            if (FOLD_BAR_ART && a != null && !a.isRecycled()) {
                 float sc = Math.max(artS / a.getWidth(), artS / a.getHeight());
                 artM.setScale(sc, sc);
                 artM.postTranslate(ax, ay);
@@ -12811,7 +12822,7 @@ final class NowPlaying extends FrameLayout {
             float playCx = btnCx(1f), nextCx = btnCx(0f);
             Icons.draw(c, Player.playing ? Icons.PAUSE : Icons.PLAY, playCx, r.centerY(), Ui.dpf(Player.playing ? 22 : 21), fg);
             Icons.draw(c, Icons.NEXT, nextCx, r.centerY(), Ui.dpf(25), fg);
-            float tx = ax + artS + Ui.dpf(10);
+            float tx = FOLD_BAR_ART ? ax + artS + Ui.dpf(10) : r.left + Ui.dpf(20);
             float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
             boolean timed = t != null && t.duration > 0 && avail > Ui.dpf(120);
             float timeW = timed ? Ui.dpf(58) : 0f;
