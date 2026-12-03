@@ -686,6 +686,14 @@ public class ScreenChangeTest {
             qb.performClick(); idle(1200);
             assertEquals("the queue second beside the song info", 2, a.np.secondPane());
             shot(a, "u1_tablet_panes_2_info_queue");
+            // (the device shots of 12-03: the song info ran on under the strip, over its last cards)
+            android.graphics.RectF strip = (android.graphics.RectF) field(a.np, "wideStrip3");
+            int[] np0 = new int[2];
+            a.np.getLocationInWindow(np0);
+            wi.getLocationInWindow(w2);
+            if (strip.height() > 0f && strip.right + np0[0] > w2[0] && strip.left + np0[0] < w2[0] + wi.getWidth())
+                assertTrue("the song info ends above the strip (" + (w2[1] + wi.getHeight()) + " vs " + (strip.top + np0[1]) + ")",
+                        w2[1] + wi.getHeight() <= strip.top + np0[1] + 1);
             assertTrue("back closes the second", a.np.backStep());
             idle(1200);
             assertEquals("back: the second gone", 0, a.np.secondPane());
@@ -10574,6 +10582,52 @@ public class ScreenChangeTest {
             }
         } finally {
             c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * The device shots of 12-03 (와이드 폴드 cover screen, upright): the song info in the sheet, opened after the queue,
+     * stopped about 70px short of the right edge, its cards cut straight. Same steps as the shots: lyrics, the queue, then
+     * the song info; every card reaches to the sheet's right margin and none is cut.
+     */
+    @Test public void sheetSongInfoReachesTheRightEdge() throws Exception {
+        for (String q : new String[]{"w475dp-h751dp-420dpi", FOLDED}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            try {
+                playFirstSong(a);
+                a.np.open(); idle(1200);
+                for (int p : new int[]{1, 2, NowPlaying.PANEL_INFO}) { a.np.ciPanel(p); idle(3500); }
+                drawFrame(a);
+                View si = (View) field(a.np, "songInfo");
+                assertTrue(q + ": the song info shown", si.isShown());
+                int W = a.getWindow().getDecorView().getWidth();
+                int[] o = new int[2];
+                si.getLocationInWindow(o);
+                ViewGroup list = (ViewGroup) ((ViewGroup) si).getChildAt(0);
+                StringBuilder cut = new StringBuilder();
+                java.util.List<View> cards = new java.util.ArrayList<>();
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    View slot = list.getChildAt(i);
+                    if (slot instanceof android.widget.LinearLayout && ((ViewGroup) slot).getChildCount() > 0)
+                        for (int k = 0; k < ((ViewGroup) slot).getChildCount(); k++) cards.add(((ViewGroup) slot).getChildAt(k));
+                    else cards.add(slot);
+                }
+                for (int i = 0; i < cards.size(); i++) {
+                    View card = cards.get(i);
+                    if (card.getVisibility() != View.VISIBLE || card.getHeight() == 0) continue;
+                    int[] co = new int[2];
+                    card.getLocationInWindow(co);
+                    int right = co[0] + card.getWidth();
+                    if (right > o[0] + si.getWidth() + 1 || right < W - Ui.dp(32))
+                        cut.append(" card ").append(i).append(" ").append(co[0]).append("..").append(right);
+                }
+                shot(a, "sheet_info_" + q.substring(0, q.indexOf('-', q.indexOf('-') + 1)));
+                assertTrue(q + ": the cards reach the right margin inside the sheet (window " + W + ", info " + o[0] + ".."
+                        + (o[0] + si.getWidth()) + ", list " + list.getWidth() + "):" + cut, cut.length() == 0);
+            } finally {
+                c.pause().stop().destroy();
+            }
         }
     }
 
