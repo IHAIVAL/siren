@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.14
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.14.3 | 697 | 12-03 15:10 | `cf1d30f0` | U1-fb: CI records and traces the lyrics frame by frame while the split's player widens and narrows | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.14.3-b697-cf1d30f0.apk) |
+
 ## 0.15
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
