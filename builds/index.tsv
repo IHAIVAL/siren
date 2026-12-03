@@ -595,3 +595,4 @@ run	version	sha	label	built_at	file	summary
 735	0.18.3	d0913c85		2026-12-03T10:19:39Z	siren-0.18.3-b735-d0913c85.apk	U1-fb: the songs either side get their background made ahead too, their mirror builds are never dropped as stale, and a song change waits up to 1.4s for all of it so it changes at once (user 12-03 19:16)
 736	0.18.4	83b25403		2026-12-03T10:21:29Z	siren-0.18.4-b736-83b25403.apk	P4: the split's panel rises whole out of the bottom with the finger (no growing card, no fade), as in the user's Cider example
 737	0.18.4	f4078517		2026-12-03T10:30:40Z	siren-0.18.4-b737-f4078517.apk	U1-fb: drag-open test reads the activity's page host directly
+738	0.18.5	fbe8dd39		2026-12-03T10:49:20Z	siren-0.18.5-b738-fbe8dd39.apk	U1-fb: tests: the let-go spring; the two stage-3 cover edge tests say what is around the edge when they fail
