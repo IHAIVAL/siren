@@ -129,6 +129,9 @@ final class NowPlaying extends FrameLayout {
     private final FoldBar foldBar;
     /** The lyrics page's small plateau under its controls ({@link #LYRICS_ONE_MODE}). */
     private final MiniPlate miniPlate;
+    /** The preview line by Accompanist (user 12-03 21:20) and its view over {@link #nowLine}. */
+    private final PlayerLineAcc accLine;
+    private final View accLineView;
     /** Room under the controls' row for the output's name on the small plateau. */
     static final float MINI_PLATE_FOOT_DP = 34f;
     /** Full window: the collapsed song info at the foot (see {@link #wideStripRect}). */
@@ -386,7 +389,7 @@ final class NowPlaying extends FrameLayout {
         content.addView(infoCard, 0);  // behind the controls it holds
         miniPlate = new MiniPlate(m);
         miniPlate.setVisibility(GONE);
-        content.addView(miniPlate, 0);
+        content.addView(miniPlate, content.indexOfChild(infoCard) + 1);   // (over the plateau: its output label takes a tap)
         foldBar = new FoldBar(m);
         foldBar.setVisibility(GONE);
         // (user 2026-12-01, "곡 정보 축소된 패널 전체화면에서 보이기", picked "맨 아래, 스플릿과 같게": the full window
@@ -454,6 +457,12 @@ final class NowPlaying extends FrameLayout {
             setPanel(1); lineEntry = nowLine.hasContent(); applyMode();
         });
         content.addView(nowLine);
+        // (user 12-03 21:20: the preview line drawn by Accompanist, over the preview's place, see NowLine.syncAccLine)
+        accLine = new PlayerLineAcc(() -> nowLine.effectivePos(Player.position()));
+        accLineView = accLine.view(m);
+        accLineView.setVisibility(GONE);
+        accLineView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        content.addView(accLineView, content.indexOfChild(nowLine));   // (under the line view: its taps stay the line's)
         addBtn = icon(Icons.PLUS, 24, 0xE6FFFFFF, v -> addMenu(v));
         addBtn.setContentDescription(m.getString(R.string.pl_add_track));
         addBtn.setVisibility(GONE);
@@ -5676,6 +5685,7 @@ final class NowPlaying extends FrameLayout {
                 if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(sideCardPadBottom()), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
                 place(infoCard, X0 + cl, ct);
+                cardLayT = infoCard.getTop(); cardLayB = infoCard.getBottom();
                 if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
             }
             // the strip: a sheet from its top edge down past the window's bottom (only its round top corners show)
@@ -6302,6 +6312,8 @@ final class NowPlaying extends FrameLayout {
      * them back (the touch that does only shows them).
      */
     float chromeK = 1f;
+    /** The page change under way is the lyrics page's (to it or back from it): the one look's controls follow it. */
+    private boolean oneLyricsPage;
     private ValueAnimator chromeAnim;
     private float chromeTo = 1f;
     /** How long the lyrics page waits without a touch before the controls fade out (or the accessibility timeout). */
@@ -6310,6 +6322,8 @@ final class NowPlaying extends FrameLayout {
     private final Runnable hideChrome = this::hideChromeNow;
 
     private void hideChromeNow() {
+        // (the one look: the controls go with the page, see applyModeInner)
+        if (LYRICS_ONE_MODE) return;
         if (!chromeEligible()) return;
         // scrubbing, a menu from the controls, or the lyrics scrolled by hand a moment ago: not yet
         if (!LYRICS_ONE_MODE && (seek.scrubbing || menuOpen() || SystemClock.uptimeMillis() < lyrics.manualUntil)) { armChrome(); return; }
@@ -6480,6 +6494,7 @@ final class NowPlaying extends FrameLayout {
         // just above the gesture bar, and the lyrics follow them down)
         float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(LYRICS_ONE_MODE ? MINI_PLATE_FOOT_DP : 12) - play.getBottom()) : 0f;
         transportDrop = drop * (1f - k);
+        transportDropFull = drop;
         if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
         if (LYRICS_ONE_MODE && (!sheetLook || sheetK <= 0.001f)) for (View v : new View[]{shuffleBtn, repeatBtn}) v.setTranslationY(transportDrop);
         placeMiniPlate(1f - k);
@@ -6667,6 +6682,13 @@ final class NowPlaying extends FrameLayout {
         boolean likeFull = splitLyricsLikeFull();
         lyrics.setBig(likeFull, likeFull ? fullLyricsPaneW() : 0f);
         float k = mode;
+        // (user 12-03 21:17, "가사모드 하나랬는데 구 가사모드 거치거 들어가고 있음": the one look's controls go with the page
+        // itself, not with a fade of their own after it settled; the old look showed until then)
+        if (LYRICS_ONE_MODE && fullBleed) {
+            if (chromeAnim != null) chromeAnim.cancel();
+            chromeK = oneLyricsPage ? 1f - Ui.clamp(k, 0f, 1f) : 1f;
+            chromeTo = chromeK;
+        }
         // (full-bleed lyrics page: the controls fade out after a while without a touch, see chromeK)
         float ck = fullBleed ? chromeK : 1f;
         // (full-bleed: the queue sheet rises out of the strip and the player above it folds into a compact block: the
@@ -6819,6 +6841,16 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed && cardPref && !land) {
             // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
             float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
+            if (LYRICS_ONE_MODE && oneLyricsPage && cardLayB > cardLayT) {
+                // (user 12-03 21:17, "플래토 폭이 안맞음 ... 구현방법 동일해야": the lyrics page's small plateau is this
+                // plateau itself, its top coming down to just above the controls at the foot as the page comes)
+                float m = Ui.clamp(k, 0f, 1f);
+                int t = Math.round(Ui.lerp(cardLayT, miniTop(), m)), b = Math.round(Ui.lerp(cardLayB, miniBottom(), m));
+                if (infoCard.getTop() != t || infoCard.getBottom() != b) { infoCard.setTop(t); infoCard.setBottom(b); infoCard.invalidate(); }
+                ca = sa;
+            } else if (cardLayB > cardLayT && (infoCard.getTop() != cardLayT || infoCard.getBottom() != cardLayB)) {
+                infoCard.setTop(cardLayT); infoCard.setBottom(cardLayB);
+            }
             infoCard.setAlpha(ca);
             infoCard.setVisibility(ca > 0.02f ? VISIBLE : INVISIBLE);
         }
@@ -9757,6 +9789,8 @@ final class NowPlaying extends FrameLayout {
         if (old != p) foldOpened = false;
         // (only the lyrics page hides its controls; only the cover page turns over to the album)
         if (p != 1) resetChrome();
+        // (the lyrics page, or the cover page coming back from it: the one look's controls follow that page change)
+        if (p == 1) oneLyricsPage = true; else if (p != 0) oneLyricsPage = false;
         if (p != 0) { flipBack(false); resetSwipe(); }
         // (stage 3 has a reflection, stage 2 none)
         updateReflection();
@@ -12414,6 +12448,11 @@ final class NowPlaying extends FrameLayout {
         void set(Lyrics.Result r) {
             forId = null;
             res = r != null && !r.lines.isEmpty() ? r : null;
+            if (accLine != null) {
+                accLine.setRes(res != null && res.synced ? res : null);
+                Player.Track tr = Player.track;
+                accLine.setTitle(tr == null || tr.title == null ? "" : tr.title);
+            }
             idx = -2;
             text = null;
             hint = null;
@@ -12710,6 +12749,38 @@ final class NowPlaying extends FrameLayout {
                     : wide && (lineEntry ? sideK < 0.95f : mode < 0.5f && sideK < 0.5f));
             int v = show ? VISIBLE : INVISIBLE;
             if (getVisibility() != v) setVisibility(v);
+            if (v != VISIBLE) hideAccLine();
+        }
+
+        /** The preview's line is Accompanist's ({@link PlayerLyricsAcc#ON}, timed lyrics). */
+        boolean accPreview() { return PlayerLyricsAcc.ON && res != null && res.synced && accLineView != null; }
+
+        long effectivePos(long rawPos) {
+            Player.Track t = Player.track;
+            return Math.max(0L, rawPos + (t == null ? 0L : Lyrics.syncOffsetMs(getContext(), t.id)));
+        }
+
+        void hideAccLine() {
+            if (accLineView != null && accLineView.getVisibility() != GONE) accLineView.setVisibility(GONE);
+        }
+
+        /** Puts Accompanist's line over this view, as this view is placed and shown, at {@code a}. */
+        private void syncAccLine(float a) {
+            View v = accLineView;
+            int l = getLeft(), t = getTop(), r = getRight(), b = getBottom();
+            if (v.getLeft() != l || v.getTop() != t || v.getRight() != r || v.getBottom() != b || v.isLayoutRequested()) {
+                v.measure(MeasureSpec.makeMeasureSpec(r - l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY));
+                v.layout(l, t, r, b);
+            }
+            v.setTranslationX(getTranslationX());
+            v.setTranslationY(getTranslationY());
+            v.setPivotX(getPivotX()); v.setPivotY(getPivotY());
+            v.setScaleX(getScaleX()); v.setScaleY(getScaleY());
+            v.setAlpha(getAlpha() * a);
+            accLine.setLineSp(fullBleed ? 22f : lineSp());
+            accLine.setSubSp(subSp());
+            accLine.setPhonetic(lyrics != null && lyrics.singOn() && lyrics.singOffered());
+            if (v.getVisibility() != VISIBLE) v.setVisibility(VISIBLE);
         }
 
         /** The compact block's pill was drawn last frame (one more frame clears it). */
@@ -12785,6 +12856,11 @@ final class NowPlaying extends FrameLayout {
                 c.restoreToCount(sc);
             }
             float fa = 1f - ck;
+            if (accPreview() && fa > 0.001f) {
+                // (user 12-03 21:20: the sung line is Accompanist's, as on the lyrics page; only a hint is drawn here)
+                syncAccLine(fa);
+                if (text != null || hint == null) return;
+            } else hideAccLine();
             if (fa <= 0.001f) return;
             // where the line climbs onto the cover: a dark band behind it, fading out above and below
             float th = drawnHeight();
@@ -14343,13 +14419,23 @@ final class NowPlaying extends FrameLayout {
     /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
     static final boolean FOLD_BAR_ART = false;
 
-    /** Places the small plateau around the controls at the lyrics page's foot, shown by {@code a}. */
+    /** The plateau's place as laid out (its top and bottom; the lyrics page draws it shorter, see applyModeInner). */
+    private int cardLayT, cardLayB;
+    /** The transport's whole way down to the lyrics page's foot (px). */
+    private float transportDropFull;
+    /** The lyrics page's small plateau: from just above the controls at the foot to just under them (content px). */
+    private float miniTop() { return play.getTop() + transportDropFull - Ui.dpf(10); }
+    private float miniBottom() { return play.getBottom() + transportDropFull + Ui.dpf(22); }
+
+    /**
+     * Places the small plateau's labels (the quality at the bottom left, the output at the bottom right) over the plateau
+     * where the lyrics page has it, shown by {@code a}.
+     */
     private void placeMiniPlate(float a) {
-        boolean on = LYRICS_ONE_MODE && fullBleed && panel == 1 && a > 0.01f && play.getWidth() > 0;
+        boolean on = LYRICS_ONE_MODE && fullBleed && panel == 1 && a > 0.01f && play.getWidth() > 0 && infoCard.getWidth() > 0;
         if (!on) { if (miniPlate.getVisibility() != GONE) miniPlate.setVisibility(GONE); return; }
-        View l = shuffleBtn.getVisibility() == VISIBLE ? shuffleBtn : prev, r = repeatBtn.getVisibility() == VISIBLE ? repeatBtn : next;
-        int x0 = l.getLeft() - Ui.dp(14), x1 = r.getRight() + Ui.dp(14);
-        int y0 = play.getTop() - Ui.dp(10), y1 = play.getBottom() + Ui.dp(22);
+        int x0 = infoCard.getLeft(), x1 = infoCard.getRight();
+        int y0 = Math.round(miniTop() - transportDropFull), y1 = Math.round(miniBottom() - transportDropFull);
         if (miniPlate.getLeft() != x0 || miniPlate.getTop() != y0 || miniPlate.getWidth() != x1 - x0 || miniPlate.getHeight() != y1 - y0) {
             miniPlate.measure(MeasureSpec.makeMeasureSpec(x1 - x0, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(y1 - y0, MeasureSpec.EXACTLY));
             miniPlate.layout(x0, y0, x1, y1);
@@ -14387,17 +14473,7 @@ final class NowPlaying extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             r.set(0, 0, getWidth(), getHeight());
             if (r.width() < 2f) return;
-            int[] p = currentPalette();
-            int a = Ui.alpha(p.length > 0 ? p[0] : 0xFF303036, 0.8f), b = Ui.alpha(p.length > 1 ? p[1] : 0xFF202024, 0.8f);
-            if (g == null || a != gA || b != gB || gW != r.width()) {
-                gA = a; gB = b; gW = r.width();
-                g = new LinearGradient(0, 0, r.width(), r.height(), a, b, Shader.TileMode.CLAMP);
-            }
-            fill.setShader(g);
-            float rad = Ui.dpf(22);
-            c.drawRoundRect(r, rad, rad, fill);
-            r.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
-            c.drawRoundRect(r, rad, rad, edge);
+            // (the surface is the plateau's own (infoCard), user 12-03 21:17; this view holds the labels only)
             int la = Math.round(0xB3 * Ui.clamp(labelA, 0f, 1f));
             CharSequence name = outName.getText();
             if (name != null && name.length() > 0 && la > 0) {

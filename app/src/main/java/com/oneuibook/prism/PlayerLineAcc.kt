@@ -1,0 +1,89 @@
+package com.oneuibook.prism
+
+import android.content.Context
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.BasicText
+import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
+import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
+import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
+
+/**
+ * The preview line over the plateau drawn by Accompanist too (user 12-03 21:20, "미리보기 가사는 구버전이잖아"): the line
+ * being sung, as the lyrics page draws it ([PlayerLyricsAcc]), bottom-aligned in the preview's place, the next one
+ * fading in as it starts. Only the sung line (no next line, user rule).
+ */
+internal class PlayerLineAcc(private val position: () -> Long) {
+    var res by mutableStateOf<Lyrics.Result?>(null)
+    var title by mutableStateOf("")
+    var lineSp by mutableFloatStateOf(22f)
+    var subSp by mutableFloatStateOf(15f)
+    var phonetic by mutableStateOf(false)
+
+    fun view(c: Context): ComposeView = ComposeView(c).apply { setContent { Pane() } }
+
+    @Composable
+    private fun Pane() {
+        val r = res ?: return
+        if (!r.synced || r.lines.isNullOrEmpty()) return
+        val t = title
+        val lyrics = remember(r, t) { LyricsLab.toAccompanist(r, t) }
+        // (a Compose clock: Accompanist reads the time from state, see PlayerLyricsAcc)
+        val now = remember { mutableIntStateOf(position().toInt()) }
+        LaunchedEffect(Unit) { while (true) withFrameMillis { now.intValue = position().toInt() } }
+        val idx by remember(lyrics) {
+            derivedStateOf {
+                val p = now.intValue
+                val lines = lyrics.lines
+                var i = -1
+                for (k in lines.indices) if (lines[k].start <= p) i = k else break
+                if (i >= 0 && p > lines[i].end + 400) -1 else i
+            }
+        }
+        val shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
+        val main = TextStyle(fontSize = lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
+        val sub = TextStyle(fontSize = subSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
+        Crossfade(targetState = idx, animationSpec = tween(320), label = "previewLine", modifier = Modifier.fillMaxSize()) { i ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                val line = if (i >= 0) lyrics.lines.getOrNull(i) else null
+                when (line) {
+                    is KaraokeLine -> KaraokeLineText(
+                        line, { now.intValue },
+                        modifier = Modifier.fillMaxWidth(),
+                        normalLineTextStyle = main,
+                        translationTextStyle = sub,
+                        accompanimentLineTextStyle = sub,
+                        phoneticTextStyle = sub.copy(fontWeight = FontWeight.SemiBold, textMotion = TextMotion.Static),
+                        showTranslation = true,
+                        showPhonetic = phonetic,
+                    )
+                    is SyncedLine -> BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = Color.White))
+                    else -> {}
+                }
+            }
+        }
+    }
+}
