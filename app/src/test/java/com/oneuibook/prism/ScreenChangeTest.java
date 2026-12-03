@@ -837,7 +837,10 @@ public class ScreenChangeTest {
             assertEquals("lyrics open", 1, panel(a));
             android.graphics.RectF lyr = new android.graphics.RectF(artBig(a));
             assertEquals("lyrics: the cover keeps its size and place " + lyr + " vs " + prev, prev.width(), lyr.width(), 2f);
-            assertEquals("lyrics: the same top " + lyr, prev.top, lyr.top, 2f);
+            // (user 12-03, picked B-2: with a pane open the cover goes back up over the card, never above the window's top
+            // and clear of the status bar (user 12-03 08:17, "원본 커버 항상 전부 보이게"))
+            assertTrue("lyrics: up for the card, the whole cover in view " + lyr + " vs " + prev,
+                    lyr.top <= prev.top + 2f && lyr.top >= Ui.statusInset - 2f);
             assertTrue("lyrics: mirrored", (float) field(a.np, "reflA") > 0.9f);
             // (user 2026-12-02, "가로모드 플래토 확장축소에 의미가 없음 / 정보량 변동 없음": on its side the card never folds;
             // "폭 좌든 우든 유지": the card and the strip keep the preview's width in the left column; changed by the user

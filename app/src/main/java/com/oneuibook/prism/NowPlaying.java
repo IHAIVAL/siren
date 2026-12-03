@@ -4983,6 +4983,10 @@ final class NowPlaying extends FrameLayout {
             place(audioBadge, X0 + (W - audioBadge.getMeasuredWidth()) / 2, rowTop + (rowH - audioBadge.getMeasuredHeight()) / 2);
             place(chip, X0 + (W - chip.getMeasuredWidth()) / 2, rowTop);
             int cy = (int) ctrlY;
+            // (the split's thinner side panel, user 12-03 "B: 약 15% 얇게": play's touch box reached over the times row; the
+            // box comes in to clear it (4dp of air at most shared), the icon keeps its size)
+            int clear = 2 * (cy - (tY + elapsed.getMeasuredHeight() - Ui.dp(4)));
+            if (play.getMeasuredHeight() > clear && clear >= Ui.dp(play.sizeDp + 12)) exact(play, clear, clear);
             // U1 4.3: like at the left margin, more at the right one, prev / play / next between them where they were;
             // narrower (the side panel): prev and next move in, keeping 8dp beside like / more and beside play
             int lw = shuffleBtn.getMeasuredWidth(), mw = repeatBtn.getMeasuredWidth();
