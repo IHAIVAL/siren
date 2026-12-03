@@ -3598,8 +3598,11 @@ final class NowPlaying extends FrameLayout {
         // the side panel leaves the header and tabs on screen beside it (and its band slides in with it)
         main.onPlayerProgress(v * fullK);
         if (side && openTarget >= 1f) main.sideSlide(v);
-        // (opening by a drag, or going back from one: the pages narrow with the panel as the squeeze would)
-        if (marginFollowsOpen) main.splitOpenDrag(Math.round(openDragInset * v));
+        // (opening by a drag, or going back from one: the pages stay as they are under the panel, which grows over them
+        // with the finger; they narrow once, when it is let go (squeezePlayer). User 12-03 19:11, two recordings, "올릴때
+        // 탐색창 전환 애니메이션 그지 ... 존나 버벅이네": narrowing them with the finger laid the whole page out again on
+        // every move (the stutter) and left a black strip at the top right beside the shrinking header)
+        if (marginFollowsOpen) main.splitOpenDrag(0);
         invalidate();
         content.invalidate();
     }
