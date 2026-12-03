@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.19.4 | 753 | 12-03 20:57 | `f913a6fd` | U1-fb: the glide keeps its offsets over the layout's own transforms (the side panel's look was cleared over them) and starts from where the controls were drawn | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.4-b753-f913a6fd.apk) |
 | 0.19.3 | 752 | 12-03 20:55 | `914c6e8d` | U1-fb: one look for the lyrics page: the controls on a small plateau at the foot (no title, the output's name small at its bottom right), the way to the queue beside Aa and Sing at the top, the progress and the strip not shown, nothing waiting to hide or coming back on a touch (user 12-03 20:50-20:51) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.3-b752-914c6e8d.apk) |
 | 0.19.2 | 751 | 12-03 20:53 | `3eda484d` | A10-fix: PROGRESS note for the header glide | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.2-b751-3eda484d.apk) |
 | 0.19.1 | 750 | 12-03 20:50 | `969be6bd` | U1-fb: the split dragged wider with the lyrics open: the controls and the lyrics' buttons fade out where they were and in at the full screen's place instead of sliding over the lines (user 12-03 20:46) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.1-b750-969be6bd.apk) |
