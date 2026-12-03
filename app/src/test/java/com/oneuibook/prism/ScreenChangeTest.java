@@ -5996,8 +5996,9 @@ public class ScreenChangeTest {
                     int px = f.getPixel(x, y), px0 = g.getPixel(x, y);
                     android.graphics.Color.colorToHSV(px, hsv);
                     android.graphics.Color.colorToHSV(px0, hsv0);
-                    // (the letters: bright in both frames (plain letters with the setting off), and changed by the rainbow)
-                    boolean letter = hsv[2] > 0.8f && hsv0[2] > 0.8f && hsv0[1] < 0.2f && px != px0;
+                    // (the letters: plain grey letters with the setting off (light or dark, as the plateau under them has
+                    // them), and changed by the rainbow; nothing else differs between the two frames)
+                    boolean letter = hsv0[1] < 0.15f && px != px0;
                     if (letter) maxSat = Math.max(maxSat, hsv[1]);
                 }
             }
