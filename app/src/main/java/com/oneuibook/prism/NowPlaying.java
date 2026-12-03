@@ -13194,7 +13194,7 @@ final class NowPlaying extends FrameLayout {
      * The folded plateau on a phone on its side (user 12-03, "축소 플래토 너무 볼품없잖아" → "아예 하단바 디자인을 가져와" →
      * "C안인데 하단바처럼 스퀘어클. 내부에 시간 진행바 들어가고. 걍 렌더 규칙을 거기서 가져와 위아래 폭만 지금 재생중이랑
      * 맞추고"): the music bar's look (Dock.drawMini): its squircle, the cover's middle band blurred under a dark film, the
-     * small cover, title and artist with the time left on the artist's line, play / pause and next, and the played part
+     * small cover, title and artist with the time left on the artist's line, play / pause (a swipe skips), and the played part
      * filling the bar from its left end; as tall as the now-playing strip beside it. A tap elsewhere opens the card.
      */
     /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
@@ -13271,9 +13271,9 @@ final class NowPlaying extends FrameLayout {
                 artPaint.setShader(null);
             }
             float btnW = Ui.dpf(40);
-            float playCx = btnCx(1f), nextCx = btnCx(0f);
+            // (user 12-03, "다음 버튼 삭제. 좌우 슬라이드로 다음 이전", for every music bar: play / pause alone; a swipe skips)
+            float playCx = btnCx(0f);
             Icons.draw(c, Player.playing ? Icons.PAUSE : Icons.PLAY, playCx, r.centerY(), Ui.dpf(Player.playing ? 22 : 21), fg);
-            Icons.draw(c, Icons.NEXT, nextCx, r.centerY(), Ui.dpf(25), fg);
             float tx = FOLD_BAR_ART ? ax + artS + Ui.dpf(10) : r.left + Ui.dpf(20);
             float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
             boolean timed = t != null && t.duration > 0 && avail > Ui.dpf(120);
@@ -13297,18 +13297,24 @@ final class NowPlaying extends FrameLayout {
             if (Player.playing && isShown()) postInvalidateDelayed(250);
         }
 
+        private float downX, downY;
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             float x = e.getX();
             float btnW = Ui.dpf(40);
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     r.set(0, 0, getWidth(), getHeight());
-                    downOn = x >= btnCx(1f) - btnW / 2f && x < btnCx(1f) + btnW / 2f ? 1
-                            : x >= btnCx(0f) - btnW / 2f && x <= btnCx(0f) + btnW / 2f ? 2 : 0;
+                    downX = x;
+                    downY = e.getY();
+                    downOn = x >= btnCx(0f) - btnW / 2f && x <= btnCx(0f) + btnW / 2f ? 1 : 0;
                     return true;
                 case MotionEvent.ACTION_UP:
-                    if (downOn == 1) play.performClick();
-                    else if (downOn == 2) next.performClick();
+                    float dx = x - downX, dy = e.getY() - downY;
+                    // (a swipe along the bar, as on the music bar: left for the next song, right for the previous one)
+                    if (Math.abs(dx) > Ui.dpf(48) && Math.abs(dx) > Math.abs(dy) * 1.5f) { if (dx < 0) Player.next(); else Player.prev(); }
+                    else if (Math.hypot(dx, dy) > Ui.dpf(12)) { }
+                    else if (downOn == 1) play.performClick();
                     else infoCard.performClick();
                     invalidate();
                     return true;
