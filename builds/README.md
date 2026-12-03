@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.18.3 | 735 | 12-03 19:19 | `d0913c85` | U1-fb: the songs either side get their background made ahead too, their mirror builds are never dropped as stale, and a song change waits up to 1.4s for all of it so it changes at once (user 12-03 19:16) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.3-b735-d0913c85.apk) |
 | 0.18.2 | 734 | 12-03 19:16 | `d6045899` | U1-fb: dragging the music bar up leaves the pages as they are until let go (no relayout per move, no black strip) (user recordings 12-03 19:11) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.2-b734-d6045899.apk) |
 | 0.18.1 | 733 | 12-03 19:14 | `bfae7482` | U1-fb: a stand-in mirror under a new cover (and the swiped-in page) until its mirror is built, then the mirror fades in (user recording 12-03 18:55) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.1-b733-bfae7482.apk) |
 | 0.18.0 | 732 | 12-03 19:12 | `b2115697` | P1: phase 1 report (badge, progress bar, volume in Compose) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.0-b732-b2115697.apk) |
