@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.12
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.12.4 | 666 | 12-03 12:21 | `c72cac32` | U1-fb: the quality text's rainbow setting is muted, a soft tint of each hue over the letters' own colour | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.12.4-b666-c72cac32.apk) |
+
 ## 0.13
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
