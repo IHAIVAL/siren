@@ -5042,11 +5042,12 @@ final class NowPlaying extends FrameLayout {
             // (user 12-03, "회전 버그": the folded card's bar of a phone on its side stayed on screen, over the lyrics, once the
             // phone was turned upright; only the two-column layout placed or hid it)
             if (!wide) syncFoldBar();
-            if (wide) { layoutWide(W); applyMode(); pinLyricsWhileExpanding(); return; }
-            if (land) { layoutLand(); applyMode(); pinLyricsWhileExpanding(); return; }
+            if (wide) { layoutWide(W); applyMode(); pinLyricsWhileExpanding(); syncLyricsPlace(); return; }
+            if (land) { layoutLand(); applyMode(); pinLyricsWhileExpanding(); syncLyricsPlace(); return; }
             layoutBleed(W, H);
             applyMode();
             pinLyricsWhileExpanding();
+            syncLyricsPlace();
         }
 
         /**
@@ -5474,7 +5475,7 @@ final class NowPlaying extends FrameLayout {
             // (user 12-03 14:31, a recording, "가사 고정은 개뿔": narrowing back to the split the player has the split's
             // own layout (lyrics under a small cover and title) from the first frame; those lyrics are held where they are
             // laid out, the window's right half, too, not faded in and slid across with the rest)
-            if (panel != 1 || stageT >= 1f || !(wide || side) || panelHost.getVisibility() != VISIBLE || main == null || main.root == null) return false;
+            if (panel != 1 || stageT >= 1f || !(wide || side || (stageAnim != null && stageAnim.isRunning())) || panelHost.getVisibility() != VISIBLE || main == null || main.root == null) return false;
             int rw = main.root.getWidth();
             return rw > 0 && !SplitRatio.thirds(rw / Ui.density);
         }
@@ -5487,6 +5488,27 @@ final class NowPlaying extends FrameLayout {
          */
         private boolean liveLyricsRight() {
             return side && livePanelPx > 0 && panel == 1 && getWidth() < base.width() - 0.5f;
+        }
+
+        /**
+         * Where the lyrics' lines are drawn this frame, in the window's pixels (tests, CI): the text's left and right
+         * edges, the sung line's top, how opaque (0..1), and 1 where they are held in place (else 0).
+         */
+        float[] lyricsText() {
+            float[] o = Glass.abs(this), ro = main != null && main.root != null ? Glass.abs(main.root) : new float[2];
+            float ox = o[0] - ro[0], oy = o[1] - ro[1];
+            float x0 = panelHost.getLeft() + lyrics.getLeft(), y0 = panelHost.getTop() + lyrics.getTop();
+            float l = x0 + lyrics.pad, r = x0 + lyrics.getWidth() - lyrics.padR, y = y0 + lyrics.slotY;
+            boolean held = lyricsHeldOnStage();
+            float a = panelHost.getVisibility() == VISIBLE && lyrics.getVisibility() == VISIBLE ? getAlpha() : 0f;
+            if (!held) {
+                float s = base.width() > 0 ? rect.width() / base.width() : 1f;
+                float offX = liveLyricsRight() ? base.width() - getWidth() : base.centerX() - getWidth() / 2f - base.left;
+                float tx = rect.left + offX * s - getLeft(), ty = rect.top - getTop() + (1f - openP) * Ui.dpf(24);
+                l = tx + l * s; r = tx + r * s; y = ty + y * s;
+                a *= smoothstep(0.45f, 1f, openP) * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
+            }
+            return new float[]{ox + l, ox + r, oy + y, a, held ? 1f : 0f};
         }
 
         /** Where the lyrics are drawn this frame, in the window's pixels, and how opaque (CI's frame trace). */
@@ -5517,6 +5539,43 @@ final class NowPlaying extends FrameLayout {
             if (child == panelHost && !drawingHeld && lyricsHeldOnStage()) return false;
             return super.drawChild(c, child, t);
         }
+    }
+
+    /**
+     * User 12-03 14:31 (a recording, "가사 고정은 개뿔", and before it "가사 오른쪽 고정"): on an unfolded screen the split's
+     * player beside the pages shows its lyrics exactly where the full screen shows them, the window's right half: the
+     * same left and right edges, the same size, the sung line at the same height in the window. The player widening to
+     * the whole window or narrowing back then changes nothing in the lyrics; only the rest comes and goes beside them.
+     */
+    private boolean splitLyricsLikeFull() {
+        View root = main != null ? main.root : null;
+        int rw = root != null ? root.getWidth() : 0;
+        return side && fullBleed && rw > 0 && tabletWindow() && !SplitRatio.thirds(rw / Ui.density);
+    }
+
+    /** The full screen's lyrics pane width at this window's width (its right half less 8dp each side). */
+    private float fullLyricsPaneW() {
+        int rw = main.root.getWidth();
+        return rw - rw / 2f - 2f * Ui.dpf(8);
+    }
+
+    /**
+     * The lyrics' edges and the sung line's height, in the window (px), worked out from the window alone, the same in
+     * the full screen and in the split (the full screen's right half, its 8dp margins and the big look's 26dp inset).
+     */
+    private void syncLyricsPlace() {
+        View root = main != null ? main.root : null;
+        int rw = root != null ? root.getWidth() : 0, rh = root != null ? root.getHeight() : 0;
+        boolean unfolded = rw > 0 && tabletWindow() && !SplitRatio.thirds(rw / Ui.density);
+        if (!unfolded || lyrics.getParent() != panelHost || lyrics.getWidth() <= 0 || !((wide && !side) || splitLyricsLikeFull())) {
+            lyrics.setFixedPlace(-1, -1, Float.NaN);
+            return;
+        }
+        float[] lo = Glass.abs(lyrics), ro = Glass.abs(root);
+        float lx = lo[0] - ro[0] - lyrics.getTranslationX(), ly = lo[1] - ro[1] - content.getTranslationY();
+        float l = rw / 2f + Ui.dpf(8) + Ui.dp(26), r = rw - Ui.dpf(8) - Ui.dp(26);
+        float a = Ui.statusInset + 0.30f * (rh - Ui.statusInset - Ui.navInset);
+        lyrics.setFixedPlace(Math.max(0, Math.round(l - lx)), Math.max(0, Math.round(lx + lyrics.getWidth() - r)), a - ly);
     }
 
     /** Dynamically adjusts title/artist measured bounds so marquee text never overlaps the Like / More buttons. */
@@ -6026,7 +6085,10 @@ final class NowPlaying extends FrameLayout {
         }
         title.setVisibility(VISIBLE);
         artist.setVisibility(VISIBLE);
-        lyrics.setBig(false, 0f);
+        // (user 12-03 14:31, "가사 고정은 개뿔": the split's lyrics beside the pages in the full screen's size, see
+        // syncLyricsPlace)
+        boolean likeFull = splitLyricsLikeFull();
+        lyrics.setBig(likeFull, likeFull ? fullLyricsPaneW() : 0f);
         float k = mode;
         // (full-bleed lyrics page: the controls fade out after a while without a touch, see chromeK)
         float ck = fullBleed ? chromeK : 1f;
@@ -8916,7 +8978,12 @@ final class NowPlaying extends FrameLayout {
     /** Self test: the panel shown (0 cover, 1 lyrics, 2 queue, 3 song info). */
     int selfTestPanelShown() { return panel; }
     /** CI's frame trace: where the lyrics are drawn. */
-    String ciLyricsDrawn() { return content.ciLyricsDrawn(); }
+    String ciLyricsDrawn() {
+        float[] t = content.lyricsText();
+        return "text=" + Math.round(t[0]) + ".." + Math.round(t[1]) + " sungY=" + Math.round(t[2]) + " a=" + Math.round(t[3] * 100) + " | " + content.ciLyricsDrawn();
+    }
+    /** {@link Content#lyricsText} (tests). */
+    float[] lyricsText() { return content.lyricsText(); }
 
     /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
     void selfTestPanel(int p) { setPanel(p); }
@@ -12397,7 +12464,27 @@ final class NowPlaying extends FrameLayout {
         private final List<StaticLayout> pronLayouts = new ArrayList<>();
         private int laidW = -1;
         /** Text inset from the pane's left and right edges. */
-        private int pad = Ui.dp(28);
+        private int pad = Ui.dp(28), padR = Ui.dp(28);
+        /**
+         * User 12-03 14:31 ("가사 고정은 개뿔"): the split's lyrics beside the pages are the full screen's lyrics, same
+         * edges, size and sung line's height in the window, so nothing moves when the player widens or narrows. Insets
+         * (px, -1: the look's own) and the sung line's place in this view (px, NaN: its share of the height).
+         */
+        private int fixL = -1, fixR = -1;
+        private float anchorPx = Float.NaN;
+
+        void setFixedPlace(int l, int r, float anchorY) {
+            if (l == fixL && r == fixR && (anchorY == anchorPx || (Float.isNaN(anchorY) && Float.isNaN(anchorPx)))) return;
+            fixL = l;
+            fixR = r;
+            anchorPx = anchorY;
+            int pl = fixL >= 0 ? fixL : Ui.dp(big ? 26 : 28), pr = fixR >= 0 ? fixR : pl;
+            if (pl != pad || pr != padR) { pad = pl; padR = pr; laidW = -1; ensureLayouts(); nowLine.relayoutLine(); }
+            if (res != null && SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
+            invalidate();
+        }
+
+        private float anchorY() { return Float.isNaN(anchorPx) ? vpTop + (vpBottom() - vpTop) * anchor : anchorPx; }
         private int current = -1;
         // (user 2026-12-01, "가사 전체화면시 다음 가사로 넘어갈때 너무 훅훅 넘어감": a softer spring, about 0.75 s with an
         // eased start and no overshoot, instead of 0.35 s; the lines below the sung one follow a little later, see lagY)
@@ -12530,7 +12617,7 @@ final class NowPlaying extends FrameLayout {
             if (layouts.isEmpty()) return true;
             float y = -offset.value - manual + Ui.dpf(16);
             for (int i = 0; i < layouts.size(); i++) y += blockHeight(i) + (i + 1 < layouts.size() ? gap : 0);
-            return y <= vpTop + (vpBottom() - vpTop) * anchor + Ui.dpf(1);
+            return y <= anchorY() + Ui.dpf(1);
         }
         private final Paint fade = new Paint();
         private LinearGradient fadeShader;
@@ -12587,7 +12674,8 @@ final class NowPlaying extends FrameLayout {
             baseSp = sp;
             gap = Ui.dpf(b ? 24 : 22);
             // (user 2026-12-01, "가운데 블러때문에 가사 가려짐 약간 오른쪽으로": clear of the blur at the split's seam)
-            pad = Ui.dp(b ? 26 : 28);
+            pad = fixL >= 0 ? fixL : Ui.dp(b ? 26 : 28);
+            padR = fixR >= 0 ? fixR : pad;
             anchor = b ? 0.30f : 0.22f;
             tp.setTextSize(Ui.sp(baseSp));
             transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
@@ -12653,7 +12741,7 @@ final class NowPlaying extends FrameLayout {
                 if (vp >= 0) srcText = (srcText == null || srcText.isEmpty() ? "" : srcText + " · ") + getContext().getString(R.string.lyrics_video_progress, vp);
                 srcL = null;
             }
-            int w = getWidth() - 2 * pad;
+            int w = getWidth() - pad - padR;
             if (srcText == null || srcText.isEmpty() || w <= 0) return;
             if (srcL == null || srcW != w) {
                 srcPaint.setTextSize(Ui.sp(13));
@@ -12682,7 +12770,7 @@ final class NowPlaying extends FrameLayout {
         private void drawEndSource(Canvas c, float top) {
             endRect.setEmpty();
             String text = res == null ? null : Lyrics.sourceLine(getContext(), res);
-            int w = getWidth() - 2 * pad;
+            int w = getWidth() - pad - padR;
             if (text == null || text.isEmpty() || w <= 0) return;
             if (endL == null || endW != w || !text.equals(endFor)) {
                 srcPaint.setTextSize(Ui.sp(13));
@@ -12815,7 +12903,7 @@ final class NowPlaying extends FrameLayout {
         }
 
         private void ensureLayouts() {
-            int w = getWidth() - 2 * pad;
+            int w = getWidth() - pad - padR;
             if (w <= 0 || w == laidW || res == null) return;
             laidW = w;
             layouts.clear();
@@ -12850,7 +12938,7 @@ final class NowPlaying extends FrameLayout {
         private float targetOffset() {
             float y = 0;
             for (int i = 0; i < Math.max(0, current) && i < layouts.size(); i++) y += blockHeight(i) + gap;
-            return y - vpTop - (vpBottom() - vpTop) * anchor;
+            return y - anchorY();
         }
 
         /**
@@ -12899,7 +12987,7 @@ final class NowPlaying extends FrameLayout {
                 tp.setTextSize(Ui.sp(18));
                 tp.setColor(0x99FFFFFF);
                 // a single notice (lyrics off / loading / none): wrapped to the pane, same place and look as before
-                int w = getWidth() - 2 * pad;
+                int w = getWidth() - pad - padR;
                 hookRect.setEmpty();
                 if (w > 0 && message != null && !message.isEmpty()) {
                     StaticLayout l = StaticLayout.Builder.obtain(message, 0, message.length(), tp, w).setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
@@ -13231,7 +13319,7 @@ final class NowPlaying extends FrameLayout {
             flingV *= (float) Math.exp(-FLING_DECAY * dt);
             manualUntil = now + 3000;
             float firstTop = -offset.value - manual + Ui.dpf(16);
-            float anchorY = vpTop + (vpBottom() - vpTop) * anchor;
+            float anchorY = anchorY();
             if (Math.abs(flingV) < Ui.dpf(40) || (flingV > 0f && pastEnd()) || (flingV < 0f && firstTop >= anchorY)) flingV = 0f;
             if (flingV != 0f) postInvalidateOnAnimation();
         }
