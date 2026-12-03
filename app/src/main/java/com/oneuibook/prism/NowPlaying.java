@@ -13532,10 +13532,16 @@ final class NowPlaying extends FrameLayout {
             if (!on || getWidth() <= 0) return;
             int top = Math.round(vpTop + chipBand()), bot = Math.round(vpBottom());
             if (bot <= top) bot = top + 1;
-            if (accView.getLeft() != 0 || accView.getTop() != top || accView.getRight() != getWidth() || accView.getBottom() != bot
+            // (user 12-03 21:51, a recording, "가사를 확장할때": with the split's handle held, every new width made Accompanist
+            // lay all its lines out again, fading them in each frame, a wash that snapped back when let go. While the
+            // handle is held the lines keep the width they had, at the right; they are laid out once more when let go)
+            int w = getWidth();
+            if (livePanelPx > 0 && accView.getWidth() > 0) w = accView.getWidth();
+            int l0 = Math.max(0, getWidth() - w);
+            if (accView.getLeft() != l0 || accView.getTop() != top || accView.getRight() != l0 + w || accView.getBottom() != bot
                     || accView.isLayoutRequested()) {
-                accView.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));
-                accView.layout(0, top, getWidth(), bot);
+                accView.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));
+                accView.layout(l0, top, l0 + w, bot);
             }
             acc.setAnchorPx(Math.max(0f, anchorY() - top));
             acc.setPhonetic(singOn() && singOffered());

@@ -10123,6 +10123,40 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 12-03 21:51 (a recording, "가사를 확장할때 ... 이거"): with the lyrics open, the split's handle held and moved made
+     * the lines wash out and snap back: Accompanist laid them all out again at each new width. While it is held, the
+     * lines keep their width (at the right) for every step of the drag.
+     */
+    @Test public void lyricsKeepTheirWidthWhileTheHandleIsHeld() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            resize(c, UNFOLDED_SIZE);
+            idle(600);
+            a.onMini(); idle(1000);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1200);
+            assertTrue("the split with the lyrics", a.np.isOpen() && a.np.isSide());
+            View acc = (View) own(field(a.np, "lyrics"), "accView");
+            int w0 = acc.getWidth();
+            assertTrue("Accompanist's lines laid out", w0 > 0 && acc.getVisibility() == View.VISIBLE);
+            int W = ((View) a.np.getParent()).getWidth();
+            int p0 = a.np.sidePanelW(W);
+            for (int d : new int[]{-Ui.dp(40), -Ui.dp(20), Ui.dp(20), Ui.dp(60), Ui.dp(140)}) {
+                a.np.setLivePanel(p0 + d);
+                idle(120);
+                assertEquals("the lines' width with the handle at " + d + "px", w0, acc.getWidth());
+            }
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * User 12-03 19:53 (a recording, "끌어가는 화면에 아무것도 안뜨고 앨범커버, 플래토가 아무것도 없는것에사 나타남"): the split
      * dragged wider with the lyrics open shows the full screen right of the boundary, the cover's column coming out from
      * under the lyrics, which stay as they are; let go at the edge, the full screen is what was there.
