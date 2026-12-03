@@ -1,0 +1,4 @@
+12-03 10:45:44.735 I/SirenCI ( 5388): done state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+12-03 10:45:46.525 I/SirenCI ( 5701): mark s2_swipe
+12-03 10:45:53.022 I/SirenCI ( 5388): done state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+12-03 10:46:04.449 I/SirenCI ( 5388): done state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01

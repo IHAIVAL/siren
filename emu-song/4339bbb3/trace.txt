@@ -1,0 +1,919 @@
+versionName=ci-4339bbb
+/tmp/music/song1.mp3: 1 file pushed, 0 skipped. 37.8 MB/s (3237013 bytes in 0.082s)
+/tmp/music/song2.mp3: 1 file pushed, 0 skipped. 368.1 MB/s (3236469 bytes in 0.008s)
+/tmp/music/song3.mp3: 1 file pushed, 0 skipped. 392.6 MB/s (3237457 bytes in 0.008s)
+/tmp/music/song4.mp3: 1 file pushed, 0 skipped. 651.0 MB/s (3239000 bytes in 0.005s)
+/tmp/music/song5.mp3: 1 file pushed, 0 skipped. 2298.7 MB/s (3236114 bytes in 0.001s)
+/tmp/music/song6.mp3: 1 file pushed, 0 skipped. 539.4 MB/s (3237862 bytes in 0.006s)
+6 files pushed, 0 skipped. 10.0 MB/s (19423915 bytes in 1.857s)
+songs in MediaStore: 6
+/tmp/prism.xml: 1 file pushed, 0 skipped. 2.2 MB/s (152 bytes in 0.000s)
+seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+=== songchange phone_up (폰)
+  seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+next window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 02
+  s1_next: 154356 bytes, now state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 02
+12-03 10:44:47.493 I/SirenCI ( 5200): mark s1_next
+frame  t(s)  | cover, 8 samples across its middle            | under the cover, 8 samples (spread small = one flat block)
+  0   0.00  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  1   0.05  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  2   0.10  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  3   0.15  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  4   0.20  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  5   0.25  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  6   0.30  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  7   0.35  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  8   0.40  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+  9   0.45  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 10   0.50  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 11   0.55  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 12   0.60  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 13   0.65  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 14   0.70  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 15   0.75  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 16   0.80  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 17   0.85  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 18   0.90  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 19   0.95  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 20   1.00  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 21   1.05  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3f7845 669f6c 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 22   1.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7848 67a06f 3dcf8d 37c988 b51b6b b41a69 8b568f b27cb5  spread 181
+ 23   1.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7848 67a06f 3dcf8d 37c988 b51b6b b41a69 8b568f b27cb5  spread 181
+ 24   1.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7848 67a06f 3dcf8d 37c988 b51b6b b41a69 8b568f b27cb5  spread 181
+ 25   1.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 26   1.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 27   1.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 28   1.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 29   1.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 30   1.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 31   1.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 32   1.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 33   1.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 34   1.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 35   1.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 36   1.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 37   1.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 38   1.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 39   1.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 40   2.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 41   2.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 42   2.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 43   2.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 44   2.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 45   2.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 46   2.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 47   2.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 48   2.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 49   2.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 50   2.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 51   2.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 52   2.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 53   2.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 54   2.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 55   2.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 56   2.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 57   2.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 58   2.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 59   2.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 60   3.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 61   3.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 62   3.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 63   3.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 64   3.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3f7845 67a06d 3ed08f 37c988 b51b6b b41a69 8b568f b27cb5  spread 182
+ 65   3.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3b7844 64a16d 3ed692 35cc89 b51b6b b41a69 8b568f b27cb5  spread 188
+ 66   3.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3b7844 64a16d 3ed692 35cc89 b51b6b b41a69 8b568f b27cb5  spread 188
+ 67   3.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 68   3.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 69   3.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 70   3.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 71   3.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 72   3.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 73   3.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 74   3.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 75   3.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 76   3.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 77   3.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 78   3.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 79   3.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 80   4.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 81   4.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 82   4.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 83   4.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 84   4.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 85   4.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 86   4.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 87   4.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 88   4.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 417642 699f6b 42d28f 38c985 b41c6b b31b69 8b568f b27cb5  spread 183
+ 89   4.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 90   4.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 91   4.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 92   4.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 93   4.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 94   4.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 95   4.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 96   4.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 97   4.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 98   4.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+ 99   4.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+100   5.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+101   5.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+102   5.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+103   5.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+104   5.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+105   5.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+106   5.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+107   5.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+108   5.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+109   5.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+110   5.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+111   5.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+112   5.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+113   5.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 427544 6b9e6d 44d18f 3bc885 b51b6b b41a69 8b568f b27cb5  spread 183
+114   5.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+115   5.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+116   5.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+117   5.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+118   5.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+119   5.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+120   6.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+121   6.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+122   6.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+123   6.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+124   6.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+125   6.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+126   6.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+127   6.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+128   6.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+129   6.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+130   6.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+131   6.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+132   6.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+133   6.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+134   6.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+135   6.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+136   6.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+137   6.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+138   6.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+139   6.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+140   7.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+141   7.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+142   7.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+143   7.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+144   7.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+145   7.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+146   7.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+147   7.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+148   7.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+149   7.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+150   7.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+151   7.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+152   7.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+153   7.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+154   7.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+155   7.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+156   7.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+157   7.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+158   7.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+159   7.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+160   8.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 3b753f 659f69 3fd791 35cc86 b51b6b b41a69 8b568f b27cb5  spread 189
+161   8.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+162   8.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+163   8.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+164   8.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+165   8.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+166   8.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+167   8.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+168   8.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+169   8.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+170   8.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+171   8.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+172   8.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+173   8.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+174   8.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+175   8.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+176   8.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+177   8.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+178   8.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+179   8.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+180   9.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417b48 69a470 36d18a 31cc85 b51b6b b41a69 8b568f b27cb5  spread 183
+181   9.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+182   9.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+183   9.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+184   9.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+185   9.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+186   9.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+187   9.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+188   9.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+189   9.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+190   9.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+191   9.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+192   9.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+193   9.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+194   9.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+195   9.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+196   9.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+197   9.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+198   9.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+199   9.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+200  10.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457b49 74a977 44d893 36ca85 b51b6b b41a69 8b568f b27cb5  spread 190
+new cover first seen: frame None (- s into the recording; the change was sent about 1 s in, see the mark line in the log)
+  seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+  before swipe: state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+  swipe 864,619 -> 216,619
+  swipe: Song 01 -> Song 01
+  motionevent swipe: Song 02
+  s2_swipe: 161237 bytes, now state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 02
+12-03 10:45:46.525 I/SirenCI ( 5701): mark s2_swipe
+frame  t(s)  | cover, 8 samples across its middle            | under the cover, 8 samples (spread small = one flat block)
+  0   0.00  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3d7d48 66a670 3cda94 34d28c bc1e6c ba1b69 925892 bb81bb  spread 191
+  1   0.05  | 2e7b3d 5eab6d 2eee9a 26e692 d01669 ca1064 a54f7b d17ba7 | 3d7d48 66a670 3cda94 34d28c bc1e6c ba1b69 925892 bb81bb  spread 191
+  2   0.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  3   0.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  4   0.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  5   0.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  6   0.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  7   0.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  8   0.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+  9   0.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 10   0.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 11   0.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 12   0.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 13   0.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 14   0.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 15   0.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 16   0.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 17   0.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 18   0.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 19   0.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 20   1.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 21   1.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 22   1.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 457e49 74ad77 42da94 36cf89 bc1e6c ba1b69 925892 ba7fba  spread 191
+ 23   1.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 24   1.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 25   1.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 26   1.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 27   1.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 28   1.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 29   1.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 30   1.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 31   1.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 32   1.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 33   1.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 34   1.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 35   1.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 36   1.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 37   1.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 38   1.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 39   1.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 40   2.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 41   2.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 42   2.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 43   2.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 44   2.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 45   2.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 46   2.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 47   2.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 48   2.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 49   2.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 50   2.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 51   2.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 52   2.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 53   2.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 54   2.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 55   2.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 56   2.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 57   2.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 58   2.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 59   2.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 60   3.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 61   3.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 62   3.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 63   3.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 64   3.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 65   3.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 427b45 6ca56f 43d794 3acd8b bc1e6c ba1b69 925892 ba7fba  spread 188
+ 66   3.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3b7842 67a56e 42dd98 37d28d bc1e6c ba1b69 925892 ba7fba  spread 194
+ 67   3.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3b7842 67a56e 42dd98 37d28d bc1e6c ba1b69 925892 ba7fba  spread 194
+ 68   3.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 ca1064 a54f7b d17ba7 | 3b7842 67a56e 42dd98 37d28d bc1e6c ba1b69 925892 ba7fba  spread 194
+ 69   3.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 70   3.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 71   3.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 72   3.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 73   3.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 74   3.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 75   3.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 76   3.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 77   3.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 78   3.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 79   3.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 80   4.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 81   4.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 82   4.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 83   4.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 84   4.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 85   4.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 86   4.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 87   4.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 88   4.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 89   4.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d17ba7 | 457e4b 75ae7b 46de98 38d08a bc1e6c ba1b69 925892 ba7fba  spread 195
+ 90   4.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 91   4.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 92   4.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 93   4.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 94   4.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 95   4.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 96   4.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 97   4.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 98   4.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+ 99   4.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+100   5.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+101   5.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+102   5.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+103   5.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+104   5.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+105   5.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+106   5.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+107   5.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+108   5.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+109   5.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 45de9a 37d08c bc1e6c ba1b69 925892 bb81bb  spread 195
+110   5.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 48df9b 3ad18d bc1e6c ba1b69 925892 bb81bb  spread 196
+111   5.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 457e4b 75ae7b 48df9b 3ad18d bc1e6c ba1b69 925892 bb81bb  spread 196
+112   5.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+113   5.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+114   5.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+115   5.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+116   5.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+117   5.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+118   5.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+119   5.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+120   6.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+121   6.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+122   6.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+123   6.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+124   6.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+125   6.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+126   6.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+127   6.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+128   6.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+129   6.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+130   6.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+131   6.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+132   6.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+133   6.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+134   6.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+135   6.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+136   6.80  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+137   6.85  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+138   6.90  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+139   6.95  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+140   7.00  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+141   7.05  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+142   7.10  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+143   7.15  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+144   7.20  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+145   7.25  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+146   7.30  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+147   7.35  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+148   7.40  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+149   7.45  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+150   7.50  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+151   7.55  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+152   7.60  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+153   7.65  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+154   7.70  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+155   7.75  | 2e7b3d 5eab6d 2eee9a 27e793 d01669 cb1165 a54f7b d27ca8 | 417a46 6ba470 42d693 3bcf8c bc1e6c ba1b69 925892 bb81bb  spread 187
+new cover first seen: frame None (- s into the recording; the change was sent about 1 s in, see the mark line in the log)
+=== songchange fold_ultra_cover_up (폴드 울트라 커버)
+  seed: seed songs=6 window=369x905dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+next window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 02
+  s1_next: 158641 bytes, now state window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 02
+12-03 10:47:06.319 I/SirenCI ( 6247): mark s1_next
+frame  t(s)  | cover, 8 samples across its middle            | under the cover, 8 samples (spread small = one flat block)
+  0   0.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  1   0.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  2   0.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  3   0.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  4   0.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  5   0.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  6   0.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  7   0.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  8   0.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+  9   0.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 10   0.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 11   0.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 12   0.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 13   0.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 14   0.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 15   0.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 16   0.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 17   0.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 18   0.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 19   0.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 20   1.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 21   1.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 22   1.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 23   1.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 24   1.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 25   1.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 26   1.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 27   1.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 28   1.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 29   1.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 30   1.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 31   1.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 32   1.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 33   1.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 34   1.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 35   1.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35733e 65a26e 3ed491 34ca86 a51e6d a61f6e 81548f a97db7  spread 182
+ 36   1.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35753f 62a26d 3ed393 33c888 ad266f a9226c 885794 b07fbd  spread 177
+ 37   1.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 35753f 62a26d 3ed393 33c888 ad266f a9226c 885794 b07fbd  spread 177
+ 38   1.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 39   1.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 40   2.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 41   2.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 42   2.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 43   2.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 44   2.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 45   2.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 46   2.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 47   2.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 48   2.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 49   2.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 50   2.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 51   2.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 52   2.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 53   2.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 54   2.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 55   2.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 56   2.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 57   2.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 58   2.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 59   2.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 60   3.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 61   3.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 62   3.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 63   3.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 64   3.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 65   3.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 66   3.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 67   3.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 68   3.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 69   3.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 70   3.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 71   3.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 72   3.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 73   3.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 74   3.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 75   3.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 76   3.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 2f753e 5fa56e 3ed696 31c989 ad266f a9226c 885794 b07fbd  spread 180
+ 77   3.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 347641 60a26d 3cd393 30c888 ac266f a8226c 885794 b07fbd  spread 177
+ 78   3.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 347641 60a26d 3cd393 30c888 ac266f a8226c 885794 b07fbd  spread 177
+ 79   3.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 80   4.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 81   4.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 82   4.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 83   4.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 84   4.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 85   4.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 86   4.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 87   4.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 88   4.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 89   4.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 90   4.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 91   4.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 92   4.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 93   4.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 94   4.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 95   4.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 96   4.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 97   4.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 98   4.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+ 99   4.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+100   5.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+101   5.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+102   5.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+103   5.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+104   5.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+105   5.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+106   5.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+107   5.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+108   5.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+109   5.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+110   5.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+111   5.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+112   5.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+113   5.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+114   5.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+115   5.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+116   5.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d899 35c889 ac266f a8226c 885794 b07fbd  spread 182
+117   5.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d89b 36c98c ac2571 a8216e 885794 b07fbd  spread 183
+118   5.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 67a771 45d89b 36c98c ac2571 a8216e 885794 b07fbd  spread 183
+119   5.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+120   6.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+121   6.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+122   6.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+123   6.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+124   6.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+125   6.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+126   6.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+127   6.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+128   6.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+129   6.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+130   6.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+131   6.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+132   6.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+133   6.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+134   6.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+135   6.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+136   6.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+137   6.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+138   6.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+139   6.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+140   7.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+141   7.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+142   7.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+143   7.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+144   7.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+145   7.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+146   7.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+147   7.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+148   7.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+149   7.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+150   7.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+151   7.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+152   7.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+153   7.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+154   7.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac2571 a8216e 885794 b07fbd  spread 178
+155   7.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+156   7.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+157   7.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+158   7.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+159   7.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+160   8.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+161   8.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+162   8.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+163   8.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+164   8.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+165   8.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+166   8.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+167   8.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+168   8.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+169   8.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+170   8.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+171   8.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+172   8.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+173   8.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+174   8.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+175   8.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+176   8.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+177   8.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+178   8.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+179   8.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+180   9.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+181   9.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+182   9.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+183   9.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+184   9.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+185   9.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+186   9.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+187   9.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+188   9.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+189   9.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+190   9.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+191   9.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+192   9.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+193   9.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+194   9.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+195   9.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+196   9.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+197   9.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+198   9.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+199   9.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+200  10.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+201  10.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+202  10.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+203  10.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+204  10.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+205  10.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+206  10.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+207  10.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+208  10.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+209  10.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+210  10.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+211  10.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+212  10.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+213  10.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+214  10.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+215  10.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+216  10.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 33ca8a ad266f a9226c 885794 b07fbd  spread 181
+217  10.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+218  10.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+219  10.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+220  11.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+221  11.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+222  11.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+223  11.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+224  11.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+225  11.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+226  11.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+227  11.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+228  11.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+229  11.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+230  11.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+231  11.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+232  11.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+233  11.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+234  11.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+235  11.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+236  11.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+237  11.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+238  11.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+239  11.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+240  12.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+241  12.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+242  12.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+243  12.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+244  12.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+245  12.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+246  12.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+247  12.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+248  12.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+249  12.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+250  12.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+251  12.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+252  12.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+253  12.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+254  12.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+255  12.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+256  12.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 29743a 57a167 37d993 2acc86 ad266f a9226c 885794 b07fbd  spread 183
+new cover first seen: frame None (- s into the recording; the change was sent about 1 s in, see the mark line in the log)
+  seed: seed songs=6 window=369x905dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+  before swipe: state window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+  swipe 774,608 -> 193,608
+  swipe: Song 01 -> Song 01
+  motionevent swipe: Song 02
+  s2_swipe: 197214 bytes, now state window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 02
+12-03 10:48:04.124 I/SirenCI ( 6647): mark s2_swipe
+frame  t(s)  | cover, 8 samples across its middle            | under the cover, 8 samples (spread small = one flat block)
+  0   0.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 30763f 5fa56e 3ed696 33ca8a ad266f a9226c 885794 b07fbd  spread 180
+  1   0.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 30763f 5fa56e 3ed696 33ca8a ad266f a9226c 885794 b07fbd  spread 180
+  2   0.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  3   0.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  4   0.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  5   0.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  6   0.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  7   0.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  8   0.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+  9   0.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 10   0.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 11   0.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 12   0.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 13   0.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 14   0.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 15   0.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 16   0.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 17   0.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 18   0.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 19   0.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 20   1.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 21   1.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 22   1.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 23   1.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 24   1.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 25   1.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 26   1.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 27   1.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 28   1.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 29   1.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 30   1.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 31   1.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 32   1.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 33   1.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 34   1.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 35   1.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 36   1.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 37   1.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 38   1.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 39   1.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 40   2.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 41   2.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 42   2.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 43   2.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 44   2.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 45   2.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 46   2.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 47   2.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 48   2.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 49   2.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 50   2.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 51   2.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 52   2.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 53   2.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 54   2.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 55   2.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 56   2.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9e4b7e d482b5 | 34743e 62a26d 41d397 34c68a ac266f a8226c 885794 b07fbd  spread 177
+ 57   2.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 58   2.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 41d397 34c68a ad266f a9226c 885794 b07fbd  spread 177
+ 59   2.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 60   3.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 61   3.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 62   3.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 63   3.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 64   3.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 65   3.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 66   3.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 67   3.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 68   3.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 69   3.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 70   3.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 71   3.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 72   3.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 73   3.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 74   3.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 75   3.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 76   3.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 77   3.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 78   3.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753c 5ea46b 3fd797 31c989 ad266f a9226c 885794 b07fbd  spread 181
+ 79   3.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 31c989 ad2571 a9216e 885794 b07fbd  spread 182
+ 80   4.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2e743b 5ea46b 3fd797 31c989 ad2571 a9216e 885794 b07fbd  spread 182
+ 81   4.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 82   4.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 83   4.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 84   4.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 85   4.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 86   4.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 87   4.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 88   4.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 89   4.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 90   4.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 91   4.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 92   4.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 93   4.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 94   4.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 95   4.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 96   4.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 97   4.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 98   4.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+ 99   4.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+100   5.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+101   5.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+102   5.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 367641 68a873 3ed696 30c888 ac266f a8226c 885794 b07fbd  spread 180
+103   5.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+104   5.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+105   5.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+106   5.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+107   5.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+108   5.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+109   5.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+110   5.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+111   5.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+112   5.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+113   5.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+114   5.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+115   5.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+116   5.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+117   5.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+118   5.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+119   5.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+120   6.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+121   6.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+122   6.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+123   6.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+124   6.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+125   6.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+126   6.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+127   6.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+128   6.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+129   6.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+130   6.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+131   6.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+132   6.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+133   6.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+134   6.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+135   6.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed393 33c888 ad2571 a9216e 885794 b07fbd  spread 178
+136   6.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+137   6.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+138   6.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+139   6.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+140   7.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+141   7.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+142   7.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+143   7.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+144   7.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+145   7.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+146   7.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+147   7.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+148   7.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+149   7.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+150   7.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+151   7.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+152   7.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+153   7.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+154   7.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+155   7.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+156   7.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+157   7.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+158   7.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+159   7.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+160   8.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+161   8.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+162   8.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+163   8.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+164   8.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+165   8.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+166   8.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+167   8.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+168   8.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+169   8.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+170   8.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+171   8.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+172   8.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+173   8.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+174   8.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+175   8.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+176   8.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+177   8.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+178   8.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+179   8.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+180   9.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+181   9.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+182   9.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+183   9.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+184   9.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 34743e 62a26d 3ed396 33c88a ad2571 a9216e 885794 b07fbd  spread 178
+185   9.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+186   9.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+187   9.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+188   9.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+189   9.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+190   9.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+191   9.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+192   9.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+193   9.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+194   9.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+195   9.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+196   9.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+197   9.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+198   9.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+199   9.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+200  10.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+201  10.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+202  10.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+203  10.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+204  10.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+205  10.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+206  10.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+207  10.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+208  10.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+209  10.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+210  10.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+211  10.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+212  10.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+213  10.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+214  10.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+215  10.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+216  10.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+217  10.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+218  10.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+219  10.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+220  11.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 2f753e 5ea46d 3ed696 33ca8a ad2571 a9216e 885794 b07fbd  spread 181
+221  11.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+222  11.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+223  11.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+224  11.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+225  11.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+226  11.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+227  11.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+228  11.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+229  11.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+230  11.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+231  11.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+232  11.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+233  11.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+234  11.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+235  11.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+236  11.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+237  11.85  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+238  11.90  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+239  11.95  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+240  12.00  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+241  12.05  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+242  12.10  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+243  12.15  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+244  12.20  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+245  12.25  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+246  12.30  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+247  12.35  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+248  12.40  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+249  12.45  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+250  12.50  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+251  12.55  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+252  12.60  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+253  12.65  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+254  12.70  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+255  12.75  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+256  12.80  | 277434 61ae6e 30f09e 28e896 ca1468 c51064 9d4a7d d482b5 | 33753f 62a56f 3cd796 2ec988 ad2770 a8226c 885794 b07fbd  spread 181
+new cover first seen: frame None (- s into the recording; the change was sent about 1 s in, see the mark line in the log)
+crash lines: 0
