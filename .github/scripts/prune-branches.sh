@@ -13,6 +13,9 @@ BASE="${BASE:-claude/project-thread-nxjbhz}"
 QUIET_HOURS="${QUIET_HOURS:-2}"
 DRY_RUN="${DRY_RUN:-0}"
 KEEP_RE='^(main|u1-shots|selftest-reports)$'
+# Unmerged branches the user chose to drop (12-03 19:36: the CI experiments; last commits 6lgwnv bb117903,
+# awx5b1 67234a11, nhkmvr 475abe94, recoverable with git push origin <sha>:refs/heads/<name>)
+DROP_RE='^claude/project-thread-(6lgwnv|awx5b1|nhkmvr)$'
 now=$(date -u +%s)
 cutoff=$((now - QUIET_HOURS * 3600))
 deleted=() kept_unmerged=()
@@ -26,6 +29,11 @@ for page in 1 2 3; do
     ahead=${cmp%%$'\t'*}
     info=$(gh api "repos/$REPO/commits/$br" --jq '[.sha, .commit.committer.date] | @tsv')
     sha=${info%%$'\t'*}; when=${info##*$'\t'}
+    if [[ "$br" =~ $DROP_RE ]]; then
+      if [ "$DRY_RUN" = "1" ]; then echo "would delete (user's choice, $ahead unmerged): $br $sha"; continue; fi
+      gh api -X DELETE "repos/$REPO/git/refs/heads/$br" >/dev/null && { echo "deleted (user's choice, $ahead unmerged): $br $sha"; deleted+=("$br $sha"); }
+      continue
+    fi
     if [ "$ahead" != "0" ]; then
       echo "keep (unmerged, $ahead commits, last $when): $br"
       kept_unmerged+=("$br ($ahead commits, last $when)")
