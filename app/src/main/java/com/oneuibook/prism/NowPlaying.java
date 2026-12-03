@@ -12441,13 +12441,41 @@ final class NowPlaying extends FrameLayout {
      * Media volume: this phone's media stream (device music, in-app Spotify) or the Spotify Connect device's volume.
      * Quiet speaker · bar · loud speaker, drag or tap anywhere on it.
      */
-    private final class VolumeBar extends View {
+    /**
+     * Media volume (see above). Player Compose migration, phase 1: the bar is drawn by Compose ({@link PlayerVolume});
+     * this View keeps its place, the volume it shows and the drag.
+     */
+    private final class VolumeBar extends FrameLayout implements PlayerVolume.Source {
         private float value = -1f;
         boolean dragging;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
+        /** The bar, in Compose. */
+        private final PlayerVolume look;
 
-        VolumeBar(Context c) { super(c); }
+        VolumeBar(Context c) {
+            super(c);
+            look = new PlayerVolume(this);
+            addView(look.view(c), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+
+        @Override public float volume() { return value; }
+        @Override public boolean dragging() { return dragging; }
+        @Override public int inked(int white) { return ink(white); }
+
+        /** Every change (the volume, the drag, the player's ink) is drawn again in Compose. */
+        @Override public void invalidate() {
+            super.invalidate();
+            if (look != null) look.redraw();
+        }
+
+        /** The touch is the bar's (the drag), not the picture's. */
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) { return true; }
+
+        @Override protected void onMeasure(int ws, int hs) {
+            int w = getDefaultSize(getSuggestedMinimumWidth(), ws), h = getDefaultSize(getSuggestedMinimumHeight(), hs);
+            setMeasuredDimension(w, h);
+            for (int i = 0; i < getChildCount(); i++)
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+        }
 
         void sync() {
             if (dragging) return;
@@ -12455,26 +12483,8 @@ final class NowPlaying extends FrameLayout {
             if (v != value) { value = v; invalidate(); }
         }
 
-        private float left() { return Ui.dpf(34); }
-        private float right() { return getWidth() - Ui.dpf(34); }
-
-        @Override protected void onDraw(Canvas c) {
-            float cy = getHeight() / 2f;
-            boolean known = value >= 0;
-            int dim = ink(known ? 0xB3FFFFFF : 0x4DFFFFFF);
-            Icons.draw(c, Icons.VOLUME_LOW, Ui.dpf(12), cy, Ui.dpf(18), dim);
-            Icons.draw(c, Icons.VOLUME, getWidth() - Ui.dpf(12), cy, Ui.dpf(20), dim);
-            float h = Ui.dpf(dragging ? 7 : 5);
-            r.set(left(), cy - h / 2, right(), cy + h / 2);
-            p.setColor(ink(0x3DFFFFFF));
-            c.drawRoundRect(r, h / 2, h / 2, p);
-            if (!known) return;
-            r.right = left() + (right() - left()) * value;
-            p.setColor(Ui.ACCENT);
-            c.drawRoundRect(r, h / 2, h / 2, p);
-            p.setColor(ink(0xFFFFFFFF));
-            c.drawCircle(r.right, cy, Ui.dpf(dragging ? 10 : 8), p);
-        }
+        private float left() { return PlayerVolume.left(); }
+        private float right() { return PlayerVolume.right(getWidth()); }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (value < 0) return false;
