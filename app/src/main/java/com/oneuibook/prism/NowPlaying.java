@@ -13198,7 +13198,7 @@ final class NowPlaying extends FrameLayout {
      * "C안인데 하단바처럼 스퀘어클. 내부에 시간 진행바 들어가고. 걍 렌더 규칙을 거기서 가져와 위아래 폭만 지금 재생중이랑
      * 맞추고"): the music bar's look (Dock.drawMini): its squircle, the cover's middle band blurred under a dark film, the
      * small cover, title and artist with the time left on the artist's line, play / pause (a swipe skips), and the played part
-     * filling the bar from its left end; as tall as the now-playing strip beside it. A tap elsewhere opens the card.
+     * filling the bar from its left end; as tall as the now-playing strip beside it.
      */
     /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
     static final boolean FOLD_BAR_ART = false;
@@ -13318,7 +13318,8 @@ final class NowPlaying extends FrameLayout {
                     if (Math.abs(dx) > Ui.dpf(48) && Math.abs(dx) > Math.abs(dy) * 1.5f) { if (dx < 0) Player.next(); else Player.prev(); }
                     else if (Math.hypot(dx, dy) > Ui.dpf(12)) { }
                     else if (downOn == 1) play.performClick();
-                    else infoCard.performClick();
+                    // (user 12-03 12:38, "축소 커버 확대 기능 빼고 다음버츤 빼고 스와이프 넣기": a tap on the folded bar no longer
+                    // unfolds the card; the bar stays as it is)
                     invalidate();
                     return true;
                 default:
