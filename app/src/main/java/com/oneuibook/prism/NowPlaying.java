@@ -5441,7 +5441,7 @@ final class NowPlaying extends FrameLayout {
             // follow the container: uniform scale + translation (only visible when content alpha > 0), centred in the
             // place the player is heading to (side panel or whole window)
             float s = base.width() > 0 ? rect.width() / base.width() : 1f;
-            float offX = base.centerX() - getWidth() / 2f - base.left;
+            float offX = liveLyricsRight() ? base.width() - getWidth() : base.centerX() - getWidth() / 2f - base.left;
             // (demo, approved 2026-12-01: text and controls fade in at their places in the growing panel from 45% of
             // the way, drifting up 24dp and growing from 92%)
             float fa = smoothstep(0.45f, 1f, openP);
@@ -5471,20 +5471,32 @@ final class NowPlaying extends FrameLayout {
          * they are drawn where they are laid out (the window's right half), whole, and stay there.
          */
         private boolean lyricsHeldOnStage() {
-            if (panel != 1 || stageT >= 1f || !wide || panelHost.getVisibility() != VISIBLE || main == null || main.root == null) return false;
+            // (user 12-03 14:31, a recording, "가사 고정은 개뿔": narrowing back to the split the player has the split's
+            // own layout (lyrics under a small cover and title) from the first frame; those lyrics are held where they are
+            // laid out, the window's right half, too, not faded in and slid across with the rest)
+            if (panel != 1 || stageT >= 1f || !(wide || side) || panelHost.getVisibility() != VISIBLE || main == null || main.root == null) return false;
             int rw = main.root.getWidth();
             return rw > 0 && !SplitRatio.thirds(rw / Ui.density);
         }
         private boolean drawingHeld;
+
+        /**
+         * User 12-03 14:31 (a recording, "가사 고정은 개뿔"): while the boundary is dragged with the lyrics open, the player
+         * is laid out at the width it had (onMeasure) and kept against the window's right edge, the new room at its left
+         * showing the background; it was centred in the growing panel, so the lyrics slid left at half the finger's pace.
+         */
+        private boolean liveLyricsRight() {
+            return side && livePanelPx > 0 && panel == 1 && getWidth() < base.width() - 0.5f;
+        }
 
         /** Where the lyrics are drawn this frame, in the window's pixels, and how opaque (CI's frame trace). */
         String ciLyricsDrawn() {
             int[] o = new int[2];
             getLocationOnScreen(o);
             float l = panelHost.getLeft(), r = panelHost.getRight(), a = panelHost.getVisibility() == VISIBLE ? 1f : 0f;
-            if (!lyricsHeldOnStage() && (stageT < 1f || openP < 1f)) {
+            if (!lyricsHeldOnStage()) {
                 float s = base.width() > 0 ? rect.width() / base.width() : 1f;
-                float offX = base.centerX() - getWidth() / 2f - base.left;
+                float offX = liveLyricsRight() ? base.width() - getWidth() : base.centerX() - getWidth() / 2f - base.left;
                 float tx = rect.left + offX * s - getLeft();
                 l = tx + l * s;
                 r = tx + r * s;
