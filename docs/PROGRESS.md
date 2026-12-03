@@ -3821,3 +3821,9 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - `Settings.SetupGuidePage`를 Compose로(`SettingsCompose.setupGuide`). 대시보드 열기, Redirect URI 복사, Client ID 붙여 넣기 확인·저장, 직접 입력 창(View 그대로), 로그인, 웹 로그인 줄 동작은 예전 그대로.
 - 테스트: 예전 View 화면과 비교(밝은 0.17%, 어두운 0.15%). `SetupGuideTest`는 Compose 글자도 읽고, View 줄이 없으면 Compose 줄을 누르도록(검사 내용은 그대로).
 - CI 9438e30: 470개 중 `ScreenChangeTest` 6개 실패는 nxjbhz bba2c5b와 같은 기존 실패. `SystemEqTest` 1개는 테스트용 가짜 이퀄라이저에 DEFAULT 범주가 없어서였고 고침.
+
+## 코드 현대화 조각 8: 설정 첫 화면 (2026-12-03, 브랜치 `claude/project-thread-1dp5eu` → CI 브랜치 `claude/project-thread-nxjbhz`)
+
+- `Settings.SettingsPage`(설정 탭 목록: 계정, 애플리케이션 8줄, 정보·둘러보기·의견 보내기, 점검 2줄)를 Compose로(`SettingsCompose.main`). 줄을 누르면 여는 화면은 그대로.
+- 테스트: 예전 View 화면과 비교(밝은 0.19%, 어두운 0.19%), "일반" 줄을 누르면 일반 화면이 열리는지. `TourTest`는 View 줄이 없으면 Compose 줄을 누르도록(검사 내용 그대로).
+- CI 07ecbe8: 475개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz와 같은 기존 실패.
