@@ -9186,6 +9186,11 @@ public class ScreenChangeTest {
             // built on the blur thread, then put in place on the UI thread
             for (int i = 0; i < 300 && field(a.np, "reflFor") != next; i++) { Thread.sleep(10); Shadows.shadowOf(Looper.getMainLooper()).idle(); }
             assertSame("the new mirror", next, field(a.np, "reflFor"));
+            // (user 12-03, "플래토 컬러 곡별 생성 맞아? 다 똑같은데": the plateau's glow takes each cover's own colours)
+            idle(1000);
+            java.lang.reflect.Method cp = NowPlaying.class.getDeclaredMethod("currentPalette");
+            cp.setAccessible(true);
+            assertArrayEquals("the glow's colours are the new cover's", Img.palette(next), (int[]) cp.invoke(a.np));
             // (the full-bleed player has no washes since its Cider-style redesign. Its background is MusicBackgroundEffect's
             // state for the cover (blur + glows + tint, 2026-12-02), made off the UI thread like the mirrors, at the
             // player's size, and the cross-fade waits for it: no plain blurred cover is made for it any more)

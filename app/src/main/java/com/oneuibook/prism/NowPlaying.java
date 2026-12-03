@@ -7102,7 +7102,6 @@ final class NowPlaying extends FrameLayout {
         bgPaint.setColor(lightArt ? 0x4D000000 : 0x29000000);
         c.drawRect(rect, bgPaint);
         c.restoreToCount(sc);
-        if (palMix < 1f) palMix = Math.min(1f, palMix + 0.03f);
     }
 
     /** How strongly the blurred cover page shows behind the phone's lyrics (over the album background). */
@@ -8003,13 +8002,7 @@ final class NowPlaying extends FrameLayout {
             }
             artIsFull = true;
             setArt(b);
-            palFrom = currentPalette();
-            pal = Img.palette(b);
-            // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
-            Glass.setWash(pal);
-            if (main.dock != null) main.dock.invalidate();
             lightArt = !Img.isDark(b);
-            palMix = 0f;
             invalidate();
         });
     }
@@ -8061,6 +8054,7 @@ final class NowPlaying extends FrameLayout {
         // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
         if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        if (b != old) takePalette(b);
         invalidate();
         updateReflection();
         if (fade) {
@@ -8070,6 +8064,26 @@ final class NowPlaying extends FrameLayout {
             postDelayed(swapTimeout, SWAP_WAIT_MS);
             if (!content.isLayoutRequested()) swapWhenReady();
         }
+    }
+
+    private ValueAnimator palAnim;
+
+    /**
+     * The cover's colours for the plateau's glow, the glass wash and the backgrounds. User 12-03 ("플래토 컬러 곡별 생성
+     * 맞아? 다 똑같은데"): the blend to a new palette only moved on in the plain gradient background, which the immersive
+     * player never draws, so every cover kept the default palette; and a cover shown from memory never took its colours.
+     * Every cover set takes its palette, blended in by an animator of its own.
+     */
+    private void takePalette(Bitmap b) {
+        palFrom = currentPalette();
+        pal = Img.palette(b);
+        // (user 2026-12-02: every glass panel carries a wash of the cover's colours)
+        Glass.setWash(pal);
+        if (main != null && main.dock != null) main.dock.invalidate();
+        if (palAnim != null) palAnim.cancel();
+        palMix = 0f;
+        if (!isAttachedToWindow() || !ValueAnimator.areAnimatorsEnabled()) { palMix = 1f; invalidate(); return; }
+        palAnim = Ui.animate(0f, 1f, 600, Ui.EMPHASIZED, a -> { palMix = (float) a.getAnimatedValue(); invalidate(); });
     }
 
     /** A tap at {@code x, y} is on the cover: in stage 3 anywhere in the left half (cover, wash, band, reflection, gap). */
