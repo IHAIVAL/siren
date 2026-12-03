@@ -4530,9 +4530,6 @@ public class ScreenChangeTest {
         }
         assertTrue(where + ": no output chip in the phone layout", !((View) field(a.np, "chip")).isShown());
         assertTrue(where + ": the progress bar under the artist", seek.getTop() >= artist.getBottom() - Ui.dp(2));
-        Field thin = seek.getClass().getDeclaredField("thin");
-        thin.setAccessible(true);
-        assertTrue(where + ": the G wave progress bar", !thin.getBoolean(seek));
         assertTrue(where + ": the times under the bar, at its ends", elapsed.getTop() >= seek.getTop() + seek.getHeight() / 2
                 && remain.getTop() >= seek.getTop() + seek.getHeight() / 2 && elapsed.getLeft() < W / 4 && remain.getRight() > W * 3 / 4);
         int cy = (play.getTop() + play.getBottom()) / 2;
@@ -5951,9 +5948,6 @@ public class ScreenChangeTest {
                 int icon = ((Icons.IconView) field(a.np, "plus")).icon;
                 assertTrue(lang + ": + for like and add", icon == Icons.PLUS || icon == Icons.CHECK);
                 View seek = (View) field(a.np, "seek");
-                Field thin = seek.getClass().getDeclaredField("thin");
-                thin.setAccessible(true);
-                assertTrue(lang + ": the wave seek bar", !thin.getBoolean(seek));
                 View more = (View) field(a.np, "shuffleBtn"), play = (View) field(a.np, "play");
                 int rowMid = (play.getTop() + play.getBottom()) / 2;
                 // (user 2026-12-02, Spotify's layout: shuffle at the start of the transport row)
@@ -8270,124 +8264,10 @@ public class ScreenChangeTest {
         return px;
     }
 
-    static boolean thin(MainActivity a) throws Exception {
-        View seek = (View) field(a.np, "seek");
-        Field f = seek.getClass().getDeclaredField("thin");
-        f.setAccessible(true);
-        return f.getBoolean(seek);
-    }
-
     static void pick(ViewGroup cards, int i) {
         assertTrue("choice " + i + " is there", cards != null && cards.getChildCount() > i);
         cards.getChildAt(i).performClick();
         idle(600);
-    }
-
-    /**
-     * Round 2, user item J, after user 2026-12-01 ("전체화면 미러 선택창이랑 컨트롤 위치 선택창도 제거"): Settings > Playback >
-     * Player screen has no "Controls position" any more (nor the full window's mirror choice), only "Seek bar" (Wave /
-     * Line) with its subtitle over choice cards with small pictures drawn in code, in English, Korean and Japanese, after
-     * the switches and before the reflection. The chosen card is outlined in the accent colour, the others are not. A
-     * pick is stored and the open player follows it at once (not opened again): Line draws the flat line in every player
-     * layout (phone, side panel, stage 2, stage 3's card). The choice outlasts the activity being re-created.
-     */
-    @Test public void playerChoiceCards() throws Exception {
-        for (String lang : new String[]{"en", "ko", "ja"}) {
-            ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
-            MainActivity a = c.get();
-            try {
-                MainActivity.prefs(a).edit().remove("seek_style").remove(NowPlaying.PREF_VOLUME).commit();
-                playFirstSong(a);
-                Page page = playbackSettings(a);
-                Widgets.Group g = playerScreenGroup(a, page);
-                assertNull(lang + ": no controls position setting", findText(g.card, "Controls position"));
-                TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar));
-                assertNotNull(lang + ": '" + a.getString(R.string.np_seek_bar) + "' in the player screen card", seekT);
-                assertNotNull(lang + ": its subtitle", findText(g.card, a.getString(R.string.np_seek_bar_sub)));
-                TextView total = findText(g.card, a.getString(R.string.show_total));
-                assertTrue(lang + ": after the switches", rowIndex(g.card, total) < rowIndex(g.card, seekT));
-                ViewGroup sk = choiceCardsUnder(g, seekT);
-                assertNotNull(lang + ": seek bar choice cards", sk);
-                String[] sl = {a.getString(R.string.np_seek_wave), a.getString(R.string.np_seek_line)};
-                assertEquals(lang + ": two seek bars", 2, sk.getChildCount());
-                for (int i = 0; i < 2; i++) {
-                    assertNotNull(lang + ": card " + sl[i], findText(sk.getChildAt(i), sl[i]));
-                    assertEquals(lang + ": " + sl[i] + " chosen by default only for Wave", i == 0, sk.getChildAt(i).isSelected());
-                    assertEquals(lang + ": TalkBack reads " + sl[i], sl[i], String.valueOf(sk.getChildAt(i).getContentDescription()));
-                    assertEquals(lang + ": a radio button for TalkBack", "android.widget.RadioButton", String.valueOf(sk.getChildAt(i).getAccessibilityClassName()));
-                }
-                for (int i = 0; i < 2; i++) assertEquals(lang + ": " + sl[i] + " outline", i == 0, near(cardEdge(sk, i), Ui.ACCENT, 10));
-                scrollTo(page, seekT);
-                shot(a, "round2_settings_player_" + lang);
-
-                // picks reach the open player at once
-                a.np.open(); idle(1000);
-                NowPlaying np = a.np;
-                View vol = (View) field(a.np, "vol");
-                assertTrue(lang + ": no volume bar", !vol.isShown());
-                assertTrue(lang + ": the phone: the wave by default", !thin(a));
-                pick(sk, 1);
-                assertEquals(lang + ": stored", "line", MainActivity.prefs(a).getString("seek_style", "wave"));
-                assertTrue(lang + ": Line chosen", sk.getChildAt(1).isSelected() && !sk.getChildAt(0).isSelected());
-                assertTrue(lang + ": Line outlined now", near(cardEdge(sk, 1), Ui.ACCENT, 10) && !near(cardEdge(sk, 0), Ui.ACCENT, 10));
-                assertTrue(lang + ": the same open player", a.np == np && a.np.isOpen());
-                assertTrue(lang + ": the phone: the flat line", thin(a));
-                pick(sk, 0);
-                assertTrue(lang + ": the phone: the wave again", !thin(a));
-                if (lang.equals("en")) {
-                    // the choice outlasts the activity being re-created
-                    pick(sk, 1);
-                    a.np.close(); idle(800);
-                    c.recreate();
-                    idle(800);
-                    MainActivity b = c.get();
-                    if (!b.root.isAttachedToWindow()) c.visible();
-                    idle(800);
-                    assertNotSame("re-created", a, b);
-                    a = b;
-                    playFirstSong(a);
-                    a.np.open(); idle(1000);
-                    assertTrue("after re-creation: the flat line", thin(a));
-                    a.np.close(); idle(800);
-                    Page p2 = playbackSettings(a);
-                    Widgets.Group g2 = playerScreenGroup(a, p2);
-                    ViewGroup sk2 = choiceCardsUnder(g2, findText(g2.card, a.getString(R.string.np_seek_bar)));
-                    assertTrue("after re-creation: Line chosen", sk2.getChildAt(1).isSelected());
-                }
-            } finally {
-                MainActivity.prefs(a).edit().remove("seek_style").commit();
-                c.pause().stop().destroy();
-            }
-        }
-        // the tablet: the side panel beside the settings, then stage 2 and stage 3's card
-        ActivityController<MainActivity> t = launch("w707dp-h700dp-420dpi");
-        MainActivity a = t.get();
-        try {
-            MainActivity.prefs(a).edit().remove("seek_style").commit();
-            playFirstSong(a);
-            Page page = playbackSettings(a);
-            Widgets.Group g = playerScreenGroup(a, page);
-            ViewGroup sk = choiceCardsUnder(g, findText(g.card, a.getString(R.string.np_seek_bar)));
-            a.onMini(); idle(1000);
-            assertTrue("side panel", a.np.isSide() && (boolean) field(a.np, "fullBleed"));
-            View seek = (View) field(a.np, "seek");
-            assertTrue("side panel: the wave", !thin(a));
-            pick(sk, 1);
-            assertTrue("side panel: the flat line", thin(a));
-            a.np.expand(); idle(1000);
-            assertTrue("stage 2", a.np.wide && panel(a) == 0);
-            assertTrue("stage 2: the flat line", thin(a));
-            showPane(a); idle(100);
-            assertTrue("stage 3", a.np.wide && panel(a) != 0);
-            tapCover(a);
-            assertTrue("stage 3: the card's progress bar shown", seek.isShown());
-            assertTrue("stage 3 card: the flat line", thin(a));
-            pick(sk, 0);
-            assertTrue("stage 3 card: the wave again, at once", !thin(a));
-        } finally {
-            MainActivity.prefs(a).edit().remove("seek_style").commit();
-            t.pause().stop().destroy();
-        }
     }
 
     /** The slider right under the row titled {@code title} in the card (the reflection size rows). */
@@ -8887,38 +8767,6 @@ public class ScreenChangeTest {
             } finally {
                 Player.playingSourceTitle = null; Player.playingSourceUri = null;
                 seedArt(LocalMusic.songs.get(0));
-                c.pause().stop().destroy();
-            }
-        }
-    }
-    /**
-     * Round 2 review (style): a row of choice cards shares one height, also when a label takes two lines ("Raised,
-     * volume" in English on the Fold6 cover screen); the outline is drawn at that height. Three languages.
-     */
-    @Test public void choiceCardsShareOneHeight() throws Exception {
-        for (String lang : new String[]{"en", "ko", "ja"}) {
-            ActivityController<MainActivity> c = launch((lang.equals("en") ? "" : lang + "-") + FOLDED);
-            MainActivity a = c.get();
-            try {
-                Page page = playbackSettings(a);
-                Widgets.Group g = playerScreenGroup(a, page);
-                // (the controls position row, whose "Raised, volume" took two lines, is gone (user 2026-12-01): the rows left)
-                TextView seekT = findText(g.card, a.getString(R.string.np_seek_bar)), reflT = findText(g.card, a.getString(R.string.reflection));
-                scrollTo(page, seekT);
-                boolean twoLines = false;
-                // (the reflection block is gone from Settings (user 2026-12-01: reflection always on, its sliders removed))
-                for (ViewGroup cards : new ViewGroup[]{choiceCardsUnder(g, seekT), reflT == null ? null : choiceCardsUnder(g, reflT)}) {
-                    if (cards == null) continue;
-                    int h0 = cards.getChildAt(0).getHeight();
-                    for (int i = 0; i < cards.getChildCount(); i++) {
-                        Widgets.ChoiceCard card = (Widgets.ChoiceCard) cards.getChildAt(i);
-                        if (card.label.getLineCount() > 1) twoLines = true;
-                        assertEquals(lang + ": card " + i + " (" + card.label.getText() + ") as tall as the first", h0, card.getHeight());
-                        assertEquals(lang + ": card " + i + " fills its row", cards.getHeight() - cards.getPaddingTop() - cards.getPaddingBottom(), card.getHeight());
-                    }
-                }
-                if (lang.equals("en")) shot(a, "round2_fix_choice_cards_en");
-            } finally {
                 c.pause().stop().destroy();
             }
         }
@@ -10403,9 +10251,46 @@ public class ScreenChangeTest {
             assertTrue("＋ shown", plus.getVisibility() == View.VISIBLE && plus.getAlpha() > 0.9f);
             assertEquals("＋ on ⋮'s line", mcy, pcy, Ui.dp(2));
             assertTrue("＋ just left of ⋮ (" + pr + " / " + ml + ")", pr <= ml + 1 && pr >= ml - Ui.dp(12));
+            // (user 12-03 21:37, "플래토-셔플, 반복이 이탈함": shuffle and repeat stay on the small plateau's button row)
+            float cardTop = topIn(card, a.np) + card.getTranslationY(), cardBot = cardTop + card.getHeight();
+            float playCy = topIn((View) field(a.np, "play"), a.np) + ((View) field(a.np, "play")).getTranslationY() + ((View) field(a.np, "play")).getHeight() / 2f;
+            for (String b : new String[]{"shuffleBtn", "repeatBtn"}) {
+                View v = (View) field(a.np, b);
+                float cy = topIn(v, a.np) + v.getTranslationY() + v.getHeight() / 2f;
+                assertTrue(b + " inside the plateau (" + cy + " in " + cardTop + ".." + cardBot + ")", cy > cardTop && cy < cardBot);
+                assertEquals(b + " on the play button's row", playCy, cy, Ui.dp(3));
+            }
+            // (user 12-03 21:37 / 21:24: the small plateau's progress bar is flat, no wave at all)
+            assertEquals("no wave on the small plateau", 1f, (float) own(seek, "flat"), 0.001f);
+            // (user 12-03 21:38, "aa 왼쪽 버튼 누르면 다음에 재생할 곡 나와야 하는데 곡 정보 나옴": the button beside Aa
+            // opens what plays next, never the song info)
+            tap((View) lv, q.centerX(), q.centerY());
+            settle();
+            assertTrue("the button beside Aa: the queue (panel " + panel(a) + ")", panel(a) == 2 && !(boolean) field(a.np, "sheetInfo"));
+            a.onBackPressed(); settle();
             resize(c, UNFOLDED_SIZE);
             idle(1500);
             shot(a, "lyrics_one_split");
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /** User 12-03 21:38, "곡 정보는 플래토를 스와이프 해야 나오게": a swipe up on the plateau raises the song info. */
+    @Test public void plateauSwipeUpOpensSongInfo() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            a.np.open(); idle(1000);
+            assertTrue("the phone player", (boolean) field(a.np, "fullBleed"));
+            assertEquals(0, panel(a));
+            View card = (View) field(a.np, "infoCard"), content = (View) field(a.np, "content");
+            float x = content.getLeft() + card.getLeft() + card.getWidth() / 2f;
+            float y = content.getTop() + card.getTop() + card.getTranslationY() + Ui.dpf(20);
+            drag(a, x, y, x, y - Ui.dpf(360), 300);
+            settle();
+            assertTrue("a swipe up on the plateau: the song info (panel " + panel(a) + ")", panel(a) == 2 && (boolean) field(a.np, "sheetInfo"));
         } finally {
             c.pause().stop().destroy();
         }

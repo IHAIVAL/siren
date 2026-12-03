@@ -69,6 +69,9 @@ internal class PlayerLyricsAcc(private val position: () -> Long, private val see
             normalLineTextStyle = main,
             translationTextStyle = sub,
             phoneticTextStyle = sub.copy(fontWeight = FontWeight.SemiBold, textMotion = TextMotion.Static),
+            // (user 12-03 21:37, "가사 올라가는게 겁나 버벅댐": every line blurred by its distance, redrawn each frame of the
+            // scroll, cost the frames; the lines keep their dimming, without the blur)
+            useBlurEffect = false,
             showTranslation = true,
             showPhonetic = phonetic,
             anchor = LyricsAnchor.Fixed(with(d) { anchorPx.coerceAtLeast(0f).toDp() }),

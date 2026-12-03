@@ -24,15 +24,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextMotion
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
-import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
-import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
-import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLineText
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 
 /**
- * The preview line over the plateau drawn by Accompanist too (user 12-03 21:20, "미리보기 가사는 구버전이잖아"): the line
+ * The preview line over the plateau in Compose (user 12-03 21:20, "미리보기 가사는 구버전이잖아"): the line
  * being sung, as the lyrics page draws it ([PlayerLyricsAcc]), bottom-aligned in the preview's place, the next one
  * fading in as it starts. Only the sung line (no next line, user rule).
  */
@@ -50,38 +49,35 @@ internal class PlayerLineAcc(private val position: () -> Long) {
         val r = res ?: return
         if (!r.synced || r.lines.isNullOrEmpty()) return
         val t = title
-        val lyrics = remember(r, t) { LyricsLab.toAccompanist(r, t) }
-        // (a Compose clock: Accompanist reads the time from state, see PlayerLyricsAcc)
+        val lines = r.lines
+        // (a Compose clock, read every frame)
         val now = remember { mutableIntStateOf(position().toInt()) }
         LaunchedEffect(Unit) { while (true) withFrameMillis { now.intValue = position().toInt() } }
-        val idx by remember(lyrics) {
+        val idx by remember(lines) {
             derivedStateOf {
-                val p = now.intValue
-                val lines = lyrics.lines
+                val p = now.intValue.toLong()
                 var i = -1
-                for (k in lines.indices) if (lines[k].start <= p) i = k else break
-                if (i >= 0 && p > lines[i].end + 400) -1 else i
+                for (k in lines.indices) if (lines[k].time <= p) i = k else break
+                val end = if (i >= 0) (if (lines[i].endTime > lines[i].time) lines[i].endTime else lines.getOrNull(i + 1)?.time ?: (lines[i].time + 4000)) else 0L
+                if (i >= 0 && p > end + 400) -1 else i
             }
         }
         val shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 16f)
-        val main = TextStyle(fontSize = lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
-        val sub = TextStyle(fontSize = subSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated, shadow = shadow)
+        val main = TextStyle(color = Color.White, fontSize = lineSp.sp, fontWeight = FontWeight.Bold, shadow = shadow)
+        // (user 12-03 21:39, "번역을 강조해야하는데 발음을 강조하고 강조가 미리보기에 나옴": the preview is plain text, no
+        // sung-word highlight; the translation under the line, bright; the pronunciation only with Sing on, dim, last)
+        val trans = TextStyle(color = Color(0xF2FFFFFF), fontSize = subSp.sp, fontWeight = FontWeight.Bold, shadow = shadow)
+        val pron = TextStyle(color = Color(0x99FFFFFF), fontSize = (subSp * 0.9f).sp, fontWeight = FontWeight.Medium, shadow = shadow)
+        val sing = phonetic
         Crossfade(targetState = idx, animationSpec = tween(320), label = "previewLine", modifier = Modifier.fillMaxSize()) { i ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-                val line = if (i >= 0) lyrics.lines.getOrNull(i) else null
-                when (line) {
-                    is KaraokeLine -> KaraokeLineText(
-                        line, { now.intValue },
-                        modifier = Modifier.fillMaxWidth(),
-                        normalLineTextStyle = main,
-                        translationTextStyle = sub,
-                        accompanimentLineTextStyle = sub,
-                        phoneticTextStyle = sub.copy(fontWeight = FontWeight.SemiBold, textMotion = TextMotion.Static),
-                        showTranslation = true,
-                        showPhonetic = phonetic,
-                    )
-                    is SyncedLine -> BasicText(line.content, Modifier.fillMaxWidth(), style = main.copy(color = Color.White))
-                    else -> {}
+                val line = if (i >= 0) lines.getOrNull(i) else null
+                if (line != null) Column(Modifier.fillMaxWidth()) {
+                    BasicText(line.text ?: "", Modifier.fillMaxWidth(), style = main)
+                    val tr = line.trans?.takeIf { it.isNotBlank() }
+                    if (tr != null) BasicText(tr, Modifier.fillMaxWidth().padding(top = 2.dp), style = trans)
+                    val pr = line.pron?.takeIf { it.isNotBlank() }
+                    if (sing && pr != null) BasicText(pr, Modifier.fillMaxWidth().padding(top = 2.dp), style = pron)
                 }
             }
         }

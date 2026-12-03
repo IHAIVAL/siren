@@ -71,29 +71,7 @@ internal class PlayerSeek(private val s: NowPlaying.Seek) {
     }
 
     fun draw(c: Canvas, w: Float, h: Float) {
-        if (s.thin) { drawThin(c, w, h); rolling = false; return }
         rolling = drawOneUi(c, w, h)
-    }
-
-    /** Settings > Seek bar > Line: a flat 3dp line, no thumb at rest; 6dp with a thumb while scrubbing. */
-    private fun drawThin(c: Canvas, w: Float, h: Float) {
-        val k = s.thick.value
-        val pad = Ui.dpf(8f)
-        val th = Ui.lerp(Ui.dpf(3f), Ui.dpf(6f), k)
-        val cy = max(Ui.dpf(6f), h - Ui.dpf(7f))
-        r.set(pad, cy - th / 2, w - pad, cy + th / 2)
-        p.color = s.ink(0x3DFFFFFF)
-        c.drawRoundRect(r, th / 2, th / 2, p)
-        val x = r.left + r.width() * Ui.clamp(s.frac, 0f, 1f)
-        c.save()
-        c.clipRect(r.left, r.top, x, r.bottom)
-        p.color = s.ink(if (s.scrubbing) 0xFFFFFFFF.toInt() else 0xE6FFFFFF.toInt())
-        c.drawRoundRect(r, th / 2, th / 2, p)
-        c.restore()
-        if (k > 0.01f) {
-            p.color = Ui.alpha(s.ink(0xFFFFFFFF.toInt()), k)
-            c.drawCircle(x, cy, Ui.dpf(7f) * k, p)
-        }
     }
 
     /** Closed wave shape over [x0, x0+length], rising from the baseline, cubic segments keeping tangents. */
@@ -145,7 +123,7 @@ internal class PlayerSeek(private val s: NowPlaying.Seek) {
             val phase = (now - s.waveT0) / 1000.0 * 2.7
             val cols = intArrayOf(Ui.alpha(light, 112 / 255f), Ui.alpha(0xFFFFFFFF.toInt(), 144 / 255f), Ui.alpha(acc, 144 / 255f))
             for (layer in 0 until 3) {
-                val amp = NowPlaying.Seek.waveAmp(max(0f, y - Ui.dpf(3f)) * (1 - layer * .14f) * s.waveK * (1f - 0.7f * s.flat), len)
+                val amp = NowPlaying.Seek.waveAmp(max(0f, y - Ui.dpf(3f)) * (1 - layer * .14f) * s.waveK * (1f - s.flat), len)
                 waveShape(wavePath, pad, len, y, amp, phase, layer)
                 p.color = cols[layer]
                 c.drawPath(wavePath, p)

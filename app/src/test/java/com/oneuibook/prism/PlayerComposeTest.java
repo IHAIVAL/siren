@@ -113,7 +113,7 @@ public class PlayerComposeTest {
     static final class ViewSeek extends View {
         NowPlaying np;
         float frac, flat, thickK, waveK;
-        boolean thin, scrubbing;
+        boolean scrubbing;
         long waveLast;
         final long waveT0;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -123,31 +123,10 @@ public class PlayerComposeTest {
         ViewSeek(Context c, long t0) { super(c); waveT0 = t0; }
 
         @Override protected void onDraw(Canvas c) {
-            if (thin) { drawThin(c); return; }
             drawOneUi(c);
         }
 
         private int ink(int white) { return np != null ? np.ink(white) : white; }
-
-        private void drawThin(Canvas c) {
-            float k = thickK;
-            float pad = Ui.dpf(8);
-            float h = Ui.lerp(Ui.dpf(3), Ui.dpf(6), k);
-            float cy = Math.max(Ui.dpf(6), getHeight() - Ui.dpf(7));
-            r.set(pad, cy - h / 2, getWidth() - pad, cy + h / 2);
-            p.setColor(ink(0x3DFFFFFF));
-            c.drawRoundRect(r, h / 2, h / 2, p);
-            float x = r.left + r.width() * Ui.clamp(frac, 0f, 1f);
-            c.save();
-            c.clipRect(r.left, r.top, x, r.bottom);
-            p.setColor(ink(scrubbing ? 0xFFFFFFFF : 0xE6FFFFFF));
-            c.drawRoundRect(r, h / 2, h / 2, p);
-            c.restore();
-            if (k > 0.01f) {
-                p.setColor(Ui.alpha(ink(0xFFFFFFFF), k));
-                c.drawCircle(x, cy, Ui.dpf(7) * k, p);
-            }
-        }
 
         private static float waveHeight(double t, double phase, int layer, float[] slope) {
             double angle = Math.PI * t, frequency = Math.PI * (4.2 + layer * .6);
@@ -197,7 +176,7 @@ public class PlayerComposeTest {
                 double phase = (now - waveT0) / 1000.0 * 2.7;
                 int[] cols = {Ui.alpha(light, 112 / 255f), Ui.alpha(0xFFFFFFFF, 144 / 255f), Ui.alpha(acc, 144 / 255f)};
                 for (int layer = 0; layer < 3; layer++) {
-                    float amp = NowPlaying.Seek.waveAmp(Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK * (1f - 0.7f * flat), len);
+                    float amp = NowPlaying.Seek.waveAmp(Math.max(0, y - Ui.dpf(3)) * (1 - layer * .14f) * waveK * (1f - flat), len);
                     waveShape(wavePath, pad, len, y, amp, phase, layer);
                     p.setColor(cols[layer]);
                     c.drawPath(wavePath, p);
@@ -327,15 +306,14 @@ public class PlayerComposeTest {
             idle(100);
             assertTrue("laid out", seek.getWidth() == W && seek.getHeight() == H);
             // {look, playing, waveK, thin, thick, flat, scrubbing}
-            String[] looks = {"wave_playing", "wave_paused", "wave_low", "line", "line_scrub"};
+            String[] looks = {"wave_playing", "wave_paused", "wave_low"};
             for (float ink : new float[]{0f, 1f}) {
                 for (String look : looks) {
                     String what = "player_seek_" + look + (ink > 0.5f ? "_light" : "_dark");
                     a.np.ink = ink;
-                    boolean thin = look.startsWith("line"), scrub = look.equals("line_scrub");
+                    boolean scrub = false;
                     Player.playing = !look.equals("wave_paused");
                     seek.frac = 0.42f;
-                    seek.thin = thin;
                     seek.scrubbing = scrub;
                     seek.thick.value = scrub ? 1f : 0f;
                     seek.setFlat(look.equals("wave_low") ? 0.6f : 0f);
@@ -351,7 +329,7 @@ public class PlayerComposeTest {
                     seek.draw(new Canvas(compose));
                     ViewSeek vs = new ViewSeek(a, seek.waveT0);
                     vs.np = a.np;
-                    vs.frac = 0.42f; vs.thin = thin; vs.scrubbing = scrub; vs.thickK = scrub ? 1f : 0f;
+                    vs.frac = 0.42f; vs.scrubbing = scrub; vs.thickK = scrub ? 1f : 0f;
                     vs.flat = look.equals("wave_low") ? 0.6f : 0f;
                     vs.waveK = Player.playing ? 1f : 0f;
                     vs.waveLast = PlayerSeek.testMs;
@@ -367,7 +345,6 @@ public class PlayerComposeTest {
             }
             // a drag scrubs: the share follows the finger and the thumb grows
             Player.playing = false;
-            seek.thin = false;
             seek.thick.value = 0f;
             long now = SystemClock.uptimeMillis();
             float x0 = Ui.dpf(10) + (W - Ui.dpf(20)) * 0.25f, x1 = Ui.dpf(10) + (W - Ui.dpf(20)) * 0.75f;

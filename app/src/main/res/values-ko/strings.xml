@@ -473,10 +473,6 @@
     <string name="np_file_size">파일 크기</string>
     <string name="np_file_folder">폴더</string>
     <!-- player screen choices (round 2) -->
-    <string name="np_seek_bar">탐색 막대</string>
-    <string name="np_seek_bar_sub">재생 중 물결 모양 또는 평평한 선</string>
-    <string name="np_seek_wave">물결</string>
-    <string name="np_seek_line">선</string>
     <string name="reflection_top">위쪽 반사</string>
     <string name="reflection_bottom">아래쪽 반사</string>
     <string name="imm_refl_alpha">반사 세기</string>

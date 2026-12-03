@@ -210,7 +210,7 @@ final class NowPlaying extends FrameLayout {
     private float sheetFrom;
     /** Where the touch went down, for the sheet: none, its header (or the closed strip), its list, the compact player above it. */
     private int sheetZone;
-    private static final int ZONE_NONE = 0, ZONE_HEAD = 1, ZONE_LIST = 2, ZONE_ABOVE = 3;
+    private static final int ZONE_NONE = 0, ZONE_HEAD = 1, ZONE_LIST = 2, ZONE_ABOVE = 3, ZONE_PLATE = 4;
     /**
      * Compact player over the sheet (content coordinates): the live lyric pill's top, the title row's centre, the progress
      * line, the sheet's top; how far the strip travels up into the sheet.
@@ -5194,8 +5194,6 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-01, "컨트롤 위치 선택창도 제거": the setting is gone; the controls sit at the bottom)
     String ctrlPos() { return "bottom"; }
 
-    /** Settings > Playback > Player screen > Seek bar: the G wave (default), or a flat line ("line"). */
-    boolean seekWave() { return !"line".equals(MainActivity.prefs(getContext()).getString("seek_style", "wave")); }
 
     /** How far Raised lifts the full-bleed controls (0 at the bottom). */
     // (the volume bar needs the raised room under the transport: with it on, the controls are raised)
@@ -5257,7 +5255,6 @@ final class NowPlaying extends FrameLayout {
         play.sizeDp = b ? (Ui.cover() ? 42 : 48) : 44;
         play.invalidate();
         // the G wave, or the flat line (Settings > Seek bar), in every layout
-        seek.thin = !seekWave();
         seek.invalidate();
         star.set(likeIcon(), false);
         // the output name under the progress bar: a quiet label, no glass pill (the strip holds the output button)
@@ -6977,7 +6974,9 @@ final class NowPlaying extends FrameLayout {
         // like / more at the transport's ends rise with it while they fade (U1 4.3)
         for (View v : new View[]{star, more, plus, shuffleBtn, repeatBtn}) {
             v.setTranslationX(v == plus ? plusDx * (1f - Ui.clamp(sk, 0f, 1f)) : 0f);
-            float base = v == more ? moreDy : v == plus ? plusDy : 0f;
+            // (user 12-03 21:37, "셔플, 반복이 이탈함": shuffle and repeat sit on the transport row, which drops with the
+            // plateau; their rest place is that drop, not 0)
+            float base = v == more ? moreDy : v == plus ? plusDy : (v == shuffleBtn || v == repeatBtn) ? transportDrop : 0f;
             v.setTranslationY(Ui.lerp(base, cRowCy - (v.getTop() + v.getBottom()) / 2f, sk));
         }
         // the progress bar under the row (its waves lower), the times under it
@@ -11042,11 +11041,21 @@ final class NowPlaying extends FrameLayout {
      * Which part of the queue sheet a touch going down at (x, y) (the player's coordinates) is on: its header row (with
      * the sheet down: anywhere on the strip), its list, or the compact player above it. Decided once, at the touch.
      */
+    /** (x, y) in the content's coordinates lies on the plateau, where it is drawn now. */
+    boolean onPlateau(float x, float y) {
+        View p = infoCard;
+        if (p == null || p.getVisibility() != VISIBLE || p.getAlpha() < 0.05f) return false;
+        float l = p.getLeft() + p.getTranslationX(), t = p.getTop() + p.getTranslationY();
+        return x >= l && x <= l + p.getWidth() && y >= t && y <= t + p.getHeight();
+    }
+
     private int sheetZoneAt(float x, float y) {
         if (!fullBleed || openP < 0.95f || x < content.getLeft()) return ZONE_NONE;
         float cy = y - content.getTop();
         float top = sheetTop + travel * (1f - sheetK);   // the sheet's top edge where it is now
         if (cy >= top && (cy < top + Ui.dpf(stripHDp()) || sheetK <= 0.001f)) return ZONE_HEAD;
+        // (user 12-03 21:38, "곡 정보는 플래토를 스와이프 해야 나오게": a swipe up on the plateau is the way to the song info)
+        if (sheetK <= 0.001f && (panel == 0 || panel == 1) && onPlateau(x - content.getLeft(), cy)) return ZONE_PLATE;
         if (sheetK <= 0.001f) return ZONE_NONE;
         return cy >= top ? ZONE_LIST : ZONE_ABOVE;
     }
@@ -11070,6 +11079,9 @@ final class NowPlaying extends FrameLayout {
             case ZONE_LIST:
                 if (dy < 0 || queueScroll.canScrollVertically(-1)) return false;
                 break;
+            case ZONE_PLATE:
+                if (dy > 0) return false;
+                break;
             default:
                 if (dy < 0) return false;
                 break;
@@ -11081,7 +11093,8 @@ final class NowPlaying extends FrameLayout {
         sheetFrom = sheetK;
         downY = e.getY();
         if (panel != 2) {
-            // raising it out of the strip: the song info under it (U1 4.6), the page shown now stays under it
+            // raising it out of the strip or up from the plateau (user 12-03 21:38, "곡 정보는 플래토를 스와이프 해야
+            // 나오게"): the song info under it (U1 4.6), the page shown now stays under it
             pageUnder = panel;
             resetChrome();
             flipBack(false);
@@ -12944,11 +12957,6 @@ final class NowPlaying extends FrameLayout {
             thick.onUpdate = this::invalidate;
         }
 
-        /**
-         * Settings > Seek bar > Line: a flat 3dp line, no thumb at rest; 6dp with a thumb while scrubbing (else the G wave).
-         * It runs where the wave's line runs, so the layouts are the same for both.
-         */
-        boolean thin;
         /** 1 = in the compact player over the queue sheet: the waves keep low, under the title row. */
         float flat;
 
@@ -14253,7 +14261,8 @@ final class NowPlaying extends FrameLayout {
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !queueRect.isEmpty()
                             && queueRect.contains(e.getX(), e.getY()) && queueRect.contains(e.getX(), startY)) {
-                        if (panel == 1) setPanel(2);
+                        // (user 12-03 21:38: this is the way to what plays next, never the song info)
+                        if (panel == 1) { sheetInfo = false; setPanel(2); }
                         return true;
                     }
                     if (Math.abs(e.getY() - startY) < Ui.dpf(8) && !setRect.isEmpty()
