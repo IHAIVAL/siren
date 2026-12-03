@@ -3921,10 +3921,13 @@ final class NowPlaying extends FrameLayout {
                         // (user 12-03 11:55, a phone on its side, an edited screenshot, "이게 어렵냐": with no pane open the
                         // whole cover runs the window's full height, under the status bar, no mirror above or below it, flush
                         // with the column's right edge; only the leftover strip at the left edge shows the soft cover)
-                        h = Math.min(H, (half - Ui.cutL) / aspect);
+                        // (user 12-03 12:23, "위아래 블러 뭐야": the cover column (0.4 of the window) held the cover to its
+                        // width, so it was shorter than the window and blurred bands showed above and below it; the cover
+                        // takes the window's full height and reaches past the column where it must, never into the card)
+                        h = Math.min(H, (W * 0.5f - Ui.cutL) / aspect);
                         w = h * aspect;
                         y0 = (H - h) / 2f;
-                        x0 = half - w;
+                        x0 = Math.max(Ui.cutL, half - w);
                     }
                     art3.set(x0, y0, x0 + w, y0 + h);
                     stageWashH = 0f;
@@ -11038,6 +11041,13 @@ final class NowPlaying extends FrameLayout {
                 c.restore();
                 return;
             }
+            // (user 12-03 12:24, turned upright from the phone on its side: "그상태에서 회전하니까 플래토 안": the node kept the
+            // blurred layer of the card's old size, a lighter block with a hard edge inside the card; a new size takes a
+            // new node)
+            int pad0 = Math.round(Ui.dpf(PLATEAU_BLUR_DP) * 3f);
+            if (behindNode != null && (behindW != w + 2 * pad0 || behindH != h + 2 * pad0)) { behindNode.discardDisplayList(); behindNode = null; }
+            behindW = w + 2 * pad0;
+            behindH = h + 2 * pad0;
             if (behindNode == null) {
                 behindNode = new android.graphics.RenderNode("plateau-behind");
                 float rad = Ui.dpf(PLATEAU_BLUR_DP);
@@ -11063,6 +11073,7 @@ final class NowPlaying extends FrameLayout {
             c.restoreToCount(sv);
         }
         private android.graphics.RenderNode behindNode;
+        private int behindW, behindH;
         private final Paint plateauMask = new Paint();
         { plateauMask.setBlendMode(android.graphics.BlendMode.DST_IN); }
 
