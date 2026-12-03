@@ -6367,7 +6367,7 @@ final class NowPlaying extends FrameLayout {
     private View[] chromeViews() {
         // (user 2026-12-02, "스플릿뷰 가사모드 맨 위에 그거 없다": the header (the small cover, title, artist and …) stays at
         // the top of the lyrics page while the rest of the controls step aside)
-        if (keepTransport() && LYRICS_ONE_MODE) return new View[]{star, audioBadge, seek, elapsed, remain, chip, vol,
+        if (keepTransport() && LYRICS_ONE_MODE) return new View[]{star, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
         if (keepTransport()) return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
@@ -6467,6 +6467,7 @@ final class NowPlaying extends FrameLayout {
         if (k < 1f || chromeFaded) {
             for (View v : new View[]{seek, elapsed, remain, vol, actionPill, fromArt, fromLabel, fromName,
                     fromCount, addBtn, lyricsBtn, queueBtn, outName}) {
+                if (LYRICS_ONE_MODE && v == seek) continue;
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
             chromeFaded = k < 1f;
@@ -6493,12 +6494,16 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01 "미리보기 상태에서 플레이어 버튼 맨 아래로 내리기": as the rest hides they glide down to the foot,
         // just above the gesture bar, and the lyrics follow them down)
         float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(LYRICS_ONE_MODE ? MINI_PLATE_FOOT_DP : 12) - play.getBottom()) : 0f;
+        // (user 12-03 21:24, the small plateau is the plateau without its title rows: its foot goes down to the screen's)
+        if (LYRICS_ONE_MODE && keepTransport() && cardLayB > cardLayT) drop = Math.max(0f, H - Ui.navInset - Ui.dpf(PLATEAU_FLOAT_DP) - cardLayB);
         transportDrop = drop * (1f - k);
         transportDropFull = drop;
         if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
         if (LYRICS_ONE_MODE && (!sheetLook || sheetK <= 0.001f)) for (View v : new View[]{shuffleBtn, repeatBtn}) v.setTranslationY(transportDrop);
+        oneLookRows(sheetLook ? Ui.clamp(sheetK, 0f, 1f) : 0f);
         placeMiniPlate(1f - k);
-        if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(LYRICS_ONE_MODE ? 16 : 8) - host));
+        if (LYRICS_ONE_MODE && keepTransport() && cardLayB > cardLayT) fullB = Math.max(normB, Math.min(fullB, miniTop() - Ui.dpf(8) - host));
+        else if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(8) - host));
         // (the header stays: the lyrics keep their top under it and run down only)
         float vt = normT, vb = Ui.lerp(fullB, normB, k);
         lyrics.setViewport(vt, vb);
@@ -6706,7 +6711,7 @@ final class NowPlaying extends FrameLayout {
         if (!GlassMenu.isSourceHidden(audioBadge) && audioBadge.hasText()) {
             // (full-bleed: between the times, where the rising play button passes: gone before it gets there)
             // (user rule "음질 배지는 플래토에 늘": it stays on the lyrics page too, between the times as on the cover page)
-            float badgeA = !fullBleed ? 1f : ck * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
+            float badgeA = !fullBleed ? 1f : (LYRICS_ONE_MODE && keepTransport() ? 1f : ck) * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
             audioBadge.setAlpha(badgeA);
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
@@ -6794,8 +6799,9 @@ final class NowPlaying extends FrameLayout {
             float pageA = 1f - Ui.clamp(k * 1.6f, 0f, 1f);
             if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(LYRICS_ONE_MODE ? sa : ck * sa * pageA);
             for (View v : new View[]{plus, shuffleBtn, repeatBtn}) {
-                if (v != plus && !GlassMenu.isSourceHidden(v)) v.setAlpha(pageA * (1f - Ui.clamp(sk, 0f, 1f)));
-                if (chromeHidden.contains(v) || (v == plus && LYRICS_ONE_MODE)) continue;
+                // (the one look keeps all five buttons, user 12-03 21:24)
+                if (v != plus && !GlassMenu.isSourceHidden(v)) v.setAlpha((LYRICS_ONE_MODE ? 1f : pageA) * (1f - Ui.clamp(sk, 0f, 1f)));
+                if (chromeHidden.contains(v) || LYRICS_ONE_MODE) continue;
                 if (pageA < 0.02f) { if (v.getVisibility() == VISIBLE) v.setVisibility(INVISIBLE); }
                 else if (v.getVisibility() == INVISIBLE) v.setVisibility(VISIBLE);
             }
@@ -6808,6 +6814,7 @@ final class NowPlaying extends FrameLayout {
             star.setTranslationY(0);
             more.setTranslationY(0);
             audioBadge.setTranslationY(0);
+            audioBadge.setTranslationX(0);
         }
         // (the page under the sheet steps away from the compact block)
         panelHost.setAlpha(Ui.clamp((k - 0.35f) / 0.65f, 0f, 1f) * (1f - Ui.clamp(sk * 1.6f, 0f, 1f)));
@@ -7098,6 +7105,7 @@ final class NowPlaying extends FrameLayout {
         // (Raised, volume: the volume bar under the transport has no place in the compact block either)
         if (vol.getVisibility() != GONE && !GlassMenu.isSourceHidden(vol)) vol.setAlpha(chromeK * sa);
         sheetFade(vol, sa);
+        oneLookRows(sk);
     }
 
     /**
@@ -7139,6 +7147,7 @@ final class NowPlaying extends FrameLayout {
         }
         for (View v : new View[]{seek, elapsed, remain, chip, audioBadge, nowLine, star, more, plus, shuffleBtn, repeatBtn}) v.setTranslationY(0f);
         plus.setTranslationX(0f);
+        audioBadge.setTranslationX(0f);
         nowLine.setScaleX(1f);
         nowLine.setScaleY(1f);
         seek.setFlat(0f);
@@ -14424,8 +14433,28 @@ final class NowPlaying extends FrameLayout {
     /** The transport's whole way down to the lyrics page's foot (px). */
     private float transportDropFull;
     /** The lyrics page's small plateau: from just above the controls at the foot to just under them (content px). */
-    private float miniTop() { return play.getTop() + transportDropFull - Ui.dpf(10); }
-    private float miniBottom() { return play.getBottom() + transportDropFull + Ui.dpf(22); }
+    private float miniTop() { return seek.getTop() + seek.lineY() + transportDropFull - Ui.dpf(MINI_PLATE_TOP_DP); }
+    private float miniBottom() { return cardLayB + transportDropFull; }
+    /** The small plateau's top above its progress line (dp). */
+    static final float MINI_PLATE_TOP_DP = 24f;
+
+    /**
+     * The small plateau's rows (user 12-03 21:24, "1줄: 물결효과지운 진행바 / 2줄: 시간 지우고 음질/재생디바이스 / 3줄: 버튼5개
+     * 유지"): the progress bar flat, the quality where the elapsed time was (the times go), the output's name where the
+     * remaining time was (drawn by {@link #miniPlate}), the five buttons; all down with the transport. {@code sk}: the
+     * queue sheet, which takes them over.
+     */
+    private void oneLookRows(float sk) {
+        if (!LYRICS_ONE_MODE || !fullBleed || !keepTransport()) return;
+        float m = oneLyricsPage ? Ui.clamp(mode, 0f, 1f) : 0f, u = 1f - sk;
+        if (sk <= 0.001f) seek.setTranslationY(transportDrop);
+        seek.setFlat(Math.max(sk, m));
+        if (!GlassMenu.isSourceHidden(seek) && !chromeHidden.contains(seek)) seek.setAlpha(1f - Ui.clamp(sk * 2f, 0f, 1f));
+        if (sk <= 0.001f && audioBadge.getWidth() > 0) {
+            audioBadge.setTranslationX((elapsed.getLeft() - audioBadge.getLeft()) * m);
+            audioBadge.setTranslationY(transportDrop);
+        }
+    }
 
     /**
      * Places the small plateau's labels (the quality at the bottom left, the output at the bottom right) over the plateau
@@ -14477,25 +14506,17 @@ final class NowPlaying extends FrameLayout {
             int la = Math.round(0xB3 * Ui.clamp(labelA, 0f, 1f));
             CharSequence name = outName.getText();
             if (name != null && name.length() > 0 && la > 0) {
-                float x = getWidth() - Ui.dpf(16), y = getHeight() - Ui.dpf(8);
+                // (user 12-03 21:24: on the second row, where the remaining time was; the quality is the badge itself at
+                // the left, see oneLookRows)
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                float x = remain.getRight() - getLeft(), y = (remain.getTop() + remain.getBottom()) / 2f - getTop() - (fm.ascent + fm.descent) / 2f;
                 String t = TextUtils.ellipsize(name, tp, getWidth() * 0.45f, TextUtils.TruncateAt.END).toString();
                 tp.setTextAlign(Paint.Align.RIGHT);
                 tp.setColor((la << 24) | 0xFFFFFF);
                 c.drawText(t, x, y, tp);
                 float w = tp.measureText(t);
-                outR.set(x - w - Ui.dpf(10), y - Ui.dpf(18), x + Ui.dpf(10), getHeight());
+                outR.set(x - w - Ui.dpf(10), y - Ui.dpf(18), x + Ui.dpf(10), y + Ui.dpf(10));
             } else outR.setEmpty();
-            // (user 12-03 21:02, "좌하단에 음질표기도 넣기": the song's quality small at the bottom left)
-            if (audioBadge.hasText() && la > 0) {
-                // (the longest of the badge's steps that fits its half)
-                float room = getWidth() * 0.45f;
-                String q = null;
-                for (String st : audioBadge.steps) if (st != null && !st.isEmpty()) { q = st; if (tp.measureText(st) <= room) break; }
-                String t = q == null ? "" : TextUtils.ellipsize(q, tp, room, TextUtils.TruncateAt.END).toString();
-                tp.setTextAlign(Paint.Align.LEFT);
-                tp.setColor((la << 24) | 0xFFFFFF);
-                c.drawText(t, Ui.dpf(16), getHeight() - Ui.dpf(8), tp);
-            }
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {

@@ -10642,7 +10642,13 @@ public class ScreenChangeTest {
             View seek = (View) field(a.np, "seek");
             shot(a, "lyrics_one_phone");
             assertEquals("the small plateau shows", View.VISIBLE, plate.getVisibility());
-            assertTrue("no progress bar", seek.getVisibility() != View.VISIBLE || seek.getAlpha() < 0.05f);
+            // (user 12-03 21:24: the small plateau is the plateau without its title rows: the progress bar (flat), the quality,
+            // the five buttons)
+            assertTrue("the progress bar on the small plateau", seek.getVisibility() == View.VISIBLE && seek.getAlpha() > 0.9f);
+            for (String b : new String[]{"shuffleBtn", "prev", "play", "next", "repeatBtn"}) assertTrue(b + " on the small plateau", shown(a, b));
+            View card = (View) field(a.np, "infoCard");
+            assertTrue("the plateau's own surface", card.getVisibility() == View.VISIBLE && card.getAlpha() > 0.9f);
+            assertEquals("as wide as the plateau", a.np.getWidth() - 2 * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dp(2));
             Object lv = field(a.np, "lyrics");
             android.graphics.RectF q = (android.graphics.RectF) own(lv, "queueRect");
             assertFalse("the way to the queue beside Aa", q.isEmpty());
