@@ -10918,7 +10918,7 @@ final class NowPlaying extends FrameLayout {
         /** The setting's rainbow: red, orange, yellow, green, cyan, blue, violet, magenta and back to red. */
         static final float[] RAINBOW_HUES = {0f, 30f, 55f, 130f, 190f, 225f, 275f, 320f, 360f};
         /** How much of each hue the muted rainbow carries over the letters' own colour. */
-        static final float RAINBOW_MIX = 0.3f;
+        static final float RAINBOW_MIX = 0.8f;
 
         /** (the moving letters stop drawing while hidden; shown again, they start moving again: else they froze) */
         @Override public void onVisibilityAggregated(boolean isVisible) {
@@ -10971,7 +10971,9 @@ final class NowPlaying extends FrameLayout {
                 float k = np != null ? Ui.clamp(np.ink, 0f, 1f) : 0f;
                 // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": the rainbow muted, half the letters' own colour,
                 // a soft tint of each hue rather than the full colours)
-                float v = Ui.lerp(1f, 0.7f, k), sat = 0.55f;
+                // (user 12-03 14:17, 0.14.0, "아예 회색": at 0.3 of a 0.55 hue the letters read as plain grey; most of
+                // each hue now, at a lower saturation, so the rainbow shows but stays calm)
+                float v = Ui.lerp(1f, 0.7f, k), sat = 0.5f;
                 int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
                 int[] cols = new int[RAINBOW_HUES.length];
                 for (int i = 0; i < cols.length; i++)
