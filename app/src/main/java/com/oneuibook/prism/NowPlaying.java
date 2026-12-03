@@ -4590,7 +4590,11 @@ final class NowPlaying extends FrameLayout {
      */
     private final boolean cardPref = true;
     /** The phone-shaped card's room over the title: 16dp, 10 in the split's side panel (user 12-03, thinner there). */
-    private int sideCardPadTop() { return side ? 7 : 16; }
+    /** How much higher the bar's line sits in the plateau (user 12-03, spacing mockup v2). */
+    static final int PLATEAU_SEEK_UP_DP = 7;
+    /** Room above the title and under the transport in the plateau: the same at both ends (user 12-03, mockup v2). */
+    private int sideCardPadTop() { return side ? 11 : 20; }
+    private int sideCardPadBottom() { return side ? 32 : 40; }
     /** The full window's strip: the output's name folded away, its icon alone (too narrow for both on one row). */
     private boolean wideOutFolded;
     /** The wide strip's output icon (44dp box, 24dp glyph): its box this far from the strip's right end (was 8dp). */
@@ -4753,7 +4757,9 @@ final class NowPlaying extends FrameLayout {
             exact(artist, titleW, Ui.dp(26));
             for (View v : new View[]{star, more, plus}) exact(v, Ui.dp(48), Ui.dp(48));
             // (the G wave needs height above its line)
-            exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(40));
+            // (user 12-03, plateau spacing mockup v2 "ㅇㅇ": in the plateau the bar's line comes 7dp up under the artist (its
+            // touch area keeps its top, clear of the artist line), the room going to the gap over the transport)
+            exact(seek, W - side * 2 + Ui.dp(16), Ui.dp(cardPref ? 40 - PLATEAU_SEEK_UP_DP : 40));
             chip.measure(MeasureSpec.makeMeasureSpec(Ui.dp(200), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Ui.dp(28), MeasureSpec.EXACTLY));
             // (short 16:10 cover screens: a little smaller, so the transport keeps clear of the output chip; G style:
             // round backgrounds behind them)
@@ -5000,7 +5006,7 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-02, "떠 있어야지": never quite to the edges, PLATEAU_FLOAT_DP inside them)
                 int cl = Ui.dp(PLATEAU_FLOAT_DP), ct = ty - Ui.dp(sideCardPadTop());
                 int cb = Math.min(vol.getBottom() + Ui.dp(14), (int) stripTop - Ui.dp(8));
-                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(NowPlaying.this.side ? 36 : 44), (int) stripTop - Ui.dp(8));
+                if (vol.getVisibility() == GONE) cb = Math.min(cy + Ui.dp(sideCardPadBottom()), (int) stripTop - Ui.dp(8));
                 exact(infoCard, W - cl * 2, Math.max(Ui.dp(40), cb - ct));
                 place(infoCard, X0 + cl, ct);
                 if (infoCard.getVisibility() == GONE) infoCard.setVisibility(VISIBLE);
