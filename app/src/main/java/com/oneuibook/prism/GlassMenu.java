@@ -148,6 +148,17 @@ final class GlassMenu extends FrameLayout {
         return g;
     }
 
+    /**
+     * As {@link #showWithHeader}, with {@code footer} under the rows (the account menu's cards and tiles); with no rows
+     * the empty list takes no room.
+     */
+    static GlassMenu showWithHeader(MainActivity m, RectF anchor, View header, List<Entry> entries, int minWidthDp, View footer) {
+        GlassMenu g = showWithHeader(m, anchor, header, entries, minWidthDp);
+        if (entries.isEmpty()) { g.list.setPadding(0, 0, 0, 0); g.scroll.setVisibility(GONE); }
+        g.card.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return g;
+    }
+
     /** The card's least width (dp; 0: the usual one). */
     private int minWDp;
 

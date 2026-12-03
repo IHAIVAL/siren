@@ -28,6 +28,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -41,6 +42,15 @@ public class PrismUiTest {
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
         idle(600);
         return c;
+    }
+
+    private static AccountPanel findPanel(View v) {
+        if (v instanceof AccountPanel && v.isAttachedToWindow()) return (AccountPanel) v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { AccountPanel r = findPanel(g.getChildAt(i)); if (r != null) return r; }
+        }
+        return null;
     }
 
     private static Widgets.Toggle findToggle(View v) {
@@ -155,6 +165,21 @@ public class PrismUiTest {
         RectF ar = new RectF(anchor); ar.offset(o[0], o[1]);
         a.onHeaderButton(Icons.QUEUE, ar); idle(900); shot(a, "09_menu");
         a.onBackPressed(); idle(900);
+        {
+            // (user 12-03, approved mock-up v4: the account menu's cards and tiles; settings on the right opens Settings)
+            a.onHeaderButton(Icons.PROFILE, ar); idle(900); shot(a, "09b_account_menu");
+            AccountPanel ap = findPanel(a.root);
+            assertNotNull("the account menu has its cards and tiles", ap);
+            assertTrue("cards side by side", ap.box[1].left > ap.box[0].right && ap.box[0].height() > ap.box[2].height());
+            assertTrue("three tiles under the cards, settings on the right", ap.box[2].top > ap.box[0].bottom
+                    && ap.box[4].left > ap.box[3].right && ap.box[3].left > ap.box[2].right);
+            ap.tap(4); idle(900);
+            java.lang.reflect.Field tf = MainActivity.class.getDeclaredField("tab");
+            tf.setAccessible(true);
+            assertEquals("settings tile opens Settings", 3, tf.getInt(a));
+            assertNull("the menu closed", findPanel(a.root));
+            a.onTab(0, false); idle(700);
+        }
         a.np.open(); idle(250); shot(a, "10_player_opening");
         idle(900); shot(a, "11_player");
         {
