@@ -107,7 +107,14 @@ public class TourTest {
 
     private static void click(View root, String text) {
         View v = findText(root, text);
-        assertTrue("'" + text + "' is on the page:\n" + allText(root), v != null);
+        if (v == null) {
+            // (the Settings list is drawn in Compose since 2026-12-03: tap its row)
+            View compose = ComposeText.find(root);
+            assertTrue("'" + text + "' is on the page:\n" + allText(root), compose != null && ComposeText.of(compose).contains(text));
+            ComposeText.tapText(compose, text);
+            idle(300);
+            return;
+        }
         View x = v;
         while (x != null && !x.hasOnClickListeners()) x = x.getParent() instanceof View ? (View) x.getParent() : null;
         assertTrue("clickable", x != null);
@@ -132,6 +139,7 @@ public class TourTest {
 
     private static void collect(View v, StringBuilder sb) {
         if (v instanceof TextView) sb.append(((TextView) v).getText()).append('\n');
+        sb.append(ComposeText.of(v));   // (pages drawn in Compose: their Text)
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
             for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), sb);

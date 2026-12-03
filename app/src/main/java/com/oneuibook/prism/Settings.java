@@ -49,37 +49,9 @@ final class Settings {
             setGrouped(true);
         }
 
+        // (Compose since 2026-12-03: SettingsCompose draws the same groups and rows)
         @Override void build() {
-            MainActivity m = main;
-            Widgets.Group acc = new Widgets.Group(m, m.getString(R.string.set_account));
-            String who = Spotify.loggedIn() ? Widgets.nonEmpty(Spotify.userName, m.getString(R.string.connected)) : m.getString(R.string.not_connected);
-            acc.row(Icons.PROFILE, Ui.ACCENT, "Spotify", who, true, v -> m.push(new AccountPage(m)));
-            content.addView(acc, Widgets.MW);
-
-            Widgets.Group app = new Widgets.Group(m, m.getString(R.string.set_application));
-            app.row(Icons.SETTINGS, Ui.ACCENT, m.getString(R.string.set_general), null, true, v -> m.push(new GeneralPage(m)));
-            app.row(Icons.APPEARANCE, Ui.ACCENT, m.getString(R.string.set_appearance), null, true, v -> m.push(new AppearancePage(m)));
-            // (user 2026-12-02: the bottom bar's tabs, their order, the source switch, folding and the search side)
-            app.row(Icons.SIDEBAR, Ui.ACCENT, m.getString(R.string.nav_bar), null, true, v -> m.push(new NavBarPage(m)));
-            app.row(Icons.CONTENT, Ui.ACCENT, m.getString(R.string.set_content), null, true, v -> m.push(new ContentPage(m)));
-            app.row(Icons.WAVE, Ui.ACCENT, m.getString(R.string.set_playback), null, true, v -> m.push(new PlaybackPage(m)));
-            app.row(Icons.HEADPHONES, Ui.ACCENT, m.getString(R.string.sound_title), null, true, v -> m.push(new BitPerfectAssistPage(m)));
-            app.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.set_lyrics), null, true, v -> m.push(new LyricsPage(m)));
-            app.row(Icons.STORAGE, Ui.ACCENT, m.getString(R.string.set_storage), null, true, v -> m.push(new StoragePage(m)));
-            content.addView(app, Widgets.MW);
-
-            Widgets.Group about = new Widgets.Group(m, null);
-            about.row(Icons.INFO, Ui.ACCENT, m.getString(R.string.set_about), MainActivity.VERSION, true, v -> m.push(new AboutPage(m)));
-            about.row(Icons.HOME, Ui.ACCENT, m.getString(R.string.tour_title), null, true, v -> m.push(new TourPage(m)));
-            // (user 2026-12-02, "테스터가 직접 불만 업로드 할수 있게"): what they write and their screenshots, to GitHub
-            about.row(Icons.NOTE, Ui.ACCENT, m.getString(R.string.feedback_title), null, true, v -> m.push(new FeedbackPage(m)));
-            content.addView(about, Widgets.MW);
-            // (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): every on-device check in one tap
-            Widgets.Group dbg = new Widgets.Group(m, m.getString(R.string.debug_group));
-            dbg.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.selftest_title), SelfTest.summaryLine(m), true, v -> m.push(new SelfTestPage(m)));
-            // (user 2026-12-03, "다 써봐"): two open-source lyrics views on the playing song, to pick from (LyricsLab)
-            dbg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_lab_title), null, true, v -> m.push(new LyricsLabPage(m)));
-            content.addView(dbg, Widgets.MW);
+            content.addView(SettingsCompose.main(this), Widgets.MW);
         }
     }
 
