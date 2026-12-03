@@ -133,7 +133,7 @@ jobs:
       - if: always()
         run: |
           SHA=$(git rev-parse --short HEAD)
-          mkdir -p /tmp/shots && cp app/build/outputs/ui-screens/*.png /tmp/shots/ 2>/dev/null || true
+          mkdir -p /tmp/shots && cp app/build/outputs/ui-screens/*.png app/build/outputs/ui-screens/*.txt /tmp/shots/ 2>/dev/null || true
           cp .github/shots.txt /tmp/shots.txt 2>/dev/null || true
           python3 - "$SHA" <<'PY'
           import glob, sys, xml.etree.ElementTree as ET
@@ -164,7 +164,7 @@ jobs:
           # a few screenshots the session asks for (patterns in .github/shots.txt), small enough for git
           if [ -f /tmp/shots.txt ] && [ -d /tmp/shots ]; then
             mkdir -p "shots/$SHA"
-            for f in /tmp/shots/*.png; do n=$(basename "$f"); if echo "$n" | grep -qEf /tmp/shots.txt; then cp "$f" "shots/$SHA/$n"; fi; done
+            for f in /tmp/shots/*.png /tmp/shots/*.txt; do n=$(basename "$f"); if echo "$n" | grep -qEf /tmp/shots.txt; then cp "$f" "shots/$SHA/$n"; fi; done
             git add -f --sparse "shots/$SHA" || true
           fi
           git commit -q -m "U1: CI test summary for $SHA"

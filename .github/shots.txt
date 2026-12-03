@@ -45,3 +45,4 @@ dsp_
 guide_
 settings_
 lyrics_lab_
+^lyrhold_

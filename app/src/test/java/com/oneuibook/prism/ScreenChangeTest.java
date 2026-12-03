@@ -3248,6 +3248,128 @@ public class ScreenChangeTest {
      * lyrics open beside the cover (the split's panel and the whole window), the list / Aa / Sing buttons sit on ⋮'s row,
      * centred on it, and end left of it; ⋮ shows and nothing lies over it (Sing lay over it a row lower).
      */
+    /**
+     * User 12-03 14:31 (a recording on the 폴드 울트라, "가사 고정은 개뿔"): with the lyrics open, the split's player
+     * widening to the whole window and narrowing back, by the buttons and by dragging the boundary, leaves the lyrics
+     * where they are: the same left and right edges, the sung line at the same height, fully shown, on every frame.
+     * Every frame is written to lyrhold_trace.txt and a few are saved (half size) as lyrhold_*.png.
+     */
+    @Test public void lyricsHoldStillBetweenSplitAndFullScreen() throws Exception {
+        for (String q : new String[]{"ko-w707dp-h823dp-420dpi", "ko-w704dp-h933dp-420dpi"}) {
+            ActivityController<MainActivity> c = launch(q);
+            MainActivity a = c.get();
+            String n = q.substring(3, q.indexOf("-420"));
+            StringBuilder log = new StringBuilder();
+            try {
+                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+                Player.Track t = LocalMusic.songs.get(0);
+                seedArt(t);
+                String[] lines = new String[24];
+                for (int i = 0; i < lines.length; i++) lines[i] = "ひかりのなかで ゆっくりあるこう " + (i + 1);
+                cacheLyrics(t.id, lyricsOf(true, lines));
+                playTrack(t, 42_000);
+                a.onMini(); idle(1200);
+                if (!a.np.isOpen()) { a.np.open(); idle(1200); }
+                if (!a.np.isSide()) { log.append(n).append(": not a split, skipped\n"); continue; }
+                java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+                sp.setAccessible(true);
+                sp.invoke(a.np, 1); idle(1500);
+                drawFrame(a); idle(300); drawFrame(a);
+                float[] ref = a.np.lyricsText();
+                log.append(n).append(" split at rest: ").append(fmt(ref)).append('\n');
+                assertTrue(n + ": the sung line drawn in the split " + fmt(ref), !Float.isNaN(ref[2]) && ref[3] > 0.99f);
+                shotHalf(a, "lyrhold_" + n + "_0split");
+
+                // 1. the buttons: the whole window, then back
+                a.np.expand();
+                holdFrames(a, n + " expand", ref, 50, log);
+                float[] full = a.np.lyricsText();
+                assertTrue(n + ": full screen now", a.np.wide && !a.np.isSide());
+                shotHalf(a, "lyrhold_" + n + "_1full");
+                a.np.collapse();
+                holdFrames(a, n + " collapse", ref, 50, log);
+                assertTrue(n + ": the split again", a.np.isSide());
+
+                // 2. the boundary dragged to the window's left edge and let go, then the parked handle dragged back out
+                SplitHandle h = a.splitter;
+                int[] o = new int[2];
+                h.getLocationOnScreen(o);
+                float hx = o[0] + h.getWidth() / 2f, hy = o[1] + h.getHeight() / 2f;
+                dragFrames(a, h, n + " drag to full", hx, hy, Ui.dpf(20), ref, log);
+                holdFrames(a, n + " drag to full, let go", ref, 60, log);
+                assertTrue(n + ": dragged to full screen " + a.np.isSide(), !a.np.isSide());
+                shotHalf(a, "lyrhold_" + n + "_2dragged_full");
+                h.getLocationOnScreen(o);
+                hx = o[0] + h.getWidth() / 2f + h.getTranslationX();
+                dragFrames(a, h, n + " drag back", hx, hy, a.root.getWidth() / 2f, ref, log);
+                holdFrames(a, n + " drag back, let go", ref, 60, log);
+                assertTrue(n + ": dragged back to the split", a.np.isSide());
+                shotHalf(a, "lyrhold_" + n + "_3dragged_split");
+                log.append(n).append(" full screen at rest: ").append(fmt(full)).append('\n');
+            } finally {
+                OUT.mkdirs();
+                try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(OUT, "lyrhold_trace_" + n + ".txt"))) { w.write(log.toString()); }
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    private static String fmt(float[] t) {
+        return String.format(java.util.Locale.ROOT, "text %.0f..%.0f sung line y %.0f alpha %.2f%s", t[0], t[1], t[2], t[3], t[4] > 0.5f ? " held" : "");
+    }
+
+    private static int lyrShots;
+
+    /** {@code frames} frames of 16ms; on each the lyrics are where {@code ref} has them, fully shown. */
+    private static void holdFrames(MainActivity a, String what, float[] ref, int frames, StringBuilder log) throws Exception {
+        for (int f = 0; f < frames; f++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+            drawFrame(a);
+            checkLyrFrame(a, what + " frame " + f, ref, log);
+            if (f % 8 == 4 && lyrShots++ < 60) shotHalf(a, "lyrhold_" + what.replace(' ', '_').replace(",", "") + "_" + f);
+        }
+    }
+
+    /** A finger on the split handle from x0 to x1 (window px) in 24 moves of 16ms, then let go. */
+    private static void dragFrames(MainActivity a, View h, String what, float x0, float y, float x1, float[] ref, StringBuilder log) throws Exception {
+        long t0 = android.os.SystemClock.uptimeMillis();
+        h.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, x0, y, 0));
+        int steps = 24;
+        for (int i = 1; i <= steps; i++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+            float x = x0 + (x1 - x0) * i / steps;
+            h.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_MOVE, x, y, 0));
+            drawFrame(a);
+            checkLyrFrame(a, what + " move " + i, ref, log);
+            if (i % 6 == 3 && lyrShots++ < 60) shotHalf(a, "lyrhold_" + what.replace(' ', '_') + "_" + i);
+        }
+        h.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, android.os.SystemClock.uptimeMillis(), android.view.MotionEvent.ACTION_UP, x1, y, 0));
+    }
+
+    private static void checkLyrFrame(MainActivity a, String where, float[] ref, StringBuilder log) {
+        float[] t = a.np.lyricsText();
+        log.append(where).append(": ").append(fmt(t)).append('\n');
+        String w = where + ": " + fmt(t) + " (split at rest: " + fmt(ref) + ")";
+        assertTrue(w + ": fully shown", t[3] > 0.99f);
+        assertEquals(w + ": left edge", ref[0], t[0], 2f);
+        assertEquals(w + ": right edge", ref[1], t[1], 2f);
+        assertEquals(w + ": the sung line's height", ref[2], t[2], 4f);
+    }
+
+    /** {@link #shot} at half size. */
+    private static void shotHalf(MainActivity a, String name) throws Exception {
+        View d = a.getWindow().getDecorView();
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(d.getWidth(), d.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        d.draw(new android.graphics.Canvas(b));
+        android.graphics.Bitmap h = android.graphics.Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true);
+        OUT.mkdirs();
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(OUT, name + ".png"))) {
+            assertTrue(h.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o));
+        }
+        b.recycle();
+        h.recycle();
+    }
+
     @Test public void lyricsButtonsOnTheMoreRowAndMoreShows() throws Exception {
         ActivityController<MainActivity> c = launch("ko-w823dp-h707dp-420dpi");
         MainActivity a = c.get();
