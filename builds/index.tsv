@@ -571,3 +571,4 @@ run	version	sha	label	built_at	file	summary
 710	0.16.0	7d847479		2026-12-03T07:25:03Z	siren-0.16.0-b710-7d847479.apk	U1-fb: the lyrics frame test logs each frame's stage (how far the change is, held or not)
 711	0.16.1	20640681		2026-12-03T07:30:33Z	siren-0.16.1-b711-20640681.apk	U1-fb: the tablet on its side splits half and half with the one-column player, like the 폴드 울트라 on its side (no thirds)
 712	0.16.1	9975fae8		2026-12-03T07:35:30Z	siren-0.16.1-b712-9975fae8.apk	CI: fetch u1-shots without file contents (the one-commit fetch took 16 minutes; now under a second)
+714	0.16.2	b873b580		2026-12-03T07:37:20Z	siren-0.16.2-b714-b873b580.apk	U1-fb: the tablet keeps pages 1/3 : player 2/3, the player beside the pages in the 폴드 울트라 split's one-column layout

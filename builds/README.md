@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.2 | 714 | 12-03 16:37 | `b873b580` | U1-fb: the tablet keeps pages 1/3 : player 2/3, the player beside the pages in the 폴드 울트라 split's one-column layout | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.2-b714-b873b580.apk) |
 | 0.16.1 | 712 | 12-03 16:35 | `9975fae8` | CI: fetch u1-shots without file contents (the one-commit fetch took 16 minutes; now under a second) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.1-b712-9975fae8.apk) |
 | 0.16.1 | 711 | 12-03 16:30 | `20640681` | U1-fb: the tablet on its side splits half and half with the one-column player, like the 폴드 울트라 on its side (no thirds) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.1-b711-20640681.apk) |
 | 0.16.0 | 710 | 12-03 16:25 | `7d847479` | U1-fb: the lyrics frame test logs each frame's stage (how far the change is, held or not) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.0-b710-7d847479.apk) |
