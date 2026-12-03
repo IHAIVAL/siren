@@ -3443,10 +3443,11 @@ final class Pages {
         private void playAt(int idx, boolean shuffle) {
             // "Playing from" this page (not whatever played before, nor the tapped song)
             String srcTitle = item.title;
+            final String srcArt = item.image;
             int srcCount = "artist".equals(item.type) ? -1 : sourceCount();
             if (shuffle && !tracks.isEmpty()) {
                 main.shuffleList(tracks);
-                Player.setSource(Player.playingSourceUri, srcTitle, srcCount);
+                Player.setSource(Player.playingSourceUri, srcTitle, srcCount); Player.playingSourceArt = srcArt;
                 return;
             }
             if (shuffle) {
@@ -3460,7 +3461,7 @@ final class Pages {
             Player.Track preview = first == null ? null : Player.Track.from(first.raw);
             if ("artist".equals(item.type)) {
                 if (!tracks.isEmpty()) main.playList(tracks, idx, null, srcTitle, -1);
-                else { Player.setSource(ctxUri, srcTitle, -1); Player.playContext(ctxUri, null, null); }
+                else { Player.setSource(ctxUri, srcTitle, -1); Player.playingSourceArt = srcArt; Player.playContext(ctxUri, null, null); }
                 return;
             }
             // Build a clean playable URI window so if Spotify rejects context_uri / offset.uri, playback seamlessly falls back to uris!
@@ -3477,7 +3478,7 @@ final class Pages {
                 }
             }
             String offUri = (shuffle || first == null) ? null : first.uri;
-            Player.setSource(ctxUri, srcTitle, srcCount);
+            Player.setSource(ctxUri, srcTitle, srcCount); Player.playingSourceArt = srcArt;
             Player.playContext(ctxUri, offUri, shuffle ? null : preview, fallbackUris.isEmpty() ? null : fallbackUris, fallbackPos);
         }
 

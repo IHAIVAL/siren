@@ -1543,6 +1543,11 @@ final class NowPlaying extends FrameLayout {
      * {@code cover}'s mirrors in one size the player used, made now and kept in {@link MirrorDisk#likedDir} unless they
      * are on disk already; {@code made[0]} counts the ones made by this call. Null when they could not be made.
      */
+    /** {@link #pregenMirror} for a mirror with no clear stretch. */
+    static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int[] made) {
+        return pregenMirror(cover, aw, ah, mh, up, blur, 0, made);
+    }
+
     static String pregenMirror(Bitmap cover, float aw, float ah, float mh, boolean up, float blur, int clearPct, int[] made) {
         if (cover == null || cover.isRecycled() || aw < 2f || ah < 2f || mh < 2f) return null;
         String name = coverHash(cover) + "_" + Integer.toHexString(mirrorKey(aw, ah, mh, blur, up, clearPct));
@@ -3335,12 +3340,14 @@ final class NowPlaying extends FrameLayout {
     static final long REFOLD_MS = 4000;
 
     /** The folded card opened by a tap goes back to the bar on its own. */
-    private final Runnable refold = () -> {
-        if (!this.foldOpened) return;
-        this.foldOpened = false;
+    private final Runnable refold = this::refoldNow;
+
+    private void refoldNow() {
+        if (!foldOpened) return;
+        foldOpened = false;
         requestLayout();
-        if (this.content != null) this.content.requestLayout();
-    };
+        if (content != null) content.requestLayout();
+    }
 
     private void armRefold() { removeCallbacks(refold); postDelayed(refold, REFOLD_MS); }
 
@@ -4086,6 +4093,13 @@ final class NowPlaying extends FrameLayout {
                 }
             }
             landBlockBot = -1f;
+            if (phoneSide && wideStripRect.width() > 0f) {
+                // (user 12-03, a phone on its side, "하단바랑 옆 지금 재생중이랑 정렬/사이즈 맞나?": the folded card on the
+                // left and the strip on the right are one width, each centred in its own column)
+                float lw = Math.min(wideStripRect.width(), half - Ui.cutL - 2f * side);
+                cardW = lw;
+                cardX = (Ui.cutL + half) / 2f - lw / 2f;
+            }
             if (landB()) {
                 // (user 12-03, picked B "세로 가운데": the lyric preview, the whole card and the strip as one block, the
                 // card as wide as the one under the cover in the left column ("플래토 사이즈 동일"), centred in the right
@@ -8144,13 +8158,42 @@ final class NowPlaying extends FrameLayout {
         artScale.to(1f);
     }
 
+    /** The queue was asked for once to name the song Autoplay brings next. */
+    private String nextAskedFor;
+
     /** Bottom strip: where the song plays from and how many songs that has. */
     private void syncStrip() {
         Player.Track t = Player.track;
-        fromArt.setUrl(t == null ? null : (t.artSmall != null ? t.artSmall : t.art));
         Player.autoplayLabel = getContext().getString(R.string.np_autoplay);
         String name = Player.contextTitle();
         int n = Player.contextCount();
+        // (user 12-03, Cider's bar: past the source, "Next from Autoplay" and the song coming next, its cover and
+        // "title · artist"; a playlist shows its own cover, or the list icon where it has none; an album as before)
+        String art = t == null ? null : (t.artSmall != null ? t.artSmall : t.art);
+        fromArt.placeholderIcon = Icons.NOTE;
+        if (Player.leftSource()) {
+            org.json.JSONObject nx = Player.nextQueued();
+            if (nx != null && !nx.optString("name").isEmpty()) {
+                org.json.JSONArray ar = nx.optJSONArray("artists");
+                String by = ar != null && ar.length() > 0 && ar.optJSONObject(0) != null ? ar.optJSONObject(0).optString("name") : nx.optJSONObject("show") != null ? nx.optJSONObject("show").optString("name") : "";
+                name = by.isEmpty() ? nx.optString("name") : nx.optString("name") + " · " + by;
+                org.json.JSONObject al = nx.optJSONObject("album");
+                org.json.JSONArray im = al != null ? al.optJSONArray("images") : nx.optJSONArray("images");
+                if (im != null && im.length() > 0) art = im.optJSONObject(im.length() > 1 ? im.length() - 2 : 0).optString("url", art);
+            } else if (t != null && t.id != null && !t.id.equals(nextAskedFor)) {
+                nextAskedFor = t.id;
+                Player.queue(new Spotify.Cb() {
+                    @Override public void ok(org.json.JSONObject o) { syncStrip(); }
+                    @Override public void err(int code, String message) {}
+                });
+            }
+        } else if (Player.sourceIsPlaylist()) {
+            String pa = Player.playingSourceArt;
+            art = pa == null || pa.isEmpty() ? null : pa;
+            if (art == null) fromArt.placeholderIcon = Icons.QUEUE;
+        }
+        fromArt.setUrl(art);
+        fromArt.invalidate();
         boolean relayout = !name.contentEquals(fromName.getText()) || (n > 0) != (fromCount.getVisibility() != GONE);
         fromName.setText(name);
         fromCount.setText(n > 0 ? String.valueOf(n) : "");
@@ -8264,7 +8307,7 @@ final class NowPlaying extends FrameLayout {
     private String stripLabel() { return stripLabelFor(stripOneLine); }
     /** "Playing from", and the output's name after it where it does not fit on the playlist's line. */
     private String stripLabelFor(boolean one) {
-        String pf = getContext().getString(R.string.np_playing_from);
+        String pf = getContext().getString(Player.leftSource() ? R.string.np_next_autoplay : R.string.np_playing_from);
         return stripNamesOutput() && !one ? pf + " · " + outDisp() : pf;
     }
 
@@ -11023,7 +11066,10 @@ final class NowPlaying extends FrameLayout {
             float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
             float used = cur != null ? cur.getHeight() + Ui.dpf(2) : 0f;
             int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(subSp()) * 1.05f * 1.2f));
-            if (left <= 0) return null;
+            // (user 12-03, "번역보다 발음이 우선됨 / 싱 끄면 걍 원문만 나옴": with the bigger sung line the room counted here
+            // came out empty and the translation was dropped while the pronunciation, not counted, still showed; the
+            // translation always keeps one row, the pronunciation only gets what is left after it)
+            if (left <= 0) left = 1;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
             p.setTextSize(Ui.sp(subSp()));
@@ -11059,13 +11105,18 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutPron() {
             if (pronText == null || text == null) return null;
+            // (the translation comes first: the pronunciation only in the rows left under it)
+            float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
+            float used = (cur != null ? cur.getHeight() + Ui.dpf(2) : 0f) + (transL != null ? transL.getHeight() + Ui.dpf(2) : 0f);
+            int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(subSp()) * 1.05f * 1.2f));
+            if (transL != null && left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
             p.setTextSize(Ui.sp(subSp()));
             p.setTypeface(Ui.medium);
             p.setColor(0xB3FFFFFF);
             return StaticLayout.Builder.obtain(pronText, 0, pronText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
+                    .setMaxLines(transL != null ? Math.max(1, Math.min(2, left)) : 2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
 
         /** Sing or the lyrics' size changed: the line laid out again. */
@@ -12806,6 +12857,9 @@ final class NowPlaying extends FrameLayout {
      * small cover, title and artist with the time left on the artist's line, play / pause and next, and the played part
      * filling the bar from its left end; as tall as the now-playing strip beside it. A tap elsewhere opens the card.
      */
+    /** The folded card's bar on a phone on its side shows the cover's thumbnail (off: user 12-03). */
+    static final boolean FOLD_BAR_ART = false;
+
     private final class FoldBar extends View {
         private final RectF r = new RectF(), tmp = new RectF();
         private final android.graphics.Path clip = new android.graphics.Path();
@@ -12864,7 +12918,8 @@ final class NowPlaying extends FrameLayout {
             }
             float artS = r.height() - Ui.dpf(20), ax = r.left + Ui.dpf(15), ay = r.centerY() - artS / 2f;
             float artR = Math.max(Ui.dpf(6), mr - (r.height() - artS) / 2f);
-            if (a != null && !a.isRecycled()) {
+            // (user 12-03, "하단바 앨범아트 빼도 될듯": the cover is right above it; the bar holds the song alone)
+            if (FOLD_BAR_ART && a != null && !a.isRecycled()) {
                 float sc = Math.max(artS / a.getWidth(), artS / a.getHeight());
                 artM.setScale(sc, sc);
                 artM.postTranslate(ax, ay);
@@ -12879,7 +12934,7 @@ final class NowPlaying extends FrameLayout {
             float playCx = btnCx(1f), nextCx = btnCx(0f);
             Icons.draw(c, Player.playing ? Icons.PAUSE : Icons.PLAY, playCx, r.centerY(), Ui.dpf(Player.playing ? 22 : 21), fg);
             Icons.draw(c, Icons.NEXT, nextCx, r.centerY(), Ui.dpf(25), fg);
-            float tx = ax + artS + Ui.dpf(10);
+            float tx = FOLD_BAR_ART ? ax + artS + Ui.dpf(10) : r.left + Ui.dpf(20);
             float avail = playCx - btnW / 2f - tx - Ui.dpf(4);
             boolean timed = t != null && t.duration > 0 && avail > Ui.dpf(120);
             float timeW = timed ? Ui.dpf(58) : 0f;
