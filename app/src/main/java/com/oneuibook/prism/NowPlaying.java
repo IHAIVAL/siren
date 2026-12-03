@@ -261,6 +261,8 @@ final class NowPlaying extends FrameLayout {
         artist = Ui.text(m, "", 19, Ui.regular, 0xB3FFFFFF);
         content.addView(title);
         content.addView(artist);
+        // (user 12-03, plateau spacing mockup v2: a long title scrolling by fades out at the edges, no hard cut)
+        for (TextView tv : new TextView[]{title, artist}) { tv.setHorizontalFadingEdgeEnabled(true); tv.setFadingEdgeLength(Ui.dp(16)); }
         artist.setOnClickListener(v -> goArtist());
 
         star = icon(Icons.HEART, 25, 0xFFFFFFFF, v -> Player.toggleLike());
