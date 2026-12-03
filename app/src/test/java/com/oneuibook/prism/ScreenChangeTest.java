@@ -10131,6 +10131,8 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
         try {
+            // (launch() turns the lyrics off: this is about them)
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
             Player.Track t1 = LocalMusic.songs.get(0);
             cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
             playFirstSong(a);
@@ -10277,6 +10279,8 @@ public class ScreenChangeTest {
         ActivityController<MainActivity> c = launch(FOLDED);
         MainActivity a = c.get();
         try {
+            // (launch() turns the lyrics off: this is about them)
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
             Player.Track t1 = LocalMusic.songs.get(0);
             cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song",
                     "Fourth line of the song", "Fifth line of the song"));
