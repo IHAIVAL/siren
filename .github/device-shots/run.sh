@@ -200,16 +200,16 @@ if [ "${3:-}" = songchange ]; then
     sleep 6
     adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
     echo "  seed: $(ci seed)"; sleep 3
-    echo "  open: $(ci open)"; sleep 4
+    echo "  open: $(ci open)"; sleep 8   # (run 3: ⏭ sent 4 s after opening waited 4 s for the UI thread)
   }
-  srec() {   # $1 name, the rest the command that changes the song; 8 s from 1 s before it
+  srec() {   # $1 name, the rest the command that changes the song; 12 s from about 1 s before it
     local name=$1; shift
     adb shell rm -f /sdcard/rec.mp4
-    ( timeout 20 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 8 /sdcard/rec.mp4 ) &
+    ( timeout 25 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 12 /sdcard/rec.mp4 ) &
     local rp=$!
     local st0; st0=$(ci state)
     # the log streamed to a file the whole time (ci's own "logcat -c" would empty the buffer under a later dump)
-    ( timeout 20 "$ADB" logcat -v time > "$DIR/$name.log" 2>/dev/null ) &
+    ( timeout 25 "$ADB" logcat -v time > "$DIR/$name.log" 2>/dev/null ) &
     local lp=$!
     sleep 0.6
     adb shell log -t SirenCI "mark $name"   # (the change starts here: the mirror builds' lines are timed from it)
@@ -234,20 +234,23 @@ if [ "${3:-}" = songchange ]; then
     local cw=$(((R - L) / k)) ch=$(((B - T) / k / 3)) cx=$((L / k)) cy=$((T / k + (B - T) / k / 3))
     local mh=$(((CT - B) / k)) my=$((B / k))
     [ "$mh" -gt 4 ] || mh=4
-    ffmpeg -loglevel error -i "$1" -vf "fps=20,crop=$cw:$ch:$cx:$cy,scale=1:1" -f rawvideo -pix_fmt rgb24 - > /tmp/c.raw
+    ffmpeg -loglevel error -i "$1" -vf "fps=20,crop=$cw:$ch:$cx:$cy,scale=8:1" -f rawvideo -pix_fmt rgb24 - > /tmp/c.raw
     ffmpeg -loglevel error -i "$1" -vf "fps=20,crop=$cw:$mh:$cx:$my,scale=8:1" -f rawvideo -pix_fmt rgb24 - > /tmp/m.raw
     python3 - /tmp/c.raw /tmp/m.raw <<'PY'
 import sys
 c = open(sys.argv[1], "rb").read(); m = open(sys.argv[2], "rb").read()
-n = min(len(c) // 3, len(m) // 24)
+n = min(len(c) // 24, len(m) // 24)
 first = None
-print("frame  t(s)  cover rgb      | under the cover, 8 samples left to right (spread = how flat: small = one block)")
+px = lambda b, i: [tuple(b[i * 24 + j * 3:i * 24 + j * 3 + 3]) for j in range(8)]
+c0 = px(c, 0)
+print("frame  t(s)  | cover, 8 samples across its middle            | under the cover, 8 samples (spread small = one flat block)")
 for i in range(n):
-    cr = tuple(c[i * 3:i * 3 + 3]); ms = [tuple(m[i * 24 + j * 3:i * 24 + j * 3 + 3]) for j in range(8)]
+    cs = px(c, i); ms = px(m, i)
     spread = max(max(p[q] for p in ms) - min(p[q] for p in ms) for q in range(3))
-    if i > 0 and first is None and sum(abs(cr[q] - c[q]) for q in range(3)) > 60:
+    moved = sum(sum(abs(a[q] - b[q]) for q in range(3)) for a, b in zip(cs, c0)) / 8
+    if i > 0 and first is None and moved > 60:
         first = i
-    print("%3d  %5.2f  %3d,%3d,%3d  | %s  spread %d" % (i, i / 20, cr[0], cr[1], cr[2], " ".join("%02x%02x%02x" % p for p in ms), spread))
+    print("%3d  %5.2f  | %s | %s  spread %d" % (i, i / 20, " ".join("%02x%02x%02x" % p for p in cs), " ".join("%02x%02x%02x" % p for p in ms), spread))
 print("new cover first seen: frame %s (%s s into the recording; the change was sent about 1 s in, see the mark line in the log)" % (first, "-" if first is None else "%.2f" % (first / 20)))
 PY
   }
