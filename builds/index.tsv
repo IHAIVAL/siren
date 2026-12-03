@@ -597,3 +597,4 @@ run	version	sha	label	built_at	file	summary
 737	0.18.4	f4078517		2026-12-03T10:30:40Z	siren-0.18.4-b737-f4078517.apk	U1-fb: drag-open test reads the activity's page host directly
 738	0.18.5	fbe8dd39		2026-12-03T10:49:20Z	siren-0.18.5-b738-fbe8dd39.apk	U1-fb: tests: the let-go spring; the two stage-3 cover edge tests say what is around the edge when they fail
 739	0.18.6	19ffc633		2026-12-03T11:06:22Z	siren-0.18.6-b739-19ffc633.apk	U1-fb: stage 3: with no melt past the cover (upright, no pane) its own edge fades out again instead of ending hard; past it the sharp edge is whole for its first stretch, so no step at the cover's colour boundaries
+740	0.18.7	c22ffafa	1dp5eu	2026-12-03T11:11:25Z	siren-0.18.7-1dp5eu-b740-c22ffafa.apk	A10: Settings > Content in Compose (same look; home sections, disc merge, home order arrows, reset)

@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.18.7 `1dp5eu` | 740 | 12-03 20:11 | `c22ffafa` | A10: Settings > Content in Compose (same look; home sections, disc merge, home order arrows, reset) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.7-1dp5eu-b740-c22ffafa.apk) |
 | 0.18.6 | 739 | 12-03 20:06 | `19ffc633` | U1-fb: stage 3: with no melt past the cover (upright, no pane) its own edge fades out again instead of ending hard; past it the sharp edge is whole for its first stretch, so no step at the cover's colour boundaries | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.6-b739-19ffc633.apk) |
 | 0.18.5 | 738 | 12-03 19:49 | `fbe8dd39` | U1-fb: tests: the let-go spring; the two stage-3 cover edge tests say what is around the edge when they fail | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.5-b738-fbe8dd39.apk) |
 | 0.18.4 | 737 | 12-03 19:30 | `f4078517` | U1-fb: drag-open test reads the activity's page host directly | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.4-b737-f4078517.apk) |
