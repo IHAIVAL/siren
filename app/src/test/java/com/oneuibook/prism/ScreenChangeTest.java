@@ -10403,6 +10403,66 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 12-03 18:55 (a recording, items 1 and 2): after a song change the room under the new cover stayed the plain
+     * background for 1 to 3 s until its mirror was built. With the blur thread held busy (a slow phone), the song changes
+     * anyway after its wait, and the new cover's colour is already under it (a stand-in made at once); when the mirror is
+     * built it takes over, the colour staying.
+     */
+    @Test public void newCoverHasItsMirrorColourBeforeTheMirrorIsBuilt() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        boolean inline = NowPlaying.inlineBuilds;
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        try {
+            MainActivity.prefs(a).edit().putString("reflection", "always").commit();
+            a.np.reflectionChanged();
+            seedBitmap(LocalMusic.songs.get(0), solid(640, 640, 0xFFE0208F));
+            playFirstSong(a);
+            a.np.open();
+            idle(1000);
+            npFrame(a).recycle();
+            NowPlaying.inlineBuilds = false;
+            Field blurF = NowPlaying.class.getDeclaredField("BLUR");
+            blurF.setAccessible(true);
+            ((java.util.concurrent.ExecutorService) blurF.get(null)).execute(() -> { try { hold.await(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) { } });
+            Player.track = LocalMusic.songs.get(1);
+            android.graphics.Bitmap next = solid(480, 480, 0xFF1D4ED8);
+            java.lang.reflect.Method setArt = NowPlaying.class.getDeclaredMethod("setArt", android.graphics.Bitmap.class);
+            setArt.setAccessible(true);
+            int quick = a.np.quickBuilds;
+            setArt.invoke(a.np, next);
+            idle((long) NowPlaying.SWAP_WAIT_MS + 1500);
+            assertEquals("the change went on without its mirror", 1f, (float) field(a.np, "swap"), 0.001f);
+            android.graphics.Bitmap f = npFrame(a);
+            android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+            int under = f.getPixel((int) art.centerX(), (int) Math.ceil(art.bottom) + Ui.dp(6));
+            shot(a, "quick_mirror_before_build");
+            f.recycle();
+            assertTrue("a stand-in made", a.np.quickBuilds > quick);
+            assertTrue("the new cover's blue under it before its mirror is built (" + Integer.toHexString(under) + ")", blueish(under));
+            int builds = a.np.immBuilds;
+            hold.countDown();
+            for (int i = 0; i < 300 && a.np.immBuilds == builds; i++) {
+                if (i % 20 == 0) npFrame(a).recycle();
+                Thread.sleep(10);
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+            }
+            assertTrue("the mirror built", a.np.immBuilds > builds);
+            idle(600);
+            f = npFrame(a);
+            under = f.getPixel((int) art.centerX(), (int) Math.ceil(art.bottom) + Ui.dp(6));
+            f.recycle();
+            assertTrue("the mirror took over, still blue (" + Integer.toHexString(under) + ")", blueish(under));
+        } finally {
+            hold.countDown();
+            NowPlaying.inlineBuilds = inline;
+            MainActivity.prefs(a).edit().remove("reflection").commit();
+            seedArt(LocalMusic.songs.get(0));
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * User 2026-12-01 ("미러 반응속도", recording: after ⏭ the new cover stood without its mirror for a second or more): the
      * covers of the songs either side of the one playing get their full-bleed mirrors made ahead, so ⏭ / ⏮ finds them.
      */

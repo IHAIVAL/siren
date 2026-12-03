@@ -1444,6 +1444,12 @@ final class NowPlaying extends FrameLayout {
         boolean fxDark;
         /** The size and theme last asked for (asked once, not every frame while it is being made). */
         String fxAsk;
+        /** {@link #quickMirror}: the stand-in drawn under the cover until its mirror is built, and its slot share. */
+        Bitmap quick;
+        int quickKey = -1;
+        /** The stand-in was on screen; the time the real mirror came, which then fades in over it (0: not yet). */
+        boolean quickShown;
+        long realAt;
     }
     /** Strip builds on their way (cover and key). */
     private final java.util.HashSet<Long> immPending = new java.util.HashSet<>();
@@ -2827,6 +2833,43 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** A mirror {@code share} of the cover's height long (the slots' cover), drawn under the cover where it is now. */
+    /** How long the built mirror takes to fade in over its stand-in. */
+    static final long QUICK_FADE_MS = 260;
+
+    /**
+     * A stand-in for {@code cover}'s mirror under it, made at once on the UI thread (well under a millisecond): the rows
+     * of the cover's bottom the mirror reflects, as seen in the slot {@code aw} x {@code ah}, shrunk to 32px across (the
+     * stretch smooths it like a blur), turned over and darkened towards its end as the mirror is. Once per cover and size.
+     */
+    private Bitmap quickMirror(Bitmap cover, float aw, float ah, float mh) {
+        Imm m = immOf(cover);
+        int key = Math.round(Ui.clamp(mh / Math.max(1f, ah), 0f, 4f) * 100f) * 1000 + Math.round(aw / Math.max(1f, ah) * 100f);
+        if (m.quick != null && m.quickKey == key) return m.quick;
+        int W = cover.getWidth(), H = cover.getHeight();
+        // (centre-cropped to the slot's shape, as the cover is drawn)
+        float slot = aw / Math.max(1f, ah);
+        int cw = W, ch = Math.round(W / slot);
+        if (ch > H) { ch = H; cw = Math.round(H * slot); }
+        int cx = (W - cw) / 2, cy = (H - ch) / 2;
+        int rows = Math.max(2, Math.min(ch, Math.round(ch * mh / Math.max(1f, ah))));
+        Bitmap small = Blur.downscale(cover, new android.graphics.Rect(cx, cy + ch - rows, cx + cw, cy + ch), 32);
+        Bitmap out = Bitmap.createBitmap(small.getWidth(), Math.max(2, small.getHeight()), Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(out);
+        Matrix flip = new Matrix();
+        flip.setScale(1f, -1f * out.getHeight() / (float) small.getHeight());
+        flip.postTranslate(0f, out.getHeight());
+        cv.drawBitmap(small, flip, new Paint(Paint.FILTER_BITMAP_FLAG));
+        Paint dark = new Paint();
+        dark.setShader(new LinearGradient(0, 0, 0, out.getHeight(), 0x00000000, Ui.alpha(0xFF000000, IMM_DARK_END), Shader.TileMode.CLAMP));
+        cv.drawRect(0, 0, out.getWidth(), out.getHeight(), dark);
+        m.quick = out;
+        m.quickKey = key;
+        quickBuilds++;
+        return out;
+    }
+    /** Stand-ins made so far (tests). */
+    int quickBuilds;
+
     private void drawImmReflLen(Canvas c, Bitmap cover, float a, float share) {
         if (a <= 0.004f) return;
         boolean slots = artBig.width() > 1f && artBig.height() > 1f;
@@ -2846,15 +2889,32 @@ final class NowPlaying extends FrameLayout {
         float aw = slots ? artBig.width() : art.width(), ah = slots ? artBig.height() : art.height();
         float mh = Math.max(0f, (getHeight() - (slots ? artBig.bottom : art.bottom)) * immReflH);
         Bitmap[] st = immStrips(cover, aw, ah, mh, false);
-        if (st == null) return;
+        // (user 12-03 18:55, a recording: after a song change, and on the page a swipe brings in, the room under the new
+        // cover stayed the plain background for 1 to 3 s until its mirror was built, then the mirror popped in. A small
+        // stand-in made at once from the cover's bottom rows is drawn until then, and the mirror fades in over it)
+        Imm im = cover != null && !cover.isRecycled() && mh >= 2f ? immOf(cover) : null;
+        float quickA = 0f, realK = 1f;
+        if (im != null) {
+            if (st == null) { im.quickShown = true; im.realAt = 0; quickA = 1f; realK = 0f; }
+            else if (im.quickShown) {
+                long now = SystemClock.uptimeMillis();
+                if (im.realAt == 0) im.realAt = now;
+                realK = Ui.clamp((now - im.realAt) / (float) QUICK_FADE_MS, 0f, 1f);
+                if (realK >= 1f) im.quickShown = false; else { quickA = 1f - realK; postInvalidateOnAnimation(); }
+            }
+        }
+        if (st == null && quickA <= 0f) return;
         float slotK = ah > 0 ? art.height() / ah : 1f;
         float h = mh * slotK;
         // (from the cover's last, half-covered row: no line of background between them)
         float t = (float) Math.floor(art.bottom);
         int fl = mirrorLayer(c, art.left, t, art.right, t + h);
-        drawStretched(c, st[0], art.left, t, art.right, t + h, a);
-        Bitmap sharp = st[1];
-        if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * sharpShare(sharp), a);
+        if (quickA > 0f) drawStretched(c, quickMirror(cover, aw, ah, mh), art.left, t, art.right, t + h, a * quickA);
+        if (st != null) {
+            drawStretched(c, st[0], art.left, t, art.right, t + h, a * realK);
+            Bitmap sharp = st[1];
+            if (sharp != null) drawStretched(c, sharp, art.left, t, art.right, t + h * sharpShare(sharp), a * realK);
+        }
         // (user 2026-12-03, "아니 가려져..": on the phone the mirror fades over its whole length, so it is still plainly
         // there where the plateau begins, as in Cider)
         mirrorEnd(c, fl, art.left, t, art.right, t + h, t, t + h, fullBleed ? MIRROR_MELT_PHONE : MIRROR_MELT);
