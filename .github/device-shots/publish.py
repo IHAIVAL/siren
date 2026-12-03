@@ -4,6 +4,7 @@ usage: publish.py <shots dir> <out dir> <sha> <run> <branch>
 out: <out>/emu/<sha>/{README.md, states.tsv, <conf>/<state>.jpg} and <out>/index_row.tsv
 """
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -57,6 +58,10 @@ for name, label in LABELS.items():
             s = states.get((conf, n), "")
             md.append("**" + STATES.get(n, n) + "**" + ("  \n`" + s + "`" if s else ""))
             md += ["", '<img src="' + conf + "/" + n + '.jpg" width="320">', ""]
+if count == 0:   # (device-shots run 22: the build failed, and an empty set was published as if it were one)
+    shutil.rmtree(os.path.join(out, "emu"), ignore_errors=True)
+    print("no pictures, nothing to publish")
+    sys.exit(0)
 with open(os.path.join(dest, "README.md"), "w", encoding="utf-8") as f:
     f.write("\n".join(md) + "\n")
 with open(os.path.join(out, "index_row.tsv"), "w", encoding="utf-8") as f:

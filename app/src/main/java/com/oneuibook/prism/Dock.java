@@ -664,7 +664,7 @@ final class Dock extends FrameLayout {
     /** The phone's bar in a window wide enough for the music bar beside the tabs (dp): the window's width, panel or not. */
     static final float PHONE_ROW_MIN_W = 700f, PHONE_ROW_MINI = 300f;
     /** Phone bars: side margin, widest, the tabs' and the music bar's heights (dp). */
-    static final float PHONE_BAR_SIDE_DP = 10f, PHONE_BAR_MAX_DP = 460f, PHONE_TABS_H_DP = 66f, PHONE_MINI_H_DP = 60f;
+    static final float PHONE_BAR_SIDE_DP = 10f, PHONE_BAR_MAX_DP = 460f, PHONE_TABS_H_DP = 66f, PHONE_MINI_H_DP = 71f;   // (music bar 60 → 71, +18%: user 12-03, not the tablet's)
     private boolean phoneRow(int W) { return !tablet && W / Ui.density >= PHONE_ROW_MIN_W; }
 
     private float slotPadPx() { return Ui.dpf(5f); }
@@ -984,7 +984,7 @@ final class Dock extends FrameLayout {
     private final android.graphics.Rect washSrc = new android.graphics.Rect();
     private final android.graphics.Path miniClip = new android.graphics.Path();
 
-    private static Bitmap washOf(Bitmap b) {
+    static Bitmap washOf(Bitmap b) {
         try {
             Bitmap small = Blur.downscale(b, new android.graphics.Rect(0, 0, b.getWidth(), b.getHeight()), 32);
             int w = small.getWidth(), h = small.getHeight();

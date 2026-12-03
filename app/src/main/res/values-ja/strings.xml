@@ -459,6 +459,7 @@
     <string name="reflection">反射</string>
     <string name="np_playing_from">再生元</string>
     <string name="np_autoplay">自動再生</string>
+    <string name="np_next_autoplay">次の自動再生</string>
     <string name="np_album_none">この曲のアルバム情報はありません</string>
     <string name="np_show_album">アルバムを表示</string>
     <string name="np_show_cover">カバーに戻る</string>

@@ -126,6 +126,7 @@ public final class Player {
      * then the song's album is shown) and its song count (-1: unknown).
      */
     static void setSource(String uri, String title, int count) {
+        playingSourceArt = null;
         playingSourceUri = uri;
         playingSourceTitle = title;
         playingSourceCount = title != null && !title.isEmpty() ? count : -1;
@@ -144,6 +145,22 @@ public final class Player {
         boolean coll = src.endsWith(":collection") || (contextUri != null && contextUri.contains("collection"));
         if (!coll && contextUri != null && !contextUri.isEmpty() && !contextUri.equals(src)) return true;
         return src.startsWith("spotify:album:") && track.albumUri != null && !track.albumUri.isEmpty() && !src.equals(track.albumUri);
+    }
+
+    /** The playing source's own picture (a playlist's cover; null or empty: none known). Set after setSource. */
+    static String playingSourceArt;
+
+    /** The source is a playlist (Spotify's or the app's own), not an album: the strip shows the list's own cover. */
+    static boolean sourceIsPlaylist() {
+        String u = playingSourceUri;
+        return u != null && (u.startsWith("spotify:playlist:") || u.startsWith("upl:") || u.contains(":playlist:"))
+                && playingSourceTitle != null && !playingSourceTitle.isEmpty();
+    }
+
+    /** The first song Spotify has queued after this one (its last /me/player/queue answer), or null. */
+    static JSONObject nextQueued() {
+        JSONArray q = fetchedQueue();
+        return q == null || q.length() == 0 ? null : q.optJSONObject(0);
     }
 
     /** Shown for {@link #leftSource}: "Autoplay", set by the UI in the app's language. */
