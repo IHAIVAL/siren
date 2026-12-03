@@ -3395,7 +3395,22 @@ final class NowPlaying extends FrameLayout {
         main.setPlayerInset(0);
         if (sideAnim != null) sideAnim.cancel();
         setPaneK(panel != 0);
-        animateStage(1f);
+        int pw = getParent() instanceof View ? ((View) getParent()).getWidth() : getWidth();
+        if (livePanelPx > 0 && livePanelPx >= pw - Ui.dp(2)) {
+            // (user 12-03 19:52, a recording, "확장시킬때 끝에 가져다 놨을때 마지막에 다시 리프레시? 또잉": dragged out to the
+            // edge the panel is the whole window already and looks as the full screen does; the 520ms side-to-full morph
+            // that ran from there hid the plateau, the strip and the lyrics line and grew the cover for a moment before
+            // putting them back. Nothing is left to move: it is the full screen at once)
+            if (stageAnim != null) stageAnim.cancel();
+            stageT = 1f;
+            fullK = 1f;
+            main.onPlayerProgress(openP);
+            content.requestLayout();
+            invalidate();
+            content.invalidate();
+        } else {
+            animateStage(1f);
+        }
         // (dragged out to the edge: the live width, the whole window by now, stays while the stage changes, so the panel
         // never falls back to its resting width for a frame; user 12-03 "끝까지 끌어 놨을때 리프레시 되는거")
         if (livePanelPx > 0) postDelayed(() -> { if (!side) setLivePanel(0); }, 560);
