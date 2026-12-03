@@ -7,7 +7,7 @@
 - Siren은 폴더블·태블릿용 Android 음악 클라이언트입니다(Prism `Bundelldebug/prism-music-android`의 MIT 포크).
 - 화면 코드는 Android View(대부분 Java)로 되어 있고, 이것을 Jetpack Compose로 **한 화면씩** 옮기는 중입니다.
 - 지금까지 설정 화면 7개를 옮겼습니다. 옮긴 화면은 예전 View 화면과 스크린샷 비교에서 다른 픽셀이 0.2% 이하입니다(모양을 바꾸지 않는 것이 목표).
-- 남은 것: 설정 화면 8개 → 유리 메뉴 → 라이브러리·홈·검색 → 마지막에 재생 화면(플레이어).
+- 남은 것: 설정 화면 8개 → 유리 메뉴 → 라이브러리·홈·검색. 재생 화면(플레이어) 전환은 2026-12-03부터 다른 작업자가 **따로 동시에** 진행 중입니다(7절).
 
 ## 2. 저장소와 빌드
 
@@ -162,14 +162,17 @@ Compose 코드 규칙
 | 6 | 화면 모양 (`Settings.AppearancePage`) | 중~상 | `ScreenChangeTest` 여러 곳, `PrismUiTest`, `SirenForkTest` | 옵션이 가장 많음. 플레이어 모양을 바로 바꾸는 줄이 있어 재생 화면 작업과 겹치기 쉬움 |
 | 7 | 가사 (`Settings.LyricsPage`) | 상 | `ScreenChangeTest`(`Settings.ProviderOrder` View를 타입으로 찾음) | 끌어서 순서를 바꾸는 목록 `ProviderOrder`를 Compose로 새로 만들어야 함 |
 | 8 | 앱 둘러보기 (`Settings.TourPage`) | 상 | `TourTest` | 카드를 옆으로 넘기는 애니메이션을 똑같이 |
-| 9 | 유리 메뉴 (`GlassMenu.java`) | 상 | 많음 | 재생 화면 메뉴가 많이 씀 |
+| 9 | 유리 메뉴 (`GlassMenu.java`) | 상 | 많음 | 재생 화면 메뉴가 많이 씀. 재생 화면 전환과 동시에 진행되므로 공개 API를 바꾸지 말 것 |
 | 10 | 라이브러리·홈·검색 (`Pages.java`) | 상, 여러 번 | `ScreenChangeTest`, `PrismUiTest` | 화면별로 나눠서. 선반 움직임은 이미 Compose |
+| 별도 진행 중 | 재생 화면 (`NowPlaying.java`, `Dock.java`) | 상 | `ScreenChangeTest`, `PrismUiTest` | 다른 작업자 담당. 이 목록의 작업에서는 손대지 않음 |
 
 Kotlin으로 이미 만들어진 View 화면도 같은 방법으로 옮길 수 있습니다: `NavBarSettings.kt`(`NavBarPage`), `FeedbackPage.kt`, `SelfTestPage.kt`, `Settings.LyricsLabPage`.
 
 ## 7. 재생 화면(플레이어)과 Compose가 붙을 자리
 
-재생 화면은 가장 마지막에, 가장 조심해서 옮깁니다.
+**상태 (2026-12-03): 재생 화면 전환은 다른 작업자가 이미 시작했습니다.** 이 문서로 설정·메뉴·라이브러리 화면을 옮기는 사람은
+`NowPlaying.java`와 그 안쪽 부품(`AudioBadge`, `GlassChip`, `Seek`, `VolumeBar`, `SheetBody`, `LyricsView`, `NowLine` 등)과
+`Dock.java`를 고치지 마세요. 아래는 그 작업의 배경 설명입니다.
 
 - `NowPlaying.java`(약 13,800줄)는 `FrameLayout` 하나이고 `MainActivity`가 `root.addView(np, match())`로 모든 화면 위에 겹쳐 둡니다.
 - 직접 그리는 부분이 많습니다: `dispatchDraw`(커버 반사·흐림 배경), `onInterceptTouchEvent`/`onTouchEvent`(끌기 제스처), 애니메이터·스프링이 70곳 가까이.
@@ -182,11 +185,12 @@ Kotlin으로 이미 만들어진 View 화면도 같은 방법으로 옮길 수 �
 2. **패널**: `SheetBody`(곡 정보·대기열), 가사 패널 안쪽을 Compose로. 바깥 위치·애니메이션은 기존 `NowPlaying` 코드가 계속 맡습니다.
 3. **틀**: 끌기 제스처·반사·흐림 배경(`dispatchDraw`)은 마지막. 이 부분을 옮길 때 `NowPlaying` 전체를 `ComposeView` 하나로 바꾸는 자리는 `MainActivity`의 `np = new NowPlaying(this, dock); root.addView(np, match());` 입니다. 그 전에 테스트의 리플렉션 의존을 공개 API로 바꾸는 작업이 먼저 필요합니다.
 
-재생 화면은 지금도 활발히 고쳐지는 중이라, 옮기기 전에 그 작업 담당자와 겹치지 않는지 확인하세요.
+재생 화면 전환을 맡지 않았다면 위 파일들은 읽기만 하세요. 유리 메뉴(`GlassMenu.java`)를 옮길 때는 재생 화면이 그 메뉴를 많이 쓰므로, 메뉴의 공개 메서드와 이름을 그대로 두세요.
 
 ## 8. 지켜야 할 규칙
 
 - 화면을 옮기면서 디자인·배치·애니메이션을 바꾸지 않습니다. 바꾸려면 따로 요청을 받습니다.
+- 재생 화면(`NowPlaying.java`, 그 안쪽 부품, `Dock.java`)은 다른 작업자가 옮기는 중이므로 고치지 않습니다.
 - 테스트를 지우거나 약하게 하지 않습니다. 실패는 "환경 차이 / 원래 있던 실패 / 내 변경"으로 나눠 보고합니다. 기능 자체가 없어진 경우만 그 테스트를 정리하고 목록을 보고합니다.
 - 기존 멤버 이름을 바꾸기 전에 테스트에서 그 이름을 검색합니다(리플렉션 때문).
 - 큰 Java→Kotlin 변환을 한 번에 하지 않습니다. 필요하면 동작 변경 없는 별도 커밋 + 테스트 통과.
