@@ -48,7 +48,7 @@ jobs:
       # only grows, so each APK installs over the last. The whole branch history is fetched for it (this branch only).
       - run: |
           git fetch -q --unshallow --no-tags origin "$GITHUB_REF" || git fetch -q --deepen=100000 --no-tags origin "$GITHUB_REF"
-          git fetch -q --depth=1 origin u1-shots && git show FETCH_HEAD:builds/index.tsv > /tmp/index.tsv || : > /tmp/index.tsv
+          git fetch -q --depth=1 --filter=blob:none origin u1-shots && git show FETCH_HEAD:builds/index.tsv > /tmp/index.tsv || : > /tmp/index.tsv
           VER=$(python3 -B .github/semver.py HEAD /tmp/index.tsv)
           echo "VER=$VER" >> "$GITHUB_ENV"
           echo "CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
@@ -92,7 +92,7 @@ jobs:
           # only the build list is checked out, the new files are added outside it)
           git sparse-checkout set --no-cone /builds/index.tsv /builds/README.md /builds/versions.tsv
           for i in 1 2 3 4 5; do
-            git fetch -q --depth=1 origin u1-shots
+            git fetch -q --depth=1 --filter=blob:none origin u1-shots
             git checkout -q -f -B u1-shots FETCH_HEAD
             mkdir -p apk builds
             cp /tmp/versions.tsv builds/versions.tsv
@@ -168,7 +168,7 @@ jobs:
           # (12-03: `git pull --rebase` on this one-commit-deep checkout sat for 30+ minutes after a rejected push; each
           # try now takes the branch tip again and writes the same files on it)
           for i in 1 2 3 4 5; do
-            timeout 180 git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD || { sleep $((i * 5)); continue; }
+            timeout 180 git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD || { sleep $((i * 5)); continue; }
             mkdir -p tests
             cp /tmp/summary.txt "tests/summary-$SHA.txt"
             git add -f --sparse "tests/summary-$SHA.txt"
@@ -268,7 +268,7 @@ jobs:
           # takes the branch tip again)
           git sparse-checkout set --no-cone /lama/
           for i in 1 2 3 4 5; do
-            timeout 180 git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD || { sleep $((i * 5)); continue; }
+            timeout 180 git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD || { sleep $((i * 5)); continue; }
             mkdir -p lama
             cp /tmp/probe.txt lama/probe.txt 2>/dev/null || echo "no probe output" > lama/probe.txt
             cp /tmp/probe.png lama/probe.png 2>/dev/null || true
