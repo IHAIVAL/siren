@@ -547,3 +547,4 @@ run	version	sha	label	built_at	file	summary
 672	0.13.2	42dbca70		2026-12-03T03:42:11Z	siren-0.13.2-b672-42dbca70.apk	U1-fb: the folded card's bar of a phone on its side goes away when the phone is turned upright
 676	0.13.3	6ce659d0		2026-12-03T03:48:42Z	siren-0.13.3-b676-6ce659d0.apk	U1-fb: a phone on its side keeps the full-height cover with a pane open too; the folded card's bar lies over its foot
 680	0.13.0	c47aef33	l4tmo2	2026-12-03T03:55:43Z	siren-0.13.0-l4tmo2-b680-c47aef33.apk	L1-H: lyrics window worked out from the pane's laid-out top, not the status bar of the moment
+681	0.13.4	ee61b67c		2026-12-03T03:57:30Z	siren-0.13.4-b681-ee61b67c.apk	U1-fb: the queue shows only the songs to come, from the next one (like Cider)
