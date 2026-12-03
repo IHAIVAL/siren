@@ -1080,9 +1080,55 @@ public final class Player {
             }
             @Override public void err(int code, String message) {
                 if (lastQueueObj != null) { if (cb != null) cb.ok(lastQueueObj); return; }
-                if (cb != null) cb.err(code, message);
+                // (user 12-03, "이거 안뜨는거": with Spotify's daily quota used up /me/player/queue is not asked and the
+                // "continue playing" list said it could not load; the songs after this one in the playlist or album it
+                // plays from stand in (from the cache or the web player, as the playlist page gets them))
+                contextQueue(cb, code, message);
             }
         });
+    }
+
+    /** The songs after the playing one in its playlist or album, shaped as a /me/player/queue answer; else cb.err. */
+    static void contextQueue(Spotify.Cb cb, int code, String message) {
+        String ctx = contextUri;
+        Track now = track;
+        String[] p = ctx == null ? new String[0] : ctx.split(":");
+        boolean pl = p.length == 3 && "playlist".equals(p[1]), al = p.length == 3 && "album".equals(p[1]);
+        if (now == null || !(pl || al)) { if (cb != null) cb.err(code, message); return; }
+        Spotify.get((pl ? "/playlists/" : "/albums/") + p[2], new Spotify.Cb() {
+            @Override public void ok(JSONObject o) {
+                JSONObject t = o == null ? null : o.optJSONObject("items");
+                if (t == null && o != null) t = o.optJSONObject("tracks");
+                JSONArray a = t == null ? null : t.optJSONArray("items");
+                JSONArray q = new JSONArray();
+                boolean after = false;
+                for (int i = 0; a != null && i < a.length() && q.length() < 35; i++) {
+                    JSONObject e = a.optJSONObject(i);
+                    if (e == null) continue;
+                    JSONObject tr = e.optJSONObject("track");
+                    if (tr == null) tr = e.optJSONObject("item");
+                    if (tr == null) tr = e;
+                    if (al && tr.optJSONObject("album") == null && o != null) {
+                        try { tr.put("album", new JSONObject().put("name", o.optString("name")).put("uri", o.optString("uri"))
+                                .put("images", o.optJSONArray("images"))); } catch (Exception ignored) { }
+                    }
+                    if (after) q.put(tr);
+                    else if (sameSong(tr, now)) after = true;
+                }
+                if (q.length() == 0) { if (cb != null) cb.err(code, message); return; }
+                JSONObject r = new JSONObject();
+                try { r.put("queue", q); } catch (Exception ignored) { }
+                if (cb != null) cb.ok(r);
+            }
+            @Override public void err(int c, String e) { if (cb != null) cb.err(code, message); }
+        });
+    }
+
+    private static boolean sameSong(JSONObject tr, Track t) {
+        String id = tr.optString("id"), uri = tr.optString("uri");
+        if (t.id != null && !t.id.isEmpty() && t.id.equals(id)) return true;
+        if (t.uri != null && !t.uri.isEmpty() && t.uri.equals(uri)) return true;
+        return t.name != null && !t.name.isEmpty() && t.name.equals(tr.optString("name"));
     }
 
     private static volatile int likedEndpointMode; // 0 = unknown, 1 = /me/library/contains, 2 = /me/tracks/contains
