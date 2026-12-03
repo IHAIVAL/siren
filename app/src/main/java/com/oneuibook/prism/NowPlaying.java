@@ -5113,6 +5113,11 @@ final class NowPlaying extends FrameLayout {
             place(nowLine, (int) nowLineRect.left, (int) nowLineRect.top);
             // (from the top: the lyrics' full-screen mode shows them up there too, applyChrome)
             place(panelHost, 0, (int) paneHostTop());
+            // (the pane moved since its window was worked out (the status bar's height changed): again from its new top)
+            if (!Float.isNaN(chromeHost) && panelHost.getTop() != chromeHost && panelHost.getTop() != chromeRedoFor) {
+                chromeRedoFor = panelHost.getTop();   // (once for each new top: never a layout loop)
+                NowPlaying.this.post(NowPlaying.this::applyMode);
+            }
             place(albumBack, 0, 0);
             place(flipTarget, 0, 0);
             // the back turns about the region's middle, seen from the same distance as the front (flipMatrix)
@@ -5693,7 +5698,12 @@ final class NowPlaying extends FrameLayout {
         }
         // the pane reaches from under the grabber down to the screen's bottom; the lyrics are shown between the title row
         // and the controls, or (hidden) over the whole of it (round 2 review: the top too, not only the bottom)
-        float H = content.getHeight(), host = (int) paneHostTop();
+        // (user 2026-12-03 on the cover screen, "가사 사라지는게 빨라서 좁게 쓰네" then "?? 멀쩡해짐": the lyrics' window and
+        // their buttons sat a status bar's height (36dp) too low until something redrew them. They were worked out from
+        // where the pane would go with the status bar's height as it was at that moment, not from where the pane was laid
+        // out; now from the pane's own top, and worked out again whenever a layout moves it, see chromeHost)
+        float H = content.getHeight(), host = panelHost.isLaidOut() ? panelHost.getTop() : (int) paneHostTop();
+        chromeHost = host;
         float normT = panelRect.top - host, normB = panelRect.bottom - host;
         float fullB = Math.max(normB, H - Ui.navInset - Ui.dpf(16) - host);
         // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함": previous / play / next stay at the foot while
@@ -5716,6 +5726,10 @@ final class NowPlaying extends FrameLayout {
         }
     }
     private boolean chromeFaded;
+    /** The pane's top {@link #applyChrome} worked the lyrics' window out from (px; NaN: not yet). */
+    private float chromeHost = Float.NaN;
+    /** The pane's top a fresh {@link #applyChrome} was last asked for. */
+    private float chromeRedoFor = Float.NaN;
 
     /** Positions that interpolate between the artwork layout and the panel layout. */
     /**

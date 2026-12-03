@@ -3178,6 +3178,63 @@ public class ScreenChangeTest {
     }
 
     /**
+     * User 2026-12-03 on the cover screen ("가사 사라지는게 빨라서 좁게 쓰네", a minute later "?? 멀쩡해짐"): the lyrics'
+     * window and their Aa / Sing row sat a status bar's height too low until something redrew them. They are worked out
+     * from where the pane is laid out, so a status bar height that changes before the next layout moves nothing, and the
+     * layout that moves the pane works them out again.
+     */
+    @Test public void lyricsWindowFollowsThePaneNotTheStatusBarOfTheMoment() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-" + FOLDED);
+        MainActivity a = c.get();
+        Player.Track t = LocalMusic.songs.get(0);
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            Ui.statusInset = Ui.dp(36); Ui.navInset = Ui.dp(24);
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t);
+            String[] lines = new String[30];
+            for (int i = 0; i < lines.length; i++) lines[i] = "Made-up line number " + (i + 1);
+            cacheLyrics(t.id, lyricsOf(true, lines));
+            playTrack(t, 42_000);
+            a.onMini(); idle(1200);
+            if (!a.np.isOpen()) { a.np.open(); idle(1200); }
+            ((View) field(a.np, "content")).requestLayout(); idle(300);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1500);
+            idleUntil(now() + NowPlaying.LYRICS_HIDE_MS + 1500);
+            assertEquals("the controls stepped aside", 0f, chromeK(a), 0.001f);
+            View host = (View) field(a.np, "panelHost"), lv = (View) field(a.np, "lyrics");
+            android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
+            android.graphics.Rect clip = (android.graphics.Rect) field(a.np, "paneClip");
+            float top0 = topIn(host, a.np) + host.getTranslationY() + clip.top;
+            npFrame(a);
+            float aa0 = topIn(lv, a.np) + host.getTranslationY() + ((android.graphics.RectF) own(lv, "setRect")).top;
+            assertEquals("the lyrics start just under the header", pr.top + topIn((View) field(a.np, "content"), a.np), top0, 1f);
+
+            // the status bar's height changes; the controls' fade runs before the next layout
+            Ui.statusInset = 0;
+            callOwn(a.np, "applyMode");
+            npFrame(a);
+            float top1 = topIn(host, a.np) + host.getTranslationY() + clip.top;
+            float aa1 = topIn(lv, a.np) + host.getTranslationY() + ((android.graphics.RectF) own(lv, "setRect")).top;
+            assertEquals("the lyrics' top stays where the pane is (" + top0 + " -> " + top1 + ")", top0, top1, 1f);
+            assertEquals("Aa stays over the transport (" + aa0 + " -> " + aa1 + ")", aa0, aa1, 1f);
+
+            // the layout that follows moves the pane up: the window follows it
+            ((View) field(a.np, "content")).requestLayout(); idle(300);
+            npFrame(a);
+            float top2 = topIn(host, a.np) + host.getTranslationY() + clip.top;
+            assertEquals("after the layout: just under the header again", pr.top + topIn((View) field(a.np, "content"), a.np), top2, 1f);
+            shot(a, "lyrics_window_after_status_change");
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
      * User 2026-12-03 on the 폴드 울트라 on its side, "싱, aa 버튼 등 삼점메뉴랑 줄 맞추기" and "삼점메뉴 실종": with the
      * lyrics open beside the cover (the split's panel and the whole window), the list / Aa / Sing buttons sit on ⋮'s row,
      * centred on it, and end left of it; ⋮ shows and nothing lies over it (Sing lay over it a row lower).
