@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.16.6 | 721 | 12-03 17:54 | `c87623c0` | U1-fb: the tablet's second pane keeps even margins | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.6-b721-c87623c0.apk) |
 | 0.16.5 | 720 | 12-03 17:41 | `eaea4d90` | U1-fb: the two-pane test checks the halfway layout by hand (Robolectric ends animators at once) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.5-b720-eaea4d90.apk) |
 | 0.16.6 `1dp5eu` | 719 | 12-03 17:42 | `0782a627` | A9: the extended covers' list (Settings > Storage > cover fills) moves to Compose | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.6-1dp5eu-b719-0782a627.apk) |
 | 0.16.5 | 718 | 12-03 17:30 | `6d040324` | U1-fb: the tablet's strip keeps the preview's place with panes open; CI shot tooling left to the tracker's branch | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.16.5-b718-6d040324.apk) |
