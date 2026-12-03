@@ -1,0 +1,9 @@
+--------- beginning of main
+12-03 11:12:55.974  4459  4459 I SirenCI : frame t=2 text=74..1774 sungY=977 a=100 | lyr=0..1848 a=100 top=182 content=0+1848 stageT=100 wide=false side=false live=0 held=false
+12-03 11:12:56.939  4459  4459 I SirenCI : frame t=967 text=74..1774 sungY=849 a=100 | lyr=0..1848 a=100 top=182 content=0+1848 stageT=100 wide=false side=false live=0 held=false
+12-03 11:12:57.924  4459  4459 I SirenCI : frame t=1952 text=74..1774 sungY=778 a=100 | lyr=0..1848 a=100 top=182 content=0+1848 stageT=100 wide=false side=false live=0 held=false
+12-03 11:12:59.790  4459  4459 I SirenCI : done collapse window=704x933dp open=true side=false wide=false panel=1 tabletFull=false art=0,119,1848,1967 track=Song 01
+12-03 11:12:59.818  4459  4459 I SirenCI : frame t=3846 text=74..1774 sungY=759 a=100 | lyr=0..1848 a=100 top=182 content=0+1848 stageT=100 wide=false side=false live=0 held=false
+12-03 11:12:59.875  4459  4459 I SirenCI : frame t=3903 text=74..1774 sungY=854 a=100 | lyr=0..1848 a=100 top=182 content=0+1848 stageT=100 wide=false side=false live=0 held=false
+12-03 11:13:01.712  4459  4459 I SirenCI : frame t=5740 text=74..1774 sungY=832 a=100 | lyr=0..1848 a=100 top=182 content=0+1848 stageT=100 wide=false side=false live=0 held=false
+12-03 11:13:01.712  4459  4459 I SirenCI : done trace

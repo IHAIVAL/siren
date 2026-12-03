@@ -1,0 +1,30 @@
+versionName=ci-19ffc63
+/tmp/music/song1.mp3: 1 file pushed, 0 skipped. 3.4 MB/s (3237148 bytes in 0.914s)
+/tmp/music/song2.mp3: 1 file pushed, 0 skipped. 1476.8 MB/s (3237148 bytes in 0.002s)
+/tmp/music/song3.mp3: 1 file pushed, 0 skipped. 921.0 MB/s (3237148 bytes in 0.003s)
+/tmp/music/song4.mp3: 1 file pushed, 0 skipped. 2122.6 MB/s (3237148 bytes in 0.001s)
+/tmp/music/song5.mp3: 1 file pushed, 0 skipped. 2806.2 MB/s (3237148 bytes in 0.001s)
+/tmp/music/song6.mp3: 1 file pushed, 0 skipped. 2804.2 MB/s (3237148 bytes in 0.001s)
+6 files pushed, 0 skipped. 10.1 MB/s (19422888 bytes in 1.836s)
+songs in MediaStore: 6
+/tmp/prism.xml: 1 file pushed, 0 skipped. 1.8 MB/s (152 bytes in 0.000s)
+seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+=== drag fold_ultra_main_up (폴드 울트라 메인)
+  open: open window=707x823dp open=true side=true wide=false panel=0 tabletFull=false art=933,146,1856,1069 card=954,1430,1835,1929 track=Song 01
+  lyrics: panel window=707x823dp open=true side=true wide=false panel=1 tabletFull=false art=933,105,1856,1028 card=954,1346,1835,1845 track=Song 01
+  handle at 928,1080
+  a1_expand_drag: 6 frames traced, 336876 bytes
+  parked handle at 928,1080
+  a2_collapse_drag: 10 frames traced, 260306 bytes
+  a3_expand_button: 7 frames traced, 301046 bytes
+  a4_collapse_button: 6 frames traced, 118286 bytes
+=== drag wide_fold_main_up (와이드 폴드 메인)
+  open: open window=704x933dp open=true side=false wide=false panel=0 tabletFull=false art=0,119,1848,1967 card=21,1518,1827,2112 track=Song 01
+  lyrics: panel window=704x933dp open=true side=false wide=false panel=1 tabletFull=false art=0,119,1848,1967 card=21,1518,1827,2112 track=Song 01
+  handle at 928,1080
+  a1_expand_drag: 5 frames traced, 150775 bytes
+  parked handle at 928,1080
+  a2_collapse_drag: 6 frames traced, 169712 bytes
+  a3_expand_button: 6 frames traced, 170701 bytes
+  a4_collapse_button: 6 frames traced, 149541 bytes
+crash lines: 0
