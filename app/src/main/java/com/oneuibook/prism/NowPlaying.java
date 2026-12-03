@@ -4334,6 +4334,13 @@ final class NowPlaying extends FrameLayout {
         timesY = seekY + Ui.dpf(14);
     }
 
+    /**
+     * User 12-03 16:34 (탭 S10+ on its side, "탐색 3.3 플레이어 6.6일때 플레이어 내부 동작을 폴드 가로처럼 하라고"): the
+     * tablet keeps pages 1/3 : player 2/3, but the player beside the pages has the 폴드 울트라 split's one-column layout
+     * (cover and card, lyrics under a small cover and title, the queue as a sheet), not the two columns it had.
+     */
+    static final boolean THIRDS_TWO_COLUMN = false;
+
     private void computeSlots(int W, int H) {
         float top = Ui.statusInset;
         boolean wasWide = wide;
@@ -4344,7 +4351,7 @@ final class NowPlaying extends FrameLayout {
         wide = ScreenClass.splitPlayerWindow(W, H)
                 // (user 2026-12-02, decision "가사 전체화면" for the Fold8 upright: a tall upright inner screen has the phone's
                 // full-screen player, so its lyrics take the whole width under a small header, as on the phone)
-                && !ScreenClass.uprightSingle(W, H) && (!side || (getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)));
+                && !ScreenClass.uprightSingle(W, H) && (!side || (THIRDS_TWO_COLUMN && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)));
         // (user 2026-12-02, the 와이드 폴드 on its side, "탐색/전체화면 가사" — "이거 좋네": beside the pages a tablet split
         // narrower than the thirds' (pages 4 : player 6, a 560dp panel) keeps the phone's player in the panel, so lyrics
         // open there full height under a small cover / title row instead of a second 4 : 6 split; the Tab S10+ keeps thirds)
