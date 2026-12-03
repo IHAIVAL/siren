@@ -1,0 +1,11 @@
+--------- beginning of main
+12-03 10:25:42.695  4474  4474 I SirenCI : frame t=31 text=1017..1767 sungY=745 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 10:25:43.572  4474  4474 I SirenCI : frame t=907 text=1017..1767 sungY=745 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 10:25:43.595  4474  4474 I SirenCI : frame t=931 text=1017..1767 sungY=949 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=1501 held=false
+12-03 10:25:44.667  4474  4474 I SirenCI : frame t=2003 text=1017..1767 sungY=949 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=1515 held=false
+12-03 10:25:45.364  4474  4474 I SirenCI : frame t=2700 text=1017..1767 sungY=832 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=1515 held=false
+12-03 10:25:45.619  4474  4474 I SirenCI : frame t=2955 text=1017..1767 sungY=767 a=100 | lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=1515 held=false
+12-03 10:25:46.711  4474  4474 I SirenCI : frame t=4047 text=1017..1767 sungY=745 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=0 wide=true side=false live=1845 held=true
+12-03 10:25:47.099  4474  4474 I SirenCI : frame t=4435 text=1017..1767 sungY=745 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=0 wide=true side=false live=0 held=true
+12-03 10:25:48.681  4474  4474 I SirenCI : frame t=6016 text=1017..1767 sungY=745 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=97 wide=true side=false live=0 held=true
+12-03 10:25:48.681  4474  4474 I SirenCI : done trace
