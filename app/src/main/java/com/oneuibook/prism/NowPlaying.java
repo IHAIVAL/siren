@@ -6377,6 +6377,26 @@ final class NowPlaying extends FrameLayout {
     static final boolean PLATEAU_MIRROR_BG = true;
     static final float PLATEAU_BLUR_DP = 22f, PLATEAU_FADE_DP = 36f;
     static final boolean PLATEAU_LYRICS_BG = true;
+    /**
+     * User 2026-12-03 ("플래토가 맨 위에 올라가고 미러위에 블러처리하지 말고 투과는 없애고 삼성뮤직 글로우를 넣어", then
+     * "플래토 전체에 삼성뮤직 배경처럼 글로우를 주라고 투명도 있게"): on the phone the plateau no longer shows the mirror
+     * blurred; its whole face is a soft glow of the cover's colours (as Samsung Music's player background), a little
+     * see-through over the mirror as it is.
+     */
+    static final boolean PLATEAU_SOLID = true;
+    /** How much of the cover's colour tints the plateau's ground under its glow. */
+    static final float PLATEAU_SOLID_TINT = 0.12f;
+    /** How opaque the plateau's glow is over the mirror (approved mockup: 0.8). */
+    static final float PLATEAU_GLOW_ALPHA = 0.8f;
+
+    /** The solid plateau's colour: One UI's card colour for the theme, a little of the cover's colour in it. */
+    int plateauSolid() {
+        int[] p = currentPalette();
+        int r = 0, g = 0, b = 0;
+        for (int c : p) { r += (c >> 16) & 0xFF; g += (c >> 8) & 0xFF; b += c & 0xFF; }
+        int mean = 0xFF000000 | ((r / p.length) << 16) | ((g / p.length) << 8) | (b / p.length);
+        return Ui.mix(Ui.dark ? 0xFF1C1C1E : 0xFFF4F2F6, mean, PLATEAU_SOLID_TINT);
+    }
     /** The plateau's light frost in the light theme (the cover's wash comes on top, from Glass). */
     static final int LIGHT_PLATEAU = 0x8CF6F6F8;   // (user 2026-12-02, approved: about half the frost; was 0xB8)
 
@@ -10666,13 +10686,19 @@ final class NowPlaying extends FrameLayout {
                 tp.setShader(lg);
                 tp.setColor(0xFFFFFFFF);
             } else if (tier > AudioInfo.TIER_NONE) {
+                // (user 2026-12-03, "FLAC 무지개 넣으면 겁나 짜친다" then "빛나는건 좋은데 좀 얌전하게": a lossless or
+                // Hi-Res tier still shines, but quietly: its own colour with a soft band of light passing slowly over it
+                // and a faint glow round the letters; no rainbow (that comes only from the setting))
                 double t = SystemClock.uptimeMillis() / 1000.0;
-                LinearGradient lg = new LinearGradient(0, 0, w, 0,
-                        new int[]{0xFFFFD56B, 0xFFFF6B9D, 0xFF7B61FF, 0xFF22D3EE, 0xFFFFD56B}, null, Shader.TileMode.REPEAT);
-                m.setTranslate((float) ((t * w * 0.45) % w), 0);
+                int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
+                int lit = np != null && np.ink > 0.5f ? 0xFF6B5A2E : 0xFFFFF4DC;
+                LinearGradient lg = new LinearGradient(0, 0, w * 2f, 0,
+                        new int[]{base, base, lit, base, base}, new float[]{0f, 0.38f, 0.5f, 0.62f, 1f}, Shader.TileMode.REPEAT);
+                m.setTranslate((float) ((t * w * 0.25) % (w * 2f)), 0);
                 lg.setLocalMatrix(m);
                 tp.setShader(lg);
                 tp.setColor(0xFFFFFFFF);
+                tp.setShadowLayer(Ui.dpf(5), 0, 0, np != null && np.ink > 0.5f ? 0x00000000 : 0x55FFF4DC);
             } else {
                 tp.setShader(null);
                 tp.setColor(np != null ? np.ink(0x99FFFFFF) : 0x99FFFFFF);
@@ -10682,6 +10708,7 @@ final class NowPlaying extends FrameLayout {
             float ty = h / 2f - (fm.ascent + fm.descent) / 2f;
             c.drawText(drawText, w / 2f, ty, tp);
             tp.setShader(null);
+            tp.clearShadowLayer();
             if ((tier > AudioInfo.TIER_NONE || rainbow) && isShown()) postInvalidateDelayed(50);
         }
     }
@@ -10761,6 +10788,27 @@ final class NowPlaying extends FrameLayout {
             // melts into the mirror above it: the blur, the shade and the rim come in over its first PLATEAU_FADE_DP)
             boolean depth = PLATEAU_MIRROR_BG && fullBleed;
             float fadeB = bounds.top + Math.min(bounds.height() * 0.5f, Ui.dpf(PLATEAU_FADE_DP));
+            if (depth && PLATEAU_SOLID) {
+                // (user 2026-12-03, "플래토 전체에 삼성뮤직 배경처럼 글로우를 주라고 투명도 있게": the mirror behind it as it
+                // is, no blur, and over it the cover's glow, PLATEAU_GLOW_ALPHA opaque)
+                c.save();
+                c.translate(dx, dy);
+                drawImmersiveBack(c, 1f);
+                drawImmersiveMirror(c, 1f);
+                c.restore();
+                int ly = c.saveLayerAlpha(bounds, Math.round(255 * PLATEAU_GLOW_ALPHA));
+                drawPlateauGlowFace(c);
+                c.restoreToCount(ly);
+                c.restore();
+                plateauFill.setShader(null);
+                plateauFill.setStyle(Paint.Style.STROKE);
+                plateauFill.setStrokeWidth(Ui.dpf(1));
+                plateauFill.setColor(0x5CFFFFFF);
+                plateauRim.set(bounds);
+                plateauRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+                c.drawRoundRect(plateauRim, r, r, plateauFill);
+                return;
+            }
             if (depth) {
                 // the sharp mirror at the very top, where the card begins
                 c.save();
@@ -10802,6 +10850,33 @@ final class NowPlaying extends FrameLayout {
                 fadeIn(c, fadeB);
                 c.restoreToCount(ly);
             } else c.drawRoundRect(plateauRim, r, r, plateauFill);
+        }
+
+        /**
+         * The plateau's glow (Samsung Music's player background): the theme's card colour, and over it a soft light of
+         * each of the cover's four colours from its corner (top left, top right, bottom left, bottom right).
+         */
+        private void drawPlateauGlowFace(Canvas c) {
+            plateauFill.setStyle(Paint.Style.FILL);
+            plateauFill.setShader(null);
+            plateauFill.setColor(plateauSolid());
+            c.drawRect(bounds, plateauFill);
+            int[] p = currentPalette();
+            float w = bounds.width(), h = bounds.height(), rad = Math.max(w, h) * 0.62f;
+            float[][] at = {{0.05f, 0.1f}, {0.95f, 0f}, {0.1f, 1f}, {0.9f, 0.95f}};
+            for (int i = 0; i < 4; i++) {
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(p[i], hsv);
+                hsv[1] = Math.min(1f, hsv[1] * 1.5f + 0.1f);
+                hsv[2] = Ui.dark ? Ui.clamp(hsv[2], 0.35f, 0.6f) : Math.max(hsv[2], 0.85f);
+                int col = android.graphics.Color.HSVToColor(hsv);
+                if (!Ui.dark) col = Ui.mix(col, 0xFFF8F6FA, 0.2f);
+                float cx = bounds.left + w * at[i][0], cy = bounds.top + h * at[i][1];
+                plateauFill.setShader(new android.graphics.RadialGradient(cx, cy, rad,
+                        new int[]{col, Ui.alpha(col, 0.55f), col & 0x00FFFFFF}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+                c.drawRect(bounds, plateauFill);
+            }
+            plateauFill.setShader(null);
         }
 
         /** Keeps what was drawn in the current layer from nothing at the card's top to all of it at {@code endY}. */
