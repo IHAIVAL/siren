@@ -589,14 +589,14 @@ private fun CoverFills(page: Settings.CoverFillPage) {
     }
 }
 
-/** The extended cover, as the View page's ImageView showed it: fitted, at most 220dp tall, padded 16 / 12dp. */
+/** The extended cover, as the View page's ImageView showed it: fitted, padded 16 / 12dp, 220dp tall at most with the padding. */
 @Composable
 private fun CoverFillPicture(file: java.io.File) {
     val bmp = remember(file.path, file.lastModified()) {
         android.graphics.BitmapFactory.decodeFile(file.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })
     } ?: return
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        val h = minOf(maxWidth * (bmp.height.toFloat() / bmp.width), 220.dp)
+        val h = minOf(maxWidth * (bmp.height.toFloat() / bmp.width), 220.dp - 24.dp)
         Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth().height(h), contentScale = ContentScale.Fit)
     }
 }
