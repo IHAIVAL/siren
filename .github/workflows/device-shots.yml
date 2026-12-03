@@ -63,7 +63,10 @@ jobs:
           path: /tmp/shots
           retention-days: 7
       - if: always()
-        run: python3 -B .github/device-shots/publish.py /tmp/shots /tmp/pub "$(git rev-parse --short=8 HEAD)" "${{ github.run_number }}" "${{ github.ref_name }}"
+        run: |
+          # the APK builds' list (version and build number of this commit, for the pictures' page)
+          timeout 180 git fetch -q --depth=1 --filter=blob:none origin u1-shots && git show FETCH_HEAD:builds/index.tsv > /tmp/builds.tsv || : > /tmp/builds.tsv
+          python3 -B .github/device-shots/publish.py /tmp/shots /tmp/pub "$(git rev-parse --short=8 HEAD)" "${{ github.run_number }}" "${{ github.ref_name }}" /tmp/builds.tsv
       - if: always()
         run: |
           SHA=$(git rev-parse --short=8 HEAD)

@@ -40,7 +40,31 @@ ci() {
   done
   echo "$line"
 }
-shot() { adb exec-out screencap -p > "$DIR/$1.png" 2>/dev/null || true; printf '%s\t%s\t%s\n' "$CONF" "$1" "$2" >> "$ST"; echo "  $1: $2"; }
+shot() {
+  adb exec-out screencap -p > "$DIR/$1.png" 2>/dev/null || true; printf '%s\t%s\t%s\n' "$CONF" "$1" "$2" >> "$ST"; echo "  $1: $2"
+  # (user 12-03 17:21, "와이드 폴드 커버에서 앨범이 정확히 어느 영역인지 빨간 네모 표기하고 플래토가 많이 가리면 축소 고려"):
+  # the same picture with the cover's area in red and how much of it the plateau hides
+  if [ "$NAME" = wide_fold_cover ] && [ -s "$DIR/$1.png" ]; then
+    local g c
+    g=$(ci geom); c=$(echo "$g" | sed -n 's/.*cover=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')
+    if [ -n "$c" ]; then
+      read -r L T R B <<< "$c"
+      ffmpeg -loglevel error -y -i "$DIR/$1.png" -vf "drawbox=x=$L:y=$T:w=$((R - L)):h=$((B - T)):color=red@1:t=6" "$DIR/$1_box.png" || true
+      printf '%s\t%s\t%s\n' "$CONF" "$1_box" "$g" >> "$ST"; echo "  $1_box: $g"
+    fi
+  fi
+}
+# (user 12-03 17:21, "탭 가로로는 1 1 1 분할 안 보여주고"): the tablet's full window with one pane (cover 4 : pane 6) and two
+# (a third each), opened with the buttons the way a finger does
+panes() {
+  local s
+  s=$(ci panel --ei p 1); sleep 2.5; shot "${1}1_pane1_lyrics" "$s"
+  s=$(ci click --es v queueBtn); sleep 3; shot "${1}2_panes_lyrics_queue" "$s"
+  ci panel --ei p 0 > /dev/null; sleep 2
+  s=$(ci panel --ei p 3); sleep 2.5; shot "${1}3_pane1_info" "$s"
+  s=$(ci click --es v lyricsBtn); sleep 3; shot "${1}4_panes_info_lyrics" "$s"
+  ci panel --ei p 0 > /dev/null; sleep 2
+}
 screen() {   # $1 WxH (portrait), $2 density, $3 rotation (0 upright, 1 on its side)
   adb shell settings put system accelerometer_rotation 0
   adb shell wm size "$1"
@@ -54,6 +78,8 @@ adb shell settings put global animator_duration_scale 1
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb install -r -g "$APK" > /dev/null || { echo "install failed"; exit 1; }
+# the build on the emulator (user 12-03 17:21, "에뮬 버전 이상한 거 같은데"): shown on the pictures' page
+adb shell dumpsys package "$PKG" | grep -m1 -o 'versionName=[^ ]*' | tee "$OUT/version.txt"
 for p in READ_MEDIA_AUDIO POST_NOTIFICATIONS BLUETOOTH_CONNECT; do adb shell pm grant "$PKG" "android.permission.$p" 2>/dev/null; done
 # the app in Korean, as on the user's phones (Sing's pronunciation line is offered in a Korean app)
 adb shell cmd locale set-app-locales "$PKG" --locales ko-KR 2>/dev/null || true
@@ -161,8 +187,10 @@ for prof in "${PROFILES[@]}"; do
     s=$(ci panel --ei p 2); sleep 2.5; shot 05_queue "$s"
     s=$(ci panel --ei p 3); sleep 2.5; shot 06_info "$s"
     ci panel --ei p 0 > /dev/null; sleep 1.5
+    case "$(ci state)" in *tabletFull=true*) panes 1;; esac
     if [ "$SIDE" = yes ]; then
       s=$(ci expand); sleep 3; shot 07_full "$s"
+      case "$s" in *tabletFull=true*) panes 2;; esac
       s=$(ci panel --ei p 1); sleep 2.5; shot 08_full_lyrics "$s"
       s=$(ci panel --ei p 2); sleep 2.5; shot 09_full_queue "$s"
       s=$(ci panel --ei p 3); sleep 2.5; shot 10_full_info "$s"
