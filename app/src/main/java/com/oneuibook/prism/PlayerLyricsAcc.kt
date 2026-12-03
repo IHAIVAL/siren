@@ -17,11 +17,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextMotion
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mocharealm.accompanist.lyrics.ui.composable.list.LyricsScrollChain
 import com.mocharealm.accompanist.lyrics.ui.composable.list.rememberLyricsLazyListState
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.KaraokeLyricsView
 import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsAnchor
+import com.mocharealm.accompanist.lyrics.ui.composable.lyrics.LyricsFade
 
 /**
  * The player's synced lyrics drawn by Accompanist lyrics-ui (user 12-03 20:37 KST, after trying it on the trial page:
@@ -72,6 +74,9 @@ internal class PlayerLyricsAcc(private val position: () -> Long, private val see
             // (user 12-03 21:37, "가사 올라가는게 겁나 버벅댐": every line blurred by its distance, redrawn each frame of the
             // scroll, cost the frames; the lines keep their dimming, without the blur)
             useBlurEffect = false,
+            // (user 12-03 21:48, "아래 가사 너무 안보인다": Accompanist fades the lower half of the page by default; a short
+            // fade at the foot only, so the lines under the sung one read and the page uses its room)
+            bottomFade = LyricsFade.Fixed(48.dp),
             showTranslation = true,
             showPhonetic = phonetic,
             anchor = LyricsAnchor.Fixed(with(d) { anchorPx.coerceAtLeast(0f).toDp() }),
