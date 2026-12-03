@@ -6934,7 +6934,10 @@ public class ScreenChangeTest {
                 int stage = (int) field(a.np, "stageColor");
                 // (user 2026-12-02, the landscape melt halved, LAND_BLEED_SHARE 0.10 -> 0.05 ("가운데 분할 블러가 좀 긴가?"): on its
                 // side the pixel looked at is inside the narrower melt, 40% of the way across it, not 12dp past the edge)
-                float meltDx = (boolean) field(a.np, "landStage") ? Math.min(Ui.dpf(12), meltW(a.np, art) * 0.4f) : Ui.dpf(12);
+                // (upright, user 12-03 "COVER VISIBILITY: the original cover always fully visible": the cover is whole up to
+                // the half, nothing of it faded, and the blurred background runs on from its edge; no seam there: the first
+                // pixels past the half carry the cover's edge on, looked at 2px past it)
+                float meltDx = (boolean) field(a.np, "landStage") ? Math.min(Ui.dpf(12), meltW(a.np, art) * 0.4f) : 2f;
                 int edge = f.getPixel((int) half - 2, cy), beyond = f.getPixel((int) (half + meltDx), cy);
                 StringBuilder across = new StringBuilder();
                 for (int x = (int) half - 6; x <= (int) (half + meltW(a.np, art) + 4) && x < W; x += 2) across.append(' ').append(Integer.toHexString(f.getPixel(x, cy)));
@@ -10486,11 +10489,13 @@ public class ScreenChangeTest {
             int W = ((View) a.np.getParent()).getWidth();
             a.np.setLivePanel(W);
             idle(300);
-            android.graphics.RectF art0 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             android.graphics.Bitmap f0 = npFrame(a);
+            // (the cover's place is worked out as it is drawn)
+            android.graphics.RectF art0 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             a.np.expand();
             for (int i = 0; i < 12; i++) {
                 idle(50);
+                npFrame(a).recycle();
                 android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
                 assertTrue("frame " + i + ": the cover stays where it was (" + art0 + " -> " + art + ")",
                         Math.abs(art.left - art0.left) <= 2 && Math.abs(art.top - art0.top) <= 2
@@ -10537,16 +10542,19 @@ public class ScreenChangeTest {
             idle(300);
             assertTrue("still the split for the rest of the app", a.np.isSide());
             assertTrue("the full screen shown right of the boundary", (boolean) field(a.np, "revealing"));
+            npFrame(a).recycle();
             android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             assertTrue("the cover is laid out in the full screen's left column " + art, art.width() > Ui.dp(100) && art.right <= W / 2f + Ui.dp(2));
             assertTrue("part of it shows past the boundary " + art, art.right > W - p0 - Ui.dp(120) + Ui.dp(20));
             shot(a, "split_widen_lyrics_reveal");
             a.np.setLivePanel(W);
             idle(200);
+            npFrame(a).recycle();
             android.graphics.RectF art1 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
             a.np.expand();
             idle(1500);
             assertFalse("full screen", a.np.isSide());
+            npFrame(a).recycle();
             android.graphics.RectF art2 = (android.graphics.RectF) field(a.np, "art");
             assertEquals("the cover where it was at the edge " + art1 + " -> " + art2, art1.left, art2.left, 2f);
             assertEquals("the cover as big as it was at the edge", art1.width(), art2.width(), 2f);

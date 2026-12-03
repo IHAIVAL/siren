@@ -3,9 +3,7 @@ name: lyrics-drag
 # main screens: recorded on the emulator and traced frame by frame (where the lyrics are drawn), for the user's 12-03 ask
 # ("가사 고정은 개뿔": the lyrics stay in the right half the whole way). Frames and traces go to u1-shots emu-drag/<sha>/.
 on:
-  push:
-    branches: [claude/project-thread-nxjbhz]
-    paths: ['app/src/main/**', '.github/device-shots/**', '.github/workflows/lyrics-drag.yml']
+  # (user 12-03 20:22 KST, "시뮬레이터 과정 빼자. 어차피 실기 돌릴건데": by hand only)
   workflow_dispatch:
 permissions:
   contents: read
