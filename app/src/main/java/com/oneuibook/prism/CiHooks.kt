@@ -36,9 +36,10 @@ object CiHooks {
         try {
             when (step) {
                 "seed" -> { seed(m); return }
-                "close" -> np?.let { it.selfTestPanel(0); it.close() }
+                "close" -> np?.let { it.ciPanel(0); it.close() }
                 "open" -> m.onMini()
-                "panel" -> np?.selfTestPanel(p)
+                "panel" -> np?.ciPanel(p)
+                "pick" -> np?.ciPickPane(p)
                 "sing" -> np?.ciSing(on)
                 "expand" -> np?.expand()
                 "collapse" -> np?.collapse()
@@ -79,7 +80,7 @@ object CiHooks {
         val d = Ui.density
         return "window=" + Math.round(b.width() / d) + "x" + Math.round(b.height() / d) + "dp" +
             " open=" + (np?.isOpen() == true) + " side=" + (np?.isSide() == true) + " wide=" + (np?.wide == true) +
-            " panel=" + (np?.selfTestPanelShown() ?: -1) + " track=" + (Player.track?.name ?: "-")
+            " panel=" + (np?.ciPanes() ?: "-1") + " " + (np?.ciArtAndCard() ?: "") + " track=" + (Player.track?.name ?: "-")
     }
 
     /** Sample lyrics (written for this, kana with a Korean translation and pronunciation) for each song, then plays them. */

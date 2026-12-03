@@ -9014,6 +9014,42 @@ final class NowPlaying extends FrameLayout {
     /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
     void selfTestPanel(int p) { setPanel(p); }
 
+    /**
+     * CI screenshots: a pane opened the way its button or swipe opens it (user 12-03, "곡정보. 대기열은 다 버그나있고": the
+     * shots set the pane number straight, which on a phone-style player put an empty song info page up (it is the sheet
+     * there) and on the full window an unbound, empty song info pane). 0 closes them all.
+     */
+    void ciPanel(int p) {
+        if (p == 0) { dropPane2Now(); if (fullBleed && panel == 2) { sheetInfo = false; setPanel(pageUnder); } if (panel != 0) setPanel(0); return; }
+        if (p == PANEL_INFO) {
+            if (wide) { showWideInfo(true); return; }
+            if (fullBleed) { sheetInfo = true; if (panel != 2) setPanel(2); else showSheetContent(); }
+            return;
+        }
+        if (p == 2 && fullBleed) { sheetInfo = false; if (panel != 2) setPanel(2); else showSheetContent(); return; }
+        if (fullBleed && panel == 2) { sheetInfo = false; setPanel(pageUnder); }
+        if (panel != p) setPanel(p);
+    }
+
+    /** CI screenshots: a pane's button pressed on the tablet's full window with a pane open (the second pane, see pickPane). */
+    void ciPickPane(int p) { if (!pickPane(p)) ciPanel(p); }
+
+    /** CI: the cover as drawn (the original picture, not its extension or mirror) and the plateau, in window pixels. */
+    String ciArtAndCard() {
+        int[] o = new int[2];
+        content.getLocationInWindow(o);
+        String r = "art=" + Math.round(artBig.left + o[0]) + "," + Math.round(artBig.top + o[1]) + "," + Math.round(artBig.right + o[0]) + "," + Math.round(artBig.bottom + o[1]);
+        if (infoCard != null && infoCard.getVisibility() == VISIBLE && infoCard.getWidth() > 0) {
+            int[] c = new int[2];
+            infoCard.getLocationInWindow(c);
+            r += " card=" + c[0] + "," + c[1] + "," + (c[0] + infoCard.getWidth()) + "," + (c[1] + infoCard.getHeight());
+        }
+        return r;
+    }
+
+    /** CI: the pane shown (3: the song info, as the sheet too), and the tablet's second one. */
+    String ciPanes() { return (fullBleed && panel == 2 && sheetInfo ? PANEL_INFO : panel) + (panel2 != 0 ? "+" + panel2 : ""); }
+
     /** CI screenshots ({@link CiHooks}, CI builds only): Sing on or off, as its button would. */
     void ciSing(boolean on) { if (lyrics.singOn() != on) lyrics.toggleSing(); }
 

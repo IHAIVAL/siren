@@ -155,17 +155,26 @@ for prof in "${PROFILES[@]}"; do
     s=$(ci close); sleep 2; shot 01_pages "$s"
     s=$(ci open); sleep 3; shot 02_player "$s"
     SIDE=no; case "$s" in *side=true*) SIDE=yes;; esac
-    s=$(ci panel --ei p 1); sleep 2.5; shot 03_lyrics "$s"
+    s=$(ci panel --ei p 1); sleep 3.5; shot 03_lyrics "$s"
     s=$(ci sing --ez on true); sleep 2; shot 04_sing "$s"
     ci sing --ez on false > /dev/null
-    s=$(ci panel --ei p 2); sleep 2.5; shot 05_queue "$s"
-    s=$(ci panel --ei p 3); sleep 2.5; shot 06_info "$s"
+    s=$(ci panel --ei p 2); sleep 3.5; shot 05_queue "$s"
+    s=$(ci panel --ei p 3); sleep 3.5; shot 06_info "$s"
     ci panel --ei p 0 > /dev/null; sleep 1.5
     if [ "$SIDE" = yes ]; then
       s=$(ci expand); sleep 3; shot 07_full "$s"
-      s=$(ci panel --ei p 1); sleep 2.5; shot 08_full_lyrics "$s"
-      s=$(ci panel --ei p 2); sleep 2.5; shot 09_full_queue "$s"
-      s=$(ci panel --ei p 3); sleep 2.5; shot 10_full_info "$s"
+      s=$(ci panel --ei p 1); sleep 3.5; shot 08_full_lyrics "$s"
+      s=$(ci panel --ei p 2); sleep 3.5; shot 09_full_queue "$s"
+      s=$(ci panel --ei p 3); sleep 3.5; shot 10_full_info "$s"
+      if [ "$NAME" = tab_s10p ]; then
+        # (the tablet's full window: two panes side by side, a third each; the second's button closes the first)
+        ci panel --ei p 0 > /dev/null; sleep 2
+        ci panel --ei p 1 > /dev/null; sleep 3
+        s=$(ci pick --ei p 2); sleep 3.5; shot 11_full_lyrics_queue "$s"
+        s=$(ci pick --ei p 3); sleep 3.5; shot 12_full_lyrics_info "$s"
+        s=$(ci pick --ei p 1); sleep 3.5; shot 13_full_info_one "$s"
+        s=$(ci pick --ei p 2); sleep 3.5; shot 14_full_info_queue "$s"
+      fi
       ci panel --ei p 0 > /dev/null; sleep 1.5
       ci collapse > /dev/null; sleep 2
     fi
