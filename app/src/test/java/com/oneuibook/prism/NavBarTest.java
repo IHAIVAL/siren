@@ -141,6 +141,10 @@ public class NavBarTest {
         Dock d = c.get().dock;
         assertTrue("search first", slotCenter(d, Dock.SEARCH_TAB) < slotCenter(d, 0));
         // folded, the search button is at the left end and the music bar beside it on the right
+        // (user 12-03, "곡 없는데 하단바 축소": the bar folds only with a song, for the music bar beside the button)
+        Player.Track t = new Player.Track();
+        t.id = "x"; t.uri = "spotify:track:x"; t.name = "Song"; t.artist = "Artist"; t.duration = 192000;
+        Player.track = t;
         d.setCollapsed(true);
         idle(800);
         assertTrue("folded to the left end (" + d.pill + ")", d.pill.left < d.getWidth() / 4f && d.pill.width() < d.getWidth() / 3f);
@@ -151,6 +155,17 @@ public class NavBarTest {
 
     @Test public void foldingCanBeSwitchedOff() throws Exception {
         MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().putBoolean(NavTabs.PREF_COLLAPSE, false).commit();
+        ActivityController<MainActivity> c = launch("w393dp-h852dp-420dpi", "home,explore,library", false);
+        Dock d = c.get().dock;
+        d.setCollapsed(true);
+        idle(800);
+        assertEquals("the bar stays open", 0f, d.collapse, 0.001f);
+        c.pause().stop().destroy();
+    }
+
+    @Test public void noFoldWithNoSong() throws Exception {
+        // (user 12-03, "곡 없는데 하단바 축소": with nothing playing there is no music bar to make room for)
+        Player.track = null;
         ActivityController<MainActivity> c = launch("w393dp-h852dp-420dpi", "home,explore,library", false);
         Dock d = c.get().dock;
         d.setCollapsed(true);
