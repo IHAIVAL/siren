@@ -3,6 +3,9 @@ package com.oneuibook.prism
 import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,11 +54,16 @@ internal class PlayerLyricsAcc(private val position: () -> Long, private val see
         val t = title
         val lyrics = remember(r, t) { LyricsLab.toAccompanist(r, t) }
         val state = rememberLyricsLazyListState()
+        // (user 12-03 21:18-21:20, "블러 가득에 가사 안보이고 추적가사 안되고": Accompanist reads the time through a snapshot
+        // flow, so only a change of Compose state reaches it; the plain clock was read once and the sung line froze, the
+        // lines blurring by their distance from it. The clock goes into state every frame)
+        val now = remember { mutableIntStateOf(position().toInt()) }
+        LaunchedEffect(Unit) { while (true) withFrameMillis { now.intValue = position().toInt() } }
         val d = LocalDensity.current
         val main = TextStyle(fontSize = lineSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
         val sub = TextStyle(fontSize = subSp.sp, fontWeight = FontWeight.Bold, textMotion = TextMotion.Animated)
         KaraokeLyricsView(
-            state, lyrics, { position().toInt() },
+            state, lyrics, { now.intValue },
             { line -> seekTo(line.start.toLong()) }, {},
             modifier = Modifier.fillMaxSize(),
             normalLineTextStyle = main,
