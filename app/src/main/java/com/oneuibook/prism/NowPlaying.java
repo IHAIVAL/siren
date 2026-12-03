@@ -4141,9 +4141,10 @@ final class NowPlaying extends FrameLayout {
             // column starts under the cover's melt; past it by SEAM_CLEAR_DP, the right margin given up for it)
             float seam = outBleed() ? art3.right + art3.width() * LAND_BLEED_SHARE : half;
             int need = (int) Math.ceil(seam + Ui.dpf(SEAM_CLEAR_DP) - half);
-            // (user 12-03 14:15, measured on the split with the lyrics open, "니가 재봐": the left margin past the melt was
-            // 1.6 times the right one; the right margin now matches the left, lyrics, queue and song info alike)
-            if (need > paneInset) { paneInset = need; paneInsetR = need; }
+            // (user 12-03 14:15, measured on the split with the lyrics open, "좌우 여백 너무 큼" / "니가 재봐": the left margin
+            // past the melt was 1.6 times the right one; the left one is the right one's now, the lines starting a little
+            // over the melt's outer end, lyrics, queue and song info alike)
+            if (need > paneInset && !PANE_EVEN_MARGINS) { paneInset = need; paneInsetR = Ui.dp(8); }
         }
         panelRect.set(half + paneInset, panelRect.top, W - paneInsetR - (landStage ? Ui.cutR : 0), panelRect.bottom);
         if (landStage) {
@@ -10496,6 +10497,8 @@ final class NowPlaying extends FrameLayout {
      * 16dp more on top of the melt left the queue, lyrics and song info far in from the left, wider than on the right).
      */
     static final float SEAM_CLEAR_DP = 4f;
+    /** The right column's margins are the same on both sides, its left one not widened for the cover's melt. */
+    static final boolean PANE_EVEN_MARGINS = true;
     /** On its side (landStage): the right column's card keeps this margin from the cover's melt and from the window's edge. */
     // (32dp: the lyrics rows sit 16dp inside their pane, so the pane itself still clears the cover's melt by 16dp)
     static final float LAND_COL_MARGIN_DP = 32f;
