@@ -207,13 +207,49 @@ if [ "${3:-}" = songchange ]; then
     adb shell rm -f /sdcard/rec.mp4
     ( timeout 20 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 8 /sdcard/rec.mp4 ) &
     local rp=$!
-    sleep 1.2
+    local st0; st0=$(ci state)
+    # the log streamed to a file the whole time (ci's own "logcat -c" would empty the buffer under a later dump)
+    ( timeout 20 "$ADB" logcat -v time > "$DIR/$name.log" 2>/dev/null ) &
+    local lp=$!
+    sleep 0.6
+    adb shell log -t SirenCI "mark $name"   # (the change starts here: the mirror builds' lines are timed from it)
     "$@"
     wait $rp
     sleep 1
+    kill $lp 2>/dev/null
     adb pull /sdcard/rec.mp4 "$DIR/$name.mp4" > /dev/null 2>&1
     adb exec-out screencap -p > "$DIR/$name.after.png"
     echo "  $name: $(stat -c %s "$DIR/$name.mp4" 2>/dev/null) bytes, now $(ci state)"
+    grep -E "SirenCI.*mark|SirenMirror" "$DIR/$name.log" | head -30
+    timing "$DIR/$name.mp4" "$st0" > "$DIR/$name.timing.txt"; cat "$DIR/$name.timing.txt"
+  }
+  # (U1 thread 12-03: how long from the change to the new cover on screen, and what is under it meanwhile) the
+  # recording's frames at 20 a second: the cover's mean colour and 8 samples across the strip under it (art= to card=)
+  timing() {
+    local L T R B CT
+    read -r L T R B <<< "$(echo "$2" | sed -n 's/.*art=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')"
+    CT=$(echo "$2" | sed -n 's/.*card=[0-9-]*,\([0-9-]*\),.*/\1/p')
+    [ -n "${L:-}" ] && [ -n "${CT:-}" ] || { echo "no art/card in: $2"; return; }
+    local k=2   # recordings are at half size
+    local cw=$(((R - L) / k)) ch=$(((B - T) / k / 3)) cx=$((L / k)) cy=$((T / k + (B - T) / k / 3))
+    local mh=$(((CT - B) / k)) my=$((B / k))
+    [ "$mh" -gt 4 ] || mh=4
+    ffmpeg -loglevel error -i "$1" -vf "fps=20,crop=$cw:$ch:$cx:$cy,scale=1:1" -f rawvideo -pix_fmt rgb24 - > /tmp/c.raw
+    ffmpeg -loglevel error -i "$1" -vf "fps=20,crop=$cw:$mh:$cx:$my,scale=8:1" -f rawvideo -pix_fmt rgb24 - > /tmp/m.raw
+    python3 - /tmp/c.raw /tmp/m.raw <<'PY'
+import sys
+c = open(sys.argv[1], "rb").read(); m = open(sys.argv[2], "rb").read()
+n = min(len(c) // 3, len(m) // 24)
+first = None
+print("frame  t(s)  cover rgb      | under the cover, 8 samples left to right (spread = how flat: small = one block)")
+for i in range(n):
+    cr = tuple(c[i * 3:i * 3 + 3]); ms = [tuple(m[i * 24 + j * 3:i * 24 + j * 3 + 3]) for j in range(8)]
+    spread = max(max(p[q] for p in ms) - min(p[q] for p in ms) for q in range(3))
+    if i > 0 and first is None and sum(abs(cr[q] - c[q]) for q in range(3)) > 60:
+        first = i
+    print("%3d  %5.2f  %3d,%3d,%3d  | %s  spread %d" % (i, i / 20, cr[0], cr[1], cr[2], " ".join("%02x%02x%02x" % p for p in ms), spread))
+print("new cover first seen: frame %s (%s s into the recording; the change was sent about 1 s in, see the mark line in the log)" % (first, "-" if first is None else "%.2f" % (first / 20)))
+PY
   }
   # a quick finger across the cover (run 1: input swipe over 260 ms left the song as it was); if the song stays,
   # the same move again as single touch events

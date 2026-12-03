@@ -4,6 +4,7 @@ name: song-change
 # cover shows its mirrored colours from the first frame, never a flat block; the swiped-in page has its mirror too).
 # Frames and contact sheets go to u1-shots emu-song/<sha>/. Runs when this file changes (or by hand), not on every push.
 # (run 2, 12-03: each song its own colours, 8 s recordings, the swipe retried as touch events if the song stays)
+# (run 3: the time from the change to the new cover, frame by frame, and the SirenMirror log lines)
 on:
   push:
     branches: [claude/project-thread-nxjbhz, claude/project-thread-oc1jfi]
@@ -63,6 +64,8 @@ jobs:
             [ -d "$d" ] || continue
             c=$(basename $d); mkdir -p $P/$c
             for f in $d/*.png; do [ -f "$f" ] && ffmpeg -loglevel error -y -i "$f" -vf scale=iw/2:-1 -q:v 3 "$P/$c/$(basename ${f%.png}).jpg"; done
+            cp $d/*.timing.txt $P/$c/ 2>/dev/null
+            for f in $d/*.log; do [ -f "$f" ] && grep -E "SirenCI|SirenMirror|AndroidRuntime" "$f" > "$P/$c/$(basename ${f%.log}).mirror.txt"; done
             for v in $d/*.mp4; do
               [ -s "$v" ] || continue
               n=$(basename ${v%.mp4}); mkdir -p $P/$c/$n
@@ -83,6 +86,7 @@ jobs:
                 echo "### $t"; echo
                 for sh in $P/$c/${n}_sheet*.jpg; do [ -f "$sh" ] && echo "<img src=\"$c/$(basename $sh)\" width=\"100%\">" && echo; done
                 [ -f $P/$c/$n.after.jpg ] && echo "끝난 뒤: <img src=\"$c/$n.after.jpg\" width=\"240\">" && echo
+                [ -f $P/$c/$n.timing.txt ] && echo "프레임별 색(새 커버가 처음 보인 시점 포함): [$n.timing.txt]($c/$n.timing.txt) · 미러 로그: [$n.mirror.txt]($c/$n.mirror.txt)" && echo
               done
             done
           } > $P/README.md
