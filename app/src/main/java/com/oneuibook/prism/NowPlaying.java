@@ -5805,7 +5805,9 @@ final class NowPlaying extends FrameLayout {
             infoCard.setAlpha(cardA);
             infoCard.setVisibility(cardA > 0.02f ? VISIBLE : INVISIBLE);
             // (U1 6.5: the boundary takes a drag once stage 3 has settled)
-            int sv = panel != 0 && sideK > 0.99f ? VISIBLE : INVISIBLE;
+            // (user 12-03 01:42, "세로에서도 5:5 고정할거니까 필요 없어": where the columns are fixed half and half (upright, and
+            // the tall window on its side) there is no boundary to drag)
+            int sv = panel != 0 && sideK > 0.99f && landStage && !landB() ? VISIBLE : INVISIBLE;
             if (stageSplitter.getVisibility() != sv && stageSplitter.getVisibility() != GONE) stageSplitter.setVisibility(sv);
             for (View v : new View[]{title, artist, star, more, plus}) {
                 v.setTranslationX(0); v.setTranslationY(0);

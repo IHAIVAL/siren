@@ -5217,28 +5217,24 @@ public class ScreenChangeTest {
             inlineInsteadOfStage3("infoStageBoundaryDragsTo40And60", a);
             int W = a.np.getWidth();
             View h = (View) field(a.np, "stageSplitter");
-            assertTrue("the boundary takes a drag in stage 3", h.isShown());
-            assertEquals("at half the window", W / 2f, h.getLeft() + h.getWidth() / 2f, Ui.dpf(1));
-            // (user 2026-12-02, Spotify's layout: one + (like and add) where ⋮ was, ⋮ at the top, shuffle / repeat at the transport's ends; ♡ gone)
+            // (user 12-03 01:42 KST, "이거 세로에서도 5:5 고정할거니까 필요 없어": this upright window's two columns are fixed
+            // half and half; there is no boundary to drag, and a kept 40 / 60 pick does not move them)
+            assertTrue("no boundary to drag upright", !h.isShown());
+            assertEquals("half and half", 0.5f, (float) field(a.np, "stageShare"), 0.001f);
+            MainActivity.prefs(a).edit().putFloat("split_stage_707", 0.6f).commit();
+            relayout(a);
+            assertEquals("a kept 60% pick does not move them", 0.5f, (float) field(a.np, "stageShare"), 0.001f);
             String[] card = {"infoTitle", "infoArtist", "plus", "seek", "shuffleBtn", "prev", "play", "next", "repeatBtn", "vol"};
-            for (float want : new float[]{0.4f, 0.6f}) {
-                dragSplit(h, W * (want - (float) field(a.np, "stageShare")) + Ui.dpf(9));
-                assertEquals("snapped to " + want, want, (float) field(a.np, "stageShare"), 0.001f);
-                assertEquals("the boundary there", W * want, h.getLeft() + h.getWidth() / 2f, Ui.dpf(1));
-                View cardV = (View) field(a.np, "infoCard"), pane = (View) field(a.np, "panelHost");
-                assertTrue(want + ": the card on the cover side", cardV.getRight() <= W * want);
-                assertTrue(want + ": the queue on its side", leftEdgeInWindow(pane) >= W * want);
-                for (String f : card) {
-                    View v = (View) field(a.np, f);
-                    if (v.isShown()) assertTrue(want + ": " + f + " in the card " + boxOf(v) + " / " + boxOf(cardV), inside(v, cardV));
-                }
-                assertApart(String.valueOf(want), a, card);
-                assertTrue(want + ": play, prev, next there", shown(a, "play") && shown(a, "prev") && shown(a, "next"));
-                shot(a, "u1_f_stage3_" + Math.round(want * 100) + "_707");
+            View cardV = (View) field(a.np, "infoCard"), pane = (View) field(a.np, "panelHost");
+            assertTrue("the card on the cover side", cardV.getRight() <= W * 0.5f + 1);
+            assertTrue("the queue on its side", leftEdgeInWindow(pane) >= W * 0.5f - 1);
+            for (String f : card) {
+                View v = (View) field(a.np, f);
+                if (v.isShown()) assertTrue(f + " in the card " + boxOf(v) + " / " + boxOf(cardV), inside(v, cardV));
             }
-            assertEquals("remembered", 0.6f, MainActivity.prefs(a).getFloat("split_stage_707", -1f), 0.001f);
-            dragSplit(h, -Ui.dpf(20));
-            assertEquals("a short drag stays", 0.6f, (float) field(a.np, "stageShare"), 0.001f);
+            assertApart("half", a, card);
+            assertTrue("play, prev, next there", shown(a, "play") && shown(a, "prev") && shown(a, "next"));
+            shot(a, "u1_f_stage3_50_707");
             centred(a);
             assertTrue("stage 2: no boundary to drag", !h.isShown());
         } finally {
