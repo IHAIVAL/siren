@@ -682,6 +682,10 @@
     <string name="open_dashboard_short">ダッシュボード</string>
     <string name="debug_group">デバッグ</string>
     <string name="selftest_title">自己診断</string>
+    <string name="lyrics_lab_title">歌詞アニメーション比較</string>
+    <string name="lyrics_lab_none">同期歌詞のある曲を再生するとAccompanistで表示できます。</string>
+    <string name="lyrics_lab_loading">歌詞を読み込み中…</string>
+    <string name="lyrics_lab_accompanist">Accompanist (Apache-2.0): 単語ごとの塗り、翻訳・読みの行、ぼかし、スプリングスクロール。行単位の歌詞も歌詞画面と同じく文字数で塗ります。行をタップでその位置へ。</string>
     <string name="selftest_running">実行中…</string>
     <string name="selftest_never">未実行</string>
     <string name="selftest_counts">失敗 %1$d · 注意 %2$d · 合格 %3$d</string>

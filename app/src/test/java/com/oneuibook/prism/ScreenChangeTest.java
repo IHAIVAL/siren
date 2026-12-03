@@ -3298,6 +3298,69 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-03 ("다 써봐", then on 0.14.0 "단어단위 지원을 안하는걸로 보였음" → "ㅇㅇ"): Settings > Debug > 가사
+     * 애니메이션 비교 shows the playing song's lyrics in Accompanist's view (a picture: lyrics_lab_accompanist); our lyrics
+     * convert with their word timing, translation and pronunciation, and a line timed by the line fills by letters the way
+     * our lyrics page does (NowPlaying.estimatedProgress).
+     */
+    @Test public void lyricsLabShowsAccompanistWithTheEstimatedFill() throws Exception {
+        Lyrics.Result r = lyricsOf(true, "夜空に光る星を数えて", "君の名前をそっと呼んだ", "明日の風が吹くまで", "涙の色は青いままで",
+                "遠く離れても忘れない", "この歌が届くように", "最後の夜を抱きしめて");
+        r.lines.set(1, new Lyrics.Line(5000, 9000, "君の名前をそっと呼んだ", java.util.Arrays.asList(
+                new Lyrics.Word(5000, 1200, "君の"), new Lyrics.Word(6200, 1200, "名前を"), new Lyrics.Word(7400, 1600, "そっと呼んだ"))));
+        String[] tr = {"밤하늘에 빛나는 별을 세며", "너의 이름을 살며시 불렀어", "내일의 바람이 불 때까지", "눈물의 색은 파란 채로",
+                "멀리 떨어져도 잊지 않아", "이 노래가 닿도록", "마지막 밤을 끌어안고"};
+        for (int i = 0; i < tr.length; i++) r.lines.get(i).trans = tr[i];
+        r.lines.get(1).pron = "키미노 나마에오 솟토 욘다";
+        com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics acc = LyricsLab.toAccompanist(r, "Song");
+        assertEquals(7, acc.getLines().size());
+        com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine k =
+                (com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine) acc.getLines().get(1);
+        assertEquals("word timing kept", 3, k.getSyllables().size());
+        assertEquals(6200, k.getSyllables().get(1).getStart());
+        assertEquals("너의 이름을 살며시 불렀어", k.getTranslation());
+        assertEquals("키미노 나마에오 솟토 욘다", k.getPhonetic());
+        // (a line without words: one syllable a letter, over the time the lyrics page fills it: 0.45 s a letter here)
+        com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine first =
+                (com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine) acc.getLines().get(0);
+        assertEquals("a line without words runs to the next one", 5000, first.getEnd());
+        assertEquals("a syllable a letter", 10, first.getSyllables().size());
+        assertEquals("夜", first.getSyllables().get(0).getContent());
+        assertEquals(450, first.getSyllables().get(1).getStart());
+        assertEquals("the fill ends where the page's does", 4500, first.getSyllables().get(9).getEnd());
+        for (int k2 = 0; k2 <= 10; k2++) {
+            long at = k2 * 450L;
+            float page = NowPlaying.estimatedProgress(r, 0, at);
+            int done = 0;
+            for (com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeSyllable sy : first.getSyllables()) if (sy.getEnd() <= at) done++;
+            assertEquals("at " + at + " as far along as the page", page, done / 10f, 0.001f);
+        }
+        // (spaces go with the letter before them)
+        Lyrics.Result en = lyricsOf(true, "Hold me now", "Next line");
+        com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine h =
+                (com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine) LyricsLab.toAccompanist(en, "Song").getLines().get(0);
+        assertEquals(9, h.getSyllables().size());
+        assertEquals("d ", h.getSyllables().get(3).getContent());
+
+        ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t = LocalMusic.songs.get(0);
+            cacheLyrics(t.id, r);
+            playTrack(t, 6500);
+            a.push(new Settings.LyricsLabPage(a)); idle(2500);
+            // (the lyrics come back on the lookup pool: wait for them, not only the main thread)
+            for (int w = 0; w < 20; w++) { Thread.sleep(100); idle(200); }
+            shot(a, "lyrics_lab_accompanist");
+            a.onBackPressed(); idle(800);
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_PRIORITY).commit();

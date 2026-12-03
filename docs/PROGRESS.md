@@ -2951,6 +2951,12 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - "전체화면 플래토 뒤에 이상한 블러 있음"(폴드 울트라 전체화면, 플래토 왼쪽 회색 띠): 넓은 화면의 플래토 바닥을 플레이어 전체 기준(`drawImmersiveBackWhole`)으로 그립니다.
 - "가로화면 플래토 동작이 반대라니까? 가사 확장되면 좌측에 축소 플래토. 아닐땐 우측에 가사 미리보기와 확대 플래토": 키 큰 가로 창(landSwap)에서 패널이 닫혀 있으면 오른쪽 열에 전체 플래토(띠 바로 위), 가사·대기열·곡 정보가 열리면 왼쪽 표지 아래 축소 플래토. 이전 "A" 배치를 뒤집었고, 테스트 기대값도 사용자 결정으로 바꿨습니다(`assertSideWholeCardRight`, `assertSideFoldedCardLeft`).
 
+### 2026-12-03 Accompanist만 추정 채우기로 다시 비교 (L1-H, 사용자 "가사 라이브러리가 둘 다 단어단위 지원을 안하는걸로 보였음" → "ㅇㅇ")
+
+- 확인: amlv는 원래 줄 단위만. Accompanist는 단어 단위를 지원하지만, 사용자가 본 곡(飛ぶ時)은 줄 단위 가사라 단어 타이밍이 없었고, 우리 가사 화면은 줄 단위 가사도 글자 수로 채웁니다(`NowPlaying.estimatedProgress`, 12-01 "단어 단위"). 그 추정을 Accompanist에 넘기지 않아 줄만 밝아졌습니다.
+- 이제 단어 타이밍이 없는 줄은 글자 하나당 음절 하나로, 우리 화면과 같은 시간에 채워지게 넘깁니다(`LyricsLab.estimatedSyllables`; 공백은 앞 글자에 붙임). 비교 화면은 Accompanist만(설정 > 디버그 > 가사 애니메이션 비교). amlv는 다시 넣지 않음.
+- 테스트: `ScreenChangeTest.lyricsLabShowsAccompanistWithTheEstimatedFill`(음절 수·시간이 우리 화면의 채움과 같은지).
+
 ### 2026-12-03 가사 애니메이션 비교 정리: 둘 다 채택 안 함 (L1-H, 사용자 0.14.0에서 "둘 다 지금보다 별로 아니야?")
 
 - 플레이어 가사 화면은 지금 방식 그대로. Accompanist lyrics-ui·lyrics-core 의존성, 소스로 넣었던 amlv(`com.dokar.amlv`), `LyricsLab.kt`, 설정 > 디버그의 비교 화면, 문자열(lyrics_lab_*, 3개 언어), `.github/shots.txt`의 lyrics_lab_ 항목을 뺐습니다.

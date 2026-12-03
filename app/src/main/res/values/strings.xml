@@ -682,6 +682,10 @@
     <string name="open_dashboard_short">Dashboard</string>
     <string name="debug_group">Debug</string>
     <string name="selftest_title">Self test</string>
+    <string name="lyrics_lab_title">Lyrics animation trial</string>
+    <string name="lyrics_lab_none">Play a song with synced lyrics to see it in Accompanist.</string>
+    <string name="lyrics_lab_loading">Loading lyrics…</string>
+    <string name="lyrics_lab_accompanist">Accompanist (Apache-2.0): word fill, translation and pronunciation lines, blur, spring scrolling. Lyrics timed by the line fill by letters, as on the lyrics page. Tap a line to seek.</string>
     <string name="selftest_running">Running…</string>
     <string name="selftest_never">Not run yet</string>
     <string name="selftest_counts">%1$d failed · %2$d warnings · %3$d passed</string>
