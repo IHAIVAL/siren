@@ -153,7 +153,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                 // them, so they stood still; while the finger drags they are only laid out at the new width, and rebuilt
                 // for it once, where the boundary rests)
                 liveSplit = true;
-                try { setPlayerInset(inset); } finally { liveSplit = false; }
+                try { setPagesBeside(inset); } finally { liveSplit = false; }
             }
 
             @Override public float clampX(float x) {
@@ -183,20 +183,24 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
                         int inset = Math.min(W, Math.round(W - cx + band0 / 2f));
                         np.setLivePanel(Math.max(1, inset - Math.round(band0)));
                         liveSplit = true;
-                        try { setPlayerInset(inset); } finally { liveSplit = false; }
+                        try { setPagesBeside(inset); } finally { liveSplit = false; }
                     });
                     expandGlide.addListener(new android.animation.AnimatorListenerAdapter() {
                         boolean canceled;
                         @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
                         @Override public void onAnimationEnd(android.animation.Animator a) {
                             if (canceled) return;
-                            np.setLivePanel(0);
+                            dragPagesInset = -1;
                             splitBand.invalidate();
+                            // (user 12-03, "끝까지 끌어 놨을때 리프레시 되는거": the panel went back to its resting width
+                            // for a frame before the full screen came, the pages flashing beside it; the player takes the
+                            // window while it is still as wide as the glide left it, and lets the live width go after)
                             np.expand();
                         }
                     });
                     return;
                 }
+                dragPagesInset = -1;
                 x = Math.max(x, widest);
                 float band = Ui.dpf(SplitRatio.BAND_DP);
                 float[] st = SplitRatio.panelStops(W / Ui.density);
@@ -208,6 +212,7 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
             @Override public void dragChanged(boolean on) {
                 splitBand.invalidate();
+                if (on) dragPagesInset = playerInset > 0 ? playerInset : -1;
                 if (on && expandGlide != null) expandGlide.cancel();
                 if (on && playerInset <= 0 && np != null && np.fullParked() && np.collapseLive()) {
                     dragFromParked = true;
@@ -998,6 +1003,19 @@ public final class MainActivity extends Activity implements Dock.Listener, Heade
 
     /** The handle let go far enough left: the rest of the way to the edge before the full screen. */
     private android.animation.ValueAnimator expandGlide;
+    /** The side panel's width when the handle was taken (-1: none): the pages keep at least the room they had then. */
+    private int dragPagesInset = -1;
+
+    /**
+     * The split's boundary at a side panel {@code inset} wide while the handle moves. User 2026-12-03 ("탐색메뉴 쪼그라들지
+     * 않아도 됨. 탐색메뉴 그대로 두고 위로 덮게"): as the player grows past where it was taken, the pages and their tab
+     * bar keep their width and the player slides over them; given room back, they widen as before.
+     */
+    private void setPagesBeside(int inset) {
+        int pages = dragPagesInset > 0 ? Math.min(inset, dragPagesInset) : inset;
+        setPlayerInset(pages);
+        if (pages != inset) syncSplit(inset);
+    }
 
     /** The handle as the player is now (full screen parks it, a closed player hides it). */
     void syncSplitHandle() { syncSplit(playerInset); }

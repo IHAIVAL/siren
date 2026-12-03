@@ -3203,6 +3203,9 @@ final class NowPlaying extends FrameLayout {
         if (sideAnim != null) sideAnim.cancel();
         setPaneK(panel != 0);
         animateStage(1f);
+        // (dragged out to the edge: the live width, the whole window by now, stays while the stage changes, so the panel
+        // never falls back to its resting width for a frame; user 12-03 "끝까지 끌어 놨을때 리프레시 되는거")
+        if (livePanelPx > 0) postDelayed(() -> { if (!side) setLivePanel(0); }, 560);
         requestLayout();
     }
 
@@ -3247,10 +3250,13 @@ final class NowPlaying extends FrameLayout {
     private int livePanelPx;
 
     int sidePanelW(int W) { return livePanelPx > 0 ? Math.min(W, livePanelPx) : panelWidth(W); }
+    /** The panel's width when the handle was taken (see onMeasure). */
+    private int liveAnchorW;
 
     /** The boundary dragged to leave the panel {@code px} wide (0: back to SplitRatio's place). */
     void setLivePanel(int px) {
         if (px == livePanelPx) return;
+        if (livePanelPx == 0 && px > 0) liveAnchorW = Math.min(getWidth(), panelWidth(getWidth()));
         boolean ended = px == 0 && livePanelPx > 0;
         livePanelPx = px;
         // (let go: the background and the plateau for the size it rests at)
@@ -3287,6 +3293,10 @@ final class NowPlaying extends FrameLayout {
         setMeasuredDimension(W, H);
         // the controls are laid out for the place the player is in: the side panel, or the whole window
         int fw = side ? Math.min(W, sidePanelW(W)) : W;
+        // (user 2026-12-03, "가사 열어놓고 땡길때 가사 거기 냅두고 왼쪽창만 나타나면 되잖아": the lyrics open, the panel
+        // dragged wider keeps the lyrics as they were, at the right, and the new room at its left shows the background,
+        // where the full screen's left column comes; no reflow of the lines under the finger)
+        if (side && livePanelPx > 0 && panel == 1 && liveAnchorW > 0 && fw > liveAnchorW) fw = liveAnchorW;
         long t0 = FrameStats.begin("np.measure");
         content.measure(MeasureSpec.makeMeasureSpec(fw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(H, MeasureSpec.EXACTLY));
         FrameStats.end("np.measure", t0);
