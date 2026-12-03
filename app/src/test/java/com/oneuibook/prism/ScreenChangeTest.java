@@ -10650,6 +10650,7 @@ public class ScreenChangeTest {
             assertTrue("the plateau's own surface", card.getVisibility() == View.VISIBLE && card.getAlpha() > 0.9f);
             assertEquals("as wide as the plateau", a.np.getWidth() - 2 * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dp(2));
             Object lv = field(a.np, "lyrics");
+            npFrame(a);   // (the lyrics' buttons are placed as they are drawn)
             android.graphics.RectF q = (android.graphics.RectF) own(lv, "queueRect");
             assertFalse("the way to the queue beside Aa", q.isEmpty());
             // (user 12-03 21:02: Aa / Sing at the foot, just above the small plateau; ＋ beside ⋮ in the header)
