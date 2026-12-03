@@ -2440,9 +2440,9 @@ public class ScreenChangeTest {
                     // (user 12-03 11:55, an edited screenshot, and 12:23 "위아래 블러 뭐야": no pane open, the cover runs
                     // the window's full height, flush with the column's right edge)
                     assertEquals(w + ": the cover as tall as the window " + art, (float) H, art.height(), 1f);
-                    // (flush with the column's right edge, or reaching past it from the window's left edge where the
-                    // column is narrower than the window is tall)
-                    assertTrue(w + ": the cover flush with the column " + art, Math.abs(art.right - half) <= 1f || (Math.abs(art.left) <= 1f && art.right >= half));
+                    // (flush with the column's right edge, or reaching past it from the window's left edge, or from the
+                    // camera cutout's edge on a bar phone, where the column is narrower than the window is tall)
+                    assertTrue(w + ": the cover flush with the column " + art, Math.abs(art.right - half) <= 1f || (Math.abs(art.left - Ui.cutL) <= 1f && art.right >= half));
                     assertTrue(w + ": the cover inside the window " + art, art.left >= -0.5f);
                     assertEquals(w + ": no status-bar band over the cover", 0f, (float) field(a.np, "stageWashH"), 0.5f);
                     if (p == 0) {

@@ -3978,6 +3978,10 @@ final class NowPlaying extends FrameLayout {
                         w = h * aspect;
                         y0 = (H - h) / 2f;
                         x0 = Math.max(0f, half - w);
+                        // (user 12-03 14:15, "바형은 펀치홀 띄워도 되지 않나": on a bar phone, where the cover runs the window's
+                        // full height and the window is long enough, the cover steps right by the camera cutout's width; on
+                        // narrower windows (a fold's cover screen) the cutout is still ignored)
+                        if (Ui.cutL > 0 && h >= H - 0.5f && x0 < Ui.cutL && Ui.cutL + w <= W * 0.5f) x0 = Ui.cutL;
                     }
                     art3.set(x0, y0, x0 + w, y0 + h);
                     stageWashH = 0f;
