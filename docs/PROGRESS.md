@@ -3741,3 +3741,15 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - `Settings.BitPerfectDspPage`(ReplayGain 스위치, 좌/우 채널 밸런스)를 Compose로(`SettingsCompose.bitPerfectDsp`). 밸런스 값 표시·저장·중앙 맞춤(±5 이내 → 0)은 예전 그대로.
 - 테스트: 예전 View 화면과 비교(밝은 0.18%, 어두운 0.19%), 슬라이더를 90% 위치에서 누르면 밸런스 R 90으로 저장, ReplayGain 스위치 저장.
 - CI e53a049: 463개 중 실패 2개(`ScreenChangeTest.infoStage*`)는 nxjbhz와 같은 기존 실패.
+
+## 이퀄라이저: 앱 안의 EQ를 빼고 휴대폰 EQ로 (2026-12-03, 사용자 "EQ말인데 걍 시스템으로 넘기고 앱애선 빼지?")
+
+- 앱의 10밴드 이퀄라이저(`Eq`의 DynamicsProcessing, `Eq.Bands`, `Settings.EqPage`)를 지움. 조각 6(이퀄라이저 화면 Compose)은 내보내지 않고 되돌림.
+- `Eq`는 이제 휴대폰 이퀄라이저로 가는 다리: `AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL`(삼성 SoundAlive 등)을 앱 패키지·로컬 재생 세션과 함께 엶.
+  설정 > 재생, 음질 도우미, 플레이어의 소리 메뉴·더보기 메뉴의 "이퀄라이저" 줄은 휴대폰에 열 수 있는 이퀄라이저가 있을 때만 보임(매니페스트 `<queries>`에 그 동작 추가).
+- 기기에 있는 노래는 재생할 때 오디오 세션을 시스템에 알림(`ACTION_OPEN/CLOSE_AUDIO_EFFECT_CONTROL_SESSION`). 비트퍼펙트 출력일 때는 닫음(효과가 붙으면 믹서로 돌아가므로).
+  Spotify는 원래도 앱 EQ가 닿지 않았음(WebView의 DRM 오디오). SoundAlive처럼 기기 전체에 거는 EQ는 Spotify에도 적용됨.
+- 쓰지 않게 된 문자열 15개 삭제(eq_use, eq_bands, eq_presets, eq_custom, eq_state_on, 프리셋 이름 9개, eq_note), `eq_system` 추가(영·한·일).
+- 테스트 정리(기능 삭제에 따른 것): `PrismUiTest`의 EqPage 부분(프리셋 저장 확인, 스크린샷 `58_equalizer`)과 `SettingsComposeTest`의 Compose EQ 테스트를 지움.
+  대신 `SystemEqTest`: 휴대폰 EQ가 없으면 줄이 없고, 있으면 줄이 보이고 패널을 앱 패키지·세션과 함께 여는지, 세션 알림이 한 번씩만 가는지.
+- 예전 EQ 설정값(eq_on, eq_g0~9, eq_preset)은 쓰지 않을 뿐 그대로 남음(해가 없음).

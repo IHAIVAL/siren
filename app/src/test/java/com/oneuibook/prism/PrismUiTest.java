@@ -386,14 +386,7 @@ public class PrismUiTest {
         a.onTab(3, false); idle(500);
         a.push(new Settings.AppearancePage(a)); idle(800);
         shot(a, "57_appearance_settings");
-        // equalizer screen: ten bands, presets; picking a preset turns it on and stores the curve
-        a.push(new Settings.EqPage(a)); idle(800);
-        Eq.setPreset(a, 1); idle(100);
-        assertEquals(6f, Eq.gain(a, 0), 0.01f);
-        a.pop(); idle(500);
-        a.push(new Settings.EqPage(a)); idle(800);
-        shot(a, "58_equalizer");
-        Eq.setPreset(a, 0);
+        // (user 2026-12-03: the in-app equalizer screen is gone, the phone's own one opens instead: SystemEqTest)
     }
 
     @Test public void screensCover() throws Exception {
