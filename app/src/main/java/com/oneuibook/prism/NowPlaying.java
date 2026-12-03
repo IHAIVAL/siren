@@ -721,7 +721,9 @@ final class NowPlaying extends FrameLayout {
      * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
      * comes later still fades in ({@link #FILL_IN_MS}) instead of popping in.
      */
-    static final long FILL_WAIT_MS = 1600;
+    static final long FILL_WAIT_MS = 2500;
+    /** The cover whose colours wait for its held song change ({@link #swapNow}). */
+    private Bitmap palFor;
     static final long FILL_IN_MS = 320;
     /** When the held song change began (uptime), for {@link #FILL_WAIT_MS}. */
     private long swapHeldAt;
@@ -778,6 +780,7 @@ final class NowPlaying extends FrameLayout {
         removeCallbacks(swapTimeout);
         if (!swapHeld) return;
         swapHeld = false;
+        if (palFor != null) { Bitmap pb = palFor; palFor = null; if (pb == artBmp) takePalette(pb); }
         if (swapAnim != null) swapAnim.cancel();
         if (swipeHold && Player.track != null && !java.util.Objects.equals(Player.track.id, swipeOutId)) {
             // (swiped in: the incoming cover is in place already, so the new one is simply there, with its mirrors)
@@ -8061,6 +8064,9 @@ final class NowPlaying extends FrameLayout {
                 // (user 2026-12-01, "미러 반응속도": the covers before and after this one get their mirrors now, so ⏭ / ⏮
                 // finds them ready and the new cover comes in with its mirror; this used to build the old kind of
                 // mirror, not drawn any more, on the same thread as the ones that are)
+                // (user 12-03 14:13, a recording: the extension under the new cover came ~2s after it; the next song's is
+                // made now, while this one plays, where this player shows extensions)
+                if (nextOne && fillOnCover) CoverFill.get(getContext(), b, 0, FILL_34_U, null, () -> {});
                 if (IMMERSIVE) { immMirrorsReady(b); return; }
                 // (the next song's page, as a swipe or ⏭ brings it in, is built now rather than when it starts to move)
                 if (nextOne && fullBleed && swipeX == 0f && !swipeHold) incomingMirrors(b);
@@ -8189,7 +8195,9 @@ final class NowPlaying extends FrameLayout {
         // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
         if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        if (b != old) takePalette(b);
+        // (user 12-03 14:13, a recording: the plateau took the new song's colours half a second before the cover changed,
+        // while the change waited for its mirrors; held with it, the colours change as the cover does)
+        if (b != old) { if (swapHeld) palFor = b; else { palFor = null; takePalette(b); } }
         invalidate();
         updateReflection();
         if (fade) {
