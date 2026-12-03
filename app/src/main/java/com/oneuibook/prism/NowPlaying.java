@@ -12460,7 +12460,7 @@ final class NowPlaying extends FrameLayout {
             if (accLine != null) {
                 accLine.setRes(res != null && res.synced ? res : null);
                 Player.Track tr = Player.track;
-                accLine.setTitle(tr == null || tr.title == null ? "" : tr.title);
+                accLine.setTitle(tr == null || tr.name == null ? "" : tr.name);
             }
             idx = -2;
             text = null;
