@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.13.0 `l4tmo2` | 686 | 12-03 13:56 | `57c2830e` | L1-H: lab test: a loop variable of its own | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.0-l4tmo2-b686-57c2830e.apk) |
 | 0.13.5 | 685 | 12-03 13:50 | `04ff17c7` | U1-fb: the rainbow test measures the colour the rainbow adds to the see-through letters | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.5-b685-04ff17c7.apk) |
 | 0.13.0 `l4tmo2` | 684 | 12-03 13:42 | `d12b3414` | L1-H: lyrics trial page: the note above the box, the box clear of the mini player, toggle readable on the light theme | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.0-l4tmo2-b684-d12b3414.apk) |
 | 0.13.5 | 683 | 12-03 13:39 | `4f5bacad` | U1-fb: the full-screen cover has no side mirrors; the blurred album background shows beside it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.13.5-b683-4f5bacad.apk) |
