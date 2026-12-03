@@ -617,3 +617,4 @@ run	version	sha	label	built_at	file	summary
 760	0.20.3	ae5df4fe		2026-12-03T12:46:59Z	siren-0.20.3-b760-ae5df4fe.apk	U1-fb: the compact player over the queue sheet and the song info keeps its progress line (user 12-03 21:38, the song info's gap)
 761	0.20.4	70683820		2026-12-03T12:55:55Z	siren-0.20.4-b761-70683820.apk	U1-fb: the lyrics keep the split's width in the full screen, at the right: no new layout of the lines going between them (user 12-03 21:53)
 762	0.20.5	7d2631fe		2026-12-03T12:59:52Z	siren-0.20.5-b762-7d2631fe.apk	U1-fb: the preview line lights its words as they are sung again, without the glow; the translation stays the bright line under it (user 12-03 21:57)
+766	0.20.6	8d8667f9		2026-12-03T13:05:40Z	siren-0.20.6-b766-8d8667f9.apk	U1-fb: fix the build (an annotation moved with the new function)

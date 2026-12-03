@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.6 | 766 | 12-03 22:05 | `8d8667f9` | U1-fb: fix the build (an annotation moved with the new function) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.6-b766-8d8667f9.apk) |
 | 0.20.5 | 762 | 12-03 21:59 | `7d2631fe` | U1-fb: the preview line lights its words as they are sung again, without the glow; the translation stays the bright line under it (user 12-03 21:57) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.5-b762-7d2631fe.apk) |
 | 0.20.4 | 761 | 12-03 21:55 | `70683820` | U1-fb: the lyrics keep the split's width in the full screen, at the right: no new layout of the lines going between them (user 12-03 21:53) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.4-b761-70683820.apk) |
 | 0.20.3 | 760 | 12-03 21:46 | `ae5df4fe` | U1-fb: the compact player over the queue sheet and the song info keeps its progress line (user 12-03 21:38, the song info's gap) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.3-b760-ae5df4fe.apk) |
