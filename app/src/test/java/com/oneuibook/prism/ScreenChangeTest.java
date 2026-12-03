@@ -10151,6 +10151,13 @@ public class ScreenChangeTest {
                 idle(120);
                 assertEquals("the lines' width with the handle at " + d + "px", w0, acc.getWidth());
             }
+            // (user 12-03 21:53, "가사 칸 폭은 똑같은데 왜 재배치를해?": let go at the edge, the full screen: the same width still)
+            a.np.setLivePanel(W);
+            idle(200);
+            a.np.expand();
+            idle(1500);
+            assertTrue("the full screen", !a.np.isSide());
+            assertEquals("the lines' width in the full screen", w0, acc.getWidth());
         } finally {
             c.pause().stop().destroy();
         }
