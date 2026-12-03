@@ -4281,6 +4281,13 @@ final class NowPlaying extends FrameLayout {
             // (user 2026-12-03 01:35 KST, the 폴드 울트라 upright, "가사등 띄워서 분할할때. 플래토 확장. 재생중바. 같이 앨범아트
             // 아래로": upright, the strip stays docked under the whole card in the cover's column (set above); on its side
             // it keeps the preview's place in the right column, the card's foot on its line)
+            // (the tablet's full window: the strip keeps the preview's place and width while the cover's column goes to 4 : 6
+            // or a third, the rule above)
+            if (tabletFull && previewStripW == W && sideK > 0.001f && !previewStrip.isEmpty()) {
+                float dy = wideStripRect.top - previewStrip.top;
+                wideStripRect.set(previewStrip);
+                wideStripRect.offset(0f, dy);
+            } else if (tabletFull && sideK <= 0.001f) { previewStrip.set(wideStripRect); previewStripW = W; }
             if (landStage) wideStrip3.set(wideStripRect);
             if (wideStrip3.right > panelRect.left && wideStrip3.left < panelRect.right)
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
@@ -9014,6 +9021,42 @@ final class NowPlaying extends FrameLayout {
     /** Self test: shows a panel as its button would (0 cover, 1 lyrics, 2 queue, 3 song info). */
     void selfTestPanel(int p) { setPanel(p); }
 
+    /**
+     * CI screenshots: a pane opened the way its button or swipe opens it (user 12-03, "곡정보. 대기열은 다 버그나있고": the
+     * shots set the pane number straight, which on a phone-style player put an empty song info page up (it is the sheet
+     * there) and on the full window an unbound, empty song info pane). 0 closes them all.
+     */
+    void ciPanel(int p) {
+        if (p == 0) { dropPane2Now(); if (fullBleed && panel == 2) { sheetInfo = false; setPanel(pageUnder); } if (panel != 0) setPanel(0); return; }
+        if (p == PANEL_INFO) {
+            if (wide) { showWideInfo(true); return; }
+            if (fullBleed) { sheetInfo = true; if (panel != 2) setPanel(2); else showSheetContent(); }
+            return;
+        }
+        if (p == 2 && fullBleed) { sheetInfo = false; if (panel != 2) setPanel(2); else showSheetContent(); return; }
+        if (fullBleed && panel == 2) { sheetInfo = false; setPanel(pageUnder); }
+        if (panel != p) setPanel(p);
+    }
+
+    /** CI screenshots: a pane's button pressed on the tablet's full window with a pane open (the second pane, see pickPane). */
+    void ciPickPane(int p) { if (!pickPane(p)) ciPanel(p); }
+
+    /** CI: the cover as drawn (the original picture, not its extension or mirror) and the plateau, in window pixels. */
+    String ciArtAndCard() {
+        int[] o = new int[2];
+        content.getLocationInWindow(o);
+        String r = "art=" + Math.round(artBig.left + o[0]) + "," + Math.round(artBig.top + o[1]) + "," + Math.round(artBig.right + o[0]) + "," + Math.round(artBig.bottom + o[1]);
+        if (infoCard != null && infoCard.getVisibility() == VISIBLE && infoCard.getWidth() > 0) {
+            int[] c = new int[2];
+            infoCard.getLocationInWindow(c);
+            r += " card=" + c[0] + "," + c[1] + "," + (c[0] + infoCard.getWidth()) + "," + (c[1] + infoCard.getHeight());
+        }
+        return r;
+    }
+
+    /** CI: the pane shown (3: the song info, as the sheet too), and the tablet's second one. */
+    String ciPanes() { return (fullBleed && panel == 2 && sheetInfo ? PANEL_INFO : panel) + (panel2 != 0 ? "+" + panel2 : ""); }
+
     /** CI screenshots ({@link CiHooks}, CI builds only): Sing on or off, as its button would. */
     void ciSing(boolean on) { if (lyrics.singOn() != on) lyrics.toggleSing(); }
 
@@ -10678,6 +10721,9 @@ final class NowPlaying extends FrameLayout {
     private ValueAnimator pane2Anim;
     private final RectF pane2Rect = new RectF();
     private FrameLayout pane2Host;
+    /** The tablet's preview strip (for the window {@link #previewStripW} wide): panes open beside it, it stays. */
+    private final RectF previewStrip = new RectF();
+    private int previewStripW;
 
     boolean tabletFullWindow() { return tabletFull; }
     int secondPane() { return panel2; }

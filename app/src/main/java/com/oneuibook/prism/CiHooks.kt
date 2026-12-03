@@ -13,9 +13,7 @@ import android.util.Log
  *
  * `am start -n <package>/com.oneuibook.prism.MainActivity -a io.github.ihaival.siren.CI --es do <step>`:
  * seed (sample lyrics for every song on the device, then plays them), close, open, panel (--ei p 0..3), sing
- * (--ez on true|false), expand, collapse, click (--es v lyricsBtn|queueBtn: that button pressed, the way a finger does,
- * e.g. the tablet's second pane), geom (where the cover and the plateau are on the screen), state. Each step logs the
- * player's state under the tag SirenCI.
+ * (--ez on true|false), expand, collapse, state. Each step logs the player's state under the tag SirenCI.
  */
 object CiHooks {
     const val ACTION = "io.github.ihaival.siren.CI"
@@ -26,25 +24,24 @@ object CiHooks {
     fun handle(m: MainActivity, i: Intent?): Boolean {
         if (!BuildConfig.CI_HOOKS || i == null || ACTION != i.action) return false
         val step = i.getStringExtra("do") ?: "state"
-        val v = i.getStringExtra("v")
         val p = i.getIntExtra("p", 0)
         val on = i.getBooleanExtra("on", true)
         i.action = Intent.ACTION_MAIN   // handled once (a re-created window gets the intent again)
-        m.window.decorView.post { run(m, step, p, on, v) }
+        m.window.decorView.post { run(m, step, p, on) }
         return true
     }
 
-    private fun run(m: MainActivity, step: String, p: Int, on: Boolean, v: String?) {
+    private fun run(m: MainActivity, step: String, p: Int, on: Boolean) {
         val np = m.np
         try {
             when (step) {
                 "seed" -> { seed(m); return }
-                "close" -> np?.let { it.selfTestPanel(0); it.close() }
+                "close" -> np?.let { it.ciPanel(0); it.close() }
                 "open" -> m.onMini()
-                "panel" -> np?.selfTestPanel(p)
+                "panel" -> np?.ciPanel(p)
+                "pick" -> np?.ciPickPane(p)
                 "sing" -> np?.ciSing(on)
                 "expand" -> np?.expand()
-                "click" -> np?.let { press(it, v ?: "") }
                 "collapse" -> np?.collapse()
                 "where" -> {
                     val h = m.splitter
@@ -55,49 +52,11 @@ object CiHooks {
                     return
                 }
                 "trace" -> { trace(m, if (p > 0) p.toLong() else 4000L); return }
-                "geom" -> { Log.i(TAG, "done geom " + geom(m) + " " + state(m)); return }
             }
         } catch (e: Throwable) {
             Log.w(TAG, "step $step failed: $e")
         }
         m.window.decorView.postDelayed({ Log.i(TAG, "done $step " + state(m)) }, 50)
-    }
-
-    /** One of the player's buttons (a private field, so found by name) pressed the way a finger does. */
-    private fun press(np: NowPlaying, name: String) {
-        val f = NowPlaying::class.java.getDeclaredField(name)
-        f.isAccessible = true
-        (f.get(np) as android.view.View).performClick()
-    }
-
-    private fun field(o: Any, name: String): Any? =
-        try { o.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(o) } catch (e: Throwable) { null }
-
-    /**
-     * Where the cover is drawn and where the plateau sits, in screen pixels (user 12-03 17:21, "와이드 폴드 커버에서 앨범이
-     * 정확히 어느 영역인지 빨간 네모 표기하고 플래토가 많이 가리면 축소 고려"): cover=l,t,r,b card=l,t,r,b (none when hidden)
-     * and how much of the cover the card hides, in percent.
-     */
-    private fun geom(m: MainActivity): String {
-        val np = m.np ?: return "cover=none card=none hidden=0"
-        val o = IntArray(2)
-        np.getLocationOnScreen(o)
-        val art = field(np, "art") as? android.graphics.RectF
-        val c = art?.let { android.graphics.RectF(it).apply { offset(o[0].toFloat(), o[1].toFloat()) } }
-        val card = field(np, "infoCard") as? android.view.View
-        var k: android.graphics.RectF? = null
-        if (card != null && card.isShown && card.alpha > 0.05f && card.width > 0) {
-            card.getLocationOnScreen(o)
-            k = android.graphics.RectF(o[0].toFloat(), o[1].toFloat(), o[0] + card.width.toFloat(), o[1] + card.height.toFloat())
-        }
-        fun r(x: android.graphics.RectF?) = if (x == null || x.isEmpty) "none" else
-            "${Math.round(x.left)},${Math.round(x.top)},${Math.round(x.right)},${Math.round(x.bottom)}"
-        var hidden = 0
-        if (c != null && k != null && !c.isEmpty) {
-            val i = android.graphics.RectF(c)
-            if (i.intersect(k)) hidden = Math.round(100f * i.width() * i.height() / (c.width() * c.height()))
-        }
-        return "cover=" + r(c) + " card=" + r(k) + " hidden=" + hidden
     }
 
     /** Every frame for [ms]: where the lyrics are drawn (user 12-03 14:31, "가사 고정은 개뿔": checked frame by frame). */
@@ -121,8 +80,8 @@ object CiHooks {
         val d = Ui.density
         return "window=" + Math.round(b.width() / d) + "x" + Math.round(b.height() / d) + "dp" +
             " open=" + (np?.isOpen() == true) + " side=" + (np?.isSide() == true) + " wide=" + (np?.wide == true) +
-            " panel=" + (np?.selfTestPanelShown() ?: -1) + " pane2=" + (np?.secondPane() ?: 0) +
-            " tabletFull=" + (np?.tabletFullWindow() == true) + " track=" + (Player.track?.name ?: "-")
+            " panel=" + (np?.ciPanes() ?: "-1") + " tabletFull=" + (np?.tabletFullWindow() == true) + " " +
+            (np?.ciArtAndCard() ?: "") + " track=" + (Player.track?.name ?: "-")
     }
 
     /** Sample lyrics (written for this, kana with a Korean translation and pronunciation) for each song, then plays them. */

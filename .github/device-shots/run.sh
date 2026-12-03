@@ -45,25 +45,42 @@ shot() {
   # (user 12-03 17:21, "와이드 폴드 커버에서 앨범이 정확히 어느 영역인지 빨간 네모 표기하고 플래토가 많이 가리면 축소 고려"):
   # the same picture with the cover's area in red and how much of it the plateau hides
   if [ "$NAME" = wide_fold_cover ] && [ -s "$DIR/$1.png" ]; then
-    local g c
-    g=$(ci geom); c=$(echo "$g" | sed -n 's/.*cover=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')
+    local c g
+    g=$(ci state)   # (now, after the wait: the step's own line can be mid-animation)
+    c=$(echo "$g" | sed -n 's/.*art=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')
     if [ -n "$c" ]; then
       read -r L T R B <<< "$c"
       ffmpeg -loglevel error -y -i "$DIR/$1.png" -vf "drawbox=x=$L:y=$T:w=$((R - L)):h=$((B - T)):color=red@1:t=6" "$DIR/$1_box.png" || true
-      printf '%s\t%s\t%s\n' "$CONF" "$1_box" "$g" >> "$ST"; echo "  $1_box: $g"
+      printf '%s\t%s\t%s\n' "$CONF" "$1_box" "$(hidden "$g")" >> "$ST"
     fi
   fi
 }
+# how much of the cover (art=) the plateau (card=) hides, in percent
+hidden() {
+  echo "$1" | python3 -c '
+import re, sys
+s = sys.stdin.read()
+a = re.search(r"art=(-?\d+),(-?\d+),(-?\d+),(-?\d+)", s); c = re.search(r"card=(-?\d+),(-?\d+),(-?\d+),(-?\d+)", s)
+if not a: print("art=?"); sys.exit()
+a = [int(x) for x in a.groups()]
+area = max(1, (a[2] - a[0]) * (a[3] - a[1]))
+h = 0
+if c:
+    c = [int(x) for x in c.groups()]
+    w = max(0, min(a[2], c[2]) - max(a[0], c[0])); t = max(0, min(a[3], c[3]) - max(a[1], c[1]))
+    h = round(100 * w * t / area)
+print("커버 영역 (%d,%d)-(%d,%d) px, 플래토가 커버의 %d%%를 가림" % (a[0], a[1], a[2], a[3], h))'
+}
 # (user 12-03 17:21, "탭 가로로는 1 1 1 분할 안 보여주고"): the tablet's full window with one pane (cover 4 : pane 6) and two
 # (a third each), opened with the buttons the way a finger does
-panes() {
+panes() {   # (U1 thread 12-03: "pick" presses a pane's button as the app does; the emulator needs ~3.5 s per change)
   local s
-  s=$(ci panel --ei p 1); sleep 2.5; shot "${1}1_pane1_lyrics" "$s"
-  s=$(ci click --es v queueBtn); sleep 3; shot "${1}2_panes_lyrics_queue" "$s"
-  ci panel --ei p 0 > /dev/null; sleep 2
-  s=$(ci panel --ei p 3); sleep 2.5; shot "${1}3_pane1_info" "$s"
-  s=$(ci click --es v lyricsBtn); sleep 3; shot "${1}4_panes_info_lyrics" "$s"
-  ci panel --ei p 0 > /dev/null; sleep 2
+  s=$(ci panel --ei p 1); sleep 3.5; shot "${1}1_pane1_lyrics" "$s"
+  s=$(ci pick --ei p 2); sleep 3.5; shot "${1}2_panes_lyrics_queue" "$s"
+  s=$(ci pick --ei p 3); sleep 3.5; shot "${1}3_panes_lyrics_info" "$s"
+  s=$(ci pick --ei p 1); sleep 3.5; shot "${1}4_pane1_info" "$s"
+  s=$(ci pick --ei p 2); sleep 3.5; shot "${1}5_panes_info_queue" "$s"
+  ci panel --ei p 0 > /dev/null; sleep 3
 }
 screen() {   # $1 WxH (portrait), $2 density, $3 rotation (0 upright, 1 on its side)
   adb shell settings put system accelerometer_rotation 0
@@ -181,19 +198,19 @@ for prof in "${PROFILES[@]}"; do
     s=$(ci close); sleep 2; shot 01_pages "$s"
     s=$(ci open); sleep 3; shot 02_player "$s"
     SIDE=no; case "$s" in *side=true*) SIDE=yes;; esac
-    s=$(ci panel --ei p 1); sleep 2.5; shot 03_lyrics "$s"
+    s=$(ci panel --ei p 1); sleep 3.5; shot 03_lyrics "$s"
     s=$(ci sing --ez on true); sleep 2; shot 04_sing "$s"
     ci sing --ez on false > /dev/null
-    s=$(ci panel --ei p 2); sleep 2.5; shot 05_queue "$s"
-    s=$(ci panel --ei p 3); sleep 2.5; shot 06_info "$s"
+    s=$(ci panel --ei p 2); sleep 3.5; shot 05_queue "$s"
+    s=$(ci panel --ei p 3); sleep 3.5; shot 06_info "$s"
     ci panel --ei p 0 > /dev/null; sleep 1.5
     case "$(ci state)" in *tabletFull=true*) panes 1;; esac
     if [ "$SIDE" = yes ]; then
       s=$(ci expand); sleep 3; shot 07_full "$s"
       case "$s" in *tabletFull=true*) panes 2;; esac
-      s=$(ci panel --ei p 1); sleep 2.5; shot 08_full_lyrics "$s"
-      s=$(ci panel --ei p 2); sleep 2.5; shot 09_full_queue "$s"
-      s=$(ci panel --ei p 3); sleep 2.5; shot 10_full_info "$s"
+      s=$(ci panel --ei p 1); sleep 3.5; shot 08_full_lyrics "$s"
+      s=$(ci panel --ei p 2); sleep 3.5; shot 09_full_queue "$s"
+      s=$(ci panel --ei p 3); sleep 3.5; shot 10_full_info "$s"
       ci panel --ei p 0 > /dev/null; sleep 1.5
       ci collapse > /dev/null; sleep 2
     fi
