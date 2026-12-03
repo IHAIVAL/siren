@@ -2295,8 +2295,16 @@ final class NowPlaying extends FrameLayout {
      * at its sides only a thin border mirrored outward and melting out; beyond that the two-colour gradient. Fades with
      * stage 3.
      */
-    private void drawWideMirrors(Canvas c, float k) {
-        if (k <= 0.004f || artBmp == null) return;
+    private void drawWideMirrors(Canvas c, float k, float kV) {
+        if (artBmp == null) return;
+        // (user 12-03 20:33 KST, a recording of the split opening to the full screen and back: "왜 앨범커버 밑이 사이즈가
+        // 달라지냐고. 걍 미러 붙인거 하나 통으로 움직이는거 아니야?": the full screen drew its own mirrors (the cover's
+        // rows down to the window's foot, built for its size) and the split the stage's (built for the layout's slot, as
+        // long as the cover is big), cross-fading over the change, so the picture under the cover changed length and blur
+        // as it moved. One mirror now, above and below, the same as the split's and the phone's, drawn with the cover and
+        // scaled with it: the stage draws it while it is up, this before)
+        if (V4_UNIFIED && kV > 0.004f) { drawImmersiveTop(c, kV); drawImmersiveMirror(c, kV); }
+        if (k <= 0.004f) return;
         boolean fading = prevBmp != null && swap < 1f;
         if (fading) drawV4Mirror(c, prevBmp, k * (1f - swap));
         drawV4Mirror(c, artBmp, fading ? k * swap : k);
@@ -2317,8 +2325,34 @@ final class NowPlaying extends FrameLayout {
     // (user 12-03, 폴드 울트라 full screen, "상단바 좌우 아래미러 플래토 뒤 이상한 공간", picked "좌우는 흐린 커버 배경": the
     // cover's border stretched out sideways read as smears beside the cover, the status bar and behind the plateau; beside
     // the cover there is no side mirror any more, the album background (the cover deeply blurred) shows there)
-    private float v4SideW() { return V4_SIDE_MIRRORS ? Math.min(art.width() * 0.33f, Ui.dpf(200)) : 0f; }
-    static final boolean V4_SIDE_MIRRORS = false;
+    // (user 12-03 20:31 KST, the full screen's empty strips beside the cover, "좌측을 길게 반 잘라서 앨범에 붙은쪽에는
+    // 미러를 해 / 가사 배경 만들듯이 그라데이션을 하고 연결부 블러를 넣어": the strip beside the cover is cut lengthwise
+    // in half; the half against the cover is the cover's own columns mirrored (blurred more and more outward), the outer
+    // half the blurred cover the lyrics stand on, and where they meet the mirror melts into it; the same on the right)
+    private float v4SideW() {
+        if (!V4_SIDE_MIRRORS) return 0f;
+        float gap = Math.min(art.left - rect.left, rect.right - art.right);
+        return gap < Ui.dpf(V4_SIDE_MIN_GAP_DP) ? 0f : gap * V4_SIDE_REACH;
+    }
+    static final boolean V4_SIDE_MIRRORS = true;
+    /** The full screen's mirrors above and below are the stage's (drawImmTop / drawImmRefl), one picture in every layout. */
+    static final boolean V4_UNIFIED = true;
+    /** The side mirror's length, a share of the empty strip beside the cover: half of it and the melt past it. */
+    static final float V4_SIDE_REACH = 0.62f;
+    /** The side mirror's share (of its length) kept whole before it melts into the background: to ~a third of the strip. */
+    static final float V4_SIDE_HOLD = 0.55f;
+    /** No side mirror beside a cover with less room than this beside it. */
+    static final float V4_SIDE_MIN_GAP_DP = 24f;
+    private static final int[] SIDE_FADE_COLS = new int[10];
+    private static final float[] SIDE_FADE_POS = new float[10];
+    static {
+        SIDE_FADE_COLS[0] = 0xFF000000; SIDE_FADE_POS[0] = 0f;
+        for (int i = 0; i < 9; i++) {
+            float t = i / 8f;
+            SIDE_FADE_POS[i + 1] = V4_SIDE_HOLD + (1f - V4_SIDE_HOLD) * t;
+            SIDE_FADE_COLS[i + 1] = Ui.alpha(0xFF000000, 1f - t * t * (3f - 2f * t));
+        }
+    }
 
     /** A small copy of the cover: drawn large it is the soft (blurred) side mirror. */
     private Bitmap v4SoftFor, v4Soft, v4SoftFor2, v4Soft2;
@@ -2370,8 +2404,8 @@ final class NowPlaying extends FrameLayout {
         float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = Math.max(1f, v4SideW());
         v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, T - (T - rect.top) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, B + (rect.bottom - B) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
-        v4Left = new LinearGradient(L, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
-        v4Right = new LinearGradient(R, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
+        v4Left = new LinearGradient(L, 0, L - sw, 0, SIDE_FADE_COLS, SIDE_FADE_POS, Shader.TileMode.CLAMP);
+        v4Right = new LinearGradient(R, 0, R + sw, 0, SIDE_FADE_COLS, SIDE_FADE_POS, Shader.TileMode.CLAMP);
         // (the mirrors above and below melt into the sides the same way, so their corners have no edge either)
         v4SideL = new LinearGradient(L + sw, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4SideR = new LinearGradient(R - sw, 0, R + sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
@@ -2390,6 +2424,16 @@ final class NowPlaying extends FrameLayout {
         int bw = bm.getWidth(), bh = bm.getHeight(), al = Math.round(255 * Ui.clamp(a, 0f, 1f));
         // above: the cover's top rows, flipped
         float th = Math.min(T - rect.top, h);
+        if (V4_UNIFIED) {
+            // (the stage's mirrors are drawn instead (drawWideMirrors); the sides run beside them)
+            th = T - rect.top;
+            float slotK = artBig.height() > 1f ? art.height() / artBig.height() : 1f;
+            float below = Math.max(0f, (getHeight() - (artBig.height() > 1f ? artBig.bottom : art.bottom)) * immReflH) * slotK;
+            float bh2 = Math.min(Math.min(rect.bottom - B, below), h);
+            drawV4Sides(c, bm, w, h, sw, al, T, B, th, bh2);
+            v4Mask.setShader(null);
+            return;
+        }
         if (th >= 1f) {
             int sc = c.saveLayerAlpha(L - sw, T - th, R + sw, T, al);
             int sv = c.save();
@@ -2428,6 +2472,16 @@ final class NowPlaying extends FrameLayout {
             v4Mask.setShader(v4Bottom); c.drawRect(L - sw, B, R + sw, B + bh2, v4Mask);
             c.restoreToCount(sc);
         }
+        drawV4Sides(c, bm, w, h, sw, al, T, B, th, bh2);
+        v4Mask.setShader(null);
+        // (user 2026-12-03: the mirrors stay; only under the cover, where the turned-over picture looks wrong, the
+        // extended cover lies over them and melts into them)
+        drawFillBelow(c, bm, a);
+    }
+
+    /** The side mirrors and the corners at the cover's foot (drawV4Mirror), beside the mirrors above ({@code th}) and below ({@code bh2}). */
+    private void drawV4Sides(Canvas c, Bitmap bm, float w, float h, float sw, int al, float T, float B, float th, float bh2) {
+        float L = art.left, R = art.right;
         // the sides (user 2026-12-01, "앨범커버에만 먹힌 좌우 블러를 모두 먹이기"): the cover's border softened and mirrored
         // outward over the whole height, beside the cover and beside its mirrors above and below, melting into the
         // blurred background
@@ -2462,10 +2516,6 @@ final class NowPlaying extends FrameLayout {
                 drawV4Corner(c, low, false, R, footB, sw, bh3, al);
             }
         }
-        v4Mask.setShader(null);
-        // (user 2026-12-03: the mirrors stay; only under the cover, where the turned-over picture looks wrong, the
-        // extended cover lies over them and melts into them)
-        drawFillBelow(c, bm, a);
     }
 
     /**
@@ -2862,6 +2912,12 @@ final class NowPlaying extends FrameLayout {
         float kl = Ui.clamp((art.left - rect.left - Ui.dpf(8f)) / g, 0f, 1f);
         float kr = Ui.clamp((rect.right - art.right - Ui.dpf(8f)) / g, 0f, 1f);
         if (outBleed()) kr *= 1f - Ui.clamp(landStage ? 1f : sideK, 0f, 1f);
+        // (V4_UNIFIED: beside the full screen's cover its side mirrors carry on from the mirrors' edges; they do not melt
+        // there as well, or a lighter column ran between the two; in step with the side mirrors' own fade)
+        if (V4_UNIFIED && wideCover() && !fullBleed && v4SideW() >= 1f) {
+            float sk = Ui.clamp(sideK, 0f, 1f);
+            kl *= sk; kr *= sk;
+        }
         if (kl <= 0f && kr <= 0f) { if (layer >= 0) c.restoreToCount(layer); return; }
         float fl = (r - l) * 0.22f * kl / (r - l), fr = (r - l) * 0.22f * kr / (r - l);
         featherPaint.setBlendMode(android.graphics.BlendMode.DST_IN);
@@ -7828,7 +7884,11 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-01, "이건 미러하니까 보기 좀 그런데": where the wide cover's own mirrors (v4, drawWideMirrors) are
         // drawn, the stage's mirrors are not drawn over them as well (two mirrors, one with hard sides): they take over
         // as the v4 ones fade, with sideK)
-        float skM = wideCover() && !fullBleed && !"never".equals(reflPref) ? sk * Ui.clamp(sideK, 0f, 1f) : sk;
+        boolean v4m = wideCover() && !fullBleed && !"never".equals(reflPref);
+        // (V4_UNIFIED: one mirror above and below in both places, at the cover's own strength, drawn by the stage while it
+        // is up and by drawWideMirrors before; not two cross-fading)
+        float kV = bgMix * (1f - Ui.clamp(mode, 0f, 1f));
+        float skM = v4m ? (V4_UNIFIED ? kV : sk * Ui.clamp(sideK, 0f, 1f)) : sk;
         // (cover above the card: a rounded picture of its own on the stage colour)
         if (wide && stageCard) radius = Ui.lerp(radius, Ui.dpf(STAGE_CARD_RADIUS_DP), Ui.clamp(sideK, 0f, 1f));
         if (stage) drawStageTop(c, skM);
@@ -7859,7 +7919,6 @@ final class NowPlaying extends FrameLayout {
             drawFront(c, radius, bgMix);
         }
         // (Settings > Reflection > Never: no mirrors on any layout, user 2026-12-01)
-        if (wideCover() && !fullBleed && !"never".equals(reflPref)) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)));
         if (fadeLayer >= 0) {
             // (with no reflection under it, Never, Automatic off or Bottom reflection off, the whole cover is drawn and
             // the stage colour is under it: round 2 review, no melting of its lower part)
@@ -7914,6 +7973,9 @@ final class NowPlaying extends FrameLayout {
             }
             c.restoreToCount(fadeLayer);
         }
+        // (after the stage's layer: its bounds and its fade at the column's edge would cut the side mirrors as the
+        // stage comes up)
+        if (v4m) drawWideMirrors(c, bgMix * (1f - Ui.clamp(sideK, 0f, 1f)) * (1f - Ui.clamp(mode, 0f, 1f)), V4_UNIFIED && !stage ? kV : 0f);
     }
     /** The cover (and, full-bleed, the wash and band over it and the mirror under it). */
     private void drawFront(Canvas c, float radius, float bgMix) {
