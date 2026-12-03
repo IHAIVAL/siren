@@ -3832,5 +3832,5 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 
 - `Settings.CoverFillPage`(설정 > 저장 공간 > 생성된 확장 커버)를 Compose로(`SettingsCompose.coverFills`). 모두 재생성·모두 삭제, 커버마다 그림(최대 220dp, 여백 포함), 재생성/다시 확장, 미러로 바꾸기 동작은 그대로.
   `redo`/`changed`를 private에서 package-private으로(이름 그대로).
-- 테스트: 예전 View 화면과 비교(밝은·어두운), "미러로 바꾸기"를 누르면 그 커버가 꺼지는지. `ScreenChangeTest`의 확장 커버 목록 검사 3줄은 Compose 글자를 읽도록(`ComposeText.shows`, 검사 내용 그대로).
+- 테스트: 예전 View 화면과 비교(밝은 0.12%, 어두운 0.12%), "미러로 바꾸기"를 누르면 그 커버가 꺼지는지. `ScreenChangeTest`의 확장 커버 목록 검사 3줄은 Compose 글자를 읽도록(`ComposeText.shows`, 검사 내용 그대로).
 - CI a736857: 479개 중 실패 3개는 기준 6d04032와 같은 기존 실패(`tabletFullWindowOpensTwoPanesSideBySide`는 그 뒤 nxjbhz에서 고쳐짐, `infoStage*` 2개).
