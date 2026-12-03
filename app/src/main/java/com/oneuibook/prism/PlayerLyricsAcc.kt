@@ -54,7 +54,8 @@ internal class PlayerLyricsAcc(private val position: () -> Long, private val see
         val r = res ?: return
         if (!r.synced || r.lines.isNullOrEmpty()) return
         val t = title
-        val lyrics = remember(r, t) { LyricsLab.translationBright(LyricsLab.toAccompanist(r, t)) }
+        val sing = phonetic
+        val lyrics = remember(r, t, sing) { LyricsLab.captionsBright(LyricsLab.toAccompanist(r, t), sing) }
         val state = rememberLyricsLazyListState()
         // (user 12-03 21:18-21:20, "블러 가득에 가사 안보이고 추적가사 안되고": Accompanist reads the time through a snapshot
         // flow, so only a change of Compose state reaches it; the plain clock was read once and the sung line froze, the
@@ -77,9 +78,8 @@ internal class PlayerLyricsAcc(private val position: () -> Long, private val see
             // (user 12-03 21:48, "아래 가사 너무 안보인다": Accompanist fades the lower half of the page by default; a short
             // fade at the foot only, so the lines under the sung one read and the page uses its room)
             bottomFade = LyricsFade.Fixed(48.dp),
-            // (the slots are swapped, see LyricsLab.translationBright: the translation always, bright; the pronunciation
-            // with Sing on, dim)
-            showTranslation = phonetic,
+            // (the translation and, with Sing on, the pronunciation in one caption, see LyricsLab.captionsBright)
+            showTranslation = false,
             showPhonetic = true,
             anchor = LyricsAnchor.Fixed(with(d) { anchorPx.coerceAtLeast(0f).toDp() }),
             scrollChain = CHAIN,

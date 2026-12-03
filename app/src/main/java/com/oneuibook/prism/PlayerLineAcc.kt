@@ -71,7 +71,8 @@ internal class PlayerLineAcc(private val position: () -> Long) {
         // (user 12-03 21:39, "번역을 강조해야하는데 발음을 강조하고 강조가 미리보기에 나옴": the preview is plain text, no
         // sung-word highlight; the translation under the line, bright; the pronunciation only with Sing on, dim, last)
         val trans = TextStyle(color = Color(0xF2FFFFFF), fontSize = subSp.sp, fontWeight = FontWeight.Bold, shadow = shadow)
-        val pron = TextStyle(color = Color(0x99FFFFFF), fontSize = (subSp * 0.9f).sp, fontWeight = FontWeight.Medium, shadow = shadow)
+        // (user 12-03 22:01, "셋 다 밝아도 되잖아": the pronunciation as bright as the translation, after it)
+        val pron = trans
         val sing = phonetic
         Crossfade(targetState = idx, animationSpec = tween(320), label = "previewLine", modifier = Modifier.fillMaxSize()) { i ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {

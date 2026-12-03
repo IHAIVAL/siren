@@ -54,15 +54,17 @@ internal object LyricsLab {
     /** Our synced lyrics as Accompanist's: word timing as syllables where there is any; translation and pronunciation kept. */
     @JvmStatic
     /**
-     * The lyrics page's lines with the translation in the slot Accompanist draws bright (its "phonetic" row) and the
-     * pronunciation in the dim one (its "translation" row), user 12-03 21:58, "번역 말고 발음 추적하는거 그대로네": the
-     * translation is the line that stands out, the pronunciation the quiet one, shown with Sing on.
+     * The lyrics page's caption under each line (user 12-03 21:58 / 22:01, "셋 다 밝아도 되잖아"): the translation right
+     * under the line, then the pronunciation with Sing on, both in the row Accompanist draws at full strength (its
+     * "phonetic" row; its "translation" row is drawn at 20%).
      */
     @JvmStatic
-    fun translationBright(s: SyncedLyrics): SyncedLyrics = s.copy(lines = s.lines.map { l ->
+    fun captionsBright(s: SyncedLyrics, sing: Boolean): SyncedLyrics = s.copy(lines = s.lines.map { l ->
+        fun cap(trans: String?, pron: String?): String? =
+            listOfNotNull(trans?.takeIf { it.isNotBlank() }, pron?.takeIf { sing && it.isNotBlank() }).joinToString("\n").ifEmpty { null }
         when (l) {
-            is KaraokeLine.MainKaraokeLine -> l.copy(translation = l.phonetic, phonetic = l.translation)
-            is SyncedLine -> l.copy(translation = l.phonetic, phonetic = l.translation)
+            is KaraokeLine.MainKaraokeLine -> l.copy(translation = null, phonetic = cap(l.translation, l.phonetic))
+            is SyncedLine -> l.copy(translation = null, phonetic = cap(l.translation, l.phonetic))
             else -> l
         }
     })
