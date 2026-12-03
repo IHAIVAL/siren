@@ -3834,3 +3834,7 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
   `redo`/`changed`를 private에서 package-private으로(이름 그대로).
 - 테스트: 예전 View 화면과 비교(밝은 0.12%, 어두운 0.12%), "미러로 바꾸기"를 누르면 그 커버가 꺼지는지. `ScreenChangeTest`의 확장 커버 목록 검사 3줄은 Compose 글자를 읽도록(`ComposeText.shows`, 검사 내용 그대로).
 - CI a736857: 479개 중 실패 3개는 기준 6d04032와 같은 기존 실패(`tabletFullWindowOpensTwoPanesSideBySide`는 그 뒤 nxjbhz에서 고쳐짐, `infoStage*` 2개).
+
+## 재생 화면 Compose 이전 (2026-12-03 시작)
+
+- 지시서 "PixelPlayer 스타일 Jetpack Compose 플레이어 마이그레이션"(사용자 12-03 18:31 KST). Phase 0 분석과 Phase별 범위·위험은 `docs/PLAYER_COMPOSE.md`. 기준: de3eb33, 478개 중 기존 실패 2개(`infoStage*`).
