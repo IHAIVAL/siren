@@ -1,0 +1,4 @@
+--------- beginning of main
+12-03 08:03:03.700  4218  4218 I SirenCI : frame t=23 text=1017..1767 sungY=1109 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 08:03:06.681  4218  4218 I SirenCI : frame t=3007 text=1017..1767 sungY=1263 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 08:03:06.989  4218  4218 I SirenCI : frame t=3316 text=1017..1767 sungY=1207 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
