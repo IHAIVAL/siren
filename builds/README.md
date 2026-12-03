@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.14.1 | 689 | 12-03 14:26 | `4b79c552` | U1-fb: the lyrics stay put in the right half while the player widens to the whole window or narrows back; the parked split handle is longer, brighter and rimmed | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.14.1-b689-4b79c552.apk) |
 | 0.14.0 | 688 | 12-03 14:14 | `dfad0200` | U1-fb: the rainbow test's bounds are for the saturation the tint adds | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.14.0-b688-dfad0200.apk) |
 | 0.14.0 | 687 | 12-03 14:08 | `d78a6e97` | L1-H: lab test: a loop variable of its own | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.14.0-b687-d78a6e97.apk) |
 
