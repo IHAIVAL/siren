@@ -30,4 +30,24 @@ class PreviewWordsTest {
         assertEquals("half way", "abcde", litText(PreviewWords.sungText(line, 500, 1000)))
         assertEquals("the end", "abcdefghij", litText(PreviewWords.sungText(line, 1000, 1000)))
     }
+
+    /** User 12-03 21:58, "번역 말고 발음 추적하는거 그대로네": on the lyrics page the translation is the bright row. */
+    @Test fun lyricsPageTranslationIsTheBrightRow() {
+        val r = Lyrics.Result()
+        r.synced = true
+        val l = Lyrics.Line(1000, 3000, "君の名前を", null)
+        l.trans = "너의 이름을"
+        l.pron = "키미노 나마에오"
+        r.lines.add(l)
+        val acc = LyricsLab.translationBright(LyricsLab.toAccompanist(r, "Song"))
+        val line = acc.lines[0]
+        val (bright, dim) = when (line) {
+            is com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine -> line.phonetic to line.translation
+            is com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine -> line.phonetic to line.translation
+            else -> null to null
+        }
+        // (Accompanist draws its phonetic row at full strength, its translation row dimmed)
+        assertEquals("the translation in the bright row", "너의 이름을", bright)
+        assertEquals("the pronunciation in the dim row", "키미노 나마에오", dim)
+    }
 }

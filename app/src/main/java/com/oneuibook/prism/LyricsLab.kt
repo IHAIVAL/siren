@@ -53,6 +53,20 @@ internal object LyricsLab {
 
     /** Our synced lyrics as Accompanist's: word timing as syllables where there is any; translation and pronunciation kept. */
     @JvmStatic
+    /**
+     * The lyrics page's lines with the translation in the slot Accompanist draws bright (its "phonetic" row) and the
+     * pronunciation in the dim one (its "translation" row), user 12-03 21:58, "번역 말고 발음 추적하는거 그대로네": the
+     * translation is the line that stands out, the pronunciation the quiet one, shown with Sing on.
+     */
+    @JvmStatic
+    fun translationBright(s: SyncedLyrics): SyncedLyrics = s.copy(lines = s.lines.map { l ->
+        when (l) {
+            is KaraokeLine.MainKaraokeLine -> l.copy(translation = l.phonetic, phonetic = l.translation)
+            is SyncedLine -> l.copy(translation = l.phonetic, phonetic = l.translation)
+            else -> l
+        }
+    })
+
     fun toAccompanist(r: Lyrics.Result, title: String): SyncedLyrics {
         val out = ArrayList<ISyncedLine>(r.lines.size)
         val lines = r.lines.withIndex().filter { !it.value.text.isNullOrBlank() }
