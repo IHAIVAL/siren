@@ -11025,7 +11025,10 @@ final class NowPlaying extends FrameLayout {
             float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
             float used = cur != null ? cur.getHeight() + Ui.dpf(2) : 0f;
             int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(subSp()) * 1.05f * 1.2f));
-            if (left <= 0) return null;
+            // (user 12-03, "번역보다 발음이 우선됨 / 싱 끄면 걍 원문만 나옴": with the bigger sung line the room counted here
+            // came out empty and the translation was dropped while the pronunciation, not counted, still showed; the
+            // translation always keeps one row, the pronunciation only gets what is left after it)
+            if (left <= 0) left = 1;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
             p.setTextSize(Ui.sp(subSp()));
@@ -11061,13 +11064,18 @@ final class NowPlaying extends FrameLayout {
 
         private StaticLayout layoutPron() {
             if (pronText == null || text == null) return null;
+            // (the translation comes first: the pronunciation only in the rows left under it)
+            float h = getHeight() > 0 ? getHeight() : nowLineRect.height();
+            float used = (cur != null ? cur.getHeight() + Ui.dpf(2) : 0f) + (transL != null ? transL.getHeight() + Ui.dpf(2) : 0f);
+            int left = h <= 0f ? 2 : (int) ((h - used) / (Ui.sp(subSp()) * 1.05f * 1.2f));
+            if (transL != null && left <= 0) return null;
             int w = Math.max(1, getWidth() > 0 ? getWidth() : (int) nowLineRect.width());
             TextPaint p = new TextPaint(tp);
             p.setTextSize(Ui.sp(subSp()));
             p.setTypeface(Ui.medium);
             p.setColor(0xB3FFFFFF);
             return StaticLayout.Builder.obtain(pronText, 0, pronText.length(), p, w).setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
+                    .setMaxLines(transL != null ? Math.max(1, Math.min(2, left)) : 2).setEllipsize(TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
         }
 
         /** Sing or the lyrics' size changed: the line laid out again. */
