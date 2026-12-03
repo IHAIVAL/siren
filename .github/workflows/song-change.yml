@@ -7,6 +7,7 @@ name: song-change
 # (run 3: the time from the change to the new cover, frame by frame, and the SirenMirror log lines)
 # (run 4: 8 s settle after opening, 12 s recordings, the cover sampled at 8 points)
 # (run 5: ⏭ as a finger on the plateau's button, 15 s recordings)
+# (run 6: no ci round trip (~4 s each) inside a recording; the swipe as touch events only)
 on:
   push:
     branches: [claude/project-thread-nxjbhz, claude/project-thread-oc1jfi]

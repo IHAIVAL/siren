@@ -205,9 +205,11 @@ if [ "${3:-}" = songchange ]; then
   srec() {   # $1 name, the rest the command that changes the song; 12 s from about 1 s before it
     local name=$1; shift
     adb shell rm -f /sdcard/rec.mp4
+    # (run 5: each ci round trip takes ~4 s on this emulator, so the state is read before the recording starts and
+    # nothing inside it waits on one)
+    local st0; st0=$(ci state); ST0=$st0
     ( timeout 25 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 15 /sdcard/rec.mp4 ) &
     local rp=$!
-    local st0; st0=$(ci state)
     # the log streamed to a file the whole time (ci's own "logcat -c" would empty the buffer under a later dump)
     ( timeout 25 "$ADB" logcat -v time > "$DIR/$name.log" 2>/dev/null ) &
     local lp=$!
@@ -256,25 +258,15 @@ PY
   }
   # a quick finger across the cover (run 1: input swipe over 260 ms left the song as it was); if the song stays,
   # the same move again as single touch events
-  swipe_cover() {
-    local before after
-    before=$(ci state | sed -n 's/.*track=//p')
-    adb shell input touchscreen swipe "$1" "$3" "$2" "$3" 140
-    sleep 1.5
-    after=$(ci state | sed -n 's/.*track=//p')
-    echo "  swipe: $before -> $after"
-    if [ "$before" = "$after" ]; then
-      local x d=$((($1 - $2) / 6))
-      adb shell "input motionevent DOWN $1 $3; for k in 1 2 3 4 5 6; do input motionevent MOVE \$(($1 - $d * k)) $3; done; input motionevent UP $2 $3"
-      sleep 1
-      echo "  motionevent swipe: $(ci state | sed -n 's/.*track=//p')"
-    fi
+  swipe_cover() {   # (run 3: input swipe never changed the song, the same move as single touch events did)
+    local d=$((($1 - $2) / 6))
+    adb shell log -t SirenCI "swipe $1 -> $2 at $3"
+    adb shell "input motionevent DOWN $1 $3; for k in 1 2 3 4 5 6; do input motionevent MOVE \$(($1 - $d * k)) $3; done; input motionevent UP $2 $3"
   }
   # a finger on the plateau's ⏭ (runs 3-4: the CI intent reached the app 4-7 s late, after the recording)
   tap_next() {
-    local st x y
-    st=$(ci state)
-    read -r CL CT CR CB <<< "$(echo "$st" | sed -n 's/.*card=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')"
+    local x y
+    read -r CL CT CR CB <<< "$(echo "$ST0" | sed -n 's/.*card=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')"
     x=$((CL + (CR - CL) * 735 / 1000)); y=$((CT + (CB - CT) * 818 / 1000))
     adb shell log -t SirenCI "tap next $x,$y"
     adb shell "input motionevent DOWN $x $y; input motionevent UP $x $y"
