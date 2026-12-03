@@ -5990,16 +5990,17 @@ public class ScreenChangeTest {
             android.graphics.RectF br = boxOf(badge);
             float maxSat = 0f;
             float[] hsv = new float[3], hsv0 = new float[3];
+            int changed = 0;
             for (int y = (int) br.top; y < (int) br.bottom; y++) {
                 for (int x = (int) br.left; x < (int) br.right; x++) {
                     if (x < 0 || y < 0 || x >= f.getWidth() || y >= f.getHeight()) continue;
                     int px = f.getPixel(x, y), px0 = g.getPixel(x, y);
                     android.graphics.Color.colorToHSV(px, hsv);
                     android.graphics.Color.colorToHSV(px0, hsv0);
-                    // (the letters: plain grey letters with the setting off (light or dark, as the plateau under them has
-                    // them), and changed by the rainbow; nothing else differs between the two frames)
-                    boolean letter = hsv0[1] < 0.15f && px != px0;
-                    if (letter) maxSat = Math.max(maxSat, hsv[1]);
+                    // (the letters: the pixels the rainbow changes (nothing else differs between the two frames); the
+                    // letters are a little see-through over the plateau's coloured glow, so what is measured is the colour
+                    // the rainbow adds to them: their saturation with it less without it)
+                    if (px != px0) { changed++; maxSat = Math.max(maxSat, hsv[1] - hsv0[1]); }
                 }
             }
             MainActivity.prefs(a).edit().putBoolean(NowPlaying.PREF_BADGE_RAINBOW, true).commit();
@@ -6007,6 +6008,7 @@ public class ScreenChangeTest {
             idle(300);
             shot(a, "u1_badge_vivid");
             // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": tinted, not the vivid rainbow of the earlier ask)
+            assertTrue("the setting changes the letters (" + changed + " pixels)", changed > 20);
             assertTrue("rainbow letters, tinted (saturation " + maxSat + ")", maxSat > 0.1f);
             assertTrue("rainbow letters, muted (saturation " + maxSat + ")", maxSat < 0.45f);
         } finally {
