@@ -2951,6 +2951,19 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - "전체화면 플래토 뒤에 이상한 블러 있음"(폴드 울트라 전체화면, 플래토 왼쪽 회색 띠): 넓은 화면의 플래토 바닥을 플레이어 전체 기준(`drawImmersiveBackWhole`)으로 그립니다.
 - "가로화면 플래토 동작이 반대라니까? 가사 확장되면 좌측에 축소 플래토. 아닐땐 우측에 가사 미리보기와 확대 플래토": 키 큰 가로 창(landSwap)에서 패널이 닫혀 있으면 오른쪽 열에 전체 플래토(띠 바로 위), 가사·대기열·곡 정보가 열리면 왼쪽 표지 아래 축소 플래토. 이전 "A" 배치를 뒤집었고, 테스트 기대값도 사용자 결정으로 바꿨습니다(`assertSideWholeCardRight`, `assertSideFoldedCardLeft`).
 
+### 2026-12-03 폰 가사 화면이 상태바 높이만큼 내려가던 문제 (L1-H, 사용자 "가사 사라지는게 빨라서 좁게 쓰네" → 1분 뒤 "?? 멀쩡해짐")
+
+- 원인: 가사 전체 화면의 보이는 범위(`applyChrome`)를 그 순간의 상태바 높이로 계산한 칸 위치에서 잡았습니다. 레이아웃 전에 상태바 높이가 잠깐 다르면 범위·Aa/Sing이 36dp 아래로 밀린 채 다음 그리기까지 남았습니다.
+- 이제 가사 칸이 실제로 놓인 위치(`panelHost.getTop()`)에서 계산하고, 레이아웃이 칸을 옮기면 한 번 다시 계산합니다(`chromeHost`).
+- Aa·Sing 위치와 위쪽 페이드는 정상 상태(사용자 두 번째 스크린샷) 그대로.
+- 테스트: `ScreenChangeTest.lyricsWindowFollowsThePaneNotTheStatusBarOfTheMoment`.
+
+### 2026-12-03 분할 가사의 목록·Aa·Sing을 ⋮ 줄에 (L1-H, 사용자 "싱, aa 버튼 등 삼점메뉴랑 줄 맞추기", "삼점메뉴 실종")
+
+- 원인: 키 큰 창의 분할 가사에서는 버튼이 ⋮ 한 줄 아래였고, Sing이 ⋮ 자리를 덮었습니다.
+- 이제 모든 분할(폴드 울트라·태블릿 포함)에서 버튼이 ⋮ 줄 가운데에 맞고 ⋮ 왼쪽에서 끝납니다(`lyricsChipsOnMoreRow`). 짧은 창에서만 가사가 버튼 옆까지 올라옵니다. 커버 화면 전체 가사(아래 재생 버튼 유지)는 전처럼 재생 버튼 위.
+- 테스트: `ScreenChangeTest.lyricsButtonsOnTheMoreRowAndMoreShows`.
+
 ### 2026-12-03 01:0x 폰 미러가 플래토 위까지 보이게, 축소된 재생바에서 열 때 플래토 옆 띠
 
 - "아니 가려져..": 0.5.1에서도 표지 아래 100dp쯤부터 미러가 뿌연 안개가 되어 플래토 위 가사 미리보기 자리에 미러가 없었습니다. 앞서 바꾼 `mirrorSpeed`는 몰입형이 아닌 미러에만 걸려 있었고, 실제로 그려지는 몰입형 미러(`mirrorStrips`)는 그대로였습니다. `blurCurve`를 길이의 20%까지 기다렸다가(BLUR_WAIT) 90%에서 다 차도록 바꾸고, 폰에서는 미러가 길이 전체에 걸쳐 사라지게(MIRROR_MELT_PHONE 1) 했습니다. MIRROR_LOOK 7: 디스크에 남은 예전 미러는 쓰지 않습니다.
@@ -3682,6 +3695,14 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 웹 검색 페이지는 검색 엔진 순위 그대로 읽습니다(오늘 넣은 티스토리→네이버 재정렬과 그 전의 "블로그 먼저"도 뺌).
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
+
+### 2026-12-03 가사 애니메이션 오픈소스 2개 시험 (L1-H, 사용자 "이런느낌의 오픈소스중에 애니메이션 포크해올만한거 있나" / "다 써봐")
+
+- 라이선스 확인: amlv(github.com/dokar3/amlv, LICENSE Apache-2.0, 마지막 커밋 2023-12), Accompanist lyrics-ui(github.com/6xingyv/accompanist-lyrics-ui, LICENSE Apache-2.0, 2.0.0 = 2026-12-02)와 lyrics-core(Apache-2.0).
+- 앱 라이브러리 추가(사용자 승인 "다 써봐"): `com.mocharealm.accompanist:lyrics-ui:2.0.0`, `lyrics-core:0.5.1`(Maven Central 메타데이터로 확인). amlv는 Maven에 없어 소스를 `com.dokar.amlv`에 그대로 넣고(LICENSE 동봉) Material3·ripple·awaitFrame만 바꿈(“Siren:” 표시).
+- 설정 > 디버그 > 가사 애니메이션 비교(`LyricsLab.kt`, `Settings.LyricsLabPage`): 재생 중인 곡의 가사를 두 뷰로. 싱크 미세 조정·다른 버전 시간 맞춤(`Lyrics.forDisplay`) 반영, 플레이어 위치를 따라감. 플레이어 가사 화면은 그대로이고, 사용자가 고르기 전엔 바꾸지 않음.
+- 변환: 단어 타이밍 → Accompanist 음절, 번역·발음 줄 유지. amlv는 줄만.
+- 테스트: `ScreenChangeTest.lyricsLabShowsBothViews`(변환 단언 + 스크린샷 lyrics_lab_*).
 
 ### 2026-12-03 미리 작업의 가사 찾기를 여러 곡 동시에 (L1-H, 사용자 "미러, 가사 미리 작업하는 속도 좀 빠르게 해줘 … 개느리던데")
 

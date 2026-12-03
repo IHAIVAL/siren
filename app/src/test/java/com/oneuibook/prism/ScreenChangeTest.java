@@ -3185,6 +3185,170 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-03 on the cover screen ("가사 사라지는게 빨라서 좁게 쓰네", a minute later "?? 멀쩡해짐"): the lyrics'
+     * window and their Aa / Sing row sat a status bar's height too low until something redrew them. They are worked out
+     * from where the pane is laid out, so a status bar height that changes before the next layout moves nothing, and the
+     * layout that moves the pane works them out again.
+     */
+    @Test public void lyricsWindowFollowsThePaneNotTheStatusBarOfTheMoment() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-" + FOLDED);
+        MainActivity a = c.get();
+        Player.Track t = LocalMusic.songs.get(0);
+        int st = Ui.statusInset, nav = Ui.navInset;
+        try {
+            Ui.statusInset = Ui.dp(36); Ui.navInset = Ui.dp(24);
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            seedArt(t);
+            String[] lines = new String[30];
+            for (int i = 0; i < lines.length; i++) lines[i] = "Made-up line number " + (i + 1);
+            cacheLyrics(t.id, lyricsOf(true, lines));
+            playTrack(t, 42_000);
+            a.onMini(); idle(1200);
+            if (!a.np.isOpen()) { a.np.open(); idle(1200); }
+            ((View) field(a.np, "content")).requestLayout(); idle(300);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1500);
+            idleUntil(now() + NowPlaying.LYRICS_HIDE_MS + 1500);
+            assertEquals("the controls stepped aside", 0f, chromeK(a), 0.001f);
+            View host = (View) field(a.np, "panelHost"), lv = (View) field(a.np, "lyrics");
+            android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
+            android.graphics.Rect clip = (android.graphics.Rect) field(a.np, "paneClip");
+            float top0 = topIn(host, a.np) + host.getTranslationY() + clip.top;
+            npFrame(a);
+            float aa0 = topIn(lv, a.np) + host.getTranslationY() + ((android.graphics.RectF) own(lv, "setRect")).top;
+            assertEquals("the lyrics start just under the header", pr.top + topIn((View) field(a.np, "content"), a.np), top0, 1f);
+
+            // the status bar's height changes; the controls' fade runs before the next layout
+            Ui.statusInset = 0;
+            callOwn(a.np, "applyMode");
+            npFrame(a);
+            float top1 = topIn(host, a.np) + host.getTranslationY() + clip.top;
+            float aa1 = topIn(lv, a.np) + host.getTranslationY() + ((android.graphics.RectF) own(lv, "setRect")).top;
+            assertEquals("the lyrics' top stays where the pane is (" + top0 + " -> " + top1 + ")", top0, top1, 1f);
+            assertEquals("Aa stays over the transport (" + aa0 + " -> " + aa1 + ")", aa0, aa1, 1f);
+
+            // the layout that follows moves the pane up: the window follows it
+            ((View) field(a.np, "content")).requestLayout(); idle(300);
+            npFrame(a);
+            float top2 = topIn(host, a.np) + host.getTranslationY() + clip.top;
+            assertEquals("after the layout: just under the header again", pr.top + topIn((View) field(a.np, "content"), a.np), top2, 1f);
+            shot(a, "lyrics_window_after_status_change");
+        } finally {
+            Ui.statusInset = st; Ui.navInset = nav;
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-03 on the 폴드 울트라 on its side, "싱, aa 버튼 등 삼점메뉴랑 줄 맞추기" and "삼점메뉴 실종": with the
+     * lyrics open beside the cover (the split's panel and the whole window), the list / Aa / Sing buttons sit on ⋮'s row,
+     * centred on it, and end left of it; ⋮ shows and nothing lies over it (Sing lay over it a row lower).
+     */
+    @Test public void lyricsButtonsOnTheMoreRowAndMoreShows() throws Exception {
+        ActivityController<MainActivity> c = launch("ko-w823dp-h707dp-420dpi");
+        MainActivity a = c.get();
+        Player.Track t = LocalMusic.songs.get(0);
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).putBoolean(NowPlaying.SING_PREF, true).commit();
+            seedArt(t);
+            String[] lines = new String[24];
+            for (int i = 0; i < lines.length; i++) lines[i] = "夜空に光る星を数えて " + (i + 1);
+            Lyrics.Result r = lyricsOf(true, lines);
+            for (Lyrics.Line l : r.lines) { l.pron = "요조라니 히카루 호시오 카조에테"; l.trans = "밤하늘에 빛나는 별을 세며"; }
+            cacheLyrics(t.id, r);
+            playTrack(t, 42_000);
+            a.onMini(); idle(1200);
+            if (!a.np.isOpen()) { a.np.open(); idle(1200); }
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            for (String where : new String[]{"split", "whole"}) {
+                if (where.equals("whole") && a.np.isSide()) { a.np.expand(); idle(1500); }
+                sp.invoke(a.np, 0); idle(900);
+                sp.invoke(a.np, 1); idle(1500);
+                npFrame(a); idle(300); npFrame(a);
+                assertTrue(where + ": the two-column player", a.np.wide);
+                View more = (View) field(a.np, "more");
+                assertTrue(where + ": ⋮ shows (" + why(more) + ")", seen(more));
+                View lv = (View) field(a.np, "lyrics");
+                int[] base = new int[2];
+                a.np.getLocationInWindow(base);
+                android.graphics.RectF mb = winBox(more, base), lb = winBox(lv, base);
+                // (the drawn dots: a narrow column in the middle of ⋮'s box)
+                android.graphics.RectF dots = new android.graphics.RectF(mb.centerX() - Ui.dpf(3), mb.centerY() - Ui.dpf(9), mb.centerX() + Ui.dpf(3), mb.centerY() + Ui.dpf(9));
+                int found = 0;
+                for (String chip : new String[]{"queueRect", "startRect", "setRect", "singRect"}) {
+                    android.graphics.RectF cr = new android.graphics.RectF((android.graphics.RectF) own(lv, chip));
+                    if (cr.isEmpty()) continue;
+                    found++;
+                    cr.offset(lb.left, lb.top);
+                    assertEquals(where + ": " + chip + " centred on ⋮'s row (" + cr + ", ⋮ " + mb + ")", mb.centerY(), cr.centerY(), Ui.dpf(1.5f));
+                    assertTrue(where + ": " + chip + " ends left of ⋮ (" + cr + ", dots " + dots + ")", cr.right <= dots.left);
+                    assertTrue(where + ": " + chip + " inside the window", cr.left >= 0 && cr.top >= 0);
+                }
+                assertTrue(where + ": Aa and Sing at least (" + found + ")", found >= 2);
+                assertFalse(where + ": Sing is offered", ((android.graphics.RectF) own(lv, "singRect")).isEmpty());
+                shot(a, "lyrics_chips_more_row_" + where);
+            }
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).putBoolean(NowPlaying.SING_PREF, false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 2026-12-03 ("다 써봐"): Settings > Debug > 가사 애니메이션 비교 shows the playing song's lyrics in Accompanist's
+     * and amlv's views (pictures for the user to compare: lyrics_lab_*), and our lyrics convert with their word timing,
+     * translation and pronunciation.
+     */
+    @Test public void lyricsLabShowsBothViews() throws Exception {
+        Lyrics.Result r = lyricsOf(true, "夜空に光る星を数えて", "君の名前をそっと呼んだ", "明日の風が吹くまで", "涙の色は青いままで",
+                "遠く離れても忘れない", "この歌が届くように", "最後の夜を抱きしめて");
+        r.lines.set(1, new Lyrics.Line(5000, 9000, "君の名前をそっと呼んだ", java.util.Arrays.asList(
+                new Lyrics.Word(5000, 1200, "君の"), new Lyrics.Word(6200, 1200, "名前を"), new Lyrics.Word(7400, 1600, "そっと呼んだ"))));
+        String[] tr = {"밤하늘에 빛나는 별을 세며", "너의 이름을 살며시 불렀어", "내일의 바람이 불 때까지", "눈물의 색은 파란 채로",
+                "멀리 떨어져도 잊지 않아", "이 노래가 닿도록", "마지막 밤을 끌어안고"};
+        for (int i = 0; i < tr.length; i++) r.lines.get(i).trans = tr[i];
+        r.lines.get(1).pron = "키미노 나마에오 솟토 욘다";
+        com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics acc = LyricsLab.toAccompanist(r, "Song");
+        assertEquals(7, acc.getLines().size());
+        com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine k =
+                (com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine) acc.getLines().get(1);
+        assertEquals("word timing kept", 3, k.getSyllables().size());
+        assertEquals(6200, k.getSyllables().get(1).getStart());
+        assertEquals("너의 이름을 살며시 불렀어", k.getTranslation());
+        assertEquals("키미노 나마에오 솟토 욘다", k.getPhonetic());
+        com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine first =
+                (com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine) acc.getLines().get(0);
+        assertEquals("a line without words runs to the next one", 5000, first.getEnd());
+        com.dokar.amlv.Lyrics am = LyricsLab.toAmlv(r, "Song", 240_000L);
+        assertEquals(7, am.getLines().size());
+        assertEquals(5000L, am.getLines().get(0).getDurationMillis());
+
+        ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t = LocalMusic.songs.get(0);
+            cacheLyrics(t.id, r);
+            playTrack(t, 6500);
+            for (int which : new int[]{LyricsLab.ACCOMPANIST, LyricsLab.AMLV}) {
+                LyricsLab.startWith = which;
+                a.push(new Settings.LyricsLabPage(a)); idle(2500);
+                // (the lyrics come back on the lookup pool: wait for them, not only the main thread)
+                for (int w = 0; w < 20; w++) { Thread.sleep(100); idle(200); }
+                shot(a, which == LyricsLab.ACCOMPANIST ? "lyrics_lab_accompanist" : "lyrics_lab_amlv");
+                a.onBackPressed(); idle(800);
+            }
+        } finally {
+            LyricsLab.startWith = LyricsLab.ACCOMPANIST;
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_PRIORITY).commit();

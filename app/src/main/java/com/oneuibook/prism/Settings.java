@@ -77,6 +77,8 @@ final class Settings {
             // (user 2026-12-02, "원 터치로 니가 필요한 검증동작 수행하고 자동 결과 레포트까지"): every on-device check in one tap
             Widgets.Group dbg = new Widgets.Group(m, m.getString(R.string.debug_group));
             dbg.row(Icons.CHECK, Ui.ACCENT, m.getString(R.string.selftest_title), SelfTest.summaryLine(m), true, v -> m.push(new SelfTestPage(m)));
+            // (user 2026-12-03, "다 써봐"): two open-source lyrics views on the playing song, to pick from (LyricsLab)
+            dbg.row(Icons.LYRICS, Ui.ACCENT, m.getString(R.string.lyrics_lab_title), null, true, v -> m.push(new LyricsLabPage(m)));
             content.addView(dbg, Widgets.MW);
         }
     }
@@ -1748,6 +1750,15 @@ final class Settings {
     }
 
     // ------------------------------------------------------------------ about
+    /** Settings > Debug > 가사 애니메이션 비교 (LyricsLab, Compose). */
+    static final class LyricsLabPage extends Sub {
+        LyricsLabPage(MainActivity m) { super(m, R.string.lyrics_lab_title); }
+
+        @Override void build() {
+            content.addView(LyricsLab.view(main), Widgets.MW);
+        }
+    }
+
     static final class AboutPage extends Sub {
         AboutPage(MainActivity m) { super(m, R.string.set_about); }
 
