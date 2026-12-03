@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.18
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.18.0 | 731 | 12-03 18:54 | `8e0aa3a4` | P1: volume bar drawn in Compose (PlayerVolume), View kept for place, volume and drag; pixel tests for the bar and the volume against the old Views | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.18.0-b731-8e0aa3a4.apk) |
+
 ## 0.17
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |

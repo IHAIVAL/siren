@@ -588,3 +588,4 @@ run	version	sha	label	built_at	file	summary
 728	0.16.9	b8eca714		2026-12-03T09:37:55Z	siren-0.16.9-b728-b8eca714.apk	P0: player Compose migration, phase 0 analysis (structure, current transition, test reflection, phase scope)
 729	0.16.10	6bb1c514		2026-12-03T09:41:00Z	siren-0.16.10-b729-6bb1c514.apk	U1-fb: tests for the song info above the tablet strip and the sheet song info reaching the right edge
 730	0.17.0	092589f5		2026-12-03T09:42:43Z	siren-0.17.0-b730-092589f5.apk	P1: quality badge letters drawn in Compose (PlayerBadge), View kept for size, steps and tap; pixel test against the old View
+731	0.18.0	8e0aa3a4		2026-12-03T09:54:45Z	siren-0.18.0-b731-8e0aa3a4.apk	P1: volume bar drawn in Compose (PlayerVolume), View kept for place, volume and drag; pixel tests for the bar and the volume against the old Views
