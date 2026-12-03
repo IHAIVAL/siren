@@ -592,6 +592,98 @@ public class ScreenChangeTest {
         } finally { t.pause().stop().destroy(); }
     }
 
+    /**
+     * User 12-03 16:35 KST (Tab S10+ on its side, the player on the whole window): lyrics, song info and the queue open as
+     * panes beside the cover; one pane = cover 4 : pane 6 ("앨범 커버가 4"), two = a third each ("1:1:1"). Another pane's
+     * button opens the second on the right, the same button closes its own pane (the second moving into the first's
+     * place), a third kind replaces the second, back closes the second, the split keeps the first only.
+     */
+    @Test public void tabletFullWindowOpensTwoPanesSideBySide() throws Exception {
+        ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t1 = LocalMusic.songs.get(0);
+            seedArt(t1);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playTrack(t1, 6000);
+            idle(600);
+            a.np.open(); idle(1200);
+            assertTrue("the tablet's full window", a.np.tabletFullWindow() && !a.np.isSide());
+            int W = ((View) field(a.np, "content")).getWidth();
+            float m = Ui.dpf(NowPlaying.TABLET_PANE_INSET_DP);
+            View lb = (View) field(a.np, "lyricsBtn"), qb = (View) field(a.np, "queueBtn");
+            View lyr = (View) field(a.np, "lyrics"), qs = (View) field(a.np, "queueScroll");
+            shot(a, "u1_tablet_panes_0_preview");
+
+            lb.performClick(); idle(1200);
+            assertEquals("lyrics first", 1, panel(a));
+            assertEquals("cover 4", 0.4f, (float) field(a.np, "stageShare"), 0.01f);
+            android.graphics.RectF p1 = a.np.firstPaneRect();
+            assertEquals("the pane 6, to the window's edge", W - m, p1.right, 2f);
+            assertEquals("the pane from the cover's column", W * 0.4f + m, p1.left, 2f);
+            assertEquals("no second pane", 0, a.np.secondPane());
+            shot(a, "u1_tablet_panes_1_lyrics");
+
+            qb.performClick(); idle(150);
+            shot(a, "u1_tablet_panes_1to2_mid");
+            float midShare = (float) field(a.np, "stageShare");
+            assertTrue("the widths glide (" + midShare + ")", midShare < 0.4f - 0.001f && midShare > 1f / 3f + 0.001f);
+            idle(1200);
+            assertEquals("lyrics stay first", 1, panel(a));
+            assertEquals("the queue second", 2, a.np.secondPane());
+            assertEquals("a third each", 1f / 3f, (float) field(a.np, "stageShare"), 0.01f);
+            p1 = a.np.firstPaneRect();
+            android.graphics.RectF p2 = a.np.secondPaneRect();
+            assertEquals("first pane ends at two thirds", W * 2f / 3f - m, p1.right, 2f);
+            assertEquals("second pane starts at two thirds", W * 2f / 3f + m, p2.left, 2f);
+            assertEquals("second pane to the window's edge", W - m, p2.right, 2f);
+            assertTrue("lyrics and queue both shown", lyr.isShown() && qs.isShown());
+            View content = (View) field(a.np, "content");
+            int[] co = new int[2], q = new int[2], l = new int[2];
+            content.getLocationInWindow(co); qs.getLocationInWindow(q); lyr.getLocationInWindow(l);
+            assertTrue("the queue in the second pane", q[0] - co[0] >= p2.left - 2 && l[0] - co[0] + lyr.getWidth() <= p1.right + 2);
+            assertTrue("the second pane opaque", ((View) field(a.np, "pane2Host")).getAlpha() > 0.99f);
+            shot(a, "u1_tablet_panes_2_lyrics_queue");
+
+            a.np.showWideInfo(true); idle(1200);
+            assertEquals("the song info replaces the second", NowPlaying.PANEL_INFO, a.np.secondPane());
+            assertEquals("lyrics still first", 1, panel(a));
+            View wi = (View) field(a.np, "wideInfo");
+            assertTrue("the song info shown in the second pane", wi.isShown() && !qs.isShown() && lyr.isShown());
+            int[] w2 = new int[2];
+            wi.getLocationInWindow(w2); lyr.getLocationInWindow(l);
+            assertTrue("the song info right of the lyrics", w2[0] >= l[0] + lyr.getWidth());
+            shot(a, "u1_tablet_panes_2_lyrics_info");
+
+            lb.performClick(); idle(1400);
+            assertEquals("the first closed: the song info moved into its place", NowPlaying.PANEL_INFO, panel(a));
+            assertEquals("one pane again", 0, a.np.secondPane());
+            assertEquals("cover 4 again", 0.4f, (float) field(a.np, "stageShare"), 0.01f);
+            assertTrue("lyrics gone", !lyr.isShown());
+            shot(a, "u1_tablet_panes_1_info");
+
+            qb.performClick(); idle(1200);
+            assertEquals("the queue second beside the song info", 2, a.np.secondPane());
+            shot(a, "u1_tablet_panes_2_info_queue");
+            assertTrue("back closes the second", a.np.backStep());
+            idle(1200);
+            assertEquals("back: the second gone", 0, a.np.secondPane());
+            assertEquals("back: the first stays", NowPlaying.PANEL_INFO, panel(a));
+            assertEquals("cover 4 after back", 0.4f, (float) field(a.np, "stageShare"), 0.01f);
+
+            lb.performClick(); idle(1200);
+            assertEquals("lyrics second", 1, a.np.secondPane());
+            a.np.collapse(); idle(1500);
+            assertTrue("the split", a.np.isSide());
+            assertEquals("the split has no second pane", 0, a.np.secondPane());
+            assertTrue("lyrics back in the first pane's host", lyr.getParent() == field(a.np, "panelHost"));
+        } finally {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void tabletTwoColumnsOnItsSideAndNoSplitUpright() throws Exception {
         ActivityController<MainActivity> c = launch("w1400dp-h876dp-xhdpi");
         MainActivity a = c.get();

@@ -313,6 +313,7 @@ final class NowPlaying extends FrameLayout {
         lyricsBtn = icon(Icons.LYRICS, 23, 0xCCFFFFFF, v -> {
             actionPill.pulseAt(v);
             popButton(v);
+            if (pickPane(1)) return;
             setPanel(panel == 1 ? 0 : 1);
         });
         shuffleBtn = icon(Icons.SHUFFLE, 23, 0xCCFFFFFF, v -> {
@@ -328,6 +329,7 @@ final class NowPlaying extends FrameLayout {
             actionPill.pulseAt(v);
             popButton(v);
             if (fullBleed) { queueButton(); return; }
+            if (pickPane(2)) return;
             setPanel(panel == 2 ? 0 : 2);
         });
         queueBtn.setContentDescription(m.getString(R.string.np_queue));
@@ -463,6 +465,10 @@ final class NowPlaying extends FrameLayout {
         panelHost.setAlpha(0f);
         panelHost.setVisibility(INVISIBLE);
         content.addView(panelHost);
+        // (the tablet's second pane, right of the first: see pickPane)
+        pane2Host = new FrameLayout(m);
+        pane2Host.setVisibility(INVISIBLE);
+        content.addView(pane2Host);
         // the cover's back (under every control: the side panel's expand button stays on top of it)
         flipTarget = new View(m);
         flipTarget.setContentDescription(m.getString(R.string.np_show_album));
@@ -3236,7 +3242,8 @@ final class NowPlaying extends FrameLayout {
      * sizes change every frame, so nothing new is built for them until it lands.
      */
     private boolean stageMoving() {
-        return morphing() || (wide && sideK > 0.001f && sideK < 0.999f) || (sideAnim != null && sideAnim.isRunning());
+        return morphing() || (wide && sideK > 0.001f && sideK < 0.999f) || (sideAnim != null && sideAnim.isRunning())
+                || (pane2Anim != null && pane2Anim.isRunning());
     }
 
     /** A window with the split beside the pages (U1 7.2: not a tall one, e.g. Tab S10+ upright: full screen only). */
@@ -3383,9 +3390,9 @@ final class NowPlaying extends FrameLayout {
             if (infoPane()) {
                 // (the right pane of the split: beside the left column, down to the strip)
                 // (in the content's own width: beside the split's list the player is only part of the window)
-                iw = Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - paneInset - paneInsetR);
+                iw = infoPaneW();
                 // (user 2026-12-02, "곡 정보 ... UI 겹침": never under the strip, wherever it is)
-                float infoBot = panelRect.bottom;
+                float infoBot = panel2 == PANEL_INFO ? pane2Rect.bottom : panelRect.bottom;
                 if (wideStrip3.height() > 0f && wideStrip3.right > stageHalf) infoBot = Math.min(infoBot, wideStrip3.top - Ui.dpf(8));
                 // (user 12-03 12:30, the 폴드 울트라 on its side, "곡 정보 UI겹침. 커버화면처럼 올라가게": where the strip
                 // stands in the right column (B), the song info ends above it too, as on the cover screen)
@@ -3833,6 +3840,9 @@ final class NowPlaying extends FrameLayout {
         // (user 2026-12-02, the Tab on its side, "3.3 6.6 해놓고 3.3 3.3 3.3 되면 어떰": pages 1/3 beside the player's 2/3;
         // with lyrics / info open in that panel, cover and lyrics halve it, so all three are a third of the window)
         if (isSide() && getParent() instanceof View && SplitRatio.thirds(((View) getParent()).getWidth() / Ui.density)) stageShare = 0.5f;
+        // (user 12-03 16:35 KST, the tablet's full window on its side: one pane open, cover 4 : pane 6 ("앨범 커버가 4"); two
+        // panes, a third each ("두개 띄워서 1:1:1"); the preview keeps its half and half)
+        if (tabletFull) stageShare = Ui.lerp(stageShare, Ui.lerp(TABLET_ONE_PANE_STAGE, 1f / 3f, pane2K), Ui.clamp(sideK, 0f, 1f));
         float half = W * stageShare, s = top;
         Bitmap ab = artBmp;
         float aspect = ab != null && !ab.isRecycled() && ab.getHeight() > 0 ? ab.getWidth() / (float) ab.getHeight() : 1f;
@@ -4276,6 +4286,8 @@ final class NowPlaying extends FrameLayout {
                 panelRect.bottom = Math.min(panelRect.bottom, wideStrip3.top - Ui.dpf(8));
             // (LAND_SWAP: the unfolded lyrics end above the folded card that sits over the strip)
             if (landSwap && prevFold()) panelRect.bottom = Math.min(panelRect.bottom, prevFoldT - Ui.dpf(8));
+            if (tabletFull) tabletPanes(W, half);
+            else pane2Rect.setEmpty();
             // (user 2026-12-02, "플래토랑 재생중 바 정렬 아래로 맞추기": with the strip in the right column the card in the
             // left one ends where the strip does, its rows moving down with it)
             // (user 2026-12-02, picked A "아래 줄 맞춤": on its side the card reaches over the cover's melt, past the half, and
@@ -4356,6 +4368,8 @@ final class NowPlaying extends FrameLayout {
         // narrower than the thirds' (pages 4 : player 6, a 560dp panel) keeps the phone's player in the panel, so lyrics
         // open there full height under a small cover / title row instead of a second 4 : 6 split; the Tab S10+ keeps thirds)
         land = !wide && !side && ScreenClass.landscapePlayer(W, H);
+        tabletFull = TABLET_PANES && wide && !side && W > H && SplitRatio.thirds(W / Ui.density);
+        if (!tabletFull && (panel2 != 0 || pane2K > 0f)) post(() -> { if (!tabletFull) dropPane2Now(); });
         boolean wasBleed = fullBleed;
         // portrait phone-sized windows and the tablet side panel (at the panel's width)
         fullBleed = !wide && !land;
@@ -4825,6 +4839,7 @@ final class NowPlaying extends FrameLayout {
             // page without a new layout; the queue keeps the pane's height)
             int paneH = (int) panelRect.height();
             exact(panelHost, wide || land ? (int) panelRect.width() : W, fullBleed ? Math.max(paneH, H - (int) paneHostTop()) : paneH);
+            exact(pane2Host, Math.max(0, (int) pane2Rect.width()), Math.max(0, (int) pane2Rect.height()));
             if (fullBleed) exact(queueScroll, W, paneH);
             exact(modeSide, Ui.dp(36), Ui.dp(36));
             if (wide) measureWide(W);
@@ -5286,6 +5301,7 @@ final class NowPlaying extends FrameLayout {
             int volL = chipX + chip.getMeasuredWidth() + Ui.dp(8);
             place(vol, volL, (int) bottomY - vol.getMeasuredHeight() / 2);
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
+            place(pane2Host, (int) pane2Rect.left, (int) pane2Rect.top);
             // the glass card behind them all (user 2026-12-01, "커버화면 가로모드. 이것도 통일성있게"): from above the
             // title down past the bottom row, 16dp outside the column's edges and never past the window's side
             int pad = Ui.dp(16);
@@ -5427,6 +5443,7 @@ final class NowPlaying extends FrameLayout {
             foldHide(folded);
             applyFoldAlpha();
             place(panelHost, (int) panelRect.left, (int) panelRect.top);
+            place(pane2Host, (int) pane2Rect.left, (int) pane2Rect.top);
             place(stageSplitter, (int) (stageHalf - Ui.dpf(24)), Ui.statusInset);
             // the collapsed song info at the foot
             place(wideStrip, (int) stL, (int) stT);
@@ -6065,7 +6082,7 @@ final class NowPlaying extends FrameLayout {
             applyCardControls();
             float pk = WIDE_INLINE ? inlineK : sideK;
             if (WIDE_INLINE) for (View v : new View[]{title, artist}) v.setTranslationX(Ui.dpf(THUMB_SHIFT_DP) * inlineK);
-            lyrics.setBig(pk > 0.5f, panelRect.width());
+            lyrics.setBig(pk > 0.5f, panel2 == 1 ? pane2Rect.width() : panelRect.width());
             panelHost.setTranslationY(0);
             boolean sliding = sideAnim != null && sideAnim.isRunning();
             if (sliding && (WIDE_INLINE || lineEntry || lyricsFade)) {
@@ -6084,7 +6101,7 @@ final class NowPlaying extends FrameLayout {
                 nowLine.setAlpha(WIDE_INLINE && panel != 0 ? 0f : 1f);
             }
             nowLine.sync();
-            if (WIDE_INFO_PANE && panel == PANEL_INFO && wideInfo != null) placeWideInfo();
+            if (WIDE_INFO_PANE && (panel == PANEL_INFO || panel2 == PANEL_INFO) && wideInfo != null) placeWideInfo();
             applyChrome();
             clearSheetLook();
             invalidate();
@@ -6532,7 +6549,7 @@ final class NowPlaying extends FrameLayout {
 
     /** The queue: the sheet's list in the full-bleed layout, the pane's elsewhere. Moved before the layout measures it. */
     private void placeQueue() {
-        ViewGroup want = fullBleed ? sheetBody : panelHost;
+        ViewGroup want = fullBleed ? sheetBody : panel2 == 2 ? pane2Host : panelHost;
         if (queueScroll.getParent() == want) return;
         // (out of the old parent first: a view has one parent)
         ViewGroup old = (ViewGroup) queueScroll.getParent();
@@ -6542,8 +6559,8 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) queueScroll.setPadding(0, Ui.dp(4), 0, Ui.navInset + Ui.dp(16));
         else queueScroll.setPadding(0, 0, 0, 0);
         queueScroll.setClipToPadding(!fullBleed);
-        queueScroll.setVisibility(fullBleed ? (sheetInfo ? GONE : VISIBLE) : panel == 2 ? VISIBLE : GONE);
-        if (panel == 2) post(this::loadQueue);
+        queueScroll.setVisibility(fullBleed ? (sheetInfo ? GONE : VISIBLE) : panel == 2 || panel2 == 2 ? VISIBLE : GONE);
+        if (panel == 2 || panel2 == 2) post(this::loadQueue);
     }
 
     /** Sets the sheet to {@code k} with no animation and nothing applied yet (the next layout applies it). */
@@ -6572,7 +6589,7 @@ final class NowPlaying extends FrameLayout {
 
     /** The strip (or its name, thumbnail): up to the song info (U1 4.6), or down onto the page it was raised over. */
     private void toggleSheet() {
-        if (!fullBleed) { setPanel(panel == 2 ? 0 : 2); return; }
+        if (!fullBleed) { if (!pickPane(2)) setPanel(panel == 2 ? 0 : 2); return; }
         if (panel == 2) { setPanel(pageUnder); return; }
         // (user 2026-12-01, "곡정보 터치로 올라와지는거 하지 말랬는데": a tap raises what plays now, the queue; only a swipe
         // up out of the strip brings the song info)
@@ -6592,7 +6609,7 @@ final class NowPlaying extends FrameLayout {
 
     /** The strip's text: the queue (sheet down, or up with the song info); with the queue up, the sheet goes down. */
     private void queueText() {
-        if (!fullBleed) { setPanel(panel == 2 ? 0 : 2); return; }
+        if (!fullBleed) { if (!pickPane(2)) setPanel(panel == 2 ? 0 : 2); return; }
         if (panel == 2 && !sheetInfo) { setPanel(pageUnder); return; }
         queueButton();
     }
@@ -6628,6 +6645,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed && panel == 2) { setPanel(pageUnder); return true; }
         if (flipTo > 0f || flipK > 0f) { flipBack(true); return true; }
         // (the song info pane swiped up from the lyrics or the queue: back goes to that pane)
+        if (panel2 != 0) { closePane2(); return true; }
         if (wide && panel == PANEL_INFO && infoFrom != 0 && infoFrom != PANEL_INFO) { setPanel(infoFrom); return true; }
         if (panel != 0) { setPanel(0); return true; }
         return false;
@@ -8188,7 +8206,7 @@ final class NowPlaying extends FrameLayout {
         // another song: the cover (of the new song) is shown again at once
         if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
-        if ((wideInfoK > 0.001f || panel == PANEL_INFO) && wideInfo != null) wideInfo.bind(t, false);
+        if ((wideInfoK > 0.001f || panel == PANEL_INFO || panel2 == PANEL_INFO) && wideInfo != null) wideInfo.bind(t, false);
         crossfade(title, t.name);
         crossfade(artist, t.artist);
         infoTitle.setText(t.name);
@@ -8216,7 +8234,8 @@ final class NowPlaying extends FrameLayout {
         artUrl = u;
         artTries = 0;
         loadArt(u);
-        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
+        if (panel == 1 || panel2 == 1 || (fullBleed && panel == 2 && pageUnder == 1)) loadLyrics();
+        if (panel2 == 2) loadQueue();
         if (panel == 2) {
             // (U1 5.3: the song info follows the song while it is up)
             if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
@@ -8508,22 +8527,22 @@ final class NowPlaying extends FrameLayout {
         repeatBtn.setGrow(rep ? TOGGLE_ON_GROW : 1f, anim);
 
         if (lyrInPill) {
-            lyricsBtn.setColor(panel == 1 ? pillActiveFg : pillInactiveFg);
+            lyricsBtn.setColor(panel == 1 || panel2 == 1 ? pillActiveFg : pillInactiveFg);
             lyricsBtn.setBackground(null);
-            queueBtn.setColor(panel == 2 && !sheetInfo ? pillActiveFg : pillInactiveFg);
+            queueBtn.setColor((panel == 2 || panel2 == 2) && !sheetInfo ? pillActiveFg : pillInactiveFg);
             queueBtn.setBackground(null);
         } else {
-            lyricsBtn.setColor(panel == 1 ? bgActiveFg : bgInactiveFg);
-            lyricsBtn.setBackground(panel == 1 ? Ui.round(bgActiveTint, 100) : null);
-            queueBtn.setColor(panel == 2 ? bgActiveFg : bgInactiveFg);
-            queueBtn.setBackground(panel == 2 ? Ui.round(bgActiveTint, 100) : null);
+            lyricsBtn.setColor(panel == 1 || panel2 == 1 ? bgActiveFg : bgInactiveFg);
+            lyricsBtn.setBackground(panel == 1 || panel2 == 1 ? Ui.round(bgActiveTint, 100) : null);
+            queueBtn.setColor(panel == 2 || panel2 == 2 ? bgActiveFg : bgInactiveFg);
+            queueBtn.setBackground(panel == 2 || panel2 == 2 ? Ui.round(bgActiveTint, 100) : null);
         }
 
         if (actionPill != null) {
             // (phone strip: only the lyrics button is in it)
             // (U1 4.6: the phone strip's queue button is lit while the sheet shows the queue)
             if (fullBleed) actionPill.updateTargets(false, false, false, panel == 2 && !sheetInfo, animate);
-            else actionPill.updateTargets(panel == 1, false, false, panel == 2, animate);
+            else actionPill.updateTargets(panel == 1 || panel2 == 1, false, false, panel == 2 || panel2 == 2, animate);
         }
     }
 
@@ -8690,7 +8709,7 @@ final class NowPlaying extends FrameLayout {
                 remain.setText(showTotal ? Ui.time(t.duration) : "-" + Ui.time(remVal));
             }
         }
-        if (panel == 1 || (fullBleed && panel == 2 && pageUnder == 1)) lyrics.setPosition(pos);
+        if (panel == 1 || panel2 == 1 || (fullBleed && panel == 2 && pageUnder == 1)) lyrics.setPosition(pos);
         // (kept current on the lyrics page too, so a swipe back to the cover fades in the line sung now, and over the
         // queue sheet, where it is the compact block's top line; it only lays out a line when it changes)
         if (fullBleed || wide) nowLine.setPosition(pos);
@@ -9040,6 +9059,9 @@ final class NowPlaying extends FrameLayout {
 
     // ---------------------------------------------------------------- panels
     private void setPanel(int p) {
+        // (the tablet's second pane: everything closing takes it too; the one it shows asked for as the first moves over)
+        if (p == 0 && panel2 != 0) closePane2();
+        else if (p != 0 && p == panel2) dropPane2Now();
         int old = panel;
         if (old == PANEL_INFO && p != PANEL_INFO && wideInfo != null && wideInfoK <= 0.001f) {
             // (the song info pane leaves with the slide back: it fades, then goes)
@@ -9465,11 +9487,12 @@ final class NowPlaying extends FrameLayout {
         int page = fb && panel == 2 ? pageUnder : panel;
         nowLine.sync();
         panelHost.setVisibility(page == 0 ? INVISIBLE : VISIBLE);
-        lyrics.setVisibility(page == 1 ? VISIBLE : GONE);
-        queueScroll.setVisibility(fb ? (sheetInfo ? GONE : VISIBLE) : panel == 2 ? VISIBLE : GONE);
+        lyrics.setVisibility(page == 1 || panel2 == 1 ? VISIBLE : GONE);
+        queueScroll.setVisibility(fb ? (sheetInfo ? GONE : VISIBLE) : panel == 2 || panel2 == 2 ? VISIBLE : GONE);
         songInfo.setVisibility(fb && sheetInfo ? VISIBLE : GONE);
+        pane2Host.setVisibility(panel2 != 0 ? VISIBLE : INVISIBLE);
         if (WIDE_INFO_PANE && wideInfo != null && wideInfoK <= 0.001f) {
-            if (wide && panel == PANEL_INFO) placeWideInfo();
+            if (wide && (panel == PANEL_INFO || panel2 == PANEL_INFO)) placeWideInfo();
             else if (wideInfo.getVisibility() != GONE) wideInfo.setVisibility(GONE);
         }
         if (fb) {
@@ -10598,7 +10621,19 @@ final class NowPlaying extends FrameLayout {
         return t;
     }
 
-    private int infoPaneLeft() { return (getWidth() - content.getMeasuredWidth()) + Math.round(stageHalf) + paneInset; }
+    private int infoPaneLeft() {
+        int off = getWidth() - content.getMeasuredWidth();
+        if (panel2 == PANEL_INFO) return off + Math.round(pane2Rect.left);
+        if (tabletFull) return off + Math.round(panelRect.left);
+        return off + Math.round(stageHalf) + paneInset;
+    }
+
+    /** The song info pane's width: the right column's, or on the tablet the pane it is in. */
+    private int infoPaneW() {
+        if (panel2 == PANEL_INFO) return Math.max(1, Math.round(pane2Rect.width()));
+        if (tabletFull) return Math.max(1, Math.round(panelRect.width()));
+        return Math.max(1, content.getMeasuredWidth() - Math.round(stageHalf) - paneInset - paneInsetR);
+    }
     /** The right column's side margin for the panes (lined up with the strip on a tablet on its side). */
     private int paneInset = Ui.dp(8);
     /** The right column's right margin: less than {@link #paneInset} where the left one clears the seam. */
@@ -10613,7 +10648,7 @@ final class NowPlaying extends FrameLayout {
     /** On its side (landStage): the right column's card keeps this margin from the cover's melt and from the window's edge. */
     // (32dp: the lyrics rows sit 16dp inside their pane, so the pane itself still clears the cover's melt by 16dp)
     static final float LAND_COL_MARGIN_DP = 32f;
-    private boolean infoPane() { return WIDE_INFO_PANE && wide && panel == PANEL_INFO && wideInfoK <= 0.001f; }
+    private boolean infoPane() { return WIDE_INFO_PANE && wide && (panel == PANEL_INFO || panel2 == PANEL_INFO) && wideInfoK <= 0.001f; }
     /** The rest of a swipe that opened the song info pane goes nowhere. */
     private boolean infoSwallow;
     /** The pane the song info was swiped up from (0: the preview, 1: lyrics, 2: the queue); back goes there. */
@@ -10621,6 +10656,163 @@ final class NowPlaying extends FrameLayout {
 
     /** Right pane of the full window: the song info (user 2026-12-01: "곡 정보 펼쳐지는거 가사처럼 사이드로"). */
     static final int PANEL_INFO = 3;
+
+    // ---- the tablet's full window on its side: a second pane beside the first (user 12-03 16:35 KST: "10 전부 플레이어일때
+    // 옆에 띄우는거 / 세가지 / 가사 곡정보 다음재생", "두개 띄워서 1:1:1도 되고", "두개만 띄울땐 4:6", "앨범 커버가 4",
+    // "그거 전환 시스템도 고민해봐"). The switching, as proposed in the thread: another pane's button opens it on the right
+    // (cover, first and second a third each); the same button again closes its pane (the second moves over into the
+    // first's place); with two open a third kind replaces the second; the widths glide, the new pane comes in from the
+    // right edge; back closes the second first; leaving the full window (the split, upright) keeps the first only.
+    static final boolean TABLET_PANES = true;
+    /** The cover's column with one pane open on the tablet (pane 6). */
+    static final float TABLET_ONE_PANE_STAGE = 0.4f;
+    static final long PANE2_MS = 420;
+    /** The panes' margins on the tablet (each side). */
+    static final float TABLET_PANE_INSET_DP = 16f;
+    /** The tablet on its side with the player on the whole window (not beside the pages): two panes can be open. */
+    private boolean tabletFull;
+    /** The second pane (0 none, 1 lyrics, 2 queue, {@link #PANEL_INFO}), right of {@link #panel}'s. */
+    private int panel2;
+    /** How far the second pane is in: 0 out past the right edge, 1 a third of the window. */
+    private float pane2K;
+    private ValueAnimator pane2Anim;
+    private final RectF pane2Rect = new RectF();
+    private FrameLayout pane2Host;
+
+    boolean tabletFullWindow() { return tabletFull; }
+    int secondPane() { return panel2; }
+    RectF secondPaneRect() { return new RectF(pane2Rect); }
+    RectF firstPaneRect() { return new RectF(panelRect); }
+
+    /**
+     * A pane's button on the tablet's full window with a pane open: true when it was taken here (see TABLET_PANES), false
+     * when the caller does what it always did (one pane: it closes, or none: it opens).
+     */
+    private boolean pickPane(int p) {
+        if (!tabletFull || panel == 0 || openP < 0.95f || fullBleed) return false;
+        // (the song info has no button: a swipe up asks for it again while it is up, and nothing changes)
+        if (p == PANEL_INFO && (panel == p || panel2 == p)) return true;
+        if (p == panel) {
+            if (panel2 == 0) return false;
+            // the first closes: the second moves over into its place, the cover's column back to 4 : 6
+            int q = panel2;
+            if (pane2Anim != null) pane2Anim.cancel();
+            panel2 = 0;
+            placePaneViews();
+            if (q == PANEL_INFO) infoFrom = 0;
+            setPanel(q);
+            animatePane2(0f, null);
+            return true;
+        }
+        if (p == panel2) { closePane2(); return true; }
+        boolean replace = panel2 != 0;
+        int old2 = panel2;
+        if (pane2Anim != null) pane2Anim.cancel();
+        panel2 = p;
+        placePaneViews();
+        if (p == 1) loadLyrics();
+        if (p == 2) loadQueue();
+        if (p == PANEL_INFO) wideInfo().bind(Player.track, false);
+        if (old2 == PANEL_INFO && wideInfo != null) wideInfo.setVisibility(GONE);
+        updatePanelVisibility();
+        syncActionButtons(true);
+        applyMode();
+        if (replace && pane2K >= 0.999f) {
+            // (another kind in the second pane: its content cross-fades, nothing moves)
+            View in = p == PANEL_INFO ? wideInfo : pane2Host;
+            in.setAlpha(0f);
+            in.animate().alpha(1f).setDuration(260).start();
+            requestLayout();
+            content.requestLayout();
+            return true;
+        }
+        animatePane2(1f, null);
+        return true;
+    }
+
+    /** The second pane goes out to the right edge, the first and the cover widening back to 4 : 6. */
+    private void closePane2() {
+        if (panel2 == 0) return;
+        animatePane2(0f, () -> { panel2 = 0; placePaneViews(); updatePanelVisibility(); syncActionButtons(true); });
+    }
+
+    /** No second pane, at once (the window is no longer the tablet's full one, or its pane became the first). */
+    private void dropPane2Now() {
+        if (pane2Anim != null) pane2Anim.cancel();
+        boolean had = panel2 != 0 || pane2K != 0f;
+        int was = panel2;
+        panel2 = 0;
+        pane2K = 0f;
+        pane2Rect.setEmpty();
+        if (!had) return;
+        if (was == PANEL_INFO && wideInfo != null && panel != PANEL_INFO) wideInfo.setVisibility(GONE);
+        placePaneViews();
+        updatePanelVisibility();
+        syncActionButtons(false);
+        content.requestLayout();
+        requestLayout();
+    }
+
+    private void animatePane2(float to, Runnable end) {
+        if (pane2Anim != null) pane2Anim.cancel();
+        pane2Anim = Ui.animate(pane2K, to, PANE2_MS, Ui.EMPHASIZED, a -> {
+            pane2K = (float) a.getAnimatedValue();
+            applyPane2Look();
+            content.requestLayout();
+            requestLayout();
+        });
+        pane2Anim.addListener(new android.animation.AnimatorListenerAdapter() {
+            boolean canceled;
+            @Override public void onAnimationCancel(android.animation.Animator a) { canceled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                if (canceled) return;
+                if (end != null) end.run();
+                applyPane2Look();
+                updateReflection();
+                content.requestLayout();
+                requestLayout();
+            }
+        });
+    }
+
+    /** The second pane fades in over the first part of its way in (and out over the last of its way out). */
+    private float pane2Alpha() { return Ui.clamp((pane2K - 0.3f) / 0.7f, 0f, 1f); }
+
+    private void applyPane2Look() {
+        if (pane2Host == null) return;
+        if (pane2Anim != null && pane2Anim.isRunning()) { pane2Host.animate().cancel(); pane2Host.setAlpha(pane2Alpha()); }
+        else pane2Host.setAlpha(panel2 != 0 ? 1f : 0f);
+        if (panel2 == PANEL_INFO && wideInfo != null) placeWideInfo();
+        invalidate();
+    }
+
+    /** Lyrics and the queue in the pane that shows them: the second pane's host, or the first's (the sheet on a phone). */
+    private void placePaneViews() {
+        ViewGroup lw = panel2 == 1 ? pane2Host : panelHost;
+        if (lyrics.getParent() != lw) {
+            ViewGroup old = (ViewGroup) lyrics.getParent();
+            if (old != null) old.removeView(lyrics);
+            lw.addView(lyrics, lw == panelHost ? 0 : lw.getChildCount(),
+                    new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        placeQueue();
+    }
+
+    /**
+     * The tablet's panes, in the content's coordinates: the first from past the cover's column to the second's edge (the
+     * window's when there is none), the second a third of the window wide coming in from the right edge.
+     */
+    private void tabletPanes(int W, float half) {
+        paneInset = paneInsetR = Ui.dp(TABLET_PANE_INSET_DP);
+        float edge = Ui.lerp(W, half + (W - half) / 2f, pane2K);
+        panelRect.left = half + paneInset;
+        panelRect.right = edge - paneInsetR;
+        float w2 = W / 3f - paneInset - paneInsetR;
+        pane2Rect.set(edge + paneInset, panelRect.top, edge + paneInset + w2, panelRect.bottom);
+        if (wideStrip3.height() > 0f && wideStrip3.right > pane2Rect.left && wideStrip3.left < pane2Rect.right)
+            pane2Rect.bottom = Math.min(pane2Rect.bottom, wideStrip3.top - Ui.dpf(8));
+        if (panelRect.right < panelRect.left + 1f) panelRect.right = panelRect.left + 1f;
+    }
 
     private SongInfoPanel wideInfo() {
         if (wideInfo == null) {
@@ -10639,12 +10831,18 @@ final class NowPlaying extends FrameLayout {
         if (wideInfo != null && infoPane()) {
             // the right pane: beside the left column, from under the status bar down to the strip
             content.setTranslationY(0f);
-            int want = Math.max(1, content.getWidth() - Math.round(stageHalf) - paneInset - paneInsetR);
+            int want = infoPaneW();
             if (wideInfo.getWidth() != want || wideInfo.getLeft() != infoPaneLeft()) requestLayout();
-            wideInfo.animate().cancel();
             wideInfo.setTranslationY(0f);
-            wideInfo.setTranslationX(Ui.dpf(56) * (1f - Ui.clamp(sideK, 0f, 1f)));
-            wideInfo.setAlpha(Ui.clamp((sideK - 0.35f) / 0.65f, 0f, 1f));
+            if (panel2 == PANEL_INFO) {
+                // (the tablet's second pane: it rides in with the pane's edge, see pane2Alpha; a fade of its own runs on)
+                wideInfo.setTranslationX(0f);
+                if (pane2Anim != null && pane2Anim.isRunning()) { wideInfo.animate().cancel(); wideInfo.setAlpha(pane2Alpha()); }
+            } else {
+                wideInfo.animate().cancel();
+                wideInfo.setTranslationX(Ui.dpf(56) * (1f - Ui.clamp(sideK, 0f, 1f)));
+                wideInfo.setAlpha(Ui.clamp((sideK - 0.35f) / 0.65f, 0f, 1f));
+            }
             if (wideInfo.getVisibility() != VISIBLE) wideInfo.setVisibility(VISIBLE);
             invalidate();
             return;
@@ -10679,7 +10877,9 @@ final class NowPlaying extends FrameLayout {
     void showWideInfo(boolean up) {
         if (!wide && up) return;
         if (WIDE_INFO_PANE && wide) {
+            if (up && pickPane(PANEL_INFO)) { if (wideInfoK > 0f) animateWideInfo(0f); return; }
             if (up) { wideInfo().bind(Player.track, false); if (panel != PANEL_INFO) { infoFrom = panel; setPanel(PANEL_INFO); } }
+            else if (panel2 == PANEL_INFO) closePane2();
             else if (panel == PANEL_INFO) setPanel(infoFrom);
             if (wideInfoK > 0f) animateWideInfo(0f);
             return;
