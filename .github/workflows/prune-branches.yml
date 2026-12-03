@@ -4,11 +4,11 @@ name: Prune merged branches
 # Rules and recovery: .github/scripts/prune-branches.sh
 on:
   push:
-    branches: [claude/project-thread-nxjbhz, claude/project-thread-9t22n2]
+    branches: [claude/project-thread-nxjbhz, claude/project-thread-9t22n2, claude/project-thread-oc1jfi]
   workflow_dispatch:
 permissions:
   contents: write
-  pull-requests: read
+  pull-requests: write
 concurrency:
   group: prune-branches
   cancel-in-progress: false

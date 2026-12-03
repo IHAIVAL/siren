@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Deletes remote branches whose commits are all in the integration branch.
-# Never deletes: main, the integration branch, storage branches, open PR heads,
-# branches a workflow names, branches with commits the integration branch lacks,
-# or branches pushed in the last QUIET_HOURS.
+# Never deletes: main, the integration branch, storage branches, branches with
+# commits the integration branch lacks, or branches pushed in the last QUIET_HOURS.
+# (user 12-03 19:30, "브랜치 정리": a merged branch is deleted even when a workflow names it
+# (that trigger just stops firing) or an old PR still points at it (the PR is closed first,
+# it can be reopened); PRs into main from the integration branch stay.)
 # Each deleted branch is printed with its last commit, so it can be recreated:
 #   git push origin <sha>:refs/heads/<name>
 set -euo pipefail
@@ -13,7 +15,6 @@ DRY_RUN="${DRY_RUN:-0}"
 KEEP_RE='^(main|u1-shots|selftest-reports)$'
 now=$(date -u +%s)
 cutoff=$((now - QUIET_HOURS * 3600))
-prs=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')
 deleted=() kept_unmerged=()
 for page in 1 2 3; do
   names=$(gh api "repos/$REPO/branches?per_page=100&page=$page" --jq '.[].name')
@@ -21,8 +22,6 @@ for page in 1 2 3; do
   for br in $names; do
     [ "$br" = "$BASE" ] && continue
     [[ "$br" =~ $KEEP_RE ]] && continue
-    grep -qxF "$br" <<<"$prs" && { echo "keep (open PR): $br"; continue; }
-    grep -rqF -- "$br" .github/workflows 2>/dev/null && { echo "keep (named in a workflow): $br"; continue; }
     cmp=$(gh api "repos/$REPO/compare/$BASE...$br" --jq '[.ahead_by, .status] | @tsv' 2>/dev/null) || { echo "keep (compare failed): $br"; continue; }
     ahead=${cmp%%$'\t'*}
     info=$(gh api "repos/$REPO/commits/$br" --jq '[.sha, .commit.committer.date] | @tsv')
@@ -36,6 +35,9 @@ for page in 1 2 3; do
       echo "keep (pushed $when, under ${QUIET_HOURS}h): $br"; continue
     fi
     if [ "$DRY_RUN" = "1" ]; then echo "would delete: $br $sha"; continue; fi
+    for pr in $(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$br&per_page=100" --jq '.[].number'); do
+      gh api -X PATCH "repos/$REPO/pulls/$pr" -f state=closed >/dev/null && echo "closed PR #$pr (its branch is merged into $BASE): $br"
+    done
     gh api -X DELETE "repos/$REPO/git/refs/heads/$br" >/dev/null && { echo "deleted: $br $sha"; deleted+=("$br $sha"); }
   done
 done
