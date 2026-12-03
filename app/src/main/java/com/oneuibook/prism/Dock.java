@@ -1018,7 +1018,9 @@ final class Dock extends FrameLayout {
         miniGlass.shapes(mini, mr, null, 0, null, 0);
         miniGlass.alpha = show;
         miniGlass.tint = Ui.barTint();
-        miniGlass.blurDp = Ui.barBlur();
+        // (user 12-03, "하단 재생바 디자인도 플래토처럼 테두리. 블러 적용": the bar is glass like the plateau, what is behind
+        // it blurred and showing through the cover's colours, with the plateau's thin light rim)
+        miniGlass.blurDp = Math.max(Ui.barBlur(), MINI_BLUR_DP);
         miniGlass.draw(c, this, backdrop);
         int save = c.save();
         miniClip.reset();
@@ -1032,9 +1034,9 @@ final class Dock extends FrameLayout {
             int bandH = Math.max(1, Math.round(ww * mini.height() / Math.max(1f, mini.width())));
             int y0 = Math.max(0, (wh - bandH) / 2);
             washSrc.set(0, y0, ww, Math.min(wh, y0 + bandH));
-            washPaint.setAlpha((int) (255 * show * 0.9f));
+            washPaint.setAlpha((int) (255 * show * MINI_WASH_A));
             c.drawBitmap(wash, washSrc, mini, washPaint);
-            fill.setColor(Ui.alpha(0xFF101012, 0.42f * show));
+            fill.setColor(Ui.alpha(0xFF101012, 0.3f * show));
             c.drawRect(mini, fill);
         }
         int fg = onArt ? 0xFFFFFFFF : Ui.text(), fg2 = onArt ? 0xB3FFFFFF : Ui.text2();
@@ -1111,7 +1113,20 @@ final class Dock extends FrameLayout {
             c.drawRoundRect(mini, mr, mr, fill);
         }
         c.restoreToCount(save);
+        // the plateau's rim: 1dp, light, just inside the edge
+        rimPaint.setStyle(Paint.Style.STROKE);
+        rimPaint.setStrokeWidth(Ui.dpf(1));
+        rimPaint.setColor(Ui.alpha(MINI_RIM, show));
+        miniRim.set(mini);
+        miniRim.inset(Ui.dpf(0.5f), Ui.dpf(0.5f));
+        c.drawRoundRect(miniRim, mr, mr, rimPaint);
     }
+
+    /** The music bar's look as the plateau's (user 12-03): its blur, how much of the cover's band shows, its rim. */
+    static final float MINI_BLUR_DP = 24f, MINI_WASH_A = 0.62f;
+    static final int MINI_RIM = 0x5CFFFFFF;
+    private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF miniRim = new RectF();
 
     // ---- touch ----
     @Override public boolean onTouchEvent(MotionEvent e) {
