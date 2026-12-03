@@ -627,20 +627,28 @@ public class ScreenChangeTest {
             shot(a, "u1_tablet_panes_1_lyrics");
 
             qb.performClick();
-            StringBuilder glide = new StringBuilder();
-            boolean between = false, midShot = false;
-            for (int f = 0; f < 30; f++) {
-                idle(16);
-                ((View) field(a.np, "content")).measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(((View) field(a.np, "content")).getHeight(), View.MeasureSpec.EXACTLY));
-                float sh = (float) field(a.np, "stageShare"), k = (float) field(a.np, "pane2K");
-                glide.append(String.format(java.util.Locale.ROOT, " %.3f/%.3f", k, sh));
-                if (sh < 0.4f - 0.005f && sh > 1f / 3f + 0.005f) {
-                    between = true;
-                    if (!midShot && k > 0.3f) { midShot = true; drawFrame(a); shot(a, "u1_tablet_panes_1to2_mid"); }
-                }
+            idle(1200);
+            // (the glide between 4 : 6 and thirds: animators end at once under Robolectric, so the halfway point is set and
+            // laid out by hand)
+            {
+                Field k2 = NowPlaying.class.getDeclaredField("pane2K");
+                k2.setAccessible(true);
+                k2.setFloat(a.np, 0.5f);
+                View content = (View) field(a.np, "content");
+                content.requestLayout(); a.np.requestLayout();
+                a.getWindow().getDecorView().measure(View.MeasureSpec.makeMeasureSpec(a.getWindow().getDecorView().getWidth(), View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(a.getWindow().getDecorView().getHeight(), View.MeasureSpec.EXACTLY));
+                a.getWindow().getDecorView().layout(0, 0, a.getWindow().getDecorView().getWidth(), a.getWindow().getDecorView().getHeight());
+                float sh = (float) field(a.np, "stageShare");
+                assertTrue("halfway: the cover's column between 4 : 6 and a third (" + sh + ")", sh < 0.4f - 0.005f && sh > 1f / 3f + 0.005f);
+                android.graphics.RectF h1 = a.np.firstPaneRect(), h2 = a.np.secondPaneRect();
+                assertTrue("halfway: the second pane partly in (" + h2 + ")", h2.left > W * 2f / 3f && h2.left < W);
+                assertTrue("halfway: the first pane ends where the second begins (" + h1 + " | " + h2 + ")", Math.abs(h2.left - h1.right - 2 * m) < 2f);
+                drawFrame(a);
+                shot(a, "u1_tablet_panes_1to2_mid");
+                k2.setFloat(a.np, 1f);
+                content.requestLayout(); a.np.requestLayout();
             }
-            assertTrue("the widths glide (pane2K/stageShare:" + glide + ")", between);
             idle(1200);
             assertEquals("lyrics stay first", 1, panel(a));
             assertEquals("the queue second", 2, a.np.secondPane());
