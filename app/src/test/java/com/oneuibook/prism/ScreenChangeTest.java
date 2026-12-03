@@ -10415,7 +10415,9 @@ public class ScreenChangeTest {
             resize(c, "+w1400dp-h876dp");
             idle(600);
             assertTrue("a split window", a.splitWindow());
-            View pages = (View) field(a, "pageHost"), header = (View) field(a, "header");
+            Field ph = MainActivity.class.getDeclaredField("pageHost");
+            ph.setAccessible(true);
+            View pages = (View) ph.get(a), header = a.header;
             int w0 = pages.getWidth(), hw0 = header.getWidth();
             assertTrue("the drag starts", a.onMiniDragStart());
             int layouts0 = layoutsOf(pages);
