@@ -321,9 +321,12 @@ final class Ui {
         }
 
         @Override public void doFrame(long now) {
-            float dt = last == 0 ? 1f / 120f : Math.min((now - last) / 1e9f, 1f / 30f);
+            // (the time that really passed, up to a quarter second: capped at 1/30s a slow frame slowed the spring down
+            // with it, and on the CI emulator (about one frame a second) the queue sheet and the lyrics' line were caught
+            // halfway for many seconds, user 12-03 "곡정보. 대기열은 다 버그나있고"; small steps keep it stable)
+            float dt = last == 0 ? 1f / 120f : Math.min((now - last) / 1e9f, 0.25f);
             last = now;
-            int steps = 6;
+            int steps = Math.max(6, (int) Math.ceil(dt * 720f));
             float h = dt / steps;
             float w0 = (float) Math.sqrt(stiffness);
             float c = 2f * damping * w0;

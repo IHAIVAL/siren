@@ -10856,8 +10856,9 @@ final class NowPlaying extends FrameLayout {
         float edge = Ui.lerp(W, half + (W - half) / 2f, pane2K);
         panelRect.left = half + paneInset;
         panelRect.right = edge - paneInsetR;
-        float w2 = W / 3f - paneInset - paneInsetR;
-        pane2Rect.set(edge + paneInset, panelRect.top, edge + paneInset + w2, panelRect.bottom);
+        // (the second pane is clear of the cover: its margins are the even ones, not the first's widened left one)
+        float w2 = W / 3f - 2f * paneInsetR;
+        pane2Rect.set(edge + paneInsetR, panelRect.top, edge + paneInsetR + w2, panelRect.bottom);
         if (wideStrip3.height() > 0f && wideStrip3.right > pane2Rect.left && wideStrip3.left < pane2Rect.right)
             pane2Rect.bottom = Math.min(pane2Rect.bottom, wideStrip3.top - Ui.dpf(8));
         if (panelRect.right < panelRect.left + 1f) panelRect.right = panelRect.left + 1f;
