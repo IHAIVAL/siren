@@ -1,0 +1,8 @@
+--------- beginning of main
+12-03 05:59:27.053  4312  4312 I SirenCI : frame t=144 lyr=949..1835 a=100 top=115 content=0+1856 stageT=0 wide=true side=true live=0 held=true
+12-03 05:59:30.022  4312  4312 I SirenCI : frame t=3109 lyr=933..1856 a=100 top=241 content=933+923 stageT=0 wide=false side=true live=0 held=true
+12-03 05:59:30.083  4312  4312 I SirenCI : done collapse window=707x823dp open=true side=true wide=false panel=1 track=Song 01
+12-03 05:59:30.084  4312  4312 I SirenCI : frame t=3175 lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 05:59:31.324  4312  4312 I SirenCI : frame t=4415 lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 05:59:32.155  4312  4312 I SirenCI : frame t=5247 lyr=933..1856 a=100 top=241 content=933+923 stageT=100 wide=false side=true live=0 held=false
+12-03 05:59:32.155  4312  4312 I SirenCI : done trace
