@@ -13570,6 +13570,15 @@ final class NowPlaying extends FrameLayout {
             else if (side && !revealing && livePanelPx == 0) { accKeepW = w; accKeepWin = win; accKeepSp = baseSp; }
             else if (kept && accKeepW < w) w = accKeepW;
             int l0 = getWidth() - w;
+            // (the place in its layout params too, so this view's own layout puts the lines there and never at its full
+            // size for a moment, which made Accompanist lay them out twice in a pass)
+            android.widget.FrameLayout.LayoutParams alp = (android.widget.FrameLayout.LayoutParams) accView.getLayoutParams();
+            if (alp.width != w || alp.height != bot - top || alp.leftMargin != l0 || alp.topMargin != top
+                    || alp.gravity != (android.view.Gravity.TOP | android.view.Gravity.LEFT)) {
+                alp.width = w; alp.height = bot - top; alp.leftMargin = l0; alp.topMargin = top;
+                alp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+                accView.setLayoutParams(alp);
+            }
             if (accView.getLeft() != l0 || accView.getTop() != top || accView.getRight() != l0 + w || accView.getBottom() != bot
                     || accView.isLayoutRequested()) {
                 accView.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));
