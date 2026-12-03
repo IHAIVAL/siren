@@ -1,0 +1,32 @@
+versionName=ci-9a51f69
+/tmp/music/song1.mp3: 1 file pushed, 0 skipped. 30.5 MB/s (3237148 bytes in 0.101s)
+/tmp/music/song2.mp3: 1 file pushed, 0 skipped. 483.6 MB/s (3237148 bytes in 0.006s)
+/tmp/music/song3.mp3: 1 file pushed, 0 skipped. 1637.4 MB/s (3237148 bytes in 0.002s)
+/tmp/music/song4.mp3: 1 file pushed, 0 skipped. 840.6 MB/s (3237148 bytes in 0.004s)
+/tmp/music/song5.mp3: 1 file pushed, 0 skipped. 1039.3 MB/s (3237148 bytes in 0.003s)
+/tmp/music/song6.mp3: 1 file pushed, 0 skipped. 535.3 MB/s (3237148 bytes in 0.006s)
+6 files pushed, 0 skipped. 14.1 MB/s (19422888 bytes in 1.313s)
+songs in MediaStore: 6
+/tmp/prism.xml: 1 file pushed, 0 skipped. 2.2 MB/s (152 bytes in 0.000s)
+seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+=== songchange phone_up (폰)
+  seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+next window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 02
+  s1_next: 122789 bytes, now state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 02
+  seed: seed songs=6 window=411x891dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+  before swipe: state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+  swipe 864,619 -> 216,619
+  s2_swipe: 87143 bytes, now state window=411x891dp open=true side=false wide=false panel=0 tabletFull=false art=0,79,1080,1159 card=21,1410,1059,2004 track=Song 01
+=== songchange fold_ultra_cover_up (폴드 울트라 커버)
+  seed: seed songs=6 window=369x905dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+next window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 02
+  s1_next: 85291 bytes, now state window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 02
+  seed: seed songs=6 window=369x905dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song 01
+  open: open window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+  before swipe: state window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+  swipe 774,608 -> 193,608
+  s2_swipe: 50930 bytes, now state window=369x905dp open=true side=false wide=false panel=0 tabletFull=false art=0,124,968,1092 card=21,1467,947,2061 track=Song 01
+crash lines: 0
