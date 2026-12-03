@@ -128,6 +128,11 @@ dependencies {
     implementation("androidx.compose.animation:animation")
     // the settings rows' ripple (SettingsCompose), the same pressed colour as the View rows; only the ripple, not Material
     implementation("androidx.compose.material:material-ripple")
+    // Lyrics view trial (user 2026-12-03, "다 써봐": try the open-source lyrics animations; Settings > Debug, LyricsLab.kt).
+    // Accompanist lyrics-ui (Apache-2.0) 2.0.0 and its lyrics-core 0.5.1, from Maven Central's release metadata
+    // (2026-12-03). amlv (Apache-2.0) is vendored as source in com.dokar.amlv. Kept only if the user picks one.
+    implementation("com.mocharealm.accompanist:lyrics-ui:2.0.0")
+    implementation("com.mocharealm.accompanist:lyrics-core:0.5.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }

@@ -43,3 +43,4 @@ general_
 scrobble_
 dsp_
 guide_
+lyrics_lab_

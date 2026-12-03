@@ -3177,6 +3177,55 @@ public class ScreenChangeTest {
         }
     }
 
+    /**
+     * User 2026-12-03 ("다 써봐"): Settings > Debug > 가사 애니메이션 비교 shows the playing song's lyrics in Accompanist's
+     * and amlv's views (pictures for the user to compare: lyrics_lab_*), and our lyrics convert with their word timing,
+     * translation and pronunciation.
+     */
+    @Test public void lyricsLabShowsBothViews() throws Exception {
+        Lyrics.Result r = lyricsOf(true, "夜空に光る星を数えて", "君の名前をそっと呼んだ", "明日の風が吹くまで", "涙の色は青いままで",
+                "遠く離れても忘れない", "この歌が届くように", "最後の夜を抱きしめて");
+        r.lines.set(1, new Lyrics.Line(5000, 9000, "君の名前をそっと呼んだ", java.util.Arrays.asList(
+                new Lyrics.Word(5000, 1200, "君の"), new Lyrics.Word(6200, 1200, "名前を"), new Lyrics.Word(7400, 1600, "そっと呼んだ"))));
+        String[] tr = {"밤하늘에 빛나는 별을 세며", "너의 이름을 살며시 불렀어", "내일의 바람이 불 때까지", "눈물의 색은 파란 채로",
+                "멀리 떨어져도 잊지 않아", "이 노래가 닿도록", "마지막 밤을 끌어안고"};
+        for (int i = 0; i < tr.length; i++) r.lines.get(i).trans = tr[i];
+        r.lines.get(1).pron = "키미노 나마에오 솟토 욘다";
+        com.mocharealm.accompanist.lyrics.core.model.SyncedLyrics acc = LyricsLab.toAccompanist(r, "Song");
+        assertEquals(7, acc.getLines().size());
+        com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine k =
+                (com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine.MainKaraokeLine) acc.getLines().get(1);
+        assertEquals("word timing kept", 3, k.getSyllables().size());
+        assertEquals(6200, k.getSyllables().get(1).getStart());
+        assertEquals("너의 이름을 살며시 불렀어", k.getTranslation());
+        assertEquals("키미노 나마에오 솟토 욘다", k.getPhonetic());
+        com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine first =
+                (com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine) acc.getLines().get(0);
+        assertEquals("a line without words runs to the next one", 5000, first.getEnd());
+        com.dokar.amlv.Lyrics am = LyricsLab.toAmlv(r, "Song", 240_000L);
+        assertEquals(7, am.getLines().size());
+        assertEquals(5000L, am.getLines().get(0).getDurationMillis());
+
+        ActivityController<MainActivity> c = launch("ko-w393dp-h852dp-xxhdpi");
+        MainActivity a = c.get();
+        try {
+            MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
+            Player.Track t = LocalMusic.songs.get(0);
+            cacheLyrics(t.id, r);
+            playTrack(t, 6500);
+            for (int which : new int[]{LyricsLab.ACCOMPANIST, LyricsLab.AMLV}) {
+                LyricsLab.startWith = which;
+                a.push(new Settings.LyricsLabPage(a)); idle(2500);
+                shot(a, which == LyricsLab.ACCOMPANIST ? "lyrics_lab_accompanist" : "lyrics_lab_amlv");
+                a.onBackPressed(); idle(800);
+            }
+        } finally {
+            LyricsLab.startWith = LyricsLab.ACCOMPANIST;
+            MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
+            c.pause().stop().destroy();
+        }
+    }
+
     @Test public void lyricsProvidersAreDraggedIntoOrder() throws Exception {
         android.content.Context app = RuntimeEnvironment.getApplication();
         MainActivity.prefs(app).edit().remove(Lyrics.PREF_ORDER).remove(Lyrics.PREF_PRIORITY).commit();

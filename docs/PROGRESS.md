@@ -3683,6 +3683,14 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
 
+### 2026-12-03 가사 애니메이션 오픈소스 2개 시험 (L1-H, 사용자 "이런느낌의 오픈소스중에 애니메이션 포크해올만한거 있나" / "다 써봐")
+
+- 라이선스 확인: amlv(github.com/dokar3/amlv, LICENSE Apache-2.0, 마지막 커밋 2023-12), Accompanist lyrics-ui(github.com/6xingyv/accompanist-lyrics-ui, LICENSE Apache-2.0, 2.0.0 = 2026-12-02)와 lyrics-core(Apache-2.0).
+- 앱 라이브러리 추가(사용자 승인 "다 써봐"): `com.mocharealm.accompanist:lyrics-ui:2.0.0`, `lyrics-core:0.5.1`(Maven Central 메타데이터로 확인). amlv는 Maven에 없어 소스를 `com.dokar.amlv`에 그대로 넣고(LICENSE 동봉) Material3·ripple·awaitFrame만 바꿈(“Siren:” 표시).
+- 설정 > 디버그 > 가사 애니메이션 비교(`LyricsLab.kt`, `Settings.LyricsLabPage`): 재생 중인 곡의 가사를 두 뷰로. 싱크 미세 조정·다른 버전 시간 맞춤(`Lyrics.forDisplay`) 반영, 플레이어 위치를 따라감. 플레이어 가사 화면은 그대로이고, 사용자가 고르기 전엔 바꾸지 않음.
+- 변환: 단어 타이밍 → Accompanist 음절, 번역·발음 줄 유지. amlv는 줄만.
+- 테스트: `ScreenChangeTest.lyricsLabShowsBothViews`(변환 단언 + 스크린샷 lyrics_lab_*).
+
 ### 2026-12-03 미리 작업의 가사 찾기를 여러 곡 동시에 (L1-H, 사용자 "미러, 가사 미리 작업하는 속도 좀 빠르게 해줘 … 개느리던데")
 
 - 미리 작업(`Pregen`)의 곡 루프는 U1 스레드가 4곡 동시로 바꿉니다. 가사 쪽은 `Lyrics.fetch`의 스레드 풀이 3개라 그 4곡과 재생 중인 곡이 줄을 서므로 6개로(`Lyrics.POOL_THREADS`). 곡마다 출처는 전처럼 순서대로 묻습니다.
