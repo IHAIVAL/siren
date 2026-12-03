@@ -3377,7 +3377,8 @@ public class ScreenChangeTest {
             java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
             sp.setAccessible(true);
             sp.invoke(a.np, 1); idle(1500);
-            idleUntil(now() + NowPlaying.LYRICS_HIDE_MS + 1500);
+            // (the lyrics page's one look: the controls go with the page, nothing waits to hide them)
+            idle(600);
             assertEquals("the controls stepped aside", 0f, chromeK(a), 0.001f);
             View host = (View) field(a.np, "panelHost"), lv = (View) field(a.np, "lyrics");
             android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
@@ -7101,16 +7102,6 @@ public class ScreenChangeTest {
         while (now() < t) Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(Math.min(16, t - now())));
     }
 
-    /** NowPlaying.LYRICS_HIDE_MS: sets it to {@code ms} (unless negative) and returns what it was. */
-    static long lyricsHideMs(long ms) throws Exception {
-        Field f;
-        try { f = NowPlaying.class.getDeclaredField("LYRICS_HIDE_MS"); } catch (NoSuchFieldException e) { return 5000L; }
-        f.setAccessible(true);
-        long was = f.getLong(null);
-        if (ms >= 0) f.setLong(null, ms);
-        return was;
-    }
-
     /** Bottom of the part of the lyrics view the lyrics are shown in, in the view's coordinates. */
     static float lyricsViewportBottom(MainActivity a) throws Exception {
         Object l = field(a.np, "lyrics");
@@ -7320,187 +7311,6 @@ public class ScreenChangeTest {
 
     private static void matrixShot(MainActivity a, int[] no, String win, String state) throws Exception {
         shot(a, String.format(java.util.Locale.ROOT, "u1_matrix_%02d_%s__%s", no[0]++, win, state));
-    }
-
-    @Test public void lyricsPageGoesFullScreen() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
-            ActivityController<MainActivity> c = launch(size[0]);
-            MainActivity a = c.get();
-            String n = size[1];
-            Player.Track t1 = LocalMusic.songs.get(0);
-            android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) a.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE);
-            long hideMs = lyricsHideMs(-1);
-            int st = Ui.statusInset, nav = Ui.navInset;
-            try {
-                // (user 12-03 20:50 "그 구분을 없애지고": the lyrics page has one look now (lyricsPageHasOneLookWithTheSmallPlateau);
-                // the two looks it had (the controls hidden after a while, a tap bringing them back) stay checked here,
-                // with our own lines (Accompanist off), as they are kept behind the switch)
-                NowPlaying.LYRICS_ONE_MODE = false;
-                PlayerLyricsAcc.ON = false;
-                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
-                seedArt(t1);
-                cacheLyrics(t1.id, manyLines(40));
-                playTrack(t1, 26_000);
-                a.onMini();
-                idle(1000);
-                bars(a);
-                assertTrue(n + ": the new layout", (boolean) field(a.np, "fullBleed") && a.np.isSide() == n.startsWith("side"));
-                // (times are read from the clock: Robolectric's clock runs ahead of idle() while something animates)
-                long t0 = now();
-                ((View) field(a.np, "nowLine")).performClick(); idle(900);
-                assertEquals(n + ": lyrics page", 1, panel(a));
-                float vb0 = lyricsViewportBottom(a);
-                // (user 2026-12-02, "가사 전체화면 진입 ... 3.5초": the wait is 3.5 s from the page settling, not 5)
-                idleUntil(t0 + 2800);
-                assertTrue(n + ": still there after 2.8 s", shown(a, "play") && shown(a, "seek"));
-                idleUntil(t0 + 4900);
-                // (user 2026-12-01, "가사 전체화면 띄웠을때 맨 아래 컨트롤 버튼 필요함" / "커버화면만": on the cover screen
-                // previous / play / next stay; in the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면
-                // 아래쪽 플레이어 추가"; elsewhere they hide with the rest)
-                boolean keep = n.equals("folded") || n.equals("side707");
-                // (the header (title, artist, …) stays at the top, user 2026-12-02 "스플릿뷰 가사모드 맨 위에 그거 없다")
-                for (String f : keep ? new String[]{"seek", "actionPill", "fromName"} : new String[]{"seek", "prev", "play", "next", "actionPill", "fromName"}) {
-                    View v = (View) field(a.np, f);
-                    assertEquals(n + ": after 3.5 s without a touch " + f + " is hidden (takes no taps)", View.INVISIBLE, v.getVisibility());
-                }
-                for (String f : new String[]{"title", "more"}) assertTrue(n + ": the header's " + f + " stays", shown(a, f));
-                if (keep) for (String f : new String[]{"prev", "play", "next"}) assertTrue(n + ": " + f + " stays at the foot", shown(a, f));
-                assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
-                float vb1 = lyricsViewportBottom(a);
-                // (cover screen: the transport stays at the foot, so the lyrics gain the seek row and the pill only)
-                assertTrue(n + ": the lyrics run down into the space (" + vb0 + " -> " + vb1 + ")", vb1 > vb0 + Ui.dp(keep ? 60 : 100));
-                View lv = (View) field(a.np, "lyrics");
-                // (cover screen: down to just above the transport that stays, user 2026-12-01; elsewhere the bottom of the
-                // screen)
-                View playV = (View) field(a.np, "play");
-                // (where it is drawn: on the cover screen it came down to the foot, user 2026-12-01 "플레이어 버튼 맨 아래로")
-                float playTopNow = topIn(playV, a.np) + playV.getTranslationY();
-                if (keep) assertTrue(n + ": play down at the foot (" + (playTopNow + playV.getHeight()) + " of " + a.np.getHeight() + ")",
-                        playTopNow + playV.getHeight() >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
-                // (the lines end above the lyrics' buttons' row there, user 2026-12-01: the buttons covered the last lines)
-                float row = Ui.dpf(NowPlaying.SING_ROW_DP);
-                if (keep) assertTrue(n + ": down to just above the buttons over the transport", topIn(lv, a.np) + vb1 >= playTopNow - Ui.dp(24) - row
-                        && topIn(lv, a.np) + vb1 <= playTopNow - row + 1);
-                else assertTrue(n + ": down to the bottom of the screen", topIn(lv, a.np) + vb1 >= a.np.getHeight() - Ui.navInset - Ui.dp(24));
-                if (keep) {
-                    // (user 2026-12-01 "sing 이랑 기타 버튼도 그 위에": the lyrics' buttons in a row just above the transport)
-                    npFrame(a);   // (the buttons are placed as the lyrics are drawn)
-                    android.graphics.RectF sr = (android.graphics.RectF) own(lv, "setRect");
-                    float sTop = topIn(lv, a.np) + sr.top, sBot = topIn(lv, a.np) + sr.bottom, pTop = playTopNow;
-                    assertTrue(n + ": the lyrics' buttons just above the transport (" + sTop + ".." + sBot + ", play at " + pTop + ")",
-                            !sr.isEmpty() && sBot <= pTop && sBot >= pTop - Ui.dp(48));
-                    assertTrue(n + ": the lines end above the buttons (" + (topIn(lv, a.np) + vb1) + ", buttons from " + sTop + ")", topIn(lv, a.np) + vb1 <= sTop);
-                    // (user 2026-12-02 "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게":
-                    // Aa pressed while the rest is hidden keeps the full screen, and its menu opens at the button)
-                    int[] npAt = new int[2], lvAt = new int[2];
-                    a.np.getLocationInWindow(npAt); lv.getLocationInWindow(lvAt);
-                    tap(a.np, lvAt[0] - npAt[0] + sr.centerX(), lvAt[1] - npAt[1] + sr.centerY());
-                    assertEquals(n + ": Aa keeps the lyrics full screen", 0f, chromeK(a), 0.001f);
-                    GlassMenu am0 = glassMenu(a);
-                    assertNotNull(n + ": Aa opens its menu", am0);
-                    android.graphics.RectF anc = (android.graphics.RectF) own(am0, "anchor");
-                    assertEquals(n + ": the menu opens at the button (" + anc + ")", Glass.abs(lv)[1] + sr.top, anc.top, Ui.dp(2));
-                    am0.dismiss(); idle(600);
-                    idleUntil(now() + hideMs + 1500);
-                    assertEquals(n + ": still full screen after the menu", 0f, chromeK(a), 0.001f);
-                }
-                if (n.equals("folded")) shot(a, "round2_lyrics_full");
-                if (n.equals("side707")) shot(a, "round2_lyrics_full_side_707");
-
-                // a tap brings them back, and only that: the play button under it is not pressed
-                View play = (View) field(a.np, "play");
-                int[] clicks = {0};
-                play.setOnClickListener(v -> clicks[0]++);
-                float bx = playerLeft(a) + (play.getLeft() + play.getRight()) / 2f, by = (play.getTop() + play.getBottom()) / 2f;
-                // (the transport stays and takes its taps, so the tap that only brings the rest back lands on the lyrics'
-                // empty middle, where the hidden seek bar was not)
-                View seekV = (View) field(a.np, "seek");
-                tap(a.np, bx, (seekV.getTop() + seekV.getBottom()) / 2f);
-                assertEquals(n + ": a tap brings them back", 1f, chromeK(a), 0.001f);
-                assertTrue(n + ": shown again", shown(a, "play") && shown(a, "seek") && shown(a, "actionPill"));
-                assertEquals(n + ": that tap did not press play (or the hidden seek bar)", 0, clicks[0]);
-                assertEquals(n + ": viewport back above the controls", vb0, lyricsViewportBottom(a), 1f);
-                long t1u = now();
-                long armBefore = (long) field(a.np, "chromeArmAt");
-                tap(a.np, bx, by);
-                long armAfter = (long) field(a.np, "chromeArmAt"), armWait = (long) field(a.np, "chromeArmWait");
-                assertEquals(n + ": with the controls shown a tap presses play", 1, clicks[0]);
-                // (where it went, if it went too soon: the first step the controls began to fade)
-                long fadeAt = -1;
-                // (user 2026-12-02, "가사 전체화면 진입 지금 6초인가? 3.5초": the wait is LYRICS_HIDE_MS, was 5 s here)
-                long waitMs = NowPlaying.LYRICS_HIDE_MS;
-                for (long u = 400; u <= waitMs - 600; u += 200) {
-                    idleUntil(t1u + u);
-                    if (fadeAt < 0 && chromeK(a) < 0.999f) fadeAt = u;
-                }
-                // (Robolectric's clock can jump ahead of idleUntil while playback starts (16630 here at the step for 4.4 s):
-                // what is asked is that the controls did not begin to hide before 5 s after the last tap, read from when
-                // the player itself began to hide them)
-                long hidAt = (long) field(a.np, "chromeHideAt");
-                assertTrue(n + ": not hidden before " + waitMs + " ms after the last tap (hid at " + hidAt + ", tap at " + t1u + ")", hidAt == 0 || hidAt < t1u || hidAt >= t1u + waitMs - 50);
-                if (now() < t1u + waitMs - 100) assertEquals(n + ": shown " + (waitMs - 600) + " ms after the last tap (began to fade at " + fadeAt + " ms, wait "
-                        + lyricsHideMs(-1) + " ms, hand scroll until " + (long) (Long) own(field(a.np, "lyrics"), "manualUntil")
-                        + " now " + now() + ", tap at " + t1u + ", armed before " + armBefore + ", after " + armAfter + " for " + armWait
-                        + ", last armed " + field(a.np, "chromeArmAt") + " for " + field(a.np, "chromeArmWait") + ", hid at " + field(a.np, "chromeHideAt")
-                        + ")", 1f, chromeK(a), 0.001f);
-                idleUntil(t1u + waitMs + 1400);
-                assertEquals(n + ": and hidden again after " + waitMs + " ms", 0f, chromeK(a), 0.001f);
-
-                // scrolling the lyrics by hand puts it off (here with a short wait, so the 3 s hand scroll is longer)
-                lyricsHideMs(1500);
-                tapGrabber(a);
-                assertEquals(n + ": shown", 1f, chromeK(a), 0.001f);
-                View pane = (View) field(a.np, "panelHost");
-                float px = playerLeft(a) + pane.getWidth() / 2f, py = pane.getTop() + Ui.dp(200);
-                long t2 = now();
-                drag(a, px, py + Ui.dp(60), px + Ui.dp(2), py - Ui.dp(60), 300);
-                assertEquals(n + ": still on the lyrics page", 1, panel(a));
-                assertTrue(n + ": the lyrics were scrolled", lyricsManual(a) != 0f);
-                idleUntil(t2 + 3000);
-                assertEquals(n + ": scrolled by hand: not hidden after the short wait", 1f, chromeK(a), 0.001f);
-                idleUntil(t2 + 5000);
-                assertEquals(n + ": hidden once the hand scroll is over", 0f, chromeK(a), 0.001f);
-                lyricsHideMs(hideMs);
-
-                // TalkBack exploring by touch: shown at once, and never hidden
-                Shadows.shadowOf(am).setTouchExplorationEnabled(true);
-                idle(400);
-                assertEquals(n + ": touch exploration brings them back", 1f, chromeK(a), 0.001f);
-                assertTrue(n + ": shown for TalkBack", shown(a, "play"));
-                tapGrabber(a);
-                idle(12_000);
-                assertEquals(n + ": never hidden while TalkBack explores", 1f, chromeK(a), 0.001f);
-                Shadows.shadowOf(am).setTouchExplorationEnabled(false);
-                idle(400);
-
-                // a longer accessibility timeout: 10 s
-                Shadows.shadowOf(am).setInteractiveUiTimeout(10_000);
-                long t3 = now();
-                tapGrabber(a);
-                idleUntil(t3 + 6000);
-                assertEquals(n + ": the user's 10 s timeout: still shown at 6 s", 1f, chromeK(a), 0.001f);
-                idleUntil(t3 + 10_600);
-                assertEquals(n + ": hidden after 10 s", 0f, chromeK(a), 0.001f);
-                Shadows.shadowOf(am).setInteractiveUiTimeout(0);
-
-                // back to the cover page: everything is there again at once, and stays
-                tapGrabber(a);
-                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
-                assertEquals(0, panel(a));
-                assertTrue(n + ": the cover page has its controls", shown(a, "play") && shown(a, "title"));
-                idle(6000);
-                assertTrue(n + ": the cover page never hides them", shown(a, "play") && shown(a, "seek"));
-            } finally {
-                NowPlaying.LYRICS_ONE_MODE = true;
-                PlayerLyricsAcc.ON = true;
-                lyricsHideMs(hideMs);
-                Shadows.shadowOf(am).setTouchExplorationEnabled(false);
-                Shadows.shadowOf(am).setInteractiveUiTimeout(0);
-                Ui.statusInset = st; Ui.navInset = nav;
-                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
-                c.pause().stop().destroy();
-            }
-        }
     }
 
     static float flipK(MainActivity a) throws Exception { return (float) field(a.np, "flipK"); }
@@ -9164,77 +8974,6 @@ public class ScreenChangeTest {
         return f.getFloat(l);
     }
 
-    /**
-     * Round 2 review (visual), user item H ("the lyrics fill the whole screen"): once the controls of the lyrics page have
-     * faded, the lyrics are shown from just under the grabber (side panel: under the expand button) down to the bottom,
-     * not only below where the title row was; a line is drawn in that top band. With the controls back the lyrics sit
-     * between the title row and the progress bar again, and the title row's buttons take their taps.
-     */
-    @Test public void fullScreenLyricsReachTheTop() throws Exception {
-        for (String[] size : new String[][]{{FOLDED, "folded"}, {"w707dp-h700dp-420dpi", "side707"}}) {
-            ActivityController<MainActivity> c = launch(size[0]);
-            MainActivity a = c.get();
-            String n = size[1];
-            Player.Track t1 = LocalMusic.songs.get(0);
-            int st = Ui.statusInset, nav = Ui.navInset;
-            try {
-                // (user 12-03 20:50 "그 구분을 없애지고": the lyrics page has one look now (lyricsPageHasOneLookWithTheSmallPlateau);
-                // the two looks it had (the controls hidden after a while, a tap bringing them back) stay checked here,
-                // with our own lines (Accompanist off), as they are kept behind the switch)
-                NowPlaying.LYRICS_ONE_MODE = false;
-                PlayerLyricsAcc.ON = false;
-                MainActivity.prefs(a).edit().putBoolean("lyrics", true).commit();
-                seedArt(t1);
-                cacheLyrics(t1.id, manyLines(40));
-                playTrack(t1, 26_000);
-                a.onMini();
-                idle(1000);
-                bars(a);
-                relayout(a);
-                long t0 = now();
-                ((View) field(a.np, "lyricsBtn")).performClick(); idle(900);
-                assertEquals(n + ": lyrics page", 1, panel(a));
-                View lv = (View) field(a.np, "lyrics");
-                android.graphics.RectF pr = (android.graphics.RectF) field(a.np, "panelRect");
-                float top0 = topIn(lv, a.np) + lyricsViewportTop(a);
-                assertEquals(n + ": with the controls the lyrics start under the title row", pr.top, top0, 1f);
-                idleUntil(t0 + 6400);
-                assertEquals(n + ": controls gone", 0f, chromeK(a), 0.001f);
-                float top1 = topIn(lv, a.np) + lyricsViewportTop(a);
-                // (user 2026-12-02 "스플릿뷰 가사모드 맨 위에 그거 없다": the header (title, artist, …) stays at the top, so
-                // the lyrics keep starting under it while the rest of the controls are gone)
-                assertEquals(n + ": the lyrics still start under the header (" + top1 + "; was " + top0 + ")", top0, top1, 1f);
-                assertTrue(n + ": the header stays", shown(a, "title") && shown(a, "more"));
-                // (cover screen: down to just above the transport that stays there, user 2026-12-01)
-                View pv = (View) field(a.np, "play");
-                // (and the split's side panel too, user 2026-12-02 "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가")
-                float foot = topIn(pv, a.np) + pv.getTranslationY() - Ui.dpf(NowPlaying.SING_ROW_DP);   // (the lyrics' buttons' row above the transport)
-                assertTrue(n + ": still down to the bottom", topIn(lv, a.np) + lyricsViewportBottom(a) >= foot - Ui.dp(24));
-                if (n.equals("folded")) shot(a, "round2_fix_lyrics_full_top");
-                else shot(a, "round2_fix_lyrics_full_top_side_707");
-                // the controls back: the lyrics under the title row again, and "…" takes a tap
-                tapGrabber(a);
-                assertEquals(n + ": back", 1f, chromeK(a), 0.001f);
-                assertEquals(n + ": under the title row again", pr.top, topIn(lv, a.np) + lyricsViewportTop(a), 1f);
-                // (user 2026-12-02, "가사 전체화면시 셔플 반복 플러스 남아있음": the lyrics page has no shuffle / repeat / +;
-                // next on the transport row takes the tap)
-                assertTrue(n + ": no shuffle, repeat or + on the lyrics page", !shown(a, "shuffleBtn") && !shown(a, "repeatBtn") && !shown(a, "plus"));
-                View more = (View) field(a.np, "next");
-                int[] taps = {0};
-                more.setOnClickListener(v -> taps[0]++);
-                android.graphics.RectF mb = drawnBox(more);
-                int pl = playerLeft(a);
-                tap(a.np, pl + mb.centerX(), mb.centerY());
-                assertEquals(n + ": the transport's next takes its tap", 1, taps[0]);
-            } finally {
-                NowPlaying.LYRICS_ONE_MODE = true;
-                PlayerLyricsAcc.ON = true;
-                Ui.statusInset = st; Ui.navInset = nav;
-                MainActivity.prefs(a).edit().putBoolean("lyrics", false).commit();
-                c.pause().stop().destroy();
-            }
-        }
-    }
     /** Sets the Top reflection size and lays the open player out for it at once (what the slider does 150ms after it rests). */
     static void topReflection(MainActivity a, float x) throws Exception {
         MainActivity.prefs(a).edit().putFloat("refl_top", x).commit();

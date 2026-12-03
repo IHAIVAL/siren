@@ -127,7 +127,7 @@ final class NowPlaying extends FrameLayout {
     private final GlassChip infoCard;
     /** The folded card on a phone on its side, drawn as the music bar (see FoldBar). */
     private final FoldBar foldBar;
-    /** The lyrics page's small plateau under its controls ({@link #LYRICS_ONE_MODE}). */
+    /** The labels over the lyrics page's small plateau (the output's name; see oneLookRows). */
     private final MiniPlate miniPlate;
     /** The preview line by Accompanist (user 12-03 21:20) and its view over {@link #nowLine}. */
     private final PlayerLineAcc accLine;
@@ -3968,35 +3968,10 @@ final class NowPlaying extends FrameLayout {
         // refused down, as a test or an injector may still send them, change nothing here)
         if (act == MotionEvent.ACTION_DOWN) besideGesture = side && e.getX() < content.getLeft();
         if (besideGesture) return false;
-        if (act == MotionEvent.ACTION_DOWN) {
-            chromeSwallow = false;
-            removeCallbacks(hideChrome);
-            boolean onKept = fullBleed && keepTransport() && onTransport(e);
-            if (!LYRICS_ONE_MODE && fullBleed && chromeK < 0.5f && !onKept) {
-                // lyrics page with the controls hidden: this touch only brings them back (it presses nothing under it)
-                animateChrome(1f);
-                chromeSwallow = true;
-                return true;
-            }
-            // (user 2026-12-02, "이 상태에서 버튼 누르면 가사 전체화면 풀리는데 안그러게 수정. 버튼 위치에서 메뉴 나오게": a
-            // press on the transport or the lyrics' buttons that stay at the foot leaves the full screen as it is, so Aa's
-            // menu opens where the button is, not where it would be once the controls are back)
-            if (!LYRICS_ONE_MODE && !(onKept && chromeTo < 1f) && (chromeTo < 1f || chromeK < 1f)) animateChrome(1f);
-        }
-        if (chromeSwallow) {
-            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { chromeSwallow = false; armChrome(); }
-            return true;
-        }
-        // (a touch the cover's flip took ends a touch too: the lyrics page waits again from it, else the controls hid
-        // early, timed from an earlier touch)
-        if (flipPressGate(e)) {
-            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) armChrome();
-            return true;
-        }
-        boolean r = super.dispatchTouchEvent(e);
-        // (the lyrics page waits again from the end of each touch)
-        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) armChrome();
-        return r;
+        // (user 12-03 20:50, "그 구분을 없애지고": the lyrics page has one look; a touch no longer hides or brings back
+        // its controls)
+        if (flipPressGate(e)) return true;
+        return super.dispatchTouchEvent(e);
     }
 
     /** A drag down of the side panel widened the pages already (see the touch handling). */
@@ -6297,48 +6272,21 @@ final class NowPlaying extends FrameLayout {
         }
     }
 
-    /** {@code base}, or longer if the user's accessibility timeout ("Time to take action") asks for it. */
-    private long hideDelayMs(long base) {
-        android.view.accessibility.AccessibilityManager am = (android.view.accessibility.AccessibilityManager) getContext().getSystemService(Context.ACCESSIBILITY_SERVICE);
-        if (am == null) return base;
-        return Math.max(base, am.getRecommendedTimeoutMillis((int) base,
-                android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS | android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT));
-    }
-
     // ---------------------------------------------------------------- lyrics page: the controls step aside
     /**
-     * Full-bleed lyrics page (phone, side panel): 1 = the title row, progress, transport and strip are shown; 0 = they
-     * have faded out after a while without a touch and the lyrics run down to the bottom of the screen. Any touch brings
-     * them back (the touch that does only shows them).
+     * Full-bleed lyrics page (phone, side panel): 1 = the cover page's controls (title row, times, strip) shown; 0 = the
+     * lyrics page's one look. It follows the page change itself ({@link #oneLyricsPage}), see applyModeInner.
      */
     float chromeK = 1f;
     /** The page change under way is the lyrics page's (to it or back from it): the one look's controls follow it. */
     private boolean oneLyricsPage;
-    private ValueAnimator chromeAnim;
-    private float chromeTo = 1f;
-    /** How long the lyrics page waits without a touch before the controls fade out (or the accessibility timeout). */
-    // (user 2026-12-02, "가사 전체화면 진입 ... 3.5초": 5 s, about 6 with the page change and the fade, down to 3.5 s)
-    static long LYRICS_HIDE_MS = 3500;
-    private final Runnable hideChrome = this::hideChromeNow;
-
-    private void hideChromeNow() {
-        // (the one look: the controls go with the page, see applyModeInner)
-        if (LYRICS_ONE_MODE) return;
-        if (!chromeEligible()) return;
-        // scrubbing, a menu from the controls, or the lyrics scrolled by hand a moment ago: not yet
-        if (!LYRICS_ONE_MODE && (seek.scrubbing || menuOpen() || SystemClock.uptimeMillis() < lyrics.manualUntil)) { armChrome(); return; }
-        chromeHideAt = SystemClock.uptimeMillis();
-        animateChrome(0f);
-    }
     /** Controls the lyrics page hid (INVISIBLE: no taps, TalkBack skips them); only these are shown again. */
     private final java.util.Set<View> chromeHidden = new java.util.HashSet<>();
-    /** This touch only brings the hidden controls back: the rest of the gesture goes nowhere. */
-    private boolean chromeSwallow;
 
     /** The touch lands on previous / play / next (kept on the lyrics page's full screen: they take it as usual). */
     private boolean onTransport(MotionEvent e) {
         float x = e.getX() - content.getLeft() - content.getTranslationX(), y = e.getY() - content.getTop() - content.getTranslationY();
-        for (View v : LYRICS_ONE_MODE ? new View[]{shuffleBtn, prev, play, next, repeatBtn} : new View[]{prev, play, next}) {
+        for (View v : new View[]{shuffleBtn, prev, play, next, repeatBtn}) {
             float ty = v.getTranslationY();
             if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x <= v.getRight() && y >= v.getTop() + ty && y <= v.getBottom() + ty) return true;
         }
@@ -6367,7 +6315,7 @@ final class NowPlaying extends FrameLayout {
     private View[] chromeViews() {
         // (user 2026-12-02, "스플릿뷰 가사모드 맨 위에 그거 없다": the header (the small cover, title, artist and …) stays at
         // the top of the lyrics page while the rest of the controls step aside)
-        if (keepTransport() && LYRICS_ONE_MODE) return new View[]{star, elapsed, remain, chip, vol,
+        if (keepTransport()) return new View[]{star, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
         if (keepTransport()) return new View[]{star, plus, audioBadge, seek, elapsed, remain, chip, vol,
                 actionPill, fromArt, fromLabel, fromName, fromCount, addBtn, lyricsBtn, queueBtn, outBtn, outName};
@@ -6379,63 +6327,17 @@ final class NowPlaying extends FrameLayout {
      * ("이거 커버화면만인거 알지? 전체에서는 아래에 필요없으니깐"), and in the split's side panel too (user 2026-12-02,
      * "스플릿 뷰에서도 가사 전체화면 아래쪽 플레이어 추가").
      */
-    private boolean keepTransport() { return !wide || (LYRICS_ONE_MODE && fullBleed); }
-    /**
-     * User 12-03 20:50 KST: "가사 나올땐 모드가 두가지잖아 ... 그 구분을 없애지고. 가사 전체화면에서는 지금 재생바 대신 aa, sing
-     * 버튼 옆에 지금 재생중 버튼(전체화면처럼) 넣고. 아래 바는 숨겨버려 ... 플레이어도 플래토 유지해. 근데 축소버전으로",
-     * then "축소 플래토에 제목 보여주지마 위로 가있잖아" and "재생중 누르면 이어서 재생이 나와야지". The lyrics page (phone, side
-     * panel) has one look: the header (small cover, title, artist) at the top with the lyrics' buttons and the way to the
-     * queue beside them, the lyrics under it, and at the foot only the controls on a small plateau ({@link #miniPlate});
-     * the progress, the strip and the rest are not shown. No waiting, and a touch does not bring anything back.
-     */
-    static boolean LYRICS_ONE_MODE = true;
+    private boolean keepTransport() { return !wide || fullBleed; }
+    // (user 12-03 20:50 KST, "가사 나올땐 모드가 두가지잖아 ... 그 구분을 없애지고": the lyrics page has one look: the header at
+    // the top, the lyrics' buttons just above the small plateau (the plateau without its title rows, user 12-03 21:24) at the
+    // foot; nothing waits to hide and a touch brings nothing back. The two looks before it are gone, not kept behind a switch)
     /** How far previous / play / next have come down to the foot while the lyrics page's controls hide (px). */
     private float transportDrop;
     /** The lyrics' buttons' row at the foot: 30dp buttons, 8dp above and below. */
     static final float SING_ROW_DP = 40f;
 
-    /** The lyrics page of the full-bleed layout is up, settled and nobody explores it by touch: the controls may hide. */
-    private boolean chromeEligible() {
-        return fullBleed && isOpen() && openP > 0.95f && panel == 1 && mode > 0.99f && !paging && sheetK <= 0.001f && !sheetDragging
-                && !touchExploring();
-    }
-
-    private boolean menuOpen() {
-        ViewGroup r = main.root;
-        if (r == null) return false;
-        for (int i = r.getChildCount() - 1; i >= 0; i--) if (r.getChildAt(i) instanceof GlassMenu) return true;
-        return false;
-    }
-
-    /** (Re)starts the wait before the lyrics page hides its controls; not while the lyrics were just scrolled by hand. */
-    private void armChrome() {
-        removeCallbacks(hideChrome);
-        chromeArmAt = SystemClock.uptimeMillis();
-        chromeArmWait = -1L;
-        if (!chromeEligible()) return;
-        long wait = LYRICS_ONE_MODE ? 0L : Math.max(hideDelayMs(LYRICS_HIDE_MS), lyrics.manualUntil - SystemClock.uptimeMillis() + 1000L);
-        chromeArmWait = wait;
-        postDelayed(hideChrome, wait);
-    }
-    /** When the wait was last (re)started and how long it was (-1: not eligible); when the controls last began to hide. */
-    long chromeArmAt, chromeArmWait, chromeHideAt;
-
-    private void animateChrome(float to) {
-        if (chromeAnim != null) chromeAnim.cancel();
-        chromeTo = to;
-        if (chromeK == to) return;
-        chromeAnim = Ui.animate(chromeK, to, to > chromeK ? 240 : 420, Ui.EMPHASIZED, a -> {
-            chromeK = (float) a.getAnimatedValue();
-            applyMode();
-        });
-    }
-
     /** Controls back at once (another page, layout or window, closing, TalkBack): nothing waits to hide them. */
     private void resetChrome() {
-        removeCallbacks(hideChrome);
-        if (chromeAnim != null) chromeAnim.cancel();
-        chromeSwallow = false;
-        chromeTo = 1f;
         if (chromeK == 1f && chromeHidden.isEmpty() && !chromeFaded) return;
         chromeK = 1f;
         for (View v : chromeHidden) v.setVisibility(VISIBLE);
@@ -6467,7 +6369,7 @@ final class NowPlaying extends FrameLayout {
         if (k < 1f || chromeFaded) {
             for (View v : new View[]{seek, elapsed, remain, vol, actionPill, fromArt, fromLabel, fromName,
                     fromCount, addBtn, lyricsBtn, queueBtn, outName}) {
-                if (LYRICS_ONE_MODE && v == seek) continue;
+                if (v == seek) continue;
                 if (!GlassMenu.isSourceHidden(v)) v.setAlpha(k);
             }
             chromeFaded = k < 1f;
@@ -6493,16 +6395,16 @@ final class NowPlaying extends FrameLayout {
         // the rest hides, so the lyrics run down only to just above them)
         // (user 2026-12-01 "미리보기 상태에서 플레이어 버튼 맨 아래로 내리기": as the rest hides they glide down to the foot,
         // just above the gesture bar, and the lyrics follow them down)
-        float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(LYRICS_ONE_MODE ? MINI_PLATE_FOOT_DP : 12) - play.getBottom()) : 0f;
+        float drop = keepTransport() && play.getBottom() > 0 ? Math.max(0f, H - Ui.navInset - Ui.dpf(MINI_PLATE_FOOT_DP) - play.getBottom()) : 0f;
         // (user 12-03 21:24, the small plateau is the plateau without its title rows: its foot goes down to the screen's)
-        if (LYRICS_ONE_MODE && keepTransport() && cardLayB > cardLayT) drop = Math.max(0f, H - Ui.navInset - Ui.dpf(PLATEAU_FLOAT_DP) - cardLayB);
+        if (keepTransport() && cardLayB > cardLayT) drop = Math.max(0f, H - Ui.navInset - Ui.dpf(PLATEAU_FLOAT_DP) - cardLayB);
         transportDrop = drop * (1f - k);
         transportDropFull = drop;
         if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{prev, play, next}) v.setTranslationY(transportDrop);
-        if (LYRICS_ONE_MODE && (!sheetLook || sheetK <= 0.001f)) for (View v : new View[]{shuffleBtn, repeatBtn}) v.setTranslationY(transportDrop);
+        if (!sheetLook || sheetK <= 0.001f) for (View v : new View[]{shuffleBtn, repeatBtn}) v.setTranslationY(transportDrop);
         oneLookRows(sheetLook ? Ui.clamp(sheetK, 0f, 1f) : 0f);
         placeMiniPlate(1f - k);
-        if (LYRICS_ONE_MODE && keepTransport() && cardLayB > cardLayT) fullB = Math.max(normB, Math.min(fullB, miniTop() - Ui.dpf(8) - host));
+        if (keepTransport() && cardLayB > cardLayT) fullB = Math.max(normB, Math.min(fullB, miniTop() - Ui.dpf(8) - host));
         else if (keepTransport() && play.getTop() > 0) fullB = Math.max(normB, Math.min(fullB, play.getTop() + drop - Ui.dpf(8) - host));
         // (the header stays: the lyrics keep their top under it and run down only)
         float vt = normT, vb = Ui.lerp(fullB, normB, k);
@@ -6689,11 +6591,7 @@ final class NowPlaying extends FrameLayout {
         float k = mode;
         // (user 12-03 21:17, "가사모드 하나랬는데 구 가사모드 거치거 들어가고 있음": the one look's controls go with the page
         // itself, not with a fade of their own after it settled; the old look showed until then)
-        if (LYRICS_ONE_MODE && fullBleed) {
-            if (chromeAnim != null) chromeAnim.cancel();
-            chromeK = oneLyricsPage ? 1f - Ui.clamp(k, 0f, 1f) : 1f;
-            chromeTo = chromeK;
-        }
+        if (fullBleed) chromeK = oneLyricsPage ? 1f - Ui.clamp(k, 0f, 1f) : 1f;
         // (full-bleed lyrics page: the controls fade out after a while without a touch, see chromeK)
         float ck = fullBleed ? chromeK : 1f;
         // (full-bleed: the queue sheet rises out of the strip and the player above it folds into a compact block: the
@@ -6711,7 +6609,7 @@ final class NowPlaying extends FrameLayout {
         if (!GlassMenu.isSourceHidden(audioBadge) && audioBadge.hasText()) {
             // (full-bleed: between the times, where the rising play button passes: gone before it gets there)
             // (user rule "음질 배지는 플래토에 늘": it stays on the lyrics page too, between the times as on the cover page)
-            float badgeA = !fullBleed ? 1f : (LYRICS_ONE_MODE && keepTransport() ? 1f : ck) * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
+            float badgeA = !fullBleed ? 1f : (keepTransport() ? 1f : ck) * (1f - Ui.clamp(sk / chipGoneBy(), 0f, 1f));
             audioBadge.setAlpha(badgeA);
             audioBadge.setVisibility(badgeA < 0.02f ? INVISIBLE : VISIBLE);
         }
@@ -6738,7 +6636,7 @@ final class NowPlaying extends FrameLayout {
                 // (U1 4.3: the whole row, up to the right margin)
                 float rightLimit = W - Ui.dpf(24);
                 // (the lyrics page's header: up to ＋ beside ⋮, user 12-03 21:02)
-                if (LYRICS_ONE_MODE && k >= 0.5f && more.getWidth() > 0) rightLimit = Math.min(rightLimit, more.getLeft() - Ui.dpf(2) - plus.getWidth() - Ui.dpf(6));
+                if (k >= 0.5f && more.getWidth() > 0) rightLimit = Math.min(rightLimit, more.getLeft() - Ui.dpf(2) - plus.getWidth() - Ui.dpf(6));
                 float visLeft = title.getLeft() + tx;
                 float availVisW = Math.max(Ui.dpf(60), rightLimit - visLeft);
                 targetW = Math.min(baseTitleW, Math.max(Ui.dp(60), (int) Math.floor(availVisW / Math.max(0.5f, s))));
@@ -6776,7 +6674,7 @@ final class NowPlaying extends FrameLayout {
         // (user 12-03 21:02, "플러스 버튼 플래토에서 제목위로 올라갈때 같이 삼점메뉴 옆으로(정렬 맞추기)": on the lyrics page
         // ＋ goes up with the title to the header, just left of ⋮, on its line)
         plusDx = 0f; plusDy = 0f;
-        if (fullBleed && LYRICS_ONE_MODE && plus.getWidth() > 0 && more.getWidth() > 0) {
+        if (fullBleed && plus.getWidth() > 0 && more.getWidth() > 0) {
             float kk = Ui.clamp(k, 0f, 1f);
             plusDx = kk * (more.getLeft() - Ui.dpf(2) - plus.getRight());
             plusDy = kk * (artSmall.centerY() - (plus.getTop() + plus.getBottom()) / 2f);
@@ -6794,17 +6692,10 @@ final class NowPlaying extends FrameLayout {
             // (back from a layout that faded them with the device row)
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(ck * sa);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(Ui.lerp(ck, 1f, Ui.clamp(mode, 0f, 1f)) * sa);
-            // (user 2026-12-02, the lyrics page: "가사 전체화면시 셔플 반복 플러스 남아있음": ＋ (over the Sing chip there),
-            // shuffle and repeat fade out with the page; previous / play / next stay)
-            float pageA = 1f - Ui.clamp(k * 1.6f, 0f, 1f);
-            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(LYRICS_ONE_MODE ? sa : ck * sa * pageA);
-            for (View v : new View[]{plus, shuffleBtn, repeatBtn}) {
-                // (the one look keeps all five buttons, user 12-03 21:24)
-                if (v != plus && !GlassMenu.isSourceHidden(v)) v.setAlpha((LYRICS_ONE_MODE ? 1f : pageA) * (1f - Ui.clamp(sk, 0f, 1f)));
-                if (chromeHidden.contains(v) || LYRICS_ONE_MODE) continue;
-                if (pageA < 0.02f) { if (v.getVisibility() == VISIBLE) v.setVisibility(INVISIBLE); }
-                else if (v.getVisibility() == INVISIBLE) v.setVisibility(VISIBLE);
-            }
+            // (the lyrics page keeps all five buttons on its small plateau and ＋ goes up beside ⋮, user 12-03 21:02 / 21:24)
+            if (!GlassMenu.isSourceHidden(plus)) plus.setAlpha(sa);
+            for (View v : new View[]{shuffleBtn, repeatBtn})
+                if (!GlassMenu.isSourceHidden(v)) v.setAlpha(1f - Ui.clamp(sk, 0f, 1f));
         } else {
             if (!GlassMenu.isSourceHidden(star)) star.setAlpha(rowA);
             if (!GlassMenu.isSourceHidden(more)) more.setAlpha(rowA);
@@ -6848,7 +6739,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed && cardPref && !land) {
             // the card belongs to the cover page: it goes with the lyrics / queue page, the sheet and the faded controls
             float ca = ck * (1f - Ui.clamp(k * 1.4f, 0f, 1f)) * sa;
-            if (LYRICS_ONE_MODE && oneLyricsPage && cardLayB > cardLayT) {
+            if (oneLyricsPage && cardLayB > cardLayT) {
                 // (user 12-03 21:17, "플래토 폭이 안맞음 ... 구현방법 동일해야": the lyrics page's small plateau is this
                 // plateau itself, its top coming down to just above the controls at the foot as the page comes)
                 float m = Ui.clamp(k, 0f, 1f);
@@ -7241,7 +7132,6 @@ final class NowPlaying extends FrameLayout {
             updatePanelVisibility();
             syncActionButtons(true);
             applyMode();
-            armChrome();
         }
     }
 
@@ -8910,7 +8800,6 @@ final class NowPlaying extends FrameLayout {
             // (U1 5.3: the song info follows the song while it is up)
             if (fullBleed && sheetInfo) songInfo.bind(t, false); else loadQueue();
         }
-        armChrome();
     }
 
     /** Tries made at the current cover (see {@link #loadArt}). */
@@ -9849,7 +9738,6 @@ final class NowPlaying extends FrameLayout {
         if (old != 0 && p != 0 && old != p) {
             panelHost.setAlpha(0f);
             panelHost.animate().alpha(1f).setDuration(220).start();
-            armChrome();
             return;
         }
         // (user 2026-12-01: the phone's cover <-> lyrics change is a plain page slide, not the cover shrinking into the corner)
@@ -9871,8 +9759,6 @@ final class NowPlaying extends FrameLayout {
         modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) {
                 if (panel == 0) updatePanelVisibility();
-                // on the lyrics page: the wait before its controls step aside starts now
-                armChrome();
             }
         });
     }
@@ -10084,7 +9970,7 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         });
         slideAnim.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(android.animation.Animator a) { endSlide(); armChrome(); }
+            @Override public void onAnimationEnd(android.animation.Animator a) { endSlide(); }
             @Override public void onAnimationCancel(android.animation.Animator a) { endSlide(); }
         });
         invalidate();
@@ -10139,7 +10025,6 @@ final class NowPlaying extends FrameLayout {
             modeAnim.addListener(new android.animation.AnimatorListenerAdapter() {
                 @Override public void onAnimationEnd(android.animation.Animator a) {
                     if (panel == 0) updatePanelVisibility();
-                    armChrome();
                 }
             });
         }
@@ -10155,8 +10040,6 @@ final class NowPlaying extends FrameLayout {
         resetSwipe();
         // (an open queue sheet stays open in the new window, a moving one settles at once; laid out for it below)
         if (fullBleed) holdSheet(panel == 2 ? 1f : 0f);
-        // (the lyrics page waits again in the new window, once it is laid out)
-        post(this::armChrome);
         // (still shown while closing: the inset close() took away stays away)
         if (isOpen()) {
             boolean tablet = tabletWindow();
@@ -10200,7 +10083,6 @@ final class NowPlaying extends FrameLayout {
         resetSwipe();
         applyMode();
         content.requestLayout();
-        armChrome();
     }
 
     private void updatePanelVisibility() {
@@ -11889,7 +11771,7 @@ final class NowPlaying extends FrameLayout {
 
     /** TalkBack's touch exploration turned on: the lyrics page's controls come back and stay; off: they may hide again. */
     private final android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener exploreL = on -> {
-        if (on) resetChrome(); else armChrome();
+        if (on) resetChrome();
     };
 
     @Override protected void onAttachedToWindow() {
@@ -11920,7 +11802,6 @@ final class NowPlaying extends FrameLayout {
         super.onDetachedFromWindow();
         if (slideAnim != null) slideAnim.cancel();
         endSlide();
-        removeCallbacks(hideChrome);
         // (U1 9: nothing of this window's player keeps running or holds it after it is gone)
         removeCallbacks(ticker);
         tickerRunning = false;
@@ -14227,7 +14108,7 @@ final class NowPlaying extends FrameLayout {
             } else startRect.setEmpty();
             // (user 2026-12-01: beside the cover, the lyrics' way over to what plays next, as the queue has its way to
             // the lyrics)
-            if ((wide && !fullBleed) || (LYRICS_ONE_MODE && fullBleed)) {
+            if (wide || fullBleed) {
                 float qr = left - Ui.dpf(8);
                 queueRect.set(qr - h, t, qr, t + h);
                 singBg.setColor(0x33FFFFFF);
@@ -14445,7 +14326,7 @@ final class NowPlaying extends FrameLayout {
      * queue sheet, which takes them over.
      */
     private void oneLookRows(float sk) {
-        if (!LYRICS_ONE_MODE || !fullBleed || !keepTransport()) return;
+        if (!fullBleed || !keepTransport()) return;
         float m = oneLyricsPage ? Ui.clamp(mode, 0f, 1f) : 0f, u = 1f - sk;
         if (sk <= 0.001f) seek.setTranslationY(transportDrop);
         seek.setFlat(Math.max(sk, m));
@@ -14461,7 +14342,7 @@ final class NowPlaying extends FrameLayout {
      * where the lyrics page has it, shown by {@code a}.
      */
     private void placeMiniPlate(float a) {
-        boolean on = LYRICS_ONE_MODE && fullBleed && panel == 1 && a > 0.01f && play.getWidth() > 0 && infoCard.getWidth() > 0;
+        boolean on = fullBleed && panel == 1 && a > 0.01f && play.getWidth() > 0 && infoCard.getWidth() > 0;
         if (!on) { if (miniPlate.getVisibility() != GONE) miniPlate.setVisibility(GONE); return; }
         int x0 = infoCard.getLeft(), x1 = infoCard.getRight();
         int y0 = Math.round(miniTop() - transportDropFull), y1 = Math.round(miniBottom() - transportDropFull);
