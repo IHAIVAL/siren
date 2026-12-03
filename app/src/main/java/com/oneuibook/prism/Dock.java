@@ -962,7 +962,8 @@ final class Dock extends FrameLayout {
     /** How far the next button shows: phones fold it away with the bar, a compact tablet bar has none. */
     // (user 12-03 11:51, "다음 버튼 삭제. 좌우 슬라이드로 다음 이전": the folded phone bar keeps only play / pause; a
     // swipe along the bar skips)
-    private float miniNextA() { return tablet && miniCompact ? 0f : tablet ? 1f : 1f - collapse; }
+    // (user 12-03 12:36, "여기도 다음곡 버튼 삭제ㅡ 스와이프는 되네": the unfolded bar too; play / pause alone, everywhere)
+    private float miniNextA() { return 0f; }
     /** The full-screen button at the bar's right end: only where the bar's tap opens the split player (U1 6.1). */
     /**
      * The music bar's full-screen button: none any more (user 12-03 "스플릿에서도 확장 없애"). Full screen is the split
@@ -1202,8 +1203,9 @@ final class Dock extends FrameLayout {
                 } else if (t == T_MINI) {
                     miniPress.to(0f);
                     float sdx = x - downX, sdy = y - downY;
-                    if (up && !tablet && Math.abs(sdx) > Ui.dpf(48) && Math.abs(sdx) > Math.abs(sdy) * 1.5f) {
-                        // (a swipe along the music bar: left for the next song, right for the previous one)
+                    if (up && Math.abs(sdx) > Ui.dpf(48) && Math.abs(sdx) > Math.abs(sdy) * 1.5f) {
+                        // (a swipe along the music bar: left for the next song, right for the previous one; on a tablet too,
+                        // its next button being gone as well)
                         if (sdx < 0) Player.next(); else Player.prev();
                     } else if (up && Math.hypot(sdx, sdy) < Ui.dpf(12) && listener != null) listener.onMini();
                 } else if (t == T_MINI_DRAG) {
