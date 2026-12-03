@@ -149,11 +149,11 @@ public class PrismUiTest {
         // a home-section switch must not throw the user out of the settings page
         Settings.ContentPage cp = new Settings.ContentPage(a);
         a.push(cp); idle(800);
-        Widgets.Toggle tg = findToggle(cp);
+        View tg = ComposeText.find(cp);   // (the page is in Compose since 2026-12-03)
         assertNotNull(tg);
-        tg.change.accept(false); idle(600);
+        ComposeText.tapSwitch(tg, 0); idle(600);
         assertTrue("settings page still shown after toggle", cp.getParent() != null && cp.getVisibility() == View.VISIBLE);
-        tg.change.accept(true); idle(400);
+        ComposeText.tapSwitch(tg, 0); idle(400);
         a.pop(); idle(600);
         a.onTab(0, false); idle(700);
         a.dock.setCollapsed(true); idle(700); shot(a, "07_dock_collapsed");

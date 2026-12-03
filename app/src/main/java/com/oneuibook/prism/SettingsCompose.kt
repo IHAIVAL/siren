@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -108,6 +109,10 @@ internal object SettingsCompose {
     internal fun coverFills(page: Settings.CoverFillPage): ComposeView = ComposeView(page.main).apply { setContent { CoverFills(page) } }
 
     /** The General page's content, the app language (was Settings.GeneralPage.build()). */
+    /** Settings > Content (code modernization, chunk 10). */
+    @JvmStatic @JvmName("content")
+    internal fun content(page: Settings.ContentPage): ComposeView = ComposeView(page.main).apply { setContent { Content(page) } }
+
     @JvmStatic fun general(m: MainActivity): ComposeView = ComposeView(m).apply { setContent { General(m) } }
 }
 
@@ -599,4 +604,47 @@ private fun CoverFillPicture(file: java.io.File) {
         val h = minOf(maxWidth * (bmp.height.toFloat() / bmp.width), 220.dp - 24.dp)
         Image(bmp.asImageBitmap(), null, Modifier.fillMaxWidth().height(h), contentScale = ContentScale.Fit)
     }
+}
+
+@Composable
+private fun Content(page: Settings.ContentPage) {
+    val m = page.main
+    Column(Modifier.fillMaxWidth()) {
+        // (user 2026-12-01: every row the home shows, not only two)
+        SettingsGroup(m.getString(R.string.set_home_sections)) {
+            Pages.HOME_ROWS.forEachIndexed { i, id ->
+                SettingsToggleRow(Settings.ContentPage.homeRowIcon(id), m.getString(Pages.HOME_ROW_TITLES[i]), "home_$id", true) { m.reloadContent() }
+            }
+        }
+        // device music: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album
+        SettingsGroup(m.getString(R.string.source_local)) {
+            SettingsToggleRow(Icons.ALBUM, m.getString(R.string.merge_discs), "merge_discs", true) { LocalMusic.reload(m) { m.reloadContent() } }
+        }
+        SettingsCaption(m.getString(R.string.merge_discs_note))
+        // home order: each section with up / down buttons
+        val order = Pages.homeOrder(m)
+        SettingsGroup(m.getString(R.string.home_order)) {
+            order.forEachIndexed { i, key ->
+                SettingsRow(0, m.getString(Pages.homeTitle(key)), separatorAbove = i > 0) {
+                    MoveButton(true, i > 0, "home_up_$i") { page.moveHome(order, i, -1) }
+                    MoveButton(false, i < order.size - 1, "home_down_$i") { page.moveHome(order, i, 1) }
+                }
+            }
+        }
+        SettingsGroup(null) {
+            SettingsRow(Icons.REPEAT, m.getString(R.string.home_order_reset), onClick = {
+                MainActivity.prefs(m).edit().remove("home_order").apply()
+                m.reloadContent()
+                page.rebuild()
+            })
+        }
+    }
+}
+
+/** [Settings.ContentPage]'s move button: a chevron in a 40dp circle, accent when it can move, grey when it cannot. */
+@Composable
+private fun MoveButton(up: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    var mod = Modifier.size(40.dp).testTag(tag)
+    if (enabled) mod = mod.clip(CircleShape).clickable(remember { MutableInteractionSource() }, RowRipple, onClick = onClick)
+    SettingsIcon(Icons.CHEVRON_UP, 18f, if (enabled) Ui.ACCENT else Ui.text3(), if (up) mod else mod.rotate(180f))
 }

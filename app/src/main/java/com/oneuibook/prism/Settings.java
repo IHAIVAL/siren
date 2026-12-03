@@ -560,41 +560,12 @@ final class Settings {
     static final class ContentPage extends Sub {
         ContentPage(MainActivity m) { super(m, R.string.set_content); }
 
+        /** In Compose ({@link SettingsCompose#content}, code modernization chunk 10). */
         @Override void build() {
-            MainActivity m = main;
-            Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_home_sections));
-            // (user 2026-12-01: every row the home shows, not only two)
-            for (int i = 0; i < Pages.HOME_ROWS.length; i++)
-                toggleRow(g, homeRowIcon(Pages.HOME_ROWS[i]), m.getString(Pages.HOME_ROW_TITLES[i]), "home_" + Pages.HOME_ROWS[i], true, m::reloadContent);
-            content.addView(g, Widgets.MW);
-
-            // device music: albums tagged "Name Disc 1", "Name Disc 2"… shown as one album
-            Widgets.Group dg = new Widgets.Group(m, m.getString(R.string.source_local));
-            toggleRow(dg, Icons.ALBUM, m.getString(R.string.merge_discs), "merge_discs", true, () -> LocalMusic.reload(m, m::reloadContent));
-            content.addView(dg, Widgets.MW);
-            content.addView(Widgets.caption(m, m.getString(R.string.merge_discs_note)));
-
-            // home order: each section with up / down buttons
-            Widgets.Group og = new Widgets.Group(m, m.getString(R.string.home_order));
-            String[] order = Pages.homeOrder(m);
-            for (int i = 0; i < order.length; i++) {
-                final int idx = i;
-                View r = og.row(0, 0, m.getString(Pages.homeTitle(order[i])), null, false, null);
-                LinearLayout row = (LinearLayout) r;
-                row.addView(moveButton(m, true, idx > 0, () -> moveHome(order, idx, -1)));
-                row.addView(moveButton(m, false, idx < order.length - 1, () -> moveHome(order, idx, 1)));
-            }
-            content.addView(og, Widgets.MW);
-            Widgets.Group rg = new Widgets.Group(m, null);
-            rg.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.home_order_reset), null, false, v -> {
-                MainActivity.prefs(m).edit().remove("home_order").apply();
-                m.reloadContent();
-                rebuild();
-            });
-            content.addView(rg, Widgets.MW);
+            content.addView(SettingsCompose.content(this), Widgets.MW);
         }
 
-        private static int homeRowIcon(String id) {
+        static int homeRowIcon(String id) {
             switch (id) {
                 case "recap": return Icons.RECAP;
                 case "artists": case "artistrecords": return Icons.ARTIST;
@@ -606,24 +577,13 @@ final class Settings {
             }
         }
 
-        private void moveHome(String[] order, int i, int d) {
+        void moveHome(String[] order, int i, int d) {
             int j = i + d;
             if (j < 0 || j >= order.length) return;
             String t = order[i]; order[i] = order[j]; order[j] = t;
             MainActivity.prefs(main).edit().putString("home_order", String.join(",", order)).apply();
             main.reloadContent();
             rebuild();
-        }
-
-        private static View moveButton(MainActivity m, boolean up, boolean enabled, Runnable r) {
-            Icons.IconView b = new Icons.IconView(m, Icons.CHEVRON_UP, 18, enabled ? Ui.ACCENT : Ui.text3());
-            if (!up) b.setRotation(180);
-            b.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
-            if (enabled) {
-                b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Ui.pressed()), null, Ui.round(0xFFFFFFFF, 100)));
-                b.setOnClickListener(v -> r.run());
-            }
-            return b;
         }
     }
 
