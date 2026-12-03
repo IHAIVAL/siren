@@ -11254,7 +11254,11 @@ final class NowPlaying extends FrameLayout {
     }
 
     /** Compact pill showing active BT/USB DAC codec + bit/kHz and Hi-Res / Master shimmer styling. */
-    private static final class AudioBadge extends View {
+    /**
+     * The quality line (codec and BPM). Player Compose migration, phase 1: the letters are drawn by Compose
+     * ({@link PlayerBadge}); this View keeps the size, the step of the text that fits and the tap (the Sound sheet).
+     */
+    private static final class AudioBadge extends FrameLayout {
         /** The player, for its ink on the light plateau. */
         NowPlaying np;
         /** The text drawn now: the longest of {@link #steps} that fits (chosen when measured). */
@@ -11263,32 +11267,40 @@ final class NowPlaying extends FrameLayout {
         private int tier;
         /** Rainbow letters whatever the tier (the setting). */
         boolean rainbow;
-        private final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private final Matrix m = new Matrix();
+        /** The letters, in Compose. */
+        final PlayerBadge look = new PlayerBadge();
 
         AudioBadge(Context c) {
             super(c);
-            stroke.setStyle(Paint.Style.STROKE);
-            tp.setTypeface(Ui.medium);
-            tp.setTextSize(Ui.sp(12));
-            tp.setTextAlign(Paint.Align.CENTER);
+            addView(look.view(c), new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            sync();
         }
 
         boolean hasText() { return steps[0] != null && !steps[0].isEmpty(); }
 
-        /** The setting's rainbow: red, orange, yellow, green, cyan, blue, violet, magenta and back to red. */
-        static final float[] RAINBOW_HUES = {0f, 30f, 55f, 130f, 190f, 225f, 275f, 320f, 360f};
-        /** How much of each hue the muted rainbow carries over the letters' own colour. */
-        static final float RAINBOW_MIX = 0.8f;
+        /** What the letters show, handed to Compose (the player calls invalidate after it changes the rainbow or its ink). */
+        private void sync() {
+            if (look == null) return;
+            look.np = np;
+            look.setText(text);
+            look.setTier(tier);
+            look.setRainbow(rainbow);
+            look.redraw();
+        }
 
-        /** (the moving letters stop drawing while hidden; shown again, they start moving again: else they froze) */
+        @Override public void invalidate() {
+            super.invalidate();
+            sync();
+        }
+
+        /** (the moving letters stop while hidden; shown again, they move again) */
         @Override public void onVisibilityAggregated(boolean isVisible) {
             super.onVisibilityAggregated(isVisible);
-            if (isVisible && (rainbow || tier > AudioInfo.TIER_NONE)) invalidate();
+            if (look != null) look.setShown(isVisible);
         }
+
+        /** The tap is the badge's (the Sound sheet), not the letters'. */
+        @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }
 
         void update(String[] st, int newTier) {
             if (st == null || st.length == 0) st = new String[]{"", "", ""};
@@ -11307,7 +11319,7 @@ final class NowPlaying extends FrameLayout {
             invalidate();
         }
 
-        private int widthOf(String t) { return t.isEmpty() ? 0 : (int) Math.ceil(tp.measureText(t)) + Ui.dp(8); }
+        private int widthOf(String t) { return look.widthOf(t); }
 
         @Override protected void onMeasure(int ws, int hs) {
             int maxW = MeasureSpec.getMode(ws) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(ws);
@@ -11317,61 +11329,11 @@ final class NowPlaying extends FrameLayout {
             for (String t : steps) if (widthOf(t) <= maxW) { pick = t; break; }
             text = pick;
             int tw = widthOf(pick);
-            setMeasuredDimension(Math.min(maxW, Math.max(Ui.dp(40), tw)), h);
-        }
-
-        @Override protected void onDraw(Canvas c) {
-            if (text.isEmpty() || getWidth() <= 0) return;
-            // (user 2026-12-01: flat text like the times on its row, no pill or rim; still a button (the Sound sheet). A
-            // Hi-Res tier keeps its moving rainbow, in the letters)
-            float w = getWidth(), h = getHeight();
-            tp.setTypeface(Ui.medium);
-            tp.setTextSize(Ui.sp(12));
-            if (rainbow) {
-                // (user 2026-12-03, "음질표시 무지개색 이거 적용안될때도 이씀 / 색도 별로 좀 더 눈에 띄는": the setting wins over
-                // every tier, and the letters are a vivid moving rainbow, not the calm album-hue shimmer of 12-02 that read
-                // as plain white on a grey cover. Bright enough for the dark plateau; deeper under a light one)
-                double t = SystemClock.uptimeMillis() / 1000.0;
-                float k = np != null ? Ui.clamp(np.ink, 0f, 1f) : 0f;
-                // (user 12-03, "무지개보단 조금 톤 죽여달라고 했던거같앙": the rainbow muted, half the letters' own colour,
-                // a soft tint of each hue rather than the full colours)
-                // (user 12-03 14:17, 0.14.0, "아예 회색": at 0.3 of a 0.55 hue the letters read as plain grey; most of
-                // each hue now, at a lower saturation, so the rainbow shows but stays calm)
-                float v = Ui.lerp(1f, 0.7f, k), sat = 0.5f;
-                int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
-                int[] cols = new int[RAINBOW_HUES.length];
-                for (int i = 0; i < cols.length; i++)
-                    cols[i] = Ui.mix(base, android.graphics.Color.HSVToColor(0xE6, new float[]{RAINBOW_HUES[i], sat, v}), RAINBOW_MIX);
-                LinearGradient lg = new LinearGradient(0, 0, Math.max(1f, w * 1.2f), 0, cols, null, Shader.TileMode.REPEAT);
-                m.setTranslate((float) ((t * w * 0.35) % (w * 1.2f)), 0);
-                lg.setLocalMatrix(m);
-                tp.setShader(lg);
-                tp.setColor(0xFFFFFFFF);
-            } else if (tier > AudioInfo.TIER_NONE) {
-                // (user 2026-12-03, "FLAC 무지개 넣으면 겁나 짜친다" then "빛나는건 좋은데 좀 얌전하게": a lossless or
-                // Hi-Res tier still shines, but quietly: its own colour with a soft band of light passing slowly over it
-                // and a faint glow round the letters; no rainbow (that comes only from the setting))
-                double t = SystemClock.uptimeMillis() / 1000.0;
-                int base = np != null ? np.ink(0xD9FFFFFF) : 0xD9FFFFFF;
-                int lit = np != null && np.ink > 0.5f ? 0xFF6B5A2E : 0xFFFFF4DC;
-                LinearGradient lg = new LinearGradient(0, 0, w * 2f, 0,
-                        new int[]{base, base, lit, base, base}, new float[]{0f, 0.38f, 0.5f, 0.62f, 1f}, Shader.TileMode.REPEAT);
-                m.setTranslate((float) ((t * w * 0.25) % (w * 2f)), 0);
-                lg.setLocalMatrix(m);
-                tp.setShader(lg);
-                tp.setColor(0xFFFFFFFF);
-                tp.setShadowLayer(Ui.dpf(5), 0, 0, np != null && np.ink > 0.5f ? 0x00000000 : 0x55FFF4DC);
-            } else {
-                tp.setShader(null);
-                tp.setColor(np != null ? np.ink(0x99FFFFFF) : 0x99FFFFFF);
-            }
-            String drawText = TextUtils.ellipsize(text, tp, Math.max(0, w - Ui.dpf(4)), TextUtils.TruncateAt.END).toString();
-            Paint.FontMetrics fm = tp.getFontMetrics();
-            float ty = h / 2f - (fm.ascent + fm.descent) / 2f;
-            c.drawText(drawText, w / 2f, ty, tp);
-            tp.setShader(null);
-            tp.clearShadowLayer();
-            if ((tier > AudioInfo.TIER_NONE || rainbow) && isShown()) postInvalidateDelayed(50);
+            int w = Math.min(maxW, Math.max(Ui.dp(40), tw));
+            setMeasuredDimension(w, h);
+            for (int i = 0; i < getChildCount(); i++)
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+            if (look != null && !pick.equals(look.getText())) look.setText(pick);
         }
     }
 
