@@ -13,7 +13,7 @@ import android.util.Log
  *
  * `am start -n <package>/com.oneuibook.prism.MainActivity -a io.github.ihaival.siren.CI --es do <step>`:
  * seed (sample lyrics for every song on the device, then plays them), close, open, panel (--ei p 0..3), sing
- * (--ez on true|false), expand, collapse, state. Each step logs the player's state under the tag SirenCI.
+ * (--ez on true|false), next (the next song, as the ⏭ button), expand, collapse, state. Each step logs the player's state under the tag SirenCI.
  */
 object CiHooks {
     const val ACTION = "io.github.ihaival.siren.CI"
@@ -41,6 +41,7 @@ object CiHooks {
                 "panel" -> np?.ciPanel(p)
                 "pick" -> np?.ciPickPane(p)
                 "sing" -> np?.ciSing(on)
+                "next" -> Player.next()
                 "expand" -> np?.expand()
                 "collapse" -> np?.collapse()
                 "where" -> {

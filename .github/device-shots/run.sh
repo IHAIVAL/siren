@@ -186,6 +186,54 @@ if [ "${3:-}" = drag ]; then
   exit 0
 fi
 
+# (U1 thread 12-03, after the user's recording at 18:55): a song change recorded frame by frame on the phone and the
+# 폴드 울트라 cover, the mirror cache cleared first so every mirror is built cold: (1) ⏭, (2) a swipe across the cover.
+# usage: run.sh <apk> <out> songchange
+if [ "${3:-}" = songchange ]; then
+  cold() {   # the mirrors on disk gone and the app started again (nothing kept in memory), playing from the first song
+    adb shell am force-stop "$PKG"
+    adb shell "run-as $PKG rm -rf cache/mirrors_v1"
+    adb shell am start -W -n "$ACT" > /dev/null 2>&1
+    sleep 6
+    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+    echo "  seed: $(ci seed)"; sleep 3
+    echo "  open: $(ci open)"; sleep 4
+  }
+  srec() {   # $1 name, the rest the command that changes the song; ~4 s from 1 s before it
+    local name=$1; shift
+    adb shell rm -f /sdcard/rec.mp4
+    ( timeout 20 "$ADB" shell screenrecord --size "$RSIZE" --bit-rate 16000000 --time-limit 5 /sdcard/rec.mp4 ) &
+    local rp=$!
+    sleep 1.2
+    "$@"
+    wait $rp
+    sleep 1
+    adb pull /sdcard/rec.mp4 "$DIR/$name.mp4" > /dev/null 2>&1
+    adb exec-out screencap -p > "$DIR/$name.after.png"
+    echo "  $name: $(stat -c %s "$DIR/$name.mp4" 2>/dev/null) bytes, now $(ci state)"
+  }
+  for prof in "phone|1080x2340|420|폰|540x1170" "fold_ultra_cover|968x2376|420|폴드 울트라 커버|484x1188"; do
+    IFS='|' read -r NAME SIZE DPI LABEL RSIZE <<< "$prof"
+    CONF="${NAME}_up"; DIR="$OUT/$CONF"; mkdir -p "$DIR"
+    echo "=== songchange $CONF ($LABEL)"
+    screen "$SIZE" "$DPI" 0
+    sleep 4
+    cold
+    srec s1_next ci next
+    cold
+    st=$(ci state); echo "  before swipe: $st"
+    read -r L T R B <<< "$(echo "$st" | sed -n 's/.*art=\([0-9-]*\),\([0-9-]*\),\([0-9-]*\),\([0-9-]*\).*/\1 \2 \3 \4/p')"
+    W=${SIZE%x*}
+    [ -n "${L:-}" ] || { L=0; T=300; R=$W; B=$((300 + W)); }
+    Y=$(((T + B) / 2)); X1=$((L + (R - L) * 4 / 5)); X2=$((L + (R - L) / 5))
+    echo "  swipe $X1,$Y -> $X2,$Y"
+    srec s2_swipe adb shell input swipe "$X1" "$Y" "$X2" "$Y" 260
+  done
+  adb logcat -b crash -d > "$OUT/crash.txt" 2>/dev/null
+  echo "crash lines: $(grep -c "$PKG" "$OUT/crash.txt" || true)"
+  exit 0
+fi
+
 for prof in "${PROFILES[@]}"; do
   IFS='|' read -r NAME SIZE DPI LABEL <<< "$prof"
   for ROT in 0 1; do

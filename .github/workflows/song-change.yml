@@ -1,0 +1,103 @@
+name: song-change
+# A song change on the phone and the 폴드 울트라 cover, recorded on the emulator with the mirror cache cleared (cold): ⏭, then
+# a swipe across the cover. For the U1 thread's 12-03 check after the user's recording at 18:55 (the area under a new
+# cover shows its mirrored colours from the first frame, never a flat block; the swiped-in page has its mirror too).
+# Frames and contact sheets go to u1-shots emu-song/<sha>/. Runs when this file changes (or by hand), not on every push.
+on:
+  push:
+    branches: [claude/project-thread-nxjbhz, claude/project-thread-oc1jfi]
+    paths: ['.github/workflows/song-change.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: song-change-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  song:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle*', 'gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" "platform-tools" > /dev/null
+      - run: chmod +x gradlew && ./gradlew --no-daemon assembleDebug -PsirenCiHooks=true -PsirenVersionName="ci-$(git rev-parse --short HEAD)"
+      - run: command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null; }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 30
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -skin 1856x2800
+          disable-animations: false
+          script: bash .github/device-shots/run.sh app/build/outputs/apk/debug/app-debug.apk /tmp/shots songchange
+      - if: always()
+        name: Frames
+        run: |
+          SHA=$(git rev-parse --short=8 HEAD)
+          P=/tmp/pub/emu-song/$SHA; mkdir -p $P
+          cp /tmp/shots/trace.txt /tmp/shots/crash.txt $P/ 2>/dev/null
+          for d in /tmp/shots/*_up; do
+            [ -d "$d" ] || continue
+            c=$(basename $d); mkdir -p $P/$c
+            for f in $d/*.png; do [ -f "$f" ] && ffmpeg -loglevel error -y -i "$f" -vf scale=iw/2:-1 -q:v 3 "$P/$c/$(basename ${f%.png}).jpg"; done
+            for v in $d/*.mp4; do
+              [ -s "$v" ] || continue
+              n=$(basename ${v%.mp4}); mkdir -p $P/$c/$n
+              ffmpeg -loglevel error -y -i "$v" -vf fps=20,scale=360:-1 -q:v 4 "$P/$c/$n/f%03d.jpg"
+              # every 100 ms, numbered, 8 a row
+              ffmpeg -loglevel error -y -i "$v" -vf "fps=10,scale=200:-1,drawtext=text='%{n}':x=6:y=6:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.6,tile=8x5" -q:v 4 "$P/$c/${n}_sheet%d.jpg" \
+                || ffmpeg -loglevel error -y -i "$v" -vf fps=10,scale=200:-1,tile=8x5 -q:v 4 "$P/$c/${n}_sheet%d.jpg"
+            done
+          done
+          {
+            echo "# 곡 넘김 녹화 $SHA"; echo
+            echo "미러 캐시를 지우고 앱을 다시 켠 뒤(차가운 상태) 곡을 넘기며 녹화한 화면이에요. 칸 하나가 0.1초, 왼쪽 위 숫자가 순서예요."; echo
+            for c in phone_up fold_ultra_cover_up; do
+              [ -d $P/$c ] || continue
+              echo "## $c"; echo
+              for n in s1_next s2_swipe; do
+                [ "$n" = s1_next ] && t="⏭ 버튼" || t="커버 가로 스와이프"
+                echo "### $t"; echo
+                for sh in $P/$c/${n}_sheet*.jpg; do [ -f "$sh" ] && echo "<img src=\"$c/$(basename $sh)\" width=\"100%\">" && echo; done
+                [ -f $P/$c/$n.after.jpg ] && echo "끝난 뒤: <img src=\"$c/$n.after.jpg\" width=\"240\">" && echo
+              done
+            done
+          } > $P/README.md
+          ls -R $P | head -50
+      - if: always()
+        run: |
+          SHA=$(git rev-parse --short=8 HEAD)
+          [ -d /tmp/pub/emu-song ] || exit 0
+          set +e
+          rm -rf ~/.android/avd "$ANDROID_HOME/system-images" ~/.gradle/caches app/build/intermediates 2>/dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git sparse-checkout set --no-cone /emu/index.tsv
+          for i in 1 2 3 4 5 6 7 8; do
+            timeout 180 git fetch -q --depth=1 --filter=blob:none origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
+            mkdir -p emu-song && rm -rf "emu-song/$SHA" && cp -r /tmp/pub/emu-song/* emu-song/
+            git add -f --sparse emu-song && git commit -q -m "song change frames for $SHA" && timeout 180 git push -q origin u1-shots && { echo "published to u1-shots emu-song/$SHA"; break; }
+            sleep $((i * 5))
+          done
