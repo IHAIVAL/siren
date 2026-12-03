@@ -3683,6 +3683,12 @@ Aa·Sing 줄은 재생 버튼 줄 바로 위(8→2dp), 그 줄 자리 46→40dp.
 - 저장된 가사를 다시 묻는 재시도도 웹 검색을 나무위키보다 먼저 합니다.
 - 테스트: `LyricsWebTest.theWebSearchComesFirstInItsOwnOrder`(앞선 `tistoryThenNaverBlogsThenTheRest`는 사용자 지시로 바뀐 동작이라 이것으로 교체), `ScreenChangeTest` 순서 단언 갱신.
 
+### 2026-12-03 싱크 가사만 직접 골라도 번역은 자동으로 (L1-H, 사용자 "싱크 가사 고르기랑 번역가사 고르기 별도로 돌게. 지금은 싱크만 잡아도 번역이 날아감")
+
+- 원인: 직접 고른 가사(`LyricsPin`)는 모든 자동 채우기(웹·나무위키·벅스·YouTube·Genius 번역)를 건너뛰었습니다. 그래서 싱크만 고르고 번역을 "자동"으로 두면 번역이 비었습니다.
+- 이제 싱크만 직접 고르고 번역 쪽은 자동이면, 고른 가사에 자동 가사와 같은 순서(설정 > 가사)로 번역을 채웁니다(`Lyrics.fillTranslation`). 번역(페이지·붙여넣기)을 직접 골랐으면 전처럼 그것만 씁니다.
+- 테스트: `LyricsWebTest.syncedLyricsPickedByHandKeepTheAutomaticTranslation`.
+
 ### 2026-12-03 Aa 메뉴의 "가사 여기서 시작"은 항상 (L1-H, 사용자 "aa 확장메뉴에서는 가사 여기서 시작 무조건 보여줘")
 
 - Aa 메뉴: 싱크 가사면 항상 "가사 여기서 시작"이 있습니다. Aa 옆 "지금 시작" 칩은 그대로 다른 버전 가사(길이 4.5초 넘게 차이)일 때만.
