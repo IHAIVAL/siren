@@ -1,0 +1,6 @@
+--------- beginning of main
+12-03 06:37:13.476  4170  4170 I SirenCI : frame t=387 text=1017..1767 sungY=1135 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 06:37:15.740  4170  4170 I SirenCI : frame t=2651 text=1017..1767 sungY=1290 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 06:37:15.754  4170  4170 I SirenCI : frame t=2665 text=1017..1767 sungY=1238 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 06:37:18.441  4170  4170 I SirenCI : frame t=5334 text=1017..1767 sungY=1210 a=100 | lyr=949..1835 a=100 top=115 content=0+1856 stageT=100 wide=true side=false live=0 held=false
+12-03 06:37:18.441  4170  4170 I SirenCI : done trace
