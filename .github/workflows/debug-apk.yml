@@ -88,6 +88,9 @@ jobs:
           cp .github/versions.tsv /tmp/versions.tsv
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # (12-03: u1-shots grew past the runner's free disk ("No space left on device" from b629 on, no APK listed);
+          # only the build list is checked out, the new files are added outside it)
+          git sparse-checkout set --no-cone /builds/index.tsv /builds/README.md /builds/versions.tsv
           for i in 1 2 3 4 5; do
             git fetch -q --depth=1 origin u1-shots
             git checkout -q -f -B u1-shots FETCH_HEAD
@@ -96,7 +99,7 @@ jobs:
             cp /tmp/siren.apk "apk/siren-u1-debug-ci-$SHA.apk"
             cp /tmp/siren.apk "builds/$FILE"
             python3 /tmp/builds_index.py add builds "$CODE" "$VER" "$SHA" "$LABEL" "$BUILT" "$FILE" "$SUMMARY"
-            git add -f "apk/siren-u1-debug-ci-$SHA.apk" "builds/$FILE" builds/index.tsv builds/versions.tsv builds/README.md
+            git add -f --sparse "apk/siren-u1-debug-ci-$SHA.apk" "builds/$FILE" builds/index.tsv builds/versions.tsv builds/README.md
             git commit -q -m "U1: CI debug APK $VER (build $CODE) for $SHA"
             git push -q origin u1-shots && break
             sleep $((i * 3))
@@ -152,15 +155,17 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --depth=1 origin u1-shots
+          # (only what this step writes is checked out: the whole branch no longer fits on the runner's disk)
+          git sparse-checkout set --no-cone /tests/README.md
           git checkout -q -B u1-shots FETCH_HEAD
           mkdir -p tests
           cp /tmp/summary.txt "tests/summary-$SHA.txt"
-          git add -f "tests/summary-$SHA.txt"
+          git add -f --sparse "tests/summary-$SHA.txt"
           # a few screenshots the session asks for (patterns in .github/shots.txt), small enough for git
           if [ -f /tmp/shots.txt ] && [ -d /tmp/shots ]; then
             mkdir -p "shots/$SHA"
             for f in /tmp/shots/*.png; do n=$(basename "$f"); if echo "$n" | grep -qEf /tmp/shots.txt; then cp "$f" "shots/$SHA/$n"; fi; done
-            git add -f "shots/$SHA" || true
+            git add -f --sparse "shots/$SHA" || true
           fi
           git commit -q -m "U1: CI test summary for $SHA"
           for i in 1 2 3; do git push -q origin u1-shots && break; git pull -q --rebase origin u1-shots; done

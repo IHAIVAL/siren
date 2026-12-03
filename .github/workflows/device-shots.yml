@@ -74,11 +74,13 @@ jobs:
           df -h . | tail -1
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # (12-03: only emu/index.tsv is checked out; the whole u1-shots branch no longer fits on the runner's disk)
+          git sparse-checkout set --no-cone /emu/index.tsv
           for i in 1 2 3 4 5 6 7 8; do
             git fetch -q --depth=1 origin u1-shots && git checkout -q -f -B u1-shots FETCH_HEAD
             rm -rf "emu/$SHA" && mkdir -p emu && cp -r /tmp/pub/emu/* emu/
             [ -f emu/index.tsv ] || printf 'sha\trun\tbranch\ttaken_at\tshots\n' > emu/index.tsv
             cat /tmp/pub/index_row.tsv >> emu/index.tsv
-            git add -f emu && git commit -q -m "device shots for $SHA" && git push -q origin u1-shots && { echo "published to u1-shots emu/$SHA"; break; }
+            git add -f --sparse emu && git commit -q -m "device shots for $SHA" && git push -q origin u1-shots && { echo "published to u1-shots emu/$SHA"; break; }
             sleep $((i * 5))
           done
