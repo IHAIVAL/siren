@@ -3950,11 +3950,12 @@ final class NowPlaying extends FrameLayout {
                     // the status bar's icons; the whole cover is in view, clear of the status bar (as far below the window's
                     // foot), centred top to bottom, and centred in the column clear of the camera's cutout)
                     float sb = Math.max(s, Ui.dpf(8));
-                    h = Math.max(Ui.dpf(96), Math.min(Math.min(foot - sb, H - 2f * sb), (half - Ui.cutL) / aspect));
+                    h = Math.max(Ui.dpf(96), Math.min(Math.min(foot - sb, H - 2f * sb), half / aspect));
                     w = h * aspect;
                     band = 0f;
                     float y0 = Math.max(sb, Math.min((H - h) / 2f, foot - h));
-                    float x0 = Ui.cutL + Math.max(0f, (half - Ui.cutL - w) / 2f);
+                    // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the camera's cutout, see below)
+                    float x0 = Math.max(0f, (half - w) / 2f);
                     if (panel == 0) {
                         // (user 12-03 11:55, a phone on its side, an edited screenshot, "이게 어렵냐": with no pane open the
                         // whole cover runs the window's full height, under the status bar, no mirror above or below it, flush
@@ -3962,10 +3963,12 @@ final class NowPlaying extends FrameLayout {
                         // (user 12-03 12:23, "위아래 블러 뭐야": the cover column (0.4 of the window) held the cover to its
                         // width, so it was shorter than the window and blurred bands showed above and below it; the cover
                         // takes the window's full height and reaches past the column where it must, never into the card)
-                        h = Math.min(H, (W * 0.5f - Ui.cutL) / aspect);
+                        // (user 12-03 12:37, "걍 펀치홀 여백 없앨까?": no room kept for the camera's cutout; the cover is
+                        // placed the same whichever way the phone is turned, the punch hole over it where it is on the left)
+                        h = Math.min(H, W * 0.5f / aspect);
                         w = h * aspect;
                         y0 = (H - h) / 2f;
-                        x0 = Math.max(Ui.cutL, half - w);
+                        x0 = Math.max(0f, half - w);
                     }
                     art3.set(x0, y0, x0 + w, y0 + h);
                     stageWashH = 0f;
