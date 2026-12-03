@@ -1896,7 +1896,8 @@ public class ScreenChangeTest {
                 a.onMini(); idle(1000);
                 assertTrue(n + ": player open", a.np.isOpen());
                 // (user 2026-12-01: the tablet's 70% panel has the full-screen layout; the fold's panel the phone's)
-                assertTrue(n + ": as the side panel", a.np.isSide() && a.np.wide == n.equals("1280"));
+                // (user 12-03 16:34: the tablet's panel too has the fold's one-column layout now)
+                assertTrue(n + ": as the side panel", a.np.isSide() && !a.np.wide);
                 assertEquals(n + ": no pane", 0, panel(a));
                 int pl = playerLeft(a);
                 assertEquals(n + ": panel on the right, about half the window", W - NowPlaying.panelWidth(W), pl);
@@ -5884,7 +5885,9 @@ public class ScreenChangeTest {
                 int W = a.root.getWidth(), pl = playerLeft(a), panelW = W - pl;
                 if (n.equals("1280")) {
                     // (user 2026-12-01: the tablet's 70% panel takes the full-screen layout, not the phone's)
-                    assertTrue(n + ": side panel with the full-screen layout", a.np.isOpen() && a.np.isSide() && a.np.wide && !(boolean) field(a.np, "fullBleed"));
+                    // (user 12-03 16:34, "탐색 3.3 플레이어 6.6일때 플레이어 내부 동작을 폴드 가로처럼": the tablet's 2/3 panel has the
+                    // 폴드 울트라 split's one-column layout now, not the full screen's two columns)
+                    assertTrue(n + ": side panel with the 폴드 울트라 split's layout", a.np.isOpen() && a.np.isSide() && !a.np.wide && (boolean) field(a.np, "fullBleed"));
                     shot(a, "round2_side_panel_" + n);
                     continue;
                 }
@@ -9681,8 +9684,9 @@ public class ScreenChangeTest {
                 if (n.equals("side1280")) {
                     // (user 2026-12-01, "3대7 플레이어 이상함 전체화면 스타일로": the tablet's 70% panel has the full window's
                     // layout inside it, not the phone's: its stage is checked by the full-window tests, here only that)
-                    assertTrue(n + ": the tablet's side panel with the full window's layout (open " + a.np.isOpen() + ", side "
-                            + a.np.isSide() + ", wide " + a.np.wide + ")", a.np.isOpen() && a.np.isSide() && a.np.wide && !(boolean) field(a.np, "fullBleed"));
+                    // (user 12-03 16:34: now the 폴드 울트라 split's one-column layout, see sidePanelUsesTheNewLayout)
+                    assertTrue(n + ": the tablet's side panel with the fold's one-column layout (open " + a.np.isOpen() + ", side "
+                            + a.np.isSide() + ", wide " + a.np.wide + ")", a.np.isOpen() && a.np.isSide() && !a.np.wide && (boolean) field(a.np, "fullBleed"));
                     continue;
                 }
                 assertTrue(n + ": the side panel with the new layout (open " + a.np.isOpen() + ", side " + a.np.isSide() + ", full-bleed "
