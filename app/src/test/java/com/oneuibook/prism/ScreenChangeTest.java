@@ -10142,8 +10142,11 @@ public class ScreenChangeTest {
             sp.invoke(a.np, 1); idle(1200);
             assertTrue("the split with the lyrics", a.np.isOpen() && a.np.isSide());
             View acc = (View) own(field(a.np, "lyrics"), "accView");
+            // (the lyrics load off the main thread: wait for them to be bound and laid out)
+            waitFor(() -> own(field(a.np, "lyrics"), "res") != null && acc.getWidth() > 0 && acc.getVisibility() == View.VISIBLE);
             int w0 = acc.getWidth();
-            assertTrue("Accompanist's lines laid out", w0 > 0 && acc.getVisibility() == View.VISIBLE);
+            assertTrue("Accompanist's lines laid out (res " + own(field(a.np, "lyrics"), "res") + ", " + acc.getWidth() + ", vis " + acc.getVisibility() + ")",
+                    w0 > 0 && acc.getVisibility() == View.VISIBLE);
             int W = ((View) a.np.getParent()).getWidth();
             int p0 = a.np.sidePanelW(W);
             View lyv = (View) field(a.np, "lyrics"), host = (View) field(a.np, "panelHost");
@@ -10294,6 +10297,8 @@ public class ScreenChangeTest {
             assertTrue("the plateau's own surface", card.getVisibility() == View.VISIBLE && card.getAlpha() > 0.9f);
             assertEquals("as wide as the plateau", a.np.getWidth() - 2 * Ui.dpf(NowPlaying.PLATEAU_FLOAT_DP), card.getWidth(), Ui.dp(2));
             Object lv = field(a.np, "lyrics");
+            waitFor(() -> own(lv, "res") != null);
+            assertNotNull("the lyrics bound to the page", own(lv, "res"));
             npFrame(a);   // (the lyrics' buttons are placed as they are drawn)
             {
                 View lyv = (View) lv;
