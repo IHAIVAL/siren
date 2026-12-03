@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -112,7 +113,7 @@ android {
                 // (CI 12-03: some test runs stalled for about an hour inside one test, and the log could not say which;
                 // each test's start and end is printed, and a test run that goes past 45 minutes is stopped)
                 it.testLogging { events("started", "passed", "skipped", "failed") }
-                it.timeout.set(java.time.Duration.ofMinutes(45))
+                it.timeout.set(Duration.ofMinutes(45))
             }
         }
     }
