@@ -9,6 +9,12 @@
 - 요약은 그 빌드에 들어간 가장 최근 커밋의 제목입니다.
 
 
+## 0.19
+
+| 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
+|---|---|---|---|---|---|
+| 0.19.0 | 749 | 12-03 20:48 | `adbaf6ef` | U1-fb: device fixes of 12-03 20:41-20:43: the split dragged to the edge is the full screen all the way (cover and controls glide with the boundary, nothing changes at the end); the full screen's side mirrors reach the window's foot and darken like the mirror below (no box beside the plateau, no soft band over the cover's column at the top); a song's title shows as soon as its cover does; the song after next gets its mirrors ahead too | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.19.0-b749-adbaf6ef.apk) |
+
 ## 0.18
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
