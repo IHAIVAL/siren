@@ -40,7 +40,7 @@ public class SettingsComposeTest {
     }
 
     @After public void tearDown() {
-        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).remove(BitPerfect.PREF_BALANCE).remove(BitPerfect.PREF_REPLAYGAIN).remove("client_id").commit();
+        MainActivity.prefs(RuntimeEnvironment.getApplication()).edit().remove(Updater.PREF_AUTO).remove("source").remove("theme").remove("lang").remove(Scrobbler.P_SPOTIFY).remove(BitPerfect.PREF_BALANCE).remove(BitPerfect.PREF_REPLAYGAIN).remove("client_id").remove("home_order").remove("home_" + Pages.HOME_ROWS[0]).commit();
     }
 
     /** The About page as it was built with Views until 2026-12-02 (Settings.AboutPage.build before the move). */
@@ -297,6 +297,96 @@ public class SettingsComposeTest {
                 assertTrue("the list was made again: no cover left to turn off", !ComposeText.shows(a.currentPage(), a.getString(R.string.cover_fills_off)));
             } finally {
                 CoverFill.forget(a, null, false);
+                c.pause().stop().destroy();
+            }
+        }
+    }
+
+    /** Settings > Content as it was built with Views (Settings.ContentPage before 2026-12-03), clicks left out. */
+    static final class ViewContent extends Settings.Sub {
+        ViewContent(MainActivity m) { super(m, R.string.set_content); }
+
+        @Override void build() {
+            MainActivity m = main;
+            Widgets.Group g = new Widgets.Group(m, m.getString(R.string.set_home_sections));
+            for (int i = 0; i < Pages.HOME_ROWS.length; i++)
+                Settings.toggleRow(g, Settings.ContentPage.homeRowIcon(Pages.HOME_ROWS[i]), m.getString(Pages.HOME_ROW_TITLES[i]), "home_" + Pages.HOME_ROWS[i], true, null);
+            content.addView(g, Widgets.MW);
+            Widgets.Group dg = new Widgets.Group(m, m.getString(R.string.source_local));
+            Settings.toggleRow(dg, Icons.ALBUM, m.getString(R.string.merge_discs), "merge_discs", true, null);
+            content.addView(dg, Widgets.MW);
+            content.addView(Widgets.caption(m, m.getString(R.string.merge_discs_note)));
+            Widgets.Group og = new Widgets.Group(m, m.getString(R.string.home_order));
+            String[] order = Pages.homeOrder(m);
+            for (int i = 0; i < order.length; i++) {
+                android.widget.LinearLayout row = (android.widget.LinearLayout) og.row(0, 0, m.getString(Pages.homeTitle(order[i])), null, false, null);
+                row.addView(moveButton(m, true, i > 0));
+                row.addView(moveButton(m, false, i < order.length - 1));
+            }
+            content.addView(og, Widgets.MW);
+            Widgets.Group rg = new Widgets.Group(m, null);
+            rg.row(Icons.REPEAT, Ui.ACCENT, m.getString(R.string.home_order_reset), null, false, v -> { });
+            content.addView(rg, Widgets.MW);
+        }
+
+        private static View moveButton(MainActivity m, boolean up, boolean enabled) {
+            Icons.IconView b = new Icons.IconView(m, Icons.CHEVRON_UP, 18, enabled ? Ui.ACCENT : Ui.text3());
+            if (!up) b.setRotation(180);
+            b.setLayoutParams(new android.widget.LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)));
+            if (enabled) b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(Ui.pressed()), null, Ui.round(0xFFFFFFFF, 100)));
+            return b;
+        }
+    }
+
+    /** The page's top (home sections) and its end (the order with its arrows), both themes. */
+    @Test public void contentInComposeLooksTheSameAndMovesASection() throws Exception {
+        for (boolean dark : new boolean[]{false, true}) {
+            Context app = RuntimeEnvironment.getApplication();
+            MainActivity.prefs(app).edit().putString("source", "local").putBoolean("lyrics", false)
+                    .putString("theme", dark ? "dark" : "light").remove("home_order").commit();
+            RuntimeEnvironment.setQualifiers("ko-w393dp-h852dp-xxhdpi");
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, new Intent(Intent.ACTION_MAIN)).setup().visible();
+            MainActivity a = c.get();
+            idle(600);
+            try {
+                String tag = dark ? "_dark" : "";
+                a.push(new ViewContent(a)); idle(900);
+                Bitmap viewsTop = shot(a, "content_views" + tag);
+                a.currentPage().scroll.scrollTo(0, 1 << 20); idle(300);
+                Bitmap viewsEnd = shot(a, "content_views_end" + tag);
+                a.pop(); idle(500);
+                a.push(new Settings.ContentPage(a)); idle(900);
+                Bitmap composeTop = shot(a, "content_compose" + tag);
+                a.currentPage().scroll.scrollTo(0, 1 << 20); idle(300);
+                Bitmap composeEnd = shot(a, "content_compose_end" + tag);
+                View cv = ComposeText.find(a.currentPage());
+                String t = ComposeText.of(cv);
+                for (int i = 0; i < Pages.HOME_ROWS.length; i++)
+                    assertTrue("a switch for " + Pages.HOME_ROWS[i] + ":\n" + t, t.contains(a.getString(Pages.HOME_ROW_TITLES[i])));
+                for (String s : new String[]{a.getString(R.string.merge_discs), a.getString(R.string.merge_discs_note), a.getString(R.string.home_order_reset)})
+                    assertTrue("the page shows \"" + s + "\":\n" + t, t.contains(s));
+                assertSamePicture("content" + tag, viewsTop, composeTop);
+                assertSamePicture("content_end" + tag, viewsEnd, composeEnd);
+                if (dark) continue;
+                // the first section's switch turns it off on the home, and the page stays
+                Settings.ContentPage page = (Settings.ContentPage) a.currentPage();
+                ComposeText.tapSwitch(cv, 0); idle(500);
+                assertTrue("first home section off", !Pages.homeRowOn(a, Pages.HOME_ROWS[0]));
+                assertTrue("still on the content page", a.currentPage() == page);
+                // the first section's down arrow puts it second
+                String[] before = Pages.homeOrder(a);
+                ComposeText.tapTag(cv, "home_down_0", 0.5f); idle(600);
+                String[] after = Pages.homeOrder(a);
+                assertEquals(before[1], after[0]);
+                assertEquals(before[0], after[1]);
+                // the first one's up arrow is grey and does nothing
+                View cv2 = ComposeText.find(a.currentPage());
+                ComposeText.tapTag(cv2, "home_up_0", 0.5f); idle(600);
+                assertEquals(after[0], Pages.homeOrder(a)[0]);
+                // reset puts the order back
+                ComposeText.tapText(cv2, a.getString(R.string.home_order_reset)); idle(600);
+                assertEquals(before[0], Pages.homeOrder(a)[0]);
+            } finally {
                 c.pause().stop().destroy();
             }
         }

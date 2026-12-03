@@ -3250,7 +3250,7 @@ public class ScreenChangeTest {
             assertEquals("one title per row", Pages.HOME_ROWS.length, Pages.HOME_ROW_TITLES.length);
             for (int i = 0; i < Pages.HOME_ROWS.length; i++) {
                 String title = a.getString(Pages.HOME_ROW_TITLES[i]);
-                assertNotNull("a row for '" + title + "'", findText(page.content, title));
+                assertTrue("a row for '" + title + "'", ComposeText.shows(page.content, title));
                 assertTrue(Pages.HOME_ROWS[i] + " on by default", Pages.homeRowOn(a, Pages.HOME_ROWS[i]));
             }
             MainActivity.prefs(a).edit().putBoolean("home_today", false).commit();
