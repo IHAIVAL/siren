@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.14 | 774 | 12-03 22:54 | `5da2433e` | L1: the lyrics page keeps the credit lines in view, dimmed, never focused (no time span); the preview leaves them out | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.14-b774-5da2433e.apk) |
 | 0.20.13 | 773 | 12-03 22:52 | `4890569d` | U1-fb: the preview line follows its place every frame (shown at once, after a turn too), the break's dots in the preview, a phone on its side: the preview just over a shorter card, under the status bar (user 12-03 22:41) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.13-b773-4890569d.apk) |
 | 0.20.12 | 772 | 12-03 22:47 | `8b1867f8` | U1-fb: the lyrics' lines placed through their layout params, so the page's own layout never gives them its full size for a moment | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.12-b772-8b1867f8.apk) |
 | 0.20.11 | 771 | 12-03 22:45 | `b30987d0` | U1-fb: the lyrics' width held from before the handle was taken (it was read back after their own layout had changed it); test: a foreign line long enough to want its Korean lines | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.11-b771-b30987d0.apk) |
