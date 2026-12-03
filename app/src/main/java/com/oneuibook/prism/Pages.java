@@ -1996,6 +1996,9 @@ final class Pages {
 
         @Override boolean largeTop() { return false; }
 
+        /** The cover and the titles glide to their new places when the width changes (Page.rebuild). */
+        @Override String[] glideTags() { return new String[]{"detail_art", "=detail_title", "=detail_sub"}; }
+
         @Override void build() {
             MainActivity m = main;
             UnifiedPlaylist.Playlist pl = UnifiedPlaylist.get(m, playlistId);
@@ -2014,6 +2017,7 @@ final class Pages {
             art.placeholderIcon = Icons.QUEUE;
             String cov = pl.coverArt();
             if (!cov.isEmpty()) art.setUrl(cov);
+            art.setTag("detail_art");
             art.setElevation(Ui.dpf(10));
             art.setOutlineProvider(new android.view.ViewOutlineProvider() {
                 @Override public void getOutline(View v, android.graphics.Outline o) {
@@ -2025,6 +2029,7 @@ final class Pages {
             head.addView(art, al);
 
             TextView tv = Ui.text(m, pl.name, 22, Ui.bold, Ui.text());
+            tv.setTag("detail_title");
             tv.setSingleLine(false);
             tv.setMaxLines(2);
             tv.setGravity(Gravity.CENTER);
@@ -2044,6 +2049,7 @@ final class Pages {
             String subTxt = subSb.length() > 0 ? subSb.toString() : Widgets.nonEmpty(pl.desc, m.getString(R.string.upl_subtitle));
             TextView sv = Ui.text(m, subTxt, 14, Ui.medium, Ui.ACCENT);
             sv.setGravity(Gravity.CENTER);
+            sv.setTag("detail_sub");
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.setMargins(Ui.dp(24), Ui.dp(4), Ui.dp(24), 0);
             head.addView(sv, sl);
@@ -2316,10 +2322,12 @@ final class Pages {
                 }
             });
             art.setUrl(Spotify.image(item.raw, 640));
+            art.setTag("detail_art");
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(s, s);
             al.topMargin = Ui.dp(8);
             head.addView(art, al);
             TextView t = Ui.text(m, item.title, 22, Ui.bold, Ui.text());
+            t.setTag("detail_title");
             t.setSingleLine(false);
             t.setMaxLines(2);
             t.setGravity(Gravity.CENTER);
@@ -2328,6 +2336,7 @@ final class Pages {
             head.addView(t, tl);
             TextView sub = Ui.text(m, artist ? m.getString(R.string.artist) : Widgets.nonEmpty(item.subtitle, ""), 18, Ui.regular, Ui.ACCENT);
             sub.setGravity(Gravity.CENTER);
+            sub.setTag("detail_sub");
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.setMargins(Ui.dp(24), Ui.dp(4), Ui.dp(24), 0);
             head.addView(sub, sl);
@@ -2531,62 +2540,19 @@ final class Pages {
             if (!"artist".equals(item.type)) { super.insetChanged(now); return; }
             boolean w = wideArtist();
             if (builtWide != null && builtWide == w && w) return;   // (the two columns follow a width by themselves)
-            if (!now) { super.insetChanged(false); return; }
+            if (now) { content.animate().cancel(); content.setAlpha(1f); }
             // (user 2026-12-02, "아티스트 애니메이션 유동 이동으로 언제 고칠건지?": no fade out and back in; the photo and the
-            // name move from where they were to their places in the new layout, the rest fades in around them)
-            String[] keys = {"artist_photo", "artist_name"};
-            final android.graphics.RectF[] was = new android.graphics.RectF[keys.length];
-            for (int i = 0; i < keys.length; i++) was[i] = windowRect(content.findViewWithTag(keys[i]));
-            content.animate().cancel();
-            content.setAlpha(1f);
-            super.insetChanged(true);
-            content.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
-                @Override public boolean onPreDraw() {
-                    content.getViewTreeObserver().removeOnPreDrawListener(this);
-                    java.util.List<View> moving = new java.util.ArrayList<>();
-                    for (int i = 0; i < keys.length; i++) {
-                        View v = content.findViewWithTag(keys[i]);
-                        android.graphics.RectF now = windowRect(v);
-                        if (v == null || now == null || was[i] == null || now.width() < 1f || now.height() < 1f) continue;
-                        v.setPivotX(0f);
-                        v.setPivotY(0f);
-                        v.setTranslationX(was[i].left - now.left);
-                        v.setTranslationY(was[i].top - now.top);
-                        v.setScaleX(was[i].width() / now.width());
-                        v.setScaleY(was[i].height() / now.height());
-                        v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
-                                .setDuration(ARTIST_MOVE_MS).setInterpolator(Ui.EMPHASIZED).start();
-                        moving.add(v);
-                    }
-                    // the rest comes in around them
-                    fadeInExcept(content, moving);
-                    return true;
-                }
-            });
+            // name move from where they were to their places in the new layout, the rest fades in around them: Page.rebuild)
+            super.insetChanged(now);
         }
 
-        /** How long the photo and the name take to their new places. */
-        static final long ARTIST_MOVE_MS = 420;
-
-        private static android.graphics.RectF windowRect(View v) {
-            if (v == null || !v.isAttachedToWindow() || v.getWidth() <= 0) return null;
-            int[] at = new int[2];
-            v.getLocationInWindow(at);
-            return new android.graphics.RectF(at[0], at[1], at[0] + v.getWidth() * v.getScaleX(), at[1] + v.getHeight() * v.getScaleY());
+        /** The cover (or the artist's photo) and the titles glide to their new places when the width changes. */
+        @Override String[] glideTags() {
+            return "artist".equals(item.type) ? new String[]{"artist_photo", "artist_name"}
+                    : new String[]{"detail_art", "=detail_title", "=detail_sub"};
         }
 
-        /** Fades in every leaf under {@code g} that is not (inside) one of {@code keep}. */
-        private static void fadeInExcept(ViewGroup g, java.util.List<View> keep) {
-            for (int i = 0; i < g.getChildCount(); i++) {
-                View c = g.getChildAt(i);
-                if (keep.contains(c)) continue;
-                boolean holds = false;
-                for (View k : keep) { for (android.view.ViewParent p = k.getParent(); p != null; p = p.getParent()) if (p == c) { holds = true; break; } if (holds) break; }
-                if (holds && c instanceof ViewGroup) { fadeInExcept((ViewGroup) c, keep); continue; }
-                c.setAlpha(0f);
-                c.animate().alpha(1f).setStartDelay(120).setDuration(260).start();
-            }
-        }
+        @Override boolean glideFadesRest() { return "artist".equals(item.type); }
 
         private View makeFollowButton(MainActivity m) {
             followBtn = new LinearLayout(m);

@@ -3843,6 +3843,15 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
   `ScreenChangeTest.contentSettingsListEveryHomeRow`는 Compose 글자를 읽도록(`ComposeText.shows`), `PrismUiTest`의 홈 섹션 스위치는 `ComposeText.tapSwitch`로(검사 내용 그대로).
 - CI c22ffaf: 489개 중 실패 4개는 기준 19ffc63(nxjbhz)과 같은 기존 실패(`infoStage*` 2개, U1 쪽 새 테스트 `draggingTheSplitWider…`, `expandFromTheEdge…`).
 
+## 분할 화면 열고 닫을 때 플레이리스트·아티스트 이미지 튐 (2026-12-03, 사용자 녹화 2개)
+
+- 사용자: "플레이리스트 이미지 팅팅 튀는거 언제고쳐", "아티스트 페이지도 튀고". 녹화: 분할(플레이어 패널)이 열리고 닫힐 때 페이지가 새 폭으로 다시 만들어지며
+  플레이리스트 커버·제목이 가운데 ↔ 왼쪽 칸 가운데로, 아티스트 사진이 큰 사진 ↔ 왼쪽 카드로 한 프레임에 넘어감(아티스트의 기존 모프는 화면에서 보이지 않았음).
+- 수정: `Page.rebuild()`가 분할 때문에 폭이 바뀌어 다시 만들 때(창 크기 변화는 제외) `glideTags()`로 정한 뷰의 화면 위치를 기억했다가, 새 배치의 첫 프레임에
+  그 자리에서 시작해 새 자리로 420ms 미끄러짐. 미끄러지는 중에 다시 만들어지면 지금 보이는 자리에서 이어감.
+  플레이리스트·앨범(`DetailPage`, `UnifiedPlaylistDetailPage`): 커버(이동+크기), 제목·부제목(가운데 이동만). 아티스트: 사진·이름(기존 모프를 이쪽으로 옮김, 나머지는 페이드 인 그대로).
+- 테스트: `ScreenChangeTest.playlistAndArtistHeadersGlideWhenTheSplitOpensAndCloses`(열기·닫기 각각 첫 프레임은 원래 자리, 끝은 새 자리). CI b8cbdce: 490개 중 실패 2개는 기존 실패(`infoStageShowsTheWholeCover`, `expandFromTheEdge…`).
+
 ## 재생 화면 Compose 이전 (2026-12-03 시작)
 
 - 지시서 "PixelPlayer 스타일 Jetpack Compose 플레이어 마이그레이션"(사용자 12-03 18:31 KST). Phase 0 분석과 Phase별 범위·위험은 `docs/PLAYER_COMPOSE.md`. 기준: de3eb33, 478개 중 기존 실패 2개(`infoStage*`).

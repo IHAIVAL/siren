@@ -288,6 +288,8 @@ abstract class Page extends FrameLayout {
             }
             if (getBackground() == null) setBackgroundColor(grouped ? Ui.groupedBg() : Ui.bg());
             builds++;
+            builtForW = pageW();
+            builtScreenW = Ui.screenW;
             build();
         }
     }
@@ -330,12 +332,109 @@ abstract class Page extends FrameLayout {
     LinearLayout slotHost;
 
     void rebuild() {
+        // (where the gliding views are now, when the page is rebuilt for a new width or while they still glide)
+        String[] tags = glideTags();
+        // (only the split beside the player: a fold, unfold or turn moves the whole window its own way)
+        boolean widthChanged = builtForW >= 0 && pageW() != builtForW && builtScreenW == Ui.screenW;
+        android.graphics.RectF[] was = null;
+        if (tags != null && isAttachedToWindow() && isShown()
+                && (widthChanged || android.os.SystemClock.uptimeMillis() < glideUntil)) {
+            was = new android.graphics.RectF[tags.length];
+            for (int i = 0; i < tags.length; i++) was[i] = windowRect(content.findViewWithTag(glideTag(tags[i])));
+        }
         started = false;
         stale = false;
         slotHost = null;
         content.removeAllViews();
         if (bigTitle != null) addBigTitle();
         show();
+        if (was != null) glideFrom(tags, was, widthChanged);
+    }
+
+    // ---- views that glide to their new places (user 2026-12-03, recordings: "플레이리스트 이미지 팅팅 튀는거 언제고쳐",
+    // "아티스트 페이지도 튀고": the split opening or closing rebuilt the page for its new width and the cover, the artist's
+    // photo and the titles jumped to their new places) ----
+
+    /**
+     * Tags of the views that move from where they were to their places in the page rebuilt for a new width (null: none).
+     * A tag starting with "=" only moves (centred text keeps its size); the others also take their new size.
+     */
+    String[] glideTags() { return null; }
+
+    /** The rest of the page fades in around the gliding views when the width changed (a layout of another kind). */
+    boolean glideFadesRest() { return false; }
+
+    /** How long the views take to their new places. */
+    static final long GLIDE_MS = 420;
+
+    /** The page width the content was last built for (-1: not built yet). */
+    private int builtForW = -1, builtScreenW = -1;
+    /** The views glide until then; a rebuild meanwhile goes on from where they are on screen. */
+    private long glideUntil;
+    /** How many glides were started (tests). */
+    int glides;
+
+    private int pageW() { return Ui.screenW - main.contentInsetPx(); }
+
+    private static String glideTag(String t) { return t.startsWith("=") ? t.substring(1) : t; }
+
+    /** Where {@code v} is drawn in the window now (its move and size included), or null. */
+    static android.graphics.RectF windowRect(android.view.View v) {
+        if (v == null || !v.isAttachedToWindow() || v.getWidth() <= 0) return null;
+        int[] at = new int[2];
+        v.getLocationInWindow(at);
+        return new android.graphics.RectF(at[0], at[1], at[0] + v.getWidth() * v.getScaleX(), at[1] + v.getHeight() * v.getScaleY());
+    }
+
+    /** Once the rebuilt page is laid out: each tagged view starts where {@code was} has it and glides to its place. */
+    private void glideFrom(String[] tags, android.graphics.RectF[] was, boolean widthChanged) {
+        content.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                java.util.List<android.view.View> moving = new java.util.ArrayList<>();
+                for (int i = 0; i < tags.length; i++) {
+                    android.view.View v = content.findViewWithTag(glideTag(tags[i]));
+                    android.graphics.RectF now = windowRect(v);
+                    if (now == null || was[i] == null || now.width() < 1f || now.height() < 1f) continue;
+                    boolean moveOnly = tags[i].startsWith("=");
+                    float sx = moveOnly ? 1f : was[i].width() / now.width(), sy = moveOnly ? 1f : was[i].height() / now.height();
+                    float dx = moveOnly ? was[i].centerX() - now.centerX() : was[i].left - now.left;
+                    float dy = moveOnly ? was[i].centerY() - now.centerY() : was[i].top - now.top;
+                    if (Math.abs(dx) < 1f && Math.abs(dy) < 1f && Math.abs(sx - 1f) < 0.01f && Math.abs(sy - 1f) < 0.01f) continue;
+                    v.animate().cancel();
+                    v.setPivotX(0f);
+                    v.setPivotY(0f);
+                    v.setTranslationX(dx);
+                    v.setTranslationY(dy);
+                    v.setScaleX(sx);
+                    v.setScaleY(sy);
+                    v.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
+                            .setDuration(GLIDE_MS).setInterpolator(Ui.EMPHASIZED).start();
+                    moving.add(v);
+                }
+                if (moving.isEmpty()) return true;
+                glides++;
+                glideUntil = android.os.SystemClock.uptimeMillis() + GLIDE_MS;
+                if (widthChanged && glideFadesRest()) fadeInExcept(content, moving);
+                return true;
+            }
+        });
+    }
+
+    /** Fades in every leaf under {@code g} that is not (inside) one of {@code keep}. */
+    static void fadeInExcept(ViewGroup g, java.util.List<android.view.View> keep) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            android.view.View c = g.getChildAt(i);
+            if (keep.contains(c)) continue;
+            boolean holds = false;
+            for (android.view.View k : keep) {
+                for (android.view.ViewParent p = k.getParent(); p != null; p = p.getParent()) if (p == c) { holds = true; break; }
+                if (holds) break;
+            }
+            if (holds && c instanceof ViewGroup) { fadeInExcept((ViewGroup) c, keep); continue; }
+            c.setAlpha(0f);
+            c.animate().alpha(1f).setStartDelay(120).setDuration(260).start();
+        }
     }
 
     abstract void build();
