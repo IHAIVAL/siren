@@ -724,13 +724,38 @@ final class NowPlaying extends FrameLayout {
     /** The longest a song change waits for its mirrors before it cross-fades anyway. */
     static final long SWAP_WAIT_MS = 450;
     /** ... and while they are still being built, at most this long (they are made ahead for the songs either side). */
-    static final long SWAP_WAIT_MAX_MS = 1400;
+    static final long SWAP_WAIT_MAX_MS = 900;
     /**
      * The longest a song change waits while the new cover's extension is being made (user 12-03, "곡 넘길때 미러 전체가
      * 아니라 순차로 바뀜": cover and background changed first, the extension under the cover seconds later); one that
      * comes later still fades in ({@link #FILL_IN_MS}) instead of popping in.
      */
-    static final long FILL_WAIT_MS = 2500;
+    static final long FILL_WAIT_MS = 600;
+    /**
+     * A cover whose extension came only after its song change (the model was making it): not shown for this showing of
+     * the song, so nothing changes under the cover mid-song; the mirror stays (user 12-03 20:25, recordings: the song
+     * change waited 2.5 s for the model while the title had changed already).
+     */
+    private Bitmap fillLateFor;
+    /** The song whose title and artist wait for its cover ({@link #showTrackText}); null: none waiting. */
+    private String textHeldFor;
+    /** The longest the title waits for its cover (a cover still coming over the network). */
+    static final long TEXT_WAIT_MS = 1500;
+    private final Runnable textLate = this::showTrackText;
+
+    /**
+     * The song's title and artist on the plateau (user 12-03 20:25, "미러! 로딩! 꼬라지": the title changed at once and the
+     * cover up to 2.5 s later, the new title over the old cover): they change with the cover, in {@link #swapNow}, or
+     * after {@link #TEXT_WAIT_MS} at the latest.
+     */
+    private void showTrackText() {
+        removeCallbacks(textLate);
+        textHeldFor = null;
+        Player.Track t = Player.track;
+        if (t == null) return;
+        crossfade(title, t.name);
+        crossfade(artist, t.artist);
+    }
     /** The cover whose colours wait for its held song change ({@link #swapNow}). */
     private Bitmap palFor;
     static final long FILL_IN_MS = 320;
@@ -777,7 +802,7 @@ final class NowPlaying extends FrameLayout {
         // (the extension is still being made: wait for it a while longer, so it changes with the cover)
         long left = swapHeldAt + FILL_WAIT_MS - android.os.SystemClock.uptimeMillis();
         Bitmap b = artBmp;
-        if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.making(b)) {
+        if (swapHeld && left > 16 && b != null && coverFill(b, true) == null && CoverFill.reading(b)) {
             postDelayed(this.swapTimeout, Math.min(left, 100));
             return;
         }
@@ -797,6 +822,7 @@ final class NowPlaying extends FrameLayout {
         removeCallbacks(swapTimeout);
         if (!swapHeld) return;
         swapHeld = false;
+        if (textHeldFor != null) showTrackText();
         if (palFor != null) { Bitmap pb = palFor; palFor = null; if (pb == artBmp) takePalette(pb); }
         if (swapAnim != null) swapAnim.cancel();
         if (swipeHold && Player.track != null && !java.util.Objects.equals(Player.track.id, swipeOutId)) {
@@ -842,7 +868,8 @@ final class NowPlaying extends FrameLayout {
         // (MusicBackgroundEffect: the new song's background too, so cover, mirrors and background change together)
         ready &= fxReady(b);
         // (user 12-03, "확장 커버 로딩이 한박자씩 느리고": the extended cover kept on disk comes with the cover, not after it)
-        if (coverFill(b, true) == null && (CoverFill.reading(b) || CoverFill.making(b))) ready = false;
+        // (one the model is still making is not waited for: user 12-03 20:25, the change waited 2.5 s for it)
+        if (coverFill(b, true) == null && CoverFill.reading(b)) ready = false;
         // (every mirror the two-column player draws, whatever stage it is at, so none changes after the others)
         if (wide && reflTarget > 0.5f && art3.width() > 0) { stageMirror(); ready &= stageMirFor == b; }
         return ready;
@@ -2867,11 +2894,13 @@ final class NowPlaying extends FrameLayout {
         if (ch > H) { ch = H; cw = Math.round(H * slot); }
         int cx = (W - cw) / 2, cy = (H - ch) / 2;
         int rows = Math.max(2, Math.min(ch, Math.round(ch * mh / Math.max(1f, ah))));
-        Bitmap small = Blur.downscale(cover, new android.graphics.Rect(cx, cy + ch - rows, cx + cw, cy + ch), 32);
-        Bitmap out = Bitmap.createBitmap(small.getWidth(), Math.max(2, small.getHeight()), Bitmap.Config.ARGB_8888);
+        // (user 12-03 20:26, a recording: 32 px across, drawn a phone wide, its cells showed as blocks under the cover
+        // until the mirror came; a few colours, smoothed up four times here, read as the blurred mirror it stands for)
+        Bitmap small = Blur.downscale(cover, new android.graphics.Rect(cx, cy + ch - rows, cx + cw, cy + ch), QUICK_CELLS);
+        Bitmap out = Bitmap.createBitmap(small.getWidth() * 4, Math.max(2, small.getHeight() * 4), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(out);
         Matrix flip = new Matrix();
-        flip.setScale(1f, -1f * out.getHeight() / (float) small.getHeight());
+        flip.setScale(out.getWidth() / (float) small.getWidth(), -1f * out.getHeight() / (float) small.getHeight());
         flip.postTranslate(0f, out.getHeight());
         cv.drawBitmap(small, flip, new Paint(Paint.FILTER_BITMAP_FLAG));
         Paint dark = new Paint();
@@ -2882,6 +2911,8 @@ final class NowPlaying extends FrameLayout {
         quickBuilds++;
         return out;
     }
+    /** Colours across the stand-in mirror before it is smoothed up. */
+    static final int QUICK_CELLS = 10;
     /** Stand-ins made so far (tests). */
     int quickBuilds;
 
@@ -2949,6 +2980,7 @@ final class NowPlaying extends FrameLayout {
 
     /** {@code narrow}: also where the cover is narrower than the player (the wide full screen's centred cover, drawV4Fill). */
     private Bitmap coverFill(Bitmap cover, boolean narrow) {
+        if (cover != null && cover == fillLateFor) { if (cover == artBmp) fillOnCover = false; return null; }
         if (cover == null || art.width() < 2f || (!narrow && art.width() < rect.width() - Ui.dpf(8))) {
             if (cover == artBmp) fillOnCover = false;
             return null;
@@ -2982,7 +3014,7 @@ final class NowPlaying extends FrameLayout {
     /** A fill came (from disk or the model): drawn, and a song change held for it goes on. */
     private final Runnable fillLanded = () -> {
         // (after its song change: faded in, not popped in)
-        if (!swapHeld && artBmp != null) { fillInFor = artBmp; fillInAt = android.os.SystemClock.uptimeMillis(); }
+        if (!swapHeld && artBmp != null && !fillOnCover) fillLateFor = artBmp;
         invalidate();
         swapWhenReady();
     };
@@ -8437,8 +8469,11 @@ final class NowPlaying extends FrameLayout {
         if ((flipK > 0f || flipTo > 0f) && !java.util.Objects.equals(t.id, flipTrackId)) flipBack(false);
         reloadNowLine();
         if ((wideInfoK > 0.001f || panel == PANEL_INFO || panel2 == PANEL_INFO) && wideInfo != null) wideInfo.bind(t, false);
-        crossfade(title, t.name);
-        crossfade(artist, t.artist);
+        // (another song: its title waits for its cover, see showTrackText)
+        boolean another = artTrackId != null && !java.util.Objects.equals(t.id, artTrackId);
+        if (another && getVisibility() == VISIBLE && openP > 0.5f) {
+            if (!java.util.Objects.equals(textHeldFor, t.id)) { textHeldFor = t.id; removeCallbacks(textLate); postDelayed(textLate, TEXT_WAIT_MS); }
+        } else if (textHeldFor == null) showTrackText();
         infoTitle.setText(t.name);
         infoArtist.setText(t.artist);
         syncStrip();
@@ -8548,6 +8583,7 @@ final class NowPlaying extends FrameLayout {
         Bitmap old = artBmp;
         artBmp = b;
         fillOnCover = false;
+        if (b != fillLateFor) fillLateFor = null;
         // stage 3 shows the whole cover in a slot of its shape: a picture of another shape needs new slots
         if (wide && aspectOf(old) != aspectOf(b)) content.requestLayout();
         artPaint.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
@@ -8563,6 +8599,8 @@ final class NowPlaying extends FrameLayout {
             postDelayed(swapTimeout, SWAP_WAIT_MS);
             if (!content.isLayoutRequested()) swapWhenReady();
         }
+        // (no change held (not shown, or the first cover): the title that waited for this cover comes with it)
+        if (!swapHeld && textHeldFor != null && java.util.Objects.equals(textHeldFor, id)) showTrackText();
     }
 
 
