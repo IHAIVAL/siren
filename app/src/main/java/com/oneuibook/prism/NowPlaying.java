@@ -3336,6 +3336,25 @@ final class NowPlaying extends FrameLayout {
     /** The demo's timing for the side panel (user 2026-12-01: "완벽해"). */
     static final long SPLIT_OPEN_MS = 400, SPLIT_CLOSE_MS = 350;
 
+    /**
+     * The split's panel opens and closes as a sheet rising out of the bottom (user 12-03 19:15, Cider's split as the
+     * example, after "올릴때 ... 전환 애니메이션 그지"): whole and laid out from the first frame, only moving; before, it
+     * grew out of the music bar with its contents fading in.
+     */
+    static final boolean SPLIT_RISE = true;
+
+    /** The side panel opening or closing on its own (not widening to the whole window): it rises ({@link #SPLIT_RISE}). */
+    boolean sheetRise() { return SPLIT_RISE && side && fullK <= 0.001f && stageT >= 1f && openTarget >= 1f; }
+
+    /** How far the rising panel travels: from just under the window's bottom to its place. */
+    float riseSpan() { return Math.max(1f, getHeight() - base.top + Ui.dpf(8)); }
+
+    /** How open the player looks (its fades and growth): all the way while it rises, else {@link #openP}. */
+    float lookP() { return sheetRise() ? 1f : openP; }
+
+    /** The music bar's drag that opens the panel all the way: the panel's travel, so it moves with the finger. */
+    float openDragSpan() { return sheetRise() ? riseSpan() : Ui.dpf(MainActivity.OPEN_DRAG_DP); }
+
     static int sideInset(int W) { return panelWidth(W) + Math.round(Ui.dpf(SplitRatio.BAND_DP)); }
 
     /** U1 6.3: the band was dragged to another place: the panel and the pages beside it are laid out once, again. */
@@ -5547,7 +5566,8 @@ final class NowPlaying extends FrameLayout {
             float offX = liveLyricsRight() ? base.width() - getWidth() : base.centerX() - getWidth() / 2f - base.left;
             // (demo, approved 2026-12-01: text and controls fade in at their places in the growing panel from 45% of
             // the way, drifting up 24dp and growing from 92%)
-            float fa = smoothstep(0.45f, 1f, openP);
+            float lp = lookP();
+            float fa = smoothstep(0.45f, 1f, lp);
             float a = fa * Ui.clamp((stageT - 0.35f) / 0.65f, 0f, 1f);
             boolean pinned = lyricsHeldOnStage();
             if (a <= 0.01f) { if (pinned) drawHeldLyrics(c); return; }
@@ -5557,10 +5577,10 @@ final class NowPlaying extends FrameLayout {
             int sc = a >= 0.999f ? c.save()
                     : c.saveLayerAlpha(-getLeft(), -getTop(), np.getWidth() - getLeft(), np.getHeight() - getTop(), (int) (255 * a));
             if (stageT < 1f) c.clipRect(rect.left - getLeft(), rect.top - getTop(), rect.right - getLeft(), rect.bottom - getTop());
-            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - openP) * Ui.dpf(24));
+            c.translate(rect.left + offX * s - getLeft(), rect.top - getTop() + (1f - lp) * Ui.dpf(24));
             c.scale(s, s);
-            if (openP < 1f) {
-                float k = Ui.lerp(0.92f, 1f, openP);
+            if (lp < 1f) {
+                float k = Ui.lerp(0.92f, 1f, lp);
                 c.scale(k, k, getWidth() / 2f, getHeight() / 2f);
             }
             super.dispatchDraw(c);
@@ -6993,7 +7013,13 @@ final class NowPlaying extends FrameLayout {
         float dragK = Ui.clamp(dragY / H, 0f, 1f);
         float s = 1f - 0.12f * dragK;
         full.set(base.centerX() - base.width() * s / 2f, base.top + dragY, base.centerX() + base.width() * s / 2f, base.top + dragY + base.height() * s);
-        rect.set(Ui.lerp(miniR.left, full.left, p), Ui.lerp(miniR.top, full.top, p),
+        boolean rise = sheetRise();
+        if (rise) {
+            // (user 12-03 19:15, Cider's split as the example: the panel rises whole out of the bottom, laid out as it
+            // will be, and nothing in it grows or fades on the way)
+            float dy = (1f - p) * riseSpan();
+            rect.set(full.left, full.top + dy, full.right, full.bottom + dy);
+        } else rect.set(Ui.lerp(miniR.left, full.left, p), Ui.lerp(miniR.top, full.top, p),
                 Ui.lerp(miniR.right, full.right, p), Ui.lerp(miniR.bottom, full.bottom, p));
         // (user 2026-12-03 00:54 KST, "하단 재생바 축소(가운데로 쏙 들어감) 상태에서 열면 플래토 좌우 블러 이상해": the plateau
         // draws what lies behind it, laid over the player's rect; it was last drawn while the player rose out of the
@@ -7008,6 +7034,7 @@ final class NowPlaying extends FrameLayout {
         float endRadius = Ui.clamp(dragY / Ui.dpf(40), 0f, 1f) * Ui.dpf(38);
         float radius = Ui.lerp(miniR.height() / 2f, Math.max(endRadius, Ui.dpf(38) * (1f - p) * 1.4f), Ui.clamp(p * 1.2f, 0f, 1f));
         if (p >= 0.999f) radius = endRadius;
+        if (rise) radius = Ui.lerp(Ui.dpf(28), endRadius, p * p);
         // (user 2026-12-01: not from the side either. The music bar now sits where the panel opens, the right half, so the
         // panel rises straight up out of it, as wide as it, into the panel's place)
 
@@ -7028,7 +7055,7 @@ final class NowPlaying extends FrameLayout {
         if (fullBleed) flipRoot.set(rect.left + (flipRect.left + offX) * sc, rect.top + flipRect.top * sc, rect.left + (flipRect.right + offX) * sc, rect.top + flipRect.bottom * sc);
         // stage 3's left half, in the same coordinates (what drawArt fills around the cover)
         if (wide) colRect.set(rect.left + offX * sc, rect.top, rect.left + (stageHalf + offX) * sc, rect.top + stageH * sc);
-        float ap = Ui.clamp(p * 1.08f, 0f, 1f);
+        float ap = rise ? 1f : Ui.clamp(p * 1.08f, 0f, 1f);
         art.set(Ui.lerp(miniArt.left, mapped.left, ap), Ui.lerp(miniArt.top, mapped.top, ap),
                 Ui.lerp(miniArt.right, mapped.right, ap), Ui.lerp(miniArt.bottom, mapped.bottom, ap));
         // (the full window scrolled up for the song info: the cover goes up with the controls)
@@ -7069,7 +7096,7 @@ final class NowPlaying extends FrameLayout {
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
         int save = c.save();
         c.clipPath(clip);
-        float bgMix = Ui.clamp((p - 0.12f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((lookP() - 0.12f) / 0.5f, 0f, 1f);
         if (bgMix < 1f) {
             glass.shapes(rect, radius, null, 0, null, 0);
             // starts as exactly the music bar's glass and thickens as it grows, instead of switching material
@@ -7119,7 +7146,7 @@ final class NowPlaying extends FrameLayout {
             drawArt(c, artRadius);
             c.restoreToCount(s2);
         }
-        drawBarTextFading(c, p);
+        if (!rise) drawBarTextFading(c, p);
         // morphing: every frame; fully open: gentle ~15 fps drift
         if (p > 0 && p < 1 || dragY > 0) postInvalidateOnAnimation();
         else if (bgMix > 0 && animatesBackground()) postInvalidateDelayed(66);
@@ -7641,7 +7668,7 @@ final class NowPlaying extends FrameLayout {
 
     private void drawArt(Canvas c, float radius) {
         if (art.width() <= 1) return;
-        float bgMix = Ui.clamp((openP - 0.3f) / 0.5f, 0f, 1f);
+        float bgMix = Ui.clamp((lookP() - 0.3f) / 0.5f, 0f, 1f);
         // full window with lyrics / queue: the cover and its reflection fill the left half and melt into the background at its right edge
         float bleed = wide ? (landStage ? 1f : Ui.clamp(sideK, 0f, 1f)) : 0f;
         // (full-bleed phone cover: no card edge for a shadow or halo, until it shrinks into the thumbnail)

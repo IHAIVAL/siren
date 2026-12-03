@@ -10419,12 +10419,19 @@ public class ScreenChangeTest {
             int w0 = pages.getWidth(), hw0 = header.getWidth();
             assertTrue("the drag starts", a.onMiniDragStart());
             int layouts0 = layoutsOf(pages);
-            for (int i = 1; i <= 10; i++) { a.onMiniDrag(Ui.dpf(MainActivity.OPEN_DRAG_DP) * i / 20f); idle(16); }
+            float span = a.np.openDragSpan();
+            for (int i = 1; i <= 10; i++) { a.onMiniDrag(span * i / 20f); idle(16); }
             assertEquals("half way open with the finger", 0.5f, (float) field(a.np, "openP"), 0.01f);
             assertEquals("the pages keep their width while it moves", w0, pages.getWidth());
             assertEquals("the header keeps its width (no black strip)", hw0, header.getWidth());
             assertEquals("the pages not laid out again while it moves", layouts0, layoutsOf(pages));
-            a.onMiniDragEnd(Ui.dpf(MainActivity.OPEN_DRAG_DP) * 0.5f, 0f);
+            // (it rises whole with the finger, as in Cider's split: half its travel up, nothing grown or faded)
+            shot(a, "split_rise_half");
+            android.graphics.RectF r = (android.graphics.RectF) field(a.np, "rect");
+            assertEquals("the panel half way up its travel", span / 2f, r.top, Ui.dpf(2));
+            assertEquals("whole: as wide as it will be", a.np.sidePanelW(a.np.getWidth()), r.width(), Ui.dpf(2));
+            assertEquals("looks open all the way", 1f, a.np.lookP(), 0f);
+            a.onMiniDragEnd(span * 0.5f, 0f);
             idle(1500);
             assertTrue("open as the split", a.np.isOpen() && a.np.isSide());
             assertTrue("the pages narrowed once it was let go", a.playerInsetPx() > 0 && pages.getWidth() < w0);
