@@ -2257,7 +2257,11 @@ final class NowPlaying extends FrameLayout {
     // (user 2026-12-01, "블러된 좌우 반사 좀 짧음. 그라데이션 더 자연스럽게": a fifth of the cover, up to 120dp, instead of
     // 6% up to 28dp)
     // (user 2026-12-02, "좌우 미러도 너무 티나고": a third of the cover, up to 200dp, so it melts over a longer run)
-    private float v4SideW() { return Math.min(art.width() * 0.33f, Ui.dpf(200)); }
+    // (user 12-03, 폴드 울트라 full screen, "상단바 좌우 아래미러 플래토 뒤 이상한 공간", picked "좌우는 흐린 커버 배경": the
+    // cover's border stretched out sideways read as smears beside the cover, the status bar and behind the plateau; beside
+    // the cover there is no side mirror any more, the album background (the cover deeply blurred) shows there)
+    private float v4SideW() { return V4_SIDE_MIRRORS ? Math.min(art.width() * 0.33f, Ui.dpf(200)) : 0f; }
+    static final boolean V4_SIDE_MIRRORS = false;
 
     /** A small copy of the cover: drawn large it is the soft (blurred) side mirror. */
     private Bitmap v4SoftFor, v4Soft, v4SoftFor2, v4Soft2;
@@ -2306,7 +2310,7 @@ final class NowPlaying extends FrameLayout {
     private void v4Masks() {
         if (v4Top != null && v4Key.equals(art) && v4RectKey.equals(rect)) return;
         v4Key.set(art); v4RectKey.set(rect);
-        float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = v4SideW();
+        float L = art.left, T = art.top, R = art.right, B = art.bottom, sw = Math.max(1f, v4SideW());
         v4Top = new LinearGradient(0, T, 0, Math.min(T - 1f, T - (T - rect.top) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Bottom = new LinearGradient(0, B, 0, Math.max(B + 1f, B + (rect.bottom - B) * MIRROR_FADE_K), SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
         v4Left = new LinearGradient(L, 0, L - sw, 0, SMOOTH_FADE_COLS, SMOOTH_FADE_POS, Shader.TileMode.CLAMP);
