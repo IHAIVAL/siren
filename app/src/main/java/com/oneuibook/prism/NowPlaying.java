@@ -5019,6 +5019,9 @@ final class NowPlaying extends FrameLayout {
             else if (stageSplitter.getVisibility() == GONE) stageSplitter.setVisibility(INVISIBLE);
             if (!wide && !land && !(cardPref && fb)) infoCard.setVisibility(GONE);
             if (!fb) { albumBack.setVisibility(GONE); flipTarget.setVisibility(GONE); }
+            // (user 12-03, "회전 버그": the folded card's bar of a phone on its side stayed on screen, over the lyrics, once the
+            // phone was turned upright; only the two-column layout placed or hid it)
+            if (!wide) syncFoldBar();
             if (wide) { layoutWide(W); applyMode(); pinLyricsWhileExpanding(); return; }
             if (land) { layoutLand(); applyMode(); pinLyricsWhileExpanding(); return; }
             layoutBleed(W, H);
