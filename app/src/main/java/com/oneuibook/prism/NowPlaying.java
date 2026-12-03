@@ -10804,6 +10804,9 @@ final class NowPlaying extends FrameLayout {
      */
     private void tabletPanes(int W, float half) {
         paneInset = paneInsetR = Ui.dp(TABLET_PANE_INSET_DP);
+        // (nothing in the first pane starts under the cover's melt: user 2026-12-01, "뮤직 가사 등등 블러에 안가려지지?")
+        float seam = outBleed() ? art3.right + art3.width() * LAND_BLEED_SHARE : half;
+        paneInset = Math.max(paneInset, (int) Math.ceil(seam + Ui.dpf(8) - half));
         float edge = Ui.lerp(W, half + (W - half) / 2f, pane2K);
         panelRect.left = half + paneInset;
         panelRect.right = edge - paneInsetR;

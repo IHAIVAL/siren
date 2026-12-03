@@ -625,10 +625,21 @@ public class ScreenChangeTest {
             assertEquals("no second pane", 0, a.np.secondPane());
             shot(a, "u1_tablet_panes_1_lyrics");
 
-            qb.performClick(); idle(150);
-            shot(a, "u1_tablet_panes_1to2_mid");
-            float midShare = (float) field(a.np, "stageShare");
-            assertTrue("the widths glide (" + midShare + ")", midShare < 0.4f - 0.001f && midShare > 1f / 3f + 0.001f);
+            qb.performClick();
+            StringBuilder glide = new StringBuilder();
+            boolean between = false, midShot = false;
+            for (int f = 0; f < 30; f++) {
+                idle(16);
+                ((View) field(a.np, "content")).measure(View.MeasureSpec.makeMeasureSpec(W, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(((View) field(a.np, "content")).getHeight(), View.MeasureSpec.EXACTLY));
+                float sh = (float) field(a.np, "stageShare"), k = (float) field(a.np, "pane2K");
+                glide.append(String.format(java.util.Locale.ROOT, " %.3f/%.3f", k, sh));
+                if (sh < 0.4f - 0.005f && sh > 1f / 3f + 0.005f) {
+                    between = true;
+                    if (!midShot && k > 0.3f) { midShot = true; drawFrame(a); shot(a, "u1_tablet_panes_1to2_mid"); }
+                }
+            }
+            assertTrue("the widths glide (pane2K/stageShare:" + glide + ")", between);
             idle(1200);
             assertEquals("lyrics stay first", 1, panel(a));
             assertEquals("the queue second", 2, a.np.secondPane());
@@ -851,7 +862,9 @@ public class ScreenChangeTest {
                     if (panel(a) == 0) { showPane(a); idle(1200); }
                     drawFrame(a); idle(300);
                     // (user 12-03 picked B, 5:5 everywhere: the stored ratio no longer moves the landscape stage)
-                    assertEquals(n + ": the cover's column 5:5 whatever was stored (" + share + ")", 0.5f, (float) field(a.np, "stageShare"), 0.01f);
+                    // (user 12-03 16:35 KST, "앨범 커버가 4": the tablet's full window with a pane open is cover 4 : pane 6)
+                    float wantShare = a.np.tabletFullWindow() ? NowPlaying.TABLET_ONE_PANE_STAGE : 0.5f;
+                    assertEquals(n + ": the cover's column whatever was stored (" + share + ")", wantShare, (float) field(a.np, "stageShare"), 0.01f);
                     shot(a, "ratio_preview_" + n + "_" + Math.round(share * 10) + "_" + Math.round(10 - share * 10));
                 }
             } finally {
@@ -929,7 +942,10 @@ public class ScreenChangeTest {
             idle(600);
             assertEquals("lyrics open", 1, panel(a));
             android.graphics.RectF lyr = new android.graphics.RectF(artBig(a));
-            assertEquals("lyrics: the cover keeps its size and place " + lyr + " vs " + prev, prev.width(), lyr.width(), 2f);
+            // (user 12-03 16:35 KST, "앨범 커버가 4": on the tablet's full window a pane open makes the cover's column 4 of 10;
+            // was: the cover keeps the preview's size)
+            float paneCov = a.np.tabletFullWindow() ? Math.min(prev.width(), a.np.getWidth() * NowPlaying.TABLET_ONE_PANE_STAGE) : prev.width();
+            assertEquals("lyrics: the cover in the 4 : 6 column " + lyr + " vs " + prev, paneCov, lyr.width(), 2f);
             // (user 12-03, picked B-2: with a pane open the cover goes back up over the card, never above the window's top
             // and clear of the status bar (user 12-03 08:17, "원본 커버 항상 전부 보이게"))
             assertTrue("lyrics: up for the card, the whole cover in view " + lyr + " vs " + prev,
@@ -960,7 +976,7 @@ public class ScreenChangeTest {
             sp.setAccessible(true);
             sp.invoke(a.np, 3); idle(1200);
             android.graphics.RectF info = new android.graphics.RectF(artBig(a));
-            assertEquals("song info: the cover keeps its size " + info + " vs " + prev, prev.width(), info.width(), 2f);
+            assertEquals("song info: the cover in the 4 : 6 column " + info + " vs " + prev, paneCov, info.width(), 2f);
             assertTrue("song info: mirrored", (float) field(a.np, "reflA") > 0.9f);
             if (swapL) assertSidePaneCardLeft("song info", a);
             else assertTrue("song info: the card whole again", (float) field(a.np, "foldAmt") < 0.01f);
