@@ -69,15 +69,28 @@ internal object LyricsLab {
     })
 
     @JvmStatic
-    fun toAccompanist(r: Lyrics.Result, title: String): SyncedLyrics {
+    @JvmOverloads
+    fun toAccompanist(r: Lyrics.Result, title: String, keepCredits: Boolean = false): SyncedLyrics {
         val out = ArrayList<ISyncedLine>(r.lines.size)
         // (user 12-03 22:47, "음표랑 저 맨위 작사작곡 이런게 겹침": credit lines (作词 : …, and the tags before the first
         // lyric such as "Anime ver. MV") are not lyrics; they are left out, so they are never the sung line and the time
         // before the first lyric is the intro, with its dots)
         val firstLyric = r.lines.indexOfFirst { l -> !l.text.isNullOrBlank() && !Lyrics.isCreditLine(l) && !isTagLine(l.text) }
-        val lines = r.lines.withIndex().filter { (i, l) ->
-            !l.text.isNullOrBlank() && !Lyrics.isCreditLine(l) && !(i < firstLyric && isTagLine(l.text))
+        // (the lyrics page keeps them in view (keepCredits), dimmed: a line with no time span is never the focused one;
+        // the preview leaves them out)
+        fun credit(i: Int, l: Lyrics.Line) = Lyrics.isCreditLine(l) || (i < firstLyric && isTagLine(l.text))
+        if (keepCredits) {
+            val all = r.lines.withIndex().filter { !it.value.text.isNullOrBlank() }
+            val lyricsOnly = toAccompanist(r, title, false).lines
+            val out = ArrayList<ISyncedLine>(all.size)
+            var k = 0
+            for ((i, l) in all) {
+                if (credit(i, l)) out.add(SyncedLine(l.text, null, l.time.toInt(), l.time.toInt(), null))
+                else if (k < lyricsOnly.size) out.add(lyricsOnly[k++])
+            }
+            return SyncedLyrics(out, title)
         }
+        val lines = r.lines.withIndex().filter { (i, l) -> !l.text.isNullOrBlank() && !credit(i, l) }
         for ((k, iv) in lines.withIndex()) {
             val (i, l) = iv
             val start = l.time.toInt()

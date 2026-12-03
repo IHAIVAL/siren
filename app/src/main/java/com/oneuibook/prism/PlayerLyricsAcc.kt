@@ -55,7 +55,7 @@ internal class PlayerLyricsAcc(private val position: () -> Long, private val see
         if (!r.synced || r.lines.isNullOrEmpty()) return
         val t = title
         val sing = phonetic
-        val lyrics = remember(r, t, sing) { LyricsLab.captionsBright(LyricsLab.toAccompanist(r, t), sing) }
+        val lyrics = remember(r, t, sing) { LyricsLab.captionsBright(LyricsLab.toAccompanist(r, t, true), sing) }
         val state = rememberLyricsLazyListState()
         // (user 12-03 21:18-21:20, "블러 가득에 가사 안보이고 추적가사 안되고": Accompanist reads the time through a snapshot
         // flow, so only a change of Compose state reaches it; the plain clock was read once and the sung line froze, the

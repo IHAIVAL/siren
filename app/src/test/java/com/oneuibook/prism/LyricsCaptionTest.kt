@@ -64,5 +64,10 @@ class LyricsCaptionTest {
         val out = LyricsLab.toAccompanist(r, "Song").lines
         assertEquals("only the lyrics", 2, out.size)
         assertEquals("the first one starts the song's lyrics", 8000, out[0].start)
+        // (the lyrics page keeps them in view, never the focused line: no time span)
+        val page = LyricsLab.toAccompanist(r, "Song", true).lines
+        assertEquals("the page keeps every line", 6, page.size)
+        for (k in 0 until 4) assertEquals("credit line $k has no time span", page[k].start, page[k].end)
+        assertEquals("the lyrics as in the preview", 8000, page[4].start)
     }
 }
