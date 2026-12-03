@@ -10469,6 +10469,93 @@ public class ScreenChangeTest {
         assertTrue("from rest, no jump", NowPlaying.springTo(0f, 1f, 0f).getInterpolation(0.01f) < 0.01f);
     }
 
+    /**
+     * User 12-03 19:52 (a recording, "확장시킬때 끝에 가져다 놨을때 마지막에 다시 리프레시? 또잉"): the split's handle dragged
+     * out to the window's edge, the panel is the whole window already; going full screen from there changes nothing on
+     * screen: no frame without the plateau, no cover growing and settling back.
+     */
+    @Test public void expandFromTheEdgeChangesNothingOnScreen() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            playFirstSong(a);
+            resize(c, UNFOLDED_SIZE);
+            idle(600);
+            a.onMini(); idle(1000);
+            assertTrue("the split", a.np.isOpen() && a.np.isSide());
+            int W = ((View) a.np.getParent()).getWidth();
+            a.np.setLivePanel(W);
+            idle(300);
+            android.graphics.RectF art0 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            android.graphics.Bitmap f0 = npFrame(a);
+            a.np.expand();
+            for (int i = 0; i < 12; i++) {
+                idle(50);
+                android.graphics.RectF art = (android.graphics.RectF) field(a.np, "art");
+                assertTrue("frame " + i + ": the cover stays where it was (" + art0 + " -> " + art + ")",
+                        Math.abs(art.left - art0.left) <= 2 && Math.abs(art.top - art0.top) <= 2
+                                && Math.abs(art.width() - art0.width()) <= 2 && Math.abs(art.height() - art0.height()) <= 2);
+                assertEquals("frame " + i + ": full screen at once", 1f, (float) field(a.np, "fullK"), 0.001f);
+            }
+            android.graphics.Bitmap f1 = npFrame(a);
+            int off = 0, n = 0;
+            for (int y = f0.getHeight() / 2; y < f0.getHeight(); y += 16)
+                for (int x = 8; x < f0.getWidth(); x += 16) {
+                    n++;
+                    if (!near(f0.getPixel(x, y), f1.getPixel(x, y), 24)) off++;
+                }
+            f0.recycle(); f1.recycle();
+            assertTrue("the lower half (plateau, strip) looks as it did: " + off + " of " + n + " points differ", off <= n / 20);
+            assertFalse("full screen", a.np.isSide());
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
+    /**
+     * User 12-03 19:53 (a recording, "끌어가는 화면에 아무것도 안뜨고 앨범커버, 플래토가 아무것도 없는것에사 나타남"): the split
+     * dragged wider with the lyrics open shows the full screen right of the boundary, the cover's column coming out from
+     * under the lyrics, which stay as they are; let go at the edge, the full screen is what was there.
+     */
+    @Test public void draggingTheSplitWiderWithLyricsShowsTheCoverComingOut() throws Exception {
+        ActivityController<MainActivity> c = launch(FOLDED);
+        MainActivity a = c.get();
+        try {
+            Player.Track t1 = LocalMusic.songs.get(0);
+            cacheLyrics(t1.id, lyricsOf(true, "First line of the song", "Second line of the song", "Third line of the song"));
+            playFirstSong(a);
+            resize(c, UNFOLDED_SIZE);
+            idle(600);
+            a.onMini(); idle(1000);
+            java.lang.reflect.Method sp = NowPlaying.class.getDeclaredMethod("setPanel", int.class);
+            sp.setAccessible(true);
+            sp.invoke(a.np, 1); idle(1200);
+            assertTrue("the split with the lyrics", a.np.isOpen() && a.np.isSide());
+            int W = ((View) a.np.getParent()).getWidth();
+            int p0 = a.np.sidePanelW(W);
+            a.np.setLivePanel(p0 + Ui.dp(120));
+            idle(300);
+            assertTrue("still the split for the rest of the app", a.np.isSide());
+            assertTrue("the full screen shown right of the boundary", (boolean) field(a.np, "revealing"));
+            android.graphics.RectF art = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            assertTrue("the cover is laid out in the full screen's left column " + art, art.width() > Ui.dp(100) && art.right <= W / 2f + Ui.dp(2));
+            assertTrue("part of it shows past the boundary " + art, art.right > W - p0 - Ui.dp(120) + Ui.dp(20));
+            shot(a, "split_widen_lyrics_reveal");
+            a.np.setLivePanel(W);
+            idle(200);
+            android.graphics.RectF art1 = new android.graphics.RectF((android.graphics.RectF) field(a.np, "art"));
+            a.np.expand();
+            idle(1500);
+            assertFalse("full screen", a.np.isSide());
+            android.graphics.RectF art2 = (android.graphics.RectF) field(a.np, "art");
+            assertEquals("the cover where it was at the edge " + art1 + " -> " + art2, art1.left, art2.left, 2f);
+            assertEquals("the cover as big as it was at the edge", art1.width(), art2.width(), 2f);
+            // (and back: dragged narrower than where it was taken, the side panel again)
+        } finally {
+            c.pause().stop().destroy();
+        }
+    }
+
     private static final java.util.WeakHashMap<View, int[]> LAYOUTS = new java.util.WeakHashMap<>();
 
     /** How many times {@code v} has been laid out since it was first asked about (a listener counts them). */
