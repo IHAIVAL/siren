@@ -12696,7 +12696,7 @@ final class NowPlaying extends FrameLayout {
             View v = accLineView;
             // (user 12-03 22:24, "세줄이면 아래 조금 잘림": room above for a line that wraps; the text sits at the bottom)
             // (user 12-03 22:41, a phone on its side, the preview "상단바랑 붙고": that room stops at the status bar)
-            int l = getLeft(), t = Math.max(getTop() - Ui.dp(96), Math.min(getTop(), Ui.statusInset)), r = getRight(), b = getBottom();
+            int l = getLeft(), r = getRight(), b = getBottom(), t = Math.min(b - 1, Math.max(getTop() - Ui.dp(96), Ui.statusInset));
             if (v.getLeft() != l || v.getTop() != t || v.getRight() != r || v.getBottom() != b || v.isLayoutRequested()) {
                 v.measure(MeasureSpec.makeMeasureSpec(r - l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY));
                 v.layout(l, t, r, b);
