@@ -160,6 +160,12 @@ final class Dock extends FrameLayout {
     private Bitmap artBmp;
     private float artPop = 1f;
     private String artUrl;
+    /** The song the bar names: the one playing, once its cover is there (see onPlayer). */
+    private Player.Track shownTrack;
+    private boolean artLoading;
+    /** The longest the bar keeps naming the song before while the new cover loads. */
+    static final long SHOW_WAIT_MS = 900L;
+    private final Runnable showTrackLate = () -> { shownTrack = Player.track; invalidate(); };
 
     final EditText field;
     private boolean miniVisible;
@@ -388,20 +394,34 @@ final class Dock extends FrameLayout {
             // (on a tablet the row makes room for the music bar as it comes)
             miniShowAnim = Ui.animate(miniShow, vis ? 1f : 0f, 420, Ui.EMPHASIZED, a -> { miniShow = (float) a.getAnimatedValue(); keepLensOnTab(); invalidate(); });
         }
-        String u = Player.track == null ? null : Player.track.artSmall;
+        Player.Track tr = Player.track;
+        String u = tr == null ? null : tr.artSmall;
         if (u != null && !u.equals(artUrl)) {
             artUrl = u;
+            // (user 12-03 19:38: the bar's title changed before its cover did; the song shown changes as one, title, artist
+            // and cover together, once the cover is there, or after a short wait without it)
+            if (artBmp == null) shownTrack = tr;
+            removeCallbacks(showTrackLate);
+            postDelayed(showTrackLate, SHOW_WAIT_MS);
+            artLoading = true;
             Img.load(u, b -> {
                 if (!u.equals(artUrl)) return;
+                artLoading = false;
                 if (artBmp != null && b != null) {
                     // brief scale-through so the mini cover visibly changes with the song
                     Ui.animate(0f, 1f, 360, Ui.EMPHASIZED, an -> { artPop = (float) an.getAnimatedValue(); invalidate(); });
                 }
-                artBmp = b;
-                if (b != null) art.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-                miniWash = b == null ? null : washOf(b);
+                if (b != null || artBmp == null) {
+                    artBmp = b;
+                    if (b != null) art.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                    miniWash = b == null ? null : washOf(b);
+                }
+                removeCallbacks(showTrackLate);
+                shownTrack = Player.track;
                 invalidate();
             });
+        } else if (!artLoading) {
+            shownTrack = tr;
         }
         invalidate();
     }
@@ -1099,13 +1119,14 @@ final class Dock extends FrameLayout {
         Icons.draw(c, playing ? Icons.PAUSE : Icons.PLAY, playCx, mini.centerY(), Ui.dpf(playing ? 22 : 21), Ui.alpha(fg, show));
         if (nextA > 0.01f) Icons.draw(c, Icons.NEXT, nextCx, mini.centerY(), Ui.dpf(25), Ui.alpha(fg, show * nextA));
         if (fullA > 0.01f) Icons.draw(c, Icons.EXPAND, miniBtnCx(0f), mini.centerY(), Ui.dpf(20), Ui.alpha(fg, show * fullA));
-        if (avail > Ui.dpf(20) && Player.track != null && !(tablet && miniCompact)) {
+        Player.Track named = shownTrack != null && Player.track != null ? shownTrack : Player.track;
+        if (avail > Ui.dpf(20) && named != null && !(tablet && miniCompact)) {
             title.setTextSize(Ui.sp(tablet ? 14.5f : 14f));
             sub.setTextSize(Ui.sp(tablet ? 12.5f : 12f));
             title.setColor(Ui.alpha(fg, show));
             sub.setColor(Ui.alpha(fg2, show));
-            CharSequence t = TextUtils.ellipsize(Player.track.name, title, avail, TextUtils.TruncateAt.END);
-            CharSequence s = TextUtils.ellipsize(Player.track.artist, sub, avail - timeW, TextUtils.TruncateAt.END);
+            CharSequence t = TextUtils.ellipsize(named.name, title, avail, TextUtils.TruncateAt.END);
+            CharSequence s = TextUtils.ellipsize(named.artist, sub, avail - timeW, TextUtils.TruncateAt.END);
             c.drawText(t, 0, t.length(), tx, mini.centerY() - Ui.dpf(tablet ? 3f : 2.5f), title);
             c.drawText(s, 0, s.length(), tx, mini.centerY() + Ui.dpf(13.5f), sub);
         }

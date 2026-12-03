@@ -222,6 +222,8 @@ final class Img {
         float radius;
         boolean circle;
         int placeholderIcon = Icons.NOTE;
+        /** A new picture replaces the one shown only once it has loaded (no placeholder flashing between two). */
+        boolean holdWhileLoading;
         private long fadeStart;
 
         ArtView(Context c, float radiusDp) {
@@ -237,9 +239,11 @@ final class Img {
             url = u;
             Bitmap cached = cached(u);
             if (cached != null) { setBitmap(cached, false); return; }
-            setBitmap(null, false);
+            // (holding: the picture shown stays until the new one is there, then changes at once; no placeholder between)
+            boolean hold = holdWhileLoading && bmp != null && u != null;
+            if (!hold) setBitmap(null, false);
             final String want = u;
-            load(u, b -> { if (want != null && want.equals(url)) setBitmap(b, true); });
+            load(u, b -> { if (want != null && want.equals(url)) setBitmap(b, !hold); });
         }
 
         void setBitmap(Bitmap b, boolean fade) {

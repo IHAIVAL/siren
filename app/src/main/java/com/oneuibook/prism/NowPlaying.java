@@ -396,6 +396,7 @@ final class NowPlaying extends FrameLayout {
         content.addView(vol);
         // bottom strip of the phone player: where it plays from (tap / swipe up: the queue), add, lyrics, output
         fromArt = new Img.ArtView(m, 6);
+        fromArt.holdWhileLoading = true;
         fromArt.setContentDescription(m.getString(R.string.np_song_info));
         content.addView(fromArt);
         fromLabel = Ui.text(m, m.getString(R.string.np_playing_from), 12, Ui.regular, 0x99FFFFFF);
@@ -8711,6 +8712,8 @@ final class NowPlaying extends FrameLayout {
 
     /** The queue was asked for once to name the song Autoplay brings next. */
     private String nextAskedFor;
+    /** The song whose queue could not be fetched: the strip shows what it knows (the song's own cover, "Autoplay"). */
+    private String stripNextFailed;
 
     /** Bottom strip: where the song plays from and how many songs that has. */
     private void syncStrip() {
@@ -8723,7 +8726,20 @@ final class NowPlaying extends FrameLayout {
         String art = t == null ? null : (t.artSmall != null ? t.artSmall : t.art);
         fromArt.placeholderIcon = Icons.NOTE;
         if (Player.leftSource()) {
-            org.json.JSONObject nx = Player.nextQueued();
+            org.json.JSONObject nx = Player.nextGuessed();
+            if (t != null && t.id != null && !t.id.equals(nextAskedFor) && Player.nextQueued() == null) {
+                nextAskedFor = t.id;
+                Player.queue(new Spotify.Cb() {
+                    @Override public void ok(org.json.JSONObject o) { syncStrip(); }
+                    @Override public void err(int code, String message) { stripNextFailed = t.id; syncStrip(); }
+                });
+            }
+            if ((nx == null || nx.optString("name").isEmpty()) && fromName.length() > 0 && t != null
+                    && !java.util.Objects.equals(t.id, stripNextFailed)) {
+                // (user 12-03 19:38: on a song change the strip showed this song's cover and "Autoplay" for a moment, a
+                // note where the cover loads, before the next song came: it keeps what it shows until the next is known)
+                return;
+            }
             if (nx != null && !nx.optString("name").isEmpty()) {
                 org.json.JSONArray ar = nx.optJSONArray("artists");
                 String by = ar != null && ar.length() > 0 && ar.optJSONObject(0) != null ? ar.optJSONObject(0).optString("name") : nx.optJSONObject("show") != null ? nx.optJSONObject("show").optString("name") : "";
@@ -8731,12 +8747,6 @@ final class NowPlaying extends FrameLayout {
                 org.json.JSONObject al = nx.optJSONObject("album");
                 org.json.JSONArray im = al != null ? al.optJSONArray("images") : nx.optJSONArray("images");
                 if (im != null && im.length() > 0) art = im.optJSONObject(im.length() > 1 ? im.length() - 2 : 0).optString("url", art);
-            } else if (t != null && t.id != null && !t.id.equals(nextAskedFor)) {
-                nextAskedFor = t.id;
-                Player.queue(new Spotify.Cb() {
-                    @Override public void ok(org.json.JSONObject o) { syncStrip(); }
-                    @Override public void err(int code, String message) {}
-                });
             }
         } else if (Player.sourceIsPlaylist()) {
             String pa = Player.playingSourceArt;
@@ -8886,7 +8896,9 @@ final class NowPlaying extends FrameLayout {
             outName.setText(shown);
             outName.requestLayout();
         }
-        int v = wide && !fullBleed ? VISIBLE : GONE;
+        // (user 12-03 19:38: on the phone's strip the name beside the output icon is shown by its layout (layoutBleed) when
+        // it fits on the playlist's line; hidden here on every song change it blinked off and on again)
+        int v = (wide && !fullBleed) || (fullBleed && stripOneLine) ? VISIBLE : GONE;
         if (outName.getVisibility() != v && !sheetHidden.contains(outName)) outName.setVisibility(v);
         String lab = stripLabel();
         if (!lab.contentEquals(fromLabel.getText())) {

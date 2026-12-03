@@ -163,6 +163,22 @@ public final class Player {
         return q == null || q.length() == 0 ? null : q.optJSONObject(0);
     }
 
+    /**
+     * The song after this one before its own queue is fetched: the last queue's song after this one, when this one was
+     * in it (a skip forward, or a song ending). Null when not known.
+     */
+    static JSONObject nextGuessed() {
+        JSONObject n = nextQueued();
+        if (n != null) return n;
+        JSONArray q = lastQueueObj == null || track == null || track.id == null ? null : lastQueueObj.optJSONArray("queue");
+        if (q == null) return null;
+        for (int i = 0; i + 1 < q.length() && i < 3; i++) {
+            JSONObject o = q.optJSONObject(i);
+            if (o != null && track.id.equals(o.optString("id"))) return q.optJSONObject(i + 1);
+        }
+        return null;
+    }
+
     /** Shown for {@link #leftSource}: "Autoplay", set by the UI in the app's language. */
     static String autoplayLabel = "Autoplay";
 
