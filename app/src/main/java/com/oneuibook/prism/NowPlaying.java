@@ -13051,7 +13051,7 @@ final class NowPlaying extends FrameLayout {
         GlassMenu.sheet(main, anchor, c.getString(R.string.set_lyrics), e, null);
     }
 
-    private final class LyricsView extends View {
+    private final class LyricsView extends android.widget.FrameLayout {
         private Lyrics.Result res;
         private String message = "";
         private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -13247,6 +13247,7 @@ final class NowPlaying extends FrameLayout {
             if (top == vpTop && bottom == vpBottom) return;
             vpTop = top;
             vpBottom = bottom;
+            placeAcc();
             // the current line moves to its place in the taller (or shorter) viewport, unless the lyrics are scrolled by hand;
             // the lyrics just coming on screen (not drawn a moment ago) start there, instead of sliding into place after
             // they appear (user 2026-12-01: the lines jumped up over each other as the lyrics page came in)
@@ -13279,6 +13280,7 @@ final class NowPlaying extends FrameLayout {
             tp.setTextSize(Ui.sp(baseSp));
             transTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
             pronTp.setTextSize(Ui.sp(baseSp * TRANS_SIZE_K));
+            if (acc != null) accSizes();
             laidW = -1;
             ensureLayouts();
             nowLine.relayoutLine();
@@ -13309,6 +13311,71 @@ final class NowPlaying extends FrameLayout {
             pronTp.setColor(0xB3FFFFFF);
             fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
             offset.onUpdate = this::invalidate;
+            setWillNotDraw(false);
+            setClipChildren(true);
+            acc = new PlayerLyricsAcc(() -> effectivePos(Player.position()), t -> {
+                Player.Track tr = Player.track;
+                long off = tr == null ? 0L : Lyrics.syncOffsetMs(getContext(), tr.id);
+                Player.seek(Math.max(0L, t - off));
+                return kotlin.Unit.INSTANCE;
+            });
+            accView = acc.view(c);
+            accView.setVisibility(GONE);
+            addView(accView, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            accSizes();
+        }
+
+        // ---- Accompanist (user 12-03 20:37 KST, "accompanist 자막 좋네 ... 적용해줘", see PlayerLyricsAcc) ----
+        final PlayerLyricsAcc acc;
+        final android.view.View accView;
+        /** Synced lyrics: the lines are Accompanist's; this view draws what is around them. */
+        boolean accOn() { return PlayerLyricsAcc.ON && res != null && res.synced && res.lines != null && !res.lines.isEmpty(); }
+
+        private void accSizes() {
+            acc.setLineSp(baseSp);
+            acc.setSubSp(baseSp * TRANS_SIZE_K);
+        }
+
+        /** The lines' view over the viewport, under the buttons' band. */
+        private void placeAcc() {
+            boolean on = accOn();
+            int vis = on ? VISIBLE : GONE;
+            if (accView.getVisibility() != vis) accView.setVisibility(vis);
+            if (!on || getWidth() <= 0) return;
+            int top = Math.round(vpTop + chipBand()), bot = Math.round(vpBottom());
+            if (bot <= top) bot = top + 1;
+            if (accView.getLeft() != 0 || accView.getTop() != top || accView.getRight() != getWidth() || accView.getBottom() != bot
+                    || accView.isLayoutRequested()) {
+                accView.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(bot - top, MeasureSpec.EXACTLY));
+                accView.layout(0, top, getWidth(), bot);
+            }
+            acc.setAnchorPx(Math.max(0f, anchorY() - top));
+            acc.setPhonetic(singOn() && singOffered());
+            // (coming out of the preview line: the other lines fade in as ours did)
+            float a = unfolding() ? Ui.clamp(unfold, 0f, 1f) : 1f;
+            if (accView.getAlpha() != a) accView.setAlpha(a);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            placeAcc();
+        }
+
+        @Override protected void dispatchDraw(Canvas c) {
+            super.dispatchDraw(c);
+            // (the buttons over the lines)
+            if (accOn()) drawSing(c, vpTop, rawBottom());
+        }
+
+        /** On a button of this view (the lines under it are Accompanist's). */
+        private boolean onOwnButton(float x, float y) {
+            return singRect.contains(x, y) || setRect.contains(x, y) || startRect.contains(x, y) || queueRect.contains(x, y)
+                    || hookRect.contains(x, y);
+        }
+
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            if (!accOn()) return true;
+            return e.getActionMasked() == MotionEvent.ACTION_DOWN && onOwnButton(e.getX(), e.getY());
         }
 
         /** The current line straight to its place (not scrolled by hand): nothing slides in after a page change. */
@@ -13399,6 +13466,8 @@ final class NowPlaying extends FrameLayout {
             if (r != null && r.synced) Lyrics.fitEnds(r, Player.track == null ? 0L : Player.track.duration);
             res = r;
             message = msg;
+            acc.setRes(r);
+            acc.setTitle(Player.track == null || Player.track.name == null ? "" : Player.track.name);
             laidW = -1;
             current = -1;
             manual = 0;
@@ -13629,6 +13698,13 @@ final class NowPlaying extends FrameLayout {
                 if (SystemClock.uptimeMillis() > manualUntil) offset.snap(targetOffset());
             }
             stepFocus();
+            placeAcc();
+            if (accOn()) {
+                // (the lines are Accompanist's, a child drawn over this; the buttons over it, see dispatchDraw)
+                slotY = anchorY();
+                if (Player.playing && isShown()) postInvalidateOnAnimation();
+                return;
+            }
             int sc = c.saveLayer(0, vt, getWidth(), vb, null);
             float y = -offset.value - manual + Ui.dpf(16);
             drawSourceLine(c, y + (layouts.isEmpty() ? 0f : lagY(0)));
@@ -13931,6 +14007,8 @@ final class NowPlaying extends FrameLayout {
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
+            // (Accompanist's lines take their own touches; here only the buttons, intercepted for this)
+            if (accOn() && e.getActionMasked() == MotionEvent.ACTION_DOWN && !onOwnButton(e.getX(), e.getY())) return false;
             if (scrollVt == null) scrollVt = VelocityTracker.obtain();
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) scrollVt.clear();
             scrollVt.addMovement(e);
