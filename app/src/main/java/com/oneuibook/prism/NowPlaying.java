@@ -3348,7 +3348,12 @@ final class NowPlaying extends FrameLayout {
     boolean sheetRise() { return SPLIT_RISE && side && fullK <= 0.001f && stageT >= 1f && openTarget >= 1f; }
 
     /** How far the rising panel travels: from just under the window's bottom to its place. */
-    float riseSpan() { return Math.max(1f, getHeight() - base.top + Ui.dpf(8)); }
+    float riseSpan() {
+        // (the window's height, not this view's: shown for the drag it is not laid out yet, 0 high, and the span the finger
+        // is measured against must not change under it)
+        float h = getParent() instanceof View && ((View) getParent()).getHeight() > 0 ? ((View) getParent()).getHeight() : getHeight();
+        return Math.max(1f, h + Ui.dpf(8));
+    }
 
     /** How open the player looks (its fades and growth): all the way while it rises, else {@link #openP}. */
     float lookP() { return sheetRise() ? 1f : openP; }
