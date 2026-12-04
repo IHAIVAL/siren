@@ -1,0 +1,745 @@
+{
+ "app": "0.20.15",
+ "device": "samsung SM-F956N",
+ "android": "17",
+ "started": "2026-12-04T11:41:39+09:00",
+ "seconds": 366,
+ "items": [
+  {
+   "section": "device",
+   "name": "phone and app",
+   "status": "INFO",
+   "summary": "0.20.15 · SM-F956N · Android 17",
+   "ms": 0,
+   "detail": "app: 0.20.15 (code 775, debug)\ndevice: samsung SM-F956N (q6q), Android 17 \/ API 37, One UI 9.0\nWebView: com.google.android.webview 158.0.8127.92\nlanguage: ko_KR\nwindow: 391x960dp, density 2.4750001, refresh 120 Hz\nscreen class: tablet=false splitPlayer=false twoPane=false\nbattery saver: false\nnetwork: mobile, metered\npermissions: POST_NOTIFICATIONS=yes, BLUETOOTH_CONNECT=yes, READ_MEDIA_AUDIO=yes\nplaying: Kenshi Yonezu - KICK BACK (Spotify, 193 s, playing)"
+  },
+  {
+   "section": "player",
+   "name": "pages",
+   "status": "INFO",
+   "summary": "391x960dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: player_pages.jpg"
+  },
+  {
+   "section": "player",
+   "name": "bottom bar",
+   "status": "PASS",
+   "summary": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right) · ok largest move in one frame 7dp over 178 frames",
+   "ms": 0,
+   "detail": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right)\nok largest move in one frame 7dp over 178 frames\ninfo music bar 10–381dp → 10–381dp\nbefore: {\"pill\":[25,2156,943,2331],\"circle\":[],\"mini\":[25,1960,943,2136],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,2230,943,2405],\"circle\":[],\"mini\":[25,2034,943,2210],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "player",
+   "name": "player · cover",
+   "status": "PASS",
+   "summary": "ok plateau 375dp, floating 8dp inside the 391dp cover · ok mirror on (1.00) · ok top mirror meets the cover without a line (change 0.0 across, 10.2 around) · ok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 375dp, floating 8dp inside the 391dp cover\nok mirror on (1.00)\nok top mirror meets the cover without a line (change 0.0 across, 10.2 around)\nok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 391 of 391dp column\nshot: player_0_cover.jpg\nlayout: {\"art\":[0,156,968,1124],\"column\":[0,0,968,2376],\"plateau\":[20,1533,948,2093],\"plateauShown\":true,\"strip\":[254,1947,1600,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":0,\"around\":10.2,\"mirror\":true,\"line\":false,\"gapRows\":0},\"bottom\":{\"across\":1.2,\"around\":3.3,\"mirror\":true,\"line\":false,\"gapRows\":0}}}"
+  },
+  {
+   "section": "player",
+   "name": "player · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 375dp but cover 64dp wide · ok mirror on (1.00)",
+   "ms": 0,
+   "detail": "FAIL plateau 375dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\ninfo cover is the lyrics header thumbnail (64dp)\nshot: player_1_lyrics.jpg\nlayout: {\"art\":[69,125,228,283],\"column\":[0,0,968,2376],\"plateau\":[20,2000,948,2356],\"plateauShown\":true,\"strip\":[254,1947,1600,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "player",
+   "name": "player · queue",
+   "status": "PASS",
+   "summary": "nothing to check",
+   "ms": 0,
+   "detail": "info plateau not shown\ninfo mirror strength 1.00 (not checked here)\ninfo badge \"AAC 256kbps 44.1kHz\" hidden\nshot: player_2_queue.jpg\nlayout: {\"art\":[69,125,228,283],\"column\":[0,0,968,2376],\"plateau\":[20,2000,948,2356],\"plateauShown\":false,\"strip\":[254,1947,1600,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":false,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":2,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "player",
+   "name": "frames while switching",
+   "status": "INFO",
+   "summary": "before 3060 \/ 64039 (4.8%), after 3081 \/ 64881 (4.7%) (janky \/ frames since the last report)",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape",
+   "status": "PASS",
+   "summary": "960x391dp, kept, first frame 20 ms",
+   "ms": 0,
+   "detail": "window now 960x391dp\nframes before 3081 \/ 64989 (4.7%), after 3085 \/ 65591 (4.7%)\n11:18:43.167 window 391x960 -> 750x873dp same activity #2\n11:18:43.467   first frame at the new size after 301 ms\n11:19:28.238 window 750x873 -> 391x960dp same activity #2\n11:19:28.613   first frame at the new size after 376 ms\n11:41:49.472 window 391x960 -> 960x391dp same activity #2\n11:41:49.491   first frame at the new size after 20 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: pages",
+   "status": "INFO",
+   "summary": "960x391dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_1_landscape_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: bottom bar",
+   "status": "WARN",
+   "summary": "WARN off centre by 241dp to the left: bar 10–468dp in its area 0–960dp (10dp left, 492dp right) · ok largest move in one frame 14dp over 172 frames",
+   "ms": 0,
+   "detail": "WARN off centre by 241dp to the left: bar 10–468dp in its area 0–960dp (10dp left, 492dp right)\nok largest move in one frame 14dp over 172 frames\ninfo music bar 492–950dp → 492–950dp\nbefore: {\"pill\":[25,748,1158,923],\"circle\":[],\"mini\":[1218,748,2351,923],\"area\":[0,2376],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,822,1158,997],\"circle\":[],\"mini\":[1218,822,2351,997],\"area\":[0,2376],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · cover",
+   "status": "PASS",
+   "summary": "ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "info half-screen preview: plateau 420dp in the right column, cover 391dp (rule's exception)\ninfo mirror strength 1.00 (not checked here)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 391 of 480dp column\nshot: t_1_landscape_0_cover.jpg\nlayout: {\"art\":[0,0,968,968],\"column\":[0,0,2376,968],\"plateau\":[1176,309,2215,764],\"plateauShown\":true,\"strip\":[1176,784,2215,917],\"stripShown\":true,\"previewStrip\":[1176,785,2216,919],\"half\":950.4000244140625,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":true,\"twoCol\":true,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"skipped\":\"edge at the window's border\"},\"bottom\":{\"skipped\":\"edge at the window's border\"}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "1. landscape: player · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 336dp but cover 391dp wide · ok mirror on (1.00) · ok strip stays where the preview put it",
+   "ms": 0,
+   "detail": "FAIL plateau 336dp but cover 391dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" hidden\nok strip stays where the preview put it\ninfo cover 391 of 480dp column\nshot: t_1_landscape_1_lyrics.jpg\nlayout: {\"art\":[0,0,968,968],\"column\":[0,0,2376,968],\"plateau\":[59,784,890,917],\"plateauShown\":true,\"strip\":[1176,784,2215,917],\"stripShown\":true,\"previewStrip\":[1176,785,2216,919],\"half\":950.4000244140625,\"badgeShown\":false,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":true,\"twoCol\":true,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":0,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait",
+   "status": "PASS",
+   "summary": "391x960dp, kept, first frame 20 ms",
+   "ms": 0,
+   "detail": "window now 391x960dp\nframes before 3101 \/ 66298 (4.7%), after 3103 \/ 66912 (4.6%)\n11:19:28.238 window 750x873 -> 391x960dp same activity #2\n11:19:28.613   first frame at the new size after 376 ms\n11:41:49.472 window 391x960 -> 960x391dp same activity #2\n11:41:49.491   first frame at the new size after 20 ms\n11:42:01.947 window 960x391 -> 391x960dp same activity #2\n11:42:01.967   first frame at the new size after 20 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: pages",
+   "status": "INFO",
+   "summary": "391x960dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_2_portrait_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: bottom bar",
+   "status": "PASS",
+   "summary": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right) · ok largest move in one frame 14dp over 173 frames",
+   "ms": 0,
+   "detail": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right)\nok largest move in one frame 14dp over 173 frames\ninfo music bar 10–381dp → 10–381dp\nbefore: {\"pill\":[25,2156,943,2331],\"circle\":[],\"mini\":[25,1960,943,2136],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,2230,943,2405],\"circle\":[],\"mini\":[25,2034,943,2210],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · cover",
+   "status": "PASS",
+   "summary": "ok plateau 375dp, floating 8dp inside the 391dp cover · ok mirror on (1.00) · ok top mirror meets the cover without a line (change 0.0 across, 10.2 around) · ok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 375dp, floating 8dp inside the 391dp cover\nok mirror on (1.00)\nok top mirror meets the cover without a line (change 0.0 across, 10.2 around)\nok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 391 of 196dp column\nshot: t_2_portrait_0_cover.jpg\nlayout: {\"art\":[0,156,968,1124],\"column\":[0,0,968,2376],\"plateau\":[20,1533,948,2093],\"plateauShown\":true,\"strip\":[1176,784,2215,917],\"stripShown\":false,\"previewStrip\":[1176,785,2216,919],\"half\":950.4000244140625,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":true,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":0,\"around\":10.2,\"mirror\":true,\"line\":false,\"gapRows\":0},\"bottom\":{\"across\":1.2,\"around\":3.3,\"mirror\":true,\"line\":false,\"gapRows\":0}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "2. portrait: player · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 375dp but cover 64dp wide · ok mirror on (1.00) · WARN cover only 33% of its column (64 of 196dp)",
+   "ms": 0,
+   "detail": "FAIL plateau 375dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\nWARN cover only 33% of its column (64 of 196dp)\nshot: t_2_portrait_1_lyrics.jpg\nlayout: {\"art\":[69,125,228,283],\"column\":[0,0,968,2376],\"plateau\":[20,2000,948,2356],\"plateauShown\":true,\"strip\":[1176,784,2215,917],\"stripShown\":false,\"previewStrip\":[1176,785,2216,919],\"half\":950.4000244140625,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":true,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded",
+   "status": "PASS",
+   "summary": "750x873dp, kept, first frame 31 ms",
+   "ms": 0,
+   "detail": "window now 750x873dp\nframes before 3128 \/ 67615 (4.6%), after 3146 \/ 68181 (4.6%)\n11:41:49.472 window 391x960 -> 960x391dp same activity #2\n11:41:49.491   first frame at the new size after 20 ms\n11:42:01.947 window 960x391 -> 391x960dp same activity #2\n11:42:01.967   first frame at the new size after 20 ms\n11:42:14.779 window 391x960 -> 750x873dp same activity #2\n11:42:14.810   first frame at the new size after 31 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: pages",
+   "status": "INFO",
+   "summary": "750x873dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_3_unfolded_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: bottom bar",
+   "status": "WARN",
+   "summary": "ok tab bar stayed in place as the split opened · WARN off centre by 188dp to the left: bar 10–363dp in its area 0–750dp (10dp left, 387dp right) · ok largest move in one frame 0dp over 167 frames",
+   "ms": 0,
+   "detail": "ok tab bar stayed in place as the split opened\nWARN off centre by 188dp to the left: bar 10–363dp in its area 0–750dp (10dp left, 387dp right)\nok largest move in one frame 0dp over 167 frames\ninfo music bar 387–740dp → 387–740dp\nbefore: {\"pill\":[25,1940,898,2115],\"circle\":[],\"mini\":[958,1940,1831,2115],\"area\":[0,1856],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,1940,898,2115],\"circle\":[],\"mini\":[958,1940,1831,2115],\"area\":[0,1856],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: split · cover",
+   "status": "PASS",
+   "summary": "ok plateau 357dp, floating 8dp inside the 373dp cover · ok mirror on (1.00) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 357dp, floating 8dp inside the 373dp cover\nok mirror on (1.00)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 373 of 373dp column\nshot: t_3_unfolded_split_0_cover.jpg\nlayout: {\"art\":[1866,138,2789,1061],\"column\":[933,0,1856,2160],\"plateau\":[953,1427,1836,1897],\"plateauShown\":true,\"strip\":[1187,1947,2533,2110],\"stripShown\":false,\"previewStrip\":[1188,1947,2534,2111],\"half\":1861,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":true,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{}}"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: split · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 357dp but cover 64dp wide · ok mirror on (1.00)",
+   "ms": 0,
+   "detail": "FAIL plateau 357dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\ninfo cover is the lyrics header thumbnail (64dp)\nshot: t_3_unfolded_split_1_lyrics.jpg\nlayout: {\"art\":[1935,124,2094,282],\"column\":[933,0,1856,2160],\"plateau\":[953,1850,1836,2140],\"plateauShown\":true,\"strip\":[1187,1947,2533,2110],\"stripShown\":false,\"previewStrip\":[1188,1947,2534,2111],\"half\":1861,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":true,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: full · cover",
+   "status": "PASS",
+   "summary": "ok plateau 544dp, floating 8dp inside the 560dp cover · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 544dp, floating 8dp inside the 560dp cover\ninfo mirror strength 0.00 (not checked here)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 560 of 750dp column\nshot: t_3_unfolded_full_0_cover.jpg\nlayout: {\"art\":[235,94,1621,1480],\"column\":[0,0,1856,2160],\"plateau\":[254,1434,1600,1911],\"plateauShown\":true,\"strip\":[254,1947,1600,2110],\"stripShown\":true,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":0,\"wide\":true,\"twoCol\":false,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":31.4,\"around\":6.6,\"mirror\":false,\"line\":false,\"gapRows\":0},\"bottom\":{\"skipped\":\"covered by the plateau\"}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "3. unfolded: full · lyrics",
+   "status": "FAIL",
+   "summary": "ok plateau 359dp, floating 8dp inside the 375dp cover · ok mirror on (1.00) · FAIL strip not in the right column at the preview's height (left 8dp vs middle 375dp, 0dp off in height)",
+   "ms": 0,
+   "detail": "ok plateau 359dp, floating 8dp inside the 375dp cover\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\nFAIL strip not in the right column at the preview's height (left 8dp vs middle 375dp, 0dp off in height)\ninfo cover 375 of 750dp column\nshot: t_3_unfolded_full_1_lyrics.jpg\nlayout: {\"art\":[0,163,928,1091],\"column\":[0,0,1856,2160],\"plateau\":[19,1402,907,1926],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":true,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":true,\"twoCol\":false,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":0,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape",
+   "status": "PASS",
+   "summary": "873x750dp, kept, first frame 108 ms",
+   "ms": 0,
+   "detail": "window now 873x750dp\nframes before 3181 \/ 69550 (4.6%), after 3199 \/ 71072 (4.5%)\n11:42:01.947 window 960x391 -> 391x960dp same activity #2\n11:42:01.967   first frame at the new size after 20 ms\n11:42:14.779 window 391x960 -> 750x873dp same activity #2\n11:42:14.810   first frame at the new size after 31 ms\n11:42:40.782 window 750x873 -> 873x750dp same activity #2\n11:42:40.890   first frame at the new size after 108 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: pages",
+   "status": "INFO",
+   "summary": "873x750dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_4_landscape_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: bottom bar",
+   "status": "PASS",
+   "summary": "ok tab bar stayed in place as the split opened · ok centred: bar 28–408dp in its area 0–434dp (28dp left, 26dp right) · ok largest move in one frame 0dp over 146 frames",
+   "ms": 0,
+   "detail": "ok tab bar stayed in place as the split opened\nok centred: bar 28–408dp in its area 0–434dp (28dp left, 26dp right)\nok largest move in one frame 0dp over 146 frames\ninfo music bar 453–857dp → hidden\nbefore: {\"pill\":[70,1648,1010,1811],\"circle\":[822,1648,1010,1811],\"mini\":[1120,1648,2120,1811],\"area\":[0,2160],\"tablet\":true,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[70,1648,1010,1811],\"circle\":[822,1648,1010,1811],\"mini\":[],\"area\":[0,1075],\"tablet\":true,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: split · cover",
+   "status": "FAIL",
+   "summary": "FAIL plateau 418dp but cover 416dp wide · ok mirror on (1.00) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "FAIL plateau 418dp but cover 416dp wide\nok mirror on (1.00)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 416 of 434dp column\nshot: t_4_landscape_split_0_cover.jpg\nlayout: {\"art\":[2193,74,3222,1104],\"column\":[1085,0,2160,1856],\"plateau\":[1105,1123,2140,1593],\"plateauShown\":true,\"strip\":[1104,1947,1992,2110],\"stripShown\":false,\"previewStrip\":[1340,1947,2686,2111],\"half\":2013,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":true,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{}}"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: split · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 418dp but cover 64dp wide · ok mirror on (1.00)",
+   "ms": 0,
+   "detail": "FAIL plateau 418dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\ninfo cover is the lyrics header thumbnail (64dp)\nshot: t_4_landscape_split_1_lyrics.jpg\nlayout: {\"art\":[2239,104,2398,262],\"column\":[1085,0,2160,1856],\"plateau\":[1105,1546,2140,1836],\"plateauShown\":true,\"strip\":[1104,1947,1992,2110],\"stripShown\":false,\"previewStrip\":[1340,1947,2686,2111],\"half\":2013,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":true,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: full · cover",
+   "status": "PASS",
+   "summary": "ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "info half-screen preview: plateau 398dp in the right column, cover 436dp (rule's exception)\ninfo mirror strength 1.00 (not checked here)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 436 of 436dp column\nshot: t_4_landscape_full_0_cover.jpg\nlayout: {\"art\":[0,400,1080,1480],\"column\":[0,0,2160,1856],\"plateau\":[1133,710,2119,1279],\"plateauShown\":true,\"strip\":[1134,1299,2120,1437],\"stripShown\":true,\"previewStrip\":[1134,1299,2120,1438],\"half\":1080,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":true,\"twoCol\":true,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":7.1,\"around\":11.1,\"mirror\":true,\"line\":false,\"gapRows\":0},\"bottom\":{\"across\":1.2,\"around\":3.2,\"mirror\":true,\"line\":false,\"gapRows\":0}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "4. landscape: full · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 398dp but cover 436dp wide · ok mirror on (1.00) · ok strip stays where the preview put it",
+   "ms": 0,
+   "detail": "FAIL plateau 398dp but cover 436dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\nok strip stays where the preview put it\ninfo cover 436 of 436dp column\nshot: t_4_landscape_full_1_lyrics.jpg\nlayout: {\"art\":[0,74,1080,1154],\"column\":[0,0,2160,1856],\"plateau\":[73,1237,1059,1806],\"plateauShown\":true,\"strip\":[1134,1667,2120,1805],\"stripShown\":true,\"previewStrip\":[1134,1668,2120,1807],\"half\":1080,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":true,\"twoCol\":true,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":0,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait",
+   "status": "PASS",
+   "summary": "750x873dp, kept, first frame 45 ms",
+   "ms": 0,
+   "detail": "window now 750x873dp\nframes before 3248 \/ 72373 (4.5%), after 3259 \/ 72981 (4.5%)\n11:42:14.779 window 391x960 -> 750x873dp same activity #2\n11:42:14.810   first frame at the new size after 31 ms\n11:42:40.782 window 750x873 -> 873x750dp same activity #2\n11:42:40.890   first frame at the new size after 108 ms\n11:42:58.856 window 873x750 -> 750x873dp same activity #2\n11:42:58.901   first frame at the new size after 45 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: pages",
+   "status": "INFO",
+   "summary": "750x873dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_5_portrait_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: bottom bar",
+   "status": "WARN",
+   "summary": "ok tab bar stayed in place as the split opened · WARN off centre by 188dp to the left: bar 10–363dp in its area 0–750dp (10dp left, 387dp right) · ok largest move in one frame 0dp over 146 frames",
+   "ms": 0,
+   "detail": "ok tab bar stayed in place as the split opened\nWARN off centre by 188dp to the left: bar 10–363dp in its area 0–750dp (10dp left, 387dp right)\nok largest move in one frame 0dp over 146 frames\ninfo music bar 387–740dp → 387–740dp\nbefore: {\"pill\":[25,1940,898,2115],\"circle\":[],\"mini\":[958,1940,1831,2115],\"area\":[0,1856],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,1940,898,2115],\"circle\":[],\"mini\":[958,1940,1831,2115],\"area\":[0,1856],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: split · cover",
+   "status": "PASS",
+   "summary": "ok plateau 357dp, floating 8dp inside the 373dp cover · ok mirror on (1.00) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 357dp, floating 8dp inside the 373dp cover\nok mirror on (1.00)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 373 of 186dp column\nshot: t_5_portrait_split_0_cover.jpg\nlayout: {\"art\":[1866,138,2789,1061],\"column\":[933,0,1856,2160],\"plateau\":[953,1427,1836,1897],\"plateauShown\":true,\"strip\":[2067,1667,3053,1805],\"stripShown\":false,\"previewStrip\":[2067,1668,3053,1807],\"half\":2013,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":true,\"fullBleed\":true,\"side\":true,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{}}"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: split · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 357dp but cover 64dp wide · ok mirror on (1.00) · WARN cover only 34% of its column (64 of 186dp)",
+   "ms": 0,
+   "detail": "FAIL plateau 357dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\nWARN cover only 34% of its column (64 of 186dp)\nshot: t_5_portrait_split_1_lyrics.jpg\nlayout: {\"art\":[1935,124,2094,282],\"column\":[933,0,1856,2160],\"plateau\":[953,1850,1836,2140],\"plateauShown\":true,\"strip\":[2067,1667,3053,1805],\"stripShown\":false,\"previewStrip\":[2067,1668,3053,1807],\"half\":2013,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":true,\"fullBleed\":true,\"side\":true,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: full · cover",
+   "status": "PASS",
+   "summary": "ok plateau 544dp, floating 8dp inside the 560dp cover · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 544dp, floating 8dp inside the 560dp cover\ninfo mirror strength 0.00 (not checked here)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 560 of 750dp column\nshot: t_5_portrait_full_0_cover.jpg\nlayout: {\"art\":[235,94,1621,1480],\"column\":[0,0,1856,2160],\"plateau\":[254,1434,1600,1911],\"plateauShown\":true,\"strip\":[254,1947,1600,2110],\"stripShown\":true,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":0,\"wide\":true,\"twoCol\":false,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":31.4,\"around\":6.6,\"mirror\":false,\"line\":false,\"gapRows\":0},\"bottom\":{\"skipped\":\"covered by the plateau\"}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "5. portrait: full · lyrics",
+   "status": "FAIL",
+   "summary": "ok plateau 359dp, floating 8dp inside the 375dp cover · ok mirror on (1.00) · FAIL strip not in the right column at the preview's height (left 8dp vs middle 375dp, 0dp off in height)",
+   "ms": 0,
+   "detail": "ok plateau 359dp, floating 8dp inside the 375dp cover\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\nFAIL strip not in the right column at the preview's height (left 8dp vs middle 375dp, 0dp off in height)\ninfo cover 375 of 750dp column\nshot: t_5_portrait_full_1_lyrics.jpg\nlayout: {\"art\":[0,163,928,1091],\"column\":[0,0,1856,2160],\"plateau\":[19,1402,907,1926],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":true,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":true,\"twoCol\":false,\"fullBleed\":false,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":0,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded",
+   "status": "PASS",
+   "summary": "391x960dp, kept, first frame 60 ms",
+   "ms": 0,
+   "detail": "window now 391x960dp\nframes before 3306 \/ 74284 (4.5%), after 3319 \/ 74991 (4.4%)\n11:42:40.782 window 750x873 -> 873x750dp same activity #2\n11:42:40.890   first frame at the new size after 108 ms\n11:42:58.856 window 873x750 -> 750x873dp same activity #2\n11:42:58.901   first frame at the new size after 45 ms\n11:43:18.369 window 750x873 -> 391x960dp same activity #2\n11:43:18.429   first frame at the new size after 60 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: pages",
+   "status": "INFO",
+   "summary": "391x960dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_6_folded_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: bottom bar",
+   "status": "PASS",
+   "summary": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right) · ok largest move in one frame 13dp over 171 frames",
+   "ms": 0,
+   "detail": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right)\nok largest move in one frame 13dp over 171 frames\ninfo music bar 10–381dp → 10–381dp\nbefore: {\"pill\":[25,2156,943,2331],\"circle\":[],\"mini\":[25,1960,943,2136],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,2230,943,2405],\"circle\":[],\"mini\":[25,2034,943,2210],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: player · cover",
+   "status": "PASS",
+   "summary": "ok plateau 375dp, floating 8dp inside the 391dp cover · ok mirror on (1.00) · ok top mirror meets the cover without a line (change 0.0 across, 10.2 around) · ok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 375dp, floating 8dp inside the 391dp cover\nok mirror on (1.00)\nok top mirror meets the cover without a line (change 0.0 across, 10.2 around)\nok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 391 of 391dp column\nshot: t_6_folded_0_cover.jpg\nlayout: {\"art\":[0,156,968,1124],\"column\":[0,0,968,2376],\"plateau\":[20,1533,948,2093],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":0,\"around\":10.2,\"mirror\":true,\"line\":false,\"gapRows\":0},\"bottom\":{\"across\":1.2,\"around\":3.3,\"mirror\":true,\"line\":false,\"gapRows\":0}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "6. folded: player · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 375dp but cover 64dp wide · ok mirror on (1.00)",
+   "ms": 0,
+   "detail": "FAIL plateau 375dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\ninfo cover is the lyrics header thumbnail (64dp)\nshot: t_6_folded_1_lyrics.jpg\nlayout: {\"art\":[69,125,228,283],\"column\":[0,0,968,2376],\"plateau\":[20,2000,948,2356],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen",
+   "status": "PASS",
+   "summary": "391x477dp split, kept, first frame 55 ms",
+   "ms": 0,
+   "detail": "window now 391x477dp split\nframes before 3345 \/ 75682 (4.4%), after 3354 \/ 76642 (4.4%)\n11:42:58.856 window 873x750 -> 750x873dp same activity #2\n11:42:58.901   first frame at the new size after 45 ms\n11:43:18.369 window 750x873 -> 391x960dp same activity #2\n11:43:18.429   first frame at the new size after 60 ms\n11:43:33.811 window 391x960 -> 391x477dp (split screen) same activity #2\n11:43:33.866   first frame at the new size after 55 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: pages",
+   "status": "INFO",
+   "summary": "391x477dp split screen: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_7_split_screen_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: bottom bar",
+   "status": "PASS",
+   "summary": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right) · ok largest move in one frame 7dp over 159 frames",
+   "ms": 0,
+   "detail": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right)\nok largest move in one frame 7dp over 159 frames\ninfo music bar 10–381dp → 10–381dp\nbefore: {\"pill\":[25,961,943,1136],\"circle\":[],\"mini\":[25,765,943,941],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,1035,943,1210],\"circle\":[],\"mini\":[25,839,943,1015],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: player · cover",
+   "status": "PASS",
+   "summary": "ok plateau 375dp, floating 8dp inside the 391dp cover · ok mirror on (1.00) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 375dp, floating 8dp inside the 391dp cover\nok mirror on (1.00)\ninfo top seam: edge at the window's border\ninfo bottom seam: covered by the plateau\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 391 of 391dp column\nshot: t_7_split_screen_0_cover.jpg\nlayout: {\"art\":[0,0,968,968],\"column\":[0,0,968,1181],\"plateau\":[20,447,948,992],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"skipped\":\"edge at the window's border\"},\"bottom\":{\"skipped\":\"covered by the plateau\"}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "7. split screen: player · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 375dp but cover 64dp wide · ok mirror on (1.00)",
+   "ms": 0,
+   "detail": "FAIL plateau 375dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\ninfo cover is the lyrics header thumbnail (64dp)\nshot: t_7_split_screen_1_lyrics.jpg\nlayout: {\"art\":[69,125,228,283],\"column\":[0,0,968,1181],\"plateau\":[20,820,948,1161],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen",
+   "status": "PASS",
+   "summary": "391x960dp, kept, first frame 52 ms",
+   "ms": 0,
+   "detail": "window now 391x960dp\nframes before 3362 \/ 77108 (4.4%), after 3372 \/ 78233 (4.3%)\n11:43:33.811 window 391x960 -> 391x477dp (split screen) same activity #2\n11:43:33.866   first frame at the new size after 55 ms\n11:43:46.342 window 391x477 -> 391x665dp (split screen) same activity #2\n11:43:46.376   first frame at the new size after 33 ms\n11:43:51.511 window 391x665 -> 391x960dp same activity #2\n11:43:51.563   first frame at the new size after 52 ms"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: pages",
+   "status": "INFO",
+   "summary": "391x960dp: pages with the music bar (see the picture)",
+   "ms": 0,
+   "detail": "shot: t_8_whole_screen_pages.jpg"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: bottom bar",
+   "status": "PASS",
+   "summary": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right) · ok largest move in one frame 13dp over 165 frames",
+   "ms": 0,
+   "detail": "ok centred: bar 10–381dp in its area 0–391dp (10dp left, 10dp right)\nok largest move in one frame 13dp over 165 frames\ninfo music bar 10–381dp → 10–381dp\nbefore: {\"pill\":[25,2156,943,2331],\"circle\":[],\"mini\":[25,1960,943,2136],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}\nafter: {\"pill\":[25,2230,943,2405],\"circle\":[],\"mini\":[25,2034,943,2210],\"area\":[0,968],\"tablet\":false,\"search\":0,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: player · cover",
+   "status": "PASS",
+   "summary": "ok plateau 375dp, floating 8dp inside the 391dp cover · ok mirror on (1.00) · ok top mirror meets the cover without a line (change 0.0 across, 10.2 around) · ok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around) · ok badge \"AAC 256kbps 44.1kHz\"",
+   "ms": 0,
+   "detail": "ok plateau 375dp, floating 8dp inside the 391dp cover\nok mirror on (1.00)\nok top mirror meets the cover without a line (change 0.0 across, 10.2 around)\nok bottom mirror meets the cover without a line (change 1.2 across, 3.3 around)\nok badge \"AAC 256kbps 44.1kHz\"\ninfo cover 391 of 391dp column\nshot: t_8_whole_screen_0_cover.jpg\nlayout: {\"art\":[0,156,968,1124],\"column\":[0,0,968,2376],\"plateau\":[20,1533,948,2093],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":0,\"mode\":0,\"open\":1,\"density\":2.4750001430511475,\"seam\":{\"top\":{\"across\":0,\"around\":10.2,\"mirror\":true,\"line\":false,\"gapRows\":0},\"bottom\":{\"across\":1.2,\"around\":3.3,\"mirror\":true,\"line\":false,\"gapRows\":0}}}"
+  },
+  {
+   "section": "transitions",
+   "name": "8. whole screen: player · lyrics",
+   "status": "FAIL",
+   "summary": "FAIL plateau 375dp but cover 64dp wide · ok mirror on (1.00)",
+   "ms": 0,
+   "detail": "FAIL plateau 375dp but cover 64dp wide\nok mirror on (1.00)\ninfo badge \"AAC 256kbps 44.1kHz\" shown\ninfo cover is the lyrics header thumbnail (64dp)\nshot: t_8_whole_screen_1_lyrics.jpg\nlayout: {\"art\":[69,125,228,283],\"column\":[0,0,968,2376],\"plateau\":[20,2000,948,2356],\"plateauShown\":true,\"strip\":[19,1947,907,2110],\"stripShown\":false,\"previewStrip\":[255,1947,1601,2111],\"half\":928,\"badgeShown\":true,\"badgeText\":\"AAC 256kbps 44.1kHz\",\"badgeFull\":\"AAC 256kbps 44.1kHz\",\"reflA\":1,\"wide\":false,\"twoCol\":false,\"fullBleed\":true,\"side\":false,\"stageCard\":false,\"panel\":1,\"mode\":1,\"open\":1,\"density\":2.4750001430511475}"
+  },
+  {
+   "section": "transitions",
+   "name": "window changes since the app started",
+   "status": "INFO",
+   "summary": "15 changes since the app started, never re-created",
+   "ms": 0,
+   "detail": "10:48:28.053 activity created #1 window 323x792dp\n10:51:35.897 activity created #2 replacing the previous one window 391x960dp\n10:54:46.786 window 391x960 -> 960x391dp same activity #2\n10:54:47.058   first frame at the new size after 273 ms\n10:54:47.567 window 960x391 -> 391x960dp same activity #2\n10:54:47.723   first frame at the new size after 157 ms\n10:55:18.768 window 391x960 -> 750x873dp same activity #2\n10:55:19.008   first frame at the new size after 239 ms\n11:17:36.615 window 750x873 -> 391x960dp same activity #2\n11:17:37.081   first frame at the new size after 467 ms\n11:18:43.167 window 391x960 -> 750x873dp same activity #2\n11:18:43.467   first frame at the new size after 301 ms\n11:19:28.238 window 750x873 -> 391x960dp same activity #2\n11:19:28.613   first frame at the new size after 376 ms\n11:41:49.472 window 391x960 -> 960x391dp same activity #2\n11:41:49.491   first frame at the new size after 20 ms\n11:42:01.947 window 960x391 -> 391x960dp same activity #2\n11:42:01.967   first frame at the new size after 20 ms\n11:42:14.779 window 391x960 -> 750x873dp same activity #2\n11:42:14.810   first frame at the new size after 31 ms\n11:42:40.782 window 750x873 -> 873x750dp same activity #2\n11:42:40.890   first frame at the new size after 108 ms\n11:42:58.856 window 873x750 -> 750x873dp same activity #2\n11:42:58.901   first frame at the new size after 45 ms\n11:43:18.369 window 750x873 -> 391x960dp same activity #2\n11:43:18.429   first frame at the new size after 60 ms\n11:43:33.811 window 391x960 -> 391x477dp (split screen) same activity #2\n11:43:33.866   first frame at the new size after 55 ms\n11:43:46.342 window 391x477 -> 391x665dp (split screen) same activity #2\n11:43:46.376   first frame at the new size after 33 ms\n11:43:51.511 window 391x665 -> 391x960dp same activity #2\n11:43:51.563   first frame at the new size after 52 ms"
+  },
+  {
+   "section": "sound",
+   "name": "output and quality badge",
+   "status": "PASS",
+   "summary": "the song's quality, badge \"AAC 256kbps 44.1kHz\" (web); output ‹Bluetooth device›",
+   "ms": 317,
+   "detail": "output: ‹Bluetooth device› bt=true usb=false wired=false\ncodec: \"SSC\" bits=0 kHz=0.0 tier=0\nbadge: AAC 256kbps 44.1kHz | AAC 256kbps | AAC\ndevice type 1 \"SM-F956N\" rates=48000 encodings=2\ndevice type 2 \"SM-F956N\" rates=48000 encodings=2,4\ndevice type 7 \"‹Bluetooth device›\" rates=48000 encodings=2\ndevice type 8 \"‹Bluetooth device›\" rates=48000,96000,44100,88200 encodings=2\ndevice type 18 \"SM-F956N\" rates=8000,16000 encodings=2\ndevice type 26 \"‹Bluetooth device›\" rates=8000,16000,32000,48000 encodings=2\na2dp proxy: connected\nactive device: ‹Bluetooth device›\ngetCodecStatus: InvocationTargetException\nsemGetCodecStatus: NoSuchMethodException\nvendor parameters: (none)"
+  },
+  {
+   "section": "playback",
+   "name": "plays since the app started",
+   "status": "FAIL",
+   "summary": "10 of 19 plays went wrong: shows playing, but the position moved only 391 ms in 4 s (Spotify in-app player)",
+   "ms": 0,
+   "detail": "10:48:33 ▶ pressed · Spotify in-app player · back to ▶ within 6 s\n10:48:34 ▶ pressed · Spotify in-app player · back to ▶ within 2 s\n10:48:35 ▶ pressed · Spotify in-app player · back to ▶ within 6 s\n10:48:37 ▶ pressed · Spotify in-app player · back to ▶ within 2 s\n10:48:38 ▶ pressed · Spotify in-app player · back to ▶ within 2 s\n10:48:39 ▶ pressed · Spotify in-app player · back to ▶ within 2 s\n10:48:40 ▶ pressed · Spotify in-app player · back to ▶ within 2 s\n10:48:42 ▶ pressed · Spotify in-app player · back to ▶ within 2 s\n10:48:43 ▶ pressed · Spotify in-app player · kept playing, sound on\n10:48:46 ▶ pressed · Spotify in-app player · kept playing, sound on\n10:49:33 song started · Spotify in-app player · kept playing, sound on\n10:51:38 ▶ pressed · Spotify in-app player · kept playing, sound on\n10:57:06 ▶ pressed · Spotify in-app player · kept playing, sound on\n11:19:11 song started · Spotify in-app player · back to ▶ within 8 s\n11:19:29 ▶ pressed · Spotify in-app player · kept playing, sound on\n11:31:18 ▶ pressed · Spotify in-app player · shows playing, but the position moved only 391 ms in 4 s\n11:36:55 song started · Spotify in-app player · kept playing, sound on\n11:36:56 song started · Spotify in-app player · kept playing, sound on\n11:37:19 song started · Spotify in-app player · kept playing, sound on"
+  },
+  {
+   "section": "playback",
+   "name": "playing now",
+   "status": "PASS",
+   "summary": "position moving, sound on",
+   "ms": 0,
+   "detail": ""
+  },
+  {
+   "section": "battery",
+   "name": "CPU while in the background",
+   "status": "FAIL",
+   "summary": "last time away 2 min: CPU 56.6 s (34.87% of one core), most: ThreadPoolSingl 9570 ms",
+   "ms": 0,
+   "detail": "all background stretches since the app started: 41 min, CPU 508.0 s (20.35% of one core)\nbattery 19%, charging false, playing true, video lyrics need charging true\nlast stretch: 2 min, CPU 56589 ms\nthreads that used most:\n  ThreadPoolSingl 9570 ms\n  siren-coverfill 7780 ms\n  b.ihaival.siren 5680 ms\n  ThreadPoolServi 2440 ms\n  MediaCodec_loop 2280 ms\n  HwBinder:10460_ 2210 ms\n  siren-blur 2060 ms\n  AudioTrack 1900 ms"
+  },
+  {
+   "section": "spotify",
+   "name": "sign-in and request limit",
+   "status": "PASS",
+   "summary": "signed in, no wait",
+   "ms": 0,
+   "detail": "client ID: 5999…2e55\nsigned in: true, plan: premium, streaming scope: true\nwaiting: no\nweb player fallback: on, usable true\nAPI today: 266 sent, browsing 202 \/ budget 1500, held back by the budget this run 0\nSpotify app session: notification access true, Spotify session false, state -, names a song false"
+  },
+  {
+   "section": "spotify",
+   "name": "Web API answer (\/me)",
+   "status": "PASS",
+   "summary": "answered (profile)",
+   "ms": 273,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player fallback (an album)",
+   "status": "PASS",
+   "summary": "\"Global Warming\", 18 songs",
+   "ms": 334,
+   "detail": ""
+  },
+  {
+   "section": "spotify",
+   "name": "web player library (signed in)",
+   "status": "FAIL",
+   "summary": "liked failed, playlists failed, albums failed, artists failed, public playlist 50",
+   "ms": 128739,
+   "detail": "liked: fetchLibraryTracks: no answer\nplaylists: libraryV3: no answer\nalbums: libraryV3: no answer\nartists: libraryV3: no answer"
+  },
+  {
+   "section": "spotify",
+   "name": "cache since the app started",
+   "status": "INFO",
+   "summary": "66% from the cache, 318 saved answers (5 MB)",
+   "ms": 0,
+   "detail": "fresh from cache 194, old answers standing in 27, sent 113, 429 answers 0, web player answers 6 (failed 0)"
+  },
+  {
+   "section": "apple",
+   "name": "web player, sign-in kept",
+   "status": "PASS",
+   "summary": "page up and signed in",
+   "ms": 0,
+   "detail": "MusicKit ready: true, problem: null\nsigned in now: true, signed in before: true, restoring: false\ncookies (names only): geo, dslang, site, itre, itspod, vrep, media-user-token, mut-refresh, itua, pltvcid, pldfltcid\nmedia-user-token cookie: true\nWidevine: security level L1"
+  },
+  {
+   "section": "lyrics",
+   "name": "now playing: what was found",
+   "status": "INFO",
+   "summary": "Namuwiki · Web · NetEase: 46 lines synced, 46 translated",
+   "ms": 0,
+   "detail": "Kenshi Yonezu - KICK BACK\nsource: Namuwiki · Web · NetEase, 46 lines, synced true, translated lines 46, page https:\/\/m.blog.naver.com\/cnyn_\/224503306506\n[namuwiki] asked again: Namuwiki's translation replaced the saved one\nKICK BACK(Kenshi Yonezu): HTTP 404\nKICK BACK: article found, 28 translated lines, 0 plain lines\n  section 84 lines: 28 foreign, 56 Korean, translated layout\n[web] asked: used (27 translated lines, m.blog.naver.com)\nsearch: Google no result\nm.blog.naver.com: 27 lines with a translation\n[video ocr] not asked: waits for Wi-Fi (a video is downloaded)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: NetEase Cloud Music",
+   "status": "PASS",
+   "summary": "4 of 4 songs",
+   "ms": 1248,
+   "detail": "Kenshi Yonezu - KICK BACK: found: 49 lines synced, 0 translated (1089 ms)\nIU - 밤편지: found: 31 lines synced, 0 translated (1033 ms)\nYOASOBI - アイドル: found: 83 lines synced, 0 translated (1095 ms)\nEd Sheeran - Shape of You: found: 116 lines synced, 0 translated (1243 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: LRCLIB",
+   "status": "PASS",
+   "summary": "4 of 4 songs",
+   "ms": 1457,
+   "detail": "Kenshi Yonezu - KICK BACK: found: 46 lines synced, 0 translated (1249 ms)\nIU - 밤편지: found: 27 lines synced, 0 translated (924 ms)\nYOASOBI - アイドル: found: 151 lines synced, 0 translated (1247 ms)\nEd Sheeran - Shape of You: found: 92 lines synced, 0 translated (1454 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: QQ Music",
+   "status": "PASS",
+   "summary": "4 of 4 songs",
+   "ms": 1734,
+   "detail": "Kenshi Yonezu - KICK BACK: found: 73 lines synced, 0 translated (1729 ms)\nIU - 밤편지: found: 31 lines synced, 0 translated (1686 ms)\nYOASOBI - アイドル: found: 79 lines synced, 0 translated (1687 ms)\nEd Sheeran - Shape of You: found: 92 lines synced, 0 translated (1726 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: Kugou Lyrics",
+   "status": "PASS",
+   "summary": "1 of 4 songs",
+   "ms": 1820,
+   "detail": "Kenshi Yonezu - KICK BACK: none (631 ms)\nIU - 밤편지: none (414 ms)\nYOASOBI - アイドル: none (653 ms)\nEd Sheeran - Shape of You: found: 92 lines synced, 0 translated (1818 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: 웹 검색",
+   "status": "PASS",
+   "summary": "3 of 4 songs",
+   "ms": 15396,
+   "detail": "Kenshi Yonezu - KICK BACK: found: 27 lines, 27 translated (15395 ms)\nIU - 밤편지: none (0 ms)\nYOASOBI - アイドル: found: 77 lines, 77 translated (10937 ms)\nEd Sheeran - Shape of You: found: 59 lines, 59 translated (6361 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: 벅스",
+   "status": "PASS",
+   "summary": "4 of 4 songs",
+   "ms": 3175,
+   "detail": "Kenshi Yonezu - KICK BACK: found: 59 lines synced, 49 translated (1977 ms)\nIU - 밤편지: found: 23 lines synced, 0 translated (1776 ms)\nYOASOBI - アイドル: found: 73 lines synced, 50 translated (1824 ms)\nEd Sheeran - Shape of You: found: 95 lines synced, 0 translated (3171 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: YouTube",
+   "status": "WARN",
+   "summary": "0 of 4 songs",
+   "ms": 3397,
+   "detail": "Kenshi Yonezu - KICK BACK: none (3390 ms)\n    asked: nothing usable found\n    Kenshi Yonezu - KICK BACK（Live with Daiki Tsuneta）\"Chainsaw Man\" OP: no original-language captions by the uploader (OK, tracks: ja(auto))\n    Kenshi Yonezu – KICK BACK (Dance Practice) ”Chainsaw Man” OP: no original-language captions by the uploader (OK, tracks: en(auto))\nIU - 밤편지: none (3396 ms)\n    asked: nothing usable found\n    Through the Night (밤편지): no original-language captions by the uploader (OK, tracks: none)\n    [IU] Through the Night(밤편지) Concert Live Clip (@ 2017 Tour ‘Palette’): no original-language captions by the uploader (OK, tracks: none)\nYOASOBI - アイドル: none (3392 ms)\n    asked: nothing usable found\n    YOASOBI「アイドル」 Official Music Video: no original-language captions by the uploader (OK, tracks: ja(auto))\n    YOASOBI「アイドル」from『劇場版YOASOBI 5th ANNIVERSARY DOME LIVE 2024 \"超現実\"』: no original-language captions by the uploader (OK, tracks: ja(auto))\nEd Sheeran - Shape of You: none (3393 ms)\n    asked: nothing usable found\n    Ed Sheeran - Shape Of You [Official Lyric Video]: no original-language captions by the uploader (OK, tracks: en(auto))\n    Shape of You (Stormzy Remix): no original-language captions by the uploader (OK, tracks: none)"
+  },
+  {
+   "section": "lyrics",
+   "name": "provider: Genius",
+   "status": "PASS",
+   "summary": "3 of 4 songs",
+   "ms": 9823,
+   "detail": "Kenshi Yonezu - KICK BACK: found: 59 lines, 0 translated (9821 ms)\nIU - 밤편지: found: 27 lines, 27 translated (7387 ms)\nYOASOBI - アイドル: found: 70 lines, 0 translated (5034 ms)\nEd Sheeran - Shape of You: none (8504 ms)"
+  },
+  {
+   "section": "lyrics",
+   "name": "Namuwiki: Kenshi Yonezu - KICK BACK",
+   "status": "PASS",
+   "summary": "\"KICK BACK\": 28 translated lines, 0 plain",
+   "ms": 1081,
+   "detail": "KICK BACK(Kenshi Yonezu): HTTP 404\nKICK BACK: article found, 28 translated lines, 0 plain lines\n  section 84 lines: 28 foreign, 56 Korean, translated layout"
+  },
+  {
+   "section": "lyrics",
+   "name": "Namuwiki: IU - 밤편지",
+   "status": "PASS",
+   "summary": "\"밤편지\": 0 translated lines, 29 plain",
+   "ms": 641,
+   "detail": "밤편지(IU): HTTP 404\n밤편지: article found, 0 translated lines, 29 plain lines\n  section 31 lines: 0 foreign, 31 Korean"
+  },
+  {
+   "section": "lyrics",
+   "name": "Namuwiki: YOASOBI - アイドル",
+   "status": "PASS",
+   "summary": "\"アイドル\": 82 translated lines, 0 plain",
+   "ms": 899,
+   "detail": "アイドル(YOASOBI): HTTP 404\nアイドル: article found, 82 translated lines, 0 plain lines\n  foldout 244 lines: 82 foreign, 162 Korean, translated layout"
+  },
+  {
+   "section": "web",
+   "name": "search: google",
+   "status": "WARN",
+   "summary": "answered, no links",
+   "ms": 4870,
+   "detail": "query: Kenshi Yonezu KICK BACK 가사 번역\ngoogle: 0 links (4870 ms, 0 links (page \"Kenshi Yonezu KICK BACK 가사 번역 - Google 검색\" · www.google.com\/search · 83 links on it, 81 in results; some: \/?ictx=2&sa=X&ved=2ahUKEwiw1oyd3riYAxWL5TQHHYlgMiAQPXoECAYQAA | https:\/\/accounts.google.com\/ServiceLogin?hl=ko&passive=true&continue=h | \/goto?url=CAES_gUBxCJF14eS62QKf-j8Gm7ZHbqe9WMGm_erPSl19bU1MK8Ni5OlqX8a | \/search?q=Kenshi+Yonezu+KICK+BACK+%EA%B0%80%EC%82%AC+%EB%B2%88%EC%97%A | \/search?sca_esv=f4d741dad6024c23&hl=ko&sxsrf=AKL5yDgZ6JYb_55zjl-OYzdgw | https:\/\/maps.google.com\/maps?sca_esv=f4d741dad6024c23&hl=ko&output=sea | \/finance?sca_esv=f4d741dad6024c23&hl=ko&output=search&q=Kenshi+Yonezu+ | https:\/\/www.google.com\/advanced_search?hl=ko&num=10&q=Kenshi+Yonezu+KI))"
+  },
+  {
+   "section": "web",
+   "name": "search: naver",
+   "status": "PASS",
+   "summary": "30 links, first blog.naver.com\/cnyn_",
+   "ms": 599,
+   "detail": "query: Kenshi Yonezu KICK BACK 가사 번역\nnaver: 30 links (599 ms, HTTP 200)\n  https:\/\/m.blog.naver.com\/cnyn_\/224503306506\n  https:\/\/m.blog.naver.com\/thepalette8\/224501205055\n  https:\/\/m.blog.naver.com\/shuning0203\/224209039399\n  https:\/\/m.blog.naver.com\/shinygirl822\/224476340211\n  https:\/\/m.blog.naver.com\/jaehoyaa\/224060857079\n  https:\/\/m.blog.naver.com\/cnyn_\/224503323789\n  https:\/\/m.blog.naver.com\/leecando0\/224429751584\n  https:\/\/m.blog.naver.com\/gomsal_\/224292046182"
+  },
+  {
+   "section": "web",
+   "name": "search: daum",
+   "status": "PASS",
+   "summary": "15 links, first k940618.tistory.com",
+   "ms": 501,
+   "detail": "query: Kenshi Yonezu KICK BACK 가사 번역\ndaum: 15 links (501 ms, HTTP 200)\n  https:\/\/k940618.tistory.com\/552\n  https:\/\/blog.naver.com\/estela_1\/223911574868\n  https:\/\/blog.naver.com\/79zizibe\/223901755476\n  https:\/\/blog.naver.com\/kkimkkun\/223826752490\n  https:\/\/blog.naver.com\/thepalette8\/224501205055\n  https:\/\/blog.naver.com\/sens_me_\/224341751289\n  https:\/\/blog.naver.com\/drvape1\/224123138307\n  https:\/\/blog.naver.com\/happyhappi-\/224033496321"
+  },
+  {
+   "section": "web",
+   "name": "search: ddg",
+   "status": "PASS",
+   "summary": "10 links, first j-pop-playlist.tistory.com",
+   "ms": 1185,
+   "detail": "query: Kenshi Yonezu KICK BACK 가사 번역\nddg: 10 links (1165 ms, HTTP 200)\n  https:\/\/j-pop-playlist.tistory.com\/959\n  https:\/\/m.blog.naver.com\/raca1931\/222897903950\n  https:\/\/blog.naver.com\/hemerastella\/223012717701\n  https:\/\/m.blog.naver.com\/jaehoyaa\/224060857079\n  https:\/\/blog.naver.com\/estela_1\/223911574868\n  https:\/\/k940618.tistory.com\/552\n  https:\/\/www.tentaku.kr\/2026\/05\/kick-back-by.html\n  https:\/\/jpopbot.tistory.com\/90"
+  },
+  {
+   "section": "web",
+   "name": "search: bing",
+   "status": "PASS",
+   "summary": "5 links, first zhihu.com",
+   "ms": 276,
+   "detail": "query: Kenshi Yonezu KICK BACK 가사 번역\nbing: 5 links (276 ms, HTTP 200)\n  https:\/\/www.zhihu.com\/topic\/19566912\/hot\n  https:\/\/www.zhihu.com\/question\/22168995\n  https:\/\/www.zhihu.com\/question\/29134042\n  https:\/\/www.zhihu.com\/question\/50559070\n  https:\/\/www.zhihu.com\/question\/19711757"
+  },
+  {
+   "section": "web",
+   "name": "search: namu",
+   "status": "PASS",
+   "summary": "21 links, first namu.wiki",
+   "ms": 5491,
+   "detail": "query: KICK BACK Kenshi Yonezu\nsearch: Google no result\nnamu: 21 links (5491 ms)\n  https:\/\/namu.wiki\/w\/%EB%82%98%EB%AC%B4%EC%9C%84%ED%82%A4:%EB%8C%80%EB%AC%B8\n  https:\/\/namu.wiki\/w\/KICK%20BACK\n  https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\/%EB%94%94%EC%8A%A4%EC%BD%94%EA%B7%B8%EB%9E%98%ED%94%BC\n  https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\n  https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\/%EA%B3%B5%EC%97%B0\n  https:\/\/namu.wiki\/w\/%E6%AD%BB%E7%A5%9E(%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C)\n  https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\/%EB%85%B8%EB%9E%98%EB%B0%A9%20%EC%88%98%EB%A1%9D%20%EB%AA%A9%EB%A1%9D\n  https:\/\/namu.wiki\/w\/%E3%81%8C%E3%82%89%E3%81%8F%E3%81%9F"
+  },
+  {
+   "section": "web",
+   "name": "pages the lyrics search reads (now playing)",
+   "status": "PASS",
+   "summary": "5 of 5 pages had lyrics with a translation",
+   "ms": 24247,
+   "detail": "■ google: 0 links (4906 ms, 0 links (page \"Kenshi Yonezu KICK BACK 가사 번역 - Google 검색\" · www.google.com\/search · 76 links on it, 74 in results; some: \/?ictx=2&sa=X&ved=2ahUKEwj826Gj3riYAxWQk1YBHddwK7cQPXoECAYQAA | https:\/\/accounts.google.com\/ServiceLogin?hl=ko&passive=true&continue=h | \/goto?url=CAES_gUBxCJF19v9yh9O6K4WLsbtyt5YLksGEzBzlJt6AQKeuJ7dNZQZF5Y5 | \/search?q=Kenshi+Yonezu+KICK+BACK+%EA%B0%80%EC%82%AC+%EB%B2%88%EC%97%A | \/search?sca_esv=f4d741dad6024c23&hl=ko&sxsrf=AKL5yDhgQaqthkhn-kB52OCxd | https:\/\/maps.google.com\/maps?sca_esv=f4d741dad6024c23&hl=ko&output=sea | \/finance?sca_esv=f4d741dad6024c23&hl=ko&output=search&q=Kenshi+Yonezu+ | https:\/\/www.google.com\/advanced_search?hl=ko&num=10&q=Kenshi+Yonezu+KI))\n■ naver: 30 links (220 ms, HTTP 200)\n  1. https:\/\/m.blog.naver.com\/cnyn_\/224503306506\n  2. https:\/\/m.blog.naver.com\/thepalette8\/224501205055\n  3. https:\/\/m.blog.naver.com\/shuning0203\/224209039399\n  4. https:\/\/m.blog.naver.com\/shinygirl822\/224476340211\n  5. https:\/\/m.blog.naver.com\/jaehoyaa\/224060857079\n  6. https:\/\/m.blog.naver.com\/cnyn_\/224503323789\n■ daum: 15 links (242 ms, HTTP 200)\n  1. https:\/\/k940618.tistory.com\/552\n  2. https:\/\/blog.naver.com\/estela_1\/223911574868\n  3. https:\/\/blog.naver.com\/79zizibe\/223901755476\n  4. https:\/\/blog.naver.com\/kkimkkun\/223826752490\n  5. https:\/\/blog.naver.com\/thepalette8\/224501205055\n  6. https:\/\/blog.naver.com\/sens_me_\/224341751289\n■ ddg: 10 links (852 ms, HTTP 200)\n  1. https:\/\/j-pop-playlist.tistory.com\/959\n  2. https:\/\/m.blog.naver.com\/raca1931\/222897903950\n  3. https:\/\/blog.naver.com\/hemerastella\/223012717701\n  4. https:\/\/m.blog.naver.com\/jaehoyaa\/224060857079\n  5. https:\/\/blog.naver.com\/jaehoyaa\/224060857079\n  6. https:\/\/k940618.tistory.com\/552\n■ bing: 5 links (168 ms, HTTP 200)\n  1. https:\/\/support.google.com\/pixelphone\/answer\/2811098?hl=id\n  2. https:\/\/support.google.com\/pixelphone\/answer\/2811098?hl=nl\n  3. https:\/\/itforum.com.br\/noticias\/saiba-como-tirar-uma-screenshot-no-windows-10\/\n  4. https:\/\/support.google.com\/pixelphone\/answer\/2811098?hl=de\n  5. https:\/\/support.google.com\/photos\/thread\/175271\/why-downloaded-google-photos-are-coming-with-jpg-json-extension?hl=en\n■ search: Google no result\n  namu: 21 links (5478 ms)\n  1. https:\/\/namu.wiki\/w\/%EB%82%98%EB%AC%B4%EC%9C%84%ED%82%A4:%EB%8C%80%EB%AC%B8\n  2. https:\/\/namu.wiki\/w\/KICK%20BACK\n  3. https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\/%EB%94%94%EC%8A%A4%EC%BD%94%EA%B7%B8%EB%9E%98%ED%94%BC\n  4. https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\n  5. https:\/\/namu.wiki\/w\/%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C\/%EA%B3%B5%EC%97%B0\n  6. https:\/\/namu.wiki\/w\/%E6%AD%BB%E7%A5%9E(%EC%9A%94%EB%84%A4%EC%A6%88%20%EC%BC%84%EC%8B%9C)\n■ Namuwiki articles found: KICK BACK\n■ pages the lyrics search reads: 5\n  https:\/\/m.blog.naver.com\/cnyn_\/224503306506 → 27 lines with a translation (맛집가자미)\n  https:\/\/m.blog.naver.com\/thepalette8\/224501205055 → 45 lines with a translation (Stories of My Colorful Journey)\n  https:\/\/m.blog.naver.com\/shuning0203\/224209039399 → 26 lines with a translation (スーニングはすべてのコンテンツを思い出します...)\n  https:\/\/m.blog.naver.com\/shinygirl822\/224476340211 → 17 lines with a translation (Aqua's Music Library)\n  https:\/\/m.blog.naver.com\/jaehoyaa\/224060857079 → 29 lines with a translation (NEO의 리뷰세상)\nsearch: Google no result\nweb search: not named after the song, left out: 요네즈 켄시\/디스코그래피, 요네즈 켄시, 요네즈 켄시\/공연, 死神(요네즈 켄시)\nsearch: Google no result"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: models",
+   "status": "PASS",
+   "summary": "on the device, loaded in 264 ms",
+   "ms": 0,
+   "detail": "on the device, loaded in 264 ms"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: read a test line",
+   "status": "PASS",
+   "summary": "\"너의 목소리가 들려\" (wanted \"너의 목소리가 들려\", 100% alike, 273 ms)",
+   "ms": 0,
+   "detail": "\"너의 목소리가 들려\" (wanted \"너의 목소리가 들려\", 100% alike, 273 ms)"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: video decoders",
+   "status": "PASS",
+   "summary": "c2.qti.avc.decoder, OMX.qcom.video.decoder.avc, c2.qti.avc.decoder.low_latency, OMX.qcom.video.decoder.avc.low_latency, c2.qti.vp9.decoder, OMX.qcom.video.decoder.vp9, c2.qti.vp9.decoder.low_latency, OMX.qcom.video.decoder.vp9.low_latency, c2.android.avc.decoder, OMX.google.h264.decoder, c2.android.vp9.decoder, OMX.google.vp9.decoder",
+   "ms": 0,
+   "detail": "c2.qti.avc.decoder, OMX.qcom.video.decoder.avc, c2.qti.avc.decoder.low_latency, OMX.qcom.video.decoder.avc.low_latency, c2.qti.vp9.decoder, OMX.qcom.video.decoder.vp9, c2.qti.vp9.decoder.low_latency, OMX.qcom.video.decoder.vp9.low_latency, c2.android.avc.decoder, OMX.google.h264.decoder, c2.android.vp9.decoder, OMX.google.vp9.decoder"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: YouTube search",
+   "status": "PASS",
+   "summary": "\"Kenshi Yonezu KICK BACK 가사 번역\": 19 videos, 9 lyric videos (1015 ms)",
+   "ms": 0,
+   "detail": "\"Kenshi Yonezu KICK BACK 가사 번역\": 19 videos, 9 lyric videos (1015 ms)\n  🔥해외에서 난리난 화제의 그 애니 OST : Kenshi Yonezu - KICK BACK [가사\/해석\/번역\/lyrics] (196 s)\n  [AMV] Kenshi Yonezu - KICK BACK [가사, 번역, 스포일러 주의] (193 s)\n  🔥👊범죄도시 × 체인소맨 : Kenshi Yonezu - KICK BACK [가사\/해석\/번역\/lyrics] (195 s)"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: video stream",
+   "status": "PASS",
+   "summary": "🔥해외에서 난리난 화제의 그 애니 OST : Kenshi Yonezu - KICK BACK [가사\/해석\/번역\/lyrics]",
+   "ms": 0,
+   "detail": "🔥해외에서 난리난 화제의 그 애니 OST : Kenshi Yonezu - KICK BACK [가사\/해석\/번역\/lyrics]\nANDROID_VR 1.65.10 → LOGIN_REQUIRED\nANDROID_VR 1.62.27 → LOGIN_REQUIRED\nIOS 20.10.4 → 480p video\/mp4 14 MB"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: watch on YouTube's page",
+   "status": "PASS",
+   "summary": "24 frames 640×360, 0 with Korean lines (8 s)",
+   "ms": 0,
+   "detail": "24 frames 640×360, 0 with Korean lines (8 s)\nwatching: stopped after 24 frames"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: video download",
+   "status": "PASS",
+   "summary": "HTTP 200, 3000 KB in 443 ms (54 Mbit\/s)",
+   "ms": 0,
+   "detail": "HTTP 200, 3000 KB in 443 ms (54 Mbit\/s)"
+  },
+  {
+   "section": "video",
+   "name": "lyric video OCR: decode the first frames",
+   "status": "PASS",
+   "summary": "24 frames from the first 3 MB, 0 Korean lines read in 6 of them (2062 ms)",
+   "ms": 0,
+   "detail": "24 frames from the first 3 MB, 0 Korean lines read in 6 of them (2062 ms)"
+  },
+  {
+   "section": "frames",
+   "name": "frame timing (jank)",
+   "status": "INFO",
+   "summary": "janky frames 3778 \/ 103719 (3.6%)",
+   "ms": 0,
+   "detail": "Siren frame report 0.20.15 SM-F956N refresh=120Hz over 3557s\nframes=103719 janky=3778 (3.6%) listenerDropped=3 avgDeadline=26.5ms\ntotal ms histogram: 0-8=2101 8-12=16429 12-17=57257 17-25=21238 25-33=3958 33-50=1742 50-100=796 100+=198\njanky avg phases ms: delay=13.8 input=0.1 anim=4.2 layout=5.1 draw=3.1 sync=2.5 issue=8.6 swap=0.4 gpu=5.6 total=44.9\nsections (all: total ms, calls, avg, max | janky: ms, frames):\n  np: 33278.9, 24215, 1.4, 107.5 | 7794.0, 2128\n  np.measure: 11051.6, 6877, 1.6, 42.5 | 6488.8, 1842\n  page: 3164.5, 628, 5.0, 88.4 | 4258.5, 413\n  np.controls: 8772.7, 10045, 0.9, 84.0 | 3315.9, 1810\n  np.bg: 11605.6, 24215, 0.5, 57.5 | 3250.9, 2079\n  np.bg.art: 8713.3, 23833, 0.4, 55.9 | 2539.3, 2055\n  reflow: 1511.7, 28, 54.0, 121.4 | 1494.3, 26\n  dock: 5382.7, 10278, 0.5, 6.7 | 593.9, 670\n  np.bg.moving: 2149.7, 22197, 0.1, 57.4 | 555.9, 1848\n  predraw: 3802.9, 106669, 0.0, 25.9 | 258.5, 3229\n  lyrics: 3606.0, 27465, 0.1, 14.1 | 222.9, 918\n  api \/me\/player: 196.5, 16, 12.3, 33.6 | 149.0, 9\n  header: 1109.8, 9043, 0.1, 6.5 | 82.3, 482\n  np.bg.stage: 193.4, 2265, 0.1, 1.6 | 40.9, 331\n  header.pill: 242.5, 8023, 0.0, 3.3 | 37.3, 450\n  menu: 415.5, 4865, 0.1, 3.8 | 36.4, 215\n  header.title: 443.2, 8023, 0.1, 5.4 | 26.8, 450\n  api \/me\/player\/queue: 41.1, 28, 1.5, 15.9 | 18.9, 6\n  api \/search: 17.7, 1, 17.7, 17.7 | 17.7, 1\n  api \/albums\/{id}: 12.5, 3, 4.2, 7.3 | 10.7, 2\n  header.blur: 171.7, 9043, 0.0, 0.8 | 5.3, 480\n  np.glass: 31.9, 679, 0.0, 0.3 | 3.2, 43\n  @player paused: 0.0, 1046, 0.0, 0.0 | 0.0, 162\n  @pages BitPerfectAssistPage playing: 0.0, 156, 0.0, 0.0 | 0.0, 0\n  player-move: 0.0, 10, 0.0, 0.0 | 0.0, 7\n  @pages NavBarPage playing: 0.0, 71, 0.0, 0.0 | 0.0, 0\n  @player playing: 0.0, 84340, 0.0, 0.0 | 0.0, 2158\n  @pages SearchPage playing: 0.0, 432, 0.0, 0.0 | 0.0, 17\n  @pages AppearancePage playing: 0.0, 1666, 0.0, 0.0 | 0.0, 34\n  @pages PlaybackPage playing: 0.0, 1938, 0.0, 0.0 | 0.0, 29\n  @pages SelfTestPage playing: 0.0, 731, 0.0, 0.0 | 0.0, 37\n  api \/me\/tracks: 14.8, 5, 3.0, 3.2 | 0.0, 0\n  api \/me\/library\/contains: 0.8, 9, 0.1, 0.1 | 0.0, 0\n  @pages ContentPage playing: 0.0, 149, 0.0, 0.0 | 0.0, 2\n  @pages HomePage playing: 0.0, 1877, 0.0, 0.0 | 0.0, 75\n  @pages DetailPage playing: 0.0, 454, 0.0, 0.0 | 0.0, 20\n  @pages SettingsPage playing: 0.0, 1484, 0.0, 0.0 | 0.0, 21\n  @side SelfTestPage playing: 0.0, 4822, 0.0, 0.0 | 0.0, 92\n  @pages HomePage paused: 0.0, 313, 0.0, 0.0 | 0.0, 16\n  @side HomePage paused: 0.0, 179, 0.0, 0.0 | 0.0, 40\n  @side HomePage playing: 0.0, 6755, 0.0, 0.0 | 0.0, 532\n  @pages LyricsPage playing: 0.0, 256, 0.0, 0.0 | 0.0, 3\njanky by scene (frames, ms over deadline):\n  (no section): 399, 4669.2\n  @player playing+np+np.bg+np.bg.art+np.bg.moving+np.controls+np.measure+predraw: 656, 3678.0\n  @player playing+predraw: 259, 1861.3\n  @player playing+lyrics+predraw: 207, 1809.8\n  @player playing+lyrics+np+np.bg+np.bg.art+np.bg.moving+np.controls+np.measure+predraw: 196, 1796.9\n  @player playing+np+np.bg+np.bg.art+np.bg.moving+np.controls+np.measure+page+predraw: 32, 1313.9\n  @side HomePage playing+dock+header+header.blur+header.pill+header.title+lyrics+np+np.bg+np.bg.art+np.bg.stage+np.controls+np.measure+page+predraw: 59, 1203.8\n  @player playing+page+predraw: 33, 1202.4\n  @player playing+page+predraw+reflow: 6, 1014.5\n  @side HomePage playing+dock+header+header.blur+header.pill+header.title+np+np.bg+np.bg.art+np.bg.moving+np.controls+np.measure+page+predraw: 65, 946.8\n  @player paused+np+np.bg+np.bg.art+np.bg.moving+np.controls+np.measure+predraw: 85, 931.5\n  @player playing+np+np.bg+np.bg.art+np.bg.moving+np.bg.stage+np.controls+np.measure+predraw: 87, 922.9\nlong main-thread messages (count, total ms, max ms):\n  1146, 15039.1, 56.6  (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.NowPlaying$1\n  64, 3048.1, 390.2  (android.app.ActivityThread$H) null\n  81, 2078.1, 60.8  (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.SelfTestPage$$ExternalSyntheticLambda6\n  39, 1321.3, 156.3  (android.os.Handler) com.oneuibook.prism.SpotifyWeb$Bridge$$ExternalSyntheticLambda3\n  39, 1066.8, 84.3  (android.view.ViewRootImpl$ViewRootHandler) android.view.View$PerformClick\n  41, 987.8, 106.1  (android.os.Handler) android.hardware.display.DisplayManagerGlobal$DisplayListenerDelegate$$ExternalSyntheticLambda0\n  27, 966.4, 435.5  (android.os.Handler) com.oneuibook.prism.LyricsGoogle$$ExternalSyntheticLambda3\n  15, 803.2, 121.6  (android.os.Handler) android.view.PixelCopy$1$$ExternalSyntheticLambda0\n  15, 696.5, 108.1  (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainActivity$$ExternalSyntheticLambda17\n  38, 613.3, 49.1  (android.os.Handler) com.oneuibook.prism.LocalMusic$PlaybackService$$ExternalSyntheticLambda0\n  49, 585.1, 27.1  (android.os.Handler) androidx.compose.ui.platform.AndroidUiDispatcher$dispatchCallback$1\n  8, 557.8, 115.0  (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainActivity$$ExternalSyntheticLambda25\n  26, 318.7, 21.6  (android.os.Handler) WV.hs\n  12, 295.3, 107.6  (android.os.Handler) com.oneuibook.prism.Player$$ExternalSyntheticLambda14\n  23, 250.3, 22.6  (android.media.MediaCodec$EventHandler) null\nworst frames:\n  786.7ms\/25.0 delay=775.1 anim=1.3 draw=0.9 sync=1.1 issue=2.1 gpu=5.8\n  616.2ms\/566.9 delay=579.1 anim=15.6 layout=0.6 draw=0.9 sync=0.7 issue=18.8 [np 8.5] [np.bg 8.1] [np.bg.art 7.1] [np.bg.moving 1.0] [page 74.0] [np.controls 0.0] [dock 2.2] [header 1.7] [header.pill 1.7] [header.title 0.0] [header.blur 0.0] [predraw 0.0] [@side HomePage paused 0.0] [np.measure 26.6] | msg 72.1 (android.app.ActivityThread$H) null\n  518.6ms\/266.7 delay=223.9 anim=37.8 layout=4.0 draw=4.3 sync=21.7 issue=225.4 swap=1.3 [np 3.0] [np.controls 2.0] [np.bg 0.9] [np.bg.art 0.5] [np.bg.moving 0.4] [page 30.3] [predraw 0.0] [@player paused 0.0] [np.measure 6.8] | msg 101.9 (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainAc\n  462.9ms\/34.2 delay=145.4 anim=11.7 layout=170.1 draw=86.3 sync=30.3 issue=16.4 gpu=2.4 [np 32.7] [np.bg 25.0] [np.bg.moving 24.9] [page 53.9] [predraw 0.1] [@player playing 0.0] [np.measure 15.8] [np.controls 0.4] [lyrics 0.1] [np.bg.art 0.0] [@side HomePage playing 0.0] | msg 88.2 (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainAc | msg 14.9 (android.os.Handler) android.hardware.display.DisplayManagerGlobal$Dis | msg 14.6 (android.os.Handler) android.hardware.display.DisplayManagerGlobal$Dis\n  414.4ms\/325.0 delay=347.7 anim=17.0 layout=1.9 draw=17.3 sync=4.8 issue=20.9 gpu=4.4 [np 21.8] [np.bg 14.6] [np.bg.art 13.0] [np.bg.moving 1.6] [predraw 0.0] [@player playing 0.0] [np.measure 1.7] [np.controls 2.9] [page 88.4] | msg 46.2 (android.app.ActivityThread$H) null\n  412.6ms\/370.5 delay=384.5 anim=5.2 draw=1.2 sync=1.0 issue=5.0 gpu=1.3 [np 14.6] [np.controls 1.3] [lyrics 0.3] [np.bg 12.8] [np.bg.art 0.1] [np.bg.moving 12.7] [page 14.9] [predraw 0.1] [@side HomePage playing 0.0] [dock 0.5] [header 0.7] [header.pill 0.7] [header.title 0.0] [header.blur 0.0] [np.measure 19.3] | msg 14.6 (android.os.Handler) android.hardware.display.DisplayManagerGlobal$Dis | msg 15.6 (android.os.Handler) androidx.compose.ui.platform.AndroidUiDispatcher$ | msg 9.1 (android.app.ActivityThread$H) null | msg 106.1 (android.os.Handler) android.hardware.display.DisplayManagerGlobal$Dis\n  396.8ms\/308.4 delay=154.8 anim=13.9 layout=10.0 draw=15.1 sync=18.7 issue=73.3 gpu=3.3 [page 14.2] [predraw 0.1] [@player paused 0.0] [np 1.1] [np.controls 0.5] [np.bg 0.5] [np.bg.art 0.5] [np.bg.moving 0.0] | msg 69.5 (android.view.ViewRootImpl$ViewRootHandler) null\n  390.6ms\/41.7 delay=130.2 anim=72.3 layout=89.9 draw=33.6 sync=28.6 issue=33.6 gpu=2.3 [page 30.3] [predraw 0.1] [@player paused 0.0] [np.measure 6.8] [np 0.9] [np.controls 0.0] [np.bg 0.8] [np.bg.art 0.7] [np.bg.moving 0.0] [@side HomePage paused 0.0] | msg 101.9 (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainAc\n  385.5ms\/326.3 delay=314.4 anim=41.7 layout=7.4 draw=6.0 sync=1.1 issue=10.4 gpu=4.3 [page 57.8] [predraw 0.1] [@player playing 0.0] [np 32.1] [np.controls 7.1] [lyrics 5.6] [np.bg 24.9] [np.bg.art 0.0] [np.bg.moving 24.9] [np.measure 15.8] | msg 12.2 (android.os.Handler) androidx.compose.ui.platform.AndroidUiDispatcher$ | msg 88.2 (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainAc\n  381.4ms\/18.0 delay=16.0 anim=21.6 layout=169.4 draw=30.8 sync=125.7 issue=11.7 gpu=1.5 [np 14.0] [np.bg 12.8] [np.bg.moving 12.7] [dock 0.5] [header 0.7] [header.pill 0.7] [header.title 0.0] [header.blur 0.0] [page 14.8] [predraw 0.1] [@side HomePage playing 0.0] [np.measure 19.3] | msg 9.1 (android.app.ActivityThread$H) null | msg 106.1 (android.os.Handler) android.hardware.display.DisplayManagerGlobal$Dis\n  365.0ms\/308.5 delay=303.5 anim=4.9 layout=2.6 draw=1.2 sync=1.4 issue=45.7 gpu=4.8 [np.measure 1.4] [np 1.8] [np.controls 1.5] [np.bg 0.2] [np.bg.art 0.1] [np.bg.moving 0.1] [page 18.8] [predraw 0.0] [@player playing 0.0]\n  346.2ms\/33.3 delay=143.1 anim=15.8 layout=79.0 draw=33.5 sync=65.3 issue=4.6 gpu=4.7 [np 2.7] [np.controls 2.5] [lyrics 0.4] [np.bg 0.1] [np.bg.art 0.0] [np.bg.moving 0.0] [dock 0.7] [header 0.1] [header.pill 0.0] [header.title 0.0] [header.blur 0.0] [page 29.7] [predraw 0.2] [@side HomePage playing 0.0] [np.measure 0.3] [reflow 121.4] | msg 121.6 (android.os.Handler) android.view.PixelCopy$1$$ExternalSyntheticLambda\n  340.2ms\/25.0 delay=112.8 anim=20.7 layout=101.9 draw=35.5 sync=49.8 issue=5.1 gpu=14.2 [page 34.6] [predraw 0.0] [@player playing 0.0] [reflow 107.8] | msg 107.9 (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainAc\n  335.6ms\/91.8 delay=206.3 anim=3.2 layout=86.5 draw=16.5 sync=9.9 issue=12.1 gpu=1.0 [page 26.9] [predraw 0.2] [@pages HomePage paused 0.0] [dock 0.5] [header 0.1] [header.pill 0.1] [header.title 0.0] [header.blur 0.0] | msg 106.8 (android.view.ViewRootImpl$ViewRootHandler) com.oneuibook.prism.MainAc | msg 8.9 (android.os.Handler) com.oneuibook.prism.Pages$HomePage$$ExternalSynth | msg 14.2 (android.os.Handler) com.oneuibook.prism.Pages$HomePage$$ExternalSynth | msg 12.8 (android.os.Handler) com.oneuibook.prism.Spotify$$ExternalSyntheticLam\n  329.6ms\/274.9 delay=281.9 anim=9.3 layout=2.8 draw=11.8 sync=2.7 issue=15.6 swap=0.8 gpu=5.0 [np 84.3] [np.bg 67.6] [np.bg.art 66.4] [np.bg.moving 1.1] [predraw 0.1] [@player playing 0.0] [np.measure 2.0] [np.controls 15.2] [page 60.4] | msg 91.2 (android.app.ActivityThread$H) null"
+  }
+ ]
+}
