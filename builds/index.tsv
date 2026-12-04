@@ -627,3 +627,4 @@ run	version	sha	label	built_at	file	summary
 773	0.20.13	4890569d		2026-12-03T13:52:55Z	siren-0.20.13-b773-4890569d.apk	U1-fb: the preview line follows its place every frame (shown at once, after a turn too), the break's dots in the preview, a phone on its side: the preview just over a shorter card, under the status bar (user 12-03 22:41)
 774	0.20.14	5da2433e		2026-12-03T13:54:27Z	siren-0.20.14-b774-5da2433e.apk	L1: the lyrics page keeps the credit lines in view, dimmed, never focused (no time span); the preview leaves them out
 775	0.20.15	3415fb94		2026-12-03T14:05:27Z	siren-0.20.15-b775-3415fb94.apk	U1-fb: the preview's room never under the status bar, even where its own place reaches it
+776	0.20.15	6e31b27b		2026-12-04T01:44:53Z	siren-0.20.15-b776-6e31b27b.apk	Docs: add the YouTube Music source to the player rewrite plan

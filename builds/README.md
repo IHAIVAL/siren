@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.15 | 776 | 12-04 10:44 | `6e31b27b` | Docs: add the YouTube Music source to the player rewrite plan | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.15-b776-6e31b27b.apk) |
 | 0.20.15 | 775 | 12-03 23:05 | `3415fb94` | U1-fb: the preview's room never under the status bar, even where its own place reaches it | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.15-b775-3415fb94.apk) |
 | 0.20.14 | 774 | 12-03 22:54 | `5da2433e` | L1: the lyrics page keeps the credit lines in view, dimmed, never focused (no time span); the preview leaves them out | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.14-b774-5da2433e.apk) |
 | 0.20.13 | 773 | 12-03 22:52 | `4890569d` | U1-fb: the preview line follows its place every frame (shown at once, after a turn too), the break's dots in the preview, a phone on its side: the preview just over a shorter card, under the status bar (user 12-03 22:41) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.13-b773-4890569d.apk) |
