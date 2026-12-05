@@ -1,0 +1,239 @@
+package com.oneuibook.siren.next.layout
+
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The old player's resting layout (0.20.0, NowPlaying.computeSlots → bleedSlots / coverFit / wideSlots and the card
+ * placement in layoutBleed / layoutWide), ported value for value so Siren Next places the cover, the plateau, the
+ * strip under it, the lyric preview and ⋮ where the old app does (user 12-05: "옛 앱 그대로"). All dp, in the player
+ * pane's coordinates (0,0 at its top-left). Checked against the old app's own layout dump (test resources
+ * ref_layout.tsv) by ClassicTest.
+ */
+object Classic {
+    /** Which of the old layouts a pane gets. */
+    enum class Form {
+        /** Portrait phone-shaped pane (old fullBleed): cover from the top across the pane, card, strip at the foot. */
+        BLEED,
+        /** The same in a split's player pane (old fullBleed with side): thinner card rows. */
+        BLEED_SIDE,
+        /** A wide pane not wide enough for two columns (old wideSlots v4): cover ≤ 560dp centred, card and strip under it. */
+        V4,
+        /** A wide pane on its side (old landStage, landB): cover left half, preview · card · strip centred on the right. */
+        TWO_COL,
+        /** A phone-sized window on its side (old landStage + phoneSide): cover at full height, the block at the foot. */
+        PHONE_SIDE,
+    }
+
+    data class Rest(
+        val form: Form,
+        val cover: Box,
+        val card: Box,
+        val strip: Box,
+        val preview: Box,
+        val more: Box,
+        /** Rows of the card, from its top: see [PlateauRows.classic]. */
+        val cardCut: Float,
+        /** The old Ui.cover() (short cover screen): its own strip and transport sizes. */
+        val shortCover: Boolean,
+    )
+
+    // ---- old constants (NowPlaying, ScreenClass) ----
+    const val WIDE_MIN_W = 600f
+    const val WIDE_MIN_H = 480f
+    const val FOLD_UPRIGHT_MIN_RATIO = 1.25f
+    const val FOLD_UPRIGHT_MAX_RATIO = 1.45f
+    const val EXPANDED_MIN_W = 840f
+    const val TWO_COLUMN_MIN_W = 780f
+    const val SIDE_SPLIT_MIN_W = 640f
+    const val SIDE_SPLIT_MAX_H = 480f
+    const val PLATEAU_FLOAT = 8f
+    const val STRIP_H = 72f
+    const val STRIP_H_COVER = 64f
+    const val STRIP_GAP = 4f
+    const val STRIP_GESTURE_MAX = 18f
+    const val CIDER_TOP_SHARE = 0.2f
+    const val TOP_SHARE_MIN_FREE = 48f
+    const val MIN_REFLECTION = 40f
+    const val V4_CARD_MAX = 560f
+    const val WIDE_STRIP_H_TABLET = 56f
+    const val WIDE_STRIP_H_TALL = 66f
+    const val SHORT_STRIP_H = 54f
+    const val SHORT_CARD_CUT = 30f
+    const val PHONE_SIDE_CARD_CUT = 16f
+    const val TITLE_TO_SEEK = 82f
+    const val STRIP_DOCK_GAP = 8f
+    const val LAND_COL_MARGIN = 32f
+    const val LAND_BLEED_SHARE = 0.05f
+    const val LAND_FOLD_MAX_H = 480f
+    const val PHONE_STRIP_MAX = 420f
+    /** Three 22sp lines at 1.3, or two and a two-line 15sp translation (old NOW_LINE_ROOM_SP). */
+    fun lineRoom(fontScale: Float = 1f) = max(22f * 1.3f * 3f, 22f * 1.3f * 2f + 15f * 1.3f * 2f) * fontScale
+    /** ⋮ at the top right of the player (old placeMoreTop): its box. */
+    const val MORE = 48f
+    const val MORE_WIDE = 38f
+
+    private fun wide(w: Float, h: Float) = w >= WIDE_MIN_W && h >= WIDE_MIN_H
+    fun landscapePlayer(w: Float, h: Float) = w >= h && h < WIDE_MIN_H
+    fun shortCover(w: Float, h: Float): Boolean { val r = h / max(1f, w); return w < WIDE_MIN_W && r > 1f && r <= 1.75f }
+    fun uprightSingle(w: Float, h: Float) = wide(w, h) && h >= FOLD_UPRIGHT_MIN_RATIO * w
+    fun foldUpright(w: Float, h: Float) = wide(w, h) && h >= FOLD_UPRIGHT_MIN_RATIO * w && h < FOLD_UPRIGHT_MAX_RATIO * w
+    fun phoneOnItsSide(w: Float, h: Float) = landscapePlayer(w, h) && w >= SIDE_SPLIT_MIN_W && h <= SIDE_SPLIT_MAX_H && w >= 1.5f * h
+    fun twoColumnPlayer(w: Float, h: Float) = (wide(w, h) && w >= TWO_COLUMN_MIN_W && w >= 1.1f * h) || phoneOnItsSide(w, h)
+    fun splitPlayerWindow(w: Float, h: Float) = wide(w, h) || phoneOnItsSide(w, h)
+    /** The pages beside the player (old browseTablet + splitPlayer): an Expanded window not held upright. */
+    fun splitWindow(w: Float, h: Float) = wide(w, h) && w >= EXPANDED_MIN_W && h < 1.3f * w && !foldUpright(w, h)
+    /** The old Dock.tabletFor: the wide strip's height. */
+    fun tabletDock(w: Float, h: Float) = wide(w, h) && w >= EXPANDED_MIN_W
+
+    /** The old autoTopBand: [share] of the free height above the cover, none under [threshold]. */
+    fun autoTopBand(free: Float, share: Float, minTop: Float, threshold: Float): Float =
+        if (free < threshold || free <= 0f) 0f else min(free, max(minTop, free * share))
+
+    /**
+     * The resting layout of a [w] × [h] pane. [top]: the status bar over it; [nav] / [gesture]: the navigation bar and the
+     * gesture area under it; [side]: the pane is beside the pages; [density]: px per dp (the old app floored a few
+     * lengths to whole pixels).
+     */
+    fun rest(w: Float, h: Float, top: Float, nav: Float, gesture: Float, side: Boolean, density: Float, fontScale: Float = 1f,
+             screenW: Float = w, screenH: Float = h, translation: Boolean = false): Rest {
+        val isWide = !side && splitPlayerWindow(w, h) && !uprightSingle(w, h)
+        // (old Ui.cover(): the short cover screen is a property of the whole screen, not of the pane)
+        if (!isWide) return bleed(w, h, top, nav, gesture, side, density, fontScale, shortCover(screenW, screenH))
+        return if (twoColumnPlayer(w, h) && w > h) twoCol(w, h, top, nav, fontScale) else v4(w, h, top, nav, fontScale, translation)
+    }
+
+    private fun floorPx(v: Float, d: Float) = floor(v * d) / d
+
+    /** bleedSlots + coverFit + layoutBleed's card. */
+    private fun bleed(W: Float, H: Float, s: Float, nav: Float, gesture: Float, side: Boolean, d: Float, fs: Float, c: Boolean): Rest {
+        val stripH = if (c) STRIP_H_COVER else STRIP_H
+        val stripTop = H - max(nav, min(gesture, STRIP_GESTURE_MAX)) - (STRIP_GAP + stripH)
+        val ctrlY = stripTop + (stripH - 64f) - (if (c) 46f else if (side) 52f else 68f)
+        val timesY = ctrlY - (if (c) 62f else if (side) 47f else 66f)
+        val seekY = timesY - 28f
+        val titleY = seekY - 72f
+        val padTop = if (side) 11f else 20f
+        val dotsY0 = titleY - 22f
+        val limit = dotsY0 - (if (c) 40f else 64f)
+        // coverFit
+        val room = limit - s
+        val cover: Box = when {
+            c && s > 0f && room - W < MIN_REFLECTION -> Box(0f, 0f, W, W)
+            side -> {
+                val roomS = titleY - (padTop + 8f) - s
+                if (roomS < W) {
+                    val hs = max(96f, roomS)
+                    Box((W - hs) / 2f, s, (W + hs) / 2f, s + hs)
+                } else {
+                    val band = floorPx(min(roomS - W, autoTopBand(max(0f, room - W), CIDER_TOP_SHARE, 0f, TOP_SHARE_MIN_FREE)), d)
+                    Box(0f, s + band, W, s + band + W)
+                }
+            }
+            else -> {
+                val band = floorPx(autoTopBand(max(0f, room - W), CIDER_TOP_SHARE, 0f, TOP_SHARE_MIN_FREE), d)
+                var hh = max(96f, min(W, room - band))
+                if (room - band - hh < MIN_REFLECTION) hh = W
+                if (hh < W * 0.88f) hh = W * 0.88f
+                // (a height under the width: the slot is a crop of the cover, drawn centre-cropped)
+                Box(0f, s + band, W, s + band + hh)
+            }
+        }
+        val ct = titleY - padTop
+        val cb = min(ctrlY + (if (side) 32f else 40f), stripTop - 8f)
+        // (old bleedColW: beside a cover narrower than a wide pane the card's column is the cover's width and 12dp each side)
+        val colW = if (cover.w < W - 0.5f && W >= 560f) min(W, cover.w + 24f) else W
+        val colX = (W - colW) / 2f
+        val card = Box(colX + PLATEAU_FLOAT, ct, colX + colW - PLATEAU_FLOAT, ct + max(40f, cb - ct))
+        val strip = Box(PLATEAU_FLOAT, stripTop, W - PLATEAU_FLOAT, stripTop + stripH)
+        val lineBottom = titleY - (padTop + 8f)
+        val preview = Box(24f, lineBottom - lineRoom(fs), W - 24f, lineBottom)
+        val more = Box(W - 12f - MORE, s + 8f, W - 12f, s + 8f + MORE)
+        return Rest(if (side) Form.BLEED_SIDE else Form.BLEED, cover, card, strip, preview, more, 0f, c)
+    }
+
+    /** wideSlots, not two columns (v4): the cover ≤ 560dp centred from the top, the card and the strip under it. */
+    private fun v4(W: Float, H: Float, s: Float, nav: Float, fs: Float, translation: Boolean): Rest {
+        val stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
+        val bottomY = H - nav - 20f
+        val rowCy = bottomY - stripH / 2f
+        val ctrl = rowCy - (stripH / 2f + 14f + 40f)
+        val vol = ctrl - 12f
+        val seek = ctrl - 68f
+        val title = seek - 72f
+        val padT = 13f
+        val size0 = max(120f, min(W, bottomY - s))
+        val cov = min(size0, V4_CARD_MAX)
+        val cover = Box((W - cov) / 2f, s, (W + cov) / 2f, s + cov)
+        val rw = cov - 2f * PLATEAU_FLOAT
+        val cx = W / 2f
+        val card = Box(cx - rw / 2f, title - padT, cx + rw / 2f, vol + 52f)
+        val strip = Box(cx - rw / 2f, rowCy - stripH / 2f, cx + rw / 2f, rowCy + stripH / 2f)
+        val lineBottom = title - (padT + 10f)
+        val seekW = rw - 48f
+        val preview = Box(cx - seekW / 2f, lineBottom - (if (translation) lineRoom(fs) else 22f * 1.3f * 2f * fs), cx + seekW / 2f, lineBottom)
+        val m = MORE_WIDE * V4_SCALE
+        val more = Box(W - 12f - m, s + 8f, W - 12f, s + 8f + m)
+        return Rest(Form.V4, cover, card, strip, preview, more, 0f, false)
+    }
+
+    /** The v4 card's contents at this scale (old v4Scale). */
+    const val V4_SCALE = 0.92f
+
+    /** wideSlots, two columns on its side (landStage): landB, or phoneSide for a phone-sized window. */
+    private fun twoCol(W: Float, H: Float, s: Float, nav: Float, fs: Float): Rest {
+        val phoneSide = H < LAND_FOLD_MAX_H
+        var stripH = if (tabletDock(W, H)) WIDE_STRIP_H_TABLET else WIDE_STRIP_H_TALL
+        val bottomY = H - nav - 20f
+        var row2Y = bottomY - stripH / 2f
+        val lineH = 22f * 1.3f * 3f * fs
+        var cardH = 18f + TITLE_TO_SEEK + 4f + 82f + 44f
+        var cut = 0f
+        if (row2Y - 40f - cardH < s + 24f + lineH + 10f) {
+            cut = SHORT_CARD_CUT
+            cardH -= cut
+            stripH = SHORT_STRIP_H
+            row2Y = bottomY - stripH / 2f
+        }
+        if (phoneSide) cardH -= PHONE_SIDE_CARD_CUT
+        val half = W / 2f
+        // the cover: as tall as the window lets it be in the left half
+        val coverH: Float
+        val coverW: Float
+        if (phoneSide) {
+            coverH = min(H, W * 0.5f); coverW = coverH
+        } else {
+            coverW = half; coverH = half
+        }
+        val seam = coverW + coverW * LAND_BLEED_SHARE
+        val room = lineRoom(fs)
+        val more = Box(W - 12f - MORE_WIDE, s + 8f, W - 12f, s + 8f + MORE_WIDE)
+        if (phoneSide) {
+            var l = seam + LAND_COL_MARGIN
+            var r = W - LAND_COL_MARGIN
+            if (r - l > PHONE_STRIP_MAX) { val cx = (l + r) / 2f; l = cx - PHONE_STRIP_MAX / 2f; r = cx + PHONE_STRIP_MAX / 2f }
+            val strip = Box(l, bottomY - stripH, r, bottomY)
+            val card = Box(l, strip.t - STRIP_DOCK_GAP - cardH, r, strip.t - STRIP_DOCK_GAP)
+            val pb = card.t - 4f
+            val preview = Box(l + 24f, max(pb - room, min(pb - 24f, s + 4f)), r - 24f, pb)
+            val cover = Box(0f, (H - coverH) / 2f, coverW, (H + coverH) / 2f)
+            return Rest(Form.PHONE_SIDE, cover, card, strip, preview, more, cut, false)
+        }
+        // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under; the
+        // block centred on the window's middle (never above the status bar + 8), the cover centred on the block
+        val rw = min(W - seam - 2f * PLATEAU_FLOAT, W)
+        val l = W - 2f * PLATEAU_FLOAT - rw
+        val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
+        val bb0 = bottomY
+        val bt0 = bb0 - blockH
+        val dy = min(0f, max(s + 8f - bt0, (s + bottomY) / 2f - (bt0 + bb0) / 2f))
+        val bt = bt0 + dy
+        val preview = Box(l + 24f, bt, l + rw - 24f, bt + room)
+        val card = Box(l, preview.b + 12f, l + rw, preview.b + 12f + cardH)
+        val strip = Box(l, card.b + STRIP_DOCK_GAP, l + rw, card.b + STRIP_DOCK_GAP + stripH)
+        val mid = (bt + strip.b) / 2f
+        val cover = Box(0f, mid - coverH / 2f, coverW, mid + coverH / 2f)
+        return Rest(Form.TWO_COL, cover, card, strip, preview, more, cut, false)
+    }
+}
