@@ -570,8 +570,16 @@ abstract class BehaviourRig {
             check("L3", "가사에서 ☰ 누르면 대기열이 가사 자리를 대신함 (가사·버튼 안 겹침)",
                 motion.sheet.value >= 0.99f && TAG_PAGE !in tags && textAt("Aa") == null, "sheet=${motion.sheet.value} tags=$tags")
             back()
-            check("L3", "뒤로가기로 대기열 닫히고 가사 다시 보임", motion.sheet.value <= 0.01f && motion.lyrics.value >= 0.99f &&
+            settle(600)
+            // (two columns, old `wide`: the queue took the lyrics' place for good, setPanel(2), and Back closes it to the
+            // player; one column, old fullBleed: back to the page under it, the lyrics. Ally QA 12-06: Next went back to
+            // the lyrics on two columns too)
+            val beside = motion.onePane
+            if (beside) check("L3", "두 칸: 가사에서 연 대기열을 뒤로가기로 닫으면 재생 화면으로 (0.20.0과 같음)",
+                motion.sheet.value <= 0.01f && motion.lyrics.value <= 0.01f, "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value}")
+            else check("L3", "뒤로가기로 대기열 닫히고 가사 다시 보임", motion.sheet.value <= 0.01f && motion.lyrics.value >= 0.99f &&
                 TAG_PAGE in nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }, "sheet=${motion.sheet.value} lyrics=${motion.lyrics.value}")
+            if (beside) at(1f, if (kind().split) 1f else 0f, 1f)
             // L4 (diff item 25): beside the player (two columns), the buttons sit on ⋮'s row, end before its dots, and the
             // lines start under them
             val ly = lay()
@@ -662,6 +670,20 @@ abstract class BehaviourRig {
             drag(pl.cx, pl.t + 20f, pl.cx, pl.t + 20f - 100f, steps = 30, settleMs = 1200)
             check("I6", "두 칸: 위로 쓸면 옆에 곡 정보", shut && motion.sheet.value >= 0.99f && motion.info, "shut=$shut sheet=${motion.sheet.value} info=${motion.info}")
             back()
+            settle(900)
+            // I7 (old showWideInfo(false)): the song info swiped up over the queue goes back to the queue, then Back closes it
+            tap(lay().strip.l + 70f, lay().strip.cy)
+            settle(900)
+            val pq = lay().plateau
+            drag(pq.cx, pq.t + 20f, pq.cx, pq.t + 20f - 100f, steps = 30, settleMs = 1200)
+            val over = motion.sheet.value >= 0.99f && motion.info
+            back()
+            settle(600)
+            val toQueue = motion.sheet.value >= 0.99f && !motion.info
+            back()
+            settle(900)
+            check("I7", "두 칸: 대기열 위에 올린 곡 정보는 뒤로가기로 대기열로, 한 번 더 누르면 닫힘", over && toQueue && motion.sheet.value <= 0.01f,
+                "over=$over toQueue=$toQueue sheet=${motion.sheet.value} info=${motion.info}")
             motion.info = false
         }
     }

@@ -46,32 +46,50 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     var info by mutableStateOf(false)
 
     /**
+     * The queue and the song info open beside the cover, not as a sheet over it (two columns: old `wide`, one pane at a
+     * time; the screen sets it). There the queue opened from the lyrics took their place for good (old setPanel(2)): it
+     * closes to the player, not back to the lyrics; the song info swiped up over the queue closes back to the queue (old
+     * showWideInfo(false)). Ally QA 12-06, 폴드 울트라 unfolded: after the lyrics' ☰, Back in Next showed the lyrics again.
+     */
+    var onePane = false
+    private var infoOverQueue = false
+
+    /** The queue, up; once it is, on two columns the lyrics under it are closed (nothing of them shows by then). */
+    private fun queueUp() {
+        info = false
+        val up = run(sheet, 1f)
+        if (onePane && lyrics.targetValue > 0f) scope.launch { up.join(); if (sheet.value > 0.99f && !info) lyrics.snapTo(0f) }
+    }
+
+    /**
      * The strip's text (old queueText): up with the queue (a tap raises what plays now, user 12-01 "곡정보 터치로
      * 올라와지는거 하지 말랬는데"; on two columns the queue beside the cover too, old pickPane(2)); with the song info up,
      * over to the queue; with the queue up, down.
      */
     fun toggleSheet() {
         if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
-        info = false
-        run(sheet, 1f)
+        queueUp()
     }
 
     /** The strip beside its text (old toggleSheet): up with the queue; up already, with either, down. */
     fun sheetUpOrDown() {
         if (sheet.targetValue > 0.5f) { run(sheet, 0f); return }
-        info = false
-        run(sheet, 1f)
+        queueUp()
     }
 
     /** The song info, up (two columns: a swipe up, old showWideInfo). */
-    fun openInfo() { info = true; run(sheet, 1f) }
+    fun openInfo() {
+        if (!info) infoOverQueue = sheet.targetValue > 0.5f
+        info = true
+        run(sheet, 1f)
+    }
 
     /** The queue, up (the lyrics' ☰). */
-    fun openQueue() { info = false; run(sheet, 1f) }
+    fun openQueue() = queueUp()
 
     /** Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open. */
     fun back(split: Boolean): Boolean = when {
-        sheet.targetValue > 0f -> { run(sheet, 0f); true }
+        sheet.targetValue > 0f -> { if (onePane && info && infoOverQueue) info = false else run(sheet, 0f); true }
         lyrics.targetValue > 0f -> { runLyrics(0f); true }
         split && expand.targetValue > 0f -> { run(expand, 0f); true }
         !split && open.targetValue > 0f -> { run(open, 0f); true }

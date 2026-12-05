@@ -103,6 +103,8 @@ fun PlayerScreen(
     var picked by remember(shareKey) { mutableStateOf(prefs.getFloat(shareKey, -1f).takeIf { it > 0f }) }
     val share = SplitShare.resolve(kind, win.w, picked)
     val lay = Layout.compute(win, motion.progress, share, s.panels)
+    // (no sheet's way in the layout: the queue and the song info are panes beside the cover, one at a time, old `wide`)
+    motion.onePane = lay.sheetTravel <= 1f && s.panels.isEmpty()
     val words = (s.track?.let { found[it.id] } as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
     val label = com.oneuibook.siren.next.outputLabel(app)
