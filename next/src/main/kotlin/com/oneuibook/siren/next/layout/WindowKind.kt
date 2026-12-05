@@ -16,9 +16,12 @@ enum class WindowKind {
     SHORT_SIDE,
     /** Tall unfolded inner screen upright (와이드 폴드 inner) and a tablet upright: full window, one column, no split. */
     UPRIGHT_SINGLE,
-    /** Nearly square inner screen (폴드 울트라), either way up: pages | player 5:5 fixed, handle to the full window. */
+    /**
+     * A foldable's inner screen on its side (폴드 울트라 either way up, 와이드 폴드 on its side — user 12-05 "울트라 가로처럼"):
+     * pages | player 5:5 fixed, handle to the full window.
+     */
     FOLD_SPLIT,
-    /** Wide window (Tab S10+ on its side, 와이드 폴드 inner on its side): pages | player, ratio by the handle, remembered. */
+    /** Wide window (Tab S10+ on its side): pages | player, ratio by the handle, remembered. */
     TABLET_SPLIT;
 
     val split: Boolean get() = this == FOLD_SPLIT || this == TABLET_SPLIT
@@ -28,8 +31,11 @@ enum class WindowKind {
         const val WIDE_MIN_H = 480f
         const val UPRIGHT_MIN_RATIO = 1.25f
         const val SHORT_COVER_MAX_RATIO = 1.75f
-        /** A display whose long side is under this many times its short side is a foldable's inner screen, not a tablet. */
-        const val NEAR_SQUARE_MAX = 1.22f
+        /**
+         * A display whose long side is under this many times its short side is a foldable's inner screen, not a tablet
+         * (폴드 울트라 1.16, 와이드 폴드 1.32; Tab S10+ 1.6).
+         */
+        const val NEAR_SQUARE_MAX = 1.45f
 
         fun of(win: WindowSpec): WindowKind {
             val w = win.w

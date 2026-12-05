@@ -39,7 +39,7 @@ class LayoutTest {
             "폴드 울트라 cover" to WindowKind.PHONE, "폴드 울트라 cover side" to WindowKind.PHONE_SIDE,
             "폴드 울트라 inner" to WindowKind.FOLD_SPLIT, "폴드 울트라 inner side" to WindowKind.FOLD_SPLIT,
             "와이드 폴드 cover" to WindowKind.SHORT_COVER, "와이드 폴드 cover side" to WindowKind.SHORT_SIDE,
-            "와이드 폴드 inner" to WindowKind.UPRIGHT_SINGLE, "와이드 폴드 inner side" to WindowKind.TABLET_SPLIT,
+            "와이드 폴드 inner" to WindowKind.UPRIGHT_SINGLE, "와이드 폴드 inner side" to WindowKind.FOLD_SPLIT,
             "Tab S10+" to WindowKind.UPRIGHT_SINGLE, "Tab S10+ side" to WindowKind.TABLET_SPLIT,
         )
         for ((name, win) in devices) assertEquals(name, want[name], WindowKind.of(win))
@@ -52,7 +52,7 @@ class LayoutTest {
         assertEquals("tablet: the dragged ratio is kept", 0.55f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.55f), 1e-4f)
         val tiny = SplitShare.resolve(WindowKind.TABLET_SPLIT, 1400f, 0.05f)
         assertTrue("both sides stay a phone's width", (1400f - SplitShare.BAND) * tiny >= SplitShare.SIDE_MIN - 0.01f)
-        assertEquals("와이드 폴드 on its side: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 933f, null), 1e-4f)
+        assertEquals("a narrow tablet split: pages 4 : player 6", 0.6f, SplitShare.resolve(WindowKind.TABLET_SPLIT, 933f, null), 1e-4f)
     }
 
     /** Every layout at every step: cover whole and square, mirror one unit with it, plateau clear of the top bar. */
@@ -244,8 +244,6 @@ class LayoutTest {
             val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = l))
             // 와이드 폴드 inner upright: "앨범 최대로 보여줘" (user 12-02 11:07) keeps the cover edge to edge under the plateau
             if (name == "와이드 폴드 inner" && l == 0f) continue
-            // 와이드 폴드 split on its side: "on wide splits the cover never shrinks" (user 12-01), as in the old app
-            if (name == "와이드 폴드 inner side" && l == 0f && e == 0f) continue
             val c = o.cover; val pl = o.plateau
             val overlap = minOf(c.r, pl.r) - maxOf(c.l, pl.l) > 0.5f && minOf(c.b, pl.b) - maxOf(c.t, pl.t) > 0.5f
             assertTrue("$name lyrics=$l expand=$e cover $c plateau $pl", !overlap)

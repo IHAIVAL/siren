@@ -187,7 +187,9 @@ object Layout {
     private fun content(
         kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, panels: List<Panel>, inSplit: Boolean,
     ): PlayerLayout {
-        if (inSplit) return oneColumn(kind, pane, win, p, m, shrinkToFit = false, inSplit = true)
+        // a split pane too short for the cover above the plateau shrinks it, the side mirrors filling the gaps (와이드 폴드
+        // on its side, user 12-05 "울트라 가로처럼"; replaces 12-01 "wide splits never shrink")
+        if (inSplit) return oneColumn(kind, pane, win, p, m, shrinkToFit = true, inSplit = true)
         return when (kind) {
             WindowKind.PHONE, WindowKind.UPRIGHT_SINGLE -> oneColumn(kind, pane, win, p, m, shrinkToFit = false, inSplit = false)
             WindowKind.SHORT_COVER -> oneColumn(kind, pane, win, p, m, shrinkToFit = true, inSplit = false)
