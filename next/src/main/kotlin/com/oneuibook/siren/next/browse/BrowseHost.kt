@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -34,9 +35,17 @@ fun BrowseHost(m: BrowseModel, a: BrowseActions, modifier: Modifier = Modifier, 
     val dark = isSystemInDarkTheme()
     val look = if (accent != null) Look(dark, accent) else Look(dark)
     val holder = rememberSaveableStateHolder()
-    CompositionLocalProvider(LocalLook provides look) {
+    val itemMenu: (BrowseItem) -> Unit = remember(m) { { m.menu.open(it) } }
+    CompositionLocalProvider(LocalLook provides look, LocalItemMenu provides itemMenu) {
         val stack = m.stack()
-        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen) { if (m.accountOpen) m.accountOpen = false else m.back() }
+        BackHandler(enabled = stack.isNotEmpty() || m.accountOpen || m.menu.item != null || m.menu.picking != null) {
+            when {
+                m.menu.picking != null -> m.menu.picking = null
+                m.menu.item != null -> m.menu.close()
+                m.accountOpen -> m.accountOpen = false
+                else -> m.back()
+            }
+        }
         Box(modifier) {
             val key = m.tab to stack.size
             val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -59,6 +68,7 @@ fun BrowseHost(m: BrowseModel, a: BrowseActions, modifier: Modifier = Modifier, 
                     } else Page(m, a, route, padding)
                 }
             }
+            ItemSheets(m, a)
         }
     }
 }

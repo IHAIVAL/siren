@@ -2,7 +2,8 @@ package com.oneuibook.siren.next.browse
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,10 +93,12 @@ object Press {
     const val ROW = 0.98f
     private val release = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
 
-    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null): Modifier = if (onClick == null) this else composed {
+    /** [onLong]: a long press (a song's menu on cards, old setOnLongClickListener → trackMenu). */
+    @OptIn(ExperimentalFoundationApi::class)
+    fun Modifier.pressable(scale: Float, onClick: (() -> Unit)?, label: String? = null, onLong: (() -> Unit)? = null): Modifier = if (onClick == null) this else composed {
         val src = remember { MutableInteractionSource() }
         val down by src.collectIsPressedAsState()
         val s by animateFloatAsState(if (down) scale else 1f, if (down) tween(100) else tween(350, easing = release), label = "press")
-        graphicsLayer { scaleX = s; scaleY = s }.clickable(src, indication = null, onClickLabel = label, onClick = onClick)
+        graphicsLayer { scaleX = s; scaleY = s }.combinedClickable(src, indication = null, onClickLabel = label, onLongClick = onLong, onClick = onClick)
     }
 }

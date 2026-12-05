@@ -60,7 +60,7 @@ class Fixtures(name: String = "browse_test") {
         fun img(id: String) = JSONArray().put(JSONObject().put("url", "https://i.scdn.co/image/$id").put("width", 300).put("height", 300))
         fun track(id: String, name: String, artist: String, album: String = "al_$id") = JSONObject().put("type", "track").put("id", id)
             .put("uri", "spotify:track:$id").put("name", name).put("duration_ms", 201_000)
-            .put("artists", JSONArray().put(JSONObject().put("name", artist).put("id", "ar_$artist")))
+            .put("artists", JSONArray().put(JSONObject().put("name", artist).put("id", "ar_$artist").put("uri", "spotify:artist:ar_$artist")))
             .put("album", JSONObject().put("type", "album").put("id", album).put("uri", "spotify:album:$album").put("name", "Album $name").put("images", img(album))
                 .put("artists", JSONArray().put(JSONObject().put("name", artist))).put("release_date", "2024-03-01"))
         fun album(id: String, name: String, artist: String, type: String = "album", date: String = "2023-05-01") = JSONObject().put("type", "album").put("id", id)

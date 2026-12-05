@@ -87,4 +87,23 @@
     <string name="playlists">プレイリスト</string>
     <string name="search_episodes">エピソード</string>
     <string name="login_needed">先にSpotifyと連携してください</string>
+    <string name="add_to_queue">キューに追加</string>
+    <string name="added_to_queue">キューに追加しました</string>
+    <string name="action_failed">問題が発生しました</string>
+    <string name="pl_add_track">プレイリストに追加</string>
+    <string name="pl_added">プレイリストに追加しました</string>
+    <string name="pl_relogin_scope">プレイリスト編集権限が必要です。設定から Spotify に再ログインしてください。</string>
+    <string name="go_album">アルバムへ移動</string>
+    <string name="go_artist">アーティストへ移動</string>
+    <string name="radio_song">曲のラジオへ移動</string>
+    <string name="radio_making">ラジオを作成中…</string>
+    <string name="radio_failed">ラジオを作成できませんでした</string>
+    <string name="radio_title">%1$s ラジオ</string>
+    <string name="open_in_spotify">Spotifyで開く</string>
+    <string name="share">共有</string>
+    <string name="pl_create">新しいプレイリスト</string>
+    <string name="pl_name_hint">プレイリスト名</string>
+    <string name="create">作成</string>
+    <string name="cancel">キャンセル</string>
+    <string name="pl_created">プレイリストを作成しました</string>
 </resources>

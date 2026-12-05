@@ -87,4 +87,23 @@
     <string name="playlists">Playlists</string>
     <string name="search_episodes">Episodes</string>
     <string name="login_needed">Connect Spotify first</string>
+    <string name="add_to_queue">Add to queue</string>
+    <string name="added_to_queue">Added to queue</string>
+    <string name="action_failed">Something went wrong</string>
+    <string name="pl_add_track">Add to playlist</string>
+    <string name="pl_added">Added to playlist</string>
+    <string name="pl_relogin_scope">Playlist edit permission is needed. Please sign in to Spotify again in Settings.</string>
+    <string name="go_album">Go to album</string>
+    <string name="go_artist">Go to artist</string>
+    <string name="radio_song">Go to song radio</string>
+    <string name="radio_making">Making the radio…</string>
+    <string name="radio_failed">Couldn\'t make a radio for this</string>
+    <string name="radio_title">%1$s Radio</string>
+    <string name="open_in_spotify">Open in Spotify</string>
+    <string name="share">Share</string>
+    <string name="pl_create">New playlist</string>
+    <string name="pl_name_hint">Playlist name</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="pl_created">Playlist created</string>
 </resources>

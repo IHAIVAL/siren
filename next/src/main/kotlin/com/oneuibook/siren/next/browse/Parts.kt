@@ -132,7 +132,8 @@ fun CoverCard(it: BrowseItem?, sizeDp: Dp, onClick: (() -> Unit)?) {
     if (it == null) { Box(Modifier.size(sizeDp).background(look.chip, shape)); return }
     val small = sizeDp < 130.dp
     val shadow = Shadow(Color(0x66000000), Offset(0f, 1.5f), 9f)
-    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
+    val menu = LocalItemMenu.current
+    Box(Modifier.size(sizeDp).pressable(Press.BUTTON, onClick, onLong = if (it.isTrack && menu != null) ({ menu(it) }) else null).semantics { contentDescription = it.title + if (it.subtitle.isEmpty()) "" else ", " + it.subtitle }) {
         Art(it.image, Modifier.matchParentSize(), shape)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x00000000), 0.333f to Color(0x00000000),
             0.667f to Color(0x59000000), 1f to Color(0xD9000000)), shape).border(0.7.dp, look.coverRim, shape))
@@ -175,7 +176,9 @@ fun GradientTile(label: String, c1: Color, c2: Color, sizeDp: Dp, onClick: () ->
 @Composable
 fun TrackRow(it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 0, onMore: (() -> Unit)? = null) {
     val look = LocalLook.current
-    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(start = 20.dp, end = if (onMore != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
+    val menu = LocalItemMenu.current
+    val more = onMore ?: if (it.isTrack && menu != null) ({ menu(it) }) else null
+    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick, onLong = more).padding(start = 20.dp, end = if (more != null) 10.dp else 20.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (number > 0) Box(Modifier.size(28.dp, 46.dp), contentAlignment = Alignment.Center) {
             BasicText("$number", style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = look.text2))
@@ -186,7 +189,7 @@ fun TrackRow(it: BrowseItem, liked: Boolean, onClick: () -> Unit, number: Int = 
         }
         // (user 12-03 "좋아요 한 노래는 탐색창에서도 보이게": the plateau's ✓ in every song list)
         if (liked) Icon(BIcon.CHECK, look.accent, Modifier.size(24.dp).semantics { contentDescription = "liked" }, size = 16f)
-        if (onMore != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, onMore), size = 18f)
+        if (more != null) Icon(BIcon.MORE, look.text2, Modifier.size(40.dp).pressable(Press.ICON, more), size = 18f)
     }
 }
 

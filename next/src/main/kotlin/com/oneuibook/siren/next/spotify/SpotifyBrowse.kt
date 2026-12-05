@@ -140,6 +140,7 @@ class SpotifyBrowse(
     /** A change (like, save, follow, playlist edit): sent at once, then what it changes is asked again next time. */
     fun change(method: String, path: String, body: String? = null): JSONObject {
         val drop = when {
+            path.startsWith("/me/player") -> emptyList()
             path.startsWith("/playlists/") || path.startsWith("/me/playlists") -> listOf("/me/playlists", "/playlists/")
             path.contains("library") || path.contains("tracks") || path.contains("albums") -> listOf("/me/tracks", "/me/albums", "/me/library", "/me/following")
             path.contains("following") -> listOf("/me/following")

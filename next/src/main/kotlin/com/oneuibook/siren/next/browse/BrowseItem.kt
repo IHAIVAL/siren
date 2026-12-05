@@ -29,6 +29,9 @@ data class BrowseItem(
     val explicit: Boolean = false,
     val trackNumber: Int = 0,
     val genres: List<String> = emptyList(),
+    /** First artist of a song or album (the song menu's "go to artist" and the radio's name). */
+    val artistUri: String = "",
+    val artistName: String = "",
 ) {
     val isTrack get() = type == "track"
     val isArtist get() = type == "artist"
@@ -99,6 +102,8 @@ object Items {
             albumType = o.optString("album_group").ifEmpty { o.optString("album_type") },
             ownerId = o.optJSONObject("owner")?.optString("id") ?: "",
             explicit = o.optBoolean("explicit"), trackNumber = o.optInt("track_number", 0), genres = genres,
+            artistUri = o.optJSONArray("artists")?.optJSONObject(0)?.optString("uri") ?: "",
+            artistName = o.optJSONArray("artists")?.optJSONObject(0)?.optString("name") ?: "",
         )
     }
 

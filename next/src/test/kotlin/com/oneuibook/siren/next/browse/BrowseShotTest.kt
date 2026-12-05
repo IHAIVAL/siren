@@ -64,6 +64,7 @@ class BrowseShotTest {
             Triple("search", 0.12f) { select(Tab.SEARCH) },
             Triple("album", 0.08f) { select(Tab.HOME); open(Route.Detail(al)) },
             Triple("artist", 0.2f) { back(); open(Route.Artist(ar)) },
+            Triple("menu", 0.2f) { menu.open(Items.item(Fixtures.track("t1", "Supernova Love", "IVE"))!!) },
         )
         val missing = ArrayList<String>()
         for ((name, least, go) in pages) {

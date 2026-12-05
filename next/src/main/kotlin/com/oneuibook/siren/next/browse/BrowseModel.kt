@@ -61,6 +61,7 @@ class BrowseModel(
     val liked = LikedSongs(spotify, io)
     val homePrefs = HomePrefs(prefs)
     val search = SearchState(prefs)
+    val menu = ItemMenu(spotify, io) { profile.value?.id }
 
     /** The account popup (N10) is open. */
     var accountOpen by mutableStateOf(false)

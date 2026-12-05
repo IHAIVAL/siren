@@ -177,7 +177,8 @@ private fun ExploreShelf(m: BrowseModel, a: BrowseActions, s: Shelf, number: Int
 private fun SmallCard(it: BrowseItem?, size: Dp, liked: Boolean, onClick: (() -> Unit)?) {
     val look = LocalLook.current
     val circle = it?.isArtist == true
-    Column(Modifier.width(size).pressable(Press.BUTTON, onClick)) {
+    val menu = LocalItemMenu.current
+    Column(Modifier.width(size).pressable(Press.BUTTON, onClick, onLong = if (it?.isTrack == true && menu != null) ({ menu(it) }) else null)) {
         if (it == null) androidx.compose.foundation.layout.Box(Modifier.size(size).background(look.chip, RoundedCornerShape(10.dp)))
         else Art(it.image, Modifier.size(size), if (circle) CircleShape else RoundedCornerShape(10.dp), glyph = if (circle) BIcon.ARTIST else BIcon.NOTE)
         val align = if (circle) TextAlign.Center else TextAlign.Start
