@@ -661,6 +661,12 @@ def main():
                 # navigation inset at 24dp instead of 32 until the display is turned again, and the second app then
                 # stood 8dp lower; Ally QA 12-06, 폴드 울트라 unfolded)
                 stage()
+                if app == "next":
+                    # (the split's ratio is remembered per window width: the tablet's run before left the handle at
+                    # the player's smallest share (h8 drags it to the end), and the next run began pages 76 : player 24
+                    # instead of the default 2/3 : 1/3; Ally QA 12-06)
+                    shell("am force-stop " + APPS[app]["pkg"])
+                    shell("run-as %s sh -c 'sed -i /split_share_/d shared_prefs/siren.xml 2>/dev/null; true'" % APPS[app]["pkg"])
                 r = Run(app, conf, w, h)
                 t0 = time.time()
                 try:
