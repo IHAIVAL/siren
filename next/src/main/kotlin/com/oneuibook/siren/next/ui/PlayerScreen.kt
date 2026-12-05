@@ -2,6 +2,9 @@ package com.oneuibook.siren.next.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -101,7 +104,8 @@ fun PlayerScreen(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         lay.pages?.let { pages(Modifier.place(it)) }
-        lay.band?.let { Box(Modifier.place(it).background(Color.Black)) }
+        // (parked in the full window: the grip alone, no band; old user 12-03 "펼치면 핸들만 남아야지. 바는 왜남아")
+        lay.band?.takeIf { motion.expand.value < 0.999f }?.let { Box(Modifier.place(it).background(Color.Black)) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
         Box(Modifier.place(lay.pane).clipToBounds().background(Color.Black)) {
@@ -354,9 +358,26 @@ private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
 @Composable
 private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, onShare: (Float) -> Unit) {
     val v = remember { VelocityTracker() }
+    // the grip swells under a finger and settles back (old SplitHandle.press, "클로드 안드앱 핸들 움직임")
+    var held by remember { mutableStateOf(false) }
+    val k by androidx.compose.animation.core.animateFloatAsState(if (held) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "grip")
+    val parked = motion.expand.value >= 0.999f
     Box(
-        m.pointerInput(win) {
+        m.then(if (parked) Modifier.systemGestureExclusion() else Modifier)
+        .pointerInput(win) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                held = true
+                do { val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial) } while (e.changes.any { it.pressed })
+                held = false
+            }
+        }
+        .pointerInput(win) {
+            // (the finger's own travel: the handle moves with the band under it)
+            var travel = 0f
             detectHorizontalDragGestures(
+                onDragStart = { travel = 0f; v.resetTracking() },
                 onDragEnd = {
                     val vx = v.calculateVelocity().x / density
                     if (motion.expand.value > 0f) motion.release(motion.expand, -vx / win.w)
@@ -366,7 +387,8 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
                     v.resetTracking()
                 },
             ) { ch, dx ->
-                v.addPosition(ch.uptimeMillis, ch.position)
+                travel += dx
+                v.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(travel, 0f))
                 val kind = WindowKind.of(win)
                 val d = dx / density
                 // past the smallest share (the 폴드 울트라: at once, it keeps 5:5) a drag to the right closes the player
@@ -383,5 +405,15 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
             }
         },
         contentAlignment = Alignment.Center,
-    ) { Box(Modifier.size(4.dp, 40.dp).background(Color(0x99FFFFFF), RoundedCornerShape(2.dp))) }
+    ) {
+        // resting on the band a 4 x 24dp pill at half white; parked over the player (no band under it) 5 x 36 at 0.85
+        // with a dark rim so a light cover does not hide it (old user 12-03 "있는데 눈에 안보이는듯"); held 6 x 48, nearly white
+        val kk = k.coerceIn(0f, 1.2f)
+        val len = (if (parked) 36f else 24f) + 24f * kk
+        val gw = (if (parked) 5f else 4f) + 2f * kk
+        val rest = if (parked) 0.85f else 0.5f
+        val a = rest + (0.9f - rest).coerceAtLeast(0f) * kk.coerceIn(0f, 1f)
+        if (parked) Box(Modifier.size((gw + 3f).dp, (len + 3f).dp).background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(((gw + 3f) / 2f).dp)))
+        Box(Modifier.size(gw.dp, len.dp).background(Color.White.copy(alpha = a), RoundedCornerShape((gw / 2f).dp)))
+    }
 }

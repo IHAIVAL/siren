@@ -109,8 +109,14 @@ object Layout {
     const val COL_MARGIN = 32f
     /** Side panels' and the split's right pane's inner margins (small, user 12-03). */
     const val PANEL_IN = 16f
-    /** The handle's grip, centred on the band. */
-    const val HANDLE_H = 64f
+    /** The handle's touch strip, centred on the band (old SplitHandle: 24dp wide to touch, the whole height). */
+    const val HANDLE_W = 24f
+    /**
+     * In the full window the handle waits at the left edge, its centre this far in (old MainActivity.PARKED_X_DP), over
+     * [HANDLE_PARKED_H] in the middle that the system's back swipe leaves to it.
+     */
+    const val PARKED_X = 14f
+    const val HANDLE_PARKED_H = 200f
     /** The mirror canvas: the cover plus this many cover sizes on every side (§3.2, one sheet per track). */
     const val SHEET_EXTENT = 1.25f
 
@@ -193,7 +199,10 @@ object Layout {
         )
         // the handle stays on the band, and parked at the window's edge once expanded (§3.5)
         val band = out.band!!
-        out = out.copy(handle = Box(band.l, win.h / 2f - HANDLE_H / 2f, band.l + SplitShare.BAND, win.h / 2f + HANDLE_H / 2f))
+        // (b25, user "전체화면일때 핸들 항상 나타나게": a 4dp strip at x 0 was under the back swipe; old: 24dp, centre 14dp)
+        val hx = maxOf(band.l + SplitShare.BAND / 2f, PARKED_X)
+        val hh = if (band.l + SplitShare.BAND / 2f < PARKED_X) minOf(HANDLE_PARKED_H, win.h) else win.h
+        out = out.copy(handle = Box(hx - HANDLE_W / 2f, win.h / 2f - hh / 2f, hx + HANDLE_W / 2f, win.h / 2f + hh / 2f))
         // opening: the pane comes in from the right edge while the pages make room
         if (p.open < 1f) {
             val dx = (1f - p.open) * (win.w - band.l)

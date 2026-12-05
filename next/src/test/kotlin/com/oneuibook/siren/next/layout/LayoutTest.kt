@@ -172,9 +172,10 @@ class LayoutTest {
             assertTrue("$name $pages", pages.all { it == pages[0] })
             val full = Layout.compute(win, Progress(open = 1f, expand = 1f))
             assertEquals("$name player covers the window", win.box, full.pane)
-            assertTrue("$name handle parked at the edge", near(full.handle!!.l, 0f))
+            // (old MainActivity.PARKED_X_DP: the grip's centre 14dp in, clear of the back swipe; 24dp to touch)
+            assertTrue("$name handle parked at the edge ${full.handle}", near(full.handle!!.cx, Layout.PARKED_X) && near(full.handle!!.w, Layout.HANDLE_W))
             val split = Layout.compute(win, Progress(open = 1f))
-            assertTrue("$name handle on the band", near(split.handle!!.l, split.band!!.l))
+            assertTrue("$name handle on the band", near(split.handle!!.cx, split.band!!.cx) && near(split.handle!!.h, win.h))
         }
     }
 
