@@ -170,13 +170,13 @@ fun Plateau(
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
         val on = fg
         val off = fg.copy(alpha = 0.38f)
-        Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, PlateauRows.SIDE_GLYPH * (if (s.shuffle) PlateauRows.ON_SCALE else 1f), R.string.a11y_shuffle, actions::shuffle)
-        Button(rows[Part.PREV], Glyph.PREV, on, PlateauRows.SKIP_GLYPH, R.string.a11y_previous, actions::previous)
-        Button(rows[Part.PLAY], if (playing) Glyph.PAUSE else Glyph.PLAY, on, PlateauRows.PLAY_GLYPH, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
-        Button(rows[Part.NEXT], Glyph.NEXT, on, PlateauRows.SKIP_GLYPH, R.string.a11y_next, actions::next)
+        Button(rows[Part.SHUFFLE], Glyph.SHUFFLE, if (s.shuffle) on else off, if (s.shuffle) PlateauRows.ON_SCALE else 1f, R.string.a11y_shuffle, actions::shuffle)
+        Button(rows[Part.PREV], Glyph.PREV, on, 1f, R.string.a11y_previous, actions::previous)
+        Button(rows[Part.PLAY], if (playing) Glyph.PAUSE else Glyph.PLAY, on, 1f, if (playing) R.string.a11y_pause else R.string.a11y_play, actions::toggle)
+        Button(rows[Part.NEXT], Glyph.NEXT, on, 1f, R.string.a11y_next, actions::next)
         val rep = s.repeat != RepeatMode.OFF
         Button(rows[Part.REPEAT], if (s.repeat == RepeatMode.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, if (rep) on else off,
-            PlateauRows.SIDE_GLYPH * (if (rep) PlateauRows.ON_SCALE else 1f), R.string.a11y_repeat, actions::repeat)
+            if (rep) PlateauRows.ON_SCALE else 1f, R.string.a11y_repeat, actions::repeat)
     }
 }
 
@@ -396,8 +396,8 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
         Triple(Glyph.MORE_V, R.string.a11y_more, a::more),
     ).take(kotlin.math.round(b.w / z).toInt().coerceIn(1, 3))
     list.forEachIndexed { i, (g, label, f) ->
-        Button(PlateauRows.Item(LBox(b.l + i * z, b.t, b.l + (i + 1) * z, b.b), item.alpha), g,
-            if (g == Glyph.HEART_FILL || g == Glyph.CHECK) ACCENT else fg, PlateauRows.ACTION_GLYPH, label, f)
+        Button(PlateauRows.Item(LBox(b.l + i * z, b.t, b.l + (i + 1) * z, b.b), item.alpha, item.sp), g,
+            if (g == Glyph.HEART_FILL || g == Glyph.CHECK) ACCENT else fg, 1f, label, f)
     }
 }
 
@@ -410,6 +410,7 @@ private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float,
     Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark).menuAnchor(mark)).graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
-        GlyphIcon(g, color, Modifier.requiredSize((item.box.w * glyph).dp))
+        // (the glyph at its own size, old IconView.sizeDp, not its box's share)
+        GlyphIcon(g, color, Modifier.requiredSize((item.sp * glyph).dp))
     }
 }

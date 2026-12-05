@@ -45,7 +45,7 @@ class PlateauRowsTest {
         val r = PlateauRows.of(395f, 1f, 0f)
         val line = r[Part.BAR].box.cy
         val play = r[Part.PLAY].box
-        val glyph = play.h * PlateauRows.PLAY_GLYPH
+        val glyph = r[Part.PLAY].sp   // (the glyph's own size, old sizeDp 48)
         val glyphTop = play.cy - glyph / 2
         val glyphFoot = play.cy + glyph / 2
         assertEquals("room above = room below", line, r.height - glyphFoot, 0.01f)
@@ -70,6 +70,8 @@ class PlateauRowsTest {
         // shuffle and repeat the same distance from the edges, play in the middle
         assertEquals(r[Part.SHUFFLE].box.l, 395f - r[Part.REPEAT].box.r, 0.01f)
         assertEquals(395f / 2, r[Part.PLAY].box.cx, 0.01f)
+        // (old IconView.sizeDp: ⏯ 48, ⏮ ⏭ 36, shuffle / repeat 23, ＋ 24, whatever their boxes)
+        assertEquals(48f, r[Part.PLAY].sp, 0f); assertEquals(36f, r[Part.PREV].sp, 0f); assertEquals(23f, r[Part.SHUFFLE].sp, 0f); assertEquals(24f, r[Part.ACTIONS].sp, 0f)
     }
 
     /** The raised block = the old phone's (user 12-05 screenshot) on the plateau's background. */

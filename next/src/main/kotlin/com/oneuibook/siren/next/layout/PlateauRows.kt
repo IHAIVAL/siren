@@ -41,11 +41,17 @@ object PlateauRows {
     /** The bar's touch band around its line. */
     const val BAR_TOUCH = 16f
 
-    /** Glyph size inside a button box, by kind (old icon sizes over their boxes). */
-    const val PLAY_GLYPH = 0.65f
-    const val SKIP_GLYPH = 0.5f
-    const val SIDE_GLYPH = 0.46f
-    const val ACTION_GLYPH = 0.55f
+    /**
+     * The buttons' glyphs, dp, whatever their touch boxes are (old Icons.IconView.sizeDp: ⏯ 48 on a phone-shaped card, 42
+     * on the cover screen, 44 on the wide cards; ⏮ ⏭ 36; shuffle / repeat 23; ＋ ♡ ⋮ 24). An [Item]'s sp holds its glyph's
+     * size. Ally QA 12-06: Next sized them by their boxes, ⏯ a fifth bigger than old on the phone.
+     */
+    const val PLAY_DP = 48f
+    const val PLAY_COVER_DP = 42f
+    const val PLAY_WIDE_DP = 44f
+    const val SKIP_DP = 36f
+    const val SIDE_DP = 23f
+    const val ACTION_DP = 24f
     /** Shuffle / repeat when on: white and slightly larger (§3.1). */
     const val ON_SCALE = 1.12f
     /** Text size over its row's height: title 22sp / 34dp, artist 16.5 / 26, the small labels 12.5 / 20, the lyric pill 15.3 / 37 (old 17sp line at 0.9). */
@@ -82,7 +88,7 @@ object PlateauRows {
         hidden(Part.DEVICE, Box(w / 2, 29.9f, right, 47.9f))
         hidden(Part.ACTIONS, Box.square(right - 38f, h / 2 - 19f, 38f))
         bar(h - 2f, 0f)
-        put(Part.PLAY, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
+        put(Part.PLAY, Box.square(w - 12f - 38f, h / 2 - 19f, 38f), sp = PLAY_WIDE_DP)
         hidden(Part.PREV, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
         hidden(Part.NEXT, Box.square(w - 12f - 38f, h / 2 - 19f, 38f))
         hidden(Part.SHUFFLE, Box.square(11.8f, h / 2 - 19f, 38f))
@@ -205,7 +211,7 @@ object PlateauRows {
             val cx = w / 2f
             put(Part.SHUFFLE, Box.square(8f, ctrl - sideB / 2, sideB))
             put(Part.PREV, Box.square(cx - gap - p / 2, ctrl - p / 2, p))
-            put(Part.PLAY, Box.square(cx - play / 2, ctrl - play / 2, play))
+            put(Part.PLAY, Box.square(cx - play / 2, ctrl - play / 2, play), sp = if (f.cover) PLAY_COVER_DP else PLAY_DP)
             put(Part.NEXT, Box.square(cx + gap - p / 2, ctrl - p / 2, p))
             put(Part.REPEAT, Box.square(w - 8f - sideB, ctrl - sideB / 2, sideB))
             hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
@@ -231,7 +237,7 @@ object PlateauRows {
             val cx = w / 2f
             put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
             put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))
-            put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB))
+            put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB), sp = PLAY_WIDE_DP)
             put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
             put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
             hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
@@ -258,7 +264,7 @@ object PlateauRows {
         val cx = w / 2f
         put(Part.SHUFFLE, Box.square(cx - 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
         put(Part.PREV, Box.square(cx - step - prevB / 2, ctrl - prevB / 2, prevB))
-        put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB))
+        put(Part.PLAY, Box.square(cx - playB / 2, ctrl - playB / 2, playB), sp = PLAY_WIDE_DP)
         put(Part.NEXT, Box.square(cx + step - prevB / 2, ctrl - prevB / 2, prevB))
         put(Part.REPEAT, Box.square(cx + 2 * step - sideB / 2, ctrl - sideB / 2, sideB))
         hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H, w - PAD, 0f))
@@ -278,6 +284,10 @@ object PlateauRows {
         Part.ARTIST -> b.h * ARTIST_SP
         Part.ELAPSED, Part.REMAIN, Part.QUALITY, Part.DEVICE -> b.h * LABEL_SP
         Part.LYRIC -> b.h * LYRIC_SP
+        Part.PLAY -> PLAY_DP
+        Part.PREV, Part.NEXT -> SKIP_DP
+        Part.SHUFFLE, Part.REPEAT -> SIDE_DP
+        Part.ACTIONS -> ACTION_DP
         else -> 0f
     }
 
@@ -292,7 +302,7 @@ object PlateauRows {
         val full = classic(w, f)
         val h = compactH(f)
         val play = full[Part.PLAY].box
-        val glyph = play.h * PLAY_GLYPH
+        val glyph = full[Part.PLAY].sp
         val room = ((h - LABEL_ROW - glyph) / 4f).coerceAtLeast(4f)
         val line = room
         val labelCy = line + room + LABEL_ROW / 2f
@@ -305,7 +315,7 @@ object PlateauRows {
             put(Part.DEVICE, Box(w / 2, labelCy - LABEL_ROW / 2f, w - PAD, labelCy + LABEL_ROW / 2f))
             for (p in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)) {
                 val b = full[p].box
-                put(p, b.offset(0f, buttonsCy - b.cy))
+                put(p, b.offset(0f, buttonsCy - b.cy), sp = full[p].sp)
             }
             rows(h, 0f)
         }
