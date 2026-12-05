@@ -170,7 +170,7 @@ class Follow(val on: Boolean, val toggle: () -> Unit)
 
 /** Whether the user follows the artist (2026 /me/library first, the older /me/following after), and the switch. */
 @Composable
-private fun rememberFollow(m: BrowseModel, id: String): Follow {
+internal fun rememberFollow(m: BrowseModel, id: String): Follow {
     var on by remember(id) { mutableStateOf(false) }
     var busy by remember(id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()

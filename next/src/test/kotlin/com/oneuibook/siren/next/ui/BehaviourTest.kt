@@ -495,7 +495,17 @@ abstract class BehaviourRig {
             at(1f)
             val c = lay().cover
             drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
-            check("P8", "플레이어 위로 끌면 대기열", motion.sheet.value >= 0.99f, "sheet=${motion.sheet.value}")
+            // I1 (b27, user "곡 정보 패널은 통으로 없어지는거 어디감"): a swipe up brings the song info (old U1 4.6), its cards
+            // (artist / album cards from /tracks/t1, as the old SongInfoPanel)
+            settle(1500)
+            val cards = listOf(com.oneuibook.siren.next.R.string.np_info_artist, com.oneuibook.siren.next.R.string.np_info_album,
+                com.oneuibook.siren.next.R.string.np_info_details).mapNotNull { r ->
+                app.getString(r).takeIf { textAt(it) != null } }
+            check("P8", "플레이어 위로 끌면 곡 정보", motion.sheet.value >= 0.99f && motion.info && cards.isNotEmpty(),
+                "sheet=${motion.sheet.value} info=${motion.info} cards=$cards")
+            val st = lay().strip
+            tap(st.l + 40f, st.cy)
+            check("I2", "곡 정보에서 재생 중 줄 누르면 대기열로", motion.sheet.value >= 0.99f && !motion.info, "sheet=${motion.sheet.value} info=${motion.info}")
             back()
         }
     }

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The song info panel (old SongInfoPanel, its strings as in 0.20.0) -->
+<resources>
+    <string name="np_album_none">No album info for this song</string>
+    <string name="np_type_album">Album</string>
+    <string name="np_type_single">Single</string>
+    <string name="np_type_compilation">Compilation</string>
+    <string name="np_info_handle">Song info. Drag up to open, down to close</string>
+    <string name="np_info_artist">Artist</string>
+    <string name="np_info_featured">Also on this song</string>
+    <string name="np_info_album">Album</string>
+    <string name="np_info_more_albums">More by %1$s</string>
+    <string name="np_info_failed">Couldn\'t load the song info</string>
+    <string name="np_file_length">Length</string>
+    <string name="np_info_mine">You and this song</string>
+    <string name="np_mine_plays_label">Plays</string>
+    <string name="np_mine_plays">%1$d times</string>
+    <string name="np_mine_time_label">Listened</string>
+    <string name="np_mine_hm">%1$d h %2$d min</string>
+    <string name="np_mine_m">%1$d min</string>
+    <string name="np_mine_first_label">First played</string>
+    <string name="np_mine_last_label">Last played</string>
+    <string name="np_mine_months">Last 12 months</string>
+    <string name="np_info_rank">Your rankings</string>
+    <string name="np_rank_song_month">#%1$d of your songs this month</string>
+    <string name="np_rank_song_year">#%1$d of your songs this year</string>
+    <string name="np_rank_artist_month">%1$s: #%2$d of your artists this month</string>
+    <string name="np_rank_artist_year">%1$s: #%2$d of your artists this year</string>
+    <string name="np_rank_spotify_song">Spotify: #%1$d of your top songs (%2$s)</string>
+    <string name="np_rank_spotify_artist">Spotify: %1$s #%2$d of your top artists (%3$s)</string>
+    <string name="np_range_short">4 weeks</string>
+    <string name="np_range_medium">6 months</string>
+    <string name="np_range_long">all time</string>
+    <string name="np_info_artist_top">Your most played by %1$s</string>
+    <string name="np_info_album_progress">Album progress</string>
+    <string name="np_album_heard">%1$d of %2$d songs heard</string>
+    <string name="np_album_not_yet">Not heard yet</string>
+    <string name="np_info_details">Song details</string>
+    <string name="np_detail_release">Released</string>
+    <string name="np_detail_track">Track</string>
+    <string name="np_detail_disc">Disc %1$d</string>
+    <string name="np_detail_track_of">%1$d of %2$d</string>
+    <string name="np_detail_rating">Rating</string>
+    <string name="np_detail_explicit">Explicit</string>
+    <string name="np_info_credits">Label and rights</string>
+    <string name="np_detail_label">Label</string>
+    <string name="retry">Retry</string>
+    <string name="up_next">Up next</string>
+</resources>

@@ -98,6 +98,7 @@ class Fixtures(name: String = "browse_test") {
             ok("/artists/${a.optString("id")}/albums?include_groups=album,single&$q", page(album("r_${a.optString("id")}", "${a.optString("name")} Release", a.optString("name"))))
         ok("/albums/al_t1", album("al_t1", "Album Supernova Love", "IVE").put("tracks", JSONObject(page(*tracks.take(4).toTypedArray()))).toString())
         ok("/artists/a1", artists[0].toString())
+        ok("/tracks/t1", JSONObject(tracks[0].toString()).put("artists", JSONArray().put(JSONObject().put("name", "IVE").put("id", "a1").put("uri", "spotify:artist:a1"))).toString())
         ok("/artists/a1/top-tracks?market=from_token", JSONObject().put("tracks", JSONArray(tracks)).toString())
         for (g in listOf("album", "single", "compilation"))
             ok("/artists/a1/albums?include_groups=$g&limit=10", page(album("x$g", "IVE $g", "IVE", g, "2022-0${g.length % 9}-01"), album("y$g", "IVE $g 2", "IVE", g, "2025-01-01")))

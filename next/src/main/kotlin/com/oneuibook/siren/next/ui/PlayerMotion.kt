@@ -3,6 +3,9 @@ package com.oneuibook.siren.next.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -30,7 +33,22 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     fun release(a: Animatable<Float, *>, velocity: Float) = run(a, Settle.target(a.value, velocity))
 
     fun toggleLyrics() = run(lyrics, if (lyrics.targetValue > 0.5f) 0f else 1f)
-    fun toggleSheet() = run(sheet, if (sheet.targetValue > 0.5f) 0f else 1f)
+    /** What the sheet shows: the song info (true) or the queue (old NowPlaying.sheetInfo). */
+    var info by mutableStateOf(false)
+
+    /**
+     * The strip (old toggleSheet / queueText): up with the queue (a tap raises what plays now, user 12-01 "곡정보 터치로
+     * 올라와지는거 하지 말랬는데"), or with the song info where no swipe can raise it ([infoFirst]: old wide strip); with the
+     * song info up, over to the queue; with the queue up, down.
+     */
+    fun toggleSheet(infoFirst: Boolean = false) {
+        if (sheet.targetValue > 0.5f) { if (info) info = false else run(sheet, 0f); return }
+        info = infoFirst
+        run(sheet, 1f)
+    }
+
+    /** The queue, up (the lyrics' ☰). */
+    fun openQueue() { info = false; run(sheet, 1f) }
 
     /** Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open. */
     fun back(split: Boolean): Boolean = when {

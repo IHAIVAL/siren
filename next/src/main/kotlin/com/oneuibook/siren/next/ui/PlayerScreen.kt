@@ -127,7 +127,9 @@ fun PlayerScreen(
                 }
                 Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, false, {}, motion, app) {}
             }
-            // a vertical drag on the player: down closes it (phone), up raises the queue; with the queue up, down lowers it
+            // the song info comes up by a swipe where the player is one column; elsewhere the strip brings it
+            val swipeUp = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
+            // a vertical drag on the player: down closes it (phone), up raises the song info; with the sheet up, down lowers it
             Box(
                 Modifier.fillMaxSize().pointerInput(kind) {
                     var target: androidx.compose.animation.core.Animatable<Float, *>? = null
@@ -150,7 +152,8 @@ fun PlayerScreen(
                             val p = motion.progress
                             target = when {
                                 p.sheet > 0f -> motion.sheet.also { sign = -1f }
-                                dy < 0 && p.lyrics == 0f && !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE -> motion.sheet.also { sign = -1f }
+                                // (swiped up out of the plateau or the strip: the song info under it, old U1 4.6 / user 12-03 21:38)
+                                dy < 0 && p.lyrics == 0f && swipeUp -> motion.sheet.also { sign = -1f; motion.info = true }
                                 dy > 0 && p.lyrics == 0f && !kind.split -> motion.open.also { sign = -1f }
                                 else -> null
                             }
@@ -192,7 +195,12 @@ fun PlayerScreen(
                 // two columns: the list in the right column, as the lyrics (old panelRect)
                 if (lay.wash > 0f) Box(Modifier.at(LBox(lay.pane.l, lay.strip.t, lay.pane.r, lay.pane.b)).graphicsLayer { alpha = lay.wash.coerceIn(0f, 1f) }
                     .background(Color(SHEET_FACE), RoundedCornerShape(topStart = SHEET_R.dp, topEnd = SHEET_R.dp)))
-                Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, s.upNext,
+                if (motion.info) SongInfo(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, app, shown.track ?: s.track) {
+                    // (old leaveForPage: the sheet down and the player out of the way of the page that opens)
+                    motion.run(motion.sheet, 0f)
+                    if (kind.split) motion.run(motion.expand, 0f) else motion.run(motion.open, 0f)
+                }
+                else Queue(Modifier.at(lay.sheetPanel).graphicsLayer { alpha = lay.queueAlpha.coerceIn(0f, 1f) }, s.upNext,
                     s.context.name.ifEmpty { s.track?.album.orEmpty() }, s.shuffle, s.repeat, actions,
                     toLyrics = if (lay.wash > 0f) null else ({ motion.toggleLyrics() }))
             }
@@ -206,7 +214,7 @@ fun PlayerScreen(
             NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
                 if (lay.stripWide >= 0.5f) from else "$from · $outName",
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
-                if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet() }, actions::output)
+                if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet(infoFirst = !swipeUp) }, actions::output)
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
@@ -253,7 +261,7 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
     // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
     Box(m, contentAlignment = Alignment.BottomEnd) {
         Row(Modifier.padding(end = CHIP_END.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconChip(Glyph.LIST) { motion.toggleSheet() }
+            IconChip(Glyph.LIST) { motion.openQueue() }
             if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
             Chip("Aa", false, square = true, onClick = onAa)
             if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
