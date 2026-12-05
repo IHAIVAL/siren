@@ -231,7 +231,7 @@ private fun backdrop(corners: List<Int>, base: Int): Brush {
 
 private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
 
-/** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ ⋮; a tap closes the lyrics. */
+/** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
 @Composable
 private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
     Row(m.clickable(onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
@@ -240,8 +240,8 @@ private fun Header(m: Modifier, title: String, artist: String, actions: PlateauA
             BasicText(title, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        // (＋ only: the player's one ⋮ has come down beside it, see PlayerLayout.oneColumn)
         GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).clickable { actions.add() }.padding(10.dp))
-        GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size(40.dp).clickable { actions.more() }.padding(10.dp))
     }
 }
 

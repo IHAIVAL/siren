@@ -19,7 +19,7 @@ import com.oneuibook.siren.next.state.Progress
  *    12-05), shown by Progress.sheet.
  *  Every element always has a box, so moving between any two states never jumps.
  *  - [panels]: the full-width tablet's side panels.
- *  - [header]: the lyrics page's title row beside the cover's thumbnail (title, artist, ＋ ⋮), shown by [headerAlpha];
+ *  - [header]: the lyrics page's title row beside the cover's thumbnail (title, artist, ＋; the one ⋮ comes down beside it), shown by [headerAlpha];
  *    [chipsAlpha] shows [chips]; [coverAlpha] the cover.
  *  - [ghosts]: copies that fade in place while the player expands with the lyrics open (§3.5: the header cover and
  *    title fade where they are, queue · Aa · Sing fade out at the bottom and in at the top), never flying across.
@@ -259,6 +259,9 @@ object Layout {
         val coverBig = r.cover
         val thumb = Box.square(pane.l + THUMB_IN, top + 12f, THUMB)
         val l = p.lyrics
+        // one ⋮ at the player's top right that never fades for the lyrics: on the lyrics page it comes down to the small
+        // cover's middle and ＋ sits just left of it (old NowPlaying moreDy / plusDx; b27 user "삼점메뉴도 사라졌다 나타나게")
+        val more = r.more.offset(0f, l * (thumb.cy - r.more.cy))
         val cover = lerp(coverBig, thumb, l)
         val plateau = lerp(plateauFull, plateauCompact, l)
         val chips = Box(pane.l + FLOAT, plateau.t - CHIPS_H, pane.r - FLOAT, plateau.t)
@@ -278,10 +281,10 @@ object Layout {
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
             chips = chips, mini = mini, sheetPanel = sheetPanel,
-            header = Box(thumb.r + 14f, thumb.t, pane.r - PANEL_IN, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
+            header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
             pour = l, pourAt = coverBig, wash = s, queueAlpha = s,
-            more = r.more, moreAlpha = (1f - l) * (1f - s),
+            more = more, moreAlpha = 1f - s,
         )
     }
 
