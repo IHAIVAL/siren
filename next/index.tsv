@@ -3,3 +3,4 @@
 3	0.0.1	41bbd0a	2026-12-05T01:28:59Z	siren-next-0.0.1-b3-41bbd0a.apk	N2: Spotify PKCE sign-in and Web API client (host allowlist, rate-limit waits)
 4	0.0.1	10b3153	2026-12-05T01:31:33Z	siren-next-0.0.1-b4-10b3153.apk	N2: in-app Connect device (Web Playback SDK, origin allowlist + bridge nonce)
 5	0.0.1	9e3964c	2026-12-05T01:34:21Z	siren-next-0.0.1-b5-9e3964c.apk	N2: Spotify playback controller with the Connect rules (store, routing, recovery)
+6	0.0.1	e01397e	2026-12-05T01:40:04Z	siren-next-0.0.1-b6-e01397e.apk	N2: test screen for sign-in and playback; record N2
