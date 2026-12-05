@@ -13,6 +13,7 @@
 
 | 버전 | 빌드 | 시각 | 커밋 | 요약 | APK |
 |---|---|---|---|---|---|
+| 0.20.15 | 779 | 12-05 10:06 | `6d4fea04` | Docs: finalize full app rewrite plan (user approved 12-05) | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.15-b779-6d4fea04.apk) |
 | 0.20.15 | 778 | 12-04 10:51 | `7da2c712` | Docs: plan one output-device picker (Connect + local outputs) for every source | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.15-b778-7da2c712.apk) |
 | 0.20.15 | 777 | 12-04 10:48 | `eac220ca` | Tools: add ui-ux-pro-max design skill | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.15-b777-eac220ca.apk) |
 | 0.20.15 | 776 | 12-04 10:44 | `6e31b27b` | Docs: add the YouTube Music source to the player rewrite plan | [받기](https://github.com/IHAIVAL/siren/raw/u1-shots/builds/siren-0.20.15-b776-6e31b27b.apk) |

@@ -630,3 +630,4 @@ run	version	sha	label	built_at	file	summary
 776	0.20.15	6e31b27b		2026-12-04T01:44:53Z	siren-0.20.15-b776-6e31b27b.apk	Docs: add the YouTube Music source to the player rewrite plan
 777	0.20.15	eac220ca		2026-12-04T01:48:13Z	siren-0.20.15-b777-eac220ca.apk	Tools: add ui-ux-pro-max design skill
 778	0.20.15	7da2c712		2026-12-04T01:51:01Z	siren-0.20.15-b778-7da2c712.apk	Docs: plan one output-device picker (Connect + local outputs) for every source
+779	0.20.15	6d4fea04		2026-12-05T01:06:13Z	siren-0.20.15-b779-6d4fea04.apk	Docs: finalize full app rewrite plan (user approved 12-05)
