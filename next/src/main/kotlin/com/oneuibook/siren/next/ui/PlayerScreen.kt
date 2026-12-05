@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -163,9 +162,9 @@ fun PlayerScreen(
         Box(Modifier.place(lay.pane).ciMark("pane").let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag)) {
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
-            // the cover's colours under everything: the lyrics' background, and the outer part of a pane wider than the
-            // mirror reaches (와이드 폴드 바깥 가로 4:6; §3.2 "바깥쪽 절반은 가사 배경 같은 그라데이션")
-            Box(Modifier.fillMaxSize().background(backdrop(s.palette.corners, s.palette.base)))
+            // the album background under everything, the whole pane: the two-column player's right half (lyrics, queue)
+            // and the outer part of a pane wider than the mirror reaches (old drawImmersiveBack over the whole player)
+            StageBack(shown.art)
             // (the cover and its mirror inside the stage: the left half on two columns, b30 "5대5")
             val st = lay.stage?.offset(-o.l, -o.t)
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }.drawWithContent {
@@ -257,15 +256,6 @@ fun PlayerScreen(
 
 /** A box in dp from the layout as a modifier: offset and size, in the parent's coordinates. */
 fun Modifier.place(b: LBox): Modifier = this.offset(b.l.dp, b.t.dp).requiredSize(b.w.coerceAtLeast(0f).dp, b.h.coerceAtLeast(0f).dp)
-
-/** The lyrics' background: the cover's corner colours over its darkest wash (old lyrics gradient). */
-private fun backdrop(corners: List<Int>, base: Int): Brush {
-    val c = corners.ifEmpty { listOf(base) }.map { Color(it).copy(alpha = 1f) }
-    val dark = Color(base).copy(alpha = 1f)
-    return Brush.verticalGradient(listOf(mix(c.first(), dark, 0.45f), mix(c.getOrElse(2) { c.first() }, dark, 0.6f), dark))
-}
-
-private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * k, a.green + (b.green - a.green) * k, a.blue + (b.blue - a.blue) * k)
 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
 @Composable

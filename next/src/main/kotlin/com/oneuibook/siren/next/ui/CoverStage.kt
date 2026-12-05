@@ -47,3 +47,21 @@ fun CoverStage(
         }
     }
 }
+
+/**
+ * The album background alone (look/Stage.drawBack, old drawImmersiveBack) over the whole of [modifier]'s box: the page
+ * under a two-column player, so the right half (lyrics, queue) sits on the same background as the left (old: the immersive
+ * background spans the whole player, b30 "5대5").
+ */
+@Composable
+fun StageBack(art: Art?, modifier: Modifier = Modifier.fillMaxSize()) {
+    var tick by remember { mutableIntStateOf(0) }
+    val stage = remember { Stage { tick++ } }
+    val pane = remember { RectF() }
+    Canvas(modifier) {
+        tick
+        val a = art ?: return@Canvas
+        pane.set(0f, 0f, size.width, size.height)
+        drawIntoCanvas { stage.drawBack(it.nativeCanvas, a.cover, pane, density) }
+    }
+}

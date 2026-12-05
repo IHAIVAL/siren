@@ -173,6 +173,7 @@ class Stage(private val changed: () -> Unit) {
             val px = IntArray(pw * ph)
             b.getPixels(px, 0, pw, 0, 0, pw, ph)
             Blur.box3(px, pw, ph, max(1, (pw / POURED_BLUR_DIV).roundToInt()))
+            Blur.dither(px, pw)
             b.setPixels(px, 0, pw, 0, 0, pw, ph)
             pouredBmp = b; pouredFor = src; pouredKey = key
         }
