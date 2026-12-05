@@ -157,6 +157,23 @@ class SpotifyPlaybackTest {
         assertTrue(plays[1].contains("\"uris\""))
     }
 
+    @Test fun aPlayThatGoesNowhereSaysWhy() {
+        // b25 (user "스트리밍 노래가 안나와"): no device and the request died silently; now the app is told why
+        val problems = mutableListOf<SpotifyPlayback.Problem>()
+        pb.onProblem = { problems += it }
+        dev.failed = true
+        routes["PUT /me/player/play"] = { HttpResponse(404, """{"error":{"status":404,"message":"No active device found","reason":"NO_ACTIVE_DEVICE"}}""") }
+        routes["GET /me/player/devices"] = { HttpResponse(200, """{"devices":[]}""") }
+        pb.playUris(listOf("spotify:track:A"), 0)
+        assertEquals(listOf(0), problems.map { it.code })
+
+        problems.clear()
+        routes["PUT /me/player/play"] = { HttpResponse(403, """{"error":{"status":403,"message":"Premium required","reason":"PREMIUM_REQUIRED"}}""") }
+        pb.playUris(listOf("spotify:track:A"), 0)
+        assertEquals(listOf(403), problems.map { it.code })
+        assertTrue(problems[0].detail, problems[0].detail.contains("PREMIUM"))
+    }
+
     @Test fun officialSpotifyAppHiddenFromTheList() {
         val all = listOf(
             Device("1", "Galaxy S25", "Smartphone"), Device("2", "Siren (Fold)", "Smartphone"),

@@ -33,4 +33,7 @@
     <string name="state_off">꺼짐</string>
     <string name="strip_playing_from">재생 중</string>
     <string name="strip_next_autoplay">다음 자동 재생</string>
+    <string name="play_failed_device">재생할 기기를 찾지 못했어요</string>
+    <string name="play_failed_code">재생 요청 실패 (%1$s)</string>
+    <string name="play_device_error">이 휴대폰 재생기 오류: %1$s</string>
 </resources>

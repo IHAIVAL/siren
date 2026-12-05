@@ -33,4 +33,7 @@
     <string name="state_off">オフ</string>
     <string name="strip_playing_from">再生元</string>
     <string name="strip_next_autoplay">次の自動再生</string>
+    <string name="play_failed_device">再生できるデバイスが見つかりません</string>
+    <string name="play_failed_code">再生リクエストに失敗しました (%1$s)</string>
+    <string name="play_device_error">このスマホのプレーヤーのエラー: %1$s</string>
 </resources>

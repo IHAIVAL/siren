@@ -68,6 +68,9 @@ class SirenApp : Application() {
     private lateinit var focus: AudioFocus
     private var controller: ListenableFuture<MediaController>? = null
 
+    /** A short note on screen, from any thread. */
+    private fun say(text: String) { main.post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() } }
+
     override fun onCreate() {
         super.onCreate()
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
@@ -84,6 +87,14 @@ class SirenApp : Application() {
         SpotifyWebDevice.listener = object : SpotifyWebDevice.Listener {
             override fun onReady(deviceId: String) = spotify.onDeviceReady(deviceId)
             override fun onState(state: SdkState) = spotify.onSdkState(state)
+            override fun onError(kind: String, message: String) = say(getString(R.string.play_device_error, message.ifBlank { kind }))
+        }
+        // a play the user asked for that went nowhere says why on screen (b25 failed silently)
+        spotify.onProblem = { p ->
+            say(when (p.code) {
+                0 -> getString(R.string.play_failed_device)
+                else -> getString(R.string.play_failed_code, listOf(p.code.toString(), p.detail).filter { it.isNotBlank() }.joinToString(" "))
+            })
         }
         val controls = object : PlayerControls {
             override fun toggle() = spotify.toggle()

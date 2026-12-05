@@ -62,6 +62,13 @@ class SpotifyPlayback(
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
 
+    /**
+     * A play / pause / skip the user asked for went nowhere (b25, user "스트리밍 노래가 안나와": it failed silently):
+     * [Problem.code] the API's answer, or 0 when no device could take it. The app shows it.
+     */
+    data class Problem(val code: Int, val detail: String = "")
+    @Volatile var onProblem: (Problem) -> Unit = {}
+
     /** The device Spotify last reported playing (null: no session anywhere, or not known yet). */
     @Volatile var reportedDevice: Device? = null
         private set
@@ -228,8 +235,9 @@ class SpotifyPlayback(
         try {
             api.call(method, path, body)
         } catch (e: ApiError) {
-            if (e.code == 404) recoverNoDevice(method, path, body) else refresh(force = true)
-        }
+            if (e.code == 404) recoverNoDevice(method, path, body)?.let(::failedPlay)
+            else { failedPlay(Problem(e.code, e.reason)) }
+        } catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)) }
     }
 
     private fun withDevice(path: String, id: String? = targetDeviceId()): String =
@@ -317,12 +325,13 @@ class SpotifyPlayback(
                     api.call("PUT", path, body)
                 } catch (e: ApiError) {
                     when {
+                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)?.let(::failedPlay)
                         fallback != null && e.code != 401 && e.code != 429 -> runCatching { api.call("PUT", path, fallback) }
-                            .onFailure { refresh(force = true) }
-                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)
-                        else -> refresh(force = true)
+                            .onFailure { f -> failedPlay(Problem((f as? ApiError)?.code ?: e.code, (f as? ApiError)?.reason ?: e.reason)) }
+                        else -> failedPlay(Problem(e.code, e.reason))
                     }
                 }
+                catch (e: Exception) { failedPlay(Problem(-1, e.javaClass.simpleName)) }
             }
         }
         if (targetDeviceId() == null) { whenReady(send); return }
@@ -337,16 +346,27 @@ class SpotifyPlayback(
         later(250) { check() }
     }
 
-    /** No active device: the in-app one if Spotify sees it, else an active (or phone) device that takes commands. */
-    private fun recoverNoDevice(method: String, path: String, body: String?) {
+    /** The request failed: say so, and show again what Spotify really plays (the optimistic state was wrong). */
+    private fun failedPlay(p: Problem) {
+        onProblem(p)
+        refresh(force = true)
+    }
+
+    /**
+     * No active device: the in-app one if Spotify sees it, else an active (or phone) device that takes commands. Null when
+     * it played; else what went wrong (code 0: no device at all).
+     */
+    private fun recoverNoDevice(method: String, path: String, body: String?): Problem? {
         val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
         val pick = list.firstOrNull { it.id == device.deviceId && device.ready }
             ?: device.deviceId?.takeIf { device.ready }?.let { Device(it, inAppName, "Smartphone") }
             ?: list.filter { !it.restricted }.let { l -> l.firstOrNull { it.active } ?: l.firstOrNull { it.type.equals("Smartphone", true) } ?: l.firstOrNull() }
-            ?: return
+            ?: return Problem(0)
         val clean = path.replace(Regex("[?&]device_id=[^&]*"), "")
-        runCatching { api.call(method, withDevice(clean, pick.id), body) }
+        val r = runCatching { api.call(method, withDevice(clean, pick.id), body) }
         later(1200) { refresh(force = true) }
+        val f = r.exceptionOrNull() ?: return null
+        return Problem((f as? ApiError)?.code ?: -1, (f as? ApiError)?.reason ?: f.javaClass.simpleName)
     }
 
     /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
