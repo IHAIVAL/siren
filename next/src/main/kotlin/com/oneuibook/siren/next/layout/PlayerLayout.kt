@@ -281,9 +281,14 @@ object Layout {
         val compactLeft = Box(colL.l + FLOAT, bottom - FLOAT - m.compact, colL.r - FLOAT, bottom - FLOAT)
         val l = p.lyrics
         val plateau = lerp(plateauRight, compactLeft, l)
+        // lyrics open: the cover shrinks into the room above the compact plateau, so it stays whole (§3.2)
+        val roomB = compactLeft.t - FLOAT
+        val fitS = minOf(colL.w - 2 * FLOAT, roomB - top).coerceAtLeast(0f)
+        val coverLyrics = Box.square(colL.cx - fitS / 2f, (top + roomB) / 2f - fitS / 2f, fitS)
+        val cover = lerp(coverBox, coverLyrics, l)
         return PlayerLayout(
             kind = kind, pages = null, pane = pane, band = null, handle = null,
-            cover = coverBox, sheet = sheetOf(coverBox),
+            cover = cover, sheet = sheetOf(cover),
             plateau = plateau, plateauCompact = l, plateauShort = short,
             preview = preview, lyrics = lyricsBox, lyricsAlpha = l,
             chips = chipsTop, chipsAlpha = fadeIn(l),

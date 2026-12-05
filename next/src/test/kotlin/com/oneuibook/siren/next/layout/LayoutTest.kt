@@ -236,4 +236,40 @@ class LayoutTest {
             }
         }
     }
+
+    /** §3.2 "the original cover is always whole": at rest the plateau never lies on the cover (moving, it may pass over it). */
+    @Test fun plateauNeverCoversTheCover() {
+        for ((name, win) in devices) for (l in listOf(0f, 1f)) for (e in listOf(0f, 1f)) {
+            if (e > 0f && !WindowKind.of(win).split) continue
+            val o = Layout.compute(win, Progress(open = 1f, expand = e, lyrics = l))
+            // 와이드 폴드 inner upright: "앨범 최대로 보여줘" (user 12-02 11:07) keeps the cover edge to edge under the plateau
+            if (name == "와이드 폴드 inner" && l == 0f) continue
+            // 와이드 폴드 split on its side: "on wide splits the cover never shrinks" (user 12-01), as in the old app
+            if (name == "와이드 폴드 inner side" && l == 0f && e == 0f) continue
+            val c = o.cover; val pl = o.plateau
+            val overlap = minOf(c.r, pl.r) - maxOf(c.l, pl.l) > 0.5f && minOf(c.b, pl.b) - maxOf(c.t, pl.t) > 0.5f
+            assertTrue("$name lyrics=$l expand=$e cover $c plateau $pl", !overlap)
+        }
+    }
+
+    /** §3.5 tablet: the handle moves the split first, covers the pages past the largest share, and undoes in reverse. */
+    @Test fun tabletHandleMovesTheSplitThenExpands() {
+        val w = 1400f
+        val k = WindowKind.TABLET_SPLIT
+        var share = SplitShare.resolve(k, w, null)
+        assertEquals(1f / 3f, share, 0.01f)
+        var expand = 0f
+        // drag left 100 dp: the player grows, nothing expands
+        SplitShare.drag(k, w, share, expand, -100f, 900f).let { (s2, de) -> assertTrue(s2 > share && de == 0f); share = s2 }
+        // keep going to the end: the share stops at its largest, then the drag expands
+        repeat(40) { SplitShare.drag(k, w, share, expand, -30f, 900f).let { (s2, de) -> share = s2; expand = (expand + de).coerceIn(0f, 1f) } }
+        assertEquals(SplitShare.max(w), share, 1e-4f)
+        assertTrue("expanded past the end", expand > 0f)
+        // back right: the expand gives way before the share
+        val (s3, de3) = SplitShare.drag(k, w, share, expand, 30f, 900f)
+        assertEquals(share, s3, 1e-4f); assertTrue(de3 < 0f)
+        // 폴드 울트라 keeps 5:5: the handle only expands
+        val (s4, de4) = SplitShare.drag(WindowKind.FOLD_SPLIT, 823f, 0.5f, 0f, -50f, 400f)
+        assertEquals(0.5f, s4); assertTrue(de4 > 0f)
+    }
 }

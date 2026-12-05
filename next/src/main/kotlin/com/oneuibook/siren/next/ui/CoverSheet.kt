@@ -30,20 +30,33 @@ import com.oneuibook.siren.next.layout.Box
  * the mirror starts as sharp as the cover. Nothing here is rebuilt when the boxes move or resize.
  */
 @Composable
-fun CoverSheet(art: Art?, cover: Box, sheet: Box, modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false) {
+fun CoverSheet(art: Art?, cover: Box, sheet: Box, modifier: Modifier = Modifier.fillMaxSize(), coverOnly: Boolean = false, mirror: Float = 1f) {
     val images = remember(art) { art?.let { it.cover.asImageBitmap() to it.sheet.asImageBitmap() } }
     Canvas(modifier) {
         val (c, s) = images ?: return@Canvas
         val cr = px(cover)
-        if (coverOnly) { drawImageInto(c, cr); return@Canvas }
-        drawImageInto(s, px(sheet))
+        if (coverOnly || mirror <= 0f) { drawImageInto(c, cr); return@Canvas }
+        // [mirror] fades the mirror alone (the lyrics page keeps only the cover as its thumbnail)
+        drawIntoCanvas { cv -> cv.saveLayer(Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = mirror }) }
+        val sr = px(sheet)
+        drawImageInto(s, sr)
+        // the sheet's outer edge melts into the cover-colour background under it (no seam where a wide pane goes past it)
+        val f = SEAM
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent, startX = sr.left, endX = sr.right),
+            sr.topLeft, sr.size, blendMode = BlendMode.DstIn)
+        drawRect(Brush.verticalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent, startY = sr.top, endY = sr.bottom),
+            sr.topLeft, sr.size, blendMode = BlendMode.DstIn)
         val e = MirrorSheet.EDGE_DP * density
         edge(c, cr, e, Side.BOTTOM); edge(c, cr, e, Side.TOP); edge(c, cr, e, Side.LEFT); edge(c, cr, e, Side.RIGHT)
+        drawIntoCanvas { cv -> cv.restore() }
         drawImageInto(c, cr)
     }
 }
 
 private enum class Side { TOP, BOTTOM, LEFT, RIGHT }
+
+/** The share of the sheet, at each side, over which it fades into the background. */
+private const val SEAM = 0.1f
 
 private fun DrawScope.px(b: Box) = Rect(b.l * density, b.t * density, b.r * density, b.b * density)
 

@@ -84,7 +84,12 @@ fun PlayerScreen(
     if (s.track?.id != lastId) { lastId = s.track?.id; since = now }
     shown = ShownTrack.pick(s.track, shown, ready, since, now)
     val kind = WindowKind.of(win)
-    val lay = Layout.compute(win, motion.progress, SplitShare.resolve(kind, win.w, null), s.panels)
+    // the tablet split's share the user dragged to, kept per window width (§3.5)
+    val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
+    val shareKey = "split_share_${win.w.toInt()}"
+    var picked by remember(shareKey) { mutableStateOf(prefs.getFloat(shareKey, -1f).takeIf { it > 0f }) }
+    val share = SplitShare.resolve(kind, win.w, picked)
+    val lay = Layout.compute(win, motion.progress, share, s.panels)
     val words = (s.track?.let { found[it.id] } as? LyricsFor.Found)?.lyrics?.takeIf { shown.track?.id == s.track?.id }
     val pos = { s.playback.positionAt(android.os.SystemClock.elapsedRealtime()) }
     val label = com.oneuibook.siren.next.outputLabel(app)
@@ -101,10 +106,11 @@ fun PlayerScreen(
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             val drag = remember { VelocityTracker() }
-            // the lyrics' background: the cover's colours, under the lines
-            if (lay.lyricsAlpha > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.lyricsAlpha }.background(backdrop(s.palette.corners, s.palette.base)))
+            // the cover's colours under everything: the lyrics' background, and the outer part of a pane wider than the
+            // mirror reaches (와이드 폴드 바깥 가로 4:6; §3.2 "바깥쪽 절반은 가사 배경 같은 그라데이션")
+            Box(Modifier.fillMaxSize().background(backdrop(s.palette.corners, s.palette.base)))
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
-                CoverSheet(shown.art, lay.cover.offset(-o.l, -o.t), lay.sheet.offset(-o.l, -o.t))
+                CoverSheet(shown.art, lay.cover.offset(-o.l, -o.t), lay.sheet.offset(-o.l, -o.t), mirror = 1f - lay.lyricsAlpha)
             }
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
@@ -145,7 +151,7 @@ fun PlayerScreen(
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val page = remember(words, s.singOn) { LyricsTimeline.shown(words, s.singOn, preview = false) }
                 if (lay.preview.h > 1f && lay.lyricsAlpha < 1f)
-                    LyricsPreview(pre, pos, Modifier.at(lay.preview).graphicsLayer { alpha = 1f - lay.lyricsAlpha }.clickable { motion.toggleLyrics() })
+                    LyricsPreview(pre, pos, Modifier.at(lay.preview).graphicsLayer { alpha = (1f - lay.lyricsAlpha) * (1f - motion.progress.sheet) }.clickable { motion.toggleLyrics() })
                 if (lay.lyricsAlpha > 0f && lay.lyrics.h > 1f)
                     LyricsPage(page, pos, { app.spotify.seek(it) }, Modifier.at(lay.lyrics).graphicsLayer { alpha = lay.lyricsAlpha }, anchor = (lay.lyrics.h * 0.3f).dp)
             }
@@ -155,7 +161,9 @@ fun PlayerScreen(
             val line = words?.let { w -> w.lines.getOrNull(w.lineAt(pos()))?.text }
             Plateau(s.copy(track = shown.track ?: s.track), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet, lay.plateauShort, label, actions, line)
         }
-        lay.handle?.let { h -> Handle(Modifier.place(h), win, motion) }
+        lay.handle?.let { h ->
+            Handle(Modifier.place(h), win, motion, { SplitShare.resolve(kind, win.w, picked) }) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
+        }
     }
 }
 
@@ -214,20 +222,29 @@ private fun Queue(m: Modifier, rows: List<Pair<String, String>>) {
     }
 }
 
-/** The grip on the split's band: dragged left the player covers the pages (Progress.expand), let go it settles. */
+/**
+ * The grip on the split's band: dragged left the player covers the pages (Progress.expand), let go it settles. On a
+ * tablet the band first moves the split (remembered), and covers the pages past the largest share (§3.5).
+ */
 @Composable
-private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion) {
+private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: () -> Float, onShare: (Float) -> Unit) {
     val v = remember { VelocityTracker() }
     Box(
         m.pointerInput(win) {
             detectHorizontalDragGestures(
-                onDragEnd = { motion.release(motion.expand, -v.calculateVelocity().x / (win.w * density)); v.resetTracking() },
+                onDragEnd = {
+                    if (motion.expand.value > 0f) motion.release(motion.expand, -v.calculateVelocity().x / (win.w * density))
+                    v.resetTracking()
+                },
             ) { ch, dx ->
                 v.addPosition(ch.uptimeMillis, ch.position)
+                val kind = WindowKind.of(win)
                 // the band travels from its place to the window's left edge over the whole expand
-                val lay = Layout.compute(win, motion.progress.copy(expand = 0f), SplitShare.resolve(WindowKind.of(win), win.w, null))
-                val span = (lay.band?.l ?: win.w / 2f).coerceAtLeast(1f)
-                motion.drag(motion.expand, -dx / density / span)
+                val lay = Layout.compute(win, motion.progress.copy(expand = 0f), share())
+                val span = lay.band?.l ?: (win.w / 2f)
+                val (next, de) = SplitShare.drag(kind, win.w, share(), motion.expand.value, dx / density, span)
+                if (next != share()) onShare(next)
+                if (de != 0f) motion.drag(motion.expand, de)
             }
         },
         contentAlignment = Alignment.Center,

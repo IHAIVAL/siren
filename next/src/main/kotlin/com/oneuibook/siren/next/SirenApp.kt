@@ -51,11 +51,11 @@ class SirenApp : Application() {
     lateinit var sessionPlayer: StorePlayer
         private set
     lateinit var art: TrackArtStore
-        private set
+        internal set // tests put in a store with a made-up cover
     lateinit var routes: LocalRoutes
         private set
     lateinit var lyrics: LyricsStore
-        private set
+        internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
     val io = Executors.newFixedThreadPool(4)

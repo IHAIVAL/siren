@@ -72,6 +72,23 @@ object SplitShare {
         return clamp(picked, w)
     }
 
+    /** The largest player share in a window [w] wide (pages keep [SIDE_MIN]). */
+    fun max(w: Float): Float = clamp(1f, w)
+
+    /**
+     * One step of a drag on the handle, [dx] dp (left is negative): on a tablet split the band first moves the share,
+     * and past the largest share it covers the pages (expand); back the other way the expand gives way first. The
+     * 폴드 울트라 split keeps 5:5, so there the handle only expands. Returns the new share and the expand change.
+     */
+    fun drag(kind: WindowKind, w: Float, share: Float, expand: Float, dx: Float, expandSpan: Float): Pair<Float, Float> {
+        val toExpand = -dx / expandSpan.coerceAtLeast(1f)
+        if (kind != WindowKind.TABLET_SPLIT) return share to toExpand
+        val hi = max(w)
+        if (expand > 0f || (dx < 0f && share >= hi - 1e-4f)) return share to toExpand
+        val next = clamp(share - dx / (w - BAND), w)
+        return next to 0f
+    }
+
     private fun clamp(share: Float, w: Float): Float {
         val span = w - BAND
         val lo = SIDE_MIN / span
