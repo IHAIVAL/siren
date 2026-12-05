@@ -589,7 +589,12 @@ def main():
 
     # the six songs (0.20.0 plays them from the device) and their cover (Siren Next's made-up Spotify serves the same one)
     os.makedirs(MUSIC, exist_ok=True)
-    sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=640x640:duration=1:rate=1", "-frames:v", "1", MUSIC + "/cover.png")
+    # (a cover with one clear main colour, as album art has: on the test bars, six colours of equal area, which colour
+    # each app took for its background turned on the decoder's rounding, so the two apps' feet differed in hue)
+    sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+       "color=c=0x2A6FDB:s=640x640:d=1,drawbox=x=70:y=80:w=230:h=300:color=0xF28C28:t=fill,drawbox=x=390:y=60:w=170:h=120:color=0x10203A:t=fill,"
+       "drawbox=x=60:y=520:w=520:h=36:color=white:t=fill,drawbox=x=420:y=330:w=110:h=110:color=0x7FD1B9:t=fill",
+       "-frames:v", "1", MUSIC + "/cover.png")
     for i in range(1, 7):
         sh("ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=%d:duration=200" % (220 * i), "-i", MUSIC + "/cover.png",
            "-map", "0", "-map", "1", "-c:a", "libmp3lame", "-b:a", "128k", "-c:v", "mjpeg", "-id3v2_version", "3", "-disposition:v", "attached_pic",
