@@ -1,0 +1,26 @@
+kind=PHONE open=0.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=411.42856x891.4286dp density=2.625 playing=false pos=7671 track=Song_01 queue=5 out=THIS_PHONE dock=26,2043,1054,2229 mini=26,1836,1054,2022
+t+1s playing=false pos=7671
+t+2s playing=false pos=7671
+t+3s playing=false pos=7671
+t+4s playing=false pos=7671
+t+5s playing=false pos=7671
+t+6s playing=false pos=7671
+t+7s playing=false pos=7671
+t+8s playing=false pos=7671
+after pause tap: playing=false pos=9268
+resume t+1s playing=false pos=10117
+resume t+2s playing=false pos=10117
+resume t+3s playing=false pos=10117
+resume t+4s playing=false pos=10117
+resume t+5s playing=false pos=10117
+resume t+6s playing=false pos=10117
+resume t+7s playing=false pos=10117
+resume t+8s playing=false pos=10117
+
+--- focus stack
+Audio Focus stack entries (last is top of stack):
+
+
+--- notes (logcat SirenCI, whole run)
+--------- beginning of main
+12-05 11:46:43.100  8279  8279 I SirenCI : done rects kind=PHONE open=1.0 expand=0.0 lyrics=0.0 sheet=0.0 info=false win=411.42856x891.4286dp density=2.625 playing=false pos=10117 track=Song_01 queue=5 out=THIS_PHONE artist=63,1573,901,1641 cover=0,79,1080,1159 more=922,100,1048,226 next=691,1826,880,2015 pane=0,0,1080,2340 plateau=21,1432,1059,2025 play=424,1805,655,2025 plus=912,1465,1038,1591 prev=200,1826,389,2015 preview=63,1158,1017,1411 quality=215,1737,864,1795 repeat=922,1862,1038,1978 seek=63,1632,1017,1716 shuffle=42,1862,158,1978 strip=21,2078,1059,2267 strip_out=922,2115,1038,2231 title=63,1485,901,1574

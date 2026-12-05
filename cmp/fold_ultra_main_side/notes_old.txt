@@ -1,0 +1,8 @@
+seed: songs=6 window=823x707dp open=false side=false wide=false panel=0 tabletFull=false art=0,0,0,0 track=Song_01 playing=true
+B: sliding the bar up did not open the player
+C play: true -> false -> true
+C: device is not on the player
+TAP like: not on screen
+G drag down: open=True
+H full: handle=(1048, 0, 1111, 1856)
+took 827 s
