@@ -86,3 +86,31 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
 }
+
+// The behaviour test (ui/BehaviourTest: the whole app driven by touches on every device) needs the app's own
+// animations to run; under Robolectric, Compose keeps the frame clock of the first activity a JVM shows, so after other
+// UI tests nothing would move. It runs in a JVM of its own, right after the other unit tests.
+tasks.withType<Test>().configureEach {
+    if (name == "testDebugUnitTest") filter { excludeTestsMatching("*.BehaviourTest"); isFailOnNoMatchingTests = false }
+}
+afterEvaluate {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    val behaviour = tasks.register<Test>("behaviourDebugUnitTest") {
+        description = "Drives the whole app by touch on each device window (ui/BehaviourTest), in a JVM of its own."
+        group = "verification"
+        testClassesDirs = files(provider { unit.get().testClassesDirs })
+        classpath = files(provider { unit.get().classpath })
+        filter { includeTestsMatching("*.BehaviourTest") }
+        testLogging { events("failed") }
+        mustRunAfter(unit)
+        doFirst {
+            val u = unit.get()
+            jvmArgs(u.allJvmArgs.filter { !it.startsWith("-Xmx") && !it.startsWith("-Xms") })
+            systemProperties(u.systemProperties)
+            u.environment.forEach { (k, v) -> environment(k, v) }
+            workingDir = u.workingDir
+            maxHeapSize = u.maxHeapSize
+        }
+    }
+    unit.configure { finalizedBy(behaviour) }
+}

@@ -44,6 +44,12 @@ import com.oneuibook.siren.next.ui.PlayerMotion
 import com.oneuibook.siren.next.ui.PlayerScreen
 
 /**
+ * The display's long and short sides (dp) when a test stands in for a device (null: the real display). The display's
+ * shape tells a foldable's inner screen from a tablet ([WindowKind.of]).
+ */
+val LocalDisplayDp = androidx.compose.runtime.staticCompositionLocalOf<Pair<Float, Float>?> { null }
+
+/**
  * The app (N8): the browse pages (the browse thread's [BrowseHost]) with the bottom bar, the player over them, and the
  * song sheets (＋ ⋮) over both.
  */
@@ -73,10 +79,12 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val bars = WindowInsets.systemBars
         val display = activity.windowManager.maximumWindowMetrics.bounds
+        val given = LocalDisplayDp.current
         val win = WindowSpec(
             maxWidth.value, maxHeight.value,
             Insets(bars.getTop(d) / d.density, bars.getBottom(d) / d.density),
-            maxOf(display.width(), display.height()) / d.density, minOf(display.width(), display.height()) / d.density,
+            given?.first ?: (maxOf(display.width(), display.height()) / d.density),
+            given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,
         )
         val kind = WindowKind.of(win)

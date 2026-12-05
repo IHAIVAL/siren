@@ -1,0 +1,607 @@
+package com.oneuibook.siren.next.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.dp
+import com.oneuibook.siren.next.AppShell
+import com.oneuibook.siren.next.SirenApp
+import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.browse.Fixtures
+import com.oneuibook.siren.next.browse.Images
+import com.oneuibook.siren.next.browse.Items
+import com.oneuibook.siren.next.browse.Route
+import com.oneuibook.siren.next.browse.Tab
+import com.oneuibook.siren.next.layout.Box as LBox
+import com.oneuibook.siren.next.layout.Classic
+import com.oneuibook.siren.next.layout.Insets
+import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.PlayerLayout
+import com.oneuibook.siren.next.layout.SplitShare
+import com.oneuibook.siren.next.layout.WindowKind
+import com.oneuibook.siren.next.layout.WindowSpec
+import com.oneuibook.siren.next.lyrics.Line
+import com.oneuibook.siren.next.lyrics.Lyrics
+import com.oneuibook.siren.next.lyrics.LyricsFor
+import com.oneuibook.siren.next.lyrics.LyricsStore
+import com.oneuibook.siren.next.spotify.InAppDevice
+import com.oneuibook.siren.next.spotify.SpotifyPlayback
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.Playback
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * The app's behaviour, driven as a person would (b25, user "앱 동작 재검토"): the whole app (pages, bottom bar, player)
+ * on each device's windows, with real touches — taps, drags, swipes, Back — and the window resized as a fold / unfold
+ * or a rotation does (the activity takes those without being re-created, as on the device). Each check is one line of
+ * build/outputs/behaviour/<device>.tsv (id, window, pass, detail) and a frame in <device>_frames.png; the test fails
+ * if any check fails, listing them all.
+ *
+ * The windows sit in a square display at least as large as the biggest one, so the display's shape (which tells a
+ * foldable's inner screen from a tablet) is the device's own.
+ */
+abstract class BehaviourRig {
+    private var device = ""
+    private var display by mutableStateOf(891f to 891f)
+    private val allFailed = ArrayList<String>()
+    @Before fun pace() = Frames.pace()
+
+    protected lateinit var app: SirenApp
+    protected lateinit var act: ComponentActivity
+    protected lateinit var motion: PlayerMotion
+    protected lateinit var f: Fixtures
+    private var size by mutableStateOf(1f to 1f)
+    private var insetTop = 0f
+    private var insetBottom = 0f
+    private val rows = ArrayList<List<String>>()
+    private val frames = ArrayList<Pair<String, Bitmap>>()
+    private val d get() = act.resources.displayMetrics.density
+    protected val w get() = size.first
+    protected val h get() = size.second
+
+    private val track = Track(TrackId("spotify:t1"), "Supernova Love", "IVE", "Album Supernova Love", 201_000,
+        artUrl = "https://example.invalid/beh-cover.png")
+    private val song = Lyrics(listOf(
+        Line(0, 0, "作词 : Someone"),
+        Line(8000, 11000, "夜に駆ける 君の声が", trans = "밤을 달리는 너의 목소리가"),
+        Line(12000, 15000, "Second line of the song", trans = "두 번째 줄"),
+        Line(16000, 19000, "Third line"),
+    ), synced = true)
+
+    private object NoDevice : InAppDevice {
+        override val ready = false
+        override val deviceId: String? = null
+        override val failed = true
+        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {}
+        override fun next() {}
+        override fun previous() {}
+        override fun seek(ms: Long) {}
+        override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) = send()
+    }
+
+    private fun cover(): ByteArray {
+        val b = Bitmap.createBitmap(640, 640, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawRect(0f, 0f, 640f, 640f, Paint().apply { shader = LinearGradient(0f, 0f, 640f, 640f, 0xFFE04060.toInt(), 0xFF3050C0.toInt(), Shader.TileMode.CLAMP) })
+        c.drawCircle(320f, 300f, 170f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(300f, 260f, 190f, 0xFFFFE0A0.toInt(), 0xFFE08030.toInt(), Shader.TileMode.CLAMP) })
+        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
+    /** Signed in (fixture library), a song on a Connect speaker with lyrics and a cover, the app at [w0] × [h0]. */
+    protected fun boot(w0: Float, h0: Float) {
+        device = "all"
+        app = RuntimeEnvironment.getApplication() as SirenApp
+        f = Fixtures("beh_$device")
+        f.library()
+        f.ok("/me/player/devices", """{"devices":[{"id":"tv","name":"Living room TV","type":"TV","is_active":true}]}""")
+        Images.fetch = Fixtures::fakeImage
+        Images.dir = null
+        app.browse = f.model
+        val bytes = cover()
+        val dir = File(app.cacheDir, "beh_$device").apply { deleteRecursively(); mkdirs() }
+        app.art = TrackArtStore(File(dir, "art").apply { mkdirs() }, Executors.newSingleThreadExecutor()) { bytes }
+        app.lyrics = LyricsStore(File(dir, "lyrics").apply { mkdirs() }, Executors.newSingleThreadExecutor(), { _, _ -> song })
+        app.spotify = SpotifyPlayback(app.store, f.api, f.prefs, NoDevice, io = { it() }, later = { ms, r -> app.main.postDelayed(r, ms) },
+            clock = SystemClock::elapsedRealtime)
+        app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        app.store.update {
+            it.copy(track = track, playback = Playback(playing = true, positionMs = 12_600, reportedAtMs = SystemClock.elapsedRealtime(), durationMs = 201_000),
+                upNext = listOf(Track(TrackId("spotify:t2"), "밤양갱", "비비")),
+                output = OutputDevice("tv", "Living room TV", OutputDevice.Kind.CONNECT))
+        }
+        app.art.follow(app.store.value)
+        app.lyrics.follow(app.store.value)
+        val until = System.currentTimeMillis() + 10_000
+        while ((app.art.ready.value[track.id] == null || app.lyrics.lyrics.value[track.id] !is LyricsFor.Found) && System.currentTimeMillis() < until) Thread.sleep(20)
+        app.art.ready.value[track.id]?.let { a -> app.store.update { it.copy(palette = a.palette) } }
+        size = w0 to h0
+        act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        act.setContent {
+            val scope = rememberCoroutineScope()
+            val mo = remember { PlayerMotion(scope).also { motion = it } }
+            val dd = LocalDensity.current
+            val bars = WindowInsets.systemBars
+            insetTop = bars.getTop(dd) / dd.density
+            insetBottom = bars.getBottom(dd) / dd.density
+            androidx.compose.runtime.CompositionLocalProvider(com.oneuibook.siren.next.LocalDisplayDp provides display) {
+                Box(Modifier.fillMaxSize()) { Box(Modifier.size(size.first.dp, size.second.dp)) { AppShell(app, mo) } }
+            }
+        }
+        settle(1500)
+    }
+
+    // ---- the window and what is where ----
+
+    /** The window becomes [w1] × [h1] (a fold, unfold or rotation). */
+    protected fun resize(w1: Float, h1: Float) { size = w1 to h1; settle(1200) }
+
+    protected fun spec(): WindowSpec = WindowSpec(w, h, Insets(insetTop, insetBottom), display.first, display.second, d)
+
+    /** The checks that follow are on [name], whose display is [long] × [short] dp. */
+    protected fun device(name: String, long: Float, short: Float) {
+        if (rows.isNotEmpty()) finish()
+        device = name
+        display = long to short
+        settle(300)
+    }
+
+    protected fun kind() = WindowKind.of(spec())
+
+    protected fun share(): Float {
+        val p = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+        return SplitShare.resolve(kind(), w, p.takeIf { it > 0f })
+    }
+
+    protected fun lay(): PlayerLayout = Layout.compute(spec(), motion.progress, share(), app.store.value.panels)
+
+    /** The bottom bar over the pages ([pagesW] wide). */
+    protected fun bar(pagesW: Float = lay().pages?.w ?: w, music: Boolean = true): Dock.Geo {
+        val places = app.browse.nav.places.value.size + 1
+        return Dock.geometry(pagesW, h, insetBottom, Classic.tabletDock(w, h), places, if (music) 1f else 0f, 0f, w)
+    }
+
+    protected fun tabAt(g: Dock.Geo, i: Int, slots: Int): Pair<Float, Float> {
+        val p = g.pill
+        return (p.l + 5f + (i + 0.5f) * (p.w - 10f) / slots) to p.cy
+    }
+
+    // ---- touches (dp, the window's coordinates) ----
+
+    private fun ev(action: Int, down: Long, x: Float, y: Float) = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x * d, y * d, 0)
+
+    protected fun tap(x: Float, y: Float) {
+        val t = SystemClock.uptimeMillis()
+        act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, x, y))
+        Frames.run(48)
+        act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, x, y))
+        settle(700)
+    }
+
+    protected fun drag(x0: Float, y0: Float, x1: Float, y1: Float, steps: Int = 12, settleMs: Long = 800) {
+        val v = act.window.decorView
+        val t = SystemClock.uptimeMillis()
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, x0, y0))
+        for (i in 1..steps) {
+            Frames.run(16)
+            v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps))
+        }
+        Frames.run(16)
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, x1, y1))
+        settle(settleMs)
+    }
+
+    protected fun back() { act.onBackPressedDispatcher.onBackPressed(); settle(700) }
+
+    protected fun settle(ms: Long = 700) {
+        // the app's own threads (pictures, lyrics) a moment, then the frames; each step also measures and lays out
+        // (as the device's next frame would) so a new window size is composed at once
+        repeat((ms / 100).toInt().coerceAtLeast(1)) {
+            Thread.sleep(5); Frames.run(100)
+            if (::act.isInitialized) root(act.window.decorView)?.measureAndLayoutForTest()
+        }
+    }
+
+    /** Puts the player at rest in the given state at once (to start a check from a known place). */
+    protected fun at(open: Float, expand: Float = 0f, lyrics: Float = 0f, sheet: Float = 0f) {
+        kotlinx.coroutines.runBlocking {
+            motion.open.snapTo(open); motion.expand.snapTo(expand); motion.lyrics.snapTo(lyrics); motion.sheet.snapTo(sheet)
+        }
+        settle(500)
+    }
+
+    // ---- what is on screen ----
+
+    private fun root(v: View): RootForTest? {
+        if (v is RootForTest) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) root(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    private fun nodes(): List<SemanticsNode> {
+        val out = ArrayList<SemanticsNode>()
+        fun walk(n: SemanticsNode) { out += n; n.children.forEach(::walk) }
+        root(act.window.decorView)?.let { it.measureAndLayoutForTest(); it.updateSemanticsForTest(); walk(it.semanticsOwner.unmergedRootSemanticsNode) }
+        return out
+    }
+
+    private fun texts(n: SemanticsNode): List<String> =
+        (n.config.getOrNull(SemanticsProperties.Text)?.map { it.text } ?: emptyList()) + (n.config.getOrNull(SemanticsProperties.ContentDescription) ?: emptyList())
+
+    /** Where text [s] is drawn (its centre, dp): the topmost match inside the window. */
+    protected fun textAt(s: String): Pair<Float, Float>? = nodes().lastOrNull { n ->
+        val b = n.boundsInRoot
+        texts(n).any { it == s || (s.length > 8 && it.endsWith(s)) } && b.width > 0f && b.center.x in 0f..(w * d) && b.center.y in 0f..(h * d)
+    }?.let { n -> (n.boundsInRoot.center.x / d) to (n.boundsInRoot.center.y / d) }
+
+    protected fun allTexts(): String = nodes().flatMap { texts(it) }.distinct().joinToString(",").take(300)
+
+    protected fun shot(): Bitmap {
+        val v = act.window.decorView
+        val bmp = Bitmap.createBitmap((w * d).toInt(), (h * d).toInt(), Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
+        return bmp
+    }
+
+    /** Brightness 0..255 of the brightest pixel in a small square around ([x], [y]) dp. */
+    protected fun bright(b: Bitmap, x: Float, y: Float, r: Float = 3f): Int {
+        var best = 0
+        var yy = y - r
+        while (yy <= y + r) {
+            var xx = x - r
+            while (xx <= x + r) {
+                val px = (xx * d).toInt().coerceIn(0, b.width - 1); val py = (yy * d).toInt().coerceIn(0, b.height - 1)
+                val c = b.getPixel(px, py)
+                best = maxOf(best, ((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) / 3)
+                xx += 1f
+            }
+            yy += 1f
+        }
+        return best
+    }
+
+    /** Mean colour difference (0..255) between two shots over [box] dp. */
+    protected fun diff(a: Bitmap, b: Bitmap, box: LBox): Float {
+        var sum = 0L; var n = 0
+        var y = box.t
+        while (y < box.b) {
+            var x = box.l
+            while (x < box.r) {
+                val px = (x * d).toInt().coerceIn(0, a.width - 1); val py = (y * d).toInt().coerceIn(0, a.height - 1)
+                val p = a.getPixel(px, py); val q = b.getPixel(px, py)
+                sum += kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)) + kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)) + kotlin.math.abs((p and 255) - (q and 255))
+                n++
+                x += 2f
+            }
+            y += 2f
+        }
+        return if (n == 0) 0f else sum / (3f * n)
+    }
+
+    // ---- results ----
+
+    protected fun check(id: String, what: String, ok: Boolean, detail: String = "") {
+        val win = "${w.toInt()}x${h.toInt()} ${kind()}"
+        rows += listOf(id, what, win, if (ok) "PASS" else "FAIL", detail.replace('\t', ' ').replace('\n', ' '))
+        frames += "${if (ok) "✓" else "✗"} $id ${w.toInt()}x${h.toInt()}" to shot()
+    }
+
+    protected fun finish() {
+        val dir = File("build/outputs/behaviour").apply { mkdirs() }
+        File(dir, "$device.tsv").writeText(rows.joinToString("\n") { it.joinToString("\t") } + "\n")
+        // a contact sheet: every check's frame, labelled, 6 a row
+        val tw = 220
+        val cols = 6
+        fun hOf(b: Bitmap) = (b.height * (tw - 4) / b.width.toFloat()).toInt()
+        val rowsH = frames.chunked(cols).map { r -> r.maxOf { hOf(it.second) } + 24 }
+        val sheet = Bitmap.createBitmap(tw * cols, rowsH.sum(), Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet)
+        c.drawColor(0xFF202024.toInt())
+        val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 14f; color = 0xFFFFFFFF.toInt() }
+        var y = 0
+        frames.chunked(cols).forEachIndexed { ri, r ->
+            r.forEachIndexed { i, (name, b) ->
+                val x = i * tw
+                c.drawBitmap(Bitmap.createScaledBitmap(b, tw - 4, hOf(b), true), x + 2f, y + 20f, null)
+                label.color = if (name.startsWith("✓")) 0xFF9CF0A0.toInt() else 0xFFFF8080.toInt()
+                c.drawText(name, x + 4f, y + 15f, label)
+            }
+            y += rowsH[ri]
+        }
+        File(dir, "${device}_frames.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        allFailed += rows.filter { it[3] == "FAIL" }.map { "$device | " + it.joinToString(" | ") }
+        rows.clear(); frames.clear()
+    }
+
+    protected fun done() {
+        if (rows.isNotEmpty()) finish()
+        assertTrue("failed checks:\n" + allFailed.joinToString("\n"), allFailed.isEmpty())
+    }
+
+    // ---- the checks ----
+
+    /** The pages: a tab tap changes the page; Home scrolls; on a phone-wide window scrolling folds the bar. */
+    protected fun pageChecks() {
+        val m = app.browse
+        if (kind().split) at(1f) else at(0f)
+        val slots = m.nav.places.value.size + 1
+        val g = bar()
+        val search = if (m.nav.searchLeft.value) 0 else slots - 1
+        val (sx, sy) = tabAt(g, search, slots)
+        tap(sx, sy)
+        check("B1", "탭 누르면 페이지 바뀜 (검색)", m.tab == Tab.SEARCH, "tab=${m.tab}")
+        val (hx, hy) = tabAt(g, if (search == 0) 1 else 0, slots)
+        tap(hx, hy)
+        check("B1", "탭 누르면 페이지 바뀜 (홈)", m.tab == Tab.HOME, "tab=${m.tab}")
+        m.go("home"); settle(1500)
+        val av = textAt("account")
+        if (av == null) check("A1", "홈 프로필 사진 보임", false, allTexts())
+        else {
+            tap(av.first, av.second)
+            check("A1", "프로필 누르면 계정 창 열림", m.accountOpen, "accountOpen=${m.accountOpen}")
+            val st = textAt(app.getString(com.oneuibook.siren.next.R.string.tab_settings))
+            if (st != null) tap(st.first, st.second)
+            check("A2", "계정 창의 설정 누르면 설정 열림", !m.accountOpen && m.stack().lastOrNull() is Route.Settings, "route=${m.stack().lastOrNull()}")
+            back()
+            check("A3", "뒤로가기로 설정 닫힘", m.stack().lastOrNull() !is Route.Settings, "route=${m.stack().lastOrNull()}")
+        }
+        m.go("home"); settle(800)
+        val before = shot()
+        val probe = listOf("Today's picks", "New music for you", "Your top artists", "Recently and most played").firstNotNullOfOrNull { s -> textAt(s)?.let { s to it } }
+        val px = (lay().pages?.w ?: w) / 2f
+        drag(px, h * 0.6f, px, h * 0.25f, steps = 14)
+        val after = probe?.let { textAt(it.first) }
+        val moved = probe != null && (after == null || after.second < probe.second.second - 40f)
+        check("B2", "홈 목록이 스크롤됨", moved, "probe=${probe?.first} ${probe?.second?.second} → ${after?.second}")
+        if (w < Dock.ROW_MIN_W && !Classic.tabletDock(w, h)) {
+            val g2 = bar()
+            val tab2 = tabAt(g2, 1, slots)
+            val changed = diff(before, shot(), LBox(tab2.first - 20f, g2.pill.t + 8f, tab2.first + 20f, g2.pill.b - 8f))
+            check("B3", "스크롤하면 하단바 접힘", changed > 12f, "tab area change $changed")
+            val places = app.browse.nav.places.value.size + 1
+            val gf = Dock.geometry(w, h, insetBottom, false, places, 1f, 1f, w)
+            gf.mini?.let { mm -> tap(mm.l + 40f, mm.cy) }
+            check("B3", "접힌 바의 음악 바 누르면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
+            at(0f)
+            drag(px, h * 0.3f, px, h * 0.7f, steps = 14)
+            val back = diff(before, shot(), LBox(tab2.first - 20f, g2.pill.t + 8f, tab2.first + 20f, g2.pill.b - 8f))
+            check("B3", "위로 스크롤하면 하단바 다시 펼침", back < changed / 2f, "tab area change $back")
+        }
+    }
+
+    /** Playing from a list: a tap on a song in an album sends a play and shows it playing. */
+    protected fun playFromList() {
+        if (kind().split) at(1f) else at(0f)
+        val m = app.browse
+        val al = Items.of(JSONArray().put(JSONObject(f.answers.getValue("/albums/al_t1")().body))).first()
+        m.select(Tab.HOME); m.open(Route.Detail(al)); settle(1500)
+        f.sent.clear()
+        var at = textAt("Shooting Star")?.takeIf { it.second < h - 120f }
+        val px = (lay().pages?.w ?: w) / 2f
+        var tries = 0
+        while (at == null && tries++ < 4) { drag(px, h * 0.7f, px, h * 0.3f); at = textAt("Shooting Star")?.takeIf { it.second < h - 120f } }
+        if (at == null) { check("B4", "목록에서 곡 누르면 재생", false, "song row not on screen: ${allTexts()}"); m.back(); settle(400); unfoldBar(); return }
+        tap(at.first, at.second)
+        val sent = f.sent.filter { it.startsWith("PUT /me/player/play") }
+        check("B4", "목록에서 곡 누르면 재생 요청", sent.isNotEmpty(), sent.joinToString().take(120))
+        m.back(); settle(400)
+        unfoldBar()
+    }
+
+    /** Scrolls the page back to its top, which unfolds the bottom bar (phone-wide windows). */
+    protected fun unfoldBar() {
+        val px = (lay().pages?.w ?: w) / 2f
+        repeat(2) { drag(px, h * 0.3f, px, h * 0.75f) }
+    }
+
+    /** The music bar and the player on a window where the player covers the pages (phone, cover screens, upright single). */
+    protected fun playerChecks() {
+        at(0f)
+        val g = bar(w)
+        val mini = g.mini
+        if (mini == null) { check("P1", "하단 음악 바 보임", false, "no music bar"); return }
+        tap(mini.l + 60f, mini.cy)
+        check("P1", "음악 바 누르면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
+        val c = lay().cover
+        drag(c.cx, c.t + 40f, c.cx, c.t + 40f + h * 0.45f)
+        check("P2", "플레이어 아래로 끌면 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
+        f.sent.clear()
+        drag(mini.cx + 80f, mini.cy, mini.cx - 80f, mini.cy, steps = 8)
+        check("P3", "음악 바 왼쪽으로 밀면 다음 곡", f.sent.any { it.startsWith("POST /me/player/next") }, f.sent.joinToString().take(120))
+        drag(mini.cx, mini.cy, mini.cx, mini.cy - 120f, steps = 8)
+        check("P4", "음악 바 위로 밀면 플레이어 열림", motion.open.value >= 0.99f, "open=${motion.open.value}")
+        commonPlayerChecks()
+        at(1f)
+        back()
+        check("P9", "뒤로가기로 플레이어 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
+    }
+
+    /** What every open player does: ⏯, lyrics in and out, the queue (phone), Back order. */
+    protected fun commonPlayerChecks() {
+        at(1f, if (kind().split) 1f else 0f)
+        val was = app.store.value.playback.playing
+        val play = textAt(app.getString(if (was) com.oneuibook.siren.next.R.string.a11y_pause else com.oneuibook.siren.next.R.string.a11y_play))
+        if (play == null) check("P5", "⏯ 버튼", false, "button not found")
+        else { f.sent.clear(); tap(play.first, play.second); check("P5", "⏯ 누르면 일시정지/재생", app.store.value.playback.playing != was, f.sent.joinToString().take(100)) }
+        val pv = lay().preview
+        if (pv.h > 1f) {
+            tap(pv.cx, pv.cy)
+            check("P6", "가사 미리보기 누르면 가사 열림", motion.lyrics.value >= 0.99f, "lyrics=${motion.lyrics.value}")
+            back()
+            check("P6", "뒤로가기로 가사 닫힘", motion.lyrics.value <= 0.01f, "lyrics=${motion.lyrics.value}")
+        } else check("P6", "가사 미리보기 보임", false, "no preview box")
+        val strip = lay().strip
+        if (lay().stripAlpha > 0.5f && strip.h > 1f) {
+            tap(strip.l + 40f, strip.cy)
+            check("P7", "재생 중 줄 누르면 대기열 열림", motion.sheet.value >= 0.99f, "sheet=${motion.sheet.value}")
+            back()
+            check("P7", "뒤로가기로 대기열 닫힘", motion.sheet.value <= 0.01f, "sheet=${motion.sheet.value}")
+        }
+        val k = kind()
+        if (!k.split && k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
+            at(1f)
+            val c = lay().cover
+            drag(c.cx, c.cy + 60f, c.cx, c.cy + 60f - h * 0.4f)
+            check("P8", "플레이어 위로 끌면 대기열", motion.sheet.value >= 0.99f, "sheet=${motion.sheet.value}")
+            back()
+        }
+    }
+
+    /** A split window: the player beside the pages, the handle to the full window and back, past the end it closes. */
+    protected fun splitChecks() {
+        at(0f)
+        app.store.update { it.copy(track = null) }; settle(300)
+        app.store.update { it.copy(track = track) }; settle(1000)
+        check("S1", "스플릿: 곡이 있으면 플레이어가 옆에 열림", kind().split && motion.open.value >= 0.99f && motion.expand.value <= 0.01f,
+            "kind=${kind()} open=${motion.open.value} expand=${motion.expand.value}")
+        handleToFull("S2")
+        val hd = lay().handle
+        val b = shot()
+        check("S3", "전체화면에서 핸들이 왼쪽 가장자리에 보임", hd != null && bright(b, Layout.PARKED_X, h / 2f) > 150,
+            "handle=$hd brightness=${bright(b, Layout.PARKED_X, h / 2f)}")
+        if (hd != null) {
+            drag(hd.cx, hd.cy, hd.cx + w * 0.45f, hd.cy)
+            check("S4", "핸들을 오른쪽으로 끌면 스플릿으로 돌아옴", motion.expand.value <= 0.01f && motion.open.value >= 0.99f,
+                "expand=${motion.expand.value}")
+        }
+        handleToFull("S5")
+        back()
+        check("S5", "전체화면에서 뒤로가기 → 스플릿", motion.expand.value <= 0.01f && motion.open.value >= 0.99f, "expand=${motion.expand.value}")
+        commonPlayerChecks()
+        at(1f)
+        if (kind() == WindowKind.TABLET_SPLIT) {
+            val s0 = share()
+            val h0 = lay().handle!!
+            drag(h0.cx, h0.cy, h0.cx + 160f, h0.cy)
+            val saved = app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE).getFloat("split_share_${w.toInt()}", -1f)
+            check("S7", "태블릿: 핸들로 비율 조절, 기억됨", share() < s0 - 0.05f && motion.open.value >= 0.99f && kotlin.math.abs(saved - share()) < 1e-3f,
+                "share $s0 → ${share()} saved $saved")
+        }
+        val h1 = lay().handle!!
+        drag(h1.cx, h1.cy, w - 8f, h1.cy, steps = 16)
+        check("S6", "핸들을 오른쪽 끝까지 끌면 플레이어 닫힘", motion.open.value <= 0.01f, "open=${motion.open.value}")
+        val g = bar(w)
+        val mini = g.mini
+        check("S6", "닫히면 하단 음악 바가 돌아옴", mini != null && bright(shot(), mini.l + 30f, mini.cy, 6f) > 40, "mini=$mini")
+        if (mini != null) {
+            tap(mini.l + 60f, mini.cy)
+            check("S8", "음악 바 누르면 다시 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")
+        }
+    }
+
+    private fun handleToFull(id: String) {
+        at(1f)
+        val hd = lay().handle
+        if (hd == null) { check(id, "핸들 있음", false, "no handle"); return }
+        drag(hd.cx, hd.cy, hd.cx - w * 0.6f, hd.cy)
+        check(id, "핸들을 왼쪽으로 끌면 전체화면", motion.expand.value >= 0.99f, "expand=${motion.expand.value}")
+    }
+
+    /** Fold and unfold (the window resized): the handle still works and shows, in the split and in the full window. */
+    protected fun foldChecks(inner: Pair<Float, Float>, cover: Pair<Float, Float>) {
+        resize(inner.first, inner.second)
+        at(1f)
+        resize(cover.first, cover.second)
+        check("F1", "접으면 플레이어가 한 화면 (핸들 없음)", !kind().split && lay().handle == null && motion.open.value >= 0.99f, "kind=${kind()}")
+        resize(inner.first, inner.second)
+        check("F1", "펴면 다시 스플릿", kind().split && motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value} expand=${motion.expand.value}")
+        handleToFull("F2")
+        val hd = lay().handle
+        if (hd != null) {
+            drag(hd.cx, hd.cy, hd.cx + w * 0.45f, hd.cy)
+            check("F2", "접었다 펴도 핸들로 스플릿 복귀", motion.expand.value <= 0.01f, "expand=${motion.expand.value}")
+        }
+        // folded while full screen, then unfolded: the handle waits at the left edge and works
+        handleToFull("F3")
+        resize(cover.first, cover.second)
+        resize(inner.first, inner.second)
+        val p = lay().handle
+        val bb = shot()
+        check("F3", "전체화면에서 접었다 펴도 핸들 보임", p != null && bright(bb, Layout.PARKED_X, h / 2f) > 150,
+            "expand=${motion.expand.value} handle=$p brightness=${bright(bb, Layout.PARKED_X, h / 2f)}")
+        if (p != null) {
+            drag(p.cx, p.cy, p.cx + w * 0.45f, p.cy)
+            check("F3", "전체화면에서 접었다 펴도 핸들 동작", motion.expand.value <= 0.01f, "expand=${motion.expand.value}")
+        }
+        // closed on the cover screen, then unfolded: the player opens beside the pages
+        resize(cover.first, cover.second)
+        at(0f)
+        resize(inner.first, inner.second)
+        check("F4", "바깥에서 플레이어 닫고 펴면 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")
+    }
+
+    /** Runs the checks that fit each window in turn. */
+    protected fun windows(vararg ws: Pair<Float, Float>) {
+        for ((ww, hh) in ws) {
+            resize(ww, hh)
+            pageChecks()
+            playFromList()
+            if (kind().split) splitChecks() else playerChecks()
+        }
+    }
+}
+
+/**
+ * Every device in one activity (Compose's main dispatcher keeps the first activity's Choreographer under Robolectric,
+ * so a second test's player would never move): phone 411×891; 폴드 울트라 cover 369×905, inner 707×823 (a split both
+ * ways); 와이드 폴드 cover 475×751, inner 704×933 upright (one window) and 933×704 (split); Tab S10+ 876×1400 and
+ * 1400×876. Displays: the phone's and cover screens' own, the inner screens' near-square ones, the tablet's 1.6.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w1400dp-h1400dp-mdpi")
+class BehaviourTest : BehaviourRig() {
+    @Test fun behaviour() {
+        boot(411f, 891f)
+        device("phone", 891f, 411f)
+        windows(411f to 891f, 891f to 411f)
+        device("fold_ultra", 823f, 707f)
+        windows(369f to 905f, 707f to 823f, 823f to 707f)
+        foldChecks(707f to 823f, 369f to 905f)
+        device("wide_fold", 933f, 704f)
+        windows(475f to 751f, 704f to 933f, 933f to 704f)
+        foldChecks(933f to 704f, 475f to 751f)
+        device("tablet", 1400f, 876f)
+        windows(876f to 1400f, 1400f to 876f)
+        done()
+    }
+}

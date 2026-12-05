@@ -46,7 +46,7 @@ class SirenApp : Application() {
     lateinit var api: SpotifyApi
         private set
     lateinit var spotify: SpotifyPlayback
-        private set
+        internal set // the behaviour tests drive one that answers from fixtures
     lateinit var sessionPlayer: StorePlayer
         private set
     lateinit var art: TrackArtStore
@@ -58,7 +58,7 @@ class SirenApp : Application() {
      */
     val lyricOffsets = androidx.compose.runtime.mutableStateMapOf<com.oneuibook.siren.next.state.TrackId, Long>()
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
-        private set
+        internal set // the behaviour tests put in a signed-in fixture library
     lateinit var lyrics: LyricsStore
         internal set // tests put in a store with made-up lyrics
 
