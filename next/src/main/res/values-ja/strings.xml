@@ -36,4 +36,5 @@
     <string name="play_failed_device">再生できるデバイスが見つかりません</string>
     <string name="play_failed_code">再生リクエストに失敗しました (%1$s)</string>
     <string name="play_device_error">このスマホのプレーヤーのエラー: %1$s</string>
+    <string name="relogin_streaming">アプリ内で直接再生するには、設定 › アカウントで「再連携」を押してください。</string>
 </resources>

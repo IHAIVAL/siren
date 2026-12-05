@@ -38,6 +38,7 @@ class SpotifyPlaybackTest {
         override fun previous() { calls += "previous" }
         override fun seek(ms: Long) { calls += "seek $ms" }
         override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { calls += "switch"; send() }
+        override fun wake() { calls += "wake" }
     }
 
     private class FakeSession : AppSession {
@@ -161,6 +162,8 @@ class SpotifyPlaybackTest {
         // b25 (user "스트리밍 노래가 안나와"): no device and the request died silently; now the app is told why
         val problems = mutableListOf<SpotifyPlayback.Problem>()
         pb.onProblem = { problems += it }
+        // a play first wakes the in-app device (the old Player restarted a missing or failed one on every play)
+        pb.playUris(listOf("spotify:track:A"), 0); assertTrue(dev.calls.toString(), "wake" in dev.calls); problems.clear()
         dev.failed = true
         routes["PUT /me/player/play"] = { HttpResponse(404, """{"error":{"status":404,"message":"No active device found","reason":"NO_ACTIVE_DEVICE"}}""") }
         routes["GET /me/player/devices"] = { HttpResponse(200, """{"devices":[]}""") }

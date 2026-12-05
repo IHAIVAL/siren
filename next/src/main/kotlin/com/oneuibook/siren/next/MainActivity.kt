@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         loggedIn = app.auth.loggedIn
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        SpotifyWebDevice.starter = ::startDevice
         handle(intent)
         setContent { AppShell(app) }
     }
@@ -59,12 +60,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         SpotifyWebDevice.detach(this)
+        if (SpotifyWebDevice.starter == (::startDevice)) SpotifyWebDevice.starter = null
         com.oneuibook.siren.next.lyrics.GoogleSearch.host(null)
         super.onDestroy()
     }
 
+    /**
+     * The in-app player, as the old startSpotifyPlayer: a sign-in without "streaming" cannot play here, and says so once
+     * instead of failing silently.
+     */
+    private fun startDevice() {
+        if (!app.auth.loggedIn || isDestroyed) return
+        if (!app.auth.hasScope("streaming")) {
+            val p = getSharedPreferences("siren", MODE_PRIVATE)
+            if (!p.getBoolean("asked_streaming", false)) {
+                p.edit().putBoolean("asked_streaming", true).apply()
+                android.widget.Toast.makeText(this, R.string.relogin_streaming, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        SpotifyWebDevice.start(this)
+    }
+
     private fun started() {
-        if (app.auth.hasScope("streaming")) SpotifyWebDevice.start(this)
+        startDevice()
         app.spotify.refresh(force = true)
         app.main.removeCallbacks(poll)
         app.main.postDelayed(poll, SpotifyPlayback.POLL_MAX_MS)

@@ -65,6 +65,13 @@ object SpotifyWebDevice : InAppDevice {
     var lastError: String? = null
         private set
     var listener: Listener? = null
+    /** Starts the device in the current window (the activity sets it; it may refuse, e.g. without scope "streaming"). */
+    var starter: (() -> Unit)? = null
+
+    override fun wake() {
+        main.post { if (web == null || failed) starter?.invoke() }
+    }
+
     /** Gives the page a valid access token (called on a WebView thread). */
     var tokenSource: () -> String = { "" }
 

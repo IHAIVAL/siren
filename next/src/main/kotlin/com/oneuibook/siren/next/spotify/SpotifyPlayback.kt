@@ -18,6 +18,8 @@ interface InAppDevice {
     fun previous()
     fun seek(ms: Long)
     fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit)
+    /** The user wants sound: start the device if it is not running or has failed (old Player.play did this). */
+    fun wake() {}
 }
 
 /**
@@ -247,6 +249,7 @@ class SpotifyPlayback(
         val st = store.value
         if (st.track == null && reportedDevice == null) return
         val was = st.playback.playing
+        if (!was) device.wake()
         optimistic { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
         if (inAppActive) { device.togglePlay(was, pauseFadeMs); return }
         if (sessionCtl() && (if (was) session.pause() else session.play())) return
@@ -316,6 +319,7 @@ class SpotifyPlayback(
 
     private fun startPlay(body: String, fallback: String?) {
         lastUserSkip = clock()
+        device.wake()
         val st = store.value
         optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
         val send = {
