@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBars
+import com.oneuibook.siren.next.look.backdropOf
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -102,7 +105,9 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         val given = LocalDisplayDp.current
         val win = WindowSpec(
             maxWidth.value, maxHeight.value,
-            Insets(bars.getTop(d) / d.density, bars.getBottom(d) / d.density),
+            // (old MainActivity: the status bar's top, the navigation bar's bottom and, apart, the gesture area's bottom)
+            Insets(bars.getTop(d) / d.density, WindowInsets.navigationBars.getBottom(d) / d.density,
+                WindowInsets.mandatorySystemGestures.getBottom(d) / d.density),
             given?.first ?: (maxOf(display.width(), display.height()) / d.density),
             given?.second ?: (minOf(display.width(), display.height()) / d.density),
             d.density,
@@ -194,10 +199,13 @@ private fun Pages(
         val places by m.nav.places.collectAsState()
         val barH = Dock.chrome(Dock.geometry(w, h, win.insets.bottom, tablet, places.size + 1, if (music) 1f else 0f, if (folded && collapses && music && win.w < Dock.ROW_MIN_W) 1f else 0f, win.w), h)
         val cover = s.palette.corners.take(3)
-        BrowseHost(m, actions, Modifier.fillMaxSize().nestedScroll(fold),
+        // (the pages recorded for the bars' frost, old Glass.Backdrop)
+        val backdrop = remember { com.oneuibook.siren.next.look.Backdrop() }
+        backdrop.layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
+        BrowseHost(m, actions, Modifier.fillMaxSize().backdropOf(backdrop).nestedScroll(fold),
             padding = PaddingValues(bottom = barH.dp), cover = cover, sheets = false)
         BottomBar(app, m, w, h, folded && collapses, win.insets.bottom, tablet, openPlayer, Modifier.fillMaxSize(), showMusic = music, windowW = win.w,
-            onOpenDrag = lift, onOpenRelease = letGo)
+            onOpenDrag = lift, onOpenRelease = letGo, backdrop = backdrop)
     }
 }
 

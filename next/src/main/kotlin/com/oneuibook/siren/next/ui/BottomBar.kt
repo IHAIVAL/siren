@@ -161,9 +161,12 @@ private val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private const val MINI_WASH_A = 0.62f
 private const val MINI_RIM = 0x5CFFFFFF
 
-/** The old Ui.barTint at the default glass level, a little denser here as nothing is blurred behind it. */
-private fun barTint(dark: Boolean) = Color(if (dark) 0xCC1C1C1E else 0xCCFAFAFC)
-private fun glassStroke(dark: Boolean) = Color(if (dark) 0x33FFFFFF else 0x24000000)
+/** The old Ui.barTint at the default glass level (over the blurred pages). */
+private fun barTint(dark: Boolean) = com.oneuibook.siren.next.look.Glass.barTint(dark)
+/** Old Dock: the tab pill's blur (Ui.barBlur at the default level), the music bar's (MINI_BLUR_DP), the room sampled around them. */
+private const val BAR_BLUR_DP = 6f
+private const val MINI_BLUR_DP = 24f
+private const val GLASS_PAD_DP = 17f
 private fun ink(dark: Boolean) = Color(if (dark) 0xFFFCFCFF else 0xFF010102)
 private fun ink2(dark: Boolean) = Color(if (dark) 0xFF99999E else 0xFF77777A)
 
@@ -173,7 +176,11 @@ fun BottomBar(
     onOpenPlayer: () -> Unit, modifier: Modifier = Modifier, showMusic: Boolean = true, windowW: Float = widthDp,
     /** A drag up from the music bar moves the player with the finger (dp, up negative), then lets go (dp a second). */
     onOpenDrag: ((Float) -> Unit)? = null, onOpenRelease: ((Float) -> Unit)? = null,
+    /** The pages behind, for the bars' frost (old Dock's Glass backdrop). */
+    backdrop: com.oneuibook.siren.next.look.Backdrop? = null,
 ) {
+    val miniBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val barBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val s by app.store.state.collectAsState()
     val ready by app.art.ready.collectAsState()
     val places by m.nav.places.collectAsState()
@@ -284,8 +291,13 @@ fun BottomBar(
                 val o = Offset(mini.l * dp, mini.t * dp)
                 val sz = Size(mini.w * dp, mini.h * dp)
                 val mr = cardR(mini)
-                clipPath(Path().apply { addRoundRect(RoundRect(o.x, o.y, o.x + sz.width, o.y + sz.height, CornerRadius(mr))) }) {
-                    drawRect(barTint(dark), o, sz, alpha = miniShow)
+                val miniPath = Path().apply { addRoundRect(RoundRect(o.x, o.y, o.x + sz.width, o.y + sz.height, CornerRadius(mr))) }
+                // (old drawMini, user 12-03 "하단 재생바 ... 블러 적용": glass like the plateau, what is behind blurred, 24dp)
+                with(com.oneuibook.siren.next.look.Glass) {
+                    frost(backdrop, miniBlur, miniPath, androidx.compose.ui.geometry.Rect(o, sz), barTint(dark), dark,
+                        blurDp = MINI_BLUR_DP, padDp = GLASS_PAD_DP, alpha = miniShow, wash = s.palette.glow.take(2))
+                }
+                clipPath(miniPath) {
                     val onArt = wash != null
                     if (wash != null) {
                         val ww = wash.width
@@ -327,11 +339,19 @@ fun BottomBar(
                 drawRoundRect(Color(MINI_RIM), Offset(o.x + 0.5f * dp, o.y + 0.5f * dp), Size(sz.width - dp, sz.height - dp), CornerRadius(mr), style = Stroke(dp), alpha = miniShow)
             }
             // the tab pill (and, folded, the first tab's button)
+            // (old drawBar: the pill and the folded first tab are one glass surface, frosted over the pages)
+            val barPath = Path()
+            var barBounds: androidx.compose.ui.geometry.Rect? = null
             for (b in listOfNotNull(g.pill, g.foldTab)) {
-                val o = Offset(b.l * dp, b.t * dp)
-                val sz = Size(b.w * dp, b.h * dp)
-                drawRoundRect(barTint(dark), o, sz, CornerRadius(cardR(b)))
-                drawRoundRect(glassStroke(dark), o, sz, CornerRadius(cardR(b)), style = Stroke(dp))
+                val r = androidx.compose.ui.geometry.Rect(b.l * dp, b.t * dp, b.r * dp, b.b * dp)
+                barPath.addRoundRect(RoundRect(r, CornerRadius(cardR(b))))
+                barBounds = barBounds?.let { androidx.compose.ui.geometry.Rect(minOf(it.left, r.left), minOf(it.top, r.top), maxOf(it.right, r.right), maxOf(it.bottom, r.bottom)) } ?: r
+            }
+            barBounds?.let { bb ->
+                with(com.oneuibook.siren.next.look.Glass) {
+                    frost(backdrop, barBlur, barPath, bb, barTint(dark), dark, blurDp = BAR_BLUR_DP, padDp = GLASS_PAD_DP,
+                        wash = if (t != null) s.palette.glow.take(2) else null)
+                }
             }
             val pill = g.pill
             val tabsA = (1f - collapse * 2.2f).coerceIn(0f, 1f)

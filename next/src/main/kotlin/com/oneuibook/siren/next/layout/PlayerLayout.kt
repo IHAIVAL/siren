@@ -282,7 +282,7 @@ object Layout {
     /** [Classic.rest] for [pane], in window coordinates, with the user's two changes to the 와이드 폴드 cover screen. */
     fun rest(kind: WindowKind, pane: Box, win: WindowSpec, inSplit: Boolean): Classic.Rest {
         val top = if (pane.t <= 0.5f) win.insets.top else 0f
-        val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.bottom, inSplit, win.density,
+        val r0 = Classic.rest(pane.w, pane.h, top, win.insets.bottom, win.insets.gesture, inSplit, win.density,
             screenW = win.w, screenH = win.h, coverShare = if (kind == WindowKind.SHORT_SIDE && !inSplit) SHORT_SIDE_COVER else 0f)
         var r = r0.copy(cover = r0.cover.offset(pane.l, pane.t), card = r0.card.offset(pane.l, pane.t), strip = r0.strip.offset(pane.l, pane.t),
             preview = r0.preview.offset(pane.l, pane.t), more = r0.more.offset(pane.l, pane.t))

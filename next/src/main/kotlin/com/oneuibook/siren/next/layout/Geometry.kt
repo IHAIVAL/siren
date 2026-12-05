@@ -21,7 +21,9 @@ fun lerp(a: Float, b: Float, k: Float) = a + (b - a) * k
 fun lerp(a: Box, b: Box, k: Float) = Box(lerp(a.l, b.l, k), lerp(a.t, b.t, k), lerp(a.r, b.r, k), lerp(a.b, b.b, k))
 
 /** System bars and cutouts the content keeps clear of (dp). Landscape ignores the punch hole (user 12-03): no left/right. */
-data class Insets(val top: Float = 0f, val bottom: Float = 0f)
+data class Insets(val top: Float = 0f, val bottom: Float = 0f,
+                  /** The system's bottom gesture area (old Ui.gestureInset, mandatorySystemGestures): the strip keeps clear of up to 18dp of it. */
+                  val gesture: Float = bottom)
 
 /**
  * The window the app gets (dp) and, for telling a nearly square foldable apart from a tablet, the whole display's long
