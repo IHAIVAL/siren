@@ -605,7 +605,11 @@ def main():
         f.write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\"source\">local</string>\n<boolean name=\"tour_seen_v1\" value=\"true\" />\n</map>\n")
     adb("push", TMP + "/prism.xml", "/data/local/tmp/prism.xml")
     shell("run-as %s sh -c 'mkdir -p shared_prefs && cp /data/local/tmp/prism.xml shared_prefs/prism.xml'" % old)
-    adb("push", MUSIC + "/cover.png", "/data/local/tmp/ci_cover.png")
+    # (0.20.0 gets the songs' cover as MediaStore's thumbnail, a JPEG with halved colour; the PNG itself gave Siren Next
+    # other pixels at the bars' edges, and on this picture of equal bars that turned the background's hue, yellow-green
+    # where 0.20.0 was green: Ally QA 12-06. Siren Next gets the cover through the same kind of JPEG.)
+    sh("ffmpeg", "-loglevel", "error", "-y", "-i", MUSIC + "/cover.png", "-pix_fmt", "yuvj420p", "-q:v", "3", MUSIC + "/cover_next.jpg")
+    adb("push", MUSIC + "/cover_next.jpg", "/data/local/tmp/ci_cover.png")
     shell("run-as %s sh -c 'mkdir -p files && cp /data/local/tmp/ci_cover.png files/ci_cover.png'" % APPS["next"]["pkg"])
     adb("logcat", "-b", "crash", "-c")
 
