@@ -227,4 +227,31 @@ class SpotifyPlaybackTest {
         assertTrue(session.calls.isEmpty())
         assertEquals("toggle", dev.calls.last())
     }
+
+    private fun sdk(id: String, pos: Long, paused: Boolean = false, repeat: Int = 0) = SdkState(paused, pos, 200_000, false, repeat, "",
+        id, "spotify:track:$id", "Song $id", "Al", "", listOf("A"), emptyList(), emptyList())
+
+    /** Repeat-one safety net (old SpotifyWeb): Spotify drops repeat-one and moves on / stops; the same song starts again. */
+    @Test fun repeatOneSafetyNet() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        prefs.edit().putString("repeat", "track").apply()
+        clock += 10_000
+        // the song ran to its end and Spotify moved on to the next one
+        pb.onSdkState(sdk("T1", 198_000))
+        sent.clear()
+        pb.onSdkState(sdk("T2", 0))
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play") && it.contains("spotify:track:T1") })
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/repeat?state=track") })
+        // the song ended here (paused at 0): back to its start
+        pb.onSdkState(sdk("T1", 197_500))
+        dev.calls.clear()
+        pb.onSdkState(sdk("T1", 0, paused = true))
+        assertEquals(listOf("seek 0", "toggle"), dev.calls)
+        // the user skipped: left alone
+        pb.onSdkState(sdk("T1", 199_000))
+        pb.next()
+        sent.clear()
+        pb.onSdkState(sdk("T3", 0))
+        assertTrue(sent.toString(), sent.none { it.contains("spotify:track:T1") })
+    }
 }

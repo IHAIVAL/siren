@@ -132,7 +132,36 @@ class SpotifyPlayback(
     fun onSdkState(s: SdkState) {
         val mine = device.deviceId ?: return
         if (reportedDevice != null && reportedDevice!!.id != mine) return
+        if (repeatOneNet(s)) return
         merge(SpotifyMapping.fromSdk(s, mine, inAppName))
+    }
+
+    /** The in-app device's last state, for the repeat-one safety net. */
+    private var prevSdk: SdkState? = null
+    /** When the user last skipped or started a song (the safety net leaves those alone). */
+    private var lastUserSkip = Long.MIN_VALUE / 2
+
+    /**
+     * Repeat-one safety net (old SpotifyWeb, Prism 9.5 A1A1): Spotify sometimes drops repeat on its side, and the song
+     * ends or moves on. Then the same song starts again, unless the user skipped in the last 3 s. True: handled.
+     */
+    private fun repeatOneNet(s: SdkState): Boolean {
+        val prev = prevSdk
+        prevSdk = s
+        if (wantedRepeat != RepeatMode.ONE || s.repeatMode == 2 || prev == null) return false
+        if (clock() - lastUserSkip <= 3000L || prev.trackId.isEmpty() || prev.durationMs <= 5000L) return false
+        val endedHere = s.paused && s.positionMs == 0L && !prev.paused && prev.positionMs >= prev.durationMs - 3500L && s.trackId == prev.trackId
+        val autoSkipped = s.trackId.isNotEmpty() && s.trackId != prev.trackId && prev.positionMs >= prev.durationMs - 4000L && prev.trackUri.isNotEmpty()
+        if (!endedHere && !autoSkipped) return false
+        prevSdk = prev.copy(positionMs = 0L, paused = true)
+        if (endedHere) {
+            device.seek(0)
+            device.togglePlay(wasPlaying = false, fadeMs = 0)
+        } else {
+            command("PUT", withDevice("/me/player/play"), JSONObject().put("uris", JSONArray().put(prev.trackUri)).toString())
+        }
+        sendRepeat(RepeatMode.ONE)
+        return true
     }
 
     /** The in-app device registered: it takes the session only when nothing plays or waits anywhere (12-03). */
@@ -211,6 +240,7 @@ class SpotifyPlayback(
     fun previous() = if (store.value.playback.positionAt(clock()) > 3000) seek(0) else skip(-1)
 
     private fun skip(dir: Int) {
+        lastUserSkip = clock()
         val st = store.value
         optimistic { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = clock())) }
         if (inAppActive) {
@@ -266,6 +296,7 @@ class SpotifyPlayback(
         .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0)))).toString()
 
     private fun startPlay(body: String, fallback: String?) {
+        lastUserSkip = clock()
         val st = store.value
         optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
         val send = {
