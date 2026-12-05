@@ -3926,8 +3926,16 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - ui/DeviceShotTest: 폰·폴드 울트라(바깥·안)·와이드 폴드(바깥·안)·탭 S10+ 세로/가로 12개 창 × 상태(플레이어, 가사, 큐 시트 / 분할은 전체·전체+가사), 만든 커버·미러·가사로 그림. build/outputs/ui-screens/n7_*.png (모음 /mnt/project-files/next/n7/).
 - 고친 것: 두 열(가로·4:6·펼친 전체) 가사 열면 커버가 축소 플래토 위 공간에 맞게 줄어듦(가리지 않음, LayoutTest.plateauNeverCoversTheCover). 가사 썸네일은 미러 없이 커버만(CoverSheet mirror 알파). 미러 시트 바깥 10%는 커버 색 배경으로 녹아듦 — 와이드 폴드 바깥 가로에서 오른쪽 검은 띠 없어짐. 큐 시트 올리면 미리보기 사라짐.
 - 탭 S10+ 핸들: 끌면 먼저 분할 비율이 바뀌고(창 폭별로 기억), 최대 비율을 넘어 끌면 전체화면. 반대로 끌면 전체화면이 먼저 풀림. 폴드 울트라는 5:5 고정이라 핸들은 전체화면만(SplitShare.drag, 테스트).
-- 예외(기존 규칙대로 둠): 와이드 폴드 안 화면 세로 = "앨범 최대로"(12-02) 커버 가장자리까지, 플래토가 아래를 덮음. 와이드 폴드 안 화면 가로 분할 = "넓은 분할에서는 커버를 줄이지 않음"(12-01) — 플래토가 커버 아래 약 1/4을 덮음. 사용자에게 물음(12-05).
+- 예외(기존 규칙대로 둠): 와이드 폴드 안 화면 세로 = "앨범 최대로"(12-02) 커버 가장자리까지, 플래토가 아래를 덮음. 와이드 폴드 안 화면 가로 분할 = "넓은 분할에서는 커버를 줄이지 않음"(12-01) — 플래토가 커버 아래 약 1/4을 덮음. 사용자에게 물음(12-05) → 사용자 13:16 "울트라 가로처럼": 와이드 폴드 가로도 FOLD_SPLIT 5:5, 분할 칸은 커버를 플래토 위까지만 줄이고 양옆은 미러(458138bf).
 - 테스트 174.
+
+### N8 첫 테스트 빌드 (Spotify 플레이어 + 둘러보기)
+- AppShell: BrowseHost(둘러보기·설정) + 플레이어 + ui/BottomBar(폰: 뮤직바 위·탭 아래, 스크롤하면 [첫 탭][뮤직바][검색] 한 줄로 접힘; 폭 700dp 이상은 한 줄; 분할에는 뮤직바 없음). 뮤직바: 누르기·위로 = 플레이어, 좌우 = 다음/이전. 좋아요 동기화, 리캡·스크로블 onState, 업데이트 자동 확인, 플래토 ＋ ⋮ = 곡 메뉴. DevShell 삭제.
+- 가사 설정 연결: 싱크·채우기 순서와 한국어 번역 여부를 LyricsPrefs에서 읽고, 바뀌면 다시 찾음(LyricsStore.reset). 글자 크기(LyricsStyle.scaled).
+- Aa 메뉴(글자 크기, 가사 여기서 시작, 싱크 되돌리기) + "지금 시작" 칩(길이 차이 4.5초 초과·오프셋 없을 때). 오프셋은 곡별(앱 실행 중).
+- 매니페스트: REQUEST_INSTALL_PACKAGES, 시스템 EQ <queries>. 설정 > Spotify 계정에 "Spotify 앱 따라가기"(알림 접근) 줄.
+- 사용자 12-05: 두 열 화면에서 가사 미리보기가 가운데 선을 넘어 커버 쪽에 붙음 → 가사·미리보기 글자 가장자리를 플래토 글자 가장자리에 맞춤(LayoutTest.previewStaysInThePlateauColumn). 와이드 폴드 바깥 세로에서 미리보기가 커버 아래쪽에 겹치는 것은 사용자 OK.
+- 테스트 178.
 
 ### N9 둘러보기 (병렬 스레드, 브랜치 `claude/project-thread-1izdvq`, 사용자 12-05 승인)
 - 패키지 `browse/` + `spotify/SpotifyBrowse.kt`. 셸은 `BrowseHost(model, actions, modifier, padding, accent, cover)` 하나만 넣으면 됨: 탭(홈·탐색·보관함·검색)마다 페이지 쌓기, 뒤로, 곡 메뉴·알림 줄까지 그 안에서(분할 화면에서도 왼쪽 칸 안). 재생은 `BrowseActions`(→ `SpotifyPlayback.playContext/playUris`), 플레이어 쪽은 `BrowseModel.notePlaying(contextUri, title, image)`로 홈 최근 칸을 바로 채움.
