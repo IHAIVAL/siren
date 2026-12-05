@@ -104,6 +104,8 @@ class PlateauRowsTest {
         assertEquals(120f, top + r[Part.BAR].box.cy, 0.01f)
         assertEquals(134f, top + r[Part.ELAPSED].box.cy, 0.01f)
         assertTrue(top + r.height <= PlateauRows.SHEET_TOP)
+        // (the title's room: from 24dp to 24 + 3 × 44dp short of the window's right edge, old availVisW)
+        assertEquals(395f + 16f - 156f, 8f + r[Part.TITLE].box.r, 0.01f)
         // (⏯ comes to 68dp × 0.62, ⏮ ⏭ shrink by the same share of their own 72dp: old transportScale)
         assertEquals(68f * 0.62f, r[Part.PLAY].box.w, 0.01f)
         assertEquals(72f * 68f * 0.62f / 88f, r[Part.PREV].box.w, 0.01f)
