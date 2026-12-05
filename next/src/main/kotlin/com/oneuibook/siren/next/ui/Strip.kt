@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.lerp
+import com.oneuibook.siren.next.ci.ciMark
 
 /**
  * The now-playing strip under the plateau, as the old player drew it (NowPlaying GlassChip actionPill / wideStrip and
@@ -67,7 +68,7 @@ fun NowStrip(
     val r = lerp(SHEET_R, squircleRadius(box.w, box.h), wide)
     val one = wide >= 0.5f
     Box(
-        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).graphicsLayer { this.alpha = alpha }
+        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("strip").graphicsLayer { this.alpha = alpha }
             .clip(RoundedCornerShape(r.dp)).clickable(remember { MutableInteractionSource() }, null, onClick = onTap),
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -88,7 +89,7 @@ fun NowStrip(
         val textL = 12f + 40f + 12f
         val iconR = if (one) 2f else 8f
         val iconL = box.w - iconR - 44f
-        Box(Modifier.offset(iconL.dp, ((box.h - 44f) / 2f).dp).size(44.dp).clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
+        Box(Modifier.offset(iconL.dp, ((box.h - 44f) / 2f).dp).size(44.dp).ciMark("strip_out").clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = (iconL - textL - 4f).coerceAtLeast(10f)
         if (!one) {

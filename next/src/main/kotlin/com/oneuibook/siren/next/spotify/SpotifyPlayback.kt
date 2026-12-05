@@ -262,6 +262,7 @@ class SpotifyPlayback(
         val st = store.value
         if (st.track == null && reportedDevice == null) return
         val was = st.playback.playing
+        com.oneuibook.siren.next.ci.Ci.note("toggle wasPlaying=$was inApp=$inAppActive")
         if (!was) device.wake()
         optimistic { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
         if (inAppActive) { device.togglePlay(was, pauseFadeMs); return }

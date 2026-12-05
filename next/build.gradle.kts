@@ -30,6 +30,8 @@ android {
         versionCode = (findProperty("sirenVersionCode") as String?)?.toInt() ?: 1
         // next/VERSION (CI passes it with the run number as versionCode)
         versionName = (findProperty("sirenVersionName") as String?) ?: rootProject.file("next/VERSION").readText().trim()
+        // the emulator checks' build (ci/Ci.kt): only the CI job that drives the emulator passes -PsirenCiHooks=true
+        buildConfigField("boolean", "CI_HOOKS", if ((findProperty("sirenCiHooks") as String?) == "true") "true" else "false")
     }
 
     buildFeatures {

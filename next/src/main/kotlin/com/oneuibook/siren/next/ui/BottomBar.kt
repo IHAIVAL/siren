@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.browse.BIcon
 import com.oneuibook.siren.next.browse.BIcons
@@ -359,6 +360,11 @@ fun BottomBar(
             }
         }
         Box(touchIn)
+        if (com.oneuibook.siren.next.ci.Ci.on) {
+            Box(Modifier.place(g.pill).ciMark("dock"))
+            g.mini?.takeIf { miniShow > 0.5f }?.let { Box(Modifier.place(it).ciMark("mini")) }
+            g.foldTab?.takeIf { collapse > 0.5f }?.let { Box(Modifier.place(it).ciMark("fold_tab")) }
+        }
     }
 }
 

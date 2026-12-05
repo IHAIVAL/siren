@@ -107,6 +107,9 @@ object SpotifyWebDevice : InAppDevice {
                 !WebPlaybackGuard.allowNavigation(req.isForMainFrame, req.url)
 
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                // (the emulator checks' build: a stand-in for the SDK, see ci/Ci.kt)
+                if (com.oneuibook.siren.next.ci.Ci.on && req.url?.toString() == SDK_URL)
+                    return runCatching { WebResourceResponse("application/javascript", "utf-8", activity.assets.open("ci_sdk.js")) }.getOrNull()
                 if (req.url?.toString() == SDK_URL && sdk.isFile && sdk.length() > 1024) {
                     return runCatching { WebResourceResponse("application/javascript", "utf-8", FileInputStream(sdk)) }.getOrNull()
                 }
@@ -121,6 +124,7 @@ object SpotifyWebDevice : InAppDevice {
             }
         }
         w.addJavascriptInterface(Bridge(), "Siren")
+        if (com.oneuibook.siren.next.ci.Ci.on) com.oneuibook.siren.next.ci.CiSpotify.page = { s -> main.post { js(s) } }
         w.alpha = 0f
         web = w
         attach(activity, w)
@@ -247,6 +251,10 @@ object SpotifyWebDevice : InAppDevice {
         @JavascriptInterface fun onState(n: String?, json: String) {
             if (!ok(n)) return
             val s = SdkState.parse(json) ?: return
+            if (com.oneuibook.siren.next.ci.Ci.on) {
+                com.oneuibook.siren.next.ci.CiSpotify.heard(s.paused, s.positionMs, s.trackId)
+                com.oneuibook.siren.next.ci.Ci.note("sdk paused=${s.paused} pos=${s.positionMs}")
+            }
             main.post {
                 // the new song runs (another id, or the same one from the top): the level back up
                 if (fadeInPending && !s.paused && (s.trackId != fadeFromId || s.positionMs < 2000)) main.postDelayed({ fadeIn() }, 40)

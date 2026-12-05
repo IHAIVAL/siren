@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ci.ciMark
+import com.oneuibook.siren.next.ci.Ci
 import com.oneuibook.siren.next.SirenApp
 import com.oneuibook.siren.next.art.ShownTrack
 import com.oneuibook.siren.next.layout.Box as LBox
@@ -155,7 +157,10 @@ fun PlayerScreen(
                 motion.drag(t, sign * dy / size.height)
             }
         }
-        Box(Modifier.place(lay.pane).let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag)) {
+        // (the emulator script's reset between its sections: everything shut, the player shut or open)
+        Ci.reset = { o -> motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
+        Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} win=${win.w}x${win.h}dp density=${win.density}" }
+        Box(Modifier.place(lay.pane).ciMark("pane").let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag)) {
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
             // the cover's colours under everything: the lyrics' background, and the outer part of a pane wider than the
@@ -170,6 +175,7 @@ fun PlayerScreen(
                     phone = kind == WindowKind.PHONE, mirror = lay.mirror,
                     pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
             }
+            Box(Modifier.at(lay.cover).ciMark("cover"))
             for (g in lay.ghosts) when (g.part) {
                 Ghost.Part.COVER -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = g.alpha }) {
                     CoverStage(shown.art, g.box.offset(-o.l, -o.t), 0f, phone = false, coverOnly = true)
@@ -188,12 +194,12 @@ fun PlayerScreen(
                 // has mostly gone, rising into its lines; nothing of one shows behind the other)
                 val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
                 if (lay.preview.h > 1f && out < 1f)
-                    LyricsPreview(pre, lpos, Modifier.at(lay.preview).testTag(TAG_PREVIEW).graphicsLayer {
+                    LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
                     }.tap { motion.toggleLyrics() }, style)
                 val inK = LyricsIn.page(lay.lyricsAlpha)
                 if (inK > 0f && lay.lyrics.h > 1f)
-                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).testTag(TAG_PAGE).graphicsLayer {
+                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
                     }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
             }
@@ -202,7 +208,7 @@ fun PlayerScreen(
                 val t = s.track; val w = words
                 if (t != null && w != null) w.lines.firstOrNull { !it.credit && it.startMs > 0 }?.let { app.lyricOffsets[t.id] = pos() - it.startMs }
             }
-            if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
+            if (lay.headerAlpha > 0f) Header(Modifier.at(lay.header).ciMark("header").graphicsLayer { alpha = lay.headerAlpha }, s.track?.title.orEmpty(), s.track?.artist.orEmpty(), actions) { motion.toggleLyrics() }
             if (lay.chipsAlpha > 0f) {
                 // "지금 시작" only when the lyrics' recording and the song differ by more than 4.5 s (old rule)
                 val dur = s.track?.durationMs ?: 0L
@@ -239,12 +245,12 @@ fun PlayerScreen(
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
-            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
+            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).ciMark("more").graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size((lay.more.w * 0.5f).dp))
             }
         }
         lay.handle?.let { h ->
-            Handle(Modifier.place(h), win, motion, { SplitShare.resolve(kind, win.w, picked) }) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
+            Handle(Modifier.place(h).ciMark("handle"), win, motion, { SplitShare.resolve(kind, win.w, picked) }) { v -> picked = v; prefs.edit().putFloat(shareKey, v).apply() }
         }
     }
 }
@@ -282,7 +288,7 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
     // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
     Box(m, contentAlignment = Alignment.BottomEnd) {
         Row(Modifier.padding(end = CHIP_END.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconChip(Glyph.LIST) { motion.openQueue() }
+            IconChip(Glyph.LIST, "queue_btn") { motion.openQueue() }
             if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
             Chip("Aa", false, square = true, onClick = onAa)
             if (hasPron) Chip("Sing", singOn) { app.toggleSing() }
@@ -322,7 +328,7 @@ private fun LyricsMenu(m: Modifier, app: SirenApp, synced: Boolean, shifted: Boo
 private fun Chip(label: String, on: Boolean, square: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(CHIP_R.dp)
     Box(
-        Modifier.height(CHIP_H.dp).then(if (square) Modifier.width(CHIP_H.dp) else Modifier)
+        Modifier.height(CHIP_H.dp).then(if (square) Modifier.width(CHIP_H.dp) else Modifier).ciMark("chip_" + label)
             .background(if (on) Color(0xEBFFFFFF) else Color(0x33FFFFFF), shape).tap(onClick)
             .then(if (square) Modifier else Modifier.padding(horizontal = 14.dp)),
         contentAlignment = Alignment.Center,
@@ -330,8 +336,8 @@ private fun Chip(label: String, on: Boolean, square: Boolean = false, onClick: (
 }
 
 @Composable
-private fun IconChip(g: Glyph, onClick: () -> Unit) {
-    Box(Modifier.size(CHIP_H.dp).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).tap(onClick), contentAlignment = Alignment.Center) {
+private fun IconChip(g: Glyph, mark: String = "", onClick: () -> Unit) {
+    Box(Modifier.size(CHIP_H.dp).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).tap(onClick), contentAlignment = Alignment.Center) {
         GlyphIcon(g, Color.White, Modifier.size(18.dp))
     }
 }

@@ -29,11 +29,13 @@ class MainActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         SpotifyWebDevice.starter = ::startDevice
         handle(intent)
+        com.oneuibook.siren.next.ci.Ci.handle(this, intent)
         setContent { AppShell(app) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (com.oneuibook.siren.next.ci.Ci.handle(this, intent)) return
         handle(intent)
     }
 

@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.ci.ciMark
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.PlateauRows
 import com.oneuibook.siren.next.layout.PlateauRows.Part
@@ -125,7 +126,7 @@ fun Plateau(
     val glowClock = remember { GlowClock() }
 
     Box(
-        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).clip(shape)
+        Modifier.offset(box.l.dp, box.t.dp).requiredSize(box.w.dp, box.h.dp).ciMark("plateau").clip(shape)
             .pointerInput(Unit) { detectTapGestures { } },   // the plateau takes its touches (none reach the cover)
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -136,7 +137,7 @@ fun Plateau(
                 topLeft = Offset(0.5f.dp.toPx(), 0.5f.dp.toPx()), size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()))
         }
         val bar = rows[Part.BAR]
-        Canvas(Modifier.place(bar.box).graphicsLayer { alpha = bar.alpha }
+        Canvas(Modifier.place(bar.box).ciMark("seek").graphicsLayer { alpha = bar.alpha }
             .pointerInput(dur) {
                 if (dur <= 0) return@pointerInput
                 detectTapGestures { o -> actions.seek((o.x / size.width * dur).toLong()) }
@@ -152,8 +153,8 @@ fun Plateau(
             seekBar(frac, rows.wave * waveK * (if (scrub != null) 0f else 1f), now, scrub != null)
         }
         val shadow = if (dark) Shadow(Color(0x66000000), blurRadius = 5f * density()) else Shadow.None
-        Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true)
-        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow)
+        Label(s.track?.title.orEmpty(), rows[Part.TITLE], fg, shadow, bold = true, mark = "title")
+        Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist")
         LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
         val small = fg.copy(alpha = 0.6f)
         Label(time(pos), rows[Part.ELAPSED], small, shadow)
@@ -316,10 +317,10 @@ private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current
 
 
 @Composable
-private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start) {
+private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start, mark: String = "") {
     if (item.alpha <= 0.01f || text.isEmpty()) return
     BasicText(
-        text, Modifier.place(item.box).graphicsLayer { alpha = item.alpha },
+        text, Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha },
         style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             shadow = shadow, textAlign = align, lineHeight = item.box.h.sp),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -345,7 +346,7 @@ private fun FitLabel(steps: List<String>, item: PlateauRows.Item, color: Color, 
     if (item.alpha <= 0.01f || steps.isEmpty()) return
     val measurer = rememberTextMeasurer()
     val style = TextStyle(color = color, fontSize = item.sp.sp, shadow = shadow)
-    Canvas(Modifier.place(item.box).graphicsLayer { alpha = item.alpha }) {
+    Canvas(Modifier.place(item.box).ciMark("quality").graphicsLayer { alpha = item.alpha }) {
         val fit = steps.firstOrNull { measurer.measure(it, style).size.width <= size.width } ?: steps.last()
         val m = measurer.measure(fit, style, maxLines = 1)
         val x = (size.width - m.size.width).coerceAtLeast(0f) / 2 * center
@@ -358,7 +359,7 @@ private fun OutputChip(o: OutputLabel, item: PlateauRows.Item, color: Color, sha
     if (item.alpha <= 0.01f) return
     val name = o.name.ifEmpty { stringResource(R.string.this_phone) }
     val b = item.box
-    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).graphicsLayer { alpha = item.alpha }
+    Box(Modifier.place(LBox(b.l, b.t - 10f, b.r, b.b + 10f)).ciMark("device").graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = name }, contentAlignment = Alignment.CenterEnd) {
         val icon = (b.h * 0.8f).dp
@@ -390,7 +391,9 @@ private fun Actions(item: PlateauRows.Item, liked: Boolean, fg: Color, a: Platea
 private fun Button(item: PlateauRows.Item, g: Glyph, color: Color, glyph: Float, label: Int, onClick: () -> Unit) {
     if (item.alpha <= 0.01f) return
     val desc = stringResource(label)
-    Box(Modifier.place(item.box).graphicsLayer { alpha = item.alpha }
+    val mark = when (g) { Glyph.PLAY, Glyph.PAUSE -> "play"; Glyph.NEXT -> "next"; Glyph.PREV -> "prev"; Glyph.SHUFFLE -> "shuffle"
+        Glyph.REPEAT, Glyph.REPEAT_ONE -> "repeat"; Glyph.PLUS -> "plus"; Glyph.HEART, Glyph.HEART_FILL -> "like"; Glyph.MORE_V -> "more_p"; else -> "" }
+    Box(Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClick)
         .semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         GlyphIcon(g, color, Modifier.requiredSize((item.box.w * glyph).dp))

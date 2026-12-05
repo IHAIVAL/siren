@@ -77,8 +77,17 @@ class SirenApp : Application() {
         super.onCreate()
         val prefs = getSharedPreferences("siren", Context.MODE_PRIVATE)
         store = PlayerStore()
-        auth = SpotifyAuth(prefs)
-        api = SpotifyApi(auth, prefs)
+        // (the emulator checks' build talks to a made-up Spotify, see ci/Ci.kt)
+        val ci = com.oneuibook.siren.next.ci.Ci.on
+        val http = if (ci) com.oneuibook.siren.next.ci.CiSpotify.http else com.oneuibook.siren.next.spotify.UrlHttp
+        if (ci) {
+            com.oneuibook.siren.next.ci.CiSpotify.files = filesDir
+            prefs.edit().putString("client_id", "ci").putString("granted_scope", "streaming").apply()
+            SecureVault.put(prefs, "refresh_token", "ci")
+            com.oneuibook.siren.next.browse.Images.fetch = com.oneuibook.siren.next.ci.CiSpotify::image
+        }
+        auth = SpotifyAuth(prefs, http)
+        api = SpotifyApi(auth, prefs, http)
         spotify = SpotifyPlayback(
             store, api, prefs, SpotifyWebDevice,
             io = { io.execute(it) },
@@ -111,7 +120,8 @@ class SirenApp : Application() {
         // (old PlaybackGuard.ownsSound: only the in-app device's sound is paused for another app; a session elsewhere is not ours)
         focus = AudioFocus(this, pause = { if (store.value.playback.playing && spotify.inAppActive) spotify.toggle() },
             resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
-        art = TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
+        art = if (ci) TrackArtStore(cacheDir, Executors.newSingleThreadExecutor(), com.oneuibook.siren.next.ci.CiSpotify::image)
+            else TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
         routes = LocalRoutes(this)
         // the browse pages' model, once per app (N9/N10, browse thread): pages, settings, likes, scrobbling
         browse = com.oneuibook.siren.next.browse.BrowseModel(
@@ -123,6 +133,7 @@ class SirenApp : Application() {
         val pick = SyncPick.default(LyricsHttp.URL, Executors.newFixedThreadPool(4))
         val fill = Fill.default(LyricsHttp.URL, java.io.File(cacheDir, "lyrics_miss.json"))
         lyrics = LyricsStore(java.io.File(cacheDir, com.oneuibook.siren.next.settings.LYRICS_DIR), Executors.newSingleThreadExecutor(), { q, key ->
+            if (ci) return@LyricsStore com.oneuibook.siren.next.ci.CiSpotify.lyrics()
             val lp = browse.lyrics
             val wantKo = korean && lp.koTrans()
             fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))

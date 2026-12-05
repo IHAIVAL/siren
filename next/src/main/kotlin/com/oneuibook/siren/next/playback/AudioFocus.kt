@@ -17,6 +17,7 @@ class AudioFocus(context: Context, private val pause: () -> Unit, private val re
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
         .setOnAudioFocusChangeListener { change ->
+            com.oneuibook.siren.next.ci.Ci.note("focus change=$change held=$held")
             when (change) {
                 AudioManager.AUDIOFOCUS_LOSS -> { held = false; resumeOnGain = false; pause() }
                 AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { resumeOnGain = true; pause() }
@@ -30,6 +31,7 @@ class AudioFocus(context: Context, private val pause: () -> Unit, private val re
     fun gain(): Boolean {
         if (held) return true
         held = am.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        com.oneuibook.siren.next.ci.Ci.note("focus asked, granted=$held")
         return held
     }
 
@@ -41,6 +43,7 @@ class AudioFocus(context: Context, private val pause: () -> Unit, private val re
         resumeOnGain = false
         if (!held) return
         am.abandonAudioFocusRequest(request)
+        com.oneuibook.siren.next.ci.Ci.note("focus let go")
         held = false
     }
 
