@@ -18,3 +18,4 @@
 21	0.0.1	c4ca5e2	2026-12-05T05:42:06Z	siren-next-0.0.1-b21-c4ca5e2.apk	N8: Classic = old computeSlots rest positions, checked against 14 old windows
 22	0.0.1	658245d	2026-12-05T05:55:19Z	siren-next-0.0.1-b22-658245d.apk	N8: player placed by the old layout (Classic): window kinds, card rows, strip, more, two-column lyrics
 23	0.0.1	be08601	2026-12-05T06:21:58Z	siren-next-0.0.1-b23-be08601.apk	N8: ask /me/player just after the shown song's end, at most every 90 s (none while in-app plays)
+25	0.0.2	23823bb	2026-12-05T06:24:36Z	siren-next-0.0.2-b25-23823bb.apk	N8: tablet row shows the music bar in the right half (old Dock tablet row)
