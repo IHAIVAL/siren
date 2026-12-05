@@ -1,0 +1,180 @@
+package com.oneuibook.siren.next.browse
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.oneuibook.siren.next.R
+import com.oneuibook.siren.next.browse.Press.pressable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Library: the user's collections as One UI rows, then the songs saved lately (old LibraryPage). */
+@Composable
+fun LibraryPage(m: BrowseModel, a: BrowseActions, padding: PaddingValues, refresh: Int) {
+    val ctx = LocalContext.current
+    val profile by m.profile.collectAsState()
+    val liked by m.liked.ids.collectAsState()
+    fun open(res: Int, kind: String) = m.open(Route.Listing(ctx.getString(res), kind))
+    PageFrame(stringResource(R.string.tab_library), padding, avatar = { Avatar(profile, m.source) { m.accountOpen = true } }) {
+        item(key = "rows") {
+            Group(null) {
+                GroupRow(stringResource(R.string.lib_liked), BIcon.HEART, onClick = { open(R.string.lib_liked, "liked") })
+                GroupRow(stringResource(R.string.lib_playlists), BIcon.QUEUE, onClick = { open(R.string.lib_playlists, "playlists") })
+                GroupRow(stringResource(R.string.lib_albums), BIcon.ALBUM, onClick = { open(R.string.lib_albums, "albums") })
+                GroupRow(stringResource(R.string.lib_artists), BIcon.ARTIST, onClick = { open(R.string.lib_artists, "artists") })
+                GroupRow(stringResource(R.string.lib_recent), BIcon.CLOCK, onClick = { open(R.string.lib_recent, "recent") })
+                GroupRow(stringResource(R.string.lib_shows), BIcon.HEADPHONES, onClick = { open(R.string.lib_shows, "shows") })
+                GroupRow(stringResource(R.string.lib_episodes), BIcon.WAVE, onClick = { open(R.string.lib_episodes, "episodes") })
+                GroupRow(stringResource(R.string.lib_audiobooks), BIcon.LYRICS, onClick = { open(R.string.lib_audiobooks, "audiobooks") })
+            }
+        }
+        if (!m.loggedIn()) {
+            item { MessageCard(BIcon.PROFILE, ctx.getString(R.string.lib_signin), ctx.getString(R.string.connect_spotify), a::login) }
+            return@PageFrame
+        }
+        item(key = "savedHead") { SectionTitle(ctx.getString(R.string.lib_recently_saved)) }
+        item(key = "saved") {
+            val got = rememberLoaded(m.spotify, "lib_saved" to refresh) { Items.of(m.spotify.page("/me/tracks?limit=20")) }
+            when (got) {
+                Loaded.Loading -> Spinner(120)
+                is Loaded.Failed -> Caption(stringResource(R.string.load_failed))
+                is Loaded.Ok -> {
+                    val l = got.value
+                    LaunchedEffect(l) { m.liked.learn(l.map { it.id }) }
+                    if (l.isEmpty()) Caption(stringResource(R.string.empty))
+                    else TrackCard(l, liked) { i -> m.playLiked(a, l, i) }
+                }
+            }
+        }
+    }
+}
+
+/** Songs in one rounded card (old: card 26dp, 16dp in from the sides). */
+@Composable
+fun TrackCard(l: List<BrowseItem>, liked: Set<String>, numbered: Boolean = false, onMore: ((BrowseItem) -> Unit)? = null, play: (Int) -> Unit) {
+    val look = LocalLook.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).background(look.card, RoundedCornerShape(26.dp))) {
+        l.forEachIndexed { i, it -> TrackRow(it, it.id in liked, { play(i) }, if (numbered) i + 1 else 0, onMore?.let { f -> { f(it) } }) }
+    }
+}
+
+/** Paths of the library lists and the most-played charts (old ListPage). */
+object Listings {
+    fun path(kind: String): String = when (kind) {
+        "liked" -> "/me/tracks?limit=50"
+        "playlists" -> "/me/playlists?limit=50"
+        "albums" -> "/me/albums?limit=50"
+        "artists" -> "/me/following?type=artist&limit=50"
+        "recent" -> "/me/player/recently-played?limit=50"
+        "shows" -> "/me/shows?limit=50"
+        "episodes" -> "/me/episodes?limit=50"
+        "audiobooks" -> "/me/audiobooks?limit=50"
+        else -> "/me/top/tracks?limit=50&time_range=" + kind.removePrefix("top:")
+    }
+    fun isTracks(kind: String) = kind == "liked" || kind == "recent" || kind == "episodes" || kind.startsWith("top:")
+}
+
+/** A library list or chart: play / shuffle for songs, rows of songs or entities, the next page when near the end. */
+@Composable
+fun ListingPage(m: BrowseModel, a: BrowseActions, r: Route.Listing, padding: PaddingValues) {
+    val ctx = LocalContext.current
+    val liked by m.liked.ids.collectAsState()
+    val title = r.title.ifEmpty { if (r.kind == "liked") ctx.getString(R.string.lib_liked) else "" }
+    val all = remember(r) { mutableStateListOf<BrowseItem>() }
+    var next by remember(r) { mutableStateOf<String?>(Listings.path(r.kind)) }
+    var failed by remember(r) { mutableStateOf<Int?>(null) }
+    var loading by remember(r) { mutableStateOf(false) }
+    val state = rememberLazyListState()
+    val tracks = Listings.isTracks(r.kind)
+    suspend fun more() {
+        val p = next ?: return
+        if (loading) return
+        loading = true
+        val res = withContext(Dispatchers.IO) { runCatching { m.spotify.get(p) } }
+        loading = false
+        res.onSuccess { o ->
+            val src = o.optJSONObject("artists") ?: o
+            next = src.optString("next").takeIf { it.isNotEmpty() && it != "null" }?.removePrefix("https://api.spotify.com/v1")
+            val l = Items.of(src.optJSONArray("items"))
+            all += l
+            if (r.kind == "liked") m.liked.learn(l.map { it.id }) else if (tracks) m.liked.check(l.map { it.id })
+        }.onFailure { failed = (it as? com.oneuibook.siren.next.spotify.ApiError)?.code ?: 0; next = null }
+    }
+    LaunchedEffect(r) { more() }
+    val nearEnd by remember { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 8 } }
+    LaunchedEffect(nearEnd, all.size) { if (nearEnd && all.isNotEmpty()) more() }
+    PageFrame(title, padding, onBack = { m.back() }, state = state) {
+        if (tracks) item(key = "buttons") {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp)) {
+                PillButton(BIcon.PLAY_SMALL, stringResource(R.string.play), true, Modifier.weight(1f).height(48.dp)) { if (all.isNotEmpty()) m.playList(a, r.kind, all, 0) }
+                Spacer(Modifier.width(12.dp))
+                PillButton(BIcon.SHUFFLE, stringResource(R.string.shuffle), false, Modifier.weight(1f).height(48.dp)) {
+                    if (all.isNotEmpty()) a.playUris(all.map { it.uri }.shuffled(), 0)
+                }
+            }
+        }
+        itemsIndexed(all, key = { i, it -> "$i:${it.uri}" }) { i, it ->
+            if (tracks) TrackRow(it, it.id in liked, { m.playList(a, r.kind, all, i) })
+            else EntityRow(it) { m.openItem(it, a) }
+        }
+        if (loading) item { Spinner(90) }
+        else if (all.isEmpty()) item {
+            val f = failed
+            Caption(stringResource(when {
+                f == null -> R.string.empty
+                r.kind == "episodes" && (f == 401 || f == 403) -> R.string.lib_episodes_scope
+                else -> R.string.load_failed
+            }))
+        }
+    }
+}
+
+/** A playlist, album, artist or show row: picture (round for artists), name, its line and song count, chevron (old entityRow). */
+@Composable
+fun EntityRow(it: BrowseItem, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Row(Modifier.fillMaxWidth().pressable(Press.ROW, onClick).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Art(it.image, Modifier.size(58.dp), if (it.isArtist) CircleShape else RoundedCornerShape(8.dp), px = 160, glyph = if (it.isArtist) BIcon.ARTIST else BIcon.NOTE)
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 6.dp)) {
+            BasicText(it.title, style = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = look.text), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val sub = when {
+                it.isArtist -> stringResource(R.string.artist)
+                it.count >= 0 -> listOf(it.subtitle, stringResource(R.string.n_tracks, it.count)).filter { s -> s.isNotEmpty() }.joinToString(" · ")
+                else -> it.subtitle
+            }
+            BasicText(sub, Modifier.padding(top = 3.dp), style = androidx.compose.ui.text.TextStyle(fontSize = 13.sp, color = look.text2), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Icon(BIcon.CHEVRON, look.text3, Modifier.size(18.dp), size = 15f)
+    }
+}
