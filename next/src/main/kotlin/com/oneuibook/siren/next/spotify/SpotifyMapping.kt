@@ -106,6 +106,6 @@ object SpotifyMapping {
 
     fun output(d: Device?, inAppId: String?): OutputDevice = when {
         d == null || d.id == inAppId -> OutputDevice.THIS_PHONE
-        else -> OutputDevice(d.id, d.name, OutputDevice.Kind.CONNECT)
+        else -> OutputDevice(d.id, d.name, OutputDevice.Kind.CONNECT, d.type)
     }
 }

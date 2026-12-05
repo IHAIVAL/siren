@@ -1,0 +1,68 @@
+package com.oneuibook.siren.next.output
+
+import com.oneuibook.siren.next.output.Outputs.Row
+import com.oneuibook.siren.next.output.Outputs.Step
+import com.oneuibook.siren.next.spotify.Device
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.OutputDevice.Kind
+import com.oneuibook.siren.next.ui.Glyph
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** N4 (§4): the one output list and what each pick does. */
+class OutputsTest {
+    private val speaker = Outputs.Route(1, "", Kind.THIS_PHONE)
+    private val buds = Outputs.Route(7, "Galaxy Buds3 Pro", Kind.BLUETOOTH)
+    private val budsLe = Outputs.Route(8, "Galaxy Buds3 Pro", Kind.BLUETOOTH)   // the same buds over LE audio
+    private val dac = Outputs.Route(9, "", Kind.USB)
+    private val tv = Device("tv1", "Living room TV", "TV")
+    private val mine = Device("me", "Siren Next (폴드 울트라)", "Smartphone")
+    private val connectTv = OutputDevice("tv1", "Living room TV", Kind.CONNECT, "TV")
+
+    @Test fun orderIsPhoneRoutesConnectThenBluetooth() {
+        val rows = Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker, buds, budsLe, dac), buds, listOf(mine, tv), inAppId = "me")
+        assertEquals(listOf(
+            Row.Local(null, false), Row.Local(buds, true), Row.Local(dac, false),
+            Row.ConnectHeader, Row.Connect(tv, false), Row.FindBluetooth,
+        ), rows)
+    }
+
+    @Test fun connectDeviceIsCurrentWhenItPlays() {
+        val rows = Outputs.rows(connectTv, listOf(speaker, buds), buds, listOf(tv), inAppId = "me")
+        assertTrue(rows.filterIsInstance<Row.Local>().none { it.current })
+        assertEquals(Row.Connect(tv, true), rows.first { it is Row.Connect })
+    }
+
+    @Test fun emptyOrLimitedConnectListSaysSo() {
+        assertTrue(Row.ConnectNote(false) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, emptyList(), "me"))
+        assertTrue(Row.ConnectNote(true) in Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, null, "me", connectLimited = true))
+        // not Spotify: no Connect part at all
+        assertTrue(Outputs.rows(OutputDevice.THIS_PHONE, listOf(speaker), speaker, null, "me", spotify = false).none { it is Row.ConnectHeader })
+    }
+
+    /** Old rule: playback moves only when the user picks; picking where it already is does nothing. */
+    @Test fun picks() {
+        // here on the buds: the buds again → nothing; the speaker → the system switcher
+        assertEquals(emptyList<Step>(), Outputs.pick(Row.Local(buds, true), OutputDevice.THIS_PHONE, buds))
+        assertEquals(listOf(Step.SystemSwitcher), Outputs.pick(Row.Local(null, false), OutputDevice.THIS_PHONE, buds))
+        // on the TV: this phone → back here (the phone's route already the speaker)
+        assertEquals(listOf(Step.TakeHere), Outputs.pick(Row.Local(null, false), connectTv, speaker))
+        // on the TV: the buds while the phone's route is the speaker → back here, then the switcher
+        assertEquals(listOf(Step.TakeHere, Step.SystemSwitcher), Outputs.pick(Row.Local(buds, false), connectTv, speaker))
+        assertEquals(listOf(Step.Transfer(tv)), Outputs.pick(Row.Connect(tv, false), OutputDevice.THIS_PHONE, speaker))
+        assertEquals(emptyList<Step>(), Outputs.pick(Row.Connect(tv, true), connectTv, speaker))
+        assertEquals(listOf(Step.BluetoothSettings), Outputs.pick(Row.FindBluetooth, OutputDevice.THIS_PHONE, speaker))
+    }
+
+    @Test fun labelFollowsWhereTheSoundIs() {
+        assertEquals("Living room TV", Outputs.label(connectTv, buds).name)
+        assertEquals(Glyph.SPEAKER, Outputs.label(connectTv, buds).glyph)
+        assertEquals("Galaxy Buds3 Pro", Outputs.label(OutputDevice.THIS_PHONE, buds).name)
+        assertEquals(Glyph.EARBUDS, Outputs.label(OutputDevice.THIS_PHONE, buds).glyph)
+        // the phone's speaker: the label says "이 휴대폰" (empty name → the string)
+        assertEquals("", Outputs.label(OutputDevice.THIS_PHONE, speaker).name)
+        assertEquals(Glyph.HEADPHONES, Outputs.routeGlyph(Outputs.Route(3, "WH-1000XM5", Kind.BLUETOOTH)))
+        assertEquals(Glyph.DEVICE_PC, Outputs.connectGlyph("Computer"))
+    }
+}

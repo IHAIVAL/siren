@@ -11,6 +11,7 @@ import android.os.SystemClock
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.oneuibook.siren.next.art.TrackArtStore
+import com.oneuibook.siren.next.output.LocalRoutes
 import com.oneuibook.siren.next.playback.AudioFocus
 import com.oneuibook.siren.next.playback.PlaybackService
 import com.oneuibook.siren.next.playback.PlayerControls
@@ -44,6 +45,8 @@ class SirenApp : Application() {
     lateinit var sessionPlayer: StorePlayer
         private set
     lateinit var art: TrackArtStore
+        private set
+    lateinit var routes: LocalRoutes
         private set
 
     val main = Handler(Looper.getMainLooper())
@@ -81,6 +84,7 @@ class SirenApp : Application() {
         focus = AudioFocus(this, pause = { if (store.value.playback.playing) spotify.toggle() },
             resume = { if (!store.value.playback.playing) spotify.toggle() }, level = SpotifyWebDevice::setLevel)
         art = TrackArtStore(cacheDir, Executors.newSingleThreadExecutor())
+        routes = LocalRoutes(this)
         scope.launch {
             var was: PlayerState? = null
             store.state.collect { s ->

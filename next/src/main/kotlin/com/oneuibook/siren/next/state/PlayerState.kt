@@ -132,8 +132,11 @@ data class Playback(
 
 enum class RepeatMode { OFF, ALL, ONE }
 
-/** The current output (§4): this phone, a local route (Bluetooth, wired, USB) or a Spotify Connect device. */
-data class OutputDevice(val id: String, val name: String, val kind: Kind) {
+/**
+ * The current output (§4): this phone, a local route (Bluetooth, wired, USB) or a Spotify Connect device ([type]: the
+ * device's kind as Spotify names it, "Speaker", "Computer"…, for its icon).
+ */
+data class OutputDevice(val id: String, val name: String, val kind: Kind, val type: String = "") {
     enum class Kind { THIS_PHONE, BLUETOOTH, WIRED, USB, CONNECT }
 
     /** A remote Connect device plays: no media session of our own (volume keys go to the phone's own volume). */

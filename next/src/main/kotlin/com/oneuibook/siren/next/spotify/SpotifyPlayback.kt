@@ -280,6 +280,12 @@ class SpotifyPlayback(
         }
     }
 
+    /** The user picked this phone in the output picker: playback comes to the in-app device (once it is there). */
+    fun takeHere() = whenReady {
+        val id = device.deviceId?.takeIf { device.ready } ?: return@whenReady
+        transfer(Device(id, inAppName, "Smartphone"))
+    }
+
     /** The user picked [d]: playback moves there, and the player names it at once (12-03). */
     fun transfer(d: Device) {
         val playing = store.value.playback.playing

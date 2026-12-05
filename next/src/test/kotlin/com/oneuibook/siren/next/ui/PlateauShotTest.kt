@@ -80,6 +80,20 @@ class PlateauShotTest {
         return n
     }
 
+    @Test fun outputPicker() {
+        val act = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val buds = com.oneuibook.siren.next.output.Outputs.Route(7, "Galaxy Buds3 Pro", OutputDevice.Kind.BLUETOOTH)
+        val rows = com.oneuibook.siren.next.output.Outputs.rows(OutputDevice.THIS_PHONE, listOf(buds), buds,
+            listOf(com.oneuibook.siren.next.spotify.Device("pc", "DESKTOP-1", "Computer"), com.oneuibook.siren.next.spotify.Device("tv", "Living room TV", "TV")), "me")
+        act.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF202838))) { OutputPicker(rows, {}, {}, dark = true) } }
+        ShadowLooper.idleMainLooper()
+        val v = act.window.decorView
+        val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(bmp))
+        File("build/outputs/ui-screens").apply { mkdirs() }.let { File(it, "n4_output_picker.png") }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue(bmp.width > 0)
+    }
+
     @Test fun lightTheme() {
         val (b, d) = shot("full_light", 0f, 0f, dark = false)
         val rows = PlateauRows.of(395f, 0f, 0f)
