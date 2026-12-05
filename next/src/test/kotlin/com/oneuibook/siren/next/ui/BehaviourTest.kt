@@ -476,6 +476,20 @@ abstract class BehaviourRig {
             back()
             check("P7", "뒤로가기로 대기열 닫힘", motion.sheet.value <= 0.01f, "sheet=${motion.sheet.value}")
         }
+        // L1 (b27, user "삼점메뉴도 사라졌다 나타나게"): one ⋮, seen at every step of the lyrics opening and of the
+        // split's widening with the lyrics open; it never fades out and back
+        run {
+            val steps = mutableListOf(0f to 0f, 0.3f to 0f, 0.6f to 0f, 1f to 0f)
+            if (kind().split) steps += listOf(1f to 0.25f, 1f to 0.5f, 1f to 0.75f, 1f to 1f)
+            val seen = steps.map { (l, e) ->
+                at(1f, e, l)
+                val m = lay().more
+                Triple("l$l/e$e", lay().moreAlpha, bright(shot(), m.cx, m.cy, 4f))
+            }
+            check("L1", "가사 열 때·전체화면으로 넓힐 때 ⋮ 계속 보임", seen.all { it.second >= 0.99f && it.third > 170 },
+                seen.joinToString(" ") { "${it.first}:${"%.2f".format(it.second)}/${it.third}" })
+            at(1f, if (kind().split) 1f else 0f)
+        }
         val k = kind()
         if (!k.split && k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
             at(1f)
@@ -525,6 +539,30 @@ abstract class BehaviourRig {
         if (mini != null) {
             tap(mini.l + 60f, mini.cy)
             check("S8", "음악 바 누르면 다시 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")
+            // S9 (b27, user "위로 올라오면서 열려야지"): from the music bar the pane rises out of the bottom with the finger,
+            // in its own place (not in from the side), corners round on the way; let go past half, it opens
+            at(0f)
+            val rest = Layout.compute(spec(), com.oneuibook.siren.next.state.Progress(open = 1f), share(), app.store.value.panels).pane
+            val g2 = bar(w); val m2 = g2.mini
+            if (m2 == null) check("S9", "음악 바 위로 끌면 아래에서 올라옴", false, "no music bar")
+            else {
+                val v = act.window.decorView
+                val t0 = SystemClock.uptimeMillis()
+                val x0 = m2.l + 60f; val y0 = m2.cy
+                v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t0, x0, y0))
+                val lift = h * 0.55f
+                for (i in 1..14) { Frames.run(16); v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, t0, x0, y0 - lift * i / 14)) }
+                Frames.run(32)
+                val mid = lay()
+                val open = motion.open.value
+                val follows = kotlin.math.abs(open - lift / (h + Layout.RISE_GAP)) < 0.12f
+                val rises = kotlin.math.abs(mid.pane.l - rest.l) < 1f && mid.pane.t > rest.t + h * 0.2f && mid.paneR > 1f
+                check("S9", "음악 바 위로 끌면 손가락 따라 아래에서 올라옴", follows && rises,
+                    "open=${"%.2f".format(open)} pane=${mid.pane} rest=$rest r=${mid.paneR}")
+                v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t0, x0, y0 - lift))
+                settle(900)
+                check("S9", "놓으면 끝까지 열림", motion.open.value >= 0.99f && lay().pane.t == rest.t, "open=${motion.open.value}")
+            }
         }
     }
 
