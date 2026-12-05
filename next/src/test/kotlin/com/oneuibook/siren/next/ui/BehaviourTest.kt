@@ -876,12 +876,30 @@ abstract class BehaviourRig {
 
     /** Fold and unfold (the window resized): the handle still works and shows, in the split and in the full window. */
     protected fun foldChecks(inner: Pair<Float, Float>, cover: Pair<Float, Float>) {
-        resize(inner.first, inner.second)
+        // (a fold changes the display itself, not only the window: the cover screen's or the inner one's)
+        fun fold(to: Pair<Float, Float>) { display = maxOf(to.first, to.second) to minOf(to.first, to.second); resize(to.first, to.second) }
+        val keep = display
+        fold(inner)
         at(1f)
-        resize(cover.first, cover.second)
-        check("F1", "접으면 플레이어가 한 화면 (핸들 없음)", !kind().split && lay().handle == null && motion.open.value >= 0.99f, "kind=${kind()}")
-        resize(inner.first, inner.second)
+        // F1 (user 12-06 05:52 KST, "스플릿뷰에서 접으면 => 탐색메뉴"; before that the player stayed over the pages): out of
+        // the split the pages stay, the music bar under them; unfolded, the split is back
+        fold(cover)
+        check("F1", "스플릿뷰에서 접으면 탐색 화면 + 하단 재생바", !kind().split && lay().handle == null && motion.open.value <= 0.01f && bar(w).mini != null,
+            "kind=${kind()} open=${motion.open.value} mini=${bar(w).mini}")
+        fold(inner)
         check("F1", "펴면 다시 스플릿", kind().split && motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value} expand=${motion.expand.value}")
+        fold(cover)
+        bar(w).mini?.let { tap(it.l + 60f, it.cy) }
+        check("F1", "접은 화면의 재생바를 누르면 플레이어", motion.open.value >= 0.99f, "open=${motion.open.value}")
+        fold(inner)
+        check("F1", "거기서 펴면 스플릿", kind().split && motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value} expand=${motion.expand.value}")
+        // F5 (user 12-06 05:52 KST, "전체화면에서 접으면 => 플레이어"): out of the full window the player stays, one screen
+        handleToFull("F5")
+        fold(cover)
+        check("F5", "전체화면에서 접으면 플레이어 그대로 (핸들 없음)", !kind().split && lay().handle == null && motion.open.value >= 0.99f, "kind=${kind()} open=${motion.open.value}")
+        fold(inner)
+        check("F5", "다시 펴면 전체화면", kind().split && motion.open.value >= 0.99f && motion.expand.value >= 0.99f, "open=${motion.open.value} expand=${motion.expand.value}")
+        lay().handle?.let { drag(it.cx, it.cy, it.cx + w * 0.45f, it.cy) }
         handleToFull("F2")
         val hd = lay().handle
         if (hd != null) {
@@ -890,8 +908,8 @@ abstract class BehaviourRig {
         }
         // folded while full screen, then unfolded: the handle waits at the left edge and works
         handleToFull("F3")
-        resize(cover.first, cover.second)
-        resize(inner.first, inner.second)
+        fold(cover)
+        fold(inner)
         val p = lay().handle
         val bb = shot()
         check("F3", "전체화면에서 접었다 펴도 핸들 보임", p != null && bright(bb, Layout.PARKED_X, h / 2f) > 150,
@@ -901,10 +919,11 @@ abstract class BehaviourRig {
             check("F3", "전체화면에서 접었다 펴도 핸들 동작", motion.expand.value <= 0.01f, "expand=${motion.expand.value}")
         }
         // closed on the cover screen, then unfolded: the player opens beside the pages
-        resize(cover.first, cover.second)
+        fold(cover)
         at(0f)
-        resize(inner.first, inner.second)
+        fold(inner)
         check("F4", "바깥에서 플레이어 닫고 펴면 옆에 열림", motion.open.value >= 0.99f && motion.expand.value <= 0.01f, "open=${motion.open.value}")
+        display = keep
     }
 
     /** Runs the checks that fit each window in turn. */

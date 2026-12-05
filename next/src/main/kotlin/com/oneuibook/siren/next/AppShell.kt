@@ -118,6 +118,21 @@ fun AppShell(app: SirenApp, given: PlayerMotion? = null) {
         // dragged away by its handle it stays away until the music bar or a song brings it back (b19 item 6)
         val hasTrack = s.track != null
         LaunchedEffect(kind.split, hasTrack) { if (kind.split && hasTrack && motion.open.targetValue < 1f) motion.run(motion.open, 1f) }
+        // (user 12-06 05:52 KST, "전체화면에서 접으면 => 플레이어 / 스플릿뷰에서 접으면 => 탐색메뉴": folded out of the split,
+        // where the player stood beside the pages, the pages stay and the music bar is under them; folded out of the full
+        // window the player stays. Unfolded again the rule above opens it beside the pages, or the full window is still
+        // there. A fold is the display changing; a turn keeps the display and the player)
+        // (the display and the window's size can arrive a frame apart, either first: the two are compared once they have
+        // stood still for a moment, against how they stood before)
+        val displayNow = win.displayLong to win.displayShort
+        val last = remember { object { var display = displayNow; var split = kind.split } }
+        LaunchedEffect(displayNow, kind.split) {
+            repeat(FOLD_SETTLE_FRAMES) { androidx.compose.runtime.withFrameNanos { } }
+            if (last.display != displayNow && last.split && !kind.split && motion.expand.targetValue < 0.5f && motion.open.targetValue > 0f)
+                motion.open.snapTo(0f)
+            last.display = displayNow
+            last.split = kind.split
+        }
         val kindNow = androidx.compose.runtime.rememberUpdatedState(kind)
         val plateau = remember {
             object : PlateauActions {
@@ -256,3 +271,6 @@ private class ShellActions(private val app: SirenApp, private val activity: Acti
 
 /** The music bar's drag up opens the player when let go faster than this (dp a second, old Ui.dpf(400)). */
 private const val OPEN_FLING_DP = 400f
+
+/** How many frames the display and the window stand still before a fold is read from them. */
+private const val FOLD_SETTLE_FRAMES = 8
