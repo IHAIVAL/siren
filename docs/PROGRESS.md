@@ -3963,3 +3963,15 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 백업(`settings/SettingsBackup.kt`, `settings/BackupSettings.kt`): 설정을 파일로 저장/불러오기(로그인·키·암호화 값·비밀 같은 이름은 안 넣고 안 받음, 합치기), "가사도 함께 저장"이면 `cacheDir/lyrics`의 SHA-1 이름 JSON만. 설정 > 저장공간 > 백업. 불러온 뒤 `BrowseActions.settingsRestored()` 후 액티비티 재생성. **플레이어가 할 일**: `settingsRestored`에서 설정을 다시 읽기(모델 다시 만들기), 가사 폴더 이름이 바뀌면 `LYRICS_DIR`도.
 - 테스트: 브라우즈 39 + 스크로블 5 + 백업 4 = 48개 통과. 그림 `n9_recap`, `n9_recap_local`, `n9_lyrics_settings`, `n9_scrobble`, `n9_storage`. (Robolectric에서 비동기 로딩은 첫 페이지만 제때 끝나서 리캡을 맨 먼저 찍음.)
 - 아직: 하단바 "컨트롤 올리기" 슬라이더(셸 쪽), 피드백·자가 점검 페이지.
+
+### N8 b19 피드백 → 옛 코드 그대로 옮기기 (0.0.2)
+- 방식(사용자 12-05 13:45): 스펙 글이 아니라 `app/`의 옛 코드 값·그림을 그대로 옮김. 빌드 전 같은 커버로 옛 0.20.0(`ScreenChangeTest.nextReferenceShots`, ref_*)과 Next(`ui/NextRefShotTest`, next_*)를 기기·상태별로 나란히 비교(비교 시트 `/mnt/project-files/next/compare/b20/`). 옛 그림 위치는 `ref_layout.tsv`(테스트 자원)로 `ClassicTest`가 1.5dp 안에서 확인.
+- 미러·배경: `look/Mirror.kt`, `look/Stage.kt` = NowPlaying 미러/배경 코드 한 줄씩. 폰 가사 배경 = 옛 pourCover(커버 자리 그림을 흐리게 깔기), 폰 대기열 = 옛 drawSheetWash(흐린 커버 0.85 + 검정 0.28).
+- 배치: `layout/Classic.kt` = 옛 computeSlots 쉬는 자리(창 종류 규칙도 옛 것: 분할은 W≥840 && H<1.3W && 접힌 세로 아님, 폴드 울트라 펼침 세로 = v4 한 칸). 플래토 줄 = 옛 카드 값(`PlateauRows.classic`). 사용자 계획 변경은 유지: 와이드 폴드 바깥 세로 커버 축소, 바깥 가로 4:6, 분할 5:5 / 태블릿 1/3.
+- 하단 바 = 옛 Dock(탭 71, 뮤직바 71, 접힌 버튼 48, 340ms 접기, 태블릿 줄은 왼쪽 절반 탭 + 오른쪽 절반 뮤직바). 지금 재생 띠 = 옛 actionPill/wideStrip(`ui/Strip.kt`).
+- 가사 화면: 옛 칩(30dp, ☰ · 지금 시작 · Aa · Sing, 오른쪽 끝), 머리말 = 옛 artSmall(64dp, 28 안쪽), 제목 0.75배. 두 칸 화면 가사 = 옛 값(와이드: 커버 왼쪽 위 + 카드 통째 + 오른쪽 가사, 사용자 항목 8).
+- 대기열: 폰은 띠가 커져 어두운 시트, 옛 loadQueue 목록(셔플·반복 토글, 계속 재생, 곡 줄). 두 칸 화면(와이드·폰 가로·폴드 울트라 펼침 세로)은 가사처럼 오른쪽 칸에. 폴드 울트라 펼침 세로 가사·대기열 = 옛 layoutWide 3단(왼쪽 절반 위 커버, 212dp 카드·띠, 오른쪽 가사/대기열; `Classic.Form.STAGE`).
+- 항목 1: Client ID가 없으면 "Spotify 연결"이 계정 설정을 엶(앱 종료 안 함). 항목 6: 핸들을 최소 너비 너머로 끌면 플레이어 닫힘 → 둘러보기 전체 + 뮤직바(`SplitShare.atMin`, LayoutTest.handleDragPastMinimumCloses).
+- 상태 확인: 다른 기기 재생 중 `/me/player`는 지금 곡이 끝난 직후(+1.5초)에만, 최대 90초 간격, 앱 안 재생 중엔 0(`SpotifyPlayback.pollMs`).
+- 옛 앱과 아직 다른 것: 대기열의 ∞(자동 재생, Next에 설정 없음)와 "현재 앨범으로 이동" 알약, 가사 줄 바꿈 폭이 조금 넓음, 옛 비교 그림의 시트는 Robolectric 비블러 대체라 실기기보다 어두움.
+- 테스트 변경: 스펙 기준 LayoutTest/PlateauRowsTest 단언을 옛 앱 값으로 바꿈(옛 앱은 v4·두 칸 가사에서 카드가 커버에 겹침, 폰 가로 커버 왼쪽 끝, 미리보기 간격은 카드 위), MirrorSheet 테스트 → MirrorTest, rowsFillThePlateauBoxEverywhere는 대기열이 시트일 때만(lay.raise) 플래토가 작아지는 것 반영. 전체 204개 통과.
