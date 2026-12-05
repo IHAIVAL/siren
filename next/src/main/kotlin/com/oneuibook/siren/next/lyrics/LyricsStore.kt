@@ -1,0 +1,114 @@
+package com.oneuibook.siren.next.lyrics
+
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.Track
+import com.oneuibook.siren.next.state.TrackId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ExecutorService
+
+/** A track's lyrics as the screens see them: still looking, none found, or found. */
+sealed interface LyricsFor {
+    data object Looking : LyricsFor
+    data object None : LyricsFor
+    data class Found(val lyrics: Lyrics) : LyricsFor
+}
+
+/**
+ * The lyrics of the current track and the next one (looked up ahead, so a song change shows its lyrics at once). Kept on
+ * disk: found lyrics 30 days, "none" 1 day (a provider may add them).
+ */
+class LyricsStore(
+    private val dir: File,
+    private val io: ExecutorService,
+    private val find: (LyricsQuery) -> Lyrics?,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    private val known = MutableStateFlow<Map<TrackId, LyricsFor>>(emptyMap())
+    val lyrics: StateFlow<Map<TrackId, LyricsFor>> = known
+    private val asked = HashSet<TrackId>()
+
+    /** Looks up the current track and the next one; forgets the rest. */
+    fun follow(s: PlayerState) {
+        val want = listOfNotNull(s.track) + s.upNext.take(1)
+        val ids = want.map { it.id }.toSet()
+        synchronized(asked) { asked.retainAll(ids) }
+        known.value = known.value.filterKeys { it in ids }
+        want.forEach { ask(it) }
+    }
+
+    private fun ask(t: Track) {
+        synchronized(asked) { if (!asked.add(t.id)) return }
+        if (known.value[t.id] == null) put(t.id, LyricsFor.Looking)
+        io.execute {
+            val cached = read(t.id)
+            val got = cached ?: runCatching { find(LyricsQuery(t.artist, t.title, t.album, t.durationMs)) }.getOrNull()
+                .let { if (it == null || it.lines.isEmpty()) LyricsFor.None else LyricsFor.Found(it) }
+                .also { write(t.id, it) }
+            synchronized(asked) { if (t.id !in asked) return@execute }
+            put(t.id, got)
+        }
+    }
+
+    private fun put(id: TrackId, v: LyricsFor) = synchronized(known) { known.value = known.value + (id to v) }
+
+    private fun file(id: TrackId): File {
+        val h = MessageDigest.getInstance("SHA-1").digest(id.value.toByteArray()).joinToString("") { "%02x".format(it) }
+        return File(dir, "$h.json")
+    }
+
+    private fun read(id: TrackId): LyricsFor? = runCatching {
+        val f = file(id)
+        if (!f.isFile) return null
+        val o = JSONObject(f.readText())
+        val age = now() - o.optLong("at")
+        val l = o.optJSONObject("lyrics")
+        if (l == null) { if (age > NONE_KEEP_MS) null else LyricsFor.None }
+        else if (age > FOUND_KEEP_MS) null else LyricsFor.Found(LyricsJson.from(l))
+    }.getOrNull()
+
+    private fun write(id: TrackId, v: LyricsFor) {
+        if (v is LyricsFor.Looking) return
+        runCatching {
+            dir.mkdirs()
+            val o = JSONObject().put("at", now())
+            if (v is LyricsFor.Found) o.put("lyrics", LyricsJson.to(v.lyrics))
+            file(id).writeText(o.toString())
+        }
+    }
+
+    companion object {
+        const val FOUND_KEEP_MS = 30L * 24 * 3600 * 1000
+        const val NONE_KEEP_MS = 24L * 3600 * 1000
+    }
+}
+
+/** Lyrics to and from the disk cache. */
+object LyricsJson {
+    fun to(l: Lyrics): JSONObject = JSONObject()
+        .put("synced", l.synced).put("source", l.source).put("dur", l.srcDurationMs)
+        .put("lines", JSONArray().apply {
+            l.lines.forEach { x ->
+                put(JSONObject().put("s", x.startMs).put("e", x.endMs).put("t", x.text).put("x", x.explicitEnd)
+                    .apply {
+                        x.trans?.let { put("tr", it) }
+                        x.pron?.let { put("pr", it) }
+                        x.words?.let { w -> put("w", JSONArray().apply { w.forEach { put(JSONArray().put(it.startMs).put(it.durMs).put(it.text)) } }) }
+                    })
+            }
+        })
+
+    fun from(o: JSONObject): Lyrics {
+        val a = o.getJSONArray("lines")
+        val lines = (0 until a.length()).map { i ->
+            val x = a.getJSONObject(i)
+            val w = x.optJSONArray("w")?.let { wa -> (0 until wa.length()).map { j -> val e = wa.getJSONArray(j); Word(e.getLong(0), e.getLong(1), e.getString(2)) } }
+            Line(x.getLong("s"), x.getLong("e"), x.getString("t"), w, x.optString("tr").ifEmpty { null }, x.optString("pr").ifEmpty { null }, x.getBoolean("x"))
+        }
+        return Lyrics(lines, o.getBoolean("synced"), o.optString("source"), o.optLong("dur"))
+    }
+}
