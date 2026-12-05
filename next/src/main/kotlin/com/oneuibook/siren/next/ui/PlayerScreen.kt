@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -112,14 +113,59 @@ fun PlayerScreen(
         lay.band?.takeIf { motion.expand.value < 0.999f }?.let { Box(Modifier.place(it).background(Color.Black)) }
 
         // the player's pane: everything in it is clipped to it, the mirror included
-        Box(Modifier.place(lay.pane).let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black)) {
+        // the song info comes up by a swipe where the player is one column; elsewhere the strip brings it
+        val swipeUp = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
+        val drag = remember { VelocityTracker() }
+        // a vertical drag anywhere on the player, the plateau and the strip included (old NowPlaying.onInterceptTouchEvent:
+        // the player sees every drag its buttons leave; b30, user "곡 정보 안나온다고" swiped up from the plateau): down
+        // closes it, the split's pane too (old closeDragAllowed, b30 "축소 안되고"; not the full window of a split);
+        // up raises the song info; with the sheet up, down lowers it. A list or the seek bar that takes the drag keeps it.
+        val playerDrag = Modifier.pointerInput(kind) {
+            var target: androidx.compose.animation.core.Animatable<Float, *>? = null
+            var sign = 1f
+            // (the finger's own travel: this box moves with the player under it, so its local positions hardly
+            // change and gave no speed; a flick down did not close the player, b25 behaviour check P2)
+            var travel = 0f
+            detectVerticalDragGestures(
+                onDragStart = { target = null; travel = 0f; drag.resetTracking() },
+                onDragEnd = {
+                    val t = target ?: return@detectVerticalDragGestures
+                    val vPx = drag.calculateVelocity().y
+                    drag.resetTracking()
+                    if (t === motion.open) {
+                        // (old: let go past 16 % of the way, or flung down faster than 1400 px/s on a ~2.6 density screen)
+                        val close = 1f - motion.open.value > CLOSE_SHARE || vPx > CLOSE_FLING_DP * density
+                        motion.run(motion.open, if (close) 0f else 1f)
+                    } else motion.release(t, vPx / size.height * sign)
+                },
+            ) { ch, dy ->
+                travel += dy
+                drag.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, travel))
+                if (target == null) {
+                    val p = motion.progress
+                    target = when {
+                        p.sheet > 0f -> motion.sheet.also { sign = -1f }
+                        // (swiped up out of the plateau or the strip: the song info under it, old U1 4.6 / user 12-03 21:38)
+                        dy < 0 && p.lyrics == 0f && swipeUp -> motion.sheet.also { sign = -1f; motion.info = true }
+                        dy > 0 && p.lyrics == 0f && (!kind.split || p.expand <= 0.001f) -> motion.open.also { sign = -1f }
+                        else -> null
+                    }
+                }
+                val t = target ?: return@detectVerticalDragGestures
+                motion.drag(t, sign * dy / size.height)
+            }
+        }
+        Box(Modifier.place(lay.pane).let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag)) {
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
-            val drag = remember { VelocityTracker() }
             // the cover's colours under everything: the lyrics' background, and the outer part of a pane wider than the
             // mirror reaches (와이드 폴드 바깥 가로 4:6; §3.2 "바깥쪽 절반은 가사 배경 같은 그라데이션")
             Box(Modifier.fillMaxSize().background(backdrop(s.palette.corners, s.palette.base)))
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }) {
+            // (the cover and its mirror inside the stage: the left half on two columns, b30 "5대5")
+            val st = lay.stage?.offset(-o.l, -o.t)
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = lay.coverAlpha }.drawWithContent {
+                if (st == null) drawContent() else clipRect(st.l.dp.toPx(), st.t.dp.toPx(), st.r.dp.toPx(), st.b.dp.toPx()) { this@drawWithContent.drawContent() }
+            }) {
                 CoverStage(shown.art, lay.cover.offset(-o.l, -o.t), if (o.t <= 0.5f) win.insets.top else 0f,
                     phone = kind == WindowKind.PHONE, mirror = lay.mirror,
                     pour = lay.pour, pourAt = lay.pourAt.offset(-o.l, -o.t), wash = lay.wash)
@@ -130,42 +176,6 @@ fun PlayerScreen(
                 }
                 Ghost.Part.CHIPS -> Chips(Modifier.at(g.box).graphicsLayer { alpha = g.alpha }, words?.hasPron == true, s.singOn, false, {}, motion, app) {}
             }
-            // the song info comes up by a swipe where the player is one column; elsewhere the strip brings it
-            val swipeUp = !kind.split && kind != WindowKind.PHONE_SIDE && kind != WindowKind.SHORT_SIDE
-            // a vertical drag on the player: down closes it (phone), up raises the song info; with the sheet up, down lowers it
-            Box(
-                Modifier.fillMaxSize().pointerInput(kind) {
-                    var target: androidx.compose.animation.core.Animatable<Float, *>? = null
-                    var sign = 1f
-                    // (the finger's own travel: this box moves with the player under it, so its local positions hardly
-                    // change and gave no speed; a flick down did not close the player, b25 behaviour check P2)
-                    var travel = 0f
-                    detectVerticalDragGestures(
-                        onDragStart = { target = null; travel = 0f; drag.resetTracking() },
-                        onDragEnd = {
-                            val t = target ?: return@detectVerticalDragGestures
-                            val v = drag.calculateVelocity().y / size.height * sign
-                            drag.resetTracking()
-                            motion.release(t, v)
-                        },
-                    ) { ch, dy ->
-                        travel += dy
-                        drag.addPosition(ch.uptimeMillis, androidx.compose.ui.geometry.Offset(0f, travel))
-                        if (target == null) {
-                            val p = motion.progress
-                            target = when {
-                                p.sheet > 0f -> motion.sheet.also { sign = -1f }
-                                // (swiped up out of the plateau or the strip: the song info under it, old U1 4.6 / user 12-03 21:38)
-                                dy < 0 && p.lyrics == 0f && swipeUp -> motion.sheet.also { sign = -1f; motion.info = true }
-                                dy > 0 && p.lyrics == 0f && !kind.split -> motion.open.also { sign = -1f }
-                                else -> null
-                            }
-                        }
-                        val t = target ?: return@detectVerticalDragGestures
-                        motion.drag(t, sign * dy / size.height)
-                    }
-                },
-            )
             // the lyrics' own clock: the song's position less the user's shift (Aa > 가사 여기서 시작, 지금 시작)
             val off = s.track?.id?.let { app.lyricOffsets[it] } ?: 0L
             val lpos = { pos() - off }
@@ -176,11 +186,11 @@ fun PlayerScreen(
                 val page = remember(words, s.singOn) { LyricsTimeline.shown(words, s.singOn, preview = false) }
                 // (old lyricsFade: the preview lifts and fades in the first third, the page comes in only once the cover
                 // has mostly gone, rising into its lines; nothing of one shows behind the other)
-                val out = LyricsIn.previewOut(lay.lyricsAlpha)
+                val out = LyricsIn.previewOut(maxOf(lay.lyricsAlpha, motion.progress.lyrics))
                 if (lay.preview.h > 1f && out < 1f)
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                    }.clickable { motion.toggleLyrics() }, style)
+                    }.tap { motion.toggleLyrics() }, style)
                 val inK = LyricsIn.page(lay.lyricsAlpha)
                 if (inK > 0f && lay.lyrics.h > 1f)
                     LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).testTag(TAG_PAGE).graphicsLayer {
@@ -229,7 +239,7 @@ fun PlayerScreen(
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)
-            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).graphicsLayer { alpha = lay.moreAlpha }.clickable { actions.more() }, contentAlignment = Alignment.Center) {
+            if (lay.moreAlpha > 0.01f) Box(Modifier.at(lay.more).graphicsLayer { alpha = lay.moreAlpha }.tap { actions.more() }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.MORE_V, Color.White, Modifier.size((lay.more.w * 0.5f).dp))
             }
         }
@@ -254,14 +264,14 @@ private fun mix(a: Color, b: Color, k: Float) = Color(a.red + (b.red - a.red) * 
 /** The lyrics page's title row beside the cover's thumbnail: title, artist, ＋ (⋮ is the player's own); a tap closes the lyrics. */
 @Composable
 private fun Header(m: Modifier, title: String, artist: String, actions: PlateauActions, onTap: () -> Unit) {
-    Row(m.clickable(onClick = onTap), verticalAlignment = Alignment.CenterVertically) {
+    Row(m.tap(onTap), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             // (old: the cover page's title and artist at 0.75: 24 → 18sp, 16.5 → 12.4sp)
             BasicText(title, style = TextStyle(color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(artist, style = TextStyle(color = Color.White.copy(alpha = 0.7f), fontSize = 12.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // (＋ only: the player's one ⋮ has come down beside it, see PlayerLayout.oneColumn)
-        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).clickable { actions.add() }.padding(10.dp))
+        GlyphIcon(Glyph.PLUS, Color.White, Modifier.size(40.dp).tap { actions.add() }.padding(10.dp))
     }
 }
 
@@ -313,7 +323,7 @@ private fun Chip(label: String, on: Boolean, square: Boolean = false, onClick: (
     val shape = RoundedCornerShape(CHIP_R.dp)
     Box(
         Modifier.height(CHIP_H.dp).then(if (square) Modifier.width(CHIP_H.dp) else Modifier)
-            .background(if (on) Color(0xEBFFFFFF) else Color(0x33FFFFFF), shape).clickable(onClick = onClick)
+            .background(if (on) Color(0xEBFFFFFF) else Color(0x33FFFFFF), shape).tap(onClick)
             .then(if (square) Modifier else Modifier.padding(horizontal = 14.dp)),
         contentAlignment = Alignment.Center,
     ) { BasicText(label, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)) }
@@ -321,7 +331,7 @@ private fun Chip(label: String, on: Boolean, square: Boolean = false, onClick: (
 
 @Composable
 private fun IconChip(g: Glyph, onClick: () -> Unit) {
-    Box(Modifier.size(CHIP_H.dp).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(CHIP_H.dp).background(Color(0x33FFFFFF), RoundedCornerShape(CHIP_R.dp)).tap(onClick), contentAlignment = Alignment.Center) {
         GlyphIcon(g, Color.White, Modifier.size(18.dp))
     }
 }
@@ -367,7 +377,7 @@ private fun Queue(
 /** Old queue toggle: a 36dp capsule, white 16 % (on: white 90 % with dark ink), a 20dp glyph. */
 @Composable
 private fun Toggle(g: Glyph, on: Boolean, m: Modifier, onClick: () -> Unit) {
-    Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).clickable(onClick = onClick),
+    Box(m.height(36.dp).background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50)).tap(onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(g, if (on) Color(0xFF1C1C1E) else Color.White, Modifier.size(20.dp)) }
 }
 
@@ -441,3 +451,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
 /** The lyrics preview's and page's tags (the behaviour check reads which is on screen while the lyrics open). */
 internal const val TAG_PREVIEW = "lyrics_preview"
 internal const val TAG_PAGE = "lyrics_page"
+
+/** Old close by dragging down: past this share of the way, or flung down faster than this (dp/s; old 1400 px/s at ~2.6). */
+private const val CLOSE_SHARE = 0.16f
+private const val CLOSE_FLING_DP = 540f

@@ -240,7 +240,9 @@ object Classic {
         }
         // landB: the card as wide as the room right of the cover's melt, at the right; preview above, strip under; the
         // block centred on the window's middle (never above the status bar + 8), the cover centred on the block
-        val rw = min(W - seam - 2f * PLATEAU_FLOAT, W)
+        // (b30, user "가로에서도 5대5 안지켜짐": the right column is the window's right half exactly, not what is left
+        // right of the cover's melt; the mirror stays in the left half, PlayerLayout.stage)
+        val rw = min(W - half - 2f * PLATEAU_FLOAT, W)
         val l = W - 2f * PLATEAU_FLOAT - rw
         val blockH = room + 12f + cardH + STRIP_DOCK_GAP + stripH
         val bb0 = bottomY

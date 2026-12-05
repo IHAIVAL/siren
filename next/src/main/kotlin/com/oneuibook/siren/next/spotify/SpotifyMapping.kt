@@ -84,10 +84,10 @@ object SpotifyMapping {
 
     fun contextOf(uri: String?): PlayContext = when {
         uri == null -> PlayContext(ContextKind.NONE)
-        uri.startsWith("spotify:album:") -> PlayContext(ContextKind.ALBUM)
-        uri.startsWith("spotify:playlist:") || uri.contains(":collection") -> PlayContext(ContextKind.PLAYLIST)
-        uri.startsWith("spotify:artist:") -> PlayContext(ContextKind.ARTIST)
-        else -> PlayContext(ContextKind.NONE)
+        uri.startsWith("spotify:album:") -> PlayContext(ContextKind.ALBUM, uri = uri)
+        uri.startsWith("spotify:playlist:") || uri.contains(":collection") -> PlayContext(ContextKind.PLAYLIST, uri = uri)
+        uri.startsWith("spotify:artist:") -> PlayContext(ContextKind.ARTIST, uri = uri)
+        else -> PlayContext(ContextKind.NONE, uri = uri)
     }
 
     /**

@@ -245,57 +245,18 @@ class Stage(private val changed: () -> Unit) {
     private val maskP = Paint().apply { blendMode = BlendMode.DST_IN }
 
     /**
-     * The sheet laid so its cover cell is the cover, clipped to the pane; just outside each edge a thin band of the
-     * full-size cover turned over, fading into the sheet, so the mirror starts as crisp as the cover ends. Where the pane
+     * The sheet laid so its cover cell is the cover, clipped to the pane (no sharp band at the edges any more: b30 "미러
+     * 꼬라지", the mirror blurs from the cover's edge on). Where the pane
      * has room beside the cover (24dp or more), the inner half of that room is mirror and the outer half melts into the
      * album background (user 12-03 20:31).
      */
     private fun mirrors(c: Canvas, cover: Bitmap, sheet: MirrorCanvas.Sheet) {
         val ly = c.saveLayer(rect, null)
         MirrorCanvas.draw(c, sheet, art, 1f)
-        val band = BAND * min(art.width(), art.height())
-        if (band >= 1f) {
-            edgeBand(c, cover, band, 0); edgeBand(c, cover, band, 1); edgeBand(c, cover, band, 2); edgeBand(c, cover, band, 3)
-        }
         val minGap = Mirror.SIDE_MIN_GAP_DP * density
         val gl = art.left - rect.left; val gr = rect.right - art.right
         if (gl >= minGap) sideMelt(c, rect.left, art.left)
         if (gr >= minGap) sideMelt(c, rect.right, art.right)
-        c.restoreToCount(ly)
-    }
-
-    /** Edge [e] (0 top, 1 bottom, 2 left, 3 right): the cover turned over toward it, [w] px deep, fading out. */
-    private fun edgeBand(c: Canvas, cover: Bitmap, w: Float, e: Int) {
-        val l: Float; val t: Float; val r: Float; val b: Float
-        when (e) {
-            0 -> { l = art.left; r = art.right; b = art.top; t = b - w }
-            1 -> { l = art.left; r = art.right; t = art.bottom; b = t + w }
-            2 -> { t = art.top; b = art.bottom; r = art.left; l = r - w }
-            else -> { t = art.top; b = art.bottom; l = art.right; r = l + w }
-        }
-        if (!RectF.intersects(rect, RectF(l, t, r, b))) return
-        val ly = c.saveLayer(l, t, r, b, null)
-        val sc = max(art.width() / cover.width, art.height() / cover.height)
-        bandM.setScale(sc, sc)
-        bandM.postTranslate(art.left + (art.width() - cover.width * sc) / 2f, art.top + (art.height() - cover.height * sc) / 2f)
-        val sv = c.save()
-        c.clipRect(l, t, r, b)
-        when (e) {
-            0 -> c.scale(1f, -1f, 0f, art.top)
-            1 -> c.scale(1f, -1f, 0f, art.bottom)
-            2 -> c.scale(-1f, 1f, art.left, 0f)
-            else -> c.scale(-1f, 1f, art.right, 0f)
-        }
-        c.drawBitmap(cover, bandM, bandP)
-        c.restoreToCount(sv)
-        maskP.shader = when (e) {
-            0 -> LinearGradient(0f, b, 0f, t, BLACK, 0, Shader.TileMode.CLAMP)
-            1 -> LinearGradient(0f, t, 0f, b, BLACK, 0, Shader.TileMode.CLAMP)
-            2 -> LinearGradient(r, 0f, l, 0f, BLACK, 0, Shader.TileMode.CLAMP)
-            else -> LinearGradient(l, 0f, r, 0f, BLACK, 0, Shader.TileMode.CLAMP)
-        }
-        c.drawRect(l, t, r, b, maskP)
-        maskP.shader = null
         c.restoreToCount(ly)
     }
 
@@ -323,8 +284,6 @@ class Stage(private val changed: () -> Unit) {
         /** Old soft(): the sheet's wash is the cover this wide, blurred by this radius. */
         private const val SOFT_W = 96
         private const val SOFT_R = 8
-        /** The crisp band of the full-size cover turned over at each edge, in covers. */
-        const val BAND = 0.06f
         /** Build at once on the drawing thread (the unit tests look at a frame right after asking). */
         @JvmField var inline = false
         private val WORK = Executors.newSingleThreadExecutor { r -> Thread(r, "siren-mirror").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }

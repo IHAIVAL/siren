@@ -46,14 +46,17 @@ class MirrorTest {
         // corner: both ways (the bottom-right corner touches the cover's bottom-right quarter)
         assertEquals(40f, Color.red(px(m + c + 2, m + c + 2)).toFloat(), 8f)
         assertEquals(40f, Color.green(px(m + c + 2, m + c + 2)).toFloat(), 8f)
-        // melting to nothing at the rim; the bottom darker than the top at the same distance (old 0.7 vs 0.35)
+        // melting to nothing at the rim
         assertTrue(Color.alpha(px(m + c / 2, b.height - 1)) < 8)
         assertTrue(Color.alpha(px(0, 0)) < 8)
-        val below = MirrorCanvas.at(0.5f, 1.8f); val above = MirrorCanvas.at(0.5f, -0.8f)
-        assertTrue("bottom darker", below.dark > above.dark)
-        assertTrue("bottom blurrier", below.blur > above.blur)
-        assertEquals(Mirror.IMM_DARK_END, MirrorCanvas.at(0.5f, 1f + MirrorCanvas.LENGTH).dark, 1e-4f)
-        assertEquals(Mirror.IMM_TOP_DARK_END, MirrorCanvas.at(0.5f, -MirrorCanvas.LENGTH).dark, 1e-4f)
+        // (b30, user "블러가 아래만 더 큰것도 문제야": the same blur and darkening on every side and at the same corner distance)
+        val below = MirrorCanvas.at(0.5f, 1.2f); val above = MirrorCanvas.at(0.5f, -0.2f)
+        val left = MirrorCanvas.at(-0.2f, 0.5f); val right = MirrorCanvas.at(1.2f, 0.5f)
+        for (a in listOf(above, left, right)) { assertEquals(below.blur, a.blur, 1e-5f); assertEquals(below.dark, a.dark, 1e-5f) }
+        // (b30 "미러 꼬라지": no sharp copy beside the cover; a few % of a cover out the blur is already well on its way)
+        assertTrue("blurred right at the edge", MirrorCanvas.at(0.5f, 1.03f).blur > 0.18f)
+        assertEquals(MirrorCanvas.DARK_END, MirrorCanvas.at(0.5f, 1f + MirrorCanvas.LENGTH).dark, 1e-4f)
+        assertEquals(MirrorCanvas.DARK_END, MirrorCanvas.at(0.5f, -MirrorCanvas.LENGTH).dark, 1e-4f)
         assertEquals(0f, MirrorCanvas.at(0.5f, 1f).dark, 1e-4f)
     }
 }

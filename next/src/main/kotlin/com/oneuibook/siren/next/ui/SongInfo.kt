@@ -2,7 +2,6 @@ package com.oneuibook.siren.next.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,7 +77,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         fun go(r: Route) { leave(); nav.open(r) }
         i.artist?.let { a ->
             Card(stringResource(R.string.np_info_artist)) {
-                Row(Modifier.fillMaxWidth().clickable { go(Route.Artist(BrowseItem("artist", a.optString("id"), a.optString("uri"), a.optString("name")))) },
+                Row(Modifier.fillMaxWidth().tap { go(Route.Artist(BrowseItem("artist", a.optString("id"), a.optString("uri"), a.optString("name")))) },
                     verticalAlignment = Alignment.CenterVertically) {
                     com.oneuibook.siren.next.browse.Art(Items.image(a, 300), Modifier.size(56.dp), CircleShape, glyph = com.oneuibook.siren.next.browse.BIcon.ARTIST)
                     Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
@@ -91,7 +90,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
             }
         }
         if (i.featured.isNotEmpty()) Card(stringResource(R.string.np_info_featured)) {
-            for (f in i.featured) Row(Modifier.fillMaxWidth().clickable { go(Route.Artist(BrowseItem("artist", f.optString("id"), f.optString("uri"), f.optString("name")))) }
+            for (f in i.featured) Row(Modifier.fillMaxWidth().tap { go(Route.Artist(BrowseItem("artist", f.optString("id"), f.optString("uri"), f.optString("name")))) }
                 .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Line(f.optString("name"), 16f, true) }
                 FollowPill(app, f.optString("id"))
@@ -99,7 +98,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         }
         i.album?.let { al ->
             Card(stringResource(R.string.np_info_album)) {
-                Row(Modifier.fillMaxWidth().clickable { go(Route.Detail(BrowseItem("album", al.optString("id"), al.optString("uri"), al.optString("name")))) },
+                Row(Modifier.fillMaxWidth().tap { go(Route.Detail(BrowseItem("album", al.optString("id"), al.optString("uri"), al.optString("name")))) },
                     verticalAlignment = Alignment.CenterVertically) {
                     com.oneuibook.siren.next.browse.Art(Items.image(al, 300), Modifier.size(64.dp), RoundedCornerShape(8.dp))
                     Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
@@ -120,7 +119,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         }
         if (i.more.isNotEmpty()) Card(stringResource(R.string.np_info_more_albums, track.artist.split(", ").first())) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                for (al in i.more) Column(Modifier.width(96.dp).clickable {
+                for (al in i.more) Column(Modifier.width(96.dp).tap {
                     go(Route.Detail(BrowseItem("album", al.optString("id"), al.optString("uri"), al.optString("name"))))
                 }) {
                     com.oneuibook.siren.next.browse.Art(Items.image(al, 300), Modifier.size(96.dp), RoundedCornerShape(8.dp))
@@ -155,7 +154,7 @@ fun SongInfo(m: Modifier, app: SirenApp, track: Track?, leave: () -> Unit) {
         }
         i.stats?.artistTop?.takeIf { it.size >= 2 }?.let { top ->
             Card(stringResource(R.string.np_info_artist_top, track.artist.split(", ").first())) {
-                for ((n, e) in top.withIndex()) Row(Modifier.fillMaxWidth().clickable { if (e.uri.startsWith("spotify:")) app.spotify.playUris(listOf(e.uri), 0) }
+                for ((n, e) in top.withIndex()) Row(Modifier.fillMaxWidth().tap { if (e.uri.startsWith("spotify:")) app.spotify.playUris(listOf(e.uri), 0) }
                     .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.width(24.dp)) { Line("${n + 1}", 15f, true) }
                     Box(Modifier.weight(1f)) { Line(e.name, 15f, e.id == track.id.local || e.uri == RecapStore.uriOf(track)) }
@@ -305,7 +304,7 @@ private fun Pair(label: String, value: String) = Row(Modifier.fillMaxWidth().pad
 /** Old pill: 14sp semibold, white 16 % (on: white 90 % with dark ink), 14 × 7dp inside. */
 @Composable
 private fun Pill(text: String, on: Boolean, onClick: () -> Unit) = Box(Modifier.background(if (on) Color(0xE6FFFFFF) else Color(0x29FFFFFF), RoundedCornerShape(50))
-    .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp)) {
+    .tap(onClick).padding(horizontal = 14.dp, vertical = 7.dp)) {
     BasicText(text, style = TextStyle(color = if (on) Color(0xFF1C1C1E) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
 }
 

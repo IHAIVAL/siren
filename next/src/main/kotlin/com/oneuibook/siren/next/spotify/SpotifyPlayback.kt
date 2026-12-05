@@ -223,7 +223,8 @@ class SpotifyPlayback(
                 playback = n.playback.copy(playing = s.playing, positionMs = s.positionMs, reportedAtMs = now, durationMs = dur),
                 shuffle = s.shuffle,
                 repeat = wantedRepeat,
-                context = SpotifyMapping.contextOf(s.contextUri),
+                // (the same place keeps the name the queue found for it)
+                context = SpotifyMapping.contextOf(s.contextUri).let { c -> if (c.uri == st.context.uri) st.context else c },
                 output = SpotifyMapping.output(s.device, device.deviceId),
             )
         }

@@ -71,6 +71,11 @@ data class PlayerLayout(
     val coverAlpha: Float = 1f,
     /** The pane's corner radius (dp): round while a split's pane rises out of the bottom, square at rest. */
     val paneR: Float = 0f,
+    /**
+     * Where the cover and its mirror are drawn (null: the whole pane). With the lyrics open on the unfolded screen upright
+     * the left half is the cover screen's player and its mirror stays in that half (b30, user "걍 커버랑 같은 화면을 렌더").
+     */
+    val stage: Box? = null,
     val ghosts: List<Ghost> = emptyList(),
 )
 
@@ -180,6 +185,7 @@ object Layout {
             mini = lerp(a.mini, b.mini, e),
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
             panels = if (e >= 1f) b.panels else emptyList(),
+            stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
         )
         // with the lyrics open the header cover and title fade where they are and the big cover fades in at its place;
         // queue · Aa · Sing fade out at the bottom and in at the top of the lyrics column (§3.5, old rule 12-03)
@@ -225,6 +231,7 @@ object Layout {
         mini = mini.offset(dx, dy), sheetPanel = sheetPanel.offset(dx, dy), strip = strip.offset(dx, dy), more = more.offset(dx, dy),
         panels = panels.map { it.first to it.second.offset(dx, dy) },
         header = header.offset(dx, dy), ghosts = ghosts.map { it.copy(box = it.box.offset(dx, dy)) },
+        stage = stage?.offset(dx, dy),
     )
 
     /** The player's content in [pane] for the window's arrangement (split pane, full window): the old app's resting layout. */
@@ -311,26 +318,29 @@ object Layout {
         val strip: Box
         val lyricsBox: Box
         var formTo = PlateauRows.Form.of(r)
+        var stage: Box? = null
         if (r.form == Classic.Form.V4) {
-            // (old layoutWide stage 3 on the upright unfolded screen: the cover at the top of the left half, the card and
-            // the strip under it in that half, lyrics or the queue on the right)
+            // (b30, user "5:5도 안맞잖아" / "이 상황에서는 걍 커버랑 같은 화면을 렌더하면 되는건데": the left half is the cover
+            // screen's player, the same one-column composition the split's pane shows, laid out for that half; the lyrics
+            // or the queue take the right half; the mirror stays in the left half)
             val half = pane.w / 2f
-            val bottomY = pane.b - win.insets.bottom - 20f
-            val cw = minOf(half - 2f * Classic.STAGE_SIDE, Classic.STAGE_CARD_MAX)
-            strip = Box(pane.l + Classic.STAGE_SIDE, bottomY - r.strip.h, pane.l + Classic.STAGE_SIDE + cw, bottomY)
-            card = Box(strip.l, strip.t - Classic.STRIP_DOCK_GAP - Classic.STAGE_CARD_H, strip.r, strip.t - Classic.STRIP_DOCK_GAP)
-            cover = Box.square(pane.l, top, half)
-            lyricsBox = Box(pane.l + half + 8f + PANEL_IN, top + 4f + CHIPS_H, pane.r - 8f - PANEL_IN, bottomY)
-            formTo = PlateauRows.Form(Classic.Form.STAGE, Classic.STAGE_CARD_H)
+            val left = Box(pane.l, pane.t, pane.l + half, pane.b)
+            val h = rest(kind, left, win, inSplit = true)
+            cover = h.cover
+            card = h.card
+            strip = h.strip
+            stage = Box(pane.l, pane.t, lerp(pane.r, left.r, l), pane.b)
+            lyricsBox = Box(left.r + PANEL_IN, top + 4f + CHIPS_H, pane.r - PANEL_IN, pane.b - win.insets.bottom - 20f)
+            formTo = PlateauRows.Form.of(h)
         } else if (r.form == Classic.Form.TWO_COL) {
             val half = pane.w / 2f
             val stripB = pane.b - win.insets.bottom - 20f
             // (under the status bar, never onto the card)
             val c = Box.square(pane.l, maxOf(pane.t, minOf(top, stripB - r.card.h - half)), half)
-            strip = Box(pane.l + pane.w * 0.5246f, stripB - r.strip.h, pane.r - 16.4f, stripB)
+            strip = Box(pane.l + half + 16f, stripB - r.strip.h, pane.r - 16f, stripB)
             card = Box(c.l + 31.2f, stripB - r.card.h, c.r - 8f, stripB)
             cover = c
-            lyricsBox = Box(pane.l + pane.w * 0.542f + PANEL_IN, top + 4f + CHIPS_H, pane.r - 8f - PANEL_IN, strip.t - 8f)
+            lyricsBox = Box(pane.l + half + PANEL_IN, top + 4f + CHIPS_H, pane.r - PANEL_IN, strip.t - 8f)
         } else {
             cover = r.cover
             strip = r.strip
@@ -345,12 +355,16 @@ object Layout {
             cover = lerp(r.cover, cover, l), sheet = sheetOf(lerp(r.cover, cover, l)),
             plateau = lerp(r.card, card, l), plateauCompact = 0f, plateauFold = fold,
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
-            preview = r.preview, lyrics = lyricsBox, lyricsAlpha = p.lyrics,
-            chips = chipsTop, chipsAlpha = fadeIn(p.lyrics),
+            // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
+            // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
+            preview = r.preview, lyrics = lyricsBox, lyricsAlpha = p.lyrics * (1f - p.sheet),
+            chips = chipsTop, chipsAlpha = fadeIn(p.lyrics) * (1f - p.sheet),
             mini = Box(lyricsBox.l, top + FLOAT, lyricsBox.r, top + FLOAT + m.mini),
             sheetPanel = Box(lyricsBox.l - PANEL_IN, top + 4f, lyricsBox.r + PANEL_IN, lyricsBox.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
+            // (b30 "5대5": on two columns the cover's half keeps its mirror; the right half is the block's)
+            stage = stage ?: if (r.form == Classic.Form.TWO_COL) Box(pane.l, pane.t, pane.l + pane.w / 2f, pane.b) else null,
         )
     }
 

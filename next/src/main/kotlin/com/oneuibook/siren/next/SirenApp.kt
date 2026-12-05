@@ -60,6 +60,8 @@ class SirenApp : Application() {
     lateinit var browse: com.oneuibook.siren.next.browse.BrowseModel
         internal set // the behaviour tests put in a signed-in fixture library
     lateinit var lyrics: LyricsStore
+    /** "이어서 재생": Spotify's queue, or the rest of the playlist / album (b30). */
+    lateinit var upNext: com.oneuibook.siren.next.spotify.UpNext
         internal set // tests put in a store with made-up lyrics
 
     val main = Handler(Looper.getMainLooper())
@@ -126,6 +128,22 @@ class SirenApp : Application() {
             fill.run(q, pick.find(q, wantKo, lp.asked(sync = true)), wantKo, key, lp.asked(sync = false))
                 ?.let { com.oneuibook.siren.next.lyrics.LyricsText.fitEnds(it, q.durationMs) }
         })
+        upNext = com.oneuibook.siren.next.spotify.UpNext(store, { api.call("GET", "/me/player/queue") },
+            fallback = { uri, id, title ->
+                com.oneuibook.siren.next.browse.ContextQueue.after(browse.spotify, uri, id, title)?.map {
+                    com.oneuibook.siren.next.state.Track(com.oneuibook.siren.next.state.TrackId.of(com.oneuibook.siren.next.state.Source.SPOTIFY, it.id),
+                        it.title, it.subtitle, it.albumName, it.durationMs, it.image)
+                }
+            },
+            nameOf = { uri ->
+                val p = uri.split(":")
+                when {
+                    p.size == 3 && p[1] == "playlist" -> browse.spotify.get("/playlists/${p[2]}?fields=name").optString("name").ifEmpty { null }
+                    p.size == 3 && p[1] == "album" -> browse.spotify.get("/albums/${p[2]}").optString("name").ifEmpty { null }
+                    else -> null
+                }
+            },
+            io = { io.execute(it) }, later = { ms, f -> main.postDelayed(f, ms) }, clock = SystemClock::elapsedRealtime)
         scope.launch {
             var was: PlayerState? = null
             store.state.collect { s ->
@@ -133,6 +151,7 @@ class SirenApp : Application() {
                 gate(was, s)
                 art.follow(s)
                 lyrics.follow(s)
+                upNext.follow(s)
                 // listening recap and scrobbling count a song once per start (browse thread, N10)
                 com.oneuibook.siren.next.browse.RecapStore.onState(this@SirenApp, s.track, s.playback.playing)
                 browse.scrobbler.onState(s.track, s.playback.playing)
