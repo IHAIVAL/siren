@@ -18,6 +18,9 @@ SECTIONS = {"a": "pages_bar", "b": "open_slide", "c": "plateau_controls", "d": "
             "h": "handle_full", "j": "notification"}
 
 
+KEY = ("a1_pages", "a2_scrolled", "c1_player", "d4_lyrics", "d7_lyrics_queue", "e1_strip_tap", "e2_swipe_up", "h1_full", "h2_full_lyrics")
+
+
 def thumb(path, portrait_w=380, land_w=620):
     try:
         im = Image.open(path).convert("RGB")
@@ -77,10 +80,10 @@ def strip(mp4, out_png, land):
     if not os.path.isfile(mp4) or os.path.getsize(mp4) < 2000:
         return None
     sc = "scale=300:-2" if land else "scale=180:-2"
-    cols = 8 if land else 14
+    cols = 8 if land else 15
     rows = 2 if land else 1
-    fps = 8 if land else 7
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "0.9", "-t", "2.1", "-i", mp4, "-vf", "fps=%d,%s,tile=%dx%d" % (fps, sc, cols, rows),
+    fps = 5
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-ss", "1.0", "-t", "3.2" if land else "3.0", "-i", mp4, "-vf", "fps=%d,%s,tile=%dx%d" % (fps, sc, cols, rows),
                     "-frames:v", "1", out_png], timeout=120)
     try:
         return Image.open(out_png).convert("RGB")
@@ -117,6 +120,19 @@ for conf_dir in sorted(glob.glob(os.path.join(SRC, "*_up")) + glob.glob(os.path.
                 st = " ".join("%s=%s" % i for i in sorted(s["state"].items()))
                 rc = " ".join("%s=%s" % (k, ",".join(str(x) for x in v)) for k, v in sorted(s["rects"].items()))
                 rows.append("\t".join((step, app, s.get("what", ""), st, rc)))
+    # the steps looked at closely, at full size (0.20.0 left, Siren Next right)
+    for step in KEY:
+        a, b = os.path.join(conf_dir, "old", step + ".png"), os.path.join(conf_dir, "next", step + ".png")
+        if not (os.path.isfile(a) and os.path.isfile(b)):
+            continue
+        try:
+            ia, ib = Image.open(a).convert("RGB"), Image.open(b).convert("RGB")
+        except Exception:  # noqa
+            continue
+        im = Image.new("RGB", (ia.width + ib.width + 8, max(ia.height, ib.height)), (255, 0, 255))
+        im.paste(ia, (0, 0))
+        im.paste(ib, (ia.width + 8, 0))
+        im.save(os.path.join(dst, "full_%s.jpg" % step), quality=82)
     for sec, cells in by_sec.items():
         sheet(cells).save(os.path.join(dst, "%s_%s.jpg" % (sec, SECTIONS.get(sec, sec))), quality=72)
     open(os.path.join(dst, "steps.tsv"), "w", encoding="utf-8").write("\n".join(rows) + "\n")

@@ -38,6 +38,8 @@ NAMES = {
     "more": ["more_p", "more"],
     "lyr_queue": ["chip_queue", "queue_btn"],
     "lyr_more": ["more"],
+    "device": ["device", "strip_out"],
+    "strip": ["strip", "wstrip", "strip_name", "strip_art"],
 }
 
 
@@ -74,14 +76,15 @@ class Run:
 
     # ---- the app's own report ----
     def ci(self, step, *extra, wait=10.0):
-        adb("logcat", "-c")
+        # (the log is kept whole, for the play chain's notes: only lines after this moment answer this call)
+        since = shell("date +'%m-%d %H:%M:%S.000'").strip()
         adb("shell", "am", "start", "-n", self.a["act"], "-a", self.a["action"], "--es", "do", step, *extra)
         t0 = time.time()
         while time.time() - t0 < wait:
-            out = adb("logcat", "-d", "-s", "SirenCI:I")
-            m = re.search(r"done %s (.*)" % re.escape(step), out)
+            out = shell("logcat -d -s SirenCI:I -T '%s'" % since)
+            m = re.findall(r"done %s (.*)" % re.escape(step), out)
             if m:
-                return m.group(1).strip()
+                return m[-1].strip()
             time.sleep(0.25)
         return ""
 
@@ -132,8 +135,9 @@ class Run:
         self.tap_xy(r[0] + (r[2] - r[0]) * at[0], r[1] + (r[3] - r[1]) * at[1])
         return True
 
-    def swipe(self, x1, y1, x2, y2, ms=350):
-        shell("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, ms))
+    def swipe(self, x1, y1, x2, y2, ms=1000):
+        # (never quicker than 1 s: on the emulator a busy app got no move at all out of a 300 ms swipe, only down and up)
+        shell("input swipe %d %d %d %d %d" % (x1, y1, x2, y2, max(ms, 1000)))
 
     def back(self):
         shell("input keyevent 4")
@@ -180,6 +184,11 @@ class Run:
         shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         self.note("seed: " + self.ci("seed", wait=20))
         time.sleep(4)
+        _, kv = self.where()
+        m = re.match(r"([\d.]+)x([\d.]+)dp", kv.get("window", kv.get("win", "")))
+        if m and (float(m.group(1)) > float(m.group(2))) != (self.w > self.h):
+            self.note("ROTATION: the app's window is %s, not as asked; touches follow the app" % m.group(0))
+            self.w, self.h = self.h, self.w
 
     def reset(self, open_):
         """Sheets and menus away (back), then the player shut or open by the app's own hook."""
@@ -187,6 +196,7 @@ class Run:
         if not kv:   # the app is gone (a back too many, or a crash)
             self.note("RESET: no answer, starting the app again")
             self.launch()
+        shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
         self.ci("open" if open_ else "close")
         time.sleep(2.2)
 
@@ -248,7 +258,7 @@ def scenario(r, folded):
     m = r.find(rects, "mini")
     if m:
         cx, cy = (m[0] + m[2]) / 2, (m[1] + m[3]) / 2
-        r.rec("b_open_slide", lambda: r.swipe(cx, cy, cx, H * 0.2, 450))
+        r.rec("b_open_slide", lambda: r.swipe(cx, cy, cx, H * 0.2, 1000), secs=3.5)
         rects, kv = r.shot("b1_after_slide_up", "재생바를 위로 밀어 올림")
         if not r.is_open(kv):
             r.note("B: sliding the bar up did not open the player")
@@ -303,6 +313,10 @@ def scenario(r, folded):
 
     # ---- D: lyrics
     r.reset(True)
+    rects, kv = r.where()
+    if r.tap("seek", rects, at=(0.33, 0.5)):
+        time.sleep(1.5)
+        r.shot("d0_seek_tap", "진행 막대의 1/3 지점 탭 (그 위치로 이동)")
     rects, kv = r.where()
     p = r.find(rects, "preview")
     if p:
@@ -363,7 +377,7 @@ def scenario(r, folded):
     # ---- E: the queue and the song info
     r.reset(True)
     rects, kv = r.where()
-    s = r.find(rects, "strip") or r.find(rects, "wstrip")
+    s = r.find(rects, "strip")
     if s:
         r.tap_xy((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)
         time.sleep(2)
@@ -371,11 +385,11 @@ def scenario(r, folded):
         rects, kv = r.dismiss()
         r.reset(True)
         rects, kv = r.where()
-        s = r.find(rects, "strip") or r.find(rects, "wstrip") or s
+        s = r.find(rects, "strip") or s
         sx, sy = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2
-        r.rec("e_swipe_up", lambda: r.swipe(sx, sy, sx, max(40, sy - H * 0.45), 300), secs=2.5)
+        r.rec("e_swipe_up", lambda: r.swipe(sx, sy, sx, max(40, sy - H * 0.45), 1000), secs=3.5)
         rects, kv = r.shot("e2_swipe_up", "띠에서 위로 밀기")
-        s2 = r.find(rects, "strip") or r.find(rects, "wstrip")
+        s2 = r.find(rects, "strip")
         if s2:
             r.tap_xy((s2[0] + s2[2]) / 2, (s2[1] + s2[3]) / 2)
             time.sleep(2)
@@ -407,9 +421,9 @@ def scenario(r, folded):
     if c:
         cx, cy = (c[0] + c[2]) / 2, c[1] + (c[3] - c[1]) * 0.4
         cw = c[2] - c[0]
-        r.rec("f_cover_swipe", lambda: r.swipe(cx + cw * 0.3, cy, cx - cw * 0.35, cy, 250), secs=2.5)
+        r.rec("f_cover_swipe", lambda: r.swipe(cx + cw * 0.3, cy, cx - cw * 0.35, cy, 1000), secs=3.5)
         r.shot("f1_cover_swipe_left", "커버를 왼쪽으로 밀기 (다음 곡)")
-        r.swipe(cx, cy, cx, cy, 900)
+        shell("input swipe %d %d %d %d 900" % (cx, cy, cx, cy))
         time.sleep(1.8)
         r.shot("f2_cover_longpress", "커버 길게 누르기")
         r.tap_xy(cx, cy)
@@ -429,7 +443,7 @@ def scenario(r, folded):
     rects, kv = r.where()
     c = r.find(rects, "cover") or (W * 0.5, H * 0.2, W * 0.9, H * 0.5)
     gx, gy = (c[0] + c[2]) / 2, c[1] + (c[3] - c[1]) * 0.3
-    r.rec("g_drag_down", lambda: r.swipe(gx, gy, gx, min(H - 30, gy + H * 0.55), 350), secs=2.5)
+    r.rec("g_drag_down", lambda: r.swipe(gx, gy, gx, min(H - 30, gy + H * 0.55), 1000), secs=3.5)
     rects, kv = r.shot("g1_after_drag_down", "커버를 아래로 끌어내림 (닫기/축소)")
     r.note("G drag down: open=%s" % r.is_open(kv))
 
@@ -452,7 +466,7 @@ def scenario(r, folded):
             r.back()
             time.sleep(1.5)
         rects, kv = r.where()
-        s = r.find(rects, "strip") or r.find(rects, "wstrip")
+        s = r.find(rects, "strip")
         if s:
             sx, sy = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2
             r.swipe(sx, sy, sx, max(40, sy - H * 0.45), 300)
@@ -499,28 +513,32 @@ def playback_proof(r):
     """Siren Next's play chain, second by second: who holds the sound, what the page reports, whether the position moves."""
     r.launch()
     out = [r.ci("state")]
-    adb("logcat", "-c")
     rows = []
+    def focus():
+        return " | ".join(x.strip() for x in shell("dumpsys audio | sed -n '/Audio Focus stack/,/^$/p'").splitlines()[1:] if x.strip())[:600] or "(nobody)"
     for i in range(8):
         time.sleep(1)
         _, kv = r.where()
         rows.append("t+%ds playing=%s pos=%s" % (i + 1, kv.get("playing"), kv.get("pos")))
+        if i in (0, 3):
+            rows.append("   sound held by: " + focus())
     r.reset(True)
     rects, kv = r.where()
     r.tap("play", rects)
     time.sleep(2)
     _, kv = r.where()
     rows.append("after pause tap: playing=%s pos=%s" % (kv.get("playing"), kv.get("pos")))
-    adb("logcat", "-c")
     r.tap("play", rects)
     for i in range(8):
         time.sleep(1)
         _, kv = r.where()
         rows.append("resume t+%ds playing=%s pos=%s" % (i + 1, kv.get("playing"), kv.get("pos")))
-    focus = shell("dumpsys audio | sed -n '/Audio Focus stack/,/^$/p'")
+        if i in (0, 3):
+            rows.append("   sound held by: " + focus())
     with open(os.path.join(r.dir, "play_proof.txt"), "w", encoding="utf-8") as f:
-        f.write("\n".join(out + rows) + "\n\n--- focus stack\n" + focus + "\n--- notes (logcat SirenCI, whole run)\n")
-        f.write(sh("adb", "logcat", "-d", "-s", "SirenCI:I", "chromium:I", "cr_MediaFocus:V", "AudioFocus:V"))
+        f.write("\n".join(out + rows) + "\n\n--- notes (logcat, whole run)\n")
+        f.write("\n".join(l for l in sh("adb", "logcat", "-d", "-v", "time").splitlines()
+                          if "note t=" in l or "AudioFocus" in l or "MediaFocus" in l or "requestAudioFocus" in l or "abandonAudioFocus" in l))
     print("\n".join(rows), flush=True)
 
 
@@ -531,6 +549,8 @@ def main():
     shell("settings put system screen_off_timeout 1800000")
     shell("svc power stayon true")
     shell("settings put system accelerometer_rotation 0")
+    # (run 1: "System UI isn't responding" stood over 0.20.0 and took its taps)
+    shell("settings put global hide_error_dialogs 1")
     for app, apk in (("old", OLD_APK), ("next", NEXT_APK)):
         print(app, "install:", adb("install", "-r", "-g", apk, timeout=240).strip()[-60:], flush=True)
         pkg = APPS[app]["pkg"]
@@ -574,8 +594,11 @@ def main():
             print("=== %s (%s @ %d, rotation %d)" % (conf, size, dpi, rot), flush=True)
             shell("wm size " + size)
             shell("wm density %d" % dpi)
+            shell("settings put system accelerometer_rotation 0")
             shell("settings put system user_rotation %d" % rot)
+            shell("wm user-rotation lock %d" % rot)
             time.sleep(6)
+            print("    display:", " ".join(shell("dumpsys window displays | grep -m2 -E 'mCurrentRotation|cur='").split())[:200], flush=True)
             for app in ("old", "next"):
                 r = Run(app, conf, w, h)
                 t0 = time.time()
