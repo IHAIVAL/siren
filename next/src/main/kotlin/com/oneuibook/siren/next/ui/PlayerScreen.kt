@@ -187,7 +187,12 @@ fun PlayerScreen(
             val off = s.track?.id?.let { app.lyricOffsets[it] } ?: 0L
             val lpos = { pos() - off }
             val version by app.browse.lyrics.version.collectAsState()
-            val style = remember(version) { LyricsStyle.DEFAULT.scaled(app.browse.lyrics.scale()) }
+            // (old setBig: 26sp lines 22dp apart, or the big look beside the cover / in the unfolded split; diff item 27)
+            val style = remember(version, lay.lyricsSp, lay.lyricsGap) {
+                LyricsStyle(lineSp = lay.lyricsSp, captionSp = lay.lyricsSp * LyricsStyle.DEFAULT.captionSp / LyricsStyle.DEFAULT.lineSp,
+                    gapDp = lay.lyricsGap).scaled(app.browse.lyrics.scale())
+            }
+            val previewStyle = remember(version) { LyricsStyle.DEFAULT.scaled(app.browse.lyrics.scale()) }
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val page = remember(words, s.singOn) { LyricsTimeline.shown(words, s.singOn, preview = false) }
@@ -197,14 +202,14 @@ fun PlayerScreen(
                 if (lay.preview.h > 1f && out < 1f)
                     LyricsPreview(pre, lpos, Modifier.at(lay.preview).ciMark("preview").testTag(TAG_PREVIEW).graphicsLayer {
                         alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
-                    }.tap { motion.toggleLyrics() }, style)
+                    }.tap { motion.toggleLyrics() }, previewStyle)
                 // (old setPanel(2) from the lyrics: the queue takes the lyrics' place, nothing of the lines under it; b30
                 // "가사창 계속 재생창 위 버튼 전부 겹쳐짐", diff item 24)
                 val inK = LyricsIn.page(lay.lyricsAlpha) * (1f - motion.progress.sheet).coerceIn(0f, 1f)
                 if (inK > 0.004f && lay.lyrics.h > 1f)
                     LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).ciMark("lyrics").testTag(TAG_PAGE).graphicsLayer {
                         alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
-                    }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
+                    }, anchor = lay.lyricsAnchor.dp, style = style)
             }
             val startHere = {
                 val t = s.track; val w = words
@@ -286,7 +291,7 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
     // the old lyrics page's buttons (drawSing0): 30dp squircles on the lines' right margin, white 20%, from the right
     // Sing | Aa | 지금 시작 | ☰ (the queue), 8dp apart, just above the small plateau
     Box(m, contentAlignment = Alignment.BottomEnd) {
-        Row(Modifier.padding(end = CHIP_END.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(end = Layout.CHIP_END.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconChip(Glyph.LIST, "queue_btn") { motion.openQueue() }
             if (startNow) Chip(stringResource(R.string.lyrics_start_now), false, onClick = onStartNow)
             Chip("Aa", false, square = true, onClick = onAa)
@@ -298,7 +303,6 @@ private fun Chips(m: Modifier, hasPron: Boolean, singOn: Boolean, startNow: Bool
 /** Old LYRICS_CHIP_H_DP and its corner (h × 0.32); the row ends 12dp from the pane's edge (old r = w − 12). */
 private const val CHIP_H = 30f
 private const val CHIP_R = CHIP_H * 0.32f
-private const val CHIP_END = 4f
 
 private const val START_NOW_MS = 4500L
 /** The player out of the way of a page that opens (old leaveForPage / close()). */

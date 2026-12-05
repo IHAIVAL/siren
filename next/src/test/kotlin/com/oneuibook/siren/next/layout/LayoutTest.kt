@@ -205,7 +205,8 @@ class LayoutTest {
         val o = Layout.compute(win, Progress(open = 1f, lyrics = 1f))
         assertEquals(Layout.THUMB, o.cover.w, 0.01f)
         assertEquals(1f, o.plateauCompact)
-        assertTrue("chips right above the compact plateau", near(o.chips.b, o.plateau.t))
+        // (old drawSing0: the buttons' foot 10dp over the small plateau, their box's 2dp under its foot; diff item 26)
+        assertTrue("chips 8dp above the compact plateau", near(o.chips.b, o.plateau.t - 8f))
         assertTrue("lyrics end above the chips", o.lyrics.b <= o.chips.t + 0.01f)
     }
 

@@ -109,7 +109,8 @@ class PlateauRowsTest {
         val r = PlateauRows.of(395f, 0f, 0f, f)
         assertEquals(184f, r.height, 0f)
         assertTrue(r[Part.PLAY].box.b <= r.height)
-        assertEquals(46f, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)
+        // (old ctrlY − seekY = 46; the bar's drawn line is 3dp under seekY on the wide card, see PlateauRows.WIDE_LINE)
+        assertEquals(46f - PlateauRows.WIDE_LINE, r[Part.PLAY].box.cy - r[Part.BAR].box.cy, 0.01f)
     }
 
     private fun monotonic(v: List<Float>): Boolean {

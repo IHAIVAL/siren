@@ -59,8 +59,17 @@ data class PlayerLayout(
     val more: Box = Box(0f, 0f, 0f, 0f),
     val moreAlpha: Float = 0f,
     val preview: Box,
+    /** Where the lyrics' lines run (their text edges). */
     val lyrics: Box,
     val lyricsAlpha: Float,
+    /**
+     * The lines' look (old LyricsView.setBig): 26sp, 22dp apart, the sung line 22 % down the viewport; beside the cover or
+     * in the unfolded split, the pane's width over 22 letters (22–26sp), 24dp apart, 30 % down.
+     */
+    val lyricsSp: Float = LyricsLook.SP,
+    val lyricsGap: Float = LyricsLook.GAP,
+    /** The sung line's place below [lyrics]' top (dp). */
+    val lyricsAnchor: Float = 0f,
     val chips: Box,
     val mini: Box,
     val sheetPanel: Box,
@@ -79,6 +88,26 @@ data class PlayerLayout(
     val ghosts: List<Ghost> = emptyList(),
 )
 
+/**
+ * The old lyrics view's two looks and its text insets (LyricsView pad / setBig / syncLyricsPlace): the phone's 26sp
+ * lines 28dp in; the big look beside the cover (26dp in, panel width / 22 letters); on the unfolded screen (not the
+ * tablet's thirds) the lines sit where the full screen has them, the window's right half 8 + 26dp in from each side,
+ * in the split too (user 12-03 "가사 고정은 개뿔").
+ */
+object LyricsLook {
+    const val SP = 26f
+    const val GAP = 22f
+    const val BIG_GAP = 24f
+    const val PAD = 28f
+    const val BIG_PAD = 26f
+    const val ANCHOR = 0.22f
+    const val BIG_ANCHOR = 0.30f
+    /** The unfolded screen's lines: 8dp + 26dp in from the window's right half's sides. */
+    const val FULL_IN = 34f
+
+    fun bigSp(paneW: Float) = (paneW / 22f).coerceIn(22f, 26f)
+}
+
 /** An element drawn a second time, in place, fading ([PlayerLayout.ghosts]). */
 data class Ghost(val part: Part, val box: Box, val alpha: Float) {
     enum class Part { COVER, CHIPS }
@@ -90,7 +119,6 @@ internal fun fadeIn(t: Float) = ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)
 
 /** The plateau's heights in its compact and raised forms ([PlateauRows]); the full card's comes from [Classic]. */
 data class PlateauMetrics(
-    val compact: Float = PlateauRows.COMPACT_H,
     val mini: Float = PlateauRows.MINI_H,
 )
 
@@ -116,6 +144,8 @@ object Layout {
     const val COL_MARGIN = 32f
     /** Side panels' and the split's right pane's inner margins (small, user 12-03). */
     const val PANEL_IN = 16f
+    /** The lyrics buttons' row ends this far inside its box (PlayerScreen's Chips padding). */
+    const val CHIP_END = 4f
     /** The handle's touch strip, centred on the band (old SplitHandle: 24dp wide to touch, the whole height). */
     const val HANDLE_W = 24f
     /**
@@ -181,6 +211,9 @@ object Layout {
             preview = lerp(a.preview, b.preview, e),
             lyrics = lerp(a.lyrics, b.lyrics, e),
             lyricsAlpha = lerp(a.lyricsAlpha, b.lyricsAlpha, e),
+            // (the look snaps at half way, as old setBig did, so the lines are not measured again every frame)
+            lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp, lyricsGap = if (e >= 0.5f) b.lyricsGap else a.lyricsGap,
+            lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
             chips = lerp(a.chips, b.chips, e),
             mini = lerp(a.mini, b.mini, e),
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
@@ -242,7 +275,7 @@ object Layout {
         val r = rest(kind, pane, win, inSplit)
         return when (r.form) {
             Classic.Form.TWO_COL, Classic.Form.PHONE_SIDE, Classic.Form.V4 -> twoColumn(kind, pane, win, p, m, r)
-            else -> oneColumn(kind, pane, win, p, m, r)
+            else -> oneColumn(kind, pane, win, p, m, r, inSplit)
         }
     }
 
@@ -265,11 +298,12 @@ object Layout {
     /** The 와이드 폴드 cover screen on its side: the cover's column (user 12-05, 4:6). */
     const val SHORT_SIDE_COVER = 0.4f
 
-    private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest): PlayerLayout {
+    private fun oneColumn(kind: WindowKind, pane: Box, win: WindowSpec, p: Progress, m: PlateauMetrics, r: Classic.Rest, inSplit: Boolean = false): PlayerLayout {
         val top = pane.t + win.insets.top
         val bottom = pane.b - win.insets.bottom - FLOAT
         val plateauFull = r.card
-        val plateauCompact = Box(pane.l + FLOAT, bottom - m.compact, pane.r - FLOAT, bottom)
+        // (old miniTop..miniBottom: the card's lower part, its own height per card, at the foot; diff item 28)
+        val plateauCompact = Box(pane.l + FLOAT, bottom - PlateauRows.compactH(PlateauRows.Form.of(r)), pane.r - FLOAT, bottom)
         val coverBig = r.cover
         val thumb = Box.square(pane.l + THUMB_IN, top + 12f, THUMB)
         val l = p.lyrics
@@ -278,8 +312,20 @@ object Layout {
         val more = r.more.offset(0f, l * (thumb.cy - r.more.cy))
         val cover = lerp(coverBig, thumb, l)
         val plateau = lerp(plateauFull, plateauCompact, l)
-        val chips = Box(pane.l + FLOAT, plateau.t - CHIPS_H, pane.r - FLOAT, plateau.t)
-        val lyricsBox = Box(pane.l + PANEL_IN, thumb.b + 14f, pane.r - PANEL_IN, plateauCompact.t - CHIPS_H)
+        // the lines: 28dp in (old pad); in the unfolded split, where the full screen has them, in the big look (diff
+        // items 26-27)
+        val likeFull = inSplit && kind == WindowKind.FOLD_SPLIT
+        val textL = if (likeFull) win.w / 2f + LyricsLook.FULL_IN else pane.l + LyricsLook.PAD
+        val textR = if (likeFull) win.w - LyricsLook.FULL_IN else pane.r - LyricsLook.PAD
+        // queue · Aa · Sing: their foot 10dp over the small plateau, their right end max(12, the lines' left inset + 1)
+        // in from the pane's edge (old drawSing0: t = viewport foot − 2 − h, viewport foot = miniTop − 8; r = w − max(12, pad + 1))
+        val chipsR = pane.r - maxOf(12f, textL - pane.l + 1f) + CHIP_END
+        val chips = Box(pane.l + FLOAT, plateau.t - 8f - CHIPS_H, chipsR, plateau.t - 8f)
+        val lyricsBox = Box(textL, thumb.b + 14f, textR, plateauCompact.t - 8f - CHIPS_H)
+        // the sung line where the old viewport (to 8dp over the small plateau) had it, 22 % down (30 % big; on the
+        // unfolded screen 30 % of the window under the status bar)
+        val anchorY = if (likeFull) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
+            else lyricsBox.t + (plateauCompact.t - 8f - lyricsBox.t) * LyricsLook.ANCHOR
         val preview = r.preview
         // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
         // sheet's head under it (old phone sheet), the list under that
@@ -294,6 +340,8 @@ object Layout {
             plateau = lerp(plateau, mini, s), plateauCompact = l, form = PlateauRows.Form.of(r),
             preview = lerp(preview, preview.offset(0f, mini.b - preview.b), s),
             lyrics = lyricsBox, lyricsAlpha = l,
+            lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
+            lyricsGap = if (likeFull) LyricsLook.BIG_GAP else LyricsLook.GAP, lyricsAnchor = anchorY - lyricsBox.t,
             chips = chips, mini = mini, sheetPanel = sheetPanel,
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
@@ -332,7 +380,7 @@ object Layout {
             card = h.card
             strip = h.strip
             stage = Box(pane.l, pane.t, lerp(pane.r, left.r, l), pane.b)
-            lyricsBox = Box(left.r + PANEL_IN, lyricsTop, pane.r - PANEL_IN, pane.b - win.insets.bottom - 20f)
+            lyricsBox = Box(left.r, lyricsTop, pane.r, pane.b - win.insets.bottom - 20f)
             formTo = PlateauRows.Form.of(h)
         } else if (r.form == Classic.Form.TWO_COL) {
             val half = pane.w / 2f
@@ -342,17 +390,26 @@ object Layout {
             strip = Box(pane.l + half + 16f, stripB - r.strip.h, pane.r - 16f, stripB)
             card = Box(c.l + 31.2f, stripB - r.card.h, c.r - 8f, stripB)
             cover = c
-            lyricsBox = Box(pane.l + half + PANEL_IN, lyricsTop, pane.r - PANEL_IN, strip.t - 8f)
+            lyricsBox = Box(pane.l + half, lyricsTop, pane.r, strip.t - 8f)
         } else {
             cover = r.cover
             strip = r.strip
             card = Box(r.cover.l + 24f, r.strip.t, r.cover.r - 78.5f, r.strip.t + PlateauRows.FOLD_H)
-            lyricsBox = Box(r.cover.r + 36.6f + PANEL_IN, lyricsTop, pane.r - 16f - PANEL_IN, strip.t - 8f)
+            lyricsBox = Box(r.cover.r + 36.6f, lyricsTop, pane.r - 16f, strip.t - 8f)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
         // diff item 25: Sing ran under ⋮)
-        val chipsR = minOf(lyricsBox.r, r.more.l + r.more.w * 0.25f - 6f)
-        val chipsTop = Box(lyricsBox.l, r.more.cy - CHIPS_H / 2f, chipsR, r.more.cy + CHIPS_H / 2f)
+        // (lyricsBox so far is the right column's panel; the lines run 26dp inside it, the big look, or on the unfolded
+        // screen where its full screen has them: diff items 26-27)
+        val panel = lyricsBox
+        val unfolded = kind == WindowKind.FOLD_SPLIT
+        val textL = if (unfolded) maxOf(panel.l + PANEL_IN, win.w / 2f + LyricsLook.FULL_IN) else panel.l + LyricsLook.BIG_PAD
+        val textR = if (unfolded) win.w - LyricsLook.FULL_IN else panel.r - LyricsLook.BIG_PAD
+        val text = Box(textL, panel.t, textR, panel.b)
+        val chipsR = minOf(textR - 1f, r.more.l + 4f) + CHIP_END
+        val chipsTop = Box(text.l, r.more.cy - CHIPS_H / 2f, chipsR, r.more.cy + CHIPS_H / 2f)
+        val anchorY = if (unfolded) win.insets.top + LyricsLook.BIG_ANCHOR * (win.h - win.insets.top - win.insets.bottom)
+            else text.t + text.h * LyricsLook.BIG_ANCHOR
         val fold = if (r.form == Classic.Form.PHONE_SIDE) l else 0f
         val form = PlateauRows.Form.of(r)
         return PlayerLayout(
@@ -362,10 +419,12 @@ object Layout {
             form = if (l >= 1f) formTo else form, formTo = formTo, formK = if (l >= 1f) 0f else l,
             // (b30, user "가사창 계속 재생창 위 버튼 전부 겹쳐짐": the queue opened from the lyrics takes their place in the right
             // column, as old setPanel(2) did; the lyrics and their buttons go while it comes, and come back as it goes)
-            preview = r.preview, lyrics = lyricsBox, lyricsAlpha = p.lyrics * (1f - p.sheet),
+            preview = r.preview, lyrics = text, lyricsAlpha = p.lyrics * (1f - p.sheet),
+            lyricsSp = LyricsLook.bigSp(if (unfolded) win.w / 2f - 16f else panel.w + 2f * PANEL_IN), lyricsGap = LyricsLook.BIG_GAP,
+            lyricsAnchor = (anchorY - text.t).coerceIn(0f, text.h),
             chips = chipsTop, chipsAlpha = fadeIn(p.lyrics) * (1f - p.sheet),
-            mini = Box(lyricsBox.l, top + FLOAT, lyricsBox.r, top + FLOAT + m.mini),
-            sheetPanel = Box(lyricsBox.l - PANEL_IN, top + 4f, lyricsBox.r + PANEL_IN, lyricsBox.b), queueAlpha = p.sheet, raise = 0f,
+            mini = Box(panel.l + PANEL_IN, top + FLOAT, panel.r - PANEL_IN, top + FLOAT + m.mini),
+            sheetPanel = Box(panel.l, top + 4f, panel.r, panel.b), queueAlpha = p.sheet, raise = 0f,
             strip = lerp(r.strip, strip, l), stripAlpha = 1f, stripWide = 1f,
             more = r.more, moreAlpha = 1f,
             // (b30 "5대5": on two columns the cover's half keeps its mirror; the right half is the block's)

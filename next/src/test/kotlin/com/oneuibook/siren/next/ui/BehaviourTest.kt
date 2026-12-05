@@ -563,6 +563,29 @@ abstract class BehaviourRig {
             }
             at(1f, if (kind().split) 1f else 0f)
         }
+        run {
+            for (e in if (kind().split) listOf(0f, 1f) else listOf(0f)) {
+                at(1f, e, 1f)
+                val lo = lay()
+                // L5 (diff items 26-28): one column, the old small plateau's height (the card's foot from 24dp over its bar's
+                // line: phone 144, beside the pages 117), the buttons' foot 10dp over it, their right end the lines' inset + 1
+                // in from the pane (old drawSing0; 33dp in the unfolded split, where the lines sit as in the full screen)
+                if (lo.plateauCompact >= 0.99f) {
+                    val aa2 = textAt("Aa")
+                    val want = com.oneuibook.siren.next.layout.PlateauRows.compactH(lo.form)
+                    val inset = maxOf(12f, lo.lyrics.l - lo.pane.l + 1f)
+                    val sing = textAt("Sing")
+                    val right = if (sing != null) null else aa2?.let { it.first + 15f }
+                    check("L5", "가사 화면: 작은 플래토 높이·버튼 자리 0.20.0과 같음",
+                        aa2 != null && kotlin.math.abs(lo.plateau.h - want) < 0.5f && kotlin.math.abs(aa2.second + 15f - (lo.plateau.t - 10f)) < 1.5f &&
+                            (right == null || kotlin.math.abs(right - (lo.pane.r - inset)) < 1.5f) &&
+                            // (the 폴드 울트라 split on its side, measured on the old app: Sing's right end 33dp in, lines 22sp)
+                            (kind() != WindowKind.FOLD_SPLIT || e > 0f || (kotlin.math.abs(inset - 33f) < 2f && lo.lyricsSp <= 22.5f)),
+                        "plateau.h=${lo.plateau.h} want=$want aa=$aa2 right=$right paneR=${lo.pane.r} inset=$inset sp=${lo.lyricsSp}")
+                }
+            }
+            at(1f, if (kind().split) 1f else 0f)
+        }
         val k = kind()
         if (!k.split && k != WindowKind.PHONE_SIDE && k != WindowKind.SHORT_SIDE) {
             at(1f)

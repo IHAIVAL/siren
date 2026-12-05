@@ -33,11 +33,8 @@ object PlateauRows {
     }
 
     const val FULL_H = 236f
-    const val COMPACT_H = 150f
     const val MINI_H = 156f
 
-    /** The compact plateau's visible room above its bar line and under its play glyph (the same, user 12-05). */
-    const val COMPACT_PAD = 22f
     /** Content's side padding; the ＋ ♡ ⋮ group's distance from the right edge (its 40dp boxes have their own slack). */
     const val PAD = 16f
     const val ACTIONS_IN = 6f
@@ -65,7 +62,8 @@ object PlateauRows {
         val c = compact.coerceIn(0f, 1f)
         val s = sheet.coerceIn(0f, 1f)
         val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
-        val a = mix(mix(f, compactForm(w), c), folded(w), fold.coerceIn(0f, 1f))
+        val small = if (c <= 0f) f else if (to == form || k <= 0f) compactForm(w, form) else if (k >= 1f) compactForm(w, to) else mix(compactForm(w, form), compactForm(w, to), k)
+        val a = mix(mix(f, small, c), folded(w), fold.coerceIn(0f, 1f))
         return mix(a, mini(w), s)
     }
 
@@ -96,7 +94,19 @@ object PlateauRows {
     const val FOLD_H = 53.7f
 
     fun height(compact: Float, sheet: Float, form: Form = Form()): Float =
-        lerp(lerp(form.h, COMPACT_H, compact), MINI_H, sheet)
+        lerp(lerp(form.h, compactH(form), compact), MINI_H, sheet)
+
+    /**
+     * The lyrics page's small plateau's height for the card [f] (old miniTop..miniBottom): from 24dp above the bar's line
+     * down to the card's foot, the card's lower part without its title rows (phone 144dp, beside the pages 117dp).
+     */
+    fun compactH(f: Form): Float = f.h - barLine(f) + MINI_PLATE_TOP
+
+    /** Old MINI_PLATE_TOP_DP: the small plateau's top above its bar's line. */
+    const val MINI_PLATE_TOP = 24f
+
+    /** The full card's bar line from its top, for [f]. */
+    private fun barLine(f: Form): Float = classic(320f, f)[Part.BAR].box.cy
 
     /** A part going away is gone in the first [FADE] of the movement, one coming in shows in the last [FADE]. */
     const val FADE = 0.4f
@@ -177,7 +187,9 @@ object PlateauRows {
             put(Part.TITLE, Box(16f, title, tr, title + 33.9f), sp = 24f)
             put(Part.ARTIST, Box(16f, title + 33.9f, tr, title + 59.8f), sp = 16.5f)
             val seek = title + 72f
-            bar(seek, l = 16f)
+            // (the old bar's line runs near its view's foot, h − 7dp, the view starting 12dp above seekY: seekY + 14.1;
+            // b30 compare: Next's line was 14dp too high)
+            bar(seek + BLEED_LINE, l = 16f)
             times(seek + 35f, 16f, 1f, 1f)
             hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
             val ctrl = seek + (if (side) 75f else if (f.cover) 90f else 94f)
@@ -207,7 +219,7 @@ object PlateauRows {
             put(Part.TITLE, Box(ci, 14f, tr, 38f), sp = 16f)
             put(Part.ARTIST, Box(ci, 38f, tr, 58f), sp = 14f)
             val seek = 90f
-            bar(seek, l = ci)
+            bar(seek + WIDE_LINE, l = ci)
             times(seek + 22f, ci, 1f, 1f)
             hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - ci, seek + 32f))
             val ctrl = 166f
@@ -232,7 +244,7 @@ object PlateauRows {
         put(Part.TITLE, Box(24f, title, tr, title + 30.1f), sp = 22f * sc)
         put(Part.ARTIST, Box(24f, title + 32f, tr, title + 56f), sp = 16.5f * sc)
         val seek = title + (if (v4) 72f else if (k == Classic.Form.PHONE_SIDE) 76f else 86f)
-        bar(seek, l = 24f)
+        bar(seek + WIDE_LINE, l = 24f)
         times(seek + 22f, 24f, 1f, 1f)
         hidden(Part.DEVICE, Box(w / 2, seek + 12f, w - 24f, seek + 32f))
         val ctrl = seek + (if (v4) 68f else 82f - f.cut - (if (k == Classic.Form.PHONE_SIDE) 6f else 0f))
@@ -251,6 +263,13 @@ object PlateauRows {
         rows(f.h, 1f)
     }
 
+    /**
+     * The old bar's line below seekY: its Seek view's line is 7dp over the view's foot; the full-bleed card puts the view
+     * 12dp above seekY (33.1dp tall), the wide card its foot 10dp under seekY.
+     */
+    const val BLEED_LINE = 14.1f
+    const val WIDE_LINE = 3f
+
     /** A text part's size from its row's height (the compact and raised forms; the full card names its sizes). */
     private fun defaultSp(p: Part, b: Box): Float = when (p) {
         Part.TITLE -> b.h * TITLE_SP
@@ -261,27 +280,37 @@ object PlateauRows {
     }
 
     /**
-     * The compact plateau: the bar's line [COMPACT_PAD] from the top and the play glyph's foot [COMPACT_PAD] from the
-     * bottom (the same room above and below), the label row halfway between the bar and the buttons' glyphs.
+     * The lyrics page's small plateau for the card [f] (old oneLookRows / miniPlate; diff item 28): the card's own height
+     * from 24dp over its bar's line ([compactH]), the card's own five buttons (same sizes and places across), the bar flat,
+     * the quality at the left and the output at the right of one label row; the rows evenly spaced with the same room
+     * above the bar's line, between the rows and under the play glyph (plan, user 12-05: the old one had a big gap over
+     * the buttons and the buttons on the gesture bar).
      */
-    private fun compactForm(w: Float): Rows = Builder(w).run {
-        val lift = FULL_H - COMPACT_H
-        val right = titleRight(40f)
-        hidden(Part.TITLE, Box(PAD, 18f - lift, right, 52f - lift))
-        hidden(Part.ARTIST, Box(PAD, 52f - lift, right, 78f - lift))
-        actions(35f - lift, 40f, 0f)
-        val line = COMPACT_PAD
-        bar(line)
-        val glyph = 56f * PLAY_GLYPH
-        val buttonsCy = COMPACT_H - COMPACT_PAD - glyph / 2
-        val glyphTop = buttonsCy - glyph / 2
-        val labelCy = (line + glyphTop) / 2
-        times(labelCy, 0f, 1f, quality = Box(PAD, labelCy - 10f, w / 2, labelCy + 10f))
-        put(Part.DEVICE, Box(w / 2, labelCy - 10f, w - PAD, labelCy + 10f))
-        transport(buttonsCy, 56f, 52f, 44f)
-        hidden(Part.LYRIC, Box(PAD, -MINI_PILL_H - lift, w - PAD, -lift))
-        rows(COMPACT_H, 0f)
+    private fun compactForm(w: Float, f: Form = Form()): Rows {
+        val full = classic(w, f)
+        val h = compactH(f)
+        val play = full[Part.PLAY].box
+        val glyph = play.h * PLAY_GLYPH
+        val room = ((h - LABEL_ROW - glyph) / 4f).coerceAtLeast(4f)
+        val line = room
+        val labelCy = line + room + LABEL_ROW / 2f
+        val buttonsCy = labelCy + LABEL_ROW / 2f + room + glyph / 2f
+        val up = full[Part.BAR].box.cy - line
+        return Builder(w).run {
+            for (p in listOf(Part.TITLE, Part.ARTIST, Part.ACTIONS, Part.LYRIC)) hidden(p, full[p].box.offset(0f, -up))
+            bar(line, l = full[Part.BAR].box.l)
+            times(labelCy, 0f, 1f, quality = Box(PAD, labelCy - LABEL_ROW / 2f, w / 2, labelCy + LABEL_ROW / 2f))
+            put(Part.DEVICE, Box(w / 2, labelCy - LABEL_ROW / 2f, w - PAD, labelCy + LABEL_ROW / 2f))
+            for (p in listOf(Part.SHUFFLE, Part.PREV, Part.PLAY, Part.NEXT, Part.REPEAT)) {
+                val b = full[p].box
+                put(p, b.offset(0f, buttonsCy - b.cy))
+            }
+            rows(h, 0f)
+        }
     }
+
+    /** The small plateau's label row (quality, output). */
+    private const val LABEL_ROW = 20f
 
     /**
      * The raised block (sheet up), as the old phone's (user 12-05 screenshot, "이거에 배경만 넣어"), now on the plateau's
