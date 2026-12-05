@@ -297,6 +297,9 @@ object Layout {
         return r
     }
 
+    /** A phone on its side: the cover's column, of the window (old stageShare there). */
+    const val PHONE_SIDE_COL = 0.4f
+
     /** The 와이드 폴드 cover screen on its side: the cover's column (user 12-05, 4:6). */
     const val SHORT_SIDE_COVER = 0.4f
 
@@ -397,7 +400,12 @@ object Layout {
         } else {
             cover = r.cover
             strip = r.strip
-            card = Box(r.cover.l + 24f, r.strip.t, r.cover.r - 78.5f, r.strip.t + PlateauRows.FOLD_H)
+            // (old phoneSide: the folded card as wide as the strip, at most the cover's column (0.4 of the window) less 24dp
+            // a side, centred in that column. Ally QA 12-06, 폴드 울트라 cover screen on its side: tied to the cover's own
+            // right edge it came 48dp narrower than old there)
+            val col = pane.w * PHONE_SIDE_COL
+            val lw = minOf(r.strip.w, col - 48f)
+            card = Box(pane.l + col / 2f - lw / 2f, r.strip.t, pane.l + col / 2f + lw / 2f, r.strip.t + PlateauRows.FOLD_H)
             lyricsBox = Box(r.cover.r + 36.6f, lyricsTop, pane.r - 16f, strip.t - 8f)
         }
         // (old wide lyrics: ≡ Aa Sing in one row with the player's ⋮, ending just left of its dots, on its middle;
