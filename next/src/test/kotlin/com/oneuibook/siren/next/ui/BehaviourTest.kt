@@ -291,6 +291,12 @@ abstract class BehaviourRig {
         texts(n).any { it == s } && n.boundsInRoot.width > 0f && c.x / d in box.l..box.r && c.y / d in box.t..box.b
     }?.let { n -> (n.boundsInRoot.center.x / d) to (n.boundsInRoot.center.y / d) }
 
+    /** How tall the text node matching [re] inside [box] is laid (dp) and its centre's y, or null. */
+    protected fun lineIn(re: Regex, box: LBox): Pair<Float, Float>? = nodes().lastOrNull { n ->
+        val c = n.boundsInRoot.center
+        texts(n).any { re.matches(it) } && n.boundsInRoot.width > 0f && c.x / d in box.l..box.r && c.y / d in box.t..box.b
+    }?.let { n -> (n.boundsInRoot.height / d) to (n.boundsInRoot.center.y / d) }
+
     protected fun allTexts(): String = nodes().flatMap { texts(it) }.distinct().joinToString(",").take(300)
 
     protected fun shot(): Bitmap {
@@ -813,6 +819,17 @@ abstract class BehaviourRig {
             settle(300)
             val two = textIn("$from · $tv", st) != null && textIn(tv, st) == null
             check("T1", "재생 중 줄: 짧으면 기기 이름이 아이콘 옆 한 줄, 길면 '재생 중 · 기기'", one && two, "one=$one two=$two ${allTexts()}")
+            // T3 (Ally QA 12-06: the times sat above the quality between them, the title higher than old): each line of the
+            // plateau is laid at its own height and centred in its row (old Ui.text), not stretched to the row and left
+            // at its top: the title 24sp is about 28dp tall, the times 12sp about 14dp, and both sit mid-row.
+            val pl = lay().plateau
+            val title = app.store.value.track?.title.orEmpty()
+            val tl = lineIn(Regex(Regex.escape(title)), pl)
+            val tm = lineIn(Regex("\\d+:\\d\\d"), pl)
+            // (the rows of the old card: the title 34dp from 20dp down, the times 16dp centred 35dp under the bar's 92dp)
+            val okTitle = tl != null && tl.first in 26f..31f && kotlin.math.abs(tl.second - (pl.t + 20f + 33.9f / 2f)) <= 1f
+            val okTime = tm != null && tm.first in 12.5f..15.5f && kotlin.math.abs(tm.second - (pl.t + 20f + 72f + 35f)) <= 1f
+            check("T3", "제목·시간 글자가 줄 가운데 (0.20.0과 같은 높이)", okTitle && okTime, "title=$tl time=$tm plateau.t=${pl.t}")
             app.store.update { it.copy(output = keep.output, context = keep.context) }
             settle(300)
         }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -161,8 +162,9 @@ fun Plateau(
         Label(s.track?.artist.orEmpty(), rows[Part.ARTIST], fg.copy(alpha = 0.7f), shadow, mark = "artist", onTap = actions::artist)
         LyricPill(lyricLine.orEmpty(), rows[Part.LYRIC], fg.copy(alpha = 0.9f), dark)
         val small = fg.copy(alpha = 0.6f)
-        Label(time(pos), rows[Part.ELAPSED], small, shadow)
-        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End)
+        // (old elapsed / remain: Ui.medium)
+        Label(time(pos), rows[Part.ELAPSED], small, shadow, weight = FontWeight.Medium)
+        Label("-" + time((dur - pos).coerceAtLeast(0)), rows[Part.REMAIN], small, shadow, align = TextAlign.End, weight = FontWeight.Medium)
         FitLabel(Quality.line(s), rows[Part.QUALITY], small, shadow, center = 1f - compact, onClick = actions::quality)
         OutputChip(output, rows[Part.DEVICE], small, shadow, actions::output)
         Actions(rows[Part.ACTIONS], s.track?.liked == true, fg, actions)
@@ -322,13 +324,16 @@ private fun density(): Float = androidx.compose.ui.platform.LocalDensity.current
 
 @Composable
 private fun Label(text: String, item: PlateauRows.Item, color: Color, shadow: Shadow, bold: Boolean = false, align: TextAlign = TextAlign.Start, mark: String = "",
-                  onTap: (() -> Unit)? = null) {
+                  weight: FontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, onTap: (() -> Unit)? = null) {
     if (item.alpha <= 0.01f || text.isEmpty()) return
+    // (old Ui.text: no font padding, the line centred up and down in its row. Compose trims a set line height off a single
+    // line and leaves it at the row's top, which sat the title 3dp and the times 1dp higher than the old player and the
+    // times above the quality between them: the line is laid at its own height and centred. Ally QA 12-06)
     BasicText(
         text, Modifier.place(item.box).then(if (mark.isEmpty()) Modifier else Modifier.ciMark(mark)).graphicsLayer { alpha = item.alpha }
-            .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier),
-        style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-            shadow = shadow, textAlign = align, lineHeight = item.box.h.sp),
+            .then(if (onTap != null && item.alpha > 0.5f) Modifier.tap(onTap) else Modifier)
+            .wrapContentHeight(Alignment.CenterVertically, unbounded = true),
+        style = TextStyle(color = color, fontSize = item.sp.sp, fontWeight = weight, shadow = shadow, textAlign = align),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
