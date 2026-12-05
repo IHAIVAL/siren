@@ -40,8 +40,11 @@ import com.oneuibook.siren.next.ci.ciMark
  * The now-playing strip under the plateau, as the old player drew it (NowPlaying GlassChip actionPill / wideStrip and
  * layoutBleed / layoutWide):
  *  - phone ([wide] 0): a card as wide as the plateau, radius 24, the plateau's dark glass (light theme: its light frost
- *    and ink); a grabber 36×5 at its top; the cover 40dp (radius 6) 12dp in; "Playing from · <output>" 12sp over the
- *    playlist / album 16sp semibold; the output's icon (24dp in a 44dp box) 8dp from the right end;
+ *    and ink); a grabber 36×5 at its top; the cover 40dp (radius 6) 12dp in; "Playing from" 12sp over the playlist /
+ *    album 16sp semibold; the output's icon (24dp in a 44dp box) 8dp from the right end. Where the playlist and the
+ *    output's name (13sp, this phone's speaker named too) fit on one line, the name sits on the playlist's line 6dp into
+ *    the icon's box, the icon on that line too; else the name follows "Playing from · " on the top line (old
+ *    layoutBleed stripOneLine / stripLabelFor, user 12-02 and 12-03);
  *  - wide ([wide] 1): the same glass as a capsule; one row: the cover, the playlist / album, the output's name 14sp by
  *    its icon at the right end (folded away when both do not fit, the playlist first).
  * [sheet] brightens the grabber as the queue sheet comes up. A tap on the text opens the queue, on the icon the outputs.
@@ -53,7 +56,7 @@ fun NowStrip(
     wide: Float,
     sheet: Float,
     art: Bitmap?,
-    label: String,
+    from: String,
     name: String,
     output: OutputLabel,
     dark: Boolean,
@@ -89,13 +92,32 @@ fun NowStrip(
         val textL = 12f + 40f + 12f
         val iconR = if (one) 2f else 8f
         val iconL = box.w - iconR - 44f
-        Box(Modifier.offset(iconL.dp, ((box.h - 44f) / 2f).dp).size(44.dp).ciMark("strip_out").menuAnchor("strip_out").clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
+        // (phone: the playlist and the output's name on one line where both fit, old stripOneLine)
+        val measure = androidx.compose.ui.text.rememberTextMeasurer()
+        val nameStyle = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        val labelStyle = TextStyle(color = ink.copy(alpha = 0.8f), fontSize = 12.sp)
+        val outStyle = TextStyle(color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
+        val dpx = androidx.compose.ui.platform.LocalDensity.current.density
+        val nameM = remember(name, dpx) { measure.measure(name, nameStyle, maxLines = 1) }
+        val labelM = remember(from, dpx) { measure.measure(from, labelStyle, maxLines = 1) }
+        val outW = remember(output.name, dpx) { measure.measure(output.name, outStyle, maxLines = 1).size.width / dpx }
+        val avail = iconL - 8f - textL
+        val oneLine = !one && output.name.isNotEmpty() && nameM.size.width / dpx + 12f + outW <= avail
+        val lh = labelM.size.height / dpx; val nh = nameM.size.height / dpx
+        val lineMid = (box.h - (lh + nh)) / 2f + lh + nh / 2f
+        // (the touch box keeps its foot where it was: centred on the lower line it is that much shorter)
+        val dLine = maxOf(0f, lineMid - box.h / 2f)
+        val obh = if (oneLine) maxOf(24f, 44f - 2f * dLine) else 44f
+        val iconCy = if (oneLine) lineMid else box.h / 2f
+        if (oneLine) BasicText(output.name, Modifier.offset((iconL + STRIP_OUT_INTO_ICON - outW).dp, (lineMid - (measure.measure(output.name, outStyle).size.height / dpx) / 2f).dp),
+            style = outStyle, maxLines = 1)
+        Box(Modifier.offset(iconL.dp, (iconCy - obh / 2f).dp).size(44.dp, obh.dp).ciMark("strip_out").menuAnchor("strip_out").clickable(remember { MutableInteractionSource() }, null, onClick = onOutput),
             contentAlignment = Alignment.Center) { GlyphIcon(output.glyph, ink.copy(alpha = 0.9f), Modifier.size(24.dp)) }
         val textW = (iconL - textL - 4f).coerceAtLeast(10f)
         if (!one) {
             Column(Modifier.offset(textL.dp, 0.dp).requiredSize(textW.dp, box.h.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-                BasicText(label, style = TextStyle(color = ink.copy(alpha = 0.8f), fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(name, style = TextStyle(color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(if (oneLine || output.name.isEmpty()) from else "$from · ${output.name}", style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(name, style = nameStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
             // one row: the playlist first; the output's name takes what is left at the right, or folds away (old measureWide)
@@ -113,6 +135,8 @@ fun NowStrip(
 
 private const val SHEET_R = 24f
 private const val WIDE_INTO_ICON = 8f
+/** The phone strip's output name sits this far into the output icon's own box (old STRIP_OUT_INTO_ICON_DP). */
+private const val STRIP_OUT_INTO_ICON = 6f
 private const val RIM = 0x5CFFFFFF
 private const val INK = 0xFF1C1C1E
 /** The old LIGHT_PLATEAU frost under the strip's ink in the light theme. */

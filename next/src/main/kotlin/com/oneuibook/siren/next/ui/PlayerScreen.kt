@@ -235,7 +235,7 @@ fun PlayerScreen(
         }
         // (the emulator script's reset between its sections: everything shut, the player shut or open)
         Ci.reset = { o -> motion.info = false; motion.run(motion.sheet, 0f); motion.runLyrics(0f); motion.run(motion.expand, 0f); motion.run(motion.open, if (o) 1f else 0f) }
-        Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} win=${win.w}x${win.h}dp density=${win.density}" }
+        Ci.state = { "kind=${kind.name} open=${motion.open.value} expand=${motion.expand.value} lyrics=${motion.lyrics.value} sheet=${motion.sheet.value} info=${motion.info} win=${win.w}x${win.h}dp density=${win.density} nav=${win.insets.bottom} gest=${win.insets.gesture} top=${win.insets.top}" }
         Box(Modifier.place(lay.pane).ciMark("pane").let { if (lay.paneR > 0.5f) it.clip(RoundedCornerShape(lay.paneR.dp)) else it.clipToBounds() }.background(Color.Black).then(playerDrag).then(coverMoves)) {
             val o = lay.pane
             fun Modifier.at(b: LBox) = this.place(b.offset(-o.l, -o.t))
@@ -357,9 +357,9 @@ fun PlayerScreen(
             val from = stringResource(if (auto) R.string.strip_next_autoplay else R.string.strip_playing_from)
             val outName = label.name.ifEmpty { stringResource(R.string.this_phone) }
             NowStrip(lay.strip.offset(-o.l, -o.t), lay.stripAlpha, lay.stripWide, motion.progress.sheet * lay.raise, shown.art?.cover,
-                if (lay.stripWide >= 0.5f) from else "$from · $outName",
+                from,
                 if (auto) s.upNext.firstOrNull()?.let { "${it.title} · ${it.artist}" }.orEmpty() else s.context.name.ifEmpty { shownTrack?.album.orEmpty() },
-                if (lay.stripWide >= 0.5f) label.copy(name = outName) else label, dark, { motion.toggleSheet(infoFirst = !swipeUp()) }, actions::output)
+                label.copy(name = outName), dark, { motion.toggleSheet(infoFirst = !swipeUp()) }, actions::output)
             Plateau(s.copy(track = shownTrack), lay.plateau.offset(-o.l, -o.t), lay.plateauCompact, motion.progress.sheet * lay.raise, lay.form, label, actions, line,
                 dark, lay.formTo, lay.formK, lay.plateauFold)
             // ⋮ at the player's top right (old placeMoreTop)

@@ -797,6 +797,25 @@ abstract class BehaviourRig {
                 check("G5", "스플릿 창 아래로 끌면 닫혀 음악 바로", motion.open.value <= 0.01f, "open=${motion.open.value}")
             }
         }
+        // T1 (diff items 13-14, old layoutBleed stripOneLine): the phone strip says "Playing from" on top; the output's
+        // name sits beside its icon on the playlist's line where both fit, else after "Playing from · " on the top line.
+        // (A Connect speaker here: this phone's own output would start the media session, which Robolectric cannot bind.)
+        if (kind() == WindowKind.PHONE) {
+            val keep = app.store.value
+            val from = app.getString(com.oneuibook.siren.next.R.string.strip_playing_from)
+            val tv = "Living room TV"
+            fun ctx(n: String) = com.oneuibook.siren.next.state.PlayContext(com.oneuibook.siren.next.state.ContextKind.PLAYLIST, n, null, "spotify:playlist:pl9")
+            app.store.update { it.copy(context = ctx("Mix")) }
+            at(1f); settle(300)
+            val st = lay().strip
+            val one = textIn(from, st) != null && textIn(tv, st) != null
+            app.store.update { it.copy(context = ctx("A playlist with a very long name that fills the strip")) }
+            settle(300)
+            val two = textIn("$from · $tv", st) != null && textIn(tv, st) == null
+            check("T1", "재생 중 줄: 짧으면 기기 이름이 아이콘 옆 한 줄, 길면 '재생 중 · 기기'", one && two, "one=$one two=$two ${allTexts()}")
+            app.store.update { it.copy(output = keep.output, context = keep.context) }
+            settle(300)
+        }
         run {
             at(1f, if (kind().split) 1f else 0f)
             val l2 = lay()

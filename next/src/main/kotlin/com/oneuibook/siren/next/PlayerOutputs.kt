@@ -11,5 +11,6 @@ import com.oneuibook.siren.next.ui.OutputLabel
 fun outputLabel(app: SirenApp): OutputLabel {
     val s by app.store.state.collectAsState()
     val local by app.routes.now.collectAsState()
-    return Outputs.label(s.output, local.current)
+    // (this phone's own speaker: the old player's DEVICE speaker icon, AudioInfo.deviceIconForName; diff item 14)
+    return Outputs.label(s.output, local.current, com.oneuibook.siren.next.ui.Glyph.SPEAKER)
 }
