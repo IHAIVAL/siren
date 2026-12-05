@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
@@ -53,6 +54,7 @@ import com.oneuibook.siren.next.art.ShownTrack
 import com.oneuibook.siren.next.layout.Box as LBox
 import com.oneuibook.siren.next.layout.Ghost
 import com.oneuibook.siren.next.layout.Layout
+import com.oneuibook.siren.next.layout.LyricsIn
 import com.oneuibook.siren.next.layout.PlayerLayout
 import com.oneuibook.siren.next.layout.SplitShare
 import com.oneuibook.siren.next.layout.WindowKind
@@ -90,6 +92,7 @@ fun PlayerScreen(
     if (s.track?.id != lastId) { lastId = s.track?.id; since = now }
     shown = ShownTrack.pick(s.track, shown, ready, since, now)
     val kind = WindowKind.of(win)
+    motion.lyricsMs = if (LyricsIn.wide(kind, motion.expand.targetValue > 0.5f)) LyricsIn.WIDE_MS else LyricsIn.MS
     // the tablet split's share the user dragged to, kept per window width (§3.5)
     val prefs = remember { app.getSharedPreferences("siren", android.content.Context.MODE_PRIVATE) }
     val shareKey = "split_share_${win.w.toInt()}"
@@ -171,10 +174,18 @@ fun PlayerScreen(
             if (words != null) {
                 val pre = remember(words) { LyricsTimeline.shown(words, sing = false, preview = true) }
                 val page = remember(words, s.singOn) { LyricsTimeline.shown(words, s.singOn, preview = false) }
-                if (lay.preview.h > 1f && lay.lyricsAlpha < 1f)
-                    LyricsPreview(pre, lpos, Modifier.at(lay.preview).graphicsLayer { alpha = (1f - lay.lyricsAlpha) * (1f - motion.progress.sheet) }.clickable { motion.toggleLyrics() }, style)
-                if (lay.lyricsAlpha > 0f && lay.lyrics.h > 1f)
-                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).graphicsLayer { alpha = lay.lyricsAlpha }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
+                // (old lyricsFade: the preview lifts and fades in the first third, the page comes in only once the cover
+                // has mostly gone, rising into its lines; nothing of one shows behind the other)
+                val out = LyricsIn.previewOut(lay.lyricsAlpha)
+                if (lay.preview.h > 1f && out < 1f)
+                    LyricsPreview(pre, lpos, Modifier.at(lay.preview).testTag(TAG_PREVIEW).graphicsLayer {
+                        alpha = (1f - out) * (1f - motion.progress.sheet); translationY = -LyricsIn.PREVIEW_LIFT.dp.toPx() * out
+                    }.clickable { motion.toggleLyrics() }, style)
+                val inK = LyricsIn.page(lay.lyricsAlpha)
+                if (inK > 0f && lay.lyrics.h > 1f)
+                    LyricsPage(page, lpos, { app.spotify.seek(it + off) }, Modifier.at(lay.lyrics).testTag(TAG_PAGE).graphicsLayer {
+                        alpha = inK; translationY = LyricsIn.PAGE_RISE.dp.toPx() * (1f - inK)
+                    }, anchor = (lay.lyrics.h * 0.3f).dp, style = style)
             }
             var menu by remember { mutableStateOf(false) }
             val startHere = {
@@ -426,3 +437,7 @@ private fun Handle(m: Modifier, win: WindowSpec, motion: PlayerMotion, share: ()
         Box(Modifier.size(gw.dp, len.dp).background(Color.White.copy(alpha = a), RoundedCornerShape((gw / 2f).dp)))
     }
 }
+
+/** The lyrics preview's and page's tags (the behaviour check reads which is on screen while the lyrics open). */
+internal const val TAG_PREVIEW = "lyrics_preview"
+internal const val TAG_PAGE = "lyrics_page"

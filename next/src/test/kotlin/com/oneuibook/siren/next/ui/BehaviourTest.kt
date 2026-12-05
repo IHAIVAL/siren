@@ -464,7 +464,31 @@ abstract class BehaviourRig {
         else { f.sent.clear(); tap(play.first, play.second); check("P5", "⏯ 누르면 일시정지/재생", app.store.value.playback.playing != was, f.sent.joinToString().take(100)) }
         val pv = lay().preview
         if (pv.h > 1f) {
-            tap(pv.cx, pv.cy)
+            // L2 (b27, user "가사 누를때 뒤에 이상한거 뭔데": the cover jumped and the preview stayed behind the lyrics):
+            // frame by frame, the cover moves in small steps, the preview is gone by a third of the way, and the page
+            // shows only from halfway (old lyricsFade)
+            val c0 = lay().cover
+            val t = SystemClock.uptimeMillis()
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, t, pv.cx, pv.cy))
+            Frames.run(48)
+            act.window.decorView.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, t, pv.cx, pv.cy))
+            val seen = ArrayList<Triple<Float, LBox, String>>()
+            for (i in 0 until 50) {
+                Frames.run(16)
+                val n = nodes()
+                val tags = n.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+                seen += Triple(motion.lyrics.value, lay().cover, (if (TAG_PREVIEW in tags) "p" else "") + (if (TAG_PAGE in tags) "L" else ""))
+                if (motion.lyrics.value >= 0.999f) break
+            }
+            val c1 = lay().cover
+            val path = maxOf(1f, kotlin.math.abs(c1.l - c0.l) + kotlin.math.abs(c1.t - c0.t) + kotlin.math.abs(c1.w - c0.w))
+            var prev = c0
+            var jump = 0f
+            for (f in seen) { jump = maxOf(jump, (kotlin.math.abs(f.second.l - prev.l) + kotlin.math.abs(f.second.t - prev.t) + kotlin.math.abs(f.second.w - prev.w)) / path); prev = f.second }
+            val ghost = seen.filter { (it.first >= 0.3f && 'p' in it.third) || (it.first < 0.5f && 'L' in it.third) }
+            check("L2", "가사 열 때 커버가 끊김 없이 이동, 미리보기 잔상·가사 겹침 없음", (path <= 1f || jump <= 0.18f) && ghost.isEmpty() && seen.size >= 8,
+                "frames=${seen.size} jump=${"%.2f".format(jump)} ghost=" + ghost.joinToString(" ") { "${"%.2f".format(it.first)}${it.third}" })
+            settle(300)
             check("P6", "가사 미리보기 누르면 가사 열림", motion.lyrics.value >= 0.99f, "lyrics=${motion.lyrics.value}")
             back()
             check("P6", "뒤로가기로 가사 닫힘", motion.lyrics.value <= 0.01f, "lyrics=${motion.lyrics.value}")

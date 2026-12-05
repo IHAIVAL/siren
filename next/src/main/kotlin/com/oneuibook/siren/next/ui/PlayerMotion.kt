@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.oneuibook.siren.next.layout.LyricsIn
 import com.oneuibook.siren.next.state.Progress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -32,7 +33,15 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** The finger let go at [velocity] (progress units a second): to the end it was flung to, else the nearer one. */
     fun release(a: Animatable<Float, *>, velocity: Float) = run(a, Settle.target(a.value, velocity))
 
-    fun toggleLyrics() = run(lyrics, if (lyrics.targetValue > 0.5f) 0f else 1f)
+    fun toggleLyrics() = runLyrics(if (lyrics.targetValue > 0.5f) 0f else 1f)
+
+    /** The lyrics' run time for a whole way (old: 520 ms on the wide full window, 380 elsewhere); the screen sets it. */
+    var lyricsMs = LyricsIn.MS
+
+    /** The lyrics to [to] at the old pace and ease (Ui.EMPHASIZED: slow start, so the cover never jumps). */
+    fun runLyrics(to: Float) = scope.launch {
+        lyrics.animateTo(to, tween(maxOf(Settle.MIN_MS, (lyricsMs * abs(to - lyrics.value)).toInt()), easing = EMPHASIZED))
+    }
     /** What the sheet shows: the song info (true) or the queue (old NowPlaying.sheetInfo). */
     var info by mutableStateOf(false)
 
@@ -53,7 +62,7 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     /** Back: the sheet, then the lyrics, then the full window, then the player. False when nothing was open. */
     fun back(split: Boolean): Boolean = when {
         sheet.targetValue > 0f -> { run(sheet, 0f); true }
-        lyrics.targetValue > 0f -> { run(lyrics, 0f); true }
+        lyrics.targetValue > 0f -> { runLyrics(0f); true }
         split && expand.targetValue > 0f -> { run(expand, 0f); true }
         !split && open.targetValue > 0f -> { run(open, 0f); true }
         else -> false
@@ -62,6 +71,8 @@ class PlayerMotion(private val scope: CoroutineScope, open: Boolean = false) {
     companion object {
         /** One Ui-like ease: quick start, long soft end. */
         val EASE = CubicBezierEasing(0.22f, 0.25f, 0f, 1f)
+        /** Old Ui.EMPHASIZED (0.2, 0, 0, 1). */
+        val EMPHASIZED = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     }
 }
 
