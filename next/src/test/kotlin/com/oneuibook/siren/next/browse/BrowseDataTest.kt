@@ -65,6 +65,32 @@ class BrowseDataTest {
         assertEquals("an album is kept a week", 1, f.sent.size)
     }
 
+    @Test fun aDropOutlivesARestart() {
+        val f = Fixtures("cache5")
+        f.ok("/albums/x", Fixtures.album("x", "X", "Y").toString())
+        f.spotify.get("/albums/x")
+        f.clock += 1000
+        // a fresh process that never read /albums/x still must not draw it from disk after a pull to refresh
+        com.oneuibook.siren.next.spotify.SpotifyBrowse(f.api, f.dir) { f.clock }.forget("/")
+        val again = com.oneuibook.siren.next.spotify.SpotifyBrowse(f.api, f.dir) { f.clock + 1000 }
+        assertEquals(null, again.saved("/albums/x"))
+        again.get("/albums/x")
+        assertEquals(2, f.sent.size)
+    }
+
+    @Test fun pullToRefreshKeepsWhatWasKeptWhileSpotifyAsksToWait() {
+        val f = Fixtures("cache6")
+        f.ok("/me/playlists?limit=50", Fixtures.page(Fixtures.playlist("p1", "A")))
+        f.spotify.get("/me/playlists?limit=50")
+        f.answers["/me/playlists?limit=50"] = { HttpResponse(429, "{}", mapOf("Retry-After" to "60")) }
+        f.clock += 31 * 60_000L
+        f.spotify.get("/me/playlists?limit=50")
+        val r = f.model.refresh
+        f.model.pullRefresh()
+        assertEquals(r + 1, f.model.refresh)
+        assertTrue(f.spotify.saved("/me/playlists?limit=50") != null)
+    }
+
     @Test fun aLikeDropsTheKeptLikedSongs() {
         val f = Fixtures("cache4")
         f.ok("/me/tracks?limit=50", Fixtures.saved(Fixtures.track("t1", "A", "B")))

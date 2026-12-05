@@ -71,7 +71,7 @@ class SpotifyBrowse(
         return runCatching {
             val text = f.readText()
             val at = text.substringBefore('\n').toLong()
-            if (now() - at > keepMs(path)) { f.delete(); return null }
+            if (now() - at > keepMs(path) || droppedSince(path, at)) { f.delete(); return null }
             val j = JSONObject(text.substringAfter('\n'))
             mem[path] = Saved(at, j)
             j
@@ -132,8 +132,25 @@ class SpotifyBrowse(
         return if (a.length() > 0 || off == 0) a else page(base, type + "s")
     }
 
-    /** Drops what is kept under these path prefixes (pull to refresh). Disk names are hashes: the paths known here go. */
+    /**
+     * When each path prefix was last dropped ([forget]); kept on disk too, since the disk names are hashes and an answer
+     * saved before a drop must not come back after a restart.
+     */
+    private val dropped: MutableMap<String, Long> by lazy {
+        val m = ConcurrentHashMap<String, Long>()
+        runCatching { val o = JSONObject(File(dir, "dropped").readText()); o.keys().forEach { k -> m[k] = o.getLong(k) } }
+        m
+    }
+
+    private fun droppedSince(path: String, at: Long) = dropped.any { (k, t) -> path.startsWith(k) && at <= t }
+
+    /** Drops what is kept under these path prefixes (pull to refresh, a change): in memory and on disk. */
     fun forget(vararg prefixes: String) {
+        val t = now()
+        prefixes.forEach { dropped[it] = t }
+        // a broader prefix covers the narrower ones
+        dropped.keys.filter { k -> prefixes.any { p -> k != p && k.startsWith(p) } }.forEach { dropped.remove(it) }
+        runCatching { dir.mkdirs(); File(dir, "dropped").writeText(JSONObject(dropped as Map<*, *>).toString()) }
         mem.keys.filter { k -> prefixes.any { k.startsWith(it) } }.forEach { mem.remove(it); file(it).delete() }
     }
 
