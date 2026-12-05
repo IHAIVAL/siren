@@ -73,6 +73,8 @@ data class PlayerLayout(
     val chips: Box,
     val mini: Box,
     val sheetPanel: Box,
+    /** How far the sheet's head rises (old travel = stripTop − sheetTop), dp; 0 where the queue opens in a column. */
+    val sheetTravel: Float = 0f,
     val panels: List<Pair<Panel, Box>> = emptyList(),
     val header: Box = Box(0f, 0f, 0f, 0f),
     val headerAlpha: Float = 0f,
@@ -215,7 +217,7 @@ object Layout {
             lyricsSp = if (e >= 0.5f) b.lyricsSp else a.lyricsSp, lyricsGap = if (e >= 0.5f) b.lyricsGap else a.lyricsGap,
             lyricsAnchor = lerp(a.lyricsAnchor, b.lyricsAnchor, e),
             chips = lerp(a.chips, b.chips, e),
-            mini = lerp(a.mini, b.mini, e),
+            mini = lerp(a.mini, b.mini, e), sheetTravel = lerp(a.sheetTravel, b.sheetTravel, e),
             sheetPanel = lerp(a.sheetPanel, b.sheetPanel, e),
             panels = if (e >= 1f) b.panels else emptyList(),
             stage = if (a.stage == null && b.stage == null) null else lerp(a.stage ?: a.pane, b.stage ?: b.pane, e),
@@ -330,8 +332,9 @@ object Layout {
         // the queue / info sheet: the player's block goes up to the top on the plateau's background, the strip at the
         // sheet's head under it (old phone sheet), the list under that
         val s = p.sheet
-        val mini = Box(pane.l + FLOAT, top + FLOAT, pane.r - FLOAT, top + FLOAT + m.mini)
-        val stripUp = r.strip.offset(0f, mini.b + FLOAT - r.strip.t)
+        // (old cLineTop.. / sheetTop: the sheet's head 156dp under the status bar, the block over it)
+        val mini = Box(pane.l + FLOAT, top + PlateauRows.MINI_TOP, pane.r - FLOAT, top + PlateauRows.MINI_TOP + m.mini)
+        val stripUp = r.strip.offset(0f, top + PlateauRows.SHEET_TOP - r.strip.t)
         val strip = lerp(r.strip, stripUp, s)
         val sheetPanel = Box(pane.l, lerp(pane.b, stripUp.b, s), pane.r, pane.b)
         return PlayerLayout(
@@ -342,7 +345,7 @@ object Layout {
             lyrics = lyricsBox, lyricsAlpha = l,
             lyricsSp = if (likeFull) LyricsLook.bigSp(win.w / 2f - 16f) else LyricsLook.SP,
             lyricsGap = if (likeFull) LyricsLook.BIG_GAP else LyricsLook.GAP, lyricsAnchor = anchorY - lyricsBox.t,
-            chips = chips, mini = mini, sheetPanel = sheetPanel,
+            chips = chips, mini = mini, sheetPanel = sheetPanel, sheetTravel = r.strip.t - stripUp.t,
             header = Box(thumb.r + 14f, thumb.t, more.l - 2f, thumb.b), headerAlpha = fadeIn(l), chipsAlpha = fadeIn(l),
             strip = strip, stripAlpha = 1f - l, stripWide = if (r.form == Classic.Form.V4) 1f else 0f, mirror = 1f - l,
             pour = l, pourAt = coverBig, wash = s, queueAlpha = s,

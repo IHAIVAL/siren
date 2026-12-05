@@ -78,6 +78,20 @@ class PlateauRowsTest {
     @Test fun raisedBlock() {
         val r = PlateauRows.of(395f, 0f, 1f)
         assertEquals(PlateauRows.MINI_H, r.height, 0f)
+        // (old layoutMini, under the status bar: the pill ends at 50dp, the row's middle at 82, the bar's line 38 under
+        // it, the times 14 under the line, the sheet's head at 156; Ally QA 12-06 found the block 8.5dp too low)
+        val top = PlateauRows.MINI_TOP
+        assertEquals(50f, top + r[Part.LYRIC].box.b, 0.01f)
+        assertEquals(82f, top + r[Part.PLAY].box.cy, 0.01f)
+        assertEquals(120f, top + r[Part.BAR].box.cy, 0.01f)
+        assertEquals(134f, top + r[Part.ELAPSED].box.cy, 0.01f)
+        assertTrue(top + r.height <= PlateauRows.SHEET_TOP)
+        // (⏯ comes to 68dp × 0.62, ⏮ ⏭ shrink by the same share of their own 72dp: old transportScale)
+        assertEquals(68f * 0.62f, r[Part.PLAY].box.w, 0.01f)
+        assertEquals(72f * 68f * 0.62f / 88f, r[Part.PREV].box.w, 0.01f)
+        // (the glyphs shrink with their buttons: 48 and 36dp by 68 × 0.62 / 88)
+        assertEquals(48f * 68f * 0.62f / 88f, r[Part.PLAY].sp, 0.01f)
+        assertEquals(36f * 68f * 0.62f / 88f, r[Part.PREV].sp, 0.01f)
         for (p in listOf(Part.LYRIC, Part.TITLE, Part.ARTIST, Part.BAR, Part.ELAPSED, Part.QUALITY, Part.REMAIN, Part.PREV, Part.PLAY, Part.NEXT))
             assertEquals(p.name, 1f, r[p].alpha, 0f)
         for (p in listOf(Part.SHUFFLE, Part.REPEAT, Part.ACTIONS, Part.DEVICE)) assertEquals(p.name, 0f, r[p].alpha, 0f)

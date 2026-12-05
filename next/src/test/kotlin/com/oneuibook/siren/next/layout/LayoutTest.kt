@@ -216,6 +216,9 @@ class LayoutTest {
         assertEquals("plateau background on the raised block (user 12-05)", o.mini, o.plateau)
         assertTrue("the strip heads the sheet, under the block (old phone sheet)", near(o.strip.t, o.mini.b + Layout.FLOAT))
         assertTrue("the list under the strip", near(o.sheetPanel.t, o.strip.b))
+        assertTrue("the sheet's head 156dp under the status bar (old sheetTop)", near(o.strip.t, win.insets.top + PlateauRows.SHEET_TOP))
+        val rest = Layout.compute(win, Progress(open = 1f))
+        assertTrue("the sheet's travel is the strip's way up (old travel)", near(rest.sheetTravel, rest.strip.t - o.strip.t))
     }
 
     /**

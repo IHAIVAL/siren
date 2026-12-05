@@ -33,7 +33,8 @@ object PlateauRows {
     }
 
     const val FULL_H = 236f
-    const val MINI_H = 156f
+    /** The raised block: from 4dp under the status bar to 8dp over the sheet's head (old sheetTop, 156dp under the bar). */
+    const val MINI_H = 144f
 
     /** Content's side padding; the ＋ ♡ ⋮ group's distance from the right edge (its 40dp boxes have their own slack). */
     const val PAD = 16f
@@ -70,7 +71,7 @@ object PlateauRows {
         val f = if (to == form || k <= 0f) classic(w, form) else if (k >= 1f) classic(w, to) else mix(classic(w, form), classic(w, to), k)
         val small = if (c <= 0f) f else if (to == form || k <= 0f) compactForm(w, form) else if (k >= 1f) compactForm(w, to) else mix(compactForm(w, form), compactForm(w, to), k)
         val a = mix(mix(f, small, c), folded(w), fold.coerceIn(0f, 1f))
-        return mix(a, mini(w), s)
+        return mix(a, mini(w, form), s)
     }
 
     /**
@@ -181,6 +182,18 @@ object PlateauRows {
      *    (13 on v4), ＋ 38dp, the bar 86dp under the title (76 phone on its side, 72 v4), the buttons 40 · 54 · 66 evenly
      *    stepped about the middle.
      */
+    /**
+     * ⏯ and ⏮ ⏭ on a phone-shaped card [w] wide (old layoutBleed: play 88 (cover screen 80), prev / next 72 (64); a narrow
+     * pane takes them in so they keep 8dp beside shuffle / repeat and beside play: play down to 78 (72), prev / next down
+     * to 48; diff item 11). Beside the pages both are 72.
+     */
+    private fun bleedSizes(w: Float, f: Form): Pair<Float, Float> {
+        if (f.kind == Classic.Form.BLEED_SIDE) return 72f to 72f
+        val W = w + 2f * Layout.FLOAT
+        val play = maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
+        return play to maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
+    }
+
     private fun classic(w: Float, f: Form): Rows = Builder(w).run {
         val k = f.kind
         if (k == Classic.Form.BLEED || k == Classic.Form.BLEED_SIDE) {
@@ -200,10 +213,7 @@ object PlateauRows {
             hidden(Part.DEVICE, Box(w / 2, seek + 25f, w - 16f, seek + 45f))
             val ctrl = seek + (if (side) 75f else if (f.cover) 90f else 94f)
             val W = w + 2f * Layout.FLOAT
-            // (old layoutBleed: play 88 (cover 80), prev / next 72 (64); a narrow side panel takes them in so they keep 8dp
-            // beside shuffle / repeat and beside play: play down to 78 (72), prev / next down to 48; diff item 11)
-            val play = if (side) 72f else maxOf(if (f.cover) 72f else 78f, minOf(if (f.cover) 80f else 88f, 2f * (W / 2f - 24f - 112f)))
-            val p = if (side) 72f else maxOf(48f, minOf(if (f.cover) 64f else 72f, W / 2f - 24f - 64f - play / 2f))
+            val (play, p) = bleedSizes(w, f)
             val sideB = 44.2f
             val maxGap = W / 2f - p / 2f - 24f - sideB - 8f
             val minGap = (p + play) / 2f + 8f
@@ -330,32 +340,43 @@ object PlateauRows {
      * row, a small ⏮ ⏯ ⏭ (0.62 of their size) at its right; the flat progress bar; the times under it with the quality
      * between them (user 12-05). Shuffle, repeat, ＋ ♡ ⋮ and the output fade where they go.
      */
-    private fun mini(w: Float): Rows = Builder(w).run {
+    private fun mini(w: Float, f: Form): Rows = Builder(w).run {
+        // (old layoutMini under `top`: the line's pill ends 50dp down, the row's middle at 82, the bar's line 38 under it,
+        // the times 14 under the line, the sheet at 156; the block starts MINI_TOP under `top`. Ally QA 12-06: the block's
+        // content sat 8.5dp lower than the old one)
         put(Part.LYRIC, Box(PAD, MINI_PILL_TOP, w - PAD, MINI_PILL_TOP + MINI_PILL_H))
-        val pill = MINI_PILL_TOP + MINI_PILL_H / 2
-        val row = pill + 54f
+        val row = MINI_ROW
         val half = (34f + 26f) * MINI_TITLE_SCALE / 2
         val right = w - PAD - 3 * 44f - 8f
         put(Part.TITLE, Box(PAD, row - half, right, row - half + 34f * MINI_TITLE_SCALE))
         put(Part.ARTIST, Box(PAD, row - half + 34f * MINI_TITLE_SCALE, right, row + half))
         actions(row, 40f, 0f)
-        val line = row + 39f
+        val line = row + 38f
         bar(line)
-        times(line + 15f, 1f, 1f)   // the quality between the times too (user 12-05)
-        hidden(Part.DEVICE, Box(w / 2, line + 5f, w - PAD, line + 25f))
-        fun at(p: Part, cx: Float, size: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size))
-        val skip = 60f * MINI_TRANSPORT_SCALE
-        at(Part.NEXT, w - 38f, skip)
-        at(Part.PLAY, w - 82f, 68f * MINI_TRANSPORT_SCALE)
-        at(Part.PREV, w - 126f, skip)
+        times(line + 14f, 1f, 1f)   // the quality between the times too (user 12-05)
+        hidden(Part.DEVICE, Box(w / 2, line + 4f, w - PAD, line + 24f))
+        fun at(p: Part, cx: Float, size: Float, glyph: Float) = put(p, Box.square(cx - size / 2, row - size / 2, size), sp = glyph)
+        // (old: ⏯ comes to 68dp × 0.62 (the cover screen 64), ⏮ ⏭ shrink by the same share of their own size, the
+        // glyphs with their buttons)
+        val (playFull, skipFull) = bleedSizes(w, f)
+        val play = (if (f.cover) 64f else 68f) * MINI_TRANSPORT_SCALE
+        val ts = play / playFull
+        at(Part.NEXT, w - 38f, skipFull * ts, SKIP_DP * ts)
+        at(Part.PLAY, w - 82f, play, (if (f.cover) PLAY_COVER_DP else PLAY_DP) * ts)
+        at(Part.PREV, w - 126f, skipFull * ts, SKIP_DP * ts)
         hidden(Part.SHUFFLE, Box.square(PAD + 4f, row - 24f, 48f))
         hidden(Part.REPEAT, Box.square(w - PAD - 52f, row - 24f, 48f))
         rows(MINI_H, 0f)
     }
 
-    /** The raised block's lyric pill, title scale and transport scale (old compact block: SHEET_TITLE_SCALE, SHEET_TRANSPORT_SCALE). */
-    const val MINI_PILL_TOP = 10f
+    /** The raised block starts this far under the status bar; the sheet's head (the strip) [SHEET_TOP] under it (old sheetTop). */
+    const val MINI_TOP = 4f
+    const val SHEET_TOP = 156f
+    /** The row's middle in the raised block (old cRowCy = top + 82). */
+    const val MINI_ROW = 82f - MINI_TOP
     const val MINI_PILL_H = 37f
+    /** The pill ends 50dp under the status bar (old cLineTop + 42). */
+    const val MINI_PILL_TOP = 50f - MINI_TOP - MINI_PILL_H
     const val MINI_TITLE_SCALE = 0.8f
     const val MINI_TRANSPORT_SCALE = 0.62f
 }
