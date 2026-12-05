@@ -3912,3 +3912,13 @@ Jakub's Skills(better-typography, better-ui, better-motion)와 Taste Skill의 "�
 - 보류 버그 중 회귀 테스트로 묶은 것: 미리보기 왼쪽 정렬, 3줄 아래 잘림, 미리보기 간주 표시, 싱크 가사 순서, 크레딧 줄이 강조되지 않음.
 - 테스트 106개 통과(새로: 싱크 선택 11, 타임라인 5, 가사 그림 2, 채우기 8). 그림 `next/build/outputs/ui-screens/n5_*.png`.
 - 아직: 가사 페이지 둘레(위 헤더 커버·제목·＋ ⋮, 아래 큐·Aa·Sing 줄, Aa 메뉴의 "가사 여기서 시작", "지금 시작" 버튼, 수동 연결)와 가로·분할 배치는 N6~N7 전환·배치와 함께. 로마자 제목 곡의 원래 글자 제목 찾기(옛 LyricsTitle, Ado "Ibara")와 가사 출처 진단은 N8 전에. BPM 출처는 N10.
+
+### N9 둘러보기 (병렬 스레드, 브랜치 `claude/project-thread-1izdvq`, 사용자 12-05 승인)
+- 패키지 `browse/` + `spotify/SpotifyBrowse.kt`. 셸은 `BrowseHost(model, actions, modifier, padding, accent, cover)` 하나만 넣으면 됨: 탭(홈·탐색·보관함·검색)마다 페이지 쌓기, 뒤로, 곡 메뉴·알림 줄까지 그 안에서(분할 화면에서도 왼쪽 칸 안). 재생은 `BrowseActions`(→ `SpotifyPlayback.playContext/playUris`), 플레이어 쪽은 `BrowseModel.notePlaying(contextUri, title, image)`로 홈 최근 칸을 바로 채움.
+- `SpotifyBrowse`: 옛 캐시 규칙 그대로(신선 기간·보관 기간, 429·오류 땐 보관본), 메모리 + 디스크, 같은 요청은 한 번만 보냄, 처음엔 보관본으로 즉시 그리고(`fromSaved`) 새 답으로 바꿈. 당겨서 새로고침·변경(좋아요 등)이 버린 답은 재시작 뒤에도 디스크에서 돌아오지 않음. 2026 API 모양(`item`/`items`, 재생목록 50개, `/me/library`) 둘 다 읽음.
+- 페이지: 홈(최근 재생 칸, 오늘의 추천, 새 음악, 플레이리스트, 추천, 좋아요, 저장 앨범, 아티스트, 아티스트 신보, 새 앨범, 차트; 번호; 당겨서 새로고침), 탐색(약 29개 선반 + 새로고침 칩), 보관함(One UI 행 + 최근 저장한 곡), 앨범·플레이리스트·쇼, 아티스트(사진 머리, 인기 곡, 디스코그래피 칩 + 전체), 목록(좋아요·차트·저장 앨범 등, 페이지 넘김), 검색(제안 120ms, 결과 420ms, 기록 10개, 장르 칸). 모든 곡 목록에 좋아요 ✓.
+- 곡 메뉴(⋯, 카드는 길게 누르기; 옛 trackMenu 시트 모양): 재생, 대기열에 추가, 플레이리스트에 추가(내 것과 공동 편집, 새로 만들기), 앨범·아티스트로 이동, 곡 라디오(아티스트의 Spotify 라디오 재생목록; 곡별 라디오는 웹 플레이어 대체 경로와 함께), Spotify에서 열기, 공유. 플래토의 ＋ ⋮도 이 메뉴(`BrowseModel.menu`)를 쓰면 됨.
+- 재생 중 커버 색 배경(옛 AlbumTint): 홈·탐색·탐색에서 연 페이지 뒤, 곡이 바뀌면 1.2초에 바뀜, 설정 키 `explore_album_wash`(기본 켬). 셸이 `cover`로 커버 색(주·보조·선명)을 넘김.
+- 큐 대체(`ContextQueue.after`): Spotify 큐를 못 물을 때 재생 중인 앨범·재생목록에서 지금 곡 다음 곡들(최대 35).
+- 테스트 22개(데이터 15, 곡 메뉴 6, 페이지 그림 1 — 그림 `next/build/outputs/ui-screens/n9_*.png`). Robolectric에서 Compose 효과는 첫 액티비티에서만 돌아서 페이지 그림은 한 테스트에서 차례로 찍음.
+- 아직: 헤더의 진짜 블러(지금은 옛 비블러 대체 그라데이션), 넓은 창 아티스트 두 칸 배치, 웹 플레이어 대체 경로(SpotifyOpen), 보관함의 Recap·공유 재생목록 행, 여러 출처 재생목록(N11).
