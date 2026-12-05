@@ -1,0 +1,168 @@
+package com.oneuibook.siren.next.spotify
+
+import android.content.Context
+import com.oneuibook.siren.next.state.OutputDevice
+import com.oneuibook.siren.next.state.PlayerStore
+import com.oneuibook.siren.next.state.RepeatMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+/** N2: the Connect rules from the old app, each as a regression test. */
+@RunWith(RobolectricTestRunner::class)
+class SpotifyPlaybackTest {
+    private val prefs = (RuntimeEnvironment.getApplication() as Context).getSharedPreferences("pb_test", Context.MODE_PRIVATE)
+    private var clock = 10_000L
+    private val sent = mutableListOf<String>()
+    private val routes = mutableMapOf<String, () -> HttpResponse>()
+    private val http = Http { method, url, _, body ->
+        if (url.startsWith("https://accounts")) return@Http HttpResponse(200, """{"access_token":"AT","expires_in":3600}""")
+        val path = url.removePrefix(SpotifyApi.API)
+        sent += "$method $path${if (body != null) " $body" else ""}"
+        (routes.entries.firstOrNull { "$method $path".startsWith(it.key) }?.value?.invoke()) ?: HttpResponse(204, "")
+    }
+    private val timers = mutableListOf<Pair<Long, () -> Unit>>()
+
+    private class FakeDevice : InAppDevice {
+        override var ready = false
+        override var deviceId: String? = null
+        override var failed = false
+        val calls = mutableListOf<String>()
+        override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) { calls += "toggle" }
+        override fun next() { calls += "next" }
+        override fun previous() { calls += "previous" }
+        override fun seek(ms: Long) { calls += "seek $ms" }
+        override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) { calls += "switch"; send() }
+    }
+
+    private val dev = FakeDevice()
+    private val store = PlayerStore()
+    private lateinit var pb: SpotifyPlayback
+
+    @Before fun setUp() {
+        prefs.edit().clear().apply()
+        val auth = SpotifyAuth(prefs, http) { System.currentTimeMillis() }
+        prefs.edit().putString("client_id", "c").apply()
+        com.oneuibook.siren.next.SecureVault.put(prefs, "refresh_token", "RT")
+        val api = SpotifyApi(auth, prefs, http, { System.currentTimeMillis() }, {})
+        pb = SpotifyPlayback(store, api, prefs, dev, io = { it() }, later = { ms, f -> timers += (clock + ms) to f }, clock = { clock })
+    }
+
+    private fun runTimers(untilMs: Long) {
+        clock = untilMs
+        while (true) {
+            val due = timers.filter { it.first <= clock }
+            if (due.isEmpty()) return
+            timers.removeAll(due)
+            due.forEach { it.second() }
+        }
+    }
+
+    private fun player(track: String, deviceId: String, deviceName: String, playing: Boolean = true, repeat: String = "off") =
+        """{"is_playing":$playing,"progress_ms":5000,"shuffle_state":false,"repeat_state":"$repeat",
+           "item":{"id":"$track","name":"Song $track","duration_ms":200000,"artists":[{"name":"A"}],"album":{"name":"Al","images":[]}},
+           "device":{"id":"$deviceId","name":"$deviceName","type":"Tablet","is_active":true}}"""
+
+    @Test fun commandsGoToTheReportedDeviceNeverOurOwn() {
+        // phone ↔ tablet bug (12-03): the session plays on the tablet; this phone's in-app device is ready
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.applyApi(org.json.JSONObject(player("T1", "TAB", "Tab", repeat = "context")), clock)
+        assertEquals("Tab", store.value.output.name)
+        pb.toggleShuffle()
+        assertTrue(sent.last(), sent.last().contains("device_id=TAB"))
+        assertFalse(sent.any { it.contains("device_id=PHONE") })
+        assertTrue("remote: no SDK call", dev.calls.isEmpty())
+    }
+
+    @Test fun inAppDeviceIsDrivenDirectly() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        pb.onSdkState(SdkState(false, 1000, 200000, false, 0, "", "T1", "spotify:track:T1", "S", "Al", "", listOf("A"), emptyList(), emptyList()))
+        assertEquals(OutputDevice.THIS_PHONE, store.value.output)
+        sent.clear()
+        pb.toggle(); pb.next(); pb.seek(42)
+        assertEquals(listOf("toggle", "switch", "next", "seek 42"), dev.calls)
+        assertTrue("no Web API call for in-app controls: $sent", sent.isEmpty())
+    }
+
+    @Test fun inAppDeviceTakesOnlyAnEmptySession() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "TV", playing = false)) }
+        pb.onDeviceReady("PHONE")
+        assertFalse("a paused session elsewhere stays there", sent.any { it.startsWith("PUT /me/player ") })
+        assertEquals("TV", store.value.output.name)
+
+        val store2 = PlayerStore(); sent.clear()
+        val pb2 = SpotifyPlayback(store2, SpotifyApi(SpotifyAuth(prefs, http), prefs, http, sleep = {}), prefs, dev, { it() }, { _, _ -> }, { clock })
+        routes["GET /me/player"] = { HttpResponse(204, "") }
+        pb2.onDeviceReady("PHONE")
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player ") && it.contains("PHONE") && it.contains("\"play\":false") })
+    }
+
+    @Test fun staleAnswersAndTheSongJustLeftAreIgnored() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock)
+        clock += 100
+        val askedBefore = clock - 50
+        pb.toggle()
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV", playing = true)), askedBefore)
+        assertFalse("an answer asked before the pause does not undo it", store.value.playback.playing)
+        clock += 10
+        pb.next()
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock + 1)
+        assertEquals("T1 still shown, no flash back", "T1", store.value.track!!.id.local)
+        pb.applyApi(org.json.JSONObject(player("T2", "TV", "TV")), clock + 2)
+        assertEquals("T2", store.value.track!!.id.local)
+    }
+
+    @Test fun repeatIsPutBackAtMostTwicePerSong() {
+        prefs.edit().putString("repeat", "track").apply()
+        for (i in 0 until 4) pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV", repeat = "off")), clock + i)
+        assertEquals(2, sent.count { it.startsWith("PUT /me/player/repeat?state=track") })
+        assertEquals(RepeatMode.ONE, store.value.repeat)
+    }
+
+    @Test fun playWaitsForTheInAppDeviceWhenNothingPlays() {
+        pb.playUris(listOf("spotify:track:A", "spotify:track:B"), 1)
+        assertTrue("nothing sent before a device exists", sent.none { it.startsWith("PUT /me/player/play") })
+        dev.ready = true; dev.deviceId = "PHONE"
+        runTimers(clock + 500)
+        assertTrue(sent.toString(), sent.any { it.startsWith("PUT /me/player/play?device_id=PHONE") && it.contains("\"position\":1") })
+    }
+
+    @Test fun refusedContextFallsBackToTheTrackList() {
+        dev.ready = true; dev.deviceId = "PHONE"
+        routes["PUT /me/player/play"] = { if (sent.count { it.startsWith("PUT /me/player/play") } == 1) HttpResponse(403, "{}") else HttpResponse(204, "") }
+        pb.playContext("spotify:playlist:P", "spotify:track:B", listOf("spotify:track:A", "spotify:track:B"), 1)
+        val plays = sent.filter { it.startsWith("PUT /me/player/play") }
+        assertEquals(2, plays.size)
+        assertTrue(plays[1].contains("\"uris\""))
+    }
+
+    @Test fun officialSpotifyAppHiddenFromTheList() {
+        val all = listOf(
+            Device("1", "Galaxy S25", "Smartphone"), Device("2", "Siren (Fold)", "Smartphone"),
+            Device("3", "Living room TV", "TV"), Device("4", "Tab S10+", "Tablet", active = true), Device("5", "PC", "Computer"),
+        )
+        assertEquals(listOf("2", "3", "4", "5"), SpotifyMapping.visibleDevices(all).map { it.id })
+    }
+
+    @Test fun transferOnlyWhenAskedAndNamedAtOnce() {
+        pb.applyApi(org.json.JSONObject(player("T1", "TV", "TV")), clock)
+        assertTrue(sent.none { it.startsWith("PUT /me/player ") })
+        pb.transfer(Device("PC", "PC", "Computer"))
+        assertEquals("PC", store.value.output.name)
+        assertTrue(sent.last().startsWith("PUT /me/player ") && sent.last().contains("\"play\":true"))
+    }
+
+    @Test fun refreshIsThrottled() {
+        routes["GET /me/player"] = { HttpResponse(200, player("T1", "TV", "TV")) }
+        pb.refresh(); pb.refresh(); clock += 1000; pb.refresh()
+        assertEquals(1, sent.count { it.startsWith("GET /me/player") })
+        clock += 4000; pb.refresh()
+        assertEquals(2, sent.count { it.startsWith("GET /me/player") })
+    }
+}

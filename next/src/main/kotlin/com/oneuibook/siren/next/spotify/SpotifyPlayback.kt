@@ -1,0 +1,291 @@
+package com.oneuibook.siren.next.spotify
+
+import android.content.SharedPreferences
+import com.oneuibook.siren.next.state.PlayerState
+import com.oneuibook.siren.next.state.PlayerStore
+import com.oneuibook.siren.next.state.RepeatMode
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+
+/** The in-app Connect device as the controller sees it (SpotifyWebDevice on a phone, a fake in tests). */
+interface InAppDevice {
+    val ready: Boolean
+    val deviceId: String?
+    val failed: Boolean
+    fun togglePlay(wasPlaying: Boolean, fadeMs: Int)
+    fun next()
+    fun previous()
+    fun seek(ms: Long)
+    fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit)
+}
+
+/**
+ * Spotify playback (§4 Connect rules, as the old Player): the in-app device is driven directly when it plays; any other
+ * device through the Web API. Rules carried over:
+ *  - playback never moves to another device unless the user picks one ([transfer]); a command names the device Spotify
+ *    reports playing, never this app's own device while the session is elsewhere (12-03 "폰 ↔ 탭" bug);
+ *  - the in-app device takes a session only when there is none anywhere ([onDeviceReady]);
+ *  - `/me/player` is asked at most every 4 s, answers older than the last command are dropped, and right after ⏭/⏮ on a
+ *    remote device an answer still naming the song left is ignored for a moment;
+ *  - the user's repeat choice is put back when Spotify drops it, at most twice per song.
+ */
+class SpotifyPlayback(
+    private val store: PlayerStore,
+    private val api: SpotifyApi,
+    private val prefs: SharedPreferences,
+    private val device: InAppDevice,
+    /** Runs network work off the main thread. */
+    private val io: (() -> Unit) -> Unit,
+    /** Runs [block] after [ms]. */
+    private val later: (Long, () -> Unit) -> Unit,
+    private val clock: () -> Long,
+    private val inAppName: String = SpotifyWebDevice.NAME_PREFIX,
+) {
+    companion object {
+        const val REFRESH_MIN_MS = 4000L
+        const val SKIP_GUARD_MS = 4000L
+        const val READY_WAIT_MS = 8000L
+        private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    }
+
+    /** The device Spotify last reported playing (null: no session anywhere, or not known yet). */
+    @Volatile var reportedDevice: Device? = null
+        private set
+    @Volatile private var lastRefresh = Long.MIN_VALUE / 2
+    @Volatile private var lastCommand = Long.MIN_VALUE / 2
+    private var skipFrom: String? = null
+    private var skipUntil = 0L
+    private var repeatFixTrack: String? = null
+    private var repeatFixes = 0
+    /** Fade on play / pause (ms; the setting comes with N10). */
+    var pauseFadeMs = 0
+
+    val wantedRepeat: RepeatMode get() = SpotifyMapping.repeatOf(prefs.getString("repeat", "off"))
+
+    /** The in-app device is the one playing. */
+    val inAppActive: Boolean get() = device.ready && reportedDevice?.id == device.deviceId
+
+    /** Where a command goes: the device Spotify reports; the in-app one only when none is known. */
+    fun targetDeviceId(): String? = reportedDevice?.id ?: device.deviceId?.takeIf { device.ready }
+
+    // ---- state in ----
+
+    fun refresh(force: Boolean = false) {
+        val now = clock()
+        if (!force && now - lastRefresh < REFRESH_MIN_MS) return
+        lastRefresh = now
+        io {
+            val o = runCatching { api.call("GET", "/me/player?additional_types=track,episode") }.getOrNull() ?: return@io
+            applyApi(o, now)
+        }
+    }
+
+    /** A `/me/player` answer asked at [requestedAt]. */
+    fun applyApi(o: JSONObject, requestedAt: Long) {
+        if (requestedAt < lastCommand) return
+        val snap = SpotifyMapping.fromPlayer(o)
+        if (snap == null) {
+            reportedDevice = null
+            store.update { it.copy(playback = it.playback.copy(playing = false, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
+            return
+        }
+        val id = snap.track?.id?.local
+        if (id != null && skipFrom != null) {
+            if (id == skipFrom && clock() < skipUntil) return
+            skipFrom = null
+        }
+        merge(snap)
+    }
+
+    /** A state from the in-app device. */
+    fun onSdkState(s: SdkState) {
+        val mine = device.deviceId ?: return
+        if (reportedDevice != null && reportedDevice!!.id != mine) return
+        merge(SpotifyMapping.fromSdk(s, mine, inAppName))
+    }
+
+    /** The in-app device registered: it takes the session only when nothing plays or waits anywhere (12-03). */
+    fun onDeviceReady(id: String) {
+        if (store.value.playback.playing || reportedDevice != null) return
+        io {
+            val o = runCatching { api.call("GET", "/me/player") }.getOrNull() ?: return@io
+            if (o.length() > 0) { applyApi(o, clock()); return@io }
+            if (store.value.playback.playing || reportedDevice != null || device.deviceId != id) return@io
+            runCatching {
+                api.call("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(id)).put("play", false).toString())
+                if (reportedDevice == null) reportedDevice = Device(id, inAppName, "Smartphone", active = true)
+            }
+        }
+    }
+
+    private fun merge(s: SpotifySnapshot) {
+        reportedDevice = s.device
+        val now = clock()
+        store.update { st ->
+            var n: PlayerState = st
+            val t = s.track
+            if (t != null && t.id != st.track?.id) n = n.withTrack(t, st.palette)
+            else if (t != null && st.track != null && st.track.durationMs <= 0 && t.durationMs > 0) n = n.copy(track = st.track.copy(durationMs = t.durationMs))
+            val dur = n.track?.durationMs ?: 0
+            n.copy(
+                playback = n.playback.copy(playing = s.playing, positionMs = s.positionMs, reportedAtMs = now, durationMs = dur),
+                shuffle = s.shuffle,
+                repeat = wantedRepeat,
+                context = SpotifyMapping.contextOf(s.contextUri),
+                output = SpotifyMapping.output(s.device, device.deviceId),
+            )
+        }
+        val trackId = s.track?.id?.local
+        if (trackId != null && s.repeat != wantedRepeat) fixRepeat(trackId)
+    }
+
+    private fun fixRepeat(trackId: String) {
+        if (repeatFixTrack != trackId) { repeatFixTrack = trackId; repeatFixes = 0 }
+        if (repeatFixes >= 2) return
+        repeatFixes++
+        sendRepeat(wantedRepeat)
+    }
+
+    // ---- commands ----
+
+    private fun optimistic(f: (PlayerState) -> PlayerState) {
+        lastCommand = clock()
+        store.update(f)
+    }
+
+    private fun command(method: String, path: String, body: String? = null) = io {
+        try {
+            api.call(method, path, body)
+        } catch (e: ApiError) {
+            if (e.code == 404) recoverNoDevice(method, path, body) else refresh(force = true)
+        }
+    }
+
+    private fun withDevice(path: String, id: String? = targetDeviceId()): String =
+        if (id == null) path else path + (if ('?' in path) "&" else "?") + "device_id=" + enc(id)
+
+    fun toggle() {
+        val st = store.value
+        if (st.track == null && reportedDevice == null) return
+        val was = st.playback.playing
+        optimistic { it.copy(playback = it.playback.copy(playing = !was, positionMs = it.playback.positionAt(clock()), reportedAtMs = clock())) }
+        if (inAppActive) { device.togglePlay(was, pauseFadeMs); return }
+        command("PUT", if (was) "/me/player/pause" else "/me/player/play")
+        later(1200) { refresh(force = true) }
+    }
+
+    fun next() = skip(1)
+    /** ⏮: past 3 s from the start of the song, else the song before. */
+    fun previous() = if (store.value.playback.positionAt(clock()) > 3000) seek(0) else skip(-1)
+
+    private fun skip(dir: Int) {
+        val st = store.value
+        optimistic { it.copy(playback = it.playback.copy(positionMs = 0, reportedAtMs = clock())) }
+        if (inAppActive) {
+            device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { if (dir > 0) device.next() else device.previous() }
+            return
+        }
+        skipFrom = st.track?.id?.local
+        skipUntil = clock() + SKIP_GUARD_MS
+        command("POST", if (dir > 0) "/me/player/next" else "/me/player/previous")
+        later(1200) { refresh(force = true) }
+        later(3000) { refresh(force = true) }
+    }
+
+    fun seek(ms: Long) {
+        optimistic { it.copy(playback = it.playback.copy(positionMs = ms, reportedAtMs = clock())) }
+        if (inAppActive) { device.seek(ms); return }
+        command("PUT", "/me/player/seek?position_ms=$ms")
+    }
+
+    fun toggleShuffle() {
+        val on = !store.value.shuffle
+        optimistic { it.copy(shuffle = on) }
+        command("PUT", withDevice("/me/player/shuffle?state=$on"))
+    }
+
+    fun cycleRepeat() {
+        val next = when (wantedRepeat) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF }
+        prefs.edit().putString("repeat", SpotifyMapping.repeatName(next)).apply()
+        repeatFixes = 0
+        optimistic { it.copy(repeat = next) }
+        sendRepeat(next)
+    }
+
+    private fun sendRepeat(r: RepeatMode) = command("PUT", withDevice("/me/player/repeat?state=${SpotifyMapping.repeatName(r)}"))
+
+    /** Plays [contextUri] from [offsetUri]; if Spotify refuses the context, the [fallbackUris] list from [fallbackIndex]. */
+    fun playContext(contextUri: String, offsetUri: String? = null, fallbackUris: List<String> = emptyList(), fallbackIndex: Int = 0) {
+        val b = JSONObject().put("context_uri", contextUri)
+        if (offsetUri != null && (offsetUri.startsWith("spotify:track:") || offsetUri.startsWith("spotify:episode:")))
+            b.put("offset", JSONObject().put("uri", offsetUri))
+        val fb = fallbackUris.takeIf { it.isNotEmpty() }?.let { uriBody(it, fallbackIndex) }
+        startPlay(b.toString(), fb)
+    }
+
+    fun playUris(uris: List<String>, index: Int) = startPlay(uriBody(uris, index), uriBody(listOfNotNull(uris.getOrNull(index)), 0))
+
+    private fun uriBody(uris: List<String>, index: Int) = JSONObject().put("uris", JSONArray(uris))
+        .put("offset", JSONObject().put("position", index.coerceIn(0, (uris.size - 1).coerceAtLeast(0)))).toString()
+
+    private fun startPlay(body: String, fallback: String?) {
+        val st = store.value
+        optimistic { it.copy(playback = it.playback.copy(playing = true, positionMs = 0, reportedAtMs = clock())) }
+        val send = {
+            io {
+                val path = withDevice("/me/player/play")
+                try {
+                    api.call("PUT", path, body)
+                } catch (e: ApiError) {
+                    when {
+                        fallback != null && e.code != 401 && e.code != 429 -> runCatching { api.call("PUT", path, fallback) }
+                            .onFailure { refresh(force = true) }
+                        e.code == 404 -> recoverNoDevice("PUT", "/me/player/play", body)
+                        else -> refresh(force = true)
+                    }
+                }
+            }
+        }
+        if (targetDeviceId() == null) { whenReady(send); return }
+        if (inAppActive) device.switchTrack(st.playback.playing, st.track?.id?.local.orEmpty()) { send() } else send()
+    }
+
+    /** Runs [r] once the in-app device is there (up to 8 s). */
+    private fun whenReady(r: () -> Unit) {
+        if (device.ready || device.failed) { r(); return }
+        val until = clock() + READY_WAIT_MS
+        fun check() { if (device.ready || clock() >= until) r() else later(250) { check() } }
+        later(250) { check() }
+    }
+
+    /** No active device: the in-app one if Spotify sees it, else an active (or phone) device that takes commands. */
+    private fun recoverNoDevice(method: String, path: String, body: String?) {
+        val list = runCatching { SpotifyMapping.devices(api.call("GET", "/me/player/devices")) }.getOrDefault(emptyList())
+        val pick = list.firstOrNull { it.id == device.deviceId && device.ready }
+            ?: device.deviceId?.takeIf { device.ready }?.let { Device(it, inAppName, "Smartphone") }
+            ?: list.filter { !it.restricted }.let { l -> l.firstOrNull { it.active } ?: l.firstOrNull { it.type.equals("Smartphone", true) } ?: l.firstOrNull() }
+            ?: return
+        val clean = path.replace(Regex("[?&]device_id=[^&]*"), "")
+        runCatching { api.call(method, withDevice(clean, pick.id), body) }
+        later(1200) { refresh(force = true) }
+    }
+
+    /** The Connect list for the picker (official Spotify app on phones and tablets hidden). */
+    fun devices(done: (List<Device>) -> Unit, failed: (ApiError) -> Unit) = io {
+        try {
+            done(SpotifyMapping.visibleDevices(SpotifyMapping.devices(api.call("GET", "/me/player/devices"))))
+        } catch (e: ApiError) {
+            failed(e)
+        }
+    }
+
+    /** The user picked [d]: playback moves there, and the player names it at once (12-03). */
+    fun transfer(d: Device) {
+        val playing = store.value.playback.playing
+        reportedDevice = d
+        optimistic { it.copy(output = SpotifyMapping.output(d, device.deviceId)) }
+        command("PUT", "/me/player", JSONObject().put("device_ids", JSONArray().put(d.id)).put("play", playing).toString())
+        later(1500) { refresh(force = true) }
+    }
+}

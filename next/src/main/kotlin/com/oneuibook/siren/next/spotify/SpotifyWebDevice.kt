@@ -33,7 +33,7 @@ import java.util.concurrent.Executors
  *
  * It only reports ([Listener]) and obeys; what the player shows is decided by the playback controller.
  */
-object SpotifyWebDevice {
+object SpotifyWebDevice : InAppDevice {
     interface Listener {
         fun onReady(deviceId: String) {}
         fun onNotReady(deviceId: String) {}
@@ -58,9 +58,9 @@ object SpotifyWebDevice {
     private var fadeSeq = 0
     private var fadeFromId = ""
 
-    var deviceId: String? = null
+    override var deviceId: String? = null
         private set
-    var failed = false
+    override var failed = false
         private set
     var lastError: String? = null
         private set
@@ -69,7 +69,7 @@ object SpotifyWebDevice {
     var tokenSource: () -> String = { "" }
 
     val running: Boolean get() = web != null
-    val ready: Boolean get() = deviceId != null
+    override val ready: Boolean get() = deviceId != null
 
     /** Starts the device inside [activity] (or moves the running one there). Main thread. */
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
@@ -147,14 +147,14 @@ object SpotifyWebDevice {
 
     fun togglePlay() = js("window.sirenPlayer && window.sirenPlayer.togglePlay()")
     /** Play / pause with a fade of [fadeMs] (0: the SDK's own toggle). */
-    fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
+    override fun togglePlay(wasPlaying: Boolean, fadeMs: Int) {
         if (fadeMs <= 0) { togglePlay(); return }
         fadeInPending = false
         js("window.sirenSoft && window.sirenSoft($wasPlaying, $fadeMs)")
     }
-    fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
-    fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
-    fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
+    override fun next() = js("window.sirenPlayer && window.sirenPlayer.nextTrack()")
+    override fun previous() = js("window.sirenPlayer && window.sirenPlayer.previousTrack()")
+    override fun seek(ms: Long) = js("window.sirenPlayer && window.sirenPlayer.seek(${ms.coerceAtLeast(0)})")
     /** The app's own level over the fades (0..1): audio-focus ducking, the sleep timer's fade-out. */
     fun setLevel(k: Float) = js("window.sirenSetMul && window.sirenSetMul(${k.coerceIn(0f, 1f)})")
 
@@ -169,7 +169,7 @@ object SpotifyWebDevice {
      * Starts another song without a click: when this device is playing, fade out over [SWITCH_FADE_MS], [send] the
      * request, and fade in once the new song's state arrives (or after 900 ms).
      */
-    fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
+    override fun switchTrack(playingHere: Boolean, currentId: String, send: () -> Unit) {
         if (web == null || !ready || !playingHere) {
             if (ready) js("window.sirenRestoreVol && window.sirenRestoreVol()")
             fadeInPending = false
